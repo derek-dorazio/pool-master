@@ -6,7 +6,6 @@
  */
 
 import type { EventBracketSeatsReads } from '../events/event-bracket-seats-reader';
-import { managesLeague } from '../leagues/league-manager';
 import type { Clock } from '../../core/clock';
 import { tierLabel } from '@poolmaster/shared/display-strings';
 import type { FastifyBaseLogger } from 'fastify';
@@ -111,6 +110,7 @@ import {
   startingSlotOf,
   PickWindowScope,
   eventNameOf,
+  managesLeague,
 } from '@poolmaster/shared/domain';
 import { type ApiErrorCode, type EventName } from '@poolmaster/contract';
 import { CONTEST_EVENT_NOT_IN_CONTEST, type ContestEntryDetailDto, type MyContestEntrySummaryDto, type OpenContestUsageDto } from '@poolmaster/shared/dto';

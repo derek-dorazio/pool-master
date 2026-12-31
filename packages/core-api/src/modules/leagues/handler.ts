@@ -2,7 +2,7 @@
  * League route handlers — league CRUD and lifecycle management.
  */
 
-import { leagueChangeRefusal } from '@poolmaster/shared/domain';
+import { isActiveCommissioner, leagueChangeRefusal, leagueViewerActions, managesLeague } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type {
@@ -20,7 +20,8 @@ import { mapLeagueMembershipToDto } from '../../mappers/leagues-extra.mapper';
 import { sendError } from '../../core/error-handler';
 import type { CreateLeagueInput, LeagueForViewer, LeagueService, UpdateLeagueDetailsInput } from './service';
 import type { League, LeagueMembership } from '@poolmaster/shared/domain';
-import { isActiveCommissioner, leagueListSets, leagueViewerActions, managesLeague } from './league-manager';
+import { leagueListSets } from './league-manager';
+import { leagueViewerSeatsOf } from './league-viewer-seats';
 import type {
   SquadMembershipRepository,
   UserRepository,
@@ -161,12 +162,9 @@ export function createLeagueHandlers(
     { league, membership }: LeagueForViewer,
     userId: string,
   ): Promise<LeagueContextResponse> {
-    const [squadMembership, viewer] = await Promise.all([
-      squadMembershipRepo.findByLeagueAndUserWithSquadName(league.id, userId),
-      userRepo.findById(userId),
-    ]);
+    const seats = await leagueViewerSeatsOf(league.id, userId, membership, { users: userRepo, squadMemberships: squadMembershipRepo });
     const viewerRole = { isRootAdmin: request.authUser?.isRootAdmin === true };
-    return toLeagueContextResponse(leagueDto(league), { viewer, membership, squadMembership }, {
+    return toLeagueContextResponse(leagueDto(league), seats, {
       managesLeague: managesLeague(viewerRole, membership),
       seesSetupGuide: isActiveCommissioner(membership),
       changeRefusal: leagueChangeRefusal(league),

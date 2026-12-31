@@ -1,4 +1,4 @@
-import { LeagueChangeRefusal, LeagueIconKey, LeagueMembershipStatus, LeagueRole, SquadStatus, TeamIconKey, LeagueStatus } from '@poolmaster/contract';
+import { LeagueChangeRefusal, LeagueIconKey, LeagueMembershipStatus, LeagueRole, SquadChangeRefusal, SquadStatus, TeamIconKey, LeagueStatus } from '@poolmaster/contract';
 import type { AcceptInvitationResponse, UserDto, MemberUserDto, GenerateInviteLinkResponse, InvitationPreviewResponse, LeagueContextResponse, LeagueDto, LeagueInvitationDto, LeagueListResponse, LeagueMembershipDto, LeagueResponse, SquadDto, SquadListResponse, SquadResponse, SuccessResponse } from '@/lib/api';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 
@@ -274,6 +274,8 @@ export function buildLeagueSquadMember(
 export function buildLeagueSquad(overrides: Partial<SquadDto> = {}): SquadDto {
   return {
     ...baseLeagueSquad,
+    changeRefusal: overrides.status === SquadStatus.INACTIVE ? SquadChangeRefusal.SQUAD_INACTIVE : null,
+    hasCommissioner: (overrides.members ?? baseLeagueSquad.members).some((owner) => owner.leagueRole === LeagueRole.COMMISSIONER),
     ...overrides,
   };
 }

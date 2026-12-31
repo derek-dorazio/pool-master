@@ -71,7 +71,7 @@ export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions
       tags: ['Squads'],
       summary: 'List squads in a league',
       description:
-        'Returns every squad in the league, active and inactive, each with its owners: the Teams page and Manage teams. A page about one squad reads getLeagueSquad instead. Don\'t use for: one squad\'s page (getLeagueSquad), or a list to pick a squad from (listLeagueSquadNames).',
+        'Returns every squad in the league, active and inactive, each with its active owners: the Teams page and Manage teams. Whether a squad has a commissioner is worked out from the owners already on its row, so it loads nothing more. A page about one squad reads getLeagueSquad instead. Don\'t use for: one squad\'s page (getLeagueSquad), or a list to pick a squad from (listLeagueSquadNames).',
       operationId: 'listLeagueSquads',
       response: {
         200: schemaRef('SquadListResponse'),
@@ -129,7 +129,7 @@ export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions
       tags: ['Squads'],
       summary: 'Get squad details',
       description:
-        'Returns one squad with its owners: every membership, any status, each with its user. A team page reads this rather than the whole team list. Don\'t use for: the Teams page or Manage teams (listLeagueSquads).',
+        'Returns one squad with its active owners, each with its user. A team page reads this rather than the whole team list. Don\'t use for: the Teams page or Manage teams (listLeagueSquads).',
       operationId: 'getLeagueSquad',
       response: {
         200: schemaRef('SquadResponse'),
@@ -148,7 +148,7 @@ export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions
       tags: ['Squads'],
       summary: 'Update squad details',
       description:
-        'Updates mutable squad fields such as naming and presentation detail for an active squad owner, league commissioner, or root admin. 400 SQUAD_NAME_TAKEN when another team in the league holds the name, its `details` a `SquadNameRefusalDetails` naming the field `name`. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.',
+        'Updates mutable squad fields such as naming and presentation detail for an active squad owner, league commissioner, or root admin. 400 SQUAD_NAME_TAKEN when another team in the league holds the name, its `details` a `SquadNameRefusalDetails` naming the field `name`. 400 SQUAD_INACTIVE for an inactive team, which its `changeRefusal` says first. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.',
       operationId: 'updateLeagueSquad',
       body: schemaRef('UpdateSquadRequest'),
       response: {

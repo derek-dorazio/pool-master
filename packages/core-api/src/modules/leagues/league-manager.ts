@@ -1,30 +1,8 @@
 /**
- * Who manages a league and its contests (#2894): a root admin, or an active commissioner of the
- * league. The one rule behind the `COMMISSIONER` route access (`leagueScope`,
- * `leagues/permissions.ts`), seeing a contest in Set up (#117), the contest read's
- * `canManage` (#2873), and acting for any team on a squares board. Every caller asks this
- * function rather than comparing the role itself.
+ * What a league member's seat takes, and which leagues each screen lists (#3134, #3169). Who manages
+ * a league is `managesLeague` in the shared domain (`league-viewer.ts`).
  */
-import { isActiveMembership, isActiveLeague, LeagueRole, type League, type LeagueMembership, isLeagueReadOnly } from '@poolmaster/shared/domain';
-
-/** Whether the viewer manages the league: a root admin, or holds an active commissioner membership in it. */
-export function managesLeague(
-  viewer: { isRootAdmin: boolean },
-  membership: Pick<LeagueMembership, 'status' | 'role'> | null | undefined,
-): boolean {
-  return viewer.isRootAdmin || isActiveCommissioner(membership);
-}
-
-/**
- * Whether the membership is an active commissioner's (#2962): the viewer's own seat, with no
- * root-admin bypass. It answers what is a commissioner's own rather than what they may do: the
- * setup guide (#2705) and the league selector's Commissioner label.
- */
-export function isActiveCommissioner(
-  membership: Pick<LeagueMembership, 'status' | 'role'> | null | undefined,
-): boolean {
-  return isActiveMembership(membership) && membership.role === LeagueRole.COMMISSIONER;
-}
+import { isActiveCommissioner, isActiveMembership, isActiveLeague, LeagueRole, type League, type LeagueMembership } from '@poolmaster/shared/domain';
 
 /**
  * Which role changes a league member's seat takes (#3134), as `changeMemberRole` accepts them: an
@@ -54,41 +32,6 @@ export function takesRoleChange(
 ): boolean {
   const changes = leagueRoleChanges(membership);
   return newRole === LeagueRole.COMMISSIONER ? changes.canPromote : changes.canDemote;
-}
-
-/** Whether the league takes an activation (#4382): only an inactive one. `activateLeague` refuses through this. */
-export function takesActivation(league: Pick<League, 'status'>): boolean {
-  return !isActiveLeague(league);
-}
-
-/** Whether the league takes a permanent delete (#4382): only an inactive one. `deleteInactiveLeague` refuses through this. */
-export function takesPermanentDelete(league: Pick<League, 'status'>): boolean {
-  return !isActiveLeague(league);
-}
-
-/** What the viewer may do to a league, or to their place in it, now (#4382). */
-export interface LeagueViewerActions {
-  canLeave: boolean;
-  canActivate: boolean;
-  canDelete: boolean;
-}
-
-/**
- * Which of leaving, activating and permanently deleting the league the viewer may do now (#4382),
- * each by its own write's rule. Leaving takes an active membership and a league that takes changes;
- * the last commissioner is still refused at the write, under the league's lock, as a demotion is.
- */
-export function leagueViewerActions(
-  viewer: { isRootAdmin: boolean },
-  league: Pick<League, 'status'>,
-  membership: Pick<LeagueMembership, 'status' | 'role'> | null | undefined,
-): LeagueViewerActions {
-  const manages = managesLeague(viewer, membership);
-  return {
-    canLeave: isActiveMembership(membership) && !isLeagueReadOnly(league),
-    canActivate: manages && takesActivation(league),
-    canDelete: manages && takesPermanentDelete(league),
-  };
 }
 
 /** The lists the leagues read answers beside the viewer's leagues (#3169), each in the leagues' order. */

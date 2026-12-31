@@ -113,7 +113,7 @@ const UpdateLeagueChampionshipSettingsRequestSchema = z.object({
 }).describe('Commissioner request payload for the league\'s championship settings: whether the championship and the cups show, the championship\'s name, points profile, which finishes count and whether the Hall of Lame shows, replaced together. A setting the league\'s plan leaves out is sent as it stands. A new points or championship profile rescores the open championship year and every cup not yet crowned; a closed year and a crowned cup keep the profiles they were frozen on.');
 export type UpdateLeagueChampionshipSettingsRequest = z.infer<typeof UpdateLeagueChampionshipSettingsRequestSchema>;
 
-export const UpdateLeagueEventEmailSettingsRequestSchema = z.object({
+const UpdateLeagueEventEmailSettingsRequestSchema = z.object({
   favoriteSportLeagueIds: z
     .array(z.uuid())
     .max(200)
@@ -122,10 +122,12 @@ export const UpdateLeagueEventEmailSettingsRequestSchema = z.object({
 }).describe('Commissioner request payload for the league\'s favorite sports and how its commissioners hear about upcoming events (#851, #2709): which sport leagues, and one email per event or a weekly digest, replaced together.');
 export type UpdateLeagueEventEmailSettingsRequest = z.infer<typeof UpdateLeagueEventEmailSettingsRequestSchema>;
 
-export const LeagueFavoriteSportLeaguesResponseSchema = z.object({
+export const LeagueSettingsResponseSchema = z.object({
+  commissioners: z.array(MemberUserDtoSchema).describe('The league\'s active commissioners, each by id and name, in the order they joined, first first; a client shows them in this order (#4390).'),
   favoriteSportLeagueIds: z.array(z.uuid()).describe('The league\'s favorite sport leagues (#2709), in the platform\'s sport league order (its sport\'s place, then name). Empty: no favorites, and the commissioners hear about every sport league.'),
-}).describe('A league\'s favorite sport leagues (#2709), for its settings and the favorites form. Favorites never restrict anything. Don\'t use for Create contest\'s menu: getCreateContestMenu gives its favorites with its used leagues.');
-export type LeagueFavoriteSportLeaguesResponse = z.infer<typeof LeagueFavoriteSportLeaguesResponseSchema>;
+}).describe('What the League settings pages show a commissioner beyond the league itself: who the commissioners are and the league\'s favorite sport leagues (#2709), which never restrict anything.');
+export type LeagueSettingsResponse = z.infer<typeof LeagueSettingsResponseSchema>;
+export type LeagueEventEmailSettingsResponse = z.infer<typeof LeagueEventEmailSettingsResponseSchema>;
 
 export const SendLeagueInvitationsRequestSchema = z.object({
   emails: z.array(EmailInputSchema).min(1).max(50).describe('Email recipients to invite into the league.'),
@@ -297,6 +299,10 @@ export const LeagueResponseSchema = z.object({
 }).describe('Single-league response.');
 export type LeagueResponse = z.infer<typeof LeagueResponseSchema>;
 
+export const LeagueEventEmailSettingsResponseSchema = LeagueResponseSchema.extend({
+  favoriteSportLeagueIds: LeagueSettingsResponseSchema.shape.favoriteSportLeagueIds,
+}).describe('The league as its event email settings save leaves it, with the favorites as saved: every value the favorites form holds.');
+
 /**
  * The league-context call (#202 step 3.4, access rule A8).
  *
@@ -429,7 +435,8 @@ registerSchema('DeleteLeagueRequest', DeleteLeagueRequestSchema);
 registerSchema('UpdateLeagueDetailsRequest', UpdateLeagueDetailsRequestSchema);
 registerSchema('UpdateLeagueChampionshipSettingsRequest', UpdateLeagueChampionshipSettingsRequestSchema);
 registerSchema('UpdateLeagueEventEmailSettingsRequest', UpdateLeagueEventEmailSettingsRequestSchema);
-registerSchema('LeagueFavoriteSportLeaguesResponse', LeagueFavoriteSportLeaguesResponseSchema);
+registerSchema('LeagueSettingsResponse', LeagueSettingsResponseSchema);
+registerSchema('LeagueEventEmailSettingsResponse', LeagueEventEmailSettingsResponseSchema);
 registerSchema('SendLeagueInvitationsRequest', SendLeagueInvitationsRequestSchema);
 registerSchema('GenerateInviteLinkRequest', GenerateInviteLinkRequestSchema);
 registerSchema('ChangeLeagueMemberRoleRequest', ChangeLeagueMemberRoleRequestSchema);

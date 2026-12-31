@@ -26,7 +26,6 @@
  * converted, and the attempt landed "a Prisma mock in a logger slot".
  */
 
-import { managesLeague } from '../leagues/league-manager';
 import type { Clock } from '../../core/clock';
 import { randomBytes } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
@@ -56,6 +55,7 @@ import {
   hasSportEventStarted,
   isEventVisibleTo,
   isLeagueReadOnly,
+  managesLeague,
 } from '@poolmaster/shared/domain';
 import { RosterPickPool, rosterPickPoolOf } from '@poolmaster/shared/db';
 import type { EntryWithSquadReads } from '../contest-entries';

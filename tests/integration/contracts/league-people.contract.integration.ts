@@ -586,6 +586,21 @@ describeRepositoryContract<LeaguePeople>(
       });
     });
 
+    describe('LeagueMembershipRepository.findCommissionerNames', () => {
+      it('answers what that league\'s active commissioners are called, earliest joiner first, not a member, a removed commissioner or another league\'s', async () => {
+        const w = world();
+        const home = await league(w);
+        const [late, early] = [await user(w), await user(w)];
+        await join(w, home, late, { role: LeagueRole.COMMISSIONER, joinedAt: day(2) });
+        await join(w, home, early, { role: LeagueRole.COMMISSIONER, joinedAt: day(1) });
+        await join(w, home, await user(w));
+        await join(w, home, await user(w), { role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.INACTIVE });
+        await join(w, await league(w), await user(w), { role: LeagueRole.COMMISSIONER });
+
+        expect(await w.memberships.findCommissionerNames(home.id)).toEqual([early, late].map(({ id, firstName, lastName, username, email }) => ({ id, firstName, lastName, username, email })));
+      });
+    });
+
     describe('LeagueMembershipRepository.create', () => {
       it('refuses a second membership for the same user in the same league', async () => {
         const w = world();
@@ -691,24 +706,25 @@ describeRepositoryContract<LeaguePeople>(
     });
 
     describe('SquadRepository.findWithSeatsById', () => {
-      it('answers the squad with every seat on it, earliest joiner first, active or not, and null for an unknown squad', async () => {
+      it('answers the squad with its active seats, earliest joiner first, not one that ended, and null for an unknown squad', async () => {
         const w = world();
         const home = await league(w);
         const boss = await user(w);
-        const left = await user(w);
+        const co = await user(w);
         const mine = await squad(w, home, boss);
-        await seat(w, mine, left, { joinedAt: day(2), status: SquadMembershipStatus.INACTIVE });
+        await seat(w, mine, await user(w), { joinedAt: day(0), status: SquadMembershipStatus.INACTIVE });
+        await seat(w, mine, co, { joinedAt: day(2) });
         await seat(w, mine, boss, { joinedAt: day(1) });
         await seat(w, await squad(w, home, boss), await user(w));
         const found = expectDefined(await w.squads.findWithSeatsById(mine.id));
         expect([found.id, found.name]).toEqual([mine.id, mine.name]);
-        expect(found.seats.map((row) => [row.userId, row.status])).toEqual([[boss.id, SquadMembershipStatus.ACTIVE], [left.id, SquadMembershipStatus.INACTIVE]]);
+        expect(found.seats.map((row) => [row.userId, row.status])).toEqual([[boss.id, SquadMembershipStatus.ACTIVE], [co.id, SquadMembershipStatus.ACTIVE]]);
         expect(await w.squads.findWithSeatsById(randomUUID())).toBeNull();
       });
     });
 
     describe('SquadRepository.findAllWithSeatsOfLeague', () => {
-      it('answers every squad of the league, active or not, oldest first, each with its seats', async () => {
+      it('answers every squad of the league, active or not, oldest first, each with its active seats', async () => {
         const w = world();
         const home = await league(w);
         const owner = await user(w);
@@ -717,6 +733,7 @@ describeRepositoryContract<LeaguePeople>(
         await tick();
         const retired = await squad(w, home, owner, { status: SquadStatus.INACTIVE });
         await seat(w, first, owner);
+        await seat(w, first, await user(w), { status: SquadMembershipStatus.INACTIVE });
         await squad(w, await league(w), owner);
         const found = await w.squads.findAllWithSeatsOfLeague(home.id);
         expect(found.map((row) => [row.id, row.seats.map((held) => held.userId)])).toEqual([[first.id, [owner.id]], [retired.id, []]]);

@@ -204,6 +204,9 @@ export const enUS = {
     LeagueChangeRefusal: {
       LEAGUE_INACTIVE: 'This league is inactive, so it takes no changes until a commissioner activates it again.',
     },
+    SquadChangeRefusal: {
+      SQUAD_INACTIVE: 'This team is inactive, so it takes no changes until an owner joins it again.',
+    },
     SlotPicksRefusal: {
       NOT_OWN_ENTRY: 'This entry’s picks stay hidden until the event starts.',
       LEAGUE_READ_ONLY: 'This league is inactive, so picks can’t change.',

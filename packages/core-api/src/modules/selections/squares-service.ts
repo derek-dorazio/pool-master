@@ -16,7 +16,6 @@
  * recorded once, under the contest lock, and its receipts go out once.
  */
 
-import { managesLeague } from '../leagues/league-manager';
 import type { Clock } from '../../core/clock';
 import { randomBytes } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
@@ -59,6 +58,7 @@ import {
   sideParticipantId,
   startingSlotOf,
   isLeagueReadOnly,
+  managesLeague,
 } from '@poolmaster/shared/domain';
 import { errorMessage } from '../../core/error-message';
 import { seededShuffle } from './selection-engines/random-draw';

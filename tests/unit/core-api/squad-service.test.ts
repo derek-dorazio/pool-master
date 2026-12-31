@@ -303,7 +303,7 @@ describe('SquadService', () => {
 
     it('lists every team with its owners from one read of the teams, one of the accounts and one of the league roles, however many teams there are', async () => {
       const { service, squadRepo, squadMembershipRepo, leagueMembershipRepo } = reading([
-        withSeats(squadRow('squad-1'), [seat('squad-1', 'user-1'), seat('squad-1', 'user-2', SquadMembershipStatus.INACTIVE)]),
+        withSeats(squadRow('squad-1'), [seat('squad-1', 'user-1'), seat('squad-1', 'user-2')]),
         withSeats(squadRow('squad-2'), [seat('squad-2', 'user-3')]),
         withSeats(squadRow('squad-3')),
       ]);
@@ -319,7 +319,7 @@ describe('SquadService', () => {
       expect(squadMembershipRepo.findBySquad).not.toHaveBeenCalled();
       expect(userRepo.findActiveByLeague).not.toHaveBeenCalled();
       expect(result.map((squad) => [squad.id, squad.memberCount, squad.members.map((member) => member.userId)])).toEqual([
-        ['squad-1', 1, ['user-1', 'user-2']],
+        ['squad-1', 2, ['user-1', 'user-2']],
         ['squad-2', 1, ['user-3']],
         ['squad-3', 0, []],
       ]);
@@ -339,6 +339,27 @@ describe('SquadService', () => {
         [['user-2', LeagueRole.MEMBER]],
         [['user-3', null]],
       ]);
+    });
+
+    it('says a team has a commissioner when one of its owners is an active commissioner of the league, not for a member, an ended commissioner seat or a team with no owner (#4390)', async () => {
+      const { service } = reading(
+        [
+          withSeats(squadRow('squad-1'), [seat('squad-1', 'user-1'), seat('squad-1', 'user-2')]),
+          withSeats(squadRow('squad-2'), [seat('squad-2', 'user-3')]),
+          withSeats(squadRow('squad-3'), [seat('squad-3', 'user-4')]),
+          withSeats(squadRow('squad-4')),
+        ],
+        [
+          inLeague('user-1', LeagueRole.MEMBER),
+          inLeague('user-2', LeagueRole.COMMISSIONER),
+          inLeague('user-3', LeagueRole.MEMBER),
+          inLeague('user-4', LeagueRole.COMMISSIONER, LeagueMembershipStatus.INACTIVE),
+        ],
+      );
+
+      const result = await service.listSquads('league-1', 'user-1');
+
+      expect(result.map((squad) => [squad.id, squad.hasCommissioner])).toEqual([['squad-1', true], ['squad-2', false], ['squad-3', false], ['squad-4', false]]);
     });
 
     it('says which role change each owner\'s league seat takes: promote an active member, demote an active commissioner, neither for a seat that left or is missing (#3134)', async () => {

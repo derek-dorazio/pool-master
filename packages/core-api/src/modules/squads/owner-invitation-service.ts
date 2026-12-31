@@ -25,10 +25,10 @@ import {
   canRevokeInvitation,
   invitationStateOf,
   InviteType,
-  isActiveSquad,
   LeagueRole,
   SquadOwnerInvitationStatus as SharedSquadOwnerInvitationStatus,
   isLeagueReadOnly,
+  squadChangeRefusal,
 } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { TeamOwnerInvitationDto, TeamOwnerInvitationPreviewResponse } from '@poolmaster/shared/dto';
@@ -546,12 +546,8 @@ export class SquadOwnerInvitationService {
     if (!squad || squad.leagueId !== leagueId) {
       throw new SquadOwnerInvitationNotFoundError(`Squad not found: ${squadId}`);
     }
-    if (!isActiveSquad(squad)) {
-      throw new SquadOwnerInvitationOperationError(
-        inactiveMessage,
-        'SQUAD_INACTIVE',
-      );
-    }
+    const refusal = squadChangeRefusal(squad);
+    if (refusal !== null) throw new SquadOwnerInvitationOperationError(inactiveMessage, refusal);
     return squad;
   }
 

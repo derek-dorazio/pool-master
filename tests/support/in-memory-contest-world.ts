@@ -936,6 +936,7 @@ export class InMemoryContestWorld {
       findByLeague: unexercised('LeagueMembershipRepository.findByLeague'),
       findByLeagueAndUsers: unexercised('LeagueMembershipRepository.findByLeagueAndUsers'),
       findCommissioners: unexercised('LeagueMembershipRepository.findCommissioners'),
+      findCommissionerNames: unexercised('LeagueMembershipRepository.findCommissionerNames'),
       findCommissionersOfLeagues: unexercised('LeagueMembershipRepository.findCommissionersOfLeagues'),
       findLeaguesOfActiveMembers: unexercised('LeagueMembershipRepository.findLeaguesOfActiveMembers'),
       countOfUser: unexercised('LeagueMembershipRepository.countOfUser'),

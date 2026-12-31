@@ -10,6 +10,7 @@ export * from './user-status';
 export * from './membership-status';
 export * from './squad-status';
 export * from './league-status';
+export * from './league-viewer';
 export * from './invitation-status';
 export * from './championship-year-status';
 export * from './feed-status-moves';

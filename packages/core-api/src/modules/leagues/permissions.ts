@@ -28,7 +28,6 @@
 
 import type { FastifyReply, FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
 import { LEAGUE_READ_ONLY } from './league-read-only';
-import { managesLeague } from './league-manager';
 import type {
   ContestRepository,
   LeagueMembershipRepository,
@@ -44,6 +43,7 @@ import {
   type LeagueMembershipStatus,
   LeagueRole,
   isLeagueReadOnly,
+  managesLeague,
 } from '@poolmaster/shared/domain';
 import { sendError } from '../../core/error-handler';
 import { requireAuthUser } from '../../plugins/auth-guard';

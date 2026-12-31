@@ -291,6 +291,7 @@ export function fakeLeagueMembershipRepo(
     findByLeagueAndUsers: many(),
     findCommissioners: many(),
     findCommissionersOfLeagues: many(),
+    findCommissionerNames: many(),
     findLeaguesOfActiveMembers: many(),
     countOfUser: jest.fn().mockResolvedValue(0),
     lockLeague: nothing(),

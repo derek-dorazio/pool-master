@@ -45,3 +45,13 @@ export function leagueChangeRefusal(league: { status: LeagueStatus }): LeagueCha
 export function isLeagueReadOnly(league: { status: LeagueStatus }): boolean {
   return leagueChangeRefusal(league) !== null;
 }
+
+/** Whether the league takes an activation (#4382): only an inactive one. `activateLeague` refuses through this. */
+export function takesActivation(league: { status: LeagueStatus }): boolean {
+  return !isActiveLeague(league);
+}
+
+/** Whether the league takes a permanent delete (#4382): only an inactive one. `deleteInactiveLeague` refuses through this. */
+export function takesPermanentDelete(league: { status: LeagueStatus }): boolean {
+  return !isActiveLeague(league);
+}
