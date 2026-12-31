@@ -1,7 +1,9 @@
-import type { Meta, StoryObj } from '@storybook/react-vite';
+import type { StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { ApiError } from '@/lib/errors';
 import { answerAfter, gallerySaveOnPress } from '@/test/gallery-sends';
+import { EnumBadge, LinkTile, LockedChoice, PickChoice } from '@/features/shared/ui';
+import type { GalleryMeta } from '../../../.storybook/inventory';
 import { GameCard, type GameCardProps, type GameSide } from './game-card';
 
 type Request = { path: { entryId: string }; body: { team: string; confidence: number | null } };
@@ -78,7 +80,22 @@ function ReadGame(card: Partial<GameCardProps>) {
 const meta = {
   title: 'Contests/GameCard',
   component: OpenGame,
-} satisfies Meta<typeof OpenGame>;
+  parameters: {
+    inventory: [
+      {
+        piece: { GameCard },
+        kind: 'composite',
+        job: 'One real game with its two or three sides: its kickoff, matchup, schedule status, tiebreaker, slate and lock markers and its outcome, drawn from data in one fixed order. Each side is a choice to press while it can be picked, with a confidence number at the end of the picked one, and a line once it cannot.',
+        useWhen: 'A game is shown for its pick: a pick\'em, confidence, survivor or against-the-spread week, and the setup preview of one.',
+        notWhen: [
+          { when: 'one participant is chosen from a long field', use: { PickChoice } },
+          { when: 'it is an event to open rather than a game to pick', use: { LinkTile } },
+        ],
+        builtFrom: [{ PickChoice }, { LockedChoice }, { EnumBadge }],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof OpenGame>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

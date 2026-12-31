@@ -1,8 +1,12 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { answerAfter, gallerySaveOnPress } from "@/test/gallery-sends";
+import { FilterPicker } from "./filter-picker";
+import { FormField } from "./form-field";
 import { PickChoice, PickChoiceSet, PicksSavedLine } from "./pick-choice";
+import { PickNumberSelect } from "./pick-number";
 import { SectionCard } from "./section-card";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 type Request = { path: { entryId: string }; body: { team: string; rank: number | null } };
 
@@ -53,7 +57,21 @@ function RankedPicks({ picks = { "Kansas City Chiefs": 3, "Green Bay Packers": 1
 const meta = {
   title: "Forms/PickNumber",
   component: RankedPicks,
-} satisfies Meta<typeof RankedPicks>;
+  parameters: {
+    inventory: [
+      {
+        piece: { PickNumberSelect },
+        kind: "primitive",
+        job: "The number a pick is saved with, such as its confidence, at the end of the picked choice. Its values come from the API, one another pick holds says whose it is, and a pick with none yet is marked. PickChoice draws it from its `number`; a page never places it.",
+        useWhen: "A pick carries a number of its own: give the PickChoice (or a GameCard side's press) a `number`.",
+        notWhen: [
+          { when: "the number is saved with a form", use: { FormField } },
+          { when: "it chooses what the page shows", use: { FilterPicker } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof RankedPicks>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
