@@ -1,5 +1,5 @@
-import { SeasonSlotStatus, ContestType, SportEventStatus, TemplateCoverageMode, TierSetKind } from '@poolmaster/contract';
-import { isEventReleased } from './sport-event-status';
+import { SeasonSlotStatus, ContestType, type SportEventStatus, TemplateCoverageMode, TierSetKind } from '@poolmaster/contract';
+import { isEventReleased, CURRENT_SPORT_EVENT_STATUSES } from './sport-event-status';
 import { isLocked } from './lock-time';
 import type { SportEventTierSlot } from './sport-catalog-types';
 
@@ -254,9 +254,6 @@ export function setSalaryCap(slot: Pick<SportEventTierSlot, 'pricing'> | undefin
   return slot?.pricing?.salaryCap ?? null;
 }
 
-/** The event statuses a player set is built in (#2030): released and not over or cancelled. */
-export const PLAYER_SET_EVENT_STATUSES: readonly SportEventStatus[] = [SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS];
-
 /**
  * Which of an event's player-set slots (`holdsPlayerSet`), in play order, are due a player set
  * now (#2030, plan §7, §8): the event is released and still to finish, the slot is not cancelled,
@@ -275,7 +272,7 @@ export function duePlayerSetSlots<Slot extends Pick<SportEventTierSlot, 'id' | '
   ratedAsOfSeasonSlotId: string | null,
   now: Date,
 ): Slot[] {
-  if (!PLAYER_SET_EVENT_STATUSES.includes(event.status)) return [];
+  if (!CURRENT_SPORT_EVENT_STATUSES.includes(event.status)) return [];
   const due: Slot[] = [];
   let before: Slot | undefined;
   for (const slot of slotsInPlayOrder) {

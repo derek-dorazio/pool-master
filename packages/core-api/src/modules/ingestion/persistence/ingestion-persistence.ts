@@ -16,7 +16,7 @@ import {
   type ProviderCode,
   type ProviderRowRef,
   ParticipantType,
-  SportEventStatus,
+  type SportEventStatus,
   areEventSeedsLocked,
   type MatchFormat,
   SportEventParticipantStatus,
@@ -25,6 +25,7 @@ import {
   SyncWriteDisposition,
   SyncWriteSubject,
   type StandingAdminOverride,
+  isEventReleased,
 } from '@poolmaster/shared/domain';
 import { EventResults, type EventResultsDeps } from '../../events/event-derivations';
 import type {
@@ -352,7 +353,7 @@ export class IngestionPersistence {
     // is withdrawn. A released event keeps its rows, since a contest may hold them, and each
     // such team is a finding (#2223).
     const unlisted = !feed.fromPlacedGames ? UnlistedTeams.KEEP
-      : persistedEvent.status === SportEventStatus.DRAFT ? UnlistedTeams.WITHDRAW : UnlistedTeams.REPORT;
+      : isEventReleased(persistedEvent) ? UnlistedTeams.REPORT : UnlistedTeams.WITHDRAW;
     const written = await this.persistEventField(
       { ...detail, participants: feed.participants },
       persistedEvent.id,
@@ -367,7 +368,7 @@ export class IngestionPersistence {
     await this.findings?.raiseOverrideFlags({ sportLeagueId: sportLeague.id, sportEventId: persistedEvent.id, flags: written.overrideFlags });
     await this.findings?.resolveOfClosedOverrides(written.closedOverrideIds);
     // A draft's players follow its teams (#2025); a released event keeps its rows, as for teams.
-    if (persistedEvent.status === SportEventStatus.DRAFT) {
+    if (!isEventReleased(persistedEvent)) {
       await writePlayerFieldRows(this.ports, {
         sportEventId: persistedEvent.id,
         sportLeagueId: sportLeague.id,

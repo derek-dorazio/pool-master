@@ -61,6 +61,24 @@ export function isEventVisibleTo(event: { status: SportEventStatus }, viewer: { 
   return viewer.isRootAdmin || isEventReleased(event);
 }
 
+/** Whether a move of an event's status is its release (#431): out of draft, to be played. */
+export function isSportEventRelease({ from, to }: { from: SportEventStatus; to: SportEventStatus }): boolean {
+  return from === SportEventStatus.DRAFT && to === SportEventStatus.SCHEDULED;
+}
+
+/**
+ * Whether the event is released and not called off, whether or not it has been played: its contests
+ * can go live, and its feed's results are ones it could hold.
+ * Don't use for: whether it takes a result now (`eventTakesScores`, `eventTakesAdminResults`).
+ */
+export function isEventStanding(event: { status: SportEventStatus }): boolean {
+  return isEventReleased(event) && event.status !== SportEventStatus.CANCELLED;
+}
+
+/** Statuses of an event released and not over: still to start, or under way. */
+export const CURRENT_SPORT_EVENT_STATUSES: readonly SportEventStatus[] = NOT_OVER_SPORT_EVENT_STATUSES
+  .filter((status) => isEventReleased({ status }));
+
 /** Whether the status says the event has started: under way, finished or called off. */
 function isSportEventStatusStarted(status: SportEventStatus): boolean {
   return STARTED_SPORT_EVENT_STATUSES.includes(status);

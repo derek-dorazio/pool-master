@@ -60,7 +60,6 @@ import {
   ParticipantStandingStatus,
   PeriodKind,
   finalRoundsOfMatches,
-  SportEventStatus,
   compareScores,
   gameNumbered,
   gameScoreOf,
@@ -97,6 +96,9 @@ import {
   type FedFactsWrite,
   homeAwayOf,
   winnerOfSides,
+  isMatchDecided,
+  isMatchStarted,
+  isEventReleased,
 } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import { isSportEventError, SportEventError } from '../../events/errors';
@@ -339,7 +341,7 @@ function resultWrote(from: MatchStatus, to: MatchStatus): EventWrite[] {
 export function gameStandings(matches: SportEventRoundMatchResults[], asOf: Date): BracketStandingWrite[] {
   const complete = new Map<string, boolean>();
   for (const match of matches) {
-    const decided = match.status === MatchStatus.COMPLETED || match.status === MatchStatus.CANCELLED;
+    const decided = isMatchDecided(match.status);
     for (const side of match.sides) {
       if (side.sportEventParticipantId === null) continue;
       complete.set(side.sportEventParticipantId, (complete.get(side.sportEventParticipantId) ?? true) && decided);
@@ -847,7 +849,7 @@ export class MatchResultService {
         throw new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })}'s periods cannot be saved: ${problem}.`, 'MATCH_PERIOD_INVALID', 422);
       }
     }
-    if (line.final !== undefined && game.status !== MatchStatus.IN_PROGRESS && game.status !== MatchStatus.COMPLETED) {
+    if (line.final !== undefined && !isMatchStarted(game.status)) {
       this.deps.logger?.warn({ sportEventId, ...place, gameStatus: game.status }, 'Refused a final score for a Game not yet played');
       throw new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })} has not been played, so it has no score yet.`, 'GAME_NOT_UNDER_WAY', 409);
     }
@@ -1101,7 +1103,7 @@ export class MatchResultService {
 
   /** 409 SPORT_EVENT_NOT_RELEASED for a draft: its bracket can still change. */
   private releasedRefusal(event: BracketSyncTarget): SportEventError<'SPORT_EVENT_NOT_RELEASED'> | null {
-    return event.status === SportEventStatus.DRAFT ? this.unreleased(event) : null;
+    return isEventReleased(event) ? null : this.unreleased(event);
   }
 
   /** `takesScoresRefusal`, thrown. */
@@ -1118,7 +1120,7 @@ export class MatchResultService {
    */
   private requireTakesAdminResults(event: BracketSyncTarget): void {
     if (eventTakesAdminResults(event)) return;
-    if (event.status === SportEventStatus.DRAFT) throw this.unreleased(event);
+    if (!isEventReleased(event)) throw this.unreleased(event);
     this.deps.logger?.warn({ sportEventId: event.id, status: event.status }, 'Refused an admin result for a cancelled event');
     throw new SportEventError(`Sport event ${event.id} was cancelled, so it takes no results.`, 'SPORT_EVENT_TAKES_NO_SCORES', 409);
   }
@@ -1132,7 +1134,7 @@ export class MatchResultService {
    */
   private takesScoresRefusal(event: BracketSyncTarget): SportEventError<'SPORT_EVENT_NOT_RELEASED' | 'SPORT_EVENT_TAKES_NO_SCORES'> | null {
     if (eventTakesScores(event, this.deps.now())) return null;
-    if (event.status === SportEventStatus.DRAFT) return this.unreleased(event);
+    if (!isEventReleased(event)) return this.unreleased(event);
     this.deps.logger?.warn({ sportEventId: event.id, status: event.status }, 'Refused a feed result for an event that takes no scores now');
     return new SportEventError(`Sport event ${event.id} takes no more scores: it is cancelled, or past its correction window.`, 'SPORT_EVENT_TAKES_NO_SCORES', 409);
   }
