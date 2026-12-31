@@ -73,8 +73,7 @@ resource "aws_cloudfront_function" "domain_redirect" {
   publish = true
   code    = templatefile("${path.module}/cloudfront-functions/domain-redirect.js", { target_host = local.app_domain })
 
-  # When the site moves, its new host serves it before anything redirects there, and the site lets
-  # go of the old host before that host's redirect takes the name (CloudFront refuses it on two).
+  # When the site moves, its new host serves it before anything redirects there.
   depends_on = [aws_route53_record.app_host]
 }
 
@@ -131,6 +130,11 @@ resource "aws_cloudfront_distribution" "redirect" {
       restriction_type = "none"
     }
   }
+
+  # When the site moves, it lets go of the old host before that host's redirect takes the name:
+  # CloudFront refuses one name on two distributions. Named directly, because Terraform 1.5 loses
+  # an order that runs only through resources the plan doesn't change (the function, app_host).
+  depends_on = [aws_cloudfront_distribution.webapp]
 
   tags = { Name = "${local.name_prefix}-redirect-${each.key}" }
 }

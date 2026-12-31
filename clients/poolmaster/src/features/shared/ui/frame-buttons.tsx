@@ -7,7 +7,7 @@ import { Button, type ButtonProps } from "./button";
  * imports these, so `index.ts` does not export them; a page that wants a Save is missing a form.
  * The frame holds them busy and off, which is why they take the internal props a page cannot.
  */
-type FrameButtonProps = Pick<ButtonProps, "busy" | "disabled" | "onClick" | "type" | "size" | "placement"> & {
+type FrameButtonProps = Pick<ButtonProps, "aria-describedby" | "busy" | "disabled" | "onClick" | "type" | "size" | "placement"> & {
   "data-testid"?: string;
   /** Only where the default word is wrong for the place ("Save changes", "Join league"). */
   label?: string;

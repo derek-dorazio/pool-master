@@ -54,7 +54,7 @@ const modalSizeClassNames = {
  * ReadOnlyDetailModal, DetailEditModal), each of which owns its buttons, its
  * pending state and where a failure shows (rules/ux-rules.md §3 *Dialogs and save feedback*).
  */
-function Modal({
+export function Modal({
   children,
   className,
   closeLabel = displayString('page.shared.modalClose'),
@@ -111,8 +111,9 @@ function Modal({
     }
 
     if (!nextOpen) {
+      // The keyboard goes back when the dialog has closed (the effect above), not here: an owner
+      // may keep it open to ask before discarding changes.
       onClose?.();
-      returnFocusToTrigger();
     }
 
     onOpenChange(nextOpen);

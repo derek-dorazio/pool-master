@@ -729,6 +729,10 @@ resource "aws_ses_email_identity" "sender" {
 resource "aws_sesv2_configuration_set" "mail" {
   configuration_set_name = local.name_prefix
 
+  # Empty on purpose. AWS always answers with this block, so leaving it out makes every plan show it
+  # removed, and the topic policy below, which reads this resource, changed with it.
+  delivery_options {}
+
   reputation_options {
     reputation_metrics_enabled = true
   }

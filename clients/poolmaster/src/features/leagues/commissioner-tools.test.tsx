@@ -539,7 +539,7 @@ describe('Edit league dialog', () => {
       description: 'Updated description',
       iconKey: 'GOLF_FLAG',
     }))));
-    fireEvent.click(screen.getByRole('button', { name: 'Save league' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(screen.queryByTestId('edit-league-dialog')).not.toBeInTheDocument());
     const general = within(screen.getByTestId('league-settings-general'));
@@ -553,6 +553,23 @@ describe('Edit league dialog', () => {
     expect(queryClient.getQueryState(listLeaguesQueryKey())?.isInvalidated).toBe(true);
   });
 
+  it('opens with an empty description for a league that has none, and saves the name without sending a description', async () => {
+    primeMocks();
+    getLeagueByCodeMock.mockResolvedValue(apiSuccess(getLeagueByCodeData(buildLeague({ description: null }))));
+    updateLeagueDetailsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague({ name: 'Bigger Dawgs', description: null }))));
+
+    renderCommissionerTools('/league/BIGDAWGS/admin?edit=general');
+
+    fireEvent.change(await screen.findByLabelText('League name'), { target: { value: 'Bigger Dawgs' } });
+    expect(screen.getByLabelText(/Description/)).toHaveValue('');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(updateLeagueDetailsMock).toHaveBeenCalledTimes(1));
+    expect(updateLeagueDetailsMock).toHaveBeenCalledWith(expect.objectContaining({
+      body: { name: 'Bigger Dawgs', iconKey: buildLeague().iconKey },
+    }));
+  });
+
   it('confirms a save with a League saved toast that stays after the dialog closes', async () => {
     primeMocks();
     updateLeagueDetailsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague({ name: 'Bigger Dawgs' }))));
@@ -560,7 +577,7 @@ describe('Edit league dialog', () => {
     renderCommissionerTools('/league/BIGDAWGS/admin?edit=general');
 
     fireEvent.change(await screen.findByLabelText('League name'), { target: { value: 'Bigger Dawgs' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save league' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(screen.queryByTestId('edit-league-dialog')).not.toBeInTheDocument());
     expect(await screen.findByText('League saved')).toBeInTheDocument();
@@ -594,7 +611,7 @@ describe('Edit league dialog', () => {
     expect(await screen.findByTestId('league-home-destination')).toBeInTheDocument();
   });
 
-  it('closes on Escape without saving', async () => {
+  it('asks before discarding on Escape when something was changed, and Discard closes without saving', async () => {
     primeMocks();
     renderCommissionerTools('/league/BIGDAWGS/admin');
     fireEvent.click(await screen.findByTestId('league-settings-edit'));
@@ -602,7 +619,44 @@ describe('Edit league dialog', () => {
 
     fireEvent.keyDown(screen.getByRole('dialog', { name: 'Edit league' }), { key: 'Escape' });
 
+    expect(await screen.findByRole('dialog', { name: 'Discard your changes?' })).toBeInTheDocument();
+    expect(screen.getByTestId('edit-league-dialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+
     await waitFor(() => expect(screen.queryByTestId('edit-league-dialog')).not.toBeInTheDocument());
+    expect(updateLeagueDetailsMock).not.toHaveBeenCalled();
+  });
+
+  it('keeps what was typed when the commissioner chooses Keep editing', async () => {
+    primeMocks();
+    renderCommissionerTools('/league/BIGDAWGS/admin?edit=general');
+    fireEvent.change(await screen.findByLabelText('League name'), { target: { value: 'Still typing' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Discard your changes?' })).not.toBeInTheDocument());
+    expect(screen.getByLabelText('League name')).toHaveValue('Still typing');
+  });
+
+  it('closes on Escape at once when nothing was changed', async () => {
+    primeMocks();
+    renderCommissionerTools('/league/BIGDAWGS/admin?edit=general');
+
+    fireEvent.keyDown(await screen.findByRole('dialog', { name: 'Edit league' }), { key: 'Escape' });
+
+    await waitFor(() => expect(screen.queryByTestId('edit-league-dialog')).not.toBeInTheDocument());
+  });
+
+  it('keeps Save off until the commissioner changes something', async () => {
+    primeMocks();
+    renderCommissionerTools('/league/BIGDAWGS/admin?edit=general');
+
+    const save = await screen.findByRole('button', { name: 'Save' });
+    expect(save).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /Golf flag/ }));
+
+    await waitFor(() => expect(save).toBeEnabled());
     expect(updateLeagueDetailsMock).not.toHaveBeenCalled();
   });
 
@@ -615,9 +669,11 @@ describe('Edit league dialog', () => {
     renderCommissionerTools('/league/BIGDAWGS/admin');
 
     fireEvent.click(await screen.findByTestId('league-settings-edit'));
-    fireEvent.click(await screen.findByRole('button', { name: 'Save league' }));
+    fireEvent.change(await screen.findByLabelText('League name'), { target: { value: 'Bigger Dawgs' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong. Please try again.');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
     await waitFor(() => expect(screen.queryByTestId('edit-league-dialog')).not.toBeInTheDocument());
 
     fireEvent.click(screen.getByTestId('league-settings-edit'));
@@ -634,9 +690,10 @@ describe('Edit league dialog', () => {
 
     renderCommissionerTools('/league/BIGDAWGS/admin?edit=general');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Save league' }));
+    fireEvent.change(await screen.findByLabelText('League name'), { target: { value: 'Bigger Dawgs' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong. Please try again.');
-    fireEvent.change(screen.getByLabelText('League name'), { target: { value: 'Bigger Dawgs' } });
+    fireEvent.change(screen.getByLabelText('League name'), { target: { value: 'Biggest Dawgs' } });
 
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
   });
@@ -648,7 +705,7 @@ describe('Edit league dialog', () => {
     renderCommissionerTools('/league/BIGDAWGS/admin?edit=general');
 
     fireEvent.change(await screen.findByLabelText('League name'), { target: { value: 'Bigger Dawgs' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save league' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(screen.queryByTestId('edit-league-dialog')).not.toBeInTheDocument());
     expect(updateLeagueDetailsMock).toHaveBeenCalledWith(expect.objectContaining({
@@ -663,7 +720,7 @@ describe('Edit league dialog', () => {
     renderCommissionerTools('/league/BIGDAWGS/admin?edit=general');
 
     fireEvent.change(await screen.findByLabelText(/Description/), { target: { value: '   ' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save league' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(updateLeagueDetailsMock).toHaveBeenCalledWith(expect.objectContaining({
       body: { name: 'Big Dawgs', iconKey: 'TROPHY' },
@@ -676,9 +733,9 @@ describe('Edit league dialog', () => {
     renderCommissionerTools('/league/BIGDAWGS/admin?edit=general');
 
     fireEvent.change(await screen.findByLabelText('League name'), { target: { value: '  ' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save league' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(await screen.findByText('League name is required')).toBeInTheDocument();
+    expect(await screen.findByText('League name is required.')).toBeInTheDocument();
     expect(updateLeagueDetailsMock).not.toHaveBeenCalled();
   });
 
@@ -691,7 +748,7 @@ describe('Edit league dialog', () => {
     renderCommissionerTools('/league/BIGDAWGS/admin?edit=general');
 
     fireEvent.change(await screen.findByLabelText('League name'), { target: { value: 'Bigger Dawgs' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save league' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong. Please try again.');
     expect(screen.getByLabelText('League name')).toHaveValue('Bigger Dawgs');

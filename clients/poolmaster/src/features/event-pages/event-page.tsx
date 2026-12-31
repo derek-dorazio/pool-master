@@ -7,7 +7,7 @@ import { isAddressLeadingNowhere } from './event-page-address';
 import { getLogger } from '@/lib/logger';
 import { previewOffer } from '@/features/plans/preview-offer';
 import { useLeaguePlansQuery } from '@/features/plans/use-league-plans-query';
-import { Breadcrumbs, Chip, cn, EmptyState, ErrorState, Eyebrow, formatDateDisplay, formatDateTimeDisplay, Heading, LinkButton, LoadingState, NumberedSteps, PanelCard, StickyActionBar, useDisplayPreferences } from '@/features/shared/ui';
+import { Breadcrumbs, Chip, cn, EmptyState, ErrorState, Eyebrow, formatDateDisplay, formatDateTimeDisplay, Heading, LinkButton, LoadingState, NumberedSteps, PanelCard, PlainList, StickyActionBar, Text, useDisplayPreferences } from '@/features/shared/ui';
 import { LandingDisclaimer } from './components/landing-disclaimer';
 import { LandingSection } from './components/landing-section';
 import { NextUpCard } from './components/next-up-card';
@@ -36,11 +36,7 @@ function OfferCard({ copy, offer, page, testId }: { copy: EventPageCopy; offer: 
       <Heading level={3} variant="card" size="xl">{offerCopy.contestTypeName}</Heading>
       <p className="text-sm font-semibold text-foreground">{displayString('page.eventPages.eventStartsAs', { name: offer.template.name })}</p>
       <p className="text-sm text-muted-foreground">{offerCopy.line}</p>
-      {offerCopy.facts.length > 0 ? (
-        <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-          {offerCopy.facts.map((fact) => <li key={fact}>{fact}</li>)}
-        </ul>
-      ) : null}
+      {offerCopy.facts.length > 0 ? <Text as="div" variant="meta"><PlainList dense items={offerCopy.facts} /></Text> : null}
       <div className="mt-auto flex flex-col items-start gap-2 pt-2">
         {isOpen ? (
           <StartButton request={request} testId={`${testId}-start`} variant="secondary">{displayString('page.eventPages.eventStartWith', { contestType: offerCopy.contestTypeName })}</StartButton>

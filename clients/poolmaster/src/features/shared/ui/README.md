@@ -11,7 +11,7 @@ The shared layer has three levels:
 
 1. **Primitives** own one control or visual pattern, such as `Button`, `Tile` or `Heading`.
 2. **Templates and sections** compose primitives into a repeated shape, such as `PageHeader`,
-   `SectionCard`, `FormModal` or `ConfirmDialog`.
+   `SectionCard`, `FormDialog` or `ConfirmDialog`.
 3. **Feature pages** own data fetching, mutations, copy and business rules. They compose the
    first two levels and never repeat page chrome, section frames or dialog footers.
 
@@ -30,13 +30,13 @@ lives in its feature folder (*Product pieces*, near the end).
 |---|---|
 | The top of every page | `PageHeader` |
 | One part of a page | `SectionCard`, or `LockedSection` when the plan leaves it out |
-| Settings: see it, then Edit | `SectionCard` with `edit`, rows with `layout="setting"`, a `FormModal` |
-| An edit of up to three simple fields | `FormModal` |
+| Settings: see it, then Edit | `SectionCard` with `edit`, rows with `layout="setting"`, a `FormDialog` |
+| An edit of up to three simple fields | `FormDialog`: the form in a dialog. `FormModal` is the old frame, leaving as its callers move |
 | Anything bigger | `FormPage` with `FormSection`s |
 | One action that saves at once (Start entry, Send reminder, Activate league) | `Button` with `action={{ write, request }}` |
 | An action that cannot be undone, which must ask first (Withdraw, Inactivate, Delete, Remove) | The same `Button`: the question is `asks` on the write's definition. Never a `ConfirmDialog` drawn by the page |
 | A button that cannot be pressed now | `Button` with `unavailable="why"` |
-| Save and Cancel of a form or dialog | Nothing: `FormPage`, `FormModal` and `ConfirmDialog` place them |
+| Save and Cancel of a form or dialog | Nothing: `FormPage`, `FormDialog` and `ConfirmDialog` place them |
 | A question inside a shared piece | `ConfirmDialog` (shared pieces only; a page states `asks`) |
 | How something works | `HelpTip` (?) |
 | Who or what one thing is | `DetailsPeek` (i) |
@@ -53,6 +53,8 @@ lives in its feature folder (*Product pieces*, near the end).
 | Chips or buttons side by side that wrap | `Row` |
 | Tiles or cards in equal columns | `Grid` |
 | An icon or marker beside its words | `InlinePair` |
+| A card that opens a page | `LinkTile` |
+| A few plain lines: rules, findings, consequences | `PlainList` |
 | Any text that is not a title | `Text` |
 | Any number, date or count on screen | the `format.ts` formatters |
 
@@ -121,7 +123,7 @@ The one section look: a title bar with a rule, a body, and an optional footer li
     season picker) and
     `footer` a link, or nothing: data, never a drawn element. A read that needs a value from another's data is its own piece inside the body,
     with a `QueryState`; so is one the body can draw without.
-  - `edit` puts one Edit in the title, the settings card's way into its `FormModal`. With `reads`
+  - `edit` puts one Edit in the title, the settings card's way into its `FormDialog`. With `reads`
     it is held until the data is there.
   - `padded` gives forms, charts or metric grids the card's padding; `bare` keeps the title and
     rule without the box (a section whose body is a `DataGrid`); `tone="danger"` is a danger zone,
@@ -144,7 +146,7 @@ The one section look: a title bar with a rule, a body, and an optional footer li
 
 ### The settings card ("see it, then Edit")
 Not a component of its own: a `SectionCard` with `edit`, `SectionRow`s with `layout="setting"`,
-and one Edit in the title opening the group's `FormModal`. A setting that saves the moment it is
+and one Edit in the title opening the group's `FormDialog`. A setting that saves the moment it is
 flipped is a `Switch` in the row's `aside`. A root admin settings group's form is built on
 `useSettingsGroupForm` and `SettingsSaveError` in `features/root-admin`, which send the version
 the draft came from and offer the newer one on a conflict.
@@ -207,6 +209,19 @@ A bordered box.
   item 13 names. A page never types `rounded-2xl`, `rounded-3xl` or `rounded-4xl`.
 - **Story:** [tile.stories.tsx](./tile.stories.tsx)
 
+### `LinkTile`
+A tile the whole of which is one link. It owns its hover, press and focus looks and fills its
+`Grid` cell.
+- **Use when:** a whole card goes to one place: a coming-up event, a contest format, a calendar
+  entry.
+- **Don't use when:** it is a line in a list (`SectionRow` with `to`), the screen's call to action
+  (`LinkButton`), a tile that opens in place (`ExpandableTile`), one of several options to pick
+  (`ChoiceCard`), or it holds a button or a second link (a `Tile` with a `LinkButton` in it).
+- **Props that matter:** `to`; `emphasis="featured"`, the gold edge on the one tile to look at
+  first; `label`, the spoken name when its own words do not make a good one; `padding`.
+- **Don't:** wrap a `Tile` in a `Link`, or put a class on a `Link`.
+- **Story:** [link-tile.stories.tsx](./link-tile.stories.tsx)
+
 ### `StatusBadge` and `Chip`
 Small pills.
 - **Use when:** `Chip` for a sentence-case pill: `tone="brand"` is the gold one,
@@ -242,6 +257,17 @@ Requirements, each met or not, missing ones first.
 - **Use when:** a readiness check, such as a contest's setup.
 - **Props that matter:** `items` (`label`, `isMet`); `surface="inverse"` on a navy panel.
 - **Story:** [check-list.stories.tsx](./check-list.stories.tsx)
+
+### `PlainList`
+A short list of plain lines, in the colour of the text around it.
+- **Use when:** two to about eight lines: rules, what a change will do, findings in a dialog.
+- **Don't use when:** each line has a label and a value (`FactList`), is met or not met
+  (`CheckList`), or opens or acts (`SectionRows`); the steps are what the page is about
+  (`NumberedSteps`); the lines are records that can grow without limit (`SimpleTable`,
+  `DataGrid`); or there is one line (`Text`).
+- **Props that matter:** `items`, one line each, never holding a button; `marker` (`bullet`,
+  `number`, `none`); `dense` for lines 4px apart instead of 8px. No lines draws nothing.
+- **Story:** [plain-list.stories.tsx](./plain-list.stories.tsx)
 
 ### `StageTrack`
 A fixed run of stages with the current one marked.
@@ -428,7 +454,7 @@ come from the same file.
 A full-page edit: the page's `PageHeader`, the fields, and one Cancel/Save footer.
 - **Use when:** an edit bigger than three simple fields, or one with sub-sections
   (`rules/ux-rules.md` §12 *League Pages and Commissioner Tools* item 4).
-- **Don't use when:** three simple fields or fewer; that is a `FormModal`.
+- **Don't use when:** three simple fields or fewer; that is a `FormDialog`.
 - **Props that matter:** `help` for how the form works; `preview` under the fields. A
   `FormPage` saved by one write takes its submit, pending state and error from
   `formPageSave` in `@/lib/form-page-save`.
@@ -554,7 +580,39 @@ Every dialog is one of four types (`rules/ux-rules.md` §3 *Placement And Layout
 The dialog frame they share is private to `modal-templates.tsx`, so feature code cannot open a
 raw one.
 
+### `FormDialog` (the one form, in a dialog)
+The form is one piece with frames around it; `FormDialog` is the first frame on it, and the page,
+card and see-then-edit frames move onto it next. Every frame checks, saves, refuses and closes
+the same way, so a screen writes none of that.
+- **Use when:** an edit of up to three simple fields, opened from an Edit button. It has no
+  create mode yet (button on from the start, the create word); that arrives with its first
+  screen (#4290), so a Create button does not open it.
+- **Don't use when:** more than three fields, a field that needs room, or sections (`FormPage`);
+  a thing looked at before it is changed (`DetailEditModal`); a one-way action with nothing to
+  fill in (a `Button` whose write asks).
+- **A screen gives:** `schema` (the generated request schema, or a `pick` of it: every limit is
+  read from it, and a hand-written schema is never needed), `fields` (the fields as data, each
+  named by a key of the schema, made with the builder: `field.text`, `field.longText`,
+  `field.icon`), `values` (what it starts from), `write` and `request`, `title`, `open`,
+  `onClose`, and one `testId` (the dialog is `-dialog`, Save is `-save`, the message is
+  `-message`, each field is `-<key>`).
+- **A screen cannot give:** a busy flag or busy words, a refusal or where it shows, its own Save
+  or Cancel, a reset, a length typed by hand, a field's "required" sentence.
+- **What it does:** checks on Save and says what is wrong under the field, in the field's name
+  ("League name is required."), with the keyboard on the first one; trims text and sends an
+  optional text left empty as null where the schema takes null and as absent where it does not;
+  two presses in one instant send once; a check that fails on a value with no field says so at
+  the top of the form; Save is off until something has changed, and Cancel, the X
+  and Escape are never off; while saving, the button spins and every field, Cancel, the X and
+  Escape are held; refused, it stays open and says why at the top of the form, which takes the
+  keyboard; leaving with changes asks "Discard your changes?".
+- **A field kind that is missing** is raised and added to the builder in `form.tsx` first. It is
+  never drawn on the screen beside the form.
+- **Story:** [form-dialog.stories.tsx](./form-dialog.stories.tsx)
+
 ### `FormModal`
+In transition (#4236): the dialog frame before `FormDialog`. New code uses `FormDialog`; each
+caller moves in its area's rebuild, and this leaves with the last one.
 Edit or create something of up to three simple fields, opened by a query parameter so Back and
 links still work. A save closes it and confirms with a toast, never a success box.
 - **Props that matter:** `saveLabel`, `onSave`, `isPending` and `pendingLabel`, `canSave`,

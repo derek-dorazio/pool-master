@@ -101,7 +101,8 @@ Use those conventions as the starting point, but bias toward a consumer app:
     its toast.
 - **Dialogs and save feedback** (#1599). Every dialog is one of three shared
   types, never a hand-built `Modal`:
-  - **`FormModal`** to edit something; **`ConfirmDialog`** for yes/no, danger
+  - **`FormDialog`** to edit something (`FormModal` is the frame before it, leaving
+    as its callers move, #4236; nothing new uses it); **`ConfirmDialog`** for yes/no, danger
     toned when the action destroys or removes, with an optional type-to-confirm
     box; **`ReadOnlyDetailModal`** to look only. Choosing from a list is an
     approved picker pattern too: its shared template returns with its first
@@ -114,8 +115,15 @@ Use those conventions as the starting point, but bias toward a consumer app:
   - The exception is a result the person must use next, such as an invite whose
     email could not be sent: it stays on the page as a `Notice` (info or
     warning) or a row with a `CopyButton`, never a green box.
-  - A failure stays inside the dialog as a red `Notice` above the buttons, and
-    the dialog stays open.
+  - A failure stays inside the dialog as a red `Notice` at the top of the form,
+    which takes the keyboard and comes into view, and the dialog stays open.
+    (A `FormModal` not yet moved still shows it above the buttons.)
+  - **Save is off until something has changed** on a form that edits, so the
+    button says whether there is anything to save; any change turns it on,
+    right or wrong, and the check is on the press. A form that creates has its
+    button on from the start. Cancel, the X and Escape are never off. Leaving
+    with changes asks first (owner, 2026-12-30, #3260). The shared form does
+    all of it; a screen wires none.
   - No description line under a dialog's title unless it says what will happen
     ("Sam Lee will no longer be an owner of Incubus").
   - The dialog frame is private to `shared/ui`'s dialog types (#3163): feature
@@ -124,7 +132,7 @@ Use those conventions as the starting point, but bias toward a consumer app:
   (My account; league settings as they move over) shows every setting as it
   stands, never behind a dialog: a `SectionCard` per group with `edit`, its rows
   `SectionRow`s with `layout="setting"` (the name left and the value right), and
-  the one Edit in the title that opens the group's `FormModal`. A setting that takes effect the
+  the one Edit in the title that opens the group's `FormDialog`. A setting that takes effect the
   moment it is flipped, such as an email notification, is a `Switch` in its row,
   with no Save. The `Switch` saves the flip, says a quiet "Saved" beside itself and,
   refused, goes back and says why in the app-level message (#4254). How a group
@@ -262,8 +270,8 @@ Form rules (#1598), for every member and signed-out form:
   required field carries no mark.
 - Field errors go under the field, including a server refusal that is about
   one field (a taken league web address). A save error is a red `Notice`
-  above the buttons, and the dialog stays open.
-- Buttons are the shared `DialogActions` (in `FormModal`, `ConfirmDialog`) or
+  at the top of the form, and the dialog stays open.
+- Buttons are the shared `DialogActions` (in `FormDialog`, `ConfirmDialog`) or
   the `FormPage` footer: Cancel, then the action named for what it does
   ("Create league", "Send reset link"). Its pending label reads "Creating...".
 - A placeholder is an example value only ("you@example.com"), never an
@@ -407,7 +415,7 @@ administration area (root admin included), reusing the same shared components.
    filter that applies to every tab alone at the row's right end. Title, facts
    and tabs fit in about 100px on a desktop and 120px on a phone.
 4. **Small edits in a dialog, bigger ones on a page.** An edit of up to three
-   simple fields with no sub-sections opens a dialog (`FormModal`) over the page
+   simple fields with no sub-sections opens a dialog (`FormDialog`) over the page
    it edits, opened by a query parameter so Back and links still work; a save
    closes it and confirms with a toast, never a success box. Anything
    bigger is a full page with its own route (`FormPage`). Other dialogs only
@@ -700,7 +708,8 @@ administration area (root admin included), reusing the same shared components.
     Data is never a raw `ul`/`li`/`ol` (#1590). Anything that is a row (a
     name, maybe a fact line, a figure or an action: a contest's events, a
     setting with its checkbox, a contest over a limit) is a `SectionRow` in a
-    titled `SectionCard`, with `SectionEmpty` when there is none. When no slot
+    titled `SectionCard`, with `SectionEmpty` when there is none. A few plain lines that are
+    not data (rules, consequences, findings) are a `PlainList`. When no slot
     fits, add one to `SectionRow` rather than hand-building a row. A list that
     is not data rows gets a named composite in the feature folder that owns
     the concept, which owns its markup and styles: a plan's features are a
@@ -728,8 +737,8 @@ administration area (root admin included), reusing the same shared components.
     too, and keep the content corner. `Tile` has no corner prop (#3163), so a
     panel is one a reviewer sees by name; a new panel is added to this list in
     the same PR. A box telling the user something
-    they must know is a `Notice`, and a clickable box is a `Button` or a link
-    row; a choice in a dialog is a `ConfirmDialog` with Cancel and its one
+    they must know is a `Notice`, and a clickable box is a `LinkTile`, a `Button`
+    or a link row; a choice in a dialog is a `ConfirmDialog` with Cancel and its one
     action. `npm run rules:check:card-corners` counts `rounded-2xl`,
     `rounded-3xl` and `rounded-4xl` outside `features/shared/ui` and fails on
     any; no list lets a page keep one.
