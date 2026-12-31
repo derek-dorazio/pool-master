@@ -963,6 +963,18 @@ describe('Another team\'s page', () => {
     expect(listLeagueMembersMock).not.toHaveBeenCalled();
   });
 
+  it('marks an inactive team Inactive beside its owner count, and says so when nobody owns it', async () => {
+    primeTeam({ squads: [buildLeagueSquad(), { ...rivalTeam, status: 'INACTIVE', members: [] }] });
+
+    renderTeamRoutes('/league/BIGDAWGS/teams/team-2');
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Rival Squad' })).toBeInTheDocument();
+    const facts = within(screen.getByTestId('team-page-header-meta'));
+    expect(facts.getByText('0 owners')).toBeInTheDocument();
+    expect(facts.getByText('Inactive')).toBeInTheDocument();
+    expect(screen.getByTestId('team-page-owners')).toHaveTextContent('Rival Squad has no owners.');
+  });
+
   it('gives a commissioner a Manage link into Commissioner tools', async () => {
     primeTeam({ role: 'COMMISSIONER' });
 
