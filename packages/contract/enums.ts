@@ -975,6 +975,46 @@ export const LeaderboardKindOrder = explicitOrder<LeaderboardKind>({
 });
 
 /**
+ * What a contest's board is (#4377), a property of its contest type: the leaderboard it has, by
+ * that leaderboard's own kind, or a squares contest's grid, which ranks no entries and so is no
+ * `LeaderboardKind`. Its leaderboard values are that enum's, so the two cannot disagree.
+ */
+export const ContestBoard = {
+  ROSTER: LeaderboardKind.ROSTER,
+  BRACKET: LeaderboardKind.BRACKET,
+  PICK_EM: LeaderboardKind.PICK_EM,
+  SURVIVOR: LeaderboardKind.SURVIVOR,
+  SQUARES: 'SQUARES',
+} as const;
+export type ContestBoard = (typeof ContestBoard)[keyof typeof ContestBoard];
+/** The leaderboards in their own order, then the grid. */
+export const ContestBoardOrder = explicitOrder<ContestBoard>({
+  ...LeaderboardKindOrder.orderIndex,
+  [ContestBoard.SQUARES]: 4,
+});
+
+/**
+ * How an entry in a contest is made (#4377), a property of its contest type. LINEUP: participants
+ * picked from an event's field, or dealt by a draw. GAME_PICKS: the winners of a covered slot's
+ * games, slot by slot. BRACKET: a whole bracket's winners at once. BOXES: boxes claimed on the
+ * contest's squares grid.
+ */
+export const ContestEntryMethod = {
+  LINEUP: 'LINEUP',
+  GAME_PICKS: 'GAME_PICKS',
+  BRACKET: 'BRACKET',
+  BOXES: 'BOXES',
+} as const;
+export type ContestEntryMethod = (typeof ContestEntryMethod)[keyof typeof ContestEntryMethod];
+/** The order the values are declared in. */
+export const ContestEntryMethodOrder = explicitOrder<ContestEntryMethod>({
+  [ContestEntryMethod.LINEUP]: 0,
+  [ContestEntryMethod.GAME_PICKS]: 1,
+  [ContestEntryMethod.BRACKET]: 2,
+  [ContestEntryMethod.BOXES]: 3,
+});
+
+/**
  * How a pick'em contest is played (#716). STRAIGHT_UP: pick the winner of every game.
  * CONFIDENCE: also rank the week's picks, giving each game a value from 1 to the number of
  * games, each used once; the most confident pick carries the highest.
