@@ -12,7 +12,7 @@ import {
 import { Fragment, useEffect, useMemo, useRef, useState, type AnchorHTMLAttributes, type MouseEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { ChevronRight, Info, Maximize2 } from "lucide-react";
-import { Link, useInRouterContext, useSearchParams } from "react-router";
+import { useInRouterContext, useSearchParams } from "react-router";
 import { Button } from "./button";
 import { cn } from "./class-names";
 import { Input } from "./form-field";
@@ -24,15 +24,19 @@ import { FilterPicker, type FilterPickerProps } from "./filter-picker";
 import { useListView, type ListViews } from "./list-views";
 import { useAddressChoice } from "./use-address-choice";
 import { ViewFilter } from "./view-filter";
+import { DataGridCell } from "./data-grid-cell";
 import { DataGridColumnFilter } from "./data-grid-column-filter";
 import { DataGridFilterSummary } from "./data-grid-filter-summary";
 import { DataGridSortButton } from "./data-grid-sort-button";
 import {
   columnTypeClassName,
+  columnTypeOf,
   getBlanksLastSortedRowModel,
   filtersResolvedAt,
   hasClockSpan,
   initialFilters,
+  refuseColumns,
+  searchFn,
   withGridFilters,
   type DataGridColumns,
 } from "./data-grid-filters";
@@ -231,18 +235,24 @@ function filterLabel(header: unknown, columnId: string): string {
   return typeof header === "string" ? header : columnId;
 }
 
-/** A column pinned at the start: stuck to the left edge, over the cells scrolling under it. */
-const PINNED_START_CELL = "sticky left-0 z-[1]";
+/**
+ * A pinned cell sits over the cells scrolling under it, which also makes it a stacking layer of its
+ * own: a callout opened inside it, such as a name's (i), would be drawn under the pinned cells of
+ * the rows below. So a cell goes over the other pinned ones while something in it is open.
+ */
+const PINNED_CELL_LAYER = "z-[1] has-[[aria-expanded=true]]:z-[2]";
+/** A column pinned at the start: stuck to the left edge. */
+const PINNED_START_CELL = `sticky left-0 ${PINNED_CELL_LAYER}`;
 /** A pinned body cell's solid fill, with the row's hover laid over it like the cells around it. */
 const PINNED_BODY_SURFACE =
   "bg-card group-hover:[background-image:linear-gradient(var(--table-row-hover-surface),var(--table-row-hover-surface))]";
 
 /**
- * The row actions' column: pinned to the right edge, over the cells scrolling under it. Its left
+ * The row actions' column: pinned to the right edge. Its left
  * edge shows where they pass under it, so a wide grid's last column reads as scrolled, not cut
  * off (#2699).
  */
-const PINNED_END_CELL = "sticky right-0 z-[1] border-l border-border/60 text-right";
+const PINNED_END_CELL = `sticky right-0 ${PINNED_CELL_LAYER} border-l border-border/60 text-right`;
 /** The classes that leave a column off the screens its `screen` excludes. */
 const SCREEN_CELL = { wide: "max-sm:hidden", phone: "sm:hidden" } as const;
 
@@ -392,7 +402,12 @@ function DataGridBody<TData>({
   // values only.
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState | null>(null);
   const preferences = useDisplayPreferences();
-  const gridColumns = useMemo(() => withGridFilters(columns, preferences), [columns, preferences]);
+  const rowsHaveLinks = getRowLink !== undefined;
+  const gridColumns = useMemo(() => {
+    refuseColumns(columns, { rowsHaveLinks });
+    return withGridFilters(columns);
+  }, [columns, rowsHaveLinks]);
+  const globalFilterFn = useMemo(() => searchFn(gridColumns), [gridColumns]);
   const [ownSearchTerm, setOwnSearchTerm] = useState("");
   const globalFilter = searchTerm ?? ownSearchTerm;
   const [sorting, setSorting] = useState<SortingState>([]);
@@ -424,7 +439,7 @@ function DataGridBody<TData>({
       globalFilter,
       sorting,
     },
-    globalFilterFn: "includesString",
+    globalFilterFn,
     getCoreRowModel: getCoreRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
     getSortedRowModel: getBlanksLastSortedRowModel(),
@@ -631,7 +646,7 @@ function DataGridBody<TData>({
                         aria-sort={ARIA_SORT[String(column.getIsSorted())]}
                         className={cn(
                           "group/header px-4 py-3 font-medium",
-                          column.columnDef.meta?.type?.kind === "number" && "text-right",
+                          columnTypeOf(column)?.kind === "number" && "text-right",
                           column.columnDef.meta?.pinned === "start" && [PINNED_START_CELL, pinnedHeaderSurface],
                           screenCellClass(column.columnDef.meta?.screen),
                         )}
@@ -681,10 +696,6 @@ function DataGridBody<TData>({
                 rows.map((row, index) => {
                   const link = getRowLink?.(row.original);
                   const linkProps = getRowLinkProps?.(row.original);
-                  const linkClassName = cn(
-                    "inline-flex text-left hover:underline",
-                    linkProps?.className,
-                  );
                   const tone = rowTone?.(row.original);
 
                   return (
@@ -706,28 +717,17 @@ function DataGridBody<TData>({
                           <td
                             className={cn(
                               "px-4 py-4",
-                              columnTypeClassName(cell.column.columnDef.meta?.type),
+                              columnTypeClassName(columnTypeOf(cell.column)),
                               cell.column.columnDef.meta?.pinned === "start" && [PINNED_START_CELL, PINNED_BODY_SURFACE],
                               screenCellClass(cell.column.columnDef.meta?.screen),
                             )}
                             key={cell.id}
                           >
-                            {link &&
-                            cell.column.id === row.getVisibleCells()[0]?.column.id ? (
-                              <Link
-                                {...linkProps}
-                                className={linkClassName}
-                                data-row-link=""
-                                to={link}
-                              >
-                                {flexRender(
-                                  cell.column.columnDef.cell,
-                                  cell.getContext(),
-                                )}
-                              </Link>
-                            ) : (
-                              flexRender(cell.column.columnDef.cell, cell.getContext())
-                            )}
+                            <DataGridCell
+                              cell={cell}
+                              gridTestId={tableTestId}
+                              rowLink={link && cell.column.id === row.getVisibleCells()[0]?.column.id ? { ...linkProps, to: link } : undefined}
+                            />
                           </td>
                         ))}
                         {hasEndColumn ? (

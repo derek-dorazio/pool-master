@@ -2,6 +2,7 @@ import type { StoryObj } from "@storybook/react-vite";
 import type { ColumnDef } from "@tanstack/react-table";
 import { DataGrid, type DataGridRowTone, type DataGridViews } from "./data-grid";
 import { optionsFromLabels } from "../../../test/data-grid-options";
+import { DataGridCell } from "./data-grid-cell";
 import { DataGridColumnFilter } from "./data-grid-column-filter";
 import { DataGridFilterSummary } from "./data-grid-filter-summary";
 import { DataGridSortButton } from "./data-grid-sort-button";
@@ -49,14 +50,14 @@ const meta = {
       {
         piece: { DataGrid },
         kind: "composite",
-        job: "A table with search, sort and filters. It never pages, prints its own row count, and keeps its filters and sort in the page link. Given `views` it draws the list switch in its header, counts each view and narrows its rows.",
+        job: "A table with search, sort and filters. A column names the kind of thing it holds (text, enum, yes or no, number, date, name, status, figure) and the grid draws, sorts and filters it. It never pages, prints its own row count, and keeps its filters and sort in the page link. Given `views` it draws the list switch in its header, counts each view and narrows its rows.",
         useWhen: "A list that can grow, or one that needs search, sorting or filters.",
         notWhen: [
           { when: "it is a small fixed table, such as a top five or a plan comparison", use: { SimpleTable } },
           { when: "it is a few facts about one thing", use: { FactList } },
           { when: "the rows open or act inside a section of a page", use: { SectionCard } },
         ],
-        builtFrom: [{ ViewFilter }, { DataGridColumnFilter }, { DataGridFilterSummary }, { DataGridSortButton }],
+        builtFrom: [{ ViewFilter }, { DataGridCell }, { DataGridColumnFilter }, { DataGridFilterSummary }, { DataGridSortButton }],
       },
     ],
   },

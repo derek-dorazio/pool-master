@@ -26,6 +26,8 @@ export interface PlanComparisonSection {
   /** The feature group a section shows, which the table can fold to a count; null for limits and "In every plan". */
   group: PlanFeatureGroup | null;
   rows: PlanComparisonRow[];
+  /** The group folded to one figure per plan, "4 of 11", in the plans' order; null for a section that does not fold. */
+  summary: ReadonlyArray<string | null> | null;
 }
 
 /**
@@ -42,6 +44,7 @@ export function buildPlanComparison(
     key: 'limits',
     title: displayString('page.plans.planComparisonLimits'),
     group: null,
+    summary: null,
     rows: Object.values(PlanCap).map((cap) => ({
       key: cap,
       cap,
@@ -54,6 +57,7 @@ export function buildPlanComparison(
     key: 'included',
     title: displayString('page.plans.planComparisonInEveryPlan'),
     group: null,
+    summary: null,
     rows: everyPlanIncludes().map((row) => ({
       key: row.key,
       cap: null,
@@ -62,10 +66,14 @@ export function buildPlanComparison(
       cells: plans.map(() => row.value),
     })),
   };
-  const groups = featureGroups.map(({ group, features }) => ({
+  const groups = featureGroups.map(({ group, features, featureCount, planCounts }) => ({
     key: group,
     title: enumLabel('PlanFeatureGroup', group),
     group,
+    summary: plans.map(({ plan }) => {
+      const count = planCounts.find((each) => each.plan === plan);
+      return count ? displayString('page.shared.countOf', { n: count.includedCount, total: featureCount }) : null;
+    }),
     rows: features
       .map((feature) => ({
         key: feature,

@@ -9,7 +9,7 @@ import { extractErrorMessage } from "@/lib/errors";
 import { getLogger } from "@/lib/logger";
 import { useInvalidatingMutation } from "@/lib/mutation-hooks";
 import { requestMaxLength } from "@/features/shared/ui/request-bounds";
-import { FormField, FormPage, Input, LinkButton, StatusPage } from "@/features/shared/ui";
+import { FormField, HandWiredFormPage, Input, LinkButton, StatusPage } from "@/features/shared/ui";
 
 const IDENTIFIER_MAX = requestMaxLength(zPasswordResetRequest.shape.identifier);
 
@@ -62,7 +62,7 @@ export function ForgotPasswordPage() {
 
   return (
     <div className="mx-auto max-w-md">
-      <FormPage
+      <HandWiredFormPage
         cancelTo="/"
         help={displayString('page.auth.forgotPasswordEnterTheEmail')}
         errorMessage={
@@ -89,7 +89,7 @@ export function ForgotPasswordPage() {
             type="text"
           />
         </FormField>
-      </FormPage>
+      </HandWiredFormPage>
     </div>
   );
 }

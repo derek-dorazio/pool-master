@@ -81,6 +81,11 @@ describe('SDK Functional: choosing a league plan (#945)', () => {
     expect(list.featureGroups.map((entry) => entry.group)).toEqual([PlanFeatureGroup.EMAILS, PlanFeatureGroup.CHAMPIONSHIPS, PlanFeatureGroup.HISTORY]);
     expect(list.featureGroups.flatMap((entry) => entry.features).sort()).toEqual(Object.values(PlanFeature).sort());
     expect(list.featureGroups.find((entry) => entry.group === PlanFeatureGroup.HISTORY)?.features).toContain(PlanFeature.RECORD_BOOK);
+    // Each group says how many of its features each plan has, as the plans themselves list them.
+    for (const group of list.featureGroups) {
+      expect(group.featureCount).toBe(group.features.length);
+      expect(group.planCounts).toEqual(list.plans.map((plan) => ({ plan: plan.plan, includedCount: plan.features.filter((feature) => group.features.includes(feature)).length })));
+    }
   });
 
   it('tells a visitor that every new league is gifted Premium and for how long, and each plan\'s contest expansion prices, free while payments are off', async () => {

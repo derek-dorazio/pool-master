@@ -1,8 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { Check } from 'lucide-react';
-import { Icon, SimpleTable, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, Text } from '@/features/shared/ui';
+import { Icon, MineMarker, SimpleTable, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, Text } from '@/features/shared/ui';
 import { EntryDetailsPeek } from './entry-details-peek';
-import { MineMarker } from './mine-marker';
 import type { SquaresBoardResponse } from '@/lib/api';
 import type { SquaresMomentRow } from './squares-board';
 

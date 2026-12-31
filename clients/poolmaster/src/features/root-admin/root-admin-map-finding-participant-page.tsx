@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { ProviderSyncFindingAction } from '@poolmaster/contract';
 import type { ProviderSyncFindingDto } from '@/lib/api';
-import { ErrorState, FormField, FormPage, Input, loadingText, QueryState, Select } from '@/features/shared/ui';
+import { ErrorState, FormField, HandWiredFormPage, Input, loadingText, QueryState, Select } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useManageBreadcrumbOverride } from './manage-breadcrumb-context';
@@ -35,7 +35,7 @@ function MapParticipantForm({ finding }: { finding: ProviderSyncFindingDto }) {
   const providerName = finding.provider?.name ?? '';
 
   return (
-    <FormPage
+    <HandWiredFormPage
       cancelTo={FINDINGS_PATH}
       help={`Choose the participant of ${finding.sportLeague.name} this ${providerName} id is. Their synced results land from the next sync.`}
       meta={`${providerName} sent ${syncFindingSubject(finding) ?? ''} · ${finding.sportLeague.name}`}
@@ -97,7 +97,7 @@ function MapParticipantForm({ finding }: { finding: ProviderSyncFindingDto }) {
           ))}
         </Select>
       </FormField>
-    </FormPage>
+    </HandWiredFormPage>
   );
 }
 

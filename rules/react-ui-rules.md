@@ -283,7 +283,7 @@ replaces the 2026-12-14 ruling on #3274 that mutations stay hand-written.
   the refusal on the form's fields. Never both.
 - **The log carries only the ids a request's path names** (`id` and names ending in `Id`). No
   other path value, and nothing of a body or a query: a path can carry a working code.
-- **A form page saves through `formPageSave(form, save, { request, then })`.** A page that stays
+- **A page still on `HandWiredFormPage` saves through `formPageSave(form, save, { request, then })`** (`FormPage` needs none of it). A page that stays
   open after a save gives `staysWith`, the form's values from the API's answer; if the answer does
   not carry them, raise the contract gap, never reset from what was sent. Neither is given only
   where the save itself replaces the page.
@@ -657,8 +657,8 @@ accumulate.
   gives a frame the request schema, the fields as data, the starting values and the write;
   the frame checks, saves, shows the refusal at the top of the form and asks before changes
   are discarded. There are two frames (*A Page Is Made Of Shared Pieces; A Gap Is
-  Raised, Never Built In Place*, above): `FormDialog` is built and the form page follows, and
-  until a form has moved onto its frame it stays as the bullets below describe.
+  Raised, Never Built In Place*, above): `FormDialog` and `FormPage`. Until
+  a form has moved onto its frame it stays as the bullets below describe.
   New code does not call `useForm` beside a frame that has moved. What a screen gives and
   cannot give is in `clients/poolmaster/src/features/shared/ui/README.md`, *FormDialog*.
 - Use React Hook Form for any form with more than two fields, multi-step forms,
@@ -763,8 +763,9 @@ accumulate.
   Every title is a `Heading`: `level` picks the tag and `variant` the look (`hero`, `display`,
   `page`, `section`, `subtitle`, `label`, `eyebrow`, or `card` with a `size`), so no page types a heading's font, size or
   `title-card` class string by hand. Small labels over a title are `Eyebrow`, in label blue (`text-label`),
-  or `tone="inverse"` on a navy panel (a `Tile` with `variant="inverse"` or `"inverseDeep"`, never hand-built). The gold pill is a `Chip` with `tone="brand"` (`asChild` when it is a link), and the outlined uppercase tagline pill is a `StatusBadge` with `tone="brandOutline"`. The selected tab is `bg-selected`. Leaderboard totals are
-  `score-total` (condensed), and a leaderboard's `DataGrid` takes `headerTone="scoreboard"`
+  or `tone="inverse"` on a navy panel (a `Tile` with `variant="inverse"` or `"inverseDeep"`, never hand-built). The gold pill is a `Chip` with `tone="brand"` (`asChild` when it is a link), and the outlined uppercase tagline pill is a `StatusBadge` with `tone="brandOutline"`. The selected tab is `bg-selected`. A leaderboard's total is a `DataGrid` column of the
+  `figure` kind, which draws it in strong figures (`score-total`, condensed, only outside a grid, and in
+  `squad-standing-columns.tsx` until that page moves onto the kind), and a leaderboard's `DataGrid` takes `headerTone="scoreboard"`
   (navy header, gold column names). A `Button` or `LinkButton` used as a row or card, not as a button, takes
   `layout="row"` (sentence case, full width, left aligned, wraps; colour still comes from
   `variant`), and a dropdown menu entry is a `MenuItem`. A `Button`, `LinkButton` or `MenuItem`

@@ -1,9 +1,9 @@
-import { displayString } from '@poolmaster/contract/display-strings';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SquadStatus, TeamIconKey, LeagueStatus } from '@poolmaster/contract';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { Route, Routes } from 'react-router';
+import { DataMemoryRouter } from '@/test/data-memory-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import { AuthProvider } from '@/features/auth/auth-provider';
@@ -60,7 +60,7 @@ function renderAdmin(path: string) {
   const view = render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <MemoryRouter initialEntries={[path]}>
+        <DataMemoryRouter initialEntries={[path]}>
           <Routes>
             <Route element={<MemberRouteGuard />}>
               <Route element={<CommissionerRouteGuard />} path="/league/:leagueCode/admin">
@@ -75,7 +75,7 @@ function renderAdmin(path: string) {
             </Route>
             <Route element={<div data-testid="league-home-destination" />} path="/league/:leagueCode" />
           </Routes>
-        </MemoryRouter>
+        </DataMemoryRouter>
       </AuthProvider>
     </QueryClientProvider>,
   );
@@ -391,8 +391,8 @@ describe('Commissioner tools › Edit team', () => {
     renderAdmin('/league/BIGDAWGS/admin/teams/team-2/edit');
 
     fireEvent.change(await screen.findByTestId('edit-team-name'), { target: { value: 'Renamed' } });
-    fireEvent.click(screen.getByTestId('team-icon-field-toggle'));
-    fireEvent.click(screen.getByTestId(`team-icon-${TeamIconKey.HELMET_BOLT_MIDNIGHT}`));
+    fireEvent.click(screen.getByTestId('edit-team-iconKey-toggle'));
+    fireEvent.click(screen.getByTestId(`edit-team-iconKey-${TeamIconKey.HELMET_BOLT_MIDNIGHT}`));
     fireEvent.click(screen.getByTestId('edit-team-save'));
 
     expect(await screen.findByTestId('manage-team-page')).toBeInTheDocument();
@@ -411,7 +411,7 @@ describe('Commissioner tools › Edit team', () => {
     fireEvent.change(await screen.findByRole('textbox', { name: 'Team name' }), { target: { value: '   ' } });
     fireEvent.click(screen.getByTestId('edit-team-save'));
 
-    expect(await screen.findByText(displayString('page.teams.teamNameRequired'))).toBeInTheDocument();
+    expect(await screen.findByText('Team name is required.')).toBeInTheDocument();
     expect(updateLeagueSquadMock).not.toHaveBeenCalled();
   });
 
@@ -443,11 +443,11 @@ describe('Commissioner tools › Invites', () => {
     render(
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <MemoryRouter initialEntries={['/league/BIGDAWGS/admin/teams']}>
+          <DataMemoryRouter initialEntries={['/league/BIGDAWGS/admin/teams']}>
             <Routes>
               <Route element={<><ManageTeamsPage /><InvitesPage /></>} path="/league/:leagueCode/admin/teams" />
             </Routes>
-          </MemoryRouter>
+          </DataMemoryRouter>
         </AuthProvider>
       </QueryClientProvider>,
     );

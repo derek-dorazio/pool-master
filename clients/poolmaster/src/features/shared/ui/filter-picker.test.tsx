@@ -93,6 +93,7 @@ describe("FilterPicker whose choices are links", () => {
     at("/how-to-play", leagues());
 
     expect(screen.getByRole("combobox", { name: "Sport" })).toHaveDisplayValue("NHL");
+    expect(screen.getAllByRole<HTMLOptionElement>("option").filter((option) => option.selected)).toHaveLength(1);
     expect(within(screen.getByRole("group", { name: "Your leagues" })).getByRole<HTMLOptionElement>("option", { name: "NHL" }).selected).toBe(true);
   });
 
