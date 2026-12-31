@@ -1,11 +1,44 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { Chip, StatusBadge } from "./status-badge";
+import { EnumBadge } from "./enum-badge";
+import { OnOffBadge } from "./on-off-badge";
+import { ChoiceChips } from "./choice-chips";
+import { Notice } from "./notice";
+import { SeedChip } from "./seed-chip";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
   title: "Content/StatusBadge",
   component: StatusBadge,
   args: { children: "Live" },
-} satisfies Meta<typeof StatusBadge>;
+  parameters: {
+    inventory: [
+      {
+        piece: { StatusBadge },
+        kind: "primitive",
+        job: "A small-caps pill for words that are not an enum's, and the outlined uppercase tagline pill.",
+        useWhen: "A short marker in small caps that the API does not send as an enum status.",
+        notWhen: [
+          { when: "it is an enum status from the API", use: { EnumBadge } },
+          { when: "it is a sentence-case pill", use: { Chip } },
+          { when: "the reader must act on it", use: { Notice } },
+        ],
+      },
+      {
+        piece: { Chip },
+        kind: "primitive",
+        job: "A sentence-case pill: gold, something open or on offer, or something not here yet.",
+        useWhen: "A short label on a card or row whose words are free text or a name, such as a plan or \"New\".",
+        notWhen: [
+          { when: "it is an enum status from the API", use: { EnumBadge } },
+          { when: "it is a yes or no", use: { OnOffBadge } },
+          { when: "the pills are choices kept in the link", use: { ChoiceChips } },
+          { when: "it is a knockout seed", use: { SeedChip } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof StatusBadge>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

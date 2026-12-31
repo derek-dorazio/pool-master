@@ -1,6 +1,12 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { FormField, Input } from "./form-field";
+import { FormPage } from "./form-page";
 import { HandWiredFormPage } from "./hand-wired-form-page";
+import { FormSection } from "./form-section";
+import { PageHeader } from "./page-header";
+import { StatusPage } from "./status-page";
+import { StickyActionBar } from "./sticky-action-bar";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
   title: "Forms/HandWiredFormPage",
@@ -21,7 +27,22 @@ const meta = {
     submitLabel: "Save",
     title: "Edit league",
   },
-} satisfies Meta<typeof HandWiredFormPage>;
+  parameters: {
+    inventory: [
+      {
+        piece: { HandWiredFormPage },
+        kind: "composite",
+        job: "In transition: the page frame from before FormPage, where the screen holds the form state itself. It leaves as its callers move. A full-page edit: the page's header, the fields, and one Cancel and Save footer that a phone keeps in reach. A refused save is scrolled into view and focused; a refusal that is its own notice goes in FormPageRefusal.",
+        useWhen: "Only where it is used today, until that page's field kinds exist in the form.",
+        notWhen: [
+          { when: "it is a new form", use: { FormPage } },
+          { when: "the page is only a status", use: { StatusPage } },
+        ],
+        builtFrom: [{ PageHeader }, { FormSection }, { StickyActionBar }],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof HandWiredFormPage>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

@@ -1,9 +1,13 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { z } from "zod";
 import { GALLERY_GLYPHS as GLYPHS, GALLERY_ICONS as ICONS, galleryIsRefused as isRefused, gallerySaves as saves } from "@/test/form-gallery-sample";
 import { Button } from "./action-button";
 import { FormDialog } from "./form-dialog";
+import { FormPage } from "./form-page";
+import { ReadOnlyDetailModal } from "./modal-templates";
+import { Switch } from "./switch";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 // The gallery has no API: this stands in for a generated request schema, and the writes answer by a timer.
 const zUpdateTeamRequest = z.object({
@@ -46,7 +50,23 @@ function EditTeam({ write }: { write: typeof saves }) {
 const meta = {
   title: "Forms/FormDialog",
   component: EditTeam,
-} satisfies Meta<typeof EditTeam>;
+  parameters: {
+    inventory: [
+      {
+        piece: { FormDialog },
+        kind: "composite",
+        job: "The one form, in a dialog. It checks from the API's request schema, saves, says a refusal at its top, keeps Save off until something changes, and asks before discarding changes.",
+        useWhen: "A quick edit of up to three simple fields, opened from an Edit button or a list, where leaving the page would lose the reader's place. Editing only for now: it has no create mode until its first create screen is built, so a Create button does not open it.",
+        notWhen: [
+          { when: "there are more fields, a field that needs room, or sections", use: { FormPage } },
+          { when: "it is a one-way action with nothing to fill in", use: { Button } },
+          { when: "it only shows a record", use: { ReadOnlyDetailModal } },
+          { when: "it is one setting that applies the moment it is flipped", use: { Switch } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof EditTeam>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

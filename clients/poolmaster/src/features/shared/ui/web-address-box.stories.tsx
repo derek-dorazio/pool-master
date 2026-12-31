@@ -1,11 +1,27 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { WebAddressBox } from "./web-address-box";
+import { CopyButton } from "./copy-button";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
   title: "Content/WebAddressBox",
   component: WebAddressBox,
   args: { url: "https://primetimecommissioner.com/league/bigdawgs", isLive: true },
-} satisfies Meta<typeof WebAddressBox>;
+  parameters: {
+    inventory: [
+      {
+        piece: { WebAddressBox },
+        kind: "composite",
+        job: "A web address as people read it (no https://), with Copy.",
+        useWhen: "A league's or contest's address to share.",
+        notWhen: [
+          { when: "any other text is copied", use: { CopyButton } },
+        ],
+        builtFrom: [{ CopyButton }],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof WebAddressBox>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

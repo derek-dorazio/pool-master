@@ -1,7 +1,15 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { z } from "zod";
 import { GALLERY_GLYPHS as GLYPHS, GALLERY_ICONS as ICONS, galleryIsRefused as isRefused, gallerySaves as saves } from "@/test/form-gallery-sample";
+import { Button } from "./action-button";
+import { FormDialog } from "./form-dialog";
 import { FormPage } from "./form-page";
+import { PageHeader } from "./page-header";
+import { PickChoice } from "./pick-choice";
+import { StickyActionBar } from "./sticky-action-bar";
+import { Switch } from "./switch";
+import { Tile } from "./tile";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 // The gallery has no API: this stands in for a generated request schema, and the writes answer by a timer.
 const zTeamRequest = z.object({
@@ -41,7 +49,24 @@ function TeamPage({ creates = false, unavailable, write }: { creates?: boolean; 
 const meta = {
   title: "Forms/FormPage",
   component: TeamPage,
-} satisfies Meta<typeof TeamPage>;
+  parameters: {
+    inventory: [
+      {
+        piece: { FormPage },
+        kind: "composite",
+        job: "The one form, as a page. It checks from the API's request schema, saves, says a refusal at its top, places one Cancel and one Save or Create, keeps Save in reach on a phone, and asks before changes are discarded by Cancel, a link or Back.",
+        useWhen: "A form the person came to the page to fill in: creating a thing on its own page, an edit that needs room, or one tab of settings. One per page.",
+        notWhen: [
+          { when: "it is a quick edit or create started from a list or a button", use: { FormDialog } },
+          { when: "it is one setting that applies the moment it is flipped", use: { Switch } },
+          { when: "it is a one-way action with nothing to fill in", use: { Button } },
+          { when: "it is a pick", use: { PickChoice } },
+        ],
+        builtFrom: [{ PageHeader }, { Tile }, { StickyActionBar }],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof TeamPage>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
