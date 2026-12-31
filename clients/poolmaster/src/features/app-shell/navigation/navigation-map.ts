@@ -1,5 +1,5 @@
 import { matchPath, type Params } from 'react-router';
-import type { NavigationItem, NavigationRow, NavigationWayBack } from './navigation-bar';
+import type { NavigationItem, NavigationRow, NavigationWayBack } from '@/features/shared/ui';
 
 /** A route pattern as the router writes it. `end` holds it to that page alone; without it the pages under it match too. */
 export type RoutePattern = { path: string; end?: boolean };

@@ -3,7 +3,7 @@ import { matchPath, useLocation } from 'react-router';
 import { useCurrentChampionshipYear } from '@/features/championships/use-championship-query';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { LEAGUE_MAP, leagueEndLink, type LeagueFacts } from './league-map';
-import { NavigationBar } from './navigation-bar';
+import { NavigationBar } from '@/features/shared/ui';
 import { recordAt, resolveNavigation, type NavigationMap } from './navigation-map';
 
 /** The pages of Commissioner tools, which have their own navigation and so stand outside the league's. */

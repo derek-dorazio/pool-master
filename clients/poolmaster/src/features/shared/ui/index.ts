@@ -3,6 +3,8 @@ export { StatusPage } from "./status-page";
 export { WebAddressBox } from "./web-address-box";
 export type { StatusPageKind } from "./status-page";
 export { ToolsArea } from "./nav-menus";
+export { NavigationBar } from "./navigation-bar";
+export type { NavigationBarProps, NavigationItem, NavigationRow, NavigationWayBack } from "./navigation-bar";
 export { BoardBand, BoardCellContent } from "./board-cell";
 export { boardAxisClassName, boardCellClassName, type BoardCellState } from "./board-cell-styles";
 export { Button, type ButtonAction } from "./action-button";
@@ -22,7 +24,6 @@ export { ChoiceChips, type ChoiceChip, type ClearableChoiceChip } from "./choice
 export { ChoiceList, type ChoiceListItem } from "./choice-list";
 export { LockedChoice } from "./locked-choice";
 export { cn, PHONE_TAP_TARGET } from "./class-names";
-export { useScrollRow } from "./scroll-row";
 export { ConfirmDialog, type ConfirmationInput, type ConfirmDialogProps } from "./modal-templates";
 export { DataGrid, type DataGridDetailRow, type DataGridRowTone, type DataGridViews } from "./data-grid";
 export {

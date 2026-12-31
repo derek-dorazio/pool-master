@@ -1,7 +1,8 @@
 import { ArrowLeft, Shield, Wrench } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { cn, useScrollRow } from "@/features/shared/ui";
+import { cn } from "./class-names";
+import { useScrollRow } from "./scroll-row";
 
 /** One place to go: a link in a row of the navigation. */
 export type NavigationItem = {
