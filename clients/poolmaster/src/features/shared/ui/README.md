@@ -613,20 +613,19 @@ A small table with no search, sort or paging: a top five, a plan comparison.
   with the `ExpandableRow` chevron.
 - **Story:** [simple-table.stories.tsx](./simple-table.stories.tsx)
 
-### `BoardBand`, `BoardCellContent`, `boardCellClassName`, `boardAxisClassName`
-A game board drawn as a grid of small cells, such as the 10x10 squares board: navy team bands
-on its edges, a number beside each row and column, and cells holding a short code.
+### `Board` and `BoardCell`
+A game board drawn as a square grid of small cells, such as the 10x10 squares board: navy team
+bands on its edges, a number beside each row and column, and cells holding a short code.
 - **Use when:** every cell must show at once on a phone, so a cell holds a code (an entry's
   initials from `formatEntryInitials`), never a full name.
 - **Don't use when:** the rows are things with names and figures; that is a `SimpleTable` or a
   `DataGrid`.
-- **Props that matter:** the page builds its own `SimpleTable` and draws each cell with
-  `boardCellClassName({ isEmpty, isMine, isWon, isNow, isOnLiveLine })` (the viewer's own are
-  shaded blue, winners gold, the live one outlined green) and `BoardCellContent` (`code`, and a
-  corner `tag` such as "Q1" or "Now"). A cell that opens its holder is a `DetailsPeek` with
-  `trigger="cell"`; one the viewer acts on is a `Button` with `size="cell"` inside a frame drawn
-  with the cell's class. `BoardBand` goes across the top or, in a `relative` cell spanning the
-  rows, down the side.
+- **Props that matter:** `Board` takes its two bands, its `rows` and `columns` (the number at the
+  head of each, and whether it is live) and `renderCell`. `BoardCell` takes its `state` (the
+  viewer's own, or a linked entry's, are shaded blue, winners gold, the live one outlined green),
+  `code`, a corner `tag` such as "Q1" or "Now", and the `name` a screen reader says. Give it
+  `pick` when a press saves (a `PickChoice` in a `PickChoiceSet`), `peek` when a press opens its
+  holder, or neither when it is only looked at.
 - **Story:** [board-cell.stories.tsx](./board-cell.stories.tsx)
 
 ## Dialogs

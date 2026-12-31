@@ -4,7 +4,7 @@ import { Icon, SimpleTable, TableBody, TableCell, TableHead, TableHeaderCell, Ta
 import { EntryDetailsPeek } from './entry-details-peek';
 import { MineMarker } from './mine-marker';
 import type { SquaresBoardResponse } from '@/lib/api';
-import type { SquaresMomentRow } from './squares-board';
+import type { SquaresMomentRow } from './squares-board-data';
 
 /**
  * A squares board's winners (#711, a table since #1758), one row per scoring moment: its tag (Q1,

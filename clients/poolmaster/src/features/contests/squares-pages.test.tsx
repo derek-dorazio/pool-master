@@ -2,6 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useParams } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { dismissAllToasts, getShownToasts } from '@/lib/toast-store';
+import { errorCodeMessage } from '@/lib/errors';
 import { bindApiMocks } from '@/test/msw-api';
 import { ContestEntryPage } from './contest-entry-page';
 import { ContestLeaderboardPage } from './contest-leaderboard-page';
@@ -124,6 +126,7 @@ describe('Squares contest entry links', () => {
 
 describe('Squares board', () => {
   afterEach(() => {
+    dismissAllToasts();
     for (const mock of [
       claimSquaresBoxMock, clearSquaresBoxMock, drawSquaresNumbersMock, getContestMock,
       getLeagueMock, getSquaresBoardMock,
@@ -159,8 +162,8 @@ describe('Squares board', () => {
       board: squaresBoardFixture({
         boxes: [{ rowIndex: 1, columnIndex: 1, contestEntryId: 'entry-2', entryName: 'Big Hitters' }],
         entries: [
-          { contestEntryId: 'entry-1', entryName: 'Bay Hawks', squadId: 'squad-1', boxCount: 0, displayPosition: null },
-          { contestEntryId: 'entry-2', entryName: 'Big Hitters', squadId: 'squad-2', boxCount: 1, displayPosition: null },
+          { contestEntryId: 'entry-1', entryName: 'Bay Hawks', squadId: 'squad-1', boxCount: 0, claimRefusal: null, displayPosition: null },
+          { contestEntryId: 'entry-2', entryName: 'Big Hitters', squadId: 'squad-2', boxCount: 1, claimRefusal: null, displayPosition: null },
         ],
       }),
     });
@@ -188,27 +191,61 @@ describe('Squares board', () => {
       body: { contestEntryId: 'entry-1' },
     }));
     expect(screen.getByTestId('squares-entry-line-entry-1-count')).toHaveTextContent('2 of 2 boxes');
+    // Each claim saves itself: the board says Saved, with no message for each box.
+    await waitFor(() => expect(screen.getByTestId('squares-boxes-saved')).toHaveTextContent('Saved'));
+    expect(getShownToasts()).toHaveLength(0);
   });
 
-  it('clears the viewer\'s own box on a tap, and leaves another entry\'s box and every empty box untappable once the box limit is reached', async () => {
-    const full = squaresBoardFixture({
-      maxSquaresPerEntry: 1,
+  it('stops saying Saved when the next box change is refused, though the claim before it was saved', async () => {
+    primeMocks();
+    claimSquaresBoxMock.mockResolvedValue({
+      data: squaresBoardFixture({
+        boxes: [...squaresBoardFixture().boxes, { rowIndex: 4, columnIndex: 7, contestEntryId: 'entry-1', entryName: 'Morgan’s Madness' }],
+      }),
     });
-    primeMocks({ board: full });
-    clearSquaresBoxMock.mockResolvedValue({ data: squaresBoardFixture({ maxSquaresPerEntry: 1, boxes: full.boxes.slice(1) }) });
+    clearSquaresBoxMock.mockResolvedValue({
+      error: { error: { code: 'SQUARES_CLAIMING_CLOSED', message: 'Claims are closed.' } },
+      response: new Response(null, { status: 409 }),
+    });
     renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');
 
-    await screen.findByTestId('squares-grid');
+    fireEvent.click(await screen.findByTestId('squares-box-4-7'));
+    await waitFor(() => expect(screen.getByTestId('squares-boxes-saved')).toHaveTextContent('Saved'));
+
+    fireEvent.click(box(4, 7));
+
+    await waitFor(() => expect(getShownToasts().map((toast) => toast.title)).toEqual(['Row 5, column 8']));
+    expect(screen.getByTestId('squares-boxes-saved')).not.toHaveTextContent('Saved');
+  });
+
+  it('says why at the box limit the API reports, where a tap clears the viewer\'s own box but no empty box can be tapped, and lets them claim again once the API says they can', async () => {
+    const atLimit = squaresBoardFixture({
+      maxSquaresPerEntry: 1,
+      entries: squaresBoardFixture().entries.map((entry) => ({ ...entry, claimRefusal: 'SQUARES_BOX_LIMIT_REACHED' as const })),
+    });
+    primeMocks({ board: atLimit });
+    clearSquaresBoxMock.mockResolvedValue({
+      data: squaresBoardFixture({
+        maxSquaresPerEntry: 1,
+        boxes: atLimit.boxes.slice(1),
+        entries: atLimit.entries.map((entry) => (entry.contestEntryId === 'entry-1' ? { ...entry, boxCount: 0, claimRefusal: null } : entry)),
+      }),
+    });
+    renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');
+
+    expect(await screen.findByTestId('squares-claim-refusal')).toHaveTextContent(errorCodeMessage('SQUARES_BOX_LIMIT_REACHED'));
     expect(box(1, 1).tagName).not.toBe('BUTTON');
     expect(box(5, 5).tagName).not.toBe('BUTTON');
 
     fireEvent.click(box(0, 0));
 
-    await waitFor(() => expect(box(0, 0)).toHaveTextContent(''));
+    await waitFor(() => expect(screen.queryByTestId('squares-claim-refusal')).not.toBeInTheDocument());
+    expect(box(0, 0)).not.toHaveTextContent('MM');
     expect(clearSquaresBoxMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1', rowIndex: '0', columnIndex: '0' } }));
+    expect(box(5, 5).tagName).toBe('BUTTON');
   });
 
-  it('says a box someone else claimed first is taken and reads the grid again', async () => {
+  it('names the box someone else claimed first in the app-level message and reads the grid again', async () => {
     primeMocks();
     claimSquaresBoxMock.mockResolvedValue({
       error: { error: { code: 'SQUARES_BOX_TAKEN', message: 'That box is taken.' } },
@@ -218,7 +255,9 @@ describe('Squares board', () => {
 
     fireEvent.click(await screen.findByTestId('squares-box-2-2'));
 
-    expect(await screen.findByTestId('squares-box-error')).toHaveTextContent('Someone claimed that box first.');
+    await waitFor(() => expect(getShownToasts().map((toast) => toast.title)).toEqual(['Row 3, column 3']));
+    expect(getShownToasts().at(0)?.description).toMatch(/^Someone claimed that box first\./);
+    expect(screen.getByTestId('squares-boxes-saved')).not.toHaveTextContent('Saved');
     await waitFor(() => expect(getSquaresBoardMock).toHaveBeenCalledTimes(2));
   });
 
