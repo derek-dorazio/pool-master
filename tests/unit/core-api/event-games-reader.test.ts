@@ -82,9 +82,9 @@ function reader(matches: readonly SportEventRoundMatchResults[] = STORED) {
         reads.push(`times:${gameIds.join(',')}`);
         return stored.findGameTimes(gameIds);
       },
-      findStructuresBySportEvents: async (sportEventIds) => {
-        reads.push(`structures:${sportEventIds.join(',')}`);
-        return { matches: STORED.filter((match) => sportEventIds.includes(match.sportEventId)).map(shapeOf), slotTeams: new Map([['wild-card', [{ participantId: 'team-1', name: 'Bills' }]]]) };
+      findParticipantsInSeasonSlots: async (sportLeagueSeasonId, seasonSlotIds) => {
+        reads.push(`participants:${sportLeagueSeasonId}:${seasonSlotIds.join(',')}`);
+        return seasonSlotIds.map((seasonSlotId) => ({ seasonSlotId, participantId: 'team-1' }));
       },
       countWeekGamesBySportEvents: async (sportEventIds) => {
         reads.push(`weekGames:${sportEventIds.join(',')}`);
@@ -248,14 +248,13 @@ describe('EventGamesReader', () => {
     expect(reads).toEqual(['times:title-g1,no-such-game']);
   });
 
-  it('hands out the events\' matches as shapes with the teams of each slot, from one read', async () => {
+  it('says who is seated in each of the slots\' games from one read of them all', async () => {
     const { games, reads } = reader();
 
-    const structures = await games.matchStructures(['event-1', 'event-2']);
-
-    expect(structures.matches.map((match) => match.id)).toEqual(['wild-card-1', 'wild-card-2', 'divisional-1', 'week-1']);
-    expect(structures.slotTeams.get('wild-card')).toEqual([{ participantId: 'team-1', name: 'Bills' }]);
-    expect(reads).toEqual(['structures:event-1,event-2']);
+    await expect(games.slotParticipants('nfl-2026', ['wild-card', 'divisional'])).resolves.toEqual([
+      { seasonSlotId: 'wild-card', participantId: 'team-1' }, { seasonSlotId: 'divisional', participantId: 'team-1' },
+    ]);
+    expect(reads).toEqual(['participants:nfl-2026:wild-card,divisional']);
   });
 
   it('counts what each event\'s weeks offer from one count of all the events, and no game for an event with none', async () => {

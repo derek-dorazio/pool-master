@@ -23,7 +23,7 @@ function getDefaultCountedScores(tierCount: number, picksPerTier: number): numbe
 }
 
 /** One picks-per-tier value a tiered contest may take, with what it makes (#2107). */
-type TieredRosterChoice = {
+export type TieredRosterChoice = {
   picksPerTier: number;
   /** The entry's roster: the tier count times the picks per tier. */
   rosterSize: number;
@@ -43,6 +43,29 @@ export function tieredRosterChoices(tierSizes: readonly number[]): TieredRosterC
     rosterSize: getTieredRosterSize(tierSizes.length, index + 1),
     countedScoresDefault: getDefaultCountedScores(tierSizes.length, index + 1),
   }));
+}
+
+/** Why a contest's tiered rules do not fit its tiers: more picks per tier than any choice, or more counted scores than its choice's roster. */
+export type TieredRulesProblem =
+  | { problem: 'PICKS_PER_TIER_TOO_HIGH'; picksPerTierMax: number }
+  | { problem: 'COUNTED_SCORES_TOO_HIGH'; rosterSize: number };
+
+/**
+ * What is wrong with tiered rules on the tiers these choices (`tieredRosterChoices`) are for, or
+ * null (#4337): the one judgement of them, made from the rows the rules form is given, so a save
+ * and the form never disagree. With no choices, while a tier is empty, there is nothing to judge
+ * by yet: null. Opening a contest refuses that state itself.
+ */
+export function tieredRulesProblem(
+  rules: { picksPerTier: number; countedScores: number },
+  choices: readonly TieredRosterChoice[],
+): TieredRulesProblem | null {
+  if (choices.length === 0) return null;
+  const choice = choices.find((each) => each.picksPerTier === rules.picksPerTier);
+  if (choice === undefined) {
+    return { problem: 'PICKS_PER_TIER_TOO_HIGH', picksPerTierMax: Math.max(...choices.map((each) => each.picksPerTier)) };
+  }
+  return rules.countedScores > choice.rosterSize ? { problem: 'COUNTED_SCORES_TOO_HIGH', rosterSize: choice.rosterSize } : null;
 }
 
 /**

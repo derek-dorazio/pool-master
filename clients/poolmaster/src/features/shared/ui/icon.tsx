@@ -35,6 +35,8 @@ export type IconProps = Omit<LucideProps, "ref"> &
 /**
  * A decorative icon in one of the theme's text colours, so pages pick a tone instead of typing a
  * colour class. It is hidden from screen readers; give the control around it its name.
+ *
+ * - Props that matter: `icon={Award}`, `tone="muted"`. Name the control around it.
  */
 export function Icon({ className, icon: Glyph, inline, tone, ...props }: IconProps) {
   return <Glyph aria-hidden className={cn(iconVariants({ className, inline, tone }))} {...props} />;

@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { YearPicker } from "./year-picker";
 
@@ -36,6 +37,16 @@ describe("YearPicker", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Season" }), { target: { value: "2025" } });
 
     expect(onChange).toHaveBeenCalledWith(2025);
+  });
+
+  it("keeps the year in the address itself when given a parameter, opening on the newest", () => {
+    render(<MemoryRouter initialEntries={["/history"]}><YearPicker openYears={[2026]} param="year" years={[2026, 2025]} /></MemoryRouter>);
+    const picker = screen.getByRole("combobox", { name: "Season" });
+    expect(picker).toHaveDisplayValue("2026 · Open");
+
+    fireEvent.change(picker, { target: { value: "2025" } });
+
+    expect(picker).toHaveDisplayValue("2025");
   });
 
   it("gives two pickers on one page their own label links, so each label names only its own select", () => {

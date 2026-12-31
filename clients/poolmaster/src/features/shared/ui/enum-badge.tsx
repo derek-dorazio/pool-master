@@ -33,6 +33,11 @@ export type EnumBadgeProps<E extends TonedEnum> = {
  * status that needs a sentence, a time or an action (`Notice`, or a `SectionRow` with this as its
  * value); a yes or no (`OnOffBadge`); a status the page would work out from other facts, which
  * the API must send instead.
+ *
+ * - Props that matter: `enum` and `value`; `short` for the value's short words; `detail` for one
+ *   figure the API sent, formatted, after them ("Correct · 4 pts"), never one the page worked out,
+ *   a second status or a sentence. An enum it refuses has no colours yet: add its table to
+ *   `enum-tones.ts`, never a colour on a page.
  */
 export function EnumBadge<E extends TonedEnum>({ detail, enum: enumName, short = false, testId, value }: EnumBadgeProps<E>) {
   const words = enumLabel(enumName, value, { form: short ? "short" : "name" });

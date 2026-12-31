@@ -5,10 +5,9 @@ import type { SelectionGroup } from './contest-entry-selection';
 import {
   nextTrialIds,
   pickPreviewUnavailableReason,
-  previewConfidence,
   previewRulesFor,
-  previewTeamPick,
   toPreviewWeek,
+  trialAfter,
 } from './pick-preview';
 import { awayAtHomeSides } from './test/game-pick-sides';
 import { weekSlot } from './test/round-slots';
@@ -55,6 +54,7 @@ function previewGame(matchNumber: number, pick: PreviewGame['pick'] = null): Pre
     sides: awayAtHomeSides(bills, chiefs),
     locked: false,
     inSlate: true,
+    canPick: true,
     pick,
   };
 }
@@ -178,43 +178,16 @@ describe('toPreviewWeek', () => {
   });
 });
 
-describe('trial game picks', () => {
-  it('replaces the tapped game\'s pick and keeps the others that stand', () => {
-    const week = toPreviewWeek(preview({ games: [previewGame(1, previewPickOf(bills)), previewGame(2, previewPickOf(chiefs))] }), null, null);
-
-    expect(previewTeamPick(week, week.games[0], chiefs)).toEqual([
-      { sportEventRoundMatchId: 'match-2', sportEventParticipantId: 'sep-chiefs' },
-      { sportEventRoundMatchId: 'match-1', sportEventParticipantId: 'sep-chiefs' },
-    ]);
-  });
-
-  it('builds on the picks that still stand, so a bracket pick the server dropped stays dropped', () => {
+describe('trialAfter', () => {
+  it('sends the tapped pick as the change on the picks the screen shows, with their confidence values, so one the server dropped stays dropped', () => {
     // Game 2's earlier pick no longer stands: the answer shows it with none.
-    const week = toPreviewWeek(preview({ contestType: 'BRACKET', mode: null, games: [previewGame(1, previewPickOf(bills)), previewGame(2)] }), null, null);
+    const week = toPreviewWeek(preview({ mode: 'CONFIDENCE', games: [previewGame(1, previewPickOf(bills, 2)), previewGame(2)] }), null, null);
+    const change = { sportEventRoundMatchId: 'match-2', sportEventParticipantId: 'sep-chiefs' };
 
-    expect(previewTeamPick(week, week.games[0], chiefs)).toEqual([
-      { sportEventRoundMatchId: 'match-1', sportEventParticipantId: 'sep-chiefs' },
-    ]);
-  });
-
-  it('keeps only the one new pick in a survivor week', () => {
-    const week = toPreviewWeek(preview({ contestType: 'SURVIVOR', mode: null, games: [previewGame(1, previewPickOf(bills)), previewGame(2)] }), null, null);
-
-    expect(previewTeamPick(week, week.games[1], chiefs)).toEqual([
-      { sportEventRoundMatchId: 'match-2', sportEventParticipantId: 'sep-chiefs' },
-    ]);
-  });
-
-  it('swaps a confidence value with the game that held it', () => {
-    const week = toPreviewWeek(preview({
-      mode: 'CONFIDENCE',
-      games: [previewGame(1, previewPickOf(bills, 2)), previewGame(2, previewPickOf(chiefs, 1))],
-    }), null, null);
-
-    expect(previewConfidence(week, week.games[0], 1)).toEqual([
-      { sportEventRoundMatchId: 'match-1', ...teamPickOf(bills, 1) },
-      { sportEventRoundMatchId: 'match-2', ...teamPickOf(chiefs, 2) },
-    ]);
+    expect(trialAfter(week, change)).toEqual({
+      picks: [{ sportEventRoundMatchId: 'match-1', sportEventParticipantId: 'sep-bills', fedSeasonSeatId: null, confidence: 2 }],
+      change,
+    });
   });
 });
 

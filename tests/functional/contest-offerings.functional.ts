@@ -1,6 +1,6 @@
-import { createContest, getContest, getContestOfferingAtSlot, getCreateContestMenu, listContestEvents, listContestOfferings, listContestStarts } from '@poolmaster/contract/sdk';
+import { createContest, getContest, getContestOfferingAtSlot, getCreateContestMenu, listContestEvents, listContestOfferingParticipants, listContestOfferings, listContestStarts } from '@poolmaster/contract/sdk';
 import { ContestEventGroup, ContestOpening, ContestType, Sport } from '@poolmaster/shared/domain';
-import { ContestEventListResponseSchema, ContestOfferingAtSlotResponseSchema, ContestOfferingListResponseSchema, ContestStartListResponseSchema, CreateContestMenuResponseSchema } from '@poolmaster/shared/dto';
+import { ContestEventListResponseSchema, ContestOfferingAtSlotResponseSchema, ContestOfferingListResponseSchema, ContestOfferingParticipantListResponseSchema, ContestStartListResponseSchema, CreateContestMenuResponseSchema } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser, contestTemplateFor, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
@@ -76,14 +76,22 @@ describe('SDK Functional: a commissioner\'s offerings', () => {
 
     const tiered = expectDefined(onReleased.find((offering) => offering.contestType === ContestType.TIERED));
     expect(tiered.suggestedName).toBe(`${tiered.label} Tiered`);
-    // A race of drivers plays no games, so its offerings list no teams.
-    expect([...onReleased, ...onDraft].every((offering) => offering.teams.length === 0)).toBe(true);
+    // A race covers its field of drivers (#3453): each offering counts them, and the names behind the count are as many, in name order.
+    const drivers = expectDefined(tiered.participantCount);
+    expect(drivers).toBeGreaterThan(0);
+    expect(onReleased.map((offering) => offering.participantCount)).toEqual(onReleased.map(() => drivers));
+    const covered = await listContestOfferingParticipants({ client: c, path: { id: league.id }, query: { sportEventId: released, seasonSlotIds: tiered.seasonSlotIds } });
+    const names = expectMatchesSchema(ContestOfferingParticipantListResponseSchema, covered.data).participants.map((participant) => participant.name);
+    expect(names).toHaveLength(drivers);
+    expect(names).toEqual([...names].sort((left, right) => left.localeCompare(right)));
     // The race is named as Set up's header shows it, with its one slot still to start next; the draft is named too, not started.
     expect(event).toMatchObject({ sportEventId: released, name: `Offer 400 ${RUN}`, sport: 'AUTO_RACING', hasStarted: false, nextSlotName: tiered.label });
     expect(draftEvent).toMatchObject({ sportEventId: draft, hasStarted: false });
     // An event the API does not know is refused, not answered empty.
     const unknown = await listContestOfferings({ throwOnError: false, client: c, path: { id: league.id }, query: { sportEventId: '00000000-0000-4000-8000-000000000000' } });
     expect(unknown.response?.status).toBe(404);
+    const unknownNames = await listContestOfferingParticipants({ throwOnError: false, client: c, path: { id: league.id }, query: { sportEventId: '00000000-0000-4000-8000-000000000000', seasonSlotIds: tiered.seasonSlotIds } });
+    expect(unknownNames.response?.status).toBe(404);
     // Create contest's menu lists every sport with an active league in the sports' display order, the series' sport among them, and with no favorites and no contest opens on none (#3960).
     const displayOrder = (await getFunctionalPrisma().sport.findMany({ orderBy: { displayOrder: 'asc' }, select: { sport: true } })).map((row) => row.sport);
     const menu = expectMatchesSchema(CreateContestMenuResponseSchema, (await getCreateContestMenu({ client: c, path: { id: league.id } })).data);

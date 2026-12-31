@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { InfoPopover } from "./info-popover";
 import { HOVER_CLOSE_GRACE_MS } from "./popover-timing";
@@ -140,5 +141,42 @@ describe("InfoPopover", () => {
     fireEvent.click(button);
     fireEvent.blur(button);
     expect(screen.queryByTestId("status-callout")).not.toBeInTheDocument();
+  });
+
+  describe("with a button inside the callout", () => {
+    async function openWithFocusInside() {
+      const user = userEvent.setup();
+      render(
+        <>
+          <InfoPopover icon="i" label="About Duke" testId="about">
+            <button type="button">Inside</button>
+          </InfoPopover>
+          <button type="button">Next choice</button>
+        </>,
+      );
+      await user.tab();
+      await user.keyboard("{Enter}");
+      await user.tab();
+      expect(screen.getByRole("button", { name: "Inside" })).toHaveFocus();
+      return user;
+    }
+
+    it("closes on Escape from inside it and gives the focus back to its icon", async () => {
+      const user = await openWithFocusInside();
+
+      await user.keyboard("{Escape}");
+
+      expect(screen.queryByTestId("about-callout")).not.toBeInTheDocument();
+      expect(screen.getByTestId("about")).toHaveFocus();
+    });
+
+    it("closes when the focus moves on past it, leaving the focus on the next control", async () => {
+      const user = await openWithFocusInside();
+
+      await user.tab();
+
+      expect(screen.getByRole("button", { name: "Next choice" })).toHaveFocus();
+      expect(screen.queryByTestId("about-callout")).not.toBeInTheDocument();
+    });
   });
 });

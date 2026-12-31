@@ -5,7 +5,6 @@
  */
 
 import type { BackgroundJobRequest, EnterableFactsWrite, FactSource, GamePeriodScore, HomeAway, GameResult, LockTime, MatchPlace, NamedScheduledGame, MatchEnding, MatchSideOutcome, MatchStatus, ParticipantStandingStatus, ProviderCode, ProviderSyncKind, SportEventRoundMatchResults, SportEventRoundMatchGame, SportEventRoundMatchSchedule, SportEventRoundMatchStructure, SportEventRoundSlot, StartPrecision, SportEventRoundMatchScheduledGame, SquaresGameChoice } from '../domain';
-import type { SeasonSlotTeam } from './sport-catalog-ports';
 
 /** One side of a match being created (#2046): its fixed number, its team or none yet, and where it plays Game 1. */
 export interface MatchSideWrite {
@@ -201,19 +200,11 @@ export interface GamePeriodScoresWrite {
   sides: readonly { sideNumber: number; periodScores: readonly GamePeriodScore[] }[];
 }
 
-/**
- * Several events' matches as their shape (#3953), from one read of them: what the offerings' event
- * checks and their teams are answered from, with no Game and no result in it.
- */
-export interface EventMatchStructures {
-  /** Each event's head-to-head matches, by event, then in round and match-number order, without their Games. */
-  matches: SportEventRoundMatchStructure[];
-  /**
-   * The teams seated in each Season slot's matches, by the Season slot's id, FIELD ones too (a golf
-   * round or a race seats every competitor): each team once, in round, match and side order; a
-   * match still waiting on a side adds only the side it has. A slot with no match is not in the map.
-   */
-  slotTeams: Map<string, SeasonSlotTeam[]>;
+/** A participant seated in a Season slot's games (#3453): the two ids alone. */
+export interface SeasonSlotParticipant {
+  seasonSlotId: string;
+  /** The sport league's participant, the same one whichever of its events' field rows is seated. */
+  participantId: string;
 }
 
 /** An event's games of one slot definition, cancelled ones left out. */
@@ -398,8 +389,8 @@ export interface SportEventRoundMatchRepository {
    * reader's `seatedFieldRows` (may this row be removed or dropped). A FIELD match seats every
    * competitor and is not counted.
    *
-   * Don't use for: every team of an event or a slot (use `findStructuresBySportEvents`'s
-   * `slotTeams`); who is knocked out (use `findShapesInSeasonSlots`).
+   * Don't use for: every team seated in a slot (use `findParticipantsInSeasonSlots`); who is
+   * knocked out (use `findShapesInSeasonSlots`).
    */
   findSeatedFieldRowIds(sportEventId: string, sportEventParticipantIds: readonly string[]): Promise<string[]>;
   /**
@@ -422,8 +413,8 @@ export interface SportEventRoundMatchRepository {
    * rounds), asked through the event games reader's `eventShapes`. An event with no match leaves
    * nothing; a FIELD match is no head-to-head match. One statement however many events.
    *
-   * Don't use for: named slots' matchups (use `findShapesInSeasonSlots`); the slots' teams too
-   * (use `findStructuresBySportEvents`); the Games' times too (use `findSchedulesBySportEvents`); a
+   * Don't use for: named slots' matchups (use `findShapesInSeasonSlots`); who is seated in a slot
+   * (use `findParticipantsInSeasonSlots`); the Games' times too (use `findSchedulesBySportEvents`); a
    * count (use `countBySportEvents` or `countWeekGamesBySportEvents`); a Game's lock (use
    * `findGameLocks`); a score (use
    * `findResultsBySportEvent`).
@@ -575,16 +566,19 @@ export interface SportEventRoundMatchRepository {
    */
   findResultsBySportEvent(sportEventId: string): Promise<SportEventRoundMatchResults[]>;
   /**
-   * Several events' matches as their shape (#3953): no Game, no side result and no period score is
-   * read, so a check of the games' structure never pays for their scores. One read however many
-   * events, an event with no match leaving nothing.
+   * Who is seated in each of these slots of one Season's head-to-head matches (#3453): each participant
+   * once a slot, by slot id, then participant id. A cancelled match seats nobody, a side still to be
+   * decided is left out, and a FIELD match is no head-to-head match. Ids alone, in one statement
+   * however many slots; no slots read nothing, and a slot of another Season answers nobody (the Season
+   * is what the slots' index leads on). For the event games reader's `slotParticipants` (how
+   * many teams a contest on the slots covers).
    *
-   * Don't use for: the matches without the slots' teams, since `slotTeams` joins every side to its
-   * team's name (use `findShapesBySportEvents`, or `findShapesInSeasonSlots` for named slots); a
-   * count (use `countBySportEvents`); a Game's lock (use `findGameLocks`); a Game's time or status
-   * (use `findSchedulesBySportEvents`); a score (use `findResultsBySportEvent` or `findResultsByGameIds`).
+   * Don't use for: who plays whom (use `findShapesInSeasonSlots`); a team that enters a slot on a
+   * bye, which is on no match (`BracketSeatRepository.findSlotSeats`); the participants' names
+   * (`SportLeagueParticipantRepository.findNamesInOrder`); an event of individuals' field
+   * (`SportEventParticipantRepository.findFieldTeams`).
    */
-  findStructuresBySportEvents(sportEventIds: readonly string[]): Promise<EventMatchStructures>;
+  findParticipantsInSeasonSlots(sportLeagueSeasonId: string, seasonSlotIds: readonly string[]): Promise<SeasonSlotParticipant[]>;
   /**
    * Each of these events' head-to-head games as the week-by-week checks count them (#3851, #3956),
    * counted by the database: by slot definition, those of them without a spread, and the opening

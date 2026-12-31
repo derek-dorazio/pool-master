@@ -10,7 +10,7 @@ import type {
   RosterPickPreviewRequest,
   RosterPickPreviewResponse,
 } from '@poolmaster/shared/dto';
-import { toGamePickPreviewResponse, toGamePickWrites } from '../../mappers/game-picks.mapper';
+import { toGamePickChange, toGamePickPreviewResponse, toTrialGamePicks } from '../../mappers/game-picks.mapper';
 import { toRosterPickPreviewResponse } from '../../mappers/selections.mapper';
 import type { PredictionService } from './prediction-service';
 import type { SelectionService } from './service';
@@ -37,7 +37,8 @@ export function createPickPreviewHandlers(selections: SelectionService, predicti
       viewer: { isRootAdmin: request.authUser?.isRootAdmin === true },
       rules: request.body.rules,
       pickBasis: request.body.pickBasis,
-      picks: toGamePickWrites(request.body),
+      picks: toTrialGamePicks(request.body),
+      change: request.body.change === undefined ? undefined : toGamePickChange(request.body.change),
     })),
   };
 }

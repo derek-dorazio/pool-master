@@ -6,6 +6,11 @@ type MetricGridProps = {
   className?: string;
 };
 
+/**
+ * A page's headline numbers, each a figure over its label.
+ *
+ * - Props that matter: `MetricTile` takes `label`, `value` and an optional `helperText`.
+ */
 export function MetricGrid({ children, className }: MetricGridProps) {
   return (
     // Two across on a phone, so a page's figures do not push its content a screen further down.

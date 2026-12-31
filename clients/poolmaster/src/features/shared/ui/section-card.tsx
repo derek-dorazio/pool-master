@@ -8,8 +8,12 @@ import { Heading } from "./heading";
 import { HelpTip } from "./help-tip";
 import { ReadStates } from "./read-states";
 import { EmptyState, type StateSize } from "./state";
+import { useListView, type ListView, type ListViews, type TwoToFour } from "./list-views";
+import type { RowNoun } from "./row-count-text";
 import { Text } from "./text";
+import { useAddressChoice } from "./use-address-choice";
 import { useReads, type Reads, type ReadsData, type ReadsState } from "./use-reads";
+import { ViewFilter, ViewLinks, type ViewLink } from "./view-filter";
 
 /**
  * The one section look (#1561): a title bar with a rule, a body of rows, padded content or one
@@ -81,6 +85,17 @@ export function SectionTitle({
   );
 }
 
+/**
+ * The two to four views of what the card is about, drawn as a switch at the end of its title bar.
+ * Either the choice is kept in the address, the body reading it with `useListView` from the same
+ * object, or each view already has an address of its own and `links` go to them. A count is a
+ * number the API sent, and `countNoun` says what it counts.
+ */
+export type SectionCardViews =
+  | (ListViews<string, ListView & { count?: never }> & { countNoun?: never; links?: never })
+  | (ListViews<string, ListView & { count: number }> & { countNoun: RowNoun; links?: never })
+  | { label: string; links: TwoToFour<ViewLink> };
+
 type SectionCardBaseProps = {
   bare?: boolean;
   className?: string;
@@ -97,6 +112,8 @@ type SectionCardBaseProps = {
   padded?: boolean;
   testId?: string;
   titleTestId?: string;
+  /** Two to four views of the card's subject, as a switch at the end of the title bar. */
+  views?: SectionCardViews;
 };
 
 type SectionCardTitleProps =
@@ -172,6 +189,40 @@ type SectionCardProps<TReads extends Reads> = PlainSectionCardProps | ReadingSec
  *
  * Do not use `reads` for: a read inside a dialog or a peek (`QueryState`); a list with search,
  * sort or filters (`DataGrid`); a page whose read also names its header (`Page` with `reads`).
+ *
+ * - Props that matter:
+ *   - `SectionTitle` in the ruled bar: house uppercase italic, `help` for a `HelpTip` holding how
+ *     the section works, `trailing` for one badge, count or filter.
+ *   - `reads` for a section that reads its own data: one read's query options, or several by name
+ *     (`{ entries, contests }`). The card runs them and draws loading, failed (with one Try again
+ *     for whatever failed) and `empty` itself, under a title that stays; `children` is a function
+ *     of the data and runs only once it is all there. The section holds no `isLoading` or
+ *     `isError`. `loading` and `failed` name what it is; `rows` sets the placeholder rows. As a
+ *     function of the data, `trailing` answers a `FilterPicker`'s props (`yearPickerProps(...)`
+ *     for a season picker) and `footer` a link, or nothing: data, never a drawn element. A read
+ *     that needs a value from another's data is its own piece inside the body, with a
+ *     `QueryState`; so is one the body can draw without.
+ *   - `views` puts the list switch in the title bar (see *The list switch*).
+ *   - `edit` puts one Edit in the title; with `reads` it is held until the data is there. In
+ *     transition: it served the settings card, which is retired, and leaves with its last caller;
+ *     nothing new uses it.
+ *   - `padded` gives forms, charts or metric grids the card's padding; `bare` keeps the title and
+ *     rule without the box (a section whose body is a `DataGrid`); `tone="danger"` is a danger
+ *     zone, whose rows are `SectionRow`s with `layout="action"`.
+ *   - The body is `SectionRows` of `SectionRow`s, or one `SectionEmpty` italic line. A
+ *     `SectionRow` has a name, a muted fact line and note, one figure as `value`, and one badge,
+ *     action or `Switch` as `aside`; `to` makes the whole row a link, `control` puts a checkbox at
+ *     its start with the row as its label, `picture` a small 16:10 drawing, `layout="setting"`
+ *     sets name left and value right, and `layout="action"` is one action of a danger zone: its
+ *     name and what it does, never truncated, with its button beside them (under them on a phone).
+ *   - `SectionBody` is the padded block on its own beside rows, `SectionNote` a muted line about
+ *     the data, `SectionStack` divides a section's row lists from a form or notice between them,
+ *     and `SectionFooterLink` is the blue small-caps footer link with an arrow.
+ *   - A section inside another's padded body titles itself one level down (`headingLevel={4}`
+ *     under a level 3).
+ * - Rules: data is never a raw `ul`/`li`; rows are `SectionRow`s, and a list that is not rows is a
+ *   named composite in its feature folder (`FeatureList`). The parts own their type and colours:
+ *   pass content, never text classes, and a new look is a gap, raised as an enhancement.
  */
 export function SectionCard<TReads extends Reads = never>(props: SectionCardProps<TReads>) {
   return waitsOnReads(props) ? <ReadingSectionCard {...props} /> : <SectionCardFrame {...props} />;
@@ -212,6 +263,30 @@ function ReadingSectionCard<TReads extends Reads>({
   );
 }
 
+type AddressedViews = Exclude<SectionCardViews, { links: TwoToFour<ViewLink> }>;
+
+function CardViewSwitch({ views }: { views: AddressedViews }) {
+  const { choices, countNoun, label, param } = views;
+  const [, choose] = useAddressChoice(param, choices.map((view) => view.value));
+  return (
+    <ViewFilter
+      aria-label={label}
+      onChange={choose}
+      options={choices.map((view) => ({
+        count: countNoun === undefined || view.count === undefined ? undefined : { noun: countNoun, total: view.count },
+        label: view.label,
+        testId: view.testId,
+        value: view.value,
+      }))}
+      value={useListView(views)}
+    />
+  );
+}
+
+function CardViews({ views }: { views: SectionCardViews }) {
+  return views.links ? <ViewLinks aria-label={views.label} links={views.links} /> : <CardViewSwitch views={views} />;
+}
+
 function SectionCardFrame(
   props: SectionCardFrameProps & {
     children: ReactNode;
@@ -234,6 +309,7 @@ function SectionCardFrame(
     testId,
     titleTestId,
     tone = "default",
+    views,
   } = props;
   // A danger zone is always called that, and always says its actions confirm first.
   const title = props.title ?? displayString('page.shared.dangerZoneTitle');
@@ -244,7 +320,7 @@ function SectionCardFrame(
       {displayString('page.shared.sectionCardEdit')}
     </Button>
   ) : null;
-  const trailing = editButton ? <>{props.trailing}{editButton}</> : props.trailing;
+  const trailing = editButton || views ? <>{props.trailing}{views ? <CardViews views={views} /> : null}{editButton}</> : props.trailing;
   return (
     <section
       aria-labelledby={titleId}

@@ -155,6 +155,18 @@ export type TextProps = Omit<HTMLAttributes<HTMLElement>, "className" | "style">
  * type in the header. Pages pick a variant and, at most, the named options; the font, size,
  * weight, case and colour live here. It takes no `className` and no `style`, and it is words only:
  * the space around it is its parent's (`Stack`, `Row`, `InlinePair`), never its own.
+ *
+ * - Props that matter: `variant` (`body`, `meta`, `caption`, `label`, `value`, `strong`, `numeral`
+ *   for a big place figure in the display face); `tone`, `weight`, `size` (`size="inherit"` for a
+ *   name inside a larger line); `truncate`, with the whole text on hover; `align`; `numeric` for
+ *   figures that line up; `measure="reading"` for an intro paragraph; `as` (`span` by default,
+ *   `p`, `div`); `asChild` styles a `dt` in place. The header's brand type is a `Text` too:
+ *   `wordmark`, `nav`, `displayLabel`, `display`, with the dark band's tones `onInverse` and
+ *   `onInverseLabel`; `hoverTone` sets a link's hover colour.
+ * - Don't: type font size, weight, case or text colour classes on a page
+ *   (`rules:check:text-styles`). It takes no `className` or `style`, and it is words only: the
+ *   space around it is a `Stack`'s, a `Row`'s or an `InlinePair`'s. Words that open a page are a
+ *   `TextLink`.
  */
 export function Text({
   align,

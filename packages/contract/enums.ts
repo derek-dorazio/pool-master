@@ -653,6 +653,20 @@ export const SlotPicksRefusalOrder = explicitOrder<SlotPicksRefusal>({
   [SlotPicksRefusal.PICK_LOCKED]: 8,
 });
 
+/** Why an entry cannot pick one of a game's teams though the game takes its picks, as the API's game picks answer it and the pick saves refuse by. */
+export const GameSidePickRefusal = {
+  /** The team was withdrawn from the event after its draw. */
+  TEAM_WITHDRAWN: 'TEAM_WITHDRAWN',
+  /** The entry used the team in another week of a survivor season. */
+  TEAM_USED: 'TEAM_USED',
+} as const;
+export type GameSidePickRefusal = (typeof GameSidePickRefusal)[keyof typeof GameSidePickRefusal];
+/** The order the reasons are checked in; the first that applies is the answer. */
+export const GameSidePickRefusalOrder = explicitOrder<GameSidePickRefusal>({
+  [GameSidePickRefusal.TEAM_WITHDRAWN]: 0,
+  [GameSidePickRefusal.TEAM_USED]: 1,
+});
+
 /** Why a viewer cannot start an entry in a contest now, as the API's `getContest` answers it and the entry create refuses. */
 export const ContestEntryRefusal = {
   /** The contest takes no entries: its entries are not open yet, or have closed. */
@@ -1128,8 +1142,10 @@ export const ContestEventGroupOrder = explicitOrder<ContestEventGroup>({
  * slot with a team still to be decided by the matches feeding it, #2015), BRACKET_NOT_SET (the
  * teams of the bracket's games are not all known), GAMES_NOT_SET (a contest picked week by week,
  * survivor or pick'em, starts on an event whose games are not stated yet, #3851), SPREADS_NOT_SET (a
- * pick'em against the spread starts on an event with a game missing its spread, #3851), PICKS_NOT_TIERED (a contest picking players
- * starts at a slot whose player tier set is not built yet, #2030). CLOSED: EVENT_STARTED (the setup's cutoff on the event has passed), NO_GAME_LEFT (every
+ * pick'em against the spread starts on an event with a game missing its spread, #3851), PICKS_NOT_TIERED (a contest picking by tier
+ * starts at a slot whose set, of teams or of players, is not built yet or has a tier with nobody in
+ * it, #2030, #4337), RULES_DO_NOT_FIT_TIERS (its picks per tier or counted scores are more than its
+ * tiers allow, so the draft must be edited first, #4337). CLOSED: EVENT_STARTED (the setup's cutoff on the event has passed), NO_GAME_LEFT (every
  * game a squares contest could be played on has kicked off).
  */
 export const ContestOpeningReason = {
@@ -1140,6 +1156,7 @@ export const ContestOpeningReason = {
   GAMES_NOT_SET: 'GAMES_NOT_SET',
   SPREADS_NOT_SET: 'SPREADS_NOT_SET',
   PICKS_NOT_TIERED: 'PICKS_NOT_TIERED',
+  RULES_DO_NOT_FIT_TIERS: 'RULES_DO_NOT_FIT_TIERS',
   EVENT_STARTED: 'EVENT_STARTED',
   NO_GAME_LEFT: 'NO_GAME_LEFT',
 } as const;
@@ -1153,8 +1170,9 @@ export const ContestOpeningReasonOrder = explicitOrder<ContestOpeningReason>({
   [ContestOpeningReason.GAMES_NOT_SET]: 4,
   [ContestOpeningReason.SPREADS_NOT_SET]: 5,
   [ContestOpeningReason.PICKS_NOT_TIERED]: 6,
-  [ContestOpeningReason.EVENT_STARTED]: 7,
-  [ContestOpeningReason.NO_GAME_LEFT]: 8,
+  [ContestOpeningReason.RULES_DO_NOT_FIT_TIERS]: 7,
+  [ContestOpeningReason.EVENT_STARTED]: 8,
+  [ContestOpeningReason.NO_GAME_LEFT]: 9,
 });
 
 /** Where one provider sync run is in its lifecycle. */

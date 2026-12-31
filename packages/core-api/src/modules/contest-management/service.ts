@@ -6,7 +6,6 @@ import type {
   ContestConfigurationRepository,
   ContestRepository,
   CoverableSeasonSlotRow,
-  EventMatchStructures,
   ContestYearLimits,
   LeagueRepository,
   ClosedYearReader,
@@ -19,7 +18,8 @@ import type { DomainEvents } from '../domain-events';
 import type { ContestTurnout, SquadsYetToEnterReader } from './squads-yet-to-enter';
 import { offeringAtSlot, offeringLabel, startDateOf, startSlotsOf, type ContestOffering, type LeagueContestOffering, type OfferingEvent, type OfferingRunning } from './offerings';
 import { ContestOfferingsReader } from './offerings-reader';
-import { batchedCoverageReads, type CoverageCheckReads } from './coverage-check-reads';
+import type { OfferingParticipant, OfferingParticipantsReader } from './offering-participants-reader';
+import { batchedCoverageReads, tierSizesReadOnce, type CoverageCheckReads } from './coverage-check-reads';
 import { contestEventListOf, type ContestEventList, type ListedEvent } from './event-list';
 import type { ReadCache } from '../../core/read-cache';
 import { ContestLifecycle } from '../contests/contest-lifecycle';
@@ -79,6 +79,7 @@ import type {
   SportEventStatus,
   EventWeekName,
   TieredContestRules,
+  TieredRosterChoice,
   Sport,
   OneEventContestType,
   CoverableSeasonSlot,
@@ -106,8 +107,8 @@ import {
   ContestType,
   canFillBudgetRoster,
   coversOneEvent,
-  getTieredRosterSize,
   tieredRosterChoices,
+  tieredRulesProblem,
   contestFormatForContestType,
   isContestFormatValidForEvent,
   ScoringDefinition,
@@ -127,7 +128,6 @@ import {
   contestSetChoice,
   TierSetKind,
   PLAYER_PICK_CONTEST_TYPES,
-  tierSetKindOf,
   picksFromSeasonPool,
   soleItem,
   startingSlotOf,
@@ -238,18 +238,11 @@ export interface ContestCreateSportEventReader {
    */
   findKnockoutProblems(sportEventIds: readonly string[], shapes?: readonly SportEventRoundMatchStructure[]): Promise<Map<string, string | null>>;
   /**
-   * The events' matches as their shape and their Season slots' teams, in one read with no Game and
-   * no score (#3953): what Create contest's offerings read once, for the slots' teams they show
-   * and the matches they hand to the checks above. Don't use for: the checks alone, which read the
-   * events' shapes (`findEventShapes`; the commissioner notices, Change event's list, #3955).
-   */
-  findMatchStructures(sportEventIds: readonly string[]): Promise<EventMatchStructures>;
-  /**
    * The events' head-to-head matches as their shape, with no Game, no score and no slot team, in
    * one read (the event games reader's `eventShapes`, #3955): what a caller asking both the bracket
-   * and the knockout check of the same events reads once and hands to each (Change event's list).
-   * Don't use for: Create contest's offerings, which also show the slots' teams
-   * (`findMatchStructures`); a check asked alone, which reads them itself.
+   * and the knockout check of the same events reads once and hands to each (Change event's list,
+   * Create contest's offerings). Don't use for: a check asked alone, which reads them itself; who
+   * a contest covers (`OfferingParticipantsReader`).
    */
   findEventShapes(sportEventIds: readonly string[]): Promise<SportEventRoundMatchStructure[]>;
   /** The Season slot of the Game a squares contest names, or null when none can be played on it at `now` (the event games reader's `squaresGameSlot`, #2050, #4064). */
@@ -333,6 +326,8 @@ export interface ContestManagementServiceDeps {
   configurations: Pick<ContestConfigurationRepository, 'editSettings' | 'findForEditByContest'>;
   tiers: SportEventTierService;
   sportEventReader: ContestCreateSportEventReader;
+  /** How many a contest of an offering covers, and who (#3453). */
+  offeringParticipants: Pick<OfferingParticipantsReader, 'counted' | 'namesOf'>;
   /** The Season slots a new contest's coverage is resolved from (#2014), and a league's offerings (#2020). */
   seasons: Pick<SeasonSlotEventsReads, 'findCoverableSlots' | 'findCurrentSeasonSlots'>;
   /** Create contest's event list per sport league (#3960), the same for every office league: kept for the public reads' lifetime. */
@@ -404,12 +399,12 @@ const NOT_OPEN_REFUSALS: Readonly<Record<Exclude<EventOpeningReason, 'EVENT_STAR
 
 /**
  * Why a draft does not open now (#2015, #2672): its cutoff has passed, an event of it is not
- * released or has no field loaded, its first slot's teams are still to be decided, or its first
- * slot's players are not in tiers yet (#2030). The one rule for Open and the manage page's
+ * released or has no field loaded, its first slot's teams are still to be decided, a tier it
+ * picks from has nobody in it (#2030, #4337), or its rules do not fit its tiers (#4337). The one rule for Open and the manage page's
  * `openBlockedBy`: the web shows the reason and works out none of its own.
  */
 type ContestOpenRefusal = typeof ContestOpeningReason.EVENT_STARTED | typeof ContestOpeningReason.EVENT_NOT_RELEASED | typeof ContestOpeningReason.FIELD_NOT_LOADED
-  | typeof ContestOpeningReason.FIELD_NOT_DECIDED | typeof ContestOpeningReason.PICKS_NOT_TIERED;
+  | typeof ContestOpeningReason.FIELD_NOT_DECIDED | typeof ContestOpeningReason.PICKS_NOT_TIERED | typeof ContestOpeningReason.RULES_DO_NOT_FIT_TIERS;
 
 /** What the server says when "Open to league" is refused, one code per reason. */
 const OPEN_REFUSALS: Readonly<Record<ContestOpenRefusal, { message: string; code: PlainErrorCode }>> = {
@@ -423,8 +418,12 @@ const OPEN_REFUSALS: Readonly<Record<ContestOpenRefusal, { message: string; code
     code: 'CONTEST_FIELD_NOT_DECIDED',
   },
   [ContestOpeningReason.PICKS_NOT_TIERED]: {
-    message: 'This contest picks from its first round\'s players by tier, and they are not in tiers yet.',
+    message: 'This contest picks from every tier of its first round, and those tiers are not all filled yet.',
     code: 'CONTEST_PICKS_NOT_TIERED',
+  },
+  [ContestOpeningReason.RULES_DO_NOT_FIT_TIERS]: {
+    message: 'This contest\'s picks per tier or counted scores are more than its tiers allow. Edit its rules first.',
+    code: 'CONTEST_TIER_FIELD_OUT_OF_RANGE',
   },
 };
 
@@ -492,6 +491,7 @@ export class ContestManagementService {
   /** The one read of a league's offerings (#2020), which the commissioner notices also make. */
   private readonly offeringsReader: ContestOfferingsReader;
   private readonly eventLists: ReadCache<ContestEventList>;
+  private readonly offeringParticipants: ContestManagementServiceDeps['offeringParticipants'];
   private readonly now: Clock;
   /** The reads a coverage change's checks make, each made as asked (`coverageChangeChecked`). */
   private readonly coverageReads: CoverageCheckReads;
@@ -516,7 +516,8 @@ export class ContestManagementService {
     this.contestLifecycle = new ContestLifecycle(deps.contests, deps.domainEvents);
     this.now = deps.now;
     this.eventLists = deps.eventLists;
-    this.offeringsReader = new ContestOfferingsReader({ templates: deps.contestSetups, seasons: deps.seasons, sportEvents: deps.sportEventReader, clutchCardOffering: deps.clutchCardOffering, seasonPools: deps.tiers, now: this.now });
+    this.offeringParticipants = deps.offeringParticipants;
+    this.offeringsReader = new ContestOfferingsReader({ templates: deps.contestSetups, seasons: deps.seasons, sportEvents: deps.sportEventReader, clutchCardOffering: deps.clutchCardOffering, seasonPools: deps.tiers, participants: deps.offeringParticipants, now: this.now });
   }
 
   /**
@@ -556,18 +557,14 @@ export class ContestManagementService {
 
   /**
    * What a league's commissioner can make a contest of on one event (#2020, #3960), for Create
-   * contest's Set up page: the offerings of the event's sport league that start on it, with the
-   * teams seated in their slots, as Create contest would take them (`ContestOfferingsReader`, the
+   * contest's Set up page: the offerings of the event's sport league that start on it, with how many
+   * a contest of each covers, as Create contest would take them (`ContestOfferingsReader`, the
    * event checks asked of this event alone), and its next slot to start. Each offering names what
    * the league already runs on its slots (`offeringRunning`, #3460, #3468). 404 for an event that
    * does not exist.
    */
   async listOfferingsOn(leagueId: string, sportEventId: string): Promise<{ offerings: LeagueContestOffering[]; event: OfferingsEvent }> {
-    const event = await this.sportEventReader.findById(sportEventId);
-    if (event === null) {
-      this.logger.warn({ leagueId, sportEventId }, 'contest management offerings read for a missing event');
-      throw new ContestManagementError('That event does not exist.', 'SPORT_EVENT_NOT_FOUND', 404);
-    }
+    const event = await this.offeredEvent(leagueId, sportEventId);
     const now = this.now();
     const [{ offerings, events, templates }, contests] = await Promise.all([
       this.offeringsReader.ofEvent(event, now),
@@ -588,6 +585,28 @@ export class ContestManagementService {
         nextSlotName: events.find((each) => each.sportEventId === sportEventId)?.nextSlotName ?? null,
       },
     };
+  }
+
+  /**
+   * Who a contest of an offering covers, by name (#3453): the names behind the offering's
+   * `participantCount`, read once a commissioner opens them. The offering is named by its event and
+   * the Season slots it covers, as `listOfferingsOn` gave them. 404 for an event that does not exist.
+   * Don't use for: how many (`listOfferingsOn` counts them by the same rule).
+   */
+  async listOfferingParticipants(leagueId: string, input: { sportEventId: string; seasonSlotIds: readonly string[] }): Promise<OfferingParticipant[]> {
+    const participants = await this.offeringParticipants.namesOf(await this.offeredEvent(leagueId, input.sportEventId), input.seasonSlotIds);
+    this.logger.debug({ leagueId, sportEventId: input.sportEventId, slotCount: input.seasonSlotIds.length, participantCount: participants.length }, 'contest management offering participants listed');
+    return participants;
+  }
+
+  /** The event a league's offerings are asked of; 404 for one that does not exist. */
+  private async offeredEvent(leagueId: string, sportEventId: string): Promise<ContestCreateSportEventState> {
+    const event = await this.sportEventReader.findById(sportEventId);
+    if (event === null) {
+      this.logger.warn({ leagueId, sportEventId }, 'contest management offerings read for a missing event');
+      throw new ContestManagementError('That event does not exist.', 'SPORT_EVENT_NOT_FOUND', 404);
+    }
+    return event;
   }
 
   /**
@@ -865,7 +884,7 @@ export class ContestManagementService {
    * Only a tiered contest picks by tier, so only its tiers are read, every event's in one read
    * (#1201); any other format's events carry an empty list.
    */
-  private async resolveContestSportEvents(contest: ContestWithCoverage): Promise<ContestManagementSportEventDto[]> {
+  private async resolveContestSportEvents(contest: ContestWithCoverage, choicesByEvent: TieredChoicesByEvent): Promise<ContestManagementSportEventDto[]> {
     // The set the contest picks from: the first slot it covers holding one (#2044).
     const tiersByEvent = picksByTier(contest.contestType)
       ? await this.sportEventTierService.getEffectiveTiersForSportEvents(contest.sportEventIds, contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds))
@@ -873,8 +892,21 @@ export class ContestManagementService {
     return contest.sportEventIds.map((sportEventId) => ({
       sportEventId,
       effectiveTiers: toEffectiveTierDtoList(tiersByEvent.get(sportEventId) ?? []),
-      tieredRosterChoices: tieredRosterChoices((tiersByEvent.get(sportEventId) ?? []).map((tier) => tier.participants.length)),
+      tieredRosterChoices: [...choicesByEvent.get(sportEventId) ?? []],
     }));
+  }
+
+  /**
+   * The picks per tier each of a contest's events allows (`tieredRosterChoices`), by event, from the
+   * sizes its rules are checked against, which count only who is still in the field (#4337). The one
+   * read behind the choices the manage page shows, `openBlockedBy` and Open. Empty, reading
+   * nothing, for a contest that does not pick by tier.
+   */
+  private async tieredChoicesOf(contest: ContestWithCoverage, reads: CoverageCheckReads = this.coverageReads): Promise<TieredChoicesByEvent> {
+    const choice = contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds);
+    if (choice === null || !picksByTier(contest.contestType)) return new Map();
+    const sizes = await reads.tiers.tierSizes(contest.sportEventIds, choice);
+    return new Map([...sizes].map(([sportEventId, tierSizes]) => [sportEventId, tieredRosterChoices(tierSizes)]));
   }
 
   /**
@@ -925,17 +957,17 @@ export class ContestManagementService {
       contestType: contest.contestType,
       templateId: configuration.templateId,
     }, 'contest management get contest completed');
-    return this.detailOf(contest, configuration, await this.turnoutOf(contest));
+    return this.detailOf(contest, configuration, await this.turnoutOf(contest), await this.tieredChoicesOf(contest));
   }
 
-  /** The commissioner's view of a contest whose configuration and turnout the caller has already read. */
-  private async detailOf(contest: ContestWithDraw, configuration: ContestConfiguration, turnout: ContestTurnout): Promise<ContestManagementDetailDto> {
+  /** The commissioner's view of a contest whose configuration, turnout and tier choices the caller has already read. */
+  private async detailOf(contest: ContestWithDraw, configuration: ContestConfiguration, turnout: ContestTurnout, choicesByEvent: TieredChoicesByEvent): Promise<ContestManagementDetailDto> {
     return buildContestManagementDetail(
       contest,
       configuration,
-      await this.resolveContestSportEvents(contest),
+      await this.resolveContestSportEvents(contest, choicesByEvent),
       await this.contestSalaryCap(contest),
-      await this.openBlockedBy(contest, configuration),
+      await this.openBlockedBy(contest, configuration, choicesByEvent),
       await this.pollRankCountOf(contest),
       turnout,
     );
@@ -998,12 +1030,13 @@ export class ContestManagementService {
       contestId,
       contestType: contest.contestType,
     }, 'contest management update configuration completed');
+    const choicesByEvent = await this.tieredChoicesOf(contest);
     return buildContestManagementDetail(
       renamed,
       refreshedConfiguration,
-      await this.resolveContestSportEvents(contest),
+      await this.resolveContestSportEvents(contest, choicesByEvent),
       await this.contestSalaryCap(contest),
-      await this.openBlockedBy(contest, refreshedConfiguration),
+      await this.openBlockedBy(contest, refreshedConfiguration, choicesByEvent),
       await this.pollRankCountOf(contest),
       await this.turnoutOf(contest),
     );
@@ -1023,8 +1056,8 @@ export class ContestManagementService {
    * "Open to league" (#117): the commissioner releases a draft contest, DRAFT → OPEN, and
    * members can enter it. There is no undo. Refused when the contest is not a draft, for any
    * reason `openingRefusal` gives (its event started, not released or with no field loaded, its
-   * first slot's teams or player tiers not ready), or when its stored configuration no longer
-   * fits the event's tiers.
+   * first slot's teams or tiers not ready, its rules not fitting those tiers), or when its stored
+   * configuration no longer fits the event.
    */
   async openContest(leagueId: string, contestId: string): Promise<ContestManagementDetailDto> {
     this.logger.debug({ leagueId, contestId }, 'contest management open contest start');
@@ -1043,7 +1076,10 @@ export class ContestManagementService {
     const configuration = await this.configurationOf(contestId);
 
     const sportEvents = await this.findContestSportEvents(contest);
-    const refusal = await this.openingRefusal(contest, sportEvents, contestCutoff(configuration.rules, contest));
+    // Its tiers' sizes, read once for the refusal, the rules check and the answer.
+    const reads = tierSizesReadOnce(this.coverageReads);
+    const choicesByEvent = await this.tieredChoicesOf(contest, reads);
+    const refusal = await this.openingRefusal(contest, sportEvents, configuration.rules, contestCutoff(configuration.rules, contest), choicesByEvent);
     if (refusal !== null) {
       this.logger.warn({ contestId, refusal }, 'contest management open contest refused');
       throw new ContestManagementError(OPEN_REFUSALS[refusal].message, OPEN_REFUSALS[refusal].code, 409);
@@ -1053,7 +1089,7 @@ export class ContestManagementService {
     const startingEventId = startingSlotOf(contest)?.sportEventId ?? null;
     const { tierSizes } = await this.resolveContestRules(sportEvents, configuration.rules, () => this.templateOf(contestId, configuration), {
       base: configuration.scoring,
-    }, contestRoundCoverage(contest), startingEventId);
+    }, contestRoundCoverage(contest), startingEventId, reads);
 
     // Compare-and-set: of two presses racing, only one moves the contest.
     const openedAt = this.now();
@@ -1082,7 +1118,7 @@ export class ContestManagementService {
     if (!openContest) {
       throw new ContestManagementError('Contest not found', 'CONTEST_NOT_FOUND', 404);
     }
-    return this.detailOf(openContest, configuration, await this.squadsYetToEnter.ofContestJustOpened(openContest.leagueId));
+    return this.detailOf(openContest, configuration, await this.squadsYetToEnter.ofContestJustOpened(openContest.leagueId), choicesByEvent);
   }
 
   /**
@@ -1288,12 +1324,17 @@ export class ContestManagementService {
    * FIELD_NOT_LOADED: an event still waits on its release or its field, by `eventOpening`.
    * FIELD_NOT_DECIDED: a contest picking from the field starts at a slot with a team the games
    * feeding it have still to decide; its field is that slot's teams. Its covered slots are in play
-   * order, so the first is where it starts.
+   * order, so the first is where it starts. PICKS_NOT_TIERED: a contest picking by tier starts at a
+   * slot with no choices of picks per tier, its set not built or a tier of it with nobody in it, so
+   * nobody could complete an entry (#4337). RULES_DO_NOT_FIT_TIERS: its rules do not fit the choices
+   * of one of its events, as a draft set up before its tiers were filled may not.
    */
   private async openingRefusal(
     contest: Pick<Contest, 'id' | 'contestType' | 'coveredSlots'>,
     sportEvents: readonly ContestCreateSportEventState[],
+    rules: ContestRules,
     cutoff: ContestCutoff,
+    choicesByEvent: TieredChoicesByEvent,
   ): Promise<ContestOpenRefusal | null> {
     const now = this.now();
     const timings = await this.sportEventReader.findCutoffTimings(sportEvents, cutoff);
@@ -1308,15 +1349,14 @@ export class ContestManagementService {
     if (waits.includes(ContestOpeningReason.FIELD_NOT_LOADED)) return ContestOpeningReason.FIELD_NOT_LOADED;
     const firstSlot = startingSlotOf(contest);
     const sportEvent = sportEvents.find((each) => each.id === firstSlot?.sportEventId);
-    // A contest picking players whose first slot is on no event yet has no set to pick from.
-    if (tierSetKindOf(contest.contestType) === TierSetKind.PLAYER && sportEvent === undefined) return ContestOpeningReason.PICKS_NOT_TIERED;
+    // A contest picking by tier whose first slot is on no event yet has no set to pick from.
+    if (isPicksByTierRules(rules) && sportEvent === undefined) return ContestOpeningReason.PICKS_NOT_TIERED;
     if (!isRosterContestType(contest.contestType) || firstSlot === undefined || sportEvent === undefined) return null;
     if (slotWaitsForFeedingGames(sportEvent, firstSlot.slotDefinitionId)
       && !await this.sportEventReader.isSlotFieldDecided(sportEvent.id, firstSlot.seasonSlotId)) return ContestOpeningReason.FIELD_NOT_DECIDED;
-    // A contest picking players picks from its first slot's player tier set, built once that slot's teams are known (#2030).
-    if (tierSetKindOf(contest.contestType) === TierSetKind.PLAYER
-      && !await this.sportEventReader.isPlayerSetBuilt(sportEvent.id, firstSlot.seasonSlotId)) return ContestOpeningReason.PICKS_NOT_TIERED;
-    return null;
+    if (!isPicksByTierRules(rules)) return null;
+    if ((choicesByEvent.get(sportEvent.id) ?? []).length === 0) return ContestOpeningReason.PICKS_NOT_TIERED;
+    return [...choicesByEvent.values()].some((choices) => tieredRulesProblem(rules, choices) !== null) ? ContestOpeningReason.RULES_DO_NOT_FIT_TIERS : null;
   }
 
   /**
@@ -1334,9 +1374,9 @@ export class ContestManagementService {
    * the contest's events as Open does (`findContestSportEvents`), so an event gone is the same 404
    * here as there, never a check quietly skipped (#2302).
    */
-  private async openBlockedBy(contest: ContestWithDraw, configuration: { rules: ContestRules }): Promise<ContestOpenRefusal | null> {
+  private async openBlockedBy(contest: ContestWithDraw, configuration: { rules: ContestRules }, choicesByEvent: TieredChoicesByEvent): Promise<ContestOpenRefusal | null> {
     if (contest.status !== ContestStatus.DRAFT) return null;
-    return this.openingRefusal(contest, await this.findContestSportEvents(contest), contestCutoff(configuration.rules, contest));
+    return this.openingRefusal(contest, await this.findContestSportEvents(contest), configuration.rules, contestCutoff(configuration.rules, contest), choicesByEvent);
   }
 
   /**
@@ -1859,10 +1899,9 @@ export class ContestManagementService {
 
   /**
    * Tiers are event-owned data now (plans/124 §4.6) — there's no per-contest
-   * custom list to validate against, only the event's own tier count. Skips validation when the event has no tiers yet (e.g. a legacy
-   * event never run through admin tier setup) — same "nothing to validate
-   * against" behavior the old participantCount-based check had. Picks per tier stop at the
-   * smallest tier's size (#2107, `tieredRosterChoices`), once every tier holds someone. Every event
+   * custom list to validate against, only the event's own tiers. The rules are judged by the
+   * choices the rules form is given (`tieredRulesProblem`, #4337), so while a tier is empty nothing is
+   * checked: a contest may be set up before its field is placed, and Open refuses it until then. Every event
    * of the contest is checked from one read of their tiers and one count of who is in them (#1355).
    */
   private async assertTieredRulesFitTierCount(
@@ -1874,12 +1913,7 @@ export class ContestManagementService {
   ): Promise<ReadonlyMap<string, readonly number[]>> {
     // The tiers of the set the contest will pick from (#2044, #2030), and how many each holds.
     const tierSizes = await reads.tiers.tierSizes(sportEventIds, { coveredSlotDefinitionIds: coverage.slotDefinitionIds, setKind });
-    for (const sizes of tierSizes.values()) {
-      if (sizes.length > 0) {
-        assertPicksPerTierFitTiers(rules, sizes);
-        assertCountedScoresFitRoster(rules, sizes.length);
-      }
-    }
+    for (const sizes of tierSizes.values()) assertTieredRulesFitTiers(rules, sizes);
     return tierSizes;
   }
 
@@ -2080,38 +2114,19 @@ class ContestManagementError extends Error {
 /** The rules of a contest that picks the same number from every tier of its set: tiered, or a Clutch Card (#2030). */
 type TierPickRules = Pick<TieredContestRules, 'picksPerTier' | 'countedScores'>;
 
-/**
- * A tier cannot give an entry more of it than it holds (#2107): picks per tier stop at the
- * smallest tier's size, the last of `tieredRosterChoices`. Tiers some of which are still empty
- * offer no choices, and are not checked until the field is placed.
- */
-function assertPicksPerTierFitTiers(configuration: TierPickRules, tierSizes: readonly number[]): void {
-  const choices = tieredRosterChoices(tierSizes);
-  const picksPerTierMax = choices.at(-1)?.picksPerTier;
-  if (picksPerTierMax !== undefined && configuration.picksPerTier > picksPerTierMax) {
-    throw new ContestManagementError(
-      `picksPerTier (${configuration.picksPerTier}) cannot exceed ${picksPerTierMax}, the size of the event's smallest tier.`,
-      'CONTEST_TIER_FIELD_OUT_OF_RANGE',
-    );
-  }
-}
+/** The choices of picks per tier each event of a contest offers (`tieredRosterChoices`), by event id. */
+type TieredChoicesByEvent = ReadonlyMap<string, readonly TieredRosterChoice[]>;
 
-/**
- * Tiers are event-owned (plans/124 §4.6) and every tier takes the contest's
- * picksPerTier (#479), so the roster is the event's tier count times picksPerTier.
- * What is left to validate against the event is that countedScores fits that roster.
- */
-function assertCountedScoresFitRoster(
-  configuration: TierPickRules,
-  tierCount: number,
-): void {
-  const rosterSize = getTieredRosterSize(tierCount, configuration.picksPerTier);
-  if (configuration.countedScores > rosterSize) {
-    throw new ContestManagementError(
-      `countedScores (${configuration.countedScores}) cannot exceed the roster of ${rosterSize} (${tierCount} tier(s) × ${configuration.picksPerTier} pick(s) per tier).`,
-      'CONTEST_TIER_FIELD_OUT_OF_RANGE',
-    );
-  }
+/** 422 CONTEST_TIER_FIELD_OUT_OF_RANGE when tiered rules do not fit tiers of these sizes (`tieredRulesProblem`). */
+function assertTieredRulesFitTiers(rules: TierPickRules, tierSizes: readonly number[]): void {
+  const problem = tieredRulesProblem(rules, tieredRosterChoices(tierSizes));
+  if (problem === null) return;
+  throw new ContestManagementError(
+    problem.problem === 'PICKS_PER_TIER_TOO_HIGH'
+      ? `picksPerTier (${rules.picksPerTier}) cannot exceed ${problem.picksPerTierMax}, the size of the event's smallest tier.`
+      : `countedScores (${rules.countedScores}) cannot exceed the roster of ${problem.rosterSize} (${tierSizes.length} tier(s) × ${rules.picksPerTier} pick(s) per tier).`,
+    'CONTEST_TIER_FIELD_OUT_OF_RANGE',
+  );
 }
 
 /**

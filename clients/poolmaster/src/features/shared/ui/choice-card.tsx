@@ -6,6 +6,9 @@ import { Text } from "./text";
  * One choice drawn as a card, for a radio group whose options need more than a label: a radio
  * mark, then whatever the option shows. Put the cards in an element with `role="radiogroup"`.
  * A disabled card stays visible so its children can say why it cannot be chosen.
+ *
+ * - Props that matter: `isSelected`, `onSelect`, `isDisabled` (stays visible so its content can
+ *   say why); `ChoiceCardText` for a label and description. Put the cards in `role="radiogroup"`.
  */
 export function ChoiceCard({
   children,

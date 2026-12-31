@@ -238,38 +238,42 @@ describeRepositoryContract<PlayWorld>(
       });
     });
 
-    describe('SportEventRoundMatchRepository.findStructuresBySportEvents', () => {
-      it('answers the events\' matches as the full read has them less their Games, and each slot\'s seated teams once in match and side order, no empty side among them', async () => {
+    describe('SportEventRoundMatchRepository.findParticipantsInSeasonSlots', () => {
+      it('answers each participant seated in the slots\' matches once a slot, by participant id, with no empty side, nobody of a cancelled match and nobody of another slot', async () => {
         const w = world();
         const league = await w.sportLeague({ sport: Sport.FOOTBALL });
         const mine = await h2hEvent(w, league, ['A', 'B', 'C', 'D']);
         const theirs = await h2hEvent(w, league, ['E', 'F'], { startsInDays: 30 });
-        await fourTeamBracket(w, mine.event, mine.rowOf);
+        const { semiTwo } = await fourTeamBracket(w, mine.event, mine.rowOf);
         await w.matches.replaceBracket(theirs.event, feedWrite([matchWrite(1, 1, [theirs.rowOf('E'), theirs.rowOf('F')])]));
-        const whole = await resultsOfEvents(w.matches, [mine.event, theirs.event]);
+        const participantsOf = async (event: string, names: readonly string[]) => (await w.field.findFieldTeams(event) ?? [])
+          .filter(({ participant }) => names.some((name) => participant.name.startsWith(name))).map(({ participant }) => participant.id).sort();
+        const slotOf = async (event: string) => expectDefined((await w.matches.findShapesBySportEvents([event]))[0]).slot.seasonSlotId;
+        const [mySlot, theirSlot] = [await slotOf(mine.event), await slotOf(theirs.event)];
 
-        const { matches, slotTeams } = await w.matches.findStructuresBySportEvents([mine.event, theirs.event]);
-
-        expect(matches).toEqual(whole.map(({ games: _games, ...match }) => match));
-        // The event's rounds are played in its one slot: the final, its sides still empty, adds no team.
-        const slotOf = (event: string) => whole.find((match) => match.sportEventId === event)?.slot.seasonSlotId ?? '';
-        expect([mine.event, theirs.event].map((event) => slotTeams.get(slotOf(event))?.map((team) => team.name.split(' ')[0]))).toEqual([['A', 'B', 'C', 'D'], ['E', 'F']]);
+        // The event's rounds are played in its one slot: the final, its sides still empty, adds nobody.
+        const all = await participantsOf(mine.event, ['A', 'B', 'C', 'D']);
+        expect(all).toHaveLength(4);
+        expect(await w.matches.findParticipantsInSeasonSlots(league.seasonId, [mySlot])).toEqual(all.map((participantId) => ({ seasonSlotId: mySlot, participantId })));
+        const both = await w.matches.findParticipantsInSeasonSlots(league.seasonId, [mySlot, theirSlot, mySlot]);
+        expect(both.map((seated) => seated.seasonSlotId)).toEqual([mySlot, mySlot, mySlot, mySlot, theirSlot, theirSlot].sort());
+        await w.matches.applyResults({ results: [{ id: semiTwo, status: MatchStatus.CANCELLED, ending: MatchEnding.PLAYED, completedAt: null, outcomes: [], gameOne: null }], sideFills: [], standings: [] });
+        expect((await w.matches.findParticipantsInSeasonSlots(league.seasonId, [mySlot])).map((seated) => seated.participantId)).toEqual(await participantsOf(mine.event, ['A', 'B']));
+        expect(await w.matches.findParticipantsInSeasonSlots(league.seasonId, [])).toEqual([]);
+        // A slot asked of another Season is not that Season's.
+        expect(await w.matches.findParticipantsInSeasonSlots(randomUUID(), [mySlot])).toEqual([]);
       });
 
-      it('seats a golf round\'s competitors as its slot\'s teams, each once, and answers its FIELD match as no match', async () => {
+      it('answers nobody of a golf round, whose FIELD match is no head-to-head one', async () => {
         const w = world();
         const league = await w.sportLeague();
-        const { event, rowOf } = await fieldEvent(w, league, ['Amy', 'Bob'], 2);
+        const { event, rowOf } = await fieldEvent(w, league, ['Amy', 'Bob'], 1);
         await w.fieldGames.applyResults(event, { standingsBefore: await w.fieldGames.findStandings(event), writtenAt: new Date(), standings: [], games: [
           { roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: at(7.5), sides: [fieldSide(rowOf('Amy'), 70, 1), fieldSide(rowOf('Bob'), 71, 2)] },
-          { roundNumber: 2, status: MatchStatus.COMPLETED, completedAt: at(8.5), sides: [fieldSide(rowOf('Amy'), 69, 1), fieldSide(rowOf('Bob'), 72, 2)] },
         ] });
-        const slots = [...new Set((await w.rounds.findBySportEvent(event)).map((round) => round.slot.seasonSlotId))];
+        const slots = (await w.rounds.findBySportEvent(event)).map((round) => round.slot.seasonSlotId);
 
-        const { matches, slotTeams } = await w.matches.findStructuresBySportEvents([event]);
-
-        expect(matches).toEqual([]);
-        expect(slots.map((slot) => slotTeams.get(slot)?.map((team) => team.name))).toEqual(slots.map(() => ['Amy', 'Bob']));
+        expect(await w.matches.findParticipantsInSeasonSlots(league.seasonId, slots)).toEqual([]);
       });
     });
 

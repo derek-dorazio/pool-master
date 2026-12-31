@@ -342,10 +342,10 @@ test.describe('the member journey, acts 1-3', () => {
 
     await test.step('open the contest to the league, after which its configuration is locked', async () => {
       await page.getByTestId('contest-open-to-league').click();
-      await expect(page.getByTestId('contest-open-dialog')).toBeVisible();
+      await expect(page.getByTestId('contest-open-to-league-dialog')).toBeVisible();
       const opened = await submitAndRead<{ contest: { status: string } }>(
         page,
-        'contest-open-confirm',
+        'contest-open-to-league-confirm',
         'POST',
         `/api/v1/leagues/${state.leagueId}/contest-management/contests/${state.contestId}/open`,
       );
@@ -399,7 +399,7 @@ test.describe('the member journey, acts 1-3', () => {
       await page.getByTestId('contest-open-to-league').click();
       const opened = await submitAndRead<{ contest: { status: string } }>(
         page,
-        'contest-open-confirm',
+        'contest-open-to-league-confirm',
         'POST',
         `/api/v1/leagues/${state.leagueId}/contest-management/contests/${state.budgetContestId}/open`,
       );

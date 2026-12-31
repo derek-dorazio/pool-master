@@ -2,6 +2,9 @@ import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { cn } from "./class-names";
 import { radioGroupKeyboard } from "./radio-group-keys";
 
+/**
+ * The tab root `PageTabs` `variant="state"` sits in, and a segmented choice of one value.
+ */
 export const Tabs = TabsPrimitive.Root;
 
 export const TabsContent = TabsPrimitive.Content;
@@ -14,6 +17,10 @@ type SegmentedControlOption = {
 };
 
 type SegmentedControlProps = {
+  /** For a field that wraps it: what describes it, whether its value was refused, and its id. */
+  "aria-describedby"?: string;
+  "aria-invalid"?: boolean;
+  id?: string;
   "aria-label": string;
   onChange: (value: string) => void;
   options: SegmentedControlOption[];
@@ -21,7 +28,10 @@ type SegmentedControlProps = {
 };
 
 export function SegmentedControl({
+  "aria-describedby": ariaDescribedBy,
+  "aria-invalid": ariaInvalid,
   "aria-label": ariaLabel,
+  id,
   onChange,
   options,
   value,
@@ -29,8 +39,11 @@ export function SegmentedControl({
   const keyboard = radioGroupKeyboard(options, value, onChange);
   return (
     <div
+      aria-describedby={ariaDescribedBy}
+      aria-invalid={ariaInvalid}
       aria-label={ariaLabel}
       className="inline-flex max-w-full flex-wrap rounded-2xl border border-border bg-background p-1"
+      id={id}
       role="radiogroup"
       {...keyboard.group}
     >
@@ -38,7 +51,7 @@ export function SegmentedControl({
         <button
           aria-checked={value === option.value}
           className={cn(
-            "rounded-xl px-4 py-2 text-sm font-medium text-muted-foreground transition disabled:cursor-not-allowed disabled:opacity-60",
+            "min-h-11 rounded-xl px-4 py-2 text-sm font-medium sm:min-h-0 text-muted-foreground transition disabled:cursor-not-allowed disabled:opacity-60",
             value === option.value
               ? "bg-selected text-on-inverse"
               : "hover:bg-muted/40",

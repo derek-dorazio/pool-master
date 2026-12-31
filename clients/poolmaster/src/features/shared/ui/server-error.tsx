@@ -14,6 +14,11 @@ export type ServerErrorDisplayProps = ExtractErrorMessageOptions & {
   title?: string;
 };
 
+/**
+ * A failure bar with an optional Retry, for a form's blocking server error.
+ *
+ * - Props that matter: `error`, `title`, `onRetry`.
+ */
 export function ServerErrorBar({
   action,
   className,

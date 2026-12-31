@@ -1,7 +1,6 @@
 /**
- * Events' matches at each depth, against real Postgres. Their shape (#3953): what the offerings'
- * event checks and an offering's teams are answered from, in one read of every event asked about,
- * with no Game and no score. Their schedule and their results (#3964): which tables each read
+ * Events' matches at each depth, against real Postgres. Their shape (#3953): what the
+ * event checks are answered from, in one read of every event asked about, with no Game and no score. Their schedule and their results (#3964): which tables each read
  * touches, and that no read's statement count grows with the events or Games asked about.
  */
 import { randomUUID } from 'node:crypto';
@@ -27,67 +26,32 @@ beforeEach(() => cleanupTestData());
 const repository = () => integrationOwners().events.sportEventRoundMatches;
 const games = () => integrationOwners().events.sportEventRoundMatchGames;
 
-describe('PrismaSportEventRoundMatchRepository.findStructuresBySportEvents', () => {
-  it('lists each team seated in an event\'s Season slot games once, in game and side order, leaving out an empty side, and nothing for an event with no games', async () => {
+describe('PrismaSportEventRoundMatchRepository.findParticipantsInSeasonSlots', () => {
+  it('answers each team seated in the slots\' games once a slot, leaving out an empty side, a cancelled game\'s teams and another slot\'s, in one statement of ids alone, the same for one slot as for ten', async () => {
     const prisma = getPrisma();
-    const { event, games } = await seedFootballWeek({ games: 2, startDate: new Date(Date.now() + 7 * DAY), status: SportEventStatus.SCHEDULED });
-    const [first, second] = games;
-    const eventSlot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true, sportLeagueSeasonCompetitionSlotId: true } });
-    const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true } });
-    // A third game whose first team already plays the first game, and whose other side is still to be decided.
-    await createMatchRow(prisma, {
-      sportEventId: event.id,
-      sportEventRoundId: round.id,
-      sportEventSlotId: eventSlot.id,
-      matchNumber: 3,
-      teams: [expectDefined(rowSideTeam(expectDefined(first), 1)), null],
-      isNeutralSite: false,
-    });
-    const nameOf = async (sportEventParticipantId: string | null) => (await prisma.sportEventParticipant.findUniqueOrThrow({
-      where: { id: expectDefined(sportEventParticipantId) },
-      select: { participant: { select: { id: true, name: true } } },
-    })).participant;
-    const seated = await Promise.all([first, first, second, second].map((game, index) => nameOf(rowSideTeam(expectDefined(game), (index % 2) + 1))));
+    const { eventIds } = await seedWeeks(10);
+    const [mine, cancelled] = [expectDefined(eventIds[0]), expectDefined(eventIds[1])];
+    const slotOf = async (sportEventId: string) => (await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId }, select: { id: true, sportLeagueSeasonCompetitionSlotId: true } }));
+    const mySlot = await slotOf(mine);
+    const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: mine }, select: { id: true } });
+    const seated = await prisma.sportEventRoundMatchSide.findMany({ where: { sportEventId: mine }, select: { sportEventParticipantId: true, sportEventParticipant: { select: { participantId: true } } } });
+    const teams = [...new Set(seated.map((side) => expectDefined(side.sportEventParticipant).participantId))].sort();
+    // A second game of a team already seated, its other side still to be decided.
+    await createMatchRow(prisma, { sportEventId: mine, sportEventRoundId: round.id, sportEventSlotId: mySlot.id, matchNumber: 99, teams: [expectDefined(seated[0]).sportEventParticipantId, null], isNeutralSite: false });
+    await prisma.sportEventRoundMatch.updateMany({ where: { sportEventId: cancelled }, data: { status: MatchStatus.CANCELLED } });
+    const everySlot = await Promise.all(eventIds.map(async (id) => (await slotOf(id)).sportLeagueSeasonCompetitionSlotId));
 
-    const { slotTeams } = await repository().findStructuresBySportEvents([event.id, randomUUID()]);
+    const { sportLeagueSeasonId: season } = await prisma.sportEvent.findUniqueOrThrow({ where: { id: mine }, select: { sportLeagueSeasonId: true } });
+    const one = await recordStatements(() => repository().findParticipantsInSeasonSlots(season, [mySlot.sportLeagueSeasonCompetitionSlotId]));
+    const ten = await recordStatements(() => repository().findParticipantsInSeasonSlots(season, [...everySlot, randomUUID()]));
+    const none = await recordStatements(() => repository().findParticipantsInSeasonSlots(season, []));
 
-    expect(slotTeams.get(eventSlot.sportLeagueSeasonCompetitionSlotId)).toEqual(seated.map((team) => ({ participantId: team.id, name: team.name })));
-    expect([...slotTeams.keys()]).toEqual([eventSlot.sportLeagueSeasonCompetitionSlotId]);
-  });
-
-  it('answers each event\'s head-to-head matches as the full read has them, less their Games, with one read of the matches and none of Games, results or period scores', async () => {
-    const [week, knockout] = [
-      await seedFootballWeek({ games: 2, startDate: new Date(Date.now() + 7 * DAY), status: SportEventStatus.SCHEDULED, played: 1 }),
-      await seedFootballWeek({ games: 2, startDate: new Date(Date.now() + 14 * DAY), status: SportEventStatus.SCHEDULED, rounds: 2, final: true }),
-    ];
-    const eventIds = [week.event.id, knockout.event.id];
-    const whole = await resultsOfEvents(repository(), eventIds);
-
-    const { result, statements } = await recordStatements(() => repository().findStructuresBySportEvents(eventIds));
-
-    expect(result.matches).toEqual(whole.map(({ games: _games, ...match }) => match));
-    expect(result.matches).toHaveLength(5);
-    expect(statementCounts(statements)).toEqual([['SELECT sport_event_round_matches', 1]]);
-  });
-
-  it('seats a golf round\'s competitors as its slot\'s teams but answers its FIELD match as no head-to-head match', async () => {
-    const { event, field } = await seedEventWithField(2);
-    await getPrisma().sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId: await oneEventSlotId(getPrisma(), event.id), roundNumber: 1, scheduledDate: event.startDate } });
-    await writeGolfRounds(getPrisma(), event.id, [{ roundNumber: 1, scores: field.map((row, index) => ({ sportEventParticipantId: row.id, strokes: 70 + index, scoreToPar: index - 2 })) }]);
-    const roundSlot = await getPrisma().sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id, roundNumber: 1 }, select: { eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true } } } });
-    const golfers = await getPrisma().sportEventParticipant.findMany({ where: { id: { in: field.map((row) => row.id) } }, select: { participant: { select: { id: true, name: true } } } });
-
-    const { matches, slotTeams } = await repository().findStructuresBySportEvents([event.id]);
-
-    expect(matches).toEqual([]);
-    expect(slotTeams.get(roundSlot.eventSlot.sportLeagueSeasonCompetitionSlotId)?.map((team) => team.participantId).sort()).toEqual(golfers.map((row) => row.participant.id).sort());
-  });
-
-  it('reads nothing for no events', async () => {
-    const { result, statements } = await recordStatements(() => repository().findStructuresBySportEvents([]));
-
-    expect(result).toEqual({ matches: [], slotTeams: new Map() });
-    expect(statements).toEqual([]);
+    expect(one.result).toEqual(teams.map((participantId) => ({ seasonSlotId: mySlot.sportLeagueSeasonCompetitionSlotId, participantId })));
+    expect(new Set(ten.result.map((each) => each.seasonSlotId))).toEqual(new Set(everySlot.filter((_id, index) => index !== 1)));
+    expect(one.statements).toHaveLength(1);
+    expect(statementCounts(ten.statements)).toEqual(statementCounts(one.statements));
+    expect(one.statements[0]?.sql).not.toContain('sport_event_round_match_games');
+    expect([none.result, none.statements]).toEqual([[], []]);
   });
 });
 
@@ -102,7 +66,7 @@ describe('PrismaSportEventRoundMatchRepository.countWeekGamesBySportEvents', () 
     // An opening round game still waiting on a side.
     await createMatchRow(prisma, { sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 9, teams: [expectDefined(rowSideTeam(expectDefined(second), 1)), null], isNeutralSite: false });
     const empty = randomUUID();
-    const played = (await repository().findStructuresBySportEvents([event.id])).matches.filter((match) => match.status !== MatchStatus.CANCELLED);
+    const played = (await repository().findShapesBySportEvents([event.id])).filter((match) => match.status !== MatchStatus.CANCELLED);
     const opening = openingRoundNumber(played);
     const expected = new Map<string, { games: number; withoutSpread: number }>();
     for (const match of played) {
@@ -366,7 +330,7 @@ describe('PrismaSportEventRoundMatchRepository.findShapesInSeasonSlots', () => {
   it('reads only the named slots\' matches of the asked events, in one statement that reads no Game or result, the same for one event and slot as for ten', async () => {
     const { eventIds } = await seedWeeks(10);
     const sportEventId = expectDefined(eventIds[0]);
-    const every = (await repository().findStructuresBySportEvents(eventIds)).matches;
+    const every = await resultsOfEvents(repository(), eventIds).then((matches) => matches.map(({ games: _games, ...match }) => match));
     const mine = every.filter((match) => match.sportEventId === sportEventId);
     const mySlot = expectDefined(mine[0]).slot.seasonSlotId;
     const slotIds = [...new Set(every.map((match) => match.slot.seasonSlotId))];
@@ -397,7 +361,7 @@ describe('PrismaSportEventRoundMatchRepository.findShapesBySportEvents', () => {
     const { event, field } = await seedEventWithField(2);
     await getPrisma().sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId: await oneEventSlotId(getPrisma(), event.id), roundNumber: 1, scheduledDate: event.startDate } });
     await writeGolfRounds(getPrisma(), event.id, [{ roundNumber: 1, scores: field.map((row, index) => ({ sportEventParticipantId: row.id, strokes: 70 + index, scoreToPar: index - 2 })) }]);
-    const every = (await repository().findStructuresBySportEvents(eventIds)).matches;
+    const every = await resultsOfEvents(repository(), eventIds).then((matches) => matches.map(({ games: _games, ...match }) => match));
 
     const one = await recordStatements(() => repository().findShapesBySportEvents(eventIds.slice(0, 1)));
     const ten = await recordStatements(() => repository().findShapesBySportEvents([...eventIds, event.id]));

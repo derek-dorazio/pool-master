@@ -101,10 +101,13 @@ describe('LeagueDangerZone inactivate and activate', () => {
 });
 
 describe('LeagueDangerZone delete', () => {
-  it('keeps Delete off for an active league', () => {
+  it('keeps Delete off for an active league and says to inactivate it first', () => {
     renderZone();
 
-    expect(screen.getByTestId('league-delete-open')).toBeDisabled();
+    expect(screen.getByTestId('league-delete')).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByTestId('league-delete')).toHaveAccessibleDescription('Inactivate the league first.');
+    fireEvent.click(screen.getByTestId('league-delete'));
+    expect(screen.queryByTestId('league-delete-dialog')).not.toBeInTheDocument();
   });
 
   it('deletes an inactive league once its code is typed back, then sends a member to the welcome page', async () => {
@@ -114,10 +117,10 @@ describe('LeagueDangerZone delete', () => {
     listLeaguesMock.mockReturnValue(new Promise((resolve) => { answerList = resolve; }));
     renderZone(INACTIVE);
 
-    fireEvent.click(screen.getByTestId('league-delete-open'));
-    expect(screen.getByTestId('league-delete-submit')).toBeDisabled();
-    fireEvent.change(screen.getByTestId('league-delete-confirmation'), { target: { value: ' bigdawgs ' } });
-    fireEvent.click(screen.getByTestId('league-delete-submit'));
+    fireEvent.click(screen.getByTestId('league-delete'));
+    expect(screen.getByTestId('league-delete-confirm')).toBeDisabled();
+    fireEvent.change(screen.getByTestId('league-delete-typed'), { target: { value: ' bigdawgs ' } });
+    fireEvent.click(screen.getByTestId('league-delete-confirm'));
 
     expect(await screen.findByTestId('app-toast')).toHaveTextContent('Big Dawgs deleted');
     await waitFor(() => expect(listLeaguesMock).toHaveBeenCalled());
@@ -132,9 +135,9 @@ describe('LeagueDangerZone delete', () => {
     deleteLeagueMock.mockResolvedValue({ data: { success: true } });
     renderZone(INACTIVE);
 
-    fireEvent.click(screen.getByTestId('league-delete-open'));
-    fireEvent.change(screen.getByTestId('league-delete-confirmation'), { target: { value: 'BIGDAWGS' } });
-    fireEvent.click(screen.getByTestId('league-delete-submit'));
+    fireEvent.click(screen.getByTestId('league-delete'));
+    fireEvent.change(screen.getByTestId('league-delete-typed'), { target: { value: 'BIGDAWGS' } });
+    fireEvent.click(screen.getByTestId('league-delete-confirm'));
 
     expect(await screen.findByText('Customer leagues')).toBeInTheDocument();
   });
@@ -143,15 +146,15 @@ describe('LeagueDangerZone delete', () => {
     deleteLeagueMock.mockResolvedValue(REFUSED);
     renderZone(INACTIVE);
 
-    fireEvent.click(screen.getByTestId('league-delete-open'));
-    fireEvent.change(screen.getByTestId('league-delete-confirmation'), { target: { value: 'BIGDAWGS' } });
-    fireEvent.click(screen.getByTestId('league-delete-submit'));
+    fireEvent.click(screen.getByTestId('league-delete'));
+    fireEvent.change(screen.getByTestId('league-delete-typed'), { target: { value: 'BIGDAWGS' } });
+    fireEvent.click(screen.getByTestId('league-delete-confirm'));
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     await pressEscape();
-    await waitFor(() => expect(screen.queryByTestId('league-delete-modal')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByTestId('league-delete-dialog')).not.toBeInTheDocument());
 
-    fireEvent.click(screen.getByTestId('league-delete-open'));
-    expect(screen.getByTestId('league-delete-confirmation')).toHaveValue('');
+    fireEvent.click(screen.getByTestId('league-delete'));
+    expect(screen.getByTestId('league-delete-typed')).toHaveValue('');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
@@ -159,12 +162,12 @@ describe('LeagueDangerZone delete', () => {
     deleteLeagueMock.mockReturnValue(new Promise(() => undefined));
     renderZone(INACTIVE);
 
-    fireEvent.click(screen.getByTestId('league-delete-open'));
-    fireEvent.change(screen.getByTestId('league-delete-confirmation'), { target: { value: 'BIGDAWGS' } });
-    fireEvent.click(screen.getByTestId('league-delete-submit'));
-    await screen.findByText('Deleting...');
+    fireEvent.click(screen.getByTestId('league-delete'));
+    fireEvent.change(screen.getByTestId('league-delete-typed'), { target: { value: 'BIGDAWGS' } });
+    fireEvent.click(screen.getByTestId('league-delete-confirm'));
+    await waitFor(() => expect(screen.getByTestId('league-delete-confirm')).toHaveAttribute('aria-busy', 'true'));
     await pressEscape();
 
-    expect(screen.getByTestId('league-delete-modal')).toBeInTheDocument();
+    expect(screen.getByTestId('league-delete-dialog')).toBeInTheDocument();
   });
 });

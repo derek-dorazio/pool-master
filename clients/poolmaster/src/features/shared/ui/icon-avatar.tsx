@@ -24,6 +24,13 @@ const toneClassNames = {
   muted: "bg-background text-muted-foreground",
 };
 
+/**
+ * An icon in a rounded square, such as a league's icon.
+ *
+ * - Props that matter: `size` (`sm`, `md`, `lg`), `tone` (`custom` when the caller's `className`
+ *   brings a team's colours), `selected`.
+ * - Don't: use it for a team; that is `TeamAvatar` in `features/teams`.
+ */
 export function IconAvatar({
   children,
   className,

@@ -150,10 +150,10 @@ test('a commissioner signs up, creates a league and starts a contest on a phone 
     await expectFitsNarrowestPhone(page);
   });
 
-  await test.step('Create contest opens with "Your leagues" in view: the league it opens on is the group\'s chip, not its sport\'s chip further along the row', async () => {
+  await test.step('Create contest opens with "Your leagues" in view: the league it opens on is chosen in the picker\'s first group', async () => {
     const { league } = (await (await page.request.get(`/api/v1/leagues/code/${leagueCode}`)).json()) as LeagueContextResponse;
     const menu = (await (await page.request.get(`/api/v1/leagues/${league.id}/contest-management/menu`)).json()) as CreateContestMenuResponse;
-    // The last sport's league, whose sport chip sits at the far end of the row.
+    // The last sport's league, which its own sport's group lists far down the picker.
     const lastSport = menu.sports[menu.sports.length - 1];
     const favorite = lastSport.leagues[0];
     const saved = await page.request.put(`/api/v1/leagues/${league.id}/event-email-settings`, {
@@ -162,9 +162,11 @@ test('a commissioner signs up, creates a league and starts a contest on a phone 
     });
     expect(saved.ok(), `PUT event email settings answered ${saved.status()}`).toBe(true);
     await page.goto(`/league/${leagueCode}/admin/contests/new`);
-    const pinnedChip = page.getByTestId(`create-contest-sport-chips-pinned-${lastSport.urlSegment}-${favorite.urlSegment}`);
-    await expect(pinnedChip).toHaveAttribute('aria-current', 'page');
-    await expect(pinnedChip).toBeInViewport({ ratio: 1 });
+    const picker = page.getByTestId('create-contest-league-picker');
+    await expect(picker).toBeInViewport({ ratio: 1 });
+    const chosen = picker.locator('option:checked');
+    await expect(chosen).toContainText(favorite.name);
+    expect(await chosen.evaluate((option) => option.parentElement === option.closest('select')?.querySelector('optgroup'))).toBe(true);
     await expectFitsPhone(page);
   });
 });

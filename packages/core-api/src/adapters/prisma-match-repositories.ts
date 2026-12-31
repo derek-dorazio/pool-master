@@ -12,7 +12,6 @@ import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 import type { ClientFor, TransactionClientFor } from '../composition/model-owners';
 import { type EventRowDeps } from './prisma-sport-catalog-repositories';
-import { COMPETITOR_NAME_SELECT, competitorNameOf } from './prisma-sport-league-participant-repository';
 import type {
   GameHeldElsewhere,
   GamePeriodScoresWrite,
@@ -29,7 +28,7 @@ import type {
   SportEventRoundMatchRepository,
   SportEventRoundMatchWrite,
   EventMatchCount,
-  EventMatchStructures,
+  SeasonSlotParticipant,
   EventGames,
   EventSeasonSlot,
   SlotResultsBatchRepository,
@@ -48,12 +47,12 @@ import type {
   HeldBracket,
   KeptBracketMatch,
 } from '@poolmaster/shared/db';
-import { gameKickoffOf, MATCH_INITIAL_STATUS, MatchFormat, MatchStatus, isTestEvent, PeriodKind, UNPLAYED_MATCH_STATUSES, matchStatusMoveFrom, matchStatusMoveTo, seedGroupNameOf } from '@poolmaster/shared/domain';
+import { gameKickoffOf, MATCH_INITIAL_STATUS, MatchStatus, isTestEvent, PeriodKind, UNPLAYED_MATCH_STATUSES, matchStatusMoveFrom, matchStatusMoveTo, seedGroupNameOf } from '@poolmaster/shared/domain';
 import { createGames, createMatches, createSideResults, createSideResultsAndReturn, moveGameStatus, moveMatchStatus, updateGame, updateGamesWhere, updateMatch, updateMatchesWhere, updateSideResult, updateSideResultsWhere, type MatchColumns } from './match-status';
 import { REAL_EVENT } from './prisma-synced-event';
 import type { BackgroundJobRequest, FactSource, GameResult, HomeAway, MatchPlace, NamedScheduledGame, ProviderCode, ProviderSyncKind, SportEventRoundMatchResults, SportEventRoundMatchGame, SportEventRoundMatchSchedule, SportEventRoundMatchScheduledGame, SportEventRoundMatchStructure, SportEventRoundMatchGameSideResult, SportEventRoundSlot, SquaresGameChoice } from '@poolmaster/shared/domain';
 import { SLOT_DEFINITION_ID_SELECT, SLOT_START_SELECT, SQUARES_SLOT_WHERE, slotDefinitionIdOf, slotStartOf } from './event-season-select';
-import { FIELD_MATCH_WHERE, ROUND_EVENT_SLOT_SELECT, ROUND_EVENT_SLOT_WITH_FORMAT_SELECT, toRoundSlot } from './season-slot-select';
+import { FIELD_MATCH_WHERE, ROUND_EVENT_SLOT_SELECT, toRoundSlot } from './season-slot-select';
 import { findStandingsOf, rewriteStandings } from './prisma-standing-rewrite';
 import { dayOnlyGamesDueOnEvents, gameInPlayWhere } from './prisma-game-in-play';
 import { gameIdMappingsAt, ourKeysGameRows, syncingFrom } from './prisma-sync-provider';
@@ -98,21 +97,6 @@ const GAME_RESULT_INCLUDE = {
   ...GAME_SIDE_RESULTS_INCLUDE,
   match: { include: MATCH_SHAPE_INCLUDE },
 } satisfies Prisma.SportEventRoundMatchGameInclude;
-
-/**
- * What a match's shape is read with (#3953): `MATCH_RESULTS_INCLUDE` less its Games, its round's slot
- * with the slot definition's match format (a FIELD round's match is no head-to-head one), and each
- * side's team, for the slots' teams.
- */
-const MATCH_STRUCTURE_INCLUDE = {
-  sportEventRound: {
-    select: {
-      roundNumber: true,
-      eventSlot: ROUND_EVENT_SLOT_WITH_FORMAT_SELECT,
-    },
-  },
-  sides: { orderBy: { sideNumber: 'asc' }, include: { sportEventParticipant: { select: { participant: COMPETITOR_NAME_SELECT } } } },
-} satisfies Prisma.SportEventRoundMatchInclude;
 
 /** What a Game a squares contest can be played on is read with (#4064): where each side plays it, and its match's shape. No score. */
 const SQUARES_GAME_INCLUDE = {
@@ -476,27 +460,29 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
     return games.map(({ id, sportEventId, locksAt, match, ...game }) => ({ id, sportEventId, locksAt, startsAt: gameKickoffOf(game, match) }));
   }
 
-  async findStructuresBySportEvents(sportEventIds: readonly string[]): Promise<EventMatchStructures> {
-    const structures: EventMatchStructures = { matches: [], slotTeams: new Map() };
-    if (sportEventIds.length === 0) return structures;
-    const rows = await this.prisma.sportEventRoundMatch.findMany({
+  async findParticipantsInSeasonSlots(sportLeagueSeasonId: string, seasonSlotIds: readonly string[]): Promise<SeasonSlotParticipant[]> {
+    if (seasonSlotIds.length === 0) return [];
+    const sides = await this.prisma.sportEventRoundMatchSide.findMany({
       relationLoadStrategy: 'join',
-      where: { sportEventId: { in: [...new Set(sportEventIds)] } },
-      include: MATCH_STRUCTURE_INCLUDE,
-      orderBy: [{ sportEventId: 'asc' }, { sportEventRound: { roundNumber: 'asc' } }, { matchNumber: 'asc' }],
+      where: {
+        sportEventParticipantId: { not: null },
+        match: { status: { not: MatchStatus.CANCELLED }, sportEventRound: { eventSlot: { sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId: { in: [...new Set(seasonSlotIds)] } } }, NOT: FIELD_MATCH_WHERE },
+      },
+      select: {
+        sportEventParticipant: { select: { participantId: true } },
+        match: { select: { sportEventRound: { select: { eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true } } } } } },
+      },
+      orderBy: [{ match: { sportEventRound: { eventSlot: { sportLeagueSeasonCompetitionSlotId: 'asc' } } } }, { sportEventParticipant: { participantId: 'asc' } }],
     });
-    const groups = await seedGroupsOf(this.deps.seasons, rows);
-    for (const row of rows) {
-      const seasonSlotId = row.sportEventRound.eventSlot.seasonSlot.id;
-      const slotTeams = structures.slotTeams.get(seasonSlotId) ?? [];
-      for (const participant of row.sides.flatMap((side) => (side.sportEventParticipant === null ? [] : [competitorNameOf(side.sportEventParticipant.participant)]))) {
-        if (!slotTeams.some((team) => team.participantId === participant.id)) slotTeams.push({ participantId: participant.id, name: participant.name });
-      }
-      structures.slotTeams.set(seasonSlotId, slotTeams);
-      // Head-to-head matches only, as the other match reads take them: a FIELD match seats its teams and is no game of a check (#2008).
-      if (row.sportEventRound.eventSlot.seasonSlot.definition.matchFormat !== MatchFormat.FIELD) structures.matches.push(toSportEventRoundMatchStructure(row, groups));
+    // A team plays a slot's games several times over (a week's series, a round's legs): once a slot.
+    const seated = new Map<string, Set<string>>();
+    for (const { sportEventParticipant, match } of sides) {
+      if (sportEventParticipant === null) continue;
+      const seasonSlotId = match.sportEventRound.eventSlot.sportLeagueSeasonCompetitionSlotId;
+      const inSlot = seated.get(seasonSlotId) ?? new Set<string>();
+      seated.set(seasonSlotId, inSlot.add(sportEventParticipant.participantId));
     }
-    return structures;
+    return [...seated].flatMap(([seasonSlotId, participantIds]) => [...participantIds].map((participantId) => ({ seasonSlotId, participantId })));
   }
 
   async countWeekGamesBySportEvents(sportEventIds: readonly string[]): Promise<Map<string, EventGames>> {
