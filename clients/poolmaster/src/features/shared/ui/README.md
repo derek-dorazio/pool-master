@@ -544,7 +544,13 @@ side, a player's row, a board's box, a bracket game's team) supplies only what i
   save from the card) every choice is held (dimmed, no press). Saved, the group's one
   `PicksSavedLine` says "Saved" once the last press has landed, until the next press. Refused, it
   goes back and the app-level message names the pick and why, until dismissed or the next run in
-  the group; the presses waiting behind it go back with it and say nothing.
+  the group; the presses waiting behind it go back with it and say nothing. Presses still
+  waiting when the person leaves the page inside the app are sent all the same; closing or
+  reloading the tab loses the ones not yet sent.
+- **The request:** in a set that takes `one` a press only ever chooses, so each choice's
+  `request` is always the one that chooses it, also while it is the saved pick (the person may
+  press another and come back before either lands). In a set that takes `several` it adds the
+  choice or takes it away.
 - **The set:** every choice stands in a `PickChoiceSet`, which names what is being chosen and says
   whether it takes `one` (a radio group; the earlier choice gives way as soon as another is
   pressed) or `several` (pressed buttons). Which it is comes from the contest's rules in the API's

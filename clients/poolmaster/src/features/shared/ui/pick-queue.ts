@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 
 /** One press on a pick choice that has not landed yet: the one being saved, or one waiting behind it. */
 export type QueuedPress = {
-  /** The choice pressed. */
+  /** The choice pressed. A choice of a set that takes one may have more than one press waiting; its last is where it is going. */
   choice: string;
   /** The set the choice stands in. */
   set: string;
@@ -20,7 +20,11 @@ type PickQueue = {
   listeners: Set<() => void>;
 };
 
-/** The queue of each group of writes that wait for each other, by the group's own value (`waitsWith`). */
+/**
+ * The queue of each group of writes that wait for each other, by the group's own value
+ * (`waitsWith`). It belongs to the writes, not to one entry: presses made on a second entry while
+ * the first entry's are still on their way wait behind them.
+ */
 const queues = new WeakMap<object, PickQueue>();
 
 function queueOf(group: object): PickQueue {
@@ -74,9 +78,9 @@ export function hasQueuedPresses(group: object): boolean {
   return queueOf(group).waiting.length > 0;
 }
 
-/** Whether a choice already has a press on its way or waiting, at this instant. */
-export function isChoiceQueued(group: object, choice: string): boolean {
-  return queueOf(group).waiting.some((press) => press.choice === choice);
+/** The group's presses not yet landed, at this instant: for the rules of a press that comes before the last one has been drawn. */
+export function waitingPresses(group: object): readonly QueuedPress[] {
+  return queueOf(group).waiting;
 }
 
 /** The group's presses not yet landed, for the choices to draw where each is going. */

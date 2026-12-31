@@ -69,7 +69,8 @@ function Choices({ chosenAtStart = [], selects = "one", teams, write, unpick, ch
               key={team.name}
               pick={{
                 write: isChosen ? definitions.unpick : definitions.pick,
-                request: { path: { entryId: "entry-1" }, body: { team: team.name, chosen: !isChosen } },
+                // In a set that takes one, a press only ever chooses.
+                request: { path: { entryId: "entry-1" }, body: { team: team.name, chosen: selects === "one" ? true : !isChosen } },
                 label: team.name,
               }}
               testId={team.name}
@@ -549,6 +550,67 @@ describe("PickChoice takes quick presses in turn", () => {
     await waitFor(() => expect(pressed("McIlroy")).not.toHaveAttribute("aria-busy"));
     expect(send.mock.calls.map(([request]) => request)).toEqual([body("Rahm"), body("Scheffler"), body("McIlroy")]);
     for (const name of ["Rahm", "Scheffler", "McIlroy"]) expect(pressed(name)).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("saves the pick it started with when the person presses another choice and then goes back, in a set that takes one", async () => {
+    const { next, send } = heldSend();
+    inApp(<Choices chosenAtStart={["Chiefs"]} teams={BILLS_CHIEFS} write={keeping(send)} />);
+
+    fireEvent.click(radio("Bills"));
+    fireEvent.click(radio("Chiefs"));
+
+    expect(radio("Chiefs")).toBeChecked();
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    next().land(answer("Bills"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    next().land(answer("Chiefs"));
+    await waitFor(() => expect(radio("Chiefs")).not.toHaveAttribute("aria-busy"));
+    // Each press chose its team; neither asked to take a pick away.
+    expect(send.mock.calls.map(([request]) => request)).toEqual([body("Bills"), body("Chiefs")]);
+    expect(radio("Chiefs")).toBeChecked();
+    expect(radio("Bills")).not.toBeChecked();
+  });
+
+  it("saves the last choice pressed when the person presses one, another, and the first again before any has landed, in a set that takes one", async () => {
+    const { next, send } = heldSend();
+    inApp(<Choices teams={BILLS_CHIEFS} write={keeping(send)} />);
+
+    fireEvent.click(radio("Chiefs"));
+    fireEvent.click(radio("Bills"));
+    fireEvent.click(radio("Chiefs"));
+
+    expect(radio("Chiefs")).toBeChecked();
+    expect(radio("Bills")).not.toBeChecked();
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    next().land(answer("Chiefs"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    next().land(answer("Bills"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(3));
+    next().land(answer("Chiefs"));
+    await waitFor(() => expect(radio("Chiefs")).not.toHaveAttribute("aria-busy"));
+    expect(send.mock.calls.map(([request]) => request)).toEqual([body("Chiefs"), body("Bills"), body("Chiefs")]);
+    expect(radio("Chiefs")).toBeChecked();
+  });
+
+  it("sends a waiting press through the write it was pressed with, though an answer ahead of it has since given the choice its other write", async () => {
+    const picks = heldSend();
+    const unpicks = heldSend();
+    inApp(<Choices selects="several" teams={GOLFERS} unpick={keeping(unpicks.send, "pick.unselectLater")} write={keeping(picks.send, "pick.selectFirst")} />);
+    fireEvent.click(pressed("Rahm"));
+    fireEvent.click(pressed("Scheffler"));
+    fireEvent.click(pressed("McIlroy"));
+    await waitFor(() => expect(picks.send).toHaveBeenCalledTimes(1));
+
+    // Someone else on the entry has picked McIlroy meanwhile: the page now gives that choice its unpick write.
+    picks.next().land(answer("Rahm", "McIlroy"));
+    await waitFor(() => expect(picks.send).toHaveBeenCalledTimes(2));
+    picks.next().land(answer("Rahm", "McIlroy", "Scheffler"));
+
+    await waitFor(() => expect(picks.send).toHaveBeenCalledTimes(3));
+    expect(picks.send).toHaveBeenLastCalledWith(body("McIlroy"));
+    expect(unpicks.send).not.toHaveBeenCalled();
+    picks.next().land(answer("Rahm", "McIlroy", "Scheffler"));
+    await waitFor(() => expect(pressed("McIlroy")).not.toHaveAttribute("aria-busy"));
   });
 
   it("says Saved only when the last of the presses has landed", async () => {

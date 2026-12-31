@@ -4,7 +4,6 @@ import { useSavedInPlaceOf, type ApiSaveOnPress, type WriteRequest } from "@/lib
 import { BusySpinner } from "./button";
 import { buttonVariants } from "./button-variants";
 import { cn } from "./class-names";
-import { hasQueuedPresses, isChoiceQueued, queuePress } from "./pick-queue";
 import { SavedLine } from "./saved-line";
 import { Text } from "./text";
 import { usePickSave, type PickAction } from "./use-pick-save";
@@ -41,8 +40,9 @@ function moveBetweenChoices(event: KeyboardEvent<HTMLElement>) {
  * answer, and names the set for a screen reader. Every `PickChoice` stands in one.
  *
  * `one`: a radio group. From the moment another choice is pressed until that press lands, the
- * one chosen before shows as no longer chosen; the set does that, never the page. `several`: a
- * group of pressed buttons.
+ * one chosen before shows as no longer chosen; the set does that, never the page. A press in it
+ * only ever chooses, so each choice's request is the one that chooses it. `several`: a group of
+ * pressed buttons, where a press adds a choice or takes it away.
  */
 export function PickChoiceSet({ children, label, selects, testId }: {
   children: ReactNode;
@@ -121,38 +121,27 @@ export function PickChoice<TAnswer = never, TRequest extends WriteRequest = neve
 
 function SavingPickChoice<TAnswer, TRequest extends WriteRequest>({ children, isChosen, pick, testId, unavailable }: PickChoiceLook & { pick: PickAction<TAnswer, TRequest> }) {
   const set = useSet();
-  const id = useId();
   const save = usePickSave(pick);
-  const { group, queued } = save;
+  const { piece, queued } = save;
 
-  // Where this choice is going: its own press not yet landed, or, in a set that takes one, the
-  // last press on another choice of the set, which this one gives way to at once.
-  const own = queued.find((press) => press.choice === id);
+  // Where this choice is going: its own last press not yet landed, or, in a set that takes one,
+  // the last press on another choice of the set, which this one gives way to at once.
+  const own = queued.filter((press) => press.choice === piece).at(-1);
   const lastInSet = queued.filter((press) => press.set === set.id).at(-1);
-  const givesWay = set.selects === "one" && lastInSet !== undefined && lastInSet.choice !== id;
+  const givesWay = set.selects === "one" && lastInSet !== undefined && lastInSet.choice !== piece;
   const shownChosen = givesWay ? false : own === undefined ? isChosen : own.toChosen;
 
   // A write of the group that is no press of a choice is on its way (the Submit, a save from the
   // card, a refused pick reading the picks again): the choices wait for it, as a Submit waits for them.
   const isHeld = save.isGroupBusy && queued.length === 0;
 
-  const press = () => {
-    // A press on a choice already waiting is ignored. With presses on their way this one joins them; with none, it waits for any other write of the group.
-    if (isChoiceQueued(group, id) || !save.isReady()) return;
-    if (!hasQueuedPresses(group) && save.isAnyRunning()) return;
-    save.clearRefusal();
-    // The request and the name are the pressed choice's own, held until it is sent.
-    const send = save.sendAs(pick);
-    const { request } = pick;
-    queuePress(group, { choice: id, set: set.id, toChosen: !shownChosen, send: () => send(request) });
-  };
-
   return (
     <PickChoiceSurface
-      isBusy={own !== undefined}
+      isBusy={own !== undefined && !givesWay}
       isChosen={shownChosen}
       isHeld={isHeld}
-      onPress={press}
+      // In a set that takes one a press only ever chooses; in one that takes several it goes to the other state.
+      onPress={() => save.press(pick.request, { set, toChosen: set.selects === "one" ? true : !shownChosen })}
       testId={testId}
       unavailable={unavailable}
     >

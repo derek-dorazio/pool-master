@@ -52,7 +52,7 @@ function Week({ games = WEEK, picked = {}, saveTakesMs = 900, selects = "one", w
                   <PickChoice
                     isChosen={isChosen}
                     key={team.name}
-                    pick={{ write: saves, request: { path: { entryId: "entry-1" }, body: { game: game.name, team: team.name, chosen: !isChosen } }, label: team.name }}
+                    pick={{ write: saves, request: { path: { entryId: "entry-1" }, body: { game: game.name, team: team.name, chosen: selects === "one" ? true : !isChosen } }, label: team.name }}
                     unavailable={team.unavailable}
                   >
                     {team.name}
