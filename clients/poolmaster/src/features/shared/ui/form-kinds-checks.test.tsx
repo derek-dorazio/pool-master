@@ -146,6 +146,29 @@ describe("many emails in one box", () => {
     expect(screen.getByTestId("contest-invites")).toHaveValue("");
   });
 
+  it("finishes the address on Enter without saving, and takes the last item back on Backspace from an empty box", () => {
+    const send = lands();
+    show({ send });
+    type("contest-invites", "ann@example.com");
+    fireEvent.keyDown(screen.getByTestId("contest-invites"), { key: "Enter" });
+    expect(within(screen.getByTestId("contest-invites-items")).getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByTestId("contest-invites")).toHaveValue("");
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByTestId("contest-invites"), { key: "Backspace" });
+    expect(screen.queryByTestId("contest-invites-items")).not.toBeInTheDocument();
+  });
+
+  it("keeps what is in the box when an item is removed, and does not add an address twice", () => {
+    show({ send: lands() });
+    type("contest-invites", "ann@example.com bo@example.com ");
+    type("contest-invites", "ANN@example.com,");
+    expect(within(screen.getByTestId("contest-invites-items")).getAllByRole("listitem")).toHaveLength(2);
+    type("contest-invites", "cy@example");
+    fireEvent.click(screen.getByRole("button", { name: "Remove bo@example.com" }));
+    expect(screen.getByTestId("contest-invites")).toHaveValue("cy@example");
+    expect(within(screen.getByTestId("contest-invites-items")).getAllByRole("listitem")).toHaveLength(1);
+  });
+
   it("keeps the keyboard in the field when an item is removed: on the next item's button, then on the box", () => {
     show({ send: lands() });
     type("contest-invites", "ann@example.com bo@example.com ");
