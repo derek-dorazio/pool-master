@@ -1,11 +1,12 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { skipToken, useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { matchPath, useLocation } from 'react-router';
 import { useCurrentChampionshipYear } from '@/features/championships/use-championship-query';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { useAuth } from '@/features/auth/auth-context';
 import { useSyncFindingCountsQuery } from '@/features/root-admin/use-sync-findings';
-import { MANAGE_MAP, type ManageFacts } from './manage-map';
+import { MANAGE_FINDINGS_ITEM, MANAGE_MAP, type ManageFacts } from './manage-map';
 import { LEAGUE_MAP, leagueEndLink, type LeagueFacts } from './league-map';
 import { NavigationBar } from '@/features/shared/ui';
 import { TOOLS_MAP, toolsExit, type ToolsFacts } from './tools-map';
@@ -47,10 +48,16 @@ function ToolsNavigation({ leagueCode, pathname }: { leagueCode: string; pathnam
 
 /** Manage's bar and its rows, from the Manage map and the address, with the API's count of findings that need an action. */
 function ManageNavigation({ pathname }: { pathname: string }) {
-  const findingCounts = useSyncFindingCountsQuery();
-  const facts: ManageFacts = { findingsCount: findingCounts.data ?? null };
+  const { data: findingsCount, refetch: readFindingsCount } = useSyncFindingCountsQuery();
+  const facts: ManageFacts = { findingsCount: findingsCount ?? null };
   const recordRead = useRecordRead(MANAGE_MAP, pathname);
   const resolved = resolveNavigation(MANAGE_MAP, pathname, facts, recordRead);
+  // The count sits beside the findings' own list, so it is read again each time a Findings page
+  // opens; a read already on its way (Manage opening on Findings) is not asked twice.
+  const onFindings = resolved?.current === MANAGE_FINDINGS_ITEM;
+  useEffect(() => {
+    if (onFindings) void readFindingsCount({ cancelRefetch: false });
+  }, [onFindings, pathname, readFindingsCount]);
   return resolved === null ? null : <NavigationBar {...resolved} mode="manage" modeName="Manage" />;
 }
 

@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ContestStatus } from '@poolmaster/contract';
@@ -218,6 +219,48 @@ describe('ShellNavigation in Manage', () => {
     await vi.waitFor(() => expect(screen.getByTestId('root-admin-manage-menu-findings')).toHaveTextContent('Findings4'));
     expect(screen.getByTestId('root-admin-findings-tab-open')).toHaveTextContent('Open4');
     expect(countFindingsMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the findings count again each time a Findings page opens, so a new finding is counted beside its list', async () => {
+    countFindingsMock.mockResolvedValue(apiSuccess({ needsAction: 0, sportLeagues: [], withoutSportLeague: 0 }));
+    const user = userEvent.setup();
+    showManageAt('/manage/providers');
+    await vi.waitFor(() => expect(countFindingsMock).toHaveBeenCalledTimes(1));
+
+    countFindingsMock.mockResolvedValue(apiSuccess({ needsAction: 1, sportLeagues: [], withoutSportLeague: 0 }));
+    await user.click(screen.getByTestId('root-admin-manage-menu-findings'));
+    await vi.waitFor(() => expect(screen.getByTestId('root-admin-findings-tab-open')).toHaveTextContent('Open1'));
+    expect(countFindingsMock).toHaveBeenCalledTimes(2);
+
+    await user.click(screen.getByTestId('root-admin-manage-menu-sports'));
+    expect(countFindingsMock).toHaveBeenCalledTimes(2);
+
+    countFindingsMock.mockResolvedValue(apiSuccess({ needsAction: 2, sportLeagues: [], withoutSportLeague: 0 }));
+    await user.click(screen.getByTestId('root-admin-manage-menu-findings'));
+    await vi.waitFor(() => expect(screen.getByTestId('root-admin-manage-menu-findings')).toHaveTextContent('Findings2'));
+    expect(countFindingsMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('reads the findings count once however long a Manage page stays open, and again when the admin comes back to the browser tab', async () => {
+    countFindingsMock.mockResolvedValue(apiSuccess({ needsAction: 3, sportLeagues: [], withoutSportLeague: 0 }));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      showManageAt('/manage/plans');
+      const findings = screen.getByTestId('root-admin-manage-menu-findings');
+      await within(findings).findByText('3');
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30 * 60_000);
+      });
+      expect(countFindingsMock).toHaveBeenCalledTimes(1);
+
+      countFindingsMock.mockResolvedValue(apiSuccess({ needsAction: 5, sportLeagues: [], withoutSportLeague: 0 }));
+      act(() => { window.dispatchEvent(new Event('visibilitychange')); });
+      expect(await within(findings).findByText('5')).toBeInTheDocument();
+      expect(countFindingsMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('opens Settings on its five pages, each at its own address', () => {

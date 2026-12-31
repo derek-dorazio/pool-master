@@ -44,6 +44,9 @@ const sportOf = (params: Params) => routeParam(params, 'sport');
 
 const findingsCount = (facts: ManageFacts) => (facts.findingsCount === null ? undefined : { value: facts.findingsCount, hint: FINDINGS_COUNT_HINT });
 
+/** The bar item whose count the shell reads again when one of its pages opens. */
+export const MANAGE_FINDINGS_ITEM = 'findings';
+
 /** A page at one fixed address: a view that is its whole path. */
 function page(id: string, testId: string, label: string, path: string, under: MapItem<ManageFacts>['under'] = [{ path }]): MapItem<ManageFacts> {
   return { id, testId, label: () => label, to: () => path, under };
@@ -54,7 +57,7 @@ export const MANAGE_MAP: NavigationMap<ManageFacts> = {
   label: () => 'Manage',
   items: [
     {
-      ...page('findings', 'root-admin-manage-menu-findings', 'Findings', FINDINGS_PATH),
+      ...page(MANAGE_FINDINGS_ITEM, 'root-admin-manage-menu-findings', 'Findings', FINDINGS_PATH),
       count: findingsCount,
       second: {
         label: 'Findings views',
@@ -105,7 +108,7 @@ export const MANAGE_MAP: NavigationMap<ManageFacts> = {
   ],
   records: [
     {
-      under: 'findings',
+      under: MANAGE_FINDINGS_ITEM,
       // Mapping a finding's participant opens from the finding's row on Open.
       page: { path: `${FINDINGS_PATH}/:findingId/map-participant` },
       label: 'Findings',
