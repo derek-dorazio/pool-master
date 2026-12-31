@@ -36,7 +36,6 @@ import {
 import { randomUUID } from 'node:crypto';
 import { answeringAsRepeat } from '../../core/pending-invitation-race';
 import { ensureDefaultSquadForLeagueMember } from '../squads/default-squad';
-import { squadNameTakenMessage } from '../squads/errors';
 import { chosenSquadName, editSquadDetails } from '../squads/squad-name';
 import { LeagueNotFoundError } from './service';
 import {
@@ -49,7 +48,7 @@ import {
   type EmailSendInput,
   type EmailService,
 } from '../email';
-import type { ApiErrorCode, ApiErrorDetails } from '@poolmaster/contract';
+import type { ApiErrorCode } from '@poolmaster/contract';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import {
@@ -606,7 +605,7 @@ export class InvitationService {
       squadRepo: this.deps.squads,
       squadMembershipRepo: this.deps.squadMemberships,
       owner: joiner,
-      chosen: { name: chosenName, iconKey: team.iconKey, nameTaken: joiningTeamNameTaken },
+      chosen: { name: chosenName, iconKey: team.iconKey, field: 'teamName' },
       logger: this.logger,
     });
     // A team made just now already carries the choice; one reused or reactivated is edited here.
@@ -617,7 +616,7 @@ export class InvitationService {
       await editSquadDetails(this.deps.squads, squad.id, {
         ...(renames ? { name: chosenName } : {}),
         ...(changesIcon ? { iconKey: team.iconKey } : {}),
-      }, joiningTeamNameTaken);
+      }, 'teamName');
     }
     // The joiner's welcome email is its own job, queued with the membership (#3646).
     followUps.queued();
@@ -761,21 +760,6 @@ export class InvitationInvalidError extends Error {
     this.code = code;
   }
 }
-
-/** The refusal of a join whose `teamName` another team in the league already holds: nothing was written. */
-export class InvitationTeamNameTakenError extends Error {
-  readonly code = 'LEAGUE_INVITATION_TEAM_NAME_TAKEN';
-  readonly statusCode = 400;
-  readonly details: ApiErrorDetails<'LEAGUE_INVITATION_TEAM_NAME_TAKEN'> = { field: 'teamName' };
-
-  constructor(name: string) {
-    super(squadNameTakenMessage(name));
-    this.name = 'InvitationTeamNameTakenError';
-  }
-}
-
-/** A join's refusal of a taken team name, for the shared team naming (`namingSquad`). */
-const joiningTeamNameTaken = (name: string) => new InvitationTeamNameTakenError(name);
 
 /** A former member's membership that was ACTIVE by the time of the write: they are a member already. */
 function alreadyMemberError(): never {

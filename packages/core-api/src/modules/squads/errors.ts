@@ -29,21 +29,20 @@ export class SquadNotFoundError extends Error {
   }
 }
 
-/** The refusal of a team create or rename whose `name` another team in the league already holds. */
+/** The request properties a team name is typed in: a team save's `name`, a join's `teamName` (#4312). */
+export type SquadNameField = ApiErrorDetails<'SQUAD_NAME_TAKEN'>['field'];
+
+/** The refusal of a team name another team in the league already holds, naming the property the refused request typed it in. */
 export class SquadNameTakenError extends Error {
   readonly code = 'SQUAD_NAME_TAKEN';
   readonly statusCode = 400;
-  readonly details: ApiErrorDetails<'SQUAD_NAME_TAKEN'> = { field: 'name' };
+  readonly details: ApiErrorDetails<'SQUAD_NAME_TAKEN'>;
 
-  constructor(name: string) {
-    super(squadNameTakenMessage(name));
+  constructor(name: string, field: SquadNameField) {
+    super(`Someone in this league already uses the name "${name}"`);
     this.name = 'SquadNameTakenError';
+    this.details = { field };
   }
-}
-
-/** What a refusal of a taken team name says in the log, whichever request typed it. */
-export function squadNameTakenMessage(name: string): string {
-  return `Someone in this league already uses the name "${name}"`;
 }
 
 /** The refusal of a second team for a member who already has an active one in the league. */

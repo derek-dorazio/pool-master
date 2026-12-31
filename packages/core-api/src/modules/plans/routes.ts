@@ -3,7 +3,7 @@
  * page (#971) and the plan comparison commissioners choose from. A league's own plan is changed
  * on its league route (`updateLeaguePlan`); PLAN_CONFIG itself is a root admin settings group.
  */
-import type { LeagueChampionshipYearRepository, LeagueRepository } from '@poolmaster/shared/db';
+import type { LeagueChampionshipYearRepository } from '@poolmaster/shared/db';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { LEAGUE_PLANS } from '@poolmaster/shared/domain';
 import type { BillingConfig, LeaguePlanListResponse } from '@poolmaster/shared/dto';
@@ -24,8 +24,6 @@ export interface PlanModuleOptions {
 /** A module whose routes read a championship year: a closed one needs PAST_YEARS (#2021). */
 export interface YearGatedModuleOptions extends PlanModuleOptions {
   closedYears: Pick<LeagueChampionshipYearRepository, 'isClosed'>;
-  /** Whether the league takes changes, for what a refusal offers its commissioner (#4312). */
-  leagues: Pick<LeagueRepository, 'findById'>;
 }
 
 export interface PlansModuleOptions extends PlanModuleOptions {

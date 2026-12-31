@@ -33,7 +33,7 @@ describe('errorDetailsOf', () => {
 describe('refusedFieldOf', () => {
   it.each([
     ['SQUAD_NAME_TAKEN', 'name'],
-    ['LEAGUE_INVITATION_TEAM_NAME_TAKEN', 'teamName'],
+    ['SQUAD_NAME_TAKEN', 'teamName'],
     ['LEAGUE_CODE_CONFLICT', 'leagueCode'],
     ['LEAGUE_CODE_RESERVED', 'leagueCode'],
   ])('answers the request field a %s refusal is about, %s', (code, field) => {
@@ -43,19 +43,18 @@ describe('refusedFieldOf', () => {
   it('answers no field for a refusal about the whole request, one naming a field its code does not publish, or no refusal', () => {
     expect(refusedFieldOf({ code: 'SQUAD_INACTIVE', details: { field: 'name' } })).toBeUndefined();
     expect(refusedFieldOf({ code: 'PLAN_SPORTS_LEAGUE_LIMIT_REACHED', details: { offers: 'SEE_PLANS' } })).toBeUndefined();
-    expect(refusedFieldOf({ code: 'SQUAD_NAME_TAKEN', details: { field: 'teamName' } })).toBeUndefined();
+    expect(refusedFieldOf({ code: 'SQUAD_NAME_TAKEN', details: { field: 'leagueCode' } })).toBeUndefined();
     expect(refusedFieldOf(null)).toBeUndefined();
   });
 });
 
 describe('refusalOfferOf', () => {
-  it('answers the step a refusal offers, whichever code offers it', () => {
+  it('answers the step a refusal offers', () => {
     expect(refusalOfferOf({ code: 'PLAN_SPORTS_LEAGUE_LIMIT_REACHED', details: { offers: 'SEE_PLANS' } })).toBe('SEE_PLANS');
-    expect(refusalOfferOf({ code: 'LEAGUE_FEATURE_SWITCHED_OFF', details: { feature: 'CHAMPIONSHIP', offers: 'OPEN_CHAMPIONSHIP_SETTINGS' } })).toBe('OPEN_CHAMPIONSHIP_SETTINGS');
   });
 
   it('answers no step where the viewer may take none, or the refusal has none to offer', () => {
-    expect(refusalOfferOf({ code: 'PLAN_FEATURE_NOT_INCLUDED', details: { feature: 'CHAMPIONSHIP', offers: null } })).toBeUndefined();
+    expect(refusalOfferOf({ code: 'PLAN_SPORTS_LEAGUE_LIMIT_REACHED', details: { offers: null } })).toBeUndefined();
     expect(refusalOfferOf({ code: 'SQUAD_NAME_TAKEN', details: { field: 'name' } })).toBeUndefined();
     expect(refusalOfferOf(undefined)).toBeUndefined();
   });

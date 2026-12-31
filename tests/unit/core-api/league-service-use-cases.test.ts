@@ -5,7 +5,6 @@ import { LeagueStatus,
   LeagueMembershipStatus,
   LeagueRole,
   PlanFeature,
-  RefusalOffer,
   SquadMembershipStatus,
   SquadStatus,
 } from '@poolmaster/shared/domain';
@@ -379,7 +378,7 @@ describe('LeagueService — championship settings', () => {
     const withoutRecordBook = new Set([PlanFeature.CUP_SETTINGS]);
 
     await expect(serviceFor(world).updateCupSettings(league.id, settings({ cupName: 'New Cup', hallOfLameVisible: false }), withoutRecordBook))
-      .rejects.toMatchObject({ code: 'PLAN_FEATURE_NOT_INCLUDED', details: { feature: PlanFeature.RECORD_BOOK, offers: RefusalOffer.SEE_PLANS } });
+      .rejects.toMatchObject({ code: 'PLAN_FEATURE_NOT_INCLUDED', details: { feature: PlanFeature.RECORD_BOOK } });
     expect(world.tables.leagues.get(league.id)).toMatchObject({ cupName: 'Old Cup', hallOfLameVisible: true });
   });
 
@@ -404,7 +403,7 @@ describe('LeagueService — championship settings', () => {
     const service = serviceFor(world);
 
     await expect(service.updateCupSettings(league.id, { ...asHeld, ...change }, new Set()))
-      .rejects.toMatchObject({ code: 'PLAN_FEATURE_NOT_INCLUDED', details: { feature: PlanFeature.CUP_SETTINGS, offers: RefusalOffer.SEE_PLANS } });
+      .rejects.toMatchObject({ code: 'PLAN_FEATURE_NOT_INCLUDED', details: { feature: PlanFeature.CUP_SETTINGS } });
     expect(world.tables.leagues.get(league.id)).toMatchObject({ cupName: 'Old Cup', platformPointsProfileId: league.platformPointsProfileId });
     await expect(service.updateCupSettings(league.id, asHeld, new Set())).resolves.toMatchObject({ cupName: 'Old Cup' });
   });

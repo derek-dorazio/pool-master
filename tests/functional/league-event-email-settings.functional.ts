@@ -7,7 +7,7 @@ import {
   updateLeagueEventEmailSettings,
   updateLeaguePlan,
 } from '@poolmaster/contract/sdk';
-import { EventEmailDelivery, LeaguePlan, PlanFeature, RefusalOffer } from '@poolmaster/shared/domain';
+import { EventEmailDelivery, LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
 import { LeagueFavoriteSportLeaguesResponseSchema, LeagueResponseSchema } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
@@ -88,7 +88,7 @@ describe('SDK Functional: league favorite sports and event email settings (#851,
 
     const refused = await save(EventEmailDelivery.WEEKLY_DIGEST);
     expect(refused.response?.status).toBe(403);
-    expect(refused.error?.error).toMatchObject({ code: 'PLAN_FEATURE_NOT_INCLUDED', details: { feature: PlanFeature.EMAIL_EVENT_COMING_UP, offers: RefusalOffer.SEE_PLANS } });
+    expect(refused.error?.error).toMatchObject({ code: 'PLAN_FEATURE_NOT_INCLUDED', details: { feature: PlanFeature.EMAIL_EVENT_COMING_UP } });
     expect(await getFunctionalPrisma().leagueFavoriteSportLeague.count({ where: { leagueId: league.id } })).toBe(0);
     expect((await getFunctionalPrisma().league.findUniqueOrThrow({ where: { id: league.id }, select: { eventEmailDelivery: true } })).eventEmailDelivery).toBe(EventEmailDelivery.PER_EVENT);
 

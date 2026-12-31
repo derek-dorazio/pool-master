@@ -13,13 +13,14 @@ import type { CreateSquadRequest, UpdateSquadRequest } from './squads.dto';
 
 /**
  * The member a refusal about one field of the request it refused carries (#4312): `field`, the
- * request body's own property name. Each code names one field, checked where it is made against the
- * request type of every route that answers the code (`'name' satisfies keyof (A | B)`: a key of
- * each), so renaming the property does not compile. Two routes that spell it differently are two
- * codes. Read through `refusedFieldOf`, never by code.
+ * request body's own property name. A code is one rule and names one field; where its routes spell
+ * the property differently, `field` is the closed union of the spellings and the refusing function
+ * is told which its request used. Each spelling is checked where it is made against the request type
+ * of every route that uses it (`'name' satisfies keyof (A | B)`: a key of each), so renaming the
+ * property does not compile. Read through `refusedFieldOf`, never by code.
  */
-const refusedFieldShape = <const F extends string>(field: F) => ({
-  field: z.literal(field).describe('The property of the refused request body the refusal is about, spelled as the request schema spells it.'),
+const refusedFieldShape = <const F extends string>(...spellings: [F, ...F[]]) => ({
+  field: z.enum(spellings).describe('The property of the refused request body the refusal is about, spelled as the request schema spells it.'),
 });
 
 /**
@@ -27,13 +28,12 @@ const refusedFieldShape = <const F extends string>(field: F) => ({
  * through `refusalOfferOf`, never by code.
  */
 const RefusalOfferShape = {
-  offers: z.enum(RefusalOffer).nullable().describe('The next step offered to this viewer, sent only when they may take it: SEE_PLANS opens the league\'s Plan page, OPEN_CHAMPIONSHIP_SETTINGS its Championship settings page. Null when they may take none, such as a member refused for the league\'s plan.'),
+  offers: z.enum(RefusalOffer).nullable().describe('The next step offered to this viewer, sent only when they may take it: SEE_PLANS opens the league\'s Plan page. Null when they may take none.'),
 };
 
-/** 403 PLAN_FEATURE_NOT_INCLUDED and LEAGUE_FEATURE_SWITCHED_OFF: the feature refused, never a plan (#948), and the way to it. */
+/** 403 PLAN_FEATURE_NOT_INCLUDED and LEAGUE_FEATURE_SWITCHED_OFF: the feature refused, never a plan (#948). */
 const PlanFeatureRefusalDetailsSchema = z.object({
   feature: z.enum(PlanFeature).describe('The feature the league\'s plan lacks, or its commissioners switched off.'),
-  ...RefusalOfferShape,
 }).describe('The details of 403 PLAN_FEATURE_NOT_INCLUDED and LEAGUE_FEATURE_SWITCHED_OFF.');
 
 /** 409 PLAN_SPORTS_LEAGUE_LIMIT_REACHED: the way to a plan with more room. */
@@ -46,15 +46,10 @@ const LeagueCodeRefusalDetailsSchema = z.object({
   ...refusedFieldShape('leagueCode' satisfies keyof CreateLeagueRequest),
 }).describe('The details of 409 LEAGUE_CODE_CONFLICT and 400 LEAGUE_CODE_RESERVED.');
 
-/** 400 SQUAD_NAME_TAKEN, on creating and renaming a team. */
+/** 400 SQUAD_NAME_TAKEN, on creating and renaming a team (`name`) and on joining a league (`teamName`). */
 const SquadNameRefusalDetailsSchema = z.object({
-  ...refusedFieldShape('name' satisfies keyof (CreateSquadRequest | UpdateSquadRequest)),
+  ...refusedFieldShape('name' satisfies keyof (CreateSquadRequest | UpdateSquadRequest), 'teamName' satisfies keyof AcceptInvitationRequest),
 }).describe('The details of 400 SQUAD_NAME_TAKEN.');
-
-/** 400 LEAGUE_INVITATION_TEAM_NAME_TAKEN: the joiner's own team name, on accepting an invitation. */
-const InvitationTeamNameRefusalDetailsSchema = z.object({
-  ...refusedFieldShape('teamName' satisfies keyof AcceptInvitationRequest),
-}).describe('The details of 400 LEAGUE_INVITATION_TEAM_NAME_TAKEN.');
 
 /** 409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING and PROVIDER_CLUTCH_CARD_RUNNING: the Clutch Cards the change would strand. */
 const ClutchCardsRunningDetailsSchema = z.object({
@@ -72,7 +67,6 @@ registerSchema('PlanFeatureRefusalDetails', PlanFeatureRefusalDetailsSchema);
 registerSchema('PlanLimitRefusalDetails', PlanLimitRefusalDetailsSchema);
 registerSchema('LeagueCodeRefusalDetails', LeagueCodeRefusalDetailsSchema);
 registerSchema('SquadNameRefusalDetails', SquadNameRefusalDetailsSchema);
-registerSchema('InvitationTeamNameRefusalDetails', InvitationTeamNameRefusalDetailsSchema);
 registerSchema('ClutchCardsRunningDetails', ClutchCardsRunningDetailsSchema);
 registerSchema('ProviderSwitchNotReadyDetails', ProviderSwitchNotReadyDetailsSchema);
 
@@ -80,6 +74,5 @@ export type PlanFeatureRefusalDetails = z.infer<typeof PlanFeatureRefusalDetails
 export type PlanLimitRefusalDetails = z.infer<typeof PlanLimitRefusalDetailsSchema>;
 export type LeagueCodeRefusalDetails = z.infer<typeof LeagueCodeRefusalDetailsSchema>;
 export type SquadNameRefusalDetails = z.infer<typeof SquadNameRefusalDetailsSchema>;
-export type InvitationTeamNameRefusalDetails = z.infer<typeof InvitationTeamNameRefusalDetailsSchema>;
 export type ClutchCardsRunningDetails = z.infer<typeof ClutchCardsRunningDetailsSchema>;
 export type ProviderSwitchNotReadyDetails = z.infer<typeof ProviderSwitchNotReadyDetailsSchema>;

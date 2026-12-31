@@ -7,7 +7,7 @@ import { ParticipantNotFoundError } from '../../../packages/core-api/src/modules
 import { SquadNotFoundError } from '../../../packages/core-api/src/modules/squads/errors';
 import { SportCatalogError } from '../../../packages/core-api/src/modules/sport-catalog/errors';
 import { PlanFeatureNotIncludedError } from '../../../packages/core-api/src/modules/plans/plan-feature-error';
-import { PlanFeature, RefusalOffer } from '@poolmaster/shared/domain';
+import { PlanFeature } from '@poolmaster/shared/domain';
 import { refusal } from '../../support/refusal';
 
 describe('global error handler envelopes', () => {
@@ -81,8 +81,8 @@ describe('typed error details (#3557)', () => {
   });
 
   it('sends a plan refusal thrown past its route with the feature it lacks', () => {
-    expect(createErrorEnvelopeFromError(new PlanFeatureNotIncludedError(PlanFeature.RECORD_BOOK, RefusalOffer.SEE_PLANS)).error).toEqual({
-      code: 'PLAN_FEATURE_NOT_INCLUDED', message: 'This league\'s plan does not include this.', details: { feature: PlanFeature.RECORD_BOOK, offers: RefusalOffer.SEE_PLANS },
+    expect(createErrorEnvelopeFromError(new PlanFeatureNotIncludedError(PlanFeature.RECORD_BOOK)).error).toEqual({
+      code: 'PLAN_FEATURE_NOT_INCLUDED', message: 'This league\'s plan does not include this.', details: { feature: PlanFeature.RECORD_BOOK },
     });
   });
 

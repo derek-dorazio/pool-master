@@ -6,7 +6,7 @@
  */
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { join } from 'path';
-import { LeagueStatus, CHAMPIONSHIP_SWITCH_FEATURES, CUPS_SWITCH_FEATURES, LeagueFeatureSwitch, LeaguePlan, PlanFeature, RefusalOffer } from '@poolmaster/shared/domain';
+import { LeagueStatus, CHAMPIONSHIP_SWITCH_FEATURES, CUPS_SWITCH_FEATURES, LeagueFeatureSwitch, LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
 import type { LeagueFeatureSwitches } from '@poolmaster/shared/db';
 import { PlanEntitlementsService } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
@@ -137,7 +137,7 @@ describe('LeagueFeatureSwitchService (#2667)', () => {
     const unchanged = { championshipSwitch: LeagueFeatureSwitch.ON, cupsSwitch: LeagueFeatureSwitch.ON };
 
     await expect(service.update('league-1', { ...unchanged, [part]: LeagueFeatureSwitch.OFF }, without))
-      .rejects.toMatchObject({ code: 'PLAN_FEATURE_NOT_INCLUDED', details: { feature, offers: RefusalOffer.SEE_PLANS } });
+      .rejects.toMatchObject({ code: 'PLAN_FEATURE_NOT_INCLUDED', feature });
     expect(saved).toEqual([]);
 
     await service.update('league-1', unchanged, without);

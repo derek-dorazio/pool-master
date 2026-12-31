@@ -8,8 +8,8 @@
  * Two collisions exist and they need opposite treatment:
  *
  *   - A name the USER chose collides → their problem to resolve, so it is a typed error
- *     they can act on: the repository's create and rename answer the taken key (#3151), and the
- *     squad service answers SQUAD_NAME_TAKEN, a join LEAGUE_INVITATION_TEAM_NAME_TAKEN.
+ *     they can act on: the repository's create and rename answer the taken key (#3151), and
+ *     the refusal is SQUAD_NAME_TAKEN, naming the request property that held the name.
  *   - The DEFAULT name collides → not their problem. `buildDefaultSquadName` produces
  *     "{First} {Last}" (#738), so two members of one league who share a name collide, and
  *     so do two members with no name at all, since `formatUserFullName` falls back to
@@ -22,7 +22,7 @@ import { randomUUID } from 'node:crypto';
 import type { SquadRepository } from '@poolmaster/shared/db';
 import { formatPersonName, type TeamIconKey, type User } from '@poolmaster/shared/domain';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
-import { SquadOperationError } from './errors';
+import { SquadNameTakenError, SquadOperationError, type SquadNameField } from './errors';
 
 /** Upper bound on default-name disambiguation attempts before giving up. */
 const MAX_DEFAULT_NAME_ATTEMPTS = 50;
@@ -37,20 +37,17 @@ export function chosenSquadName(name: string | undefined): string | undefined {
   return trimmed;
 }
 
-/** Makes the refusal of a chosen team name another team holds, for the request that sent it. */
-export type SquadNameRefusal = (name: string) => Error;
-
 /**
  * Runs a write that gives a team the chosen `name`. When another team holds the name, or took it at
- * the same moment, the league's team name key refuses it: that throws `nameTaken`'s refusal, never a
- * server error (#3131, #3151). The caller says which, because a refusal names the request's own
- * field (#4312) and a join spells it differently from a team save.
+ * the same moment, the league's team name key refuses it: that throws SQUAD_NAME_TAKEN, never a
+ * server error (#3131, #3151). `field` is the property the caller's request typed the name in, which
+ * the refusal names (#4312): a join spells it differently from a team save.
  */
-export async function namingSquad<T>(name: string | undefined, nameTaken: SquadNameRefusal, write: () => Promise<T>): Promise<T> {
+export async function namingSquad<T>(name: string | undefined, field: SquadNameField, write: () => Promise<T>): Promise<T> {
   try {
     return await write();
   } catch (error) {
-    if (name !== undefined && takenKeyOf(error) === UniqueKey.SQUAD_NAME) throw nameTaken(name);
+    if (name !== undefined && takenKeyOf(error) === UniqueKey.SQUAD_NAME) throw new SquadNameTakenError(name, field);
     throw error;
   }
 }
@@ -65,9 +62,9 @@ export async function editSquadDetails(
   squadRepo: Pick<SquadRepository, 'editDetails'>,
   squadId: string,
   edit: { name?: string; iconKey?: TeamIconKey },
-  nameTaken: SquadNameRefusal,
+  field: SquadNameField,
 ): Promise<void> {
-  await namingSquad(edit.name, nameTaken, () => squadRepo.editDetails(squadId, {
+  await namingSquad(edit.name, field, () => squadRepo.editDetails(squadId, {
     ...(edit.name !== undefined ? { name: edit.name } : {}),
     ...(edit.iconKey !== undefined ? { iconKey: edit.iconKey } : {}),
   }));

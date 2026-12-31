@@ -10,13 +10,12 @@
  */
 import type { ApiErrorCode } from './api-error-codes';
 import type { AssertTrue } from './assert-never';
-import type { ClutchCardsRunningDetails, InvitationTeamNameRefusalDetails, LeagueCodeRefusalDetails, PlanFeatureRefusalDetails, PlanLimitRefusalDetails, ProviderSwitchNotReadyDetails, SquadNameRefusalDetails } from './generated/hey-api/types.gen';
+import type { ClutchCardsRunningDetails, LeagueCodeRefusalDetails, PlanFeatureRefusalDetails, PlanLimitRefusalDetails, ProviderSwitchNotReadyDetails, SquadNameRefusalDetails } from './generated/hey-api/types.gen';
 
 export interface ApiErrorDetailsByCode {
   LEAGUE_CODE_CONFLICT: LeagueCodeRefusalDetails;
   LEAGUE_CODE_RESERVED: LeagueCodeRefusalDetails;
   LEAGUE_FEATURE_SWITCHED_OFF: PlanFeatureRefusalDetails;
-  LEAGUE_INVITATION_TEAM_NAME_TAKEN: InvitationTeamNameRefusalDetails;
   PLAN_FEATURE_NOT_INCLUDED: PlanFeatureRefusalDetails;
   PLAN_SPORTS_LEAGUE_LIMIT_REACHED: PlanLimitRefusalDetails;
   PROVIDER_CLUTCH_CARD_RUNNING: ClutchCardsRunningDetails;
@@ -50,7 +49,6 @@ const DETAILED_ERROR_CODES: Readonly<Record<DetailedErrorCode, true>> = {
   LEAGUE_CODE_CONFLICT: true,
   LEAGUE_CODE_RESERVED: true,
   LEAGUE_FEATURE_SWITCHED_OFF: true,
-  LEAGUE_INVITATION_TEAM_NAME_TAKEN: true,
   PLAN_FEATURE_NOT_INCLUDED: true,
   PLAN_SPORTS_LEAGUE_LIMIT_REACHED: true,
   PROVIDER_CLUTCH_CARD_RUNNING: true,

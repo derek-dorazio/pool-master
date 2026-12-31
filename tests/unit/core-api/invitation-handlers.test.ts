@@ -11,9 +11,8 @@ import {
   InvitationInvalidError,
   InvitationNotFoundError,
   InvitationService,
-  InvitationTeamNameTakenError,
 } from '../../../packages/core-api/src/modules/leagues/invitation-service';
-import { SquadOperationError } from '../../../packages/core-api/src/modules/squads/errors';
+import { SquadNameTakenError, SquadOperationError } from '../../../packages/core-api/src/modules/squads/errors';
 import { buildInvitation, buildMembership, buildUser } from '../../factories';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { fakeUserRepo } from '../../support/repo-fakes';
@@ -116,10 +115,10 @@ describe('league invitation handlers: success', () => {
   });
 
   it('answers an acceptance whose team name is taken with 400 and the request field it is about', async () => {
-    const handlers = handlersOver(service({ acceptInvitation: () => Promise.reject(new InvitationTeamNameTakenError('Taken')) }));
+    const handlers = handlersOver(service({ acceptInvitation: () => Promise.reject(new SquadNameTakenError('Taken', 'teamName')) }));
 
     expect(await callHandler(handlers.acceptInvitation, requests.acceptInvitation()))
-      .toMatchObject({ statusCode: 400, body: { error: { code: 'LEAGUE_INVITATION_TEAM_NAME_TAKEN', details: { field: 'teamName' } } } });
+      .toMatchObject({ statusCode: 400, body: { error: { code: 'SQUAD_NAME_TAKEN', details: { field: 'teamName' } } } });
   });
 
   it('answers an acceptance with a blank team name with 400 and the team refusal\'s own code', async () => {

@@ -36,7 +36,7 @@ export function cupsModule(fastify: FastifyInstance, opts: CupsModuleOptions): v
   // cup's year is never closed (a year closes only once its cups are crowned), so it names none, and
   // neither does a cup that is not there, which the handler answers 404. The handler reads the
   // same row, so an open cup's gate costs it nothing; only a crowned cup is asked its year.
-  const withStandings = requirePlanFeatures(opts, [PlanFeature.CUP_STANDINGS], {
+  const withStandings = requirePlanFeatures(opts.planEntitlements, [PlanFeature.CUP_STANDINGS], {
     year: {
       yearOf: async (request: FastifyRequest) => {
         const { cupId } = request.params as { cupId: string };
@@ -63,7 +63,7 @@ export function cupsModule(fastify: FastifyInstance, opts: CupsModuleOptions): v
       },
     },
     access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
-    preHandler: requirePlanFeatures(opts, [PlanFeature.CUP_STANDINGS], {
+    preHandler: requirePlanFeatures(opts.planEntitlements, [PlanFeature.CUP_STANDINGS], {
       year: { yearOf: (request) => (request.query as ListCupsQuery).championshipYear, closedYears: opts.closedYears },
     }),
     handler: handlers.listCups,

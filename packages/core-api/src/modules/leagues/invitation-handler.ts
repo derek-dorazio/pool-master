@@ -8,12 +8,11 @@ import type { InvitationService, SendInvitationsResult } from './invitation-serv
 import {
   InvitationInvalidError,
   InvitationNotFoundError,
-  InvitationTeamNameTakenError,
 } from './invitation-service';
 import { sendError } from '../../core/error-handler';
 import type { UserRepository } from '@poolmaster/shared/db';
 import type { AcceptInvitationRequest } from '@poolmaster/shared/dto';
-import { SquadOperationError } from '../squads/errors';
+import { SquadNameTakenError, SquadOperationError } from '../squads/errors';
 import type { LeagueInvitation } from '@poolmaster/shared/domain';
 import {
   mapLeagueInvitationListToDto,
@@ -272,7 +271,7 @@ export function createInvitationHandlers(
         }, 'Rejected league invitation acceptance');
         return sendError(reply, 400, err.code, err.message);
       }
-      if (err instanceof InvitationTeamNameTakenError) {
+      if (err instanceof SquadNameTakenError) {
         // Another team holds the chosen name: nothing was written, the join included (#3131).
         logger.warn({
           action: 'leagueInvitationRoute.accept.teamRefused',

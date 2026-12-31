@@ -3500,8 +3500,6 @@ export const PlanFeatureOrder = alphabeticalOrder('PlanFeature');
 export const RefusalOffer = {
   /** See the league's plan and the plans it may move to: the league's plan lacks what was refused. */
   SEE_PLANS: 'SEE_PLANS',
-  /** Open the league's championship settings, where a switched-off part is switched on again. */
-  OPEN_CHAMPIONSHIP_SETTINGS: 'OPEN_CHAMPIONSHIP_SETTINGS',
 } as const;
 export type RefusalOffer = (typeof RefusalOffer)[keyof typeof RefusalOffer];
 /** No natural order: A to Z by its display strings. */

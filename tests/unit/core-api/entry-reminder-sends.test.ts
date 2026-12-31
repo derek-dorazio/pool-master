@@ -3,8 +3,7 @@
  * press refuses, and that a press writes one send with one job. Who is emailed is
  * `entry-reminders.test.ts`'.
  */
-import { BackgroundJobType, EntryReminderBlock, LeaguePlan, LeagueStatus, PlanFeature, RefusalOffer, type ContestWithDraw } from '@poolmaster/shared/domain';
-import type { ApiErrorDetails } from '@poolmaster/contract';
+import { BackgroundJobType, EntryReminderBlock, LeaguePlan, LeagueStatus, type ContestWithDraw } from '@poolmaster/shared/domain';
 import type { ContestEntryReminderSendWrite } from '@poolmaster/shared/db';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events/domain-event';
 import { EntryReminderSends } from '../../../packages/core-api/src/modules/notifications/entry-reminder-sends';
@@ -102,9 +101,9 @@ describe('EntryReminderSends.send', () => {
     expect(calls).toEqual(['lock', 'read contest', 'record']);
   });
 
-  it.each<[string, Setup, { statusCode: number; code: string; details?: ApiErrorDetails<'PLAN_FEATURE_NOT_INCLUDED'> }]>([
+  it.each<[string, Setup, { statusCode: number; code: string }]>([
     ['a contest that takes no entries', { peopleLeft: null }, { statusCode: 409, code: 'CONTEST_ENTRY_REMINDER_ENTRIES_CLOSED' }],
-    ['a league whose plan leaves reminders out', { plan: LeaguePlan.FREE }, { statusCode: 403, code: 'PLAN_FEATURE_NOT_INCLUDED', details: { feature: PlanFeature.EMAIL_CONTEST_ENTRY_REMINDER, offers: RefusalOffer.SEE_PLANS } }],
+    ['a league whose plan leaves reminders out', { plan: LeaguePlan.FREE }, { statusCode: 403, code: 'PLAN_FEATURE_NOT_INCLUDED' }],
     ['a second press within the wait', { lastSentAt: ago(WAIT_HOURS - 0.1) }, { statusCode: 409, code: 'CONTEST_ENTRY_REMINDER_SENT_RECENTLY' }],
     ['a contest every member has entered', { peopleLeft: 0 }, { statusCode: 409, code: 'CONTEST_ENTRY_REMINDER_NOBODY_LEFT' }],
     ['an inactive league, which is read-only', { leagueStatus: LeagueStatus.INACTIVE }, { statusCode: 400, code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE' }],

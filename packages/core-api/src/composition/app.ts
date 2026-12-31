@@ -1194,17 +1194,16 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     leagueMemberships: ports.leagueMemberships,
   });
   // A closed championship year needs PAST_YEARS on the routes that read one (#2021).
-  app.register(cupsModule, { prefix: '/api/v1/leagues/:id/cups', planEntitlements, closedYears: ports.leagueChampionshipYears, leagues: ports.leagues, cupService, cups: ports.cups, crownedCups: ports.crownedCups, leagueMemberships: ports.leagueMemberships });
+  app.register(cupsModule, { prefix: '/api/v1/leagues/:id/cups', planEntitlements, closedYears: ports.leagueChampionshipYears, cupService, cups: ports.cups, crownedCups: ports.crownedCups, leagueMemberships: ports.leagueMemberships });
   app.register(championshipModule, {
     prefix: '/api/v1/leagues/:id/championship',
     planEntitlements,
     closedYears: ports.leagueChampionshipYears,
-    leagues: ports.leagues,
     championshipService,
     championshipCalendarService,
     leagueMemberships: ports.leagueMemberships,
   });
-  app.register(historyModule, { prefix: '/api/v1/leagues/:id/history', planEntitlements, closedYears: ports.leagueChampionshipYears, leagues: ports.leagues, historyService, leagueMemberships: ports.leagueMemberships });
+  app.register(historyModule, { prefix: '/api/v1/leagues/:id/history', planEntitlements, closedYears: ports.leagueChampionshipYears, historyService, leagueMemberships: ports.leagueMemberships });
   // The contest types pages' one grouping (#3977): its template module answers from it, and a sport
   // league save clears it, since it lists only switched-on leagues.
   const contestTypesCatalogCache = new ReadCache<ContestTypeCatalogSport[]>(publicReadTtlMs);

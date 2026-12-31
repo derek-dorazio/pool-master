@@ -1,20 +1,19 @@
 /**
  * #4312: what a refusal tells the screen beyond its words, through the real routes. A refusal about
  * one field names it as the refused request spells it, so for every route that answers such a code
- * the field is a property of that route's own request schema. A refusal with a next step offers it
- * only to a viewer who may take it. Both are read the way the web app reads them, which parses the
- * details by the code's published schema. The plan's sports leagues a year, whose refusal needs a
- * played-out contest, is asserted in `tests/functional/plan-caps.functional.ts`.
+ * the field is a property of that route's own request schema. It is read the way the web app reads
+ * it, which parses the details by the code's published schema. The step a refusal offers, on the
+ * plan's sports leagues a year, needs a played-out contest, so it is asserted in
+ * `tests/functional/plan-caps.functional.ts`.
  */
 import { randomUUID } from 'node:crypto';
 import type { LightMyRequestResponse } from 'fastify';
-import { refusalOfferOf, refusedFieldOf } from '@poolmaster/contract/error-details';
+import { refusedFieldOf } from '@poolmaster/contract/error-details';
 import { zAcceptInvitationRequest, zCreateLeagueRequest, zCreateSquadRequest, zUpdateSquadRequest } from '@poolmaster/contract/sdk/schemas';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
-import { LeagueFeatureSwitch, LeaguePlan, RefusalOffer } from '@poolmaster/shared/domain';
 import type { ErrorEnvelope } from '@poolmaster/shared/dto';
-import { asWriteRoute, buildCreateLeaguePayload, cleanupTestData, createTestUser, getApp, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests, type TestUserResult } from '../helpers';
-import { get, seedLeagueWithTeams } from '../list-route-seeds';
+import { buildCreateLeaguePayload, cleanupTestData, createTestUser, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { seedLeagueWithTeams } from '../list-route-seeds';
 
 // No mocks.
 
@@ -77,36 +76,7 @@ describe('a refusal about one request field names it as the request spells it', 
 
     const refused = errorOf(await getApp().inject({ method: 'POST', url: API_ROUTES.invitations.accept, headers: joiner.headers, payload: { inviteCode: link.inviteCode, teamName: team.name } }));
 
-    expect([refused.code, refusedFieldOf(refused)]).toEqual(['LEAGUE_INVITATION_TEAM_NAME_TAKEN', 'teamName']);
+    expect([refused.code, refusedFieldOf(refused)]).toEqual(['SQUAD_NAME_TAKEN', 'teamName']);
     expect(zAcceptInvitationRequest.shape).toHaveProperty('teamName');
-  });
-});
-
-describe('a refusal offers the next step only to a viewer who may take it', () => {
-  const YEAR = new Date().getUTCFullYear();
-
-  it.each([
-    ['championship', 'PLAN_FEATURE_NOT_INCLUDED', { plan: LeaguePlan.FREE }, RefusalOffer.SEE_PLANS],
-    ['championship', 'LEAGUE_FEATURE_SWITCHED_OFF', { championshipSwitch: LeagueFeatureSwitch.OFF }, RefusalOffer.OPEN_CHAMPIONSHIP_SETTINGS],
-    ['cups', 'PLAN_FEATURE_NOT_INCLUDED', { plan: LeaguePlan.FREE }, RefusalOffer.SEE_PLANS],
-    ['history', 'PLAN_FEATURE_NOT_INCLUDED', { plan: LeaguePlan.FREE }, RefusalOffer.SEE_PLANS],
-  ] as const)('the %s routes refused with %s offer it to the commissioner, not to a member, nor to anyone once the league is inactive', async (view, code, data, offer) => {
-    const { commissioner, league } = await leagueWithTeam();
-    const member = await memberOf(league.id);
-    await getPrisma().league.update({ where: { id: league.id }, data });
-    const url = {
-      championship: `/api/v1/leagues/${league.id}/championship/${String(YEAR)}`,
-      cups: `/api/v1/leagues/${league.id}/cups?championshipYear=${String(YEAR)}`,
-      history: `/api/v1/leagues/${league.id}/history/records`,
-    }[view];
-    const refusedAs = async (viewer: TestUserResult) => {
-      const error = errorOf(await get(url, viewer));
-      return [error.code, refusalOfferOf(error)];
-    };
-
-    expect(await refusedAs(commissioner)).toEqual([code, offer]);
-    expect(await refusedAs(member)).toEqual([code, undefined]);
-    await asWriteRoute(() => integrationAdapters().leagues.inactivate(league.id));
-    expect(await refusedAs(commissioner)).toEqual([code, undefined]);
   });
 });

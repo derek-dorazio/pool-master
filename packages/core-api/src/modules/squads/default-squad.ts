@@ -2,7 +2,8 @@ import type { SquadMembershipRepository, SquadRepository } from '@poolmaster/sha
 import type { Squad, SquadMembership, User } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import { isActiveSquadMembership, TeamIconKey } from '@poolmaster/shared/domain';
-import { createUnderDefaultSquadName, namingSquad, type SquadNameRefusal } from './squad-name';
+import { createUnderDefaultSquadName, namingSquad } from './squad-name';
+import type { SquadNameField } from './errors';
 import { seatOwner } from './owner-membership';
 import type { ApiErrorCode } from '@poolmaster/contract';
 
@@ -21,10 +22,10 @@ interface EnsureDefaultSquadForLeagueMemberInput {
   owner: Pick<User, 'firstName' | 'lastName'> | null;
   /**
    * The name and icon the member chose on joining (#3131), trimmed and non-blank, given to a team
-   * made here; a chosen name another team holds is refused with `nameTaken`. A team reused
-   * or reactivated keeps its own, and the caller edits it.
+   * made here; a chosen name another team holds is refused naming `field`, the request property
+   * it was typed in. A team reused or reactivated keeps its own, and the caller edits it.
    */
-  chosen?: { name?: string; iconKey?: TeamIconKey; nameTaken: SquadNameRefusal };
+  chosen?: { name?: string; iconKey?: TeamIconKey; field: SquadNameField };
   logger?: FastifyBaseLogger;
 }
 
@@ -103,8 +104,8 @@ export async function ensureDefaultSquadForLeagueMember(
   });
   const createdSquad = chosen !== undefined && chosenName !== undefined
     // The member's own choice: a name another team holds is theirs to resolve, so the league's
-    // team name key refuses it and namingSquad throws the caller's refusal (#3131, #3151).
-    ? await namingSquad(chosenName, chosen.nameTaken, () => createNamed(chosenName))
+    // team name key refuses it and namingSquad throws SQUAD_NAME_TAKEN (#3131, #3151).
+    ? await namingSquad(chosenName, chosen.field, () => createNamed(chosenName))
     // #202: named after the owner, made unique in the league. This runs on league creation and on
     // member join, so a taken name moves to the next one instead of blocking the join (#3158).
     : await createUnderDefaultSquadName(user, createNamed);

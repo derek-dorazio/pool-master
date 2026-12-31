@@ -11,7 +11,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { ContestEntryReminderSendRepository, ContestRepository } from '@poolmaster/shared/db';
 import type { EmailConfig } from '@poolmaster/shared/dto';
-import { EntryReminderBlock, PlanFeature, RefusalOffer, type ContestWithCoverage } from '@poolmaster/shared/domain';
+import { EntryReminderBlock, PlanFeature, type ContestWithCoverage } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import type { DomainEvents } from '../domain-events';
 import { DomainEventType } from '../domain-events/domain-event';
@@ -116,7 +116,7 @@ export class EntryReminderSends {
       case EntryReminderBlock.ENTRIES_CLOSED:
         return new EntryReminderSendError('The contest takes no entries', 'CONTEST_ENTRY_REMINDER_ENTRIES_CLOSED', 409);
       case EntryReminderBlock.NOT_IN_PLAN:
-        return new PlanFeatureNotIncludedError(PlanFeature.EMAIL_CONTEST_ENTRY_REMINDER, RefusalOffer.SEE_PLANS);
+        return new PlanFeatureNotIncludedError(PlanFeature.EMAIL_CONTEST_ENTRY_REMINDER);
       case EntryReminderBlock.SENT_RECENTLY:
         return new EntryReminderSendError('A reminder was sent recently', 'CONTEST_ENTRY_REMINDER_SENT_RECENTLY', 409);
     }
