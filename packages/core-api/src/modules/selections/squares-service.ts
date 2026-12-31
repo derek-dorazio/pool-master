@@ -35,7 +35,6 @@ import type {
 import type { EntryWithSquadReads } from '../contest-entries';
 import {
   ContestStatus,
-  MatchStatus,
   ContestType,
   SQUARES_GRID_SIZE,
   hasRoomForSquare,
@@ -58,6 +57,7 @@ import {
   matchParticipantIds,
   sideParticipantId,
   startingSlotOf,
+  isMatchDecided,
 } from '@poolmaster/shared/domain';
 import { errorMessage } from '../../core/error-message';
 import { seededShuffle } from './selection-engines/random-draw';
@@ -556,6 +556,6 @@ function isBoardFull(claimedCount: number): boolean {
 function isDrawOpen(context: Pick<SquaresGameContext, 'contest' | 'game'>): boolean {
   const { contest, game } = context;
   if (contest.status !== ContestStatus.OPEN && contest.status !== ContestStatus.ACTIVE) return false;
-  if (game.status === MatchStatus.COMPLETED || game.status === MatchStatus.CANCELLED) return false;
+  if (isMatchDecided(game.status)) return false;
   return !squaresScoringMoments(game, Number.MAX_SAFE_INTEGER).some((moment) => moment.periodNumber === 1);
 }

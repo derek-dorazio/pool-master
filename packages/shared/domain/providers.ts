@@ -4,6 +4,7 @@ import type { CalendarWeek } from './calendar-weeks';
 import type { SportEventSlotDefinition } from './contest-management-types';
 import { eventPlaysOnlyRoundsOfGames } from './event-match-format';
 import type { ProviderLeagueWithProvider } from './provider-settings';
+import { CURRENT_SPORT_EVENT_STATUSES } from './sport-event-status';
 
 /**
  * The provider's id for an event (#2004): the sync writes one when it creates the event from its
@@ -160,7 +161,7 @@ export function eventTakesScores(event: {
   /** Whether a Game of it is not decided (`isMatchDecided`): the feed still has its result to state (#3786). */
   holdsUndecidedGame: boolean;
 }, now: Date): boolean {
-  if (event.status === SportEventStatus.SCHEDULED || event.status === SportEventStatus.IN_PROGRESS) return true;
+  if (CURRENT_SPORT_EVENT_STATUSES.includes(event.status)) return true;
   if (event.status === SportEventStatus.DRAFT) return eventPlaysOnlyRoundsOfGames(event);
   return event.status === SportEventStatus.COMPLETED && (event.holdsUndecidedGame || withinCorrectionWindow(event, now));
 }

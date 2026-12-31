@@ -47,7 +47,7 @@ import type {
   HeldBracket,
   KeptBracketMatch,
 } from '@poolmaster/shared/db';
-import { gameKickoffOf, MATCH_INITIAL_STATUS, MatchStatus, isTestEvent, PeriodKind, UNPLAYED_MATCH_STATUSES, matchStatusMoveFrom, matchStatusMoveTo, seedGroupNameOf } from '@poolmaster/shared/domain';
+import { gameKickoffOf, MATCH_INITIAL_STATUS, MatchStatus, isTestEvent, PeriodKind, UNPLAYED_MATCH_STATUSES, matchStatusMoveFrom, matchStatusMoveTo, seedGroupNameOf, UNDECIDED_MATCH_STATUSES, NO_WEEKLY_PICK_MATCH_STATUSES } from '@poolmaster/shared/domain';
 import { createGames, createMatches, createSideResults, createSideResultsAndReturn, moveGameStatus, moveMatchStatus, updateGame, updateGamesWhere, updateMatch, updateMatchesWhere, updateSideResult, updateSideResultsWhere, type MatchColumns } from './match-status';
 import { REAL_EVENT } from './prisma-synced-event';
 import type { BackgroundJobRequest, FactSource, GameResult, HomeAway, MatchPlace, NamedScheduledGame, ProviderCode, ProviderSyncKind, SportEventRoundMatchResults, SportEventRoundMatchGame, SportEventRoundMatchSchedule, SportEventRoundMatchScheduledGame, SportEventRoundMatchStructure, SportEventRoundMatchGameSideResult, SportEventRoundSlot, SquaresGameChoice } from '@poolmaster/shared/domain';
@@ -140,9 +140,6 @@ function seedGroupsOf(seasons: SeedGroupReads, rows: readonly SeedGroupedRow[]):
   return seasons.findSeedGroups(rows.flatMap(({ seedGroupId, sportEventRound }) => (
     seedGroupId === null ? [] : [{ seedGroupId, sportLeagueSeasonCompetitionId: sportEventRound.eventSlot.seasonSlot.sportLeagueSeasonCompetitionId }])));
 }
-
-/** The statuses a match takes a live status from: unplayed or under way, never one with a result in. */
-const LIVE_FROM: readonly MatchStatus[] = [...UNPLAYED_MATCH_STATUSES, MatchStatus.IN_PROGRESS];
 
 /** The leaderboard batcher's one read of several slots' results (#4052), apart from the match repository so nothing else holds it. */
 export class PrismaSlotResultsBatchRepository implements SlotResultsBatchRepository {
@@ -337,7 +334,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
             gameNumber: 1,
             locksAt: { gt: now },
             match: {
-              status: { notIn: [MatchStatus.CANCELLED, MatchStatus.POSTPONED] },
+              status: { notIn: [...NO_WEEKLY_PICK_MATCH_STATUSES] },
               games: { some: { movedToGameId: null } },
               NOT: FIELD_MATCH_WHERE,
             },
@@ -721,7 +718,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
       for (const [status, ids] of idsByStatus) {
         // A result entered since the sync read the match stands: only an unplayed or live one moves.
         // One statement per distinct match status, a handful of statuses at most.
-        await moveMatchStatus(tx, ids, matchStatusMoveFrom(status, LIVE_FROM));
+        await moveMatchStatus(tx, ids, matchStatusMoveFrom(status, UNDECIDED_MATCH_STATUSES));
       }
       await this.deps.jobQueue.enqueueAll(jobs);
     });

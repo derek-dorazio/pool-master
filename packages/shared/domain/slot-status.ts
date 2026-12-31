@@ -5,7 +5,7 @@
 
 import { MatchStatus, SeasonSlotStatus, SlotWindowStatus, SportEventStatus, ScoringFamily } from '@poolmaster/contract';
 import { isMatchDecided, isMatchUnplayed } from './match-status';
-import { SPORT_EVENT_STATUS_MOVES } from './sport-event-status';
+import { DAY_ONLY_SLOT_STARTED_STATUSES, SPORT_EVENT_STATUS_MOVES } from './sport-event-status';
 import { isDeclaredStatusMove, type AnyStatusMove, type StatusMove, type StatusMoves } from './status-moves';
 
 /**
@@ -89,6 +89,16 @@ export function isSlotPlayComplete(scoringFamily: ScoringFamily, facts: SlotStat
  */
 export function isSlotStatusSettled(status: SeasonSlotStatus): boolean {
   return SETTLED_SLOT_STATUSES.includes(status);
+}
+
+/**
+ * Whether a slot's play has begun, by its status: under way or over (`DAY_ONLY_SLOT_STARTED_STATUSES`).
+ * A cancelled slot was never played, so it has not.
+ * Don't use for: whether a slot has started for its picks and contests, which its posted start says
+ * (`hasSeasonSlotStarted`).
+ */
+export function hasSlotPlayBegun(status: SeasonSlotStatus): boolean {
+  return DAY_ONLY_SLOT_STARTED_STATUSES.includes(status);
 }
 
 /** Statuses of a slot whose play is not over: still to start, or under way. */
@@ -192,7 +202,7 @@ function sportEventStatusOfSlots(slotStatuses: readonly SeasonSlotStatus[]): Spo
   if (slotStatuses.every((status) => status === SeasonSlotStatus.CANCELLED)) return SportEventStatus.CANCELLED;
   if (slotStatuses.every(isSlotStatusSettled)) return SportEventStatus.COMPLETED;
   // A cancelled slot was never played, so it starts nothing: the event waits for its other slots.
-  return slotStatuses.some((status) => status === SeasonSlotStatus.IN_PROGRESS || status === SeasonSlotStatus.COMPLETED)
+  return slotStatuses.some(hasSlotPlayBegun)
     ? SportEventStatus.IN_PROGRESS
     : SportEventStatus.SCHEDULED;
 }

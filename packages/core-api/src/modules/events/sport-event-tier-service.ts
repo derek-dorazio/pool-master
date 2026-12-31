@@ -80,12 +80,12 @@ import {
   isInField,
   itemAt,
   hasSlotLeftToStart,
-  SportEventStatus,
   AdminOverrideCloseReason,
   AdminOverrideFact,
   FactCalculation,
   type AdminFactSource,
   type ContestType,
+  isEventReleased,
 } from '@poolmaster/shared/domain';
 import { notInFieldError, SportEventError } from './errors';
 import { decideAdminEntry, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
@@ -987,7 +987,7 @@ export class SportEventTierService {
     const event = await this.deps.sportEvents.findRowById(sportEventId);
     if (!event) return { outcome: 'SKIPPED', reason: 'NO_EVENT' };
     const now = this.deps.now();
-    if (event.status === SportEventStatus.DRAFT) {
+    if (!isEventReleased(event)) {
       const timing = await this.deps.sportEvents.findSlotStartTiming(event.id);
       if (timing !== null && !hasSlotLeftToStart(timing.slots, { ...event, kindSyncProviders: timing.kindSyncProviders }, timing.timeZone, now)) return { outcome: 'SKIPPED', reason: 'NOTHING_LEFT_TO_START' };
     }

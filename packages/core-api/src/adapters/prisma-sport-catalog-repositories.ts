@@ -132,7 +132,7 @@ import type {
   ProviderCode,
   SetTemplateListing,
 } from '@poolmaster/shared/domain';
-import { AutoReleaseCheckOutcome, hasSeasonSlotStarted, NOT_OVER_SPORT_EVENT_STATUSES, CompetitionFieldSource, eventNameOf, choosePlayerSetSlots, duePlayerSetSlots, PLAYER_SET_EVENT_STATUSES, tierSetContestTypes, TierSetKind, compareInPlayOrder, isTestEvent, EventGrouping, nextSlotToStart, ProviderSyncKind, slotPeriodsOf, SportEventParticipantStatus, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, soleItem, onlyOne, itemAt, sportEventEndsBy, StartPrecision, AdminOverrideFact, isRoundOfMatchesCalledOff, IN_FIELD_STATUS, DECIDED_MATCH_STATUSES, calendarWeek, SlotProviderMatchType, compareByEnumOrder, ProviderSeasonTypeOrder } from '@poolmaster/shared/domain';
+import { AutoReleaseCheckOutcome, hasSeasonSlotStarted, NOT_OVER_SPORT_EVENT_STATUSES, CompetitionFieldSource, eventNameOf, choosePlayerSetSlots, duePlayerSetSlots, CURRENT_SPORT_EVENT_STATUSES, tierSetContestTypes, TierSetKind, compareInPlayOrder, isTestEvent, EventGrouping, nextSlotToStart, ProviderSyncKind, slotPeriodsOf, SportEventParticipantStatus, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, soleItem, onlyOne, itemAt, sportEventEndsBy, StartPrecision, AdminOverrideFact, isRoundOfMatchesCalledOff, IN_FIELD_STATUS, DECIDED_MATCH_STATUSES, calendarWeek, SlotProviderMatchType, compareByEnumOrder, ProviderSeasonTypeOrder, FINISHED_SPORT_EVENT_STATUSES } from '@poolmaster/shared/domain';
 import { forgettingReads, fromWiderRead, manyFromWiderReads, memoizedRead, memoizedReadGroups, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
 import { GAME_SIDE_RESULTS_INCLUDE, toGameSideResult } from './prisma-match-repositories';
 import { mapToSportLeagueParticipant, COMPETITOR_SELECT, COMPETITOR_NAME_ORDER, COMPETITOR_NAME_SELECT, competitorNameOf } from './prisma-sport-league-participant-repository';
@@ -520,9 +520,6 @@ function slotStillToStartWithin(after: Date, by: Date, dueInBandAfter: readonly 
   };
 }
 
-/** The statuses a provider's summary counts as its active events: still to play, or under way. */
-const SUMMARIZED_ACTIVE_STATUSES: ReadonlySet<string> = new Set<string>([SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS]);
-
 /** An event slot as the player tier set build's due read takes it (`duePlayerSetSlots`): its Season slot, and whether its player set was built. */
 const PLAYER_SET_DUE_SLOT_SELECT = {
   id: true,
@@ -884,7 +881,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
         sportLeagueProviderMappingId: input.sportLeagueProviderMappingId,
         sportEvent: {
           sportLeagueSeasonId: input.sportLeagueSeasonId,
-          status: { notIn: [SportEventStatus.COMPLETED, SportEventStatus.CANCELLED] },
+          status: { notIn: [...FINISHED_SPORT_EVENT_STATUSES] },
           // A test event is never synced (#2338), whatever covers it.
           AND: [
             { slots: { none: COVERS_TEST_SLOT } },
@@ -950,7 +947,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
       // not cancelled, and without a set.
       where: {
         sportLeagueId,
-        status: { in: [...PLAYER_SET_EVENT_STATUSES] },
+        status: { in: [...CURRENT_SPORT_EVENT_STATUSES] },
         slots: { some: { tiers: { none: { setKind: TierSetKind.PLAYER } }, seasonSlot: SLOT_NOT_CANCELLED_WHERE } },
       },
       select: { id: true, status: true, slots: { select: PLAYER_SET_DUE_SLOT_SELECT } },
@@ -1472,7 +1469,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
         const sofar = summaryOf.get(providerCode) ?? { activeEventCount: 0, lastChangedAt: null };
         const changedAt = row._max.updatedAt;
         summaryOf.set(providerCode, {
-          activeEventCount: sofar.activeEventCount + (SUMMARIZED_ACTIVE_STATUSES.has(row.status) ? row._count._all : 0),
+          activeEventCount: sofar.activeEventCount + (CURRENT_SPORT_EVENT_STATUSES.includes(row.status) ? row._count._all : 0),
           lastChangedAt: changedAt !== null && (sofar.lastChangedAt === null || changedAt > sofar.lastChangedAt) ? changedAt : sofar.lastChangedAt,
         });
       }

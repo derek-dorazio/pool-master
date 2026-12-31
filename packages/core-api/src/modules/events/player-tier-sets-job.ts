@@ -6,7 +6,7 @@
  */
 
 import { z } from 'zod';
-import { BackgroundJobType, SportEventStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { BackgroundJobType, type BackgroundJobRequest, isSportEventRelease } from '@poolmaster/shared/domain';
 import type { JobRequests } from '../background-jobs/background-job-queue';
 import type { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
@@ -51,7 +51,7 @@ function buildPlayerTierSetsRequest(queue: JobRequests, payload: BuildPlayerTier
 export const buildPlayerTierSetsOnReleaseHandler: DomainEventHandler<typeof DomainEventType.SPORT_EVENT_STATUS_CHANGED> = {
   key: 'build-player-tier-sets-on-release',
   queues: [BackgroundJobType.BUILD_PLAYER_TIER_SETS],
-  when: (event) => event.from === SportEventStatus.DRAFT && event.to === SportEventStatus.SCHEDULED,
+  when: (event) => isSportEventRelease(event),
   jobs: (event, { queue }) => [buildPlayerTierSetsRequest(queue, { of: BuildPlayerTierSetsOf.FIRST_SLOTS, sportLeagueId: event.sportEvent.sportLeagueId })],
 };
 

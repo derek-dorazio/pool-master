@@ -54,7 +54,6 @@ import { SeriesFormat, type ProviderCode,
   seriesGameStateOf,
   homeAwayOf,
   isMatchDecided,
-  isMatchUnplayed,
   winningSide,
   ProviderGameState,
   ProviderSyncFindingKind,
@@ -74,7 +73,9 @@ import { SeriesFormat, type ProviderCode,
   type GamePeriodScore,
   soleItem,
   SyncWriteSubject,
-  winnerOfSides } from '@poolmaster/shared/domain';
+  winnerOfSides,
+  isMatchStarted,
+} from '@poolmaster/shared/domain';
 import { seriesStandingOf, type SeriesCount, type SeriesGameState } from './series-standing';
 import { randomUUID } from 'node:crypto';
 import type { Clock } from '../../../core/clock';
@@ -1022,7 +1023,7 @@ function groupByTeams<T>(items: readonly T[], teamsOf: (item: T) => readonly [st
  * started, scheduled again while none has. Null when there is nothing to write.
  */
 function seriesLiveStatusOf(series: SeriesStanding, match: SportEventRoundMatchResults): MatchStatusWrite['status'] | null {
-  if (!isMatchUnplayed(match.status) && match.status !== MatchStatus.IN_PROGRESS) return null;
+  if (isMatchDecided(match.status)) return null;
   if (!series.started) return match.status === MatchStatus.IN_PROGRESS ? MatchStatus.SCHEDULED : null;
   return MatchStatus.IN_PROGRESS;
 }
@@ -1152,8 +1153,8 @@ function gameScoreOf(
   const status = GAME_STATUS_BY_STATE[game.state];
   // A single game's Game 1 is its match: its final score is the result's to write (recordResults),
   // and a match with a result, or cancelled, takes no live score.
-  if (match.slot.seriesGames === 1 && (status === MatchStatus.COMPLETED || (!isMatchUnplayed(match.status) && match.status !== MatchStatus.IN_PROGRESS))) return null;
-  const played = status === MatchStatus.IN_PROGRESS || status === MatchStatus.COMPLETED;
+  if (match.slot.seriesGames === 1 && (status === MatchStatus.COMPLETED || isMatchDecided(match.status))) return null;
+  const played = isMatchStarted(status);
   const score = played ? resultFromGame(game, match, sidesOf, teamsOf, gameNumber, matchIsNeutralSite(match)) : null;
   if (played && score === null) return null;
   // A game not under way keeps where its sides play, and has no score.
@@ -1240,7 +1241,7 @@ function liveStatusOf(
   sidesOf: ReadonlyMap<string, string>,
   teamsOf: ReadonlyMap<string, string>,
 ): MatchStatusWrite['status'] | null {
-  if (!isMatchUnplayed(match.status) && match.status !== MatchStatus.IN_PROGRESS) return null;
+  if (isMatchDecided(match.status)) return null;
   if (game.state === ProviderGameState.POSTPONED) return match.status === MatchStatus.POSTPONED ? null : MatchStatus.POSTPONED;
   if (game.state !== ProviderGameState.IN_PROGRESS) {
     const backToScheduled = match.status === MatchStatus.IN_PROGRESS

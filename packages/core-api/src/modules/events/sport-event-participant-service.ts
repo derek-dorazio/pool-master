@@ -45,7 +45,6 @@ import {
   SPORT_EVENT_PARTICIPANT_STATUS_MOVES,
   SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS,
   type SportEventParticipantStatus,
-  SportEventStatus,
   tierSetSlotOf,
   type SportEventTierSlot,
   type SportEventParticipant,
@@ -56,6 +55,7 @@ import {
   type StandingAdminOverride,
   ContestStatus,
   isInField,
+  isEventReleased,
 } from '@poolmaster/shared/domain';
 import { EventFieldVersions, type EventDerivations } from './event-derivations';
 import { DomainEventType, type DomainEvents } from '../domain-events';
@@ -724,7 +724,7 @@ export class SportEventParticipantService {
    * sync's do; a released event keeps its rows, as for teams.
    */
   private async followRoster(event: SportEventWithMatchFormats): Promise<void> {
-    if (event.status !== SportEventStatus.DRAFT) return;
+    if (isEventReleased(event)) return;
     await this.deps.playerFieldRows({ sportEventId: event.id, sportLeagueId: event.sportLeagueId, sportLeagueSeasonId: event.sportLeagueSeasonId });
   }
 

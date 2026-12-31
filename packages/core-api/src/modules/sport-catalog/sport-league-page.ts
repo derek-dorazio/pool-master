@@ -29,7 +29,6 @@ import {
   ProviderSyncRunStatus,
   SportEventReleaseAtKind,
   SportEventReleaseMode,
-  SportEventStatus,
   SportLeagueSyncAction,
   SportLeagueSyncMode,
   type SportEventOverview,
@@ -42,6 +41,7 @@ import {
   type SportLeagueSync,
   type SportLeagueSyncProvider,
   type SportLeagueSyncs,
+  isEventReleased,
 } from '@poolmaster/shared/domain';
 import { documentCoversOneEvent } from '@poolmaster/shared/dto';
 import { failedRunItemsOf, issuesOf, syncHealthOf, syncKindsRun, syncOffReasonOf } from './sport-league-overview';
@@ -275,7 +275,7 @@ export function buildSportLeagueEvents(facts: SportLeagueEventFacts, now: Date):
     const runs = facts.latestRunsByEvent.get(event.id) ?? [];
     const failedRuns = runs.filter((run) => run.status === ProviderSyncRunStatus.FAILED);
     const check = event.lastReleaseCheck;
-    const held = event.status === SportEventStatus.DRAFT && check?.outcome === AutoReleaseCheckOutcome.HELD
+    const held = !isEventReleased(event) && check?.outcome === AutoReleaseCheckOutcome.HELD
       ? [{ id: event.id, name: event.name, weekName: event.weekName, checkedAt: check.checkedAt, failedChecks: check.failedChecks }]
       : [];
     const release = sportEventReleaseOf(event, facts.league, now);
@@ -308,7 +308,7 @@ export function sportEventReleaseOf(event: SportLeaguePageEvent, league: SportLe
   const days = league.isActive ? league.autoReleaseDaysBeforeStart : null;
   const synced = !event.isTestData;
   const releaseMode = days !== null && synced ? SportEventReleaseMode.AUTO : SportEventReleaseMode.MANUAL;
-  if (event.status !== SportEventStatus.DRAFT) {
+  if (isEventReleased(event)) {
     return event.releasedAt === null
       ? { releaseMode, releaseAt: null, releaseAtKind: null }
       : { releaseMode, releaseAt: event.releasedAt, releaseAtKind: SportEventReleaseAtKind.ACTUAL };
@@ -346,7 +346,7 @@ export function buildSportEventOverview(
   const syncs = buildSportLeagueSyncs(syncLeague, eventRuns, { ...context, syncsRoster: false, readsBoxScores: false, rowsOf: SyncRowsOf.EVENT }).filter((sync) => EVENT_SYNC_KINDS.includes(sync.kind));
   const failedRuns = eventRuns.filter((run) => run.status === ProviderSyncRunStatus.FAILED);
   const check = event.lastReleaseCheck;
-  const held = event.status === SportEventStatus.DRAFT && check?.outcome === AutoReleaseCheckOutcome.HELD
+  const held = !isEventReleased(event) && check?.outcome === AutoReleaseCheckOutcome.HELD
     ? [{ id: event.id, name: event.name, weekName: event.weekName, checkedAt: check.checkedAt, failedChecks: check.failedChecks }]
     : [];
   const active = facts.field.filter((row) => isInField(row));
