@@ -635,9 +635,9 @@ filters and search narrow them. Above it the grid prints its row count, "12 entr
   `text`, `enum`, `boolean` (`nullable` adds (Blank)), `number`, `date`, `datetime` or
   `dateRange` (`direction` required, `format` words or numeric, `blank` for an empty cell's
   words); or a kind the grid draws whole: `name` (what the row is, with its link, one line under
-  it, "Yours" and an (i)), `status` (an enum's badge) or `figure` (a place, points or total in
-  the API's own text). The accessor returns the real value, and the grid writes number and
-  date cells itself, and the whole of a `name`, `status` or `figure` cell, whose column gives no
+  it, "Yours" and an (i)), `status` (an enum's badge), `figure` (a place, points or total in
+  the API's own text) or `team` (a team picked in a bracket, marked right or wrong). The accessor returns the real value, and the grid writes number and
+  date cells itself, and the whole of a `name`, `status`, `figure` or `team` cell, whose column gives no
   `cell`; a column without a type neither sorts nor filters. An `enum` column gives its shared
   enum's `order` and `label`, or `values` in their natural order, plus `initial` for a starting
   filter and `manyPerCell` for a cell holding a list. The list gets a search box above eight
