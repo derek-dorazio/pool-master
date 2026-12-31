@@ -159,7 +159,7 @@ describe('a week of game picks judged under the entry\'s lock (#1268)', () => {
     ]);
 
     expect(save.status).toBe('fulfilled');
-    expect(submit).toMatchObject({ status: 'rejected', reason: { code: 'PREDICTION_TIEBREAKER_MISSING' } });
+    expect(submit).toMatchObject({ status: 'rejected', reason: { code: 'CONTEST_TIEBREAKER_MISSING' } });
     await expect(stored()).resolves.toEqual({ status: ContestEntryStatus.DRAFT, pickedCount: 3 });
   });
 
