@@ -289,8 +289,9 @@ give way to a grouped filter picker (`FilterPicker`).
   is a `Page` given that read, which holds the header's place with a faint placeholder, so only
   the body swaps (#1607, #4242). Every failed read offers Try again, except a failure reading
   again cannot fix, which the shared parts tell by the API's answer: a thing that is not there, is
-  not this viewer's to see, or was refused for a reason of its own, whose words the line shows
-  (`isRefusal`, the same rule a save's "Try again." follows). A page about such a thing is a `StatusPage` with one way on. A
+  not this viewer's to see, or was refused for a reason of its own. The line then says why. A rate
+  limit is "not now", so it keeps Try again (`isRefusal`, the same rule a save's "Try again."
+  follows). A page about a thing that is not there is a `StatusPage` with one way on. A
   button's pending label ("Saving...") is not a page state. The shared parts are named in
   `clients/poolmaster/src/features/shared/ui/README.md`, and
   `poolmaster/no-hand-written-query-states` fails a hand-drawn state in feature code, root

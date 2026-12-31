@@ -1,6 +1,6 @@
 import { useQueries, type QueryKey, type UseQueryOptions } from "@tanstack/react-query";
 import type { ApiErrorCode } from "@poolmaster/contract";
-import { isRefusal, refusalCodeOf } from "@/lib/errors";
+import { isRefusal, notNowCodeOf, refusalCodeOf } from "@/lib/errors";
 import { refetchFailed } from "./refetch-failed";
 
 /**
@@ -25,25 +25,26 @@ export type ReadsData<TReads extends Reads> = TReads extends Read
 
 /**
  * Why a read failed, by the API's answer: the thing is not there (404), it is not this viewer's to
- * see (403), it was refused for another reason (any other 4xx), or something went wrong, which
+ * see (403), it was refused for another reason (`isRefusal`), or something went wrong, which
  * reading again may put right. The one place a read's
  * status is judged; a screen never reads a status or a refusal's code.
  */
 export type ReadFailure =
-  /** `read` is the read's place among the reads given. */
-  | { kind: "notFound" | "noAccess"; read: number }
+  /** `read` is the read's place among the reads given; `code` is the API's reason. */
+  | { kind: "notFound" | "noAccess"; read: number; code?: ApiErrorCode }
   /** `code` is the API's reason, whose own words say why; none when this build does not know it. */
   | { kind: "refused"; code?: ApiErrorCode }
-  | { kind: "wentWrong" };
+  /** `code` only where its words say what to do, such as a rate limit's "Wait a minute". */
+  | { kind: "wentWrong"; code?: ApiErrorCode };
 
 function failureOf(queries: readonly QueryLike<unknown>[]): ReadFailure {
   for (const [read, { error, isError }] of queries.entries()) {
     if (!isError || !isRefusal(error)) continue;
-    if (error.status === 404) return { kind: "notFound", read };
-    if (error.status === 403) return { kind: "noAccess", read };
+    if (error.status === 404) return { kind: "notFound", read, code: refusalCodeOf(error) };
+    if (error.status === 403) return { kind: "noAccess", read, code: refusalCodeOf(error) };
     return { kind: "refused", code: refusalCodeOf(error) };
   }
-  return { kind: "wentWrong" };
+  return { kind: "wentWrong", code: queries.filter(({ isError }) => isError).map(({ error }) => notNowCodeOf(error)).find((code) => code !== undefined) };
 }
 
 /** Where the reads stand. Data exists only when every one of them is there. */

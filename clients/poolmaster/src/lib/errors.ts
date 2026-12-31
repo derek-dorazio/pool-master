@@ -115,13 +115,21 @@ export class ApiError extends Error {
   }
 }
 
+/** Answers that say "not now" rather than "no": the request took too long (408), or came too often (429). */
+const NOT_NOW: readonly number[] = [408, 429];
+
 /**
  * Whether the API answered and said no (4xx), so asking again would get the same answer. False
- * for a fault of its own (5xx) or no answer at all, which trying again may put right. The one
- * rule for offering Try again, for reads and writes alike.
+ * where trying again may work: a fault of its own (5xx), no answer at all, a request that took
+ * too long or a rate limit. The one rule for offering Try again, for reads and writes alike.
  */
 export function isRefusal(error: unknown): error is ApiError {
-  return error instanceof ApiError && error.status !== undefined && error.status < 500;
+  return error instanceof ApiError && error.status !== undefined && error.status < 500 && !NOT_NOW.includes(error.status);
+}
+
+/** The code of a "not now" answer, whose own words say what to do; undefined for any other error. */
+export function notNowCodeOf(error: unknown): ApiErrorCode | undefined {
+  return error instanceof ApiError && error.status !== undefined && NOT_NOW.includes(error.status) ? refusalCodeOf(error) : undefined;
 }
 
 /**
@@ -148,7 +156,7 @@ export function refusalOf(error: unknown): { code?: string; details?: unknown } 
   return isErrorEnvelope(error) ? error.error : undefined;
 }
 
-/** The code of a refusal, where it is one this build has words for. */
+/** The code the API answered with, where it is one this build has words for. */
 export function refusalCodeOf(error: ApiError): ApiErrorCode | undefined {
   return error.code !== undefined && isApiErrorCode(error.code) ? error.code : undefined;
 }
