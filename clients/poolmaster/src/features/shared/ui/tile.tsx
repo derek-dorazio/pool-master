@@ -90,7 +90,20 @@ function clipFor(padding: TileProps["padding"]) {
   return padding === "none" ? "min-w-0 overflow-clip" : undefined;
 }
 
-/** A content tile, with the one 8px content corner (the same as `SectionCard` and `Notice`). */
+/**
+ * A content tile, with the one 8px content corner (the same as `SectionCard` and `Notice`).
+ *
+ * - Props that matter: `variant` (`subtle`; `inverse` or `inverseDeep` for a navy panel);
+ *   `padding` (`sm`, or `none` for content that reaches the edges, which is clipped to the
+ *   corners); `emphasis` (`featured`, `mine` or `danger`) for the colour of its edge. A `Tile` always has the one 8px content corner; the
+ *   larger corner is `PanelCard` (the same props), only for the panels `rules/ux-rules.md` §12
+ *   item 13 names. A page never types `rounded-2xl`, `rounded-3xl` or `rounded-4xl`.
+ * - `PanelCard` with `photo`: a sport's photo across the top of the one panel that opens a page,
+ *   one to a page, with the title below it. The photo is decoration; the card owns its crop,
+ *   corner and padding, so it takes no `padding`. Don't use it for a card in the
+ *   page's content (`SectionCard`, `Tile`), a picture that carries information (its own named
+ *   picture with alt text), a logo or an avatar (`Icon`, `TrophyMark`), or text over a picture.
+ */
 export function Tile(props: TileProps) {
   return <TileFrame {...props} className={clipFor(props.padding)} radius="sm" />;
 }

@@ -1,0 +1,151 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ContestStatus } from '@poolmaster/contract';
+import { AuthProvider } from '@/features/auth/auth-provider';
+import {
+  apiSuccess,
+  buildCurrentUser,
+  buildLeague,
+  buildLeagueMembership,
+  buildLeagueSquadMember,
+  getLeagueByCodeData,
+} from '@/features/leagues/test/fixtures';
+import { bindApiMocks } from '@/test/msw-api';
+import { ShellNavigation } from './shell-navigation';
+
+const getCurrentUserMock = vi.fn();
+const getLeagueByCodeMock = vi.fn();
+const getContestMock = vi.fn();
+const getCurrentChampionshipYearMock = vi.fn();
+const refreshTokenMock = vi.fn();
+
+bindApiMocks({
+  getUser: getCurrentUserMock,
+  getLeagueByCode: getLeagueByCodeMock,
+  getContest: getContestMock,
+  getCurrentChampionshipYear: getCurrentChampionshipYearMock,
+  refreshToken: refreshTokenMock,
+});
+
+function showShellAt(path: string, { hasSquad = true, managesLeague = false }: { hasSquad?: boolean; managesLeague?: boolean } = {}) {
+  getCurrentUserMock.mockResolvedValue(apiSuccess({ user: buildCurrentUser() }));
+  refreshTokenMock.mockResolvedValue({ data: null });
+  getLeagueByCodeMock.mockResolvedValue(apiSuccess(getLeagueByCodeData(buildLeague(), {
+    membership: buildLeagueMembership({ role: managesLeague ? 'COMMISSIONER' : 'MEMBER' }),
+    managesLeague,
+    squadMembership: hasSquad ? buildLeagueSquadMember({ squadId: 'team-1' }) : null,
+    squadName: "Derek's Great Golf Guys",
+  })));
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <ShellNavigation />
+        </MemoryRouter>
+      </AuthProvider>
+    </QueryClientProvider>,
+  );
+}
+
+describe('ShellNavigation', () => {
+  afterEach(() => {
+    getCurrentUserMock.mockReset();
+    getLeagueByCodeMock.mockReset();
+    getContestMock.mockReset();
+    getCurrentChampionshipYearMock.mockReset();
+    refreshTokenMock.mockReset();
+  });
+
+  it('draws the league bar from the map on a league page, with the page\'s item marked current', async () => {
+    showShellAt('/league/BIGDAWGS/teams');
+
+    const bar = screen.getByRole('navigation', { name: 'League' });
+    expect(bar).toHaveAttribute('data-mode', 'league');
+    expect(within(bar).getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/league/BIGDAWGS');
+    expect(within(bar).getByRole('link', { name: 'Members' })).toHaveAttribute('aria-current', 'page');
+    expect(await within(bar).findByRole('link', { name: 'My team' })).toHaveAttribute('href', '/league/BIGDAWGS/team');
+    expect(getContestMock).not.toHaveBeenCalled();
+    expect(getCurrentChampionshipYearMock).not.toHaveBeenCalled();
+  });
+
+  it('draws the Championships views as the second row, with the bar item over them marked as their part', () => {
+    showShellAt('/league/BIGDAWGS/championships/2026/trophies');
+
+    const second = screen.getByTestId('navigation-bar-second');
+    expect(within(second).getByRole('link', { name: 'Trophy case' })).toHaveAttribute('aria-current', 'page');
+    expect(within(second).getByRole('link', { name: 'Points race' })).toHaveAttribute('href', '/league/BIGDAWGS/championships/2026/race');
+    expect(screen.getByRole('link', { name: 'Championships' })).toHaveAttribute('aria-current', 'true');
+    expect(getCurrentChampionshipYearMock).not.toHaveBeenCalled();
+  });
+
+  it('opens the year views at the league\'s current year on All years, which names no year', async () => {
+    getCurrentChampionshipYearMock.mockResolvedValue(apiSuccess({ currentYear: 2026 }));
+
+    showShellAt('/league/BIGDAWGS/history');
+
+    expect(await screen.findByRole('link', { name: 'Trophy case' })).toHaveAttribute('href', '/league/BIGDAWGS/championships');
+    await vi.waitFor(() => expect(screen.getByRole('link', { name: 'Trophy case' })).toHaveAttribute('href', '/league/BIGDAWGS/championships/2026/trophies'));
+  });
+
+  it('offers Commissioner tools at the end of the bar to a viewer the API says manages the league', async () => {
+    showShellAt('/league/BIGDAWGS', { managesLeague: true });
+
+    expect(await screen.findByRole('link', { name: 'Commissioner tools' })).toHaveAttribute('href', '/league/BIGDAWGS/admin');
+  });
+
+  it('offers a member no Commissioner tools', async () => {
+    showShellAt('/league/BIGDAWGS');
+
+    await screen.findByRole('link', { name: 'My team' });
+    expect(screen.queryByRole('link', { name: 'Commissioner tools' })).not.toBeInTheDocument();
+  });
+
+  it('reads a contest for its page\'s way back, and shows none until it answers', async () => {
+    getContestMock.mockResolvedValue(apiSuccess({ contest: { id: 'c1', status: ContestStatus.COMPLETED, championshipYear: 2025 } }));
+
+    showShellAt('/league/BIGDAWGS/contests/c1');
+
+    expect(screen.queryByTestId('navigation-way-back')).not.toBeInTheDocument();
+    const wayBack = await screen.findByTestId('navigation-way-back');
+    expect(wayBack).toHaveAccessibleName('My team');
+    expect(wayBack).toHaveAttribute('href', expect.stringMatching(/^\/league\/BIGDAWGS\/team\?/));
+    expect(getContestMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the second row in place while the contest is read, then goes back to Home when the read fails', async () => {
+    getContestMock.mockRejectedValue(new Error('contest read failed'));
+
+    showShellAt('/league/BIGDAWGS/contests/c1');
+
+    expect(screen.getByTestId('navigation-bar-second')).toBeInTheDocument();
+    const wayBack = await screen.findByTestId('navigation-way-back');
+    expect(wayBack).toHaveAccessibleName('Home');
+    expect(wayBack).toHaveAttribute('href', '/league/BIGDAWGS');
+  });
+
+  it('goes back from an entry\'s page to its contest, named once the contest has been read', async () => {
+    getContestMock.mockResolvedValue(apiSuccess({ contest: { id: 'c1', name: 'Masters Pool', status: ContestStatus.ACTIVE, championshipYear: 2026 } }));
+
+    showShellAt('/league/BIGDAWGS/contests/c1/entries/e1');
+
+    expect(screen.getByTestId('navigation-way-back')).toHaveAccessibleName('Contest');
+    await vi.waitFor(() => expect(screen.getByTestId('navigation-way-back')).toHaveAccessibleName('Masters Pool'));
+    expect(screen.getByTestId('navigation-way-back')).toHaveAttribute('href', '/league/BIGDAWGS/contests/c1');
+  });
+
+  it('draws nothing inside Commissioner tools, which is not the league\'s mode', () => {
+    showShellAt('/league/BIGDAWGS/admin/invites');
+
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(getLeagueByCodeMock).not.toHaveBeenCalled();
+  });
+
+  it.each(['/welcome', '/my-account', '/manage/findings'])('draws nothing at %s, outside a league', (path) => {
+    showShellAt(path);
+
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+  });
+});

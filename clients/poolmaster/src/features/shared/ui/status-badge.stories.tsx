@@ -2,7 +2,7 @@ import type { StoryObj } from "@storybook/react-vite";
 import { Chip, StatusBadge } from "./status-badge";
 import { EnumBadge } from "./enum-badge";
 import { OnOffBadge } from "./on-off-badge";
-import { ChoiceChips } from "./choice-chips";
+import { FilterPicker } from "./filter-picker";
 import { Notice } from "./notice";
 import { SeedChip } from "./seed-chip";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
@@ -32,7 +32,7 @@ const meta = {
         notWhen: [
           { when: "it is an enum status from the API", use: { EnumBadge } },
           { when: "it is a yes or no", use: { OnOffBadge } },
-          { when: "the pills are choices kept in the link", use: { ChoiceChips } },
+          { when: "the pills are choices kept in the link", use: { FilterPicker } },
           { when: "it is a knockout seed", use: { SeedChip } },
         ],
       },

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { SectionBody, SectionCard, SectionEmpty, SectionFooterLink, SectionNote, SectionRow, SectionRows, SectionStack, SectionTitle } from "./section-card";
 
@@ -431,6 +431,47 @@ describe("SectionRow action layout", () => {
 
     expect(screen.getByTestId("delete").className).not.toMatch(/hover:/);
     expect(screen.getByRole("listitem").className).not.toMatch(/hover:/);
+  });
+});
+
+describe("SectionCard with views", () => {
+  const PERIODS = [{ label: "This year", value: "year" }, { label: "All time", value: "all" }] as const;
+  const Address = () => <p data-testid="address">{useLocation().search}</p>;
+
+  it("draws the switch in the title bar beside the section's name, not inside the heading, and keeps the choice in the address", () => {
+    inRouter(<><SectionCard testId="card" title="Wins" views={{ choices: PERIODS, label: "Period to show", param: "period" }}>Body</SectionCard><Address /></>);
+
+    expect(screen.getByRole("heading", { name: "Wins" })).toHaveTextContent(/^Wins$/);
+    expect(screen.getByRole("radio", { name: "This year" })).toBeChecked();
+
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Period to show" })).getByRole("radio", { name: "All time" }));
+
+    expect(screen.getByRole("radio", { name: "All time" })).toBeChecked();
+    expect(screen.getByTestId("address")).toHaveTextContent("?period=all");
+  });
+
+  it("shows the counts the page read from the API, and reads them out in words", () => {
+    inRouter(
+      <SectionCard title="Results" views={{ choices: [{ count: 7, label: "Teams", value: "teams" }, { count: 1, label: "Players", value: "players" }], countNoun: "page.shared.gridRowEntry", label: "Results to show", param: "show" }}>
+        Body
+      </SectionCard>,
+    );
+
+    expect(screen.getByRole("radio", { name: "Teams, 7 entries" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Players, 1 entry" })).not.toBeChecked();
+  });
+
+  it("draws views that are pages of their own as links, the open one marked current", () => {
+    inRouter(
+      <SectionCard title="Team history" views={{ label: "History to show", links: [{ isChosen: true, label: "One year", to: "/year" }, { isChosen: false, label: "All time", to: "/all" }] }}>
+        Body
+      </SectionCard>,
+    );
+
+    const nav = screen.getByRole("navigation", { name: "History to show" });
+    expect(within(nav).getByRole("link", { current: "page" })).toHaveTextContent("One year");
+    expect(within(nav).getByRole("link", { name: "All time" })).toHaveAttribute("href", "/all");
+    expect(screen.queryByRole("radiogroup")).not.toBeInTheDocument();
   });
 });
 

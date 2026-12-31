@@ -381,7 +381,7 @@ export function describePlayoffPools(label: string, sets: readonly PlayoffSet[])
           // Every game is picked; a team on a bye is in no first-round game, so it is never picked there.
           const gameCount = (await bracketOf(a, eventId)).filter((match) => coveredRounds.includes(match.roundNumber)).length;
           expect([filled.gameCount, filled.pickedCount]).toEqual([gameCount, gameCount]);
-          expect((await must(submitGamePicks({ client: entrant.client, path: bracketPath(entrant.entryId) }), 'Submit the bracket')).status).toBe(ContestEntryStatus.SUBMITTED);
+          expect((await must(submitGamePicks({ body: {}, client: entrant.client, path: bracketPath(entrant.entryId) }), 'Submit the bracket')).status).toBe(ContestEntryStatus.SUBMITTED);
           return filled;
         };
         /** Whether the option's team, or one that came through its seat, beat the other option's where they met. */
@@ -438,7 +438,7 @@ export function describePlayoffPools(label: string, sets: readonly PlayoffSet[])
           const weekPath = roundPath(entrant.entryId, game.slot.seasonSlotId);
           const saved = await saveGamePicks({ throwOnError: false, client: entrant.client, path: weekPath, body: { picks: [{ sportEventRoundMatchId: game.id, sportEventParticipantId: team }] } });
           expect(saved.error).toBeUndefined();
-          expect((await must(submitGamePicks({ client: entrant.client, path: weekPath }), 'Submit the round')).status).toBe(ContestEntryStatus.SUBMITTED);
+          expect((await must(submitGamePicks({ body: {}, client: entrant.client, path: weekPath }), 'Submit the round')).status).toBe(ContestEntryStatus.SUBMITTED);
           used.add(team);
           return true;
         };

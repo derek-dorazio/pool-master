@@ -23,7 +23,7 @@ import { buildPredictionService } from '../../packages/core-api/src/composition/
 import { automaticResettlesDueNow } from '../support/automatic-resettle';
 import { expectDefined } from '../support/expect-defined';
 import { expect } from '@jest/globals';
-import { createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, integrationSyncFindings, integrationAdapters, integrationEventDerivations, viaRootAdminWriteRoute, viaMemberWriteRoute, viaJobUnit } from './helpers';
+import { createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, integrationSyncFindings, integrationAdapters, integrationContestService, integrationEventDerivations, viaRootAdminWriteRoute, viaMemberWriteRoute, viaJobUnit } from './helpers';
 import { DAY, seedLeagueWithTeams } from './list-route-seeds';
 import { testDomainEvents } from '../support/domain-events';
 import { AWAY_SIDE, HOME_SIDE } from '../support/match-sides';
@@ -46,6 +46,7 @@ export const GAMES_PER_WEEK = 2;
 /** The pick routes' service, as a member's request calls it (#3414). */
 export function predictionService() {
   return calledVia(buildPredictionService(integrationAdapters(), {
+    entryDetails: integrationContestService(),
     now: () => new Date(),
     domainEvents: testDomainEvents(),
   }), viaMemberRequest, { saveGamePicks: viaMemberWriteRoute, submitGamePicks: viaMemberWriteRoute, voidUnplayedGamePicks: viaJobUnit, reopenVoidedEntryWeeks: viaJobUnit });

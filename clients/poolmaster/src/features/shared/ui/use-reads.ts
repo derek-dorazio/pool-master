@@ -1,4 +1,6 @@
 import { useQueries, type QueryKey, type UseQueryOptions } from "@tanstack/react-query";
+import type { ApiErrorCode } from "@poolmaster/contract";
+import { isRefusal, notNowCodeOf, refusalCodeOf } from "@/lib/errors";
 import { refetchFailed } from "./refetch-failed";
 
 /**
@@ -21,6 +23,30 @@ export type ReadsData<TReads extends Reads> = TReads extends Read
   ? DataOfRead<TReads>
   : { [TName in keyof TReads]: DataOfRead<TReads[TName]> };
 
+/**
+ * Why a read failed, by the API's answer: the thing is not there (404), it is not this viewer's to
+ * see (403), it was refused for another reason (`isRefusal`), or something went wrong, which
+ * reading again may put right. The one place a read's
+ * status is judged; a screen never reads a status or a refusal's code.
+ */
+export type ReadFailure =
+  /** `read` is the read's place among the reads given; `code` is the API's reason. */
+  | { kind: "notFound" | "noAccess"; read: number; code?: ApiErrorCode }
+  /** `code` is the API's reason, whose own words say why; none when this build does not know it. */
+  | { kind: "refused"; code?: ApiErrorCode }
+  /** `code` only where its words say what to do, such as a rate limit's "Wait a minute". */
+  | { kind: "wentWrong"; code?: ApiErrorCode };
+
+function failureOf(queries: readonly QueryLike<unknown>[]): ReadFailure {
+  for (const [read, { error, isError }] of queries.entries()) {
+    if (!isError || !isRefusal(error)) continue;
+    if (error.status === 404) return { kind: "notFound", read, code: refusalCodeOf(error) };
+    if (error.status === 403) return { kind: "noAccess", read, code: refusalCodeOf(error) };
+    return { kind: "refused", code: refusalCodeOf(error) };
+  }
+  return { kind: "wentWrong", code: queries.filter(({ isError }) => isError).map(({ error }) => notNowCodeOf(error)).find((code) => code !== undefined) };
+}
+
 /** Where the reads stand. Data exists only when every one of them is there. */
 export type ReadsState<TData> =
   | {
@@ -31,6 +57,8 @@ export type ReadsState<TData> =
       isRetrying: boolean;
       /** Tells these reads' last failures from another read's: the same while they run again. */
       lastFailure: string;
+      /** Why, for the first read reading again cannot help, else that it went wrong. */
+      failure: ReadFailure;
     }
   | { status: "loading"; lastFailure: string }
   | { status: "ready"; data: TData };
@@ -39,6 +67,8 @@ export type ReadsState<TData> =
 export type QueryLike<TData> = {
   data: TData | undefined;
   isError: boolean;
+  /** What the query failed with, which says whether Try again can help. */
+  error: unknown;
   isFetching?: boolean;
   /**
    * When the query last failed, which it keeps while it runs again; 0 if it never has. Every query
@@ -58,19 +88,19 @@ export function readsState<TData>(queries: readonly QueryLike<unknown>[], data: 
   const failed = queries.filter((query) => query.isError);
   const lastFailure = queries.map((query) => query.errorUpdatedAt).join();
   if (failed.length > 0) {
-    return { status: "failed", retry: refetchFailed(...failed), isRetrying: failed.some((query) => query.isFetching), lastFailure };
+    return { status: "failed", retry: refetchFailed(...failed), isRetrying: failed.some((query) => query.isFetching), lastFailure, failure: failureOf(queries) };
   }
   if (queries.some((query) => query.data === undefined)) return { status: "loading", lastFailure };
   return { status: "ready", data: data() };
 }
 
-function isOneRead(reads: Reads): reads is Read {
+export function isOneRead(reads: Reads): reads is Read {
   return Array.isArray(reads["queryKey"]);
 }
 
 /**
  * Runs the reads a shared piece is given and says where they stand together. Only for the shared
- * pieces that take `reads` (`SectionCard`; the page frame and the grid next), which draw the
+ * pieces that take `reads` (`SectionCard` and `Page`; the grid next), which draw the
  * answer with `ReadStates`; a page hands its options to one of them and never sees a loading or
  * error flag. A sibling that names the same read shares its cache entry, so nothing is read twice.
  */

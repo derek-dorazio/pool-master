@@ -7,7 +7,7 @@ import { PageTabs } from "./page-tabs";
 import { Chip, StatusBadge } from "./status-badge";
 import { YearPicker } from "./year-picker";
 import { FormPage } from "./form-page";
-import { PendingPage } from "./pending-page";
+import { Page } from "./page";
 import { SectionCard } from "./section-card";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
@@ -21,11 +21,11 @@ const meta = {
         piece: { PageHeader },
         kind: "composite",
         job: "The one header at the top of a page: breadcrumb, title, fact line, one status chip, at most two actions or a search box, and the page's tabs. Breadcrumbs is exported for a header-like line elsewhere.",
-        useWhen: "Always, once per page.",
+        useWhen: "The page is not on Page yet, which brings its own.",
         notWhen: [
           { when: "the title is inside a card or a section", use: { SectionCard } },
           { when: "the page is a full-page edit, which brings its own", use: { FormPage } },
-          { when: "the header names the thing still being read", use: { PendingPage } },
+          { when: "the page is new, or its header names the thing being read", use: { Page } },
         ],
         builtFrom: [{ PageTabs }],
       },

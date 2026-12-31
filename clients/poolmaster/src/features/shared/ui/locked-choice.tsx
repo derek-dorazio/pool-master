@@ -6,6 +6,8 @@ import { cn } from "./class-names";
  * A choice once it can no longer be changed: the same line and corners as a small choice button,
  * not a button, marked as the pick when it was chosen. The pick screens show it in place of their
  * choice buttons once picks lock.
+ *
+ * - Props that matter: `isChosen`, and `chosenLabel` for the check's announced words.
  */
 export function LockedChoice({
   children,

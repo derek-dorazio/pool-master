@@ -17,6 +17,10 @@ export type NumberedStepsDensity = "comfortable" | "compact";
 /**
  * Steps in order, each in its own tile under a gold numeral. `className` sets the list's layout
  * (a phone scroller, say); the default is a stack that turns into three columns on wide screens.
+ *
+ * - Which one: `NumberedSteps` when the steps are the page's subject (tiles with an optional body
+ *   and picture; `density="compact"` for three side by side beside a form or on a phone);
+ *   `StepStrip` when they are a reminder (slim tiles, title and picture only).
  */
 export function NumberedSteps({
   className,

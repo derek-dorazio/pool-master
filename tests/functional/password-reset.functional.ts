@@ -61,7 +61,7 @@ describe('SDK Functional: password recovery (#847)', () => {
     const confirmed = await confirmPasswordReset({
       throwOnError: false,
       client: getSdkClient(),
-      body: { token: resetTokenIn(mail), newPassword: 'Recovered-Pass2', confirmNewPassword: 'Recovered-Pass2' },
+      body: { token: resetTokenIn(mail), newPassword: 'Recovered-Pass2' },
     });
     expect(confirmed.response?.status).toBe(200);
     expect(SuccessResponseSchema.safeParse(confirmed.data).success).toBe(true);
@@ -88,7 +88,7 @@ describe('SDK Functional: password recovery (#847)', () => {
     const changed = await changeUserPassword({
       client: user.client,
       path: { userId: 'me' },
-      body: { currentPassword: 'Original-Pass1', newPassword: 'Changed-Pass2', confirmNewPassword: 'Changed-Pass2' },
+      body: { currentPassword: 'Original-Pass1', newPassword: 'Changed-Pass2' },
     });
 
     expect(changed.data).toEqual({ success: true });
@@ -124,13 +124,13 @@ describe('SDK Functional: password recovery (#847)', () => {
     const token = resetTokenIn(expectDefined((await awaitSentMailTo(user.email, 1, RESET_SUBJECT))[0]));
     await confirmPasswordReset({
       client: getSdkClient(),
-      body: { token, newPassword: 'Recovered-Pass2', confirmNewPassword: 'Recovered-Pass2' },
+      body: { token, newPassword: 'Recovered-Pass2' },
     });
 
     const reused = await confirmPasswordReset({
       throwOnError: false,
       client: getSdkClient(),
-      body: { token, newPassword: 'Another-Pass3', confirmNewPassword: 'Another-Pass3' },
+      body: { token, newPassword: 'Another-Pass3' },
     });
 
     expectFunctionalError(reused, { status: 400, code: 'PASSWORD_RESET_LINK_INVALID' });
@@ -141,7 +141,7 @@ describe('SDK Functional: password recovery (#847)', () => {
     const result = await confirmPasswordReset({
       throwOnError: false,
       client: getSdkClient(),
-      body: { token: 'any-token', newPassword: 'short', confirmNewPassword: 'short' },
+      body: { token: 'any-token', newPassword: 'short' },
     });
 
     expect(result.response?.status).toBe(400);

@@ -97,7 +97,7 @@ describe('an email that is the change\'s own', () => {
       method: 'POST',
       url: API_ROUTES.users.password('me'),
       headers: user.headers,
-      payload: { currentPassword: 'TestPass123', newPassword: 'UpdatedPassword123!', confirmNewPassword: 'UpdatedPassword123!' },
+      payload: { currentPassword: 'TestPass123', newPassword: 'UpdatedPassword123!' },
     });
 
     const refused = await whileTableRefuses(getPrisma(), 'email_messages', 'INSERT', change, "NEW.template_key = 'PASSWORD_CHANGED'");

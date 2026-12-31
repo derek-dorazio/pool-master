@@ -89,6 +89,57 @@ describe('useWrite runs one defined write', () => {
     expect(queryClient.getQueryData(teamRead('team-1').queryKey)).toEqual({ team: { id: 'team-1', name: 'Big Dawgs' } });
   });
 
+  it('merges a partial answer into every cached read of the operation asked with the named values, and into no other', async () => {
+    const queryClient = newClient();
+    type Roster = { players: string[] };
+    const rosterOptions = (options: { path: { teamId: string }; query?: { week?: string } }) =>
+      queryOptions({ queryKey: ['getRoster', options], queryFn: (): Promise<Roster> => Promise.resolve({ players: [] }) });
+    const weekOne = rosterOptions({ path: { teamId: 'team-1' }, query: { week: '1' } });
+    const everyWeek = rosterOptions({ path: { teamId: 'team-1' } });
+    const otherTeam = rosterOptions({ path: { teamId: 'team-2' }, query: { week: '1' } });
+    queryClient.setQueryData(weekOne.queryKey, { players: ['a'] });
+    queryClient.setQueryData(everyWeek.queryKey, { players: ['a', 'b'] });
+    queryClient.setQueryData(otherTeam.queryKey, { players: ['z'] });
+    const write = apiWrite(generatedMutation(savesTheName), {
+      invalidates: () => [],
+      caches: (answer, sent, _fill, merge) => [
+        merge(rosterOptions, { path: { teamId: sent.path.teamId } }, (roster) => ({ players: [...roster.players, answer.team.name] })),
+      ],
+      saved: () => ({ title: 'Team saved' }),
+      log,
+    });
+    const { result } = renderHook(() => useWrite(write), { wrapper: within(queryClient) });
+
+    await act(async () => { await result.current.run(request); });
+
+    expect(queryClient.getQueryData(weekOne.queryKey)).toEqual({ players: ['a', 'Big Dawgs'] });
+    expect(queryClient.getQueryData(everyWeek.queryKey)).toEqual({ players: ['a', 'b', 'Big Dawgs'] });
+    expect(queryClient.getQueryData(otherTeam.queryKey)).toEqual({ players: ['z'] });
+  });
+
+  it('a merged answer leaves a read that has not answered yet with nothing, so its own answer fills it', async () => {
+    const queryClient = newClient();
+    type Roster = { players: string[] };
+    const rosterOptions = (options: { path: { teamId: string } }) =>
+      queryOptions({ queryKey: ['getRoster', options], queryFn: () => new Promise<Roster>(() => undefined) });
+    const asked = rosterOptions({ path: { teamId: 'team-1' } });
+    // The read is on its way and never answers here; the merge cancels it, which rejects it.
+    void queryClient.query(asked).catch(() => undefined);
+    const next = vi.fn((roster: Roster) => roster);
+    const write = apiWrite(generatedMutation(savesTheName), {
+      invalidates: () => [],
+      caches: (_answer, sent, _fill, merge) => [merge(rosterOptions, { path: { teamId: sent.path.teamId } }, next)],
+      saved: () => ({ title: 'Team saved' }),
+      log,
+    });
+    const { result } = renderHook(() => useWrite(write), { wrapper: within(queryClient) });
+
+    await act(async () => { await result.current.run(request); });
+
+    expect(next).not.toHaveBeenCalled();
+    expect(queryClient.getQueryData(asked.queryKey)).toBeUndefined();
+  });
+
   it('a read of the filled entry that left before the save does not put its older answer back', async () => {
     const queryClient = newClient();
     let answerOldRead: (answer: TeamAnswer) => void = () => undefined;
@@ -256,6 +307,16 @@ describe('useWrite runs one defined write', () => {
 
     expect(outcome).toEqual({ saved: false, error: offline, refusal: 'That did not go through. Try again.' });
     await waitFor(() => expect(result.current.error).toBe(offline));
+  });
+
+  it('says to try again when a save is turned away by a rate limit with no words of its own, as a read does, since the next try may work', async () => {
+    const write = apiWrite(generatedMutation(() => Promise.reject(new ApiError({}, 429))), { invalidates: () => [], saved: () => ({ title: 'Team saved' }), log });
+    const { result } = renderHook(() => useWrite(write), { wrapper: within(newClient()) });
+
+    let outcome: Awaited<ReturnType<typeof result.current.run>> | undefined;
+    await act(async () => { outcome = await result.current.run(request); });
+
+    expect(outcome).toMatchObject({ saved: false, refusal: 'That did not go through. Try again.' });
   });
 
   it('words a refusal from the refused run\'s own request and shown words when the definition\'s refusal is a function, in the outcome and on the hook', async () => {

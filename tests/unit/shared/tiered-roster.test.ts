@@ -1,4 +1,4 @@
-import { contestTierCounts, getTieredRosterSize, tieredRosterChoices } from '@poolmaster/shared/domain';
+import { contestTierCounts, getTieredRosterSize, tieredRosterChoices, tieredRulesProblem } from '@poolmaster/shared/domain';
 
 // #479 — the event owns its tiers and the contest owns how many picks each tier takes, so a
 // tiered roster is derived, never stored. #2107 — the API hands the form the picks per tier the
@@ -47,5 +47,25 @@ describe('a contest\'s tier counts', () => {
   it('has no roster while the set has no tiers, or the contest takes no picks per tier', () => {
     expect(contestTierCounts(0, 2)).toEqual({ tierCount: 0, rosterSize: null });
     expect(contestTierCounts(6, null)).toEqual({ tierCount: 6, rosterSize: null });
+  });
+
+  it.each([
+    ['full tiers', [8, 3, 8]],
+    ['a tier with nobody in it', [8, 0, 8]],
+    ['no tiers', []],
+  ])('accepts exactly the rules the choices offer on %s, and judges nothing when there are none (#4337)', (_case, tierSizes) => {
+    const choices = tieredRosterChoices(tierSizes);
+    for (let picksPerTier = 1; picksPerTier <= 5; picksPerTier += 1) {
+      for (let countedScores = 1; countedScores <= 20; countedScores += 1) {
+        const offered = choices.some((choice) => choice.picksPerTier === picksPerTier && countedScores <= choice.rosterSize);
+        expect(tieredRulesProblem({ picksPerTier, countedScores }, choices) === null).toBe(choices.length === 0 || offered);
+      }
+    }
+  });
+
+  it('says which rule is too high and the most it may be', () => {
+    const choices = tieredRosterChoices([8, 3, 8]);
+    expect(tieredRulesProblem({ picksPerTier: 4, countedScores: 1 }, choices)).toEqual({ problem: 'PICKS_PER_TIER_TOO_HIGH', picksPerTierMax: 3 });
+    expect(tieredRulesProblem({ picksPerTier: 2, countedScores: 7 }, choices)).toEqual({ problem: 'COUNTED_SCORES_TOO_HIGH', rosterSize: 6 });
   });
 });

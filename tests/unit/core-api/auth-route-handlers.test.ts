@@ -160,18 +160,18 @@ describe('password reset and email change undo handlers', () => {
     await expect(callHandler(handlersOver(auth(), r).requestPasswordReset, stubRequest({ body: { identifier: 'ada' } }))).rejects.toBe(boom);
   });
 
-  it('confirms a reset with the token and both passwords', async () => {
+  it('confirms a reset with the token and the new password', async () => {
     const r = resets();
-    const body = { token: 't', newPassword: 'n', confirmNewPassword: 'n' };
+    const body = { token: 't', newPassword: 'n' };
 
     const reply = await callHandler(handlersOver(auth(), r).confirmPasswordReset, stubRequest({ body }));
 
-    expect(r.confirmReset).toHaveBeenCalledWith('t', 'n', 'n');
+    expect(r.confirmReset).toHaveBeenCalledWith('t', 'n');
     expect(reply.body).toEqual({ success: true });
   });
 
   it('answers a refused reset confirm with its own status and code, and passes anything else on', async () => {
-    const request = () => stubRequest({ body: { token: 't', newPassword: 'n', confirmNewPassword: 'n' } });
+    const request = () => stubRequest({ body: { token: 't', newPassword: 'n' } });
     const refused = handlersOver(auth(), resets({ confirmReset: () => Promise.reject(refusal('PASSWORD_RESET_LINK_INVALID', 400, 'Used')) }));
     const broken = handlersOver(auth(), resets({ confirmReset: () => Promise.reject(boom) }));
 

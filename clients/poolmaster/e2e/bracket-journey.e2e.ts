@@ -16,7 +16,7 @@ import { newRunId, e2eName, e2eEmail, e2eUsername, e2eLeagueCode } from './helpe
  * setting, not the thing under test); a new commissioner creates a Bracket contest on it with its
  * round points and opens it (act 2); and a new member joins by link, fills in the whole bracket,
  * changes a first-round pick so the later picks that depended on it are cleared, picks them again,
- * saves a tiebreaker and submits (act 3).
+ * and submits with a tiebreaker (act 3).
  *
  * The golden journey's shape and safety rules, for the same reasons (its header has them in full):
  * a serial file sharing module state between acts, run-unique names, assertions only about what
@@ -200,7 +200,7 @@ test('act 2: a new commissioner creates a Bracket contest on the tournament with
     await page.getByTestId('contest-open-to-league').click();
     const opened = await submitAndRead<{ contest: { status: string } }>(
       page,
-      'contest-open-confirm',
+      'contest-open-to-league-confirm',
       'POST',
       `/api/v1/leagues/${state.leagueId}/contest-management/contests/${state.contestId}/open`,
     );
@@ -225,7 +225,7 @@ test('act 2: a new commissioner creates a Bracket contest on the tournament with
   });
 });
 
-test('act 3: a new member joins, fills in the bracket, sees a changed pick clear the later picks that followed it, saves a tiebreaker and submits', async ({ page }) => {
+test('act 3: a new member joins, fills in the bracket, sees a changed pick clear the later picks that followed it, and submits with a tiebreaker', async ({ page }) => {
   test.setTimeout(120_000);
   const state = requireJourney();
   const { run, matches } = state;
@@ -309,15 +309,13 @@ test('act 3: a new member joins, fills in the bracket, sees a changed pick clear
     await expect(page.getByTestId('bracket-picked-count')).toHaveText(`${matches.length} of ${matches.length}`);
   });
 
-  await test.step(`type a tiebreaker of ${TIEBREAKER} total points and submit the bracket, which saves the tiebreaker first`, async () => {
+  await test.step(`type a tiebreaker of ${TIEBREAKER} total points and submit the bracket with the tiebreaker, in one request`, async () => {
     await expect(page.getByTestId('bracket-submit')).toBeDisabled();
     await page.getByTestId('bracket-tiebreaker-input').fill(String(TIEBREAKER));
     await expect(page.getByTestId('bracket-submit')).toBeEnabled();
     const picksPath = await gamePicksPath();
-    const savedResponse = page.waitForResponse((response) => response.request().method() === 'PUT' && new URL(response.url()).pathname === picksPath);
-    const submitted = await submitAndRead<{ status: string }>(page, 'bracket-submit', 'POST', `${picksPath}/submit`);
-    expect(submitted.status).toBe('SUBMITTED');
-    expect(await (await savedResponse).json()).toMatchObject({ tiebreakerValue: TIEBREAKER });
+    const submitted = await submitAndRead<{ status: string; tiebreakerValue: number | null }>(page, 'bracket-submit', 'POST', `${picksPath}/submit`);
+    expect(submitted).toMatchObject({ status: 'SUBMITTED', tiebreakerValue: TIEBREAKER });
     // Submitting returns to the contest's page, which lists the entry as the member's, submitted.
     await expect(page.getByTestId(`contest-board-entry-${state.entryId}`)).toHaveAttribute('data-mine', 'true');
     await expect(page.getByTestId(`contest-board-entry-status-${state.entryId}`)).toHaveText('Submitted');

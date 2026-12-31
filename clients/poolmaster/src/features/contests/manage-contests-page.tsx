@@ -1,8 +1,8 @@
 import { displayString, eventNameLabel } from '@poolmaster/contract/display-strings';
 import { ContestStatus, formatContestTypeName, LeagueStatus } from '@poolmaster/contract';
 import type { ColumnDef } from '@tanstack/react-table';
-import { useMemo, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router';
+import { useMemo } from 'react';
+import { useParams } from 'react-router';
 import type { ContestSummaryDto, FinishedContestDto } from '@/lib/api';
 import {
   buildLeagueAdminContestCreatePath,
@@ -23,11 +23,13 @@ import {
   PageHeader,
   refetchFailed,
   formatNumber,
+  useAddressChoice,
   useDisplayPreferences,
+  useListView,
+  yearPickerProps,
+  type ListViews,
 } from '@/features/shared/ui';
-import { ContestHistoryYearPicker } from './contest-history-year-picker';
 import { FinishedContestRowActions, ManageContestsRowActions } from './manage-contests-row-actions';
-import { chooseContestHistoryYear } from './contest-history';
 import {
   useContestFinishedYearsQuery,
   useLeagueContestsQuery,
@@ -35,6 +37,19 @@ import {
 } from './use-league-contests-query';
 
 type ContestFilter = 'active' | 'history';
+
+/** The current contests, or the finished ones, a season at a time: two different reads. */
+const CONTEST_VIEWS: ListViews<ContestFilter> = {
+  label: displayString('page.contests.contestsToShow'),
+  param: 'show',
+  choices: [
+    { label: displayString('page.contests.contestsActive'), testId: 'manage-contests-filter-active', value: 'active', empty: displayString('page.contests.contestsNoneActive') },
+    { label: displayString('page.contests.contestsHistory'), testId: 'manage-contests-filter-history', value: 'history', empty: displayString('page.contests.contestsNoneFinished') },
+  ],
+};
+
+/** History's season, kept in the link so it survives a reload or a shared link. */
+const HISTORY_YEAR_PARAM = 'year';
 
 /** A contest in setup, open or live, as the league's list of current contests answers it. */
 interface CurrentRow {
@@ -117,10 +132,10 @@ export function ManageContestsPage() {
   const leagueId = league?.id ?? '';
   const contestsQuery = useLeagueContestsQuery(leagueId);
   const yearsQuery = useContestFinishedYearsQuery(leagueId);
-  const [filter, setFilter] = useState<ContestFilter>('active');
-  const [searchParams] = useSearchParams();
+  const filter = useListView(CONTEST_VIEWS);
   const years = useMemo(() => yearsQuery.data ?? [], [yearsQuery.data]);
-  const year = chooseContestHistoryYear(years, searchParams.get('year'));
+  const [chosenYear] = useAddressChoice(HISTORY_YEAR_PARAM, years.map(String));
+  const year = chosenYear === null ? null : Number(chosenYear);
   const historyQuery = useLeagueFinishedContestsQuery(leagueId, filter === 'history' ? year : null);
 
   const activeContests = useMemo(() => contestsQuery.data ?? [], [contestsQuery.data]);
@@ -230,9 +245,7 @@ export function ManageContestsPage() {
         <DataGrid
           columns={columns}
           data={rows}
-          emptyMessage={rows.length
-            ? displayString('page.contests.contestsNoMatch')
-            : filter === 'active' ? displayString('page.contests.contestsNoneActive') : displayString('page.contests.contestsNoneFinished')}
+          emptyMessage={displayString('page.contests.contestsNoMatch')}
           rowNoun="page.shared.gridRowContest"
           getRowId={(row) => row.contest.id}
           getRowLink={(row) => {
@@ -252,25 +265,17 @@ export function ManageContestsPage() {
           search={{ label: displayString('page.contests.contestsFind'), testId: 'manage-contests-search' }}
           showColumnFilters={false}
           tableTestId="manage-contests-table"
-          views={{
-            label: displayString('page.contests.contestsToShow'),
-            onChange: (value) => setFilter(value === 'history' ? 'history' : 'active'),
-            options: [
-              { label: displayString('page.contests.contestsActive'), testId: 'manage-contests-filter-active', value: 'active' },
-              { label: displayString('page.contests.contestsHistory'), testId: 'manage-contests-filter-history', value: 'history' },
-            ],
-            // The finished contests load a year at a time, in the card under the views.
-            status: filter !== 'history' ? undefined : historyQuery.isError ? (
-              <ErrorState body={displayString('page.contests.contestsHistoryLoadFailed', { year: year ?? '' })} onRetry={() => void historyQuery.refetch()} size="inline" testId="manage-contests-history-error" />
-            ) : historyQuery.isLoading ? (
-              <LoadingState rows={3} body={displayString('page.contests.contestsLoadingFinished')} size="inline" />
-            ) : undefined,
-            // History's season sits beside History, the view it narrows.
-            end: filter === 'history' && year !== null ? (
-              <ContestHistoryYearPicker testId="manage-contests-history-year" year={year} years={years} />
-            ) : undefined,
-            value: filter,
-          }}
+          views={CONTEST_VIEWS}
+          // History's season sits beside History, the view it narrows.
+          viewFilter={filter === 'history' && year !== null
+            ? yearPickerProps({ param: HISTORY_YEAR_PARAM, testId: 'manage-contests-history-year', years })
+            : undefined}
+          // The finished contests load a year at a time, in the card under the views.
+          viewStatus={filter !== 'history' ? undefined : historyQuery.isError ? (
+            <ErrorState body={displayString('page.contests.contestsHistoryLoadFailed', { year: year ?? '' })} onRetry={() => void historyQuery.refetch()} size="inline" testId="manage-contests-history-error" />
+          ) : historyQuery.isLoading ? (
+            <LoadingState rows={3} body={displayString('page.contests.contestsLoadingFinished')} size="inline" />
+          ) : undefined}
         />
       )}
     </section>

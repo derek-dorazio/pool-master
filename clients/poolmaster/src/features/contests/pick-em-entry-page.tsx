@@ -23,13 +23,11 @@ import { useContestLeagueCode } from './use-contest-league';
 import { contestMatchNoun, contestParticipantNoun, contestScoreUnit, gamePickErrorValues } from './contest-sport';
 import { PickEmGames } from './pick-em-games';
 import {
-  confidencePicks,
   isPlayoffSurvivor,
   isSurvivorWeek,
   survivorPickTeam,
   tiebreakerLabel,
   weekSubmitHint,
-  type PickEmGame,
 } from './pick-em-week';
 import { gameEntryFinish, submitClosed } from './game-entry-finish';
 import { gameSidePick, saveGamePicksWrite, useGamePicks } from './use-game-picks';
@@ -73,7 +71,7 @@ export function PickEmEntryPage({ contest, entry, slot, switcher }: {
   const match = contestMatchNoun(contest.sport);
   const participant = contestParticipantNoun(contest.sport);
 
-  const { finishSteps, gamePicksQuery, name, picks, tiebreaker } = useGamePicks({ contest, entryId, contestSeasonSlotId: slot.entrySlotId });
+  const { card, gamePicksQuery, name, tiebreaker } = useGamePicks({ contest, entryId, contestSeasonSlotId: slot.entrySlotId });
   const leagueCode = useContestLeagueCode();
 
   if (gamePicksQuery.isLoading) {
@@ -101,16 +99,9 @@ export function PickEmEntryPage({ contest, entry, slot, switcher }: {
   const survivorTeam = isSurvivor ? survivorPickTeam(gamePicks) : null;
 
   const pickInstruction = displayString('page.contests.pickEmTapEachGame');
-  const rank = (game: PickEmGame, value: number | null) => {
-    const ranked = confidencePicks(gamePicks.games, game, value);
-    if (ranked.length) {
-      picks.save({ picks: ranked });
-    }
-  };
   const errorMessage = (error: Error | null, fallback: string) => (error
     ? extractErrorMessage(error, { context: ['pickEm', 'gamePicks'], values: gamePickErrorValues(contest.sport), fallback })
     : null);
-  const pickError = errorMessage(picks.error, displayString('page.contests.entrySaveFailed'));
 
   // Each pick locks at its own game's lock, so a submitted week says that rather than one time.
   const locks = isSurvivor ? displayString('page.contests.pickEmYourPickLocks') : displayString('page.contests.pickEmEachPickLocks');
@@ -123,15 +114,17 @@ export function PickEmEntryPage({ contest, entry, slot, switcher }: {
   const tiebreakerFieldLabel = tiebreakerGameOpen ? tiebreakerLabel(gamePicks, contestScoreUnit(contest.sport)) : null;
   const submits = canChange && !isSubmitted;
   const {
-    canSubmit, finish, finishError, isChanged, isFinishing, tiebreakerInvalid, tiebreakerText, typedTiebreaker,
+    canSubmit, cardError, isChanged, press, tiebreakerInvalid, tiebreakerText, typedTiebreaker,
   } = gameEntryFinish({
+    card,
     errorMessage,
     gamePicks,
-    steps: finishSteps,
+    name,
     submitFallback: displayString('page.contests.pickEmSubmitFailed'),
     submits,
+    tiebreakerDraft: tiebreakerGameOpen ? tiebreaker.draft : null,
   });
-  // What still blocks Submit, counting a tiebreaker typed but not yet saved: the button saves it first.
+  // What still blocks Submit, counting a tiebreaker typed but not yet saved: the submit takes it with it.
   const hint = weekSubmitHint(
     { ...gamePicks, tiebreakerValue: typedTiebreaker ?? gamePicks.tiebreakerValue },
     { tiebreakerOpen: tiebreakerGameOpen },
@@ -168,8 +161,6 @@ export function PickEmEntryPage({ contest, entry, slot, switcher }: {
         testId="pick-em-progress"
       />
 
-      {pickError ? <Notice data-testid="pick-em-pick-error" tone="danger">{pickError}</Notice> : null}
-
       {gamePicks.voidedPicks.length > 0 ? (
         <Notice data-testid="pick-em-voided-picks" tone="warning">
           {gamePicks.voidedPicks.map((voided) => (
@@ -195,39 +186,36 @@ export function PickEmEntryPage({ contest, entry, slot, switcher }: {
         trailing={canChange ? <PicksSavedLine testId="pick-em-picks-saved" write={saveGamePicksWrite} /> : undefined}
       >
         <PickEmGames
-          canChange={canChange}
           gamePicks={gamePicks}
-          isRankHeld={picks.isBusy}
-          onConfidence={rank}
-          pressOf={(game, team) => ({ pick: gameSidePick(contest, { entryId, contestSeasonSlotId: slot.entrySlotId, mode: gamePicks.mode }, game, team) })}
+          pressOf={(game, team) => gameSidePick(contest, { entryId, contestSeasonSlotId: slot.entrySlotId }, gamePicks, game, team)}
         />
       </SectionCard>
 
       {submits || isSubmitted || nameEditable ? (
         <EntryFinishCard
           action={submits ? {
-            disabled: hint !== null || !canSubmit || tiebreakerInvalid || !name.isValid || isFinishing,
-            isBusy: isFinishing,
+            disabled: hint !== null || !canSubmit || tiebreakerInvalid || !name.isValid || card.isBusy,
+            isBusy: card.isBusy,
             label: isPlayoff ? displayString('page.contests.pickEmSubmitRound') : displayString('page.contests.pickEmSubmitWeek'),
-            onClick: () => void finish(),
+            onClick: press,
             testId: 'pick-em-submit',
           } : isChanged ? {
-            disabled: tiebreakerInvalid || !name.isValid || isFinishing,
-            isBusy: isFinishing,
+            disabled: tiebreakerInvalid || !name.isValid || card.isBusy,
+            isBusy: card.isBusy,
             label: displayString('page.contests.entrySave'),
-            onClick: () => void finish(),
+            onClick: press,
             testId: 'pick-em-save',
           } : null}
-          error={finishError}
+          error={cardError}
           errorTestId="pick-em-submit-error"
-          name={nameEditable ? { disabled: isFinishing, onChange: name.onChange, testId: 'contest-entry-name-input', value: name.value } : null}
+          name={nameEditable ? { disabled: card.isBusy, onChange: name.onChange, testId: 'contest-entry-name-input', value: name.value } : null}
           status={canChange || isSubmitted ? entryFinishStatus({ closes, hint, isSubmitted, locks }) : enumLabel('ContestEntryStatus', gamePicks.status)}
           statusTestId="pick-em-finish-status"
           testId="pick-em-finish"
         >
           {tiebreakerFieldLabel && gamePicks.tiebreaker ? (
             <TiebreakerNumberField
-              disabled={isFinishing}
+              disabled={card.isBusy}
               label={tiebreakerFieldLabel}
               range={gamePicks.tiebreaker}
               onChange={tiebreaker.setDraft}

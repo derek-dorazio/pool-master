@@ -14,6 +14,8 @@ type CountdownTone = keyof typeof toneClassNames;
 /**
  * Days, hours and minutes to `until`, each in its own box. Screen readers hear it as one timer,
  * `label` first ("Entries close in 2 days 3 hours 4 minutes").
+ *
+ * - Props that matter: `until`, `now`, `label` ("Entries close in"), `tone="inverse"` on navy.
  */
 export function Countdown({
   label,

@@ -15,6 +15,12 @@ type DateDisplayProps = {
   value: Date | string | null | undefined;
 };
 
+/**
+ * A date in the viewer's zone and format.
+ *
+ * - Props that matter: `tone="inherit"` takes the colour of the line around it, so pages never
+ *   pass a colour class.
+ */
 export function DateDisplay({
   className,
   dateStyle = "medium",
@@ -43,6 +49,8 @@ type DateTimeFieldProps = Omit<ComponentProps<"input">, "type">;
 /**
  * A date and time entry box. Its value is the wall clock in the member's zone (#1061), named
  * beside it; convert with `toDateTimeLocalValue` and `dateTimeLocalValueToIso`.
+ *
+ * - Props that matter: convert with `toDateTimeLocalValue` and `dateTimeLocalValueToIso`.
  */
 export function DateTimeField({ className, ...props }: DateTimeFieldProps) {
   const preferences = useDisplayPreferences();

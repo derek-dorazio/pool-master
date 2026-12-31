@@ -167,6 +167,23 @@ export type SimpleTableProps = Unstyled<Omit<TableFrameProps, "isBoard">>;
  * A table wider than its place scrolls sideways inside its own box, so a page never wraps it.
  * While it is wider, the box is a named Tab stop the arrow keys scroll: a browser makes a scroll
  * box one by itself only when nothing inside it takes focus, and a cell may hold a button.
+ *
+ * - Props that matter: built from `TableHead`, `TableBody`, `TableRow`, `TableHeaderCell` and
+ *   `TableCell`; `density="compact"` inside a padded card, which sets the text size too;
+ *   `surface="inverse"` on navy; `numeric` for figures; `aria-label` names the table, and its
+ *   scroll box while it scrolls. On a phone a row is at least 44px tall; a compact table's only
+ *   where it holds a link or a button.
+ *   - `columns="labelThenEven"` is a name beside a few short, evenly spaced figures; a long name wraps.
+ *   - `isLive` on a column's header cell and each of its body cells tints the one happening now.
+ *   - `firstColumn="stays"` holds every row's first cell at the left edge while the rest scroll.
+ *   - `isHighlighted` on a `TableRow` marks the viewer's row; on a column's header cell and each
+ *     of its body cells it tints the one column that is the reader's own or recommended, matched
+ *     by its code, never its place.
+ *   - `TableCheckCell` with `included` is a tick or a dash with its words for a screen reader.
+ *     More than two values is a `StatusBadge` in a `TableCell`.
+ *   - `note` is one short line under a cell's value ("You use 34"), shown when the API says so.
+ *   - `TableGroupRow` heads a group and folds it with the `ExpandableRow` chevron; `summary` is a
+ *     folded group's figure per column, a fact from the API.
  */
 export function SimpleTable(props: SimpleTableProps) {
   return <TableFrame {...props} />;

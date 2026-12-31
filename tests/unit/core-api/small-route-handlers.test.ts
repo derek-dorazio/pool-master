@@ -449,10 +449,12 @@ describe('selection handlers', () => {
     await callHandler(handlers.getGamePicks, stubRequest({ params: entryEvent, authUser: authUser() }));
     await callHandler(handlers.saveGamePicks, stubRequest({ params: entryEvent, body: { picks: [], tiebreakerValue: 41 }, authUser: authUser() }));
     const submitted = await callHandler(handlers.submitGamePicks, stubRequest({ params: entryEvent }));
+    await callHandler(handlers.submitGamePicks, stubRequest({ params: entryEvent, body: { entryName: ' Sunday Charge ', tiebreakerValue: 41 } }));
 
     expect(predictions.getGamePicks).toHaveBeenCalledWith(actor);
     expect(predictions.saveGamePicks).toHaveBeenCalledWith({ ...actor, picks: [], tiebreakerValue: 41 });
-    expect(predictions.submitGamePicks).toHaveBeenCalledWith({ ...entryEvent, actorUserId: undefined });
+    expect(predictions.submitGamePicks).toHaveBeenNthCalledWith(1, { ...entryEvent, actorUserId: undefined });
+    expect(predictions.submitGamePicks).toHaveBeenNthCalledWith(2, { ...entryEvent, actorUserId: undefined, entryName: 'Sunday Charge', tiebreakerValue: 41 });
     expect(submitted.body).toMatchObject({ games: [] });
   });
 });

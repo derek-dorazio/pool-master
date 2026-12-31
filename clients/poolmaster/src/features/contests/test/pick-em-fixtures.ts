@@ -54,6 +54,7 @@ function game(matchNumber: number, kickoff: string, away: Team, home: Team, over
     sides: awayAtHomeSides(away, home),
     locked: false,
     inSlate: true,
+    canPick: true,
     revealed: false,
     pick: null,
     ...overrides,
@@ -99,8 +100,34 @@ function fixtureCanEdit(week: Pick<GamePicksResponse, 'games' | 'ownEntry' | 'st
   return week.status === ContestEntryStatus.SUBMITTED || !games.some((each) => each.locked);
 }
 
+/** What the API works out for each game of a week (#4294): whether it takes a pick, why a side cannot be picked, and an outcome only once its pick has locked. */
+function asAnswered(week: Pick<GamePicksResponse, 'canEdit' | 'games' | 'survivor'>): Game[] {
+  return week.games.map((each) => {
+    const canPick = week.canEdit && !each.locked && each.inSlate;
+    return {
+      ...each,
+      canPick,
+      pick: each.pick === null || each.locked ? each.pick : { ...each.pick, outcome: null, points: null, survivorOutcome: null },
+      sides: each.sides.map((side) => {
+        const used = canPick ? week.survivor?.usedTeams?.find((one) => one.participantId === side.predictedTeam?.participantId) : undefined;
+        const slot = week.survivor?.slotWeeks.find((one) => one.contestSeasonSlotId === used?.contestSeasonSlotId);
+        return slot === undefined ? side : { ...side, pickRefusal: 'TEAM_USED' as const, usedInSlot: { contestSeasonSlotId: slot.contestSeasonSlotId, name: slot.name } };
+      }),
+    };
+  });
+}
+
 export function pickEmWeekFixture(overrides: Partial<GamePicksResponse> = {}): GamePicksResponse {
-  const games = overrides.games ?? week1Games();
+  const given = overrides.games ?? week1Games();
+  const canEdit = overrides.canEdit ?? fixtureCanEdit({
+    games: given,
+    ownEntry: overrides.ownEntry ?? true,
+    status: overrides.status ?? 'DRAFT',
+    contestType: overrides.contestType ?? 'PICK_EM',
+    survivor: overrides.survivor ?? null,
+  });
+  const games = asAnswered({ canEdit, games: given, survivor: overrides.survivor ?? null });
+  const lockedValues = games.flatMap((each) => (each.locked && each.pick !== null ? [each.pick.confidence] : []));
   return {
     contestId: 'contest-1',
     entryId: 'entry-1',
@@ -118,24 +145,18 @@ export function pickEmWeekFixture(overrides: Partial<GamePicksResponse> = {}): G
     canSubmit: false,
     pickedCount: games.filter((each) => each.pick !== null).length,
     gameCount: games.length,
-    // As the API answers them (#2629): 1 to the game count, largest first, in a confidence pool only.
+    // As the API answers them (#2629): 1 to the game count, largest first, without a locked pick's, in a confidence pool only.
     confidenceCount: overrides.mode === PickEmMode.CONFIDENCE ? games.length : null,
-    confidenceValues: overrides.mode === PickEmMode.CONFIDENCE ? games.map((_, index) => games.length - index) : [],
+    confidenceValues: overrides.mode === PickEmMode.CONFIDENCE ? games.map((_, index) => games.length - index).filter((value) => !lockedValues.includes(value)) : [],
     tiebreakerMatchId: 'match-1',
     tiebreaker: { kind: 'GAME_TOTAL_POINTS', min: 0, max: 999 },
     tiebreakerValue: null,
     points: 0,
     maxPossiblePoints: games.length,
-    games,
     ...overrides,
+    games,
+    canEdit,
     missedWeek: overrides.missedWeek ?? ((overrides.ownEntry ?? true) && (overrides.status ?? 'DRAFT') === ContestEntryStatus.DRAFT && games.some((each) => each.locked)),
-    canEdit: overrides.canEdit ?? fixtureCanEdit({
-      games,
-      ownEntry: overrides.ownEntry ?? true,
-      status: overrides.status ?? 'DRAFT',
-      contestType: overrides.contestType ?? 'PICK_EM',
-      survivor: overrides.survivor ?? null,
-    }),
   };
 }
 
@@ -264,6 +285,7 @@ export function survivorWeekFixture(overrides: Partial<GamePicksResponse> = {}):
       ],
     },
     tiebreakerMatchId: null,
+    tiebreaker: null,
     points: null,
     maxPossiblePoints: null,
     ...overrides,

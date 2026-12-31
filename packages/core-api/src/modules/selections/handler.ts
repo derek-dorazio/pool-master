@@ -12,7 +12,7 @@
  */
 
 import type { FastifyRequest } from 'fastify';
-import { SaveGamePicksRequestSchema } from '@poolmaster/shared/dto';
+import { SaveGamePicksRequestSchema, SubmitContestEntryRequestSchema } from '@poolmaster/shared/dto';
 import type {
   GamePicksResponse,
   SaveGamePicksRequest,
@@ -21,8 +21,9 @@ import type {
   SelectionPickResponse,
   SelectionStateQuery,
   SelectionStateResponse,
+  SubmitContestEntryRequest,
 } from '@poolmaster/shared/dto';
-import { toGamePickWrites, toGamePicksResponse, toSaveGamePicksResponse } from '../../mappers/game-picks.mapper';
+import { toGamePickChange, toGamePicksResponse, toSaveGamePicksResponse } from '../../mappers/game-picks.mapper';
 import { toSelectionPickResponse, toSelectionStateResponse } from '../../mappers/selections.mapper';
 import type { PredictionService } from './prediction-service';
 import type { SelectionService } from './service';
@@ -32,10 +33,11 @@ import { selectionErrors } from './selection-errors';
 type ContestParams = { contestId: string };
 type SelectionStateRequest = FastifyRequest<{ Params: ContestParams; Querystring: SelectionStateQuery }>;
 type SelectionPickRequest = FastifyRequest<{ Params: SelectionPickParams }>;
-type SubmitEntryRequest = FastifyRequest<{ Params: ContestParams & { entryId: string; contestSeasonSlotId: string } }>;
 type RunDrawRequest = FastifyRequest<{ Params: ContestParams }>;
 type EntrySlotParams = ContestParams & { entryId: string; contestSeasonSlotId: string };
 type GamePicksRequest = FastifyRequest<{ Params: EntrySlotParams }>;
+/** Both submits: what they save beside the picks, or no body at all. */
+type SubmitRequest = FastifyRequest<{ Params: EntrySlotParams; Body: SubmitContestEntryRequest | undefined }>;
 type SaveGamePicksHttpRequest = FastifyRequest<{ Params: EntrySlotParams; Body: SaveGamePicksRequest }>;
 
 /**
@@ -47,11 +49,11 @@ export interface SelectionHandlers {
   getSelectionState: (request: SelectionStateRequest) => Promise<SelectionStateResponse>;
   selectContestPick: (request: SelectionPickRequest) => Promise<SelectionPickResponse>;
   unselectContestPick: (request: SelectionPickRequest) => Promise<SelectionPickResponse>;
-  submitContestEntry: (request: SubmitEntryRequest) => Promise<SelectionStateResponse>;
+  submitContestEntry: (request: SubmitRequest) => Promise<SelectionStateResponse>;
   runContestDraw: (request: RunDrawRequest) => Promise<SelectionStateResponse>;
   getGamePicks: (request: GamePicksRequest) => Promise<GamePicksResponse>;
   saveGamePicks: (request: SaveGamePicksHttpRequest) => Promise<SaveGamePicksResponse>;
-  submitGamePicks: (request: GamePicksRequest) => Promise<GamePicksResponse>;
+  submitGamePicks: (request: SubmitRequest) => Promise<GamePicksResponse>;
 }
 
 /** The selection room, pick change and prediction route handlers; each calls its service. */
@@ -85,13 +87,24 @@ export function createSelectionHandlers(service: SelectionService, pickChanges: 
     return toSelectionPickResponse(await pickChanges.unselectPick(pickChangeInput(request)));
   }
 
+  /**
+   * The name and tiebreaker a submit carries; none with no body. Read by its own schema, as the
+   * published one cannot trim a name before its length is checked.
+   */
+  function submittedDetails(request: SubmitRequest): SubmitContestEntryRequest {
+    const parsed = SubmitContestEntryRequestSchema.safeParse(request.body ?? {});
+    if (!parsed.success) throw selectionErrors.requestInvalid(parsed.error.issues.map((issue) => issue.message).join(' '));
+    return parsed.data;
+  }
+
   /** Submitting an entry's picks for one event answers with the refreshed room, as a pick does (#481, #713). */
-  async function submitContestEntry(request: SubmitEntryRequest): Promise<SelectionStateResponse> {
+  async function submitContestEntry(request: SubmitRequest): Promise<SelectionStateResponse> {
     const view = await service.submitEntry({
       contestId: request.params.contestId,
       entryId: request.params.entryId,
       contestSeasonSlotId: request.params.contestSeasonSlotId,
       actorUserId: request.authUser?.userId,
+      ...submittedDetails(request),
     });
     return toSelectionStateResponse(view);
   }
@@ -106,7 +119,7 @@ export function createSelectionHandlers(service: SelectionService, pickChanges: 
   }
 
   /** The entry and entry slot a game-pick request names, and who is asking (#716, #2016). */
-  function gamePicksInput(request: GamePicksRequest) {
+  function gamePicksInput(request: { params: EntrySlotParams } & Pick<FastifyRequest, 'authUser'>) {
     return {
       contestId: request.params.contestId,
       entryId: request.params.entryId,
@@ -123,17 +136,18 @@ export function createSelectionHandlers(service: SelectionService, pickChanges: 
     // Fastify has checked the body's structure against the published schema, which cannot hold the
     // refines: a pick names a team or a play-in-fed seat, exactly one, and each game once.
     const parsed = SaveGamePicksRequestSchema.safeParse(request.body);
-    if (!parsed.success) throw selectionErrors.gamePicksInvalid(parsed.error.issues.map((issue) => issue.message).join(' '));
+    if (!parsed.success) throw selectionErrors.requestInvalid(parsed.error.issues.map((issue) => issue.message).join(' '));
     const view = await predictions.saveGamePicks({
       ...gamePicksInput(request),
-      picks: toGamePickWrites(request.body),
-      tiebreakerValue: request.body.tiebreakerValue,
+      picks: parsed.data.picks.map(toGamePickChange),
+      tiebreakerValue: parsed.data.tiebreakerValue,
+      entryName: parsed.data.entryName,
     });
     return toSaveGamePicksResponse(view);
   }
 
-  async function submitGamePicks(request: GamePicksRequest): Promise<GamePicksResponse> {
-    return toGamePicksResponse(await predictions.submitGamePicks(gamePicksInput(request)));
+  async function submitGamePicks(request: SubmitRequest): Promise<GamePicksResponse> {
+    return toGamePicksResponse(await predictions.submitGamePicks({ ...gamePicksInput(request), ...submittedDetails(request) }));
   }
 
   return {

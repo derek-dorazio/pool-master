@@ -55,7 +55,8 @@ export const GamePickPreviewRequestSchema = z.object({
     .refine((picks) => new Set(picks.map((pick) => pick.sportEventRoundMatchId)).size === picks.length, {
       error: 'Each game is picked at most once.',
     })
-    .describe('The picks the commissioner has tapped so far, one per game, as an entry\'s would be. Empty for the screen as a member first sees it.'),
+    .describe('The trial picks that stand, one per game: the last answer\'s. An omitted `confidence` is none. Empty for the screen as a member first sees it.'),
+  change: GamePickWriteSchema.optional().describe('The pick just tapped, taken on `picks` as a save takes one on an entry\'s: it replaces the game\'s pick, or a survivor week\'s one pick, keeps the confidence value it is not sent with, and exchanges one another pick holds. The answer\'s games hold the picks that stand after it.'),
   pickBasis: z.enum(GamePickBasis).optional()
     .describe('A pick\'em setup\'s pick basis, from its template\'s scoring settings (#2018): against the spread shows each game\'s line. Left out for straight up, and for a bracket or survivor setup, whose picks are always straight up.'),
 }).refine((request) => request.pickBasis !== GamePickBasis.AGAINST_THE_SPREAD || request.rules.contestType === ContestType.PICK_EM, {

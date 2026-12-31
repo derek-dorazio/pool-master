@@ -42,6 +42,8 @@ export type IconProps = Unstyled<IconFrameProps>;
 /**
  * A decorative icon in one of the theme's text colours, so pages pick a tone instead of typing a
  * colour class. It is hidden from screen readers; give the control around it its name.
+ *
+ * - Props that matter: `icon={Award}`, `tone="muted"`, `size={16}` in pixels. Name the control around it.
  */
 export function Icon(props: IconProps) {
   return <IconFrame {...props} />;

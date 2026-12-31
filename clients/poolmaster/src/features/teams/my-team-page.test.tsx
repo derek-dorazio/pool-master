@@ -414,7 +414,7 @@ describe('My team › Your entries', () => {
     primeTeam();
     // In the API's order: Open, then Live.
     listCurrentContestsMock.mockResolvedValue(apiSuccess({ contests: [open, live] }));
-    listMyContestEntriesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } });
+    listMyContestEntriesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } }, status: 500 });
 
     renderTeamRoutes();
 
@@ -424,7 +424,7 @@ describe('My team › Your entries', () => {
   it('reads the team\'s entries again, not the contests that did load, on Try again after the entries fail', async () => {
     primeTeam();
     listCurrentContestsMock.mockResolvedValue(apiSuccess({ contests: [open] }));
-    listMyContestEntriesMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } });
+    listMyContestEntriesMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } }, status: 500 });
     listMyContestEntriesMock.mockResolvedValue(apiSuccess(myContestEntriesData([buildContestEntry({ id: 'entry-open', contestId: 'contest-open', name: 'Sharks 1' })])));
 
     renderTeamRoutes();
@@ -527,7 +527,7 @@ describe('My team › Past contests', () => {
 
   it('says the past contests could not load, with a retry, when the finished years fail', async () => {
     primeTeam();
-    listContestFinishedYearsMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } });
+    listContestFinishedYearsMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } }, status: 500 });
     listContestFinishedYearsMock.mockResolvedValue(apiSuccess({ years: [] }));
 
     renderTeamRoutes();
@@ -542,7 +542,7 @@ describe('My team › Past contests', () => {
   it('says the latest contests could not load, with a retry', async () => {
     primeTeam();
     listContestFinishedYearsMock.mockResolvedValue(apiSuccess({ years: [2026] }));
-    getSquadLatestContestsMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } });
+    getSquadLatestContestsMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } }, status: 500 });
     getSquadLatestContestsMock.mockResolvedValue(apiSuccess({ contests: [finished(1)], hasMore: false }));
 
     renderTeamRoutes();
@@ -557,7 +557,7 @@ describe('My team › Past contests', () => {
   it('names the year whose contests could not load in the full list, with a retry', async () => {
     primeTeam();
     listContestFinishedYearsMock.mockResolvedValue(apiSuccess({ years: [2026] }));
-    listSquadEnteredContestsMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } });
+    listSquadEnteredContestsMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } }, status: 500 });
     listSquadEnteredContestsMock.mockResolvedValue(apiSuccess({ contests: [finished(1)] }));
 
     renderTeamRoutes('/league/BIGDAWGS/team?past=all');
@@ -952,7 +952,7 @@ describe('Another team\'s page', () => {
 
     renderTeamRoutes('/league/BIGDAWGS/teams/team-2');
 
-    expect(await screen.findByTestId('team-page-identity')).toHaveTextContent('Rival Squad');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Rival Squad' })).toBeInTheDocument();
     const owners = within(screen.getByTestId('team-page-owners'));
     // A member never sees another member's account, so an owner's name is not a link.
     expect(owners.getByText('Riley Rival')).toBeInTheDocument();
@@ -961,6 +961,18 @@ describe('Another team\'s page', () => {
     expect(screen.queryByTestId('team-page-manage')).not.toBeInTheDocument();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(listLeagueMembersMock).not.toHaveBeenCalled();
+  });
+
+  it('marks an inactive team Inactive beside its owner count, and says so when nobody owns it', async () => {
+    primeTeam({ squads: [buildLeagueSquad(), { ...rivalTeam, status: 'INACTIVE', members: [] }] });
+
+    renderTeamRoutes('/league/BIGDAWGS/teams/team-2');
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Rival Squad' })).toBeInTheDocument();
+    const facts = within(screen.getByTestId('team-page-header-meta'));
+    expect(facts.getByText('0 owners')).toBeInTheDocument();
+    expect(facts.getByText('Inactive')).toBeInTheDocument();
+    expect(screen.getByTestId('team-page-owners')).toHaveTextContent('Rival Squad has no owners.');
   });
 
   it('gives a commissioner a Manage link into Commissioner tools', async () => {
@@ -989,12 +1001,23 @@ describe('Another team\'s page', () => {
     expect(within(notFound).getByRole('link', { name: 'All members' })).toHaveAttribute('href', '/league/BIGDAWGS/teams');
   });
 
+  it('leads back to welcome when the league itself is not there or is not the viewer\'s, since its members page would not open either', async () => {
+    primeTeam();
+    getLeagueByCodeMock.mockResolvedValue({ error: { error: { code: 'LEAGUE_MEMBERSHIP_REQUIRED', message: 'Not a member.' } }, status: 403 });
+
+    renderTeamRoutes('/league/BIGDAWGS/teams/team-2');
+
+    const noAccess = await screen.findByTestId('team-page-no-access');
+    expect(within(noAccess).getByRole('link', { name: 'Back to welcome' })).toHaveAttribute('href', '/welcome');
+    expect(getLeagueSquadMock).not.toHaveBeenCalled();
+  });
+
   it('reads only the team it shows, not every team in the league', async () => {
     primeTeam();
 
     renderTeamRoutes('/league/BIGDAWGS/teams/team-2');
 
-    await screen.findByTestId('team-page-identity');
+    await screen.findByRole('heading', { level: 1, name: 'Rival Squad' });
     expect(getLeagueSquadMock).toHaveBeenCalledTimes(1);
     expect(getLeagueSquadMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1', squadId: 'team-2' } }));
   });
@@ -1009,7 +1032,7 @@ describe('Another team\'s page', () => {
     renderTeamRoutes('/league/BIGDAWGS/teams/team-2');
 
     expect(await screen.findByTestId('team-page-error')).toHaveTextContent("We couldn't load this member.");
-    expect(screen.getByTestId('team-page-pending-header')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByTestId('team-page-header')).toHaveAttribute('aria-hidden', 'true');
     expect(screen.queryByTestId('team-page-not-found')).not.toBeInTheDocument();
   });
 });

@@ -36,6 +36,10 @@ type LinkTileProps = {
  * in a list is a `SectionRow` with `to`; the screen's call to action is a `LinkButton`; a tile that
  * opens in place is an `ExpandableTile`; one option to pick is a `ChoiceCard`; a tile with a
  * button or link inside is a `Tile`.
+ *
+ * - Props that matter: `to`; `emphasis="featured"`, the gold edge on the one tile to look at
+ *   first; `label`, the spoken name when its own words do not make a good one; `padding`.
+ * - Don't: wrap a `Tile` in a `Link`, or put a class on a `Link`.
  */
 export function LinkTile({ children, emphasis = "normal", label, padding = "md", testId, to }: LinkTileProps) {
   return (

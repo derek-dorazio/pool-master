@@ -14,8 +14,8 @@ import { newRunId, e2eName, e2eEmail, e2eUsername, e2eLeagueCode } from './helpe
  * #718 — the pick'em pool journey: the root admin finds two loaded Premier League matchweeks
  * released for contests (act 1: it is the setting, not the thing under test); a new commissioner
  * creates a Pick'em contest on the first week, which its one-week setup covers alone (#2014), and
- * opens it (act 2); and a new member joins by link, picks every game of week 1, saves the tiebreaker
- * on it, submits the week, and finds the entry on the contest page (act 3).
+ * opens it (act 2); and a new member joins by link, picks every game of week 1, submits the
+ * week with a tiebreaker, and finds the entry on the contest page (act 3).
  *
  * The golden journey's shape and safety rules, for the same reasons (its header has them in full):
  * a serial file sharing module state between acts, run-unique names, assertions only about what
@@ -185,7 +185,7 @@ test('act 2: a new commissioner creates a Pick\'em contest on week 1, opens it, 
     await page.getByTestId('contest-open-to-league').click();
     const opened = await submitAndRead<{ contest: { status: string } }>(
       page,
-      'contest-open-confirm',
+      'contest-open-to-league-confirm',
       'POST',
       `/api/v1/leagues/${state.leagueId}/contest-management/contests/${state.contestId}/open`,
     );
@@ -210,7 +210,7 @@ test('act 2: a new commissioner creates a Pick\'em contest on week 1, opens it, 
   });
 });
 
-test('act 3: a new member joins, picks every game of week 1, saves the tiebreaker on it, submits the week and finds the entry on the contest page', async ({ page }) => {
+test('act 3: a new member joins, picks every game of week 1, submits the week with a tiebreaker and finds the entry on the contest page', async ({ page }) => {
   test.setTimeout(120_000);
   const state = requireJourney();
   const { run, week1Picks } = state;
@@ -251,15 +251,13 @@ test('act 3: a new member joins, picks every game of week 1, saves the tiebreake
     }
   });
 
-  await test.step(`type a tiebreaker of ${TIEBREAKER} total points and submit the week, which saves the tiebreaker first`, async () => {
+  await test.step(`type a tiebreaker of ${TIEBREAKER} total points and submit the week with the tiebreaker, in one request`, async () => {
     await expect(page.getByTestId('pick-em-submit')).toBeDisabled();
     await page.getByTestId('pick-em-tiebreaker-input').fill(String(TIEBREAKER));
     await expect(page.getByTestId('pick-em-submit')).toBeEnabled();
     const picksPath = await gamePicksPath();
-    const savedResponse = page.waitForResponse((response) => response.request().method() === 'PUT' && new URL(response.url()).pathname === picksPath);
-    const submitted = await submitAndRead<{ status: string }>(page, 'pick-em-submit', 'POST', `${picksPath}/submit`);
-    expect(submitted.status).toBe('SUBMITTED');
-    expect(await (await savedResponse).json()).toMatchObject({ tiebreakerValue: TIEBREAKER });
+    const submitted = await submitAndRead<{ status: string; tiebreakerValue: number | null }>(page, 'pick-em-submit', 'POST', `${picksPath}/submit`);
+    expect(submitted).toMatchObject({ status: 'SUBMITTED', tiebreakerValue: TIEBREAKER });
   });
 
   await test.step('submitting returns to the contest page, which lists the entry as the member\'s before the first kickoff', async () => {

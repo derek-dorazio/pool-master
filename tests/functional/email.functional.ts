@@ -154,7 +154,7 @@ async function enteredContest() {
   const entryId = entered.data.entry.id;
   expect(entryId).toBeTruthy();
   // #481: an entry with an incomplete lineup cannot be submitted.
-  const early = await submitContestEntry({ throwOnError: false, client: member.client, path: await entrySlotPath(member.client, contestId, entryId, event.sportEventId) });
+  const early = await submitContestEntry({ body: {}, throwOnError: false, client: member.client, path: await entrySlotPath(member.client, contestId, entryId, event.sportEventId) });
   expect(early.response?.status).toBe(409);
   expect(early.error?.error.code).toBe('ENTRY_LINEUP_INCOMPLETE');
   const picked = await selectContestPick({
@@ -285,7 +285,7 @@ describe('SDK Functional: system emails', () => {
   it('tells every league member a contest opened, sends the entry confirmation to the entry\'s owner linking to that entry, and wishes every member good luck with a leaderboard link when an admin starts the event', async () => {
     const { commissioner, member, bystander, event, contestId, contestUrl, entryId, contestName } = await enteredContest();
 
-    const submitted = await submitContestEntry({ throwOnError: false, client: member.client, path: await entrySlotPath(member.client, contestId, entryId, event.sportEventId) });
+    const submitted = await submitContestEntry({ body: {}, throwOnError: false, client: member.client, path: await entrySlotPath(member.client, contestId, entryId, event.sportEventId) });
     expect(submitted.response?.status).toBe(200);
     expect(submitted.data?.entries.find((row) => row.id === entryId)?.status).toBe('SUBMITTED');
 
@@ -327,7 +327,7 @@ describe('SDK Functional: email preferences and unsubscribe', () => {
     });
     expect(liveOff.response?.status).toBe(200);
 
-    const submitted = await submitContestEntry({ throwOnError: false, client: member.client, path: await entrySlotPath(member.client, contestId, entryId, event.sportEventId) });
+    const submitted = await submitContestEntry({ body: {}, throwOnError: false, client: member.client, path: await entrySlotPath(member.client, contestId, entryId, event.sportEventId) });
     expect(submitted.response?.status).toBe(200);
     const [receipt] = await awaitSentMailTo(member.email, 1, `Entry submitted: ${contestName}`);
     expect(receipt.listUnsubscribePost).toBe('List-Unsubscribe=One-Click');

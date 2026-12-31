@@ -36,7 +36,7 @@ export function EventRoundsTab() {
         <QueryState
           error={extractErrorMessage(roundsQuery.error, { fallback: 'We could not load the rounds right now.' })}
           loading="Loading rounds..."
-          query={{ data: rows, isError: roundsQuery.isError, refetch: roundsQuery.refetch }}
+          query={{ data: rows, isError: roundsQuery.isError, error: roundsQuery.error, refetch: roundsQuery.refetch }}
           testId="root-admin-event-rounds-state"
         >
           {(loaded) => {

@@ -50,7 +50,7 @@ function joinLink(overrides: Partial<LeagueInvitationDto> = {}): LeagueInvitatio
   return { ...buildGeneratedInviteLink(), id: 'link-1', inviteCode: 'link-code', currentUses: 2, ...overrides };
 }
 
-function renderInvitations({ isInactiveLeague = false } = {}) {
+function renderInvitations({ address = '/', isInactiveLeague = false } = {}) {
   const commissioner = buildLeagueMembership({ userId: 'user-1' });
   const membersByUserId = new Map<string, LeagueMembershipDto>([
     ['user-1', { ...commissioner, user: { ...commissioner.user, name: 'Derek Dorazio' } }],
@@ -58,7 +58,7 @@ function renderInvitations({ isInactiveLeague = false } = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[address]}>
         <LeagueInvitations isInactiveLeague={isInactiveLeague} leagueId="league-1" membersByUserId={membersByUserId} />
         <Toaster />
       </MemoryRouter>
@@ -209,11 +209,11 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
     renderInvitations();
 
     await screen.findByTestId('league-invitation-link-1');
-    expect(screen.getByRole('radio', { name: 'Pending' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Pending, 1 invite' })).toBeChecked();
     expect(screen.getByTestId('league-invitations-table-row-count')).toHaveTextContent(/^1 invite$/);
     expect(screen.queryByTestId('league-invitation-email-1')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Expired' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Expired, 1 invite' }));
 
     const email = await screen.findByTestId('league-invitation-email-1');
     expect(within(email).getByTestId('league-invitation-status-email-1')).toHaveTextContent('Expired');
@@ -227,7 +227,7 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
     });
 
     renderInvitations();
-    fireEvent.click(await screen.findByRole('radio', { name: 'Expired' }));
+    fireEvent.click(await screen.findByRole('radio', { name: 'Expired, 1 invite' }));
 
     await screen.findByTestId('league-invitation-email-1');
     expect(await rowActionsOffered('email-1')).toEqual(['resend', 'cancel']);
@@ -243,17 +243,26 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
     expect(await screen.findByText('No pending invites.')).toBeInTheDocument();
   });
 
-  it('says there are no expired invites to show when a search under Expired finds nothing, not that none have expired', async () => {
+  it('says no invite matches when a search under Expired finds nothing, not that there are no expired invites', async () => {
     listLeagueInvitationsMock.mockResolvedValue({
       data: { invitations: [emailInvite({ status: 'EXPIRED', expiresAt: '2026-01-01T00:00:00.000Z' })] },
     });
 
     renderInvitations();
-    fireEvent.click(await screen.findByRole('radio', { name: 'Expired' }));
+    fireEvent.click(await screen.findByRole('radio', { name: 'Expired, 1 invite' }));
     fireEvent.change(screen.getByRole('searchbox', { name: 'Find an email' }), { target: { value: 'nobody' } });
 
-    expect(await screen.findByText('No expired invites.')).toBeInTheDocument();
-    expect(screen.queryByText('No invites have expired.')).not.toBeInTheDocument();
+    expect(await screen.findByText('No invites match.')).toBeInTheDocument();
+    expect(screen.queryByText('No expired invites.')).not.toBeInTheDocument();
+  });
+
+  it('opens on Expired when a link names it, and says so when nothing has expired', async () => {
+    listLeagueInvitationsMock.mockResolvedValue({ data: { invitations: [emailInvite()] } });
+
+    renderInvitations({ address: '/?show=expired' });
+
+    expect(await screen.findByRole('radio', { name: 'Expired, 0 invites' })).toBeChecked();
+    expect(screen.getByText('No expired invites.')).toBeInTheDocument();
   });
 
   it('finds an invite by its email and hides the rest', async () => {
@@ -321,7 +330,7 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
       expect(revokeInviteLinkMock).toHaveBeenCalledWith({ path: { id: 'league-1', code: 'link-code' } }),
     );
     expect(await screen.findByTestId('app-toast')).toHaveTextContent('Invite for Join link cancelled');
-    expect(await screen.findByText('No invites are waiting on an answer.')).toBeInTheDocument();
+    expect(await screen.findByText('No pending invites.')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
@@ -378,7 +387,7 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
     await cancelInvite('email-1');
 
     expect(await screen.findByTestId('app-toast')).toHaveTextContent('Only an outstanding invitation can be cancelled.');
-    expect(await screen.findByText('No invites are waiting on an answer.')).toBeInTheDocument();
+    expect(await screen.findByText('No pending invites.')).toBeInTheDocument();
   });
 
   it('copies an email invite\'s link from its row, so the commissioner can share it by hand when no email goes out', async () => {
@@ -409,15 +418,21 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
     await waitFor(() => expect(writeTextMock).toHaveBeenCalledWith(`${window.location.origin}/invite/new-code`));
   });
 
-  it('offers no Copy or second Resend while a resend is replacing the invite code, so the dying link cannot be copied', async () => {
+  it('holds the menu open with Resend busy while a resend is replacing the invite code, so the dying link cannot be copied or a second resend sent', async () => {
     listLeagueInvitationsMock.mockResolvedValue({ data: { joinLinkId: null, invitations: [emailInvite()] } });
     resendLeagueInvitationMock.mockReturnValue(new Promise(() => undefined));
+    const writeTextMock = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText: writeTextMock } });
 
     renderInvitations();
     await chooseRowAction('email-1', 'resend');
 
     await waitFor(() => expect(resendLeagueInvitationMock).toHaveBeenCalledTimes(1));
-    expect(await rowActionsOffered('email-1')).toEqual(['cancel']);
+    expect(screen.getByTestId('league-invitation-actions-email-1-resend')).toHaveAttribute('aria-busy', 'true');
+    await userEvent.click(screen.getByTestId('league-invitation-actions-email-1-copy'));
+    await userEvent.click(screen.getByTestId('league-invitation-actions-email-1-resend'));
+    expect(writeTextMock).not.toHaveBeenCalled();
+    expect(resendLeagueInvitationMock).toHaveBeenCalledTimes(1);
   });
 
   it('shows an invite\'s link for manual copy when the clipboard refuses the write', async () => {

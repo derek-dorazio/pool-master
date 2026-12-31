@@ -65,7 +65,7 @@ export function contestManagementModule(fastify: FastifyInstance, opts: ContestM
       tags: ['Contest Management'],
       summary: 'List what a contest can be made of now on one event',
       description:
-        'Create contest\'s Set up page for one event (#3960): every active template of the event\'s sport league with an offering starting on the event, with the Season slots of its league\'s current Season a contest made from it would cover now (#2020): its label, suggested name, dates, the teams seated in its slots\' games, whether it can open now (the checks createContest makes, its bracket, knockout rounds, games and spreads asked of this event alone), its default scoring, and the league\'s contest already running it (#3460), which createContest would refuse a second of; and the event\'s next slot to start. Create contest sends an offering\'s templateId, contestType, sportEventId and startingSlotId, and starts from its suggested name. An offering that can no longer open is left out. Which events to choose from is listContestEvents\'. How this differs from getContestOfferingAtSlot: this answers everything a contest on the event can be, for the Set up page; that answers whether the league already runs one offer, for an event page\'s Start button. Commissioner only. 400 for a missing sportEventId; 404 SPORT_EVENT_NOT_FOUND for an event that does not exist. The same reads however many templates, slots and contests: the event, the templates, their current Season slots and those slots\' events, the event\'s slots, one read of the covered events\' matches as their shape with no game result, and the league\'s current contests; besides those, the event checks read the field, bracket seats and rounds they need.',
+        'Create contest\'s Set up page for one event (#3960): every active template of the event\'s sport league with an offering starting on the event, with the Season slots of its league\'s current Season a contest made from it would cover now (#2020): its label, suggested name, dates, how many teams, golfers or drivers it covers (#3453; their names are listContestOfferingParticipants\'), whether it can open now (the checks createContest makes, its bracket, knockout rounds, games and spreads asked of this event alone), its default scoring, and the league\'s contest already running it (#3460), which createContest would refuse a second of; and the event\'s next slot to start. Create contest sends an offering\'s templateId, contestType, sportEventId and startingSlotId, and starts from its suggested name. An offering that can no longer open is left out. Which events to choose from is listContestEvents\'. How this differs from getContestOfferingAtSlot: this answers everything a contest on the event can be, for the Set up page; that answers whether the league already runs one offer, for an event page\'s Start button. Commissioner only. 400 for a missing sportEventId; 404 SPORT_EVENT_NOT_FOUND for an event that does not exist. The same reads however many templates, slots and contests: the event, the templates, their current Season slots and those slots\' events, the event\'s slots, one read of the event\'s matches as their shape with no game result, for an event that plays matches one read each of who is seated in the covered slots\' games and bracket seats (ids alone), and the league\'s current contests; besides those, the event checks read the field, bracket seats and rounds they need.',
       operationId: 'listContestOfferings',
       querystring: schemaRef('ListContestOfferingsQuery'),
       response: {
@@ -80,12 +80,32 @@ export function contestManagementModule(fastify: FastifyInstance, opts: ContestM
     handler: handlers.listOfferings,
   });
 
+  fastify.get('/offerings/participants', {
+    schema: {
+      tags: ['Contest Management'],
+      summary: 'List who a contest of an offering covers',
+      description:
+        'The names behind the count Create contest\'s Set up shows for an offering (#3453), read when a commissioner opens it: every team, golfer or driver a contest on the offering\'s Season slots covers, each once, by name. On an event that plays matches, those playing in the slots\' games or entering one on a bye; on any other, the event\'s field. By the rule ContestOfferingDto.participantCount counts by, so the two agree. The offering is named by its event and Season slots, as listContestOfferings gave them. Don\'t use for: how many (ContestOfferingDto.participantCount), one event\'s whole field by name (listEventFieldTeams), or the names before anyone asks for them. Commissioner only. 400 for a missing sportEventId or seasonSlotIds; 404 SPORT_EVENT_NOT_FOUND for an event that does not exist. The same reads however many slots or names: the event, then who is seated, who holds a bracket seat and their names, or the field alone.',
+      operationId: 'listContestOfferingParticipants',
+      querystring: schemaRef('ListContestOfferingParticipantsQuery'),
+      response: {
+        200: schemaRef('ContestOfferingParticipantListResponse'),
+        400: schemaRef('ErrorEnvelope'),
+        401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
+        404: schemaRef('ErrorEnvelope'),
+      },
+    },
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
+    handler: handlers.listOfferingParticipants,
+  });
+
   fastify.get('/offerings/at-slot', {
     schema: {
       tags: ['Contest Management'],
       summary: 'Get the league\'s contest already on a template\'s offering on one Season slot',
       description:
-        'The league\'s contest on the offering an event page\'s offer names (#2693): of the template\'s offering starting on the Season slot, else the one covering it, the league\'s current contest of its contest type covering exactly its slots (the rule the event-ready email skips a league by). A whole-playoff contest is not the Super Bowl\'s. Null when it has none, or the template has no offering on the slot now. Start shows View for that contest, else Set up; and whether createContest would refuse a contest of it now for the plan\'s sports leagues a year (overPlanCap, #947), by the count and rule createContest refuses by, so Start shows the plan\'s limit instead of Set up. How this differs from listContestOfferings: this answers whether the league already runs one offer (one preset on one Season slot), so a Start button need not load an event\'s whole detail; that answers everything a contest on an event can be. Don\'t use for a contest already in Set up moving to another start (listContestStarts). Commissioner only. The same reads however many offerings or contests: the template, its sport league\'s offerings by the event-level step, and for this template\'s offering on the slot alone one read of the covered events\' matches without results (#3953, #3960), and the league\'s current contests; with a capped plan also the event and its championship year\'s sports leagues used.',
+        'The league\'s contest on the offering an event page\'s offer names (#2693): of the template\'s offering starting on the Season slot, else the one covering it, the league\'s current contest of its contest type covering exactly its slots (the rule the event-ready email skips a league by). A whole-playoff contest is not the Super Bowl\'s. Null when it has none, or the template has no offering on the slot now. Start shows View for that contest, else Set up; and whether createContest would refuse a contest of it now for the plan\'s sports leagues a year (overPlanCap, #947), by the count and rule createContest refuses by, so Start shows the plan\'s limit instead of Set up. How this differs from listContestOfferings: this answers whether the league already runs one offer (one preset on one Season slot), so a Start button need not load an event\'s whole detail; that answers everything a contest on an event can be. Don\'t use for a contest already in Set up moving to another start (listContestStarts). Commissioner only. The same reads however many offerings or contests: the template, its sport league\'s offerings by the event-level step, and for this template\'s offering on the slot alone one read of its event\'s matches without results (#3953, #3960), and the league\'s current contests; with a capped plan also the event and its championship year\'s sports leagues used.',
       operationId: 'getContestOfferingAtSlot',
       querystring: schemaRef('GetContestOfferingAtSlotQuery'),
       response: {
@@ -183,11 +203,11 @@ export function contestManagementModule(fastify: FastifyInstance, opts: ContestM
         },
         409: {
           ...schemaRef('ErrorEnvelope'),
-          description: 'CONTEST_NOT_DRAFT — the contest is already open, or past it. CONTEST_EVENT_ALREADY_STARTED — the event\'s start time has passed or it is IN_PROGRESS, COMPLETED or CANCELLED; the draft stays a draft. SPORT_EVENT_NOT_RELEASED — one of its events is still a draft. SPORT_EVENT_FIELD_NOT_LOADED — one of its events has no field loaded yet. CONTEST_FIELD_NOT_DECIDED — it picks from its first slot\'s teams and a game feeding that slot has not finished. CONTEST_PICKS_NOT_TIERED — it picks players and its first slot\'s player tier set is not built yet. CONTEST_EVENT_NOT_PRICED or CONTEST_BUDGET_UNFILLABLE — budget rules the event\'s active field can no longer fill under its salary cap, for example after withdrawals; edit the draft first.',
+          description: 'CONTEST_NOT_DRAFT — the contest is already open, or past it. CONTEST_EVENT_ALREADY_STARTED — the event\'s start time has passed or it is IN_PROGRESS, COMPLETED or CANCELLED; the draft stays a draft. SPORT_EVENT_NOT_RELEASED — one of its events is still a draft. SPORT_EVENT_FIELD_NOT_LOADED — one of its events has no field loaded yet. CONTEST_FIELD_NOT_DECIDED — it picks from its first slot\'s teams and a game feeding that slot has not finished. CONTEST_PICKS_NOT_TIERED — it picks by tier and its first slot\'s set, of teams or of players, is not built yet or has a tier with nobody in it. CONTEST_TIER_FIELD_OUT_OF_RANGE — its picks per tier or counted scores are more than its tiers allow; edit the draft first. CONTEST_EVENT_NOT_PRICED or CONTEST_BUDGET_UNFILLABLE — budget rules the event\'s active field can no longer fill under its salary cap, for example after withdrawals; edit the draft first.',
         },
         422: {
           ...schemaRef('ErrorEnvelope'),
-          description: 'CONTEST_TIER_FIELD_OUT_OF_RANGE — the stored configuration no longer fits the event\'s tiers; edit the draft first. CONTEST_RULES_CONTEST_TYPE_MISMATCH or CONTEST_BUDGET_FIELD_OUT_OF_RANGE — stored rules that break their contest type\'s checks.',
+          description: 'CONTEST_RULES_CONTEST_TYPE_MISMATCH or CONTEST_BUDGET_FIELD_OUT_OF_RANGE — stored rules that break their contest type\'s checks.',
         },
       },
     },

@@ -1,14 +1,15 @@
-import { CircleAlert, CircleCheck, CircleHelp, Info, Timer, type LucideIcon } from "lucide-react";
+import { CircleAlert, CircleCheck, CircleHelp, Info, Lock, Timer, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Heading } from "./heading";
 import { Text } from "./text";
 import { TileFrame } from "./tile";
 
 /** What the page is saying, which picks its symbol. */
-export type StatusPageKind = "notFound" | "error" | "expired" | "done" | "confirm";
+export type StatusPageKind = "notFound" | "noAccess" | "error" | "expired" | "done" | "confirm";
 
 const SYMBOLS: Record<StatusPageKind, { icon: LucideIcon; tone: string }> = {
   notFound: { icon: CircleHelp, tone: "text-muted-foreground" },
+  noAccess: { icon: Lock, tone: "text-muted-foreground" },
   error: { icon: CircleAlert, tone: "text-destructive" },
   expired: { icon: Timer, tone: "text-muted-foreground" },
   done: { icon: CircleCheck, tone: "[color:var(--status-active-text)]" },
@@ -30,9 +31,12 @@ type StatusPageProps = {
 
 /**
  * A page that is only a status: not found, a crash, a dead or expired link, or a done or
- * confirm step after a link from an email. A symbol (? not found, ! error, ⏱ expired, ✓ done,
+ * confirm step after a link from an email. A symbol (? not found, a lock for no access, ! error, ⏱ expired, ✓ done,
  * i confirm), a title, one plain line and one primary action, centred in the standard card.
  * Never more sentences: how something works goes behind a (?) elsewhere.
+ *
+ * - Props that matter: `kind` picks the symbol; a title, one plain line and one primary action,
+ *   centred in the 8px card; a failed try's `Notice` goes in as children above the action.
  */
 export function StatusPage({ action, body, bodyTestId, children, kind, testId, title }: StatusPageProps) {
   const { icon: Icon, tone } = SYMBOLS[kind];

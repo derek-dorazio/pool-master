@@ -23,6 +23,13 @@ export type BoardLine = {
  *
  * Do not use it for: a table of records, rows that are things with names and figures
  * (`SimpleTable`, `DataGrid`).
+ *
+ * - Props that matter: `Board` takes its two bands, its `rows` and `columns` (the number at the
+ *   head of each, and whether it is live) and `renderCell`. `BoardCell` takes its `state` (the
+ *   viewer's own, or a linked entry's, are shaded blue, winners gold, the live one outlined
+ *   green), `code`, a corner `tag` such as "Q1" or "Now", and the `name` a screen reader says.
+ *   Give it `pick` when a press saves (a `PickChoice` in a `PickChoiceSet`), `peek` when a press
+ *   opens its holder, or neither when it is only looked at.
  */
 export function Board({ caption, columns, renderCell, rows, sideBand, topBand }: {
   /** What the board is, for a screen reader: "Chiefs rows, Eagles columns". */

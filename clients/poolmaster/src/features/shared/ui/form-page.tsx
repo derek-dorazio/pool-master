@@ -7,22 +7,38 @@ import { CancelButton, SaveButton } from "./frame-buttons";
 import { HelpTip } from "./help-tip";
 import { Notice } from "./notice";
 import { PageHeader, type PageHeaderProps } from "./page-header";
+import { SectionCard } from "./section-card";
 import { StickyActionBar } from "./sticky-action-bar";
 import { TileFrame } from "./tile";
 
 type FormPageFrame = {
   title: string;
-  /** The trail up to this page, on the header's first line (`PageHeader`'s). */
-  breadcrumbs?: PageHeaderProps['breadcrumbs'];
-  /** One fact line under the title: the facts the form acts on, never how it works. */
-  meta?: ReactNode;
   /** How the form works, behind a (?) after the title, never a sentence on the page. */
   help?: string;
-  /** Where Cancel goes, and where the person lands if they discard their changes. */
-  cancelTo: string;
   /** The form cannot be saved now, and why. The page says so above the fields, which are held, and the button is off. */
   unavailable?: string;
-};
+} & (
+  | {
+      inSection?: false;
+      /** The trail up to this page, on the header's first line (`PageHeader`'s). */
+      breadcrumbs?: PageHeaderProps['breadcrumbs'];
+      /** One fact line under the title: the facts the form acts on, never how it works. */
+      meta?: ReactNode;
+      /** Where Cancel goes, and where the person lands if they discard their changes. */
+      cancelTo: string;
+    }
+  | {
+      /**
+       * The form is one section of a page that has a header of its own: `title` is the section's
+       * heading, and there is no page header or trail. A page holds one form, so one of these at most.
+       */
+      inSection: true;
+      breadcrumbs?: never;
+      meta?: never;
+      /** Where Cancel goes. Left out, the section has no Cancel: the person leaves by the page's own navigation, and is still asked. */
+      cancelTo?: string;
+    }
+);
 
 export type FormPageProps<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest> = FormPageFrame & FormOf<Schema, TAnswer, TRequest>;
 
@@ -37,6 +53,10 @@ export type FormPageProps<Schema extends FormSchema, TAnswer, TRequest extends W
  * handler. Leaving with changes asks first, by Cancel, a link, the browser's Back or closing the
  * tab; where the page goes once saved is the screen's `then`.
  *
+ * `inSection` makes it one section of a page that has its own header (sign in, a join page, the
+ * entry box on a pick screen): the title is the section's heading and Cancel is drawn only when
+ * `cancelTo` is given. Everything else is the same form.
+ *
  * Mount it with a `key` of the thing it edits, so it starts again for another thing. It must be
  * under the app's router, which is where it learns that the person is leaving.
  *
@@ -44,11 +64,37 @@ export type FormPageProps<Schema extends FormSchema, TAnswer, TRequest extends W
  * page would lose the person's place (`FormDialog`); a second form on a page that has one (a tab
  * or a page of its own); one switch (`Switch` saves its own flip); an action with nothing to fill
  * in (a `Button` given its write).
+ *
+ * - A screen gives: the form's five things as for `FormDialog` (`schema`, `fields`, `values`,
+ *   `write`, `request`), `title`, `cancelTo` (where Cancel and a finished discard go),
+ *   `breadcrumbs`, `meta` and `help` for the header, and one `testId` (the page is `-page`, Save
+ *   is `-save`, the message is `-message`, each field is `-<key>`). A create form gives `creates`,
+ *   its button's word ("Create team"): the button is on from the start. `unavailable` is the
+ *   sentence for a form that cannot be saved at all (an inactive league): the frame says it above
+ *   the fields, holds the fields and turns the button off, so the page draws no notice of its own.
+ *   `then` runs after a save, for the page to go where the new or changed thing lives; a form with
+ *   no `then` stays on its page. `inSection` makes it one section of a page that has its own
+ *   header (sign in, a join page, the entry box on a pick screen): no page header or trail,
+ *   `title` is the section's heading, and Cancel is drawn only when `cancelTo` is given. Still one
+ *   form per page.
+ * - A screen cannot give: a busy flag, a refusal or where it shows, its own Save, Cancel or sticky
+ *   bar, a "leave without saving?" question, a reset.
+ * - What it does: everything `FormDialog` does, and: on an edit, Save is off until something has
+ *   changed; Cancel is never off; leaving with changes by Cancel, a link, or Back asks "Discard
+ *   your changes?", and Keep editing stays put; a link pressed while the save is running is held
+ *   like every other control; a form that stays on its page after a save starts again from what
+ *   was saved, so Save waits for the next change and leaving with it asks; at phone width Save
+ *   stays in the `StickyActionBar` while the footer is out of view; a refused save says why at the
+ *   top of the form, which takes the keyboard.
+ * - Needs: a data router (`createBrowserRouter`), which the app has; a test or story wraps the
+ *   page in `DataMemoryRouter` from `@/test/data-memory-router`.
+ * - An icon field with `opensWith` shows the chosen icon folded, with Change to open the list.
  */
 export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>({
   breadcrumbs,
   cancelTo,
   help,
+  inSection = false,
   meta,
   title,
   unavailable,
@@ -72,7 +118,7 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
       isDone.current = true;
       // Discarded on the way out by a link or Back: carry on there. By Cancel: go where Cancel goes.
       if (stopped.current?.state === "blocked") stopped.current.proceed();
-      else void navigate(cancelTo);
+      else if (cancelTo !== undefined) void navigate(cancelTo);
     },
     onStayed: () => {
       if (stopped.current?.state === "blocked") stopped.current.reset();
@@ -116,6 +162,25 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
     label: formOf.creates,
     type: "submit",
   } as const;
+  const body = (
+    <>
+      {unavailable === undefined ? null : <Notice className="mb-4" data-testid={`${formOf.testId}-unavailable`} id={reasonId} tone="warning">{unavailable}</Notice>}
+      {engine.message}
+      <fieldset className="m-0 min-w-0 border-0 p-0" disabled={unavailable !== undefined}>{engine.fields}</fieldset>
+    </>
+  );
+  const actions = (
+    <div ref={footer}>
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        {inSection && cancelTo === undefined ? null : <CancelButton disabled={engine.isBusy} onClick={leave} type="button" />}
+        <SaveButton data-testid={`${formOf.testId}-save`} {...save} />
+      </div>
+      {off === undefined || unavailable !== undefined ? null : <span className="sr-only" id={reasonId}>{off}</span>}
+      <StickyActionBar testId={`${formOf.testId}-sticky`} watch={footer}>
+        <SaveButton data-testid={`${formOf.testId}-save-sticky`} placement={{ width: "full" }} {...save} />
+      </StickyActionBar>
+    </div>
+  );
   return (
     <form
       className="space-y-5 pb-20 md:pb-0"
@@ -126,31 +191,29 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
         if (unavailable === undefined) engine.submit();
       }}
     >
-      <PageHeader
-        breadcrumbs={breadcrumbs}
-        meta={meta}
-        title={title}
-        titleAside={help === undefined ? null : (
-          <HelpTip label={displayString('page.shared.formHowThisForm')} testId={`${formOf.testId}-help`}>
-            {help}
-          </HelpTip>
-        )}
-      />
-      <TileFrame className="p-5" padding="none">
-        {unavailable === undefined ? null : <Notice className="mb-4" data-testid={`${formOf.testId}-unavailable`} id={reasonId} tone="warning">{unavailable}</Notice>}
-        {engine.message}
-        <fieldset className="m-0 min-w-0 border-0 p-0" disabled={unavailable !== undefined}>{engine.fields}</fieldset>
-      </TileFrame>
-      <div ref={footer}>
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          <CancelButton disabled={engine.isBusy} onClick={leave} type="button" />
-          <SaveButton data-testid={`${formOf.testId}-save`} {...save} />
-        </div>
-        {off === undefined || unavailable !== undefined ? null : <span className="sr-only" id={reasonId}>{off}</span>}
-        <StickyActionBar testId={`${formOf.testId}-sticky`} watch={footer}>
-          <SaveButton data-testid={`${formOf.testId}-save-sticky`} placement={{ width: "full" }} {...save} />
-        </StickyActionBar>
-      </div>
+      {inSection ? (
+        <SectionCard help={help} padded testId={`${formOf.testId}-section`} title={title}>
+          <div className="space-y-5">
+            <div>{body}</div>
+            {actions}
+          </div>
+        </SectionCard>
+      ) : (
+        <>
+          <PageHeader
+            breadcrumbs={breadcrumbs}
+            meta={meta}
+            title={title}
+            titleAside={help === undefined ? null : (
+              <HelpTip label={displayString('page.shared.formHowThisForm')} testId={`${formOf.testId}-help`}>
+                {help}
+              </HelpTip>
+            )}
+          />
+          <TileFrame className="p-5" padding="none">{body}</TileFrame>
+          {actions}
+        </>
+      )}
       {engine.discardQuestion}
     </form>
   );

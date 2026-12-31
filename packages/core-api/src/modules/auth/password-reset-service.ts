@@ -202,14 +202,7 @@ export class PasswordResetService {
    * out everywhere, all in the request's unit of work. Unknown, used, cancelled and expired links
    * are one answer, `PASSWORD_RESET_LINK_INVALID`: telling them apart helps nobody and leaks a little.
    */
-  async confirmReset(token: string, newPassword: string, confirmNewPassword: string): Promise<void> {
-    if (newPassword !== confirmNewPassword) {
-      throw new PasswordResetError(
-        'New password confirmation does not match.',
-        'PASSWORD_CONFIRMATION_MISMATCH',
-        400,
-      );
-    }
+  async confirmReset(token: string, newPassword: string): Promise<void> {
     const tokenHash = hashResetToken(token);
     const now = this.now();
     // A cheap look before the costly hash, so dead links do not pay for bcrypt. The conditional

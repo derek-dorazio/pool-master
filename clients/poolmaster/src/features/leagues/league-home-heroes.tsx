@@ -95,7 +95,7 @@ const HERO_COLUMNS: Record<number, string> = {
  * lineup contest's leaderboard, or a bracket's, a pick'em's or a survivor's own. Only the board the
  * contest has is asked, and a squares grid, which ranks no entries, has none.
  */
-function useHeroStandings(contest: ContestSummaryDto, mySquadId: string | null): { standings: TopStandings | null; isError: boolean; refetch: () => unknown } | null {
+function useHeroStandings(contest: ContestSummaryDto, mySquadId: string | null): { standings: TopStandings | null; isError: boolean; error: unknown; refetch: () => unknown } | null {
   const board = contestBoardOf(contest.contestType);
   const rosterQuery = useContestLeaderboardQuery(contest.id, { enabled: board === 'lineup' });
   const bracketQuery = useBracketLeaderboardQuery(contest.id, { enabled: board === 'bracket' });
@@ -103,15 +103,15 @@ function useHeroStandings(contest: ContestSummaryDto, mySquadId: string | null):
   const survivorQuery = useSurvivorLeaderboardQuery(contest.id, { enabled: board === 'survivor' });
   switch (board) {
     case 'bracket':
-      return { standings: bracketQuery.data ? buildTopStandings(bracketQuery.data, mySquadId) : null, isError: bracketQuery.isError, refetch: bracketQuery.refetch };
+      return { standings: bracketQuery.data ? buildTopStandings(bracketQuery.data, mySquadId) : null, isError: bracketQuery.isError, error: bracketQuery.error, refetch: bracketQuery.refetch };
     case 'pickEm':
-      return { standings: pickEmQuery.data ? buildTopStandings(pickEmQuery.data, mySquadId) : null, isError: pickEmQuery.isError, refetch: pickEmQuery.refetch };
+      return { standings: pickEmQuery.data ? buildTopStandings(pickEmQuery.data, mySquadId) : null, isError: pickEmQuery.isError, error: pickEmQuery.error, refetch: pickEmQuery.refetch };
     case 'survivor':
-      return { standings: survivorQuery.data ? buildTopStandings(survivorQuery.data, mySquadId) : null, isError: survivorQuery.isError, refetch: survivorQuery.refetch };
+      return { standings: survivorQuery.data ? buildTopStandings(survivorQuery.data, mySquadId) : null, isError: survivorQuery.isError, error: survivorQuery.error, refetch: survivorQuery.refetch };
     case 'squares':
       return null;
     case 'lineup':
-      return { standings: rosterQuery.data ? buildTopStandings(rosterQuery.data, mySquadId) : null, isError: rosterQuery.isError, refetch: rosterQuery.refetch };
+      return { standings: rosterQuery.data ? buildTopStandings(rosterQuery.data, mySquadId) : null, isError: rosterQuery.isError, error: rosterQuery.error, refetch: rosterQuery.refetch };
   }
 }
 
@@ -171,7 +171,7 @@ function LiveHero({
               error={displayString('page.leagues.homeHeroesWeCouldnT')}
               isEmpty={(top) => !top.rows.length}
               loading={displayString('page.leagues.homeHeroesLoadingStandings')}
-              query={{ data: standings ?? undefined, isError: heroStandings.isError, refetch: heroStandings.refetch }}
+              query={{ data: standings ?? undefined, isError: heroStandings.isError, error: heroStandings.error, refetch: heroStandings.refetch }}
               rows={3}
             >
               {(top) => (

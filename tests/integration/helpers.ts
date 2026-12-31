@@ -390,6 +390,7 @@ export function integrationSelectionService(prisma: AppDatabase, wiring: Integra
     pickWrites: buildContestEntryPickService(adapters, logger),
     tiers: integrationTiers(prisma),
     entryReceipts: integrationContestService(prisma, wiring),
+    entryDetails: integrationContestService(prisma, wiring),
     domainEvents: wiring.domainEvents,
     logger,
   });
@@ -435,6 +436,7 @@ export function integrationPredictionService(prisma: AppDatabase, wiring: Integr
   const receipts = integrationEntryReceipts(prisma, wiring);
   // As its entry points call it (#3414): a member's pick requests, and the void jobs in their unit of work, where a void takes its event's lock (#3113).
   return calledVia(buildPredictionService(adapters, {
+    entryDetails: integrationContestService(prisma, wiring),
     now: () => new Date(),
     ...(receipts && { receipts }),
     domainEvents: wiring.domainEvents,

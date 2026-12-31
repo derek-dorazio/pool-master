@@ -13,6 +13,7 @@ import { expect } from '@jest/globals';
 import {
   ContestEntryStatus,
   ContestStatus,
+  GameSidePickRefusal,
   SportEventParticipantStatus,
   PickOutcome,
   ContestType,
@@ -25,6 +26,7 @@ import {
   type SportEventRoundMatchResults,
   TiebreakerKind,
 } from '@poolmaster/shared/domain';
+import { ContestService } from '../../../packages/core-api/src/modules/contests/service';
 import { PredictionService, type GamePickGame, type GamePicksView } from '../../../packages/core-api/src/modules/selections/prediction-service';
 import { SelectionError } from '../../../packages/core-api/src/modules/selections/selection-errors';
 import type { EventBracketSeats } from '../../../packages/core-api/src/modules/events/event-bracket-seats-reader';
@@ -103,7 +105,7 @@ function setup(options: {
   world.entries.set(aliceEntry.id, aliceEntry);
 
   let now = NOW;
-  const service = calledVia(new PredictionService({ eventResults: testEventResults(), ...UNCONTENDED_EVENT_ROWS,
+  const service = calledVia(new PredictionService({ entryDetails: new ContestService(world.contestServiceDeps()), eventResults: testEventResults(), ...UNCONTENDED_EVENT_ROWS,
     polls: NO_POLLS,
     seats: eventSeats === null ? NO_BRACKET_SEATS : { findForEvent: async (id: string) => (id === sportEvent.id ? eventSeats : options.otherEventSeats ?? null) },
     domainEvents: testDomainEvents(),
@@ -466,6 +468,18 @@ describe('PredictionService on a bracket — a team withdrawn after the draw (#7
 
     expect(context.storedPicks()).toEqual(expect.arrayContaining([['m1', 'T1'], ['m2', 'T5']]));
     expect(context.storedPicks().filter(([, team]) => team === 'T1')).toHaveLength(3);
+  });
+
+  it('says on a later game\'s side that the withdrawn team the entry picked to reach it cannot be picked there, and nothing on its opponent\'s', async () => {
+    const context = setup();
+    await context.service.saveGamePicks({ ...context.input, picks: CHALK, tiebreakerValue: 140 });
+    withdrawT1(context);
+
+    const semifinal = game(await context.service.getGamePicks(context.input), 5);
+
+    expect(semifinal.canPick).toBe(true);
+    expect(semifinal.sides.find((side) => side.predictedTeam?.sportEventParticipantId === 'T1')).toMatchObject({ pickRefusal: GameSidePickRefusal.TEAM_WITHDRAWN, usedInSlot: null });
+    expect(semifinal.sides.filter((side) => side.pickRefusal !== null)).toHaveLength(1);
   });
 
   it('refuses a new pick of the withdrawn team with 400 PREDICTION_TEAM_NOT_IN_GAME, and takes its replacement while the entry is open', async () => {

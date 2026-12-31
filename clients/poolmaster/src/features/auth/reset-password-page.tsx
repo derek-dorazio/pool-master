@@ -62,8 +62,8 @@ export function ResetPasswordPage() {
   });
 
   const confirmMutation = useInvalidatingMutation({
-    mutationFn: async (values: ResetPasswordFormValues & { token: string }) => {
-      const response = await confirmPasswordReset({ body: values });
+    mutationFn: async (body: z.infer<typeof zPasswordResetConfirmRequest>) => {
+      const response = await confirmPasswordReset({ body });
       return response.data;
     },
     onSuccess: async () => {
@@ -113,7 +113,7 @@ export function ResetPasswordPage() {
         }
         isPending={confirmMutation.isPending}
         onSubmit={(event) =>
-          void form.handleSubmit((values) => confirmMutation.mutate({ ...values, token }))(event)
+          void form.handleSubmit(({ newPassword }) => confirmMutation.mutate({ token, newPassword }))(event)
         }
         pendingLabel={displayString('page.auth.resetPasswordSaving')}
         submitLabel={displayString('page.auth.resetPasswordSetNewPassword')}

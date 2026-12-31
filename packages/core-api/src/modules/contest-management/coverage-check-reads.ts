@@ -104,3 +104,25 @@ export function batchedCoverageReads(direct: CoverageCheckReads): CoverageCheckR
     pollSizes: { ofLeagues: (ids) => pollRankCounts(ids, undefined) },
   };
 }
+
+/**
+ * The reads with each ask of tier sizes answered from one read of it (#4337): opening a contest
+ * asks them to say why it cannot open and again to check its rules. Build one per opening and let
+ * it go with it.
+ */
+export function tierSizesReadOnce(direct: CoverageCheckReads): CoverageCheckReads {
+  const read = new Map<string, ReturnType<SportEventTierService['tierSizes']>>();
+  return {
+    ...direct,
+    tiers: {
+      tierSizes: (ids, choice) => {
+        const key = JSON.stringify([ids, choice]);
+        const sizes = read.get(key) ?? direct.tiers.tierSizes(ids, choice);
+        read.set(key, sizes);
+        return sizes;
+      },
+      salaryCaps: (ids, choice) => direct.tiers.salaryCaps(ids, choice),
+      seasonPoolValues: (requests) => direct.tiers.seasonPoolValues(requests),
+    },
+  };
+}

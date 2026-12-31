@@ -28,6 +28,9 @@ type PlainListProps = {
  * nothing when there are no lines. Lines with a label and a value are a `FactList`, met or not met
  * a `CheckList`, a page's own steps `NumberedSteps`, lines that open or act `SectionRows`, and
  * records that can grow without limit a `SimpleTable` or a `DataGrid`.
+ *
+ * - Props that matter: `items`, one line each, never holding a button; `marker` (`bullet`,
+ *   `number`, `none`); `dense` for lines 4px apart instead of 8px. No lines draws nothing.
  */
 export function PlainList({ dense = false, items, marker = "bullet", testId }: PlainListProps) {
   if (items.length === 0) {

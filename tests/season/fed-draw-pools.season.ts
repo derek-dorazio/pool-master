@@ -93,7 +93,7 @@ test('releases a fed draw before its first round though the teams that enter a l
   /** A week's pick saved and submitted: the pool covers the Round of 16 on, so week 1 is the knockout's round 2. */
   const pickRound = async (name: keyof typeof players, week: number, team: string) => {
     expect((await saveGamePicks({ throwOnError: false, client: players[name].client, path: path(name, week), body: { picks: [await pickOf(week + 1, team)] } })).error).toBeUndefined();
-    expect((await must(submitGamePicks({ client: players[name].client, path: path(name, week) }), `${name} submits`)).status).toBe(ContestEntryStatus.SUBMITTED);
+    expect((await must(submitGamePicks({ body: {}, client: players[name].client, path: path(name, week) }), `${name} submits`)).status).toBe(ContestEntryStatus.SUBMITTED);
   };
   const board = async () => {
     const leaderboard = await openedSurvivorBoard(eli.client, survivor.id);

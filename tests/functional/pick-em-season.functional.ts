@@ -206,24 +206,25 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
       body: { picks: [week1.pick(1, 'home', 4), week1.pick(2, 'home', 3), week1.pick(3, 'home', 2), week1.pick(4, 'away', 1)], tiebreakerValue: 140 },
     })).data);
     expect(aliceWeek1).toMatchObject({ mode: PickEmMode.CONFIDENCE, gameCount: 4, pickedCount: 4, tiebreakerMatchId: week1.gameId(4), tiebreakerValue: 140, canSubmit: true });
-    expect((await submitGamePicks({ client: alice.client, path: path(week1, entries.alice) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
+    expect((await submitGamePicks({ body: {}, client: alice.client, path: path(week1, entries.alice) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
     // Bob: Duke 3, Houston 4, Purdue 1, Colgate 2; tiebreaker 125.
     await saveGamePicks({
       client: bob.client,
       path: path(week1, entries.bob),
       body: { picks: [week1.pick(1, 'home', 3), week1.pick(2, 'home', 4), week1.pick(3, 'home', 1), week1.pick(4, 'away', 2)], tiebreakerValue: 125 },
     });
-    expect((await submitGamePicks({ client: bob.client, path: path(week1, entries.bob) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
+    expect((await submitGamePicks({ body: {}, client: bob.client, path: path(week1, entries.bob) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
     // Cara: Vermont 4, Houston 1, Akron 3, Baylor 2; she forgets her tiebreaker at first.
     const caraWeek1 = expectMatchesSchema(GamePicksResponseSchema, (await saveGamePicks({
       client: cara.client,
       path: path(week1, entries.cara),
       body: { picks: [week1.pick(1, 'away', 4), week1.pick(2, 'home', 1), week1.pick(3, 'away', 3), week1.pick(4, 'home', 2)] },
     })).data);
-    expect(caraWeek1).toMatchObject({ pickedCount: 4, tiebreakerMatchId: week1.gameId(4), tiebreakerValue: null, canSubmit: false });
-    expectFunctionalError(await submitGamePicks({ throwOnError: false, client: cara.client, path: path(week1, entries.cara) }), { status: 409, code: 'PREDICTION_TIEBREAKER_MISSING' });
+    expect(caraWeek1).toMatchObject({ pickedCount: 4, tiebreakerMatchId: week1.gameId(4), tiebreakerValue: null, canSubmit: true });
+    // Submit carries the tiebreaker, so its picks alone let it be pressed; sent without one it is refused.
+    expectFunctionalError(await submitGamePicks({ body: {}, throwOnError: false, client: cara.client, path: path(week1, entries.cara) }), { status: 409, code: 'PREDICTION_TIEBREAKER_MISSING' });
     await saveGamePicks({ client: cara.client, path: path(week1, entries.cara), body: { picks: [], tiebreakerValue: 150 } });
-    expect((await submitGamePicks({ client: cara.client, path: path(week1, entries.cara) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
+    expect((await submitGamePicks({ body: {}, client: cara.client, path: path(week1, entries.cara) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
 
     // Before kickoff no week has started: nobody has points or a place.
     expect(await weeks()).toEqual([[week1Slot, false], [week2Slot, false]]);
@@ -258,7 +259,8 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
     const aliceOutcome = (matchNumber: number) => expectDefined(aliceLive.games.find((game) => isAtPlace(game, { roundNumber: 1, matchNumber }))).pick;
     expect(aliceOutcome(1)).toMatchObject({ outcome: PickOutcome.CORRECT, points: 4 });
     expect(aliceOutcome(3)).toMatchObject({ outcome: PickOutcome.BUSTED, points: 0 });
-    expect(aliceOutcome(4)).toMatchObject({ outcome: PickOutcome.PENDING, points: null });
+    // Game 4's pick can still change, so it has no outcome yet.
+    expect(aliceOutcome(4)).toMatchObject({ outcome: null, points: null });
 
     // Game 4, the tiebreaker game: Baylor beats Colgate 70 to 66, a total of 136. Its tiebreaker is now locked.
     await week1.result(4, 'home', 70, 66);
@@ -299,14 +301,14 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
       path: path(week2, entries.alice),
       body: { picks: [week2.pick(1, 'home', 1), week2.pick(2, 'home', 4), week2.pick(3, 'home', 3), week2.pick(4, 'home', 2)], tiebreakerValue: 100 },
     });
-    expect((await submitGamePicks({ client: alice.client, path: path(week2, entries.alice) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
+    expect((await submitGamePicks({ body: {}, client: alice.client, path: path(week2, entries.alice) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
     // Bob: Duke 4, Texas 3, Akron 1, Colgate 2; tiebreaker 115.
     await saveGamePicks({
       client: bob.client,
       path: path(week2, entries.bob),
       body: { picks: [week2.pick(1, 'home', 4), week2.pick(2, 'away', 3), week2.pick(3, 'away', 1), week2.pick(4, 'away', 2)], tiebreakerValue: 115 },
     });
-    expect((await submitGamePicks({ client: bob.client, path: path(week2, entries.bob) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
+    expect((await submitGamePicks({ body: {}, client: bob.client, path: path(week2, entries.bob) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
     // Cara picks two games and never submits.
     expect((await saveGamePicks({
       client: cara.client, path: path(week2, entries.cara), body: { picks: [week2.pick(1, 'home', 4), week2.pick(2, 'home', 3)] },

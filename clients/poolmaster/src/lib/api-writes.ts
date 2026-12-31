@@ -11,7 +11,7 @@ import {
 import { useCallback, useId, useMemo, useState } from 'react';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { isApiErrorCode } from '@poolmaster/contract';
-import { ApiError, ApiUnexpectedAnswerError, errorCodeMessage, type ExtractErrorMessageOptions } from './errors';
+import { ApiError, ApiUnexpectedAnswerError, errorCodeMessage, isRefusal, type ExtractErrorMessageOptions } from './errors';
 import { getLogger } from './logger';
 import { showToast, type ToastMessage } from './toast-store';
 
@@ -40,8 +40,14 @@ async function markStale(queryClient: QueryClient, queryKeys: readonly QueryKey[
   return { rereads: Promise.all(queryKeys.map((queryKey) => queryClient.invalidateQueries({ queryKey }))) };
 }
 
-/** One read's cache entry filled with a write's answer. Made only by the `fill` handed to `caches`. */
-type FilledRead = { readonly queryKey: QueryKey; readonly data: unknown };
+/**
+ * What a write's answer does to the cache: one read's entry filled with it, or the cached reads
+ * of one operation each given the part of it they show. Made only by the `fill` and `merge`
+ * handed to `caches`.
+ */
+type FilledRead =
+  | { readonly queryKey: QueryKey; readonly data: unknown }
+  | { readonly queryKey: QueryKey; readonly next: (current: unknown) => unknown };
 
 /**
  * Fills a read with a write's answer. It takes the read's generated options, so it compiles only
@@ -51,14 +57,38 @@ type FillRead = <TData>(read: { queryKey: DataTag<QueryKey, TData, unknown> }, a
 
 const fillRead: FillRead = (read, answer) => ({ queryKey: read.queryKey, data: answer });
 
+/**
+ * Places an answer that is part of a read into the cached reads of that operation asked with the
+ * path or query values given, where the API's contract says the answer is merged (a room pick's
+ * "only what changed"). It takes the read's generated options function, so `next` is typed to the
+ * read's data. `next` is pure and module level, and places what the answer carries: rows replaced
+ * or removed by id, numbers from the answer. It works nothing out; a number the answer lacks is a
+ * gap to raise on the answer. One write uses it (the selection room's pick); a second is a
+ * review trigger.
+ */
+type MergeRead = <TOptions extends { path?: object; query?: object }, TData>(
+  optionsOf: (options: TOptions) => { queryKey: DataTag<QueryKey, TData, unknown> },
+  asked: { path?: Partial<TOptions['path']>; query?: Partial<TOptions['query']> },
+  next: (current: NoInfer<TData>) => NoInfer<TData>,
+) => FilledRead;
+
+const mergeRead: MergeRead = (optionsOf, asked, next) => ({
+  // The generated key holds whatever it is handed, so a part of a read's path and query is the key every fuller one matches.
+  queryKey: optionsOf(asked as Parameters<typeof optionsOf>[0]).queryKey,
+  next: next as (current: unknown) => unknown,
+});
+
 type WriteEffects<TAnswer, TRequest> = {
   /**
    * The reads the write makes stale, from its answer and its request: `readsOf` over generated
    * keys, or a feature's named list of them (`rules/react-ui-rules.md` §4). Never a key by hand.
    */
   invalidates: (answer: TAnswer, request: TRequest) => readonly QueryKey[];
-  /** The reads the answer is the whole data of, each filled with `fill(xOptions(...), answer)`. */
-  caches?: (answer: TAnswer, request: TRequest, fill: FillRead) => readonly FilledRead[];
+  /**
+   * The reads the answer is the whole data of, each filled with `fill(xOptions(...), answer)`, and,
+   * for the one write whose answer the contract says is merged, `merge(xOptions, asked, next)`.
+   */
+  caches?: (answer: TAnswer, request: TRequest, fill: FillRead, merge: MergeRead) => readonly FilledRead[];
   /** The reads to ask again when the write is refused, because what the screen shows is then not the server's. */
   rereadsWhenRefused?: (request: TRequest) => readonly QueryKey[];
   /**
@@ -101,25 +131,123 @@ export type WriteRefused = Pick<ExtractErrorMessageOptions, 'context' | 'fallbac
 export type WriteRefusedBy<TRequest, TShown> = WriteRefused | ((request: TRequest, shown: TShown) => WriteRefused);
 
 /**
- * The question a write asks before it runs, for one that destroys, removes or cannot be undone.
- * It sits on the definition, so every piece that runs the write (a button, a menu row, a card's
- * dismiss) asks the same way and none can forget to.
- *
- * This is the fixed-sentence shape: a title, and a display string that may name the thing acted
- * on and states no other fact. A question that names a number, or anything besides the thing
- * acted on (how many entries go, who loses access), is the second shape, which reads the
- * action's consequence from the API and words its codes (#3300, #4261); it is added beside
- * `sentence` with its first user. Never count or word such a fact from what the page holds.
+ * A name the person types back before a write that cannot be taken back will run. It is a guard
+ * for the person, not a check the API relies on.
  */
-export type WriteAsks<TRequest, TShown> = {
+export type TypedName<TRequest, TShown> = {
+  /** The field's label ("Type MASTERS"). */
+  label: (request: TRequest, shown: TShown) => string;
+  /** What must be typed: a name of the thing acted on that the screen already shows, never a fact about anything else. */
+  expects: (request: TRequest, shown: TShown) => string;
+};
+
+/** Whether what was typed is the name asked for: spaces around it and letter case do not count. */
+export function isTypedName(typed: string, expected: string): boolean {
+  return typed.trim().toLowerCase() === expected.trim().toLowerCase();
+}
+
+type AsksCommon<TRequest, TShown> = {
   title: (request: TRequest, shown: TShown) => string;
-  /** What will happen, as a fixed sentence. Only when it says more than the title, and never a fact beyond the thing's name. */
-  sentence?: (request: TRequest, shown: TShown) => string;
   /** The word on the dialog's action: the verb itself ("Withdraw"), never "OK" or "Yes". */
   confirmLabel: string;
   /** `danger` for a write that destroys or removes. */
   tone?: 'default' | 'danger';
+  /** The word on the way out, only where "Cancel" would read as the action itself ("Keep it" beside "Cancel invite"). */
+  cancelLabel?: string;
+  /** The action stays off until this name is typed back. For a delete that takes a whole league or account with it. */
+  typed?: TypedName<TRequest, TShown>;
 };
+
+/** The fixed-sentence question. */
+type AsksWithSentence<TRequest, TShown> = AsksCommon<TRequest, TShown> & {
+  /** What will happen, as a fixed sentence. Only when it says more than the title, and never a fact beyond the thing's name. */
+  sentence?: (request: TRequest, shown: TShown) => string;
+  consequence?: undefined;
+};
+
+/** The question that reads what will happen from the API. */
+type AsksWithConsequence<TRequest, TShown> = AsksCommon<TRequest, TShown> & {
+  sentence?: undefined;
+  /** Made with `askedConsequence`. */
+  consequence: AskedConsequence<TRequest>;
+};
+
+/**
+ * The question a write asks before it runs, for one that destroys, removes or cannot be undone.
+ * It sits on the definition, so every piece that runs the write (a button, a menu row, a card's
+ * dismiss) asks the same way and none can forget to.
+ *
+ * It has two shapes, and a definition picks one. The fixed sentence: a title, and a display
+ * string that may name the thing acted on and states no other fact. The consequence: a question
+ * that names a number, or anything besides the thing acted on (how many entries go, who loses
+ * access, what still holds the action back), reads it from the API each time it opens and words
+ * the answer's codes (#3300, #4261). Never count or word such a fact from what the page holds.
+ */
+export type WriteAsks<TRequest, TShown> = AsksWithSentence<TRequest, TShown> | AsksWithConsequence<TRequest, TShown>;
+
+/** What a consequence says in the question. */
+export type ConsequenceWords = {
+  /** What will happen, as a sentence. */
+  lead: string;
+  /** Each thing the action takes with it or changes, one line each. */
+  lines?: readonly string[];
+  /** Why the action is not offered now, in the words of the read's own code. The question's action is then off, with this as its reason. */
+  notOffered?: string;
+};
+
+/** A consequence's read: generated query options, with a `select` where the answer comes in an envelope. */
+type ConsequenceRead<TConsequence> = { queryKey: QueryKey; queryFn?: unknown; select?: (answer: never) => TConsequence };
+
+/** What the question does with a consequence. */
+type ConsequenceParts<TRequest> = {
+  read: (request: TRequest) => ConsequenceRead<unknown>;
+  wordsOf: (consequence: unknown) => ConsequenceWords;
+  requestWith: (request: TRequest, consequence: unknown) => TRequest;
+};
+
+/**
+ * A consequence as a question holds it. Opaque: `askedConsequence` makes one and nothing else
+ * can, and only the shared question reads its parts (`consequenceParts`).
+ */
+class Consequence<TRequest> {
+  readonly #parts: ConsequenceParts<TRequest>;
+
+  constructor(parts: ConsequenceParts<TRequest>) {
+    this.#parts = parts;
+  }
+
+  static partsOf<TRequest>(consequence: Consequence<TRequest>): ConsequenceParts<TRequest> {
+    return consequence.#parts;
+  }
+}
+
+export type AskedConsequence<TRequest> = Consequence<TRequest>;
+
+/**
+ * Pairs an action's consequence read with its words, for `asks.consequence`. Called once, at
+ * module level, beside the write's definition. `read` answers the generated query options of the
+ * read that says what the action will do; `words` is pure and words every code the read can
+ * answer. `confirms` is only for a route that needs the shown value sent back with the request
+ * (a removal the API confirms by its count).
+ */
+export function askedConsequence<TRequest, TConsequence>(parts: {
+  read: (request: TRequest) => ConsequenceRead<TConsequence>;
+  words: (consequence: TConsequence) => ConsequenceWords;
+  confirms?: (request: TRequest, consequence: TConsequence) => TRequest;
+}): AskedConsequence<TRequest> {
+  const { confirms, read, words } = parts;
+  // The read and its two readers were typed together just above; the question hands the read's data straight back.
+  return new Consequence<TRequest>({
+    read,
+    wordsOf: (consequence) => words(consequence as TConsequence),
+    requestWith: (request, consequence) => (confirms === undefined ? request : confirms(request, consequence as TConsequence)),
+  });
+}
+
+/** The parts of a consequence, for the shared question alone. */
+export function consequenceParts<TRequest>(consequence: AskedConsequence<TRequest>): ConsequenceParts<TRequest> {
+  return Consequence.partsOf(consequence);
+}
 
 /** A write that asks first. `DeleteButton` and `RemoveButton` take only these. */
 export type ApiWriteThatAsks<TAnswer, TRequest, TShown = undefined> = ApiWrite<TAnswer, TRequest, TShown> & {
@@ -194,8 +322,9 @@ export function apiStep<TAnswer, TRequest extends WriteRequest>(
  * pressed, or null. It reads only the answer and the request, so the reason is a fact the API
  * states (a picks save's `returnedToDraft`), never one a screen works out from before and after.
  *
- * It is used by: a game pick on a bracket, a pick'em week or a survivor week, with the tiebreaker
- * saved through the same operation (`contests/use-game-picks.ts`); and a setting flipped by the
+ * It is used by: a game pick on a bracket, a pick'em week or a survivor week
+ * (`contests/use-game-picks.ts`); a pick or an unpick on a
+ * tier's row in the selection room (`contests/use-selection-state.ts`); and a setting flipped by the
  * shared `Switch`, which takes no other kind and shows the `SavedLine` itself. A new user is a
  * screen whose every press on a choice saves; a form with a Save button is `apiWrite`.
  */
@@ -242,8 +371,7 @@ function refusalWords<TRequest, TShown>(error: Error, by: WriteRefusedBy<TReques
   if (error instanceof ApiUnexpectedAnswerError) return error.message;
   if (error instanceof ApiError && error.code !== undefined && isApiErrorCode(error.code)) return errorCodeMessage(error.code, refused);
   const sentence = refused.fallback === undefined || refused.fallback === '' ? displayString('page.shared.writeRefused') : refused.fallback;
-  const isRefusal = error instanceof ApiError && error.status !== undefined && error.status < 500;
-  return isRefusal ? sentence : displayString('page.shared.writeFailedTryAgain', { sentence });
+  return isRefusal(error) ? sentence : displayString('page.shared.writeFailedTryAgain', { sentence });
 }
 
 /**
@@ -346,10 +474,16 @@ function useWriteAs<TAnswer, TRequest extends WriteRequest, TShown>(
         logger.info({ action: `${effects.log.action}.succeeded`, data: idsOf(request) }, 'Write succeeded');
         let rereads: Promise<unknown> = Promise.resolve();
         try {
-          for (const filled of effects.caches?.(answer, request, fillRead) ?? []) {
+          for (const filled of effects.caches?.(answer, request, fillRead, mergeRead) ?? []) {
             // A read of it already in flight left before the write: its answer must not land on top.
-            await queryClient.cancelQueries({ queryKey: filled.queryKey, exact: true });
-            queryClient.setQueryData(filled.queryKey, filled.data);
+            if ('data' in filled) {
+              await queryClient.cancelQueries({ queryKey: filled.queryKey, exact: true });
+              queryClient.setQueryData(filled.queryKey, filled.data);
+            } else {
+              await queryClient.cancelQueries({ queryKey: filled.queryKey });
+              // A read not yet answered has nothing to merge into, and stays that way.
+              queryClient.setQueriesData({ queryKey: filled.queryKey }, (current: unknown) => (current === undefined ? current : filled.next(current)));
+            }
           }
           ({ rereads } = await markStale(queryClient, effects.invalidates(answer, request)));
           const toast = saved === null ? null : saved(answer, request, shown);
