@@ -3183,6 +3183,9 @@ export const enUS = {
     },
     account: {
       accountMenuSignedIn: 'Signed in',
+      accountMenuProfile: 'Profile',
+      accountMenuManage: 'Manage',
+      accountMenuLogOut: 'Log out',
       emailUnsubscribeEmailNotifications: 'Email notifications',
       emailUnsubscribeSignInTo: 'Sign in to choose your emails in Email notifications.',
       emailUnsubscribeThisLinkDoesn: "This link doesn't work",

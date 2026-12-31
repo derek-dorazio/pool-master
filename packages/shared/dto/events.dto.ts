@@ -164,6 +164,7 @@ export const SportEventDtoSchema = z.object({
   sportLeagueSeasonId: z.uuid().describe('The Season the event is played in (SportLeagueSeasonDto).'),
   championshipYear: z.number().int().describe('The year the event\'s Season is named for: 2025 for the NFL 2025 Season\'s Super Bowl, played in February 2026; 2026 for an NBA 2025-26 game. Read through the Season.'),
   sportLeagueId: z.uuid().describe('The sport league the event belongs to; its Season is the same league\'s.'),
+  sportLeagueName: z.string().describe('That sport league\'s name (SportLeagueDto.name), read through the event\'s Season: what names the league the event is played in, such as the way back from the event to its league\'s events.'),
   participantType: z.enum(ParticipantType).describe('Who competes: teams or individuals. Read through the sport league.'),
   scoringFamily: z.enum(ScoringFamily).describe('How the event is scored. Read through the sport league.'),
   playsMatches: z.boolean().describe('Whether the event is played as games between two sides (#2008): one of its slots is HEAD_TO_HEAD. A golf tournament or a race, whose slots are FIELD, plays none. Its matches, bracket and seed locks apply only where true.'),
