@@ -4,10 +4,10 @@ import { useState } from 'react';
 import { Outlet, useLocation, useParams } from 'react-router';
 import {
   Button,
+  EnumBadge,
   formatDateDisplay,
   PageTabs,
   QueryState,
-  StatusBadge,
   Text,
   useDisplayPreferences,
   type PageLinkTab,
@@ -20,9 +20,8 @@ import { EventSettingsDialog } from './event-settings-dialog';
 import { PageSettingsButton } from './page-settings-button';
 import { useManageBreadcrumbOverride } from './manage-breadcrumb-context';
 import { buildSportEventPath, buildSportLeaguePath, SPORTS_PATH } from './manage-navigation';
-import { formatSportEventStatus, sportEventStatusTone } from './sport-admin-utils';
+import { HeaderSyncHealth } from './header-sync-health';
 import { SportLeagueIssueChips } from './sport-league-issue-chips';
-import { SyncHealthChip } from './sync-health-chip';
 import { SyncRunByIdDialog } from './sync-run-by-id-dialog';
 import { failedJobCount, useActivity } from './use-activity';
 import { useSportEventOverviewQuery } from './use-event-page';
@@ -138,10 +137,8 @@ function LoadedEventPage({ event }: { event: SportEventDto }) {
         )}
         status={(
           <span className="inline-flex items-center gap-2" data-testid="root-admin-event-status">
-            <StatusBadge tone={sportEventStatusTone(event.status)}>
-              {formatSportEventStatus(event.status)}
-            </StatusBadge>
-            {overview === undefined ? null : <SyncHealthChip health={overview.syncHealth} named />}
+            <EnumBadge enum="SportEventStatus" value={event.status} />
+            <HeaderSyncHealth health={overview?.syncHealth} />
           </span>
         )}
         tabs={<PageTabs aria-label="Event views" items={items} variant="link" />}

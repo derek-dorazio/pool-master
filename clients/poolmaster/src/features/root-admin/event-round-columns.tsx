@@ -1,19 +1,13 @@
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import { createColumnHelper } from '@tanstack/react-table';
-import { RoundStatus, RoundStatusOrder } from '@poolmaster/contract';
-import { StatusBadge, Text, type StatusBadgeProps } from '@/features/shared/ui';
+import { RoundStatusOrder, type RoundStatus } from '@poolmaster/contract';
+import { EnumBadge, Text } from '@/features/shared/ui';
 import type { SportEventRoundDto } from '@/lib/api';
 
 /** A round's row: the round as read, with its name in the sport's words. */
 export type EventRoundRow = SportEventRoundDto & { label: string };
 
 const columnHelper = createColumnHelper<EventRoundRow>();
-
-const ROUND_STATUS_TONES: Record<RoundStatus, NonNullable<StatusBadgeProps['tone']>> = {
-  [RoundStatus.SCHEDULED]: 'neutral',
-  [RoundStatus.IN_PROGRESS]: 'live',
-  [RoundStatus.COMPLETED]: 'completed',
-};
 
 /**
  * The Event page's Rounds grid columns (the Event page spec): each round's start, where it is,
@@ -36,7 +30,7 @@ export function eventRoundColumns() {
         info: 'Scheduled: nothing in it has started. In progress: some of it is under way or finished. Completed: all of it finished.',
         type: { kind: 'enum', order: RoundStatusOrder, label: (status) => enumLabel('RoundStatus', status as RoundStatus) },
       },
-      cell: ({ getValue }) => <StatusBadge tone={ROUND_STATUS_TONES[getValue()]}>{enumLabel('RoundStatus', getValue())}</StatusBadge>,
+      cell: ({ getValue }) => <EnumBadge enum="RoundStatus" value={getValue()} />,
     }),
     columnHelper.accessor('resultCount', {
       header: 'Results',

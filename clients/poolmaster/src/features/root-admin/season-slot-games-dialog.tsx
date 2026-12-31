@@ -1,12 +1,12 @@
 import type { QueryKey } from '@tanstack/react-query';
 import { useState } from 'react';
-import { enumLabel, slotLabel } from '@poolmaster/contract/display-strings';
+import { slotLabel } from '@poolmaster/contract/display-strings';
 import { setSeasonSlotGames, type SeasonSlotGamesDto, type SportLeagueSeasonCompetitionSlotDto } from '@/lib/api';
-import { Checkbox, Chip, FormModal, HelpTip, LinkButton, QueryState, StatusBadge, Text, formatDateTimeDisplay, useDisplayPreferences } from '@/features/shared/ui';
+import { Checkbox, Chip, EnumBadge, formatDateTimeDisplay, FormModal, HelpTip, LinkButton, QueryState, Text, useDisplayPreferences } from '@/features/shared/ui';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { confirmedGameIds, gameTeamsLabel, gamesChanged } from './season-slot-games-form';
-import { SYNC_FINDING_SEVERITY_TONES, syncFindingTitle } from './sync-finding-labels';
+import { syncFindingTitle } from './sync-finding-labels';
 import { buildLeagueOpenFindingsPath } from './sync-findings-links';
 import { eventWriteKeys, useSeasonSlotGamesQuery } from './use-sport-event';
 import { getSeasonSlotGamesQueryKey } from '@/lib/api';
@@ -109,7 +109,7 @@ function SeasonSlotGamesForm({
           <ul className="grid gap-2" data-testid={`${testId}-findings`}>
             {slot.findings.map((finding) => (
               <li className="flex flex-wrap items-center gap-2" data-testid={`${testId}-finding-${finding.id}`} key={finding.id}>
-                <StatusBadge tone={SYNC_FINDING_SEVERITY_TONES[finding.severity]}>{enumLabel('ProviderSyncFindingSeverity', finding.severity)}</StatusBadge>
+                <EnumBadge enum="ProviderSyncFindingSeverity" value={finding.severity} />
                 <Text>{syncFindingTitle(finding)}</Text>
                 <LinkButton size="sm" to={buildLeagueOpenFindingsPath(sportLeagueId, finding.severity)} variant="ghost">See in Findings</LinkButton>
               </li>

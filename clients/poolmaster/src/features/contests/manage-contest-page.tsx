@@ -16,6 +16,7 @@ import {
   Chip,
   DateDisplay,
   EmptyState,
+  EnumBadge,
   ErrorState,
   HelpTip,
   LinkButton,
@@ -30,7 +31,6 @@ import {
   Text,
 } from '@/features/shared/ui';
 import { eventOfFirstSlot, eventOfSlot } from './contest-events';
-import { ContestStatusBadge } from './contest-status-badge';
 import { ContestStatusCard } from './contest-status-card';
 import { ChangeContestEventDialog } from './change-contest-event-dialog';
 import { SquaresBoxLimitDialog } from './squares-box-limit-dialog';
@@ -169,7 +169,7 @@ export function ManageContestPage() {
           </span>
         )}
         // The stage the lifecycle panel's track shows as current.
-        status={<ContestStatusBadge data-testid="manage-contest-stage" status={contest.status} />}
+        status={<EnumBadge enum="ContestStatus" testId="manage-contest-stage" value={contest.status} />}
         title={contest.name}
         testId="manage-contest-identity"
       />

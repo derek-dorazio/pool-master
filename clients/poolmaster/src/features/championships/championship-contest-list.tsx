@@ -2,7 +2,7 @@ import { ContestResultCount } from '@poolmaster/contract';
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { ContestResultSummaryDto } from '@/lib/api';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
-import { SectionEmpty, SectionRows, StatusBadge, formatCupPoints, formatPlace, useDisplayPreferences } from '@/features/shared/ui';
+import { EnumBadge, formatCupPoints, formatPlace, SectionEmpty, SectionRows, useDisplayPreferences } from '@/features/shared/ui';
 import { ContestRow } from '@/features/contests/contest-row';
 import { describeContestResult } from './championship-view';
 
@@ -52,7 +52,7 @@ export function ChampionshipContestList({
             name={contest.name}
             note={state.note}
             startsAt={null}
-            status={badge ? <StatusBadge tone="neutral">{badge}</StatusBadge> : null}
+            status={badge ? <EnumBadge enum="ContestResultCount" value={badge} /> : null}
             testId={`${testIdPrefix}-${contest.id}`}
             to={contest.contestId === null ? null : buildLeagueContestPath(leagueCode, contest.contestId)}
             trailing={contest.squadFinish ? describeSquadFinish(contest.squadFinish, withPoints && isInChampionship, locale) : null}
