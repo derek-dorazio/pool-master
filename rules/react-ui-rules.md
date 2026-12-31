@@ -422,6 +422,9 @@ Rules:
 
 - Use shared primitives for buttons, inputs, textareas, modals, tiles, page
   headers, status badges, action tiles, error banners, and grid/table shells.
+- A status the API sends as an enum is drawn by `EnumBadge`, which takes its words from
+  `enumLabel` and its colour from the one table in `shared/ui/enum-tones.ts`; a yes or no is an
+  `OnOffBadge`. No feature file maps an enum to a badge colour.
 - Do not use bare `<button>`, `<input>`, `<textarea>` or `<table>` in feature code when a
   shared primitive exists. A small table is built from `SimpleTable` and its parts
   (`TableHead`, `TableBody`, `TableRow`, `TableHeaderCell`, `TableCell`), a table that needs

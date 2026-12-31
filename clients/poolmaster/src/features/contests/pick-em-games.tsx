@@ -1,8 +1,9 @@
-import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { Lock } from 'lucide-react';
-import { PickEmMode } from '@poolmaster/contract';
+import { PickEmMode, PickOutcome } from '@poolmaster/contract';
 import {
   Chip,
+  EnumBadge,
   formatDateTimeDisplay,
   FormField,
   Notice,
@@ -10,7 +11,7 @@ import {
   Text,
   useDisplayPreferences,
 } from '@/features/shared/ui';
-import { describePickOutcome } from './bracket-layout';
+import { formatPoints } from './bracket-layout';
 import { EmptyPickSlot } from './empty-pick-slot';
 import { EventScheduleChip } from './event-schedule-chip';
 import { GameCard } from './game-card';
@@ -20,13 +21,16 @@ import { confidenceOptions, gameTeams, isSurvivorWeek, teamPollRank, teamUsedInW
 
 /**
  * How a pick stands against its game. A survivor pick reads its week as the API decides it
- * (#1992): Survived, Life lost, Out (the short form of Eliminated) or Pending.
+ * (#1992): Survived, Life lost, Out (the short form of Eliminated) or Pending. Any other pick
+ * reads its outcome, a correct one with the points it earned: "Correct · 4 pts".
  */
-function pickOutcome(gamePicks: PickEmWeek, pick: NonNullable<PickEmGame['pick']>) {
-  const outcome = describePickOutcome(pick);
-  return outcome && isSurvivorWeek(gamePicks) && pick.survivorOutcome !== null
-    ? { ...outcome, label: enumLabel('SurvivorWeekOutcome', pick.survivorOutcome, { form: 'short' }) }
-    : outcome;
+function PickOutcomeBadge({ gamePicks, pick, testId }: { gamePicks: PickEmWeek; pick: NonNullable<PickEmGame['pick']>; testId: string }) {
+  if (pick.outcome === null) return null;
+  if (isSurvivorWeek(gamePicks) && pick.survivorOutcome !== null) {
+    return <EnumBadge enum="SurvivorWeekOutcome" short testId={testId} value={pick.survivorOutcome} />;
+  }
+  const points = pick.outcome === PickOutcome.CORRECT && pick.points !== null ? formatPoints(pick.points) : undefined;
+  return <EnumBadge detail={points} enum="PickOutcome" testId={testId} value={pick.outcome} />;
 }
 
 /**
@@ -117,7 +121,7 @@ function PickEmGameCard({
   const choosable = canChange && !game.locked && game.inSlate;
   const pickedId = game.pick?.sportEventParticipantId ?? null;
   // A pick is only marked against the result once its game is under way.
-  const outcome = game.pick && game.locked ? pickOutcome(gamePicks, game.pick) : null;
+  const markedPick = game.locked ? game.pick : null;
   const isTiebreakerGame = game.sportEventRoundMatchId === gamePicks.tiebreakerMatchId;
   const tiebreakerShown = gamePicks.tiebreakerValue !== null;
   return (
@@ -139,7 +143,7 @@ function PickEmGameCard({
               {displayString('page.contests.gamesLocksAt', { when: formatDateTimeDisplay(game.locksAt, displayPreferences) })}
             </span>
           ) : null}
-          {outcome ? <Chip data-testid={`pick-em-game-${game.roundNumber}-${game.matchNumber}-outcome`} tone={outcome.tone}>{outcome.label}</Chip> : null}
+          {markedPick ? <PickOutcomeBadge gamePicks={gamePicks} pick={markedPick} testId={`pick-em-game-${game.roundNumber}-${game.matchNumber}-outcome`} /> : null}
         </>
       )}
       label={<span data-testid={`pick-em-game-${game.roundNumber}-${game.matchNumber}-kickoff`}>{formatDateTimeDisplay(game.kickoff, displayPreferences)}</span>}

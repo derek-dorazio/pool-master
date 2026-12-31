@@ -1,9 +1,8 @@
 import { createColumnHelper } from '@tanstack/react-table';
 import { ContestStatusOrder, type ContestStatus } from '@poolmaster/contract';
 import { enumLabel } from '@poolmaster/contract/display-strings';
-import { StatusBadge, Text } from '@/features/shared/ui';
+import { EnumBadge, Text } from '@/features/shared/ui';
 import type { SportEventContestDto } from '@/lib/api';
-import { CONTEST_STATUS_TONES } from '@/features/contests/contest-status';
 
 const columnHelper = createColumnHelper<SportEventContestDto>();
 
@@ -36,7 +35,7 @@ export function eventContestColumns() {
         info: 'Set up, Open (taking entries), Live or Final.',
         type: { kind: 'enum', order: ContestStatusOrder, label: (status) => enumLabel('ContestStatus', status as ContestStatus) },
       },
-      cell: ({ getValue }) => <StatusBadge tone={CONTEST_STATUS_TONES[getValue()]}>{enumLabel('ContestStatus', getValue())}</StatusBadge>,
+      cell: ({ getValue }) => <EnumBadge enum="ContestStatus" value={getValue()} />,
     }),
     columnHelper.accessor('entryCount', {
       header: 'Entries',

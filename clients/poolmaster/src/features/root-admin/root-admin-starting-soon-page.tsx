@@ -3,14 +3,14 @@ import { useSearchParams } from 'react-router';
 import { enumLabel } from '@poolmaster/contract/display-strings';
 import { assertNever, explicitOrderValues, StartWatchAction, StartWatchHorizon, StartWatchHorizonOrder } from '@poolmaster/contract';
 import {
-  Chip,
   DataGrid,
+  EnumBadge,
+  formatDateTimeDisplay,
   QueryState,
   RowActionsMenu,
   SectionCard,
-  Text,
-  formatDateTimeDisplay,
   showToast,
+  Text,
   useDisplayPreferences,
   type RowAction,
 } from '@/features/shared/ui';
@@ -20,8 +20,7 @@ import { FindingsPageTabs } from './findings-page-tabs';
 import { EnterKickoffDialog, UpcomingSlotDialog, WaiveStartFindingDialog } from './upcoming-start-dialogs';
 import { upcomingStartColumns, upcomingStartLeagueOptions } from './upcoming-starts-columns';
 import {
-  START_WATCH_BADGE_TONES,
-  START_WATCH_CHIP_STATES,
+  START_WATCH_BADGE_STATES,
   START_WATCH_ROW_TONES,
   startWatchCounts,
   upcomingStartName,
@@ -132,11 +131,12 @@ export function RootAdminStartingSoonPage() {
         >
           {(starts) => (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center gap-2" data-testid="root-admin-starting-soon-chips">
-                {START_WATCH_CHIP_STATES.map((state) => (
-                  <Chip data-testid={`root-admin-starting-soon-chip-${state}`} key={state} tone={START_WATCH_BADGE_TONES[state]}>
-                    {`${String(counts.get(state) ?? 0)} ${enumLabel('StartWatchState', state).toLowerCase()}`}
-                  </Chip>
+              <div className="flex flex-wrap items-center gap-2" data-testid="root-admin-starting-soon-counts">
+                {START_WATCH_BADGE_STATES.map((state) => (
+                  <span className="inline-flex items-center gap-1" data-testid={`root-admin-starting-soon-count-${state}`} key={state}>
+                    <Text variant="strong">{counts.get(state) ?? 0}</Text>
+                    <EnumBadge enum="StartWatchState" value={state} />
+                  </span>
                 ))}
                 <Text as="span" data-testid="root-admin-starting-soon-as-of" tone="muted">
                   {`Last read ${formatDateTimeDisplay(starts.asOf, preferences)}`}

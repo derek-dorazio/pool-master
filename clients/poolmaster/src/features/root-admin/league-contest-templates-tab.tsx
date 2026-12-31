@@ -1,12 +1,11 @@
 import { createColumnHelper } from '@tanstack/react-table';
 import { formatContestTypeName, ContestTypeOrder, type ContestType } from '@poolmaster/contract';
 import { useState } from 'react';
-import { Chip, DataGrid, QueryState, SectionCard, Text } from '@/features/shared/ui';
+import { Chip, DataGrid, OnOffBadge, QueryState, SectionCard, Text } from '@/features/shared/ui';
 import type { ContestConfigTemplateDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
 import { LeagueContestTemplateDialog } from './league-contest-template-dialog';
 import { useLeaguePage } from './league-page-context';
-import { OnOffChip } from './on-off-chip';
 import { ON_OFF_OPTIONS } from './on-off-options';
 import { useSportLeagueContestTemplatesQuery } from './use-sport-league-page';
 
@@ -36,7 +35,7 @@ const leagueContestTemplateColumns = [
     id: 'status',
     header: 'Status',
     meta: { info: 'On: commissioners can pick it. Off: hidden from new contests.', type: { kind: 'enum', values: ON_OFF_OPTIONS } },
-    cell: ({ getValue }) => <OnOffChip on={getValue()} />,
+    cell: ({ getValue }) => <OnOffBadge on={getValue()} />,
   }),
 ];
 

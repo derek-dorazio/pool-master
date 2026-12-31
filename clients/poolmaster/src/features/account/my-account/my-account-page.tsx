@@ -1,17 +1,17 @@
 import { useEffect } from 'react';
 import type { EmailSuppressionReason } from '@poolmaster/contract';
 import { AuthProvider, UserStatus } from '@poolmaster/contract';
-import { enumLabel, enumLine, displayString } from '@poolmaster/contract/display-strings';
+import { enumLine, displayString } from '@poolmaster/contract/display-strings';
 import { useAuth } from '@/features/auth/auth-context';
 import { MyPaymentsSection } from '@/features/billing/payment-history-sections';
 import {
+  EnumBadge,
   formatMonthYearDisplay,
   LoadingState,
-  PendingPage,
   Notice,
   PageHeader,
+  PendingPage,
   Stack,
-  StatusBadge,
   Text,
   useDisplayPreferences,
 } from '@/features/shared/ui';
@@ -67,7 +67,7 @@ export function MyAccountPage() {
             <span>{enumLine('AuthProvider', user.authProvider ?? AuthProvider.EMAIL)}</span>
           </>
         )}
-        status={isInactive ? <StatusBadge data-testid="my-account-inactive-status" tone="inactive">{enumLabel('UserStatus', user.status)}</StatusBadge> : undefined}
+        status={isInactive ? <EnumBadge enum="UserStatus" testId="my-account-inactive-status" value={user.status} /> : undefined}
         testId="my-account-header"
         title={displayString('page.account.pageMyAccount')}
       />

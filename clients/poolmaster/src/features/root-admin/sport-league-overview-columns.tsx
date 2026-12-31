@@ -2,12 +2,10 @@ import { enumLabel } from '@poolmaster/contract/display-strings';
 import { createColumnHelper, type Row } from '@tanstack/react-table';
 import { SportLeagueSyncHealthOrder, type SportLeagueSyncHealth, type ExplicitEnumOrder, type Sport } from '@poolmaster/contract';
 import { Settings } from 'lucide-react';
-import { Button, Text, type DateRangeValue } from '@/features/shared/ui';
+import { Button, EnumBadge, OnOffBadge, Text, type DateRangeValue } from '@/features/shared/ui';
 import type { SportLeagueOverviewDto } from '@/lib/api';
-import { OnOffChip } from './on-off-chip';
 import { ON_OFF_OPTIONS } from './on-off-options';
 import { SportLeagueIssueChips } from './sport-league-issue-chips';
-import { SyncHealthChip } from './sync-health-chip';
 
 const columnHelper = createColumnHelper<SportLeagueOverviewDto>();
 
@@ -102,7 +100,7 @@ export function sportLeagueOverviewColumns({
         info: 'OK: the last run of every sync (event list, field, live scores and results) worked. ERROR: at least one failed; Issues says which. NOT RUN YET: on, but no run so far. OFF: the league is off or has no provider.',
         type: { kind: 'enum', order: SportLeagueSyncHealthOrder, label: (health) => enumLabel('SportLeagueSyncHealth', health as SportLeagueSyncHealth) },
       },
-      cell: ({ getValue }) => <SyncHealthChip health={getValue()} />,
+      cell: ({ getValue }) => <EnumBadge enum="SportLeagueSyncHealth" value={getValue()} />,
     }),
     columnHelper.accessor('isActive', {
       id: 'status',
@@ -111,7 +109,7 @@ export function sportLeagueOverviewColumns({
         info: 'On: offered to customers and synced. Off: hidden and not synced. Starts filtered to On.',
         type: { kind: 'enum', values: ON_OFF_OPTIONS, initial: [String(true)] },
       },
-      cell: ({ getValue }) => <OnOffChip on={getValue()} />,
+      cell: ({ getValue }) => <OnOffBadge on={getValue()} />,
     }),
     columnHelper.accessor(providerText, {
       id: 'provider',

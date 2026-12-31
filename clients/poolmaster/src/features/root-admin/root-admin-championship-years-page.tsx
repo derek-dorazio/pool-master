@@ -3,29 +3,20 @@ import { ChampionshipYearStatusOrder, type ChampionshipYearStatus } from '@poolm
 import { enumLabel } from '@poolmaster/contract/display-strings';
 import { useState } from 'react';
 import type { ChampionshipYearAdminDto } from '@/lib/api';
-import { CONTEST_STATUS_TONES } from '@/features/contests/contest-status';
 import {
   DataGrid,
   DetailEditModal,
+  EnumBadge,
   formatDateTimeDisplay,
   QueryState,
   SectionCard,
-  StatusBadge,
   Text,
   useDisplayPreferences,
-  type StatusBadgeProps,
 } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { SportsPageTabs } from './sports-page-tabs';
 import { usePlatformChampionshipYearsQuery } from './use-championship-years';
 import { ManagePageHeader } from './manage-page-header';
-
-/** The badge colour for each year status: in progress, closing, then final. */
-const YEAR_STATUS_TONES: Record<ChampionshipYearStatus, NonNullable<StatusBadgeProps['tone']>> = {
-  OPEN: 'active',
-  CLOSING: 'warning',
-  SETTLED: 'final',
-};
 
 const columnHelper = createColumnHelper<ChampionshipYearAdminDto>();
 
@@ -41,7 +32,7 @@ const columns = [
       info: 'In progress until its contests are final. Closing while each league\'s year end runs: from then on nothing changes its events or results. Final once every league with a final contest in it has closed it.',
       type: { kind: 'enum', order: ChampionshipYearStatusOrder, label: (status) => enumLabel('ChampionshipYearStatus', status as ChampionshipYearStatus) },
     },
-    cell: ({ getValue }) => <StatusBadge tone={YEAR_STATUS_TONES[getValue()]}>{enumLabel('ChampionshipYearStatus', getValue())}</StatusBadge>,
+    cell: ({ getValue }) => <EnumBadge enum="ChampionshipYearStatus" value={getValue()} />,
   }),
   columnHelper.accessor('settlesAt', {
     header: 'Settles',
@@ -135,7 +126,7 @@ function ChampionshipYearDialog({ year, onClose }: { year: ChampionshipYearAdmin
                 <Text as="span" variant="strong">{contest.name}</Text>
                 <Text as="span" tone="muted">{` · ${contest.leagueName}`}</Text>
               </span>
-              <StatusBadge tone={CONTEST_STATUS_TONES[contest.status]}>{enumLabel('ContestStatus', contest.status)}</StatusBadge>
+              <EnumBadge enum="ContestStatus" value={contest.status} />
             </li>
           ))}
         </ul>

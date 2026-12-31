@@ -18,7 +18,7 @@ import {
   HeroTile,
   LinkButton,
   QueryState,
-  StatusBadge,
+  EnumBadge,
   Text,
   Tile,
   cn,
@@ -156,7 +156,7 @@ function LiveHero({
         </>
       )}
       edge="live"
-      eyebrow={<StatusBadge tone="live">{displayString('page.leagues.homeHeroesLive')}</StatusBadge>}
+      eyebrow={<EnumBadge enum="ContestStatus" value={contest.status} />}
       isHighlighted={isHighlighted}
       testId={testId}
       title={contest.name}

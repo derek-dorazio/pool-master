@@ -1,11 +1,10 @@
 import { eventNameLabel, enumLabel } from '@poolmaster/contract/display-strings';
 import { createColumnHelper } from '@tanstack/react-table';
 import { BackgroundJobKindOrder, BackgroundJobStatusOrder, BackgroundJobTypeOrder, JobErrorTypeOrder, JobTriggerOrder, type BackgroundJobKind, type BackgroundJobType, type JobErrorType, type JobTrigger } from '@poolmaster/contract';
-import { StatusBadge } from '@/features/shared/ui';
+import { EnumBadge } from '@/features/shared/ui';
 import { ActivityStartedBy } from './activity-started-by';
 import type { ActivityJobDto } from '@/lib/api';
 import {
-  JOB_STATUS_TONES,
 } from './activity-labels';
 import { ACTIVITY_STARTED_COLUMN } from './activity-window';
 
@@ -71,7 +70,7 @@ export function activityColumns({ showSportLeague, showEvent }: { showSportLeagu
         info: 'Queued waits for its run time, Running is under way, Done finished, Failed will not run again.',
         type: { kind: 'enum', order: BackgroundJobStatusOrder, label: (status) => enumLabel('BackgroundJobStatus', status as ActivityJobDto['status']) },
       },
-      cell: ({ getValue }) => <StatusBadge tone={JOB_STATUS_TONES[getValue()]}>{enumLabel('BackgroundJobStatus', getValue())}</StatusBadge>,
+      cell: ({ getValue }) => <EnumBadge enum="BackgroundJobStatus" value={getValue()} />,
     }),
     columnHelper.accessor('changedCount', {
       header: 'Changed',

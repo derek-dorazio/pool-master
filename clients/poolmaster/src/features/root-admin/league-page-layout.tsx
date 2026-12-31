@@ -1,14 +1,13 @@
 import { enumLabel } from '@poolmaster/contract/display-strings';
 import { useState } from 'react';
 import { Outlet, useLocation } from 'react-router';
-import { PageTabs, Text, type PageLinkTab } from '@/features/shared/ui';
+import { OnOffBadge, PageTabs, Text, type PageLinkTab } from '@/features/shared/ui';
 import type { SportLeagueDto } from '@/lib/api';
+import { HeaderSyncHealth } from './header-sync-health';
 import { isSyncedLeague, LEAGUE_PAGE_TABS, type LeaguePageContext } from './league-page-context';
 import { buildSportLeaguePath, SPORTS_PATH } from './manage-navigation';
-import { OnOffChip } from './on-off-chip';
 import { SportLeagueIssueChips } from './sport-league-issue-chips';
 import { providerText } from './sport-league-overview-columns';
-import { SyncHealthChip } from './sync-health-chip';
 import { SportLeaguePage } from './sport-league-page';
 import { PageSettingsButton } from './page-settings-button';
 import { SportLeagueSettingsDialog } from './sport-league-settings-dialog';
@@ -77,8 +76,8 @@ function LoadedLeaguePage({ sportLeague }: { sportLeague: SportLeagueDto }) {
         )}
         status={(
           <span className="inline-flex items-center gap-2" data-testid="root-admin-league-status">
-            <OnOffChip on={sportLeague.isActive} />
-            {overview === undefined ? null : <SyncHealthChip health={overview.syncHealth} named />}
+            <OnOffBadge on={sportLeague.isActive} />
+            <HeaderSyncHealth health={overview?.syncHealth} />
           </span>
         )}
         tabs={<PageTabs aria-label="League views" items={items} variant="link" />}
