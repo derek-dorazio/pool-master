@@ -18,7 +18,6 @@ type Send = (request: Request) => Promise<Answer>;
 
 // The gallery has no API: these stand in for a feature's write definitions, and answer by a timer.
 const saveOf = (send: Send) => gallerySaveOnPress(send, { action: "gallery.pick", refused: "That game has started, so its pick is locked." });
-const neverLands = saveOf(() => new Promise<Answer>(() => undefined));
 const isRefused = saveOf(answerAfter(800, () => { throw new ApiError({}, 409); }));
 
 type Game = { name: string; teams: { name: string; unavailable?: string }[] };
@@ -30,15 +29,17 @@ const WEEK: Game[] = [
 ];
 
 /** A week of games on one write, holding the picks a page would read from the API. */
-function Week({ games = WEEK, picked = {}, selects = "one", write }: {
+function Week({ games = WEEK, picked = {}, saveTakesMs = 900, selects = "one", write }: {
   games?: Game[];
   /** The picks at the start: each game's chosen teams. */
   picked?: Record<string, string[]>;
+  /** How long the stand-in save takes to answer. */
+  saveTakesMs?: number;
   selects?: "one" | "several";
   write?: ApiSaveOnPress<Answer, Request>;
 }) {
   const [picks, setPicks] = useState(picked);
-  const [saves] = useState(() => write ?? saveOf(answerAfter(900, ({ body }) => {
+  const [saves] = useState(() => write ?? saveOf(answerAfter(saveTakesMs, ({ body }) => {
     setPicks((before) => {
       const others = selects === "one" ? [] : (before[body.game] ?? []).filter((team) => team !== body.team);
       return { ...before, [body.game]: body.chosen ? [...others, body.team] : others };
@@ -57,7 +58,7 @@ function Week({ games = WEEK, picked = {}, selects = "one", write }: {
                   <PickChoice
                     isChosen={isChosen}
                     key={team.name}
-                    pick={{ write: saves, request: { path: { entryId: "entry-1" }, body: { game: game.name, team: team.name, chosen: !isChosen } }, label: team.name }}
+                    pick={{ write: saves, request: { path: { entryId: "entry-1" }, body: { game: game.name, team: team.name, chosen: selects === "one" ? true : !isChosen } }, label: team.name }}
                     unavailable={team.unavailable}
                   >
                     {team.name}
@@ -86,7 +87,7 @@ const meta = {
       {
         piece: { PickChoice },
         kind: "composite",
-        job: "One choice among an entry's picks that saves the moment it is pressed: the one pressable surface of every pick screen. It shows where it is going at once, holds the choices and the Submit that wait on its write, and goes back and says why when refused. It stands in a PickChoiceSet, which says whether one or several can be chosen, with one PicksSavedLine for the group's quiet \"Saved\".",
+        job: "One choice among an entry's picks that saves the moment it is pressed: the one pressable surface of every pick screen. It shows where it is going at once, sends the presses of its group one at a time in the order pressed while the Submit waits for them, and goes back and says why when refused, with the presses waiting behind it. It stands in a PickChoiceSet, which says whether one or several can be chosen, with one PicksSavedLine for the group's quiet \"Saved\".",
         useWhen: "A choice is the person's answer in a contest and saves on the press: a game's side, a player's row, a board's box, a bracket game's team.",
         notWhen: [
           { when: "the value is saved with a form (a radio or checkbox field)", use: { FormField } },
@@ -109,8 +110,11 @@ export const SavesOnPress: Story = {};
 /** Press the other team of a picked game: the earlier pick gives way at once, before the save lands. */
 export const ChangesAPick: Story = { args: { picked: { "Bills at Chiefs": ["Kansas City Chiefs"], "Packers at Bears": ["Green Bay Packers"] } } };
 
-/** Press a team to see the held look: the pressed one spins, every other choice is dimmed and takes no press. */
-export const HeldWhileOneSaves: Story = { args: { picked: { "Packers at Bears": ["Green Bay Packers"] }, write: neverLands } };
+/**
+ * Press several teams quickly, with a save that takes two seconds: each shows chosen at once with
+ * a spinner, they are sent one at a time in the order pressed, and "Saved" shows when the last lands.
+ */
+export const TakesQuickPresses: Story = { args: { picked: { "Packers at Bears": ["Green Bay Packers"] }, saveTakesMs: 2000 } };
 
 /** Press a team: it goes back, and the app-level message names the team and the reason until dismissed. */
 export const Refused: Story = { args: { write: isRefused } };

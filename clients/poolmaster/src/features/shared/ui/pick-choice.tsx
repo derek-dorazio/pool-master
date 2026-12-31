@@ -1,38 +1,22 @@
 import { Check } from "lucide-react";
-import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { refusalWordsOf, useLatestRunOf, useSavedInPlaceOf, useSharedSaveOnPress, waitsWith, type ApiSaveOnPress, type WriteRefused, type WriteRequest } from "@/lib/api-writes";
+import { createContext, useContext, useId, useMemo, type KeyboardEvent, type ReactNode } from "react";
+import { useSavedInPlaceOf, type ApiSaveOnPress, type WriteRequest } from "@/lib/api-writes";
 import { BusySpinner } from "./button";
 import { buttonVariants } from "./button-variants";
 import { cn } from "./class-names";
 import { SavedLine } from "./saved-line";
 import { Text } from "./text";
-import { useRefusalMessage } from "./use-refusal-message";
+import { usePickSave, type PickAction } from "./use-pick-save";
 
-/**
- * What a press on a choice sends: the write's definition, the request for the state the choice
- * is going to, and the choice's name. Shaped like `Button`'s `action`.
- */
-export type PickAction<TAnswer, TRequest> = {
-  /** An `apiSaveOnPress` definition. Choices whose definitions wait for each other (`writesThatWait`) are one group. */
-  write: ApiSaveOnPress<TAnswer, TRequest>;
-  request: TRequest;
-  /** The choice's name ("Chiefs", "Scottie Scheffler", "Box B4"): in the message when the press is refused. */
-  label: string;
-  /**
-   * The words a refusal code's own sentence needs that only the screen's sport gives (its word
-   * for a game), and the screen's wording of a code. Display values only.
-   */
-  refused?: WriteRefused;
-};
+export type { PickAction } from "./use-pick-save";
 
 /** How many of a set's choices can be chosen: `one` (each press replaces the last) or `several` (each press adds or takes away). */
 type Selects = "one" | "several";
 
 type PickChoiceSetState = {
   selects: Selects;
-  /** The choice of this set whose press is on its way, and whether it is going to chosen. Null once that run is over, saved or refused: what the choices then show is what the API says. */
-  going: { id: string; toChosen: boolean } | null;
-  setGoing: (going: { id: string; toChosen: boolean } | null) => void;
+  /** The set's own name among the presses of its group that have not landed yet. */
+  id: string;
 };
 
 const PickChoiceSetContext = createContext<PickChoiceSetState | null>(null);
@@ -58,8 +42,10 @@ function moveBetweenChoices(event: KeyboardEvent<HTMLElement>) {
  * tier's golfers. It says how many can be chosen, which is a rule of the contest from the API's
  * answer, and names the set for a screen reader. Every `PickChoice` stands in one.
  *
- * `one`: a radio group. While a newly pressed choice saves, the one chosen before shows as no
- * longer chosen; the set does that, never the page. `several`: a group of pressed buttons.
+ * `one`: a radio group. From the moment another choice is pressed until that press lands, the
+ * one chosen before shows as no longer chosen; the set does that, never the page. A press in it
+ * only ever chooses, so each choice's request is the one that chooses it. `several`: a group of
+ * pressed buttons, where a press adds a choice or takes it away.
  */
 export function PickChoiceSet({ children, label, selects, testId }: {
   children: ReactNode;
@@ -68,8 +54,8 @@ export function PickChoiceSet({ children, label, selects, testId }: {
   selects: Selects;
   testId?: string;
 }) {
-  const [going, setGoing] = useState<PickChoiceSetState["going"]>(null);
-  const state = useMemo(() => ({ going, selects, setGoing }), [going, selects]);
+  const id = useId();
+  const state = useMemo(() => ({ id, selects }), [id, selects]);
   return (
     <div aria-label={label} data-testid={testId} onKeyDown={moveBetweenChoices} role={selects === "one" ? "radiogroup" : "group"}>
       <PickChoiceSetContext.Provider value={state}>{children}</PickChoiceSetContext.Provider>
@@ -127,13 +113,19 @@ export type PickChoiceProps<TAnswer = never, TRequest = never> = PickChoiceLook 
  * everything around the press:
  *
  * - It shows where it is going at once, with a spinner, and keeps the keyboard's place. A second
- *   press on it is ignored.
- * - While it saves, every other choice whose write waits with its own is held, and so is the
- *   Submit named in the same group.
- * - Saved, the group's one `PicksSavedLine` says "Saved" until the next press. No toast, unless
- *   the write's `toastWhen` answers one.
+ *   press on it before it lands is ignored.
+ * - One save of its group is on its way at a time. A press on another choice meanwhile is taken,
+ *   shows where it is going at once and is sent when the ones ahead have landed, in the order
+ *   pressed: the picks of an entry depend on each other, so they are never saved side by side.
+ *   The Submit named in the same group waits until every press has landed.
+ * - While any other write of the group is on its way (the Submit, a save from the card), every
+ *   choice is held and takes no press.
+ * - Saved, the group's one `PicksSavedLine` says "Saved" once the last press has landed, until
+ *   the next press. No toast, unless the write's `toastWhen` answers one.
  * - Refused, it goes back and says its name and why in the app-level message, which stays until
- *   dismissed or until the next run of any write in the group (another press, the Submit).
+ *   dismissed or until the next run of any write in the group (another press, the Submit). The
+ *   presses waiting behind it go back with it, since they were made on a state that did not
+ *   happen, and the one message says how many were not saved either.
  * - `unavailable`: it cannot be pressed, and says why at its end.
  *
  * Use it for: a choice that is the person's answer in a contest and saves on the press.
@@ -161,53 +153,28 @@ export function CellPickChoice<TAnswer, TRequest extends WriteRequest>({ cell, c
 
 function SavingPickChoice<TAnswer, TRequest extends WriteRequest>({ cell, children, isChosen, pick, testId, unavailable }: PickChoiceLook & { cell?: PickChoiceCell; pick: PickAction<TAnswer, TRequest> }) {
   const set = useSet();
-  const id = useId();
-  const write = useSharedSaveOnPress(pick.write);
-  const refusalMessage = useRefusalMessage(waitsWith(pick.write));
+  const save = usePickSave(pick);
+  const { piece, queued } = save;
 
-  const press = async () => {
-    if (write.isAnyRunning() || !write.isFor(pick.write)) return;
-    refusalMessage.clear();
-    set.setGoing({ id, toChosen: !isChosen });
-    // The name is the pressed choice's own, held for the run: a refusal's re-read may have taken the row away.
-    const { label, refused } = pick;
-    const outcome = await write.run(pick.request);
-    if (outcome.saved) return;
-    // Back at once, though the write may still be reading again what the refusal made stale.
-    set.setGoing(null);
-    refusalMessage.show(refused === undefined ? outcome.refusal : refusalWordsOf(pick.write, outcome.error, refused), label, latestRunSeen.current);
-  };
+  // Where this choice is going: its own last press not yet landed, or, in a set that takes one,
+  // the last press on another choice of the set, which this one gives way to at once.
+  const own = queued.filter((press) => press.choice === piece).at(-1);
+  const lastInSet = queued.filter((press) => press.set === set.id).at(-1);
+  const givesWay = set.selects === "one" && lastInSet !== undefined && lastInSet.choice !== piece;
+  const shownChosen = givesWay ? false : own === undefined ? isChosen : own.toChosen;
 
-  // The next run of any write in the group takes the last refusal away: another choice's press,
-  // the Submit, a save from elsewhere on the page. The message is kept with the run it is about,
-  // so a choice first drawn while that run is still reading again leaves it standing.
-  const latestRun = useLatestRunOf(pick.write);
-  const latestRunSeen = useRef(latestRun);
-  useEffect(() => {
-    latestRunSeen.current = latestRun;
-    refusalMessage.clearOlderThan(latestRun);
-  }, [latestRun, refusalMessage]);
+  // A write of the group that is no press of a choice is on its way (the Submit, a save from the
+  // card, a refused pick reading the picks again): the choices wait for it, as a Submit waits for them.
+  const isHeld = save.isGroupBusy && queued.length === 0;
 
-  // The set shows where a press is going only while that press's own run is on its way. Once it
-  // has landed the set forgets it, so a pick a later read changes is never hidden by an old press
-  // while something else in the group saves.
-  const { going, setGoing } = set;
-  const wasPending = useRef(false);
-  useEffect(() => {
-    if (wasPending.current && !write.isPending && going?.id === id) setGoing(null);
-    wasPending.current = write.isPending;
-  }, [going, id, setGoing, write.isPending]);
-
-  const isGoing = write.isPending && set.going?.id === id;
-  // In a set that takes one, the choice made before gives way as soon as another is pressed.
-  const givesWay = set.selects === "one" && write.isHeld && set.going !== null && set.going.id !== id;
   return (
     <PickChoiceSurface
       cell={cell}
-      isBusy={write.isPending}
-      isChosen={isGoing ? set.going?.toChosen === true : isChosen && !givesWay}
-      isHeld={write.isHeld}
-      onPress={() => void press()}
+      isBusy={own !== undefined && !givesWay}
+      isChosen={shownChosen}
+      isHeld={isHeld}
+      // In a set that takes one a press only ever chooses; in one that takes several it goes to the other state.
+      onPress={() => save.press(pick.request, { set, toChosen: set.selects === "one" ? true : !shownChosen })}
       testId={testId}
       unavailable={unavailable}
     >

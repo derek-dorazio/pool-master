@@ -540,10 +540,21 @@ It is the one pressable surface of every pick screen. A drawing in `features/con
 side, a player's row, a board's box, a bracket game's team) supplies only what is inside it.
 - **Use when:** the choice is the person's answer in a contest and saves on the press.
 - **What it does for you:** give it `pick={{ write, request, label }}` and it owns the press. It
-  shows where it is going at once, with a spinner, and takes no second press. While it saves,
-  every other choice of its group is held (dimmed, no press), and so is the Submit of the same
-  group. Saved, the group's one `PicksSavedLine` says "Saved" until the next press. Refused, it
-  goes back and the app-level message names the pick and why, until dismissed or the next press.
+  shows where it is going at once, with a spinner, and takes no second press until it lands. One
+  save of its group is on its way at a time: a press on another choice meanwhile is taken, shown
+  at once and sent in turn, in the order pressed (#4299), and the Submit of the same group waits
+  until every press has landed. While another write of the group is on its way (the Submit, a
+  save from the card) every choice is held (dimmed, no press). Saved, the group's one
+  `PicksSavedLine` says "Saved" once the last press has landed, until the next press. Refused, it
+  goes back and the app-level message names the pick and why, until dismissed or the next run in
+  the group; the presses waiting behind it go back with it, and the one message adds how many
+  ("The 2 picks after it were not saved either."). Presses still
+  waiting when the person leaves the page inside the app are sent all the same; closing or
+  reloading the tab loses the ones not yet sent.
+- **The request:** in a set that takes `one` a press only ever chooses, so each choice's
+  `request` is always the one that chooses it, also while it is the saved pick (the person may
+  press another and come back before either lands). In a set that takes `several` it adds the
+  choice or takes it away.
 - **The set:** every choice stands in a `PickChoiceSet`, which names what is being chosen and says
   whether it takes `one` (a radio group; the earlier choice gives way as soon as another is
   pressed) or `several` (pressed buttons). Which it is comes from the contest's rules in the API's

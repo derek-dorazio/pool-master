@@ -218,6 +218,33 @@ describe('Squares board', () => {
     expect(screen.getByTestId('squares-boxes-saved')).not.toHaveTextContent('Saved');
   });
 
+  it('sends two boxes tapped quickly one after the other, and names the second when the first took the last box the entry may hold', async () => {
+    primeMocks();
+    const atLimit = squaresBoardFixture({
+      boxes: [...squaresBoardFixture().boxes, { rowIndex: 4, columnIndex: 7, contestEntryId: 'entry-1', entryName: 'Morgan’s Madness' }],
+      entries: squaresBoardFixture().entries.map((entry) => (entry.contestEntryId === 'entry-1' ? { ...entry, boxCount: 2, claimRefusal: 'SQUARES_BOX_LIMIT_REACHED' as const } : entry)),
+    });
+    let answerFirst: () => void = () => undefined;
+    claimSquaresBoxMock
+      .mockImplementationOnce(() => new Promise((resolve) => { answerFirst = () => resolve({ data: atLimit }); }))
+      .mockResolvedValueOnce({ error: { error: { code: 'SQUARES_BOX_LIMIT_REACHED', message: 'At the limit.' } }, response: new Response(null, { status: 409 }) });
+    renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');
+
+    fireEvent.click(await screen.findByTestId('squares-box-4-7'));
+    fireEvent.click(box(5, 5));
+    await waitFor(() => expect(claimSquaresBoxMock).toHaveBeenCalledTimes(1));
+    expect(within(box(5, 5)).getByTestId('pick-choice-busy-spinner')).toBeInTheDocument();
+
+    getSquaresBoardMock.mockResolvedValue({ data: atLimit });
+    answerFirst();
+
+    await waitFor(() => expect(getShownToasts().map((toast) => toast.title)).toEqual(['Row 6, column 6']));
+    expect(claimSquaresBoxMock).toHaveBeenCalledTimes(2);
+    expect(box(4, 7)).toHaveTextContent('MM');
+    expect(box(5, 5).tagName).not.toBe('BUTTON');
+    expect(screen.getByTestId('squares-claim-refusal')).toBeInTheDocument();
+  });
+
   it('says why at the box limit the API reports, where a tap clears the viewer\'s own box but no empty box can be tapped, and lets them claim again once the API says they can', async () => {
     const atLimit = squaresBoardFixture({
       maxSquaresPerEntry: 1,
