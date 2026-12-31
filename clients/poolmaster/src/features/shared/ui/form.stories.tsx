@@ -1,6 +1,7 @@
 import type { StoryObj } from "@storybook/react-vite";
 import { z } from "zod";
 import { apiWrite } from "@/lib/api-writes";
+import { gallerySaves } from "@/test/form-gallery-sample";
 import { FormDialog } from "./form-dialog";
 import { useFormEngine } from "./form";
 import { FormPage } from "./form-page";
@@ -42,9 +43,49 @@ function FieldKinds({ motto, name }: { motto: string; name: string }) {
   );
 }
 
+// Stands in for a generated request schema: the limits and the choices are the API's.
+const zSignUpRequest = z.object({
+  email: z.email(),
+  inviteCode: z.string().min(4).max(8).optional(),
+  password: z.string().min(8),
+  timeFormat: z.enum(["H12", "H24"]),
+  entriesPerMember: z.number().int().min(1).max(5),
+  allowsLateEntries: z.boolean(),
+});
+const TIME_FORMATS = [{ value: "H12", label: "12-hour" }, { value: "H24", label: "24-hour" }] as const;
+
 /**
- * The field kinds the form has today, each made by the builder a frame hands to `fields`:
- * `text`, `longText` and `icon`. A field that the API's schema leaves optional says "(optional)"
+ * The kinds added for sign-in and settings screens, in a dialog that creates: its button is on
+ * from the start under the create word. Try a bad email, two passwords that differ, 9 entries.
+ */
+function MoreFieldKinds() {
+  return (
+    <FormDialog
+      creates="Create account"
+      fields={(field) => [
+        field.text("email", { label: "Email", as: "email" }),
+        field.text("inviteCode", { label: "Invite code", as: "code", helperText: "From your commissioner's invite." }),
+        field.password("password", { label: "Password", autoComplete: "new-password", confirm: { label: "Confirm password" } }),
+        field.select("timeFormat", { label: "Time format", options: TIME_FORMATS }),
+        field.number("entriesPerMember", { label: "Entries per member" }),
+        field.yesNo("allowsLateEntries", { label: "Allow late entries", helperText: "Members can enter after the first game starts." }),
+      ]}
+      onClose={() => undefined}
+      open
+      request={(values) => ({ path: { id: "league-1" }, body: values })}
+      schema={zSignUpRequest}
+      size="lg"
+      testId="more-kinds"
+      title="More field kinds"
+      values={{ email: "", inviteCode: "", password: "", timeFormat: "H12", entriesPerMember: 1, allowsLateEntries: false }}
+      write={gallerySaves}
+    />
+  );
+}
+
+/**
+ * The field kinds the form has, each made by the builder a frame hands to `fields`: `text` (with
+ * its `email` and `code` looks), `longText`, `icon`, `password`, `select`, `number` and `yesNo`. A field that the API's schema leaves optional says "(optional)"
  * by itself, and every message is built from the field's label and the schema's limit.
  */
 const meta = {
@@ -75,3 +116,5 @@ export const Kinds: Story = { args: { name: "Big Dawgs", motto: "" } };
 export const WrongFields: Story = { args: { name: "", motto: "A motto that runs on far past what the league allows" } };
 /** Change the name and press Save: the write never answers here, so the busy state stays to be looked at. */
 export const Busy: Story = { args: { name: "Big Dawgs", motto: "" } };
+/** Email and code looks of a text, a password typed twice, a select, a number and a yes or no, in a dialog that creates. */
+export const MoreKinds: Story = { render: () => <MoreFieldKinds />, args: { name: "", motto: "" } };

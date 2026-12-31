@@ -704,16 +704,17 @@ raw one.
 The form is one piece with frames around it; `FormDialog` is one of its two frames, and `FormPage`
 (a whole page or one section of a page) is the other. Every frame checks, saves, refuses and closes
 the same way, so a screen writes none of that.
-- **Use when:** an edit of up to three simple fields, opened from an Edit button. The dialog
-  has no create mode yet (`FormPage` has one); it arrives with its first screen, so a Create
-  button does not open it.
+- **Use when:** an edit of up to three simple fields, opened from an Edit button, or a quick
+  create opened from a list or a button: `creates` is the button's word, and the button is on
+  from the start.
 - **Don't use when:** more than three fields, a field that needs room, or sections (`FormPage`);
   a thing looked at before it is changed (`DetailEditModal`); a one-way action with nothing to
   fill in (a `Button` whose write asks).
 - **A screen gives:** `schema` (the generated request schema, or a `pick` of it: every limit is
   read from it, and a hand-written schema is never needed), `fields` (the fields as data, each
-  named by a key of the schema, made with the builder: `field.text`, `field.longText`,
-  `field.icon`), `values` (what it starts from), `write` and `request`, `title`, `open`,
+  named by a key of the schema, made with the builder: `field.text` (with `as: "email"` or
+  `as: "code"`), `field.longText`, `field.icon`, `field.password` (with `confirm` for the box it
+  is typed into again), `field.select`, `field.number`, `field.yesNo`), `values` (what it starts from), `write` and `request`, `title`, `open`,
   `onClose`, and one `testId` (the dialog is `-dialog`, Save is `-save`, the message is
   `-message`, each field is `-<key>`).
 - **A screen cannot give:** a busy flag or busy words, a refusal or where it shows, its own Save

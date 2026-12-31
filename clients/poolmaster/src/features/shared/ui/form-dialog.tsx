@@ -18,8 +18,8 @@ export type FormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends
 
 /**
  * The form in a dialog, for editing: up to three simple fields, opened from an Edit button, with
- * the page behind it left as it is. The dialog has no create mode yet (`FormPage` has one); it
- * arrives with its first screen, so do not open this from a Create button. The dialog places Cancel and Save itself and closes when the save
+ * the page behind it left as it is. `creates`, the button's word, makes it a form for a new
+ * thing, with its button on from the start. The dialog places Cancel and Save itself and closes when the save
  * has landed; the write's own confirmation says it was saved.
  *
  * Give it the dialog's title and whether it is open, and the form's five things (`schema`,
@@ -43,11 +43,11 @@ function OpenFormDialog<Schema extends FormSchema, TAnswer, TRequest extends Wri
         description={description}
         footer={(
           <DialogActions
-            actionLabel={displayString('page.shared.buttonSave')}
+            actionLabel={formOf.creates ?? displayString('page.shared.buttonSave')}
             actionTestId={`${formOf.testId}-save`}
             cancelLabel={displayString('page.shared.buttonCancel')}
-            isActionDisabled={!engine.hasChanges}
-            offBecause={engine.hasChanges ? undefined : displayString('page.shared.formNothingChanged')}
+            isActionDisabled={!engine.canSave}
+            offBecause={engine.canSave ? undefined : displayString('page.shared.formNothingChanged')}
             isPending={engine.isBusy}
             onAction={engine.submit}
             onCancel={engine.leave}

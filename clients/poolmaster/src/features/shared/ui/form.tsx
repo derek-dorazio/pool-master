@@ -4,7 +4,7 @@ import { useForm, type DefaultValues, type FieldError, type FieldErrors, type Fi
 import { safeParse, type z } from "zod";
 import { useWrite, type ApiWrite, type WriteRequest } from "@/lib/api-writes";
 import { getLogger } from "@/lib/logger";
-import { FormField, Input, Textarea } from "./form-field";
+import { Checkbox, FormField, Input, PasswordInput, Select, Textarea } from "./form-field";
 import { IconPalette, type IconPaletteOption } from "./icon-palette";
 import { ExpandableRow } from "./expandable-row";
 import { ConfirmDialog } from "./modal-templates";
@@ -52,9 +52,17 @@ export type FormSchema = z.ZodObject;
 
 /** What a form holds for a schema: every key, with an optional one held as its empty value. */
 export type FormValues<Schema extends FormSchema> = { [Key in keyof z.input<Schema>]-?: Exclude<z.input<Schema>[Key], null | undefined> };
+/** What a form starts from: its values, where a number not typed yet or a choice not made yet is the empty text, as an empty text is. */
+export type FormStart<Schema extends FormSchema> = { [Key in keyof FormValues<Schema>]: FormValues<Schema>[Key] | (FormValues<Schema>[Key] extends number | string ? "" : never) };
 
 /** The keys of a form's values that hold free text, not one of a list. */
 type TextKey<Values> = { [Key in keyof Values & string]: string extends Values[Key] ? Key : never }[keyof Values & string];
+/** The keys that hold a number. */
+type NumberKey<Values> = { [Key in keyof Values & string]: Values[Key] extends number ? Key : never }[keyof Values & string];
+/** The keys that hold a yes or no. */
+type YesNoKey<Values> = { [Key in keyof Values & string]: Values[Key] extends boolean ? Key : never }[keyof Values & string];
+/** The keys that hold text of any kind: free, or one of a known list. */
+type StringKey<Values> = { [Key in keyof Values & string]: Values[Key] extends string ? Key : never }[keyof Values & string];
 /** The keys that hold one of a known list. */
 type ChoiceKey<Values> = { [Key in keyof Values & string]: Values[Key] extends string ? (string extends Values[Key] ? never : Key) : never }[keyof Values & string];
 
@@ -67,7 +75,21 @@ type FieldWords = {
   helperText?: string;
 };
 
-type TextField = FieldWords & { kind: "text"; key: string; autoComplete?: string };
+/** `email` and `code` are looks of a text: the keyboard and the lettering. The API still owns what is valid. */
+type TextLook = "email" | "code";
+type TextField = FieldWords & { kind: "text"; key: string; autoComplete?: string; as?: TextLook };
+type PasswordField = FieldWords & {
+  kind: "password";
+  key: string;
+  autoComplete: "current-password" | "new-password";
+  /** A second box the same password is typed into again. It guards a typing slip and is never sent. */
+  confirm?: { label: string };
+};
+/** One option of a list, as data: an enum's values with their display strings, or rows from an API read. */
+export type FormOption<Value extends string = string> = { value: Value; label: string };
+type SelectField = FieldWords & { kind: "select"; key: string; options: readonly FormOption[] };
+type NumberField = FieldWords & { kind: "number"; key: string; min?: number; max?: number };
+type YesNoField = FieldWords & { kind: "yesNo"; key: string };
 type LongTextField = FieldWords & { kind: "longText"; key: string };
 /** An icon is always chosen and every option is valid, so it has a label and no help, hint or message of its own. */
 type IconField = {
@@ -83,19 +105,34 @@ type IconField = {
 };
 
 /** One field of a form, as data. Made only by the builder a frame hands to `fields`. */
-export type FormFieldEntry = TextField | LongTextField | IconField;
+export type FormFieldEntry = TextField | LongTextField | IconField | PasswordField | SelectField | NumberField | YesNoField;
 
 /**
  * Makes a form's fields. Each kind takes the key it edits and its words. A kind that is not here
  * is raised and built here first, never drawn on a screen.
  *
- * - `text`: a name, an email, a code. One line.
+ * - `text`: a name, an email, a code. One line. `as: "email"` and `as: "code"` set the keyboard
+ *   and the lettering only.
+ * - `password`: a password, with its show and hide button. `confirm` adds the box it is typed
+ *   into again; that the two match is the one check the form itself owns, because the second
+ *   value is never sent. It is not a precedent: every other check is the API's schema.
+ * - `select`: one of a list, as a drop-down. `options` are every value of a contract enum with
+ *   its display string, or rows from an API read. A subset or an order that means something is
+ *   a fact from the API, never a filter written on the screen.
+ * - `number`: a whole or decimal number. Its bounds are the schema's; `min` and `max` are given
+ *   only where the bound comes from an API read, never as a literal.
+ * - `yesNo`: one yes or no, as a checkbox whose label is a positive statement. Saved with the
+ *   form; a setting that applies the moment it is flipped is a `Switch`, not this.
  * - `longText`: a description or a message.
  * - `icon`: one icon out of a set, each drawn by `drawIcon`. A large set gives `opensWith`: the
  *   field then shows the chosen icon and its name, and opens the set beneath when pressed.
  */
 export type FormFieldBuilder<Values> = {
-  text: (key: TextKey<Values>, field: FieldWords & { autoComplete?: string }) => FormFieldEntry;
+  text: (key: TextKey<Values>, field: FieldWords & { autoComplete?: string; as?: TextLook }) => FormFieldEntry;
+  password: (key: TextKey<Values>, field: FieldWords & { autoComplete: "current-password" | "new-password"; confirm?: { label: string } }) => FormFieldEntry;
+  select: <Key extends StringKey<Values>>(key: Key, field: FieldWords & { options: readonly FormOption<Values[Key] & string>[] }) => FormFieldEntry;
+  number: (key: NumberKey<Values>, field: FieldWords & { min?: number; max?: number }) => FormFieldEntry;
+  yesNo: (key: YesNoKey<Values>, field: FieldWords) => FormFieldEntry;
   longText: (key: TextKey<Values>, field: FieldWords) => FormFieldEntry;
   icon: <Key extends ChoiceKey<Values>>(key: Key, field: {
     label: string;
@@ -110,6 +147,10 @@ export type FormFieldBuilder<Values> = {
 function fieldBuilderOf<Values>(): FormFieldBuilder<Values> {
   return {
     text: (key, field) => ({ kind: "text", key, ...field }),
+    password: (key, field) => ({ kind: "password", key, ...field }),
+    select: (key, field) => ({ kind: "select", key, ...field }),
+    number: (key, field) => ({ kind: "number", key, ...field }),
+    yesNo: (key, field) => ({ kind: "yesNo", key, ...field }),
     longText: (key, field) => ({ kind: "longText", key, ...field }),
     icon: (key, { drawIcon, options, ...field }) => ({
       kind: "icon",
@@ -125,7 +166,7 @@ export type FormOf<Schema extends FormSchema, TAnswer, TRequest> = {
   schema: Schema;
   fields: (field: FormFieldBuilder<FormValues<Schema>>) => readonly FormFieldEntry[];
   /** What the form starts from. Read once, when the form opens: a background refresh never overwrites what is being typed. */
-  values: FormValues<Schema>;
+  values: FormStart<Schema>;
   /** The write's definition. One form, one write. */
   write: ApiWrite<TAnswer, TRequest> & { savesOnPress?: never };
   /** The checked values as the write's request. */
@@ -161,8 +202,18 @@ function isOptional(schema: FormSchema, key: string): boolean {
 function asSent(values: FieldValues, fields: readonly FormFieldEntry[], schema: FormSchema): Record<string, unknown> {
   const sent: Record<string, unknown> = { ...values };
   for (const field of fields) {
-    if (field.kind !== "text" && field.kind !== "longText") continue;
-    const text = String(values[field.key] ?? "").trim();
+    if (field.kind === "icon" || field.kind === "yesNo") continue;
+    if (field.kind === "number") {
+      const typed: unknown = values[field.key];
+      if (typeof typed === "number" && !Number.isNaN(typed)) continue;
+      // Left blank: no value, as for a text.
+      if (takes(schema, field.key, null)) sent[field.key] = null;
+      else sent[field.key] = undefined;
+      continue;
+    }
+    // A password is sent as typed: a space at its end is part of it.
+    const typed = String(values[field.key] ?? "");
+    const text = field.kind === "password" ? typed : typed.trim();
     if (text !== "") sent[field.key] = text;
     else if (takes(schema, field.key, null)) sent[field.key] = null;
     else if (takes(schema, field.key, undefined)) sent[field.key] = undefined;
@@ -188,17 +239,52 @@ function issueWords(issue: z.core.$ZodIssue, label: string, isMissing: boolean):
   if (issue.code === "too_big" && issue.origin === "string") {
     return displayString('page.shared.formTooLong', { label, max: Number(issue.maximum) });
   }
+  if (issue.code === "too_small" && issue.origin === "string") {
+    return displayString('page.shared.formTooShort', { label, min: Number(issue.minimum) });
+  }
+  if (issue.code === "too_small" && issue.origin === "number") {
+    return displayString('page.shared.formTooSmall', { label, min: Number(issue.minimum) });
+  }
+  if (issue.code === "too_big" && issue.origin === "number") {
+    return displayString('page.shared.formTooBig', { label, max: Number(issue.maximum) });
+  }
+  if (issue.code === "invalid_format" && issue.format === "email") {
+    return displayString('page.shared.formNotEmail');
+  }
+  if (issue.code === "invalid_type" && issue.expected === "int") {
+    return displayString('page.shared.formNotWhole', { label });
+  }
   if (import.meta.env.DEV) throw new Error(`The form has no words for a "${issue.code}" check on "${label}". Add them to issueWords.`);
   return displayString('page.shared.formCheckField', { label });
 }
 
-function resolverOf<Schema extends FormSchema>(schema: Schema, fields: readonly FormFieldEntry[]): Resolver<FormValues<Schema>, unknown, z.output<Schema>> {
+/** The form's own checks, which no request schema can hold: a bound an API read gave, and a password typed twice. */
+function ownChecks(sent: Record<string, unknown>, fields: readonly FormFieldEntry[], typedAgain: Readonly<Record<string, string>>): Record<string, FieldError> {
+  const errors: Record<string, FieldError> = {};
+  for (const field of fields) {
+    const value = sent[field.key];
+    if (field.kind === "number" && typeof value === "number") {
+      if (field.min !== undefined && value < field.min) errors[field.key] = { type: "too_small", message: displayString('page.shared.formTooSmall', { label: field.label, min: field.min }) };
+      if (field.max !== undefined && value > field.max) errors[field.key] = { type: "too_big", message: displayString('page.shared.formTooBig', { label: field.label, max: field.max }) };
+    }
+    if (field.kind === "password" && field.confirm !== undefined && (value ?? "") !== (typedAgain[field.key] ?? "")) {
+      errors[field.key] = { type: TYPED_AGAIN_DIFFERS, message: displayString('page.shared.formPasswordsDiffer') };
+    }
+  }
+  return errors;
+}
+
+/** The error type of a password whose second box differs, shown under the second box. */
+const TYPED_AGAIN_DIFFERS = "typedAgainDiffers";
+
+function resolverOf<Schema extends FormSchema>(schema: Schema, fields: readonly FormFieldEntry[], typedAgain: () => Readonly<Record<string, string>>): Resolver<FormValues<Schema>, unknown, z.output<Schema>> {
   return (values) => {
     const sent = asSent(values, fields, schema);
     const checked = schema.safeParse(sent);
-    if (checked.success) return { values: checked.data, errors: {} };
+    const own = ownChecks(sent, fields, typedAgain());
+    if (checked.success && Object.keys(own).length === 0) return { values: checked.data, errors: {} };
     const errors: Record<string, FieldError> = {};
-    for (const issue of checked.error.issues) {
+    for (const issue of checked.success ? [] : checked.error.issues) {
       // A check on the whole request has no path; it is kept under the empty key.
       const key = issue.path.length === 0 ? "" : String(issue.path[0]);
       if (key in errors) continue;
@@ -209,7 +295,8 @@ function resolverOf<Schema extends FormSchema>(schema: Schema, fields: readonly 
       const label = fields.find((field) => field.key === key)?.label ?? key;
       errors[key] = { type: issue.code, message: issueWords(issue, label, sent[key] === undefined || sent[key] === null) };
     }
-    return { values: {}, errors: errors as FieldErrors<FormValues<Schema>> };
+    // The API's check on a field is said first; the form's own only where the API had none.
+    return { values: {}, errors: { ...own, ...errors } as FieldErrors<FormValues<Schema>> };
   };
 }
 
@@ -224,8 +311,6 @@ export type FormEngine<Schema extends FormSchema> = {
   /** The question asked before changes are discarded. A frame places this once. */
   discardQuestion: ReactNode;
   isBusy: boolean;
-  /** Whether anything has changed. Leaving asks when it has. */
-  hasChanges: boolean;
   /** Whether the button is on: always on a form that creates, after a change on one that edits. */
   canSave: boolean;
   /** Checks and saves; for the frame's form element and its Save. */
@@ -251,9 +336,11 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
   const fields = fieldsOf(fieldBuilderOf<FormValues<Schema>>());
   const form = useForm<FormValues<Schema>, unknown, z.output<Schema>>({
     defaultValues: values as DefaultValues<FormValues<Schema>>,
-    resolver: resolverOf(schema, fields),
+    resolver: resolverOf(schema, fields, () => typedAgain.current),
   });
   const [openIcons, setOpenIcons] = useState<string | null>(null);
+  // What was typed into each password's second box. Never a form value, so it is never sent.
+  const typedAgain = useRef<Record<string, string>>({});
   const save = useWrite(write);
   const [isAskingToDiscard, setIsAskingToDiscard] = useState(false);
   // A check failed on a value no field shows: said at the top, since no field can say it.
@@ -322,7 +409,6 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
 
   return {
     form,
-    hasChanges: isDirty,
     canSave: creates !== undefined || isDirty,
     isBusy: save.isPending,
     leave,
@@ -397,7 +483,58 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
           }
           const shared = { error, help: field.help, helperText: field.helperText, id, label: field.label, optional: isOptional(schema, field.key) };
           if (field.kind === "text") {
-            return <FormField key={field.key} {...shared}><Input autoComplete={field.autoComplete} data-testid={id} type="text" {...form.register(name)} /></FormField>;
+            const look = field.as === "email"
+              ? { autoCapitalize: "none", autoCorrect: "off", inputMode: "email", spellCheck: false } as const
+              : field.as === "code" ? { autoCapitalize: "characters", autoCorrect: "off", className: "font-mono uppercase tracking-widest", spellCheck: false } as const : {};
+            return <FormField key={field.key} {...shared}><Input autoComplete={field.autoComplete ?? (field.as === "email" ? "email" : undefined)} data-testid={id} type="text" {...look} {...form.register(name)} /></FormField>;
+          }
+          if (field.kind === "password") {
+            const differs = (errors as Record<string, FieldError | undefined>)[field.key]?.type === TYPED_AGAIN_DIFFERS;
+            return (
+              <div className="space-y-4" key={field.key}>
+                <FormField {...shared} error={differs ? undefined : error}><PasswordInput autoComplete={field.autoComplete} data-testid={id} {...form.register(name)} /></FormField>
+                {field.confirm === undefined ? null : (
+                  <FormField error={differs ? error : undefined} id={`${id}-again`} label={field.confirm.label}>
+                    <PasswordInput
+                      autoComplete={field.autoComplete}
+                      data-testid={`${id}-again`}
+                      onChange={(event) => {
+                        typedAgain.current[field.key] = event.target.value;
+                        if (differs) form.clearErrors(name);
+                      }}
+                    />
+                  </FormField>
+                )}
+              </div>
+            );
+          }
+          if (field.kind === "select") {
+            return (
+              <FormField key={field.key} {...shared}>
+                <Select data-testid={id} {...form.register(name)}>
+                  {shared.optional ? <option value="">{displayString('page.shared.formNoChoice')}</option> : null}
+                  {field.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                </Select>
+              </FormField>
+            );
+          }
+          if (field.kind === "number") {
+            return (
+              <FormField key={field.key} {...shared}>
+                <Input data-testid={id} inputMode="decimal" max={field.max} min={field.min} type="number" {...form.register(name, { setValueAs: (typed: unknown) => (typed === "" || typed === null || typed === undefined ? "" : Number(typed)) })} />
+              </FormField>
+            );
+          }
+          if (field.kind === "yesNo") {
+            return (
+              <div className="space-y-1" key={field.key}>
+                <label className="flex min-h-11 items-center gap-3 sm:min-h-0" htmlFor={id}>
+                  <Checkbox aria-describedby={field.helperText === undefined ? undefined : `${id}-helper`} data-testid={id} id={id} {...form.register(name)} />
+                  <Text variant="strong">{field.label}</Text>
+                </label>
+                {field.helperText === undefined ? null : <Text id={`${id}-helper`} tone="muted" variant="caption">{field.helperText}</Text>}
+              </div>
+            );
           }
           return <FormField key={field.key} {...shared}><Textarea data-testid={id} {...form.register(name)} /></FormField>;
         })}

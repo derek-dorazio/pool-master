@@ -1,0 +1,203 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+import { apiWrite } from "@/lib/api-writes";
+import { dismissAllToasts } from "@/lib/toast-store";
+import { FormDialog } from "./form-dialog";
+import { Toaster } from "./toaster";
+
+/** Stands in for a generated request schema: every limit below is the API's, read by the form. */
+const zCreateAccountRequest = z.object({
+  email: z.email(),
+  inviteCode: z.string().min(4).max(8).optional(),
+  password: z.string().min(8),
+  timeFormat: z.enum(["H12", "H24"]),
+  colorScheme: z.enum(["LIGHT", "DARK"]).optional(),
+  entriesPerMember: z.number().int().min(1).max(5),
+  tiebreaker: z.number().nullish(),
+  allowsLateEntries: z.boolean(),
+});
+type Body = z.output<typeof zCreateAccountRequest>;
+type Request = { path: { id: string }; body: Body };
+type Answer = { id: string };
+
+const TIME_FORMATS = [{ value: "H12", label: "12-hour" }, { value: "H24", label: "24-hour" }] as const;
+const COLOR_SCHEMES = [{ value: "LIGHT", label: "Light" }, { value: "DARK", label: "Dark" }] as const;
+const log = { feature: "form-kinds-test", action: "account.create" };
+
+function CreateAccount({ send, tiebreakerRange }: { send: (request: Request) => Promise<Answer>; tiebreakerRange?: { min: number; max: number } }) {
+  const [write] = useState(() => apiWrite(() => ({ mutationFn: send }), { invalidates: () => [], refused: { fallback: "We could not create that." }, log }));
+  return (
+    <FormDialog
+      creates="Create account"
+      fields={(field) => [
+        field.text("email", { label: "Email", as: "email" }),
+        field.text("inviteCode", { label: "Invite code", as: "code" }),
+        field.password("password", { label: "Password", autoComplete: "new-password", confirm: { label: "Confirm password" } }),
+        field.select("timeFormat", { label: "Time format", options: TIME_FORMATS }),
+        field.select("colorScheme", { label: "Colour scheme", options: COLOR_SCHEMES }),
+        field.number("entriesPerMember", { label: "Entries per member" }),
+        field.number("tiebreaker", { label: "Tiebreaker", ...tiebreakerRange }),
+        field.yesNo("allowsLateEntries", { label: "Allow late entries", helperText: "Members can enter after the first game starts." }),
+      ]}
+      onClose={() => undefined}
+      open
+      request={(values) => ({ path: { id: "league-1" }, body: values })}
+      schema={zCreateAccountRequest}
+      testId="account"
+      title="Create account"
+      values={{ email: "", inviteCode: "", password: "", timeFormat: "H12", colorScheme: "", entriesPerMember: 1, tiebreaker: "", allowsLateEntries: false }}
+      write={write}
+    />
+  );
+}
+
+function show(props: Parameters<typeof CreateAccount>[0]) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  return render(<QueryClientProvider client={client}><CreateAccount {...props} /><Toaster /></QueryClientProvider>);
+}
+
+const lands = () => vi.fn((_request: Request) => Promise.resolve<Answer>({ id: "account-1" }));
+const type = (testId: string, value: string) => fireEvent.change(screen.getByTestId(testId), { target: { value } });
+const create = () => fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+function fillRequired() {
+  type("account-email", "pat@example.com");
+  type("account-password", "long enough");
+  type("account-password-again", "long enough");
+}
+
+afterEach(() => dismissAllToasts());
+
+describe("the form's field kinds", () => {
+  it("has a create dialog's button on from the start under the create word, and sends each kind as the API's type", async () => {
+    const send = lands();
+    show({ send });
+
+    expect(screen.getByRole("button", { name: "Create account" })).toBeEnabled();
+    fillRequired();
+    type("account-inviteCode", "abcd");
+    type("account-timeFormat", "H24");
+    type("account-entriesPerMember", "3");
+    fireEvent.click(screen.getByTestId("account-allowsLateEntries"));
+    create();
+
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send.mock.calls[0]?.[0]).toEqual({
+      path: { id: "league-1" },
+      body: { email: "pat@example.com", inviteCode: "abcd", password: "long enough", timeFormat: "H24", entriesPerMember: 3, tiebreaker: null, allowsLateEntries: true },
+    });
+  });
+
+  it("says an email is not valid from the schema's own check, and gives the email box the email keyboard", async () => {
+    const send = lands();
+    show({ send });
+
+    fillRequired();
+    type("account-email", "pat at example");
+    create();
+
+    expect(await screen.findByText("Enter a valid email address.")).toBeInTheDocument();
+    expect(screen.getByTestId("account-email")).toHaveAttribute("inputmode", "email");
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("says the passwords do not match under the second box, sends nothing, and clears it when the second box is typed in again", async () => {
+    const send = lands();
+    show({ send });
+
+    fillRequired();
+    type("account-password-again", "long enuogh");
+    create();
+
+    expect(await screen.findByText("Passwords do not match.")).toBeInTheDocument();
+    expect(screen.getByTestId("account-password-again")).toHaveAccessibleDescription("Passwords do not match.");
+    expect(send).not.toHaveBeenCalled();
+
+    type("account-password-again", "long enough");
+    await waitFor(() => expect(screen.queryByText("Passwords do not match.")).not.toBeInTheDocument());
+    create();
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+  });
+
+  it("says the API's own check on a password before the form's check that the two match", async () => {
+    show({ send: lands() });
+
+    type("account-email", "pat@example.com");
+    type("account-password", "short");
+    create();
+
+    expect(await screen.findByText("Password must be at least 8 characters.")).toBeInTheDocument();
+    expect(screen.queryByText("Passwords do not match.")).not.toBeInTheDocument();
+  });
+
+  it("sends a password as typed, keeping a space at its end", async () => {
+    const send = lands();
+    show({ send });
+
+    type("account-email", "pat@example.com");
+    type("account-password", "trailing space ");
+    type("account-password-again", "trailing space ");
+    create();
+
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send.mock.calls[0]?.[0].body.password).toBe("trailing space ");
+  });
+
+  it("offers no blank choice on a select the API requires, and a blank one sent as absent on a select it does not", async () => {
+    const send = lands();
+    show({ send });
+
+    expect(within(screen.getByTestId("account-timeFormat")).getAllByRole("option")).toHaveLength(2);
+    expect(within(screen.getByTestId("account-colorScheme")).getAllByRole("option")).toHaveLength(3);
+    fillRequired();
+    create();
+
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send.mock.calls[0]?.[0].body.colorScheme).toBeUndefined();
+  });
+
+  it("reads a number's bounds from the schema and says them in words", async () => {
+    const send = lands();
+    show({ send });
+
+    fillRequired();
+    type("account-entriesPerMember", "9");
+    create();
+    expect(await screen.findByText("Entries per member must be at most 5.")).toBeInTheDocument();
+
+    type("account-entriesPerMember", "0");
+    create();
+    expect(await screen.findByText("Entries per member must be at least 1.")).toBeInTheDocument();
+
+    type("account-entriesPerMember", "");
+    create();
+    expect(await screen.findByText("Entries per member is required.")).toBeInTheDocument();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("checks a number against a range an API read gave, which no schema holds", async () => {
+    const send = lands();
+    show({ send, tiebreakerRange: { min: 10, max: 90 } });
+
+    fillRequired();
+    type("account-tiebreaker", "95");
+    create();
+    expect(await screen.findByText("Tiebreaker must be at most 90.")).toBeInTheDocument();
+    expect(send).not.toHaveBeenCalled();
+
+    type("account-tiebreaker", "45");
+    create();
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send.mock.calls[0]?.[0].body.tiebreaker).toBe(45);
+  });
+
+  it("draws a yes or no as a checkbox named by its label, with its help line read out", () => {
+    show({ send: lands() });
+
+    const box = screen.getByRole("checkbox", { name: "Allow late entries" });
+    expect(box).not.toBeChecked();
+    expect(box).toHaveAccessibleDescription("Members can enter after the first game starts.");
+  });
+});

@@ -56,7 +56,7 @@ const meta = {
         piece: { FormDialog },
         kind: "composite",
         job: "The one form, in a dialog. It checks from the API's request schema, saves, says a refusal at its top, keeps Save off until something changes, and asks before discarding changes.",
-        useWhen: "A quick edit of up to three simple fields, opened from an Edit button or a list, where leaving the page would lose the reader's place. Editing only for now: it has no create mode until its first create screen is built, so a Create button does not open it.",
+        useWhen: "A quick edit of up to three simple fields, opened from an Edit button or a list, where leaving the page would lose the reader's place. `creates` makes it a form for a new thing.",
         notWhen: [
           { when: "there are more fields, a field that needs room, or sections", use: { FormPage } },
           { when: "it is a one-way action with nothing to fill in", use: { Button } },
