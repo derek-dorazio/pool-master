@@ -491,16 +491,19 @@ one Cancel and one Save or Create at the bottom right. A page holds one of these
 - **A screen gives:** the form's five things as for `FormDialog` (`schema`, `fields`, `values`,
   `write`, `request`), `title`, `cancelTo` (where Cancel and a finished discard go),
   `breadcrumbs`, `meta` and `help` for the header, and one `testId` (the page is `-page`, Save is
-  `-save`, the message is `-message`, each field is `-<key>`). A create form gives `creates` and
-  `createLabel`: its button is on from the start and carries the create word. `unavailable` is
-  the sentence for a form that cannot be saved at all (an inactive league); it turns the button
-  off and is read out with it. `then` runs after a save, for the page to go where the new or
-  changed thing lives.
+  `-save`, the message is `-message`, each field is `-<key>`). A create form gives `creates`, its
+  button's word ("Create team"): the button is on from the start. `unavailable` is the sentence
+  for a form that cannot be saved at all (an inactive league): the frame says it above the
+  fields, holds the fields and turns the button off, so the page draws no notice of its own.
+  `then` runs after a save, for the page to go where the new or changed thing lives; a form
+  with no `then` stays on its page.
 - **A screen cannot give:** a busy flag, a refusal or where it shows, its own Save, Cancel or
   sticky bar, a "leave without saving?" question, a reset.
 - **What it does:** everything `FormDialog` does, and: on an edit, Save is off until something
   has changed; Cancel is never off; leaving with changes by Cancel, a link, or Back asks
-  "Discard your changes?", and Keep editing stays put; at phone width Save stays in the
+  "Discard your changes?", and Keep editing stays put; a link pressed while the save is running
+  is held like every other control; a form that stays on its page after a save starts again from
+  what was saved, so Save waits for the next change and leaving with it asks; at phone width Save stays in the
   `StickyActionBar` while the footer is out of view; a refused save says why at the top of the
   form, which takes the keyboard.
 - **Needs:** a data router (`createBrowserRouter`), which the app has; a test or story wraps the

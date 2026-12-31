@@ -131,10 +131,10 @@ export type FormOf<Schema extends FormSchema, TAnswer, TRequest> = {
   /** The checked values as the write's request. */
   request: (values: z.output<Schema>) => TRequest;
   /**
-   * The form makes a new thing: its button is on from the start and carries the frame's create
-   * word. Left out, the form edits, and Save waits for a change.
+   * The form makes a new thing, and this is its button's word ("Create team"): the button is on
+   * from the start. Left out, the form edits, and Save waits for a change.
    */
-  creates?: boolean;
+  creates?: string;
   /** What the screen does once saved, beyond what the frame does by itself. */
   then?: (answer: TAnswer) => void;
   /** Names the form and everything in it for tests: `-save`, `-message`, and each field by its key. */
@@ -243,7 +243,7 @@ export type FormEngine<Schema extends FormSchema> = {
  * when they choose to keep editing.
  */
 export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>(
-  { creates = false, fields: fieldsOf, request, schema, testId, then, values, write }: FormOf<Schema, TAnswer, TRequest>,
+  { creates, fields: fieldsOf, request, schema, testId, then, values, write }: FormOf<Schema, TAnswer, TRequest>,
   { onLeft, onSaved, onStayed }: { onLeft: FormEnd; onSaved: FormEnd; onStayed?: FormEnd },
 ): FormEngine<Schema> {
   const fields = fieldsOf(fieldBuilderOf<FormValues<Schema>>());
@@ -281,7 +281,7 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
 
   const submit = () => {
     // Enter in a field saves as the button does, so on a form that edits it too waits for a change.
-    if ((!creates && !form.formState.isDirty) || isSending.current) return;
+    if ((creates === undefined && !form.formState.isDirty) || isSending.current) return;
     isSending.current = true;
     void checkAndSave().finally(() => {
       isSending.current = false;
@@ -293,7 +293,9 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
       showMessage();
       return;
     }
-    // The frame first, so it stops asking about changes before the screen moves on.
+    // What was saved is what the form now starts from, so a form that stays on its page waits for
+    // the next change and asks about it. The frame next, so it stops asking before the screen moves on.
+    form.reset(form.getValues());
     onSaved();
     then?.(outcome.answer);
   }, (failed) => {
@@ -319,7 +321,7 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
   return {
     form,
     hasChanges: isDirty,
-    canSave: creates || isDirty,
+    canSave: creates !== undefined || isDirty,
     isBusy: save.isPending,
     leave,
     submit,

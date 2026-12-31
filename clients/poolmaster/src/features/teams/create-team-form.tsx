@@ -34,14 +34,13 @@ export function CreateTeamForm({
   return (
     <FormPage
       cancelTo={buildLeaguePath(leagueCode)}
-      creates
+      creates={displayString('page.teams.createTeamCreate')}
       fields={(field) => teamFields(field, { isViewerOwn: true, nameHelperText: displayString('page.teams.createTeamNameBlank') })}
       help={displayString('page.teams.createTeamEveryMemberPlays')}
       request={(values) => ({ path: { id: leagueId }, body: values })}
       schema={zCreateSquadRequest}
       testId="create-team"
       title={displayString('page.teams.createTeamCreateYourTeam')}
-      // The page says so in full above the form; the button points at the same sentence.
       unavailable={isInactiveLeague ? displayString('page.teams.myTeamThisLeagueIs') : undefined}
       values={{ name: '', iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD }}
       write={createTeamWrite}

@@ -23,7 +23,7 @@ const log = { feature: "form-page-test", action: "team.save" };
 const ICONS = [{ key: "STAR", label: "Star" }, { key: "FLAG", label: "Flag" }] as const;
 const lands = () => vi.fn((_request: Request) => Promise.resolve<Answer>({ team: { id: "team-1" } }));
 
-function TeamForm({ creates = false, send, unavailable }: { creates?: boolean; send: (request: Request) => Promise<Answer>; unavailable?: string }) {
+function TeamForm({ creates = false, send, stays = false, unavailable }: { creates?: boolean; send: (request: Request) => Promise<Answer>; stays?: boolean; unavailable?: string }) {
   const navigate = useNavigate();
   const [write] = useState(() => apiWrite(() => ({ mutationFn: send }), { invalidates: () => [], refused: { fallback: "That name is taken." }, log }));
   return (
@@ -31,8 +31,7 @@ function TeamForm({ creates = false, send, unavailable }: { creates?: boolean; s
       <Link to="/elsewhere">Standings</Link>
       <FormPage
         cancelTo="/team"
-        createLabel={creates ? "Create team" : undefined}
-        creates={creates}
+        creates={creates ? "Create team" : undefined}
         fields={(field) => [
           field.text("name", { label: "Team name" }),
           field.icon("iconKey", { label: "Team icon", options: ICONS, drawIcon: (key) => <span>{key}</span>, opensWith: "Change team icon" }),
@@ -40,7 +39,7 @@ function TeamForm({ creates = false, send, unavailable }: { creates?: boolean; s
         request={(values) => ({ path: { id: "team-1" }, body: values })}
         schema={creates ? zCreateTeamRequest : zUpdateTeamRequest}
         testId="team"
-        then={() => void navigate("/team")}
+        then={stays ? undefined : () => void navigate("/team")}
         title={creates ? "Create your team" : "Edit team"}
         unavailable={unavailable}
         values={{ name: creates ? "" : "Big Dawgs", iconKey: "STAR" }}
@@ -190,5 +189,48 @@ describe("FormPage", () => {
     fireEvent.submit(screen.getByTestId("team-page"));
 
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it("says in view why the form cannot be saved, above its fields, and holds the fields so nothing can be typed to lose", () => {
+    show({ creates: true, send: lands(), unavailable: "This league is inactive." });
+
+    expect(screen.getByTestId("team-unavailable")).toHaveTextContent("This league is inactive.");
+    expect(screen.getByLabelText(/^Team name/)).toBeDisabled();
+  });
+
+  it("holds a link pressed while the save is running, and after the save is refused asks about the changes when the link is pressed again", async () => {
+    let refuse: (reason: unknown) => void = () => undefined;
+    show({ send: () => new Promise<Answer>((_resolve, reject) => { refuse = reject; }) });
+
+    typeName("Mad Dawgs");
+    fireEvent.click(save());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled());
+    fireEvent.click(screen.getByRole("link", { name: "Standings" }));
+    refuse(new ApiError({}, 409));
+    await waitFor(() => expect(screen.getByTestId("team-message")).toHaveTextContent("That name is taken."));
+    expect(screen.queryByText("The standings")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("team-discard")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("link", { name: "Standings" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
+    expect(await screen.findByText("The standings")).toBeInTheDocument();
+  });
+
+  it("starts again from what was saved on a form that stays on its page: Save is off until the next change, and leaving with that change asks", async () => {
+    const send = lands();
+    show({ send, stays: true });
+
+    typeName("Mad Dawgs");
+    fireEvent.click(save());
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(save()).toBeDisabled());
+    expect(screen.getByLabelText(/^Team name/)).toHaveValue("Mad Dawgs");
+
+    typeName("Bad Dawgs");
+    expect(save()).toBeEnabled();
+    fireEvent.click(screen.getByRole("link", { name: "Standings" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Keep editing" }));
+    await waitFor(() => expect(screen.queryByTestId("team-discard")).not.toBeInTheDocument());
+    expect(screen.getByLabelText(/^Team name/)).toHaveValue("Bad Dawgs");
   });
 });

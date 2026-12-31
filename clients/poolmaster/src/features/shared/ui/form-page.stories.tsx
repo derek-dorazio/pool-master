@@ -15,8 +15,7 @@ function TeamPage({ creates = false, unavailable, write }: { creates?: boolean; 
   return (
     <FormPage
       cancelTo="/"
-      createLabel={creates ? "Create team" : undefined}
-      creates={creates}
+      creates={creates ? "Create team" : undefined}
       fields={(field) => [
         field.text("name", { label: "Team name", helperText: creates ? "Leave it blank to name your team after you." : undefined }),
         field.longText("motto", { label: "Motto" }),
@@ -55,5 +54,8 @@ export const Creates: Story = { args: { creates: true, write: saves } };
 export const Refused: Story = { args: { write: isRefused } };
 /** Empty the name and Save: a text the form's schema requires says so under the field. */
 export const CannotBeEmptied: Story = { args: { write: saves } };
-/** The form cannot be saved now: the button is off, and the page says why above the form. */
+/** The form cannot be saved now: the button is off, and the frame says why above the fields. */
 export const Unavailable: Story = { args: { creates: true, unavailable: "This league is inactive, so you can't create a team in it.", write: saves } };
+
+/** On a phone: Save stays in a bar at the bottom of the screen while the form's own row is out of view. */
+export const OnAPhone: Story = { args: { write: saves }, parameters: { viewport: { defaultViewport: "mobile1" } } };

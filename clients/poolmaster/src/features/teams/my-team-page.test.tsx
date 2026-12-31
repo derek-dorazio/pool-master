@@ -615,7 +615,7 @@ describe('My team › Create team', () => {
     fireEvent.change(name, { target: { value: 'Ocean Winkers' } });
     fireEvent.click(screen.getByTestId('create-team-iconKey-toggle'));
     fireEvent.click(screen.getByTestId(`create-team-iconKey-${TeamIconKey.CAPTAIN_WINK_OCEAN}`));
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create team' }));
 
     await waitFor(() => expect(createLeagueSquadMock).toHaveBeenCalledWith(expect.objectContaining({
       path: { id: 'league-1' },
@@ -631,7 +631,7 @@ describe('My team › Create team', () => {
     renderTeamRoutes();
 
     expect(await screen.findByRole('heading', { name: 'Create your team' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create team' }));
 
     await waitFor(() => expect(createLeagueSquadMock).toHaveBeenCalledWith(expect.objectContaining({
       path: { id: 'league-1' },
@@ -657,7 +657,7 @@ describe('My team › Create team', () => {
     renderTeamRoutes();
 
     fireEvent.change(await screen.findByTestId('create-team-name'), { target: { value: 'Derek Squad' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create team' }));
 
     expect(await screen.findByText('Someone in this league already uses that name.')).toBeInTheDocument();
     expect(screen.getByTestId('create-team-name')).toHaveValue('Derek Squad');
@@ -668,7 +668,7 @@ describe('My team › Create team', () => {
 
     renderTeamRoutes();
 
-    expect(await screen.findByTestId('my-team-league-inactive')).toHaveTextContent('you can\'t create a team in it');
+    expect(await screen.findByTestId('create-team-unavailable')).toHaveTextContent('you can\'t create a team in it');
     expect(screen.getByTestId('create-team-save')).toBeDisabled();
   });
 

@@ -3619,6 +3619,7 @@ export const enUS = {
       adminEditLoadingThisMember: 'Loading this member...',
       createTeamEveryMemberPlays: 'Every member plays in this league as a team, with a name and an icon of their choosing. You can change both later.',
       createTeamCreateYourTeam: 'Create your team',
+      createTeamCreate: 'Create team',
       createTeamCreating: 'Creating...',
       createTeamNameBlank: 'Leave it blank to name your team after you.',
       teamTheNameAnd: 'The name and icon every member of the league sees.',

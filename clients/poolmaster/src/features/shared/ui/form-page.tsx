@@ -5,6 +5,7 @@ import type { WriteRequest } from "@/lib/api-writes";
 import { useFormEngine, type FormOf, type FormSchema } from "./form";
 import { CancelButton, SaveButton } from "./frame-buttons";
 import { HelpTip } from "./help-tip";
+import { Notice } from "./notice";
 import { PageHeader, type PageHeaderProps } from "./page-header";
 import { StickyActionBar } from "./sticky-action-bar";
 import { Tile } from "./tile";
@@ -19,9 +20,7 @@ type FormPageFrame = {
   help?: string;
   /** Where Cancel goes, and where the person lands if they discard their changes. */
   cancelTo: string;
-  /** The button's word on a form that creates ("Create team"). A form that edits says Save. */
-  createLabel?: string;
-  /** The form cannot be saved now, and why. The button is off and says so. */
+  /** The form cannot be saved now, and why. The page says so above the fields, which are held, and the button is off. */
   unavailable?: string;
 };
 
@@ -33,7 +32,7 @@ export type FormPageProps<Schema extends FormSchema, TAnswer, TRequest extends W
  * while that row is out of view, a bar at the bottom of the screen keeps the button in reach.
  *
  * Give it the page's title and where Cancel goes, and the form's five things (`schema`, `fields`,
- * `values`, `write`, `request`; see `form.tsx`). `creates` with `createLabel` makes it a form for a
+ * `values`, `write`, `request`; see `form.tsx`). `creates`, the button's word, makes it a form for a
  * new thing, with its button on from the start. It needs no busy flag, no refusal and no submit
  * handler. Leaving with changes asks first, by Cancel, a link, the browser's Back or closing the
  * tab; where the page goes once saved is the screen's `then`.
@@ -49,7 +48,6 @@ export type FormPageProps<Schema extends FormSchema, TAnswer, TRequest extends W
 export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>({
   breadcrumbs,
   cancelTo,
-  createLabel,
   help,
   meta,
   title,
@@ -58,7 +56,8 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
 }: FormPageProps<Schema, TAnswer, TRequest>) {
   const navigate = useNavigate();
   const footer = useRef<HTMLDivElement>(null);
-  // Set when the form is done with its changes (saved, or discarded), so leaving then asks nothing.
+  // Set when the form is done with its changes (saved, or discarded), so the move that follows asks
+  // nothing. Cleared once the form is clean again, so a form that stays is guarded for the next change.
   const isDone = useRef(false);
   const stopped = useRef<Blocker | null>(null);
   const engine = useFormEngine(formOf, {
@@ -76,8 +75,14 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
     },
   });
   const { form } = engine;
-  // Asked at the moment of leaving, so it sees a change made since the last draw.
-  const blocker = useBlocker(() => form.formState.isDirty && !isDone.current);
+  const { isBusy } = engine;
+  const { isDirty } = form.formState;
+  useEffect(() => {
+    if (!isDirty && !isBusy) isDone.current = false;
+  }, [isDirty, isBusy]);
+  // Asked at the moment of leaving, so it sees a change made since the last draw. A link pressed
+  // while the save is running is held like every other control.
+  const blocker = useBlocker(() => !isDone.current && (isBusy || form.formState.isDirty));
   useEffect(() => {
     stopped.current = blocker;
   }, [blocker]);
@@ -88,9 +93,14 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
   });
   const isBlocked = blocker.state === "blocked";
   // A link or Back with changes: stopped by the router, then asked once, as Cancel asks.
+  // Stopped while saving, there is nothing to ask yet: the move is let go, and the person presses again.
   useEffect(() => {
-    if (isBlocked) ask.current();
-  }, [isBlocked]);
+    if (!isBlocked) return;
+    if (isBusy) {
+      if (stopped.current?.state === "blocked") stopped.current.reset();
+    }
+    else ask.current();
+  }, [isBlocked, isBusy]);
 
   const reasonId = `${formOf.testId}-save-reason`;
   const off = unavailable ?? (engine.canSave ? undefined : displayString('page.shared.formNothingChanged'));
@@ -98,7 +108,7 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
     "aria-describedby": off === undefined ? undefined : reasonId,
     busy: engine.isBusy,
     disabled: off !== undefined,
-    label: createLabel,
+    label: formOf.creates,
     type: "submit",
   } as const;
   return (
@@ -122,15 +132,16 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
         )}
       />
       <Tile className="p-5" padding="none">
+        {unavailable === undefined ? null : <Notice className="mb-4" data-testid={`${formOf.testId}-unavailable`} id={reasonId} tone="warning">{unavailable}</Notice>}
         {engine.message}
-        {engine.fields}
+        <fieldset className="m-0 min-w-0 border-0 p-0" disabled={unavailable !== undefined}>{engine.fields}</fieldset>
       </Tile>
       <div ref={footer}>
         <div className="flex flex-wrap items-center justify-end gap-3">
           <CancelButton disabled={engine.isBusy} onClick={leave} type="button" />
           <SaveButton data-testid={`${formOf.testId}-save`} {...save} />
         </div>
-        {off === undefined ? null : <span className="sr-only" id={reasonId}>{off}</span>}
+        {off === undefined || unavailable !== undefined ? null : <span className="sr-only" id={reasonId}>{off}</span>}
         <StickyActionBar testId={`${formOf.testId}-sticky`} watch={footer}>
           <SaveButton data-testid={`${formOf.testId}-save-sticky`} placement={{ width: "full" }} {...save} />
         </StickyActionBar>
