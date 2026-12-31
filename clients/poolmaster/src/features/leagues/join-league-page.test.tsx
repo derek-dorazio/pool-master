@@ -311,6 +311,16 @@ describe('Joining a league from an invite link', () => {
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
   });
 
+  it('heads the page at level 1 and both of its sections at level 2, so a screen reader hears no level skipped', async () => {
+    signIn();
+    getInvitationPreviewMock.mockResolvedValue(apiSuccess(getInvitationPreviewData(buildInvitationPreview())));
+
+    renderJoinLeaguePage();
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Join Big Dawgs' })).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Invitation', 'Your team']);
+  });
+
   it('puts the team name and icon in a titled Your team section, with how teams work behind its (?), not in a hand-drawn box', async () => {
     signIn();
     getInvitationPreviewMock.mockResolvedValue(apiSuccess(getInvitationPreviewData(buildInvitationPreview())));

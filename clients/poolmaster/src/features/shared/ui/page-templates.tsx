@@ -79,14 +79,14 @@ export function PublicInviteJoinPage<TRead extends Read>({
     <PageOverReads
       {...reading}
       frame={(data, body) => (
-        <main className="mx-auto flex min-h-screen w-full max-w-3xl items-center px-4 pb-20 pt-10 md:pb-10" data-testid={testId}>
+        <div className="mx-auto flex min-h-screen w-full max-w-3xl items-center px-4 pb-20 pt-10 md:pb-10" data-testid={testId}>
           <TileFrame className="w-full" padding="lg" radius="panel">
             <Stack gap="section">
               {data === undefined ? <TitlePlaceholder /> : <Heading level={1} variant="page">{title(data.is)}</Heading>}
               {body}
             </Stack>
           </TileFrame>
-        </main>
+        </div>
       )}
       size="plain"
     >

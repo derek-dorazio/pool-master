@@ -122,7 +122,10 @@ describe('JoinTeamOwnerPage', () => {
     renderJoinTeamOwnerPage();
 
     expect(await screen.findByTestId('sign-up-form')).toBeVisible();
-    expect(screen.getByRole('heading', { name: 'Join Beer Bellies in Big Dawgs' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Join Beer Bellies in Big Dawgs' })).toBeInTheDocument();
+    // No level is skipped between the page's title and its sections.
+    expect(screen.getByRole('heading', { level: 2, name: 'Invitation' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Create your account' })).toBeInTheDocument();
     expect(screen.getByTestId('sign-up-submit')).toBeVisible();
     // Signing in stays available for somebody who already has an account; what is gone is the
     // "create an account and come back" round trip.

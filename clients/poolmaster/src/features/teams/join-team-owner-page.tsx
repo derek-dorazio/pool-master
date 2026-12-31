@@ -58,7 +58,6 @@ export function JoinTeamOwnerPage() {
         handWiredForm={({ league }) => (
           <>
             <SectionCard
-              headingLevel={3}
               help={displayString('page.teams.joinTeamYourAccountUses')}
               padded
               testId="team-invite-register"
