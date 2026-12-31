@@ -12,6 +12,7 @@ import {
   CupStatus,
   CupTrophy,
   ContestType,
+  PodiumPlace,
   SeasonSlotStatus,
   TeamIconKey,
   type Cup,
@@ -281,6 +282,51 @@ describe('CupService (#841)', () => {
     expect(cup.standings.find((row) => row.squad.id === 'eagles')?.points).toBe(1800);
   });
 
+  it('names the contest that will count next: the live one before an open one that starts sooner, then the open one that starts first, and none once every contest is final or the cup is crowned', async () => {
+    const { cups, service, contest, ensure, crown } = build();
+    const { id: cupId } = await ensure(KEY);
+    contest('final', [['eagles', 1]]);
+    contest('open-soon', [], { status: ContestStatus.OPEN });
+    contest('open-later', [], { status: ContestStatus.OPEN });
+    contest('live', [], { status: ContestStatus.ACTIVE });
+    const next = async () => (await cupViewOf(service, cups, cupId)).nextContestToCount;
+    const finish = (id: string) => {
+      const row = expectDefined(cups.contests.find((candidate) => candidate.id === id));
+      Object.assign(row, { status: ContestStatus.COMPLETED, completedAt: new Date('2026-05-01T20:00:00.000Z') });
+      cups.settle(id);
+    };
+
+    expect(await next()).toMatchObject({ id: 'live', count: CupContestCount.LIVE });
+    finish('live');
+    expect(await next()).toMatchObject({ id: 'open-soon', count: CupContestCount.OPEN });
+    finish('open-soon');
+    finish('open-later');
+    expect(await next()).toBeNull();
+    expect((await crown(cupId)).nextContestToCount).toBeNull();
+  });
+
+  it('marks one cup of each sports league as the one its name alone opens: its Season Cup, else its first listed, open or crowned', async () => {
+    const { cups, service, contest, ensure, crown } = build();
+    const marginOfNfl = seasonCupDefinition(NFL, { id: 'nfl-margin-cup', key: 'MARGIN', nameKind: CupName.MARGIN });
+    const majorsOfNfl = seasonCupDefinition(NFL, { id: 'nfl-majors-cup', key: 'MAJORS', nameKind: CupName.MAJORS });
+    cups.definitions.push(PGA_MAJORS_CUP, majorsOfNfl, marginOfNfl);
+    await ensure(KEY, PGA_MAJORS_CUP.id);
+    const seasonCup = await ensure(KEY);
+    await ensure({ ...KEY, sportLeagueId: NFL }, majorsOfNfl.id);
+    await ensure({ ...KEY, sportLeagueId: NFL }, marginOfNfl.id);
+    contest('masters', [['eagles', 1]]);
+    contest('open', [['eagles', 1]]);
+    contest('bowl', [['bogeys', 1]], { sportLeagueId: NFL });
+    const marks = async () => (await service.listSeasonCups(LEAGUE, 2026)).map((view) => [view.cup.sportLeagueName, view.cup.nameKind, view.isSportLeagueDefault]);
+    const expected = [
+      ['NFL', CupName.MARGIN, true], ['NFL', CupName.MAJORS, false], ['PGA Tour', CupName.SEASON, true], ['PGA Tour', CupName.MAJORS, false],
+    ];
+
+    expect(await marks()).toEqual(expected);
+    await crown(seasonCup.id);
+    expect(await marks()).toEqual(expected);
+  });
+
   it('scores every contest x1, and shares a place between squads equal on points, wins and podiums', async () => {
     const { service, contest, ensure } = build();
     await ensure(KEY);
@@ -322,6 +368,29 @@ describe('CupService (#841)', () => {
     const movementOf = (standings: ReadonlyArray<{ squad: Squad; movement: number | null } | null | undefined>) => new Map(standings.map((row) => [row?.squad.id, row?.movement]));
     expect(movementOf(page.standings)).toEqual(new Map([['birdies', 1], ['eagles', -1], ['bogeys', 0]]));
     expect(movementOf(rows)).toEqual(movementOf(page.standings));
+  });
+
+  it('names an open cup\'s leader and its margin on its row, and no leader while nothing has counted (#4392)', async () => {
+    const { contest, ensure, service } = build();
+    await ensure(KEY);
+    const podium = async () => (await service.listSeasonCups(LEAGUE, 2026)).at(0)?.standings.map((row) => [row.podiumPlace, row.leadMargin]);
+    contest('open', []);
+    const before = await podium();
+    contest('masters', [['eagles', 1], ['birdies', 2]]);
+
+    expect(before).toEqual([[null, null], [null, null], [null, null]]);
+    expect(await podium()).toEqual([[PodiumPlace.FIRST, 200], [PodiumPlace.SECOND, null], [null, null]]);
+  });
+
+  it('sends every squad tied for a cup\'s 1st, however many there are (#4392)', async () => {
+    const field = Array.from({ length: 120 }, (_, index): Squad => ({ ...EAGLES, id: `squad-${String(index)}`, name: `Squad ${String(index)}` }));
+    const { contest, ensure, service } = build(field);
+    await ensure(KEY);
+    contest('masters', field.map((each): [string, number] => [each.id, 1]));
+
+    const [cup] = await service.listSeasonCups(LEAGUE, 2026);
+
+    expect(cup.standings.filter((row) => row.podiumPlace === PodiumPlace.FIRST)).toHaveLength(120);
   });
 
   it('moves squads by the places they gained or lost in the latest contest to go final, and shows no movement before two have', async () => {
@@ -474,7 +543,7 @@ describe('CupService (#841)', () => {
     const [view] = await service.listSeasonCups(LEAGUE, 2025);
 
     expect(crowned).toMatchObject({ cup: view.cup, isShown: true, contestsCounted: 1 });
-    expect(crowned.standings).toEqual(view.standings.map(({ pointsAfter: _pointsAfter, ...row }) => row));
+    expect(view.standings).toMatchObject(crowned.standings);
     expect(await service.listCrownedStandings(LEAGUE, 2026, [EAGLES, BIRDIES, BOGEYS])).toEqual([]);
   });
 
@@ -674,6 +743,7 @@ describe('CupService (#841)', () => {
         ['Birdies', '2', 800, CupTrophy.RUNNER_UP, null],
         ['Bogeys', '3', 0, null, null],
       ]);
+      expect(crowned.standings.map((row) => [row.podiumPlace, row.leadMargin])).toEqual([[PodiumPlace.FIRST, 1200], [PodiumPlace.SECOND, null], [null, null]]);
     });
 
     it('answers the cup\'s own record of each contest it counts, in the order they went final, with each squad\'s place and points, and none for a contest nobody placed in (#3971)', async () => {

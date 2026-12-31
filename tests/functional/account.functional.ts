@@ -165,7 +165,7 @@ describe('SDK Functional: Account Lifecycle', () => {
     });
 
     expect(inactivateResponse.data.user.id).toBe(user.userId);
-    expect(inactivateResponse.data.user).toMatchObject({ status: 'INACTIVE', accountLimit: 'HIDDEN_FROM_LEAGUES', canReactivate: true, canDelete: true });
+    expect(inactivateResponse.data.user).toMatchObject({ status: 'INACTIVE', accountLimit: 'HIDDEN_FROM_LEAGUES', canInactivate: false, canReactivate: true, canDelete: true });
 
     const currentUserResponse = await getUser({
       client: user.client,
@@ -293,7 +293,7 @@ describe('SDK Functional: Account Lifecycle', () => {
       path: { userId: 'me' },
     });
 
-    expect(reactivateResponse.data.user).toMatchObject({ status: 'ACTIVE', accountLimit: null, canReactivate: false, canDelete: false });
+    expect(reactivateResponse.data.user).toMatchObject({ status: 'ACTIVE', accountLimit: null, canInactivate: true, canReactivate: false, canDelete: false });
 
     const deleteWhileActive = await deleteUser({
       throwOnError: false,
