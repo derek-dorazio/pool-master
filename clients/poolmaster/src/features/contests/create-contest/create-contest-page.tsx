@@ -11,7 +11,7 @@ import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { buildLeagueAdminContestCreatePath, buildLeagueAdminContestPath, buildLeagueAdminContestsPath } from '@/features/leagues/league-routing';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { describeCountsToward } from '@/features/championships/championship-year';
-import { ErrorState, FormPage, LoadingState, formatDateDisplay, useDisplayPreferences } from '@/features/shared/ui';
+import { ErrorState, HandWiredFormPage, LoadingState, formatDateDisplay, useDisplayPreferences } from '@/features/shared/ui';
 import { formatEventStartsIn } from '../contest-readiness';
 import { SquaresGamePicker } from '../squares-game-picker';
 import { parseContestRules } from '../contest-rules-form';
@@ -206,7 +206,7 @@ export function CreateContestPage() {
   const changeRules = (next: Partial<CreateContestFormValues>) => draft.setFormValues(next);
 
   return (
-    <FormPage
+    <HandWiredFormPage
       breadcrumbs={[
         { href: buildLeagueAdminContestsPath(league.leagueCode), label: displayString('page.contests.contestsTitle') },
         { href: buildLeagueAdminContestCreatePath(league.leagueCode), label: displayString('page.contests.createSubmit') },
@@ -312,7 +312,7 @@ export function CreateContestPage() {
       />
       </>
       ) : null}
-    </FormPage>
+    </HandWiredFormPage>
   );
 }
 

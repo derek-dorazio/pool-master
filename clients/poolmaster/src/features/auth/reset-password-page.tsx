@@ -8,7 +8,7 @@ import { extractErrorMessage, hasErrorCode } from "@/lib/errors";
 import { getLogger } from "@/lib/logger";
 import { useInvalidatingMutation } from "@/lib/mutation-hooks";
 import { requestMaxLength, requestMinLength } from "@/features/shared/ui/request-bounds";
-import { FormField, FormPage, LinkButton, PasswordInput, StatusPage } from "@/features/shared/ui";
+import { FormField, HandWiredFormPage, LinkButton, PasswordInput, StatusPage } from "@/features/shared/ui";
 import { useAuth } from "./auth-context";
 import { FORGOT_PASSWORD_PATH } from "./auth-paths";
 import { useLinkToken } from "./use-link-token";
@@ -103,7 +103,7 @@ export function ResetPasswordPage() {
 
   return (
     <div className="mx-auto max-w-md">
-      <FormPage
+      <HandWiredFormPage
         cancelTo="/"
         help={displayString('page.auth.resetPasswordYourNewPassword')}
         errorMessage={
@@ -135,7 +135,7 @@ export function ResetPasswordPage() {
             data-testid="reset-password-confirm"
           />
         </FormField>
-      </FormPage>
+      </HandWiredFormPage>
     </div>
   );
 }
