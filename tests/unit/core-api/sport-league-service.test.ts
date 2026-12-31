@@ -4,6 +4,7 @@ import { expect } from '@jest/globals';
 import type { SportLeagueRepository, SportLeagueSeasonRepository, SportLeagueUses } from '@poolmaster/shared/db';
 import type { UnfinishedPlayerPickContests } from '../../../packages/core-api/src/modules/sport-catalog/clutch-card-offering-reader';
 import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, BackgroundJobStatus, BackgroundJobType, JobTrigger, type AdminOverrideLocation, FieldOrderBasis, ProviderCode, ProviderSyncFindingSeverity, ProviderSyncKind, Sport, ProviderSyncStart, SyncProviderChangeBlocker, SyncProviderChangeState, SyncSwitchNewProviderValue, SyncSwitchOverrideOutcome, StartPrecision } from '@poolmaster/shared/domain';
+import { SlotKind, TierProfileType, type PlayoffFieldSeat, type TierRange } from '@poolmaster/shared/domain';
 import type { SportLeagueParticipant, SportLeague, SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
 import { buildSportConfig } from '../../factories';
 import { AdminOverridePlaces } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-places';
@@ -131,6 +132,8 @@ function buildService(overrides: {
   uses?: Partial<Pick<SportLeagueUses, 'contestTemplateCount' | 'eventPageCount' | 'cupCount'>>;
   polls?: { findPollRankCounts?: jest.Mock; findUnfinishedRankedContests?: jest.Mock };
   overrides?: { standingOverridesOfLeague: jest.Mock };
+  /** The published seats of each playoff the league's tiered templates play in; none unless a test says so. */
+  playoffSeats?: ReadonlyMap<string, PlayoffFieldSeat[]>;
   clutchCards?: { holdUnfinishedPlayerPickContests: jest.Mock; findUnfinishedPlayerPickContests?: jest.Mock; holdStatsProviderOf?: jest.Mock };
 } = {}) {
   const held = { ...leagueHeld(sportLeague()), ...overrides.sportLeagues };
@@ -151,7 +154,8 @@ function buildService(overrides: {
     sportEvents: fakeSportEventRepo(overrides.sportEvents),
     participants: fakeParticipantRepo(overrides.participants),
     // The provider league names no positions, and the league offers no player-pick contest, unless a test says so.
-    templates: { findContestTypesOfSetups: jest.fn().mockResolvedValue(new Map()), hasSetupPickingPlayers: jest.fn().mockResolvedValue(overrides.offersEverySync ?? false), countSetupsOfSportLeague: jest.fn().mockResolvedValue(overrides.uses?.contestTemplateCount ?? 0) },
+    templates: { findContestTypesOfSetups: jest.fn().mockResolvedValue(new Map()), findSlotDefinitionIdsOfTieredSetups: jest.fn().mockResolvedValue(['definition-final']), hasSetupPickingPlayers: jest.fn().mockResolvedValue(overrides.offersEverySync ?? false), countSetupsOfSportLeague: jest.fn().mockResolvedValue(overrides.uses?.contestTemplateCount ?? 0) },
+    bracketSeats: { findPublishedSeatsOfCompetitions: jest.fn().mockResolvedValue(overrides.playoffSeats ?? new Map()) },
     // Nothing uses the league unless a test says so.
     eventPages: { countOfSportLeague: jest.fn().mockResolvedValue(overrides.uses?.eventPageCount ?? 0) },
     cups: { countOfSportLeague: jest.fn().mockResolvedValue(overrides.uses?.cupCount ?? 0) },
@@ -285,6 +289,41 @@ describe('SportLeagueService — tier and pricing profiles', () => {
 
     await expect(service.updateSportLeague('sl-pga', { platformTierProfileId: 'seed-ranges', platformPricingProfileId: 'standard-by-seed' })).resolves.toBeDefined();
     expect(deps.sportLeagues.edit).toHaveBeenCalled();
+  });
+
+  /** A profile of seed ranges, ordered by the odds-first source the league's pricing profile starts with. */
+  const rangesProfile = (ranges: TierRange[]) => ({ findById: jest.fn().mockResolvedValue({ id: 'ranges', name: 'Ranges', sources: [FieldOrderBasis.ODDS], type: TierProfileType.RANGES, ranges }) });
+  /** Two seed groups of eight, as a 16-team, two-conference playoff publishes. */
+  const TWO_CONFERENCES = ['east', 'west'].flatMap((seedGroupId) => [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => ({ slotKind: SlotKind.ROUND_OF_16, seedGroupId, seed })));
+
+  it('refuses (422 PLATFORM_TIER_PROFILE_TIER_TOO_SMALL) a tier profile that would leave a playoff tier with two teams, its details naming the tier, its team count and the least a tier holds, updating nothing', async () => {
+    const { service, deps } = buildService({
+      playoffSeats: new Map([['playoffs', TWO_CONFERENCES]]),
+      platformTierProfiles: rangesProfile([{ tierNumber: 1, fromValue: 1, toValue: 1 }, { tierNumber: 2, fromValue: 2, toValue: null }]),
+    });
+
+    await expect(service.updateSportLeague('sl-pga', { platformTierProfileId: 'ranges' }))
+      .rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_TIER_TOO_SMALL', statusCode: 422, details: { tierNumber: 1, teamCount: 2, minTeamCount: 4 } });
+    expect(deps.bracketSeats.findPublishedSeatsOfCompetitions).toHaveBeenCalledWith(['definition-final']);
+    expect(deps.sportLeagues.edit).not.toHaveBeenCalled();
+  });
+
+  it('takes a tier profile that gives every tier of each of the league\'s playoffs four teams, and refuses it once one of two playoffs is too small for it', async () => {
+    const platformTierProfiles = rangesProfile([{ tierNumber: 1, fromValue: 1, toValue: 2 }, { tierNumber: 2, fromValue: 3, toValue: null }]);
+    const fits = buildService({ playoffSeats: new Map([['playoffs', TWO_CONFERENCES]]), platformTierProfiles });
+    const oneTooSmall = buildService({ playoffSeats: new Map([['playoffs', TWO_CONFERENCES], ['finals', TWO_CONFERENCES.filter((seat) => seat.seedGroupId === 'east')]]), platformTierProfiles });
+
+    await expect(fits.service.updateSportLeague('sl-pga', { platformTierProfileId: 'ranges' })).resolves.toMatchObject({ sportLeague: { platformTierProfileId: 'ranges' } });
+    await expect(oneTooSmall.service.updateSportLeague('sl-pga', { platformTierProfileId: 'ranges' })).rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_TIER_TOO_SMALL' });
+  });
+
+  it('reads no playoff seats when only the pricing profile changes, which moves no tier', async () => {
+    const { service, deps } = buildService();
+
+    await service.updateSportLeague('sl-pga', { platformPricingProfileId: 'pricing-profile-2' });
+
+    expect(deps.templates.findSlotDefinitionIdsOfTieredSetups).not.toHaveBeenCalled();
+    expect(deps.bracketSeats.findPublishedSeatsOfCompetitions).not.toHaveBeenCalled();
   });
 
   it('reads no profile when the update names neither', async () => {

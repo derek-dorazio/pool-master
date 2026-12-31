@@ -118,7 +118,7 @@ describe('ProfileService — tier profiles', () => {
     const { service } = tierService();
     const ranges = [{ tierNumber: 1, fromValue: 1, toValue: 1 }, { tierNumber: 2, fromValue: 2, toValue: 4 }, { tierNumber: 3, fromValue: 5, toValue: null }];
 
-    const created = await service.create({ code: 'PLAYOFF_SEEDS_1_4_REST', name: 'Playoff seeds', description: 'A profile for this test.', sources: SEED_FIRST, type: TierProfileType.RANGES, ranges });
+    const created = await service.create({ code: 'SEEDS_2_4_REST', name: 'Playoff seeds', description: 'A profile for this test.', sources: SEED_FIRST, type: TierProfileType.RANGES, ranges });
 
     expect(created.profile).toMatchObject({ type: 'RANGES', sources: SEED_FIRST, ranges });
   });

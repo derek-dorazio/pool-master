@@ -8,7 +8,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 import type { BackgroundJobRepository, BracketSeatRepository, BracketSeatTeam, ConferencePlace, SeasonSeatGroup, SeasonSeedGroupName, SeasonSlotSeatRows, SeasonTeamRow, SeatedPair, SlotBrackets, SlotSeats } from '@poolmaster/shared/db';
-import { CompetitionFieldSource, PlayInLinkTargetKind, ProviderSyncKind, SlotKind, type BackgroundJobRequest, type BracketSeat, type PlayInLink } from '@poolmaster/shared/domain';
+import { CompetitionFieldSource, PlayInLinkTargetKind, ProviderSyncKind, SlotKind, type BackgroundJobRequest, type BracketSeat, type PlayInLink, type PlayoffFieldSeat } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
 import { copyTestPlayInLinks } from './prisma-play-in-link-copy';
 import { forgetReads, forgettingReads, memoizedReadGroups, ReadMemoKey } from '../core/request-read-memo';
@@ -78,6 +78,20 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
       select: { ...SEAT_SELECT, sportLeagueSeasonCompetitionSlotId: true },
     });
     return seats.map((seat) => seatOf(seat, seat.sportLeagueSeasonCompetitionSlotId));
+  }
+
+  async findPublishedSeatsOfCompetitions(slotDefinitionIds: readonly string[]): Promise<ReadonlyMap<string, PlayoffFieldSeat[]>> {
+    if (slotDefinitionIds.length === 0) return new Map();
+    const seats = await this.prisma.sportLeagueCompetitionSlotBracketSeat.findMany({
+      relationLoadStrategy: 'join',
+      where: { slot: { competition: { slots: { some: { id: { in: [...new Set(slotDefinitionIds)] } } } } } },
+      select: { sportLeagueCompetitionId: true, seedGroupId: true, seed: true, slot: { select: { slotKind: true } } },
+    });
+    const byCompetition = new Map<string, PlayoffFieldSeat[]>();
+    for (const { sportLeagueCompetitionId, seedGroupId, seed, slot } of seats) {
+      byCompetition.set(sportLeagueCompetitionId, [...(byCompetition.get(sportLeagueCompetitionId) ?? []), { slotKind: slot.slotKind, seedGroupId, seed }]);
+    }
+    return byCompetition;
   }
 
   async findSlotBrackets(seasonSlotIds: readonly string[]): Promise<SlotBrackets> {

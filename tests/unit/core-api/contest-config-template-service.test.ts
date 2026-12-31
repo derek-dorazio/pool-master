@@ -80,6 +80,7 @@ function templateStore(rows: ContestConfigTemplate[], definitions: Record<string
     countSetupsOfSportLeague: () => { throw new Error('Only a league\'s delete counts its templates'); },
     countSetups: () => { throw new Error('Only an event\'s release counts the setups it could have a contest from'); },
     findPlayerPickLeagueIdsOf: () => { throw new Error('The template service asks nothing about the sync\'s leagues'); },
+    findSlotDefinitionIdsOfTieredSetups: () => { throw new Error('Only a league\'s tier profile change asks where its tiered setups play'); },
     findSlotDefinitionIdsOfSetups: () => { throw new Error('The template service asks nothing about the sync\'s slots'); },
     findSetupById: async (id) => store.get(id) ?? null,
     findSetupsByIds: async (ids) => [...store.values()].filter((row) => ids.includes(row.id)),
