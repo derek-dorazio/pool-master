@@ -1,4 +1,8 @@
 import type { StoryObj } from "@storybook/react-vite";
+import footballPhoto from "../../../../public/email/sports/football.jpg";
+import { Eyebrow } from "./eyebrow";
+import { Heading } from "./heading";
+import { Stack } from "./layout";
 import { Text } from "./text";
 import { PanelCard, Tile } from "./tile";
 import { ExpandableTile } from "./expandable-tile";
@@ -27,8 +31,8 @@ const meta = {
       {
         piece: { PanelCard },
         kind: "primitive",
-        job: "The same box with the larger corner, for a panel that stands apart from the page.",
-        useWhen: "Only the panels the UX rules name, such as the sign-in panel.",
+        job: "The same box with the larger corner, for a panel that stands apart from the page. With `photo` it carries a sport's photo across its top, as the one panel that opens a page.",
+        useWhen: "Only the panels the UX rules name, such as the sign-in panel, and an event page's hero (one photo panel to a page).",
         notWhen: [
           { when: "it is any ordinary card", use: { Tile } },
           { when: "it is a section of a page", use: { SectionCard } },
@@ -50,3 +54,16 @@ export const SmallPadding: Story = { args: { padding: "sm" } };
 export const Panel: Story = { render: (args) => <PanelCard {...args} />, args: { variant: "inverse" } };
 export const LiveEdge: Story = { render: (args) => <PanelCard {...args} />, args: { edge: "live", variant: "inverse" } };
 export const OpenEdge: Story = { render: (args) => <PanelCard {...args} />, args: { edge: "open", variant: "inverse" } };
+
+const eventHero = (
+  <Stack>
+    <Eyebrow>January 24</Eyebrow>
+    <Heading level={1} variant="hero">Championship Weekend</Heading>
+    <Text as="p" size="base" variant="meta">Four teams left, two games, one afternoon.</Text>
+  </Stack>
+);
+
+/** `PanelCard` with `photo`: the one panel that opens a page, its sport's photo across the top. */
+export const WithPhoto: Story = { render: () => <PanelCard photo={{ src: footballPhoto }}>{eventHero}</PanelCard> };
+/** A photo that will not load leaves the content alone in its panel. */
+export const PhotoMissing: Story = { render: () => <PanelCard photo={{ src: "missing.jpg" }}>{eventHero}</PanelCard> };
