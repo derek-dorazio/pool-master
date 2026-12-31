@@ -48,7 +48,7 @@ describe("a refusal's details on the form", () => {
     show({ error: refusal("SQUAD_NAME_TAKEN", { field: "teamName" }) });
     press();
     await waitFor(() => expect(screen.getByTestId("join-teamName")).toHaveAccessibleDescription("Someone in this league already uses that name."));
-    expect(screen.getByTestId("join-teamName")).toHaveFocus();
+    await waitFor(() => expect(screen.getByTestId("join-teamName")).toHaveFocus());
     expect(screen.getByTestId("join-message")).toBeEmptyDOMElement();
   });
 

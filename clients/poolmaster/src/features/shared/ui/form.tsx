@@ -109,7 +109,7 @@ type FieldWords = {
  * The other field is filled only while the person has not set it themselves, and they can
  * change what was proposed. The rows are the API's; nothing is worked out here.
  */
-type Proposes<Values, Key extends keyof Values> = { [Other in keyof Values & string]: { field: Other; from: readonly { when: Values[Key]; value: Values[Other] }[] } }[keyof Values & string];
+type Proposes<Values, Of extends keyof Values> = { [Other in keyof Values & string]: { field: Other; from: readonly { when: Values[Of]; value: Values[Other] }[] } }[keyof Values & string];
 
 /**
  * A field that is there only for some values of another: `{ field: "scoring", is: ["CONFIDENCE"] }`.
@@ -333,8 +333,9 @@ function asSent(values: FieldValues, fields: readonly FormFieldEntry[], schema: 
       continue;
     }
     if ((field.kind === "select" || field.kind === "choice" || field.kind === "timeZone") && textOf(values[field.key]) === "") {
-      // A choice not made: no value, which the schema of a required one reports as missing.
-      sent[field.key] = takes(schema, field.key, null) && !takes(schema, field.key, undefined) ? null : undefined;
+      // A choice not made: no value, as for a text. Null where the schema takes it, since absent
+      // there means "leave it as it is"; the schema of a required choice reports it as missing.
+      sent[field.key] = takes(schema, field.key, null) ? null : undefined;
       continue;
     }
     // A password is sent as typed: a space at its end is part of it.
@@ -531,23 +532,27 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
   const asHeld = fieldsFor(form.getValues());
   // Only a form with a field that follows its values is drawn again as they change.
   const fields = asHeld.some((field) => field.kind !== "icon" && field.live === true) ? fieldsFor(form.watch()) : asHeld;
-  // What each field was last proposed, so a proposal the person left alone can be replaced by the next.
-  const proposed = useRef<Record<string, unknown>>({});
+  // The fields the person has set themselves; a proposal never replaces what they chose, even the starting value chosen again.
+  const setByPerson = useRef(new Set<string>());
+  const proposing = useRef<string | null>(null);
   const fieldsNow = useRef(fields);
   useEffect(() => {
     fieldsNow.current = fields;
   });
   useEffect(() => {
-    const watching = form.watch((held, { name }) => {
+    const watching = form.watch((held, { name, type }) => {
       if (name === undefined) return;
+      // A change the person made, not one the form made for them.
+      if (type === "change" || proposing.current !== name) setByPerson.current.add(name);
       for (const field of fieldsNow.current) {
         if (field.kind === "icon" || field.key !== name || field.proposes === undefined) continue;
         const other = field.proposes.field;
         const row = field.proposes.from.find((each) => each.when === held[name]);
-        const theirs = form.getFieldState(other as Path<FormValues<Schema>>).isDirty && held[other] !== proposed.current[other];
-        if (row === undefined || theirs) continue;
-        proposed.current[other] = row.value;
-        form.setValue(other as Path<FormValues<Schema>>, row.value as PathValue<FormValues<Schema>, Path<FormValues<Schema>>>, { shouldDirty: true });
+        if (row === undefined || setByPerson.current.has(other)) continue;
+        proposing.current = other;
+        // A message the old value earned is checked again against the new one.
+        form.setValue(other as Path<FormValues<Schema>>, row.value as PathValue<FormValues<Schema>, Path<FormValues<Schema>>>, { shouldDirty: true, shouldValidate: form.getFieldState(other as Path<FormValues<Schema>>).invalid });
+        proposing.current = null;
       }
     });
     return () => watching.unsubscribe();
@@ -596,8 +601,18 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
   const focusField = (key: string, part = "") => {
     const drawn = document.getElementById(`${testId}-${key}${part}`);
     const control = drawn?.matches("input, select, textarea, button") === true ? drawn : drawn?.querySelector<HTMLElement>("input:not(:disabled), button:not(:disabled)");
+    // Let go of the button first: a row of segments reads focus arriving from below as Shift+Tab and would send it to its last one.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     control?.focus();
   };
+  // A field to take the keyboard once the fields are live again: a browser will not focus a box held for the save.
+  const focusWhenLive = useRef<string | null>(null);
+  const isHeld = save.isPending;
+  useEffect(() => {
+    if (isHeld || focusWhenLive.current === null) return;
+    focusField(focusWhenLive.current);
+    focusWhenLive.current = null;
+  });
   /** The field the API says a refusal is about, when the form draws it: the refusal is said there. */
   const fieldRefused = (error: Error | null): string | undefined => {
     const about = refusedKey(error);
@@ -608,7 +623,7 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     if (!outcome.saved) {
       const about = fieldRefused(outcome.error);
       if (about === undefined) showMessage();
-      else focusField(about);
+      else focusWhenLive.current = about;
       return;
     }
     // What was saved is what the form now starts from, so a form that stays on its page waits for

@@ -7,6 +7,7 @@ import { z } from "zod";
 import { apiWrite } from "@/lib/api-writes";
 import { dismissAllToasts } from "@/lib/toast-store";
 import { DataMemoryRouter } from "@/test/data-memory-router";
+import { FormDialog } from "./form-dialog";
 import { FormPage } from "./form-page";
 import { Toaster } from "./toaster";
 
@@ -212,5 +213,38 @@ describe("a form that stays on its page", () => {
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.getByTestId("contest-password")).toHaveValue(""));
     expect(screen.getByTestId("contest-password-again")).toHaveValue("");
+  });
+});
+
+/** An edit where absent means "leave it as it is", so a cleared value has to be sent as null. */
+const zShirtRequest = z.object({ size: z.enum(["S", "M"]).nullish() });
+type ShirtRequest = { path: { id: string }; body: z.output<typeof zShirtRequest> };
+const SIZES = [{ value: "S", label: "Small" }, { value: "M", label: "Medium" }] as const;
+
+function Shirt({ send }: { send: (request: ShirtRequest) => Promise<Answer> }) {
+  const [write] = useState(() => apiWrite(() => ({ mutationFn: send }), { invalidates: () => [], log }));
+  return (
+    <FormDialog
+      fields={(field) => [field.select("size", { label: "Size", options: SIZES })]}
+      onClose={() => undefined}
+      open
+      request={(values) => ({ path: { id: "shirt-1" }, body: values })}
+      schema={zShirtRequest}
+      testId="shirt"
+      title="Edit shirt"
+      values={{ size: "S" }}
+      write={write}
+    />
+  );
+}
+
+describe("an optional choice on a form that edits", () => {
+  it("sends null when the person clears it, so the API clears it too", async () => {
+    const send = vi.fn((_request: ShirtRequest) => Promise.resolve<Answer>({ id: "shirt-1" }));
+    render(<QueryClientProvider client={new QueryClient()}><Shirt send={send} /><Toaster /></QueryClientProvider>);
+    fireEvent.change(screen.getByTestId("shirt-size"), { target: { value: "" } });
+    fireEvent.click(screen.getByTestId("shirt-save"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send.mock.calls[0]?.[0].body.size).toBeNull();
   });
 });

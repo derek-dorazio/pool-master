@@ -152,6 +152,14 @@ describe("a field that proposes another's value", () => {
     expect(screen.getByTestId("roster-countedScores")).toHaveValue("5");
   });
 
+  it("never replaces what the person set, even the starting value set again", () => {
+    showRoster();
+    type("roster-countedScores", "5");
+    type("roster-countedScores", "2");
+    type("roster-picksPerTier", "3");
+    expect(screen.getByTestId("roster-countedScores")).toHaveValue("2");
+  });
+
   it("proposes nothing for a value the API gave no row for", () => {
     showRoster();
     type("roster-picksPerTier", "7");
