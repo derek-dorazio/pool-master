@@ -39,10 +39,11 @@ export function settledPickResultOf(outcome: PickOutcome): SettledPickResult | n
 }
 
 /**
- * How a straight-up pick's team came out of its game (#4368): as its pick settled, so a result
- * corrected since moves nothing until a Re-settle, like the rest of a settled week. A settle saves
- * a tie and a loss alike (BUSTED), so the game says which of the two; a pick not settled is as its
- * game stands. A PUSH is against a spread, which no survivor pick is.
+ * How a straight-up pick's team came out of its game (#4368): as its pick settled, so a win
+ * corrected to a loss or a tie since, or the reverse, shows only after a Re-settle. A settle saves a
+ * tie and a loss alike (BUSTED), so the game says which of the two, and a correction between them
+ * shows at once. A pick not settled is as its game stands. A PUSH is against a spread, which no
+ * survivor pick is.
  */
 export function settledSideOutcome(pick: PickOutcome, side: MatchSideOutcome): MatchSideOutcome {
   switch (pick) {

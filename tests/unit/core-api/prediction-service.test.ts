@@ -14,6 +14,7 @@ import {
   ContestStatus,
   HomeAway,
   MatchStatus,
+  SportEventStatus,
   PickEmMode,
   PickOutcome,
   PredictionVoidReason,
@@ -880,6 +881,15 @@ describe('PredictionService — whether the week can still change (#2633)', () =
     submitted.setNow(at(2));
     submitted.setContestStatus(ContestStatus.ACTIVE);
     expect((await submitted.service.getGamePicks(submitted.input)).missedWeek).toBe(false);
+  });
+
+  it('never calls a draft week missed once the week is cancelled, whatever lock it had', async () => {
+    const context = setup();
+    enterByAnotherWeek(context);
+    context.setNow(at(2));
+    context.setContestStatus(ContestStatus.ACTIVE);
+    context.world.setEventStatus(context.sportEvent.id, SportEventStatus.CANCELLED);
+    expect((await context.service.getGamePicks(context.input)).missedWeek).toBe(false);
   });
 
   it('answers canEdit exactly when the write would take a change on a game still to start, in every state of the week', async () => {

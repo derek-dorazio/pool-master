@@ -467,19 +467,18 @@ describe('survivorPredictionEngine', () => {
     // The week under test is week 3 of the contest, one covered slot of games a and b.
     const season = {
       usedTeamSlots: new Map([['bills', 'week-1']]),
-      eliminatedInWeek: null,
+      isOut: false,
       eliminatedInSlotId: null,
       participantIdOf: new Map([['a-home', 'bills'], ['b-home', 'chiefs']]),
       slotWeeks: [{ contestSeasonSlotId: 'week-3', weekNumber: 3, name: 'Week 3', roundOfEvent: false }],
-      weekNumber: 3,
       outcome: null,
     };
-    const issues = (predictions: Array<{ sportEventRoundMatchId: string; sportEventParticipantId: string }>, eliminatedInWeek: number | null = null) =>
+    const issues = (predictions: Array<{ sportEventRoundMatchId: string; sportEventParticipantId: string }>, isOut = false) =>
       survivorPredictionEngine.findWeekIssues({
         configuration: storedContestRules({ contestType: ContestType.SURVIVOR }),
         gameMatchIds: ['a', 'b'], confidenceCount: 0, heldConfidences: [],
         predictions: predictions.map((prediction) => ({ ...prediction, fedSeasonSeatId: null, confidence: null })),
-        season: { ...season, eliminatedInWeek },
+        season: { ...season, isOut },
       }).map((issue) => issue.kind);
 
     expect(issues([{ sportEventRoundMatchId: 'b', sportEventParticipantId: 'b-home' }])).toEqual([]);
@@ -487,7 +486,7 @@ describe('survivorPredictionEngine', () => {
     expect(issues([{ sportEventRoundMatchId: 'a', sportEventParticipantId: 'a-home' }, { sportEventRoundMatchId: 'b', sportEventParticipantId: 'b-home' }]))
       .toEqual([PredictionIssueKind.ONE_PICK_REQUIRED, PredictionIssueKind.TEAM_ALREADY_USED]);
     expect(issues([{ sportEventRoundMatchId: 'a', sportEventParticipantId: 'a-home' }])).toEqual([PredictionIssueKind.TEAM_ALREADY_USED]);
-    expect(issues([{ sportEventRoundMatchId: 'b', sportEventParticipantId: 'b-home' }], 2)).toEqual([PredictionIssueKind.ENTRY_ELIMINATED]);
+    expect(issues([{ sportEventRoundMatchId: 'b', sportEventParticipantId: 'b-home' }], true)).toEqual([PredictionIssueKind.ENTRY_ELIMINATED]);
   });
 
   it('takes no confidence value and has no tiebreaker game', () => {

@@ -63,7 +63,7 @@ export const survivorPredictionEngine: PredictionEngine = {
 
   findWeekIssues({ gameMatchIds, predictions, season }) {
     const issues: PredictionIssue[] = [];
-    if (season?.eliminatedInWeek !== null && season?.eliminatedInWeek !== undefined && season.eliminatedInWeek < season.weekNumber) {
+    if (season?.isOut === true) {
       issues.push({ kind: PredictionIssueKind.ENTRY_ELIMINATED });
     }
     const games = new Set(gameMatchIds);
