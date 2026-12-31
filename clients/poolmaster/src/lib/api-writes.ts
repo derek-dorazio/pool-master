@@ -382,8 +382,9 @@ type WaitingWrite = { readonly effects: { readonly log: { readonly action: strin
 const groupOf = new WeakMap<WaitingWrite, ReadonlySet<WaitingWrite>>();
 
 /**
- * Names the writes that wait for each other: while one of them runs, the shared pieces hold every
- * press on the others. A pick, its unpick, the Submit that must not pass a pick on its way and
+ * Names the writes that wait for each other: one of them runs at a time. While one runs, a shared
+ * piece either holds a press on another (the `Switch`, the Submit) or takes it and sends it in
+ * turn (the pick choice). A pick, its unpick, the Submit that must not pass a pick on its way and
  * the card's save are one group (architecture ruling on #4252). Call it once, at module level,
  * beside the definitions; nothing lists the writes at a point of use, since the group is found
  * from any member. A write is in at most one group, so a second membership is refused here.
