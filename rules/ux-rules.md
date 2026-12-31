@@ -88,8 +88,9 @@ Use those conventions as the starting point, but bias toward a consumer app:
     opened from.
   - **A failure shows in place**: in the dialog, or above the page's buttons.
     Nothing closes and nothing typed is lost.
-  - **Submit asks "are you sure?" only when the action is hard to reverse**,
-    with a `ConfirmDialog`: mostly commissioner and root admin actions that
+  - **Submit asks "are you sure?" only when the action is hard to reverse**.
+    The action asks: the question is `asks` on its write's definition and the
+    button draws it, never a dialog the page opens. Mostly commissioner and root admin actions that
     commit something for others (opening a contest to the league). Never for
     what a person can change or take back later, so not for a member's entry.
   - **Cancel leaves without writing.**
@@ -102,10 +103,13 @@ Use those conventions as the starting point, but bias toward a consumer app:
     its toast.
 - **Dialogs and save feedback** (#1599). Every dialog is one of three shared
   types, never a hand-built `Modal`:
-  - **`FormDialog`** to edit something (`FormModal` is the frame before it, leaving
-    as its callers move, #4236; nothing new uses it); **`ConfirmDialog`** for yes/no, danger
-    toned when the action destroys or removes, with an optional type-to-confirm
-    box; **`ReadOnlyDetailModal`** to look only. Choosing from a list is an
+  - **`FormDialog`** for a quick edit or create started from a list or a button
+    (when a form is a dialog and when a page is `react-ui-rules.md` §5 *A Page Is Made Of
+    Shared Pieces; A Gap Is Raised, Never Built In Place*; `FormModal` is the frame before
+    it, leaving as its callers move, #4236, and nothing new uses it); **the question an
+    action asks**, which the button draws from `asks` on the write's definition, danger toned
+    when the action destroys or removes, and a page opens no confirm dialog of its own;
+    **`ReadOnlyDetailModal`** to look only. Choosing from a list is an
     approved picker pattern too: its shared template returns with its first
     caller (it left with its last one, the field's add-participants dialog,
     #3290).
@@ -129,18 +133,14 @@ Use those conventions as the starting point, but bias toward a consumer app:
     ("Sam Lee will no longer be an owner of Incubus").
   - The dialog frame is private to `shared/ui`'s dialog types (#3163): feature
     code has no raw `Modal` to import, and does not draw Radix's dialog itself.
-- **Settings sections: see it, then Edit** (#1597). A page of someone's settings
-  (My account; league settings as they move over) shows every setting as it
-  stands, never behind a dialog: a `SectionCard` per group with `edit`, its rows
-  `SectionRow`s with `layout="setting"` (the name left and the value right), and
-  the one Edit in the title that opens the group's `FormDialog`. A setting that takes effect the
-  moment it is flipped, such as an email notification, is a `Switch` in its row,
-  with no Save. The `Switch` saves the flip, says a quiet "Saved" beside itself and,
-  refused, goes back and says why in the app-level message (#4254). How a group
-  or a row works sits behind a (?) `HelpTip`, never as a sentence. Destructive
-  rows go in a `SectionCard` with `tone="danger"`, last, each confirming
-  first. It is a grouped list of label/value rows, so it maps one to one onto a
-  native settings screen.
+- **Settings sections** (#1597; owner 2026-12-30, #3260). A group of settings is a tab with
+  one form page and one Save, not a card whose Edit opens a dialog (`react-ui-rules.md` §5 *A Page Is Made Of Shared Pieces; A Gap Is Raised, Never Built In Place*).
+  What stays: a setting that takes effect the moment it is flipped, such as an email
+  notification, is a `Switch` in a `SectionRow`, with no Save. The `Switch` saves the flip,
+  says a quiet "Saved" beside itself and, refused, goes back and says why in the app-level
+  message (#4254). How a group or a row works sits behind a (?) `HelpTip`, never as a
+  sentence. Destructive rows go in a `SectionCard` with `tone="danger"`, last, each asking
+  first.
 - Do not overload compact selector rows with extra icons or multiple competing
   status indicators when space is tight.
 - In constrained navigation components, use subtle visual treatment for status:
@@ -415,13 +415,12 @@ administration area (root admin included), reusing the same shared components.
    A page's views are underlined `PageTabs` on the header's bottom line, with a
    filter that applies to every tab alone at the row's right end. Title, facts
    and tabs fit in about 100px on a desktop and 120px on a phone.
-4. **Small edits in a dialog, bigger ones on a page.** An edit of up to three
-   simple fields with no sub-sections opens a dialog (`FormDialog`) over the page
-   it edits, opened by a query parameter so Back and links still work; a save
-   closes it and confirms with a toast, never a success box. Anything
-   bigger is a full page with its own route (`FormPage`). Other dialogs only
-   confirm a destructive or irreversible action: inactivate, delete, leave,
-   remove.
+4. **A form is a page or a dialog, by what the person came to do.** Which one is
+   `react-ui-rules.md` §5 *A Page Is Made Of Shared Pieces; A Gap Is Raised, Never Built In Place*: a dialog (`FormDialog`) for a quick edit or create started from a list or
+   a button, a form page (`FormPage`) for a form the person came to the page to fill in. A
+   dialog is opened by a query parameter so Back and links still work; a save closes it and
+   confirms with a toast, never a success box. The only other dialogs are the question a
+   destructive or irreversible action asks: inactivate, delete, leave, remove.
    A form page's parts are `FormSection`s, numbered in a filled circle only when
    the form is a sequence (Create contest), each with its how-it-works behind
    the title's (?). A setup form whose result members see shows it as they will,
@@ -442,8 +441,8 @@ administration area (root admin included), reusing the same shared components.
    bottom of the settings page (a `SectionCard` with `tone="danger"` whose
    `SectionRow`s name each action, say what it does in `facts` and hold its
    button in `aside`), each with a confirm step, never beside everyday
-   actions. Settings themselves are shown as labelled rows with one Edit for the
-   group, in the title bar's trailing slot (§3 *Settings sections*). There is one
+   actions. Settings themselves are a tab with one form page and one Save for the
+   group (§3 *Settings sections*). There is one
    row list: a settings row is a `SectionRow` too, never a component of its own.
 7. **Lists scale.** Member, owner and leaderboard lists have search and filters,
    assuming thousands of rows, and never page: every row shows, and search and filters
@@ -474,7 +473,8 @@ administration area (root admin included), reusing the same shared components.
    shows behind an (i) after the name, never as text on the page; root admin grids explain
    every column. Quick actions that need no page of their own sit in a `RowActionsMenu`
    ("⋯") in `DataGrid`'s `rowActions` column, pinned to the right edge so a phone
-   reaches it without scrolling sideways; a destructive one confirms with `ConfirmDialog` and
+   reaches it without scrolling sideways; a destructive one asks first (`asks` on its
+   write's definition; until the menu row takes a write, #4255, through `ConfirmDialog`) and
    ends with a toast. A row with no quick actions shows no "⋯". A manage list's
    views (Active / History, Pending / Expired) sit with its
    search in one header inside the grid's card (`DataGrid`'s `views`), with no counts of
@@ -742,8 +742,8 @@ administration area (root admin included), reusing the same shared components.
     panel is one a reviewer sees by name; a new panel is added to this list in
     the same PR. A box telling the user something
     they must know is a `Notice`, and a clickable box is a `LinkTile`, a `Button`
-    or a link row; a choice in a dialog is a `ConfirmDialog` with Cancel and its one
-    action. `npm run rules:check:card-corners` counts `rounded-2xl`,
+    or a link row; a yes or no before an action is the question that action asks
+    (`asks` on its write's definition), with Cancel and its one action. `npm run rules:check:card-corners` counts `rounded-2xl`,
     `rounded-3xl` and `rounded-4xl` outside `features/shared/ui` and fails on
     any; no list lets a page keep one.
 
@@ -752,8 +752,10 @@ administration area (root admin included), reusing the same shared components.
     template), never a sport's member words such as Tournament or Golfer, so one
     page reads the same for every sport. A settings dialog in Manage opens in view
     mode, its settings as facts with Close and Edit, and Edit swaps in the form
-    with Cancel and Save (`DetailEditModal`). Every Manage dialog does this,
-    not only settings: a participant, a contest template, a profile. The Edit
+    with Cancel and Save (`DetailEditModal`). Every Manage dialog of today does this,
+    not only settings: a participant, a contest template, a profile. It is in transition:
+    root admin moves onto the form's two frames (`react-ui-rules.md` §5 *A Page Is Made Of Shared Pieces; A Gap Is Raised, Never Built In Place*; `architecture-principles.md`
+    §5 row K), so no new `DetailEditModal` is built. The Edit
     button is named for what its form changes ("Change tiebreaker game",
     "Correct seed and rank"), never a bare "Edit": `DetailEditModal` requires
     `editLabel`. Every Manage page explains itself the same way, with the (?)
