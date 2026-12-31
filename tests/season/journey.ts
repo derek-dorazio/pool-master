@@ -427,7 +427,7 @@ export async function pickSlot(member: Member, contestId: string, entryId: strin
     picks.push(next[next.length - 1]);
     state = saved.data;
   }
-  if (submit && state.canSubmit) {
+  if (submit && state.submitRefusal === null) {
     await must(submitGamePicks({ body: {}, client: member.client, path }), `${member.key} submits`);
     state = await must(getGamePicks({ client: member.client, path }), `${member.key} reads their picks`);
   }
@@ -462,7 +462,7 @@ export async function pickBySeed(member: Member, contestId: string, entryId: str
     const seat = side.predictedFedSeat;
     return seat === null ? null : { seedNumber: seat.seedNumber, sportEventParticipantId: null, fedSeasonSeatId: seat.seasonSeatId };
   };
-  while (!state.canSubmit) {
+  while (state.submitRefusal !== null) {
     const game = state.games.find((each) => !each.locked && !tried.has(each.sportEventRoundMatchId) && each.sides.length === 2 && each.sides.every((side) => choiceOf(side) !== null));
     if (!game) break;
     tried.add(game.sportEventRoundMatchId);
@@ -476,7 +476,7 @@ export async function pickBySeed(member: Member, contestId: string, entryId: str
     picks.push(next[next.length - 1]);
     state = saved.data;
   }
-  if (state.canSubmit) {
+  if (state.submitRefusal === null) {
     await must(submitGamePicks({ body: {}, client: member.client, path }), `${member.key} submits`);
     state = await must(getGamePicks({ client: member.client, path }), `${member.key} reads their picks`);
   }

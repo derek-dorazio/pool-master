@@ -14,7 +14,7 @@ import { predictedSideOf, realSides } from '../../scoring-families/head-to-head/
 import { holderOf } from '../../scoring-families/head-to-head/pick-holder';
 import { PickWindow } from '../../contests/entry-window';
 import { scoreGamePicks } from '../../scoring-families/head-to-head/game-picks';
-import { byKickoffThenPlace, PredictionIssueKind, type PredictionEngine, type PredictionIssue } from './prediction-engine';
+import { byKickoffThenPlace, PredictionIssueKind, type PredictionEngine, type PickIssue } from './prediction-engine';
 
 export const survivorPredictionEngine: PredictionEngine = {
   contestType: ContestType.SURVIVOR,
@@ -62,7 +62,7 @@ export const survivorPredictionEngine: PredictionEngine = {
   },
 
   findWeekIssues({ gameMatchIds, predictions, season }) {
-    const issues: PredictionIssue[] = [];
+    const issues: PickIssue[] = [];
     if (season?.eliminatedInWeek !== null && season?.eliminatedInWeek !== undefined && season.eliminatedInWeek < season.weekNumber) {
       issues.push({ kind: PredictionIssueKind.ENTRY_ELIMINATED });
     }
