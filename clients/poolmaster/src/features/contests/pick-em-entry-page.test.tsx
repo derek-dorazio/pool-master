@@ -760,7 +760,7 @@ describe('Survivor contest entry page', () => {
   });
 
   it('names the team pressed and says in product copy that it was used, when the server refuses a used team', async () => {
-    primeSurvivor(survivorWeekFixture({ survivor: { eliminatedInSlotId: null, usedTeams: [], slotWeeks: [{ contestSeasonSlotId: 'contest-slot-week-1', weekNumber: 1, name: 'Week 1', roundOfEvent: false }] } }));
+    primeSurvivor(survivorWeekFixture({ survivor: { eliminatedInSlotId: null, slotWeeks: [{ contestSeasonSlotId: 'contest-slot-week-1', weekNumber: 1, name: 'Week 1', roundOfEvent: false }] } }));
     saveGamePicksMock.mockResolvedValue({ error: { error: { code: 'PREDICTION_TEAM_ALREADY_USED', message: 'Team already used.' } } });
     renderPickEmEntry();
 
