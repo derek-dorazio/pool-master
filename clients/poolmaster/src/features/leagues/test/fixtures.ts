@@ -1,5 +1,5 @@
 import { LeagueIconKey, LeagueMembershipStatus, LeagueRole, SquadStatus, TeamIconKey, LeagueStatus } from '@poolmaster/contract';
-import type { UserDto, MemberUserDto, GenerateInviteLinkResponse, InvitationPreviewResponse, LeagueContextResponse, LeagueDto, LeagueInvitationDto, LeagueListResponse, LeagueMembershipDto, LeagueMembershipResponse, LeagueResponse, SquadDto, SquadListResponse, SquadResponse, SuccessResponse } from '@/lib/api';
+import type { AcceptInvitationResponse, UserDto, MemberUserDto, GenerateInviteLinkResponse, InvitationPreviewResponse, LeagueContextResponse, LeagueDto, LeagueInvitationDto, LeagueListResponse, LeagueMembershipDto, LeagueResponse, SquadDto, SquadListResponse, SquadResponse, SuccessResponse } from '@/lib/api';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 
 export type CurrentUser = UserDto;
@@ -431,6 +431,6 @@ export function getInvitationPreviewData(
 
 export function acceptInvitationData(
   membership: AcceptedLeagueMembership,
-): LeagueMembershipResponse {
-  return { membership };
+): AcceptInvitationResponse {
+  return { membership, league: { name: 'Big Dawgs' } };
 }
