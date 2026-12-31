@@ -93,9 +93,11 @@ export function PickEmGames<TAnswer = never, TRequest extends WriteRequest = nev
       </Notice>
     ) : null}
     {slate !== null && slate.setAt !== null ? (
-      <Text as="p" className="mb-3" data-testid="pick-em-slate-set" variant="meta">
-        {displayString('page.contests.slateSet', { count: gamePicks.gameCount, topN: slate.rankedTopN })}
-      </Text>
+      <div className="mb-3">
+        <Text as="p" data-testid="pick-em-slate-set" variant="meta">
+          {displayString('page.contests.slateSet', { count: gamePicks.gameCount, topN: slate.rankedTopN })}
+        </Text>
+      </div>
     ) : null}
     {isOneSet && games.some((game) => game.canPick)
       ? <PickChoiceSet label={displayString('page.contests.pickEmPickAWinner')} selects="one">{list}</PickChoiceSet>

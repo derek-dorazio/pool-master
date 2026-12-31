@@ -127,22 +127,24 @@ export function GameCard<TAnswer = never, TRequest extends WriteRequest = never>
       className={cn('rounded-lg border border-border bg-background', density === 'compact' ? 'space-y-2 p-3' : 'space-y-3 p-4')}
       data-testid={testId}
     >
-      <Text as="div" className="flex flex-wrap items-center justify-between gap-2" variant="caption">
-        <span data-testid={`${testId}-kickoff`}>{formatDateTimeDisplay(startsAt, displayPreferences)}</span>
-        <span className="flex flex-wrap items-center gap-2">
-          <EventScheduleChip status={status} testId={`${testId}-schedule`} />
-          {isTiebreakerGame ? <Chip data-testid={`${testId}-tiebreaker-game`} tone="info">{displayString('page.contests.gamesTiebreakerGame')}</Chip> : null}
-          {notInSlate ? <Chip data-testid={`${testId}-not-in-slate`} tone="neutral">{displayString('page.contests.notInSlate', { topN: notInSlate.topN })}</Chip> : null}
-          {lock.isLocked ? (
-            <InlinePair testId={`${testId}-locked`}>
-              <Lock aria-hidden size={13} />
-              {displayString('page.contests.gamesLocked')}
-            </InlinePair>
-          ) : lock.locksAt !== null ? (
-            <span data-testid={`${testId}-locks`}>{displayString('page.contests.gamesLocksAt', { when: formatDateTimeDisplay(lock.locksAt, displayPreferences) })}</span>
-          ) : null}
-          {outcome ? <OutcomeBadge outcome={outcome} testId={`${testId}-outcome`} /> : null}
-        </span>
+      <Text as="div" variant="caption">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span data-testid={`${testId}-kickoff`}>{formatDateTimeDisplay(startsAt, displayPreferences)}</span>
+          <span className="flex flex-wrap items-center gap-2">
+            <EventScheduleChip status={status} testId={`${testId}-schedule`} />
+            {isTiebreakerGame ? <Chip data-testid={`${testId}-tiebreaker-game`} tone="info">{displayString('page.contests.gamesTiebreakerGame')}</Chip> : null}
+            {notInSlate ? <Chip data-testid={`${testId}-not-in-slate`} tone="neutral">{displayString('page.contests.notInSlate', { topN: notInSlate.topN })}</Chip> : null}
+            {lock.isLocked ? (
+              <InlinePair testId={`${testId}-locked`}>
+                <Lock aria-hidden size={13} />
+                {displayString('page.contests.gamesLocked')}
+              </InlinePair>
+            ) : lock.locksAt !== null ? (
+              <span data-testid={`${testId}-locks`}>{displayString('page.contests.gamesLocksAt', { when: formatDateTimeDisplay(lock.locksAt, displayPreferences) })}</span>
+            ) : null}
+            {outcome ? <OutcomeBadge outcome={outcome} testId={`${testId}-outcome`} /> : null}
+          </span>
+        </div>
       </Text>
       <Text as="p" data-testid={`${testId}-matchup`} variant="caption">{matchup}</Text>
       {pickName === undefined ? drawnSides : <PickChoiceSet label={pickName} selects="one">{drawnSides}</PickChoiceSet>}
@@ -160,9 +162,9 @@ function OutcomeBadge({ outcome, testId }: { outcome: GameCardOutcome; testId: s
 /** The dashed line standing in for a side not known yet, the height of a choice. */
 function SideToBeDecided() {
   return (
-    <Text as="div" className="flex h-9 items-center rounded-lg border border-dashed border-border px-3" variant="meta">
-      {displayString('page.contests.gamesToBeDecided')}
-    </Text>
+    <div className="flex h-9 items-center rounded-lg border border-dashed border-border px-3">
+      <Text variant="meta">{displayString('page.contests.gamesToBeDecided')}</Text>
+    </div>
   );
 }
 
@@ -199,9 +201,11 @@ function NumberedLine({ children, number }: { children: ReactNode; number: React
 /** The number a pick was saved with, once it can no longer change: where the control stood. */
 function SavedNumber({ testId, value }: { testId: string; value: number | null }) {
   return (
-    <Text as="div" className="flex items-center justify-center rounded-md border border-border px-3" data-testid={testId} variant="value">
-      {value === null ? displayString('page.contests.gamesNotRanked') : displayString('page.contests.gamesConfidenceValue', { n: value })}
-    </Text>
+    <div className="flex items-center justify-center rounded-md border border-border px-3">
+      <Text data-testid={testId} variant="value">
+        {value === null ? displayString('page.contests.gamesNotRanked') : displayString('page.contests.gamesConfidenceValue', { n: value })}
+      </Text>
+    </div>
   );
 }
 
@@ -210,11 +214,11 @@ function SideName({ side, testId }: { side: Pick<GameSide, 'id' | 'name' | 'poll
   return (
     <span className="flex min-w-0 items-baseline gap-2">
       {side.pollRank == null ? null : (
-        <Text className="shrink-0" data-testid={`${testId}-rank-${side.id}`} variant="caption">{displayString('page.contests.pollRank', { rank: side.pollRank })}</Text>
+        <span className="shrink-0"><Text data-testid={`${testId}-rank-${side.id}`} variant="caption">{displayString('page.contests.pollRank', { rank: side.pollRank })}</Text></span>
       )}
       <span className="truncate">{side.name}</span>
       {side.spread == null ? null : (
-        <Text className="shrink-0" data-testid={`${testId}-spread-${side.id}`} size="xs" tone="muted" variant="value">{side.spread}</Text>
+        <span className="shrink-0"><Text data-testid={`${testId}-spread-${side.id}`} size="xs" tone="muted" variant="value">{side.spread}</Text></span>
       )}
     </span>
   );
