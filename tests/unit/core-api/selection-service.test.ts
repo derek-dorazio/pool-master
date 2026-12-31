@@ -29,6 +29,7 @@ import {
 } from '../../../packages/core-api/src/modules/contest-entry-picks';
 import type { SelectionServiceDeps } from '../../../packages/core-api/src/modules/selections/service';
 import { EntryPickChangeService, type EntryPickChangeServiceDeps } from '../../../packages/core-api/src/modules/selections/entry-pick-change-service';
+import { ContestEntryOperationError } from '../../../packages/core-api/src/modules/contests/entry-operation-error';
 import { ContestService } from '../../../packages/core-api/src/modules/contests/service';
 import { expectDefined } from '../../support/expect-defined';
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
@@ -1209,6 +1210,29 @@ describe('SelectionService.submitEntry — an entry counts only once its owner s
     const [receipt] = expectDefined(sendEntrySubmittedEmails.mock.calls[0]);
     expect(receipt.entries.map((row) => row.name)).toEqual(['Sunday Charge']);
     expect(view.entries.find((row) => row.id === ENTRY_ID)).toMatchObject({ name: 'Sunday Charge', status: 'SUBMITTED' });
+  });
+
+  it.each([
+    ['CONTEST_ENTRY_NAME_DUPLICATE', 409],
+    ['CONTEST_TIEBREAKER_NOT_TAKEN', 409],
+    ['CONTEST_TIEBREAKER_OUT_OF_RANGE', 422],
+  ] as const)('refuses the submit with the entry owner\'s own words, %s as a %i, and sends no confirmation, when what it carries is refused', async (code, statusCode) => {
+    const sendEntrySubmittedEmails = mockFn<ContestService['sendEntrySubmittedEmails']>(async () => undefined);
+    const { service, deps } = setup({ configuration: ONE_PER_TIER, picks: COMPLETE });
+    deps.entryReceipts = { sendEntrySubmittedEmails };
+    deps.entryDetails = stubInstance(ContestService, { changeEntryDetails: () => Promise.reject(new ContestEntryOperationError('The owner\'s words', code)) });
+
+    await expect(service.submitEntry({ ...submitEntryInput(), entryName: 'Sunday Charge', tiebreakerValue: 9 }))
+      .rejects.toMatchObject({ name: 'SelectionError', message: 'The owner\'s words', code, statusCode });
+    expect(sendEntrySubmittedEmails).not.toHaveBeenCalled();
+  });
+
+  it('answers a fault while saving the name as that fault, never as a refusal', async () => {
+    const { service, deps } = setup({ configuration: ONE_PER_TIER, picks: COMPLETE });
+    const fault = new Error('database unavailable');
+    deps.entryDetails = stubInstance(ContestService, { changeEntryDetails: () => Promise.reject(fault) });
+
+    await expect(service.submitEntry({ ...submitEntryInput(), entryName: 'Sunday Charge' })).rejects.toBe(fault);
   });
 
   it('reads the event\'s picks once on a submit, and hands the same picks to the lineup check, the confirmation and the room (#1254)', async () => {
