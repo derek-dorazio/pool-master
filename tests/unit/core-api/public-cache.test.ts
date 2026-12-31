@@ -14,9 +14,7 @@ import {
 } from '../../../packages/core-api/src/core/public-cache';
 import { buildTestFastify } from '../../support/test-fastify';
 import { AccessRole, PublicReason, type RouteAccess } from '../../../packages/core-api/src/plugins/route-access';
-
-const JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
-process.env.JWT_SECRET = JWT_SECRET;
+import { TEST_JWT_CREDENTIAL, TEST_JWT_SECRET } from '../../support/system-config';
 
 // #1181 — which GET answers CloudFront and the browser may keep. Stand-in routes at the public
 // reads' real addresses, behind the real auth guard and ETag plugin, as index.ts registers them.
@@ -24,13 +22,13 @@ process.env.JWT_SECRET = JWT_SECRET;
 const TERRAFORM = readFileSync(join(__dirname, '../../../infrastructure/terraform/cloudfront.tf'), 'utf8');
 
 function accessToken(): string {
-  return jwt.sign({ sub: 'user-1', email: 'user-1@example.test', isRootAdmin: false } satisfies jwt.JwtPayload, JWT_SECRET, { expiresIn: '15m' });
+  return jwt.sign({ sub: 'user-1', email: 'user-1@example.test', isRootAdmin: false } satisfies jwt.JwtPayload, TEST_JWT_SECRET, { expiresIn: '15m' });
 }
 
 async function buildApp(): Promise<FastifyInstance> {
   const app = buildTestFastify();
   await app.register(etagPlugin, { now: () => new Date() });
-  await app.register(authGuard);
+  await app.register(authGuard, { jwtSecret: TEST_JWT_CREDENTIAL });
   // Each stand-in declares the access its real route does.
   const publicRoute = { access: { roles: [AccessRole.PUBLIC], reason: PublicReason.REFERENCE_DATA } } as const;
   const prefixRoot = (prefix: string, options: { access: RouteAccess }) => (scope: FastifyInstance) => {

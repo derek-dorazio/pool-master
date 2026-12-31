@@ -40,11 +40,13 @@ type StartedByRow = Pick<User, keyof typeof STARTED_BY_SELECT>;
 /** Activity's order: newest first, ties by id. */
 const ACTIVITY_ORDER: Prisma.BackgroundJobOrderByWithRelationInput[] = [{ createdAt: 'desc' }, { id: 'desc' }];
 
-/** The stored error is cut to this many characters: a stack or a provider body can be long. */
-export const BACKGROUND_JOB_ERROR_MAX_LENGTH = 2000;
-
 export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
-  constructor(private readonly prisma: ClientFor<'jobQueue'>, private readonly claims: DueRowClaims) {}
+  constructor(
+    private readonly prisma: ClientFor<'jobQueue'>,
+    private readonly claims: DueRowClaims,
+    /** The stored error is cut to `errorMaxChars`: a stack or a provider body can be long. */
+    private readonly limits: { readonly errorMaxChars: number },
+  ) {}
 
   async enqueueAll(requests: readonly BackgroundJobRequest[]): Promise<number> {
     if (requests.length === 0) return 0;
@@ -258,7 +260,7 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
     return this.markClaimed(claim, REQUEUE_TRY, {
       runAt: retry.runAt,
       leaseUntil: null,
-      lastError: truncateError(retry.error),
+      lastError: truncateError(retry.error, this.limits.errorMaxChars),
       errorType: retry.errorType,
     });
   }
@@ -268,7 +270,7 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
       runAt: deferred.runAt,
       leaseUntil: null,
       attempts: { decrement: 1 },
-      lastError: truncateError(deferred.error),
+      lastError: truncateError(deferred.error, this.limits.errorMaxChars),
       errorType: deferred.errorType,
     });
   }
@@ -294,7 +296,7 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
     return this.markClaimed(claim, FAIL, {
       completedAt: failed.completedAt,
       leaseUntil: null,
-      lastError: truncateError(failed.error),
+      lastError: truncateError(failed.error, this.limits.errorMaxChars),
       errorType: failed.errorType,
     });
   }
@@ -473,8 +475,8 @@ function toCreateData(request: BackgroundJobRequest): Prisma.BackgroundJobCreate
   };
 }
 
-function truncateError(error: string): string {
-  return error.length <= BACKGROUND_JOB_ERROR_MAX_LENGTH ? error : `${error.slice(0, BACKGROUND_JOB_ERROR_MAX_LENGTH - 1)}…`;
+function truncateError(error: string, maxChars: number): string {
+  return error.length <= maxChars ? error : `${error.slice(0, maxChars - 1)}…`;
 }
 
 /**

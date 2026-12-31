@@ -14,14 +14,20 @@ import type { SportDataProvider } from './provider-interface';
 import type { ProviderRegistry } from './provider-registry';
 import { BalldontlieAdapter, StoredDocumentProvider } from '../adapters';
 import { allowsTestData, isDeployedEnvironment, readAppEnv } from '../../../core/config';
-import { readBackgroundJobMaxTasks } from '../../background-jobs/background-job-runner';
 import type { ProviderRateLimitObserver } from './provider-call-policy';
+
+/** What this task's adapters are built from besides their code: its secrets, and how many tasks share a provider's rate limit. */
+export interface ProviderAdapterSettings {
+  readonly env: NodeJS.ProcessEnv;
+  /** The system config's `jobs.maxTasks`. */
+  readonly maxTasks: number;
+}
 
 /**
  * Builds the adapters a task has, one per Provider code at most. The app takes it as a dependency,
  * so a functional or integration test registers its own fake provider from test code.
  */
-export type SportDataProviderFactory = (documents: ProviderDocuments, env: NodeJS.ProcessEnv, logger?: FastifyBaseLogger, rateLimits?: ProviderRateLimitObservers) => SportDataProvider[];
+export type SportDataProviderFactory = (documents: ProviderDocuments, settings: ProviderAdapterSettings, logger?: FastifyBaseLogger, rateLimits?: ProviderRateLimitObservers) => SportDataProvider[];
 
 /** The loaded provider documents, as a provider whose reads return them reads them (#3282). */
 export type ProviderDocuments = Pick<ProviderDocumentRepository, 'findNewest'>;
@@ -29,7 +35,7 @@ export type ProviderDocuments = Pick<ProviderDocumentRepository, 'findNewest'>;
 /** Each Provider's observer of how its calls end, for its rate-limit finding (league model 1c). */
 export type ProviderRateLimitObservers = (code: ProviderCode) => ProviderRateLimitObserver;
 
-type AdapterFactory = (code: ProviderCode, documents: ProviderDocuments, env: NodeJS.ProcessEnv, logger?: FastifyBaseLogger, rateLimits?: ProviderRateLimitObservers) => SportDataProvider | null;
+type AdapterFactory = (code: ProviderCode, documents: ProviderDocuments, settings: ProviderAdapterSettings, logger?: FastifyBaseLogger, rateLimits?: ProviderRateLimitObservers) => SportDataProvider | null;
 
 /** A provider whose reads return loaded documents (#3282): it needs no secret and calls nothing. */
 const storedDocuments: AdapterFactory = (code, documents) => new StoredDocumentProvider({
@@ -42,7 +48,7 @@ const storedDocuments: AdapterFactory = (code, documents) => new StoredDocumentP
  * handed a row. One whose secret is not set here is not built, and says so.
  */
 const adapterFactories: Readonly<Record<ProviderCode, AdapterFactory>> = {
-  [ProviderCode.BALLDONTLIE]: (code, _documents, env, logger, rateLimits) => {
+  [ProviderCode.BALLDONTLIE]: (code, _documents, { env, maxTasks }, logger, rateLimits) => {
     const apiKey = env['BALLDONTLIE_API_KEY']?.trim();
     if (!apiKey) {
       logger?.warn(
@@ -53,7 +59,7 @@ const adapterFactories: Readonly<Record<ProviderCode, AdapterFactory>> = {
     }
     return new BalldontlieAdapter({
       apiKey,
-      maxTasks: readBackgroundJobMaxTasks(env),
+      maxTasks,
       now: systemClock,
       ...(rateLimits && { rateLimits: rateLimits(code) }),
       ...(logger && { logger }),
@@ -64,8 +70,8 @@ const adapterFactories: Readonly<Record<ProviderCode, AdapterFactory>> = {
 };
 
 /** Every Provider code's adapter; a code whose secret is not set is left out. */
-export const buildProviderAdapters: SportDataProviderFactory = (documents, env, logger, rateLimits) => Object.values(ProviderCode)
-  .flatMap((code) => adapterFactories[code](code, documents, env, logger, rateLimits) ?? []);
+export const buildProviderAdapters: SportDataProviderFactory = (documents, settings, logger, rateLimits) => Object.values(ProviderCode)
+  .flatMap((code) => adapterFactories[code](code, documents, settings, logger, rateLimits) ?? []);
 
 /**
  * Builds and registers each Provider code's adapter, once, as the task starts (#3383): the only
@@ -76,13 +82,13 @@ export const buildProviderAdapters: SportDataProviderFactory = (documents, env, 
 export function registerProviderAdapters(
   registry: ProviderRegistry,
   documents: ProviderDocuments,
-  env: NodeJS.ProcessEnv = process.env,
+  settings: ProviderAdapterSettings,
   logger?: FastifyBaseLogger,
   buildProviders: SportDataProviderFactory = buildProviderAdapters,
   rateLimits?: ProviderRateLimitObservers,
 ): void {
   // Every adapter is built before any is registered.
-  for (const provider of buildProviders(documents, env, logger, rateLimits)) {
+  for (const provider of buildProviders(documents, settings, logger, rateLimits)) {
     registry.register(provider);
     logger?.info(
       { action: 'ingestion.providers.registered', providerCode: provider.providerCode },

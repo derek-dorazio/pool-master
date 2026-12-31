@@ -13,6 +13,7 @@ import { EventLifecycleScheduler } from '../../../packages/core-api/src/modules/
 import { NightlyCleanupScheduler } from '../../../packages/core-api/src/core/nightly-cleanup';
 import { SyncTick } from '../../../packages/core-api/src/modules/ingestion/sync-tick';
 import { callThrough } from '../../support/call-through';
+import { TEST_TUNING } from '../../support/system-config';
 
 let savedEnv: NodeJS.ProcessEnv;
 let app: FastifyInstance | undefined;
@@ -123,8 +124,8 @@ describe('core-api task roles', () => {
     expect(started(loops)).toEqual(ALL_LOOPS);
     expect(loops.runnerWiredToQueue).toHaveBeenCalledTimes(1);
     expect(loops.senderWake).toHaveBeenCalled();
-    // The sender's default tick: a wake, not the timer, sends a request's email here.
-    expect(loops.senderTicks).toEqual([15_000]);
+    // Its timer is the queue check: a wake, not the timer, sends a request's email here.
+    expect(loops.senderTicks).toEqual([TEST_TUNING.checkEvery.queueMs]);
   });
 
   it('starts no background loop on an API-only task, and leaves the email a request queues for the worker', async () => {
@@ -147,8 +148,8 @@ describe('core-api task roles', () => {
     expect(started(loops)).toEqual(ALL_LOOPS);
     expect(loops.runnerWiredToQueue).toHaveBeenCalledTimes(1);
     expect(loops.senderWake).toHaveBeenCalled();
-    // Every second, so an email an API task queued goes out within one.
-    expect(loops.senderTicks).toEqual([1000]);
+    // An email an API task queued waits for this timer, since nothing wakes this task's sender.
+    expect(loops.senderTicks).toEqual([TEST_TUNING.checkEvery.queueMs]);
   });
 
   it('refuses to build a task whose role it does not know', async () => {

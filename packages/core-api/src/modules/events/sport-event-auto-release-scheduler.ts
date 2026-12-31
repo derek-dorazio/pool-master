@@ -16,7 +16,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { SportEventRepository, UnitOfWork } from '@poolmaster/shared/db';
 import { autoReleaseHorizon, isWithinAutoReleaseWindow } from '@poolmaster/shared/domain';
-import type { JobLock } from '../../core/job-lock';
+import { JobLockKey, type JobLock } from '../../core/job-lock';
 import type { Sweep, SweepFactory } from '../../core/locked-sweep';
 import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
 import { releaseSportEventJob } from './release-sport-event-job';
@@ -25,7 +25,6 @@ import { releaseSportEventJob } from './release-sport-event-job';
 const SWEEP_INTERVAL_MS = 60 * 60 * 1000;
 /** Off the minute the other sweeps start on, so they don't all reach the database together. */
 const FIRST_SWEEP_AFTER_MS = 53 * 1000;
-const SWEEP_LOCK_KEY = 'sport-event-auto-release';
 
 export interface SportEventAutoReleaseSchedulerOptions {
   sportEvents: Pick<SportEventRepository, 'findAutoReleaseCandidates'>;
@@ -47,7 +46,7 @@ export class SportEventAutoReleaseScheduler {
   constructor(private readonly options: SportEventAutoReleaseSchedulerOptions) {
     this.now = options.now;
     this.lockedSweep = options.sweeps({
-      lockKey: SWEEP_LOCK_KEY,
+      lockKey: JobLockKey.SPORT_EVENT_AUTO_RELEASE,
       jobLock: options.jobLock,
       unitOfWork: options.unitOfWork,
       intervalMs: SWEEP_INTERVAL_MS,

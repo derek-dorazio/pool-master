@@ -91,7 +91,7 @@ export async function startSeasonServer(options: { apiKey?: string; certPath: st
     POOLMASTER_ENVIRONMENT: 'test',
     POOLMASTER_DISABLE_AUTO_START: 'true',
     // Jobs a sweep queues from the test process wake no runner: the poll finds them.
-    BACKGROUND_JOB_POLL_MS: '500',
+    SYSTEM_CONFIG_CHECK_EVERY_QUEUE_MS: '500',
     OPENAPI_EXPORT: 'false',
     // Info, so the unit durations are read (#3071); only lines at `SEASON_LOG_LEVEL` are shown.
     LOG_LEVEL: 'info',

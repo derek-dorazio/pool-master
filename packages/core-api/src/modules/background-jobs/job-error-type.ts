@@ -14,8 +14,17 @@ export interface ClassifiedJobError {
 
 /** The names an aborted or timed-out fetch raises. */
 const TIMEOUT_ERROR_NAMES = new Set(['AbortError', 'TimeoutError']);
-/** The cause chain is read this deep at most, so a cycle of causes cannot loop. */
-const MAX_CAUSE_DEPTH = 10;
+
+/** An error, then what caused it, then what caused that; each once, so a cycle of causes ends. */
+function causeChainOf(error: unknown): Set<Error> {
+  const chain = new Set<Error>();
+  let current = error;
+  while (current instanceof Error && !chain.has(current)) {
+    chain.add(current);
+    current = current.cause;
+  }
+  return chain;
+}
 
 /** The kind of an HTTP status a provider answered with. */
 export function jobErrorTypeOfStatus(status: number): JobErrorType {
@@ -24,12 +33,10 @@ export function jobErrorTypeOfStatus(status: number): JobErrorType {
 
 /** The Activity error kind of a failed job's error; the one classifier of job errors. */
 export function jobErrorTypeOf(error: unknown): JobErrorType {
-  let current: unknown = error;
-  for (let depth = 0; depth < MAX_CAUSE_DEPTH && current instanceof Error; depth += 1) {
+  for (const current of causeChainOf(error)) {
     if (isClassified(current)) return current.jobErrorType;
     if (TIMEOUT_ERROR_NAMES.has(current.name)) return JobErrorType.TIMEOUT;
     if (current.name === 'ZodError') return JobErrorType.BAD_DATA;
-    current = current.cause;
   }
   return JobErrorType.OTHER;
 }
@@ -50,11 +57,9 @@ export interface DeferredJobError {
 
 /** When the error, or an error in its cause chain, asks for its job to run again; null if none does. */
 export function jobDeferredUntilOf(error: unknown): Date | null {
-  let current: unknown = error;
-  for (let depth = 0; depth < MAX_CAUSE_DEPTH && current instanceof Error; depth += 1) {
+  for (const current of causeChainOf(error)) {
     const deferUntil = (current as Partial<DeferredJobError>).deferUntil;
     if (deferUntil instanceof Date) return deferUntil;
-    current = current.cause;
   }
   return null;
 }

@@ -4,7 +4,7 @@
  * skips rows another task holds, so two tasks never run one job. A queued job wakes it, and a
  * poll catches retries, lapsed leases and jobs queued on another task.
  *
- * A handler that throws is tried again 1, 5 and 30 minutes later, then the job is FAILED with an
+ * A handler that throws is tried again after each wait of its retry profile, then the job is FAILED with an
  * error log. An error that asks for its job to run later, such as a provider rate limiting the
  * call (league model slice 1c), queues it again for then without counting the try. A task that stops mid-job leaves it RUNNING until its lease ends, and the next claim
  * after that runs it again, so every handler is idempotent. A job whose leases lapsed on every try is
@@ -23,21 +23,19 @@ import { afterCommit, namingUnitsOfWork, namingUnitsOfWorkPart } from '../../cor
 import { BACKGROUND_JOB_PAYLOADS, type BackgroundJobPayload } from './background-job-payloads';
 import { DISCARD_BACKGROUND_JOB, QueuesJobs, RunAgainLater, type BackgroundJobAnswer, type BackgroundJobEnd } from './background-job-outcome';
 
-/** How long after each failed try the next one is due: 1, 5 and 30 minutes, then FAILED. */
-export const BACKGROUND_JOB_RETRY_DELAYS_MS = [60_000, 5 * 60_000, 30 * 60_000] as const;
-export const BACKGROUND_JOB_MAX_ATTEMPTS = BACKGROUND_JOB_RETRY_DELAYS_MS.length + 1;
-/** A claim holds a job this long; past it the job is due again on any task. */
-export const BACKGROUND_JOB_LEASE_MS = 5 * 60_000;
-/**
- * How often the runner looks for due jobs, unless the environment sets another. A queued job wakes
- * its own task's runner at once, so the poll only finds retries, lapsed leases and jobs another
- * task queued; ten seconds keeps an idle task's cost low (Derek 2026-11-08, #1446).
- */
-export const BACKGROUND_JOB_POLL_MS = 10_000;
-/** Jobs a task runs at once: few, so a burst of jobs never takes the pool that serves requests. */
-export const BACKGROUND_JOB_CONCURRENCY = 2;
-/** How long a stopping task waits for its jobs in flight; a lapsed lease re-runs the rest. */
-const SHUTDOWN_GRACE_MS = 10_000;
+/** The runner's part of the system config, which the composition root hands it (`backgroundJobRunnerTuning`). */
+export interface BackgroundJobRunnerTuning {
+  /** The wait after each failed try before the next; once they are spent, the job is FAILED. */
+  readonly retryDelaysMs: readonly number[];
+  /** How often the runner looks for due jobs. A queued job wakes its own task's runner at once. */
+  readonly pollMs: number;
+  /** A claim holds a job this long; past it the job is due again on any task. */
+  readonly leaseMs: number;
+  /** Jobs this task runs at once. */
+  readonly concurrency: number;
+  /** How long a stopping task waits for its jobs in flight; a lapsed lease re-runs the rest. */
+  readonly shutdownGraceMs: number;
+}
 
 /** What a handler is told about the job it runs. */
 export interface BackgroundJobContext {
@@ -170,41 +168,10 @@ export interface BackgroundJobRunnerOptions {
    * lapsing whose type records sync runs (`BACKGROUND_JOB_RECORDS_SYNC_RUNS`); answers how many.
    */
   abandonedRuns?: { failRunsOfJob(job: BackgroundJob): Promise<number> };
-  pollMs?: number;
-  concurrency?: number;
+  tuning: BackgroundJobRunnerTuning;
   logger?: FastifyBaseLogger;
   now: Clock;
   sleep?: (ms: number) => Promise<void>;
-}
-
-/**
- * The poll interval the environment variable BACKGROUND_JOB_POLL_MS sets, in milliseconds, else
- * ten seconds. Anything but a whole number above 0 refuses to start.
- */
-export function readBackgroundJobPollMs(env: NodeJS.ProcessEnv): number {
-  const raw = env['BACKGROUND_JOB_POLL_MS'];
-  if (raw === undefined || raw === '') return BACKGROUND_JOB_POLL_MS;
-  const pollMs = Number(raw);
-  if (!Number.isInteger(pollMs) || pollMs <= 0) {
-    throw new Error(`BACKGROUND_JOB_POLL_MS must be a whole number of milliseconds above 0; got "${raw}"`);
-  }
-  return pollMs;
-}
-
-/**
- * The most core-api tasks that run the background work at once (league model slice 1c), which the
- * environment variable BACKGROUND_JOB_MAX_TASKS sets; 1 when unset. Each task paces its provider
- * calls to an even share of a provider's rate limit, so this must be at least the most tasks a
- * deploy or scale-out runs together. Anything but a whole number above 0 refuses to start.
- */
-export function readBackgroundJobMaxTasks(env: NodeJS.ProcessEnv): number {
-  const raw = env['BACKGROUND_JOB_MAX_TASKS'];
-  if (raw === undefined || raw === '') return 1;
-  const maxTasks = Number(raw);
-  if (!Number.isInteger(maxTasks) || maxTasks <= 0) {
-    throw new Error(`BACKGROUND_JOB_MAX_TASKS must be a whole number above 0; got "${raw}"`);
-  }
-  return maxTasks;
 }
 
 /** Claims due background jobs and runs each with its type's handler; the only runner of jobs. */
@@ -221,12 +188,10 @@ export class BackgroundJobRunner {
   private stopping = false;
   private readonly now: Clock;
   private readonly sleep: (ms: number) => Promise<void>;
-  private readonly concurrency: number;
 
   constructor(private readonly options: BackgroundJobRunnerOptions) {
     this.now = options.now;
     this.sleep = options.sleep ?? ((ms) => new Promise((resolve) => { setTimeout(resolve, ms).unref(); }));
-    this.concurrency = options.concurrency ?? BACKGROUND_JOB_CONCURRENCY;
   }
 
   /**
@@ -236,7 +201,7 @@ export class BackgroundJobRunner {
   start(): void {
     if (this.timer) return;
     this.stopping = false;
-    this.timer = setInterval(() => { void this.drain(); }, this.options.pollMs ?? BACKGROUND_JOB_POLL_MS);
+    this.timer = setInterval(() => { void this.drain(); }, this.options.tuning.pollMs);
     this.timer.unref();
     void this.drain();
     this.options.logger?.info({ action: 'backgroundJobs.runner.start' }, 'Background job runner started');
@@ -252,7 +217,7 @@ export class BackgroundJobRunner {
       clearInterval(this.timer);
       this.timer = undefined;
     }
-    if (this.draining) await Promise.race([this.draining, this.sleep(SHUTDOWN_GRACE_MS)]);
+    if (this.draining) await Promise.race([this.draining, this.sleep(this.options.tuning.shutdownGraceMs)]);
   }
 
   /** A job was queued: run it once the unit of work that queued it commits, rather than at the next poll. */
@@ -307,14 +272,14 @@ export class BackgroundJobRunner {
   /** Fills every free slot, until a claim comes back short of the slots it asked for. */
   private async claimIntoFreeSlots(): Promise<void> {
     while (!this.stopping) {
-      const free = this.concurrency - this.inFlight.size;
+      const free = this.options.tuning.concurrency - this.inFlight.size;
       if (free <= 0) return;
       const now = this.now();
       // poolmaster-allow-query-in-loop: one claim per set of free slots, not per job
       const claimed = await this.options.unitOfWork.run(() => this.options.jobs.claimDue({
         now,
         limit: free,
-        leaseUntil: new Date(now.getTime() + BACKGROUND_JOB_LEASE_MS),
+        leaseUntil: new Date(now.getTime() + this.options.tuning.leaseMs),
       }));
       for (const job of claimed) this.runInSlot(job);
       if (claimed.length < free) return;
@@ -335,7 +300,7 @@ export class BackgroundJobRunner {
   private async runOne(job: BackgroundJob): Promise<void> {
     const refs = { jobId: job.id, type: job.type, attempt: job.attempts };
     try {
-      if (job.attempts > BACKGROUND_JOB_MAX_ATTEMPTS) {
+      if (job.attempts > this.options.tuning.retryDelaysMs.length + 1) {
         // Only a lease that lapsed again and again gets here: each task running it stopped mid-run.
         if (!await this.options.unitOfWork.run(() => this.options.jobs.markFailed(job, { error: 'Gave up: every lease on this job lapsed', errorType: JobErrorType.TIMEOUT, completedAt: this.now() }))) {
           this.lostClaim(job);
@@ -367,7 +332,7 @@ export class BackgroundJobRunner {
         jobId: job.id,
         attempt: job.attempts,
         logger: this.options.logger,
-        renewLease: () => this.options.unitOfWork.runApart(() => this.options.jobs.renewLease(job, new Date(this.now().getTime() + BACKGROUND_JOB_LEASE_MS))),
+        renewLease: () => this.options.unitOfWork.runApart(() => this.options.jobs.renewLease(job, new Date(this.now().getTime() + this.options.tuning.leaseMs))),
         trigger: job.trigger,
       };
       // Jobs the handler queues were started by this one (#1861). A job that reads a provider
@@ -511,7 +476,7 @@ export class BackgroundJobRunner {
         return;
       }
       // The delay before the next try, none once every retry is spent.
-      const retryInMs = BACKGROUND_JOB_RETRY_DELAYS_MS[job.attempts - 1];
+      const retryInMs = this.options.tuning.retryDelaysMs[job.attempts - 1];
       if (retryInMs !== undefined && !(err instanceof PermanentBackgroundJobError)) {
         if (!await this.options.unitOfWork.run(() => this.options.jobs.markRetry(job, { runAt: new Date(this.now().getTime() + retryInMs), error, errorType }))) {
           this.lostClaim(job);

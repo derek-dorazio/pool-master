@@ -20,7 +20,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { ContestRepository, UnitOfWork } from '@poolmaster/shared/db';
-import type { JobLock } from '../../core/job-lock';
+import { JobLockKey, type JobLock } from '../../core/job-lock';
 import type { Sweep, SweepFactory } from '../../core/locked-sweep';
 import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
 import { drawSweepstakesJob } from './sweepstakes-draw-job';
@@ -29,7 +29,6 @@ import { drawSweepstakesJob } from './sweepstakes-draw-job';
 const SWEEP_INTERVAL_MS = 60 * 1000;
 /** Off the minute the other sweeps start on, so they don't all reach the database together. */
 const FIRST_SWEEP_AFTER_MS = 43 * 1000;
-const SWEEP_LOCK_KEY = 'sweepstakes-auto-draw';
 
 export interface SweepstakesAutoDrawSchedulerOptions {
   contests: Pick<ContestRepository, 'findSweepstakesDueForDraw'>;
@@ -51,7 +50,7 @@ export class SweepstakesAutoDrawScheduler {
   constructor(private readonly options: SweepstakesAutoDrawSchedulerOptions) {
     this.now = options.now;
     this.lockedSweep = options.sweeps({
-      lockKey: SWEEP_LOCK_KEY,
+      lockKey: JobLockKey.SWEEPSTAKES_AUTO_DRAW,
       jobLock: options.jobLock,
       unitOfWork: options.unitOfWork,
       intervalMs: SWEEP_INTERVAL_MS,

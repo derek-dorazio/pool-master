@@ -56,6 +56,7 @@ import { buildCoveredSlot, buildSportEventParticipantView } from '../../factorie
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { endOfAnswer } from '../../support/job-answers';
 import type { WholeSportEvent } from '../../support/sport-event-reads';
+import { TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
 
 /** The covered slot an event's standings are kept on in the contest (#2016): the event's first. */
 function slotOf(world: InMemoryContestWorld, contestId: string, sportEventId: string): string {
@@ -1494,7 +1495,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     let now = after(ROUND_1_DONE, 1);
     jobClock = () => now;
     const { service } = standings();
-    const run = () => new BackgroundJobRunner({ starts: testJobStarts, 
+    const run = () => new BackgroundJobRunner({ tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, 
       unitOfWork: passThroughUnitOfWork,
       jobs: jobRows,
       handlers: jobHandlers({
@@ -1527,7 +1528,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     let now = new Date(finishedAt.getTime() + 5_000);
     jobClock = () => now;
     const { service } = standings();
-    const run = () => new BackgroundJobRunner({ starts: testJobStarts, 
+    const run = () => new BackgroundJobRunner({ tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, 
       unitOfWork: passThroughUnitOfWork,
       jobs: jobRows,
       handlers: jobHandlers({

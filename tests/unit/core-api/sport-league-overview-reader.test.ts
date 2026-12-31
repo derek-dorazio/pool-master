@@ -14,6 +14,7 @@ import { asAppClient, asOwnerClient } from '../../support/prisma-double';
 import { fakeSportLeagueRepo } from '../../support/repo-fakes';
 import { LeagueMembershipCache } from '../../../packages/core-api/src/core/league-membership-cache';
 import { buildOwners } from '../../../packages/core-api/src/composition/owners';
+import { TEST_TUNING } from '../../support/system-config';
 
 const NOW = new Date('2027-04-15T12:00:00.000Z');
 const SPAN = { start: new Date('2027-01-01T00:00:00.000Z'), end: new Date('2027-12-31T00:00:00.000Z') };
@@ -86,7 +87,7 @@ describe('the overview\'s reads over rows the constraints forbid', () => {
   });
 
   it('leaves out a held draft with no check time', async () => {
-    const events = buildOwners(asAppClient({ sportEvent: { findMany: async () => [{ id: 'held', name: 'Held', sportLeagueId: 'tour', autoReleaseCheckedAt: null, autoReleaseFailedChecks: [] }] } }), { leagueMembershipCache: new LeagueMembershipCache(0, () => NOW) }).events.sportEvents;
+    const events = buildOwners(asAppClient({ sportEvent: { findMany: async () => [{ id: 'held', name: 'Held', sportLeagueId: 'tour', autoReleaseCheckedAt: null, autoReleaseFailedChecks: [] }] } }), { leagueMembershipCache: new LeagueMembershipCache(0, () => NOW), tuning: TEST_TUNING }).events.sportEvents;
 
     await expect(events.findHeldDrafts()).resolves.toEqual([]);
   });

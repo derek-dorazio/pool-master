@@ -56,6 +56,7 @@ import { runnableSweep } from '../../support/runnable-sweep';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
+import { TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
 
 const HOUR = 60 * 60 * 1000;
 const T0 = new Date('2027-01-20T00:00:00.000Z');
@@ -583,7 +584,7 @@ function autoDraws(context: ReturnType<typeof setup>, now: () => Date, service: 
     jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
     now,
   }));
-  const runner = new BackgroundJobRunner({ starts: testJobStarts, now: () => new Date(), unitOfWork: passThroughUnitOfWork, jobs: jobRows, handlers: jobHandlers({ DRAW_SQUARES_BOARD: drawSquaresBoardJobHandler(service) }), logger: fakeLogger() });
+  const runner = new BackgroundJobRunner({ tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(), unitOfWork: passThroughUnitOfWork, jobs: jobRows, handlers: jobHandlers({ DRAW_SQUARES_BOARD: drawSquaresBoardJobHandler(service) }), logger: fakeLogger() });
   const drawJobs = () => jobRows.rows.filter((row) => row.type === BackgroundJobType.DRAW_SQUARES_BOARD);
   return { scheduler, jobRows, drawJobs, runJobs: () => runner.drain() };
 }
