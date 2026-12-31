@@ -6,7 +6,7 @@ import { Heading } from "./heading";
 import { HELD } from "./held";
 import { JoinFormData } from "./join-form";
 import { Stack } from "./layout";
-import { PageOverReads, type PageEnd, type PageReads } from "./page-reads";
+import { PageOverReads, type PageEnd, type PageReads } from "./page";
 import { TitlePlaceholder } from "./pending-page";
 import { StickyActionBar } from "./sticky-action-bar";
 import { TileFrame } from "./tile";

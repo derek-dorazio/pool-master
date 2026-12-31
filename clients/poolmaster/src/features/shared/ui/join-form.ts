@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import { createElement, type ReactElement } from "react";
 import type { WriteRequest } from "@/lib/api-writes";
 import type { FormOf, FormSchema } from "./form";
 import { FormPage, type FormPageProps } from "./form-page";
@@ -26,5 +26,5 @@ export class JoinFormData {
  * draws it, so the page neither places a form nor adds anything beside it.
  */
 export function joinForm<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>(form: JoinForm<Schema, TAnswer, TRequest>): JoinFormData {
-  return new JoinFormData(<FormPage {...form} inSection />);
+  return new JoinFormData(createElement(FormPage<Schema, TAnswer, TRequest>, { ...form, inSection: true }));
 }

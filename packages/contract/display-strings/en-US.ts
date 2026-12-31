@@ -3774,7 +3774,6 @@ export const enUS = {
       teamFormTeamName: 'Team name',
       teamFormYourIcon: 'Your icon',
       teamFormIcon: 'Icon',
-      teamFormChange: 'Change',
       teamFormChangeYourIcon: 'Change your icon',
       teamFormChangeIcon: 'Change icon',
       teamNameInactive: 'Inactive',
