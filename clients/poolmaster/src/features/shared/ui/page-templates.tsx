@@ -1,7 +1,7 @@
 import { useRef, type ReactNode } from "react";
 import { Button, LinkButton, type ButtonPlacement } from "./button";
 import { cn } from "./class-names";
-import { FormPageRefusal } from "./form-page";
+import { FormPageRefusal } from "./hand-wired-form-page";
 import { Heading } from "./heading";
 import type { PrimaryAction } from "./primary-action";
 import { StickyActionBar } from "./sticky-action-bar";

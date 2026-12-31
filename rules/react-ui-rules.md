@@ -283,7 +283,7 @@ replaces the 2026-12-14 ruling on #3274 that mutations stay hand-written.
   the refusal on the form's fields. Never both.
 - **The log carries only the ids a request's path names** (`id` and names ending in `Id`). No
   other path value, and nothing of a body or a query: a path can carry a working code.
-- **A form page saves through `formPageSave(form, save, { request, then })`.** A page that stays
+- **A page still on `HandWiredFormPage` saves through `formPageSave(form, save, { request, then })`** (`FormPage` needs none of it). A page that stays
   open after a save gives `staysWith`, the form's values from the API's answer; if the answer does
   not carry them, raise the contract gap, never reset from what was sent. Neither is given only
   where the save itself replaces the page.
@@ -657,8 +657,8 @@ accumulate.
   gives a frame the request schema, the fields as data, the starting values and the write;
   the frame checks, saves, shows the refusal at the top of the form and asks before changes
   are discarded. There are two frames (*A Page Is Made Of Shared Pieces; A Gap Is
-  Raised, Never Built In Place*, above): `FormDialog` is built and the form page follows, and
-  until a form has moved onto its frame it stays as the bullets below describe.
+  Raised, Never Built In Place*, above): `FormDialog` and `FormPage`. Until
+  a form has moved onto its frame it stays as the bullets below describe.
   New code does not call `useForm` beside a frame that has moved. What a screen gives and
   cannot give is in `clients/poolmaster/src/features/shared/ui/README.md`, *FormDialog*.
 - Use React Hook Form for any form with more than two fields, multi-step forms,

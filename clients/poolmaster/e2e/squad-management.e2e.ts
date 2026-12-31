@@ -176,7 +176,7 @@ test('an owner renames their squad, changes its icon and adds a co-owner by invi
       await expect(owner.getByTestId('my-team-identity')).toContainText(run.squadName);
       await owner.getByTestId('my-team-edit').click();
       await owner.getByTestId('edit-team-name').fill(run.renamedSquadName);
-      await chooseTeamIcon(owner, RENAMED_ICON_KEY);
+      await chooseTeamIcon(owner, RENAMED_ICON_KEY, 'edit-team');
       const updated = await submitAndRead<{ squad: { name: string; iconKey: string } }>(
         owner,
         'edit-team-save',

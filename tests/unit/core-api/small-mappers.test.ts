@@ -315,12 +315,25 @@ describe('auth mappers', () => {
 
 describe('toPlanFeatureGroupDtos', () => {
   it('lists the groups in their declared order and each group\'s features in PlanFeatureOrder, every feature in exactly one group', () => {
-    const groups = toPlanFeatureGroupDtos();
+    const groups = toPlanFeatureGroupDtos([]);
 
     expect(groups.map((entry) => entry.group)).toEqual(explicitOrderValues(PlanFeatureGroupOrder));
     expect(groups.map((entry) => entry.group)).toEqual(['EMAILS', 'CHAMPIONSHIPS', 'HISTORY']);
     for (const { features } of groups) expect(features).toEqual([...features].sort(compareByEnumOrder(PlanFeatureOrder)));
     expect(groups.flatMap((entry) => entry.features).sort()).toEqual(Object.values(PlanFeature).sort());
+  });
+
+  it('counts how many of a group\'s features each plan has, and how many the group has', () => {
+    const plan = (name: LeaguePlan, features: PlanFeature[]): PlanEntitlements => ({
+      plan: name, caps: { ENTRIES_PER_CONTEST: null, SPORTS_LEAGUES_PER_YEAR: null }, features: new Set(features), switchedOff: new Set(), commissionerSelectable: true,
+    });
+    const history = toPlanFeatureGroupDtos([
+      plan(LeaguePlan.FREE, [PlanFeature.EMAIL_CONTEST_OPENED]),
+      plan(LeaguePlan.PRO, [PlanFeature.EMAIL_CONTEST_OPENED, PlanFeature.RECORD_BOOK]),
+    ]).find((entry) => entry.group === 'HISTORY');
+
+    expect(history?.featureCount).toBe(history?.features.length);
+    expect(history?.planCounts).toEqual([{ plan: LeaguePlan.FREE, includedCount: 0 }, { plan: LeaguePlan.PRO, includedCount: 1 }]);
   });
 });
 
@@ -586,8 +599,8 @@ describe('toGamePickPreviewResponse', () => {
 
 describe('toLeaguePlanUsageResponse', () => {
   it('answers no fullest contest and zero use for a league with nothing open, and carries a move\'s warnings through', () => {
-    const empty = toLeaguePlanUsageResponse({ years: [], openContests: [] }, []);
-    expect(empty).toEqual({ years: [], openContests: [], fullestOpenContest: null, capUsage: { ENTRIES_PER_CONTEST: 0, SPORTS_LEAGUES_PER_YEAR: 0 }, planChanges: [], upgradeTo: null });
+    const empty = toLeaguePlanUsageResponse({ years: [], openContests: [] }, [], []);
+    expect(empty).toEqual({ years: [], openContests: [], fullestOpenContest: null, capUsage: { ENTRIES_PER_CONTEST: 0, SPORTS_LEAGUES_PER_YEAR: 0 }, plansBelowUse: { ENTRIES_PER_CONTEST: [], SPORTS_LEAGUES_PER_YEAR: [] }, planChanges: [], upgradeTo: null });
 
     const over = { contestId: 'c-1', name: 'Big', entryCount: 40 };
     const dto = toLeaguePlanUsageResponse(
@@ -601,7 +614,9 @@ describe('toLeaguePlanUsageResponse', () => {
         sportLeaguesOver: { championshipYear: 2026, sportLeagueIds: ['sl-1', 'sl-2'], limit: 1 },
         hiddenFeatures: [PlanFeature.CHAMPIONSHIP],
       }],
+      [{ plan: LeaguePlan.FREE, caps: { ENTRIES_PER_CONTEST: 20, SPORTS_LEAGUES_PER_YEAR: 5 }, features: new Set(), switchedOff: new Set(), commissionerSelectable: true }],
     );
+    expect(dto.plansBelowUse).toEqual({ ENTRIES_PER_CONTEST: [LeaguePlan.FREE], SPORTS_LEAGUES_PER_YEAR: [] });
     expect(dto.fullestOpenContest).toEqual(over);
     expect(dto.planChanges[0]?.sportLeaguesOver).toEqual({ championshipYear: 2026, sportLeagueIds: ['sl-1', 'sl-2'], limit: 1 });
   });
