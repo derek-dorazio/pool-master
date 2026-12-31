@@ -103,8 +103,8 @@ export type PickChoiceProps<TAnswer = never, TRequest = never> = PickChoiceLook 
  *   the next press. No toast, unless the write's `toastWhen` answers one.
  * - Refused, it goes back and says its name and why in the app-level message, which stays until
  *   dismissed or until the next run of any write in the group (another press, the Submit). The
- *   presses waiting behind it go back with it and say nothing: they were made on a state that
- *   did not happen.
+ *   presses waiting behind it go back with it, since they were made on a state that did not
+ *   happen, and the one message says how many were not saved either.
  * - `unavailable`: it cannot be pressed, and says why at its end.
  *
  * Use it for: a choice that is the person's answer in a contest and saves on the press.

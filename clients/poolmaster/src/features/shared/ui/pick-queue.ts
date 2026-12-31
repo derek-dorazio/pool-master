@@ -8,8 +8,12 @@ export type QueuedPress = {
   set: string;
   /** Whether the press takes the choice to chosen. */
   toChosen: boolean;
-  /** Sends the press's save and answers whether it landed. A refused one says so itself, naming its pick. */
-  send: () => Promise<boolean>;
+  /**
+   * Sends the press's save and answers whether it landed. A refused one says so itself, naming
+   * its pick, and says how many presses were waiting behind it (`waitingBehind`, read when the
+   * refusal comes), since those go back with it.
+   */
+  send: (waitingBehind: () => number) => Promise<boolean>;
 };
 
 type PickQueue = {
@@ -49,7 +53,7 @@ function tell(queue: PickQueue) {
  */
 async function drain(queue: PickQueue) {
   for (let first = queue.waiting.at(0); first !== undefined; first = queue.waiting.at(0)) {
-    const landed = await first.send();
+    const landed = await first.send(() => queue.waiting.length - 1);
     if (landed) {
       queue.waiting = queue.waiting.slice(1);
       setTimeout(() => tell(queue), 0);

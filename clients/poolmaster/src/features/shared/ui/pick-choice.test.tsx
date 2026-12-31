@@ -662,7 +662,7 @@ describe("PickChoice takes quick presses in turn", () => {
     next().refuse(new ApiError({}, 409));
 
     await waitFor(() => expect(getShownToasts()).toEqual([
-      expect.objectContaining({ title: "Scheffler", description: "We could not save that pick.", tone: "danger" }),
+      expect.objectContaining({ title: "Scheffler", description: "We could not save that pick. The pick after it was not saved either.", tone: "danger" }),
     ]));
     await waitFor(() => expect(pressed("McIlroy")).not.toHaveAttribute("aria-busy"));
     expect(pressed("Scheffler")).toHaveAttribute("aria-pressed", "false");
@@ -670,6 +670,39 @@ describe("PickChoice takes quick presses in turn", () => {
     expect(pressed("Rahm")).toHaveAttribute("aria-pressed", "true");
     expect(send).toHaveBeenCalledTimes(2);
     expect(screen.getByTestId("saved")).toBeEmptyDOMElement();
+  });
+});
+
+describe("the refusal of a pick with others waiting behind it", () => {
+  const GOLFERS: Team[] = [{ name: "Scheffler" }, { name: "McIlroy" }, { name: "Rahm" }];
+
+  it("says in the same message how many picks pressed after it were not saved either", async () => {
+    const { next, send } = heldSend();
+    inApp(<Choices selects="several" teams={GOLFERS} write={keeping(send)} />);
+    fireEvent.click(pressed("Rahm"));
+    fireEvent.click(pressed("Scheffler"));
+    fireEvent.click(pressed("McIlroy"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+
+    next().refuse(new ApiError({}, 409));
+
+    await waitFor(() => expect(getShownToasts()).toEqual([
+      expect.objectContaining({ title: "Rahm", description: "We could not save that pick. The 2 picks after it were not saved either." }),
+    ]));
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("adds nothing to the refusal when no pick was waiting behind it", async () => {
+    const { next, send } = heldSend();
+    inApp(<Choices selects="several" teams={GOLFERS} write={keeping(send)} />);
+    fireEvent.click(pressed("Rahm"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+
+    next().refuse(new ApiError({}, 409));
+
+    await waitFor(() => expect(getShownToasts()).toEqual([
+      expect.objectContaining({ title: "Rahm", description: "We could not save that pick." }),
+    ]));
   });
 });
 
