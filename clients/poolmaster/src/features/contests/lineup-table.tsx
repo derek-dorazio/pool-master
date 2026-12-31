@@ -58,21 +58,18 @@ export function LineupColumns({ children, contentTestId, testId }: { children: R
 /** The heads over the picks: place, what the sport calls a participant, total, then the event's own. */
 export function LineupColumnHeads({ columns, participant }: { columns: readonly LeaderboardDetailColumn[]; participant: string }) {
   return (
-    <Text
-      as="div"
+    <div
       className="grid gap-2 rounded-lg bg-surface-inverse px-4 py-2"
       data-testid="contest-leaderboard-column-headers"
       style={{ gridTemplateColumns: gridColumns(columns) }}
-      tone="primary"
-      variant="label"
     >
-      <span className={cn(PINNED_POSITION, 'rounded-l-lg bg-surface-inverse')}>{displayString('page.contests.boardPos')}</span>
-      <span className={cn(PINNED_NAME, 'bg-surface-inverse')}>{upperFirst(participant)}</span>
-      <span className="text-right">{displayString('page.contests.boardTot')}</span>
+      <div className={cn(PINNED_POSITION, 'rounded-l-lg bg-surface-inverse')}><Text as="div" tone="primary" variant="label">{displayString('page.contests.boardPos')}</Text></div>
+      <div className={cn(PINNED_NAME, 'bg-surface-inverse')}><Text as="div" tone="primary" variant="label">{upperFirst(participant)}</Text></div>
+      <Text align="right" tone="primary" variant="label">{displayString('page.contests.boardTot')}</Text>
       {columns.map((column) => (
-        <span className="text-right" data-testid={column.testId} key={column.key}>{column.label}</span>
+        <Text align="right" data-testid={column.testId} key={column.key} tone="primary" variant="label">{column.label}</Text>
       ))}
-    </Text>
+    </div>
   );
 }
 
@@ -90,37 +87,36 @@ export function LineupPickRow({
   pick: LeaderboardPickRow;
 }) {
   // #1740 — a pick outside the best N: listed, struck through and in italics, out of the total.
-  const droppedLook = { setApart: pick.isDropped, size: 'inherit', tone: pick.isDropped ? 'muted' : 'default' } as const;
-  const droppedClass = pick.isDropped ? 'line-through' : undefined;
+  const droppedLook = { setApart: pick.isDropped, tone: pick.isDropped ? 'muted' : 'default' } as const;
+  const droppedClass = pick.isDropped ? 'line-through decoration-muted-foreground' : undefined;
   const testId = `contest-leaderboard-pick-${entryId}-${pick.pickId}`;
   return (
     <div className="group/pick px-4 py-2 transition hover:bg-row-hover" data-testid={testId}>
-      <Text as="div" className="grid items-start gap-2" style={{ gridTemplateColumns: gridColumns(columns) }}>
-        <Text className={cn(PINNED_POSITION, PINNED_CELL_SURFACE)} data-testid={`${testId}-position`} size="inherit" tone="muted">{pick.position ?? NO_SCORE}</Text>
+      <div className="grid items-start gap-2" style={{ gridTemplateColumns: gridColumns(columns) }}>
+        <div className={cn(PINNED_POSITION, PINNED_CELL_SURFACE)} data-testid={`${testId}-position`}><Text as="div" tone="muted">{pick.position ?? NO_SCORE}</Text></div>
         {/* The worst M - N picks: visibly present, visibly excluded from the total. */}
-        <Text {...droppedLook} className={cn(PINNED_NAME, PINNED_CELL_SURFACE, 'min-w-0', droppedClass)} data-dropped={pick.isDropped || undefined} data-testid={`${testId}-name`}>
-          <span className="block truncate">{pick.participantName}</span>
+        <div className={cn(PINNED_NAME, PINNED_CELL_SURFACE, 'min-w-0', droppedClass)} data-dropped={pick.isDropped || undefined} data-testid={`${testId}-name`}>
+          <Text {...droppedLook} as="div" truncate>{pick.participantName}</Text>
           {pick.statLine ? (
             // Inside the name's cell, a dropped pick's line is struck through and italic with it.
-            <Text as="span" className="block" data-testid={`${testId}-stats`} size="xs" tone="muted" variant="meta">
+            <Text as="div" data-testid={`${testId}-stats`} setApart={pick.isDropped} size="xs" variant="meta">
               {pick.statLine}
             </Text>
           ) : null}
-        </Text>
-        <Text {...droppedLook} className={cn('text-right', droppedClass)} weight="medium">
-          {pick.total ?? NO_SCORE}
-        </Text>
+        </div>
+        <div className={droppedClass}>
+          <Text {...droppedLook} align="right" as="div" weight="medium">{pick.total ?? NO_SCORE}</Text>
+        </div>
         {pick.detailCells.map((cell) => (
           // #478 — a cell the participant did not play counts at a fixed value; set apart
           // so the total is explainable, and named for a screen reader.
           <Text
             aria-label={cell.unplayed?.ariaLabel}
-            className="text-right"
+            align="right"
             data-testid={cell.testId}
             data-unplayed={cell.unplayed ? true : undefined}
             setApart={cell.unplayed !== undefined}
             key={cell.key}
-            size="inherit"
             tone="muted"
           >
             {cell.peek ? (
@@ -137,7 +133,7 @@ export function LineupPickRow({
             ) : (cell.text ?? NO_SCORE)}
           </Text>
         ))}
-      </Text>
+      </div>
     </div>
   );
 }

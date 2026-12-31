@@ -187,8 +187,9 @@ Use those conventions as the starting point, but bias toward a consumer app:
   links (the `link` button, breadcrumbs, section footer links, the footer,
   sortable column headers) are 44px tall below `sm` and checkboxes 24px; a
   `Switch` is drawn 24px tall and takes a press within 44px; a board's cells (`BoardCell`)
-  are smaller, so the whole board fits a phone; a text
-  link a feature draws itself takes `PHONE_TAP_TARGET` (#930). A checkbox sits
+  are smaller, so the whole board fits a phone; words that
+  open a page are a `TextLink`, which takes a press within 44px without
+  spreading the rows around it (#930, #4251). A checkbox sits
   inside its `<label>` with its text, so the whole label carries the tap (a
   checkbox input can draw no larger hit area of its own).
   `phone-layout.e2e.ts` checks the main commissioner path at 390px, and the
@@ -415,7 +416,10 @@ administration area (root admin included), reusing the same shared components.
    in the member area: a commissioner acts as a member most of the time.
 2. **One league menu.** Member pages share one menu under the app bar (Home,
    Championships, the viewer's own squad by its
-   name — **Yours** until they have one — and Members; `LeagueMenu`). There is
+   name — **Yours** until they have one — and Members). The app shell draws it
+   from the league's navigation map as the shared `NavigationBar`, and a page
+   with views of its own (Championships) shows them as the bar's attached second
+   row, never as tabs in the page (#4309). There is
    no Contests item: Home is the league's one list of current contests (up to
    three hero tiles, then More contests, where a contest gone final stays for
    three days) and a contest's pages keep Home lit; finished contests are My
@@ -555,10 +559,11 @@ administration area (root admin included), reusing the same shared components.
 9. **One header per entity's pages.** Pages that show one entity from
    different angles share one header and link `PageTabs` between them,
    not "Back to" and "View" links on each page. A contest's pages share
-   `ContestPageFrame`, the plain `PageHeader` with no card: a breadcrumb (Contests / contest, and / entry on an entry
-   page) whose Contests opens the league's contests on that contest's tab,
-   scrolled to it and tinted (`?focus=`), and the contest's status badge in the
-   status slot. **A contest has one page, at one address, with no tabs; its view
+   `ContestPageFrame`, the plain `PageHeader` with no card and the contest's
+   status badge in the status slot. It draws no trail: the way back is the
+   navigation's second row (#4309), to Home on that contest, scrolled to it and
+   tinted (`?focus=`), or to My team's Past contests once it is final, and from
+   an entry's page to its contest by name. **A contest has one page, at one address, with no tabs; its view
    follows the stage** (`ContestPage`). While entries are open it is the entry
    list, laid out like the leaderboard: names only, other teams' entries once
    submitted (a draft shows only to its own team), the viewer's own first,

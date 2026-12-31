@@ -1,7 +1,7 @@
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import type { PlanFeature } from '@poolmaster/contract';
 import { buildLeagueAdminPlanPath } from '@/features/leagues/league-routing';
-import { LinkButton, loadingText, Text } from '@/features/shared/ui';
+import { LinkButton, loadingText, Row, Text } from '@/features/shared/ui';
 import { lowestPlanIncluding } from './plan-features';
 import { useLeaguePlansQuery } from './use-league-plans-query';
 
@@ -26,9 +26,9 @@ export function IncludedWithPlan({ features }: { features: readonly PlanFeature[
  */
 export function PlanNote({ features, leagueCode, testId }: { features: readonly PlanFeature[]; leagueCode: string; testId: string }) {
   return (
-    <Text as="div" className="flex flex-wrap items-center gap-x-2" data-testid={testId} variant="meta">
-      <span><IncludedWithPlan features={features} /></span>
+    <Row testId={testId}>
+      <Text variant="meta"><IncludedWithPlan features={features} /></Text>
       <LinkButton size="xs" to={buildLeagueAdminPlanPath(leagueCode)} variant="link">{displayString('page.shared.lockedSeePlans')}</LinkButton>
-    </Text>
+    </Row>
   );
 }

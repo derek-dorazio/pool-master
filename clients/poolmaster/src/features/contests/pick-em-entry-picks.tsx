@@ -37,7 +37,7 @@ export function PickEmEntryPicks({
     <div className="divide-y divide-border" data-testid={`contest-entry-picks-${entryId}`}>
       <div className="grid gap-2 px-4 py-2" style={{ gridTemplateColumns: GRID_COLUMNS }}>
         <Text variant="label">{displayString('page.contests.picksGame')}</Text>
-        <Text className="text-right" variant="label">{displayString('page.contests.picksYourPick')}</Text>
+        <Text align="right" variant="label">{displayString('page.contests.picksYourPick')}</Text>
       </div>
       {games.map((game) => {
         const pick = picks.get(game.id);
@@ -48,11 +48,11 @@ export function PickEmEntryPicks({
             key={game.id}
             style={{ gridTemplateColumns: GRID_COLUMNS }}
           >
-            <span className="block min-w-0">
-              <Text as="span" className="block truncate" size="sm" tone="default" variant="body">{game.matchup}</Text>
-              <Text as="span" className="block" tone="muted" variant="caption">{game.progress}</Text>
-            </span>
-            <Text className="text-right" data-testid={`contest-entry-pick-value-${entryId}-${game.id}`} size="sm" tone="default" variant="value">
+            <div className="min-w-0">
+              <Text as="div" tone="default" truncate>{game.matchup}</Text>
+              <Text as="div" variant="caption">{game.progress}</Text>
+            </div>
+            <Text align="right" data-testid={`contest-entry-pick-value-${entryId}-${game.id}`} size="sm" tone="default" variant="value">
               {pick ? pickLabel(pick, teamName) : '—'}
             </Text>
           </div>

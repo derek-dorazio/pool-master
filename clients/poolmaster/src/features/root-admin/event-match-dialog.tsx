@@ -41,7 +41,7 @@ function GameScore({ eventId, game, testId }: { eventId: string; game: EventMatc
           return (
             <>
               {game.sides.map((side) => ` · ${describeScore(side.name, resultOf.get(side.sideNumber))}`).join('')}
-              <Text as="span" className="block" variant="meta">
+              <Text as="div" variant="meta">
                 {game.sides.map((side) => describePlace(side, resultOf.get(side.sideNumber))).join(' · ')}
               </Text>
             </>

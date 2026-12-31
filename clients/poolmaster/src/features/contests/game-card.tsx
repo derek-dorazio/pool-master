@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { cn, Text } from '@/features/shared/ui';
+import { cn, Row, Text } from '@/features/shared/ui';
 
 /**
  * One game of a pick'em week or a bracket (#1579): a bordered box, a caption line naming the
@@ -26,9 +26,11 @@ export function GameCard({
       className={cn('rounded-lg border border-border bg-background', density === 'compact' ? 'space-y-2 p-3' : 'space-y-3 p-4')}
       data-testid={testId}
     >
-      <Text as="div" className="flex flex-wrap items-center justify-between gap-2" variant="caption">
-        {label}
-        {aside ? <span className="flex flex-wrap items-center gap-2">{aside}</span> : null}
+      <Text as="div" variant="caption">
+        <Row justify="between">
+          {label}
+          {aside ? <Row>{aside}</Row> : null}
+        </Row>
       </Text>
       {children}
     </li>

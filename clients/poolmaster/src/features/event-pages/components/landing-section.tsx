@@ -15,7 +15,7 @@ export function LandingSection({ children, eyebrow, id, intro, testId, title }: 
       {eyebrow ? <Eyebrow>{eyebrow}</Eyebrow> : null}
       <div className="space-y-2">
         <Heading level={2} variant="display">{title}</Heading>
-        {intro ? <Text as="p" className="max-w-2xl" size="base" variant="meta">{intro}</Text> : null}
+        {intro ? <Text as="p" measure="reading" size="base" variant="meta">{intro}</Text> : null}
       </div>
       {children}
     </section>

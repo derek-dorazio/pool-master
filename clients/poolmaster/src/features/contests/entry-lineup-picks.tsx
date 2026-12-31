@@ -34,7 +34,7 @@ export function EntryLineupPicks({
   picks: readonly ContestEntryParticipantDetailDto[];
 }) {
   if (picks.length === 0) {
-    return <Text as="p" className="px-4 py-3" tone="muted" variant="meta">{displayString('page.contests.lineupNoPicks')}</Text>;
+    return <div className="px-4 py-3"><Text as="p" variant="meta">{displayString('page.contests.lineupNoPicks')}</Text></div>;
   }
   const heading = lineupValue === null ? null : enumLabel('LineupValue', lineupValue);
   return (
@@ -45,7 +45,7 @@ export function EntryLineupPicks({
         style={{ gridTemplateColumns: GRID_COLUMNS }}
       >
         <Text variant="label">{upperFirst(noun.one)}</Text>
-        <Text className="text-right" variant="label">{heading}</Text>
+        <Text align="right" variant="label">{heading}</Text>
       </div>
       {picks.map((pick) => {
         const value = pickValue(pick);
@@ -56,10 +56,10 @@ export function EntryLineupPicks({
             key={pick.pickId}
             style={{ gridTemplateColumns: GRID_COLUMNS }}
           >
-            <Text className="min-w-0 truncate" size="sm" tone="default" variant="body">
+            <Text size="sm" tone="default" truncate variant="body">
               {pick.participantName}
             </Text>
-            <Text className="text-right" data-testid={`contest-entry-pick-value-${entryId}-${pick.participantId}`} size="sm" tone="default" variant="value">
+            <Text align="right" data-testid={`contest-entry-pick-value-${entryId}-${pick.participantId}`} size="sm" tone="default" variant="value">
               {value}
             </Text>
           </div>

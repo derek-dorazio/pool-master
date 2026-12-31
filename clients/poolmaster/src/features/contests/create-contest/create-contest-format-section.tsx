@@ -1,10 +1,9 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router';
 import { formatContestTypeName, ContestType, type Sport, sportVocabulary } from '@poolmaster/contract';
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import type { ContestConfigTemplateDto, ContestOfferingDto } from '@/lib/api';
 import { buildLeagueAdminContestPath } from '@/features/leagues/league-routing';
-import { ChoiceCard, ChoiceCardText, FormSection, Text, formatDateDisplay, useDisplayPreferences } from '@/features/shared/ui';
+import { ChoiceCard, ChoiceCardText, formatDateDisplay, FormSection, Row, Text, TextLink, useDisplayPreferences } from '@/features/shared/ui';
 import { FORMAT_CHOICES, formatChoicesFor, type CreatableContestType } from './create-contest-helpers';
 import type { WaitingFormat } from './use-create-contest-form';
 
@@ -20,10 +19,10 @@ function OfferingCoverage({ offering }: { offering: CoveredOffering }) {
     <span className="min-w-0 flex-1">
       <Text size="inherit" tone="inherit" weight="semibold">{offering.label}</Text>
       {dates === null ? null : (
-        <Text className="block" variant="caption">{dates[0] === dates[1] ? dates[0] : displayString('word.dateRange', { first: dates[0], last: dates[1] })}</Text>
+        <Text as="p" variant="caption">{dates[0] === dates[1] ? dates[0] : displayString('word.dateRange', { first: dates[0], last: dates[1] })}</Text>
       )}
       {offering.teams.length === 0 ? null : (
-        <Text className="block line-clamp-2" variant="caption">{offering.teams.map((team) => team.name).join(', ')}</Text>
+        <div className="line-clamp-2"><Text as="p" variant="caption">{offering.teams.map((team) => team.name).join(', ')}</Text></div>
       )}
     </span>
   );
@@ -150,11 +149,11 @@ export function CreateContestFormatSection({
                 />
               </ChoiceCard>
               {runningContestId === undefined ? null : (
-                <Text asChild size="sm">
-                  <Link className="justify-self-start underline" data-testid={`contest-format-${choice.contestType}-running`} to={buildLeagueAdminContestPath(leagueCode, runningContestId)}>
+                <Row>
+                  <TextLink size="sm" testId={`contest-format-${choice.contestType}-running`} to={buildLeagueAdminContestPath(leagueCode, runningContestId)} underline="always">
                     {displayString('page.contests.createSetupRunning')}
-                  </Link>
-                </Text>
+                  </TextLink>
+                </Row>
               )}
             </div>
           );
