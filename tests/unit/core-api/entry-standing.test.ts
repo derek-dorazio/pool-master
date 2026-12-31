@@ -214,7 +214,7 @@ describe('a lineup', () => {
 
   it('in an event the default board does not show, reads that event\'s own kept board, and names who a team played and plays next', async () => {
     const knockout: LineupPickScore['detail'] = {
-      scoringFamily: ScoringFamily.HEAD_TO_HEAD, wins: 1, upsetBonusPoints: 0, isAlive: true, outInRoundNumber: null, games: [{ roundNumber: 1, opponentId: 'siena', outcome: 'WON' }],
+      scoringFamily: ScoringFamily.HEAD_TO_HEAD, wins: 1, upsetBonusPoints: 0, standing: 'IN', outInRoundNumber: null, games: [{ roundNumber: 1, opponentId: 'siena', outcome: 'WON' }],
       nextGame: { roundNumber: 2, opponentId: null, scheduledDate: null, inProgress: false },
     };
     const { boards, asked } = keptBoards({ ROSTER: board('event-open') }, {
@@ -331,7 +331,7 @@ describe('a lineup', () => {
 
     expect(detail.picks).toMatchObject({
       picks: [{ totalText: '3', knockout: { games: [{ opponent: { name: 'siena', shortName: 'P-SIENA' }, outcome: 'WON' }] } }],
-      picksOutsideField: [{ participantName: 'Absent State', isAlive: false }],
+      picksOutsideField: [{ participantName: 'Absent State', standing: 'OUT' }],
     });
   });
 

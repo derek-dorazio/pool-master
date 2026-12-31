@@ -1,5 +1,5 @@
 import { formText } from '@/features/shared/ui/form-text';
-import { InvitationState, LeagueRole } from '@poolmaster/contract';
+import { LeagueRole } from '@poolmaster/contract';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import type { SquadDto, TeamOwnerInvitationDto } from '@/lib/api';
 import { Button, Heading, Input, Notice, Stack, StatusBadge, Text, Tile, Row } from '@/features/shared/ui';
@@ -147,7 +147,7 @@ export function MyTeamOwnersPanel({
                       {invitation.replacementForUserId ? displayString('page.teams.ownersReplacementInvite') : ''}
                     </Text>
                   </div>
-                  {invitation.status === InvitationState.PENDING ? (
+                  {invitation.canRevoke ? (
                     <Button
                       data-testid={`my-team-revoke-owner-invitation-${invitation.id}`}
                       disabled={isInactiveLeague || isInactiveTeam || isBusy}

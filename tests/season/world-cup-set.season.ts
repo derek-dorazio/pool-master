@@ -302,7 +302,7 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
       if (pick === undefined) {
         expect(isKnockout).toBe(true);
         expect(eventScore).toBeNull();
-        expect(entry.lineup.picksOutsideField.map((outside) => [sofar.teams.has(outside.participantId), outside.isAlive])).toEqual([[true, false]]);
+        expect(entry.lineup.picksOutsideField.map((outside) => [sofar.teams.has(outside.participantId), outside.standing])).toEqual([[true, 'OUT']]);
         continue;
       }
       expect(entry.lineup.picks).toHaveLength(1);
@@ -310,8 +310,8 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
       const expected = isKnockout ? 2 * (pointsOf.get(pick.sportEventParticipantId) ?? 0) : groupWinsOf.get(pick.sportEventParticipantId) ?? 0;
       expect(scoreOfText(pick.totalText)).toBe(expected);
       expect(eventScore).toBe(expected);
-      // After the final only the champion is still in.
-      if (isKnockout) expect(pick.knockout?.isAlive).toBe(pick.sportEventParticipantId === champion);
+      // After the final every team but the champion is out.
+      if (isKnockout) expect(pick.knockout?.standing).toBe(pick.sportEventParticipantId === champion ? 'CHAMPION' : 'OUT');
       sofar.teams.add(pick.participantId);
       sofar.expected += expected;
     }
@@ -409,7 +409,7 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
           eventTotal += expected;
         }
         for (const outside of entry.lineup.picksOutsideField) {
-          expect([teams.has(outside.participantId), outside.isAlive]).toEqual([true, false]);
+          expect([teams.has(outside.participantId), outside.standing]).toEqual([true, 'OUT']);
         }
         // Every pick counts in each event (the best 4 of 4), and the event's score is their sum.
         expect(scoreOfText(entry.slotResult?.totalText) ?? 0).toBe(eventTotal);

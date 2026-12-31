@@ -4,7 +4,11 @@ import {
   ChampionshipYearStatus,
   ContestResultCount,
   ContestStatus,
+  CupContestCount,
   EmailTemplateStatus,
+  EventPageOfferState,
+  InvitationState,
+  KnockoutStanding,
   MatchStatus,
   PickOutcome,
   ProviderHealthStatus,
@@ -71,10 +75,35 @@ export const ENUM_TONES = {
     [ContestStatus.ACTIVE]: "live",
     [ContestStatus.COMPLETED]: "final",
   },
+  /** As the contest's own status is coloured; one that counted for nothing is grey. */
+  CupContestCount: {
+    [CupContestCount.OPEN]: "active",
+    [CupContestCount.LIVE]: "live",
+    [CupContestCount.COUNTED]: "final",
+    [CupContestCount.NO_RESULT]: "neutral",
+  },
+  /** A team out of its event is grey, as `SportEventParticipantStatus` colours one. */
+  KnockoutStanding: {
+    [KnockoutStanding.IN]: "active",
+    [KnockoutStanding.OUT]: "neutral",
+    [KnockoutStanding.CHAMPION]: "success",
+    [KnockoutStanding.WITHDRAWN]: "neutral",
+  },
   EmailTemplateStatus: {
     [EmailTemplateStatus.ON]: "success",
     [EmailTemplateStatus.OFF]: "neutral",
     [EmailTemplateStatus.ALWAYS_ON]: "info",
+  },
+  EventPageOfferState: {
+    [EventPageOfferState.OPEN]: "active",
+    [EventPageOfferState.NOT_YET]: "neutral",
+  },
+  InvitationState: {
+    [InvitationState.PENDING]: "active",
+    [InvitationState.ACTIVE]: "active",
+    [InvitationState.ACCEPTED]: "success",
+    [InvitationState.EXPIRED]: "neutral",
+    [InvitationState.REVOKED]: "neutral",
   },
   /** Postponed is gold because it is still to come; cancelled is over, so it is grey. */
   MatchStatus: {

@@ -176,7 +176,7 @@ describe('An entry\'s page once its picks have closed', () => {
         picks: [standingPick({
           participantName: 'Duke',
           golf: null,
-          knockout: { wins: 1, upsetBonusPoints: 0, isAlive: false, outInRoundNumber: 3, games: [{ roundNumber: 3, opponent: { name: 'Texas', shortName: 'TEX' }, outcome: 'LOST' }], nextGame: null },
+          knockout: { wins: 1, upsetBonusPoints: 0, standing: 'OUT', outInRoundNumber: 3, games: [{ roundNumber: 3, opponent: { name: 'Texas', shortName: 'TEX' }, outcome: 'LOST' }], nextGame: null },
         })],
       })),
     });

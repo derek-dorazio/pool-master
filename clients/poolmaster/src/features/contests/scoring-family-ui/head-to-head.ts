@@ -1,13 +1,13 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 /**
  * Head to head's leaderboard (knockout brackets, #699, #1748): after the total, a Wins column, an
- * Upset column when the contest scores an upset bonus, and a Status chip saying whether the team
+ * Upset column when the contest scores an upset bonus, and a Status badge saying whether the team
  * is still in, or the round it went out in. A team's Wins open every game it played and its next
  * one, as its pick's knockout block gives them (#3140), and its latest game is under its name. A pick's total is its knockout round points, shown as the API's
  * text for them. Until the bracket has a result no team has points.
  */
 
-import { MatchSideOutcome, ParticipantStandingStatus, type Sport, sportVocabulary, SportEventParticipantStatus } from '@poolmaster/contract';
+import { KnockoutStanding, MatchSideOutcome, type Sport } from '@poolmaster/contract';
 import type { LeaderboardContext, LeaderboardDetailCell, LeaderboardDetailColumn, LeaderboardPickDetail } from './types';
 
 /** The words for how a game went, by the outcome the API sends. */
@@ -17,17 +17,15 @@ const RESULT_VERB = {
   [MatchSideOutcome.TIED]: 'page.contests.h2hDrewWith',
 } as const;
 
-/** A picked team as its row reads it: who it is in, how it stands, and its games with each opponent by name. */
+/** A picked team as its row reads it: its points, how it stands, and its games with each opponent by name. */
 export interface KnockoutTeam {
   name: string;
   /** Its points as the API shows them; null while the bracket has no result. */
   total: string | null;
-  fieldStatus: SportEventParticipantStatus;
-  standingStatus: ParticipantStandingStatus | null;
   knockout: {
     wins: number;
     upsetBonusPoints: number;
-    isAlive: boolean;
+    standing: KnockoutStanding;
     outInRoundNumber: number | null;
     games: ReadonlyArray<{ roundNumber: number; opponent: string; outcome: keyof typeof RESULT_VERB }>;
     nextGame: { roundNumber: number; opponent: string; startsAt: string | null; inProgress: boolean } | null;
@@ -44,26 +42,17 @@ export function opponentLabel(opponent: { name: string; shortName: string | null
   return opponent ? opponent.shortName ?? opponent.name : displayString('page.contests.h2hTbd');
 }
 
-/**
- * The Status chip: the champion, "In" for a team still in the bracket, "Out · Sweet 16" for one
- * knocked out (the round the API says it lost in), or the sport's word for a withdrawn team.
- */
-function knockoutStatus(
-  { fieldStatus, knockout, standingStatus }: Pick<KnockoutTeam, 'fieldStatus' | 'standingStatus' | 'knockout'>,
-  sport: Sport,
-  context: LeaderboardContext,
-): Pick<LeaderboardDetailCell, 'text' | 'chip'> {
-  if (fieldStatus !== SportEventParticipantStatus.ACTIVE) {
-    return { text: sportVocabulary(sport).withdrawn, chip: 'neutral' };
-  }
-  if (standingStatus === ParticipantStandingStatus.COMPLETE) {
-    return { text: displayString('page.contests.h2hChampion'), chip: 'success' };
-  }
-  if (knockout.isAlive) {
-    return { text: displayString('page.contests.h2hIn'), chip: 'success' };
-  }
-  const outIn = knockout.outInRoundNumber;
-  return { text: outIn !== null ? displayString('page.contests.h2hOutRound', { round: context.roundName(outIn) }) : displayString('page.contests.h2hOut'), chip: 'neutral' };
+const statusCellTestId = (entryId: string, pickId: string) => `contest-leaderboard-pick-status-${entryId}-${pickId}`;
+
+/** The Status cell: where the API says the team stands, with the round it went out in, in the sport's words. */
+function standingCell({ outInRoundNumber, standing }: KnockoutTeam['knockout'], sport: Sport, context: LeaderboardContext): Pick<LeaderboardDetailCell, 'text' | 'standing'> {
+  const round = standing === KnockoutStanding.OUT && outInRoundNumber !== null ? context.roundName(outInRoundNumber) : undefined;
+  return { text: null, standing: { value: standing, sport, detail: round } };
+}
+
+/** The one cell a team with no row in the event's field has: its standing there. It has no games or wins to show. */
+export function outsideFieldCells(entryId: string, pickId: string, standing: KnockoutStanding, sport: Sport): LeaderboardDetailCell[] {
+  return [{ key: 'status', testId: statusCellTestId(entryId, pickId), text: null, standing: { value: standing, sport } }];
 }
 
 export function knockoutColumns(showsBonus: boolean): LeaderboardDetailColumn[] {
@@ -72,7 +61,7 @@ export function knockoutColumns(showsBonus: boolean): LeaderboardDetailColumn[] 
     ...(showsBonus
       ? [{ key: 'upset-bonus', label: displayString('page.contests.h2hUpset'), testId: 'contest-leaderboard-upset-bonus-header', width: 'minmax(56px,0.3fr)' }]
       : []),
-    { key: 'status', label: displayString('page.contests.h2hStatus'), testId: 'contest-leaderboard-status-header', width: 'minmax(128px,0.6fr)' },
+    { key: 'status', label: displayString('page.contests.h2hStatus'), testId: 'contest-leaderboard-status-header', width: 'minmax(140px,0.6fr)' },
   ];
 }
 
@@ -123,7 +112,7 @@ export function knockoutPickDetail(
           text: scored && scored.upsetBonusPoints > 0 ? `+${String(scored.upsetBonusPoints)}` : null,
         }]
         : []),
-      { key: 'status', testId: `contest-leaderboard-pick-status-${entryId}-${pickId}`, ...knockoutStatus(team, sport, context) },
+      { key: 'status', testId: statusCellTestId(entryId, pickId), ...standingCell(knockout, sport, context) },
     ],
     statLine: latest ? `${context.roundName(latest.roundNumber)}: ${describeResult(latest)}` : undefined,
   };

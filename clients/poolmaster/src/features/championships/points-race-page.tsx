@@ -1,4 +1,4 @@
-import { ContestStatus, CupStatus, PlanFeature } from '@poolmaster/contract';
+import { CupContestCount, CupStatus, PlanFeature } from '@poolmaster/contract';
 import { cupWords, displayString } from '@poolmaster/contract/display-strings';
 import { useCallback, useMemo } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
@@ -75,7 +75,7 @@ function CupStatTiles({ cup, isSeasonOver, mySquadId }: { cup: CupDto; isSeasonO
       {isCrowned || isSeasonOver ? null : (
         <MetricTile
           helperText={next
-            ? next.status === ContestStatus.ACTIVE ? displayString('page.championships.pointsRaceLiveNow') : displayString('page.championships.raceStarts', { when: formatDateDisplay(next.firstEventStartsAt, displayPreferences) })
+            ? next.count === CupContestCount.LIVE ? displayString('page.championships.pointsRaceLiveNow') : displayString('page.championships.raceStarts', { when: formatDateDisplay(next.firstEventStartsAt, displayPreferences) })
             : undefined}
           label={displayString('page.championships.pointsRaceNextToCount')}
           value={next?.name ?? displayString('page.championships.raceEveryFinal')}

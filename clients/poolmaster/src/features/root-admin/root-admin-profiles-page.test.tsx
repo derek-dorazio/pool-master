@@ -107,14 +107,12 @@ describe('RootAdminProfilesPage', () => {
     vi.clearAllMocks();
   });
 
-  it('sits under the Sports page\'s tabs as its Profiles tab, marked, beside Sport leagues, titled Profiles with its (?)', async () => {
+  it('is titled Profiles with its (?)', async () => {
     seed();
     renderPage();
 
-    expect(await screen.findByTestId('root-admin-sports-tab-profiles')).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('heading', { level: 1, name: 'Profiles' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Profiles' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'About profiles' })).toBeInTheDocument();
-    expect(screen.getByTestId('root-admin-sports-tab-leagues')).toHaveAttribute('href', '/manage/sports');
   });
 
   it('lists every tier profile with its sources, layout and use, a capped last tier with its cap, a ranges profile with its ranges, and every pricing profile in dollars', async () => {

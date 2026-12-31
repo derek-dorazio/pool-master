@@ -1,3 +1,4 @@
+import { displayString } from "@poolmaster/contract/display-strings";
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
 import { type HTMLAttributes } from "react";
@@ -58,28 +59,45 @@ export type StatusBadgeProps = Unstyled<HTMLAttributes<HTMLSpanElement>> &
  *   something open or on offer, `tone="placeholder"` something not here yet, and `asChild` puts it
  *   on a `Link`. `StatusBadge` for a small-caps one, and `tone="brandOutline"` for the outlined
  *   uppercase tagline pill.
- * - `size="compact"` on a `Chip`: a figure or a short status inside a table's row, never pressable.
+ * - A `StatusBadge` stays on one line: a narrow column widens for it rather than splitting its words.
  */
 export function StatusBadge({ tone, ...props }: StatusBadgeProps) {
   return (
-    <span className={cn(statusBadgeVariants({ tone }))} {...props} />
+    <span className={cn(statusBadgeVariants({ className: "whitespace-nowrap", tone }))} {...props} />
+  );
+}
+
+/**
+ * What `EnumBadge` and `OnOffBadge` both draw: the status's words, then the one detail the API sent.
+ * The words are never split. A long detail ("Conference Championship") goes to a second line where
+ * the column has no room, rather than running over what stands beside the badge.
+ */
+export function BadgeWithDetail({ detail, testId, tone, words }: {
+  detail: string | undefined;
+  testId: string | undefined;
+  tone: StatusBadgeProps["tone"];
+  words: string;
+}) {
+  if (detail === undefined) return <StatusBadge data-testid={testId} tone={tone}>{words}</StatusBadge>;
+  return (
+    <span className={cn(statusBadgeVariants({ tone }))} data-testid={testId}>
+      {displayString("page.shared.badgeDetail", { words: words.replaceAll(" ", "\u00a0"), detail })}
+    </span>
   );
 }
 
 export type ChipProps = StatusBadgeProps & {
   /** Draw the pill on the one child instead, such as a router `Link` when the pill goes somewhere. */
   asChild?: boolean;
-  /** `compact` is tighter and never folds: a figure inside a table's row. */
-  size?: "compact" | "normal";
 };
 
-export function Chip({ asChild = false, size = "normal", tone, ...props }: ChipProps) {
+export function Chip({ asChild = false, tone, ...props }: ChipProps) {
   const Component = asChild ? Slot : "span";
   return (
     <Component
       className={cn(
         statusBadgeVariants({
-          className: cn("normal-case tracking-normal", size === "compact" ? "whitespace-nowrap px-2 py-0.5" : null),
+          className: "normal-case tracking-normal",
           tone,
         }),
       )}

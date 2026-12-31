@@ -1,3 +1,4 @@
+import { ManageShellNavigation } from '@/test/manage-shell';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -227,6 +228,7 @@ function renderEventPage(path: string, {
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[path]}>
+        <ManageShellNavigation />
         <Routes>
           <Route element={<EventPageLayout />} path="/manage/sports/:sport/events/:eventId">
             <Route element={<Navigate replace to="field" />} index />
@@ -248,7 +250,10 @@ function renderEventPage(path: string, {
 }
 
 function tabLabels(): string[] {
-  return within(screen.getByRole('navigation', { name: 'Event views' })).getAllByRole('link').map((link) => link.textContent);
+  // The page's views are the links of the bar's second row after its way back.
+  return within(screen.getByTestId('navigation-bar-second')).getAllByRole('link')
+    .filter((link) => link.dataset['testid'] !== 'navigation-way-back')
+    .map((link) => link.textContent);
 }
 
 async function openSettings() {
@@ -268,15 +273,16 @@ describe('Event page header and tabs', () => {
     mockLogger.child.mockReturnValue(mockLogger);
   });
 
-  it('heads an event with its name, status, dates and venue and a breadcrumb to its league, and opens on Field', async () => {
+  it('heads an event with its name, status, dates and venue, goes back to its league\'s events, and opens on Field', async () => {
     renderEventPage('/manage/sports/golf/events/tour-1');
 
     // The first render loads the page's modules, which is slow on a loaded runner.
     expect(await screen.findByRole('heading', { level: 1, name: 'Rolling Weekend Invitational' }, { timeout: 5_000 })).toBeInTheDocument();
     expect(screen.getByTestId('root-admin-event-header-status-slot')).toHaveTextContent('Scheduled');
     expect(screen.getByTestId('root-admin-event-dates')).toHaveTextContent('Mock Golf Club');
-    expect(await screen.findByRole('link', { name: 'PGA Tour' })).toHaveAttribute('href', '/manage/sports/golf/leagues/league-1');
-    expect(screen.getByRole('link', { name: 'Sports' })).toHaveAttribute('href', '/manage/sports');
+    expect(await screen.findByTestId('navigation-way-back')).toHaveAttribute('href', '/manage/sports/golf/leagues/league-1/events');
+    expect(screen.getByTestId('navigation-way-back')).toHaveAccessibleName('PGA Tour events');
+    expect(screen.getByTestId('root-admin-manage-menu-sports')).toHaveAttribute('aria-current', 'true');
     await waitFor(() => expect(screen.getByTestId('root-admin-event-tab-field')).toHaveAttribute('aria-current', 'page'));
   });
 
@@ -339,7 +345,7 @@ describe('Event page header and tabs', () => {
     expect(screen.queryByTestId('root-admin-event-release-chip')).not.toBeInTheDocument();
   });
 
-  it('counts the event\'s failed jobs on the Activity tab and shows its jobs there, read for the event alone', async () => {
+  it('shows the event\'s jobs on the Activity tab, read for the event alone', async () => {
     renderEventPage('/manage/sports/golf/events/tour-1/activity');
     listActivityMock.mockResolvedValue({
       data: { view: 'ATTENTION', jobs: [job(), job({ id: '00000000-0000-4000-8000-00000000a002', status: 'FAILED', errorType: 'RATE_LIMITED', lastError: '429', completedAt: null })] },
@@ -348,7 +354,8 @@ describe('Event page header and tabs', () => {
     expect(await screen.findByTestId('activity-job-00000000-0000-4000-8000-00000000a001', {}, { timeout: 5_000 })).toBeInTheDocument();
     const options = z.object({ query: z.record(z.string(), z.string()) }).parse(listActivityMock.mock.calls[0]?.[0]);
     expect(options.query['sportEventId']).toBe('tour-1');
-    await waitFor(() => expect(screen.getByTestId('root-admin-event-tab-activity')).toHaveTextContent('Activity 1'));
+    // The tab carries no count: the grid under it shows the failures.
+    expect(screen.getByTestId('root-admin-event-tab-activity')).toHaveTextContent(/^Activity$/);
   });
 });
 

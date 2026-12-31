@@ -149,7 +149,7 @@ import { boardCurrentWeek, boardCurrentWeekLive, boardWeekStatus, contestWeeksOf
 import { isPickWinningNow, slotTiebreakerGame, type GamePickScoring } from '../scoring-families/head-to-head/game-picks';
 import { currentRoundOfField } from '../scoring-families/stroke-play/scored-rounds';
 import { unplayedRoundToParOf } from '../scoring-families/stroke-play/unplayed-rounds';
-import { isOutWithNoFieldRow } from '../scoring-families/head-to-head/score-team';
+import { knockoutStandingWithNoFieldRow } from '../scoring-families/head-to-head/score-team';
 import { entryPageSlot, entryResultSlots, entrySlotRefusals } from './entry-slot-edits';
 import { openPickSlots } from './open-pick-slots';
 import { slotsTakingPicks } from './slots-taking-picks';
@@ -1287,7 +1287,7 @@ export class ContestService {
     // A whole-Season entry's teams with no row in the shown event's field (#2971): listed beside
     // its picks, scoring nothing there, and out once that field is known to be whole.
     const outsideShownField = picks.outsideField.get(shownEvent.id);
-    const noRowIsOut = isOutWithNoFieldRow(shown.field.some((row) => row.holdsSeat !== null), shown.matches, shownEvent);
+    const standingWithNoRow = knockoutStandingWithNoFieldRow(shown.field.some((row) => row.holdsSeat !== null), shown.matches, shownEvent);
     const leaderboardEntries: ContestLeaderboardEntryRow[] = totals.map((total) => {
       const shownRow = shownRows.get(total.entryId);
       return {
@@ -1307,7 +1307,7 @@ export class ContestService {
           participantId: pick.seasonTeam.participantId,
           participantName: pick.seasonTeam.participantName,
           pickedAt: pick.pickedAt,
-          isAlive: !noRowIsOut,
+          standing: standingWithNoRow,
         })),
         events: resultsByEntry.get(total.entryId) ?? [],
       };

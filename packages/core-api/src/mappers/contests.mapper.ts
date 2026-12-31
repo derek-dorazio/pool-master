@@ -29,6 +29,7 @@ import type {
   ContestStatus,
   ParticipantScoringDefinitionId,
   ContestType,
+  KnockoutStanding,
   LineupValue,
   ScoringFamily,
   SportEventStatus } from '@poolmaster/shared/domain';
@@ -142,9 +143,9 @@ export interface ContestLeaderboardEntryRow extends ContestEntryStandingRow {
   events: ContestEntryEventResultRow[];
   /**
    * The Season teams the entry holds that have no row in the shown event's field (#2971): they
-   * score nothing there, and are out once that field is known to be whole (`isOutWithNoFieldRow`).
+   * score nothing there, and are out once that field is known to be whole (`knockoutStandingWithNoFieldRow`).
    */
-  picksOutsideField: Array<{ pickId: string; participantId: string; participantName: string; pickedAt: Date; isAlive: boolean }>;
+  picksOutsideField: Array<{ pickId: string; participantId: string; participantName: string; pickedAt: Date; standing: KnockoutStanding }>;
 }
 
 export type ContestLeaderboardEventRow = Pick<ContestSportEventRow, 'id' | 'name' | 'weekName' | 'startDate' | 'status'> & { isRevealed: boolean };

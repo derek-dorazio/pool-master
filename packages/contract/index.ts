@@ -19,7 +19,6 @@ export * from './brand';
 export * from './image-paths';
 export * from './sport-vocabulary';
 export * from './league-nouns';
-export * from './participant-status-label';
 export * from './contest-rules-text';
 export * from './score-text';
 export * from './date-locale';

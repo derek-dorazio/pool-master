@@ -62,7 +62,7 @@ import type { PickedRowReads } from '../events/event-field-reader';
 import type { SportEventTierService } from '../events/sport-event-tier-service';
 import { weeklyTeamPicks } from '../scoring-families/head-to-head/game-picks';
 import { unplayedRoundToParOf } from '../scoring-families/stroke-play/unplayed-rounds';
-import { isOutWithNoFieldRow } from '../scoring-families/head-to-head/score-team';
+import { knockoutStandingWithNoFieldRow } from '../scoring-families/head-to-head/score-team';
 import { gamePickTeamOf, settledWeekGameSidesOf, teamByFieldRow, weekGameFieldRowIds, weekGameKickoff } from '../selections/week-games';
 import { scoreText } from '../../mappers/contests.mapper';
 import { toLineupPickScore } from '../../mappers/lineup-leaderboard.mapper';
@@ -285,7 +285,7 @@ export class ContestEntryStandingService {
 
     const participantOfRow = new Map(rows.map((row) => [row.entry.id, pickedParticipantOfRow(row)]));
     const opponentOf = await this.opponentNames(shownPicks, teams);
-    const noRowIsOut = outsideField.length > 0 && isOutWithNoFieldRow(seated, matches, event);
+    const standing = knockoutStandingWithNoFieldRow(seated, matches, event);
     return {
       slotResult: slotStanding === null ? null : { displayPosition: slotStanding.displayPosition, totalText: scoreText(scoring.id, slotStanding.totalScore) },
       picks: {
@@ -293,7 +293,7 @@ export class ContestEntryStandingService {
         ...await this.lineupPicks(contest, sportEventId, shownPicks, (rowId) => itemById(participantOfRow, rowId, 'picked field row'), opponentOf),
         upsetBonus: hasUpsetBonus(scoring.scoring),
         unplayedRoundToParText: scoreText(ScoringDefinition.STROKES_TO_PAR_TOTAL, unplayedRoundToParOf(scoring.scoring)),
-        picksOutsideField: outsideField.map((pick) => ({ pickId: pick.id, participantId: pick.seasonTeam.participantId, participantName: pick.seasonTeam.participantName, isAlive: !noRowIsOut })),
+        picksOutsideField: outsideField.map((pick) => ({ pickId: pick.id, participantId: pick.seasonTeam.participantId, participantName: pick.seasonTeam.participantName, standing })),
       },
     };
   }

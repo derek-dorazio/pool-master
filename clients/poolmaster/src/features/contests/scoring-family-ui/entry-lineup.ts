@@ -4,12 +4,12 @@
  * it, so nothing is joined here; which family's columns show follows from the block its picks
  * carry, and there are none before a pick is scored.
  */
-import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import { formatDollars, type LeaderboardKind, type Sport } from '@poolmaster/contract';
 import type { ContestEntryStandingDetailDto } from '@/lib/api';
 import { compositeColumns, compositePickDetail } from './composite-total';
 import { finishColumns, finishPickDetail, finishText, provisionalFootnote } from './finish-position';
-import { knockoutColumns, knockoutPickDetail, opponentLabel } from './head-to-head';
+import { knockoutColumns, knockoutPickDetail, opponentLabel, outsideFieldCells } from './head-to-head';
 import { strokeColumns, strokePickDetail, strokeThru, unplayedFootnote } from './stroke-play';
 import type { LeaderboardContext, LeaderboardDetailColumn, LeaderboardFootnote, LeaderboardPickDetail, LeaderboardPickRow } from './types';
 
@@ -75,12 +75,11 @@ const SCORE_BLOCKS: Record<ScoreBlockName, ScoreBlockView> = {
     detailOf: ({ composite, pickId, totalText }, { entryId }) => composite && compositePickDetail(entryId, pickId, totalText, composite),
   },
   knockout: {
-    columnsOf: ({ picks, upsetBonus }) => (picks.some(({ knockout }) => knockout !== null) ? { columns: knockoutColumns(upsetBonus), footnote: null } : null),
-    detailOf: ({ fieldStatus, knockout, participantName, pickId, standingStatus, totalText }, { context, entryId, lineup, sport }) => knockout && knockoutPickDetail(entryId, pickId, {
+    // A Season team outside the event's field has a standing too, so a lineup of only those has the columns.
+    columnsOf: ({ picks, picksOutsideField, upsetBonus }) => (picksOutsideField.length > 0 || picks.some(({ knockout }) => knockout !== null) ? { columns: knockoutColumns(upsetBonus), footnote: null } : null),
+    detailOf: ({ knockout, participantName, pickId, totalText }, { context, entryId, lineup, sport }) => knockout && knockoutPickDetail(entryId, pickId, {
       name: participantName,
       total: totalText,
-      fieldStatus,
-      standingStatus,
       knockout: {
         ...knockout,
         games: knockout.games.map((game) => ({ ...game, opponent: opponentLabel(game.opponent) })),
@@ -126,8 +125,7 @@ export function buildEntryLineupView(entryId: string, lineup: EntryLineup, sport
     participantName: pick.participantName,
     isDropped: false,
     total: null,
-    detailCells: fillCells(entryId, pick.pickId, columns, []),
-    statLine: pick.isAlive ? undefined : displayString('page.contests.h2hOut'),
+    detailCells: fillCells(entryId, pick.pickId, columns, outsideFieldCells(entryId, pick.pickId, pick.standing, sport)),
   }));
   return { columns, footnote, rows: [...picked, ...outside] };
 }

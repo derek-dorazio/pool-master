@@ -9,6 +9,7 @@
 import { z } from 'zod';
 import {
   GameSideStatus,
+  KnockoutStanding,
   LeaderboardKind,
   LineupValue,
   MatchSideOutcome,
@@ -117,7 +118,7 @@ const ContestEntryStandingPickDtoSchema = z.object({
   knockout: z.object({
     wins: z.number().int().min(0).describe('Matches the team has won, each bye whose skipped round is decided counted as a win.'),
     upsetBonusPoints: z.number().int().min(0).describe('The part of the points that is upset bonus; 0 when the bonus is off.'),
-    isAlive: z.boolean().describe('False once the team is out.'),
+    standing: z.enum(KnockoutStanding).describe('Where the team stands in the event: IN while it is still in, OUT once it lost a knockout match or a group stage left it out, CHAMPION once it won the event, WITHDRAWN once it is no longer active in the field.'),
     outInRoundNumber: z.number().int().nullable().describe('The round of the knockout match the team lost; null while it is in, and for a team out without losing one.'),
     games: z.array(z.object({
       roundNumber: z.number().int(),
@@ -157,7 +158,7 @@ const RosterPicksDtoSchema = z.object({
     pickId: z.string().describe('The pick\'s identifier, the same in every event of the contest.'),
     participantId: z.string(),
     participantName: z.string(),
-    isAlive: z.boolean().describe('False once the event\'s field is known to be whole, so the team is out of it; true while that is not known yet.'),
+    standing: z.enum(KnockoutStanding).describe('Where the team stands in the shown event: OUT once the event\'s field is known to be whole, so the team is out of it; IN while that is not known yet.'),
   })).describe('In a contest covering a whole Season, the entry\'s teams that are not in the shown event\'s field. They score nothing there. Empty for every other contest.'),
 }).describe('A lineup\'s picks in the shown slot\'s event.');
 

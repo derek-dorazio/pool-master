@@ -41,7 +41,7 @@ describe('An entry\'s lineup read alone', () => {
     const team = standingPick({
       golf: null, participantName: 'Duke', eventDisplayPosition: null, totalText: '3', tierNumber: null,
       knockout: {
-        wins: 1, upsetBonusPoints: 0, isAlive: true, outInRoundNumber: null,
+        wins: 1, upsetBonusPoints: 0, standing: 'IN', outInRoundNumber: null,
         games: [{ roundNumber: 1, opponent: { name: 'Vermont', shortName: 'UVM' }, outcome: 'WON' }],
         nextGame: { roundNumber: 2, opponent: { name: 'Texas', shortName: 'TEX' }, startsAt: '2099-03-21T16:00:00.000Z', inProgress: false },
       },
@@ -52,16 +52,17 @@ describe('An entry\'s lineup read alone', () => {
     expect(row).toMatchObject({ total: '3' });
   });
 
-  it('lists a season\'s teams not in the event after the picks, a cell for every column, and says Out once they are', () => {
-    const lineup = rosterPicks({ picksOutsideField: [
-      { pickId: 'pick-8', participantId: 'participant-8', participantName: 'Rory McIlroy', isAlive: true },
-      { pickId: 'pick-9', participantId: 'participant-9', participantName: 'Jon Rahm', isAlive: false },
+  it('gives a season\'s teams not in the event the standing the API sends in the Status column, even where no pick is in the event', () => {
+    const lineup = rosterPicks({ picks: [], picksOutsideField: [
+      { pickId: 'pick-8', participantId: 'participant-8', participantName: 'Morocco', standing: 'IN' },
+      { pickId: 'pick-9', participantId: 'participant-9', participantName: 'Qatar', standing: 'OUT' },
     ] });
+    const { columns, rows } = view(lineup, 'SOCCER');
 
-    expect(view(lineup).rows.map((row) => [row.participantName, row.total, row.statLine])).toEqual([
-      ['Scottie Scheffler', '-7', 'Tier 1'], ['Rory McIlroy', null, undefined], ['Jon Rahm', null, 'Out'],
+    expect(columns.map((column) => column.label)).toEqual(['Wins', 'Status']);
+    expect(rows.map((row) => [row.participantName, row.total, row.detailCells.map((cell) => cell.standing?.value ?? cell.text)])).toEqual([
+      ['Morocco', null, [null, 'IN']], ['Qatar', null, [null, 'OUT']],
     ]);
-    expect(cells(lineup)[1]).toEqual([null, null, null]);
   });
 
   it('strikes nothing itself but says which picks are out of the total, in the API\'s order', () => {
@@ -135,7 +136,7 @@ describe('A knockout team\'s row', () => {
       roundNumbers: [], unplayedRoundToParText: null, upsetBonus,
       picks: [standingPick({
         golf: null, participantName: 'Vermont', tierNumber: null, eventDisplayPosition: null, totalText: '1', ...overrides,
-        knockout: { wins: 1, upsetBonusPoints: 0, isAlive: true, outInRoundNumber: null, games: [], nextGame: null, ...knockout },
+        knockout: { wins: 1, upsetBonusPoints: 0, standing: 'IN', outInRoundNumber: null, games: [], nextGame: null, ...knockout },
       })],
     }), 'BASKETBALL', rounds);
     return { labels: columns.map((column) => column.label), row: rows[0], cell: (key: string) => rows[0].detailCells.find((cell) => cell.key === key) };
@@ -153,7 +154,7 @@ describe('A knockout team\'s row', () => {
   });
 
   it('puts the team\'s latest game under its name and opens Wins to every game, each opponent by its short name where it has one', () => {
-    const { cell, row } = teamRow({ games, isAlive: false, outInRoundNumber: 2 });
+    const { cell, row } = teamRow({ games, standing: 'OUT', outInRoundNumber: 2 });
 
     expect(row.statLine).toBe('Round of 32: lost to Arizona');
     expect(cell('wins')?.peek).toEqual({ title: 'Vermont', facts: [
@@ -176,14 +177,14 @@ describe('A knockout team\'s row', () => {
     expect(teamRow({}).cell('wins')?.peek).toBeUndefined();
   });
 
-  it.each<[string, Partial<Knockout>, Partial<RosterPick>, string, string]>([
-    ['In while it is still in', {}, {}, 'In', 'success'],
-    ['the round it went out in', { isAlive: false, outInRoundNumber: 3 }, {}, 'Out · Sweet 16', 'neutral'],
-    ['Out alone where it lost no knockout game, as a group stage leaves a team out', { isAlive: false }, {}, 'Out', 'neutral'],
-    ['Champion once it has won the final', {}, { standingStatus: 'COMPLETE' }, 'Champion', 'success'],
-    ['the sport\'s word for a team withdrawn', {}, { fieldStatus: 'WITHDRAWN' }, 'Withdrawn', 'neutral'],
-  ])('says under Status %s', (_, knockout, overrides, text, chip) => {
-    expect(teamRow(knockout, overrides).cell('status')).toMatchObject({ text, chip });
+  it.each<[string, Partial<Knockout>, string | undefined]>([
+    ['a team still in, with no round', { standing: 'IN' }, undefined],
+    ['a team out, with the round it went out in', { standing: 'OUT', outInRoundNumber: 3 }, 'Sweet 16'],
+    ['a team a group stage left out, with no round, since it lost no knockout game', { standing: 'OUT' }, undefined],
+    ['the champion, with no round', { standing: 'CHAMPION' }, undefined],
+    ['a team withdrawn, with no round even after it lost a game', { standing: 'WITHDRAWN', outInRoundNumber: 3 }, undefined],
+  ])('gives Status the standing the API sent: %s', (_, knockout, detail) => {
+    expect(teamRow(knockout).cell('status')?.standing).toEqual({ value: knockout.standing, sport: 'BASKETBALL', detail });
   });
 });
 

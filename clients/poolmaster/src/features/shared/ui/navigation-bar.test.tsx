@@ -165,6 +165,41 @@ describe("NavigationBar", () => {
     expect(screen.getByTestId("navigation-bar-mode")).toHaveTextContent("Commissioner tools");
   });
 
+  it("holds the way out and the mode's mark outside the scrolling items, and draws the mode's name from the sm width up while still reading it out", () => {
+    showBar({
+      mode: "tools",
+      label: "Commissioner tools",
+      modeName: "Commissioner tools",
+      exit: { label: "League", testId: "nav-exit", to: "/league/abc" },
+      items: [item("settings", "Settings"), item("members", "Members")],
+      current: "settings",
+    });
+
+    const start = screen.getByTestId("navigation-bar-start");
+    expect(start).toHaveClass("flex-none");
+    expect(within(start).getByTestId("nav-exit")).toBeInTheDocument();
+    expect(within(start).getByText("Commissioner tools")).toHaveClass("max-sm:sr-only");
+    // The items scroll in their own row, which the start is not part of.
+    expect(within(start).queryByRole("list")).not.toBeInTheDocument();
+    expect(within(start).queryByTestId("nav-settings")).not.toBeInTheDocument();
+    expect(screen.getByTestId("navigation-bar-mode")).toHaveClass("min-h-11");
+  });
+
+  it("marks the chosen item as the part the page sits in, not the page, when the page is beneath it", () => {
+    showBar({ mode: "league", label: "League", items: leagueItems, current: "home", beneath: true });
+
+    expect(screen.getByTestId("nav-home")).toHaveAttribute("aria-current", "true");
+  });
+
+  it("marks the chosen second row item as its part when the page is beneath that item", () => {
+    showBar({
+      mode: "league", label: "League", items: leagueItems, current: "home",
+      second: { label: "Views", items: [item("teams", "Teams")], current: "teams", beneath: true },
+    });
+
+    expect(screen.getByTestId("nav-teams")).toHaveAttribute("aria-current", "true");
+  });
+
   it("names Manage mode in its bar and gives it no way out", () => {
     const nav = showBar({ mode: "manage", label: "Manage", modeName: "Manage", items: manageItems, current: "findings" });
 
@@ -231,6 +266,21 @@ describe("NavigationBar", () => {
       const secondRow = within(screen.getByTestId("navigation-bar-second")).getByRole("list");
       expect(firstRow.scrollLeft).toBeGreaterThan(0);
       expect(secondRow.scrollLeft).toBeGreaterThan(0);
+    } finally {
+      layout.restore();
+    }
+  });
+
+  it("shows the whole chosen item on a narrow phone when it fits the row, even where the faded edges would not leave it room", () => {
+    // The row is barely wider than one item, as beside the held start of the tools bar at 320px.
+    const layout = installScrollRowLayout({ rowWidth: 106, tabWidth: 91 });
+    try {
+      showBar({ mode: "league", label: "League", items: leagueItems, current: "team" });
+
+      const row = within(screen.getByTestId("navigation-bar-first")).getByRole("list");
+      const chosenLeft = 2 * 91;
+      expect(row.scrollLeft).toBeLessThanOrEqual(chosenLeft);
+      expect(row.scrollLeft + 106).toBeGreaterThanOrEqual(chosenLeft + 91);
     } finally {
       layout.restore();
     }
