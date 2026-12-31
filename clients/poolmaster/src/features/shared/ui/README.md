@@ -527,6 +527,9 @@ one Cancel and one Save or Create at the bottom right. A page holds one of these
   fields, holds the fields and turns the button off, so the page draws no notice of its own.
   `then` runs after a save, for the page to go where the new or changed thing lives; a form
   with no `then` stays on its page.
+  `inSection` makes it one section of a page that has its own header (sign in, a join page, the
+  entry box on a pick screen): no page header or trail, `title` is the section's heading, and
+  Cancel is drawn only when `cancelTo` is given. Still one form per page.
 - **A screen cannot give:** a busy flag, a refusal or where it shows, its own Save, Cancel or
   sticky bar, a "leave without saving?" question, a reset.
 - **What it does:** everything `FormDialog` does, and: on an edit, Save is off until something
@@ -583,6 +586,8 @@ A labelled drop-down filter. `YearPicker` is the one season picker, the `FilterP
 The switch (a toggle): one setting that is on or off and takes effect the moment it is flipped.
 - **Use when:** the setting applies at once and has no Save, such as an email notification. It is
   the `aside` of a `SectionRow` with `layout="setting"`.
+- **Don't use when:** the yes or no is inside a form and is saved with it: that is
+  `field.yesNo`, a checkbox.
 - **What it does for you:** give it `action={{ write, request }}` and it saves the flip itself
   (#4254). It shows where it is going at once, with a spinner in its knob, and takes no second
   press until the save lands. Then it says a quiet "Saved" beside itself. Refused, it goes back
@@ -733,18 +738,41 @@ raw one.
 The form is one piece with frames around it; `FormDialog` is one of its two frames, and `FormPage`
 (a whole page or one section of a page) is the other. Every frame checks, saves, refuses and closes
 the same way, so a screen writes none of that.
-- **Use when:** an edit of up to three simple fields, opened from an Edit button. The dialog
-  has no create mode yet (`FormPage` has one); it arrives with its first screen, so a Create
-  button does not open it.
+- **Use when:** an edit of up to three simple fields, opened from an Edit button, or a quick
+  create opened from a list or a button: `creates` is the button's word, and the button is on
+  from the start.
 - **Don't use when:** more than three fields, a field that needs room, or sections (`FormPage`);
   a thing looked at before it is changed (`DetailEditModal`); a one-way action with nothing to
   fill in (a `Button` whose write asks).
 - **A screen gives:** `schema` (the generated request schema, or a `pick` of it: every limit is
-  read from it, and a hand-written schema is never needed), `fields` (the fields as data, each
-  named by a key of the schema, made with the builder: `field.text`, `field.longText`,
-  `field.icon`), `values` (what it starts from), `write` and `request`, `title`, `open`,
+  read from it, and a hand-written schema is never needed), `fields` (the fields as data, each named by a key of the schema, made with the builder; the
+  kinds are listed under *The form's field kinds* below), `values` (what it starts from), `write` and `request`, `title`, `open`,
   `onClose`, and one `testId` (the dialog is `-dialog`, Save is `-save`, the message is
   `-message`, each field is `-<key>`).
+- **The form's field kinds** (`field.<kind>(key, { label, ... })`):
+  - `text`: one line. `as: "email"` and `as: "code"` set the keyboard and the lettering only.
+  - `longText`: a description or a message.
+  - `password`: with show and hide. `confirm` adds the box it is typed into again. That the two
+    match is the only check the form itself owns; every other check is the API's request schema.
+  - `number`: a text box read as a number. Bounds are the schema's; `min` and `max` only for a
+    bound an API read gave.
+  - `select`: one of a list, as a drop-down.
+  - `choice`: one of a few, all on show: segments, or `look: "cards"`. An option may be
+    `unavailable` with the API's reason.
+  - `checks`: any number of a list, a tick each. An option may be `locked` with the API's reason.
+  - `yesNo`: one yes or no saved with the form, as a checkbox. Not when it takes effect at once:
+    that is a `Switch`.
+  - `emails`: many addresses in one box.
+  - `timeZone`: a time zone.
+  - `icon`: one icon out of a set.
+  - On any kind but the icon: `locked` (the API's reason the value cannot change), `helperText`
+    as a function of the form's values (words only, never a worked-out fact), and
+    `shownWhen: { field, is }` (shown only for those values of another field; unsent and
+    unchecked while hidden). On `select`, `number` and `choice`: `proposes`, which fills another
+    field from rows an API read gave until the person sets that field themselves.
+- **A refusal's details:** a refusal the API says is about one field the form draws is said
+  under that field (the form reads `refusedFieldOf`, never a code); a step the refusal offers
+  is the message's one link when the screen gives `offerTo`, its route for the step.
 - **A screen cannot give:** a busy flag or busy words, a refusal or where it shows, its own Save
   or Cancel, a reset, a length typed by hand, a field's "required" sentence.
 - **What it does:** checks on Save and says what is wrong under the field, in the field's name

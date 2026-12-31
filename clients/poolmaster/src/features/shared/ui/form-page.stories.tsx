@@ -41,6 +41,36 @@ function TeamPage({ creates = false, unavailable, write }: { creates?: boolean; 
   );
 }
 
+const zEntryRequest = z.object({
+  entryName: z.string().min(1).max(20),
+  scoring: z.enum(["STANDARD", "CONFIDENCE"]),
+  topPoints: z.number().int().min(1).max(16).optional(),
+});
+const SCORINGS = [{ value: "STANDARD", label: "Standard" }, { value: "CONFIDENCE", label: "Confidence points" }] as const;
+
+/** The form as one section of a page that has its own header, with a help line and a field that follow what is typed. */
+function EntrySection() {
+  return (
+    <div className="space-y-5">
+      <PageHeader title="Week 4 picks" />
+      <FormPage
+        fields={(field) => [
+          field.text("entryName", { label: "Entry name", helperText: (values) => (values.entryName === "" ? undefined : `Shown as "${values.entryName}" on the leaderboard.`) }),
+          field.select("scoring", { label: "Scoring", options: SCORINGS }),
+          field.number("topPoints", { label: "Top points", shownWhen: { field: "scoring", is: ["CONFIDENCE"] } }),
+        ]}
+        inSection
+        request={(values) => ({ path: { id: "entry-1" }, body: values })}
+        schema={zEntryRequest}
+        testId="gallery-entry"
+        title="Your entry"
+        values={{ entryName: "Big Dawgs", scoring: "STANDARD", topPoints: "" }}
+        write={saves}
+      />
+    </div>
+  );
+}
+
 /**
  * The form as a page. Use it for a form the person came to the page to fill in; a quick edit or
  * create started from a list or a button is a `FormDialog`. The page places Cancel and the one
@@ -84,3 +114,9 @@ export const Unavailable: Story = { args: { creates: true, unavailable: "This le
 
 /** On a phone: Save stays in a bar at the bottom of the screen while the form's own row is out of view. */
 export const OnAPhone: Story = { args: { write: saves }, globals: { viewport: { value: "phone", isRotated: false } } };
+/**
+ * One section of a page with its own header: no page header, no Cancel unless the section says
+ * where it goes. Type in the name and the line under it follows; choose Confidence points and
+ * Top points appears.
+ */
+export const InSection: Story = { render: () => <EntrySection />, args: { write: saves } };
