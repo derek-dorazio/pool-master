@@ -114,7 +114,7 @@ function PickerBox({ label, onChange, options, testId, value }: Omit<FilterPicke
     <div className="relative inline-flex max-w-full items-center rounded-md border border-border bg-card text-sm text-muted-foreground transition focus-within:border-primary focus-within:ring-2 focus-within:ring-ring hover:border-foreground/50 focus-within:hover:border-primary">
       <label className="shrink-0 pl-3" htmlFor={id}>{label}</label>
       <Select
-        className="h-9 w-auto min-w-0 max-w-[16rem] cursor-pointer appearance-none truncate rounded-md border-0 bg-transparent py-0 pl-2 pr-9 font-semibold max-sm:h-11"
+        className="h-9 w-auto min-w-0 max-w-[16rem] cursor-pointer max-sm:max-w-none appearance-none truncate rounded-md border-0 bg-transparent py-0 pl-2 pr-9 font-semibold max-sm:h-11"
         data-testid={testId}
         id={id}
         onChange={(event) => onChange(event.target.value)}

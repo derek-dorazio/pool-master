@@ -218,7 +218,7 @@ describe('Commissioner tools › Contests › Create contest › the event list'
     // On a phone the group is the first of the picker, each used league saying so in words.
     const [first] = within(leaguePicker()).getAllByRole('group');
     expect(first).toHaveAccessibleName('Your leagues');
-    expect(within(first).getAllByRole('option').map((option) => option.textContent)).toEqual(['NFL, Has a contest counted by your plan', 'LPGA Tour']);
+    expect(within(first).getAllByRole('option').map((option) => option.textContent)).toEqual(['NFL, in use', 'LPGA Tour']);
   });
 
   it('shows the league it opens on as chosen in "Your leagues" on a phone', async () => {
@@ -257,7 +257,7 @@ describe('Commissioner tools › Contests › Create contest › the event list'
     expect(within(column).getByTestId('create-contest-leagues-column-golf-lpga-tour-mark')).toBeInTheDocument();
     expect(within(column).queryByTestId('create-contest-leagues-column-golf-pga-tour-mark')).not.toBeInTheDocument();
     expect(within(column).queryByTestId('create-contest-leagues-column-football-mark')).not.toBeInTheDocument();
-    expect(leaguePicker()).toHaveDisplayValue('LPGA Tour, Has a contest counted by your plan');
+    expect(leaguePicker()).toHaveDisplayValue('LPGA Tour, in use');
   });
 
   it('says each open year\'s sports leagues used against the plan\'s cap, as the API counts them', async () => {

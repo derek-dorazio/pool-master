@@ -4280,6 +4280,7 @@ export const enUS = {
       createListEmptyNext: 'The next {{league}} event is scheduled for {{date}}.',
       createListYourLeagues: 'Your leagues',
       createListUsedMark: 'Has a contest counted by your plan',
+      createListUsedMarkShort: 'in use',
       createSportLeaguesUsed: 'Sports leagues in {{year}}: {{used}} of {{cap}}.',
       createListStarts: '{{date}} · {{startsIn}}',
       createListSetUpType: 'Set up a {{contestType}} contest on {{event}}',

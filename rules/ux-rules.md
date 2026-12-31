@@ -235,9 +235,9 @@ Use those conventions as the starting point, but bias toward a consumer app:
 The pieces that draw this are in transition; see `architecture-principles.md` §5 row M.
 A page chooses none of it and passes none of it: a new page gets an entry in its mode's
 navigation map, and the app shell draws the bar and rows from the map and the address.
-Where §12 still describes sport chips or a tab strip inside a page (its items 9, 18 and 19),
-that is what stands until its page moves, and nothing new copies it; at phone width chips
-give way to a grouped filter picker (`FilterPicker`).
+Where §12 still describes a tab strip inside a page, that is what stands until its page moves,
+and nothing new copies it. At phone width a side column of sports and leagues is a grouped
+filter picker (`FilterPicker`).
 
 1. **The app bar is on every screen and does not change**: the mark, the league picker and
    the account menu. The league picker is a chooser, not a menu; it is hidden only for a root
@@ -876,7 +876,7 @@ administration area (root admin included), reusing the same shared components.
     order; on a phone they are the drop-down's first group. It opens on the league a
     link names, else the group's first, chosen there in that group. A sport or league in
     use carries a small check (named "Has a contest counted by your plan"; the
-    drop-down writes those words after a league's name), and
+    drop-down writes "in use" after a league's name), and
     a plan with a cap shows one line per open year, "Sports leagues in YYYY: n
     of m.", counting exactly the leagues marked. All of it comes from one API
     read (`getCreateContestMenu`); the page sorts and filters nothing. A league's

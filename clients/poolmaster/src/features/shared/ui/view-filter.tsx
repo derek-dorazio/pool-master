@@ -23,7 +23,8 @@ const TRACK_CLASS_NAME = "inline-flex max-w-full rounded-md border border-border
 const PART_CLASS_NAME =
   "inline-flex min-h-8 items-center justify-center gap-1.5 rounded border border-transparent px-3 text-left text-sm font-semibold leading-tight transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11 max-sm:px-2.5";
 const CHOSEN_CLASS_NAME = "border-border bg-card text-foreground shadow-sm";
-const UNCHOSEN_CLASS_NAME = "text-muted-foreground hover:text-foreground";
+// Not `muted-foreground`: on the grey track it falls just under the 4.5 to 1 small text needs.
+const UNCHOSEN_CLASS_NAME = "text-foreground/75 hover:text-foreground";
 
 function partClassName(isChosen: boolean) {
   return cn(PART_CLASS_NAME, isChosen ? CHOSEN_CLASS_NAME : UNCHOSEN_CLASS_NAME);
@@ -59,7 +60,7 @@ export function ViewFilter({ "aria-label": ariaLabel, onChange, options, value }
           type="button"
         >
           <span>{label}</span>
-          {count === undefined ? null : <span className="font-medium tabular-nums text-muted-foreground">{formatNumber(count.total, locale)}</span>}
+          {count === undefined ? null : <span className={cn("font-medium tabular-nums", optionValue === value && "text-muted-foreground")}>{formatNumber(count.total, locale)}</span>}
         </button>
       ))}
     </div>

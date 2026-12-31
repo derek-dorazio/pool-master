@@ -23,7 +23,7 @@ export function SportLeaguePicker({ choice, className, onPick, pinned, sports, t
             options: pinned.leagues.map((league) => ({
               isChosen: isShown(league.sportUrlSegment, league.urlSegment),
               label: league.name,
-              mark: league.mark,
+              mark: league.mark?.short,
               to: sportLeagueChoiceSearch(league.sportUrlSegment, league.urlSegment),
             })),
           }]),
@@ -38,7 +38,7 @@ export function SportLeaguePicker({ choice, className, onPick, pinned, sports, t
               ...sport.leagues.map((league) => ({
                 isChosen: isShown(sport.urlSegment, league.urlSegment),
                 label: league.name,
-                mark: league.mark,
+                mark: league.mark?.short,
                 to: sportLeagueChoiceSearch(sport.urlSegment, league.urlSegment),
               })),
             ],

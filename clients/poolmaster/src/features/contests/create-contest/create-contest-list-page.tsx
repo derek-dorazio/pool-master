@@ -7,7 +7,7 @@ import { listContestEventsOptions, type CreateContestMenuLeagueDto, type CreateC
 import { readWhenKnown } from '@/lib/api-reads';
 import { getLogger } from '@/lib/logger';
 import { SportLeaguePicker } from '@/features/contest-types/sport-league-picker';
-import { useSportLeagueChoice, type FilterableSport } from '@/features/contest-types/sport-league-choice';
+import { useSportLeagueChoice, type FilterableSport, type SportLeagueMark } from '@/features/contest-types/sport-league-choice';
 import { SportLeagueColumn } from '@/features/contest-types/sport-league-column';
 import { buildLeagueAdminContestSetupPath, buildLeagueAdminContestsPath } from '@/features/leagues/league-routing';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
@@ -16,13 +16,13 @@ import { ContestEventTile } from './contest-event-tile';
 import { useCreateContestMenuQuery } from './use-create-contest-menu-query';
 
 /** A sport league as the side menu offers it: its id, which the event list is read by, with its name, link segment and used mark. */
-type MenuLeague = Pick<CreateContestMenuLeagueDto, 'sportLeagueId' | 'urlSegment' | 'name'> & { mark?: string };
+type MenuLeague = Pick<CreateContestMenuLeagueDto, 'sportLeagueId' | 'urlSegment' | 'name'> & { mark?: SportLeagueMark };
 
 type MenuSport = Omit<FilterableSport, 'leagues'> & { leagues: readonly MenuLeague[] };
 
 /** The menu's "used" mark, as the API marks a sport or league; none when it is not used. */
-function usedMark(isUsed: boolean): string | undefined {
-  return isUsed ? displayString('page.contests.createListUsedMark') : undefined;
+function usedMark(isUsed: boolean): SportLeagueMark | undefined {
+  return isUsed ? { name: displayString('page.contests.createListUsedMark'), short: displayString('page.contests.createListUsedMarkShort') } : undefined;
 }
 
 /**
