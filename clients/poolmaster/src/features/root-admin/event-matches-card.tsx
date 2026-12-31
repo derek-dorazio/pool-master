@@ -27,7 +27,7 @@ export function EventMatchesCard({ event }: { event: SportEventDto }) {
       <QueryState
         error={extractErrorMessage(failed.error, { fallback: 'We could not load the matches right now.' })}
         loading="Loading matches..."
-        query={{ data: rows, isError: bracketQuery.isError || teamsQuery.isError, refetch: refetchFailed(bracketQuery, teamsQuery) }}
+        query={{ data: rows, isError: bracketQuery.isError || teamsQuery.isError, error: failed.error, refetch: refetchFailed(bracketQuery, teamsQuery) }}
         testId="root-admin-event-matches-state"
       >
         {(loaded) => {

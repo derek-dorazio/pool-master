@@ -1,0 +1,68 @@
+import type { StoryObj } from "@storybook/react-vite";
+import { queryOptions } from "@tanstack/react-query";
+import { ApiError } from "@/lib/errors";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
+import { FormPage } from "./form-page";
+import { Page } from "./page";
+import { PageHeader } from "./page-header";
+import { PublicInviteJoinPage } from "./page-templates";
+import { SectionCard, SectionRow, SectionRows } from "./section-card";
+import { StatusPage } from "./status-page";
+
+const meta = {
+  title: "Page/Page",
+  parameters: {
+    inventory: [
+      {
+        piece: { Page },
+        kind: "composite",
+        job: "An ordinary page: its header as data, then its sections, with one gap between them all. Given `reads` it runs them and draws loading, failed, not found and no access itself.",
+        useWhen: "Any page made of a header and sections.",
+        notWhen: [
+          { when: "the page is one form", use: { FormPage } },
+          { when: "the page is only a status", use: { StatusPage } },
+          { when: "someone arrives from an invite link and is asked to join", use: { PublicInviteJoinPage } },
+          { when: "only one section waits on the read: that section takes it", use: { SectionCard } },
+        ],
+        builtFrom: [{ PageHeader }, { StatusPage }],
+      },
+    ],
+  },
+} satisfies GalleryMeta<unknown>;
+
+export default meta;
+
+type Team = { name: string; owners: string[] };
+
+/** Stands in for a generated read and its named options. */
+const teamRead = (name: string, send: () => Promise<Team>) => queryOptions({ queryKey: ["story", "page", name], queryFn: send, retry: false });
+const refused = (status: number) => () => Promise.reject(new ApiError({ error: { code: "INTERNAL_ERROR", message: "" } }, status));
+
+function teamPage(read: ReturnType<typeof teamRead>) {
+  return (
+    <Page
+      failed="We couldn't load this team."
+      header={(team) => ({ title: team.name, facts: [{ kind: "text", text: "2 owners" }, { kind: "status", enumName: "SquadStatus", value: "INACTIVE" }] })}
+      loading="Loading this team..."
+      reads={read}
+      testId="team"
+      wayBack={{ back: { label: "All teams", to: "/teams" } }}
+    >
+      {(team) => (
+        <>
+          <SectionCard title="Owners"><SectionRows>{team.owners.map((owner) => <SectionRow key={owner} name={owner} />)}</SectionRows></SectionCard>
+          <SectionCard title="History"><SectionRows><SectionRow name="Trophies and past years" to="/history" /></SectionRows></SectionCard>
+        </>
+      )}
+    </Page>
+  );
+}
+
+/** A header and its sections. A page that reads nothing for its header gives both as they are. */
+export const Loaded: StoryObj = { render: () => teamPage(teamRead("loaded", () => Promise.resolve({ name: "Casey Crushers", owners: ["Casey Lee", "Riley Park"] }))) };
+export const Loading: StoryObj = { render: () => teamPage(teamRead("loading", () => new Promise<Team>(() => undefined))) };
+export const Failed: StoryObj = { render: () => teamPage(teamRead("failed", refused(500))) };
+/** The API answered that there is no such thing: one way on, and no Try again. */
+export const NotFound: StoryObj = { render: () => teamPage(teamRead("not-found", refused(404))) };
+/** It is there, but not this viewer's to see. */
+export const NoAccess: StoryObj = { render: () => teamPage(teamRead("no-access", refused(403))) };

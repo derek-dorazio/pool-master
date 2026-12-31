@@ -171,8 +171,7 @@ type SectionCardProps<TReads extends Reads> = PlainSectionCardProps | ReadingSec
  * Use `reads` for: a section that shows data it reads itself, from one read or several.
  *
  * Do not use `reads` for: a read inside a dialog or a peek (`QueryState`); a list with search,
- * sort or filters (`DataGrid`); a page that waits on one read which also names its header
- * (`PendingPage`, until the page frame of #4242 takes `reads`).
+ * sort or filters (`DataGrid`); a page whose read also names its header (`Page` with `reads`).
  */
 export function SectionCard<TReads extends Reads = never>(props: SectionCardProps<TReads>) {
   return waitsOnReads(props) ? <ReadingSectionCard {...props} /> : <SectionCardFrame {...props} />;

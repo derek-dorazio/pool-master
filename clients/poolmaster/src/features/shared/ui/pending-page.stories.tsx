@@ -1,4 +1,5 @@
 import type { StoryObj } from "@storybook/react-vite";
+import { Page } from "./page";
 import { PendingPage } from "./pending-page";
 import { ErrorState, LoadingState } from "./state";
 import { QueryState } from "./read-states";
@@ -14,8 +15,9 @@ const meta = {
         piece: { PendingPage },
         kind: "composite",
         job: "Holds the header's place while a page whose header names the thing being read loads or fails.",
-        useWhen: "The page's header shows the team, contest or league being read.",
+        useWhen: "A page not on Page yet, whose header shows the team, contest or league being read. It leaves with its last caller.",
         notWhen: [
+          { when: "the page is new", use: { Page } },
           { when: "the header is fixed text: draw it and put the read's state in the body", use: { QueryState } },
         ],
       },
