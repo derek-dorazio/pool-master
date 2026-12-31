@@ -26,3 +26,5 @@ afterAll(() => {
 
 // jsdom does not implement scrollIntoView; every browser the app supports does.
 Element.prototype.scrollIntoView = () => undefined;
+// Nor scrollTo, which the shell calls as each page opens.
+window.scrollTo = () => undefined;
