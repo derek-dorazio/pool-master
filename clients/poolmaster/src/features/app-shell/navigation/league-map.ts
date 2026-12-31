@@ -12,7 +12,7 @@ import {
   buildLeagueTeamsPath,
 } from '@/features/leagues/league-routing';
 import { getContestOptions } from '@/lib/api';
-import { recordWithRead, type MapItem, type NavigationMap } from './navigation-map';
+import { recordWithRead, routeParam, type MapItem, type NavigationMap } from './navigation-map';
 
 /*
  * The league's navigation: what a member sees on every page of one league. Declared here once; the
@@ -33,9 +33,9 @@ export type LeagueFacts = {
 };
 
 const LEAGUE = '/league/:leagueCode';
-const code = (params: Params) => params['leagueCode'] ?? '';
+const code = (params: Params) => routeParam(params, 'leagueCode');
 /** The contest in the address, as its own page reads it. */
-const contestRead = (params: Params) => getContestOptions({ path: { contestId: params['contestId'] ?? '' } });
+const contestRead = (params: Params) => getContestOptions({ path: { contestId: routeParam(params, 'contestId') } });
 
 /** A year-based Championships page opens the year in the address, else the league's current one, else Championships, which finds it. */
 function yearPage(tab: ChampionshipsYearTab) {
@@ -152,7 +152,7 @@ export const LEAGUE_MAP: NavigationMap<LeagueFacts> = {
       read: contestRead,
       wayBack: (params, _facts, read) => ({
         label: read.answer?.contest.name ?? displayString('page.appShell.navigationContest'),
-        to: buildLeagueContestPath(code(params), params['contestId'] ?? ''),
+        to: buildLeagueContestPath(code(params), routeParam(params, 'contestId')),
       }),
       views: [],
     }),
