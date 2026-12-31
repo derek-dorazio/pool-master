@@ -33,6 +33,7 @@ export * from './sport-event-status';
 export * from './status-moves';
 export * from './sync-status-moves';
 export * from './contest-status';
+export * from './check-again';
 export * from './contest-entry-status';
 export * from './match-status';
 export * from './field-ordering';

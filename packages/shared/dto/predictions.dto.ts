@@ -99,10 +99,10 @@ export const GamePickGameDtoSchema = z.object({
   kickoffScheduled: z.boolean().describe('Whether `kickoff` is the game\'s own scheduled time (#3140); false while it has none and the event\'s start stands in, so a screen can say its time is still to be set.'),
   locksAt: z.iso.datetime().nullable().describe('When the game\'s pick locks (#3079), by the rule `locked` applies: the contest\'s lock where it is picked all at once (a bracket), else the game\'s own lock (pick\'em, survivor), Poolmaster\'s own time apart from the kickoff. Shown as "Locks …" on the game\'s row. Null while it has no lock yet: it takes no pick until its time is set.'),
   status: z.enum(MatchStatus),
-  isNeutralSite: z.boolean(),
+  isNeutralSite: z.boolean().describe('True when neither side is at home: a client then joins the two sides by "vs" rather than "at". Decided by the server with the order of the sides.'),
   seedGroupId: z.uuid().nullable().describe('The seed group (bracket region, conference or draw quarter) the game is played inside, for grouping on screen; null where it is in none.'),
   seedGroupName: z.string().nullable().describe('That group\'s name to show ("East", "AFC"): its name this Season where it takes one, else its own. Null with `seedGroupId`.'),
-  sides: z.array(GamePickSideDtoSchema).describe('The game\'s two sides, side 1 then side 2 (#2016). A screen bills them from `homeAway`: "away at home", or "vs" where neither side is home.'),
+  sides: z.array(GamePickSideDtoSchema).describe('The game\'s two sides, in the order a schedule names them, which is this list\'s order: a client draws them as sent, joined by "vs" where `isNeutralSite` and "at" otherwise, gives a place in the list no meaning of its own (the first is not "the away side": read `homeAway`), and finds a particular side by `sideNumber`. A bracket\'s drawing keeps side 1 above side 2, by `sideNumber`.'),
   locked: z.boolean().describe('Whether the game\'s pick can no longer change: its lock (`locksAt`) has passed or it has none yet, or the contest no longer takes picks.'),
   inSlate: z.boolean().describe('Whether the game is in the week\'s slate (#2165): every game but in a ranked pick\'em, where only a game with a team ranked its top N is, and none while the poll is awaited. A game outside it takes no pick (422 PREDICTION_GAME_NOT_IN_SLATE) and counts for nothing.'),
   canPick: z.boolean().describe('Whether the caller can make or change their entry\'s pick on this game now: the week takes their changes (`canEdit`), the game\'s pick has not locked and it is in the slate. A client offers the game\'s sides to press only when this is true, each one\'s own reason in `pickRefusal`, and shows them read-only otherwise. In a setup\'s preview, as an entry would find it once the contest opens.'),
@@ -163,6 +163,8 @@ export const GamePicksResponseSchema = z.object({
   maxPossiblePoints: z.number().int().nullable().describe('Points so far plus what every pick still pending is worth: the most the entry can still reach, which in a settled week is `points`. Null where points is.'),
   games: z.array(GamePickGameDtoSchema).describe('The entry slot\'s games in the order its pick screen lists them (#3140), which a client keeps: a bracket by round then match, a pick\'em or survivor week by kickoff, then round and match. They are a pick\'em or survivor week\'s own slot\'s, a bracket\'s covered rounds\'. Cancelled games are left out: they are not picked. In a pick\'em or survivor pool so are games postponed or moved to another week (#2016).'),
   voidedPicks: z.array(VoidedGamePickDtoSchema).describe('The entry\'s picks voided because their games were postponed or moved to another week (#2016), in game order. Empty on another team\'s entry.'),
+  answeredAt: z.iso.datetime().describe('The server\'s time when it answered. A client waits `checkAgainAt` less this from when the answer arrived, so a wrong clock on its device changes nothing.'),
+  checkAgainAt: z.iso.datetime().nullable().describe('When to read the picks again, always after `answeredAt`: the soonest lock or start shown here that is still ahead, and no later than 30 seconds on while the contest is live or an open one is past its lock. Null once the week has settled or the contest is final, and while nothing is ahead: read no more on a timer.'),
 }).describe('A prediction contest entry\'s picks on one event\'s games.');
 export type GamePicksResponse = z.infer<typeof GamePicksResponseSchema>;
 
@@ -188,7 +190,8 @@ export const PickEmBoardGameDtoSchema = z.object({
   kickoff: z.iso.datetime().describe('When the game starts: its scheduled time, else its event\'s start, as on the pick screen.'),
   kickoffScheduled: z.boolean().describe('Whether `kickoff` is the game\'s own scheduled time; false while the event\'s start stands in.'),
   status: z.enum(MatchStatus),
-  sides: z.array(PickEmBoardGameSideDtoSchema).describe('The game\'s two sides, side 1 then side 2. A screen bills them from `homeAway`: "away at home", or "vs" where neither side is home.'),
+  isNeutralSite: z.boolean().describe('True when neither side is at home: a client then joins the two sides by "vs" rather than "at". Decided by the server with the order of the sides.'),
+  sides: z.array(PickEmBoardGameSideDtoSchema).describe('The game\'s two sides, in the order a schedule names them, which is this list\'s order: a client draws them as sent, joined by "vs" where `isNeutralSite` and "at" otherwise, gives a place in the list no meaning of its own (the first is not "the away side": read `homeAway`), and finds a particular side by `sideNumber`.'),
 }).describe('One game of the pick\'em week an entry\'s leaderboard row is opened on (#3140), with its teams and result.');
 export type PickEmBoardGameDto = z.infer<typeof PickEmBoardGameDtoSchema>;
 

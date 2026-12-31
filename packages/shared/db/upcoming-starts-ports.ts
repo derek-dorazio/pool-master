@@ -4,7 +4,7 @@
  * open start finding at any age. `UpcomingStartsReader` (the ingestion module) joins the owners' answers.
  */
 
-import type { EventName, StartFindingGame, MatchStatus, ProviderSyncFindingKind, ProviderSyncFindingStatus, SeasonSlotStatus, SlotKind, Sport, SportEventStatus, StartPrecision, LockTime } from '../domain';
+import type { EventName, HomeAway, StartFindingGame, MatchStatus, ProviderSyncFindingKind, ProviderSyncFindingStatus, SeasonSlotStatus, SlotKind, Sport, SportEventStatus, StartPrecision, LockTime } from '../domain';
 
 /** An open start finding (`START_FINDING_KINDS`) a row holds. */
 export interface UpcomingStartFindingView {
@@ -27,7 +27,9 @@ export interface UpcomingStartGameView {
   status: MatchStatus;
   /** When its picks close (#3080): Poolmaster's lock, apart from its kickoff; null while it has none. */
   lock: LockTime | null;
-  /** Its Match's sides in side order; a side's participant is null while its seat is not filled. */
+  /** Neither side is at home (`gameScheduleNaming`). */
+  isNeutralSite: boolean;
+  /** Its Match's sides in the order a schedule names them (`gameScheduleNaming`); a side's participant is null while its seat is not filled. */
   sides: ReadonlyArray<{ sideNumber: number; participantName: string | null }>;
   openFindings: readonly UpcomingStartFindingView[];
   /** Its event. */
@@ -109,11 +111,12 @@ export interface StartGameRow extends StartGame {
   eventStatus: SportEventStatus;
 }
 
-/** A Game on Upcoming starts, its sides by the participant on each. */
+/** A Game on Upcoming starts, its sides by the participant on each and where it plays the Game. */
 export interface WatchedGame extends StartGame {
   lock: LockTime | null;
-  /** In side order; null while a side's seat is not filled. */
-  sides: ReadonlyArray<{ sideNumber: number; participantId: string | null }>;
+  isNeutralSite: boolean;
+  /** In side order; the participant is null while a side's seat is not filled. */
+  sides: Array<{ sideNumber: number; participantId: string | null; homeAway: HomeAway }>;
 }
 
 /** The event on a Season slot, with its Games on Upcoming starts. */

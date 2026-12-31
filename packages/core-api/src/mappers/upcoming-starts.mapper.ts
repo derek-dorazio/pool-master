@@ -43,6 +43,7 @@ function toUpcomingStartGameDto(game: UpcomingStartGame): SlotDto['games'][numbe
     kickoffPrecision: game.kickoffPrecision,
     kickoffOverrideId: game.kickoffOverrideId,
     status: game.status,
+    isNeutralSite: game.isNeutralSite,
     sides: game.sides.map((side) => ({ sideNumber: side.sideNumber, participantName: side.participantName })),
     ...toLockFields(game.lock),
     watchState: game.watchState,

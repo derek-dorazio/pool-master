@@ -22,7 +22,7 @@ import type {
   UpcomingStartSlotView,
   WatchedGame,
 } from '@poolmaster/shared/db';
-import { ProviderSyncFindingKind, ProviderSyncKind, type EventName } from '@poolmaster/shared/domain';
+import { ProviderSyncFindingKind, ProviderSyncKind, gameScheduleNaming, type EventName } from '@poolmaster/shared/domain';
 
 export interface UpcomingStartsReaderDeps {
   findings: Pick<ProviderSyncFindingRepository, 'findOpenStartFindings'>;
@@ -149,9 +149,11 @@ function namesGame(named: NamedStartGame, game: Pick<StartGameRow, 'sportEventId
 }
 
 function toGameView(game: WatchedGame, participantNames: ReadonlyMap<string, string>, named: readonly FindingGame[], findings: ReadonlyMap<string, UpcomingStartFindingView>): UpcomingStartSlotView['games'][number] {
-  const { namedBy, sides, ...rest } = game;
+  const { namedBy, sides: gameSides, ...rest } = game;
+  const { isNeutralSite, sides } = gameScheduleNaming(game, gameSides);
   return {
     ...rest,
+    isNeutralSite,
     sides: sides.map(({ sideNumber, participantId }) => ({ sideNumber, participantName: participantId === null ? null : participantNames.get(participantId) ?? null })),
     openFindings: named.filter((finding) => namesGame(finding, { sportEventId: rest.sportEventId, namedBy })).flatMap((finding) => findings.get(finding.findingId) ?? []),
   };
