@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useParams } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { dismissAllToasts, getShownToasts } from '@/lib/toast-store';
@@ -343,16 +343,25 @@ describe('Squares board', () => {
     expect(screen.queryByTestId('squares-draw-error')).not.toBeInTheDocument();
   });
 
-  it('says the board could not be loaded and shows it when the viewer tries again', async () => {
-    primeMocks();
-    getSquaresBoardMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'boom' } }, response: new Response(null, { status: 500 }) });
-    renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');
+  it('says the board could not be loaded once asking again has failed too, and shows it when the viewer tries again', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const board = squaresBoardFixture();
+      primeMocks();
+      getSquaresBoardMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'boom' } }, response: new Response(null, { status: 500 }) });
+      renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');
+      await waitFor(() => expect(getSquaresBoardMock).toHaveBeenCalled());
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
 
-    const failed = await screen.findByTestId('squares-board-error');
-    expect(screen.queryByTestId('squares-grid')).not.toBeInTheDocument();
-    fireEvent.click(within(failed).getByRole('button', { name: /try again/i }));
+      const failed = await screen.findByTestId('squares-board-error');
+      expect(screen.queryByTestId('squares-grid')).not.toBeInTheDocument();
+      getSquaresBoardMock.mockResolvedValue({ data: board });
+      fireEvent.click(within(failed).getByRole('button', { name: /try again/i }));
 
-    expect(await screen.findByTestId('squares-grid')).toBeInTheDocument();
+      expect(await screen.findByTestId('squares-grid')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('tells a viewer with no entry to enter first, and lets no empty box be tapped', async () => {

@@ -13,7 +13,7 @@ import { gamePicksQueryOptions } from './use-game-picks';
  * a pick'em or bracket entry's week, which the pick screen may have cached, names no team.
  */
 export function useSurvivorEntryPick(
-  contest: Pick<ContestDetailDto, 'id' | 'status'>,
+  contest: Pick<ContestDetailDto, 'id'>,
   entryId: string,
   /** The week the list shows: its covered slot (18.A0), its entry slot and its event. */
   slot: Pick<ContestCoveredSlot, 'entrySlotId' | 'sportEventId'> | null,

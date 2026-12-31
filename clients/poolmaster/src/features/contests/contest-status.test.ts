@@ -2,10 +2,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { ContestStatus } from '@poolmaster/contract';
 import { enumLabel } from '@poolmaster/contract/display-strings';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  refreshOnContestStatusChange,
-  shouldPollContestEntries,
-} from './contest-status';
+import { refreshOnContestStatusChange } from './contest-status';
 
 describe('contest status helpers', () => {
   it('gives every contest status a readable display-string label, so a new status without one fails', () => {
@@ -21,13 +18,6 @@ describe('contest status helpers', () => {
     expect(enumLabel('ContestStatus', 'OPEN')).toBe('Open');
     expect(enumLabel('ContestStatus', 'ACTIVE')).toBe('Live');
     expect(enumLabel('ContestStatus', 'COMPLETED')).toBe('Final');
-  });
-
-  it('pool-master-dxd.13.3 polls contest entries only while the contest is active/live', () => {
-    expect(shouldPollContestEntries('ACTIVE')).toBe(true);
-    expect(shouldPollContestEntries('OPEN')).toBe(false);
-    expect(shouldPollContestEntries('COMPLETED')).toBe(false);
-    expect(shouldPollContestEntries(null)).toBe(false);
   });
 
   it('refreshes the dependent reads only when a read changes the status it had', () => {
