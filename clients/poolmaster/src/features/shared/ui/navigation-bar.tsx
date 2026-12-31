@@ -97,7 +97,7 @@ const ROW_TYPE_CLASS_NAME = "text-sm font-medium";
 const POINTER_CLASS_NAME =
   "after:absolute after:-bottom-0.5 after:left-1/2 after:-translate-x-1/2 after:border-x-[7px] after:border-b-[7px] after:border-x-transparent after:content-['']";
 const UNDERLINE_CLASS_NAME = "border-primary";
-// The second row keeps its height with nothing in it yet, so the page under it does not move when a record's way back arrives.
+// The second row's frame (inside its border) keeps its height with nothing in it yet, so the page under it does not move when a record's way back arrives.
 const SECOND_ROW_CLASS_NAME = "min-h-11";
 
 function ScrollRow({ children }: { children: ReactNode }) {
@@ -130,11 +130,13 @@ function ChosenSlot({ children, isChosen }: { children: ReactNode; isChosen: boo
   return <li className="flex flex-none" data-chosen={isChosen ? "true" : undefined}>{children}</li>;
 }
 
+// A way back can be a record's own name, as long as its owner allowed: the arrow stays whole and
+// the name is cut short with an ellipsis, with the whole name read out and shown on hover.
 function WayBack({ className, wayBack }: { className: string; wayBack: NavigationWayBack }) {
   return (
-    <Link className={className} data-testid={wayBack.testId} to={wayBack.to}>
-      <ArrowLeft aria-hidden size={16} />
-      {wayBack.label}
+    <Link className={cn("min-w-0", className)} data-testid={wayBack.testId} to={wayBack.to}>
+      <ArrowLeft aria-hidden className="flex-none" size={16} />
+      <span className="truncate" title={wayBack.label}>{wayBack.label}</span>
     </Link>
   );
 }
@@ -217,10 +219,11 @@ export function NavigationBar(props: NavigationBarProps) {
         </div>
       </div>
       {second ? (
-        <div className={cn(SECOND_ROW_CLASS_NAME, look.row, mode === "league" && "border-b border-border")} data-testid="navigation-bar-second">
-          <div className={FRAME_CLASS_NAME}>
+        <div className={cn(look.row, mode === "league" && "border-b border-border")} data-testid="navigation-bar-second">
+          <div className={cn(FRAME_CLASS_NAME, SECOND_ROW_CLASS_NAME)} data-testid="navigation-bar-second-frame">
             {second.wayBack ? (
-              <div className="flex flex-none items-stretch gap-3">
+              // With views beside it the way back takes at most half the row, so they stay in reach.
+              <div className={cn("flex min-w-0 items-stretch gap-3", second.items.length > 0 ? "max-w-[50%] flex-none" : "max-w-full")} data-testid="navigation-bar-way-back">
                 <WayBack className={cn(LINK_CLASS_NAME, "text-sm font-semibold", look.chosen)} wayBack={second.wayBack} />
                 {second.items.length > 0 ? <span aria-hidden className={cn("my-3 w-px flex-none", look.divider)} /> : null}
               </div>

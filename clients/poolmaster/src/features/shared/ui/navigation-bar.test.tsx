@@ -112,8 +112,34 @@ describe("NavigationBar", () => {
     showBar({ mode: "league", label: "League", items: leagueItems, current: "home", second: { label: "Home", items: [], current: null } });
 
     const second = screen.getByTestId("navigation-bar-second");
-    expect(second).toHaveClass("min-h-11");
+    // The height sits inside the row's border, so the empty row and the filled one are the same size.
+    expect(screen.getByTestId("navigation-bar-second-frame")).toHaveClass("min-h-11");
+    expect(second).not.toHaveClass("min-h-11");
     expect(within(second).queryAllByRole("link")).toHaveLength(0);
+  });
+
+  it("cuts a long way back short instead of widening the page, and still gives the whole name", () => {
+    const longName = "The Dorazio Family and Friends 2027 College Football Playoff Pick'em";
+    showBar({
+      mode: "league", label: "League", items: leagueItems, current: "home",
+      second: { label: "Entry", items: [], current: null, wayBack: { label: longName, testId: "nav-way-back", to: "/contests/c1" } },
+    });
+
+    const wayBack = screen.getByTestId("nav-way-back");
+    expect(wayBack).toHaveClass("min-w-0");
+    expect(wayBack).toHaveAccessibleName(longName);
+    expect(within(wayBack).getByTitle(longName)).toHaveClass("truncate");
+    expect(screen.getByTestId("navigation-bar-way-back")).toHaveClass("min-w-0", "max-w-full");
+    expect(screen.getByTestId("navigation-bar-way-back")).not.toHaveClass("flex-none");
+  });
+
+  it("holds a way back to half the row when the record has views, so the views stay in reach", () => {
+    showBar({
+      mode: "manage", label: "Manage", modeName: "Manage", items: leagueItems, current: "home",
+      second: { label: "Event", items: [item("field", "Field")], current: "field", wayBack: { label: "NFL events", testId: "nav-way-back", to: "/events" } },
+    });
+
+    expect(screen.getByTestId("navigation-bar-way-back")).toHaveClass("max-w-[50%]");
   });
 
   it("gives the league's Commissioner tools link a full tap target on a phone, where it is the wrench alone", () => {

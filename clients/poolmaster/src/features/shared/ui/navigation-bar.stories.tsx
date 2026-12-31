@@ -63,6 +63,20 @@ export const LeagueRecordPageWaiting: Story = {
   args: { current: "home", second: { label: "Home", items: [], current: null } },
 };
 
+/** A way back that is a long record name, on a phone: the name is cut short and the page does not scroll sideways. */
+export const LeagueRecordPageWithALongNameOnAPhone: Story = {
+  args: {
+    current: "home",
+    second: {
+      label: "Entry",
+      items: [],
+      current: null,
+      wayBack: { label: "The Dorazio Family and Friends 2027 College Football Playoff Pick'em", testId: "nav-way-back", to: "/contests/c1" },
+    },
+  },
+  parameters: phone,
+};
+
 export const CommissionerTools: Story = {
   args: { mode: "tools", label: "Commissioner tools", modeName: "Commissioner tools", exit, items: toolsItems, current: "invites" },
 };
