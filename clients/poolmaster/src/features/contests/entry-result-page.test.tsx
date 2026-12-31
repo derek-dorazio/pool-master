@@ -239,11 +239,12 @@ describe('An entry\'s page once its picks have closed', () => {
     expect(within(missing).queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('says the contest cannot be found when its read says so', async () => {
+  it('says the contest cannot be found, with the way back to the league, when its read says so', async () => {
     renderEntry({ contest: liveBracket() });
     mocks.getContest.mockResolvedValue(refusal('CONTEST_NOT_FOUND', 404));
 
-    expect(await screen.findByTestId('contest-page-not-found')).toBeInTheDocument();
+    const notFound = await screen.findByTestId('contest-page-not-found');
+    expect(within(notFound).getByRole('link', { name: 'Back to the league' })).toHaveAttribute('href', '/league/BIGDAWGS');
   });
 
   it('opens a squares entry on the contest\'s own board, asking for no entry\'s standing', async () => {

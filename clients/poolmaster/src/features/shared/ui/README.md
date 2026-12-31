@@ -30,8 +30,8 @@ lives in its feature folder (*Product pieces*, near the end).
 |---|---|
 | The top of every page | `PageHeader` |
 | One part of a page | `SectionCard`, or `LockedSection` when the plan leaves it out |
-| Settings: see it, then Edit | `SectionCard` with `edit`, rows with `layout="setting"`, a `FormDialog` |
-| An edit of up to three simple fields | `FormDialog`: the form in a dialog. `FormModal` is the old frame, leaving as its callers move |
+| A group of settings | A tab with one form page and one Save (`rules/react-ui-rules.md` §5 *A Page Is Made Of Shared Pieces; A Gap Is Raised, Never Built In Place*); a setting that saves on its flip is a `Switch` in a `SectionRow` |
+| A quick edit or create started from a list or a button | `FormDialog`: the form in a dialog. `FormModal` is the old frame, leaving as its callers move |
 | Anything bigger | `FormPage` with `FormSection`s |
 | One action that saves at once (Start entry, Send reminder, Activate league) | `Button` with `action={{ write, request }}` |
 | An action that cannot be undone, which must ask first (Withdraw, Inactivate, Delete, Remove) | The same `Button`: the question is `asks` on the write's definition. Never a `ConfirmDialog` drawn by the page |
@@ -124,8 +124,9 @@ The one section look: a title bar with a rule, a body, and an optional footer li
     season picker) and
     `footer` a link, or nothing: data, never a drawn element. A read that needs a value from another's data is its own piece inside the body,
     with a `QueryState`; so is one the body can draw without.
-  - `edit` puts one Edit in the title, the settings card's way into its `FormDialog`. With `reads`
-    it is held until the data is there.
+  - `edit` puts one Edit in the title; with `reads` it is held until the data is there. In
+    transition: it served the settings card, which is retired, and leaves with its last caller;
+    nothing new uses it.
   - `padded` gives forms, charts or metric grids the card's padding; `bare` keeps the title and
     rule without the box (a section whose body is a `DataGrid`); `tone="danger"` is a danger zone,
     whose rows are `SectionRow`s with `layout="action"`.
@@ -142,15 +143,17 @@ The one section look: a title bar with a rule, a body, and an optional footer li
     under a level 3).
 - **Rules:** data is never a raw `ul`/`li`; rows are `SectionRow`s, and a list that is not rows
   is a named composite in its feature folder (`FeatureList`). The parts own their type and
-  colours: pass content, never text classes, and add a variant here for a new look.
+  colours: pass content, never text classes, and a new look is a gap, raised as an enhancement.
 - **Story:** [section-card.stories.tsx](./section-card.stories.tsx)
 
-### The settings card ("see it, then Edit")
-Not a component of its own: a `SectionCard` with `edit`, `SectionRow`s with `layout="setting"`,
-and one Edit in the title opening the group's `FormDialog`. A setting that saves the moment it is
-flipped is a `Switch` in the row's `aside`. A root admin settings group's form is built on
-`useSettingsGroupForm` and `SettingsSaveError` in `features/root-admin`, which send the version
-the draft came from and offer the newer one on a conflict.
+### The settings card ("see it, then Edit"): retired
+A group of settings is a tab with one form page and one Save (owner 2026-12-30;
+`rules/react-ui-rules.md` §5 *A Page Is Made Of Shared Pieces; A Gap Is Raised, Never Built In
+Place*). The cards of today leave as their pages are rebuilt, and no new one is built. A setting
+that saves the moment it is flipped is still a `Switch` in a `SectionRow`'s `aside`. A root
+admin settings group's form of today is built on `useSettingsGroupForm` and `SettingsSaveError`
+in `features/root-admin`, which send the version the draft came from and offer the newer one on a
+conflict.
 
 ### `LockedSection`
 A section the league's plan doesn't include.
@@ -636,8 +639,8 @@ The dialog frame they share is private to `modal-templates.tsx`, so feature code
 raw one.
 
 ### `FormDialog` (the one form, in a dialog)
-The form is one piece with frames around it; `FormDialog` is the first frame on it, and the page,
-card and see-then-edit frames move onto it next. Every frame checks, saves, refuses and closes
+The form is one piece with frames around it; `FormDialog` is the first frame on it, and the form
+page (a whole page or one section of a page) is the second and last. Every frame checks, saves, refuses and closes
 the same way, so a screen writes none of that.
 - **Use when:** an edit of up to three simple fields, opened from an Edit button. It has no
   create mode yet (button on from the start, the create word); that arrives with its first
@@ -692,7 +695,7 @@ isn't available (`size="sm"`), or a whole page shown unboxed (`size="xl"`,
 ### `DialogActions`
 `DialogActions` is the shared footer of `FormModal` and `ConfirmDialog`: Cancel, then the one
 action, both held while it runs. The dialog frame the templates are built on is not exported;
-add a template only when a dialog shape repeats across features.
+a dialog shape none of the templates covers is a gap, raised as a new component or an enhancement.
 - **Story:** [dialog-actions.stories.tsx](./dialog-actions.stories.tsx)
 
 ## Feedback
@@ -843,7 +846,7 @@ import them from there.
 - **A page that waits on a read** keeps its `PageHeader` and puts `QueryState` (`size="tile"`) in
   the body, or wraps both in `PendingPage` when the header names what is read.
 - **League pages and administration areas** use `LeagueMenu`, `ToolsArea`, `PageHeader`,
-  settings cards, a danger-zone `SectionCard` of `layout="action"` rows, and `FormPage` for a full-page edit
+  settings tabs, a danger-zone `SectionCard` of `layout="action"` rows, and `FormPage` for a full-page edit
   (`rules/ux-rules.md` §12 *League Pages and Commissioner Tools*).
 - **Public and landing pages** use `NumberedSteps` or `StepStrip`, `FaqList`, `ExpandableTile`,
   `Countdown`, `StickyActionBar` and the event page kit.
