@@ -3492,6 +3492,19 @@ export type PlanFeature = (typeof PlanFeature)[keyof typeof PlanFeature];
 /** No natural order: A to Z by its display strings. */
 export const PlanFeatureOrder = alphabeticalOrder('PlanFeature');
 
+/**
+ * The next step a refusal offers the viewer it refused (#4312), named as an action, never as a page
+ * or a code. The refusing service sends one only when this viewer may take it; the web holds one
+ * table from value to route, and `enumLabel('RefusalOffer', …)` is its words.
+ */
+export const RefusalOffer = {
+  /** See the league's plan and the plans it may move to: the league's plan lacks what was refused. */
+  SEE_PLANS: 'SEE_PLANS',
+} as const;
+export type RefusalOffer = (typeof RefusalOffer)[keyof typeof RefusalOffer];
+/** No natural order: A to Z by its display strings. */
+export const RefusalOfferOrder = alphabeticalOrder('RefusalOffer');
+
 /** The groups the Plans page lists features under. */
 export const PlanFeatureGroup = {
   EMAILS: 'EMAILS',

@@ -1,7 +1,7 @@
-import { PlanCap } from '@poolmaster/contract';
+import { PlanCap, type RefusalOffer } from '@poolmaster/contract';
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import type { LeagueDto } from '@/lib/api';
-import { buildLeagueAdminPlanPath } from '@/features/leagues/league-routing';
+import { buildRefusalOfferPath } from '@/features/leagues/league-routing';
 import { useLeaguePlanUsageQuery } from '@/features/plans/use-league-plan-usage-query';
 import { FormPageRefusal, Notice, TextLink } from '@/features/shared/ui';
 
@@ -12,10 +12,11 @@ import { FormPageRefusal, Notice, TextLink } from '@/features/shared/ui';
  * move to is the API's (`LeaguePlanUsageResponse.upgradeTo`). The sentence waits for that read:
  * with a plan named it offers the upgrade, with none (the top plan) it stops at the cap, and if the
  * read fails, or the plan has no cap to name, it says the plan is full without a number. Each
- * sentence links to the Plan page. The page compares no caps and picks no plan: the API refused,
+ * sentence links to the step the refusal offers (`offer`, #4312), and to nothing when it offers none.
+ * The page compares no caps and picks no plan: the API refused,
  * and names the plan.
  */
-export function PlanRefusalNotice({ league }: { league: Pick<LeagueDto, 'id' | 'leagueCode' | 'planEntitlements'> }) {
+export function PlanRefusalNotice({ league, offer }: { league: Pick<LeagueDto, 'id' | 'leagueCode' | 'planEntitlements'>; offer: RefusalOffer | undefined }) {
   const usageQuery = useLeaguePlanUsageQuery(league.id);
   if (usageQuery.isPending) return null;
   const count = league.planEntitlements.caps[PlanCap.SPORTS_LEAGUES_PER_YEAR];
@@ -30,12 +31,16 @@ export function PlanRefusalNotice({ league }: { league: Pick<LeagueDto, 'id' | '
     <FormPageRefusal>
       <Notice data-testid="create-contest-plan-refused" tone="warning">
         {sentence}
-        {' '}
-        <TextLink testId="create-contest-plan-link" to={buildLeagueAdminPlanPath(league.leagueCode)} underline="always">
-          {upgrade === null || usageQuery.isError
-            ? displayString('page.contests.createPlanSee')
-            : displayString('page.contests.createPlanUpgrade', { plan: enumLabel('LeaguePlan', upgrade) })}
-        </TextLink>
+        {offer === undefined ? null : (
+          <>
+            {' '}
+            <TextLink testId="create-contest-plan-link" to={buildRefusalOfferPath(offer, league.leagueCode)} underline="always">
+              {upgrade === null || usageQuery.isError
+                ? displayString('page.contests.createPlanSee')
+                : displayString('page.contests.createPlanUpgrade', { plan: enumLabel('LeaguePlan', upgrade) })}
+            </TextLink>
+          </>
+        )}
       </Notice>
     </FormPageRefusal>
   );

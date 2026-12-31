@@ -109,7 +109,7 @@ export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions
       tags: ['Squads'],
       summary: 'Create a squad in a league',
       description:
-        'Creates a squad in the target league for commissioner or member-managed squad participation.',
+        'Creates a squad in the target league for commissioner or member-managed squad participation. 400 SQUAD_NAME_TAKEN when another team in the league holds the name, its `details` a `SquadNameRefusalDetails` naming the field `name`.',
       operationId: 'createLeagueSquad',
       body: schemaRef('CreateSquadRequest'),
       response: {
@@ -148,7 +148,7 @@ export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions
       tags: ['Squads'],
       summary: 'Update squad details',
       description:
-        'Updates mutable squad fields such as naming and presentation detail for an active squad owner, league commissioner, or root admin. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.',
+        'Updates mutable squad fields such as naming and presentation detail for an active squad owner, league commissioner, or root admin. 400 SQUAD_NAME_TAKEN when another team in the league holds the name, its `details` a `SquadNameRefusalDetails` naming the field `name`. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.',
       operationId: 'updateLeagueSquad',
       body: schemaRef('UpdateSquadRequest'),
       response: {
