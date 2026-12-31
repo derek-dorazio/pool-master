@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { Award } from "lucide-react";
 import type { ReactNode } from "react";
 import { MemoryRouter, useLocation } from "react-router";
 import { describe, expect, it, vi } from "vitest";
@@ -22,14 +23,15 @@ describe("SectionCard", () => {
     expect(within(section).getByText("Body")).toBeVisible();
   });
 
-  it("names the section after its title even when the title is more than plain text", () => {
+  it("draws one decorative icon before the title, and names the section by its words alone", () => {
     render(
-      <SectionCard testId="card" title={<><span aria-hidden="true">★</span>Champions Cup</>}>
+      <SectionCard testId="card" icon={{ icon: Award, tone: "primary" }} title="Champions Cup">
         <p>Body</p>
       </SectionCard>,
     );
 
-    expect(screen.getByRole("region", { name: /Champions Cup/ })).toHaveAttribute("data-testid", "card");
+    expect(screen.getByRole("region", { name: "Champions Cup" })).toHaveAttribute("data-testid", "card");
+    expect(screen.getByRole("heading", { name: "Champions Cup" }).innerHTML).toMatch(/^<svg [^>]*aria-hidden="true"/);
   });
 
   it("draws a box with 8px corners, and no box when bare while keeping the title and rule", () => {
@@ -262,6 +264,26 @@ describe("SectionRow", () => {
     expect(screen.queryByTestId("row-picture")).not.toBeInTheDocument();
   });
 
+  it.each(["row", "setting", "action"] as const)("puts one (?) after the name of a %s row and one icon before it, leaving the name as its words", async (layout) => {
+    render(
+      <SectionRows>
+        <SectionRow help={{ label: "About deleting your account", testId: "row-help", text: "You can delete it once you run no league." }} icon={{ icon: Award, tone: "muted" }} layout={layout} name="Delete account" testId="row" />
+      </SectionRows>,
+    );
+
+    expect(screen.getByTestId("row").innerHTML).toMatch(/<svg [^>]*aria-hidden="true".*<\/svg>Delete account/);
+    fireEvent.click(screen.getByRole("button", { name: "About deleting your account" }));
+    expect(await screen.findByText("You can delete it once you run no league.")).toBeInTheDocument();
+  });
+
+  it("does not compile a (?) on a row that is itself a link, whose button would sit inside the link", () => {
+    const help = { label: "About the cup", testId: "cup-help", text: "How it works." };
+    // @ts-expect-error -- a row with `to` takes no `help`
+    const row = <SectionRow help={help} name="Champions Cup" to="/cup" />;
+
+    expect(row.props).toHaveProperty("to", "/cup");
+  });
+
   it("leaves an ordinary row untinted, unmarked and without a figure", () => {
     render(
       <SectionRows>
@@ -334,16 +356,6 @@ describe("SectionCard edit", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit Profile" }));
     expect(onEdit).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("profile-edit")).toHaveTextContent("Edit");
-  });
-
-  it("names the Edit button for a section whose title is not plain text \"Edit section\"", () => {
-    render(
-      <SectionCard edit={{ onClick: vi.fn() }} title={<span>Profile</span>}>
-        <SectionRows><SectionRow layout="setting" name="Name" value="Sam Lee" /></SectionRows>
-      </SectionCard>,
-    );
-
-    expect(screen.getByRole("button", { name: "Edit section" })).toBeInTheDocument();
   });
 
   it("shows no Edit button for a section without edit", () => {

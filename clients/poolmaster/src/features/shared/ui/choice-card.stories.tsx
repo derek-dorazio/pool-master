@@ -1,5 +1,6 @@
 import type { StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
+import { Layers } from "lucide-react";
 import { ChoiceCard, ChoiceCardText } from "./choice-card";
 import { FilterPicker } from "./filter-picker";
 import { LinkTile } from "./link-tile";
@@ -51,3 +52,6 @@ function GroupDemo() {
 }
 
 export const Group: StoryObj = { render: () => <GroupDemo /> };
+
+/** An icon before the label. */
+export const WithIcon: Story = { args: { children: <ChoiceCardText description="Pick one golfer from each tier." icon={Layers} label="Tiered picks" /> } };

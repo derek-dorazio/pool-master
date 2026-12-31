@@ -1,9 +1,8 @@
-import { formText } from '@/features/shared/ui/form-text';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { DetailEditModal, FormField, Input } from '@/features/shared/ui';
+import { DetailEditModal, FormField, Input, formText } from '@/features/shared/ui';
 import { useIngestionScheduleSave } from './use-ingestion-schedule-save';
 
 const leadFormSchema = z.object({

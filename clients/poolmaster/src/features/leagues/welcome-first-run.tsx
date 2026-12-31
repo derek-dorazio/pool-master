@@ -1,4 +1,3 @@
-import { formText } from '@/features/shared/ui/form-text';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useState, type SubmitEvent } from 'react';
 import { useNavigate } from 'react-router';
@@ -12,6 +11,7 @@ import {
   SectionCard,
   SectionNote,
   SectionStack,
+  formText,
 } from '@/features/shared/ui';
 import { buildTypedInvitePath } from './league-routing';
 
@@ -54,15 +54,16 @@ export function WelcomeFirstRun({ onStartLeague }: { onStartLeague: () => void }
             <form className="space-y-3" onSubmit={handleJoin}>
               <FormField helperText={displayString('page.welcome.joinCodeHelp')} label={displayString('page.welcome.joinCodeLabel')}>
                 <div className="flex flex-wrap gap-3">
-                  <Input
-                    aria-label={displayString('page.welcome.joinCodeLabel')}
-                    autoCapitalize="off"
-                    autoComplete="off"
-                    className="min-w-0 flex-[1_1_12rem]"
-                    data-testid="welcome-join-code"
-                    onChange={(event) => setInviteCode(event.target.value)}
-                    value={inviteCode}
-                  />
+                  <div className="flex min-w-0 flex-[1_1_12rem]">
+                    <Input
+                      aria-label={displayString('page.welcome.joinCodeLabel')}
+                      autoCapitalize="off"
+                      autoComplete="off"
+                      data-testid="welcome-join-code"
+                      onChange={(event) => setInviteCode(event.target.value)}
+                      value={inviteCode}
+                    />
+                  </div>
                   <Button data-testid="welcome-join-submit" disabled={!formText().parse(inviteCode)} type="submit">
                     {displayString('page.welcome.joinCodeSubmit')}
                   </Button>

@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { extendRunningPlanRenewals } from '@/lib/api';
-import { Button, ConfirmDialog, FormField, Select, formatDateDisplay, showToast, useDisplayPreferences } from '@/features/shared/ui';
+import { Button, ConfirmDialog, FormField, formatDateDisplay, showToast, useDisplayPreferences } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { PREVIEW_EXTEND_MONTHS, previewExtendMonthsLabel } from '@/features/plans/preview-extend-months';
+import { PREVIEW_EXTEND_MONTHS } from '@/features/plans/preview-extend-months';
+import { PreviewMonthsSelect } from '@/features/plans/preview-months-select';
 import { leagueListReads } from '@/features/leagues/use-leagues-query';
 import { customerLeagueReads } from './use-customers-query';
 
@@ -70,13 +71,7 @@ export function ExtendPreviewsButton() {
         title="Extend every running Premium preview?"
       >
         <FormField label="Extend to">
-          <Select data-testid={`${TEST_ID}-months`} onChange={(event) => setMonths(Number(event.target.value))} value={months}>
-            {PREVIEW_EXTEND_MONTHS.map((option) => (
-              <option key={option} value={option}>
-                {previewExtendMonthsLabel(option)}
-              </option>
-            ))}
-          </Select>
+          <PreviewMonthsSelect data-testid={`${TEST_ID}-months`} onChange={setMonths} value={months} />
         </FormField>
       </ConfirmDialog>
     </>

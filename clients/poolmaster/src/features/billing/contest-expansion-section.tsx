@@ -1,4 +1,3 @@
-import { formText } from '@/features/shared/ui/form-text';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useState } from 'react';
 import {
@@ -9,7 +8,7 @@ import {
 } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
 import { apiWrite, useWrite } from '@/lib/api-writes';
-import { Button, ErrorState, formatMoneyCents, formatNumber, FormField, Input, LoadingState, Notice, SectionBody, SectionCard, SectionNote, SectionRow, SectionRows, SectionStack, useDisplayPreferences } from '@/features/shared/ui';
+import { Button, ErrorState, formatMoneyCents, formatNumber, FormField, Input, LoadingState, Notice, SectionBody, SectionCard, SectionNote, SectionRow, SectionRows, SectionStack, useDisplayPreferences, formText } from '@/features/shared/ui';
 import type { ToastMessage } from '@/lib/toast-store';
 import { contestExpansionReads, useContestExpansionQuery } from './use-contest-expansion-query';
 import { paymentReads } from './use-payments-queries';
@@ -206,24 +205,28 @@ function GrantExpansionForm({
     >
       <p className="text-sm font-medium">{displayString('page.billing.contestExpansionGiveAnExpansion')}</p>
       <div className="flex flex-wrap items-end gap-3">
-        <FormField className="w-36" label={displayString('page.billing.contestExpansionEntries')}>
-          <Input
-            data-testid="contest-expansion-grant-entries"
-            min={1}
-            onChange={(event) => setEntries(event.target.value)}
-            step={1}
-            type="number"
-            value={entries}
-          />
-        </FormField>
-        <FormField className="min-w-48 flex-1" label={displayString('page.billing.contestExpansionReason')}>
-          <Input
-            data-testid="contest-expansion-grant-reason"
-            maxLength={200}
-            onChange={(event) => setReason(event.target.value)}
-            value={reason}
-          />
-        </FormField>
+        <div className="w-36">
+          <FormField label={displayString('page.billing.contestExpansionEntries')}>
+            <Input
+              data-testid="contest-expansion-grant-entries"
+              min={1}
+              onChange={(event) => setEntries(event.target.value)}
+              step={1}
+              type="number"
+              value={entries}
+            />
+          </FormField>
+        </div>
+        <div className="min-w-48 flex-1">
+          <FormField label={displayString('page.billing.contestExpansionReason')}>
+            <Input
+              data-testid="contest-expansion-grant-reason"
+              maxLength={200}
+              onChange={(event) => setReason(event.target.value)}
+              value={reason}
+            />
+          </FormField>
+        </div>
         <Button data-testid="contest-expansion-grant-submit" disabled={!isValid || grant.isPending} type="submit" variant="secondary">
           {grant.isPending ? displayString('page.billing.contestExpansionGiving') : displayString('page.billing.contestExpansionGiveFree')}
         </Button>

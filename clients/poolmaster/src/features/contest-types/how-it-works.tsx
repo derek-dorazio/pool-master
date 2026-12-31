@@ -14,14 +14,15 @@ function howItWorks(): readonly { picture: StepPicture; title: string }[] {
 /** The three steps as How to Play's slim strip (#1701). */
 export function HowItWorksStrip({ className, testId }: { className?: string; testId: string }) {
   return (
-    <StepStrip
-      className={className}
-      steps={howItWorks().map(({ picture, title }) => ({
-        picture: <StepIllustration className="aspect-[16/10] w-full" step={picture} />,
-        title,
-      }))}
-      testId={testId}
-    />
+    <div className={className}>
+      <StepStrip
+        steps={howItWorks().map(({ picture, title }) => ({
+          picture: <StepIllustration className="aspect-[16/10] w-full" step={picture} />,
+          title,
+        }))}
+        testId={testId}
+      />
+    </div>
   );
 }
 
@@ -29,7 +30,6 @@ export function HowItWorksStrip({ className, testId }: { className?: string; tes
 export function HowItWorksSteps({ testId }: { testId: string }) {
   return (
     <NumberedSteps
-      className="grid-cols-3 gap-3"
       density="compact"
       steps={howItWorks().map(({ picture, title }) => ({
         picture: <StepIllustration className="aspect-[16/10] w-full" step={picture} />,

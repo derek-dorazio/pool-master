@@ -17,7 +17,7 @@ describe('MemberPreview', () => {
     render(<MemberPreview eventName="The Masters" name="Masters Pool" rules="Pick 6 golfers from 6 tiers." contestType={ContestType.TIERED} />);
 
     expect(screen.getByText('Members will see')).toBeInTheDocument();
-    expect(screen.getByTestId('contest-members-will-see-name')).toHaveTextContent('Masters Pool');
+    expect(screen.getByText('Masters Pool')).toBeInTheDocument();
     expect(screen.getByTestId('contest-members-will-see-event')).toHaveTextContent('The Masters');
     expect(screen.getByTestId('contest-members-will-see-rules')).toHaveTextContent('Pick 6 golfers from 6 tiers.');
   });
@@ -25,7 +25,7 @@ describe('MemberPreview', () => {
   it('calls a contest with no name yet "Untitled contest" rather than showing a blank', () => {
     render(<MemberPreview eventName="The Masters" name="   " rules="Pick 6 golfers." contestType={ContestType.TIERED} />);
 
-    expect(screen.getByTestId('contest-members-will-see-name')).toHaveTextContent('Untitled contest');
+    expect(screen.getByText('Untitled contest')).toBeInTheDocument();
   });
 
   it('leads the row with the contest type\'s picture, the same drawing How to Play shows, and redraws it when the format changes', () => {
@@ -43,7 +43,7 @@ describe('MemberPreview', () => {
   it('leaves out the event line when the name already says the event, as the default name does, so the event never reads twice', () => {
     render(<MemberPreview eventName="The Masters" name="The Masters Pick 6" rules="Pick 6 golfers." contestType={ContestType.TIERED} />);
 
-    expect(screen.getByTestId('contest-members-will-see-name')).toHaveTextContent('The Masters Pick 6');
+    expect(screen.getByText('The Masters Pick 6')).toBeInTheDocument();
     expect(screen.queryByTestId('contest-members-will-see-event')).not.toBeInTheDocument();
   });
 });

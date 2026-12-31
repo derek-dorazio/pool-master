@@ -1,5 +1,7 @@
+import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "./class-names";
+import { Icon } from "./icon";
 import { Text } from "./text";
 
 /**
@@ -55,10 +57,10 @@ export function ChoiceCard({
  * A choice card's usual content: its name in bold over a one-line description. The name may
  * carry an icon before it.
  */
-export function ChoiceCardText({ description, label }: { description: ReactNode; label: ReactNode }) {
+export function ChoiceCardText({ description, icon, label }: { description?: string; icon?: LucideIcon; label: string }) {
   return (
     <span className="min-w-0 flex-1">
-      <span className="flex items-center gap-2 font-semibold">{label}</span>
+      <span className="flex items-center gap-2 font-semibold">{icon ? <Icon icon={icon} size={16} /> : null}{label}</span>
       <Text as="div" variant="caption">{description}</Text>
     </span>
   );

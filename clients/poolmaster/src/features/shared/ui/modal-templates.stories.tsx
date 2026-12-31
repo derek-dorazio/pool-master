@@ -230,3 +230,6 @@ export const ConfirmTypeToConfirm: StoryObj = {
 export const ConfirmFailed: StoryObj = {
   render: () => <ConfirmDialog {...confirmArgs} error="Sam Rivera is the league's last commissioner, so they can't be removed." />,
 };
+
+/** How it works, behind one (?) after the title. */
+export const WithHelp: Story = { args: { help: { label: "About team names", testId: "story-dialog-help", text: "Everyone in the league sees it." } } };

@@ -713,7 +713,7 @@ describe('ContestEntryPage', () => {
     renderContestEntryPage();
 
     const callout = within(await openStatusCallout());
-    expect(callout.getByTestId('contest-entry-status-contest-phase')).toHaveTextContent('Live');
+    expect(callout.getByTestId('contest-entry-status-card-subtitle')).toHaveTextContent('Live');
     expect(screen.queryByText('Scoring live')).not.toBeInTheDocument();
   });
 
@@ -1332,8 +1332,8 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
       expect(screen.queryByText('Contest phase')).not.toBeInTheDocument();
 
       const callout = within(await openStatusCallout());
-      expect(callout.getByTestId('contest-entry-status-entry-status')).toHaveTextContent('Not submitted');
-      expect(callout.getByTestId('contest-entry-status-contest-phase')).toHaveTextContent('Editable until entries close');
+      expect(callout.getByTestId('contest-entry-status-card-title')).toHaveTextContent('Not submitted');
+      expect(callout.getByTestId('contest-entry-status-card-subtitle')).toHaveTextContent('Editable until entries close');
       expect(callout.getByTestId('contest-entry-status-entries-close')).toHaveTextContent('Close 4/8/2099, 4:00 PM UTC');
       expect(callout.getByTestId('contest-entry-status-entries-close')).not.toHaveTextContent('event starts');
       // Labels stay one short word, so the dates beside them keep to one line on a phone.
@@ -1663,7 +1663,7 @@ describe('ContestEntryPage — a random-draw entry', () => {
     expect(pending).toHaveTextContent('There is nothing to pick in this contest.');
     expect(pending).toHaveTextContent('the commissioner runs the draw, which deals this entry 2 golfers at random and enters it.');
     expect(screen.getByTestId('contest-entry-draw-status')).toHaveTextContent('Not yet run');
-    expect(within(await openStatusCallout()).getByTestId('contest-entry-status-contest-phase')).toHaveTextContent('Open until the draw');
+    expect(within(await openStatusCallout()).getByTestId('contest-entry-status-card-subtitle')).toHaveTextContent('Open until the draw');
     expect(screen.queryByText('Scottie Scheffler')).not.toBeInTheDocument();
     expect(screen.queryByTestId('contest-entry-submit')).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Name and submit' })).not.toBeInTheDocument();

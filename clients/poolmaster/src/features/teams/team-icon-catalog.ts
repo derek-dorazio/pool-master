@@ -1,5 +1,6 @@
 import type { TeamIconKey } from '@poolmaster/contract';
 import { TeamIconKey as TeamIconKeyEnum } from '@poolmaster/contract';
+import type { IconAvatarTheme } from '@/features/shared/ui';
 import { enumLabel } from '@poolmaster/contract/display-strings';
 
 export const teamIconSpriteHref = new URL(
@@ -33,23 +34,23 @@ const TEAM_ICON_BASES = [
 const TEAM_ICON_THEMES = [
   {
     key: 'SUNSET',
-    themeClass: 'team-icon-theme-sunset',
+    theme: 'sunset',
   },
   {
     key: 'FIELD',
-    themeClass: 'team-icon-theme-field',
+    theme: 'field',
   },
   {
     key: 'OCEAN',
-    themeClass: 'team-icon-theme-ocean',
+    theme: 'ocean',
   },
   {
     key: 'MIDNIGHT',
-    themeClass: 'team-icon-theme-midnight',
+    theme: 'midnight',
   },
   {
     key: 'CANDY',
-    themeClass: 'team-icon-theme-candy',
+    theme: 'candy',
   },
 ] as const;
 
@@ -57,7 +58,7 @@ export const TEAM_ICON_OPTIONS: Array<{
   key: TeamIconKey;
   label: string;
   symbolId: string;
-  themeClass: string;
+  theme: IconAvatarTheme;
 }> = TEAM_ICON_BASES.flatMap((base) =>
   TEAM_ICON_THEMES.map((theme) => ({
     key: TeamIconKeyEnum[`${base.key}_${theme.key}`],
@@ -66,7 +67,7 @@ export const TEAM_ICON_OPTIONS: Array<{
       return enumLabel('TeamIconKey', this.key);
     },
     symbolId: base.symbolId,
-    themeClass: theme.themeClass,
+    theme: theme.theme,
   })),
 );
 

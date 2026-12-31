@@ -8,7 +8,6 @@ import {
   DetailEditModal,
   EnumBadge,
   FormField,
-  HelpTip,
   Input,
   Select,
   showToast,
@@ -136,16 +135,13 @@ export function ProviderDialog({
     { id: 'player-stats', label: 'Player stats', value: settings.hasPlayerStats ? 'In its plan' : 'Not in its plan', testId: `${testId}-player-stats` },
   ];
 
-  const title = (
-    <span className="inline-flex items-center gap-2">
-      {mode === 'view' ? provider.providerName : `${provider.providerName} · Edit`}
-      <HelpTip label={`About ${provider.providerName}`} testId={`${testId}-help`}>
-        {isCalled
+  const help = {
+    label: `About ${provider.providerName}`,
+    testId: `${testId}-help`,
+    text: isCalled
           ? 'Its API key and webhook secret stay in Secrets Manager. Every server reads these settings for each sync, so a change takes effect at the next one.'
-          : 'This provider is never called: its syncs read the documents loaded for it. Every server reads these settings for each sync, so a change takes effect at the next one.'}
-      </HelpTip>
-    </span>
-  );
+          : 'This provider is never called: its syncs read the documents loaded for it. Every server reads these settings for each sync, so a change takes effect at the next one.',
+  };
 
   return (
     <DetailEditModal
@@ -158,7 +154,8 @@ export function ProviderDialog({
       pendingLabel="Saving..."
       saveLabel="Save settings"
       testId={testId}
-      title={title}
+      help={help}
+      title={mode === 'view' ? provider.providerName : `${provider.providerName} · Edit`}
       viewActions={(
         <Button data-testid={`${testId}-check`} disabled={isChecking} onClick={onCheckNow} type="button" variant="secondary">
           {isChecking ? 'Checking...' : 'Check now'}

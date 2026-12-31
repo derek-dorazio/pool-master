@@ -2,7 +2,7 @@ import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import { Trophy } from 'lucide-react';
 import type { SquadAllTimeHistoryDto } from '@/lib/api';
 import { buildLeagueChampionshipsPath, buildLeaguePointsRacePath } from '@/features/leagues/league-routing';
-import { Icon, MetricGrid, MetricTile, SectionBody, SectionCard, SectionEmpty, SectionNote, SectionRow, SectionRows } from '@/features/shared/ui';
+import { MetricGrid, MetricTile, SectionBody, SectionCard, SectionEmpty, SectionNote, SectionRow, SectionRows } from '@/features/shared/ui';
 import { SquadPerpetualPlates } from './perpetual-trophies';
 import { isChampionshipTrophy } from './squad-year-view';
 
@@ -20,7 +20,7 @@ export function TeamAllTimeTrophyCaseSection({ leagueCode, trophyCase }: { leagu
         <SectionBody>
           {/* The medals count every contest the team placed in, counted toward the Championship or not. */}
           <SectionNote testId="team-history-medals-scope">{displayString('page.championships.historyAllContests')}</SectionNote>
-          <MetricGrid className="sm:grid-cols-4">
+          <MetricGrid columns={4}>
             <div data-testid="team-history-medal-firsts"><MetricTile label={displayString('page.championships.historyContest1sts')} value={medals.firsts} /></div>
             <div data-testid="team-history-medal-seconds"><MetricTile label={displayString('page.championships.historyContest2nds')} value={medals.seconds} /></div>
             <div data-testid="team-history-medal-thirds"><MetricTile label={displayString('page.championships.historyContest3rds')} value={medals.thirds} /></div>
@@ -34,12 +34,8 @@ export function TeamAllTimeTrophyCaseSection({ leagueCode, trophyCase }: { leagu
             <SectionRow
               facts={enumLabel('CupTrophy', trophy.trophy)}
               key={`${trophy.kind}-${trophy.cupId ?? 'championship'}-${trophy.year}`}
-              name={(
-                <>
-                  <Icon icon={Trophy} inline size={16} tone={isChampionshipTrophy(trophy) ? 'primary' : 'muted'} />
-                  {trophy.name}
-                </>
-              )}
+              icon={{ icon: Trophy, tone: isChampionshipTrophy(trophy) ? 'primary' : 'muted' }}
+              name={trophy.name}
               testId={`team-history-trophy-${trophy.year}-${trophy.cupId ?? 'championship'}`}
               to={trophy.cupId === null
                 ? buildLeagueChampionshipsPath(leagueCode, trophy.year)

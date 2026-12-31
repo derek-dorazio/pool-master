@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { Heading } from "./heading";
 import { Text } from "./text";
 import { TileFrame } from "./tile";
+import { hasActions, type OneActionSlotValue } from "./action-data";
+import { ActionSlot } from "./action-slot";
 
 /** What the page is saying, which picks its symbol. */
 export type StatusPageKind = "notFound" | "noAccess" | "error" | "expired" | "done" | "confirm";
@@ -17,10 +19,10 @@ const SYMBOLS: Record<StatusPageKind, { icon: LucideIcon; tone: string }> = {
 };
 
 type StatusPageProps = {
-  /** The one primary action: a `LinkButton` or a `Button`. */
-  action?: ReactNode;
-  /** One plain line under the title. */
-  body: ReactNode;
+  /** The one primary action, as `actionOf` data. A `LinkButton` or a `Button` the page drew is the old form. */
+  action?: OneActionSlotValue;
+  /** One plain line under the title, where there is more to say. */
+  body?: string;
   bodyTestId?: string;
   /** Anything that must sit above the action, such as a danger `Notice` after a failed try. */
   children?: ReactNode;
@@ -50,9 +52,9 @@ export function StatusPage({ action, body, bodyTestId, children, kind, testId, t
     >
       <Icon aria-hidden className={`size-10 ${tone}`} data-testid={testId ? `${testId}-symbol` : undefined} />
       <Heading id={testId ? `${testId}-title` : undefined} level={1} variant="section">{title}</Heading>
-      <Text as="p" data-testid={bodyTestId} variant="meta">{body}</Text>
+      {body ? <Text as="p" data-testid={bodyTestId} variant="meta">{body}</Text> : null}
       {children}
-      {action ? <div className="flex flex-wrap justify-center gap-3">{action}</div> : null}
+      {hasActions(action) ? <div className="flex flex-wrap justify-center gap-3"><ActionSlot actions={action} place="state" /></div> : null}
     </TileFrame>
   );
 }

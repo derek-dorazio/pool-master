@@ -280,7 +280,7 @@ function createNoopLogger(): LifecycleLogger {
 export interface ContestServiceDeps {
   /** What a contest type is, for a caller's contests that come with their type alone (`livePositionsOfMany`, #4419). */
   contestTypeDefinitions: Pick<ContestTypeDefinitionReader, 'definitionOf'>;
-  contests: Pick<ContestRepository, 'delete' | 'findCurrentByLeague' | 'findCurrentEnteredBySquad' | 'findLeaderboardInputVersions' | 'findOpenWindowsByLeague' | 'findRowById' | 'findStatusSourceById' | 'findWithCoverageById' | 'findWithDrawById' | 'findWithDrawByIds' | 'findWithSportById'>;
+  contests: Pick<ContestRepository, 'delete' | 'hasAnyInLeague' | 'findCurrentByLeague' | 'findCurrentEnteredBySquad' | 'findLeaderboardInputVersions' | 'findOpenWindowsByLeague' | 'findRowById' | 'findStatusSourceById' | 'findWithCoverageById' | 'findWithDrawById' | 'findWithDrawByIds' | 'findWithSportById'>;
   configurations: Pick<ContestConfigurationRepository, 'findBracketScoringByContest' | 'findBracketScoringByContests' | 'findEntryLimitByContest' | 'findEntryLimitsByContests' | 'findRosterScoringByContest' | 'findRosterScoringByContests' | 'findRulesByContest' | 'findRulesByContests' | 'findScoringSetupByContest' | 'findScoringSetupByContests' | 'findTiebreakerByContest' | 'findTiebreakersByContests'>;
   entries: Pick<ContestEntryRepository, 'countAllOfContest' | 'countByContests' | 'create' | 'delete' | 'edit' | 'holdsABox' | 'isEntryOfSquad' | 'findBySquadAndContests' | 'findIdsByContestAndSquad'>;
   /** The contest's entries with their teams' names (#3995). */
@@ -552,11 +552,16 @@ export class ContestService {
    * counted and no cap, progress, pick window or viewer fact is read.
    * Loads: the starting event's own row of every listed contest and every event's of an OPEN one (which
    * `areContestEntriesOpen` judges), a squares contest's rules and its Game's times: three reads
-   * however many contests, and none of them is added by `entriesOpen`.
+   * however many contests, and none of them is added by `entriesOpen`. With no contest to list, whether
+   * the league has any at all, in one exists read; with one listed that is known, and not asked. That
+   * counts a contest still being set up for every viewer, also a member whose list leaves it out.
    * Don't use for: one contest whole (`getContestDetail`), or the viewer's entries (`listMyLeagueEntries`).
    */
-  async listCurrentContests(leagueId: string, viewer: ContestViewer): Promise<CurrentContest[]> {
+  async listCurrentContests(leagueId: string, viewer: ContestViewer): Promise<CurrentContestListView> {
     const contests = await this.listByLeague(leagueId, viewer);
+    if (contests.length === 0) {
+      return { contests: [], noneInAnyView: !(await this.deps.contests.hasAnyInLeague(leagueId)) };
+    }
     // Its two times read the event a contest starts on; whether it takes entries reads every event of an
     // OPEN one, and is no on status alone for any other, so their later events are not read.
     const eventIds = [...new Set(contests.flatMap((contest) => (contest.status === ContestStatus.OPEN ? contest.sportEventIds : startingSlotOf(contest)?.sportEventId ?? [])))];
@@ -577,7 +582,10 @@ export class ContestService {
       };
     });
     const timesById = new Map(listed.map((each) => [each.contest.id, each]));
-    return inCurrentContestOrder(listed.map((each) => each.contest), timesById).flatMap((contest) => timesById.get(contest.id) ?? []);
+    return {
+      contests: inCurrentContestOrder(listed.map((each) => each.contest), timesById).flatMap((contest) => timesById.get(contest.id) ?? []),
+      noneInAnyView: false,
+    };
   }
 
   /**
@@ -2663,6 +2671,12 @@ function positionsOn(board: StoredBoards[LeaderboardKind]): RankedContestEntry[]
 
 /** One of the viewer's entries as `listMyLeagueEntries` answers it: `MyContestEntrySummaryDto`'s row. */
 export type MyLeagueEntry = MyContestEntrySummaryDto;
+
+/** The league's current contests in their one order, and whether the league has no contest at all: current, finished, or a draft this viewer is not shown. */
+export interface CurrentContestListView {
+  contests: readonly CurrentContest[];
+  noneInAnyView: boolean;
+}
 
 /** A current contest as the league's lists show it (`ContestService.listCurrentContests`): `ContestSummaryDto`'s inputs. */
 export interface CurrentContest extends ContestTimes {

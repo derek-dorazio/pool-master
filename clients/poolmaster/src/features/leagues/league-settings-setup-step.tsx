@@ -31,9 +31,11 @@ export function LeagueSettingsSetupStep({ leagueId }: { leagueId: string }) {
         {displayString('page.setupGuide.looksGood')}
       </Button>
       {confirm.error !== null ? (
-        <InlineError className="mt-2" testId="league-settings-looks-good-error">
-          {extractErrorMessage(confirm.error, { fallback: displayString('page.setupGuide.looksGoodFailed') })}
-        </InlineError>
+        <div className="mt-2">
+          <InlineError testId="league-settings-looks-good-error">
+            {extractErrorMessage(confirm.error, { fallback: displayString('page.setupGuide.looksGoodFailed') })}
+          </InlineError>
+        </div>
       ) : null}
     </Notice>
   );
