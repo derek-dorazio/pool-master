@@ -1,4 +1,4 @@
-import { formText } from '@/features/shared/ui/form-text';
+import { formText } from '@/features/shared/ui';
 import type { SeasonSlotBracketSeatsDto, SeasonSlotSeatDto, SeasonSlotSeatGroupDto } from '@/lib/api';
 
 /** The seats form: each seat's id to the team chosen for it, blank for empty. */

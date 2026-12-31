@@ -1,5 +1,4 @@
-import { formText } from '@/features/shared/ui/form-text';
-import { requestMaxItems, requestNumberRange } from '@/features/shared/ui/request-bounds';
+import { formText, requestMaxItems, requestNumberRange } from '@/features/shared/ui';
 import { zEmailConfig, zEmailRecipientPattern } from '@poolmaster/contract/sdk/schemas';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';

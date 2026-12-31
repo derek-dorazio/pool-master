@@ -1487,7 +1487,9 @@ export interface ContestRepository {
    */
   countActiveByLeagues(leagueIds: readonly string[]): Promise<Map<string, number>>;
   /**
-   * Whether the league has any contest at all, a Set up draft included: its setup guide's last step.
+   * Whether the league has any contest at all, a Set up draft included: its setup guide's last step,
+   * and a contest list with nothing in it saying whether the league is new to contests
+   * (`ContestService.listCurrentContests`).
    * Don't use for: how many are active (`countActiveByLeagues`).
    */
   hasAnyInLeague(leagueId: string): Promise<boolean>;

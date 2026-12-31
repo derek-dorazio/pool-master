@@ -707,6 +707,29 @@ describe('PrismaBracketSeatRepository, and the readers that join its seats to th
       await expect(bracketSeats.findSlotSeats([])).resolves.toEqual([]);
     });
 
+    it('PrismaBracketSeatRepository.findPublishedSeatsOfCompetitions answers every published seat of the competition a slot definition is in, whichever slot was named, no other competition\'s, and none for a competition without seats, in one statement', async () => {
+      const definitions = await getPrisma().sportLeagueCompetitionSlot.findMany({
+        where: { sportLeague: { urlSegment: { in: ['nfl', 'ncaamf', 'pga'] } } },
+        select: { id: true, slotKind: true, sportLeagueCompetitionId: true, competition: { select: { code: true } }, sportLeague: { select: { urlSegment: true } } },
+      });
+      const slotOf = (urlSegment: string, slotKind: string, code?: string) => expectDefined(definitions.find((each) => each.sportLeague.urlSegment === urlSegment && each.slotKind === slotKind && (code === undefined || each.competition.code === code)));
+      // The Super Bowl's slot has no seat of its own: its competition's seats are on the first two rounds.
+      const [superBowl, cfpFinal, golf] = [slotOf('nfl', 'FINAL'), slotOf('ncaamf', 'FINAL', 'CFP'), slotOf('pga', 'TOURNAMENT')];
+      const { bracketSeats } = integrationAdapters();
+
+      const { result: nfl, statements } = await recordStatements(() => bracketSeats.findPublishedSeatsOfCompetitions([superBowl.id, golf.id]));
+      const both = await bracketSeats.findPublishedSeatsOfCompetitions([superBowl.id, cfpFinal.id]);
+
+      expect([...nfl.keys()]).toEqual([superBowl.sportLeagueCompetitionId]);
+      const seats = expectDefined(nfl.get(superBowl.sportLeagueCompetitionId));
+      expect(seats.map((seat) => seat.seed ?? 0).sort((left, right) => left - right)).toEqual([1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7]);
+      expect(seats.filter((seat) => seat.seed === 1).map((seat) => seat.slotKind)).toEqual(['QUARTERFINAL', 'QUARTERFINAL']);
+      expect(new Set(seats.map((seat) => seat.seedGroupId)).size).toBe(2);
+      expect([both.size, both.get(cfpFinal.sportLeagueCompetitionId)?.length]).toEqual([2, 12]);
+      expect(statements).toHaveLength(1);
+      await expect(bracketSeats.findPublishedSeatsOfCompetitions([])).resolves.toEqual(new Map());
+    });
+
     it('PrismaBracketSeatRepository.findSlotBrackets answers the slots\' seats with where their competition\'s field comes from and its seed groups named by competition, and no group for slots with no seat', async () => {
       const [mine, other] = [await seatedPlayoff(1), await seatedPlayoff(1)];
       const { bracketSeats } = integrationAdapters();

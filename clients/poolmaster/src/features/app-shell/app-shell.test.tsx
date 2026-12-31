@@ -388,8 +388,8 @@ describe('AppShell', () => {
 
     renderAppShell(['/']);
 
-    expect(screen.getByTestId('app-shell-footer-how-to-play')).toHaveClass('max-sm:min-h-11', 'max-sm:items-center');
-    expect(screen.getByTestId('app-shell-footer-plans')).toHaveClass('max-sm:min-h-11');
+    expect(screen.getByTestId('app-shell-footer-how-to-play')).toHaveClass('max-sm:py-3.5');
+    expect(screen.getByTestId('app-shell-footer-plans')).toHaveClass('max-sm:py-3.5');
   });
 
   it('keeps How to Play and Plans in a signed-in member\'s footer, with the header given to their account menu', async () => {

@@ -2,7 +2,7 @@ import * as RadixMenu from "@radix-ui/react-dropdown-menu";
 import { Check } from "lucide-react";
 import { useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
 import { useLocation } from "react-router";
-import { cn } from "./class-names";
+import { cn, type Unstyled } from "./class-names";
 
 type DropdownMenuProps = {
   children: ReactNode;
@@ -25,7 +25,7 @@ type DropdownMenuProps = {
  *
  * - Props that matter: built from its parts: `DropdownMenuTrigger`, `DropdownMenuContent`,
  *   `DropdownMenuItem` rows (`isSelected` for the current one), `DropdownMenuLabel`,
- *   `DropdownMenuSeparator`.
+ *   `DropdownMenuSeparator`. The trigger's `shape` is `pill`; `box` is the league chooser's alone.
  */
 export function DropdownMenu({ children, closes = 0 }: DropdownMenuProps) {
   const { pathname } = useLocation();
@@ -54,10 +54,20 @@ export function DropdownMenu({ children, closes = 0 }: DropdownMenuProps) {
   );
 }
 
+/** Each opens a menu from the shell's navy bar. */
+const TRIGGER_SHAPE = {
+  pill: "flex flex-none items-center gap-1.5 rounded-pill p-1 text-on-inverse transition hover:bg-on-inverse-subtle data-[state=open]:bg-on-inverse-subtle",
+  box: "flex h-12 w-full min-w-0 items-center gap-2.5 rounded-md border border-inverse-border bg-on-inverse-subtle px-3.5 text-left text-on-inverse transition hover:bg-on-inverse-hover data-[state=open]:bg-on-inverse-hover",
+} as const;
+
 type DropdownMenuTriggerProps = {
   "aria-label"?: string;
   children: ReactNode;
-  className?: string;
+  /**
+   * `pill` round the account's initials; `box` is the league chooser's, and goes when the chooser
+   * becomes a piece of its own (#4397), so use it for nothing else.
+   */
+  shape: keyof typeof TRIGGER_SHAPE;
   testId?: string;
 };
 
@@ -66,11 +76,11 @@ type DropdownMenuTriggerProps = {
  * for an open look. To open the menu from one of the shared buttons instead, use
  * `DropdownMenuTriggerSlot` with that button as its only child.
  */
-export function DropdownMenuTrigger({ "aria-label": ariaLabel, children, className, testId }: DropdownMenuTriggerProps) {
+export function DropdownMenuTrigger({ "aria-label": ariaLabel, children, shape, testId }: DropdownMenuTriggerProps) {
   return (
     <RadixMenu.Trigger
       aria-label={ariaLabel}
-      className={cn("cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring", className)}
+      className={cn("cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring", TRIGGER_SHAPE[shape])}
       data-testid={testId}
     >
       {children}
@@ -134,7 +144,7 @@ export function DropdownMenuSeparator() {
   return <RadixMenu.Separator className="mx-0.5 my-1 h-px bg-border" />;
 }
 
-type DropdownMenuItemProps = Omit<ComponentPropsWithoutRef<typeof RadixMenu.Item>, "className"> & {
+type DropdownMenuItemProps = Unstyled<ComponentPropsWithoutRef<typeof RadixMenu.Item>> & {
   /** The entry that is current, such as the league being viewed: tinted, edged and checked. */
   isSelected?: boolean;
 };
@@ -165,16 +175,18 @@ export function DropdownMenuCheck() {
 }
 
 type DropdownMenuItemTextProps = {
-  detail?: ReactNode;
+  detail?: string | null;
+  /** The second line runs on to further lines instead of ending in an ellipsis: a reason the person has to read whole. */
+  detailWraps?: boolean;
   /** A quieter name, such as a league that is not currently active. */
   isMuted?: boolean;
-  name: ReactNode;
+  name: string;
   /** `danger`: a choice that removes or ends something, such as Delete, in the danger colour. */
   tone?: "default" | "danger";
 };
 
 /** A row's text: a name and an optional second line, each ending in an ellipsis when too long. */
-export function DropdownMenuItemText({ detail, isMuted = false, name, tone = "default" }: DropdownMenuItemTextProps) {
+export function DropdownMenuItemText({ detail, detailWraps = false, isMuted = false, name, tone = "default" }: DropdownMenuItemTextProps) {
   return (
     <span className="block min-w-0 flex-1">
       <span
@@ -186,7 +198,7 @@ export function DropdownMenuItemText({ detail, isMuted = false, name, tone = "de
       >
         {name}
       </span>
-      {detail ? <span className="block truncate text-xs text-muted-foreground">{detail}</span> : null}
+      {detail ? <span className={cn("block text-xs text-muted-foreground", detailWraps ? "whitespace-normal" : "truncate")}>{detail}</span> : null}
     </span>
   );
 }

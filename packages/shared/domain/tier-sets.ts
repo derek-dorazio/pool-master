@@ -246,6 +246,15 @@ export function contestPlayerSetSlot<Slot extends Pick<SportEventTierSlot, 'hold
 }
 
 /**
+ * The salary cap a set is priced against (#2050, #4378), or null while it is not priced or the event
+ * has no such set. The one test of "is this set priced": what Create contest refuses a budget
+ * contest by, an offering waits by and its preview is refused by.
+ */
+export function setSalaryCap(slot: Pick<SportEventTierSlot, 'pricing'> | undefined): number | null {
+  return slot?.pricing?.salaryCap ?? null;
+}
+
+/**
  * Which of an event's player-set slots (`holdsPlayerSet`), in play order, are due a player set
  * now (#2030, plan §7, §8): the event is released and still to finish, the slot is not cancelled,
  * its lock has not passed at `now` (#3078) and it has no set yet (`built`, the slots that hold one), and the players' ratings are as of the slot

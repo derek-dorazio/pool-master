@@ -31,10 +31,12 @@ describe("NumberedSteps", () => {
     expect(screen.getByAltText("A league being named")).toBeInTheDocument();
   });
 
-  it("takes the caller's layout for the list, such as a phone scroller", () => {
-    render(<NumberedSteps className="grid-flow-col" steps={STEPS} testId="steps" />);
+  it("sets the compact steps three across at every width, and the others three across from a tablet", () => {
+    render(<><NumberedSteps density="compact" steps={STEPS} testId="compact" /><NumberedSteps steps={STEPS} testId="roomy" /></>);
 
-    expect(screen.getByTestId("steps")).toHaveClass("grid-flow-col");
+    expect(screen.getByTestId("compact")).toHaveClass("grid-cols-3");
+    expect(screen.getByTestId("roomy")).toHaveClass("md:grid-cols-3");
+    expect(screen.getByTestId("roomy")).not.toHaveClass("grid-cols-3");
   });
 
   it("draws a step with no body as its numeral and title only", () => {

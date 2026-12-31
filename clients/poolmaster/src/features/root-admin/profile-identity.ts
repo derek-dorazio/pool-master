@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import { formText } from '@/features/shared/ui/form-text';
+import { formText } from '@/features/shared/ui';
 
 /** A profile's code, name and description as a tier or pricing profile's form sends them: trimmed. */
 export function profileIdentityOf<Identity extends { code: string; name: string; description: string }>(values: Identity): Identity {

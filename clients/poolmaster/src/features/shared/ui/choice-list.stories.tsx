@@ -7,9 +7,9 @@ import type { GalleryMeta } from "../../../../.storybook/inventory";
 const meta = {
   title: "Navigation/ChoiceList",
   component: ChoiceList,
+  decorators: [(Story) => <div className="w-52"><Story /></div>],
   args: {
     "aria-label": "Sports and leagues",
-    className: "w-52",
     items: [
       { isChosen: false, label: "All sports", to: "?", tone: "heading" },
       { count: 6, isChosen: false, label: "Football", to: "?sport=football", tone: "heading" },

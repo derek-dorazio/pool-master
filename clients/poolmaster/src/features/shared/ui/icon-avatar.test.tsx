@@ -14,9 +14,9 @@ describe("pool-master-3lo.14: shared IconAvatar primitive", () => {
     expect(screen.getByLabelText("League icon")).toHaveClass("h-12");
   });
 
-  it("rule: a custom tone leaves the colours to the caller's class, so a team icon keeps its theme", () => {
+  it("draws a team's own colours in place of the league's gold", () => {
     render(
-      <IconAvatar className="team-icon-theme-ocean" label="Team icon" tone="custom">
+      <IconAvatar label="Team icon" theme="ocean">
         <Trophy aria-hidden size={18} />
       </IconAvatar>,
     );

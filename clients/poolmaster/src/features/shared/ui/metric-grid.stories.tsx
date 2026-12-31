@@ -38,3 +38,12 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
+
+/** Four short figures on one line, two across on a phone. */
+export const FourAcross: Story = {
+  args: { columns: 4, children: ["Gold", "Silver", "Bronze", "Total"].map((label, at) => <MetricTile key={label} label={label} value={at + 1} />) },
+};
+/** Six on one line, three across on a phone. */
+export const SixAcross: Story = {
+  args: { columns: 6, children: ["1st", "2nd", "3rd", "4th", "5th", "6th"].map((label, at) => <MetricTile key={label} label={label} value={at + 1} />) },
+};

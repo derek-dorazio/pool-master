@@ -14,7 +14,6 @@ import { useLeagueContext } from '@/features/leagues/use-league-context';
 import {
   Button,
   DeleteButton,
-  Chip,
   DateDisplay,
   EmptyState,
   EnumBadge,
@@ -76,7 +75,7 @@ function ContestTiersSection({
             <SectionRow
               layout="setting"
               key={tier.tierKey}
-              name={<Chip tone="info">{displayString('page.contests.manageTierNumber', { n: tier.tierNumber })}</Chip>}
+              name={displayString('page.contests.manageTierNumber', { n: tier.tierNumber })}
               testId={`contest-tier-${tier.tierNumber}`}
               value={formatParticipantCount(tier.assignments.length, noun)}
             />

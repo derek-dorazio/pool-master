@@ -11,7 +11,7 @@ import {
   type TableOptions,
 } from "@tanstack/react-table";
 import type { TonedEnum } from "./enum-tones";
-import type { DateRangeValue, FactPeek } from "./fact-kinds";
+import type { DateRangeValue, DetailFact, FactPeek } from "./fact-kinds";
 import { compareByEnumOrder, explicitOrderValues, type EnumOrder, type PickOutcome } from "@poolmaster/contract";
 import {
   describeSpan,
@@ -95,6 +95,15 @@ export type DataGridValueType =
   | ({ kind: "date" | "datetime" | "dateRange" } & DataGridDates);
 
 /**
+ * Plain words, sorted and filtered as `text`, with an optional line under them: one supporting fact,
+ * such as when the event named in the cell starts. The search finds the row by a detail that is text.
+ *
+ * Do not use it for: the thing the row is about (`name`); a second fact people sort or filter by,
+ * which is a column of its own.
+ */
+type DataGridTextType<Row> = { kind: "text"; detail?: (row: Row) => DetailFact | null };
+
+/**
  * The thing the row is about: an entry, a member, a contest, a team. The column's value is its
  * name, which the grid draws in strong text and sorts and filters as `text`. In a column pinned at
  * the start the name keeps to one line, whole on hover; elsewhere it wraps.
@@ -111,9 +120,10 @@ type DataGridNameType<Row> = {
   to?: (row: Row) => string;
   /**
    * One supporting fact that belongs to the name, in a muted line under it, such as a team under
-   * its entry, or what a phone shows of a column its `screen` hides. The search finds the row by it.
+   * its entry. The search finds the row by one that is text. What a phone shows of another column is
+   * that column's `screen: "foldsUnderName"`, never repeated here.
    */
-  detail?: (row: Row) => string | null;
+  detail?: (row: Row) => DetailFact | null;
   /** Whether the row is the viewer's own, marked "Yours": an id compared with one the page read, never a name. */
   isMine?: (row: Row) => boolean;
   /** The (i) after the name, or null for a row with nothing to say. */
@@ -162,7 +172,8 @@ type DataGridTeamType<Row> = {
  * cell none of these can draw is a new kind here, never a `cell` on a page.
  */
 export type DataGridColumnType<Row = never> =
-  | DataGridValueType
+  | Exclude<DataGridValueType, { kind: "text" }>
+  | DataGridTextType<Row>
   | DataGridNameType<Row>
   | DataGridStatusType
   | DataGridFigureType<Row>
@@ -203,6 +214,7 @@ export type DataGridFilter = EnumFilter | TextFilter | NumberFilter | DateFilter
 /** What a column filters and sorts as: a name or a team as text, a status as its enum, a figure as its number. */
 function valueTypeOf<Row>(type: DataGridColumnType<Row>): DataGridValueType {
   switch (type.kind) {
+    case "text":
     case "name":
     case "team":
       return { kind: "text" };
@@ -212,7 +224,6 @@ function valueTypeOf<Row>(type: DataGridColumnType<Row>): DataGridValueType {
     }
     case "figure":
       return { kind: "number" };
-    case "text":
     case "enum":
     case "boolean":
     case "number":
@@ -405,27 +416,31 @@ export function withGridFilters<TData>(
       ...column,
       // Named even when the column gives none, so the table adds no drawing of its own and `DataGridCell` draws the kind.
       ...(declared.kind === "number" || declared.kind === "enum" ? {} : { cell: column.cell }),
-      filterFn: column.filterFn ?? (declared.kind === "name" ? nameFilter(declared) : matchesFilter),
+      filterFn: column.filterFn ?? (declared.kind === "name" || declared.kind === "text" ? wordsFilter(declared) : matchesFilter),
       sortingFn: column.sortingFn ?? sortingFnFor<TData>(type),
       ...(type.kind === "boolean" && column.invertSorting === undefined ? { invertSorting: true } : {}),
     };
   });
 }
 
-/** Everything a search finds a named row by: its name, the line under it and any words the column adds. */
-function nameWords<TData>(type: DataGridNameType<TData>, name: unknown, row: TData): string {
-  return [asText(name ?? ""), type.detail?.(row), type.alsoFoundBy?.(row)].filter(Boolean).join(" ");
+/** A kind whose cell may show more words than the column's value. */
+type WordedType<TData> = DataGridNameType<TData> | DataGridTextType<TData>;
+
+/** Everything a search finds a cell by: its value, the words of the line under it and any a name adds. */
+function wordsOf<TData>(type: WordedType<TData>, value: unknown, row: TData): string {
+  const detail = type.detail?.(row);
+  return [asText(value ?? ""), detail?.kind === "text" ? detail.text : null, type.kind === "name" ? type.alsoFoundBy?.(row) : null].filter(Boolean).join(" ");
 }
 
 function hasTerm(words: string, term: string): boolean {
   return words.toLowerCase().includes(term.toLowerCase());
 }
 
-/** A name column's filter: Contains looks through all its words, Starts with at the name alone. */
-function nameFilter<TData>(type: DataGridNameType<TData>) {
+/** A name or text column's filter: Contains looks through all its words, Starts with at its value alone. */
+function wordsFilter<TData>(type: WordedType<TData>) {
   return (row: Row<TData>, columnId: string, filter: DataGridFilter) =>
     filter.kind === "text" && filter.match === "contains"
-      ? hasTerm(nameWords(type, row.getValue(columnId), row.original), filter.term)
+      ? hasTerm(wordsOf(type, row.getValue(columnId), row.original), filter.term)
       : matchesFilter(row, columnId, filter);
 }
 
@@ -438,10 +453,18 @@ function columnIdOf<TData>(column: DataGridColumns<TData>[number]): string | und
 
 /**
  * Refuses, while developing, a column list that asks the grid for two things at once: a drawing of
- * its own on a kind the grid draws, or a name that links in a grid whose rows already do.
+ * its own on a kind the grid draws, a name that links in a grid whose rows already do, or more
+ * folded under a name than it holds.
  */
 export function refuseColumns<TData>(columns: DataGridColumns<TData>, { rowsHaveLinks }: { rowsHaveLinks: boolean }): void {
   if (!import.meta.env.DEV) return;
+  const folded = columns.filter((column) => column.meta?.screen === "foldsUnderName").map((column) => columnIdOf(column) ?? "");
+  if (folded.length > 1) {
+    throw new Error(`One column folds under the name on a phone, and these all ask to: ${folded.join(", ")}.`);
+  }
+  if (folded.length === 1 && !columns.some((column) => column.meta?.type?.kind === "name")) {
+    throw new Error(`"${folded[0]}" folds under the name on a phone, and the grid has no name column.`);
+  }
   for (const column of columns) {
     const type = column.meta?.type;
     if (type?.kind !== "name" && type?.kind !== "status" && type?.kind !== "figure" && type?.kind !== "team") continue;
@@ -454,12 +477,15 @@ export function refuseColumns<TData>(columns: DataGridColumns<TData>, { rowsHave
   }
 }
 
-/** The search box's match, one column at a time: a name by all its words, any other column by its value. */
+/** The search box's match, one column at a time: a name or a text by all its words, any other column by its value. */
 export function searchFn<TData>(columns: DataGridColumns<TData>): FilterFn<TData> {
-  const names = new Map(columns.flatMap((column) => (column.meta?.type?.kind === "name" ? [[columnIdOf(column), column.meta.type] as const] : [])));
+  const worded = new Map(columns.flatMap((column) => {
+    const type = column.meta?.type;
+    return type?.kind === "name" || type?.kind === "text" ? [[columnIdOf(column), type] as const] : [];
+  }));
   return (row, columnId, term: string, addMeta) => {
-    const name = names.get(columnId);
-    return name ? hasTerm(nameWords(name, row.getValue(columnId), row.original), term) : filterFns.includesString(row, columnId, term, addMeta);
+    const type = worded.get(columnId);
+    return type ? hasTerm(wordsOf(type, row.getValue(columnId), row.original), term) : filterFns.includesString(row, columnId, term, addMeta);
   };
 }
 

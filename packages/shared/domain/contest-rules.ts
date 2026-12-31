@@ -236,6 +236,11 @@ export function picksByTier(contestType: ContestType): boolean {
   return PICKS_BY_TIER_CONTEST_TYPES.includes(contestType);
 }
 
+/** Whether a contest of `contestType` picks by price, under its set's salary cap, so needs that set priced: a budget contest. */
+export function picksByPrice(contestType: ContestType): boolean {
+  return contestType === ContestType.BUDGET_PICK;
+}
+
 /** Whether `rules` are a contest's that picks by tier (`picksByTier`), so name its picks per tier. */
 export function isPicksByTierRules(rules: ContestRules): rules is TieredContestRules | ClutchCardContestRules {
   return picksByTier(rules.contestType);

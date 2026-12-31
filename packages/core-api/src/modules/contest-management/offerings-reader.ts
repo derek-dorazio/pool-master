@@ -5,21 +5,24 @@
  * `checkedAgainstEvents`), so what a commissioner is told of and what Create contest offers cannot
  * differ.
  */
-import { offeredTemplates, picksFromSeasonPool, playerPickLeagueIds, type ContestConfigTemplate, type OfferedTemplate, type SportEventRoundMatchStructure, type SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
+import { ContestOpening, ContestOpeningReason, offeredTemplates, picksByPrice, picksFromSeasonPool, playerPickLeagueIds, type ContestConfigTemplate, type OfferedTemplate, type SportEventRoundMatchStructure, type SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import type { ContestSetupRepository } from '@poolmaster/shared/db';
 import type { CurrentSeasonSlot, SeasonSlotEventsReads } from '../events/season-slot-events-reader';
 import type { ClutchCardOfferingReader } from '../sport-catalog/clutch-card-offering-reader';
-import { eventLevelOfferingsOf, offeringEventChecks, offeringEventsOf, offeringsCheckedAgainstEvents, type ContestOffering, type CountedOffering, type OfferingEvent } from './offerings';
+import { eventLevelOfferingsOf, offeringEventChecks, offeringEventsOf, offeringsCheckedAgainstEvents, type ContestOffering, type OfferingEvent, type SetUpOffering } from './offerings';
+import { setUpOfferingsOf, setUpSetAsks } from './set-up-offerings';
 import type { ContestCreateSportEventReader, ContestCreateSportEventState } from './service';
-import type { SeasonPoolRequest, SeasonPoolValue } from '../events/sport-event-tier-service';
+import type { SeasonPoolRequest, SeasonPoolValue, SportEventTierService } from '../events/sport-event-tier-service';
 import type { EventGames } from './event-games';
 import type { OfferingParticipantsReader } from './offering-participants-reader';
 
 export interface ContestOfferingsReaderDeps extends OfferingStepDeps {
   templates: Pick<ContestSetupRepository, 'findActiveSetupsOfLeagues'>;
   seasons: Pick<SeasonSlotEventsReads, 'findCurrentSeasonSlots'>;
-  sportEvents: Pick<ContestCreateSportEventReader, 'findByIds' | 'findSlots' | 'findEventShapes' | 'findBracketProblems' | 'findKnockoutProblems' | 'countEventGames'>;
+  sportEvents: Pick<ContestCreateSportEventReader, 'findByIds' | 'findSlots' | 'findEventShapes' | 'findBracketProblems' | 'findKnockoutProblems' | 'countEventGames' | 'areSetsPriced'>;
+  /** The sets the event's offerings pick from, their tiers and whether they are priced (#4378): read for Set up alone. */
+  sets: Pick<SportEventTierService, 'contestSets'>;
   /** Who a contest of an offering covers (#3453): counted for Set up alone. */
   participants: Pick<OfferingParticipantsReader, 'counted'>;
   now: Clock;
@@ -52,7 +55,7 @@ export interface EventLevelOfferingsRead {
 
 /** What the shared offering steps read: the clutch card leagues, the events' checks and the Season pools. */
 export interface OfferingStepDeps {
-  sportEvents: Pick<ContestCreateSportEventReader, 'findBracketProblems' | 'findKnockoutProblems' | 'countEventGames'>;
+  sportEvents: Pick<ContestCreateSportEventReader, 'findBracketProblems' | 'findKnockoutProblems' | 'countEventGames' | 'areSetsPriced'>;
   /** Which leagues offer the Clutch Card (#2030): a player-pick template of any other is not offered. */
   clutchCardOffering: Pick<ClutchCardOfferingReader, 'findOfferingLeagueIds'>;
   /** Whether a whole-Season tiered or budget offering's pool is valued (#3075), the answer contest creation reads too. */
@@ -69,8 +72,9 @@ export async function offeredOf<Template extends OfferedTemplate>(deps: Offering
  * #3836), answered from `shapes`, the matches of every event a check is made of, less any whole-
  * Season tiered or budget one whose Season teams are not all valued in its first covered slot's
  * set (#3075): contest creation refuses those, by the same answer, so they are never offered.
- * Only the checks some offering needs are made (`offeringEventChecks`), and no Season pool is
- * read when no offering picks from one.
+ * An open budget offering whose set has no prices waits as NOT_YET, FIELD_NOT_PRICED (#4378), as
+ * contest creation refuses it. Only the checks some offering needs are made (`offeringEventChecks`),
+ * no Season pool is read when no offering picks from one, and no pricing when none is a budget one.
  */
 export async function checkedAgainstEvents(deps: OfferingStepDeps, offered: ContestOffering[], templates: readonly OfferedTemplate[], shapes: readonly SportEventRoundMatchStructure[]): Promise<ContestOffering[]> {
   const { bracketEventIds, knockoutEventIds, gamesEventIds } = offeringEventChecks(offered, templates);
@@ -79,7 +83,22 @@ export async function checkedAgainstEvents(deps: OfferingStepDeps, offered: Cont
     knockoutEventIds.length === 0 ? new Map<string, string | null>() : deps.sportEvents.findKnockoutProblems(knockoutEventIds, shapes),
     gamesEventIds.length === 0 ? new Map<string, EventGames>() : deps.sportEvents.countEventGames(gamesEventIds),
   ]);
-  return withValuedSeasonPools(deps, offeringsCheckedAgainstEvents(offered, templates, bracketProblems, knockoutProblems, eventGames), templates);
+  return withPricedSets(deps, await withValuedSeasonPools(deps, offeringsCheckedAgainstEvents(offered, templates, bracketProblems, knockoutProblems, eventGames), templates), templates);
+}
+
+/**
+ * The offerings with each open budget one waiting (FIELD_NOT_PRICED) while the set its create asks
+ * the salary cap of, by its template's listed slots, is not priced (`areSetsPriced`).
+ */
+async function withPricedSets(deps: OfferingStepDeps, offerings: ContestOffering[], templates: readonly OfferedTemplate[]): Promise<ContestOffering[]> {
+  const slotsByTemplate = new Map(templates.map((template) => [template.id, template.slots]));
+  const asked = offerings.filter((offering) => offering.opening === ContestOpening.OPEN && picksByPrice(offering.contestType));
+  if (asked.length === 0) return offerings;
+  const priced = await deps.sportEvents.areSetsPriced(asked.map(({ sportEventId, templateId }) => ({
+    sportEventId, coveredSlotDefinitionIds: (slotsByTemplate.get(templateId) ?? []).map((slot) => slot.id),
+  })));
+  const unpriced = new Set(asked.filter((_offering, index) => priced.at(index) !== true));
+  return offerings.map((offering) => (unpriced.has(offering) ? { ...offering, opening: ContestOpening.NOT_YET, openingReason: ContestOpeningReason.FIELD_NOT_PRICED } : offering));
 }
 
 async function withValuedSeasonPools(deps: OfferingStepDeps, offerings: ContestOffering[], templates: readonly OfferedTemplate[]): Promise<ContestOffering[]> {
@@ -109,16 +128,23 @@ export class ContestOfferingsReader {
    * (`checked`), with the event's next slot to start. The caller has read the event; it is not read
    * again, and no other event of the Season is read: the Season's slots are read for coverage, and
    * only this event's slots and games. Each offering says how many a contest of it covers
-   * (`OfferingParticipantsReader.counted`).
+   * (`OfferingParticipantsReader.counted`), and what Set up shows of it (`setUpOfferingsOf`, #4378):
+   * whether it is its contest type's default, whether it needs a game chosen, the tiers it picks
+   * from and whether its picks can be previewed. The sets behind the last two are read once for
+   * them all (`SportEventTierService.contestSets`), and not at all when no offering picks from one.
    * Don't use for the event list (`readEventLevel`: no game is read for a list), an event page's
    * Start (`ofTemplateAtSlot`: one template on one slot), or a contest in Set up moving to another
    * start (`listContestStarts` checks by Set Coverage's own checks and builds no offering).
    */
-  async ofEvent(event: ContestCreateSportEventState, now: Date = this.now()): Promise<ContestOfferingsRead<CountedOffering>> {
+  async ofEvent(event: ContestCreateSportEventState, now: Date = this.now()): Promise<ContestOfferingsRead<SetUpOffering>> {
     const templates = await offeredOf(this.deps, await this.deps.templates.findActiveSetupsOfLeagues([event.sportLeagueId]));
     const { read, shapes } = await this.checked(await this.eventLevelOf(templates, () => Promise.resolve(new Map([[event.id, event]])), now), null, now);
     const seasonSlotIds = new Set(read.seasonSlots.filter((row) => row.sportEventId === event.id).map((row) => row.slot.id));
-    return { ...read, offerings: await this.deps.participants.counted(event, read.offerings, { seasonSlotIds, shapes }) };
+    const [counted, sets] = await Promise.all([
+      this.deps.participants.counted(event, read.offerings, { seasonSlotIds, shapes }),
+      this.deps.sets.contestSets(setUpSetAsks(event.id, read.offerings, read.seasonSlots)),
+    ]);
+    return { ...read, offerings: setUpOfferingsOf(event, counted, templates, sets) };
   }
 
   /**

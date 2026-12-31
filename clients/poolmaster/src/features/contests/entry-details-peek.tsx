@@ -6,14 +6,12 @@ import { useEntryPeek } from './use-entry-peek';
  * is, the team's name and its owners (`useEntryPeek`, which a `DataGrid`'s name column takes itself).
  */
 export function EntryDetailsPeek({
-  className,
   entryName,
   leagueCode,
   leagueId,
   squadId,
   testId,
 }: {
-  className?: string;
   entryName: string;
   leagueCode: string;
   leagueId: string;
@@ -21,5 +19,5 @@ export function EntryDetailsPeek({
   testId: string;
 }) {
   const peekOf = useEntryPeek({ leagueCode, leagueId });
-  return <DetailsPeek className={className} {...peekOf({ entryName, squadId, testId })} />;
+  return <DetailsPeek {...peekOf({ entryName, squadId, testId })} />;
 }

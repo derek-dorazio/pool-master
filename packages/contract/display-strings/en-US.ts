@@ -353,9 +353,19 @@ export const enUS = {
       GAMES_NOT_SET: 'Waiting for the games to be set',
       SPREADS_NOT_SET: 'Waiting for every game\'s spread',
       PICKS_NOT_TIERED: 'Waiting for every tier to be filled',
+      FIELD_NOT_PRICED: 'Waiting for the field to be priced',
       RULES_DO_NOT_FIT_TIERS: 'Picks per tier or scores that count are too high for the tiers. Edit the contest first.',
       EVENT_STARTED: 'Already started',
       NO_GAME_LEFT: 'Every game has kicked off',
+    },
+    PickPreviewRefusal: {
+      PICKS_DEALT: 'The draw deals the picks, so there are none to preview.',
+      BOXES_CLAIMED: 'Teams claim boxes on a grid, so there are no picks to preview.',
+      NO_PREVIEW_YET: 'Picks for this format can’t be previewed yet.',
+      EVENT_NOT_RELEASED: 'You can preview the picks once the event is released.',
+      FIELD_NOT_LOADED: 'You can preview the picks once the field is in.',
+      PICKS_NOT_TIERED: 'You can preview the picks once every tier is filled.',
+      FIELD_NOT_PRICED: 'You can preview the picks once the field is priced.',
     },
     ProviderSyncRunStatus: {
       SUBMITTED: 'waiting',
@@ -1791,6 +1801,7 @@ export const enUS = {
     PLATFORM_TIER_PROFILE_IN_USE: 'This tier profile is in use, so it cannot be deleted.',
     PLATFORM_TIER_PROFILE_NAME_TAKEN: 'A tier profile already uses that name.',
     PLATFORM_TIER_PROFILE_NOT_FOUND: 'Tier profile not found.',
+    PLATFORM_TIER_PROFILE_TIER_TOO_SMALL: 'This tier profile would leave a playoff tier with too few teams.',
     PLAYER_TIER_PROFILE_NOT_BY_RATING: 'A player tier profile must order players by rating first.',
     PROFILE_FIRST_SOURCES_DIFFER: 'The tier profile and the pricing profile must start with the same order source.',
     PROVIDER_LEAGUE_DISABLED: 'This provider league is switched off. Enable it on the Providers page first.',
@@ -2055,6 +2066,8 @@ export const enUS = {
     // Round labels where no proper name is kept for the round.
     roundNumber: { name: 'Round {{n}}', short: 'R{{n}}' },
     // How many games a slot's meeting is played over, beside its series format.
+    playoffTierTooSmall_one: 'Tier {{tierNumber}} would hold {{count}} team when the playoff field is full. A playoff tier holds at least {{minTeamCount}}.',
+    playoffTierTooSmall_other: 'Tier {{tierNumber}} would hold {{count}} teams when the playoff field is full. A playoff tier holds at least {{minTeamCount}}.',
     seriesGames_one: '{{count}} game',
     seriesGames_other: '{{count}} games',
     // A live contest's progress line, one per unit the API counts in (#1782, #2479).
@@ -2441,10 +2454,6 @@ export const enUS = {
       name: '6 tiers of 5, by rating',
       description: 'Players are ranked by their rating, then split into six tiers of five; the last tier takes everyone left.',
     },
-    PLAYOFF_SEEDS_1_4_REST: {
-      name: 'Playoff seeds: 1, 2-4, 5+',
-      description: 'Tier 1 is the 1 seeds, tier 2 the 2 to 4 seeds, and tier 3 every other playoff team.',
-    },
     REGION_SEEDS_EACH: {
       name: 'Seed lines: 1, 2, 3, 4',
       description: 'Each tier is one seed line: the four 1 seeds, the four 2 seeds, the four 3 seeds and the four 4 seeds.',
@@ -2452,10 +2461,6 @@ export const enUS = {
     REGION_SEED_LINES_4: {
       name: 'Seed lines: 1-4, 5-8, 9-12, 13+',
       description: 'Tier 1 is the 1 to 4 seeds in every region, tier 2 the 5 to 8 seeds, tier 3 the 9 to 12 seeds, and tier 4 the rest.',
-    },
-    SEEDS_1_2_REST: {
-      name: 'Playoff seeds: 1, 2, 3+',
-      description: 'Tier 1 is the 1 seeds, tier 2 the 2 seeds, and tier 3 every other playoff team.',
     },
     SEEDS_2_4_REST: {
       name: 'Playoff seeds: 1-2, 3-4, 5+',
@@ -2485,10 +2490,6 @@ export const enUS = {
       name: '4 tiers of 16',
       description: 'Teams or players are ranked by their odds, or their seed where there are no odds, then split into four tiers of 16; the last tier takes everyone left.',
     },
-    TIERS_4_OF_3: {
-      name: '4 tiers of 3',
-      description: 'Teams or players are ranked by their odds, or their seed where there are no odds, then split into four tiers of three; the last tier takes everyone left.',
-    },
     TIERS_4_OF_4: {
       name: '4 tiers of 4',
       description: 'Teams or players are ranked by their odds, or their seed where there are no odds, then split into four tiers of four; the last tier takes everyone left.',
@@ -2517,17 +2518,9 @@ export const enUS = {
       name: '6 tiers of 10',
       description: 'Teams or players are ranked by their odds, or their seed where there are no odds, then split into six tiers of ten; the last tier takes everyone left.',
     },
-    TIERS_6_OF_2: {
-      name: '6 tiers of 2',
-      description: 'Teams or players are ranked by their odds, or their seed where there are no odds, then split into six tiers of two; the last tier takes everyone left.',
-    },
     TIERS_6_OF_8: {
       name: '6 tiers of 8',
       description: 'Teams or players are ranked by their odds, or their seed where there are no odds, then split into six tiers of eight; the last tier takes everyone left.',
-    },
-    TIERS_7_OF_2: {
-      name: '7 tiers of 2',
-      description: 'Teams or players are ranked by their odds, or their seed where there are no odds, then split into seven tiers of two; the last tier takes everyone left.',
     },
   },
   pricingProfile: {
@@ -2756,6 +2749,8 @@ export const enUS = {
       filterHeading: 'Filter: {{label}}',
       filterAboutFiltering: 'About filtering {{label}}',
       // The row count over every data grid: the count, and the noun each page gives its grid.
+      gridNoMatch: 'No {{rows}} match.',
+      rowActionsFor: 'Actions for {{name}}',
       gridCountAll: '{{n}} {{rows}}',
       gridCountShown: '{{shown}} of {{n}} {{rows}}',
       gridRowCap_one: 'cap',
@@ -2817,11 +2812,9 @@ export const enUS = {
       gridRowYear_one: 'year',
       gridRowYear_other: 'years',
       aboutLabel: 'About {{label}}',
-      formFieldThisField: 'this field',
       formSectionStep: 'Step {{step}}: ',
       pageHeaderIcon: '{{title}} icon',
       sectionCardEditTitle: 'Edit {{title}}',
-      sectionCardSection: 'section',
       confirmDialogClose: 'Close {{title}}',
       buttonSave: 'Save',
       buttonCancel: 'Cancel',
@@ -2829,6 +2822,9 @@ export const enUS = {
       buttonRetry: 'Try again',
       buttonEdit: 'Edit',
       buttonDelete: 'Delete',
+      buttonRemove: 'Remove',
+      actionsMore: 'More actions',
+      actionsMoreFor: 'More actions for {{name}}',
       buttonBack: 'Back',
       buttonCreate: 'Create',
       writeSaved: 'Saved',
@@ -3720,7 +3716,6 @@ export const enUS = {
       waitingInvitesPending: 'Pending',
       waitingInvitesNoExpiredInvites: 'No expired invites.',
       waitingInvitesNoPendingInvites: 'No pending invites.',
-      waitingInvitesNoMatch: 'No invites match.',
       waitingInvitesWeCouldnT: "We couldn't load pending invites right now.",
       waitingInvitesLoadingInvites: 'Loading invites...',
       waitingInvitesAcceptedInvitesLeave: 'Accepted invites leave this list; the new member shows on Members.',
@@ -3825,7 +3820,6 @@ export const enUS = {
       teamNoOwners: '{{team}} has no owners.',
       entriesCloses: 'closes',
       waitingJoined: '{{n}} joined',
-      rowActionsFor: 'Actions for {{name}}',
       rowLinkStops: 'The link sent to {{email}} will stop working.',
       lifecycleInactivateDesc: '{{team}} will become inactive and its active owners will be removed from this league. Their accounts stay active, and inviting them back restores it.',
       lifecycleDeleteDesc: '{{team}} will be permanently deleted. This is only available once it is inactive.',
@@ -4368,9 +4362,8 @@ export const enUS = {
       contestsTitle: 'Contests',
       contestsLoading: 'Loading contests...',
       contestsLoadFailed: "We couldn't load contests for this league.",
-      contestsCreateFirst: 'Create the first contest for this league.',
       contestsNoneYet: 'No contests yet',
-      contestsNoMatch: 'No contest matches.',
+      contestsCreateFirst: 'Create the first contest for this league.',
       contestsNoneActive: 'No contests are in setup, open or live.',
       contestsNoneFinished: 'No contest has finished yet.',
       contestsFind: 'Find a contest or event',
@@ -4576,7 +4569,6 @@ export const enUS = {
       openToLeague: 'Open to league',
       openDescription: "League members will be able to see this contest and enter it. Its name and settings can't change afterwards, and it can't be deleted or returned to a draft.",
       openTitle: 'Open this contest to the league?',
-      manageRowActions: 'Actions for {{contest}}',
       // A squares contest's game.
       squaresGamesLoading: 'Loading games...',
       squaresGamesFailed: "We couldn't load this event's games.",

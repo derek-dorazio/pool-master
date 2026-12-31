@@ -8,10 +8,10 @@ import type { SportDefinition } from './sport-definition';
  * and women's tournaments, single games whose scores are goals. Every round is named by the slot it
  * is played in (#2006). A game is three periods; overtime goals count only in the final score.
  *
- * The NHL and the men's tournament are 16 teams in four rounds, four tiers of four. The women's
+ * The NHL and the men's tournament are 16 teams in four rounds. The women's
  * tournament seeds five teams and fills three quarterfinal places from a first round, through
- * play-in places as March Madness's First Four does. The PWHL's four teams start on two tiers
- * (its tier profile, `SportLeague.platformTierProfileId`).
+ * play-in places as March Madness's First Four does. The PWHL's playoffs are four teams. Each
+ * league's tiers are the tier profile it names (`SportLeague.platformTierProfileId`).
  */
 export const hockeySportDefinition: SportDefinition = {
   sport: Sport.HOCKEY,

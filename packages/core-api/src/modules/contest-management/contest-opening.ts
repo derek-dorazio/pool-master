@@ -18,6 +18,7 @@ import {
   type ContestRoundCoverage,
   type ContestScoring,
   SportEventStatus,
+  picksByPrice,
   TierSetKind,
   tierSetKindOf,
   type SportLeagueEvent,
@@ -40,7 +41,7 @@ export interface ContestOpeningSetup {
   startSlot?: { seasonSlotId: string; slotDefinitionId: string };
 }
 
-export interface ContestOpeningReader extends Pick<ContestCreateSportEventReader, 'findById' | 'findSlots' | 'findBracketProblems' | 'findKnockoutProblems' | 'countEventGames' | 'isSlotFieldDecided' | 'isPlayerSetBuilt'> {
+export interface ContestOpeningReader extends Pick<ContestCreateSportEventReader, 'findById' | 'findSlots' | 'findBracketProblems' | 'findKnockoutProblems' | 'countEventGames' | 'isSlotFieldDecided' | 'isPlayerSetBuilt' | 'areSetsPriced'> {
   /**
    * The soonest lock of the event's games that could still take a squares contest (not cancelled,
    * in a round of single games, its lock still ahead, #3078), or null when none is left: when a
@@ -142,7 +143,8 @@ const CLOSED_NO_REASON: ContestOpeningWindow = { opening: ContestOpening.CLOSED,
 /**
  * Whether a setup on the event can open now. It starts from the event-level rule
  * (`eventOpening`) and only narrows it: a setup's own cutoff (the event's start, or for squares the
- * next game's kickoff), the games a survivor or pick'em starts on, the teams of the slot a field contest starts at, and a bracket's teams. A CLOSED or NOT_YET event row stays so.
+ * next game's kickoff), the games a survivor or pick'em starts on, the prices a
+ * budget contest picks by, the teams of the slot a field contest starts at, and a bracket's teams. A CLOSED or NOT_YET event row stays so.
  *
  * Create contest refuses exactly when this is not OPEN, with one exception: FIELD_NOT_DECIDED. A
  * commissioner may set up a field contest as a draft before its first slot's teams are known, and
@@ -193,6 +195,12 @@ export async function contestOpening(
     const games = (await reader.countEventGames([sportEvent.id])).get(sportEvent.id);
     const wait = games === undefined ? null : weeklyGamesWait(setup, games);
     if (wait !== null) return { opening: ContestOpening.NOT_YET, reason: wait, closesAt };
+  }
+  // A budget contest waits for its set's prices (#4378), as Create contest refuses it until then; asked
+  // before the teams below, which leave a draft that can be set up.
+  if (picksByPrice(setup.contestType)) {
+    const [priced] = await reader.areSetsPriced([{ sportEventId: sportEvent.id, coveredSlotDefinitionIds: setup.coverage.slotDefinitionIds }]);
+    if (priced !== true) return { opening: ContestOpening.NOT_YET, reason: ContestOpeningReason.FIELD_NOT_PRICED, closesAt };
   }
   // A contest picking from the field waits for every team of the slot it starts at (#2015);
   // brackets and pick'em pick sides, which can be "winner of", so they open earlier.

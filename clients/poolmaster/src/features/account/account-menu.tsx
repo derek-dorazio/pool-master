@@ -44,7 +44,7 @@ export function AccountMenu({ initials, profilePath, userName, onLogout, isRootA
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={displayString('page.account.menuAccountMenuFor', { name: userName })}
-        className="flex flex-none items-center gap-1.5 rounded-pill p-1 text-on-inverse transition hover:bg-on-inverse-subtle data-[state=open]:bg-on-inverse-subtle"
+        shape="pill"
         testId="account-menu-trigger"
       >
         <InitialsCircle initials={initials} size="sm" />

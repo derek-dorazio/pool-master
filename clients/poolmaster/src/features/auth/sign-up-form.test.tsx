@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import { buildCurrentUser } from '@/features/leagues/test/fixtures';
-import { requestMaxLength } from '@/features/shared/ui/request-bounds';
+import { requestMaxLength } from '@/features/shared/ui';
 import { AUTH_ME_READ } from './auth-session-cache';
 import { SignUpForm } from './sign-up-form';
 import { getUserQueryKey } from '@/lib/api';
