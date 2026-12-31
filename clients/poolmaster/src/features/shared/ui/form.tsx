@@ -4,7 +4,7 @@ import { refusalOfferOf, refusedFieldOf } from '@poolmaster/contract/error-detai
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useForm, type DefaultValues, type FieldError, type FieldErrors, type FieldValues, type Path, type PathValue, type Resolver, type UseFormReturn } from "react-hook-form";
 import { safeParse, type z } from "zod";
-import { useWrite, type ApiWrite, type WriteRequest } from "@/lib/api-writes";
+import { useWaitingGroupOf, useWrite, type ApiWrite, type WriteRequest } from "@/lib/api-writes";
 import { ApiError } from "@/lib/errors";
 import { getLogger } from "@/lib/logger";
 import { LinkButton } from "./button";
@@ -47,7 +47,12 @@ import { Tile } from "./tile";
  * - On a form that edits, Save is off until something has changed (owner's decision, 2026-12-30),
  *   so the button itself says whether there is anything to save. Any change turns it on, right or
  *   wrong: the check is on the press. Cancel, the X and Escape are never off: they are the way
- *   out. A form that creates (`creates`) has its button on from the start (same decision).
+ *   out. A form that creates (`creates`) has its button on from the start (same decision), and
+ *   so has one that submits (`submits`): the word is the button's, and a form takes one of the
+ *   two at most.
+ * - The button is held, not queued, while another write that waits with the form's write
+ *   (`writesThatWait`) is on its way: a Submit never passes a pick still saving. A press, or
+ *   Enter in a field, then sends nothing.
  * - Two presses in one instant send once.
  * - A check that fails on a value the form draws no field for (the schema is the whole request)
  *   says so at the top of the form and is logged as an error: it is a fault in the screen.
@@ -275,11 +280,6 @@ export type FormOf<Schema extends FormSchema, TAnswer, TRequest> = {
   /** The checked values as the write's request. */
   request: (values: z.output<Schema>) => TRequest;
   /**
-   * The form makes a new thing, and this is its button's word ("Create team"): the button is on
-   * from the start. Left out, the form edits, and Save waits for a change.
-   */
-  creates?: string;
-  /**
    * Where a step the API's refusal offers leads from this screen ("See plans"): the screen's
    * route for it. The API decides which refusal offers which step, and the step's words are the
    * contract's; given this, the refusal at the top of the form carries the step as its one link.
@@ -289,7 +289,28 @@ export type FormOf<Schema extends FormSchema, TAnswer, TRequest> = {
   then?: (answer: TAnswer) => void;
   /** Names the form and everything in it for tests: `-save`, `-message`, and each field by its key. */
   testId: string;
-};
+} & FormMainAction;
+
+/**
+ * What the form's one button does, when it is not Save: the word is the button's, and the button
+ * is on from the start. One of the two at most; with neither the form edits, its button says
+ * Save, and it waits for a change.
+ */
+type FormMainAction =
+  | {
+      /** The form makes a new thing, and this is its button's word ("Create team"). */
+      creates?: string;
+      submits?: undefined;
+    }
+  | {
+      creates?: undefined;
+      /**
+       * The form hands in what the person has made, with the fields beside it, and this is its
+       * button's word ("Submit"): an entry's picks with its name and tiebreaker. Not for a save
+       * under another word.
+       */
+      submits?: string;
+    };
 
 /** Whether the API's schema takes this value for the key. */
 function takes(schema: FormSchema, key: string, value: unknown): boolean {
@@ -499,8 +520,15 @@ export type FormEngine<Schema extends FormSchema> = {
   /** The question asked before changes are discarded. A frame places this once. */
   discardQuestion: ReactNode;
   isBusy: boolean;
-  /** Whether the button is on: always on a form that creates, after a change on one that edits. */
+  /** Whether the button is on: always on a form that creates or submits, after a change on one that edits. */
   canSave: boolean;
+  /** The button's word on a form that creates or submits; undefined on one that edits, whose button says Save. */
+  actionLabel: string | undefined;
+  /**
+   * Another write that waits with the form's write is on its way (a pick still saving beside a
+   * Submit), so the button is held, not queued: a frame draws it off without the busy mark.
+   */
+  isHeld: boolean;
   /** Checks and saves; for the frame's form element and its Save. */
   submit: () => void;
   /** Leaves without saving, asking first when something was changed. For Cancel, the X and Escape. */
@@ -518,7 +546,7 @@ export type FormEngine<Schema extends FormSchema> = {
  * when they choose to keep editing.
  */
 export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>(
-  { creates, fields: fieldsOf, offerTo, request, schema, testId, then, values, write }: FormOf<Schema, TAnswer, TRequest>,
+  { creates, fields: fieldsOf, offerTo, request, schema, submits, testId, then, values, write }: FormOf<Schema, TAnswer, TRequest>,
   { onLeft, onSaved, onStayed }: { onLeft: FormEnd; onSaved: FormEnd; onStayed?: FormEnd },
 ): FormEngine<Schema> {
   const fieldsFor = (held: FormValues<Schema>) => fieldsOf(fieldBuilderOf(held));
@@ -563,6 +591,9 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
   // What was typed into each password's second box. Never a form value, so it is never sent.
   const typedAgain = useRef<Record<string, string>>({});
   const save = useWrite(write);
+  // The writes the form's write waits with (`writesThatWait`): a write in no group waits only with its own runs.
+  const group = useWaitingGroupOf(write);
+  const actionLabel = creates ?? submits;
   const [isAskingToDiscard, setIsAskingToDiscard] = useState(false);
   // A check failed on a value no field shows: said at the top, since no field can say it.
   const [hasUnshownCheck, setHasUnshownCheck] = useState(false);
@@ -591,7 +622,9 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
 
   const submit = () => {
     // Enter in a field saves as the button does, so on a form that edits it too waits for a change.
-    if ((creates === undefined && !form.formState.isDirty) || isSending.current) return;
+    if ((actionLabel === undefined && !form.formState.isDirty) || isSending.current) return;
+    // Held, not queued: a press, or Enter in a field, while another write of the group is on its way sends nothing.
+    if (group.isAnyRunning()) return;
     isSending.current = true;
     void checkAndSave().finally(() => {
       isSending.current = false;
@@ -665,8 +698,10 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
   const offer = save.error instanceof ApiError ? refusalOfferOf(save.error) : undefined;
   return {
     form,
-    canSave: creates !== undefined || isDirty,
+    actionLabel,
+    canSave: actionLabel !== undefined || isDirty,
     isBusy: save.isPending,
+    isHeld: group.isWaitedOn && !save.isPending,
     leave,
     holdKeyboard: () => message.current?.focus({ preventScroll: true }),
     submit,
