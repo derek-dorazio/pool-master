@@ -17,6 +17,10 @@ import { bindApiMocks } from '@/test/msw-api';
 import { ManageShellNavigation } from '@/test/manage-shell';
 import { ShellNavigation } from './shell-navigation';
 
+/** The title the built page came with, before the app writes any. */
+const BUILT_TITLE = 'Built page title';
+document.title = BUILT_TITLE;
+
 const getCurrentUserMock = vi.fn();
 const getLeagueByCodeMock = vi.fn();
 const getContestMock = vi.fn();
@@ -45,7 +49,7 @@ function showShellAt(path: string, { hasSquad = true, managesLeague = false }: {
     squadName: "Derek's Great Golf Guys",
   })));
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+  return render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <MemoryRouter initialEntries={[path]}>
@@ -198,6 +202,76 @@ function showManageAt(path: string) {
     </QueryClientProvider>,
   );
 }
+
+describe('the tab title and description, written by the shell from the page\'s registry row', () => {
+  afterEach(() => {
+    getCurrentUserMock.mockReset();
+    getLeagueByCodeMock.mockReset();
+    getContestMock.mockReset();
+    refreshTokenMock.mockReset();
+  });
+
+  const DESCRIPTION_TAG = '<meta name="description"';
+
+  it('titles a page by its name, then the product', async () => {
+    showShellAt('/league/BIGDAWGS/teams');
+
+    await vi.waitFor(() => expect(document.title).toBe('Members · Primetime Commissioner'));
+  });
+
+  it('titles a page that has no navigation of its own', async () => {
+    showShellAt('/welcome');
+
+    await vi.waitFor(() => expect(document.title).toBe('Your leagues · Primetime Commissioner'));
+  });
+
+  it('titles a record\'s page by the page\'s name until the record is read, then by the record\'s own name', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    getContestMock.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+
+    showShellAt('/league/BIGDAWGS/contests/c1');
+
+    await vi.waitFor(() => expect(document.title).toBe('Contest · Primetime Commissioner'));
+    await act(async () => { answer(apiSuccess({ contest: { id: 'c1', name: 'Masters Pool', status: ContestStatus.ACTIVE, championshipYear: 2026 } })); await Promise.resolve(); });
+    await vi.waitFor(() => expect(document.title).toBe('Masters Pool · Primetime Commissioner'));
+  });
+
+  it('writes a page\'s description tag while the page is open, and takes it away after', async () => {
+    const { unmount } = showShellAt('/how-to-play');
+
+    await vi.waitFor(() => expect(document.head.innerHTML).toContain(`${DESCRIPTION_TAG} content="How every contest type works.">`));
+    unmount();
+    expect(document.head.innerHTML).not.toContain(DESCRIPTION_TAG);
+  });
+
+  it('writes no description tag for a page whose row has none', async () => {
+    showShellAt('/league/BIGDAWGS/teams');
+
+    await vi.waitFor(() => expect(document.title).toBe('Members · Primetime Commissioner'));
+    expect(document.head.innerHTML).not.toContain(DESCRIPTION_TAG);
+  });
+
+  it('leaves a public event page\'s head to its own built page: the title the document came with is put back, and no description is written', async () => {
+    const { unmount } = showShellAt('/league/BIGDAWGS/teams');
+    await vi.waitFor(() => expect(document.title).toBe('Members · Primetime Commissioner'));
+    unmount();
+
+    showShellAt('/play/football/nfl/championship-weekend');
+
+    await vi.waitFor(() => expect(document.title).toBe(BUILT_TITLE));
+    expect(document.head.innerHTML).not.toContain(DESCRIPTION_TAG);
+  });
+
+  it('puts the built title back at an address that is no page', async () => {
+    const { unmount } = showShellAt('/league/BIGDAWGS/teams');
+    await vi.waitFor(() => expect(document.title).toBe('Members · Primetime Commissioner'));
+    unmount();
+
+    showShellAt('/nowhere/at/all');
+
+    await vi.waitFor(() => expect(document.title).toBe(BUILT_TITLE));
+  });
+});
 
 describe('ShellNavigation in Manage', () => {
   afterEach(() => {

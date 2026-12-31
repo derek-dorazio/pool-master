@@ -1,6 +1,6 @@
-import { displayString } from '@poolmaster/contract/display-strings';
-import { ContestStatus, type ContestType, type RefusalOffer } from '@poolmaster/contract';
-import type { ContestDetailDto, LeagueDto } from '@/lib/api';
+import type { ContestType, RefusalOffer } from '@poolmaster/contract';
+import { pathTo } from '@/features/app-shell/navigation/pages';
+import type { LeagueDto } from '@/lib/api';
 import { readCookie } from '@/lib/cookies';
 
 export const RECENT_LEAGUE_COOKIE = 'poolmaster_recent_league';
@@ -15,69 +15,69 @@ export function buildLeagueWebAddress(leagueCode: string) {
 }
 
 export function buildLeaguePath(leagueCode: string) {
-  return `/league/${leagueCode}`;
+  return pathTo('leagueHome', { leagueCode });
 }
 
 export function buildLeagueTeamPath(leagueCode: string) {
-  return `/league/${leagueCode}/team`;
+  return pathTo('leagueMyTeam', { leagueCode });
 }
 
 export function buildLeagueTeamEditPath(leagueCode: string) {
-  return `/league/${leagueCode}/team/edit`;
+  return pathTo('leagueMyTeamEdit', { leagueCode });
 }
 
 export function buildLeagueTeamHomePath(leagueCode: string, teamId: string) {
-  return `/league/${leagueCode}/teams/${teamId}`;
+  return pathTo('leagueTeam', { leagueCode, teamId });
 }
 
 export function buildLeagueTeamsPath(leagueCode: string) {
-  return `/league/${leagueCode}/teams`;
+  return pathTo('leagueTeams', { leagueCode });
 }
 
 /** All years (#837): every year's champions, under Championships. */
 export function buildLeagueHistoryPath(leagueCode: string) {
-  return `/league/${leagueCode}/history`;
+  return pathTo('allYears', { leagueCode });
 }
 
 /** A team's history over every year (#4122), beside All years. */
 export function buildLeagueTeamAllTimePath(leagueCode: string, teamId: string) {
-  return `${buildLeagueHistoryPath(leagueCode)}/teams/${teamId}`;
+  return pathTo('teamAllTime', { leagueCode, teamId });
 }
 
 /** The Teams tab of a championship year (#4122), which opens the viewer's own team. */
 export function buildLeagueTeamYearIndexPath(leagueCode: string, year: number) {
-  return `${buildLeagueChampionshipsPath(leagueCode, year)}/teams`;
+  return pathTo('championshipTeams', { leagueCode, year });
 }
 
 /** A team's championship year (#4122), or with a place the contests it finished there. */
 export function buildLeagueTeamYearPath(leagueCode: string, year: number, teamId: string, place: number | null = null) {
-  const path = `${buildLeagueTeamYearIndexPath(leagueCode, year)}/${teamId}`;
+  const path = pathTo('teamYear', { leagueCode, year, teamId });
   return place === null ? path : `${path}?place=${place}`;
 }
 
 /** Championships (#841, #863): the year's page, which lands on its current tab. */
 export function buildLeagueChampionshipsPath(leagueCode: string, year?: number) {
-  return year === undefined ? `/league/${leagueCode}/championships` : `/league/${leagueCode}/championships/${year}`;
+  return year === undefined ? pathTo('leagueChampionships', { leagueCode }) : pathTo('championship', { leagueCode, year });
 }
 
 /** The Trophy case: a card per sports league cup of the year. */
 export function buildLeagueTrophyCasePath(leagueCode: string, year: number) {
-  return `${buildLeagueChampionshipsPath(leagueCode, year)}/trophies`;
+  return pathTo('trophyCase', { leagueCode, year });
 }
 
 /** The Points race, which opens the year's first cup on show. */
 export function buildLeaguePointsRaceIndexPath(leagueCode: string, year: number) {
-  return `${buildLeagueChampionshipsPath(leagueCode, year)}/race`;
+  return pathTo('pointsRace', { leagueCode, year });
 }
 
 /** The Points race of one cup of the year, by its id (#2036). */
 export function buildLeaguePointsRacePath(leagueCode: string, year: number, cupId: string) {
-  return `${buildLeaguePointsRaceIndexPath(leagueCode, year)}/cups/${cupId}`;
+  return pathTo('cupPointsRace', { leagueCode, year, cupId });
 }
 
 /** One squad's points in a cup, contest by contest. */
 export function buildLeagueCupSquadPath(leagueCode: string, year: number, cupId: string, squadId: string) {
-  return `${buildLeaguePointsRacePath(leagueCode, year, cupId)}/squads/${squadId}`;
+  return pathTo('cupSquadPoints', { leagueCode, year, cupId, squadId });
 }
 
 /**
@@ -85,20 +85,17 @@ export function buildLeagueCupSquadPath(leagueCode: string, year: number, cupId:
  * beside Create contest (#1392). Members learn the contest types from How to Play.
  */
 export function buildLeagueContestTypesPath(leagueCode: string) {
-  return `/league/${leagueCode}/admin/contest-types`;
+  return pathTo('contestTypes', { leagueCode });
 }
 
 /** The query keys My team's Past contests reads (#1763): its full list, its year, the contest in focus. */
 export const PAST_CONTESTS_PARAMS = { all: 'past', focus: 'focus', year: 'pastYear' } as const;
 
-/**
- * My team's Past contests (#1763), where the old Contests > Past view moved: its full list,
- * at `year` when given (else its newest), with `focusContestId` tinted and scrolled to.
- */
-export function buildLeagueTeamPastContestsPath(
-  leagueCode: string,
-  { focusContestId = null, year = null }: { focusContestId?: string | null; year?: number | null } = {},
-) {
+/** What My team's Past contests opens on: a year (else its newest), and a contest tinted and scrolled to. */
+type PastContestsFocus = { focusContestId?: string | null; year?: number | null };
+
+/** The query that opens My team's Past contests on its full list, at `year` and on `focusContestId` when given. */
+export function pastContestsSearch({ focusContestId = null, year = null }: PastContestsFocus = {}) {
   const query = new URLSearchParams({ [PAST_CONTESTS_PARAMS.all]: 'all' });
   if (year !== null) {
     query.set(PAST_CONTESTS_PARAMS.year, String(year));
@@ -106,7 +103,15 @@ export function buildLeagueTeamPastContestsPath(
   if (focusContestId !== null) {
     query.set(PAST_CONTESTS_PARAMS.focus, focusContestId);
   }
-  return `${buildLeagueTeamPath(leagueCode)}?${query.toString()}`;
+  return query.toString();
+}
+
+/**
+ * My team's Past contests (#1763), where the old Contests > Past view moved: its full list,
+ * at `year` when given (else its newest), with `focusContestId` tinted and scrolled to.
+ */
+export function buildLeagueTeamPastContestsPath(leagueCode: string, focus: PastContestsFocus = {}) {
+  return `${buildLeagueTeamPath(leagueCode)}?${pastContestsSearch(focus)}`;
 }
 
 /**
@@ -114,7 +119,7 @@ export function buildLeagueTeamPastContestsPath(
  * leaderboard once it is live or final.
  */
 export function buildLeagueContestPath(leagueCode: string, contestId: string) {
-  return `/league/${leagueCode}/contests/${contestId}`;
+  return pathTo('contest', { leagueCode, contestId });
 }
 
 /**
@@ -126,37 +131,22 @@ export function buildLeagueContestEntryLinkPath(leagueCode: string, contestId: s
   return `${buildLeagueContestPath(leagueCode, contestId)}?entry=${encodeURIComponent(entryId)}`;
 }
 
-/**
- * A contest page's way back (#1392, #1763): League Home, where a current contest is listed, or
- * My team's Past contests at its championship year, with the contest in focus, so its row is
- * scrolled to and tinted.
- */
-export function buildContestBreadcrumb(
-  leagueCode: string,
-  contest: Pick<ContestDetailDto, 'championshipYear' | 'id' | 'status'>,
-): { href: string; label: string } {
-  if (contest.status !== ContestStatus.COMPLETED) {
-    return { href: `${buildLeaguePath(leagueCode)}?focus=${encodeURIComponent(contest.id)}`, label: displayString('page.leagues.menuHome') };
-  }
-  // Past contests are listed by championship year (#2021), however late the contest went final.
-  return { href: buildLeagueTeamPastContestsPath(leagueCode, { focusContestId: contest.id, year: contest.championshipYear }), label: displayString('page.leagues.menuMyTeam') };
-}
 
 /** An entry's one page (#4105): every link to an entry names it, whatever the contest's type or stage. */
 export function buildLeagueContestEntryPath(leagueCode: string, contestId: string, entryId: string) {
-  return `/league/${leagueCode}/contests/${contestId}/entries/${entryId}`;
+  return pathTo('contestEntry', { leagueCode, contestId, entryId });
 }
 
 export function buildLeagueAdminPath(leagueCode: string) {
-  return `/league/${leagueCode}/admin`;
+  return pathTo('leagueSettings', { leagueCode });
 }
 
 export function buildLeagueAdminContestsPath(leagueCode: string) {
-  return `/league/${leagueCode}/admin/contests`;
+  return pathTo('manageContests', { leagueCode });
 }
 
 export function buildLeagueAdminContestCreatePath(leagueCode: string) {
-  return `/league/${leagueCode}/admin/contests/new`;
+  return pathTo('createContest', { leagueCode });
 }
 
 /** What a Set up link starts on (#3960): a format, a template (preset) and the slot it starts at. */
@@ -176,7 +166,7 @@ export function buildLeagueAdminContestSetupPath(leagueCode: string, sportEventI
   if (start.templateId !== undefined) query.set('template', start.templateId);
   if (start.startingSlotId !== undefined) query.set('slot', start.startingSlotId);
   const search = query.toString();
-  return `${buildLeagueAdminContestCreatePath(leagueCode)}/${encodeURIComponent(sportEventId)}${search === '' ? '' : `?${search}`}`;
+  return `${pathTo('setUpContest', { leagueCode, sportEventId: encodeURIComponent(sportEventId) })}${search === '' ? '' : `?${search}`}`;
 }
 
 /**
@@ -189,27 +179,27 @@ export function buildLeagueAdminContestCreateFromTemplatePath(leagueCode: string
 }
 
 export function buildLeagueAdminContestPath(leagueCode: string, contestId: string) {
-  return `/league/${leagueCode}/admin/contests/${contestId}`;
+  return pathTo('manageContest', { leagueCode, contestId });
 }
 
 export function buildLeagueAdminContestEditPath(leagueCode: string, contestId: string) {
-  return `/league/${leagueCode}/admin/contests/${contestId}/edit`;
+  return pathTo('editContest', { leagueCode, contestId });
 }
 
 export function buildLeagueAdminTeamsPath(leagueCode: string) {
-  return `/league/${leagueCode}/admin/teams`;
+  return pathTo('manageTeams', { leagueCode });
 }
 
 export function buildLeagueAdminTeamPath(leagueCode: string, teamId: string) {
-  return `/league/${leagueCode}/admin/teams/${teamId}`;
+  return pathTo('manageTeam', { leagueCode, teamId });
 }
 
 export function buildLeagueAdminTeamEditPath(leagueCode: string, teamId: string) {
-  return `/league/${leagueCode}/admin/teams/${teamId}/edit`;
+  return pathTo('manageTeamEdit', { leagueCode, teamId });
 }
 
 export function buildLeagueAdminInvitesPath(leagueCode: string) {
-  return `/league/${leagueCode}/admin/invites`;
+  return pathTo('invites', { leagueCode });
 }
 
 /** League settings with General's Edit dialog open; the query keeps it open on reload and Back closes it. */
@@ -238,17 +228,17 @@ export function isOpenedFromSetupGuide(state: unknown): boolean {
 }
 
 export function buildLeagueAdminEditPath(leagueCode: string) {
-  return `/league/${leagueCode}/admin?${LEAGUE_SETTINGS_EDIT_PARAM}=general`;
+  return `${pathTo('leagueSettings', { leagueCode })}?${LEAGUE_SETTINGS_EDIT_PARAM}=general`;
 }
 
 /** The league's championship name and points table (#841, #863). */
 export function buildLeagueAdminChampionshipsEditPath(leagueCode: string) {
-  return `/league/${leagueCode}/admin/championships/edit`;
+  return pathTo('championshipSettings', { leagueCode });
 }
 
 /** Which sport leagues' upcoming events the league's commissioners are emailed about (#851). */
 export function buildLeagueAdminEventEmailsEditPath(leagueCode: string) {
-  return `/league/${leagueCode}/admin/event-emails/edit`;
+  return pathTo('eventEmails', { leagueCode });
 }
 
 /** Where each next step a refusal offers takes the viewer (#4312): the one table from an offer to a page. */
@@ -263,11 +253,11 @@ export function buildRefusalOfferPath(offer: RefusalOffer, leagueCode: string) {
 
 /** The league's Plan page (#972): its plan and usage, the plans to move to, and the comparison. */
 export function buildLeagueAdminPlanPath(leagueCode: string) {
-  return `/league/${leagueCode}/admin/plan`;
+  return pathTo('leaguePlan', { leagueCode });
 }
 
 export function buildInvitePath(inviteCode: string) {
-  return `/invite/${inviteCode}`;
+  return pathTo('joinLeague', { inviteCode });
 }
 
 /** The join page for an invite code someone typed (#3436): Welcome's and the league menu's one way in. */
@@ -276,7 +266,7 @@ export function buildTypedInvitePath(typedCode: string) {
 }
 
 export function buildTeamInvitePath(inviteCode: string) {
-  return `/team-invite/${inviteCode}`;
+  return pathTo('joinTeam', { inviteCode });
 }
 
 export function getRecentLeagueCode() {

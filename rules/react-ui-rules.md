@@ -159,6 +159,16 @@ backend/web boundary: a fact the web works out is a second computation of it, wh
 
 - Use `API_ROUTES` in tests, smoke suites, and MSW handlers.
 - Do not use route constants as the primary runtime path source in React app code if a generated SDK operation exists.
+- **A page's address is written once, on its row in the page registry**
+  (`features/app-shell/navigation/pages`, #4375). The row states the address pattern, who may
+  open the page, its name and, where it has one, its description. The router is built from the
+  rows, `pathTo(key, params)` writes every address, the menus name pages by key, and the shell
+  sets the tab title and description from the row. A new page is one row, its module in
+  `routes/page-modules.tsx` (the compiler asks for it) and its page file. No address is typed
+  anywhere else, no route is added to the router by hand, and no page sets its own tab title.
+  The exception is a page whose built shell carries its own head (the public event pages,
+  `ux-rules.md` §13 *Event Pages*): its row says `head: 'ownedByPage'` and the shell writes
+  nothing over it. What still stands from before is `architecture-principles.md` §5 row O.
 
 ---
 

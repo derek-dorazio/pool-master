@@ -2,17 +2,6 @@ import { useOutletContext } from 'react-router';
 import type { SportLeagueDto, SportLeagueOverviewDto } from '@/lib/api';
 import type { ActivityState } from './use-activity';
 
-/** The League page's tabs, in order (the League page spec). */
-export const LEAGUE_PAGE_TABS = [
-  { segment: 'events', label: 'Events' },
-  { segment: 'participants', label: 'Participants' },
-  { segment: 'activity', label: 'Activity' },
-  { segment: 'contest-templates', label: 'Contest templates' },
-  { segment: 'structure', label: 'Structure' },
-] as const;
-
-export type LeaguePageTab = (typeof LEAGUE_PAGE_TABS)[number]['segment'];
-
 /** What every tab of the League page is about: the league, and its Sports page row once read. */
 export type LeaguePageContext = {
   sportLeague: SportLeagueDto;

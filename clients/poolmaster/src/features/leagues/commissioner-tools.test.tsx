@@ -18,7 +18,6 @@ import { LeaguePlanEditRedirect, LeaguePlanPage } from '@/features/plans/league-
 import { buildPlanEntitlements, buildPlanListResponse } from '@/features/plans/test/fixtures';
 import { sportLeagueFixture } from '@/features/root-admin/sport-test-fixtures';
 import { buildChampionshipProfiles, buildCustomPointsProfile } from '@/features/championships/test/fixtures';
-import { LegacyEditLeagueRedirect } from '@/routes/legacy-redirects';
 import { ShellNavigation } from '@/features/app-shell/navigation/shell-navigation';
 import { EditEventEmailsPage } from './edit-event-emails-page';
 import { LeagueSettingsPage } from './league-settings-page';
@@ -114,7 +113,6 @@ function renderCommissionerTools(path: InitialEntry | InitialEntry[] = '/league/
               <Route element={<CommissionerRouteGuard />} path="/league/:leagueCode/admin">
                 <Route element={<><ShellNavigation /><Outlet /></>}>
                   <Route element={<LeagueSettingsPage />} index />
-                  <Route element={<LegacyEditLeagueRedirect />} path="edit" />
                   <Route element={<EditChampionshipSettingsPage />} path="championships/edit" />
                   <Route element={<EditEventEmailsPage />} path="event-emails/edit" />
                   <Route element={<LeaguePlanPage />} path="plan" />
@@ -769,16 +767,6 @@ describe('Edit league dialog', () => {
       league: { name: 'Server name' },
     }));
     expect(screen.getByLabelText('League name')).toHaveValue('Unsaved name');
-  });
-
-  it('opens the dialog on League settings from an old Edit league link', async () => {
-    primeMocks();
-
-    renderCommissionerTools('/league/BIGDAWGS/admin/edit');
-
-    expect(await screen.findByRole('dialog', { name: 'Edit league' })).toBeInTheDocument();
-    expect(screen.getByTestId('league-settings-page')).toBeInTheDocument();
-    expect(screen.getByLabelText('League name')).toHaveValue('Big Dawgs');
   });
 
   it('never opens Edit league on an inactive league, which stays read-only', async () => {

@@ -3,7 +3,7 @@ import type { DisplayPreferences } from '@/features/shared/ui';
 import type { SportLeagueParticipantOverviewDto, SportLeagueSyncDto } from '@/lib/api';
 import { contestTemplateUpdateBody, contestTemplateValuesOf } from './league-contest-template-form';
 import { defaultSeasonId } from './league-event-columns';
-import { isSyncedLeague, LEAGUE_PAGE_TABS } from './league-page-context';
+import { isSyncedLeague } from './league-page-context';
 import { leagueParticipantColumnIds } from './league-participant-columns';
 import { editableParticipantFields, participantSaveCorrects, participantUpdateBody, participantValuesOf } from './league-participant-form';
 import { lastRunText, syncModeText } from './league-syncs-text';
@@ -31,12 +31,6 @@ function participant(overrides: Partial<SportLeagueParticipantOverviewDto> = {})
     ...overrides,
   };
 }
-
-describe('LEAGUE_PAGE_TABS', () => {
-  it('lists Events, Participants, Activity, Contest templates and Structure, with no Tools tab on any league', () => {
-    expect(LEAGUE_PAGE_TABS.map((tab) => tab.label)).toEqual(['Events', 'Participants', 'Activity', 'Contest templates', 'Structure']);
-  });
-});
 
 describe('isSyncedLeague', () => {
   it('takes the overview\'s provider once read, and the league\'s own setting before', () => {

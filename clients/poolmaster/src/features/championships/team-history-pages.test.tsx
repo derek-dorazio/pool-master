@@ -16,7 +16,6 @@ import {
   getLeagueByCodeData,
 } from '@/features/leagues/test/fixtures';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
-import { TeamPageYearLinkRedirect } from '@/routes/legacy-redirects';
 import { ChampionshipsLayout } from './championships-layout';
 import { TeamAllTimePage } from './team-all-time-page';
 import { TeamYearPage } from './team-year-page';
@@ -82,12 +81,6 @@ function renderHistory(path: string) {
               <Route element={<TeamYearPage />} path="teams/:teamId" />
             </Route>
             <Route element={<TeamAllTimePage />} path="/league/:leagueCode/history/teams/:teamId" />
-            <Route element={<TeamPageYearLinkRedirect />} path="/league/:leagueCode/team">
-              <Route element={<div data-testid="my-team" />} index />
-            </Route>
-            <Route element={<TeamPageYearLinkRedirect />} path="/league/:leagueCode/teams/:teamId">
-              <Route element={<div data-testid="team-page" />} index />
-            </Route>
           </Routes>
         </MemoryRouter>
       </AuthProvider>
@@ -439,22 +432,5 @@ describe('Team history › All time', () => {
 
     expect(await screen.findByTestId('team-history-medal-firsts')).toBeInTheDocument();
     expect(screen.queryByTestId('team-history-view-year')).not.toBeInTheDocument();
-  });
-});
-
-describe('Old team page links with a year', () => {
-  it.each([
-    [`${LEAGUE}/team?year=2026`, MY_YEAR],
-    [`${LEAGUE}/teams/team-2?year=2026`, `${LEAGUE}/championships/2026/teams/team-2`],
-  ])('opens %s on that team\'s year', async (from, to) => {
-    prime();
-    renderHistory(from);
-    await waitFor(() => expect(location()).toBe(to));
-  });
-
-  it('leaves a team page link with no year, or one that is no year, on the team page', () => {
-    prime();
-    renderHistory(`${LEAGUE}/teams/team-2?year=soon`);
-    expect(screen.getByTestId('team-page')).toBeInTheDocument();
   });
 });
