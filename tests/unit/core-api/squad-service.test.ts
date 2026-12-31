@@ -666,7 +666,7 @@ describe('SquadService', () => {
       };
     }
 
-    it('rejects a user-chosen name another squad in the league already holds with SQUAD_NAME_TAKEN, from the repository\'s taken name key', async () => {
+    it('rejects a user-chosen name another squad in the league already holds with SQUAD_NAME_TAKEN naming the field name, from the repository\'s taken name key', async () => {
       const squadRepo = createSquadRepo({
         create: jest.fn().mockRejectedValue(await takenKeyError(UniqueKey.SQUAD_NAME)),
       });
@@ -689,7 +689,7 @@ describe('SquadService', () => {
 
       await expect(
         service.createSquad('league-1', 'user-1', { name: 'Existing Team' }),
-      ).rejects.toMatchObject({ code: 'SQUAD_NAME_TAKEN' });
+      ).rejects.toMatchObject({ statusCode: 400, code: 'SQUAD_NAME_TAKEN', details: { field: 'name' } });
       expect(squadRepo.create).toHaveBeenCalledTimes(1);
     });
 
@@ -736,7 +736,7 @@ describe('SquadService', () => {
       expect(create.mock.calls.map(([row]) => row.name)).toEqual(["Derek Dorazio", "Derek Dorazio 2"]);
     });
 
-    it('rejects renaming a squad onto a name another squad holds with SQUAD_NAME_TAKEN, from the repository\'s taken name key', async () => {
+    it('rejects renaming a squad onto a name another squad holds with SQUAD_NAME_TAKEN naming the field name, from the repository\'s taken name key', async () => {
       const squadRepo = createSquadRepo({
         findById: jest.fn().mockResolvedValue(buildSquadRow({ name: 'Original Team' })),
         editDetails: jest.fn().mockRejectedValue(await takenKeyError(UniqueKey.SQUAD_NAME)),
@@ -759,7 +759,7 @@ describe('SquadService', () => {
 
       await expect(
         service.updateSquad('league-1', 'squad-1', ownerActor('user-1', 'squad-1'), { name: 'Existing Team' }),
-      ).rejects.toMatchObject({ code: 'SQUAD_NAME_TAKEN' });
+      ).rejects.toMatchObject({ statusCode: 400, code: 'SQUAD_NAME_TAKEN', details: { field: 'name' } });
     });
 
     it('allows a squad to keep its own name on update', async () => {

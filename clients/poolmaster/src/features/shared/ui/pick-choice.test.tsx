@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { apiSaveOnPress, apiWrite, useIsWaitedOn, useWrite, writesThatWait, type ApiSaveOnPress, type ApiWrite, type WriteRefused } from "@/lib/api-writes";
 import { ApiError } from "@/lib/errors";
@@ -670,6 +671,42 @@ describe("PickChoice takes quick presses in turn", () => {
     expect(pressed("Rahm")).toHaveAttribute("aria-pressed", "true");
     expect(send).toHaveBeenCalledTimes(2);
     expect(screen.getByTestId("saved")).toBeEmptyDOMElement();
+  });
+
+  it("keeps the refusal of a waiting press on screen, named, though the answer ahead of it has taken its choice off the page", async () => {
+    let land: () => void = () => undefined;
+    const send = vi.fn<Send>()
+      .mockImplementationOnce(() => new Promise((resolve) => { land = () => resolve(answer("Rahm")); }))
+      // Refused at once, before the page has drawn that this save started.
+      .mockRejectedValueOnce(new ApiError({}, 409));
+    function Page() {
+      const [teams, setTeams] = useState(GOLFERS);
+      return (
+        <Choices
+          selects="several"
+          teams={teams}
+          write={(saved) => saveOf(async (request) => {
+            const landed = await send(request);
+            flushSync(() => {
+              saved(landed.chosen);
+              setTeams(GOLFERS.filter((team) => team.name !== "McIlroy"));
+            });
+            return landed;
+          })}
+        />
+      );
+    }
+    inApp(<Page />);
+    fireEvent.click(pressed("Rahm"));
+    fireEvent.click(pressed("McIlroy"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    land();
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+
+    // Once everything has settled it still stands: only a dismissal or the next run takes it away.
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+    expect(screen.queryByRole("button", { name: /McIlroy/ })).not.toBeInTheDocument();
+    expect(getShownToasts()).toEqual([expect.objectContaining({ title: "McIlroy", tone: "danger" })]);
   });
 });
 

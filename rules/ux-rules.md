@@ -186,7 +186,8 @@ Use those conventions as the starting point, but bias toward a consumer app:
   use less padding below `sm`, and dialogs size to `dvh`, not `vh`. Text
   links (the `link` button, breadcrumbs, section footer links, the footer,
   sortable column headers) are 44px tall below `sm` and checkboxes 24px; a
-  `Switch` is drawn 24px tall and takes a press within 44px; a text
+  `Switch` is drawn 24px tall and takes a press within 44px; a board's cells (`BoardCell`)
+  are smaller, so the whole board fits a phone; a text
   link a feature draws itself takes `PHONE_TAP_TARGET` (#930). A checkbox sits
   inside its `<label>` with its text, so the whole label carries the tap (a
   checkbox input can draw no larger hit area of its own).
@@ -229,6 +230,45 @@ Use those conventions as the starting point, but bias toward a consumer app:
 - Navigation items should remain stable across states when possible; avoid
   moving controls around between active and inactive pages unless the page model
   truly changes.
+
+### Moving around: one bar, three levels (owner 2026-12-30)
+
+The pieces that draw this are in transition; see `architecture-principles.md` §5 row M.
+A page chooses none of it and passes none of it: a new page gets an entry in its mode's
+navigation map, and the app shell draws the bar and rows from the map and the address.
+Where §12 still describes sport chips or a tab strip inside a page (its items 9, 18 and 19),
+that is what stands until its page moves, and nothing new copies it; at phone width chips
+give way to a grouped filter picker (`FilterPicker`).
+
+1. **The app bar is on every screen and does not change**: the mark, the league picker and
+   the account menu. The league picker is a chooser, not a menu; it is hidden only for a root
+   admin in Manage. The account menu is the app's one small menu and shows a down arrow.
+2. **Level 1 is one bar in one place, in three modes.** The league (white, navy words),
+   Commissioner tools (deep navy, a wrench and the area's name, the way back to the league at
+   its start) and Manage (black, a shield and the area's name). The modes look alike in shape
+   and lettering and differ in colour, so a person always knows which area they are in. A root
+   admin sees only Manage.
+3. **Level 2 is the row attached under the bar.** No gap, a lighter shade of the bar's own
+   colour, a small pointer under the chosen bar item, and gold under the chosen item of the
+   row; a bar item with no row under it carries the gold itself. There is one second level: an area's tools and a page's views are the same thing.
+4. **Level 3 is rare.** A slim row attached under level 2 the same way, smaller and plainer.
+   Only where a level 2 page has parts of its own, and on a member page only after a UX
+   review. Three rows is the limit.
+5. **The way back.** A page for one record (an event, a contest, a team) shows the way back
+   to its list at the start of its level 2 row, where the way back to the league sits on the
+   Commissioner tools bar.
+6. **A list of records is never tabs.** Records are data and the list grows: one is chosen
+   with the filter picker or opened from its list.
+7. **Showing part of one list is a switch, not navigation.** Two to four views of one list or
+   of one card's subject, drawn inside
+   the list's own title bar, never looking like tabs; the choice is kept in the address and a
+   count is given in words.
+8. **What is not navigation never looks like it.** No tab look inside a section of a page,
+   and chips do not move a person between pages or views. A choice inside a form is a choice
+   list.
+9. **Each item is a link** inside a navigation landmark with the current page marked, at
+   least 44px tall, its words at 4.5:1 on their background. At phone width each row is one
+   scrolling row with the way back first; nothing folds into a menu.
 
 ## 6. Page-Level State Communication
 
@@ -383,6 +423,8 @@ administration area (root admin included), reusing the same shared components.
    Commissioners also see a
    Commissioner tools button at its right end. The league selector stays in the
    app bar. An administration area replaces the league menu with its own frame.
+   How the areas and their levels are drawn is §5 *Moving around: one bar, three levels*;
+   until the shared navigation is built, the next two sentences describe what stands.
    Commissioner tools (`ToolsArea`) is a slim navy band naming the area, the
    league and the way back, then its tools as one row of `PageTabs` on every
    width, with no side menu; a tool's sub-pages keep its tab lit. Manage, the
@@ -416,7 +458,8 @@ administration area (root admin included), reusing the same shared components.
    right of the header's first line, beside the breadcrumb or at the end of the
    title row, and stays on that line on a phone, so it adds no height. No sentence says what
    the page is; a helper line stays only when it states a rule the reader needs.
-   A page's views are underlined `PageTabs` on the header's bottom line, with a
+   A page's views are level 2 of the navigation (§5 *Moving around: one bar, three levels*);
+   until that is built they are underlined `PageTabs` on the header's bottom line, with a
    filter that applies to every tab alone at the row's right end. Title, facts
    and tabs fit in about 100px on a desktop and 120px on a phone.
 4. **A form is a page or a dialog, by what the person came to do.** Which one is
@@ -489,7 +532,7 @@ administration area (root admin included), reusing the same shared components.
    never from boxes under them: the name sorts (ascending, descending, off; one column at a
    time; blanks last), and a funnel opens the column's filter in a popup over the rows with
    Clear, Cancel and Apply. Every column declares what it holds (`meta.type`: text, enum,
-   yes/no, number, date, date and time, date range, or the row's name, a status or a figure),
+   yes/no, number, date, date and time, date range, or the row's name, a status, a figure or a picked team),
    and the grid supplies the filter, the sort and the cell for that type; a column with no type
    neither sorts nor filters. A column list names kinds and draws nothing: a `cell` of its own on
    a member or commissioner grid is a review finding, and a cell no kind draws is raised as a

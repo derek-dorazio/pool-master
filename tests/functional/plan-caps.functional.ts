@@ -11,7 +11,8 @@ import {
   updateLeaguePlan,
   updateSettingsGroup,
 } from '@poolmaster/contract/sdk';
-import { LeaguePlan, ContestType, PlanFeature, Sport } from '@poolmaster/shared/domain';
+import { LeaguePlan, ContestType, PlanFeature, RefusalOffer, Sport } from '@poolmaster/shared/domain';
+import { refusalOfferOf } from '@poolmaster/contract/error-details';
 import { ContestOfferingAtSlotResponseSchema, CreateContestMenuResponseSchema, LeagueMembershipResponseSchema, LeaguePlanUsageResponseSchema } from '@poolmaster/shared/dto';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { buildLeagueWithCommissioner, buildRegisteredUser, contestTemplateFor, promoteToRootAdmin, seedContestFixture } from './builders';
@@ -139,6 +140,8 @@ describe('SDK Functional: plan caps (#947)', () => {
       const refused = await create('Ridge Picks', ridge, womenTemplate);
       expect(refused.response?.status).toBe(409);
       expect(refused.error?.error.code).toBe('PLAN_SPORTS_LEAGUE_LIMIT_REACHED');
+      // The commissioner is offered the way to a plan with more room (#4312).
+      expect(refusalOfferOf(refused.error?.error)).toBe(RefusalOffer.SEE_PLANS);
 
       const valley = await releasedRace(valleyId);
       // The men's majors never go over: the year already uses them.

@@ -1078,6 +1078,9 @@ export const enUS = {
       ALL_TIME_SUMMARY: 'All years',
       RECORD_BOOK: 'Record book',
     },
+    RefusalOffer: {
+      SEE_PLANS: 'See plans',
+    },
     PlanFeatureGroup: {
       EMAILS: 'Emails',
       CHAMPIONSHIPS: 'Championships',
@@ -4395,7 +4398,6 @@ export const enUS = {
       squaresLoadFailed: "We couldn't load this grid.",
       squaresHomeTeam: 'Home team',
       squaresAwayTeam: 'Away team',
-      squaresBoxFailed: 'We could not change that box. Please try again.',
       squaresScoreAndWinners: 'Score and winners',
       squaresScore: 'Score',
       squaresWinners: 'Winners',

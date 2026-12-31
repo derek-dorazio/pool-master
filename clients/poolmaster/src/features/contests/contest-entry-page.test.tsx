@@ -1104,6 +1104,33 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
     expect(screen.getByText('1/2 saved')).toBeInTheDocument();
   });
 
+  it('still says why when the second of two quick taps in a tier is refused after the first landed', async () => {
+    primeCommonMocks();
+    // A refusal asks the room again, and by then the server holds the first tap's pick.
+    getSelectionStateMock
+      .mockResolvedValueOnce({ data: buildSelectionState([twoPickTier(['sep-1'])]) })
+      .mockResolvedValue({ data: buildSelectionState([twoPickTier(['sep-1', 'sep-2'])]) });
+    selectContestPickMock
+      .mockResolvedValueOnce(pickAnswer(['sep-1', 'sep-2']))
+      .mockResolvedValue({
+        error: { error: { code: 'PARTICIPANT_UNAVAILABLE', message: 'Jordan Spieth has withdrawn.' } },
+        response: { status: 400 },
+      });
+
+    renderContestEntryPage();
+
+    // Both taps land before the first save answers: the second waits its turn, then is refused.
+    fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-2'));
+    fireEvent.click(screen.getByTestId('contest-entry-participant-sep-3'));
+
+    await waitFor(() => expect(selectContestPickMock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(getShownToasts()).toEqual([
+      expect.objectContaining({ title: 'Jordan Spieth', description: 'They are no longer available to pick.' }),
+    ]));
+    // The first pick stays saved; only the refused one went back.
+    expect(await screen.findByText('2/2 saved')).toBeInTheDocument();
+  });
+
   /** Two one-pick tiers, the first holding Scottie Scheffler and the second Rory McIlroy. */
   function twoOnePickTiers(tier1: string[], tier2: string[]) {
     return [

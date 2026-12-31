@@ -21,8 +21,8 @@ const meta = {
       {
         piece: { WinnersBanner },
         kind: "composite",
-        job: "A final contest's winners above its standings: the winner and score with the gold trophy, 2nd and 3rd beside it, and the viewer's own finish.",
-        useWhen: "A contest is final and its page leads with who won.",
+        job: "The winners of a finished contest or a championship, above the standings: the winner and score with the gold trophy, 2nd and 3rd beside it, and the viewer's own finish. The words for each place (Winner, Champion, Tied for 1st) are the caller's, and long names wrap.",
+        useWhen: "A contest or a championship is final and its page leads with who won.",
         notWhen: [
           { when: "the news is anything but a final result", use: { Notice } },
           { when: "it marks one place in a row", use: { TrophyMark } },
@@ -49,3 +49,18 @@ export const Tie: Story = {
 };
 /** The viewer did not enter. */
 export const NotEntered: Story = { args: { yourFinish: null } };
+/** One long word with nowhere to wrap breaks inside its box. */
+export const LongUnbrokenName: Story = {
+  args: { runnersUp: [{ label: "2nd", metal: "silver", names: ["TheUnstoppableSundayAfternoonFootballMachine"], score: "10 pts" }, { label: "3rd", metal: "bronze", names: ["Sharks 1"], score: "9 pts" }] },
+};
+/** Long names, one of them a tie: names wrap, and the scores line up at the bottom of the boxes. */
+export const LongNames: Story = {
+  args: {
+    runnersUp: [
+      { label: "2nd", metal: "silver", names: ["The Commissioner's Office"], score: "38.8 pts" },
+      { label: "Tied for 3rd", metal: "bronze", names: ["The Sunday Afternoon Scaries", "Sharks 1"], score: "35.1 pts" },
+    ],
+    winner: { label: "Champion", metal: "gold", names: ["Big Hitters"], score: "41.2 pts" },
+    yourFinish: "You finished 3rd of 12",
+  },
+};

@@ -27,7 +27,10 @@ const ARROW_STEPS: Partial<Record<string, number>> = { ArrowDown: 1, ArrowLeft: 
 function moveBetweenChoices(event: KeyboardEvent<HTMLElement>) {
   const step = ARROW_STEPS[event.key];
   if (step === undefined) return;
-  const choices = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("[data-pick-choice]"));
+  const all = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("[data-pick-choice]"));
+  // On a board, up and down keep to the cell's own column; left and right run through every cell.
+  const column = event.key === "ArrowUp" || event.key === "ArrowDown" ? all.find((choice) => choice === document.activeElement)?.dataset["column"] : undefined;
+  const choices = column === undefined ? all : all.filter((choice) => choice.dataset["column"] === column);
   const at = choices.findIndex((choice) => choice === document.activeElement);
   if (at < 0) return;
   event.preventDefault();
@@ -85,6 +88,24 @@ type PickChoiceLook = {
   testId?: string;
 };
 
+/**
+ * A choice that is one small cell of a board (a squares box): it fills the cell, which draws its
+ * own look around it, and its spinner takes the place of its content while it saves. It has no
+ * room for words, so it is spoken by `name`, and it takes no `unavailable`: a cell that cannot be
+ * pressed is not a choice.
+ */
+type PickChoiceCell = {
+  /** What it is and what a press does, in full ("Row 5, column 8: empty. Tap to claim."). */
+  name: string;
+  /** Its column on the board, which up and down arrows keep to. */
+  column: number;
+  /** What the cell shows of itself, as marks (`data-mine`) for whatever finds it on the page. */
+  isLinked: boolean;
+  isMine: boolean;
+  isNow: boolean;
+  isWon: boolean;
+};
+
 export type PickChoiceProps<TAnswer = never, TRequest = never> = PickChoiceLook & (
   | { pick: PickAction<TAnswer, TRequest>; trial?: undefined }
   /** A choice that saves nothing: the commissioner's trial of a pick screen before the contest exists. `isHeld` while the trial's own read is on its way. */
@@ -125,7 +146,18 @@ export function PickChoice<TAnswer = never, TRequest extends WriteRequest = neve
   return <PickChoiceSurface isChosen={isChosen} isHeld={trial.isHeld} look={look} onPress={trial.choose} testId={testId} unavailable={unavailable}>{children}</PickChoiceSurface>;
 }
 
-function SavingPickChoice<TAnswer, TRequest extends WriteRequest>({ children, isChosen, look, pick, testId, unavailable }: PickChoiceLook & { pick: PickAction<TAnswer, TRequest> }) {
+/** A board's cell as a pick choice. For `BoardCell` alone, so it is not exported from the shared layer: a page gives `BoardCell` a `pick`. */
+export function CellPickChoice<TAnswer, TRequest extends WriteRequest>({ cell, children, isChosen, pick, testId }: {
+  cell: PickChoiceCell;
+  children: ReactNode;
+  isChosen: boolean;
+  pick: PickAction<TAnswer, TRequest>;
+  testId: string;
+}) {
+  return <SavingPickChoice cell={cell} isChosen={isChosen} pick={pick} testId={testId}>{children}</SavingPickChoice>;
+}
+
+function SavingPickChoice<TAnswer, TRequest extends WriteRequest>({ cell, children, isChosen, look, pick, testId, unavailable }: PickChoiceLook & { cell?: PickChoiceCell; pick: PickAction<TAnswer, TRequest> }) {
   const set = useSet();
   const save = usePickSave(pick);
   const { piece, queued } = save;
@@ -143,6 +175,7 @@ function SavingPickChoice<TAnswer, TRequest extends WriteRequest>({ children, is
 
   return (
     <PickChoiceSurface
+      cell={cell}
       isBusy={own !== undefined && !givesWay}
       isChosen={shownChosen}
       isHeld={isHeld}
@@ -157,8 +190,13 @@ function SavingPickChoice<TAnswer, TRequest extends WriteRequest>({ children, is
   );
 }
 
+/** What a board's cell holds: its own marks, or the spinner in their place while it is being claimed. */
+function CellMarks({ children, isBusy }: { children: ReactNode; isBusy: boolean }) {
+  return isBusy ? <BusySpinner testId="pick-choice-busy-spinner" /> : children;
+}
+
 /** The surface as drawn. Busy, held or unavailable, it ignores a press by `aria-disabled`, never the native `disabled`, so the keyboard keeps its place on it. */
-function PickChoiceSurface({ children, isBusy = false, isChosen, isHeld = false, look = "button", onPress, testId, unavailable }: PickChoiceLook & { isBusy?: boolean; isHeld?: boolean; onPress: () => void }) {
+function PickChoiceSurface({ cell, children, isBusy = false, isChosen, isHeld = false, look = "button", onPress, testId, unavailable }: PickChoiceLook & { cell?: PickChoiceCell; isBusy?: boolean; isHeld?: boolean; onPress: () => void }) {
   const { selects } = useSet();
   const reasonId = useId();
   const isUnavailable = unavailable !== undefined;
@@ -172,27 +210,40 @@ function PickChoiceSurface({ children, isBusy = false, isChosen, isHeld = false,
       // A chosen radio is not dimmed: pressing it again simply does nothing, as on any radio.
       aria-disabled={isBusy || isHeld || isUnavailable || undefined}
       aria-pressed={selects === "several" ? isChosen : undefined}
-      className={look === "row"
-        // 48px: ten rows to a phone screen, each still a full tap target.
-        ? cn(buttonVariants({ layout: "row", size: "md", variant: "ghost" }), "gap-3 rounded-none px-3 font-medium", isChosen && "bg-primary/10 hover:bg-primary/15")
-        // On a phone a press lands within 44px (`rules/ux-rules.md` §3).
-        : cn(buttonVariants({ layout: "row", size: "sm", variant: isChosen ? "subtle" : "secondary" }), "max-sm:min-h-11")}
+      aria-label={cell?.name}
+      className={cell !== undefined
+        // A board fits a phone whole, so its cells are smaller than a 44px press. A cell being claimed is shaded as the viewer's own will be.
+        ? cn(buttonVariants({ size: "cell", variant: "ghost" }), isBusy && isChosen && "bg-selected/15")
+        : look === "row"
+          // 48px: ten rows to a phone screen, each still a full tap target.
+          ? cn(buttonVariants({ layout: "row", size: "md", variant: "ghost" }), "gap-3 rounded-none px-3 font-medium", isChosen && "bg-primary/10 hover:bg-primary/15")
+          // On a phone a press lands within 44px (`rules/ux-rules.md` §3).
+          : cn(buttonVariants({ layout: "row", size: "sm", variant: isChosen ? "subtle" : "secondary" }), "max-sm:min-h-11")}
+      data-column={cell?.column}
       data-held={isHeld || undefined}
+      data-linked={cell?.isLinked || undefined}
+      data-mine={cell?.isMine || undefined}
+      data-now={cell?.isNow || undefined}
       data-pick-choice=""
       data-testid={testId}
       data-unavailable={isUnavailable || undefined}
+      data-winner={cell?.isWon || undefined}
       onClick={ignoresPress ? undefined : onPress}
       role={selects === "one" ? "radio" : undefined}
       type="button"
     >
-      {look === "row" ? (
-        // The row's check box: a drawing of the button's own pressed state, with the spinner in its place while it saves.
-        <span aria-hidden="true" data-testid="pick-choice-box" className={cn("flex size-5 flex-none items-center justify-center rounded border", isBusy ? "border-transparent" : isChosen ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background")}>
-          {isBusy ? <BusySpinner testId="pick-choice-busy-spinner" /> : isChosen ? <Check data-testid="pick-choice-chosen-mark" size={14} /> : null}
-        </span>
-      ) : null}
-      <span className="min-w-0 flex-1">{children}</span>
-      {look === "row" ? null : isBusy ? <BusySpinner testId="pick-choice-busy-spinner" /> : isChosen ? <Check aria-hidden="true" data-testid="pick-choice-chosen-mark" size={16} /> : null}
+      {cell !== undefined ? <CellMarks isBusy={isBusy}>{children}</CellMarks> : (
+        <>
+          {look === "row" ? (
+            // The row's check box: a drawing of the button's own pressed state, with the spinner in its place while it saves.
+            <span aria-hidden="true" data-testid="pick-choice-box" className={cn("flex size-5 flex-none items-center justify-center rounded border", isBusy ? "border-transparent" : isChosen ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background")}>
+              {isBusy ? <BusySpinner testId="pick-choice-busy-spinner" /> : isChosen ? <Check data-testid="pick-choice-chosen-mark" size={14} /> : null}
+            </span>
+          ) : null}
+          <span className="min-w-0 flex-1">{children}</span>
+          {look === "row" ? null : isBusy ? <BusySpinner testId="pick-choice-busy-spinner" /> : isChosen ? <Check aria-hidden="true" data-testid="pick-choice-chosen-mark" size={16} /> : null}
+        </>
+      )}
       {/* A row has no room at its end, which its facts take: the drawing shows the reason in its own line, and here it is only spoken. */}
       {showsReason ? look === "row" ? <span className="sr-only" id={reasonId}>{unavailable}</span> : <Text id={reasonId} tone="muted" variant="caption">{unavailable}</Text> : null}
     </button>
