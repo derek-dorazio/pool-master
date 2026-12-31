@@ -40,6 +40,7 @@ lives in its feature folder (*Product pieces*, near the end).
 | A question inside a shared piece | `ConfirmDialog` (shared pieces only; a page states `asks`) |
 | How something works | `HelpTip` (?) |
 | Who or what one thing is | `DetailsPeek` (i) |
+| Who a count counts | `CountPeek` |
 | A row's breakdown | `ExpandableRow` |
 | What the reader must know now | `Notice` |
 | A save went through | the toast its write's `saved` answers (`apiWrite` in `@/lib/api-writes`) |
@@ -361,6 +362,20 @@ navy tooltip of one to three plain sentences and at most one link.
   `subtitle`, `facts` and one `link`.
   `EntryDetailsPeek` in `features/contests` is the product peek for an entry.
 - **Story:** [details-peek.stories.tsx](./details-peek.stories.tsx)
+
+### `CountPeek`
+"Who are they?": a count with its noun ("32 teams") that opens the names it counts.
+- **Use when:** the names behind a count on screen answer "who?", such as the teams a contest
+  covers, and the API bounds the list by what it is.
+- **Don't use when:** three names or fewer (write them); each name has facts of its own, the list
+  is worked with, or it grows with a league (a dialog with a `SimpleTable` or `DataGrid`); the
+  count goes to a page (`LinkButton`); it is about one thing (`DetailsPeek` with `PeekCard`). It
+  is a button, so it sits beside a card that is one, never inside it.
+- **Props that matter:** `count`, the API's number from the shared formatter (`null` draws
+  nothing); `title`; `names`, the read's generated query options with a `select` that takes out the
+  list, and `nameOf`. The peek runs the read when it opens (a mouse reaching the count starts it),
+  once however often it is opened, and shows the names in the API's order.
+- **Story:** [count-peek.stories.tsx](./count-peek.stories.tsx)
 
 ### `ExpandableRow`
 "Show me the breakdown": a row with a chevron that opens in place beneath it on a click, and

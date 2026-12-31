@@ -57,7 +57,7 @@ import type {
   EventSeasonReader,
   SportEventContestReader,
 } from '@poolmaster/shared/db';
-import type { AdminOverrideEntry, SeasonSlotTeam } from '@poolmaster/shared/db';
+import type { AdminOverrideEntry } from '@poolmaster/shared/db';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
 import { sportEventReadsOf, type WholeSportEvent } from './sport-event-reads';
 import { sportLeagueReadsOf, type WholeSportLeague } from './sport-league-reads';
@@ -1740,24 +1740,15 @@ export class InMemorySportEvents {
     };
     return {
       ...inMemoryMatchReads(() => this.wholeMatches()),
-      // As the Prisma adapter answers it (#3953): the matches less their Games, and each slot's seated teams in round, match and side order.
-      findStructuresBySportEvents: async (sportEventIds) => {
-        const matches = this.matchesOf(sportEventIds).map(({ games: _games, ...match }) => match);
-        // Every match's sides seat their slot's teams, a FIELD round's too (the store keeps those as
-        // its side results): in event, round, match and side order, as the adapter reads them.
-        const roundNumberOf = (match: { sportEventId: string; slot: { seasonSlotId: string } }) => this.roundRows.find((round) => round.sportEventId === match.sportEventId && round.slot.seasonSlotId === match.slot.seasonSlotId)?.roundNumber ?? 0;
-        const seated = [
-          ...matches.flatMap((match) => match.sides.map((side) => ({ sportEventId: match.sportEventId, roundNumber: roundNumberOf(match), matchNumber: match.matchNumber, sideNumber: side.sideNumber, seasonSlotId: match.slot.seasonSlotId, sportEventParticipantId: side.sportEventParticipantId }))),
-          ...this.fieldSideRows.filter((row) => sportEventIds.includes(row.sportEventId)).map((row) => ({ sportEventId: row.sportEventId, roundNumber: row.roundNumber, matchNumber: 1, sideNumber: row.sideNumber, seasonSlotId: row.seasonSlotId, sportEventParticipantId: row.sportEventParticipantId })),
-        ].sort((left, right) => left.sportEventId.localeCompare(right.sportEventId) || left.roundNumber - right.roundNumber || left.matchNumber - right.matchNumber || left.sideNumber - right.sideNumber);
-        const slotTeams = new Map<string, SeasonSlotTeam[]>();
-        for (const side of seated) {
-          const teams = slotTeams.get(side.seasonSlotId) ?? [];
-          const participant = this.participants.find((each) => each.id === this.field.find((entry) => entry.id === side.sportEventParticipantId)?.participantId);
-          if (participant !== undefined && !teams.some((team) => team.participantId === participant.id)) teams.push({ participantId: participant.id, name: participant.name });
-          slotTeams.set(side.seasonSlotId, teams);
-        }
-        return { matches, slotTeams };
+      // As the Prisma adapter answers it (#3453): each participant once a slot, by slot, then participant id.
+      findParticipantsInSeasonSlots: async (sportLeagueSeasonId, seasonSlotIds) => {
+        const inSeason = new Set(this.events.filter((event) => event.sportLeagueSeasonId === sportLeagueSeasonId).map((event) => event.id));
+        const matches = (await this.wholeMatches())
+          .filter((match) => inSeason.has(match.sportEventId) && match.status !== MatchStatus.CANCELLED && seasonSlotIds.includes(match.slot.seasonSlotId));
+        return [...new Set(matches.map((match) => match.slot.seasonSlotId))].sort().flatMap((seasonSlotId) => {
+          const seated = new Set(matches.filter((match) => match.slot.seasonSlotId === seasonSlotId).flatMap((match) => match.sides.map((side) => side.sportEventParticipantId)));
+          return [...new Set(this.field.filter((entry) => seated.has(entry.id)).map((entry) => entry.participantId))].sort().map((participantId) => ({ seasonSlotId, participantId }));
+        });
       },
       replaceBracket: async (sportEventId, write, jobs) => {
         this.backgroundJobs.push(...(jobs ?? []));

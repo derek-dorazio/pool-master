@@ -58,11 +58,6 @@ const OFFERED_STATUSES: readonly SportEventStatus[] = [SportEventStatus.DRAFT, S
 const SPORT_LEAGUE_NAMES = Object.entries({ 'pga-tour': 'PGA Tour', lpga: 'LPGA Tour', nfl: 'NFL' });
 
 
-/** An offering as the notices' read answers it once checked: no teams. */
-function withoutTeams({ teams: _teams, ...offering }: ContestOffering): Omit<ContestOffering, 'teams'> {
-  return offering;
-}
-
 /** The slot definition an event of this name plays: one per name, so each year's edition shares it. */
 const slotOf = (name: string) => `definition-${name}`;
 /** The PGA TOUR tournaments the tests' setups are offered on. */
@@ -249,7 +244,6 @@ describe('CommissionerNotices', () => {
           endsAt: first.slot.endsAt,
           opening: released ? ContestOpening.OPEN : ContestOpening.NOT_YET,
           openingReason: released ? null : ContestOpeningReason.EVENT_NOT_RELEASED,
-          teams: [],
         }];
       });
     });
@@ -272,7 +266,7 @@ describe('CommissionerNotices', () => {
         checksAsked.push(setups.map((setup) => setup.label));
         return setups.flatMap((setup) => {
           const offering = offeringOf.get(setup);
-          return offering === undefined ? [] : [withoutTeams(offering)];
+          return offering === undefined ? [] : [offering];
         });
       },
     };

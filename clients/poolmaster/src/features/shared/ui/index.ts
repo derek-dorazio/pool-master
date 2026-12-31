@@ -80,6 +80,7 @@ export { FormDialog } from "./form-dialog";
 export { FormPage, FormPageRefusal } from "./form-page";
 export { IconAvatar } from "./icon-avatar";
 export { IconPalette } from "./icon-palette";
+export { CountPeek } from "./count-peek";
 export { DetailsPeek, PeekCard, type PeekFact } from "./details-peek";
 export { DETAILS_PEEK_HOVER_DELAY_MS } from "./popover-timing";
 export { HelpTip } from "./help-tip";

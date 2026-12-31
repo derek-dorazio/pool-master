@@ -56,6 +56,11 @@ export function DetailsPeek({
   );
 }
 
+/** What an open peek is about, at the top of its card. */
+export function PeekTitle({ children }: { children: ReactNode }) {
+  return <span className="font-display text-base font-bold text-foreground">{children}</span>;
+}
+
 export type PeekFact = { label: string; testId?: string; value: ReactNode };
 
 /**
@@ -78,7 +83,7 @@ export function PeekCard({
   return (
     <div className="text-sm" data-testid={testId}>
       <div className={cn("grid gap-0.5 px-4 py-3", (facts.length > 0 || link) && "border-b border-border")}>
-        <span className="font-display text-base font-bold text-foreground">{title}</span>
+        <PeekTitle>{title}</PeekTitle>
         {subtitle ? <span className="text-muted-foreground">{subtitle}</span> : null}
       </div>
       {/* No facts yet, such as a squares box before the draw, is a card of its name alone. */}

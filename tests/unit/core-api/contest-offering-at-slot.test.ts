@@ -4,6 +4,7 @@
  * preset's. A contest is "on" an offering when it covers exactly the offering's slots, never
  * because it shares the offering's event.
  */
+import { unexercised } from '../../support/unexercised';
 import { expect } from '@jest/globals';
 import {
   contestsRunningOnSlots,
@@ -34,7 +35,6 @@ import {
 import {
   eventLevelOfferingsOf,
   offeringAtSlot,
-  withTeams,
   type OfferableEvent,
   type OfferableSeasonSlot,
 } from '../../../packages/core-api/src/modules/contest-management/offerings';
@@ -145,7 +145,7 @@ const SLOTS = [seasonSlot(WILD_CARD, 5), seasonSlot(CHAMPIONSHIP, 19), seasonSlo
 const PLAYOFF_EVENT: OfferableEvent = { id: PLAYOFFS, status: SportEventStatus.SCHEDULED, startDate: SLOTS[0].slot.startsAt as Date, participantCount: 14, playsMatches: true };
 
 function offerings(templates: ContestConfigTemplate[]) {
-  return withTeams(eventLevelOfferingsOf(templates, SLOTS, new Map([[PLAYOFFS, PLAYOFF_EVENT]]), NOW), new Map());
+  return eventLevelOfferingsOf(templates, SLOTS, new Map([[PLAYOFFS, PLAYOFF_EVENT]]), NOW);
 }
 
 function contest(id: string, contestType: ContestType, coveredSeasonSlotIds: string[], templateId = 'template-a'): RunningContestShape {
@@ -285,6 +285,8 @@ function service(leagueContests: RunningContestShape[], templates: ContestConfig
       findSlots: jest.fn(async (sportEventIds: readonly string[]) => new Map(sportEventIds.map((id) => [id, slots.filter((row) => row.sportEventId === id).map((row) => row.slot)]))),
       findActiveFieldPrices: jest.fn(async (sportEventIds: readonly string[]) => new Map(sportEventIds.map((id) => [id, options.prices ?? []]))),
     },
+    // An event page's Start shows no count of who is covered.
+    offeringParticipants: { counted: unexercised('OfferingParticipantsReader.counted'), namesOf: unexercised('OfferingParticipantsReader.namesOf') },
     leagues: { findById: async () => null },
     cups: { ensureCups: async () => undefined },
     planEntitlements: platinumEntitlements(),
@@ -507,5 +509,28 @@ describe('ContestManagementService.listContestEvents', () => {
     const list = await management.listContestEvents('league-1', NFL);
 
     expect(list).toMatchObject({ comingSoonWithinWeeks: COMING_SOON_WITHIN_WEEKS, nextLaterStartDate: null });
+  });
+});
+
+describe('ContestManagementService.listOfferingParticipants', () => {
+  it('names who a contest on the asked event and slots covers, reading none of the league\'s contests or templates', async () => {
+    const { deps } = service([]);
+    const teams = [{ participantId: 'team-buf', name: 'Buffalo Bills' }];
+    const namesOf = jest.fn(async (_event: Pick<ContestCreateSportEventState, 'id'>, _seasonSlotIds: readonly string[]) => teams);
+    const management = new ContestManagementService({ ...deps, offeringParticipants: { ...deps.offeringParticipants, namesOf } });
+
+    await expect(management.listOfferingParticipants('league-1', { sportEventId: 'event-playoffs', seasonSlotIds: ['slot-super-bowl'] })).resolves.toEqual(teams);
+
+    expect(namesOf).toHaveBeenCalledWith(expect.objectContaining({ id: 'event-playoffs' }), ['slot-super-bowl']);
+    expect(deps.contests.findRunningShapesByLeague).not.toHaveBeenCalled();
+    expect(deps.contestSetups.findActiveSetupsOfLeagues).not.toHaveBeenCalled();
+  });
+
+  it('refuses an event that does not exist with 404 SPORT_EVENT_NOT_FOUND, naming nobody', async () => {
+    const { deps } = service([]);
+    const management = new ContestManagementService({ ...deps, sportEventReader: { ...deps.sportEventReader, findById: async () => null } });
+
+    await expect(management.listOfferingParticipants('league-1', { sportEventId: 'event-gone', seasonSlotIds: ['slot-super-bowl'] }))
+      .rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_FOUND', statusCode: 404 });
   });
 });
