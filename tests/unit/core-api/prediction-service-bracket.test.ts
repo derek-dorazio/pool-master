@@ -25,6 +25,7 @@ import {
   type SportEventRoundMatchResults,
   TiebreakerKind,
 } from '@poolmaster/shared/domain';
+import { ContestService } from '../../../packages/core-api/src/modules/contests/service';
 import { PredictionService, type GamePickGame, type GamePicksView } from '../../../packages/core-api/src/modules/selections/prediction-service';
 import { SelectionError } from '../../../packages/core-api/src/modules/selections/selection-errors';
 import type { EventBracketSeats } from '../../../packages/core-api/src/modules/events/event-bracket-seats-reader';
@@ -103,7 +104,7 @@ function setup(options: {
   world.entries.set(aliceEntry.id, aliceEntry);
 
   let now = NOW;
-  const service = calledVia(new PredictionService({ eventResults: testEventResults(), ...UNCONTENDED_EVENT_ROWS,
+  const service = calledVia(new PredictionService({ entryDetails: new ContestService(world.contestServiceDeps()), eventResults: testEventResults(), ...UNCONTENDED_EVENT_ROWS,
     polls: NO_POLLS,
     seats: eventSeats === null ? NO_BRACKET_SEATS : { findForEvent: async (id: string) => (id === sportEvent.id ? eventSeats : options.otherEventSeats ?? null) },
     domainEvents: testDomainEvents(),

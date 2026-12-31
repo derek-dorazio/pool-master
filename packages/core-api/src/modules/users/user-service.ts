@@ -81,7 +81,6 @@ export interface UserPreferencesUpdate {
 export interface PasswordChangeRequest {
   currentPassword: string;
   newPassword: string;
-  confirmNewPassword: string;
   /** Kept alive across the change; every other session is revoked. */
   currentRefreshToken?: string | null;
 }
@@ -224,14 +223,6 @@ export class UserService {
     // not built. A missing hash is a broken row (a 500), not a refusal a caller can get.
     if (!credentials.passwordHash) {
       throw new Error(`Account ${targetUserId} has no password hash.`);
-    }
-
-    if (request.newPassword !== request.confirmNewPassword) {
-      throw new UserOperationError(
-        'New password confirmation does not match.',
-        'PASSWORD_CONFIRMATION_MISMATCH',
-        400,
-      );
     }
 
     if (!await bcrypt.compare(request.currentPassword, credentials.passwordHash)) {

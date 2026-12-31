@@ -1,7 +1,8 @@
 import { displayString } from "@poolmaster/contract/display-strings";
 import { useCallback, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { EmptyState, ErrorState, LoadingState, type StateSize } from "./state";
-import type { QueryLike, ReadsState } from "./use-reads";
+import { failedLineText } from "./state-copy";
+import type { QueryLike, ReadFailure, ReadsState } from "./use-reads";
 import { readsState } from "./use-reads";
 
 type ReadStatesProps<TData> = {
@@ -30,6 +31,7 @@ type ReadStatesProps<TData> = {
  * Try again never loses the keyboard's place. The failed line stays, its button busy, until the
  * read settles; after another failure the focus is still on the button, and when the data lands
  * it moves to the start of what replaced the line. Focus the person has moved elsewhere stays there.
+ * A read the API refused (not there, not this viewer's to see, or any other no) offers no Try again.
  * A press belongs to the failure it was made on, so a piece that moves to another read meanwhile
  * shows that read loading.
  */
@@ -50,6 +52,8 @@ export function ReadStates<TData>({ children, empty, failed, lineId, loading, ro
       hasLanded: state.status === "ready" && seen.pressedOn !== null,
     });
   }
+  /** The line keeps the words it was pressed on until its read settles. */
+  const [pressedWords, setPressedWords] = useState<ReactNode>(null);
   const lineHeldFocus = useRef(false);
   const noteFocus = useCallback((isHeld: boolean) => { lineHeldFocus.current = isHeld; }, []);
   const takeFocus = useCallback(() => {
@@ -57,12 +61,17 @@ export function ReadStates<TData>({ children, empty, failed, lineId, loading, ro
     lineHeldFocus.current = false;
     return isHeld;
   }, []);
+  const words = (failure: ReadFailure) => failedLineText(failure, failed);
   const idOf = (part: string) => (testId ? `${testId}-${part}` : undefined);
 
+  if (state.status === "failed" && state.failure.kind !== "wentWrong") {
+    // Reading again cannot help: the line says why, and offers no Try again.
+    return <ErrorState body={words(state.failure)} lineId={lineId} onRetry={null} size={size} testId={idOf("error")} />;
+  }
   if (state.status === "failed" || isTryingAgain) {
     return (
       <FailedLine
-        body={failed}
+        body={state.status === "failed" ? words(state.failure) : pressedWords}
         isRetrying={isRereading || state.status === "loading"}
         lineId={lineId}
         onLeave={noteFocus}
@@ -70,6 +79,7 @@ export function ReadStates<TData>({ children, empty, failed, lineId, loading, ro
         onRetry={() => {
           if (state.status !== "failed") return;
           setSeen((current) => ({ ...current, pressedOn: state.lastFailure }));
+          setPressedWords(words(state.failure));
           state.retry();
         }}
         size={size}

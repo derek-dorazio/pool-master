@@ -12,22 +12,31 @@
 import type { ContestStatus, ContestType, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type { LineupShortfall } from './types';
 import { LEAGUE_READ_ONLY } from '../leagues/league-read-only';
-import type { ApiErrorCode } from '@poolmaster/contract';
+import type { EntryGuessRefusedError, EntryNameTakenError } from '../contests/entry-operation-error';
+import type { ApiErrorCode, ErrorDetailsArgs, PlainErrorCode } from '@poolmaster/contract';
 
-export class SelectionError extends Error {
+/** Made with its code's typed details when the code carries them (`ApiErrorDetailsByCode`, #3557), and with none otherwise. */
+export class SelectionError<C extends ApiErrorCode = ApiErrorCode> extends Error {
+  readonly details: ErrorDetailsArgs<C>[0];
+
   constructor(
     message: string,
-    readonly code: ApiErrorCode,
+    readonly code: C,
     readonly statusCode: number,
+    ...details: ErrorDetailsArgs<C>
   ) {
     super(message);
     this.name = 'SelectionError';
+    this.details = details[0];
   }
 }
 
+/** The property every request that carries a tiebreaker guess spells it as (#4312). */
+const TIEBREAKER_FIELD = { field: 'tiebreakerValue' } as const;
+
 export const selectionErrors = {
-  /** A game picks body that breaks a rule the published schema cannot hold (10h.2f.2): exactly one of a team and a fed seat per pick, each game once. */
-  gamePicksInvalid: (message: string) => new SelectionError(message, 'FST_ERR_VALIDATION', 400),
+  /** A body that breaks a rule the published schema cannot hold: exactly one of a team and a fed seat per pick and each game once (10h.2f.2), and a name that is only spaces. */
+  requestInvalid: (message: string) => new SelectionError(message, 'FST_ERR_VALIDATION', 400),
 
   contestNotFound: (contestId: string) =>
     new SelectionError(`Contest ${contestId} was not found`, 'CONTEST_NOT_FOUND', 404),
@@ -393,6 +402,7 @@ export const selectionErrors = {
       `Entry ${entryId} cannot be submitted until it gives a tiebreaker: the total points of its tiebreaker game`,
       'PREDICTION_TIEBREAKER_MISSING',
       409,
+      TIEBREAKER_FIELD,
     ),
 
   /** A guess on a contest with no tiebreaker (#2018). */
@@ -401,6 +411,7 @@ export const selectionErrors = {
       `Entry ${entryId}'s contest has no tiebreaker to guess`,
       'CONTEST_TIEBREAKER_NOT_TAKEN',
       409,
+      TIEBREAKER_FIELD,
     ),
 
   /** A guess outside the contest's tiebreaker range (#2018). */
@@ -409,7 +420,14 @@ export const selectionErrors = {
       `Entry ${entryId}'s tiebreaker guess must be from ${String(range.min)} to ${String(range.max)}`,
       'CONTEST_TIEBREAKER_OUT_OF_RANGE',
       422,
+      TIEBREAKER_FIELD,
     ),
+
+  /** The entry owner's refusals of what a submit or a picks save carries (#4313), each in its own code, words and details: the name taken, the roster guess not taken, or neither can change now. */
+  entryNameTaken: ({ code, details, message }: EntryNameTakenError) => new SelectionError(message, code, 409, details),
+  entryGuessRefused: ({ code, details, message }: EntryGuessRefusedError) =>
+    new SelectionError(message, code, code === 'CONTEST_TIEBREAKER_OUT_OF_RANGE' ? 422 : 409, details),
+  entryDetailsRefused: ({ code, message }: { code: PlainErrorCode; message: string }) => new SelectionError(message, code, 409),
 
   /** The tiebreaker locks with its game's pick: when a bracket starts (#721), at a week's last kickoff (#717). */
   tiebreakerLocked: (entryId: string) =>

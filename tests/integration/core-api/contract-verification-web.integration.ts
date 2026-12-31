@@ -743,7 +743,6 @@ describe('Contract verification (web)', () => {
       payload: {
         currentPassword: 'TestPass123',
         newPassword: 'UpdatedPassword123!',
-        confirmNewPassword: 'UpdatedPassword123!',
       },
     });
 
@@ -1010,6 +1009,23 @@ describe('Contract verification (web)', () => {
     expect(reopenRes.statusCode).toBe(200);
     expect(saveAnswer?.safeParse(reopenRes.json()).success).toBe(true);
     expect(reopenRes.json()).toMatchObject({ returnedToDraft: true, status: 'DRAFT' });
+
+    // The name and tiebreaker a save and a submit carry (#4313) come back on the same published answers.
+    const renameRes = await getApp().inject({
+      method: 'PUT',
+      url,
+      headers: owner.headers,
+      payload: { picks: [{ sportEventRoundMatchId: game.id, sportEventParticipantId: away.id, confidence: 1 }], entryName: 'Contract Name' },
+    });
+    expect(renameRes.statusCode).toBe(200);
+    expect(saveAnswer?.safeParse(renameRes.json()).success).toBe(true);
+    expect(renameRes.json()).toMatchObject({ entryName: 'Contract Name' });
+    const submitWithDetailsRes = await getApp().inject({ method: 'POST', url: `${url}/submit`, headers: owner.headers, payload: { entryName: 'Contract Submit', tiebreakerValue: 43 } });
+    expect(submitWithDetailsRes.statusCode).toBe(200);
+    expect(GamePicksResponseSchema.parse(submitWithDetailsRes.json())).toMatchObject({ entryName: 'Contract Submit', tiebreakerValue: 43, status: 'SUBMITTED' });
+    const refusedRes = await getApp().inject({ method: 'POST', url: `${url}/submit`, headers: owner.headers, payload: { tiebreakerValue: 100_000 } });
+    expect(refusedRes.statusCode).toBe(422);
+    expect(zErrorEnvelope.safeParse(refusedRes.json()).success).toBe(true);
   });
 
   it('active negative routes match zErrorEnvelope', async () => {

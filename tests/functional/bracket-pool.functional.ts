@@ -202,7 +202,7 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     })).data);
     expect(aliceSaved).toMatchObject({ pickedCount: 15, tiebreakerValue: 140, canSubmit: true });
     expect(predictedSeeds(aliceSaved, at(4, 1))).toEqual([row(2), row(1)]);
-    expect(expectMatchesSchema(GamePicksResponseSchema, (await submitGamePicks({ client: alice.client, path: path(entries.alice) })).data).status)
+    expect(expectMatchesSchema(GamePicksResponseSchema, (await submitGamePicks({ body: {}, client: alice.client, path: path(entries.alice) })).data).status)
       .toBe(ContestEntryStatus.SUBMITTED);
 
     // --- Bob changes an early pick and sees the picks that followed from it cleared -------------
@@ -220,20 +220,20 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     expect(predictedSeeds(upset, at(4, 1))).toEqual([row(2), null]);
     // He goes back to chalk, but submits without a tiebreaker first.
     await saveGamePicks({ client: bob.client, path: path(entries.bob), body: { picks: [pick(at(1, 1), 1), pick(at(1, 4), 4), pick(at(2, 1), 1), pick(at(2, 2), 4), pick(at(3, 1), 1), pick(at(4, 1), 1)] } });
-    expectFunctionalError(await submitGamePicks({ throwOnError: false, client: bob.client, path: path(entries.bob) }), { status: 409, code: 'PREDICTION_TIEBREAKER_MISSING' });
+    expectFunctionalError(await submitGamePicks({ body: {}, throwOnError: false, client: bob.client, path: path(entries.bob) }), { status: 409, code: 'PREDICTION_TIEBREAKER_MISSING' });
     // A prediction contest's tiebreaker rides with its picks, not the entry update.
     expectFunctionalError(
       await updateContestEntry({ throwOnError: false, client: bob.client, path: { contestId, entryId: entries.bob }, body: { tiebreakerValue: 120 } }),
       { status: 400, code: 'CONTEST_FORMAT_MISMATCH' },
     );
     await saveGamePicks({ client: bob.client, path: path(entries.bob), body: { picks: [], tiebreakerValue: 120 } });
-    expect((await submitGamePicks({ client: bob.client, path: path(entries.bob) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
+    expect((await submitGamePicks({ body: {}, client: bob.client, path: path(entries.bob) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
 
     // --- Cara picks upsets and submits; an incomplete bracket cannot be submitted ---------------
     await saveGamePicks({ client: cara.client, path: path(entries.cara), body: { picks: picksOf(CARA).slice(0, 14), tiebreakerValue: 150 } });
-    expectFunctionalError(await submitGamePicks({ throwOnError: false, client: cara.client, path: path(entries.cara) }), { status: 409, code: 'PREDICTION_WEEK_INCOMPLETE' });
+    expectFunctionalError(await submitGamePicks({ body: {}, throwOnError: false, client: cara.client, path: path(entries.cara) }), { status: 409, code: 'PREDICTION_WEEK_INCOMPLETE' });
     await saveGamePicks({ client: cara.client, path: path(entries.cara), body: { picks: [pick(at(4, 1), 2)] } });
-    expect((await submitGamePicks({ client: cara.client, path: path(entries.cara) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
+    expect((await submitGamePicks({ body: {}, client: cara.client, path: path(entries.cara) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
 
     // Before tip-off nobody sees another team's picks, and there is no leaderboard yet.
     const hidden = expectMatchesSchema(GamePicksResponseSchema, (await getGamePicks({ client: bob.client, path: path(entries.alice) })).data);
@@ -476,13 +476,13 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     expect(divisional(repaired)).toEqual([[1, 5], [2, 3]]);
     expect(repaired.games.filter((game) => game.pick === null).map(matchPlaceOf)).toEqual([at(2, 2), at(3, 1)]);
     await saveGamePicks({ client: commissioner.client, path: path(aliceEntry), body: { picks: [pick(at(1, 1), 7), pick(at(2, 2), 5), pick(at(3, 1), 5)] } });
-    expect((await submitGamePicks({ client: commissioner.client, path: path(aliceEntry) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
+    expect((await submitGamePicks({ body: {}, client: commissioner.client, path: path(aliceEntry) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
 
     // Bob picks every home team: 2, 3 and 4 through, the 1 and the 2 in the final, the 1 champion.
     await saveGamePicks({
       client: bob.client, path: path(bobEntry), body: { picks: [pick(at(1, 1), 2), pick(at(1, 2), 3), pick(at(1, 3), 4), pick(at(2, 1), 1), pick(at(2, 2), 2), pick(at(3, 1), 1)], tiebreakerValue: 40 },
     });
-    expect((await submitGamePicks({ client: bob.client, path: path(bobEntry) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
+    expect((await submitGamePicks({ body: {}, client: bob.client, path: path(bobEntry) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
 
     // --- The playoff: Wild Card weekend, the feed's reseeded pairs, then the rest ----------------
     expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
@@ -586,7 +586,7 @@ describe('SDK Functional: a bracket pool (#721)', () => {
       client: commissioner.client, path, body: { picks: [pick(at(2, 1), 1), pick(at(2, 2), 2), pick(at(3, 1), 1)], tiebreakerValue: 130 },
     })).data);
     expect(saved).toMatchObject({ pickedCount: 3, gameCount: 3, canSubmit: true });
-    expect((await submitGamePicks({ client: commissioner.client, path })).data.status).toBe(ContestEntryStatus.SUBMITTED);
+    expect((await submitGamePicks({ body: {}, client: commissioner.client, path })).data.status).toBe(ContestEntryStatus.SUBMITTED);
 
     expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
     // The semi-finals start, by hand on this test event: the contest's first covered slot locks there (#3078).

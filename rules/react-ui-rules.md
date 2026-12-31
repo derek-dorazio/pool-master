@@ -198,7 +198,8 @@ that folder: the contract package's build leaves it out, it has its own entry
   it to `SectionCard`'s `reads`. The card runs it and draws loading, failed and empty; the section
   calls no `useQuery` for it and branches on no `isLoading` or `isError`. A hook over the same
   options is for a component that needs the data and is not a section, a page frame or a grid;
-  until the page frame and the grid take `reads` (#4242, #4246), a page and a list use it too.
+  a page whose header names what is read gives its reads to `Page` the same way (#4242), and until
+  the grid takes `reads` (#4246) a list uses `QueryState`.
 - **One read, one cache entry**, the generated one, holding the API's whole answer. A write
   that puts an answer in the cache (`setQueryData`) writes that whole answer under the
   generated key.
@@ -306,9 +307,10 @@ replaces the 2026-12-14 ruling on #3274 that mutations stay hand-written.
   fact only a re-read would bring belongs on the answer (architecture ruling on #4252). A
   refused one still waits for its re-reads.
 - **One write, run apart, where one operation has two places to fail.** A screen may call
-  `useWrite` twice with the same definition (a pick's save by the games, the tiebreaker's on the
-  card), so each shows its own refusal. A screen never reads a run's request back to tell them
-  apart.
+  `useWrite` twice with the same definition, so each shows its own refusal. A screen never reads
+  a run's request back to tell them apart. One press is one request: a card whose button saves
+  several things sends them in one call the API saves whole or not at all (a submit with the
+  entry's name and tiebreaker, #4313), never a chain of writes.
 - **`run` always answers.** A definition's own function that throws (an `undo`, a list of reads)
   is logged; the press still gets its outcome.
 - **`before` (an optimistic change) has one user**, the selection room's pick. A second is a

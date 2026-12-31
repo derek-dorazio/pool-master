@@ -33,7 +33,8 @@ export function PendingPage({ children, hasTabs = false, spacing = 6, testId }: 
   );
 }
 
-function PageHeaderPlaceholder({ hasTabs, testId }: { hasTabs: boolean; testId?: string }) {
+/** The stand-in for a `PageHeader` whose words are still being read. */
+export function PageHeaderPlaceholder({ hasTabs, testId }: { hasTabs: boolean; testId?: string }) {
   return (
     <div aria-hidden="true" data-testid={testId}>
       <div className={hasTabs ? "pb-2" : "border-b border-border pb-3.5"}>

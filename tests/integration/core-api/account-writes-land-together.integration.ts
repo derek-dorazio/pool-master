@@ -89,7 +89,7 @@ describe('account changes that write several rows land whole or not at all', () 
     await seedSession(user.id);
     const link = await seedResetLink(user.id);
 
-    await expect(whileTableRefuses(getPrisma(), 'refresh_tokens', 'UPDATE', () => accounts().resets.confirmReset(link.token, 'NewPass-1234', 'NewPass-1234')))
+    await expect(whileTableRefuses(getPrisma(), 'refresh_tokens', 'UPDATE', () => accounts().resets.confirmReset(link.token, 'NewPass-1234')))
       .rejects.toThrow('test refuses UPDATE on refresh_tokens');
 
     await expect(account(user.id)).resolves.toMatchObject({ passwordHash: before.passwordHash });
@@ -106,7 +106,7 @@ describe('account changes that write several rows land whole or not at all', () 
     await expect(whileTableRefuses(getPrisma(), 'password_reset_tokens', 'UPDATE', () => accounts().users.changeOwnPassword(
       { userId: user.id, isRootAdmin: false },
       user.id,
-      { currentPassword: 'CurrentPass123', newPassword: 'NewPass-1234', confirmNewPassword: 'NewPass-1234' },
+      { currentPassword: 'CurrentPass123', newPassword: 'NewPass-1234' },
     ))).rejects.toThrow('test refuses UPDATE on password_reset_tokens');
 
     const after = await account(user.id);

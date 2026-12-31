@@ -273,7 +273,8 @@ give way to a grouped filter picker (`FilterPicker`).
 
 ## 6. Page-Level State Communication
 
-- Use a page-level message when a whole surface is inactive or read-only.
+- Use a page-level message when a whole surface is inactive or read-only: a `Notice`, always the
+  page's first section, under its header.
 - Use inline helper text when only one section or action group is affected.
 - Preserve the main structure of the page when the page is still meaningful in
   read-only mode.
@@ -287,9 +288,12 @@ give way to a grouped filter picker (`FilterPicker`).
   faint placeholder rows for a list), a red line with Try again, and an italic empty line. A
   section's card draws all three from the reads it is given, under a title that stays. A header
   that doesn't depend on the read stays put; a page whose header names the thing being loaded
-  wraps the state in `PendingPage`, which holds the header's place with a faint placeholder
-  (and a placeholder tab row when the header has tabs), so only the body swaps (#1607). Every failed read offers Try again, except
-  a failure reading again cannot fix (not found, no access), which passes `onRetry={null}`. A
+  is a `Page` given that read, which holds the header's place with a faint placeholder, so only
+  the body swaps (#1607, #4242). Every failed read offers Try again, except a failure reading
+  again cannot fix, which the shared parts tell by the API's answer: a thing that is not there, is
+  not this viewer's to see, or was refused for a reason of its own. The line then says why. A rate
+  limit is "not now", so it keeps Try again (`isRefusal`, the same rule a save's "Try again."
+  follows). A page about a thing that is not there is a `StatusPage` with one way on. A
   button's pending label ("Saving...") is not a page state. The shared parts are named in
   `clients/poolmaster/src/features/shared/ui/README.md`, and
   `poolmaster/no-hand-written-query-states` fails a hand-drawn state in feature code, root

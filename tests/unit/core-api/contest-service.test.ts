@@ -1711,7 +1711,7 @@ describe('ContestService', () => {
             updatedAt: new Date('2026-01-01'),
           }),
         }),
-        entries: createMockEntryRepo(),
+        entries: createMockEntryRepo({ isEntryOfSquad: jest.fn().mockResolvedValue(true) }),
       });
 
       await expect(service.updateEntry('contest-1', 'entry-1', 'user-1', {

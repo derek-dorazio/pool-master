@@ -130,7 +130,7 @@ describe('SDK Functional: Cycling UCI WorldTour Top 10 points', () => {
         const pick = await selectContestPick({ throwOnError: false, client, path: { contestId, entryId, sportEventParticipantId: fieldRowOf(rider) } });
         expect(pick.response?.status).toBe(200);
       }
-      expect((await submitContestEntry({ throwOnError: false, client, path: await entrySlotPath(client, contestId, entryId, eventId) })).response?.status).toBe(200);
+      expect((await submitContestEntry({ body: {}, throwOnError: false, client, path: await entrySlotPath(client, contestId, entryId, eventId) })).response?.status).toBe(200);
       return entryId;
     };
     const commissionerEntryId = await enterWith(commissioner.client, ['Tadej Pogačar', 'Wout van Aert', 'Corbin Strong', 'Andrea Vendrame', 'Matteo Trentin']);

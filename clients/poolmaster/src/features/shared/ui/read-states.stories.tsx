@@ -37,16 +37,16 @@ export default meta;
 type Story = StoryObj;
 
 export const Loading: Story = {
-  render: () => <QueryState query={{ data: undefined, isError: false, refetch }} rows={3}>{() => null}</QueryState>,
+  render: () => <QueryState query={{ data: undefined, isError: false, error: null, refetch }} rows={3}>{() => null}</QueryState>,
 };
 
 export const Failed: Story = {
-  render: () => <QueryState query={{ data: undefined, isError: true, refetch }}>{() => null}</QueryState>,
+  render: () => <QueryState query={{ data: undefined, isError: true, error: new Error("Failed to fetch"), refetch }}>{() => null}</QueryState>,
 };
 
 export const Empty: Story = {
   render: () => (
-    <QueryState empty="No entries yet." isEmpty={(rows) => rows.length === 0} query={{ data: [] as string[], isError: false, refetch }}>
+    <QueryState empty="No entries yet." isEmpty={(rows) => rows.length === 0} query={{ data: [] as string[], isError: false, error: null, refetch }}>
       {() => null}
     </QueryState>
   ),
@@ -54,7 +54,7 @@ export const Empty: Story = {
 
 export const Body: Story = {
   render: () => (
-    <QueryState query={{ data: ["Scheffler", "McIlroy"], isError: false, refetch }}>
+    <QueryState query={{ data: ["Scheffler", "McIlroy"], isError: false, error: null, refetch }}>
       {(rows) => <Text>{rows.join(", ")}</Text>}
     </QueryState>
   ),

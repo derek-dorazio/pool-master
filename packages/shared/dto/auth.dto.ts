@@ -87,7 +87,6 @@ const PasswordResetConfirmRequestSchema = z.object({
     .max(256)
     .describe('The one-time token from the reset link. It works once and expires 10 minutes after it was sent.'),
   newPassword: NewPasswordInputSchema.describe('The new password for the account.'),
-  confirmNewPassword: NewPasswordInputSchema.describe('Repeat of the new password to guard against typing mistakes.'),
 }).describe('Sets a new password with a reset link. Every session of the account is signed out.');
 export type PasswordResetConfirmRequest = z.infer<typeof PasswordResetConfirmRequestSchema>;
 

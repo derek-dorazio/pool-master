@@ -428,7 +428,7 @@ export async function pickSlot(member: Member, contestId: string, entryId: strin
     state = saved.data;
   }
   if (submit && state.canSubmit) {
-    await must(submitGamePicks({ client: member.client, path }), `${member.key} submits`);
+    await must(submitGamePicks({ body: {}, client: member.client, path }), `${member.key} submits`);
     state = await must(getGamePicks({ client: member.client, path }), `${member.key} reads their picks`);
   }
   return state;
@@ -477,7 +477,7 @@ export async function pickBySeed(member: Member, contestId: string, entryId: str
     state = saved.data;
   }
   if (state.canSubmit) {
-    await must(submitGamePicks({ client: member.client, path }), `${member.key} submits`);
+    await must(submitGamePicks({ body: {}, client: member.client, path }), `${member.key} submits`);
     state = await must(getGamePicks({ client: member.client, path }), `${member.key} reads their picks`);
   }
   return state;
@@ -527,7 +527,7 @@ export async function pickRoster(member: Member, contestId: string, entryId: str
     await must(selectContestPick({ client: member.client, path: { contestId, entryId, sportEventParticipantId: row.sportEventParticipantId } }), `${member.key} picks`);
   }
   if (state.tiebreaker) await must(updateContestEntry({ client: member.client, path: { contestId, entryId }, body: { tiebreakerValue: tiebreakerGuess ?? state.tiebreaker.min } }), `${member.key} guesses the tiebreaker`);
-  await must(submitContestEntry({ client: member.client, path: { contestId, entryId, contestSeasonSlotId: entrySlotId } }), `${member.key} submits`);
+  await must(submitContestEntry({ body: {}, client: member.client, path: { contestId, entryId, contestSeasonSlotId: entrySlotId } }), `${member.key} submits`);
   return state.tiebreaker;
 }
 

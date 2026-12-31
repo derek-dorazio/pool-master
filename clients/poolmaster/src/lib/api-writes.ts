@@ -11,7 +11,7 @@ import {
 import { useCallback, useId, useMemo, useState } from 'react';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { isApiErrorCode } from '@poolmaster/contract';
-import { ApiError, ApiUnexpectedAnswerError, errorCodeMessage, type ExtractErrorMessageOptions } from './errors';
+import { ApiError, ApiUnexpectedAnswerError, errorCodeMessage, isRefusal, type ExtractErrorMessageOptions } from './errors';
 import { getLogger } from './logger';
 import { showToast, type ToastMessage } from './toast-store';
 
@@ -194,8 +194,8 @@ export function apiStep<TAnswer, TRequest extends WriteRequest>(
  * pressed, or null. It reads only the answer and the request, so the reason is a fact the API
  * states (a picks save's `returnedToDraft`), never one a screen works out from before and after.
  *
- * It is used by: a game pick on a bracket, a pick'em week or a survivor week, with the tiebreaker
- * saved through the same operation (`contests/use-game-picks.ts`); and a setting flipped by the
+ * It is used by: a game pick on a bracket, a pick'em week or a survivor week
+ * (`contests/use-game-picks.ts`); and a setting flipped by the
  * shared `Switch`, which takes no other kind and shows the `SavedLine` itself. A new user is a
  * screen whose every press on a choice saves; a form with a Save button is `apiWrite`.
  */
@@ -242,8 +242,7 @@ function refusalWords<TRequest, TShown>(error: Error, by: WriteRefusedBy<TReques
   if (error instanceof ApiUnexpectedAnswerError) return error.message;
   if (error instanceof ApiError && error.code !== undefined && isApiErrorCode(error.code)) return errorCodeMessage(error.code, refused);
   const sentence = refused.fallback === undefined || refused.fallback === '' ? displayString('page.shared.writeRefused') : refused.fallback;
-  const isRefusal = error instanceof ApiError && error.status !== undefined && error.status < 500;
-  return isRefusal ? sentence : displayString('page.shared.writeFailedTryAgain', { sentence });
+  return isRefusal(error) ? sentence : displayString('page.shared.writeFailedTryAgain', { sentence });
 }
 
 /**

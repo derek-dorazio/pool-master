@@ -136,7 +136,7 @@ export function authModule(fastify: FastifyInstance, opts: AuthModuleOptions): v
       tags: ['Auth'],
       summary: 'Set a new password with a reset link',
       description:
-        'Public; the token from the reset link is the whole authority. Sets the new password, cancels the account\'s other reset links and signs the account out on every device; the caller then signs in with the new password. 400 PASSWORD_RESET_LINK_INVALID for a link that is unknown, used, cancelled or expired (one code for all four), 400 PASSWORD_CONFIRMATION_MISMATCH when the two passwords differ, 429 PASSWORD_RESET_RATE_LIMITED when this address has tried too often in the last minute.',
+        'Public; the token from the reset link is the whole authority. Sets the new password, cancels the account\'s other reset links and signs the account out on every device; the caller then signs in with the new password. 400 PASSWORD_RESET_LINK_INVALID for a link that is unknown, used, cancelled or expired (one code for all four), 429 PASSWORD_RESET_RATE_LIMITED when this address has tried too often in the last minute.',
       operationId: 'confirmPasswordReset',
       body: schemaRef('PasswordResetConfirmRequest'),
       response: {

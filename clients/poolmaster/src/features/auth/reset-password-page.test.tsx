@@ -66,7 +66,7 @@ describe('ResetPasswordPage', () => {
     authState.clearSession.mockReset();
   });
 
-  it('sends the token from the link with the new password and then asks the person to sign in', async () => {
+  it('sends the token from the link and the new password once, without the repeat, and then asks the person to sign in', async () => {
     confirmPasswordResetMock.mockResolvedValue({ data: { success: true } });
     renderPage();
 
@@ -75,7 +75,7 @@ describe('ResetPasswordPage', () => {
     expect(await screen.findByRole('heading', { name: 'Password reset' })).toBeInTheDocument();
     expect(screen.getByTestId('reset-password-done')).toHaveTextContent('Sign in with your new password.');
     expect(confirmPasswordResetMock).toHaveBeenCalledWith(expect.objectContaining({
-      body: { token: 'link-token-123', newPassword: 'Recovered-Pass2', confirmNewPassword: 'Recovered-Pass2' },
+      body: { token: 'link-token-123', newPassword: 'Recovered-Pass2' },
     }));
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/');
   });

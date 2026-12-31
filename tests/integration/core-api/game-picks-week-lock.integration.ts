@@ -19,7 +19,7 @@ import { createEventGamesReader, createGameResultsReader } from '../../../packag
 import type { GamePicks } from '../../../packages/core-api/src/modules/contest-entry-picks';
 import { PredictionService } from '../../../packages/core-api/src/modules/selections/prediction-service';
 import { expectDefined } from '../../support/expect-defined';
-import { asWriteRouteCalls, authHeaders, cleanupTestData, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationEventResults, integrationOwners, setupIntegrationTests, teardownIntegrationTests, withoutJsonBodyHeaders } from '../helpers';
+import { asWriteRouteCalls, authHeaders, cleanupTestData, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationContestService, integrationEventResults, integrationOwners, setupIntegrationTests, teardownIntegrationTests, withoutJsonBodyHeaders } from '../helpers';
 import { DAY, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { sendWithUncachedMembership } from '../request-usage';
 import { recordStatements, statementsOn, StatementVerb } from '../statement-log';
@@ -59,7 +59,7 @@ function predictionService(before: () => Promise<void> = async () => {}) {
     },
   };
   // A member's pick requests (#3414).
-  return calledVia(new PredictionService({ eventResults: integrationEventResults(getAppPrisma()), eventRows: integrationAdapters(getAppPrisma()).sportEvents,
+  return calledVia(new PredictionService({ entryDetails: integrationContestService(), eventResults: integrationEventResults(getAppPrisma()), eventRows: integrationAdapters(getAppPrisma()).sportEvents,
     now: () => new Date(),
     seats: integrationAdapters().eventBracketSeats,
     polls: integrationOwners(getAppPrisma()).events.weekPolls,
