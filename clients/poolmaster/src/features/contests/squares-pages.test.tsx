@@ -295,6 +295,46 @@ describe('Squares board', () => {
     expect(screen.queryByTestId('squares-draw')).not.toBeInTheDocument();
     expect(screen.queryByTestId('squares-entry-lines')).not.toBeInTheDocument();
   });
+
+  it('says why a refused draw was refused inside its question, and starts clean when the commissioner cancels and asks again', async () => {
+    primeMocks({ role: 'COMMISSIONER' });
+    drawSquaresNumbersMock.mockResolvedValue({
+      error: { error: { code: 'SQUARES_DRAW_CLOSED', message: 'The draw is closed.' } },
+      response: new Response(null, { status: 409 }),
+    });
+    renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');
+
+    fireEvent.click(await screen.findByTestId('squares-draw'));
+    fireEvent.click(await screen.findByTestId('squares-draw-confirm'));
+    expect(await screen.findByTestId('squares-draw-error')).toHaveTextContent(errorCodeMessage('SQUARES_DRAW_CLOSED'));
+    expect(screen.getByTestId('squares-column-digit-0')).toHaveTextContent('?');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByTestId('squares-draw-dialog')).not.toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('squares-draw'));
+    await screen.findByTestId('squares-draw-dialog');
+    expect(screen.queryByTestId('squares-draw-error')).not.toBeInTheDocument();
+  });
+
+  it('says the board could not be loaded and shows it when the viewer tries again', async () => {
+    primeMocks();
+    getSquaresBoardMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', message: 'boom' } }, response: new Response(null, { status: 500 }) });
+    renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');
+
+    const failed = await screen.findByTestId('squares-board-error');
+    expect(screen.queryByTestId('squares-grid')).not.toBeInTheDocument();
+    fireEvent.click(within(failed).getByRole('button', { name: /try again/i }));
+
+    expect(await screen.findByTestId('squares-grid')).toBeInTheDocument();
+  });
+
+  it('tells a viewer with no entry to enter first, and lets no empty box be tapped', async () => {
+    primeMocks({ contest: squaresContestFixture({ myEntryIds: [] }) });
+    renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');
+
+    expect(await screen.findByTestId('squares-claim-help')).toBeInTheDocument();
+    expect(box(5, 5).tagName).not.toBe('BUTTON');
+  });
 });
 
 describe('Squares contest leaderboard', () => {
