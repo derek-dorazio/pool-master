@@ -46,7 +46,8 @@ export const sportWord: SportWordLookup = ((source: SportWordSource, role: Sport
 
 /**
  * The words for one value of a shared enum: `enumLabel('ContestStatus', ContestStatus.LIVE)`.
- * `form: 'short'` gives the entry's short form, or its name when it has none.
+ * `form: 'short'` gives the entry's short form, or its name when it has none. `sport` reads the
+ * sport's own word for a value that can have one ("Cut" for a golfer's ELIMINATED).
  */
 export function enumLabel<E extends SharedEnumName>(enumName: E, code: SharedEnums[E], options?: EnumLabelOptions): string {
   return appDisplayStrings.enumLabel(enumName, code, options);

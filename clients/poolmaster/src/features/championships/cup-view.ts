@@ -1,5 +1,5 @@
 import { eventNameLabel, displayString } from '@poolmaster/contract/display-strings';
-import { ContestStatus, CupContestCount, CupName, CupStatus } from '@poolmaster/contract';
+import { CupContestCount, CupName, CupStatus } from '@poolmaster/contract';
 import type { CupContestRowDto, CupDto, CupProjectedStandingDto, CupProjectionDto, CupStandingRowDto } from '@/lib/api';
 import { formatCupPoints, formatDateDisplay, formatDayDisplay, formatPlace, type DisplayPreferences } from '@/features/shared/ui';
 
@@ -41,24 +41,16 @@ export function joinNames(names: string[]) {
     : displayString('page.championships.cupJoinMany', { list: names.slice(0, -1).join(', '), last: names.at(-1) ?? '' });
 }
 
-export type CupContestState = {
-  label: string;
-  tone: 'final' | 'live' | 'active' | 'neutral';
-  /** Why it stands where it does: who won it, or why it doesn't count. */
-  note: string;
-};
-
-/** What a cup's contest row says about the contest: Final with its winner, Live, or why it doesn't count. */
-export function describeCupContest(contest: CupContestRowDto): CupContestState {
+/** Why a cup's contest stands where its badge says: who won it, why it doesn't count, or that it counts once final. */
+export function cupContestNote(contest: CupContestRowDto): string {
   switch (contest.count) {
     case CupContestCount.COUNTED:
-      return { label: displayString('page.championships.cupFinal'), tone: 'final', note: displayString('page.championships.cupWonBy', { names: joinNames(contest.winners.map((winner) => winner.squadName)) }) };
+      return displayString('page.championships.cupWonBy', { names: joinNames(contest.winners.map((winner) => winner.squadName)) });
     case CupContestCount.NO_RESULT:
-      return { label: displayString('page.championships.cupNoResult'), tone: 'neutral', note: displayString('page.championships.viewAllCancelled') };
-    case CupContestCount.NOT_FINAL:
-      return contest.status === ContestStatus.ACTIVE
-        ? { label: displayString('page.championships.cupLive'), tone: 'live', note: displayString('page.championships.cupCountsOnceFinal') }
-        : { label: displayString('page.championships.cupOpen'), tone: 'active', note: displayString('page.championships.cupCountsOnceFinal') };
+      return displayString('page.championships.viewAllCancelled');
+    case CupContestCount.OPEN:
+    case CupContestCount.LIVE:
+      return displayString('page.championships.cupCountsOnceFinal');
   }
 }
 
@@ -107,8 +99,9 @@ export function cupLeaders(cup: CupDto): CupStandingRowDto[] {
 
 /** The contest that will count next: a live one first, then the next to open, by first event start. */
 export function nextContestToCount(cup: CupDto): CupContestRowDto | null {
-  const waiting = cup.contests.filter((contest) => contest.count === CupContestCount.NOT_FINAL);
-  return waiting.find((contest) => contest.status === ContestStatus.ACTIVE) ?? waiting.at(0) ?? null;
+  return cup.contests.find((contest) => contest.count === CupContestCount.LIVE)
+    ?? cup.contests.find((contest) => contest.count === CupContestCount.OPEN)
+    ?? null;
 }
 
 export type RaceSeries = Pick<CupStandingRowDto, 'squadId' | 'squadName'> & {

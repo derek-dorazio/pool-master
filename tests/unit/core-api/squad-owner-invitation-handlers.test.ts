@@ -22,7 +22,7 @@ import { stubInstance } from '../../support/stub-instance';
 
 const boom = new Error('database down');
 const invitation = buildTeamOwnerInvitationDto({ id: 'invitation-1' });
-const preview = { inviteCode: 'OWNER123', status: InvitationState.PENDING, league: { id: 'league-1', leagueCode: 'OFFICE', name: 'Office Pool' }, team: invitation.team, roleAfterAccept: LeagueRole.MEMBER };
+const preview = { inviteCode: 'OWNER123', status: InvitationState.PENDING, canAccept: true, league: { id: 'league-1', leagueCode: 'OFFICE', name: 'Office Pool' }, team: invitation.team, roleAfterAccept: LeagueRole.MEMBER };
 const invitedUser = buildUser({ id: 'user-new', email: 'invited@example.com', username: 'newbie' });
 const tokens = { accessToken: 'access', refreshToken: 'refresh', csrfToken: 'csrf', expiresIn: 900, sessionId: 'session-1' };
 const actor = authUser('actor-1');

@@ -9,6 +9,7 @@
 import { z } from 'zod';
 import {
   GameSideStatus,
+  KnockoutStanding,
   LeaderboardKind,
   LineupValue,
   MatchSideOutcome,
@@ -117,7 +118,7 @@ const ContestEntryStandingPickDtoSchema = z.object({
   knockout: z.object({
     wins: z.number().int().min(0).describe('Matches the team has won, each bye whose skipped round is decided counted as a win.'),
     upsetBonusPoints: z.number().int().min(0).describe('The part of the points that is upset bonus; 0 when the bonus is off.'),
-    isAlive: z.boolean().describe('False once the team is out.'),
+    standing: z.enum(KnockoutStanding).describe('Where the team stands in the event: IN while it is still in, OUT once it lost a knockout match or a group stage left it out, CHAMPION once it won the event, WITHDRAWN once it is no longer active in the field.'),
     outInRoundNumber: z.number().int().nullable().describe('The round of the knockout match the team lost; null while it is in, and for a team out without losing one.'),
     games: z.array(z.object({
       roundNumber: z.number().int(),

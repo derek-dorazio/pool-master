@@ -51,7 +51,7 @@ export function InvitesPageRowActions({
   leagueId: string;
   row: InviteRow;
 }) {
-  const { invitation, isEmail, isExpired, label, link } = row;
+  const { invitation, isEmail, label, link } = row;
   const [isCancelOpen, setIsCancelOpen] = useState(false);
   const testPrefix = `league-invitation-actions-${invitation.id}`;
 
@@ -89,16 +89,18 @@ export function InvitesPageRowActions({
   }
 
   const actions: RowAction[] = [
-    ...(isExpired ? [] : [{ label: displayString('page.teams.rowActionsCopyLink'), onSelect: () => void copyLink(), testId: `${testPrefix}-copy` }]),
+    ...(!invitation.canAccept ? [] : [{ label: displayString('page.teams.rowActionsCopyLink'), onSelect: () => void copyLink(), testId: `${testPrefix}-copy` }]),
     // The menu holds its rows while a resend replaces the code: the old link is dying, so there is nothing to copy yet.
-    ...(isEmail && !isInactiveLeague
+    ...(invitation.canResend && !isInactiveLeague
       ? [writingRow({
           action: { write: resendInviteWrite, request: { path: { id: leagueId, invitationId: invitation.id } }, shown: { inviteLabel: label } },
           label: displayString('page.teams.rowActionsResend'),
           testId: `${testPrefix}-resend`,
         })]
       : []),
-    { label: displayString('page.teams.rowActionsCancelInvite'), onSelect: () => setIsCancelOpen(true), testId: `${testPrefix}-cancel`, tone: 'danger' },
+    ...(invitation.canRevoke
+      ? [{ label: displayString('page.teams.rowActionsCancelInvite'), onSelect: () => setIsCancelOpen(true), testId: `${testPrefix}-cancel`, tone: 'danger' as const }]
+      : []),
   ];
 
   return (

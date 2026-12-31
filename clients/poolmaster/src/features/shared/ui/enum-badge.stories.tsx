@@ -55,6 +55,16 @@ export const EveryStatus: Story = {
   ),
 };
 
+/** One status in a sport's own word, and in the common word for a sport that has none of its own. */
+export const SportWords: Story = {
+  render: () => (
+    <div className="flex flex-wrap gap-2">
+      <EnumBadge enum="SportEventParticipantStatus" sport="GOLF" value="ELIMINATED" />
+      <EnumBadge enum="SportEventParticipantStatus" sport="TENNIS" value="ELIMINATED" />
+    </div>
+  ),
+};
+
 /** The short words in a tight spot, and a figure that belongs to the status. */
 export const ShortAndDetail: Story = {
   render: () => (

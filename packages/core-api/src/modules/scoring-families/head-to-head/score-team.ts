@@ -38,6 +38,8 @@ import {
   compareMatchPlaces,
   MatchSideOutcome,
   MatchStatus,
+  KnockoutStanding,
+  ParticipantStandingStatus,
   opposingSideOf,
   playsBeforeKnockoutRounds,
   playsKnockoutRounds,
@@ -168,14 +170,26 @@ export interface KnockoutTeamRecord {
   wins: number;
   /** The part of the score that is upset bonus; 0 with the bonus off. */
   upsetBonusPoints: number;
-  /** False once the team has lost a knockout match, or a group stage left it out of the knockout. */
-  isAlive: boolean;
+  /** Where the team stands in the event: still in, out, its champion, or withdrawn. */
+  standing: KnockoutStanding;
   /** The round of the knockout match the team lost; null while it is in, or out without losing one (withdrawn, left out). */
   outInRoundNumber: number | null;
   /** Every match the team has a result in, group matchdays included, in round then match order. */
   games: KnockoutTeamGame[];
   /** While the team is in, its earliest match still to be played or under way; null otherwise. */
   nextGame: KnockoutTeamNextGame | null;
+}
+
+/**
+ * Where a team stands in its event, the one place it is decided (#4287). A row no longer active in the
+ * field is withdrawn, even with games won; the event's winner is the champion; any other team is in or
+ * out as its games and seat say (`isStillIn`). The winner is the team whose standing is complete in
+ * first place: a week of games that forms no bracket completes its teams too, but places none.
+ */
+function knockoutStandingOf({ entry, standing }: Pick<ScoringFieldRow, 'entry' | 'standing'>, isStillIn: boolean): KnockoutStanding {
+  if (entry.status !== SportEventParticipantStatus.ACTIVE) return KnockoutStanding.WITHDRAWN;
+  if (standing?.status === ParticipantStandingStatus.COMPLETE && standing.position === 1) return KnockoutStanding.CHAMPION;
+  return isStillIn ? KnockoutStanding.IN : KnockoutStanding.OUT;
 }
 
 /**
@@ -325,15 +339,15 @@ export function scoreKnockoutTeams(
     const roundPoints = [...byeRounds, ...wonCovered.map((result) => result.match.roundNumber)]
       .map((roundNumber) => coveredRoundPoints(settings, coveredRounds, roundNumber));
     const wonBefore = playedBefore(row).filter((match) => decidedResult(match)?.winner === row.entry.id).length;
-    const isAlive = !withdrawn.has(row.entry.id) && !leftOut.has(row.entry.id) && results.length === won.length;
+    const isStillIn = !withdrawn.has(row.entry.id) && !leftOut.has(row.entry.id) && results.length === won.length;
     const { games, next } = teamGamesOf(matchesOf(row), row.entry.id);
     const record: KnockoutTeamRecord = {
       wins: wonCovered.length + byeRounds.length + wonBefore,
       upsetBonusPoints,
-      isAlive,
+      standing: knockoutStandingOf(row, isStillIn),
       outInRoundNumber: results.find((result) => result.loser === row.entry.id)?.match.roundNumber ?? null,
       games,
-      nextGame: isAlive ? next : null,
+      nextGame: isStillIn ? next : null,
     };
     if (!anyCoveredResult) {
       return { score: null, record };

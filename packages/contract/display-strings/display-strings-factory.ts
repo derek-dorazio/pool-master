@@ -18,7 +18,7 @@ import type {
 } from './display-strings-module';
 import type { enUS } from './en-US';
 import { SOURCE_LOCALE } from './languages';
-import { isSportNounRole, type OptionalSportWordRole, type SportWordRole } from './sport-word-roles';
+import { type GenericSportWordRole, isSportNounRole, type OptionalSportWordRole, type SportWordRole } from './sport-word-roles';
 
 type PluralBase<K extends string> = K extends `${infer Base}_${'zero' | 'one' | 'two' | 'few' | 'many' | 'other'}` ? Base : K;
 
@@ -93,7 +93,21 @@ export type DisplayForm = 'name' | 'short';
 
 export type DisplayStringOptions = { readonly form?: DisplayForm };
 
-export type EnumLabelOptions = { readonly form?: DisplayForm; readonly locale?: string };
+/**
+ * `sport` is the sport the value belongs to, as the API sent it. A value named in
+ * `ENUM_SPORT_WORDS` then reads in that sport's own word; it changes no other value.
+ */
+export type EnumLabelOptions = { readonly form?: DisplayForm; readonly locale?: string | null; readonly sport?: Sport | null };
+
+/**
+ * The enum values a sport can have its own word for, each with the role that word plays: `ELIMINATED`
+ * reads "Cut" in golf, and `WITHDRAWN` reads "Scratched" for a horse. A sport with no word for the
+ * role, and a lookup that names no sport, read the enum's own label.
+ */
+const ENUM_SPORT_WORDS: { readonly [E in SharedEnumName]?: { readonly [V in SharedEnums[E]]?: GenericSportWordRole } } = {
+  SportEventParticipantStatus: { ELIMINATED: 'eliminated', WITHDRAWN: 'withdrawn' },
+  KnockoutStanding: { WITHDRAWN: 'withdrawn' },
+};
 
 /**
  * Whose words to read: a sport, a sport league definition, or null for the generic words (a
@@ -250,10 +264,19 @@ export function createDisplayStrings(modules: Readonly<Record<string, DisplayStr
     return lookup(key, values, options?.locale, options?.form);
   }) as SportWordLookup;
 
+  /** The key an enum value reads: its sport's own word where the value takes one and the sport has it, else its label. */
+  const enumLabelKey = <E extends SharedEnumName>(enumName: E, code: SharedEnums[E], options?: EnumLabelOptions): string => {
+    const label = `enum.${enumName}.${code}`;
+    const role = ENUM_SPORT_WORDS[enumName]?.[code];
+    if (role === undefined || !options?.sport) return label;
+    const own = `sport.${options.sport}.${role}`;
+    return holds(moduleLocaleFor(options.locale), own) || holds(SOURCE_LOCALE, own) ? own : label;
+  };
+
   return {
     moduleLocaleFor,
     displayString: (key, ...[values, locale, options]) => lookup(key, values as DisplayStringValues | undefined, locale, options?.form),
-    enumLabel: (enumName, code, options) => lookup(`enum.${enumName}.${code}`, undefined, options?.locale, options?.form),
+    enumLabel: (enumName, code, options) => lookup(enumLabelKey(enumName, code, options), undefined, options?.locale, options?.form),
     enumLine: (enumName, code, locale) => lookup(`enumLine.${enumName}.${code}`, undefined, locale, undefined),
     hasDisplayString: (key, locale) => instance.exists(key, { lng: moduleLocaleFor(locale) }),
     sportWord,

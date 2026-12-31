@@ -169,7 +169,7 @@ const PAST_PGA_CUP = buildCup({
   expectedCrowningAt: null,
   expectedCrowningDay: null,
   expectedCrowningEvent: null,
-  contests: buildRunningCup().contests.filter((contest) => contest.count !== 'NOT_FINAL'),
+  contests: buildRunningCup().contests.filter((contest) => contest.count === 'COUNTED'),
 });
 
 /** Last season's NFL cup, its playoffs still live in the new year. */
@@ -177,7 +177,7 @@ const PAST_NFL_CUP_STILL_LIVE = buildCup({
   ...NFL_CUP,
   championshipYear: 2025,
   name: '2025 NFL Cup',
-  contests: [...NFL_CUP.contests, buildCupContest({ contestId: 'nfl-3', name: 'Playoff Picks', status: 'ACTIVE', count: 'NOT_FINAL', completedAt: null })],
+  contests: [...NFL_CUP.contests, buildCupContest({ contestId: 'nfl-3', name: 'Playoff Picks', count: 'LIVE', completedAt: null })],
 });
 
 /** A cup with one counted contest, which the API shows. */
@@ -198,7 +198,7 @@ const NHL_CUP = buildCup({
   sportLeagueName: 'NHL',
   name: '2026 NHL Cup',
   standings: [buildCupStanding()],
-  contests: [buildCupContest({ contestId: 'nhl-1', status: 'ACTIVE', count: 'NOT_FINAL', completedAt: null })],
+  contests: [buildCupContest({ contestId: 'nhl-1', count: 'LIVE', completedAt: null })],
 });
 
 beforeEach(() => {
@@ -889,7 +889,7 @@ describe('Championships › Points race', () => {
       contests: [
         ...running.contests,
         buildCupContest({
-          contestId: 'contest-6', name: 'Open Championship Tiers', status: 'OPEN', count: 'NOT_FINAL',
+          contestId: 'contest-6', name: 'Open Championship Tiers', count: 'OPEN',
           firstEventStartsAt: '2099-07-16T12:00:00.000Z', completedAt: null,
         }),
       ],
@@ -899,6 +899,9 @@ describe('Championships › Points race', () => {
 
     expect(await screen.findByTestId('cup-contest-contest-6')).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-6');
     expect(screen.getByTestId('cup-contest-contest-6-date')).toHaveTextContent('Starts');
+    expect(screen.getByTestId('cup-contest-contest-6-status')).toHaveTextContent(/^Open$/);
+    expect(screen.getByTestId('cup-contest-contest-4-status')).toHaveTextContent(/^Live$/);
+    expect(screen.getByTestId('cup-contest-contest-1-status')).toHaveTextContent(/^Final$/);
   });
 
   it('puts a crowned cup\'s podium above its standings, with its champion and crowning date, and no next contest', async () => {
