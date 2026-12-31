@@ -1,5 +1,5 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { cn, formatCupPoints, Text, useDisplayPreferences } from '@/features/shared/ui';
+import { formatCupPoints, Text, useDisplayPreferences } from '@/features/shared/ui';
 import type { RaceSeries } from './cup-view';
 
 const WIDTH = 340;
@@ -64,7 +64,7 @@ export function CupRaceChart({ focusSquadId, series }: { focusSquadId: string | 
       <figcaption className="flex flex-wrap gap-x-4 gap-y-1">
         {series.map((line, index) => (
           <span className="inline-flex items-center gap-1.5" key={line.squadId}>
-            <span aria-hidden className={cn('h-2 w-3 rounded-sm', SERIES_SWATCHES[index % SERIES_SWATCHES.length])} />
+            <span aria-hidden className={`h-2 w-3 rounded-sm ${SERIES_SWATCHES[index % SERIES_SWATCHES.length]}`} />
             <Text
               tone={line.squadId === focusSquadId ? 'default' : undefined}
               variant="caption"

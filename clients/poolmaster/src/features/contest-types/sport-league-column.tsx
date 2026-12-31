@@ -76,5 +76,5 @@ function pinnedItems(pinned: PinnedLeagueGroup | undefined, choice: Pick<SportLe
  * keeps it in the page's link.
  */
 export function SportLeagueColumn({ choice, className, onPick, pinned, sports, testId, withAllSports = true }: SportLeaguePickerProps) {
-  return <ChoiceList aria-label={displayString('page.contestTypes.sportLeagueSportsAndLeagues')} className={className} items={[...pinnedItems(pinned, choice, testId, onPick), ...sportLeagueColumnItems(sports, choice, testId, onPick, withAllSports)]} testId={testId} />;
+  return <div className={className}><ChoiceList aria-label={displayString('page.contestTypes.sportLeagueSportsAndLeagues')} items={[...pinnedItems(pinned, choice, testId, onPick), ...sportLeagueColumnItems(sports, choice, testId, onPick, withAllSports)]} testId={testId} /></div>;
 }

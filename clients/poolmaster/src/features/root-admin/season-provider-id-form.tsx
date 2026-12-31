@@ -1,9 +1,8 @@
-import { formText } from '@/features/shared/ui/form-text';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { addSportLeagueSeasonProviderId, type SportLeagueSeasonDto } from '@/lib/api';
-import { Button, FormField, InlineError, Input, Select, showToast } from '@/features/shared/ui';
+import { Button, FormField, InlineError, Input, Select, showToast, formText } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';

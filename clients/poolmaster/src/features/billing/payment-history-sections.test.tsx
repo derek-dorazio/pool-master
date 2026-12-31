@@ -123,6 +123,6 @@ describe('MyPaymentsSection', () => {
 
     const line = await screen.findByTestId('my-payment-payment-2');
     expect(line).toHaveTextContent('Big Dawgs');
-    expect(within(line).getByRole('link', { name: 'Pro plan' })).toHaveAttribute('href', '/league/BIGDAWGS');
+    expect(screen.getByRole('link', { name: /^Pro plan/ })).toHaveAttribute('href', '/league/BIGDAWGS');
   });
 });

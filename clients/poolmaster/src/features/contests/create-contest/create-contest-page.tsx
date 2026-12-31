@@ -1,4 +1,3 @@
-import { formText } from '@/features/shared/ui/form-text';
 import { eventNameLabel, displayString } from '@poolmaster/contract/display-strings';
 import { useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router';
@@ -12,7 +11,7 @@ import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { buildLeagueAdminContestCreatePath, buildLeagueAdminContestPath, buildLeagueAdminContestsPath } from '@/features/leagues/league-routing';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { describeCountsToward } from '@/features/championships/championship-year';
-import { ErrorState, HandWiredFormPage, LoadingState, formatDateDisplay, useDisplayPreferences } from '@/features/shared/ui';
+import { ErrorState, HandWiredFormPage, LoadingState, formatDateDisplay, useDisplayPreferences, formText } from '@/features/shared/ui';
 import { formatEventStartsIn } from '../contest-readiness';
 import { SquaresGamePicker } from '../squares-game-picker';
 import { parseContestRules } from '../contest-rules-form';

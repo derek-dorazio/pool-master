@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { WriteRequest } from "@/lib/api-writes";
 import { cn } from "./class-names";
-import { DetailsPeek, PeekCard, type PeekFact } from "./details-peek";
+import { DetailsPeekFrame, PeekCard, type PeekFact } from "./details-peek";
 import { CellPickChoice, type PickAction } from "./pick-choice";
 import { CellFrame, HeaderCellFrame, TableBody, TableFrame, TableHead } from "./simple-table";
 
@@ -200,7 +200,7 @@ export function BoardCell<TAnswer = never, TRequest extends WriteRequest = never
   }
   if (peek !== undefined) {
     return (
-      <DetailsPeek
+      <DetailsPeekFrame
         className={look}
         icon={<span className="flex size-full items-center justify-center" data-testid={testId} {...marks}>{content}</span>}
         label={name}
@@ -208,7 +208,7 @@ export function BoardCell<TAnswer = never, TRequest extends WriteRequest = never
         trigger="cell"
       >
         <PeekCard facts={peek.facts} testId={`${testId}-card`} title={peek.title} />
-      </DetailsPeek>
+      </DetailsPeekFrame>
     );
   }
   return <div aria-label={name} className={look} data-testid={testId} role="img" {...marks}>{content}</div>;

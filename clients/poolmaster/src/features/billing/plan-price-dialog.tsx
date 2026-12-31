@@ -118,12 +118,16 @@ export function PlanPriceDialog({
         <div className="grid gap-3">
           <Eyebrow tone="muted">{displayString('page.billing.planPriceSubscription')}</Eyebrow>
           <div className="flex flex-wrap gap-3">
-            <FormField className="w-40" error={errors.yearly?.message} label={displayString('page.billing.planPriceYearly')}>
-              <Input data-testid={`${testId}-yearly-input`} step="0.01" type="number" {...form.register('yearly', { valueAsNumber: true })} />
-            </FormField>
-            <FormField className="w-40" error={errors.monthly?.message} label={displayString('page.billing.planPriceMonthly')}>
-              <Input data-testid={`${testId}-monthly-input`} step="0.01" type="number" {...form.register('monthly', { valueAsNumber: true })} />
-            </FormField>
+            <div className="w-40">
+              <FormField error={errors.yearly?.message} label={displayString('page.billing.planPriceYearly')}>
+                <Input data-testid={`${testId}-yearly-input`} step="0.01" type="number" {...form.register('yearly', { valueAsNumber: true })} />
+              </FormField>
+            </div>
+            <div className="w-40">
+              <FormField error={errors.monthly?.message} label={displayString('page.billing.planPriceMonthly')}>
+                <Input data-testid={`${testId}-monthly-input`} step="0.01" type="number" {...form.register('monthly', { valueAsNumber: true })} />
+              </FormField>
+            </div>
           </div>
           <Text data-testid={`${testId}-entries-included-edit`} tone="muted">
             {displayString('page.billing.priceDialogEntriesIncluded', { entries: describeEntriesIncluded(row.entriesIncluded, locale) })}
@@ -134,22 +138,26 @@ export function PlanPriceDialog({
           {bands.fields.length === 0 ? <Text tone="muted">{displayString('page.billing.planPriceNoExpansionsOn')}</Text> : null}
           {bands.fields.map((band, index) => (
             <div className="flex flex-wrap items-end gap-3" data-testid={`${testId}-band-row-${String(index)}`} key={band.id}>
-              <FormField className="w-40" error={errors.bands?.[index]?.entriesPerContest?.message} label={displayString('page.billing.planPriceExpandToEntries')}>
-                <Input
-                  data-testid={`${testId}-band-entries-${String(index)}`}
-                  step="1"
-                  type="number"
-                  {...form.register(`bands.${index}.entriesPerContest`, { valueAsNumber: true })}
-                />
-              </FormField>
-              <FormField className="w-40" error={errors.bands?.[index]?.dollars?.message} label={displayString('page.billing.planPricePrice')}>
-                <Input
-                  data-testid={`${testId}-band-price-${String(index)}`}
-                  step="0.01"
-                  type="number"
-                  {...form.register(`bands.${index}.dollars`, { valueAsNumber: true })}
-                />
-              </FormField>
+              <div className="w-40">
+                <FormField error={errors.bands?.[index]?.entriesPerContest?.message} label={displayString('page.billing.planPriceExpandToEntries')}>
+                  <Input
+                    data-testid={`${testId}-band-entries-${String(index)}`}
+                    step="1"
+                    type="number"
+                    {...form.register(`bands.${index}.entriesPerContest`, { valueAsNumber: true })}
+                  />
+                </FormField>
+              </div>
+              <div className="w-40">
+                <FormField error={errors.bands?.[index]?.dollars?.message} label={displayString('page.billing.planPricePrice')}>
+                  <Input
+                    data-testid={`${testId}-band-price-${String(index)}`}
+                    step="0.01"
+                    type="number"
+                    {...form.register(`bands.${index}.dollars`, { valueAsNumber: true })}
+                  />
+                </FormField>
+              </div>
               <Button
                 aria-label={displayString('page.billing.priceDialogRemoveBand', { number: String(index + 1) })}
                 data-testid={`${testId}-band-remove-${String(index)}`}

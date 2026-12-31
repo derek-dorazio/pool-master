@@ -23,19 +23,17 @@ export type NumberedStepsDensity = "comfortable" | "compact";
  *   `StepStrip` when they are a reminder (slim tiles, title and picture only).
  */
 export function NumberedSteps({
-  className,
   density = "comfortable",
   steps,
   testId,
 }: {
-  className?: string;
   density?: NumberedStepsDensity;
   steps: readonly NumberedStep[];
   testId?: string;
 }) {
   const compact = density === "compact";
   return (
-    <ol className={cn("grid gap-4 md:grid-cols-3", className)} data-testid={testId}>
+    <ol className={cn("grid", compact ? "grid-cols-3 gap-3" : "gap-4 md:grid-cols-3")} data-testid={testId}>
       {steps.map((step, index) => (
         <li className="list-none" key={step.title}>
           <TileFrame className="h-full overflow-hidden" padding="none">

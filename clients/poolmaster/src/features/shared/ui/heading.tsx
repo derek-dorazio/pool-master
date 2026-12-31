@@ -1,6 +1,6 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import type { ComponentProps } from "react";
-import { cn } from "./class-names";
+import { cn, type Unstyled } from "./class-names";
 
 /**
  * The type scale for titles. `variant` is the look and `level` the HTML tag, so a page can keep
@@ -58,11 +58,22 @@ type HeadingLook =
   | { variant: "card"; size?: CardSize }
   | { variant: Exclude<HeadingVariant, "card">; size?: never };
 
-export type HeadingProps = Omit<ComponentProps<"h1">, "color"> &
+type HeadingFrameProps = Omit<ComponentProps<"h1">, "color"> &
   Pick<VariantProps<typeof headingVariants>, "tone"> &
   HeadingLook & {
     level: HeadingLevel;
   };
+
+export type HeadingProps = HeadingFrameProps extends infer Look ? (Look extends unknown ? Unstyled<Look> : never) : never;
+
+/** The heading a shared piece draws with a layout of its own. Not exported from `index.ts`. */
+export function HeadingFrame({ className, level, size, tone, variant, ...props }: HeadingFrameProps) {
+  const Tag = `h${level}` as const;
+  const cardSize = variant === "card" ? size : undefined;
+  // An eyebrow carries its own muted colour, so it takes no tone unless asked.
+  const toneOrDefault = tone ?? (variant === "eyebrow" ? "inherit" : "default");
+  return <Tag className={cn(headingVariants({ size: cardSize, tone: toneOrDefault, variant }), className)} {...props} />;
+}
 
 /**
  * The type scale for titles.
@@ -71,10 +82,6 @@ export type HeadingProps = Omit<ComponentProps<"h1">, "color"> &
  *   `section`, `subtitle`, `label`, `eyebrow`, or `card` with a `size`), so the outline stays
  *   correct without changing how a title looks.
  */
-export function Heading({ className, level, size, tone, variant, ...props }: HeadingProps) {
-  const Tag = `h${level}` as const;
-  const cardSize = variant === "card" ? size : undefined;
-  // An eyebrow carries its own muted colour, so it takes no tone unless asked.
-  const toneOrDefault = tone ?? (variant === "eyebrow" ? "inherit" : "default");
-  return <Tag className={cn(headingVariants({ size: cardSize, tone: toneOrDefault, variant }), className)} {...props} />;
+export function Heading(props: HeadingProps) {
+  return <HeadingFrame {...props} />;
 }

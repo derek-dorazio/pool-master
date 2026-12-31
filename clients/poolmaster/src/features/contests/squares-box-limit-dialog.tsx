@@ -1,4 +1,3 @@
-import { formText } from '@/features/shared/ui/form-text';
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { SquaresContestRules } from '@/lib/api';
 import { useState } from 'react';
@@ -7,7 +6,7 @@ import { readsOf } from '@/lib/api-reads';
 import { ApiError, extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { ConfirmDialog, FormField, Input } from '@/features/shared/ui';
+import { ConfirmDialog, FormField, Input, formText } from '@/features/shared/ui';
 import { contestReads } from './use-contest-query';
 import { managedContestReads } from './use-managed-contest-query';
 

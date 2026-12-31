@@ -1,6 +1,5 @@
 import { useRef, type ReactNode } from "react";
 import { Button, LinkButton, type ButtonPlacement } from "./button";
-import { cn } from "./class-names";
 import { FormPageRefusal } from "./hand-wired-form-page";
 import { Heading } from "./heading";
 import type { PrimaryAction } from "./primary-action";
@@ -18,7 +17,6 @@ type JoinAction = PrimaryAction | PrimaryLinkAction;
 
 export type PublicInviteJoinPageProps = {
   children: ReactNode;
-  className?: string;
   context?: ReactNode;
   /** Join, or Sign in: drawn in the card, and in the phone's bar while the card's row is out of view. */
   primaryAction?: JoinAction | null;
@@ -29,7 +27,7 @@ export type PublicInviteJoinPageProps = {
   refusal?: ReactNode;
   secondaryAction?: ReactNode;
   testId?: string;
-  title: ReactNode;
+  title: string;
 };
 
 function JoinActionButton({ action, placement, testId }: { action: JoinAction; placement?: ButtonPlacement; testId: string }) {
@@ -60,7 +58,6 @@ function JoinActionButton({ action, placement, testId }: { action: JoinAction; p
  */
 export function PublicInviteJoinPage({
   children,
-  className,
   context,
   primaryAction,
   refusal,
@@ -71,7 +68,7 @@ export function PublicInviteJoinPage({
   const actionRow = useRef<HTMLDivElement>(null);
   return (
     <main
-      className={cn("mx-auto flex min-h-screen w-full max-w-3xl items-center px-4 pb-20 pt-10 md:pb-10", className)}
+      className="mx-auto flex min-h-screen w-full max-w-3xl items-center px-4 pb-20 pt-10 md:pb-10"
       data-testid={testId}
     >
       <TileFrame className="w-full" padding="lg" radius="panel">

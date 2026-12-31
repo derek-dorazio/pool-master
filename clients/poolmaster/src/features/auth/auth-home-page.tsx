@@ -311,9 +311,9 @@ export function AuthHomePage() {
       className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:grid-rows-[auto_1fr] lg:gap-x-12"
       data-testid="auth-home-page"
     >
-      <Heading className="lg:col-start-1 lg:row-start-1" level={1} variant="hero">
-        {headline}
-      </Heading>
+      <div className="lg:col-start-1 lg:row-start-1">
+        <Heading level={1} variant="hero">{headline}</Heading>
+      </div>
 
       {isInvite ? <div className="lg:col-start-1 lg:row-start-2">{besideTheForm}</div> : null}
 

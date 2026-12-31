@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import { Layers } from "lucide-react";
 import { describe, expect, it, vi } from "vitest";
 import { ChoiceCard, ChoiceCardText } from "./choice-card";
 
@@ -39,5 +40,16 @@ describe("ChoiceCard", () => {
 
     expect(screen.getByRole("radio", { name: /^Tiered picks\s*Pick one golfer from each tier\.$/ })).toBeChecked();
     expect(screen.getByText("Tiered picks")).toHaveClass("font-semibold");
+  });
+
+  it("draws an icon before the label without adding to the card's name", () => {
+    render(
+      <ChoiceCard isSelected onSelect={() => undefined} testId="choice-tiered">
+        <ChoiceCardText description="One from each tier." icon={Layers} label="Tiered picks" />
+      </ChoiceCard>,
+    );
+
+    expect(screen.getByRole("radio", { name: /^Tiered picks\s*One from each tier\.$/ })).toBeInTheDocument();
+    expect(screen.getByText("Tiered picks").innerHTML).toMatch(/^<svg [^>]*aria-hidden="true"/);
   });
 });

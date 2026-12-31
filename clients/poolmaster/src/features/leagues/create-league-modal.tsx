@@ -1,11 +1,9 @@
-import { formText } from '@/features/shared/ui/form-text';
 import { zCreateLeagueRequest } from '@poolmaster/contract/sdk/schemas';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { requestMaxLength } from '@/features/shared/ui/request-bounds';
 import { createLeagueMutation, getLeagueByCodeOptions, getLeagueOptions } from "@/lib/api";
 import { apiWrite, useWrite } from "@/lib/api-writes";
 import {
@@ -14,6 +12,8 @@ import {
   Input,
   Textarea,
   WebAddressBox,
+  formText,
+  requestMaxLength,
 } from "@/features/shared/ui";
 import { buildLeagueWebAddress, rememberRecentLeagueCode } from "./league-routing";
 import { suggestLeagueCode } from "./create-league-form";
@@ -192,10 +192,10 @@ export function CreateLeagueModal({
             label={displayString('page.leagues.createLeagueLeagueWebAddress')}
           >
             <Input
-              className="font-mono uppercase"
               data-testid="create-league-code"
               disabled={create.isPending}
               id="create-league-code"
+              as="code"
               onChange={(event) => {
                 hasEditedLeagueCodeRef.current = true;
                 if (isTakenAddress) create.reset();
