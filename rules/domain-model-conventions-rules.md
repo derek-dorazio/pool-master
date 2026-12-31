@@ -1481,10 +1481,80 @@ screen renders what it is sent.
   a generated one under another name) and `poolmaster/no-local-enums` (an enum of the web
   app's own).
 
+### A fixed set of facts is a definition, read through a port
+
+Some facts change only with a deployment: what a contest type is, what a scoring family
+stores, which group a plan feature belongs to. They were kept as separate lists keyed by an
+enum, one fact per list, spread over many files, with nothing naming them as one thing. **All
+code-only data that is part of PoolMaster's logic is part of the domain model** (owner
+2026-12-31): it has a named type, a port, and an adapter that loads it from a code package
+instead of a database table.
+
+- **What it covers.** A closed set the product defines, whose members and facts are fixed
+  between deployments and changed by PR: a contest type, a scoring family, a plan feature, a
+  background job type, a finding kind, a slot kind, a pricing profile.
+- **The object.** One named domain type per set, `<Thing>Definition`, with a `code` (the enum
+  value), a required `description` for agents and root admins (§10 *Full-path names*, **A
+  profile or definition row describes itself**) and one typed field per fact. It holds no words
+  a member reads: display strings stay keyed by the enum (§2 *Every enum value has its words in
+  the display-string module*). A definition points at another by its code, typed by that enum,
+  never by copying the other's facts.
+- **The code package.** The definitions are one `as const satisfies Record<Enum, Definition>`
+  in `packages/shared/domain/<thing>-definition.ts`, so the compiler proves every member has
+  every fact. The list is not exported from the domain index. Only the code adapter imports its
+  value; everything else may only `import type` it (a compile-time type reads the list's type
+  with `typeof`).
+- **The port and the adapter.** One generic read-only port, `DefinitionReader<Code,
+  Definition>`, with two questions: the definition of one code, and every definition in the
+  enum's declared order. Each set names its alias (`ContestTypeDefinitionReader`), so a service
+  says what it depends on. One generic code adapter (`codeDefinitionReader`, named `Code…` for where it loads
+  from, as a `Prisma…` adapter is) builds a reader from any such list; the
+  composition root builds each reader once (`architecture-principles.md` §4 *The target shape*).
+  There is no adapter class per set.
+- **Who hands the definition over.** A pure domain function takes the definition, never the
+  code and never the reader. Where shared domain functions read a set's facts off a holder (a
+  contest's type, read in dozens of places), the adapter that builds the holder attaches the
+  definition (`contest.typeDefinition`): in the domain mapper only, by reference, never written
+  to a table, a job payload or a kept answer, which hold the code. A DTO mapper picks fields by
+  name and never spreads it. Where a single service needs it, the holder carries the code and
+  that service asks the reader. Test builders attach it through the same code reader, so no
+  test writes a definition by hand.
+- **A link to a definition is a first-class relationship.** Nothing outside the adapter can
+  tell where a definition is stored. The API names it by its code like any reference, with a
+  named read for the choices and an ordinary typed refusal for an unknown code; the screen that
+  chooses one is an ordinary select, its words from display strings keyed by the code.
+- **Data or code.** A value that is data (a yes or no, a number, another enum, a list of them)
+  is a fact and goes on the definition. A value that is code (a module, an engine, a handler, a
+  function) is behaviour, and lives in one registry per behaviour: an exhaustive `Record` whose
+  values are code. An `if` or `switch` on the enum that produces data is a fact written as a
+  branch, and is refused in review. Beyond that the enum stays only as the definition's code
+  and the tag of a typed union.
+- **When it is a table instead.** Three tests and no more: a fact changes without a deployment
+  (an admin edits it, or a feed or a user writes it); a database query must filter, sort or
+  join on one of its facts (the code alone is an enum column and needs no table); or the set is
+  open, with rows nobody listed in code. A set that comes to meet one gets a table as a second
+  adapter of the same port, and no caller changes.
+- **Static data already in tables stays there.** Sports, sport leagues, competitions, slots,
+  positions, contest templates, cup definitions and platform profiles each meet a test for a
+  table. A table whose runtime editing the owner removes may move to a definition in the ticket
+  that is already changing it. Nothing is moved for its own sake.
+- **Per-league facts are untouched.** A fact about one sport, league or season is a model row
+  or column (*Per-league facts are model rows, not code tables*, above); a definition never
+  holds one.
+- **The API.** A definition a screen or an agent needs is returned by a named read from the
+  same object, and the web holds none of its facts (*The web app holds no domain values*,
+  above). A set nothing reads over HTTP gets no route.
+- **Smell:** a `Record`, `Map`, `switch` or helper keyed by a product enum that returns a yes or
+  no, a number or another enum; a second list keyed by an enum that already has a definition; a
+  value import of a `…-definition.ts` list outside the composition root.
+- **Held by** the compiler and review. It adds no lint rule, check script or start-up check.
+
 ### What stays in code
 
 Parsing a provider's wire format inside its adapter (a golf score's `CUT`, `WD`, `DQ`, a
 hole-by-hole string) is behaviour, and stays code. So does a scoring family's computation.
+So does a registry that picks code by an enum (*A fixed set of facts is a definition, read
+through a port*, **Data or code**).
 The test is: **would a new league, season or sport need this code edited to work?** If yes,
 the fact is in the wrong place.
 
