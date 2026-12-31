@@ -364,7 +364,7 @@ describe('SDK Functional: Leagues', () => {
       body: { inviteCode, teamName: commissionersTeam.name, teamIconKey: TeamIconKey.TURBO_TURTLE_MIDNIGHT },
     });
 
-    expectFunctionalError(refused, { status: 400, code: 'SQUAD_NAME_TAKEN' });
+    expectFunctionalError(refused, { status: 400, code: 'LEAGUE_INVITATION_TEAM_NAME_TAKEN' });
     const prisma = getFunctionalPrisma();
     await expect(prisma.leagueMembership.count({ where: { leagueId, userId: invitee.userId } })).resolves.toBe(0);
     await expect(prisma.squad.count({ where: { leagueId, createdBy: invitee.userId } })).resolves.toBe(0);

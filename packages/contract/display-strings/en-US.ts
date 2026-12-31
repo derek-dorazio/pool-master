@@ -1078,6 +1078,10 @@ export const enUS = {
       ALL_TIME_SUMMARY: 'All years',
       RECORD_BOOK: 'Record book',
     },
+    RefusalOffer: {
+      SEE_PLANS: 'See plans',
+      OPEN_CHAMPIONSHIP_SETTINGS: 'Championship settings',
+    },
     PlanFeatureGroup: {
       EMAILS: 'Emails',
       CHAMPIONSHIPS: 'Championships',
@@ -1674,6 +1678,7 @@ export const enUS = {
     LEAGUE_INVITATION_NOT_FOUND: 'Invitation not found.',
     LEAGUE_INVITATION_NOT_RESENDABLE: 'Only an outstanding email invitation can be resent.',
     LEAGUE_INVITATION_REVOKED: 'This invitation was cancelled.',
+    LEAGUE_INVITATION_TEAM_NAME_TAKEN: 'Someone in this league already uses that name.',
     LEAGUE_LAST_COMMISSIONER_REQUIRED: 'Make someone else a commissioner first: a league always needs at least one.',
     LEAGUE_MEMBERSHIP_INACTIVE: 'Your league membership is inactive, so this contest leaderboard is not available to you.',
     LEAGUE_MEMBERSHIP_REQUIRED: 'Only members of this league can see its contest leaderboards.',

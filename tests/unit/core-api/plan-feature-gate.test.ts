@@ -1,9 +1,11 @@
 import { z } from 'zod';
-import { LeagueFeatureSwitch, LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
+import { refusalOfferOf } from '@poolmaster/contract/error-details';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
+import { LeagueFeatureSwitch, LeaguePlan, LeagueRole, LeagueStatus, PlanFeature, RefusalOffer, type League } from '@poolmaster/shared/domain';
 import { PlanEntitlementsService } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
-import { describePlanFeatureGate, featuresNeeded, requirePlanFeatures } from '../../../packages/core-api/src/modules/plans/plan-feature-gate';
+import { describePlanFeatureGate, featuresNeeded, requirePlanFeatures, type PlanFeatureGateReads } from '../../../packages/core-api/src/modules/plans/plan-feature-gate';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
-import { buildLeague } from '../../factories';
+import { buildLeague, buildMembership } from '../../factories';
 import { fakeLogger, requestLoggers } from '../../support/fake-logger';
 import { asFastifyReply, asFastifyRequest } from '../../support/fastify-doubles';
 import { buildTestFastify } from '../../support/test-fastify';
@@ -31,13 +33,22 @@ function createReply() {
 
 const APP = buildTestFastify();
 
-function entitlementsFor(plan: LeaguePlan, switches: Partial<Pick<ReturnType<typeof buildLeague>, 'championshipSwitch' | 'cupsSwitch'>> = {}) {
-  const league = buildLeague({ plan, ...switches });
+/** The gate's reads for one league, whose only member, user-1, holds `role`. */
+function readsOver(league: League, planEntitlements: PlanFeatureGateReads['planEntitlements'], role: LeagueRole = LeagueRole.MEMBER): PlanFeatureGateReads {
+  return {
+    planEntitlements,
+    leagues: { findById: (id) => Promise.resolve(id === league.id ? league : null) },
+    leagueMemberships: { findByLeagueAndUser: (leagueId, userId) => Promise.resolve(userId === 'user-1' ? buildMembership({ leagueId, userId, role }) : null) },
+  };
+}
+
+function entitlementsFor(plan: LeaguePlan, overrides: Partial<Pick<League, 'championshipSwitch' | 'cupsSwitch' | 'status'>> = {}, role?: LeagueRole) {
+  const league = buildLeague({ plan, ...overrides });
   const service = new PlanEntitlementsService({
     leagues: { findById: (id) => Promise.resolve(id === league.id ? league : null) },
     readConfig: () => PLAN_SETTINGS.defaults({}),
   });
-  return { league, service };
+  return { league, reads: readsOver(league, service, role) };
 }
 
 async function run(hook: ReturnType<typeof requirePlanFeatures>, request: { params: Record<string, unknown>; query?: Record<string, unknown>; isRootAdmin?: boolean }) {
@@ -68,21 +79,21 @@ describe('featuresNeeded', () => {
 
 describe('requirePlanFeatures', () => {
   it('lets a request through when the league\'s plan has every feature', async () => {
-    const { league, service } = entitlementsFor(LeaguePlan.PRO);
+    const { league, reads } = entitlementsFor(LeaguePlan.PRO);
 
-    const { reply } = await run(requirePlanFeatures(service, [PlanFeature.CHAMPIONSHIP, PlanFeature.PAST_YEARS]), { params: { id: league.id } });
+    const { reply } = await run(requirePlanFeatures(reads, [PlanFeature.CHAMPIONSHIP, PlanFeature.PAST_YEARS]), { params: { id: league.id } });
 
     expect(reply.payload).toBeUndefined();
   });
 
   it('refuses a feature the league\'s commissioners switched off with 403 LEAGUE_FEATURE_SWITCHED_OFF naming it, not the plan upsell (#2667)', async () => {
-    const { league, service } = entitlementsFor(LeaguePlan.PLATINUM, { cupsSwitch: LeagueFeatureSwitch.OFF });
+    const { league, reads } = entitlementsFor(LeaguePlan.PLATINUM, { cupsSwitch: LeagueFeatureSwitch.OFF });
 
-    const { reply, logger } = await run(requirePlanFeatures(service, [PlanFeature.CUP_STANDINGS]), { params: { id: league.id } });
+    const { reply, logger } = await run(requirePlanFeatures(reads, [PlanFeature.CUP_STANDINGS]), { params: { id: league.id } });
 
     expect(reply.statusCode).toBe(403);
     expect(reply.payload).toEqual({
-      error: { code: 'LEAGUE_FEATURE_SWITCHED_OFF', message: 'This league\'s commissioners turned this off.', details: { feature: PlanFeature.CUP_STANDINGS } },
+      error: { code: 'LEAGUE_FEATURE_SWITCHED_OFF', message: 'This league\'s commissioners turned this off.', details: { feature: PlanFeature.CUP_STANDINGS, offers: null } },
     });
     expect(logger.info).toHaveBeenCalledWith(
       { action: 'planFeature.gate.switchedOff', data: { leagueId: league.id, feature: PlanFeature.CUP_STANDINGS, userId: 'user-1' } },
@@ -91,13 +102,13 @@ describe('requirePlanFeatures', () => {
   });
 
   it('refuses with 403 PLAN_FEATURE_NOT_INCLUDED naming the first missing feature, never the plan, and logs it', async () => {
-    const { league, service } = entitlementsFor(LeaguePlan.FREE);
+    const { league, reads } = entitlementsFor(LeaguePlan.FREE);
 
-    const { reply, logger } = await run(requirePlanFeatures(service, [PlanFeature.CHAMPIONSHIP]), { params: { id: league.id } });
+    const { reply, logger } = await run(requirePlanFeatures(reads, [PlanFeature.CHAMPIONSHIP]), { params: { id: league.id } });
 
     expect(reply.statusCode).toBe(403);
     expect(reply.payload).toEqual({
-      error: { code: 'PLAN_FEATURE_NOT_INCLUDED', message: 'This league\'s plan does not include this.', details: { feature: PlanFeature.CHAMPIONSHIP } },
+      error: { code: 'PLAN_FEATURE_NOT_INCLUDED', message: 'This league\'s plan does not include this.', details: { feature: PlanFeature.CHAMPIONSHIP, offers: null } },
     });
     expect(JSON.stringify(reply.payload)).not.toMatch(/FREE|Free/);
     expect(logger.info).toHaveBeenCalledWith(
@@ -106,10 +117,26 @@ describe('requirePlanFeatures', () => {
     );
   });
 
-  it('holds a root admin to the league\'s plan, so testing a lower plan shows what members see', async () => {
-    const { league, service } = entitlementsFor(LeaguePlan.FREE);
+  it.each([
+    ['a plan without the feature, SEE_PLANS', LeaguePlan.FREE, LeagueFeatureSwitch.ON, RefusalOffer.SEE_PLANS],
+    ['a feature switched off, OPEN_CHAMPIONSHIP_SETTINGS', LeaguePlan.PLATINUM, LeagueFeatureSwitch.OFF, RefusalOffer.OPEN_CHAMPIONSHIP_SETTINGS],
+  ])('offers a commissioner, and a root admin outside the league, the step that gets %s; a member, and anyone in an inactive league, none (#4312)', async (_case, plan, cupsSwitch, offer) => {
+    const offered = async (role: LeagueRole, request: { isRootAdmin?: boolean; status?: LeagueStatus } = {}) => {
+      const { league, reads } = entitlementsFor(plan, { cupsSwitch, status: request.status ?? LeagueStatus.ACTIVE }, role);
+      const { reply } = await run(requirePlanFeatures(reads, [PlanFeature.CUP_STANDINGS]), { params: { id: league.id }, isRootAdmin: request.isRootAdmin });
+      return refusalOfferOf(zErrorEnvelope.parse(reply.payload).error);
+    };
 
-    const { reply } = await run(requirePlanFeatures(service, [PlanFeature.RECORD_BOOK]), { params: { id: league.id }, isRootAdmin: true });
+    expect(await offered(LeagueRole.COMMISSIONER)).toBe(offer);
+    expect(await offered(LeagueRole.MEMBER, { isRootAdmin: true })).toBe(offer);
+    expect(await offered(LeagueRole.MEMBER)).toBeUndefined();
+    expect(await offered(LeagueRole.COMMISSIONER, { status: LeagueStatus.INACTIVE })).toBeUndefined();
+  });
+
+  it('holds a root admin to the league\'s plan, so testing a lower plan shows what members see', async () => {
+    const { league, reads } = entitlementsFor(LeaguePlan.FREE);
+
+    const { reply } = await run(requirePlanFeatures(reads, [PlanFeature.RECORD_BOOK]), { params: { id: league.id }, isRootAdmin: true });
 
     expect(reply.statusCode).toBe(403);
   });
@@ -123,7 +150,7 @@ describe('requirePlanFeatures', () => {
       readConfig: () => ({ ...defaults, features: { ...defaults.features, [PlanFeature.PAST_YEARS]: LeaguePlan.PLATINUM } }),
     });
     const closedYears = { isClosed: jest.fn(({ championshipYear }: { championshipYear: number }) => Promise.resolve(championshipYear === 2024)) };
-    const hook = requirePlanFeatures(service, [PlanFeature.CHAMPIONSHIP], {
+    const hook = requirePlanFeatures(readsOver(league, service), [PlanFeature.CHAMPIONSHIP], {
       year: { yearOf: (request) => z.object({ year: z.number() }).parse(request.query).year, closedYears },
     });
 
@@ -146,7 +173,7 @@ describe('requirePlanFeatures', () => {
     });
     const closedYears = { isClosed: jest.fn(() => Promise.resolve(true)) };
     const cupYears: Partial<Record<string, number>> = { 'cup-2024': 2024 };
-    const hook = requirePlanFeatures(service, [PlanFeature.CHAMPIONSHIP], {
+    const hook = requirePlanFeatures(readsOver(league, service), [PlanFeature.CHAMPIONSHIP], {
       year: { yearOf: (request) => Promise.resolve(cupYears[z.object({ cupId: z.string() }).parse(request.params).cupId] ?? null), closedYears },
     });
 
@@ -160,9 +187,9 @@ describe('requirePlanFeatures', () => {
   });
 
   it('answers 404 LEAGUE_NOT_FOUND for a league that does not exist', async () => {
-    const { service } = entitlementsFor(LeaguePlan.PLATINUM);
+    const { reads } = entitlementsFor(LeaguePlan.PLATINUM);
 
-    const { reply } = await run(requirePlanFeatures(service, [PlanFeature.CHAMPIONSHIP]), { params: { id: 'missing-league' } });
+    const { reply } = await run(requirePlanFeatures(reads, [PlanFeature.CHAMPIONSHIP]), { params: { id: 'missing-league' } });
 
     expect(reply.statusCode).toBe(404);
     expect(reply.payload).toMatchObject({ error: { code: 'LEAGUE_NOT_FOUND' } });
@@ -171,7 +198,7 @@ describe('requirePlanFeatures', () => {
   it('fails as a fault (a 500) without reading a plan when mounted on a route that names no league', async () => {
     const forLeague = jest.fn();
 
-    await expect(run(requirePlanFeatures({ forLeague }, [PlanFeature.CHAMPIONSHIP]), { params: {} })).rejects.toThrow('League scope used on GET /plan-route, which has no :id');
+    await expect(run(requirePlanFeatures(readsOver(buildLeague(), { forLeague }), [PlanFeature.CHAMPIONSHIP]), { params: {} })).rejects.toThrow('League scope used on GET /plan-route, which has no :id');
 
     expect(forLeague).not.toHaveBeenCalled();
   });
@@ -179,7 +206,7 @@ describe('requirePlanFeatures', () => {
   it('lets a plan read that fails for any other reason through to the error handler', async () => {
     const forLeague = jest.fn().mockRejectedValue(new Error('database unavailable'));
 
-    await expect(run(requirePlanFeatures({ forLeague }, [PlanFeature.CHAMPIONSHIP]), { params: { id: 'league-1' } }))
+    await expect(run(requirePlanFeatures(readsOver(buildLeague(), { forLeague }), [PlanFeature.CHAMPIONSHIP]), { params: { id: 'league-1' } }))
       .rejects.toThrow('database unavailable');
   });
 });

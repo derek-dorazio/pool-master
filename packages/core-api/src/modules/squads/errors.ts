@@ -6,13 +6,13 @@
  * depend on nothing in the module, so they are the right half to lift out: everything can
  * import them and they import nothing back.
  */
-import type { ApiErrorCode } from '@poolmaster/contract';
+import type { ApiErrorCode, ApiErrorDetails, PlainErrorCode } from '@poolmaster/contract';
 
 export class SquadOperationError extends Error {
-  code: ApiErrorCode;
+  code: PlainErrorCode;
   readonly statusCode = 400;
 
-  constructor(message: string, code: ApiErrorCode) {
+  constructor(message: string, code: PlainErrorCode) {
     super(message);
     this.name = 'SquadOperationError';
     this.code = code;
@@ -29,9 +29,21 @@ export class SquadNotFoundError extends Error {
   }
 }
 
-/** The refusal of a team name another team in the league already holds. */
-export function squadNameTakenError(name: string): SquadOperationError {
-  return new SquadOperationError(`Someone in this league already uses the name "${name}"`, 'SQUAD_NAME_TAKEN');
+/** The refusal of a team create or rename whose `name` another team in the league already holds. */
+export class SquadNameTakenError extends Error {
+  readonly code = 'SQUAD_NAME_TAKEN';
+  readonly statusCode = 400;
+  readonly details: ApiErrorDetails<'SQUAD_NAME_TAKEN'> = { field: 'name' };
+
+  constructor(name: string) {
+    super(squadNameTakenMessage(name));
+    this.name = 'SquadNameTakenError';
+  }
+}
+
+/** What a refusal of a taken team name says in the log, whichever request typed it. */
+export function squadNameTakenMessage(name: string): string {
+  return `Someone in this league already uses the name "${name}"`;
 }
 
 /** The refusal of a second team for a member who already has an active one in the league. */

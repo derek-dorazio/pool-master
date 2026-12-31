@@ -238,7 +238,7 @@ export function contestManagementModule(fastify: FastifyInstance, opts: ContestM
         401: schemaRef('ErrorEnvelope'),
         403: {
           ...schemaRef('ErrorEnvelope'),
-          description: 'PLAN_FEATURE_NOT_INCLUDED, its `details` a `PlanFeatureRefusalDetails` naming EMAIL_CONTEST_ENTRY_REMINDER: the league\'s plan leaves entry reminders out (root admins too). Also the league access refusals.',
+          description: 'PLAN_FEATURE_NOT_INCLUDED, its `details` a `PlanFeatureRefusalDetails` naming EMAIL_CONTEST_ENTRY_REMINDER and offering SEE_PLANS: the league\'s plan leaves entry reminders out (root admins too). Also the league access refusals.',
         },
         404: {
           ...schemaRef('ErrorEnvelope'),

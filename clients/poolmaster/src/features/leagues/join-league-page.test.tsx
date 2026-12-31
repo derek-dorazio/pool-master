@@ -399,7 +399,7 @@ describe('Joining a league from an invite link', () => {
     getInvitationPreviewMock.mockResolvedValue(apiSuccess(getInvitationPreviewData(buildInvitationPreview())));
     const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => undefined);
     acceptInvitationMock.mockResolvedValueOnce({
-      error: { error: { code: 'SQUAD_NAME_TAKEN', message: 'Someone in this league already uses the name "Taken Name"' } },
+      error: { error: { code: 'LEAGUE_INVITATION_TEAM_NAME_TAKEN', message: 'Someone in this league already uses the name "Taken Name"', details: { field: 'teamName' } } },
     });
     acceptInvitationMock.mockResolvedValueOnce(apiSuccess(acceptInvitationData(buildAcceptedLeagueMembership())));
 

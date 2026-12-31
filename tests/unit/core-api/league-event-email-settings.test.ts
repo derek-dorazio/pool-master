@@ -3,7 +3,7 @@
  * which sport leagues it favors, and one email per event or a weekly digest, against the
  * in-memory league world and a stand-in favorites store.
  */
-import { LeagueStatus, EventEmailDelivery, LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
+import { LeagueStatus, EventEmailDelivery, LeaguePlan, PlanFeature, RefusalOffer } from '@poolmaster/shared/domain';
 import type { LeagueFavoriteSportLeagueRepository } from '@poolmaster/shared/db';
 import { buildSportLeague } from '../../factories';
 import { LeagueEventEmailSettingsService } from '../../../packages/core-api/src/modules/leagues/event-email-settings-service';
@@ -64,7 +64,7 @@ describe('LeagueEventEmailSettingsService', () => {
     const league = world.addLeague({ plan: LeaguePlan.FREE });
 
     await expect(settings.update(league.id, { favoriteSportLeagueIds: [pgaTour.id], eventEmailDelivery: EventEmailDelivery.WEEKLY_DIGEST }))
-      .rejects.toMatchObject({ statusCode: 403, code: 'PLAN_FEATURE_NOT_INCLUDED', details: { feature: PlanFeature.EMAIL_EVENT_COMING_UP } });
+      .rejects.toMatchObject({ statusCode: 403, code: 'PLAN_FEATURE_NOT_INCLUDED', details: { feature: PlanFeature.EMAIL_EVENT_COMING_UP, offers: RefusalOffer.SEE_PLANS } });
     expect(saved.has(league.id)).toBe(false);
     expect((await world.leagues.findById(league.id))?.eventEmailDelivery).toBe(EventEmailDelivery.PER_EVENT);
   });

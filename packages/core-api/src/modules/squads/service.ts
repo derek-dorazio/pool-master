@@ -21,7 +21,7 @@ import {
 import type { SquadDto, SquadMembershipDto, SquadSummaryDto } from '@poolmaster/shared/dto';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
 import { toSquadDetailsDto, toSquadSummary, toSquadMembershipDto } from '../../mappers/squads.mapper';
-import { activeSquadConflictError, SquadNotFoundError, SquadOperationError, squadNameTakenError } from './errors';
+import { activeSquadConflictError, SquadNotFoundError, SquadNameTakenError, SquadOperationError } from './errors';
 import { chosenSquadName, createUnderDefaultSquadName, editSquadDetails } from './squad-name';
 import {
   inactivateLeagueMemberUnit,
@@ -187,7 +187,7 @@ export class SquadService {
       // The name is taken, by an earlier team or one sent at the same moment, or the member's one
       // team per league is (#2869, #3151).
       const taken = takenKeyOf(error);
-      if (taken === UniqueKey.SQUAD_NAME && requestedName) throw squadNameTakenError(requestedName);
+      if (taken === UniqueKey.SQUAD_NAME && requestedName) throw new SquadNameTakenError(requestedName);
       if (taken === UniqueKey.SQUAD_MEMBERSHIP) throw activeSquadConflictError();
       throw error;
     });
@@ -221,7 +221,7 @@ export class SquadService {
       },
     }, 'Updating squad');
     await this.requireLeagueScopedSquad(leagueId, squadId);
-    await editSquadDetails(this.squadRepo, squadId, { name: chosenSquadName(input.name), iconKey: input.iconKey });
+    await editSquadDetails(this.squadRepo, squadId, { name: chosenSquadName(input.name), iconKey: input.iconKey }, (name) => new SquadNameTakenError(name));
     const squad = await this.getSquadDetails(leagueId, squadId);
     this.logger?.info({
       action: 'squad.update.success',

@@ -5,6 +5,7 @@ import { LeagueStatus,
   LeagueMembershipStatus,
   LeagueRole,
   PlanFeature,
+  RefusalOffer,
   SquadMembershipStatus,
   SquadStatus,
 } from '@poolmaster/shared/domain';
@@ -88,7 +89,7 @@ describe('LeagueService — creating a league', () => {
     const attempt = serviceFor(world).createLeague({ createdBy: creator.id, name: 'Dup', leagueCode: 'TAKEN' });
 
     await expect(attempt).rejects.toBeInstanceOf(LeagueCodeConflictError);
-    await expect(attempt).rejects.toMatchObject({ statusCode: 409, code: 'LEAGUE_CODE_CONFLICT' });
+    await expect(attempt).rejects.toMatchObject({ statusCode: 409, code: 'LEAGUE_CODE_CONFLICT', details: { field: 'leagueCode' } });
     expect(world.tables.leagues.where(() => true)).toHaveLength(1);
     expect(world.tables.memberships.where(() => true)).toHaveLength(0);
   });
@@ -100,7 +101,7 @@ describe('LeagueService — creating a league', () => {
 
     for (const leagueCode of ['NOREPLY', 'POSTMASTER', 'ABUSE', 'ADMIN', 'SUPPORT', 'SECURITY', 'BOUNCE', 'HOSTMASTER', 'WEBMASTER']) {
       await expect(service.createLeague({ createdBy: creator.id, name: 'Role', leagueCode }))
-        .rejects.toMatchObject({ statusCode: 400, code: 'LEAGUE_CODE_RESERVED' });
+        .rejects.toMatchObject({ statusCode: 400, code: 'LEAGUE_CODE_RESERVED', details: { field: 'leagueCode' } });
     }
     expect(world.tables.leagues.where(() => true)).toHaveLength(0);
     expect(world.tables.memberships.where(() => true)).toHaveLength(0);
@@ -378,7 +379,7 @@ describe('LeagueService — championship settings', () => {
     const withoutRecordBook = new Set([PlanFeature.CUP_SETTINGS]);
 
     await expect(serviceFor(world).updateCupSettings(league.id, settings({ cupName: 'New Cup', hallOfLameVisible: false }), withoutRecordBook))
-      .rejects.toMatchObject({ code: 'PLAN_FEATURE_NOT_INCLUDED', feature: PlanFeature.RECORD_BOOK });
+      .rejects.toMatchObject({ code: 'PLAN_FEATURE_NOT_INCLUDED', details: { feature: PlanFeature.RECORD_BOOK, offers: RefusalOffer.SEE_PLANS } });
     expect(world.tables.leagues.get(league.id)).toMatchObject({ cupName: 'Old Cup', hallOfLameVisible: true });
   });
 
@@ -403,7 +404,7 @@ describe('LeagueService — championship settings', () => {
     const service = serviceFor(world);
 
     await expect(service.updateCupSettings(league.id, { ...asHeld, ...change }, new Set()))
-      .rejects.toMatchObject({ code: 'PLAN_FEATURE_NOT_INCLUDED', feature: PlanFeature.CUP_SETTINGS });
+      .rejects.toMatchObject({ code: 'PLAN_FEATURE_NOT_INCLUDED', details: { feature: PlanFeature.CUP_SETTINGS, offers: RefusalOffer.SEE_PLANS } });
     expect(world.tables.leagues.get(league.id)).toMatchObject({ cupName: 'Old Cup', platformPointsProfileId: league.platformPointsProfileId });
     await expect(service.updateCupSettings(league.id, asHeld, new Set())).resolves.toMatchObject({ cupName: 'Old Cup' });
   });

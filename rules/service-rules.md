@@ -621,7 +621,16 @@ All error responses must follow a consistent envelope so frontend clients can ha
   Error classes and `sendError` take details exactly when their code is listed, typed by it, and
   the global handler sends `details` for listed codes only; the web reads them only through
   `errorDetailsOf` (`@poolmaster/contract/error-details`). A code is added only with a consumer
-  that reads its details. A list in details is bounded, with its total count beside it.
+  that reads its details. A list in details is bounded, with its total count beside it. A general
+  error class takes a `PlainErrorCode`; a code with details is thrown by a class that states them.
+- The field a refusal is about, and the step it offers (#4312): a refusal about one field of the
+  request carries `field`, that property's own name, a literal checked by the compiler against the
+  request type of every route that answers the code (`packages/shared/dto/error-details.dto.ts`).
+  Two routes that spell the property differently answer two codes; a refusal about two fields, or
+  about a nested one, names none. A refusal with a next step carries `offers`, a `RefusalOffer`
+  value naming the action, which the refusing service sets only when this viewer may take it and
+  leaves null otherwise. The web reads them for any code through `refusedFieldOf` and
+  `refusalOfferOf`, and never maps a code to a field or a link.
 - The envelope is `ErrorEnvelopeSchema` in `packages/shared/dto/errors.dto.ts`, published once as the `ErrorEnvelope` component. Route schemas reference it with `schemaRef('ErrorEnvelope')` (spread it with a `description` to name the codes a status carries); never inline it.
 - Fastify's global error handler should format unhandled errors into this envelope where practical, and new route work should not bypass that standard.
 - Route schemas must declare error response shapes for the most relevant statuses such as `400`, `401`, `403`, and `404`.

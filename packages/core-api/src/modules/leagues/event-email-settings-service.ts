@@ -8,7 +8,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueFavoriteSportLeagueRepository, LeagueRepository, SportLeagueRepository } from '@poolmaster/shared/db';
-import { EventEmailDelivery, isActiveLeague, PlanFeature, type League } from '@poolmaster/shared/domain';
+import { EventEmailDelivery, isActiveLeague, PlanFeature, RefusalOffer, type League } from '@poolmaster/shared/domain';
 import type { UpdateLeagueEventEmailSettingsRequest } from '@poolmaster/shared/dto';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { PlanFeatureNotIncludedError } from '../plans/plan-feature-error';
@@ -59,7 +59,7 @@ export class LeagueEventEmailSettingsService {
         action: 'league.updateEventEmailSettings.notInPlan',
         data: { leagueId, feature: PlanFeature.EMAIL_EVENT_COMING_UP },
       }, 'Refused the weekly digest on a plan without its emails');
-      throw new PlanFeatureNotIncludedError(PlanFeature.EMAIL_EVENT_COMING_UP);
+      throw new PlanFeatureNotIncludedError(PlanFeature.EMAIL_EVENT_COMING_UP, RefusalOffer.SEE_PLANS);
     }
     const favorites = [...new Set(updates.favoriteSportLeagueIds)];
     const known = new Set(await this.deps.sportLeagues.findExistingIds(favorites));

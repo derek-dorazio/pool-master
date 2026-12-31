@@ -2,6 +2,7 @@
  * The squad repository against Postgres: each read with a row it must return and one it must
  * leave out, and each write with the rows it must change and leave alone (#2816).
  */
+import { SquadNameTakenError } from '../../../packages/core-api/src/modules/squads/errors';
 import { namingSquad } from '../../../packages/core-api/src/modules/squads/squad-name';
 import { SquadMembershipStatus, SquadStatus, TeamIconKey } from '@poolmaster/shared/domain';
 import { createTestUser, asWriteRoute, cleanupTestData, eachCallAsWriteRoute, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
@@ -127,7 +128,7 @@ describe('PrismaSquadRepository named changes', () => {
     await prisma.squad.create({ data: { leagueId: league.id, name: 'Holder Team', createdBy: commissioner.id } });
     const repo = eachCallAsWriteRoute(integrationAdapters().squads, ['create', 'editDetails']);
 
-    await expect(namingSquad('Holder Team', () => repo.editDetails(squad.id, { name: 'Holder Team' }))).rejects.toMatchObject({ code: 'SQUAD_NAME_TAKEN' });
+    await expect(namingSquad('Holder Team', (name) => new SquadNameTakenError(name), () => repo.editDetails(squad.id, { name: 'Holder Team' }))).rejects.toMatchObject({ code: 'SQUAD_NAME_TAKEN' });
     await expect(prisma.squad.findUniqueOrThrow({ where: { id: squad.id } })).resolves.toMatchObject({ name: 'Renamed Team' });
   });
 });

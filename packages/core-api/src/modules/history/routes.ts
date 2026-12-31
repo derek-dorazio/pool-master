@@ -27,7 +27,7 @@ export function historyModule(fastify: FastifyInstance, opts: HistoryModuleOptio
 
   const membersLeague = leagueScope(opts.leagueMemberships, leagueFromPath);
   const handlers = createHistoryHandlers(opts.historyService, opts.planEntitlements);
-  const inPlan = (...features: PlanFeature[]) => requirePlanFeatures(opts.planEntitlements, features);
+  const inPlan = (...features: PlanFeature[]) => requirePlanFeatures(opts, features);
 
   fastify.get('/summary', {
     schema: {
@@ -113,7 +113,7 @@ export function historyModule(fastify: FastifyInstance, opts: HistoryModuleOptio
       },
     },
     access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
-    preHandler: requirePlanFeatures(opts.planEntitlements, [], {
+    preHandler: requirePlanFeatures(opts, [], {
       year: { yearOf: (request) => (request.query as GetSquadYearHistoryQuery).year, closedYears: opts.closedYears },
     }),
     handler: handlers.getSquadYearHistory,

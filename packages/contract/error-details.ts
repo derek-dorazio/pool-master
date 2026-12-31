@@ -1,19 +1,27 @@
 /**
- * `errorDetailsOf` (#3557): a refusal's typed details, parsed by its code's published schema. The
- * web app reads an error's details only through it. Apart from the contract's main entry so the
+ * `errorDetailsOf` (#3557): a refusal's typed details, parsed by its code's published schema, and
+ * the two members a screen reads whatever the code (#4312): the request field a refusal is about
+ * (`refusedFieldOf`) and the next step it offers (`refusalOfferOf`). The web app reads an error's
+ * details only through these. Apart from the contract's main entry so the
  * API's build never loads the generated zod definitions.
  */
 import type { ZodType } from 'zod';
-import type { ApiErrorDetails, ApiErrorDetailsByCode, DetailedErrorCode } from './api-error-details';
-import { zClutchCardsRunningDetails, zPlanFeatureRefusalDetails, zProviderSwitchNotReadyDetails } from './generated/hey-api/zod.gen';
+import { isDetailedErrorCode, type ApiErrorDetails, type ApiErrorDetailsByCode, type DetailedErrorCode, type RefusedField } from './api-error-details';
+import type { RefusalOffer } from './enums';
+import { zClutchCardsRunningDetails, zInvitationTeamNameRefusalDetails, zLeagueCodeRefusalDetails, zPlanFeatureRefusalDetails, zPlanLimitRefusalDetails, zProviderSwitchNotReadyDetails, zSquadNameRefusalDetails } from './generated/hey-api/zod.gen';
 
 /** Each listed code's schema; the type keeps it to the codes `ApiErrorDetailsByCode` lists, every one. */
 const API_ERROR_DETAILS: { [C in DetailedErrorCode]: ZodType<ApiErrorDetailsByCode[C]> } = {
+  LEAGUE_CODE_CONFLICT: zLeagueCodeRefusalDetails,
+  LEAGUE_CODE_RESERVED: zLeagueCodeRefusalDetails,
   LEAGUE_FEATURE_SWITCHED_OFF: zPlanFeatureRefusalDetails,
+  LEAGUE_INVITATION_TEAM_NAME_TAKEN: zInvitationTeamNameRefusalDetails,
   PLAN_FEATURE_NOT_INCLUDED: zPlanFeatureRefusalDetails,
+  PLAN_SPORTS_LEAGUE_LIMIT_REACHED: zPlanLimitRefusalDetails,
   PROVIDER_CLUTCH_CARD_RUNNING: zClutchCardsRunningDetails,
   PROVIDER_SWITCH_NOT_READY: zProviderSwitchNotReadyDetails,
   SPORT_LEAGUE_CLUTCH_CARD_RUNNING: zClutchCardsRunningDetails,
+  SQUAD_NAME_TAKEN: zSquadNameRefusalDetails,
 };
 
 /** What an error is read as: an error the client made (`code`, `details`) or an envelope's error payload. */
@@ -30,4 +38,24 @@ export function errorDetailsOf<C extends DetailedErrorCode>(code: C, error: Erro
   if (error?.code !== code) return undefined;
   const parsed = API_ERROR_DETAILS[code].safeParse(error.details);
   return parsed.success ? parsed.data : undefined;
+}
+
+/** An error's typed details, whatever its code; undefined for a code that carries none, or details that do not parse. */
+function anyErrorDetailsOf(error: ErrorWithDetails | null | undefined): ApiErrorDetailsByCode[DetailedErrorCode] | undefined {
+  return error?.code !== undefined && isDetailedErrorCode(error.code) ? errorDetailsOf(error.code, error) : undefined;
+}
+
+/**
+ * The property of the refused request body this refusal is about, if it names one (#4312): where a
+ * form shows the refusal's words. Any other refusal is about the whole form.
+ */
+export function refusedFieldOf(error: ErrorWithDetails | null | undefined): RefusedField | undefined {
+  const details = anyErrorDetailsOf(error);
+  return details !== undefined && 'field' in details ? details.field : undefined;
+}
+
+/** The next step this refusal offers the viewer, if any (#4312): only one they may take. */
+export function refusalOfferOf(error: ErrorWithDetails | null | undefined): RefusalOffer | undefined {
+  const details = anyErrorDetailsOf(error);
+  return details !== undefined && 'offers' in details ? details.offers ?? undefined : undefined;
 }

@@ -10,20 +10,33 @@
  */
 import type { ApiErrorCode } from './api-error-codes';
 import type { AssertTrue } from './assert-never';
-import type { ClutchCardsRunningDetails, PlanFeatureRefusalDetails, ProviderSwitchNotReadyDetails } from './generated/hey-api/types.gen';
+import type { ClutchCardsRunningDetails, InvitationTeamNameRefusalDetails, LeagueCodeRefusalDetails, PlanFeatureRefusalDetails, PlanLimitRefusalDetails, ProviderSwitchNotReadyDetails, SquadNameRefusalDetails } from './generated/hey-api/types.gen';
 
 export interface ApiErrorDetailsByCode {
+  LEAGUE_CODE_CONFLICT: LeagueCodeRefusalDetails;
+  LEAGUE_CODE_RESERVED: LeagueCodeRefusalDetails;
   LEAGUE_FEATURE_SWITCHED_OFF: PlanFeatureRefusalDetails;
+  LEAGUE_INVITATION_TEAM_NAME_TAKEN: InvitationTeamNameRefusalDetails;
   PLAN_FEATURE_NOT_INCLUDED: PlanFeatureRefusalDetails;
+  PLAN_SPORTS_LEAGUE_LIMIT_REACHED: PlanLimitRefusalDetails;
   PROVIDER_CLUTCH_CARD_RUNNING: ClutchCardsRunningDetails;
   PROVIDER_SWITCH_NOT_READY: ProviderSwitchNotReadyDetails;
   SPORT_LEAGUE_CLUTCH_CARD_RUNNING: ClutchCardsRunningDetails;
+  SQUAD_NAME_TAKEN: SquadNameRefusalDetails;
 }
 
 export type DetailedErrorCode = keyof ApiErrorDetailsByCode;
 
 /** The details a code's envelope carries. */
 export type ApiErrorDetails<C extends DetailedErrorCode> = ApiErrorDetailsByCode[C];
+
+/** Every code whose envelope carries no details: what a general error class takes, so a code with details is thrown by a class that states them. */
+export type PlainErrorCode = Exclude<ApiErrorCode, DetailedErrorCode>;
+
+/** The one request field each code that names one is about. */
+type RefusedFieldOf<D> = D extends { field: infer F } ? F : never;
+/** Every request field a refusal can name (#4312). */
+export type RefusedField = RefusedFieldOf<ApiErrorDetailsByCode[DetailedErrorCode]>;
 
 /**
  * What an error of a code is made with beyond its message: its details for a listed code, nothing
@@ -34,11 +47,16 @@ export type ErrorDetailsArgs<C extends ApiErrorCode> = [C] extends [never] ? [] 
 
 /** Every code that carries details, keyed so a code added to the table does not compile until it is here too. */
 const DETAILED_ERROR_CODES: Readonly<Record<DetailedErrorCode, true>> = {
+  LEAGUE_CODE_CONFLICT: true,
+  LEAGUE_CODE_RESERVED: true,
   LEAGUE_FEATURE_SWITCHED_OFF: true,
+  LEAGUE_INVITATION_TEAM_NAME_TAKEN: true,
   PLAN_FEATURE_NOT_INCLUDED: true,
+  PLAN_SPORTS_LEAGUE_LIMIT_REACHED: true,
   PROVIDER_CLUTCH_CARD_RUNNING: true,
   PROVIDER_SWITCH_NOT_READY: true,
   SPORT_LEAGUE_CLUTCH_CARD_RUNNING: true,
+  SQUAD_NAME_TAKEN: true,
 };
 
 /** Whether a code's envelope carries typed details. */

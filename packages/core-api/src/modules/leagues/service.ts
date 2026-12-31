@@ -18,12 +18,12 @@ import type {
   LeagueMembership,
   PointsProfilePlace,
 } from '@poolmaster/shared/domain';
-import { isActiveLeague, customPointsProblem, LeagueIconKey, LeagueRole, PlanFeature } from '@poolmaster/shared/domain';
+import { isActiveLeague, customPointsProblem, LeagueIconKey, LeagueRole, PlanFeature, RefusalOffer } from '@poolmaster/shared/domain';
 import type { LeagueDelete } from './league-delete';
 import { PlanFeatureNotIncludedError } from '../plans/plan-feature-error';
 import { ensureDefaultSquadForLeagueMember } from '../squads/default-squad';
 import { RESERVED_LEAGUE_CODES } from '../email';
-import type { ApiErrorCode } from '@poolmaster/contract';
+import type { ApiErrorCode, ApiErrorDetails } from '@poolmaster/contract';
 import { forgetAllReads } from '../../core/request-read-memo';
 import type { LeagueMembershipCache } from '../../core/league-membership-cache';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
@@ -389,11 +389,11 @@ export class LeagueService {
       || updates.platformChampionshipProfileId !== league.platformChampionshipProfileId;
     if (changesCupSettings && !features.has(PlanFeature.CUP_SETTINGS)) {
       this.logger?.warn({ action: 'league.updateCupSettings.notInPlan', data: { leagueId } }, 'Rejected championship settings the league\'s plan lacks');
-      throw new PlanFeatureNotIncludedError(PlanFeature.CUP_SETTINGS);
+      throw new PlanFeatureNotIncludedError(PlanFeature.CUP_SETTINGS, RefusalOffer.SEE_PLANS);
     }
     if (updates.hallOfLameVisible !== league.hallOfLameVisible && !features.has(PlanFeature.RECORD_BOOK)) {
       this.logger?.warn({ action: 'league.updateCupSettings.hallOfLameNotInPlan', data: { leagueId } }, 'Rejected a Hall of Lame switch the league\'s plan lacks');
-      throw new PlanFeatureNotIncludedError(PlanFeature.RECORD_BOOK);
+      throw new PlanFeatureNotIncludedError(PlanFeature.RECORD_BOOK, RefusalOffer.SEE_PLANS);
     }
     const [championshipProfiles, picked] = await Promise.all([
       this.deps.championshipProfiles.findByIds([updates.platformChampionshipProfileId]),
@@ -580,8 +580,9 @@ export class LeagueNotFoundError extends Error {
 }
 
 export class LeagueCodeConflictError extends Error {
-  code: ApiErrorCode = 'LEAGUE_CODE_CONFLICT';
-  statusCode = 409;
+  readonly code = 'LEAGUE_CODE_CONFLICT';
+  readonly statusCode = 409;
+  readonly details: ApiErrorDetails<'LEAGUE_CODE_CONFLICT'> = { field: 'leagueCode' };
 
   constructor(leagueCode: string) {
     super(`League code is already in use: ${leagueCode}`);
@@ -591,8 +592,9 @@ export class LeagueCodeConflictError extends Error {
 
 /** The league's email comes from `<code>@…`, so a code can't be a role address such as ADMIN (#844). */
 export class LeagueCodeReservedError extends Error {
-  code: ApiErrorCode = 'LEAGUE_CODE_RESERVED';
-  statusCode = 400;
+  readonly code = 'LEAGUE_CODE_RESERVED';
+  readonly statusCode = 400;
+  readonly details: ApiErrorDetails<'LEAGUE_CODE_RESERVED'> = { field: 'leagueCode' };
 
   constructor(leagueCode: string) {
     super(`League code ${leagueCode} is reserved. Choose another code.`);

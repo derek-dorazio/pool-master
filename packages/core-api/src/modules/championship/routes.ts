@@ -126,7 +126,7 @@ export function championshipModule(fastify: FastifyInstance, opts: ChampionshipM
       },
     },
     access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
-    preHandler: requirePlanFeatures(opts.planEntitlements, [PlanFeature.CHAMPIONSHIP], {
+    preHandler: requirePlanFeatures(opts, [PlanFeature.CHAMPIONSHIP], {
       year: { yearOf: (request) => (request.params as { year: number }).year, closedYears: opts.closedYears },
     }),
     handler: handlers.getChampionship,
