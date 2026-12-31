@@ -1,7 +1,7 @@
 import type { Decorator, Preview } from '@storybook/react-vite';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useLayoutEffect } from 'react';
-import { MemoryRouter } from 'react-router';
+import { DataMemoryRouter } from '../src/test/data-memory-router';
 import { Toaster } from '../src/features/shared/ui/toaster';
 import '../src/styles/globals.css';
 import { PiecePage } from './piece-page';
@@ -20,13 +20,14 @@ const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false 
 
 const withAppFrame: Decorator = (Story, context) => (
   <QueryClientProvider client={queryClient}>
-    <MemoryRouter>
+    {/* The app's kind of router, so a form page can ask before the person leaves with changes. */}
+    <DataMemoryRouter>
       <ColorSchemeFrame scheme={context.globals['scheme'] === 'dark' ? 'dark' : 'light'}>
         <Story />
         {/* The app-level message: a story that saves or is refused shows it, as the app does. */}
         <Toaster />
       </ColorSchemeFrame>
-    </MemoryRouter>
+    </DataMemoryRouter>
   </QueryClientProvider>
 );
 
