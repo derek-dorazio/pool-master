@@ -131,73 +131,68 @@ export const router = createBrowserRouter([
             element: <CommissionerRouteGuard />,
             children: [
               {
-                lazy: () => import('@/features/leagues/commissioner-tools-layout').then((module) => ({ Component: module.CommissionerToolsLayout })),
-                children: [
-                  {
-                    index: true,
-                    lazy: () => import('@/features/leagues/league-settings-page').then((module) => ({ Component: module.LeagueSettingsPage })),
-                  },
-                  {
-                    path: 'edit',
-                    element: <LegacyEditLeagueRedirect />,
-                  },
-                  {
-                    path: 'championships/edit',
-                    lazy: () => import('@/features/championships/edit-championship-settings-page').then((module) => ({ Component: module.EditChampionshipSettingsPage })),
-                  },
-                  {
-                    path: 'event-emails/edit',
-                    lazy: () => import('@/features/leagues/edit-event-emails-page').then((module) => ({ Component: module.EditEventEmailsPage })),
-                  },
-                  {
-                    path: 'plan',
-                    lazy: () => import('@/features/plans/league-plan-page').then((module) => ({ Component: module.LeaguePlanPage })),
-                  },
-                  {
-                    path: 'plan/edit',
-                    lazy: () => import('@/features/plans/league-plan-page').then((module) => ({ Component: module.LeaguePlanEditRedirect })),
-                  },
-                  {
-                    path: 'teams',
-                    lazy: () => import('@/features/teams/manage-teams-page').then((module) => ({ Component: module.ManageTeamsPage })),
-                  },
-                  {
-                    path: 'teams/:teamId',
-                    lazy: () => import('@/features/teams/manage-team-page').then((module) => ({ Component: module.ManageTeamPage })),
-                  },
-                  {
-                    path: 'teams/:teamId/edit',
-                    lazy: () => import('@/features/teams/admin-edit-team-page').then((module) => ({ Component: module.AdminEditTeamPage })),
-                  },
-                  {
-                    path: 'invites',
-                    lazy: () => import('@/features/teams/invites-page').then((module) => ({ Component: module.InvitesPage })),
-                  },
-                  {
-                    path: 'contests',
-                    lazy: () => import('@/features/contests/manage-contests-page').then((module) => ({ Component: module.ManageContestsPage })),
-                  },
-                  {
-                    path: 'contests/new',
-                    lazy: () => import('@/features/contests/create-contest/create-contest-list-page').then((module) => ({ Component: module.CreateContestListPage })),
-                  },
-                  {
-                    path: 'contests/new/:sportEventId',
-                    lazy: () => import('@/features/contests/create-contest/create-contest-page').then((module) => ({ Component: module.CreateContestPage })),
-                  },
-                  {
-                    path: 'contest-types',
-                    lazy: () => import('@/features/contest-types/league-contest-types-page').then((module) => ({ Component: module.LeagueContestTypesPage })),
-                  },
-                  {
-                    path: 'contests/:contestId',
-                    lazy: () => import('@/features/contests/manage-contest-page').then((module) => ({ Component: module.ManageContestPage })),
-                  },
-                  {
-                    path: 'contests/:contestId/edit',
-                    lazy: () => import('@/features/contests/edit-contest-page').then((module) => ({ Component: module.EditContestPage })),
-                  },
-                ],
+                index: true,
+                lazy: () => import('@/features/leagues/league-settings-page').then((module) => ({ Component: module.LeagueSettingsPage })),
+              },
+              {
+                path: 'edit',
+                element: <LegacyEditLeagueRedirect />,
+              },
+              {
+                path: 'championships/edit',
+                lazy: () => import('@/features/championships/edit-championship-settings-page').then((module) => ({ Component: module.EditChampionshipSettingsPage })),
+              },
+              {
+                path: 'event-emails/edit',
+                lazy: () => import('@/features/leagues/edit-event-emails-page').then((module) => ({ Component: module.EditEventEmailsPage })),
+              },
+              {
+                path: 'plan',
+                lazy: () => import('@/features/plans/league-plan-page').then((module) => ({ Component: module.LeaguePlanPage })),
+              },
+              {
+                path: 'plan/edit',
+                lazy: () => import('@/features/plans/league-plan-page').then((module) => ({ Component: module.LeaguePlanEditRedirect })),
+              },
+              {
+                path: 'teams',
+                lazy: () => import('@/features/teams/manage-teams-page').then((module) => ({ Component: module.ManageTeamsPage })),
+              },
+              {
+                path: 'teams/:teamId',
+                lazy: () => import('@/features/teams/manage-team-page').then((module) => ({ Component: module.ManageTeamPage })),
+              },
+              {
+                path: 'teams/:teamId/edit',
+                lazy: () => import('@/features/teams/admin-edit-team-page').then((module) => ({ Component: module.AdminEditTeamPage })),
+              },
+              {
+                path: 'invites',
+                lazy: () => import('@/features/teams/invites-page').then((module) => ({ Component: module.InvitesPage })),
+              },
+              {
+                path: 'contests',
+                lazy: () => import('@/features/contests/manage-contests-page').then((module) => ({ Component: module.ManageContestsPage })),
+              },
+              {
+                path: 'contests/new',
+                lazy: () => import('@/features/contests/create-contest/create-contest-list-page').then((module) => ({ Component: module.CreateContestListPage })),
+              },
+              {
+                path: 'contests/new/:sportEventId',
+                lazy: () => import('@/features/contests/create-contest/create-contest-page').then((module) => ({ Component: module.CreateContestPage })),
+              },
+              {
+                path: 'contest-types',
+                lazy: () => import('@/features/contest-types/league-contest-types-page').then((module) => ({ Component: module.LeagueContestTypesPage })),
+              },
+              {
+                path: 'contests/:contestId',
+                lazy: () => import('@/features/contests/manage-contest-page').then((module) => ({ Component: module.ManageContestPage })),
+              },
+              {
+                path: 'contests/:contestId/edit',
+                lazy: () => import('@/features/contests/edit-contest-page').then((module) => ({ Component: module.EditContestPage })),
               },
             ],
           },

@@ -448,8 +448,8 @@ Which rows a list shows (Active / History, Pending / Expired). The grid prints h
 ### `NavigationBar` and `ToolsArea`
 `NavigationBar` is the bar under the app bar and its attached rows, in the league, Commissioner
 tools and Manage. The app shell draws it from the navigation map; a page never renders it.
-`ToolsArea` is the old frame of commissioner tools and Manage, which leaves when the shell draws
-their navigation (#4309).
+`ToolsArea` is the old frame of Manage, which leaves when the shell draws
+its navigation (#4309).
 - **Story:** [navigation-bar.stories.tsx](./navigation-bar.stories.tsx), [nav-menus.stories.tsx](./nav-menus.stories.tsx)
 
 ### `ChoiceChips`

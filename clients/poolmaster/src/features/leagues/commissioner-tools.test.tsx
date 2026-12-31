@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation, useNavigate, type InitialEntry } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate, type InitialEntry, Outlet } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { PlanFeature, LeagueStatus } from '@poolmaster/contract';
@@ -19,7 +19,7 @@ import { buildPlanEntitlements, buildPlanListResponse } from '@/features/plans/t
 import { sportLeagueFixture } from '@/features/root-admin/sport-test-fixtures';
 import { buildChampionshipProfiles, buildCustomPointsProfile } from '@/features/championships/test/fixtures';
 import { LegacyEditLeagueRedirect } from '@/routes/legacy-redirects';
-import { CommissionerToolsLayout } from './commissioner-tools-layout';
+import { ShellNavigation } from '@/features/app-shell/navigation/shell-navigation';
 import { EditEventEmailsPage } from './edit-event-emails-page';
 import { LeagueSettingsPage } from './league-settings-page';
 import {
@@ -112,7 +112,7 @@ function renderCommissionerTools(path: InitialEntry | InitialEntry[] = '/league/
           <Routes>
             <Route element={<MemberRouteGuard />}>
               <Route element={<CommissionerRouteGuard />} path="/league/:leagueCode/admin">
-                <Route element={<CommissionerToolsLayout />}>
+                <Route element={<><ShellNavigation /><Outlet /></>}>
                   <Route element={<LeagueSettingsPage />} index />
                   <Route element={<LegacyEditLeagueRedirect />} path="edit" />
                   <Route element={<EditChampionshipSettingsPage />} path="championships/edit" />
@@ -226,7 +226,7 @@ describe('Commissioner tools guard', () => {
     renderCommissionerTools();
 
     expect(await screen.findByTestId('league-settings-page')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Back to league' })).toHaveAttribute('href', '/league/BIGDAWGS');
+    expect(screen.getByRole('link', { name: 'League' })).toHaveAttribute('href', '/league/BIGDAWGS');
   });
 
   it('opens League settings with one page heading and a fact line of its plan, members and start date', async () => {

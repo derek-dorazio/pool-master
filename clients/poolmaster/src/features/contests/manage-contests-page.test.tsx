@@ -2,13 +2,13 @@ import { LeagueStatus } from '@poolmaster/contract';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, Outlet } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { bindApiMocks } from '@/test/msw-api';
 import { Toaster } from '@/features/shared/ui';
 import { AuthProvider } from '@/features/auth/auth-provider';
-import { CommissionerToolsLayout } from '@/features/leagues/commissioner-tools-layout';
+import { ShellNavigation } from '@/features/app-shell/navigation/shell-navigation';
 import {
   apiSuccess,
   buildCurrentUser,
@@ -59,7 +59,7 @@ function renderManageContestsPage() {
           <Routes>
             <Route element={<MemberRouteGuard />}>
               <Route element={<CommissionerRouteGuard />} path="/league/:leagueCode/admin">
-                <Route element={<CommissionerToolsLayout />}>
+                <Route element={<><ShellNavigation /><Outlet /></>}>
                   <Route element={<ManageContestsPage />} path="contests" />
                   <Route element={<div data-testid="manage-contest-destination" />} path="contests/:contestId" />
                 </Route>

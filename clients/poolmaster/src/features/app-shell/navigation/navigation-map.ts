@@ -66,36 +66,49 @@ export type NavigationMap<Facts> = {
   records: readonly MapRecord<Facts>[];
 };
 
-/** How much of the address the longest of `patterns` matches, with the params it read; null when none matches. */
-function longestMatch(pathname: string, patterns: readonly RoutePattern[]): { length: number; params: Params } | null {
-  let best: { length: number; params: Params } | null = null;
+/** How much of the address a pattern matched, and how many of the pattern's segments are fixed words rather than params. */
+type Match = { length: number; fixed: number; params: Params };
+
+/** Whether `a` is the closer match: more of the address, then, as the router ranks two routes, the pattern with more fixed words. */
+const isCloser = (a: Match, b: Match) => a.length > b.length || (a.length === b.length && a.fixed > b.fixed);
+
+/** The closest match of `patterns` to the address, with the params it read; null when none matches. */
+function longestMatch(pathname: string, patterns: readonly RoutePattern[]): Match | null {
+  let best: Match | null = null;
   for (const pattern of patterns) {
     const match = matchPath({ path: pattern.path, end: pattern.end ?? false }, pathname);
-    if (match && (best === null || match.pathnameBase.length > best.length)) {
-      best = { length: match.pathnameBase.length, params: match.params };
-    }
+    if (!match) continue;
+    const fixed = pattern.path.split('/').filter((segment) => segment !== '' && !segment.startsWith(':')).length;
+    const found = { length: match.pathnameBase.length, fixed, params: match.params };
+    if (best === null || isCloser(found, best)) best = found;
   }
   return best;
 }
 
 /** The item of a row the page sits under, and the params its pattern read. */
-function chosenOf<Facts>(pathname: string, items: readonly MapItem<Facts>[]): { item: MapItem<Facts>; params: Params } | null {
-  let best: { item: MapItem<Facts>; length: number; params: Params } | null = null;
+function chosenOf<Facts>(pathname: string, items: readonly MapItem<Facts>[]): ({ item: MapItem<Facts> } & Match) | null {
+  let best: ({ item: MapItem<Facts> } & Match) | null = null;
   for (const item of items) {
     const match = longestMatch(pathname, item.under);
-    if (match && (best === null || match.length > best.length)) best = { item, ...match };
+    if (match && (best === null || isCloser(match, best))) best = { item, ...match };
   }
   return best;
 }
 
-/** The record page the address is, the deepest where two match. */
+/**
+ * The record page the address is, the deepest where two match. A page a bar item names in fixed
+ * words is that item's and no record's, as the router ranks them: `contests/new` is Create contest,
+ * not the contest whose id is "new".
+ */
 export function recordAt<Facts>(map: NavigationMap<Facts>, pathname: string): { record: MapRecord<Facts>; params: Params } | null {
-  let best: { record: MapRecord<Facts>; length: number; params: Params } | null = null;
+  let best: ({ record: MapRecord<Facts> } & Match) | null = null;
   for (const record of map.records) {
     const match = longestMatch(pathname, [record.page]);
-    if (match && (best === null || match.length > best.length)) best = { record, ...match };
+    if (match && (best === null || isCloser(match, best))) best = { record, ...match };
   }
-  return best;
+  if (best === null) return null;
+  const item = chosenOf(pathname, map.items);
+  return item !== null && isCloser(item, best) ? null : best;
 }
 
 /** What the bar is given for one address: its rows, the chosen item of each, and the way back. */

@@ -136,11 +136,32 @@ describe('ShellNavigation', () => {
     expect(screen.getByTestId('navigation-way-back')).toHaveAttribute('href', '/league/BIGDAWGS/contests/c1');
   });
 
-  it('draws nothing inside Commissioner tools, which is not the league\'s mode', () => {
-    showShellAt('/league/BIGDAWGS/admin/invites');
+  it('draws the Commissioner tools bar on a tools page for a viewer who manages the league: the way out first, the mode named, Settings open on its pages', async () => {
+    showShellAt('/league/BIGDAWGS/admin', { managesLeague: true });
 
+    const bar = await screen.findByRole('navigation', { name: 'Commissioner tools' });
+    expect(bar).toHaveAttribute('data-mode', 'tools');
+    expect(within(bar).getAllByRole('link')[0]).toHaveAccessibleName('League');
+    expect(screen.getByTestId('commissioner-tools-back')).toHaveAttribute('href', '/league/BIGDAWGS');
+    expect(screen.getByTestId('navigation-bar-mode')).toHaveTextContent('Commissioner tools');
+    expect(screen.getByTestId('commissioner-tools-menu-settings')).toHaveAttribute('aria-current', 'true');
+    expect(within(screen.getByTestId('navigation-bar-second')).getByRole('link', { name: 'General' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByRole('navigation', { name: 'League' })).not.toBeInTheDocument();
+  });
+
+  it('goes back from a managed contest to Contests without reading the contest', async () => {
+    showShellAt('/league/BIGDAWGS/admin/contests/c1/edit', { managesLeague: true });
+
+    expect(await screen.findByTestId('navigation-way-back')).toHaveAttribute('href', '/league/BIGDAWGS/admin/contests');
+    expect(screen.getByTestId('navigation-way-back')).toHaveAccessibleName('Contests');
+    expect(getContestMock).not.toHaveBeenCalled();
+  });
+
+  it('draws no bar on a tools address for a member who does not manage the league, whom the route sends back', async () => {
+    showShellAt('/league/BIGDAWGS/admin/invites', { managesLeague: false });
+
+    await vi.waitFor(() => expect(getLeagueByCodeMock).toHaveBeenCalled());
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
-    expect(getLeagueByCodeMock).not.toHaveBeenCalled();
   });
 
   it.each(['/welcome', '/my-account', '/manage/findings'])('draws nothing at %s, outside a league', (path) => {
