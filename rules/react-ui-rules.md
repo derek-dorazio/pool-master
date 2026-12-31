@@ -243,7 +243,12 @@ replaces the 2026-12-14 ruling on #3274 that mutations stay hand-written.
   key, through a named list whose comment says why it is wide; that is not a pattern for a page
   that shows several of them at once. `caches` fills a read with `fill(xOptions(...), answer)`, which compiles only when the
   answer is that read's whole data: an answer is never reshaped to fit a cache, so a write whose
-  answer is part of a read invalidates that read instead. `rereadsWhenRefused` names what to ask
+  answer is part of a read invalidates that read instead. The one exception is an answer the API's
+  contract says is merged (the selection room's pick answers "only what changed", #1259):
+  `caches` places it with `merge(xOptions, asked, next)` into every cached read of that operation
+  asked with those values. `next` is a pure, module-level function that only places what the
+  answer carries (rows by id, numbers as sent) and works nothing out; a read not yet answered is
+  left alone. One write uses it, and a second is an architecture review question, not a pattern. `rereadsWhenRefused` names what to ask
   again when the write is refused. `log` names it in the log; the helper writes the started,
   succeeded and failed lines, so a screen writes none.
 - **Every save confirms and every refusal has words** (#4236): a definition that names no

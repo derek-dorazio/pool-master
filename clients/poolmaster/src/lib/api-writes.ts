@@ -40,8 +40,14 @@ async function markStale(queryClient: QueryClient, queryKeys: readonly QueryKey[
   return { rereads: Promise.all(queryKeys.map((queryKey) => queryClient.invalidateQueries({ queryKey }))) };
 }
 
-/** One read's cache entry filled with a write's answer. Made only by the `fill` handed to `caches`. */
-type FilledRead = { readonly queryKey: QueryKey; readonly data: unknown };
+/**
+ * What a write's answer does to the cache: one read's entry filled with it, or the cached reads
+ * of one operation each given the part of it they show. Made only by the `fill` and `merge`
+ * handed to `caches`.
+ */
+type FilledRead =
+  | { readonly queryKey: QueryKey; readonly data: unknown }
+  | { readonly queryKey: QueryKey; readonly next: (current: unknown) => unknown };
 
 /**
  * Fills a read with a write's answer. It takes the read's generated options, so it compiles only
@@ -51,14 +57,38 @@ type FillRead = <TData>(read: { queryKey: DataTag<QueryKey, TData, unknown> }, a
 
 const fillRead: FillRead = (read, answer) => ({ queryKey: read.queryKey, data: answer });
 
+/**
+ * Places an answer that is part of a read into the cached reads of that operation asked with the
+ * path or query values given, where the API's contract says the answer is merged (a room pick's
+ * "only what changed"). It takes the read's generated options function, so `next` is typed to the
+ * read's data. `next` is pure and module level, and places what the answer carries: rows replaced
+ * or removed by id, numbers from the answer. It works nothing out; a number the answer lacks is a
+ * gap to raise on the answer. One write uses it (the selection room's pick); a second is a
+ * review trigger.
+ */
+type MergeRead = <TOptions extends { path?: object; query?: object }, TData>(
+  optionsOf: (options: TOptions) => { queryKey: DataTag<QueryKey, TData, unknown> },
+  asked: { path?: Partial<TOptions['path']>; query?: Partial<TOptions['query']> },
+  next: (current: NoInfer<TData>) => NoInfer<TData>,
+) => FilledRead;
+
+const mergeRead: MergeRead = (optionsOf, asked, next) => ({
+  // The generated key holds whatever it is handed, so a part of a read's path and query is the key every fuller one matches.
+  queryKey: optionsOf(asked as Parameters<typeof optionsOf>[0]).queryKey,
+  next: next as (current: unknown) => unknown,
+});
+
 type WriteEffects<TAnswer, TRequest> = {
   /**
    * The reads the write makes stale, from its answer and its request: `readsOf` over generated
    * keys, or a feature's named list of them (`rules/react-ui-rules.md` §4). Never a key by hand.
    */
   invalidates: (answer: TAnswer, request: TRequest) => readonly QueryKey[];
-  /** The reads the answer is the whole data of, each filled with `fill(xOptions(...), answer)`. */
-  caches?: (answer: TAnswer, request: TRequest, fill: FillRead) => readonly FilledRead[];
+  /**
+   * The reads the answer is the whole data of, each filled with `fill(xOptions(...), answer)`, and,
+   * for the one write whose answer the contract says is merged, `merge(xOptions, asked, next)`.
+   */
+  caches?: (answer: TAnswer, request: TRequest, fill: FillRead, merge: MergeRead) => readonly FilledRead[];
   /** The reads to ask again when the write is refused, because what the screen shows is then not the server's. */
   rereadsWhenRefused?: (request: TRequest) => readonly QueryKey[];
   /**
@@ -195,7 +225,8 @@ export function apiStep<TAnswer, TRequest extends WriteRequest>(
  * states (a picks save's `returnedToDraft`), never one a screen works out from before and after.
  *
  * It is used by: a game pick on a bracket, a pick'em week or a survivor week
- * (`contests/use-game-picks.ts`); and a setting flipped by the
+ * (`contests/use-game-picks.ts`); a pick or an unpick on a
+ * tier's row in the selection room (`contests/use-selection-state.ts`); and a setting flipped by the
  * shared `Switch`, which takes no other kind and shows the `SavedLine` itself. A new user is a
  * screen whose every press on a choice saves; a form with a Save button is `apiWrite`.
  */
@@ -345,10 +376,16 @@ function useWriteAs<TAnswer, TRequest extends WriteRequest, TShown>(
         logger.info({ action: `${effects.log.action}.succeeded`, data: idsOf(request) }, 'Write succeeded');
         let rereads: Promise<unknown> = Promise.resolve();
         try {
-          for (const filled of effects.caches?.(answer, request, fillRead) ?? []) {
+          for (const filled of effects.caches?.(answer, request, fillRead, mergeRead) ?? []) {
             // A read of it already in flight left before the write: its answer must not land on top.
-            await queryClient.cancelQueries({ queryKey: filled.queryKey, exact: true });
-            queryClient.setQueryData(filled.queryKey, filled.data);
+            if ('data' in filled) {
+              await queryClient.cancelQueries({ queryKey: filled.queryKey, exact: true });
+              queryClient.setQueryData(filled.queryKey, filled.data);
+            } else {
+              await queryClient.cancelQueries({ queryKey: filled.queryKey });
+              // A read not yet answered has nothing to merge into, and stays that way.
+              queryClient.setQueriesData({ queryKey: filled.queryKey }, (current: unknown) => (current === undefined ? current : filled.next(current)));
+            }
           }
           ({ rereads } = await markStale(queryClient, effects.invalidates(answer, request)));
           const toast = saved === null ? null : saved(answer, request, shown);

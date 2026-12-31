@@ -25,7 +25,6 @@ import {
   previewBracketPick,
   previewTeamPick,
   toPreviewWeek,
-  trialPickedAtById,
 } from './pick-preview';
 import { tiebreakerLabel } from './pick-em-week';
 import { RosterContestEntryLineupSection } from './roster-contest-entry-lineup-section';
@@ -72,6 +71,15 @@ function RosterPickPreview({
   const { selectionGroups } = preview;
   const isBudget = preview.contestType === ContestType.BUDGET_PICK;
   const expandedGroupId = chosenGroupId !== undefined ? chosenGroupId : getNextIncompleteGroupId(selectionGroups);
+  const tryPick = (participantId: string) => {
+    const group = selectionGroups.find((candidate) => candidate.participants
+      .some((participant) => participant.sportEventParticipantId === participantId));
+    if (group) {
+      // The picks the screen shows, in tap order: the server keeps only rows in the field.
+      const standing = new Set(selectionGroups.flatMap((candidate) => candidate.selectedParticipantIds));
+      setTrialIds(nextTrialIds(preview, group, participantId, trialIds.filter((id) => standing.has(id))));
+    }
+  };
   return (
     <div className="space-y-4">
     <StatStrip items={rosterProgressItems({ isBudget, isEditable: true, lineupSummary: preview.lineupSummary, selectionGroups })} testId="pick-preview-progress" />
@@ -86,20 +94,12 @@ function RosterPickPreview({
       lineupSummary={preview.lineupSummary}
       noun={noun}
       onExpandGroup={setChosenGroupId}
-      onPick={({ participantId }) => {
-        const group = selectionGroups.find((candidate) => candidate.participants
-          .some((participant) => participant.sportEventParticipantId === participantId));
-        if (group) {
-          // The picks the screen shows, in tap order: the server keeps only rows in the field.
-          const standing = new Set(selectionGroups.flatMap((candidate) => candidate.selectedParticipantIds));
-          setTrialIds(nextTrialIds(preview, group, participantId, trialIds.filter((id) => standing.has(id))));
-        }
-        return Promise.resolve();
-      }}
+      // A preview's budget rows and tier rows both try a pick the same way; nothing is saved.
+      onPick={({ participantId }) => { tryPick(participantId); return Promise.resolve(); }}
       pickError={previewQuery.isError ? extractErrorMessage(previewQuery.error, { fallback: previewError() }) : null}
-      pickedAtById={trialPickedAtById(trialIds)}
       selectionGroups={selectionGroups}
       sport={sport}
+      tierPressOf={(participant) => ({ trial: { choose: () => tryPick(participant.sportEventParticipantId), isHeld: previewQuery.isFetching } })}
     />
     </div>
   );
