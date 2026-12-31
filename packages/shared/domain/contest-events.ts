@@ -173,6 +173,27 @@ export function coversOneEvent(contestType: ContestType): contestType is OneEven
 }
 
 /**
+ * Whether a contest of each contest type is played on one game its commissioner chooses as they
+ * create it (#711, #4378): squares, whose grid is that game's score. Any other type plays every game
+ * of the slots it covers.
+ */
+const NEEDS_GAME_BY_CONTEST_TYPE = {
+  [ContestType.TIERED]: false,
+  [ContestType.BUDGET_PICK]: false,
+  [ContestType.RANDOM_DRAW]: false,
+  [ContestType.PICK_EM]: false,
+  [ContestType.BRACKET]: false,
+  [ContestType.SURVIVOR]: false,
+  [ContestType.SQUARES]: true,
+  [ContestType.CLUTCH_CARD]: false,
+} as const satisfies Readonly<Record<ContestType, boolean>>;
+
+/** Whether a contest of this contest type is created on a game the commissioner chooses (`NEEDS_GAME_BY_CONTEST_TYPE`): Create contest refuses one without it, and any other type with one. */
+export function needsGameChosen(contestType: ContestType): boolean {
+  return NEEDS_GAME_BY_CONTEST_TYPE[contestType];
+}
+
+/**
  * Whose window a slot's picks follow (#2016): `SLOT`, its own, for a contest picked slot by slot
  * (pick'em and survivor weeks); `CONTEST`, the contest's one window, closing at its first covered
  * Game, for a contest picked once (a bracket over four rounds, a field contest).

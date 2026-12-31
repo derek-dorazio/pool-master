@@ -1386,6 +1386,31 @@ describe('SportEventTierService — a set on each slot a tiered or budget templa
     expect(await counting.countTiersOfSets(asks)).toEqual([2, 0, 2]);
     for (const read of reads) expect(read).toHaveBeenCalledTimes(1);
   });
+
+  it('answers each setup\'s set with how many each tier holds and whether it is priced, in one read of the slots, one count of the tiers and one of who is placed, no tiers and no price where the event has no such set, and reads nothing for no ask (#4378)', async () => {
+    const { store, event, service, roundOf32 } = await knockout();
+    await service.replaceTiers({ sportEventId: event.id, admin: ADMIN, seasonSlotId: roundOf32, tiers: TWO_TIERS });
+    const tiers = store.tierRepo();
+    const setSlots = store.setSlots();
+    const sportEvents = store.sportEventRepo();
+    const reads = [jest.spyOn(setSlots, 'findSetSlotOfEach'), jest.spyOn(sportEvents, 'countTiers'), jest.spyOn(tiers, 'countValuations')];
+    const asking = new SportEventTierService({ years: OPEN_CHAMPIONSHIP_YEARS, ...overrideDepsOf(store).wiring,
+      now: () => new Date(), sportEvents, tiers, setSlots, valuations: store.valuationRepo(), seasonTeams: store.seasonTeams(), ...UNCONTENDED_EVENT_ROWS, field: store.fieldRepo(), eventGames: store.eventGames(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() });
+    const ask = (setKind: TierSetKind, ...coveredSlotDefinitionIds: string[]) => ({ sportEventId: event.id, coveredSlotDefinitionIds, setKind });
+    const asks = [ask(TierSetKind.PLAYER, 'def-r32'), ask(TierSetKind.FIELD, 'def-r32'), ask(TierSetKind.FIELD, 'def-r64')];
+
+    expect(await asking.contestSets([])).toEqual([]);
+    for (const read of reads) expect(read).not.toHaveBeenCalled();
+    const sets = await asking.contestSets(asks);
+
+    const sizes = await service.tierSizes([event.id], { coveredSlotDefinitionIds: ['def-r32'], setKind: TierSetKind.FIELD });
+    const caps = await service.salaryCaps([event.id], { coveredSlotDefinitionIds: ['def-r64'], setKind: TierSetKind.FIELD });
+    expect(sets.map((set) => set.ask)).toEqual(asks);
+    expect(sets.map((set) => set.tierSizes.length)).toEqual([0, 2, 6]);
+    expect(sets.at(1)?.tierSizes).toEqual(sizes.get(event.id));
+    expect([sets.at(0)?.isPriced, sets.at(2)?.isPriced]).toEqual([false, caps.has(event.id)]);
+    for (const read of reads) expect(read).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('SportEventTierService slot route reads (#3988)', () => {

@@ -21,6 +21,7 @@ export * from './contest-events';
 export * from './budget-pricing';
 export * from './tier-profiles';
 export * from './tier-sets';
+export * from './pick-preview';
 export * from './player-picks';
 export * from './member-picks';
 export * from './list-picks';

@@ -77,6 +77,7 @@ export type SharedEnums = {
   ContestOpening: Enums.ContestOpening;
   ContestEventGroup: Enums.ContestEventGroup;
   ContestOpeningReason: Enums.ContestOpeningReason;
+  PickPreviewRefusal: Enums.PickPreviewRefusal;
   ProviderSyncRunStatus: Enums.ProviderSyncRunStatus;
   ProviderSyncRunOutcomeCode: Enums.ProviderSyncRunOutcomeCode;
   ProviderSyncKind: Enums.ProviderSyncKind;

@@ -371,6 +371,11 @@ export function offeringFixture(
     opening,
     // A not-yet offering waits for its event's release unless a test says otherwise.
     openingReason: opening === ContestOpening.OPEN ? null : ContestOpeningReason.EVENT_NOT_RELEASED,
+    // Its contest type's one offering, needing no game, with a preview and no tiers stated, unless a test says otherwise.
+    isDefault: opening === ContestOpening.OPEN,
+    needsGame: false,
+    previewRefusal: null,
+    tierSet: null,
     // Nobody counted unless a test says so.
     participantCount: null,
     // The league runs no contest of it unless a test says so.
