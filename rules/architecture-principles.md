@@ -17,8 +17,14 @@ the domain model.
 
 - **No business logic in the web app or in the API layer.** The API layer is the routes, their
   handlers and the DTO mappers: they check access, call one service method and shape the
-  answer. A rule, a check, a status move or a derived fact is a domain function or a service
-  that applies one, and nothing else works it out again.
+  answer. A mapper shapes and renames and never derives. What the web may do with an answer
+  is in `domain-model-conventions-rules.md` §17 *The web app holds no domain values*.
+- **A rule is a domain function; a service applies it.** A rule that can be stated on values
+  already loaded (a check, a refusal, a derived fact, a status move, a limit) is a pure
+  function in the shared domain. A service owns only what to load and through which port, in
+  what order, in which unit of work, and what follows (events, jobs, audit); it decides
+  nothing a domain function could decide. This binds new and touched code: a rule already
+  inline in a service moves when its file is next changed.
 - **No data, metadata, enum, list or other static content outside the domain model,** except
   display strings. Each is a named type with relationships, read through a port.
 - **Where it is stored makes no difference.** What can change while the app runs is a table.
@@ -39,14 +45,11 @@ The numbered principles below say how that is held.
    definitive for it. Rules live in the model, never in constants, names, positions or branches
    (`domain-model-conventions-rules.md` §17 *Rules Live In The Model, Not In Code*). One global
    solution, never one sport's.
-2. **The backend owns the business.** Rules, validation, state transitions and every derived
-   fact live in the domain model and the services that apply it, never in a route, a handler
-   or a mapper. Each status has one transition table and one writer. Each
+2. **The backend owns the business.** Each status has one transition table and one writer. Each
    derived fact has one owner, which computes it in the transaction of the write that changes it.
 3. **One computation per fact.** A fact is computed once and read everywhere. A change to a
    fact changes the API and the web in one PR and deletes the old path.
-4. **The web invents nothing.** The web shows the API's answers and collects input. It holds no
-   domain values, rules, limits, orderings or permissions. It imports only the contract: the
+4. **The web invents nothing.** It imports only the contract: the
    generated SDK, the enums and the display strings. The only client-side rework is a user's own
    sort and filter in a data grid. A screen that needs a fact it cannot import gets it as an API
    field, added in the same ticket.

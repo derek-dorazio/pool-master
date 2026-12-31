@@ -1579,9 +1579,19 @@ instead of a database table.
   - A provider's own vocabulary inside its adapter (a wire code, a status word). The adapter
     turns it into the model's values at the edge, and nothing past the adapter sees it (*What
     stays in code*, below).
-  - Pure layout in the web app (a column width, a breakpoint).
-  - Deployment configuration (an address, a secret, a pool size). It describes where the app
-    runs, not the product.
+  - The web app's own structure and look: pure layout (a column width, a breakpoint), the
+    page registry, menus and theme tokens.
+  - Pictures and email layout. The files and the HTML are presentation, keyed by code as
+    display strings are; which email is sent, to whom and when is in the model.
+  - What a route requires. The route states the permission it needs; the permission rule
+    itself is in the model.
+  - Logging and operations vocabulary: log event names, metric names, alarm thresholds.
+  - Deployment configuration: values that differ by environment (an address, a secret, a pool
+    size, a cache lifetime). A number that is the same in every environment and changes what
+    the product does is a domain rule's number or a platform setting, never an environment
+    variable; a job's schedule is on its job type's definition unless it differs by
+    environment.
+  - Test code: fixtures, builders and fakes.
 - **Smell:** a `Record`, `Map`, `switch` or helper keyed by a product enum that returns a yes or
   no, a number or another enum; a second list keyed by an enum that already has a definition; a
   value import of a `static-data/` list outside the composition root.
