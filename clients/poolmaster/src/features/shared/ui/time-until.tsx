@@ -1,5 +1,5 @@
 import { displayString } from "@poolmaster/contract/display-strings";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { AsOf } from "@/lib/timed-read";
 import { upperFirst } from "@/lib/upper-first";
 import { Countdown, type CountdownTone } from "./countdown";
@@ -89,6 +89,8 @@ type TimeUntilProps = {
     form: "short" | "days";
     /** Words before it, which go when it does: "Entries close" in "Entries close in 6 days". */
     label?: string;
+    /** Draws the row or figure the time belongs to around it, so that all of it goes when the time does. */
+    around?: (time: ReactNode) => ReactNode;
   }
 );
 
@@ -99,7 +101,8 @@ type TimeUntilProps = {
  * `timedRead` asks for again.
  *
  * - Props that matter: `until`, `asOf` (`asOfRead(query)`), `form` (`boxes`, `short`, `days`),
- *   `label`. `days` starts with a capital only when it has no label.
+ *   `label`. `days` starts with a capital only when it has no label. `around` draws a mark or a
+ *   figure's label beside it, which must not stay behind once the time has passed.
  */
 export function TimeUntil(props: TimeUntilProps) {
   const { asOf, testId, until } = props;
@@ -118,7 +121,7 @@ export function TimeUntil(props: TimeUntilProps) {
   }
 
   const { shown, spoken } = props.form === "short" ? shortWords(until, now) : { shown: daysWords(until, now, timeZone), spoken: null };
-  return (
+  const time = (
     <span data-testid={testId}>
       {props.label === undefined ? null : `${props.label} `}
       <time dateTime={until}>
@@ -131,4 +134,5 @@ export function TimeUntil(props: TimeUntilProps) {
       </time>
     </span>
   );
+  return props.around === undefined ? time : props.around(time);
 }

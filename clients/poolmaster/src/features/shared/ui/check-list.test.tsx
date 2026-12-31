@@ -1,5 +1,5 @@
-import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CheckList } from "./check-list";
 
 const ITEMS = [
@@ -10,6 +10,20 @@ const ITEMS = [
 ];
 
 describe("CheckList", () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  it("drops a line that counts to a time, its mark and words together, once the time has passed", () => {
+    vi.useFakeTimers({ now: Date.parse("2026-04-03T12:00:00Z") });
+    const until = { at: "2026-04-03T12:00:40Z", asOf: { answeredAt: "2026-04-03T12:00:00Z", receivedAt: Date.now() } };
+    render(<CheckList items={[...ITEMS, { id: "lock", isMet: true, label: "Entries close", testId: "check-lock", until }]} />);
+    expect(screen.getByTestId("check-lock")).toHaveTextContent("Done: Entries close today");
+
+    act(() => { vi.advanceTimersByTime(40_000); });
+
+    expect(screen.queryByTestId("check-lock")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(ITEMS.length);
+  });
+
   it("lists what is missing first, then what is done, each group in its given order", () => {
     render(<CheckList items={ITEMS} testId="checks" />);
 

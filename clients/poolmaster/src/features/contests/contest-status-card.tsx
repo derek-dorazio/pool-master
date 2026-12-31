@@ -10,7 +10,6 @@ import {
   LinkButton,
   Notice,
   Text,
-  TimeUntil,
   formatAndList,
   formatDateTimeDisplay,
   formatNumber,
@@ -85,13 +84,9 @@ function NotOpenCard({
 
 /** How long until entries close, "Closed" once the API says the contest takes none (`entriesOpen`). */
 function untilCloseStat({ entriesOpen, locksAt }: Pick<ContestDetailDto, 'entriesOpen' | 'locksAt'>, asOf: AsOf | null): LifecycleStat {
-  return {
-    label: displayString('page.contests.statusUntilClose'),
-    testId: 'contest-stat-until-close',
-    value: !locksAt
-      ? displayString('word.notScheduled')
-      : entriesOpen ? <TimeUntil asOf={asOf} form="short" until={locksAt} /> : displayString('page.contests.readyClosed'),
-  };
+  const stat = { label: displayString('page.contests.statusUntilClose'), testId: 'contest-stat-until-close' };
+  if (!locksAt) return { ...stat, value: displayString('word.notScheduled') };
+  return entriesOpen ? { ...stat, until: { at: locksAt, asOf } } : { ...stat, value: displayString('page.contests.readyClosed') };
 }
 
 /** Told while entries can still come in (#3455): no entry has entered, the API's answer, and the lock it sends. */

@@ -3,10 +3,10 @@ import { cn } from "./class-names";
 import { countdownUntil } from "./countdown-parts";
 
 const toneClassNames = {
-  default: { box: "border-border bg-background", label: "text-muted-foreground" },
-  inverse: { box: "border-inverse-border bg-on-inverse-subtle", label: "text-on-inverse-muted" },
+  default: { box: "border-border bg-background", figure: "text-foreground", label: "text-muted-foreground" },
+  inverse: { box: "border-inverse-border bg-on-inverse-subtle", figure: "text-on-inverse", label: "text-on-inverse-muted" },
   /** On a navy hero taking entries (#1763): gold-tinted boxes, the open hero's accent. */
-  inverseAccent: { box: "border-[color:var(--status-active-border)] bg-[var(--status-active-surface)]", label: "text-on-inverse-muted" },
+  inverseAccent: { box: "border-[color:var(--status-active-border)] bg-[var(--status-active-surface)]", figure: "text-on-inverse", label: "text-on-inverse-muted" },
 };
 
 export type CountdownTone = keyof typeof toneClassNames;
@@ -57,7 +57,7 @@ export function Countdown({
     >
       {parts.map((part) => (
         <span className={cn("block min-w-16 rounded-xl border px-3 py-2 text-center", toneClassNames[tone].box)} data-testid={testId ? `${testId}-${part.id}` : undefined} key={part.id}>
-          <b className="block font-display text-xl tabular-nums">{String(part.value).padStart(2, "0")}</b>
+          <b className={cn("block font-display text-xl tabular-nums", toneClassNames[tone].figure)}>{String(part.value).padStart(2, "0")}</b>
           <span className={cn("text-xs uppercase tracking-label", toneClassNames[tone].label)}>{part.label}</span>
         </span>
       ))}

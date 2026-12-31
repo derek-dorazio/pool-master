@@ -1,11 +1,25 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { ContestStatus } from '@poolmaster/contract';
 import { useId, type ReactNode } from 'react';
-import { Heading, HelpTip, PanelCard, StageTrack, Text } from '@/features/shared/ui';
+import { Heading, HelpTip, PanelCard, StageTrack, Text, TimeUntil } from '@/features/shared/ui';
+import type { AsOf } from '@/lib/timed-read';
 import { CONTEST_LIFECYCLE_STAGES, contestLifecycleStage } from './contest-lifecycle';
 
 /** One of the panel's numbers: the figure over its small-caps label. */
-export type LifecycleStat = { label: string; testId: string; value: ReactNode };
+export type LifecycleStat = { label: string; testId: string } & (
+  | { value: ReactNode }
+  /** A moment the figure counts to: "2d 14h". The figure and its label go once it has passed. */
+  | { until: { at: string; asOf: AsOf | null } }
+);
+
+function StatFigure({ children, stat }: { children: ReactNode; stat: LifecycleStat }) {
+  return (
+    <div className="flex flex-col-reverse" data-testid={stat.testId}>
+      <dt><Text tone="onInverseLabel" variant="label">{stat.label}</Text></dt>
+      <dd><Text size="xl" tone="onInverse" variant="value" weight="bold">{children}</Text></dd>
+    </div>
+  );
+}
 
 /**
  * Manage contest's navy panel, the same for every stage: the lifecycle track with the contest's
@@ -52,12 +66,15 @@ export function LifecyclePanel({
         </div>
         {stats?.length ? (
           <dl className="flex flex-wrap gap-x-8 gap-y-3">
-            {stats.map((stat) => (
-              <div className="flex flex-col-reverse" data-testid={stat.testId} key={stat.testId}>
-                <dt><Text tone="onInverseLabel" variant="label">{stat.label}</Text></dt>
-                <dd><Text size="xl" tone="onInverse" variant="value" weight="bold">{stat.value}</Text></dd>
-              </div>
-            ))}
+            {stats.map((stat) => ('until' in stat ? (
+              <TimeUntil
+                around={(time) => <StatFigure stat={stat}>{time}</StatFigure>}
+                asOf={stat.until.asOf}
+                form="short"
+                key={stat.testId}
+                until={stat.until.at}
+              />
+            ) : <StatFigure key={stat.testId} stat={stat}>{stat.value}</StatFigure>))}
           </dl>
         ) : null}
         {children}
