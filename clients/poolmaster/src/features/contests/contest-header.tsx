@@ -8,8 +8,7 @@ import {
   buildLeagueContestPath,
 } from '@/features/leagues/league-routing';
 import { useLeagueContextById } from '@/features/leagues/use-league-context';
-import { Notice, PageHeader } from '@/features/shared/ui';
-import { ContestStatusBadge } from './contest-status-badge';
+import { EnumBadge, Notice, PageHeader } from '@/features/shared/ui';
 import { EntryStatusPeek, type EntryStatusFact } from './entry-status-peek';
 import { describeScheduleChanges, type ScheduledEvent } from './schedule-changes';
 
@@ -102,7 +101,7 @@ export function ContestPageFrame({
         breadcrumbs={trail}
         description={notes}
         meta={summary}
-        status={status === undefined ? <ContestStatusBadge status={contest.status} /> : status}
+        status={status === undefined ? <EnumBadge enum="ContestStatus" value={contest.status} /> : status}
         testId={headerTestId}
         title={title ?? contest.name}
         titleAside={titleAside}

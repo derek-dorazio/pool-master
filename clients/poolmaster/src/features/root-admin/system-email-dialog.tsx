@@ -3,13 +3,12 @@ import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { EmailTemplateStatus, type EmailTemplateKey } from '@poolmaster/contract';
-import { Button, Checkbox, DetailEditModal, Notice, showToast, Text, type Fact } from '@/features/shared/ui';
+import { Button, Checkbox, DetailEditModal, EnumBadge, Notice, showToast, Text, type Fact } from '@/features/shared/ui';
 import type { EmailConfig, SystemEmailDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
 import { emailSendResultToast } from './email-send-result';
 import type { EmailSettingsGroup } from './use-email-settings-form';
 import { SettingsSaveError } from './settings-save-error';
-import { EmailStatusChip } from './email-status-chip';
 import { planText, SYSTEM_EMAIL_LABELS } from './system-email-labels';
 import { SystemEmailPreviewDialog } from './system-email-preview-dialog';
 import { useSendLatestToMe } from './use-system-emails';
@@ -68,7 +67,7 @@ export function SystemEmailDialog({ email, group, onClose }: { email: SystemEmai
     { id: 'audience', label: 'Audience', value: enumLabel('EmailAudience', label.audience), testId: `${TEST_ID}-audience` },
     { id: 'when', label: 'When', value: label.when, testId: `${TEST_ID}-when` },
     { id: 'plan', label: 'Plan', value: planText(email.planStartsAt), testId: `${TEST_ID}-plan` },
-    { id: 'status', label: 'Status', value: <EmailStatusChip status={email.status} />, testId: `${TEST_ID}-status` },
+    { id: 'status', label: 'Status', value: <EnumBadge enum="EmailTemplateStatus" value={email.status} />, testId: `${TEST_ID}-status` },
     { id: 'sent', label: 'Sent (30 days)', value: email.sentLast30Days, testId: `${TEST_ID}-sent` },
     ...(hasPreview ? [] : [{
       id: 'preview',

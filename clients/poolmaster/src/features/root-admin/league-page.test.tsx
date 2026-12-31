@@ -403,7 +403,8 @@ describe('League page', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'NBA' }, { timeout: 5_000 })).toBeInTheDocument();
     const status = await screen.findByTestId('root-admin-league-status');
     expect(within(status).getByText('On')).toBeInTheDocument();
-    expect(within(status).getByText('Syncs: OK')).toBeInTheDocument();
+    expect(within(status).getByText('Syncs')).toBeInTheDocument();
+    expect(within(status).getByText('OK')).toBeInTheDocument();
     const facts = await screen.findByTestId('root-admin-league-facts');
     expect(within(facts).getByText('BALLDONTLIE')).toBeInTheDocument();
     expect(tabLabels()).toEqual(['Events', 'Participants', 'Activity', 'Contest templates', 'Structure']);

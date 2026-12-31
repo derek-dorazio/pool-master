@@ -1,12 +1,11 @@
 import {
   EmptyState,
+  EnumBadge,
   ExpandableRow,
   FactList,
   Heading,
   QueryState,
-  StatusBadge,
   Text,
-  type StatusBadgeProps,
 } from '@/features/shared/ui';
 import { upperFirst } from '@/lib/upper-first';
 import { enumLabel } from '@poolmaster/contract/display-strings';
@@ -22,23 +21,6 @@ import {
 } from './root-admin-sync-utils';
 
 type WriteDisposition = NonNullable<ProviderSyncRunDetails['writeDiagnostics']>['rows'][number]['disposition'];
-
-/** A row the sync left alone reads quietly; one it wrote stands out. */
-const DISPOSITION_TONES = {
-  UNCHANGED: 'neutral',
-  CREATED: 'warning',
-  UPDATED: 'warning',
-  DELETED: 'warning',
-  // A root admin's override the write met (#3281): left standing reads quietly, closed or replaced stands out.
-  HELD: 'neutral',
-  ENTRY_AGREED: 'neutral',
-  ENTRY_REPLACED: 'warning',
-  // A field row withdrawn is a write; a provider row nothing of ours holds is worth a look (#3283).
-  WITHDRAWN: 'warning',
-  NOT_MATCHED: 'warning',
-  // A row of a championship year that is over: left as it stands (#4017).
-  YEAR_CLOSED: 'neutral',
-} as const satisfies Record<WriteDisposition, StatusBadgeProps['tone']>;
 
 /** One row a sync wrote (or left alone), with the JSON behind it. */
 export type SyncRunEvidenceRow = {
@@ -121,7 +103,7 @@ export function SyncRunDetail({
                   label={`JSON for ${enumLabel('SyncWriteDisposition', row.disposition)} ${enumLabel('SyncWriteSubject', row.entityType)} ${row.name}`}
                   summary={(
                     <span className="flex flex-wrap items-center gap-2">
-                      <StatusBadge tone={DISPOSITION_TONES[row.disposition]}>{enumLabel('SyncWriteDisposition', row.disposition)}</StatusBadge>
+                      <EnumBadge enum="SyncWriteDisposition" value={row.disposition} />
                       <Text variant="strong">{enumLabel('SyncWriteSubject', row.entityType)}</Text>
                       <Text>{row.name}</Text>
                       <Text variant="meta">{row.identifier}</Text>

@@ -72,6 +72,8 @@ export {
 export { rowCountText } from "./row-count-text";
 export { browserLocale, browserTimeZone, timeZoneLabel } from "./time-zone-options";
 export { TimeZoneSelect } from "./time-zone-select";
+export { EnumBadge } from "./enum-badge";
+export { OnOffBadge } from "./on-off-badge";
 export { Chip, StatusBadge, type ChipProps, type StatusBadgeProps } from "./status-badge";
 export { encodeGridState } from "./data-grid-url-state";
 export { Checkbox, FormField, Input, PasswordInput, Select, Textarea } from "./form-field";

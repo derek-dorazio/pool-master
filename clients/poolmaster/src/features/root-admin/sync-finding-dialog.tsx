@@ -2,13 +2,13 @@ import { cupWords, enumLabel, eventNameLabel, slotLabel } from '@poolmaster/cont
 import {
   DateDisplay,
   DetailEditModal,
+  EnumBadge,
   Notice,
-  StatusBadge,
   type DetailAction,
 } from '@/features/shared/ui';
 import type { ProviderSyncFindingDto } from '@/lib/api';
 import { providerSeasonPlaceLabel } from './provider-season-place-label';
-import { SYNC_FINDING_SEVERITY_TONES, SYNC_FINDING_STATUS_TONES, syncFindingReason, syncFindingTitle } from './sync-finding-labels';
+import { syncFindingReason, syncFindingTitle } from './sync-finding-labels';
 import { useSyncFindingActions } from './use-sync-finding-actions';
 import { ResettleQueuedAt } from './resettle-queued-at';
 import { SLOT_RESETTLE_WORDS } from './slot-resettle-text';
@@ -36,8 +36,8 @@ export function SyncFindingDialog({ finding, onClose }: { finding: ProviderSyncF
       <DetailEditModal
         actions={actions}
         facts={[
-          { id: 'severity', label: 'Severity', value: <StatusBadge tone={SYNC_FINDING_SEVERITY_TONES[finding.severity]}>{enumLabel('ProviderSyncFindingSeverity', finding.severity)}</StatusBadge>, testId: `${testId}-severity` },
-          { id: 'status', label: 'Status', value: <StatusBadge tone={SYNC_FINDING_STATUS_TONES[finding.status]}>{enumLabel('ProviderSyncFindingStatus', finding.status)}</StatusBadge>, testId: `${testId}-status` },
+          { id: 'severity', label: 'Severity', value: <EnumBadge enum="ProviderSyncFindingSeverity" value={finding.severity} />, testId: `${testId}-severity` },
+          { id: 'status', label: 'Status', value: <EnumBadge enum="ProviderSyncFindingStatus" value={finding.status} />, testId: `${testId}-status` },
           { id: 'league', label: 'Sport league', value: finding.sportLeague.name, testId: `${testId}-league` },
           { id: 'event', label: 'Event', value: finding.sportEvent === null ? NONE : eventNameLabel(finding.sportEvent), testId: `${testId}-event` },
           { id: 'provider', label: 'Provider', value: finding.provider?.name ?? NONE, testId: `${testId}-provider` },

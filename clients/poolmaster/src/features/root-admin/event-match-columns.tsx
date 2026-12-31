@@ -1,9 +1,8 @@
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import { createColumnHelper } from '@tanstack/react-table';
 import { type MatchStatus, MatchStatusOrder } from '@poolmaster/contract';
-import { StatusBadge, Text } from '@/features/shared/ui';
+import { EnumBadge, Text } from '@/features/shared/ui';
 import type { EventMatchRow } from './event-match-rows';
-import { MATCH_STATUS_TONE } from './match-status';
 
 const columnHelper = createColumnHelper<EventMatchRow>();
 
@@ -33,7 +32,7 @@ export function eventMatchColumns() {
         info: 'Scheduled, Postponed, In progress, Final or Cancelled.',
         type: { kind: 'enum', order: MatchStatusOrder, label: (status) => enumLabel('MatchStatus', status as MatchStatus) },
       },
-      cell: ({ getValue }) => <StatusBadge tone={MATCH_STATUS_TONE[getValue()]}>{enumLabel('MatchStatus', getValue())}</StatusBadge>,
+      cell: ({ getValue }) => <EnumBadge enum="MatchStatus" value={getValue()} />,
     }),
     columnHelper.accessor('result', {
       header: 'Winner',

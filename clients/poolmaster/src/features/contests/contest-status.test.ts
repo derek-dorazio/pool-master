@@ -3,15 +3,13 @@ import { ContestStatus } from '@poolmaster/contract';
 import { enumLabel } from '@poolmaster/contract/display-strings';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  CONTEST_STATUS_TONES,
   refreshOnContestStatusChange,
   shouldPollContestEntries,
 } from './contest-status';
 
 describe('contest status helpers', () => {
-  it('gives every contest status a readable display-string label and a badge colour, so a new status without one fails', () => {
+  it('gives every contest status a readable display-string label, so a new status without one fails', () => {
     const statuses = Object.values(ContestStatus).sort();
-    expect(Object.keys(CONTEST_STATUS_TONES).sort()).toEqual(statuses);
     const unreadable = statuses.filter(
       (status) => !enumLabel('ContestStatus', status) || enumLabel('ContestStatus', status) === status,
     );

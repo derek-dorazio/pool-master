@@ -109,14 +109,14 @@ describe('describeContestResult', () => {
   });
 
   it('marks a not-counted contest while still naming its winner, and says why one has no result', () => {
-    expect(describeContestResult(buildContestResult({ count: 'NOT_COUNTED' }))).toEqual({ badge: 'Not counted', note: 'Won by Birdie Bandits · 12 entries' });
+    expect(describeContestResult(buildContestResult({ count: 'NOT_COUNTED' }))).toEqual({ badge: 'NOT_COUNTED', note: 'Won by Birdie Bandits · 12 entries' });
     expect(describeContestResult(buildContestResult({ count: 'NO_RESULT', winners: [], rankedEntryCount: 0 })))
-      .toEqual({ badge: 'No result', note: 'Every event was cancelled, so nobody placed' });
+      .toEqual({ badge: 'NO_RESULT', note: 'Every event was cancelled, so nobody placed' });
   });
 
   it('marks a squares contest as not in the Championship with its entry count alone, leaving its winners to its own page', () => {
     expect(describeContestResult(buildContestResult({ count: 'NOT_IN_CHAMPIONSHIP', contestType: 'SQUARES', winners: [] })))
-      .toEqual({ badge: 'Not in the Championship', note: '12 entries' });
+      .toEqual({ badge: 'NOT_IN_CHAMPIONSHIP', note: '12 entries' });
   });
 });
 
