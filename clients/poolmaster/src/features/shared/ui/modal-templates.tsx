@@ -724,8 +724,9 @@ function ConsequenceQuestion<TRequest, TShown>({ asked, ...props }: AskedQuestio
   // The read keeps its own answer type inside `askedConsequence`; here it is one query like any other.
   const query = useQuery({ ...(parts.read(props.request) as UseQueryOptions), enabled: props.isOpen, staleTime: 0 });
   const { data, errorUpdatedAt, isError, isFetching, refetch } = query;
-  // An answer being read again is not shown: what it said may no longer be what will happen.
-  const answer: unknown = isFetching ? undefined : data;
+  // An answer being read again, or kept from before a read that failed, is not shown: what it
+  // said may no longer be what will happen.
+  const answer: unknown = isFetching || isError ? undefined : data;
   const state = readsState([{ data: answer, errorUpdatedAt, isError, isFetching, refetch }], () => answer);
   const words = state.status === "ready" ? parts.wordsOf(state.data) : null;
   const idOf = (part: string) => (props.testId ? `${props.testId}-${part}` : undefined);

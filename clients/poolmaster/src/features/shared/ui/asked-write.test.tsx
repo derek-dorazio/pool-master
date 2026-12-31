@@ -102,6 +102,26 @@ describe("a question that reads its consequence from the API", () => {
     expect(confirm()).toBeEnabled();
   });
 
+  it("holds its action off and shows no earlier answer when the read fails on a later opening", async () => {
+    const { read, answerLast, failLast } = heldRead();
+    const send = vi.fn(() => Promise.resolve(answer));
+    inApp(<Button action={{ write: deleteTeamWrite(send, read), request }} data-testid="delete">Delete team</Button>);
+    fireEvent.click(screen.getByTestId("delete"));
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+    answerLast({ entryCount: 3, blockedBy: null });
+    await waitFor(() => expect(confirm()).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByTestId("delete-dialog")).not.toBeInTheDocument());
+
+    fireEvent.click(screen.getByTestId("delete"));
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+    failLast();
+
+    expect(await screen.findByTestId("delete-consequence-error")).toBeInTheDocument();
+    expect(confirm()).toBeDisabled();
+    expect(screen.queryByText("3 entries go with it.")).not.toBeInTheDocument();
+  });
+
   it("holds its action off when the read fails, and offers it once Try again brings the answer", async () => {
     const { read, answerLast, failLast } = heldRead();
     const send = vi.fn(() => Promise.resolve(answer));
