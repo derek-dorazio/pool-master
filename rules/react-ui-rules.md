@@ -566,6 +566,13 @@ accumulate.
 
 ### Form State Discipline
 
+- **A form is the shared form in one of its frames** (#4236, owner 2026-12-30). A screen
+  gives a frame the request schema, the fields as data, the starting values and the write;
+  the frame checks, saves, shows the refusal at the top of the form and asks before changes
+  are discarded. The first frame on it is `FormDialog`; the page, card and see-then-edit
+  frames follow, and until a form's frame has moved it stays as the bullets below describe.
+  New code does not call `useForm` beside a frame that has moved. What a screen gives and
+  cannot give is in `clients/poolmaster/src/features/shared/ui/README.md`, *FormDialog*.
 - Use React Hook Form for any form with more than two fields, multi-step forms,
   forms with conditional validation, or forms with server-returned field errors.
 - Reuse shared Zod schemas or generated request types where they match the

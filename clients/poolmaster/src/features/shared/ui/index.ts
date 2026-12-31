@@ -74,6 +74,7 @@ export { TimeZoneSelect } from "./time-zone-select";
 export { Chip, StatusBadge, type ChipProps, type StatusBadgeProps } from "./status-badge";
 export { encodeGridState } from "./data-grid-url-state";
 export { Checkbox, FormField, Input, PasswordInput, Select, Textarea } from "./form-field";
+export { FormDialog } from "./form-dialog";
 export { FormPage, FormPageRefusal } from "./form-page";
 export { IconAvatar } from "./icon-avatar";
 export { IconPalette } from "./icon-palette";
