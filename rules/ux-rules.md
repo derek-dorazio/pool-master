@@ -10,9 +10,10 @@ This file should evolve as PoolMaster-specific product decisions are reviewed
 and refined.
 
 This file says which pattern a situation calls for. What each shared piece is for, when to use
-it and when not, and the props that matter are in the pattern catalog,
-`clients/poolmaster/src/features/shared/ui/README.md`, with a link to each piece's gallery
-story; the rules here name a piece and leave its details to the catalog (#1615).
+it and when not are in its inventory entry, and the props that matter in the comments on the
+component (`rules/react-ui-rules.md` §5 *The Shared Layer: Where A Piece Is Described*;
+`npm run gallery:inventory` prints the entries); the rules here name a piece and leave its
+details there (#1615, #4253).
 
 ## Source Bias
 
@@ -294,8 +295,8 @@ filter picker (`FilterPicker`).
   not this viewer's to see, or was refused for a reason of its own. The line then says why. A rate
   limit is "not now", so it keeps Try again (`isRefusal`, the same rule a save's "Try again."
   follows). A page about a thing that is not there is a `StatusPage` with one way on. A
-  button's pending label ("Saving...") is not a page state. The shared parts are named in
-  `clients/poolmaster/src/features/shared/ui/README.md`, and
+  button's pending label ("Saving...") is not a page state. The shared parts are `QueryState` and the states beside it in
+  `features/shared/ui/read-states.tsx` and `state.tsx`, and
   `poolmaster/no-hand-written-query-states` fails a hand-drawn state in feature code, root
   admin included.
 

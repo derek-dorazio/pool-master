@@ -29,6 +29,50 @@ export type FormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends
  * Do not use it for: more than three fields, a field that needs room (choice cards, a list, a
  * preview), or a form with sections (the form page); a form the person came to the page to fill
  * in (the form page, as one section of the page); a one-way action with nothing to fill in (a `Button` whose write asks).
+ *
+ * - A screen gives: `schema` (the generated request schema, or a `pick` of it: every limit is read
+ *   from it, and a hand-written schema is never needed), `fields` (the fields as data, each named
+ *   by a key of the schema, made with the builder; the kinds are listed under *The form's field
+ *   kinds* below), `values` (what it starts from), `write` and `request`, `title`, `open`,
+ *   `onClose`, and one `testId` (the dialog is `-dialog`, Save is `-save`, the message is
+ *   `-message`, each field is `-<key>`).
+ * - The form's field kinds (`field.<kind>(key, { label, ... })`):
+ *   - `text`: one line. `as: "email"` and `as: "code"` set the keyboard and the lettering only.
+ *   - `longText`: a description or a message.
+ *   - `password`: with show and hide. `confirm` adds the box it is typed into again. That the two
+ *     match is the only check the form itself owns; every other check is the API's request schema.
+ *   - `number`: a text box read as a number. Bounds are the schema's; `min` and `max` only for a
+ *     bound an API read gave.
+ *   - `select`: one of a list, as a drop-down.
+ *   - `choice`: one of a few, all on show: segments, or `look: "cards"`. An option may be
+ *     `unavailable` with the API's reason.
+ *   - `checks`: any number of a list, a tick each. An option may be `locked` with the API's
+ *     reason.
+ *   - `yesNo`: one yes or no saved with the form, as a checkbox. Not when it takes effect at once:
+ *     that is a `Switch`.
+ *   - `emails`: many addresses in one box.
+ *   - `timeZone`: a time zone.
+ *   - `icon`: one icon out of a set.
+ *   - On any kind but the icon: `locked` (the API's reason the value cannot change), `helperText`
+ *     as a function of the form's values (words only, never a worked-out fact), and `shownWhen: {
+ *     field, is }` (shown only for those values of another field; unsent and unchecked while
+ *     hidden). On `select`, `number` and `choice`: `proposes`, which fills another field from rows
+ *     an API read gave until the person sets that field themselves.
+ * - A refusal's details: a refusal the API says is about one field the form draws is said under
+ *   that field (the form reads `refusedFieldOf`, never a code); a step the refusal offers is the
+ *   message's one link when the screen gives `offerTo`, its route for the step.
+ * - A screen cannot give: a busy flag or busy words, a refusal or where it shows, its own Save or
+ *   Cancel, a reset, a length typed by hand, a field's "required" sentence.
+ * - What it does: checks on Save and says what is wrong under the field, in the field's name
+ *   ("League name is required."), with the keyboard on the first one; trims text and sends an
+ *   optional text left empty as null where the schema takes null and as absent where it does not;
+ *   two presses in one instant send once; a check that fails on a value with no field says so at
+ *   the top of the form; Save is off until something has changed, and Cancel, the X and Escape are
+ *   never off; while saving, the button spins and every field, Cancel, the X and Escape are held;
+ *   refused, it stays open and says why at the top of the form, which takes the keyboard; leaving
+ *   with changes asks "Discard your changes?".
+ * - A field kind that is missing is raised and added to the builder in `form.tsx` first. It is
+ *   never drawn on the screen beside the form.
  */
 export function FormDialog<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>(props: FormDialogProps<Schema, TAnswer, TRequest>) {
   // Mounted only while open, so each opening starts from the thing as it is now.

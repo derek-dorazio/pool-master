@@ -58,6 +58,15 @@ export function FormPageRefusal({ children }: { children: ReactNode }) {
  * uses it claims the heading, so the Manage header shows only its breadcrumbs. On a phone, while
  * the footer is out of view, a bar at the bottom of the screen keeps Save in reach.
  * A refused save scrolls its message into view and focuses it.
+ *
+ * - Props that matter: `help` for how the form works; `preview` under the fields. A
+ *   `HandWiredFormPage` saved by one write takes its submit, pending state and error from
+ *   `formPageSave` in `@/lib/form-page-save`.
+ * - On a phone: Save stays in the `StickyActionBar` while the footer is out of view, with its test
+ *   id `submitTestId` plus `-sticky`. The page adds no bar or padding of its own. A refused save
+ *   scrolls `errorMessage` into view and focuses it, wherever Save was pressed. A refusal that is
+ *   its own notice (Create contest's full plan) is wrapped in `FormPageRefusal`, which does the
+ *   same.
  */
 export function HandWiredFormPage({
   breadcrumbs,

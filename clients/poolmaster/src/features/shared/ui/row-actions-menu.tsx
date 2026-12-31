@@ -32,6 +32,9 @@ type RowActionsMenuProps = {
  *
  * Do not use it for: a page's own actions (buttons in the page header), or a row's `onSelect`
  * that runs a write or opens a question the page draws: that is a `writingRow`.
+ *
+ * - Props that matter: `actions` (`tone="danger"` for one that removes or ends something, which
+ *   confirms before it acts), `label` naming the row ("Actions for Masters Pool").
  */
 export function RowActionsMenu({ actions, label, testId }: RowActionsMenuProps) {
   const [closes, setCloses] = useState(0);

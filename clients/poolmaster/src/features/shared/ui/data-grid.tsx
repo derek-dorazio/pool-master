@@ -312,6 +312,40 @@ const ARIA_SORT: Record<string, "ascending" | "descending" | undefined> = { asc:
 /** Where the grid keeps its filters and sort in the page link; none outside a router. */
 type GridUrlBinding = { value: string | null; write: (next: string | null) => void };
 
+/**
+ * A table that needs search, sorting or filters. It never pages: every row shows, and filters and
+ * search narrow them. Above it the grid prints its row count, "12 entries", or "5 of 12 entries"
+ * while a filter or the search narrows it; no page prints one of its own beside it.
+ *
+ * - Props that matter: `rowNoun` (required: what one row is, a `page.shared.gridRow…` display
+ *   string with `_one` / `_other` forms; add one there for a new kind of row); `search` (one box
+ *   over every text column and all of a name's words) or the header's `searchTerm`; `views` (the
+ *   list switch in the card's header, see *The list switch*), `viewFilter` (a `FilterPicker`'s
+ *   props, beside the views, for the chosen one) and `viewStatus` (stands in for the table while
+ *   the chosen view loads or fails); `showColumnFilters` (on by default: each filterable header
+ *   shows a funnel). A list that can grow to hundreds of rows uses `search`. Each column states
+ *   its type in `meta.type` (`DataGridColumnType`): `text`, `enum`, `boolean` (`nullable` adds
+ *   (Blank)), `number`, `date`, `datetime` or `dateRange` (`direction` required, `format` words or
+ *   numeric, `blank` for an empty cell's words); or a kind the grid draws whole: `name` (what the
+ *   row is, with its link, one line under it, "Yours" and an (i)), `status` (an enum's badge),
+ *   `figure` (a place, points or total in the API's own text) or `team` (a team picked in a
+ *   bracket, marked right or wrong). The accessor returns the real value, and the grid writes
+ *   number and date cells itself, and the whole of a `name`, `status`, `figure` or `team` cell,
+ *   whose column gives no `cell`; a column without a type neither sorts nor filters. An `enum`
+ *   column gives its shared enum's `order` and `label`, or `values` in their natural order, plus
+ *   `initial` for a starting filter and `manyPerCell` for a cell holding a list. The list gets a
+ *   search box above eight values: a short list is read at a glance, and a box there is one more
+ *   thing to skip. Blank cells (nothing, null, an empty word or range) sort last both ways. Clear
+ *   all filters clears everything, a column's `initial` selection included. `initial` is read
+ *   once, when the grid first renders. `meta.info` gives a column an (i) after its name.
+ *   `getRowLink` (a › at the row's end) or `openRowDialog` (a ⤢ button there) makes the whole row
+ *   open its page or dialog; the icon shares the pinned last column with `rowActions`. Inside a
+ *   router the grid keeps its column filters and sort in the page link (a parameter named by
+ *   `urlKey`, `grid` unless set), so a filtered grid can be bookmarked or shared; a page with two
+ *   grids gives each its own `urlKey`. Apply and sort push a step Back returns from; a link the
+ *   grid can't use is ignored. A date filter keeps its span, so "Past 2 hours" is resolved again
+ *   when the link opens, and each minute while the grid stays open; a picked range is fixed.
+ */
 export function DataGrid<TData>(props: DataGridProps<TData>) {
   // Views live in the address, so a grid that has them needs the router.
   return useInRouterContext() || props.views ? <RoutedDataGrid {...props} /> : <DataGridBody {...props} url={null} />;

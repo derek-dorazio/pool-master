@@ -53,6 +53,10 @@ function TabLabel({ count, countHint, label }: Pick<PageTabBase, "count" | "coun
  * The views of one page as quiet underlined tabs, for `PageHeader`'s `tabs` slot. Route-backed
  * views are links; views held in state are Radix tabs. Never a `SegmentedControl`, which is for
  * choosing a value inside a form or panel.
+ *
+ * - Props that matter: `variant="link"` for views with their own address, `variant="state"` inside
+ *   the page's own `Tabs` root; a tab's `count`. On a phone they scroll sideways through
+ *   `useScrollRow`, keeping the selected tab in view.
  */
 export function PageTabs(props: PageTabsProps): ReactNode {
   const { fadeClassName, ref } = useScrollRow<HTMLDivElement>();

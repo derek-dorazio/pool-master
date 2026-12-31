@@ -51,6 +51,14 @@ const statusBadgeVariants = cva(
 export type StatusBadgeProps = HTMLAttributes<HTMLSpanElement> &
   VariantProps<typeof statusBadgeVariants>;
 
+/**
+ * Small pills for words that are not an enum's; an enum status is an `EnumBadge`.
+ *
+ * - Which one: `Chip` for a sentence-case pill: `tone="brand"` is the gold one, `tone="brandTint"`
+ *   something open or on offer, `tone="placeholder"` something not here yet, and `asChild` puts it
+ *   on a `Link`. `StatusBadge` for a small-caps one, and `tone="brandOutline"` for the outlined
+ *   uppercase tagline pill.
+ */
 export function StatusBadge({ className, tone, ...props }: StatusBadgeProps) {
   return (
     <span className={cn(statusBadgeVariants({ className, tone }))} {...props} />

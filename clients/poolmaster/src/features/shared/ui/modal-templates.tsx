@@ -233,6 +233,14 @@ export type FormModalProps = BaseModalTemplateProps & {
   size?: "sm" | "md" | "lg" | "xl";
 };
 
+/**
+ * In transition (#4236): the dialog frame before `FormDialog`. New code uses `FormDialog`; each
+ * caller moves in its area's rebuild, and this leaves with the last one. Edit or create something
+ * of up to three simple fields, opened by a query parameter so Back and links still work. A save
+ * closes it and confirms with a toast, never a success box.
+ *
+ * - Props that matter: `saveLabel`, `onSave`, `isPending` and `pendingLabel`, `canSave`, `error`.
+ */
 export function FormModal({
   canSave = true,
   cancelLabel = "Cancel",
@@ -512,6 +520,12 @@ export type ReadOnlyDetailModalProps = BaseModalTemplateProps & {
   };
 };
 
+/**
+ * Look only: payloads and metadata, a sentence on why an action isn't available (`size="sm"`), or
+ * a whole page shown unboxed (`size="xl"`, `isFullScreenOnPhone`), such as a pick screen's
+ * preview. A look-only dialog may carry one `action` that changes nothing, such as a provider's
+ * Check now, after Close. Without `detailContent` its details stand alone, with no box under them.
+ */
 export function ReadOnlyDetailModal({
   action,
   copyLabel = displayString('page.shared.modalCopyDetails'),
@@ -615,6 +629,10 @@ export type ConfirmDialogProps = {
  * The one yes/no dialog: Cancel and one action, `danger` toned for destructive ones, with an
  * optional type-to-confirm box. A failure shows inside it and keeps it open; a success closes it
  * and the caller confirms with a toast (rules/ux-rules.md §3 *Dialogs and save feedback*).
+ *
+ * - Props that matter: `tone="danger"` when it destroys or removes; `confirmationInput` for
+ *   type-to-confirm; `error` for why the last try failed (a red `Notice` above the buttons, and
+ *   the dialog stays open).
  */
 export function ConfirmDialog({
   cancelLabel = "Cancel",

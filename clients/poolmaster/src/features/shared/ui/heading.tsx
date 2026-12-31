@@ -64,6 +64,13 @@ export type HeadingProps = Omit<ComponentProps<"h1">, "color"> &
     level: HeadingLevel;
   };
 
+/**
+ * The type scale for titles.
+ *
+ * - Props that matter: `level` is the HTML tag and `variant` the look (`hero`, `display`, `page`,
+ *   `section`, `subtitle`, `label`, `eyebrow`, or `card` with a `size`), so the outline stays
+ *   correct without changing how a title looks.
+ */
 export function Heading({ className, level, size, tone, variant, ...props }: HeadingProps) {
   const Tag = `h${level}` as const;
   const cardSize = variant === "card" ? size : undefined;

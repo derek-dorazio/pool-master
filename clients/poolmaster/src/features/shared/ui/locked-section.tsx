@@ -21,6 +21,10 @@ type LockedSectionProps = {
  * A section the plan doesn't include (`rules/ux-rules.md` §12): still titled and in its usual
  * place, so a commissioner sees what the plan leaves out, with a lock, one line saying which plan
  * includes it, and a "See plans" footer link. Never a dead section or a missing one.
+ *
+ * - Don't: hide the section or show it dead instead. For one setting, row or picker choice the
+ *   plan leaves out, keep the usual control or row, disabled, with the plan note
+ *   (`rules/ux-rules.md` §12 item 13).
  */
 export function LockedSection({ children, plansLabel = displayString('page.shared.lockedSeePlans'), plansTo, testId, title }: LockedSectionProps) {
   return (

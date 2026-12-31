@@ -12,6 +12,8 @@ export type StatStripItem = {
  * A pick screen's progress in one line (#1769): the two or three numbers that matter, each a
  * small label before its value, with no helper text. It wraps between items on a narrow phone,
  * never inside one.
+ *
+ * - Props that matter: `items` (`label`, `value`, optional `testId` for the value).
  */
 export function StatStrip({ items, testId }: { items: readonly StatStripItem[]; testId?: string }) {
   return (

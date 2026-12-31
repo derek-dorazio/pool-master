@@ -36,6 +36,17 @@ function partClassName(isChosen: boolean) {
  * page. `DataGrid` and `SectionCard` draw it from their `views`; a page never does. A radio
  * group: one Tab stop, the arrow keys moving between views. A count shows as "Pending 3" and is
  * read out as "Pending, 3 invites".
+ *
+ * - What it does for you: the choice is kept in the page's address under `param`, the first view
+ *   being the default, and replaces the history entry, so Back leaves the page. It is a radio
+ *   group with one Tab stop. In a grid whose `views` say which rows each `shows`, it narrows the
+ *   rows, counts each view and says the view's `empty` line when it holds none.
+ * - Props that matter: `label` (its name for a screen reader), `param`, `choices` (`value`,
+ *   `label`, `empty`), and a grid's `shows`, which only compares a field the API sent with the
+ *   view's value. Without `shows` each view is a read of its own. A `SectionCard` takes counts the
+ *   page read (`count`, `countNoun`), or `links` when its views have their own addresses.
+ * - Declare it once, outside the component, and give the same object to the grid or card and, when
+ *   the page's read depends on the choice, to `useListView`, which answers the chosen view.
  */
 export function ViewFilter({ "aria-label": ariaLabel, onChange, options, value }: {
   "aria-label": string;

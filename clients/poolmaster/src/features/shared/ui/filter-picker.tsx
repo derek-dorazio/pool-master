@@ -65,6 +65,15 @@ export type FilterPickerProps = FilterPickerHeldProps | FilterPickerInAddressPro
  * Choices may come in named groups. A group may start with its own "All" line, a short pinned
  * group ("Your leagues") goes first, and one choice may stand in two groups: it shows as chosen
  * once, where it is listed first.
+ *
+ * - Where it goes: a filter that changes every tab or the whole page goes in the header's
+ *   `tabsEnd`; one that narrows a grid's chosen view goes in its `viewFilter`; else at the end of
+ *   its section's title row. On a phone it stands in for a side column of sports and leagues
+ *   (`ChoiceList`).
+ * - Props that matter: `label`, `options` (flat, or in named groups), and one of three ways to
+ *   choose: `param`, and the picker keeps the choice in the page's address; options with `to` and
+ *   `isChosen`, and it goes to the choice's link (`onPick` for what else happens then); or `value`
+ *   with `onChange`. An option's `mark` is a fact written as words after its name.
  */
 export function FilterPicker(props: FilterPickerProps) {
   if (props.param !== undefined) {

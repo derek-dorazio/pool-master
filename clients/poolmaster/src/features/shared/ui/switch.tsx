@@ -46,6 +46,12 @@ export type SwitchProps<TAnswer = never, TRequest = never> = SwitchLook & (
  * the page (a list's `views`); one of several choices (`FilterPicker`); an action, or anything that
  * should ask first (`Button`, with the question in the write's `asks`); a value the person can
  * see and not change (`StatusBadge`).
+ *
+ * - Props that matter: `checked` (what the API last said), `label` for a screen reader, and
+ *   `action`: an `apiSaveOnPress` write and the request for the value flipped to.
+ * - Don't: call `useWrite` beside it, hold the flipped value on the page, or draw its "Saved" or
+ *   its refusal. `onCheckedChange`, a switch that saves nothing, is in transition and takes no new
+ *   caller.
  */
 export function Switch<TAnswer = never, TRequest extends WriteRequest = never>(props: SwitchProps<TAnswer, TRequest>) {
   const { action, checked, label, onCheckedChange, testId } = props;

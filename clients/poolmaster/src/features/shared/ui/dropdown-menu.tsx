@@ -22,6 +22,10 @@ type DropdownMenuProps = {
  *
  * Not modal, so a click outside both closes this menu and reaches what was clicked: the page
  * stays usable, and opening a second menu closes the first.
+ *
+ * - Props that matter: built from its parts: `DropdownMenuTrigger`, `DropdownMenuContent`,
+ *   `DropdownMenuItem` rows (`isSelected` for the current one), `DropdownMenuLabel`,
+ *   `DropdownMenuSeparator`.
  */
 export function DropdownMenu({ children, closes = 0 }: DropdownMenuProps) {
   const { pathname } = useLocation();

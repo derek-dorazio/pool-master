@@ -41,6 +41,11 @@ export type CountPeekProps<TAnswer, TError, TRow, TKey extends QueryKey> = {
  * own, a list to work with, or one that grows with a league (a dialog with a `SimpleTable` or
  * `DataGrid`); a count that goes to a page (`LinkButton`); facts about one thing (`DetailsPeek`
  * with a `PeekCard`). It is a button, so it sits beside a card that is one, never inside it.
+ *
+ * - Props that matter: `count`, the API's number from the shared formatter (`null` draws nothing);
+ *   `title`; `names`, the read's generated query options with a `select` that takes out the list,
+ *   and `nameOf`. The peek runs the read when it opens (a mouse reaching the count starts it),
+ *   once however often it is opened, and shows the names in the API's order.
  */
 export function CountPeek<TAnswer, TError, TRow, TKey extends QueryKey>({ count, nameOf, names, testId, title }: CountPeekProps<TAnswer, TError, TRow, TKey>) {
   const queryClient = useQueryClient();
