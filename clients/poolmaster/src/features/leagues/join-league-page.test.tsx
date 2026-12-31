@@ -187,7 +187,7 @@ describe('pool-master-rop.23: JoinLeaguePage generated DTO fixtures', () => {
     fireEvent.click(screen.getByTestId('join-league-team-save'));
 
     await screen.findByTestId('league-destination');
-    expect(screen.getByTestId('app-toast')).toHaveTextContent('You joined the league');
+    expect(screen.getByTestId('app-toast')).toHaveTextContent('You joined Big Dawgs');
     expect(acceptInvitationMock).toHaveBeenCalledWith({
       body: { inviteCode: 'LEAGUE123', teamName: 'Beer Bellies', teamIconKey: TeamIconKey.TURBO_TURTLE_MIDNIGHT },
     });
@@ -394,12 +394,11 @@ describe('Joining a league from an invite link', () => {
     expect(await screen.findByTestId('league-destination')).toBeInTheDocument();
   });
 
-  it('keeps the viewer on the join page with the refusal when their team name is taken, and joins once they change it', async () => {
+  it('keeps the viewer on the join page with the refusal at the team name when it is taken, and joins once they change it', async () => {
     signIn();
     getInvitationPreviewMock.mockResolvedValue(apiSuccess(getInvitationPreviewData(buildInvitationPreview())));
-    const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => undefined);
     acceptInvitationMock.mockResolvedValueOnce({
-      error: { error: { code: 'SQUAD_NAME_TAKEN', message: 'Someone in this league already uses the name "Taken Name"' } },
+      error: { error: { code: 'SQUAD_NAME_TAKEN', message: 'Someone in this league already uses the name "Taken Name"', details: { field: 'teamName' } } },
     });
     acceptInvitationMock.mockResolvedValueOnce(apiSuccess(acceptInvitationData(buildAcceptedLeagueMembership())));
 
@@ -409,11 +408,9 @@ describe('Joining a league from an invite link', () => {
     fireEvent.change(nameInput, { target: { value: 'Taken Name' } });
     fireEvent.click(screen.getByRole('button', { name: 'Join league' }));
 
-    await waitFor(() => expect(screen.getByTestId('join-league-team-message')).toHaveTextContent('Someone in this league already uses that name.'));
-    // Join can be pressed from the phone's bar, far from the reason, so the reason takes focus and comes into view.
-    expect(scrollIntoView.mock.contexts[0]).toContainElement(screen.getByTestId('join-league-team-message'));
-    expect(scrollIntoView.mock.contexts[0]).toHaveFocus();
-    scrollIntoView.mockRestore();
+    await waitFor(() => expect(nameInput).toHaveAccessibleDescription(/Someone in this league already uses that name\./));
+    // Join can be pressed from the phone's bar, far from the field, so the field takes focus.
+    expect(nameInput).toHaveFocus();
     expect(screen.queryByTestId('league-destination')).not.toBeInTheDocument();
 
     fireEvent.change(nameInput, { target: { value: 'Fresh Name' } });

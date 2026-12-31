@@ -3,7 +3,7 @@ import { Button } from "./action-button";
 import { ActionData, type ActionInMenu, type DrawnAction } from "./action-data";
 import { Button as BaseButton, LinkButton, type ButtonPlacement } from "./button";
 import { Heading } from "./heading";
-import { HELD } from "./held";
+import { HELD } from "./held-button";
 import { JoinFormData } from "./join-form";
 import { Stack } from "./layout";
 import { PageOverReads, type PageEnd, type PageReads } from "./page";

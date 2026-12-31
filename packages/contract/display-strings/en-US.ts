@@ -3431,7 +3431,7 @@ export const enUS = {
       invitationAsMember: 'A member, with your own team',
       joinLeagueNamed: 'Join {{name}}',
       joinLeagueAcceptFailed: 'We could not accept this invitation. Please try again.',
-      joinLeagueJoined: 'You joined the league',
+      joinLeagueJoined: 'You joined {{name}}',
       dangerZoneActivateFailed: 'We could not activate this league.',
       dangerZoneActivated: '{{name}} is active again',
       dangerZoneInactivated: '{{name}} is now inactive',
