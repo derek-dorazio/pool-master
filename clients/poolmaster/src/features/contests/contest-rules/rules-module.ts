@@ -17,12 +17,17 @@ import { requestNumberRange } from '@/features/shared/ui';
  * What every contest rules module is made of, and what the modules share. The API's contest rules
  * are a union with one variant per contest type, and `contestType` is its tag. Everything the web
  * does with one variant (its inputs, its reading into the request, its pick preview, its words)
- * is in that variant's own file in this folder, and `contest-type-table.ts` points at it. Only
- * those files and the table name a contest type; every other file asks the table.
+ * is in that variant's own file in this folder, and `contest-type-table.ts` points at it. The
+ * rules form, the rules fields, the pick preview and the members sentence ask the table. Other
+ * files still name a contest type until #4376's last PR, which then holds the rule by lint.
  *
- * Adding a contest type is one file here and one row in the table. A module adds no limit,
- * default or option list of its own: a field's range is its request schema's, narrowed by what
- * the template or event read allows.
+ * Adding a contest type is one file here and one row in the table, and today also: a field of
+ * its own in `ContestRulesValues`, `CONTEST_RULES_FORM_SHAPE` and `EMPTY_CONTEST_RULES` below and
+ * in the kept fields of `toContestRulesValues` (`contest-rules-form.ts`), until Create and Edit
+ * contest are on the shared form and each module holds its own values (#4269); and, outside the
+ * table, its picture (`FORMAT_SCENES`) and its How to Play guide (`FORMAT_GUIDES`). The compiler
+ * asks for each. A module adds no limit, default or option list of its own: a field's range is
+ * its request schema's, narrowed by what the template or event read allows.
  */
 
 /** A rule's lowest and highest value. */

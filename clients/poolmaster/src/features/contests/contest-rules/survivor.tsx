@@ -1,12 +1,17 @@
+import { zSurvivorContestRules } from '@poolmaster/contract/sdk/schemas';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { ContestType, describeSurvivorRules } from '@poolmaster/contract';
 import type { ContestRulesLimitsDto } from '@/lib/api';
-import { Checkbox, FormField, SegmentedControl, Text } from '@/features/shared/ui';
+import { Checkbox, FormField, SegmentedControl, Text, requestNumberRange } from '@/features/shared/ui';
 import { withEntryLimit, type ContestRulesModule } from './rules-module';
 
-/** The Lives choice (#1754): 1 up to the most the API allows; none until it says. */
+/** The lives' range, as the survivor rules request schema states it. */
+const LIVES_RANGE = requestNumberRange(zSurvivorContestRules.shape.lives);
+
+/** The Lives choice (#1754): the schema's lowest up to the most the API allows; none until it says. */
 function livesChoices(limits: ContestRulesLimitsDto | null) {
-  return Array.from({ length: limits?.livesMax ?? 0 }, (_, index) => index + 1);
+  const most = limits?.livesMax ?? null;
+  return most === null ? [] : Array.from({ length: Math.max(0, most - LIVES_RANGE.min + 1) }, (_, index) => LIVES_RANGE.min + index);
 }
 
 /** A survivor contest (#719): whether teams can be picked again once all are used (#787), and the lives (#1754). */
