@@ -2,11 +2,12 @@ import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-quer
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { apiSaveOnPress, apiWrite, useIsWaitedOn, useWrite, writesThatWait, type ApiSaveOnPress, type ApiWrite } from "@/lib/api-writes";
+import { apiSaveOnPress, apiWrite, useIsWaitedOn, useWrite, writesThatWait, type ApiSaveOnPress, type ApiWrite, type WriteRefused } from "@/lib/api-writes";
 import { ApiError } from "@/lib/errors";
 import { dismissAllToasts, getShownToasts } from "@/lib/toast-store";
 import { PickChoice, PickChoiceSet, PicksSavedLine } from "./pick-choice";
 import { Toaster } from "./toaster";
+import { usePickSave } from "./use-pick-save";
 
 type Request = { path: { entryId: string }; body: { team: string; chosen: boolean } };
 type Answer = { chosen: string[]; returnedToDraft: boolean };
@@ -669,6 +670,67 @@ describe("PickChoice takes quick presses in turn", () => {
     expect(pressed("Rahm")).toHaveAttribute("aria-pressed", "true");
     expect(send).toHaveBeenCalledTimes(2);
     expect(screen.getByTestId("saved")).toBeEmptyDOMElement();
+  });
+});
+
+describe("a value saved with a pick (usePickSave's sendWhenIdle)", () => {
+  /** A stand-in for a value saved with a pick, such as a number beside it: held, never queued. */
+  function Value({ write, refused }: { write: ApiSaveOnPress<Answer, Request>; refused?: WriteRefused }) {
+    const save = usePickSave({ write, label: "Chiefs", refused });
+    return (
+      <button
+        aria-busy={save.isSending || undefined}
+        disabled={save.isGroupBusy}
+        onClick={() => void save.sendWhenIdle({ path: { entryId: "entry-1" }, body: { team: "Chiefs · 3", chosen: true } })}
+        type="button"
+      >
+        Value
+      </button>
+    );
+  }
+  const value = () => screen.getByRole("button", { name: "Value" });
+
+  it("sends its request when nothing of the group is on its way, and is busy until it lands", async () => {
+    const { next, send } = heldSend();
+    inApp(<Choices teams={BILLS_CHIEFS} write={keeping(send)}>{(pick) => <Value write={pick} />}</Choices>);
+
+    fireEvent.click(value());
+
+    await waitFor(() => expect(value()).toHaveAttribute("aria-busy", "true"));
+    expect(send).toHaveBeenCalledWith({ path: { entryId: "entry-1" }, body: { team: "Chiefs · 3", chosen: true } });
+    // The choices wait for it, as for any other write of the group.
+    expect(radio("Bills")).toHaveAttribute("aria-disabled", "true");
+    next().land(answer("Chiefs"));
+    await waitFor(() => expect(value()).toBeEnabled());
+    expect(screen.getByTestId("saved")).toHaveTextContent("Saved");
+  });
+
+  it("is held, sending nothing, while a press on a choice is on its way or waiting its turn", async () => {
+    const { next, send } = heldSend();
+    inApp(<Choices teams={BILLS_CHIEFS} write={keeping(send)}>{(pick) => <Value write={pick} />}</Choices>);
+    fireEvent.click(radio("Chiefs"));
+    await waitFor(() => expect(value()).toBeDisabled());
+
+    // A press that reaches it before the hold is drawn still sends nothing.
+    fireEvent.click(value());
+    value().removeAttribute("disabled");
+    fireEvent.click(value());
+
+    expect(send).toHaveBeenCalledTimes(1);
+    next().land(answer("Chiefs"));
+    await waitFor(() => expect(value()).toBeEnabled());
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("names its pick and words the refusal with the pick's own values when it is refused", async () => {
+    const send = vi.fn(() => Promise.reject(new ApiError({ error: { code: "PREDICTION_GAME_STARTED", message: "Started." } }, 409)));
+    inApp(<Choices teams={BILLS_CHIEFS} write={keeping(send)}>{(pick) => <Value refused={{ context: "gamePicks", values: { match: "match" } }} write={pick} />}</Choices>);
+
+    fireEvent.click(value());
+
+    await waitFor(() => expect(getShownToasts()).toEqual([
+      expect.objectContaining({ title: "Chiefs", description: "That match has started, so its pick is locked." }),
+    ]));
   });
 });
 
