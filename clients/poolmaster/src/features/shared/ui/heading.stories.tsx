@@ -1,11 +1,32 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { Heading } from "./heading";
+import { Eyebrow } from "./eyebrow";
+import { PageHeader } from "./page-header";
+import { SectionCard } from "./section-card";
+import { Text } from "./text";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
   title: "Content/Heading",
   component: Heading,
   args: { level: 2, children: "Masters Tournament", variant: "section" },
-} satisfies Meta<typeof Heading>;
+  parameters: {
+    inventory: [
+      {
+        piece: { Heading },
+        kind: "primitive",
+        job: "The type scale for titles: `level` is the tag, `variant` the look.",
+        useWhen: "A title inside a shared piece or a card's own content.",
+        notWhen: [
+          { when: "it is a page's title", use: { PageHeader } },
+          { when: "it is a section's title", use: { SectionCard } },
+          { when: "it is the line over a title", use: { Eyebrow } },
+          { when: "it is not a title", use: { Text } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof Heading>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

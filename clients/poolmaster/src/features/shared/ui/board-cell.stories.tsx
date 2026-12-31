@@ -1,5 +1,10 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { Board, BoardCell, type BoardCellState } from "./board-cell";
+import { DataGrid } from "./data-grid";
+import { DetailsPeek } from "./details-peek";
+import { PickChoice } from "./pick-choice";
+import { SimpleTable } from "./simple-table";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const PLAIN: BoardCellState = { isEmpty: false, isMine: false, isLinked: false, isWon: false, isNow: false, isOnLiveLine: false };
 
@@ -53,7 +58,33 @@ const meta = {
   title: "Tables/Board",
   component: EveryCell,
   decorators: [(Story) => <div className="max-w-sm p-4"><Story /></div>],
-} satisfies Meta<typeof EveryCell>;
+  parameters: {
+    inventory: [
+      {
+        piece: { Board },
+        kind: "composite",
+        job: "A game board of equal cells on two axes, such as the 10x10 squares board: a team's band across the top and down the side, a number at the head of each row and column, and the cells.",
+        useWhen: "A contest is played on a board, and every cell must show at once, even on a phone.",
+        notWhen: [
+          { when: "the rows are things with names and figures", use: { SimpleTable } },
+          { when: "the rows need search, sort or filters", use: { DataGrid } },
+        ],
+        builtFrom: [{ BoardCell }],
+      },
+      {
+        piece: { BoardCell },
+        kind: "composite",
+        job: "One cell of a Board: a short code and a corner tag, in the look of its state. A press saves it, or opens its holder, or it is only looked at.",
+        useWhen: "Drawing a cell of a Board, and nowhere else.",
+        notWhen: [
+          { when: "the choice does not stand on a board", use: { PickChoice } },
+          { when: "a name or a figure off a board opens its details", use: { DetailsPeek } },
+        ],
+        builtFrom: [{ PickChoice }, { DetailsPeek }],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof EveryCell>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

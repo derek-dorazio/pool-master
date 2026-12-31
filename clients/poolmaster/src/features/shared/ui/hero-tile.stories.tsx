@@ -1,8 +1,12 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { Button } from "./button";
 import { Eyebrow } from "./eyebrow";
 import { HeroTile } from "./hero-tile";
 import { Text } from "./text";
+import { LinkTile } from "./link-tile";
+import { SectionCard } from "./section-card";
+import { Tile } from "./tile";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
   title: "Content/HeroTile",
@@ -16,7 +20,22 @@ const meta = {
     title: "NBA Finals Stars",
     to: "/",
   },
-} satisfies Meta<typeof HeroTile>;
+  parameters: {
+    inventory: [
+      {
+        piece: { HeroTile },
+        kind: "primitive",
+        job: "The navy panel a league's home leads with, one per contest that matters now: its top edge says live or open, the whole tile opens the contest, and its buttons sit on their own row.",
+        useWhen: "The one or two things on a home page that matter now.",
+        notWhen: [
+          { when: "it is an ordinary card that opens a page", use: { LinkTile } },
+          { when: "it is a section of the page", use: { SectionCard } },
+          { when: "it only frames content", use: { Tile } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof HeroTile>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

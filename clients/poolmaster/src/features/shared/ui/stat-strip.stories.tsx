@@ -1,5 +1,7 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { StatStrip } from "./stat-strip";
+import { MetricGrid } from "./metric-grid";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
   title: "Content/StatStrip",
@@ -11,7 +13,20 @@ const meta = {
       { label: "Max", value: "14" },
     ],
   },
-} satisfies Meta<typeof StatStrip>;
+  parameters: {
+    inventory: [
+      {
+        piece: { StatStrip },
+        kind: "primitive",
+        job: "A pick screen's progress in one line: two or three labelled numbers, no helper text.",
+        useWhen: "How far an entry is on its pick screen (\"Picked 9 of 14 · Points 0 · Max 14\").",
+        notWhen: [
+          { when: "they are a page's headline numbers that stand alone", use: { MetricGrid } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof StatStrip>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

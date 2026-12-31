@@ -1,7 +1,10 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { PanelTabbedCard } from "./tabbed-card";
+import { PanelTabbedCard, TabbedCard } from "./tabbed-card";
 import { Text } from "./text";
+import { PageTabs } from "./page-tabs";
+import { SegmentedControl } from "./tabs";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 function SignInCard() {
   const [value, setValue] = useState("login");
@@ -23,7 +26,21 @@ function SignInCard() {
 const meta = {
   title: "Navigation/TabbedCard",
   component: SignInCard,
-} satisfies Meta<typeof SignInCard>;
+  parameters: {
+    inventory: [
+      {
+        piece: { TabbedCard },
+        kind: "composite",
+        job: "A card whose views switch by quiet tabs along its top, such as Sign in and Create account (PanelTabbedCard is the same as a panel standing apart from the page).",
+        useWhen: "One card has two or three views of its own.",
+        notWhen: [
+          { when: "the views are the page's", use: { PageTabs } },
+          { when: "it chooses a value inside a form or panel", use: { SegmentedControl } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof SignInCard>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

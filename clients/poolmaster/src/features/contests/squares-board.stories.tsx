@@ -1,9 +1,11 @@
-import type { Meta, StoryObj } from '@storybook/react-vite';
-import type { SquaresBoardResponse, SquaresBoxDto, SquaresWinnerDto } from '@/lib/api';
+import type { StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
+import type { SquaresBoardResponse, SquaresBoxDto, SquaresWinnerDto } from '@/lib/api';
 import { ApiError } from '@/lib/errors';
 import { writesThatWait } from '@/lib/api-writes';
 import { answerAfter, gallerySaveOnPress } from '@/test/gallery-sends';
+import { Board, BoardCell, SimpleTable } from '@/features/shared/ui';
+import type { GalleryMeta } from '../../../.storybook/inventory';
 import { SquaresBoard, type SquaresBoardData } from './squares-board';
 import type { ClaimBoxRequest, ClearBoxRequest } from './use-squares-board';
 import { DRAWN_DIGITS } from './test/squares-fixtures';
@@ -72,7 +74,22 @@ const meta = {
   component: SquaresBoard,
   args: { board: BEFORE_DRAW, myEntryIds: ['e0'] },
   decorators: [(Story) => <div className="max-w-sm"><Story /></div>],
-} satisfies Meta<typeof SquaresBoard>;
+  parameters: {
+    inventory: [
+      {
+        piece: { SquaresBoard },
+        kind: 'composite',
+        job: "A squares contest's board from the API's answer: claims a box on a press, gives one back, opens a box's holder, and shows the digits, the winners and the box winning now.",
+        useWhen: "A page shows a squares contest's board, to claim boxes or only to read it.",
+        notWhen: [
+          { when: 'the contest is played on another kind of board', use: { Board } },
+          { when: 'the rows are things with names and figures, such as who won each period', use: { SimpleTable } },
+        ],
+        builtFrom: [{ Board }, { BoardCell }],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof SquaresBoard>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

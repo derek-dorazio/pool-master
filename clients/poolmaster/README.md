@@ -18,6 +18,7 @@ npm run test --workspace=@poolmaster/poolmaster
 npm run test:coverage --workspace=@poolmaster/poolmaster
 npm run gallery --workspace=@poolmaster/poolmaster        # component gallery on :6006
 npm run gallery:build --workspace=@poolmaster/poolmaster  # static copy in storybook-static/
+npm run gallery:inventory                                 # every shared piece as text: job, use when, not when
 ```
 
 ## Component Gallery
@@ -25,6 +26,14 @@ npm run gallery:build --workspace=@poolmaster/poolmaster  # static copy in story
 - Every shared UI component has a Storybook story beside it (`button.stories.tsx` next to
   `button.tsx` and `button.test.tsx`). The toolbar switches Light and Dark and the viewport
   menu Phone 390 and Desktop 1280. The rule is `rules/react-ui-rules.md` *Component Gallery*.
+- **The inventory.** Each story file's `meta` carries an inventory entry for every piece it shows
+  (`satisfies GalleryMeta<...>`, `.storybook/inventory.ts`): its kind, its job, when to use it,
+  and when not to with the piece to use instead, named as `{ Tile }` so a renamed or deleted
+  piece stops the file compiling. The gallery's first page is the table built from those
+  entries, each piece's page shows its entry and its options from the comments on its props,
+  and `npm run gallery:inventory` prints the same rows as text (add `-- composite`, or a word to
+  search for). Nothing built from the entries is committed. `gallery:build` refuses when a
+  shared piece has no entry or an entry points at a piece with none.
 - Dev only: `src` never imports a story, so the app bundle carries none, and stories are left
   out of coverage.
 - CI builds the gallery in `poolmaster-build`, so a story that no longer fits its component
