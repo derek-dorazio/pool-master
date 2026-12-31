@@ -114,7 +114,7 @@ export function CreateContestListPage() {
         breadcrumbs={[{ href: buildLeagueAdminContestsPath(league.leagueCode), label: displayString('page.contests.contestsTitle') }]}
         testId="create-contest-list-header"
         title={displayString('page.contests.createSubmit')}
-        titleAside={<HelpTip className="-my-2" label={displayString('page.shared.formHowThisForm')} testId="create-contest-list-help">{displayString('page.contests.createListHelp')}</HelpTip>}
+        titleAside={<HelpTip label={displayString('page.shared.formHowThisForm')} testId="create-contest-list-help">{displayString('page.contests.createListHelp')}</HelpTip>}
       />
       <QueryState
         error={displayString('page.contests.createLoadEventsFailed', { events: displayString('page.contests.createEvents') })}

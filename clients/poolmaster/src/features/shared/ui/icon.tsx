@@ -1,6 +1,6 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import type { LucideIcon, LucideProps } from "lucide-react";
-import { cn } from "./class-names";
+import { cn, type Unstyled } from "./class-names";
 
 const iconVariants = cva("shrink-0", {
   variants: {
@@ -26,16 +26,23 @@ const iconVariants = cva("shrink-0", {
   },
 });
 
-export type IconProps = Omit<LucideProps, "ref"> &
+type IconFrameProps = Omit<LucideProps, "ref"> &
   VariantProps<typeof iconVariants> & {
     /** The lucide icon to draw. */
     icon: LucideIcon;
   };
 
+/** An icon that still takes classes, only for the shared pieces that place one. `index.ts` does not export it. */
+export function IconFrame({ className, icon: Glyph, inline, tone, ...props }: IconFrameProps) {
+  return <Glyph aria-hidden className={cn(iconVariants({ className, inline, tone }))} {...props} />;
+}
+
+export type IconProps = Unstyled<IconFrameProps>;
+
 /**
  * A decorative icon in one of the theme's text colours, so pages pick a tone instead of typing a
  * colour class. It is hidden from screen readers; give the control around it its name.
  */
-export function Icon({ className, icon: Glyph, inline, tone, ...props }: IconProps) {
-  return <Glyph aria-hidden className={cn(iconVariants({ className, inline, tone }))} {...props} />;
+export function Icon(props: IconProps) {
+  return <IconFrame {...props} />;
 }

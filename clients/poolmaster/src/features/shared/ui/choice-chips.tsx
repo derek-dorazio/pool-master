@@ -72,7 +72,7 @@ export function ChoiceChips({
           to={item.to}
         >
           {clearable.label}
-          <Icon className="h-4 w-4" icon={X} />
+          <Icon icon={X} size={16} />
         </Link>
       ) : (
         <Link

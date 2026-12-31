@@ -8,7 +8,7 @@ import { HelpTip } from "./help-tip";
 import { Notice } from "./notice";
 import { PageHeader, type PageHeaderProps } from "./page-header";
 import { StickyActionBar } from "./sticky-action-bar";
-import { Tile } from "./tile";
+import { TileFrame } from "./tile";
 
 type FormPageFrame = {
   title: string;
@@ -131,16 +131,16 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
         meta={meta}
         title={title}
         titleAside={help === undefined ? null : (
-          <HelpTip className="-my-2" label={displayString('page.shared.formHowThisForm')} testId={`${formOf.testId}-help`}>
+          <HelpTip label={displayString('page.shared.formHowThisForm')} testId={`${formOf.testId}-help`}>
             {help}
           </HelpTip>
         )}
       />
-      <Tile className="p-5" padding="none">
+      <TileFrame className="p-5" padding="none">
         {unavailable === undefined ? null : <Notice className="mb-4" data-testid={`${formOf.testId}-unavailable`} id={reasonId} tone="warning">{unavailable}</Notice>}
         {engine.message}
         <fieldset className="m-0 min-w-0 border-0 p-0" disabled={unavailable !== undefined}>{engine.fields}</fieldset>
-      </Tile>
+      </TileFrame>
       <div ref={footer}>
         <div className="flex flex-wrap items-center justify-end gap-3">
           <CancelButton disabled={engine.isBusy} onClick={leave} type="button" />

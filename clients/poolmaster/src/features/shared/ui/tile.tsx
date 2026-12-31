@@ -1,6 +1,6 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { useState, type ComponentProps } from "react";
-import { cn } from "./class-names";
+import { cn, type Unstyled } from "./class-names";
 import { TILE_PADDING } from "./tile-styles";
 
 const tileVariants = cva("border", {
@@ -19,6 +19,19 @@ const tileVariants = cva("border", {
         inverseDeep: "border-inverse-border bg-surface-inverse-deep text-on-inverse",
       },
     padding: TILE_PADDING,
+    /** The colour of the whole border, for the one tile that is not like its neighbours. */
+    emphasis: {
+      none: "",
+      /** Gold: the one of a set to look at first, as on a `LinkTile`. */
+      featured: "border-primary",
+      /** A paler gold: the viewer's own. Never the only sign of it: its "Yours" mark or name says so too. */
+      mine: "border-primary/40",
+      /**
+       * A red edge on the normal fill: what is in it needs putting right before going on, and words
+       * in it say so. `variant="danger"` is the red fill, for an area whose action destroys something.
+       */
+      danger: "border-destructive",
+    },
     /**
      * A 4px top edge that says what a hero is about at a glance (#1763): `live` red for a contest
      * under way, `open` gold for one taking entries. Both read on the navy in either mode.
@@ -40,33 +53,46 @@ const tileVariants = cva("border", {
   },
   defaultVariants: {
     edge: "none",
+    emphasis: "none",
     padding: "md",
     radius: "sm",
     variant: "default",
   },
 });
 
-type TileFrameProps = ComponentProps<"div"> &
+export type TileFrameProps = ComponentProps<"div"> &
   VariantProps<typeof tileVariants> & {
     /** `section` when the tile is a labelled region of the page, such as a hero. */
     as?: "div" | "section";
   };
 
-function TileFrame({ as: Tag = "div", className, edge, padding, radius, variant, ...props }: TileFrameProps) {
+/**
+ * A tile that still takes classes, only for the shared pieces drawn on one. `index.ts` does not
+ * export it: a page has `Tile` and `PanelCard`, which take none.
+ */
+export function TileFrame({ as: Tag = "div", className, edge, emphasis, padding, radius, variant, ...props }: TileFrameProps) {
   return (
     <Tag
-      className={cn(tileVariants({ className, edge, padding, radius, variant }))}
+      className={cn(tileVariants({ edge, emphasis, padding, radius, variant }), className)}
       {...props}
     />
   );
 }
 
-/** A tile's props: the corner is not one of them. Content tiles have the one 8px corner. */
-export type TileProps = Omit<TileFrameProps, "radius">;
+/** A tile's props. The corner is not one of them: content tiles have the one 8px corner. Nor is a class: what is in the tile lays itself out. */
+export type TileProps = Unstyled<Omit<TileFrameProps, "radius">>;
+
+/**
+ * Content with no padding around it reaches the edges, so the tile clips it to its corners. It
+ * also stays inside its place: without `min-w-0` a wide table would stretch the tile, and the page.
+ */
+function clipFor(padding: TileProps["padding"]) {
+  return padding === "none" ? "min-w-0 overflow-clip" : undefined;
+}
 
 /** A content tile, with the one 8px content corner (the same as `SectionCard` and `Notice`). */
 export function Tile(props: TileProps) {
-  return <TileFrame {...props} radius="sm" />;
+  return <TileFrame {...props} className={clipFor(props.padding)} radius="sm" />;
 }
 
 type PanelPhotoProps = {
@@ -85,7 +111,7 @@ function PanelPhoto({ src, testId }: PanelPhotoProps) {
   return <img alt="" className="aspect-[5/2] w-full object-cover" data-testid={testId} height={480} onError={() => setFailedSrc(src)} src={src} width={1200} />;
 }
 
-type PhotoPanelProps = Omit<TileProps, "className" | "padding" | "style"> & {
+type PhotoPanelProps = Omit<TileProps, "padding"> & {
   /**
    * A sport's photo across the top of the one panel that opens a page, cropped to 5:2 from its
    * centre, with the content below it. It is decoration with an empty `alt`: never the only place
@@ -94,9 +120,7 @@ type PhotoPanelProps = Omit<TileProps, "className" | "padding" | "style"> & {
    * text, and a card inside the page's content (`SectionCard`, `Tile`) has no photo.
    */
   photo: PanelPhotoProps;
-  className?: never;
   padding?: never;
-  style?: never;
 };
 
 export type PanelCardProps = (TileProps & { photo?: never }) | PhotoPanelProps;
@@ -108,10 +132,10 @@ export type PanelCardProps = (TileProps & { photo?: never }) | PhotoPanelProps;
  */
 export function PanelCard({ children, photo, ...props }: PanelCardProps) {
   if (photo === undefined) {
-    return <TileFrame {...props} radius="panel">{children}</TileFrame>;
+    return <TileFrame {...props} className={clipFor(props.padding)} radius="panel">{children}</TileFrame>;
   }
   return (
-    <TileFrame {...props} className="overflow-hidden" padding="none" radius="panel">
+    <TileFrame {...props} className={clipFor("none")} padding="none" radius="panel">
       <PanelPhoto {...photo} />
       <div className={TILE_PADDING.lg}>{children}</div>
     </TileFrame>

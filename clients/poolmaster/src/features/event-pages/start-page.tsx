@@ -22,6 +22,7 @@ import {
   LoadingState,
   PanelCard,
   refetchFailed,
+  Stack,
 } from '@/features/shared/ui';
 import { EVENT_PAGE_ACTIONS, eventPageCopy, eventPageOfferCopy } from './event-page-copy';
 import { buildStartDestination, parseStartRequest, type StartRequest } from './start-path';
@@ -146,34 +147,36 @@ function StartForUser({ request }: { request: StartRequest }) {
 
   return (
     <section className="mx-auto max-w-2xl space-y-6" data-testid="start-page">
-      <PanelCard className="space-y-4" padding="lg">
-        <Eyebrow>{displayString('page.eventPages.startYoureStarting', { name: copy.name })}</Eyebrow>
-        <Heading level={1} variant="display">
-          {runs.length ? displayString('page.eventPages.startWhichLeagueIs') : displayString('page.eventPages.startStartYourOwn')}
-        </Heading>
-        <p className="text-sm text-muted-foreground" data-testid="start-offer">{offerLabel}</p>
-        {runs.length ? (
-          <ul className="space-y-3" data-testid="start-league-picker">
-            {runs.map((league) => <PickerRow key={league.id} league={league} offer={offer} page={page} request={request} />)}
-          </ul>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            {runsOnlyInactive
-              ? displayString('page.eventPages.startTheLeaguesYou')
-              : leagues.length
-                ? displayString('page.eventPages.startContestsAreStarted')
-                : displayString('page.eventPages.startNameYourLeague')}
-          </p>
-        )}
-        <div className="flex flex-wrap gap-3">
-          <Button data-testid="start-new-league" onClick={() => setIsCreating(true)} type="button" variant={runs.length ? 'secondary' : 'primary'}>
-            {runs.length ? displayString('page.eventPages.startStartANew') : displayString('page.eventPages.startStartYourOwn')}
-          </Button>
-          {leagues.length > 0 ? <ShareWithCommissionerButton page={page} /> : null}
-        </div>
-        {runs.length ? (
-          <p className="text-xs text-muted-foreground">{displayString('page.eventPages.startOnlyLeaguesWhere')}</p>
-        ) : null}
+      <PanelCard padding="lg">
+        <Stack>
+          <Eyebrow>{displayString('page.eventPages.startYoureStarting', { name: copy.name })}</Eyebrow>
+          <Heading level={1} variant="display">
+            {runs.length ? displayString('page.eventPages.startWhichLeagueIs') : displayString('page.eventPages.startStartYourOwn')}
+          </Heading>
+          <p className="text-sm text-muted-foreground" data-testid="start-offer">{offerLabel}</p>
+          {runs.length ? (
+            <ul className="space-y-3" data-testid="start-league-picker">
+              {runs.map((league) => <PickerRow key={league.id} league={league} offer={offer} page={page} request={request} />)}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              {runsOnlyInactive
+                ? displayString('page.eventPages.startTheLeaguesYou')
+                : leagues.length
+                  ? displayString('page.eventPages.startContestsAreStarted')
+                  : displayString('page.eventPages.startNameYourLeague')}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-3">
+            <Button data-testid="start-new-league" onClick={() => setIsCreating(true)} type="button" variant={runs.length ? 'secondary' : 'primary'}>
+              {runs.length ? displayString('page.eventPages.startStartANew') : displayString('page.eventPages.startStartYourOwn')}
+            </Button>
+            {leagues.length > 0 ? <ShareWithCommissionerButton page={page} /> : null}
+          </div>
+          {runs.length ? (
+            <p className="text-xs text-muted-foreground">{displayString('page.eventPages.startOnlyLeaguesWhere')}</p>
+          ) : null}
+        </Stack>
       </PanelCard>
       <CreateLeagueModal
         isOpen={showCreate}

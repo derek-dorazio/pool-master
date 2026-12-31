@@ -2653,6 +2653,7 @@ export const enUS = {
       ordinalOther: '{{n}}th',
       placeTied: 'T{{n}}',
       simpleTableScrollBox: 'Table',
+      tableLiveColumn: 'being played',
       tableCheckIncluded: 'Included',
       tableCheckNotIncluded: 'Not included',
       checkListDone: 'Done: ',

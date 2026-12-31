@@ -8,11 +8,10 @@ import { InfoPopover } from "./info-popover";
  * title, section title or form label opens a small navy tooltip: one to three plain sentences
  * and at most one link on, such as How to Play. Mouse hover opens it, and so do Enter or Space on
  * its focused button and a tap on a phone; Escape or a tap elsewhere closes it. It holds what used to be a grey sentence
- * under a title; facts about one thing are a `DetailsPeek`, and anything urgent is a `Notice`.
+ * under a title. It never makes its line taller. Facts about one thing are a `DetailsPeek`, and anything urgent is a `Notice`.
  */
 export function HelpTip({
   children,
-  className,
   label,
   learnMore,
   surface = "default",
@@ -20,7 +19,6 @@ export function HelpTip({
 }: {
   /** One to three sentences, plain text. */
   children: ReactNode;
-  className?: string;
   /** What it explains, for a screen reader: "About the points race". */
   label: string;
   /** The one link on, if any. */
@@ -31,7 +29,7 @@ export function HelpTip({
 }) {
   return (
     <InfoPopover
-      className={className}
+      className="-my-2 shrink-0"
       icon={<CircleHelp aria-hidden className={surface === "inverse" ? "text-on-inverse-muted" : "text-muted-foreground"} size={16} />}
       label={label}
       look="tooltip"

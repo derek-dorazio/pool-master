@@ -1,7 +1,7 @@
 import { ChevronDown } from "lucide-react";
 import { useId } from "react";
 import { Select } from "./form-field";
-import { Icon } from "./icon";
+import { IconFrame } from "./icon";
 
 /** One choice a filter picker offers. */
 export type FilterPickerOption = {
@@ -57,7 +57,7 @@ export function FilterPicker({
           <option hidden={option.hidden} key={option.value} value={option.value}>{option.label}</option>
         )))}
       </Select>
-      <Icon className="pointer-events-none absolute right-3 h-4 w-4" icon={ChevronDown} tone="default" />
+      <IconFrame className="pointer-events-none absolute right-3 h-4 w-4" icon={ChevronDown} tone="default" />
     </div>
   );
 }

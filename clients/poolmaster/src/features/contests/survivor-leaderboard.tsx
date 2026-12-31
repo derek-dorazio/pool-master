@@ -21,9 +21,9 @@ function SurvivorNote({ board, entry }: { board: SurvivorLeaderboardResponse; en
   if (standing === null) return null;
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
-      <Chip className="whitespace-nowrap" data-testid={`${TEST_ID}-standing-${entry.id}`} tone={standing.alive ? 'success' : 'neutral'}>
-        {survivorStatusLabel(standing, board)}
-      </Chip>
+      <span className="inline-flex whitespace-nowrap">
+        <Chip data-testid={`${TEST_ID}-standing-${entry.id}`} tone={standing.alive ? 'success' : 'neutral'}>{survivorStatusLabel(standing, board)}</Chip>
+      </span>
       {standing.currentWeekPick === null ? null : (
         <span data-testid={`${TEST_ID}-pick-${entry.id}`}>{displayString('page.contests.lbSurvivorPicked', { team: survivorPickLabel(standing.currentWeekPick) })}</span>
       )}

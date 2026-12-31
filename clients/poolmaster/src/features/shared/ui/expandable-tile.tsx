@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { buttonVariants } from "./button-variants";
 import { cn } from "./class-names";
-import { Tile } from "./tile";
+import { TileFrame } from "./tile";
 
 /**
  * A tile whose face is one button that opens it: open, it spans the whole grid row, takes the
@@ -31,9 +31,10 @@ export function ExpandableTile({
   testId: string;
 }) {
   return (
-    <Tile
-      className={cn("flex flex-col gap-3", isOpen ? "col-span-full border-primary" : null)}
+    <TileFrame
+      className={cn("flex flex-col gap-3", isOpen ? "col-span-full" : null)}
       data-testid={testId}
+      emphasis={isOpen ? "featured" : "none"}
       id={id}
       padding="none"
     >
@@ -54,6 +55,6 @@ export function ExpandableTile({
           {children}
         </div>
       ) : null}
-    </Tile>
+    </TileFrame>
   );
 }

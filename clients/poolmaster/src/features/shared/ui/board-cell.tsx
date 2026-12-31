@@ -3,7 +3,7 @@ import type { WriteRequest } from "@/lib/api-writes";
 import { cn } from "./class-names";
 import { DetailsPeek, PeekCard, type PeekFact } from "./details-peek";
 import { CellPickChoice, type PickAction } from "./pick-choice";
-import { SimpleTable, TableBody, TableCell, TableHead, TableHeaderCell } from "./simple-table";
+import { CellFrame, HeaderCellFrame, TableBody, TableFrame, TableHead } from "./simple-table";
 
 /** A row or a column of a board: the number beside it, and whether it is the one being played now. */
 export type BoardLine = {
@@ -35,7 +35,7 @@ export function Board({ caption, columns, renderCell, rows, sideBand, topBand }:
   topBand: BoardBandProps;
 }) {
   return (
-    <SimpleTable className="table-fixed border-separate border-spacing-0.5" density="compact">
+    <TableFrame className="table-fixed border-separate border-spacing-0.5" density="compact">
       <caption className="sr-only">{caption}</caption>
       <colgroup>
         <col className="w-5" />
@@ -45,9 +45,9 @@ export function Board({ caption, columns, renderCell, rows, sideBand, topBand }:
       <TableHead tone="plain">
         <tr>
           <td aria-hidden colSpan={2} />
-          <TableHeaderCell className="p-0" colSpan={columns.length} scope="colgroup">
+          <HeaderCellFrame className="p-0" colSpan={columns.length} scope="colgroup">
             <BoardBand {...topBand} side="top" />
-          </TableHeaderCell>
+          </HeaderCellFrame>
         </tr>
         <tr>
           <td aria-hidden colSpan={2} />
@@ -58,18 +58,18 @@ export function Board({ caption, columns, renderCell, rows, sideBand, topBand }:
         {rows.map((row, rowIndex) => (
           <tr key={row.testId}>
             {rowIndex === 0 ? (
-              <TableHeaderCell className="relative p-0" rowSpan={rows.length} scope="rowgroup">
+              <HeaderCellFrame className="relative p-0" rowSpan={rows.length} scope="rowgroup">
                 <BoardBand {...sideBand} side="left" />
-              </TableHeaderCell>
+              </HeaderCellFrame>
             ) : null}
             <BoardAxisLabel line={row} scope="row" />
             {columns.map((column, columnIndex) => (
-              <TableCell className="p-0" key={column.testId}>{renderCell(rowIndex, columnIndex)}</TableCell>
+              <CellFrame className="p-0" key={column.testId}>{renderCell(rowIndex, columnIndex)}</CellFrame>
             ))}
           </tr>
         ))}
       </TableBody>
-    </SimpleTable>
+    </TableFrame>
   );
 }
 
@@ -95,7 +95,7 @@ function BoardBand({ name, side, testId }: BoardBandProps & { side: "top" | "lef
 /** The number beside a row or column of the board, tinted while that row or column is live. */
 function BoardAxisLabel({ line, scope }: { line: BoardLine; scope: "col" | "row" }) {
   return (
-    <TableHeaderCell
+    <HeaderCellFrame
       align="center"
       className={cn("h-6 rounded-sm bg-row-alt p-0 text-sm font-bold text-foreground", line.isLive && "bg-done/20")}
       data-live={line.isLive || undefined}
@@ -103,7 +103,7 @@ function BoardAxisLabel({ line, scope }: { line: BoardLine; scope: "col" | "row"
       scope={scope}
     >
       {line.value}
-    </TableHeaderCell>
+    </HeaderCellFrame>
   );
 }
 

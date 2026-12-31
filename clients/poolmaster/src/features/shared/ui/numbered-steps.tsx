@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "./class-names";
 import { Heading } from "./heading";
-import { Tile } from "./tile";
+import { TileFrame } from "./tile";
 
 export type NumberedStep = {
   title: string;
@@ -34,7 +34,7 @@ export function NumberedSteps({
     <ol className={cn("grid gap-4 md:grid-cols-3", className)} data-testid={testId}>
       {steps.map((step, index) => (
         <li className="list-none" key={step.title}>
-          <Tile className="h-full overflow-hidden" padding="none">
+          <TileFrame className="h-full overflow-hidden" padding="none">
             {/* The tile clips its picture to its own corner. */}
             {step.picture}
             <div className={compact ? "p-2 sm:p-3" : "p-4"}>
@@ -42,7 +42,7 @@ export function NumberedSteps({
               <Heading level={3} size={compact ? "sm" : undefined} variant="card">{step.title}</Heading>
               {step.body ? <p className="mt-1 text-sm text-muted-foreground">{step.body}</p> : null}
             </div>
-          </Tile>
+          </TileFrame>
         </li>
       ))}
     </ol>

@@ -5,7 +5,7 @@ import { FormPageRefusal } from "./hand-wired-form-page";
 import { Heading } from "./heading";
 import type { PrimaryAction } from "./primary-action";
 import { StickyActionBar } from "./sticky-action-bar";
-import { PanelCard } from "./tile";
+import { TileFrame } from "./tile";
 
 /** A primary action that goes somewhere, such as Sign in: drawn as a link. */
 type PrimaryLinkAction = Pick<PrimaryAction, "label" | "testId"> & {
@@ -68,7 +68,7 @@ export function PublicInviteJoinPage({
       className={cn("mx-auto flex min-h-screen w-full max-w-3xl items-center px-4 pb-20 pt-10 md:pb-10", className)}
       data-testid={testId}
     >
-      <PanelCard className="w-full" padding="lg">
+      <TileFrame className="w-full" padding="lg" radius="panel">
         <Heading level={1} variant="page">
           {title}
         </Heading>
@@ -81,7 +81,7 @@ export function PublicInviteJoinPage({
             {secondaryAction}
           </div>
         ) : null}
-      </PanelCard>
+      </TileFrame>
       {primaryAction ? (
         <StickyActionBar testId={`${testId ?? "join-page"}-sticky`} watch={actionRow}>
           <JoinActionButton action={primaryAction} placement={{ width: "full" }} testId={`${primaryAction.testId}-sticky`} />

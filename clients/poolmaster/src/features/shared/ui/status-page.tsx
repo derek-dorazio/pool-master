@@ -2,7 +2,7 @@ import { CircleAlert, CircleCheck, CircleHelp, Info, Timer, type LucideIcon } fr
 import type { ReactNode } from "react";
 import { Heading } from "./heading";
 import { Text } from "./text";
-import { Tile } from "./tile";
+import { TileFrame } from "./tile";
 
 /** What the page is saying, which picks its symbol. */
 export type StatusPageKind = "notFound" | "error" | "expired" | "done" | "confirm";
@@ -37,7 +37,7 @@ type StatusPageProps = {
 export function StatusPage({ action, body, bodyTestId, children, kind, testId, title }: StatusPageProps) {
   const { icon: Icon, tone } = SYMBOLS[kind];
   return (
-    <Tile
+    <TileFrame
       as="section"
       aria-labelledby={testId ? `${testId}-title` : undefined}
       className="mx-auto flex max-w-md flex-col items-center gap-4 text-center"
@@ -49,6 +49,6 @@ export function StatusPage({ action, body, bodyTestId, children, kind, testId, t
       <Text as="p" data-testid={bodyTestId} variant="meta">{body}</Text>
       {children}
       {action ? <div className="flex flex-wrap justify-center gap-3">{action}</div> : null}
-    </Tile>
+    </TileFrame>
   );
 }
