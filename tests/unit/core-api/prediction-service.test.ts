@@ -670,6 +670,19 @@ describe('PredictionService.voidUnplayedGamePicks — a game postponed or moved 
     context.week.putMatches([{ ...stored, games: stored.games.map((each) => ({ ...each, movedToGameId: 'game-in-week-2' })) }, target]);
   }
 
+  it('never gives a first pick the confidence value a voided pick keeps, so the rest of the week can still be submitted', async () => {
+    const context = setup();
+    const { service, input, games, sportEvent, tap } = context;
+    // Sunday's pick takes 3 and keeps it once its game has moved away.
+    await service.saveGamePicks({ ...input, picks: [tap(games.sunday)] });
+    moveAway(context, games.sunday);
+    await service.voidUnplayedGamePicks(sportEvent.id);
+
+    const view = await service.saveGamePicks({ ...input, picks: [tap(games.thursday), tap(games.monday)] });
+    expect(view.games.map((game) => game.pick?.confidence)).toEqual([2, 1]);
+    expect(view.canSubmit).toBe(true);
+  });
+
   it('voids the picks on a game moved to another week and leaves it out of the week, keeping the week submitted: the voided pick keeps its confidence value', async () => {
     const context = setup();
     const { service, input, games, sportEvent } = context;
