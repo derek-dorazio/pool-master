@@ -29,6 +29,7 @@ import {
   MatchFormat,
   RandomDrawContestRulesSchema,
   PickEmContestRulesSchema,
+  PickPreviewRefusal,
   ContestType,
   SlotKind,
   Sport,
@@ -574,6 +575,11 @@ const SameFormatRunningContestDtoSchema = z.object({
   templateId: z.uuid().describe('The preset it was made from (ContestConfigTemplateDto.id), whose name the warning shows.'),
 }).describe('A league\'s contest of an offering\'s format from another preset, on the same slots (#3468).');
 
+const ContestOfferingTierSetDtoSchema = z.object({
+  tierCount: z.number().int().min(0).describe('How many tiers an entry picks from; 0 while they are not built.'),
+  tieredRosterChoices: z.array(TieredRosterChoiceDtoSchema).describe('The picks per tier a contest of the offering may take: 1 up to its smallest tier\'s size, in order, each with its roster and default scores that count. Empty while there are no tiers or one is empty; the API then checks no picks-per-tier bound.'),
+}).describe('The tiers a contest of an offering picks from (#4378).');
+
 const ContestOfferingDtoSchema = z.object({
   templateId: z.uuid().describe('The template (ContestConfigTemplateDto) a contest of the offering is made from.'),
   contestType: z.enum(ContestType).describe('How an entry in a contest of the offering picks: the template\'s.'),
@@ -586,8 +592,12 @@ const ContestOfferingDtoSchema = z.object({
   suggestedName: z.string().describe('The contest name Create contest starts from: the label, then the contest type ("Super Bowl Bracket").'),
   startsAt: z.iso.datetime().nullable().describe('The covered slots\' earliest start; null until one has its games.'),
   endsAt: z.iso.datetime().nullable().describe('The covered slots\' latest end; null until one has its games.'),
-  opening: z.enum([ContestOpening.OPEN, ContestOpening.NOT_YET]).describe('OPEN: a contest of the offering can be created now. NOT_YET: its event is not released or its field is not loaded, or for a bracket its event\'s games do not yet fill in as one, so createContest would refuse it (422 CONTEST_EVENT_NOT_A_BRACKET, #3836). An offering that can no longer open is left out, as is one createContest never takes on its event (knockout round points on an event that plays no knockout round).'),
+  opening: z.enum([ContestOpening.OPEN, ContestOpening.NOT_YET]).describe('OPEN: a contest of the offering can be created now. NOT_YET: its event is not released or its field is not loaded, or its games, spreads or prices are not in, or for a bracket its event\'s games do not yet fill in as one, so createContest would refuse it (a bracket 422 CONTEST_EVENT_NOT_A_BRACKET, #3836; a budget contest with no prices 409 CONTEST_EVENT_NOT_PRICED, #4378). An offering that can no longer open is left out, as is one createContest never takes on its event (knockout round points on an event that plays no knockout round).'),
   openingReason: z.enum(ContestOpeningReason).nullable().describe('For a NOT_YET offering, what it waits for (#3960), which Set up shows beside it: the same reason an event page\'s Start gives, always a wait (an offering that can no longer open is left out, so never EVENT_STARTED or NO_GAME_LEFT). Null for an OPEN one, and for a NOT_YET one whose wait has no reason.'),
+  isDefault: z.boolean().describe('Whether Set up starts from this offering when its contest type is chosen (#4378): exactly one OPEN offering of each contest type that has one, its default template\'s if that can open, else its first template\'s that can, at its soonest start. Always false for a NOT_YET offering. Never read a default from the list\'s order.'),
+  needsGame: z.boolean().describe('Whether createContest needs a game for it (sportEventRoundMatchGameId), which the commissioner chooses from listEventSquaresGames\' answer (#4378): a squares contest\'s. createContest refuses a game for any other.'),
+  previewRefusal: z.enum(PickPreviewRefusal).nullable().describe('Why the picks of a contest of the offering cannot be previewed now, null when they can (#4378). Never, by its contest type: PICKS_DEALT (a draw deals them), BOXES_CLAIMED (its entries claim boxes), NO_PREVIEW_YET (no preview is built for it). Until the event is ready: EVENT_NOT_RELEASED, FIELD_NOT_LOADED, PICKS_NOT_TIERED (the event\'s tiers are not built, or one is empty), FIELD_NOT_PRICED. A preview (previewRosterPicks, previewGamePicks) shows the event\'s own tiers and prices, so an offering that waits to open can still be previewed, and one missing only games or spreads always can.'),
+  tierSet: ContestOfferingTierSetDtoSchema.nullable().describe('The tiers a contest of the offering picks from: those of the slots it covers, players\' for a Clutch Card (#4378). Null for a contest type that does not pick by tier.'),
   participantCount: z.number().int().min(1).nullable().describe('How many teams, golfers or drivers a contest of the offering covers (#3453): on an event that plays matches, those playing in its covered Season slots or entering one on a bye, so a contest starting at a later round counts the teams still in, not the event\'s field; on any other event, its field. Null until everyone it covers is known (every team of its starting slot, and every bye into a later one of the same event), so it never grows: a client then shows no count. Their names are listContestOfferingParticipants\'. Don\'t use for: the field of the event itself (SportEventDto).'),
   existingContestId: z.uuid().nullable().describe('The league\'s current contest (ContestSummaryDto.id) already running the offering (#3460, #3468): the same contest type and preset (template) covering exactly its Season slots, a squares contest on any Game of them. A league runs one contest per format and preset on the same slots, so createContest refuses a second (409 CONTEST_ALREADY_RUNNING, squares only on the same Game); Create contest marks the preset "Already running" and links here. Null when the league runs none.'),
   sameFormatRunning: z.array(SameFormatRunningContestDtoSchema).describe('The league\'s current contests of the offering\'s contest type from other presets on exactly its Season slots (#3468), oldest first: Create contest warns of them before making a second preset ("You already have a Pick’em contest for Week 3, with straight up"), and createContest takes their ids as confirmedSameFormatContestIds (409 CONTEST_SAME_FORMAT_RUNNING without). Empty when there are none.'),
