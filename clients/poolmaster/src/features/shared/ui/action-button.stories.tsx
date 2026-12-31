@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { apiWrite } from "@/lib/api-writes";
+import { apiWrite, writesThatWait } from "@/lib/api-writes";
 import { ApiError } from "@/lib/errors";
 import { Button } from "./action-button";
 
@@ -29,6 +29,11 @@ const asksFirst = apiWrite<Answer, Request>(after(1500, true), {
   },
   log,
 });
+
+// Two writes of one screen that wait for each other, as a pick screen names its saves and its submit.
+const savesAPick = apiWrite<Answer, Request>(after(2500, true), { invalidates: () => [], log });
+const submits = apiWrite<Answer, Request>(after(800, true), { invalidates: () => [], saved: () => ({ title: "Picks submitted", tone: "success" }), log });
+writesThatWait(savesAPick, submits);
 
 /**
  * `Button` as a page uses it. Give it `onClick` for something on the page, or `action` for a
@@ -70,4 +75,18 @@ export const AsksFirst: Story = {
 /** Cannot be pressed now, and says why in a line the person reads. */
 export const Unavailable: Story = {
   render: () => <Button unavailable="Entries closed at 1:00 PM.">Start entry</Button>,
+};
+
+/**
+ * Press "Save a pick", then Submit while it works: Submit is held (off, with no busy mark of its
+ * own) and the press sends nothing. The two writes are named together once, with
+ * `writesThatWait`, beside their definitions; neither button is told about the other.
+ */
+export const HeldWhileItsGroupSaves: Story = {
+  render: () => (
+    <div className="flex flex-wrap items-start gap-3">
+      <Button action={{ write: savesAPick, request }} variant="secondary">Save a pick</Button>
+      <Button action={{ write: submits, request }}>Submit</Button>
+    </div>
+  ),
 };

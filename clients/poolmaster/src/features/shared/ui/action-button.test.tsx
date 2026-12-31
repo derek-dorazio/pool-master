@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { apiWrite } from "@/lib/api-writes";
+import { apiWrite, writesThatWait } from "@/lib/api-writes";
 import { ApiError, ApiUnexpectedAnswerError } from "@/lib/errors";
 import { Toaster } from "./toaster";
 import { dismissAllToasts, getShownToasts } from "@/lib/toast-store";
@@ -276,5 +276,105 @@ describe("Button that is unavailable", () => {
     expect(button).toHaveAttribute("aria-disabled", "true");
     expect(button).toHaveAccessibleDescription("Entries closed at 1:00 PM.");
     expect(screen.getByText("Entries closed at 1:00 PM.")).toBeVisible();
+  });
+});
+
+describe("Button whose write waits with a group of writes", () => {
+  /** A pick's save and the submit that must not pass it, as a pick screen names them. */
+  function pickAndSubmit(sendPick: (request: Request) => Promise<Answer>, sendSubmit: (request: Request) => Promise<Answer>) {
+    const savePick = apiWrite(mutationOf(sendPick), { invalidates: () => [], log: { feature: "action-button-test", action: "pick.save" } });
+    const submit = apiWrite(mutationOf(sendSubmit), { invalidates: () => [], refused: { fallback: "We could not submit your picks." }, log: { feature: "action-button-test", action: "picks.submit" } });
+    writesThatWait(savePick, submit);
+    return { savePick, submit };
+  }
+
+  it("is held while another write of its group is on its way: off without the busy mark, and a press then sends nothing, not even once that write lands", async () => {
+    const pick = heldSend();
+    const sendSubmit = vi.fn(() => Promise.resolve(answer));
+    const { savePick, submit } = pickAndSubmit(pick.send, sendSubmit);
+    inApp(<><Button action={{ write: savePick, request }}>Pick Chiefs</Button><Button action={{ write: submit, request }}>Submit</Button></>);
+
+    fireEvent.click(screen.getByRole("button", { name: "Pick Chiefs" }));
+    const submitButton = screen.getByRole("button", { name: "Submit" });
+    await waitFor(() => expect(submitButton).toHaveAttribute("aria-disabled", "true"));
+    expect(submitButton).not.toHaveAttribute("aria-busy");
+    fireEvent.click(submitButton);
+
+    pick.land();
+    await waitFor(() => expect(submitButton).not.toHaveAttribute("aria-disabled"));
+    expect(sendSubmit).not.toHaveBeenCalled();
+
+    fireEvent.click(submitButton);
+    await waitFor(() => expect(sendSubmit).toHaveBeenCalledTimes(1));
+  });
+
+  it("sends nothing for a press made in the same instant as another write of its group, before either has drawn", async () => {
+    const pick = heldSend();
+    const sendSubmit = vi.fn(() => Promise.resolve(answer));
+    const { savePick, submit } = pickAndSubmit(pick.send, sendSubmit);
+    inApp(<><Button action={{ write: savePick, request }}>Pick Chiefs</Button><Button action={{ write: submit, request }}>Submit</Button></>);
+
+    fireEvent.click(screen.getByRole("button", { name: "Pick Chiefs" }));
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+
+    await waitFor(() => expect(pick.send).toHaveBeenCalledTimes(1));
+    pick.land();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Submit" })).not.toHaveAttribute("aria-disabled"));
+    expect(sendSubmit).not.toHaveBeenCalled();
+  });
+
+  it("takes its own refusal away when a later write of its group starts", async () => {
+    const sendPick = vi.fn(() => Promise.resolve(answer));
+    const { savePick, submit } = pickAndSubmit(sendPick, () => Promise.reject(new ApiError({}, 409)));
+    inApp(<><Button action={{ write: savePick, request }}>Pick Chiefs</Button><Button action={{ write: submit, request }}>Submit</Button></>);
+
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    await waitFor(() => expect(getShownToasts().map((toast) => toast.title)).toEqual(["We could not submit your picks."]));
+
+    fireEvent.click(screen.getByRole("button", { name: "Pick Chiefs" }));
+
+    await waitFor(() => expect(getShownToasts().map((toast) => toast.title)).toEqual(["Saved"]));
+  });
+
+  it("keeps its refusal while nothing else of its group has run, and a write outside the group leaves it standing", async () => {
+    const { submit } = pickAndSubmit(() => Promise.resolve(answer), () => Promise.reject(new ApiError({}, 409)));
+    const other = apiWrite(mutationOf(() => Promise.resolve(answer)), { invalidates: () => [], saved: () => ({ title: "Reminder sent", tone: "success" }), log });
+    inApp(<><Button action={{ write: other, request }}>Send reminder</Button><Button action={{ write: submit, request }}>Submit</Button></>);
+
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    await waitFor(() => expect(getShownToasts()).toHaveLength(1));
+    fireEvent.click(screen.getByRole("button", { name: "Send reminder" }));
+
+    await waitFor(() => expect(getShownToasts().map((toast) => toast.title)).toEqual(["We could not submit your picks.", "Reminder sent"]));
+  });
+
+  it("is not held by a write outside its group", async () => {
+    const reminder = heldSend();
+    const sendSubmit = vi.fn(() => Promise.resolve(answer));
+    const { submit } = pickAndSubmit(() => Promise.resolve(answer), sendSubmit);
+    const other = apiWrite(mutationOf(reminder.send), { invalidates: () => [], log });
+    inApp(<><Button action={{ write: other, request }}>Send reminder</Button><Button action={{ write: submit, request }}>Submit</Button></>);
+
+    fireEvent.click(screen.getByRole("button", { name: "Send reminder" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Send reminder" })).toHaveAttribute("aria-busy", "true"));
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+
+    await waitFor(() => expect(sendSubmit).toHaveBeenCalledTimes(1));
+    reminder.land();
+  });
+});
+
+describe("Button whose write words its refusal from the press", () => {
+  it("says the definition's sentence filled from what this press showed", async () => {
+    const write = apiWrite<Answer, Request, { team: string }>(mutationOf(() => Promise.reject(new ApiError({}, 409))), {
+      invalidates: () => [],
+      refused: (_request, shown) => ({ fallback: `${shown.team} could not be removed.` }),
+      log,
+    });
+    inApp(<><Button action={{ write, request, shown: { team: "Sharks" } }}>Remove Sharks</Button><Button action={{ write, request, shown: { team: "Jets" } }}>Remove Jets</Button></>);
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove Jets" }));
+
+    await waitFor(() => expect(getShownToasts().map((toast) => toast.title)).toEqual(["Jets could not be removed."]));
   });
 });

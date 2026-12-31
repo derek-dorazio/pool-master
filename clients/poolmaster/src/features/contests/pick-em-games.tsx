@@ -115,9 +115,9 @@ function usedWeekName(gamePicks: PickEmWeek, team: PickEmTeam): string | null {
 }
 
 /** What a press on a team does: the page's saving pick, or the setup preview's trial. */
-type PressOf<TAnswer, TRequest> = (game: PickEmGame, team: PickEmTeam) => GameSidePress<TAnswer, TRequest>;
+type PressOf<TAnswer, TRequest, TShown> = (game: PickEmGame, team: PickEmTeam) => GameSidePress<TAnswer, TRequest, TShown>;
 
-function PickEmGameCard<TAnswer, TRequest extends WriteRequest>({
+function PickEmGameCard<TAnswer, TRequest extends WriteRequest, TShown>({
   canChange,
   game,
   gamePicks,
@@ -130,7 +130,7 @@ function PickEmGameCard<TAnswer, TRequest extends WriteRequest>({
   gamePicks: PickEmWeek;
   isRankHeld: boolean;
   onConfidence: (game: PickEmGame, value: number | null) => void;
-  pressOf: PressOf<TAnswer, TRequest>;
+  pressOf: PressOf<TAnswer, TRequest, TShown>;
 }) {
   const displayPreferences = useDisplayPreferences();
   // A game outside a ranked pick'em's slate takes no pick and counts for nothing (#2165).
@@ -214,7 +214,7 @@ function PickEmGameCard<TAnswer, TRequest extends WriteRequest>({
  * replaces the entry's one pick, and a team it used in another week can't be tapped. A game that has kicked off is locked
  * and marked against its result.
  */
-export function PickEmGames<TAnswer = never, TRequest extends WriteRequest = never>({
+export function PickEmGames<TAnswer = never, TRequest extends WriteRequest = never, TShown = undefined>({
   canChange,
   gamePicks,
   isRankHeld,
@@ -228,7 +228,7 @@ export function PickEmGames<TAnswer = never, TRequest extends WriteRequest = nev
   isRankHeld: boolean;
   onConfidence: (game: PickEmGame, value: number | null) => void;
   /** What a press on a team does: the pick it saves, or a setup preview's trial. */
-  pressOf: PressOf<TAnswer, TRequest>;
+  pressOf: PressOf<TAnswer, TRequest, TShown>;
 }) {
   // The API sends the week's games in the order the screen lists them (#3140).
   const games = gamePicks.games;

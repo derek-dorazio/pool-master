@@ -1,5 +1,5 @@
-import { useId, useRef, useState, type ReactNode } from "react";
-import { useWrite, type ApiWrite, type WriteOutcome, type WriteRequest } from "@/lib/api-writes";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useWaitingGroupOf, useWrite, waitsWith, type ApiWrite, type WriteOutcome, type WriteRequest } from "@/lib/api-writes";
 import { Button as BaseButton, type ButtonProps as BaseButtonProps } from "./button";
 import { placementClassName } from "./button-placement";
 import { cn } from "./class-names";
@@ -48,7 +48,9 @@ export type ButtonProps<TAnswer = never, TRequest = never, TShown = undefined> =
  *
  * - `onClick`: it does something on the page.
  * - `action`: it runs a write. The button then owns everything around the press: it holds itself
- *   busy (a spinner before the same words) so it cannot be pressed twice, asks first when the
+ *   busy (a spinner before the same words) so it cannot be pressed twice, is held while another
+ *   write that waits with its own is on its way (`writesThatWait`: a Submit never passes a pick
+ *   still being saved; the press is ignored, not queued), asks first when the
  *   write's definition says it asks, and says how it went in the app-level message: the write's
  *   confirmation, or the refusal in words, which stays until dismissed. While its question is
  *   open, a refusal shows inside the question.
@@ -92,6 +94,9 @@ function UnavailableButton({ children, placement, reason, ...look }: ButtonLook 
   );
 }
 
+/** How a held button says so: off to a screen reader and in look, still in the tab order. */
+const HELD = { "aria-disabled": true, "data-held": true } as const;
+
 function WritingButton<TAnswer, TRequest extends WriteRequest, TShown>({
   action,
   children,
@@ -106,10 +111,20 @@ function WritingButton<TAnswer, TRequest extends WriteRequest, TShown>({
   // React Query says "pending" a moment after the press, so two presses in one task would both
   // get through on that alone. The press itself marks the run as sent.
   const isSent = useRef(false);
-  const refusalMessage = useRefusalMessage();
+  // The writes that wait with this one (a Submit and its picks) share one refusal message, and hold each other's presses.
+  const group = useWaitingGroupOf(action.write);
+  const refusalMessage = useRefusalMessage(waitsWith(action.write));
+  const isHeld = group.isWaitedOn && !write.isPending;
+
+  // The next run of any write in the group takes this button's last refusal away: a Submit's
+  // refusal does not stand beside the "Saved" of a pick made after it.
+  useEffect(() => {
+    refusalMessage.clearOlderThan(group.latestRun);
+  }, [group.latestRun, refusalMessage]);
 
   const run = async () => {
-    if (isSent.current) return;
+    // Held, not queued: a press while another write of the group is on its way sends nothing, then or later.
+    if (isSent.current || group.isAnyRunning()) return;
     isSent.current = true;
     refusalMessage.clear();
     // `run` takes `shown` only for a definition that types one; the action's own type has already held the caller to that.
@@ -118,13 +133,14 @@ function WritingButton<TAnswer, TRequest extends WriteRequest, TShown>({
     isSent.current = false;
     if (!outcome.saved) {
       // With no question open there is nowhere in place to say it: the app-level message does, and stays.
-      if (asks === undefined) refusalMessage.show(outcome.refusal);
+      if (asks === undefined) refusalMessage.show(outcome.refusal, undefined, group.latestRunNow());
       return;
     }
     setIsAsking(false);
     action.then?.(outcome.answer);
   };
   const press = () => {
+    if (group.isAnyRunning()) return;
     if (asks === undefined) {
       void run();
       return;
@@ -137,7 +153,8 @@ function WritingButton<TAnswer, TRequest extends WriteRequest, TShown>({
   };
 
   const button = (
-    <BaseButton {...look} busy={write.isPending && !isAsking} onClick={press}>
+    // Held is off without the busy mark: the work under way is another piece's, which shows its own.
+    <BaseButton {...look} {...(isHeld ? HELD : null)} busy={write.isPending && !isAsking} onClick={press}>
       {children}
     </BaseButton>
   );
