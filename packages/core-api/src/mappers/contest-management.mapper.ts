@@ -105,7 +105,7 @@ export function mapContestTemplateChoiceDto(
 }
 
 /**
- * An offering as Create contest reads it (#2020): the facts `eventLevelOfferingsOf` and `OfferingParticipantsReader` computed that a screen
+ * An offering as Create contest reads it (#2020): the facts `eventLevelOfferingsOf`, `OfferingParticipantsReader` and `setUpOfferingsOf` computed that a screen
  * shows, and the league's contest already running it (#3460).
  */
 function toContestOfferingDto(offering: LeagueContestOffering): ContestOfferingDto {
@@ -123,6 +123,10 @@ function toContestOfferingDto(offering: LeagueContestOffering): ContestOfferingD
     endsAt: offering.endsAt?.toISOString() ?? null,
     opening: offering.opening,
     openingReason: offering.openingReason,
+    isDefault: offering.isDefault,
+    needsGame: offering.needsGame,
+    previewRefusal: offering.previewRefusal,
+    tierSet: offering.tierSet === null ? null : { tierCount: offering.tierSet.tierCount, tieredRosterChoices: offering.tierSet.tieredRosterChoices.map((choice) => ({ ...choice })) },
     participantCount: offering.participantCount,
     existingContestId: offering.existingContestId,
     sameFormatRunning: offering.sameFormatRunning.map((running) => ({ contestId: running.contestId, templateId: running.templateId })),

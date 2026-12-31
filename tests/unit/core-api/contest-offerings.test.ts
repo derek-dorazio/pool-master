@@ -9,6 +9,7 @@ import {
   ContestOpeningReason,
   ContestType,
   PickEmMode,
+  PickPreviewRefusal,
   LeaguePhase,
   ParticipantType,
   ScoringFamily,
@@ -21,6 +22,7 @@ import {
   SlotPairing,
   SportEventStatus,
   TemplateCoverageMode,
+  tieredRosterChoices,
   type ContestConfigTemplate,
   type ContestTemplateSlot,
   type SportEventRoundMatchStructure,
@@ -31,7 +33,7 @@ import {
   type OfferableEvent,
   type OfferableSeasonSlot,
   type ContestOffering,
-  type CountedOffering,
+  type SetUpOffering,
 } from '../../../packages/core-api/src/modules/contest-management/offerings';
 import { legacyMatch } from '../../support/match-sides';
 import { roundSlot } from '../../support/round-slots';
@@ -41,7 +43,8 @@ import { ContestOfferingsReader } from '../../../packages/core-api/src/modules/c
 import { OfferingParticipantsReader } from '../../../packages/core-api/src/modules/contest-management/offering-participants-reader';
 import { NoticeOfferingsReader } from '../../../packages/core-api/src/modules/contest-management/notice-offerings-reader';
 import type { ContestCreateSportEventState } from '../../../packages/core-api/src/modules/contest-management/service';
-import type { SeasonPoolRequest } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
+import type { ContestSetAsk } from '../../../packages/core-api/src/modules/events/event-set-slot-reader';
+import type { ContestSet, SeasonPoolRequest } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { gamesOnEverySlot } from '../../support/event-games';
 import { expectDefined } from '../../support/expect-defined';
 import { withTypeDefinition } from '../../support/contest-type-definitions';
@@ -359,6 +362,10 @@ describe('an offering on the wire', () => {
     endsAt: new Date('2026-12-14T04:00:00.000Z'),
     opening: ContestOpening.OPEN,
     openingReason: null,
+    isDefault: true,
+    needsGame: false,
+    previewRefusal: PickPreviewRefusal.PICKS_NOT_TIERED,
+    tierSet: null,
     participantCount: 32,
     existingContestId: 'contest-running',
   } as const;
@@ -408,6 +415,18 @@ function seasonPoolsOf(unvaluedEventIds: readonly string[]) {
   };
 }
 
+/** The sets offerings pick from, as `SportEventTierService.contestSets` answers them, keeping what was asked. */
+function setsOf(setOf: (ask: ContestSetAsk) => ContestSet) {
+  const asked: ContestSetAsk[][] = [];
+  return {
+    asked,
+    contestSets: async <Ask extends ContestSetAsk>(asks: readonly Ask[]) => {
+      asked.push([...asks]);
+      return asks.map((ask) => ({ ask, ...setOf(ask) }));
+    },
+  };
+}
+
 /** An event as the offerings reader's event read answers it: the fixture's own facts, an NFL Season's. */
 function stateOf(each: OfferableEvent): ContestCreateSportEventState {
   return {
@@ -417,7 +436,7 @@ function stateOf(each: OfferableEvent): ContestCreateSportEventState {
 }
 
 describe('ContestOfferingsReader', () => {
-  function reader(seasonSlots: OfferableSeasonSlot[], events: OfferableEvent[], now = () => NOW, options: { templates?: ContestConfigTemplate[]; clutchCardLeagueIds?: readonly string[]; unvaluedEventIds?: readonly string[]; bracketProblem?: string; knockoutProblem?: string; games?: { games: number; withoutSpread?: number }; emptySeatSlotId?: string } = {}) {
+  function reader(seasonSlots: OfferableSeasonSlot[], events: OfferableEvent[], now = () => NOW, options: { templates?: ContestConfigTemplate[]; clutchCardLeagueIds?: readonly string[]; unvaluedEventIds?: readonly string[]; bracketProblem?: string; knockoutProblem?: string; games?: { games: number; withoutSpread?: number }; emptySeatSlotId?: string; unpriced?: boolean; setOf?: (ask: ContestSetAsk) => ContestSet } = {}) {
     const pickEm = template('pick-em', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, [WEEK_1, WEEK_2]);
     const templates = options.templates ?? [pickEm];
     // The events' matches as their shape: week 1's one game, both its teams known.
@@ -450,6 +469,8 @@ describe('ContestOfferingsReader', () => {
         // Every event asked about has the same bracket and knockout answers: none, unless the test gives one.
         findBracketProblems: jest.fn(async (ids: readonly string[], _shapes?: readonly SportEventRoundMatchStructure[]) => new Map(ids.map((id) => [id, options.bracketProblem ?? null]))),
         findKnockoutProblems: jest.fn(async (ids: readonly string[], _shapes?: readonly SportEventRoundMatchStructure[]) => new Map(ids.map((id) => [id, options.knockoutProblem ?? null]))),
+        // Every set asked about is priced, unless the test says otherwise.
+        areSetsPriced: jest.fn(async (asks: readonly unknown[]) => asks.map(() => options.unpriced !== true)),
         // Every event asked about has games with their spreads, unless the test says otherwise.
         countEventGames: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, gamesOnEverySlot(options.games ?? { games: 1 })]))),
       },
@@ -463,6 +484,7 @@ describe('ContestOfferingsReader', () => {
       }),
       clutchCardOffering: { findOfferingLeagueIds: jest.fn(async (ids: readonly string[]) => new Set(ids.filter((id) => options.clutchCardLeagueIds?.includes(id) ?? true))) },
       seasonPools: seasonPoolsOf(options.unvaluedEventIds ?? []),
+      sets: setsOf(options.setOf ?? (() => ({ tierSizes: [2, 2], isPriced: true }))),
       now,
     };
     const offerings = new ContestOfferingsReader(deps);
@@ -538,6 +560,75 @@ describe('ContestOfferingsReader', () => {
     expect(valued.deps.seasonPools.asked[0]?.map((request) => [request.sportEventId, request.coveredSlotDefinitionIds, request.contestType])).toEqual(
       expect.arrayContaining([['event-1', ['week-1', 'week-2'], ContestType.TIERED], ['event-1', ['week-1', 'week-2'], ContestType.BUDGET_PICK]]),
     );
+  });
+
+  it('keeps an open budget offering waiting for its prices, asking by every slot its template lists, as Create contest asks, and leaves the tiered one open', async () => {
+    const templates = [
+      template('budget', ContestType.BUDGET_PICK, TemplateCoverageMode.ONE_SLOT, [WEEK_1, WEEK_2]),
+      template('tiered', ContestType.TIERED, TemplateCoverageMode.ONE_SLOT, [WEEK_1, WEEK_2]),
+    ];
+    const openingsOf = async (unpriced: boolean) => {
+      const { deps, onEvent } = reader([seasonSlot(WEEK_1, 'event-1')], [event('event-1', 1)], () => NOW, { templates, unpriced });
+      return { deps, openings: (await onEvent()).offerings.map((offering) => [offering.templateId, offering.opening, offering.openingReason]) };
+    };
+
+    const waiting = await openingsOf(true);
+    expect(waiting.openings).toEqual([['budget', 'NOT_YET', 'FIELD_NOT_PRICED'], ['tiered', 'OPEN', null]]);
+    expect(waiting.deps.sportEvents.areSetsPriced.mock.calls).toEqual([[[{ sportEventId: 'event-1', coveredSlotDefinitionIds: ['week-1', 'week-2'] }]]]);
+    expect((await openingsOf(false)).openings).toEqual([['budget', 'OPEN', null], ['tiered', 'OPEN', null]]);
+  });
+
+  it('asks nothing about prices when no open offering is a budget one', async () => {
+    const templates = [template('tiered', ContestType.TIERED, TemplateCoverageMode.ONE_SLOT, [WEEK_1])];
+    const { deps, onEvent } = reader([seasonSlot(WEEK_1, 'event-1')], [event('event-1', 1)], () => NOW, { templates });
+    await onEvent();
+    expect(deps.sportEvents.areSetsPriced).not.toHaveBeenCalled();
+  });
+
+  it('gives each tiered offering the tiers of the slots it covers and the picks per tier they allow, reading every set once with the event\'s own beside them, and no tiers to a type that does not pick by tier', async () => {
+    const templates = [
+      template('tiered', ContestType.TIERED, TemplateCoverageMode.ONE_SLOT, [WEEK_1, WEEK_2]),
+      template('budget', ContestType.BUDGET_PICK, TemplateCoverageMode.ONE_SLOT, [WEEK_1]),
+    ];
+    const { deps, onEvent } = reader([seasonSlot(WEEK_1, 'event-1'), seasonSlot(WEEK_2, 'event-1')], [event('event-1', 1)], () => NOW, {
+      templates, setOf: (ask) => ({ tierSizes: ask.coveredSlotDefinitionIds.includes('week-2') ? [3, 1] : [4, 2, 2], isPriced: true }),
+    });
+
+    const offered = (await onEvent()).offerings;
+
+    const week1 = { tierCount: 3, tieredRosterChoices: tieredRosterChoices([4, 2, 2]) };
+    expect(offered.map((offering) => [offering.templateId, offering.startingSlotId, offering.tierSet])).toEqual(expect.arrayContaining([
+      ['tiered', 'slot-week-1', week1],
+      ['tiered', 'slot-week-2', { tierCount: 2, tieredRosterChoices: tieredRosterChoices([3, 1]) }],
+      ['budget', 'slot-week-1', null],
+    ]));
+    expect(week1.tieredRosterChoices.map((choice) => choice.picksPerTier)).toEqual([1, 2]);
+    expect(deps.sets.asked).toHaveLength(1);
+    expect(deps.sets.asked[0]?.map((ask) => ask.coveredSlotDefinitionIds)).toEqual([['week-1'], ['week-2'], []]);
+  });
+
+  it('asks for no set when no offering picks from one', async () => {
+    const { deps, onEvent } = reader([seasonSlot(WEEK_1, 'event-1')], [event('event-1', 1)]);
+    const [pickEm] = (await onEvent()).offerings;
+    expect(deps.sets.asked).toEqual([[]]);
+    expect([pickEm.tierSet, pickEm.previewRefusal, pickEm.needsGame]).toEqual([null, null, false]);
+  });
+
+  it('marks one open offering of each contest type as its default: its default template\'s at the soonest start, its first template\'s that can open when that one cannot, and none for a type nothing opens of', async () => {
+    const mainTiered = template('main-tiered', ContestType.TIERED, TemplateCoverageMode.ONE_SLOT, [WEEK_1, WEEK_2], { isDefault: true });
+    const templates = [
+      template('other-tiered', ContestType.TIERED, TemplateCoverageMode.ONE_SLOT, [WEEK_1], { isDefault: false }), mainTiered,
+      template('budget', ContestType.BUDGET_PICK, TemplateCoverageMode.ONE_SLOT, [WEEK_1]),
+    ];
+    const starts = [seasonSlot(WEEK_2, 'event-1', { startsAt: new Date(NOW.getTime() + 8 * 86_400_000) }), seasonSlot(WEEK_1, 'event-1', { startsAt: new Date(NOW.getTime() + 86_400_000) })];
+    const defaultsOf = async (offered: ContestConfigTemplate[], sportEvent = event('event-1', 1)) => {
+      const { onEvent } = reader(starts, [sportEvent], () => NOW, { templates: offered, unpriced: true });
+      return (await onEvent()).offerings.filter((offering) => offering.isDefault).map((offering) => [offering.templateId, offering.startingSlotId]);
+    };
+
+    expect(await defaultsOf(templates)).toEqual([['main-tiered', 'slot-week-1']]);
+    expect(await defaultsOf(templates.filter((each) => each !== mainTiered))).toEqual([['other-tiered', 'slot-week-1']]);
+    expect(await defaultsOf(templates, { ...event('event-1', 1), participantCount: 0 })).toEqual([]);
   });
 
   it('asks nothing about Season pools when no offering is a whole-Season tiered or budget one (#3075)', async () => {
@@ -710,7 +801,7 @@ describe('ContestOfferingsReader', () => {
     const startsBy = at(14);
     const tiered = (id: string, slots: ContestTemplateSlot[], overrides: Partial<ContestConfigTemplate> = {}) => template(id, ContestType.TIERED, TemplateCoverageMode.ONE_SLOT, slots, { isDefault: true, ...overrides });
     const pickEm = (id: string, slots: ContestTemplateSlot[], overrides: Partial<ContestConfigTemplate> = {}) => template(id, ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, slots, { isDefault: true, ...overrides });
-    const withoutCount = ({ participantCount: _count, ...offering }: CountedOffering): ContestOffering => offering;
+    const asOffered = ({ participantCount: _count, isDefault: _isDefault, needsGame: _needsGame, previewRefusal: _refusal, tierSet: _tierSet, ...offering }: SetUpOffering): ContestOffering => offering;
 
     it('builds only the default templates listing a slot that starts within the window, reads only those starting slots\' events and no event\'s own slots or games, and answers only the templates it built', async () => {
       const soon = tiered('soon', [WEEK_1]);
@@ -758,7 +849,7 @@ describe('ContestOfferingsReader', () => {
       expect(deps.eventGames.eventShapes).not.toHaveBeenCalled();
     });
 
-    it('checks to the same offerings, less how many each covers, as Create contest\'s read for a setup in the window, leaving out its offering starting beyond it, and counts the games of only the events of the setups it is asked to check, reading no match', async () => {
+    it('checks to the same offerings, less what Set up alone shows of each, as Create contest\'s read for a setup in the window, leaving out its offering starting beyond it, and counts the games of only the events of the setups it is asked to check, reading no match', async () => {
       const weekly = pickEm('weekly', [WEEK_1, WEEK_2, WEEK_3]);
       const slots = [seasonSlot(WEEK_1, 'event-1', { startsAt: at(5) }), seasonSlot(WEEK_2, 'event-2', { startsAt: at(12) }), seasonSlot(WEEK_3, 'event-3', { startsAt: at(19) })];
       const events = [event('event-1', 5), event('event-2', 12), event('event-3', 19)];
@@ -774,8 +865,8 @@ describe('ContestOfferingsReader', () => {
       expect(whole.offerings.map((offering) => offering.sportEventId)).toEqual(['event-1', 'event-2', 'event-3']);
       expect(whole.offerings[0]?.participantCount).toBe(2);
       expect(read.offered.map((setup) => setup.sportEventId)).toEqual(['event-1', 'event-2']);
-      expect(both).toEqual(whole.offerings.slice(0, 2).map(withoutCount));
-      expect(firstOnly).toEqual(whole.offerings.slice(0, 1).map(withoutCount));
+      expect(both).toEqual(whole.offerings.slice(0, 2).map(asOffered));
+      expect(firstOnly).toEqual(whole.offerings.slice(0, 1).map(asOffered));
       // The open pick'em offerings' games are counted, of only the setups asked of, and no match is read for it.
       expect(noticesReader.deps.sportEvents.findByIds).toHaveBeenCalledWith(['event-1', 'event-2']);
       expect(noticesReader.deps.sportEvents.countEventGames.mock.calls).toEqual([[['event-1']], [['event-1', 'event-2']]]);

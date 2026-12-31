@@ -12,6 +12,7 @@ import {
   ContestStatus,
   CUSTOM_POINTS_MAX,
   CUSTOM_POINTS_MAX_PLACES,
+  PodiumPlace,
   PointsProfileKind,
   SlotKind,
   SquadStatus,
@@ -30,7 +31,7 @@ export const ChampionshipSquadDtoSchema = z.object({
 }).describe('A squad named on the championship: a leader, a champion or a tile holder.');
 export type ChampionshipSquadDto = z.infer<typeof ChampionshipSquadDtoSchema>;
 
-export const ChampionshipStandingRowDtoSchema = z.object({
+export const ChampionshipPlaceDtoSchema = z.object({
   squadId: z.uuid(),
   squadName: z.string().describe('The squad\'s current name.'),
   squadIconKey: z.enum(TeamIconKeyValues).describe('The squad\'s built-in team icon.'),
@@ -44,7 +45,13 @@ export const ChampionshipStandingRowDtoSchema = z.object({
   topTens: z.number().int().describe('Counted contests finished in the top ten.'),
   played: z.number().int().describe('Counted contests the squad placed in.'),
   movement: z.number().int().nullable().describe('Places gained (positive) or lost (negative) since before the year\'s latest counted contest went final; null until two contests have counted, and once the year is over.'),
-}).describe('One squad\'s row in a championship year. Every active squad has one, at 0 until it places.');
+}).describe('One squad\'s place in a championship year. Every active squad has one, at 0 until it places.');
+export type ChampionshipPlaceDto = z.infer<typeof ChampionshipPlaceDtoSchema>;
+
+const ChampionshipStandingRowDtoSchema = ChampionshipPlaceDtoSchema.extend({
+  podiumPlace: z.enum(PodiumPlace).nullable().describe('Its place on the podium, FIRST, SECOND or THIRD, which squads sharing a place share: FIRST is who leads, or won once the year is over. Null below 3rd and at 0 points, so nobody leads until a contest has counted. Show who leads, won or is on the podium from this; never from `position` and `points`.'),
+  leadMargin: z.number().int().nullable().describe('How far the one squad in 1st is ahead of the next, in tenths of a point; 0 when only a tie-break separates them. Null on every other row, while 1st is shared, and when no other squad is listed.'),
+}).describe('One squad\'s row of a championship year\'s standings, with its podium place.');
 export type ChampionshipStandingRowDto = z.infer<typeof ChampionshipStandingRowDtoSchema>;
 
 export const ChampionshipTileDtoSchema = z.object({
@@ -169,6 +176,7 @@ registerSchema('PointsProfileDto', PointsProfileDtoSchema);
 registerSchema('ChampionshipProfileDto', ChampionshipProfileDtoSchema);
 registerSchema('ChampionshipProfilesResponse', ChampionshipProfilesResponseSchema);
 registerSchema('ChampionshipSquadDto', ChampionshipSquadDtoSchema);
+registerSchema('ChampionshipPlaceDto', ChampionshipPlaceDtoSchema);
 registerSchema('ChampionshipStandingRowDto', ChampionshipStandingRowDtoSchema);
 registerSchema('ChampionshipTileDto', ChampionshipTileDtoSchema);
 registerSchema('ChampionshipDto', ChampionshipDtoSchema);

@@ -2,7 +2,7 @@
  * What a championship year looks like to the pages that show it, whichever reader it came from: the
  * closed one's saved rows (`ClosedChampionshipReader`) or the open one's finishes (`OpenChampionshipReader`).
  */
-import { type ChampionshipTally, type ChampionshipTile, championshipTiles, type Medals, type Ranked, type Squad } from '@poolmaster/shared/domain';
+import { type ChampionshipTally, type ChampionshipTile, championshipTiles, type Medals, pointsBehindFirst, type PodiumStanding, type Ranked, type Squad } from '@poolmaster/shared/domain';
 
 export class ChampionshipLeagueNotFoundError extends Error {
   readonly code = 'LEAGUE_NOT_FOUND';
@@ -32,6 +32,9 @@ export interface ChampionshipStandingView {
   movement: number | null;
 }
 
+/** One squad's place in a whole year's standings, which also know the podium and the lead. */
+export interface ChampionshipRankedView extends ChampionshipStandingView, PodiumStanding {}
+
 export interface ChampionshipTileView {
   tile: ChampionshipTile;
   count: number;
@@ -51,7 +54,7 @@ export interface ChampionshipYearView {
   contestsCounted: number;
   /** The year's open and live counted contests; 0 once it is over. */
   contestsToGo: number;
-  standings: ChampionshipStandingView[];
+  standings: ChampionshipRankedView[];
   tiles: ChampionshipTileView[];
 }
 
@@ -104,7 +107,7 @@ export function squadPlaceInYear(year: Omit<ChampionshipYearView, 'contestsToGo'
       isOver: year.isOver,
       standing,
       squadCount: year.standings.length,
-      pointsBehindLeader: Math.max(...year.standings.map((row) => row.points)) - standing.points,
+      pointsBehindLeader: pointsBehindFirst(Math.max(...year.standings.map((row) => row.points)), standing.points),
       contestsCounted: year.contestsCounted,
     },
   };

@@ -9,7 +9,7 @@ import { predictedSideOf, realSides } from '../../scoring-families/head-to-head/
 import { holderOf } from '../../scoring-families/head-to-head/pick-holder';
 import { PickWindow } from '../../contests/entry-window';
 import { scoreGamePicks, slotTiebreakerGame, type GamePickScoring } from '../../scoring-families/head-to-head/game-picks';
-import { byKickoffThenPlace, PredictionIssueKind, type PredictionEngine, type PredictionIssue } from './prediction-engine';
+import { byKickoffThenPlace, PredictionIssueKind, type PredictionEngine, type PickIssue } from './prediction-engine';
 
 /** The contest's pick'em mode, or undefined when its stored rules are not pick'em rules. */
 function pickEmMode(configuration: ContestRules | undefined): PickEmMode | undefined {
@@ -76,7 +76,7 @@ export const pickEmPredictionEngine: PredictionEngine = {
   },
 
   findWeekIssues({ configuration, gameMatchIds, predictions, confidenceCount, heldConfidences }) {
-    const issues: PredictionIssue[] = [];
+    const issues: PickIssue[] = [];
     const games = new Set(gameMatchIds);
     const picked = predictions.filter((prediction) => games.has(prediction.sportEventRoundMatchId));
     if (picked.length < games.size) {

@@ -6,8 +6,9 @@
  * Points are carried in tenths of a point: two squads tied for 2nd on the STANDARD table each
  * earn (80 + 65) / 2 = 72.5, stored as 725, summed exactly and shown to one decimal.
  */
-import { assertNever, CupTrophy, PointsProfileKind } from '@poolmaster/contract';
+import { assertNever, CupTrophy, PodiumPlace, PointsProfileKind } from '@poolmaster/contract';
 import { scoreRankOf } from './contest-scoring';
+import { podiumPlaceFor } from './podium';
 
 /** Tenths in a point. */
 const TENTHS = 10;
@@ -196,16 +197,48 @@ export function rankCupTallies<T extends CupTally>(tallies: readonly T[]): Ranke
     right.points - left.points || right.wins - left.wins || right.podiums - left.podiums);
 }
 
-const TROPHY_BY_POSITION = new Map<number, CupTrophy>([
-  [1, CupTrophy.CHAMPION],
-  [2, CupTrophy.RUNNER_UP],
-  [3, CupTrophy.THIRD],
-]);
+const TROPHY_BY_PODIUM_PLACE: Readonly<Record<PodiumPlace, CupTrophy>> = {
+  [PodiumPlace.FIRST]: CupTrophy.CHAMPION,
+  [PodiumPlace.SECOND]: CupTrophy.RUNNER_UP,
+  [PodiumPlace.THIRD]: CupTrophy.THIRD,
+};
+
+/** A cup's or a championship year's podium place: none at 0 points, where nothing has counted for the squad. */
+export function tallyPodiumPlace(tally: { position: number; points: number }): PodiumPlace | null {
+  return podiumPlaceFor(tally.points > 0 ? tally.position : null);
+}
 
 /**
  * The trophy a final place takes, for a crowned cup and a championship year that is over alike:
- * 1st, 2nd and 3rd (ties share), and nothing at 0 points or below the podium.
+ * its podium place's.
  */
 export function trophyForPlace(position: number, points: number): CupTrophy | null {
-  return points > 0 ? TROPHY_BY_POSITION.get(position) ?? null : null;
+  const place = tallyPodiumPlace({ position, points });
+  return place === null ? null : TROPHY_BY_PODIUM_PLACE[place];
+}
+
+/** How far a tally is behind the points of 1st, in tenths of a point; 0 in 1st. */
+export function pointsBehindFirst(firstPoints: number, points: number): number {
+  return firstPoints - points;
+}
+
+/** A ranked row's place on the podium, and what a sole leader leads by. */
+export interface PodiumStanding {
+  /** Null below 3rd and at 0 points. */
+  podiumPlace: PodiumPlace | null;
+  /** Tenths of a point the one row in 1st is ahead of the next; null on every other row, when 1st is shared, and with no other row. */
+  leadMargin: number | null;
+}
+
+/** Every row of one cup or championship ranking with its podium place and, on a sole leader's, its lead over the next row (#4392). */
+export function withPodium<T extends { position: number; points: number }>(ranking: readonly T[]): Array<T & PodiumStanding> {
+  const placed = ranking.map((row) => ({ ...row, podiumPlace: tallyPodiumPlace(row) }));
+  const isLeadShared = placed.filter((row) => row.podiumPlace === PodiumPlace.FIRST).length > 1;
+  const chasers = placed.filter((row) => row.position > 1).map((row) => row.points);
+  return placed.map((row) => ({
+    ...row,
+    leadMargin: row.podiumPlace !== PodiumPlace.FIRST || isLeadShared || chasers.length === 0
+      ? null
+      : pointsBehindFirst(row.points, Math.max(...chasers)),
+  }));
 }

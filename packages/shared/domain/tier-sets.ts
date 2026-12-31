@@ -245,6 +245,15 @@ export function contestPlayerSetSlot<Slot extends Pick<SportEventTierSlot, 'hold
   return slotsInPlayOrder.find((slot) => slot.holdsPlayerSet && coveredSlotDefinitionIds.includes(slot.slotDefinitionId));
 }
 
+/**
+ * The salary cap a set is priced against (#2050, #4378), or null while it is not priced or the event
+ * has no such set. The one test of "is this set priced": what Create contest refuses a budget
+ * contest by, an offering waits by and its preview is refused by.
+ */
+export function setSalaryCap(slot: Pick<SportEventTierSlot, 'pricing'> | undefined): number | null {
+  return slot?.pricing?.salaryCap ?? null;
+}
+
 /** The event statuses a player set is built in (#2030): released and not over or cancelled. */
 export const PLAYER_SET_EVENT_STATUSES: readonly SportEventStatus[] = [SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS];
 

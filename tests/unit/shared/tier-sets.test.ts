@@ -1,5 +1,5 @@
 import { expect } from '@jest/globals';
-import { choosePlayerSetSlots, contestPlayerSetSlot, contestSetChoice, tierSetKindOf, duePlayerSetSlots, contestTierSetSlot, eventSlotSets, isSlotSetEditable, isTierSetEditable, picksFromSeasonPool, SeasonSlotStatus, seasonPoolOf, ContestType, SportEventStatus, TemplateCoverageMode, tierSetContestTypes, TierSetKind, tierSetSlotOf, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { choosePlayerSetSlots, contestPlayerSetSlot, contestSetChoice, tierSetKindOf, duePlayerSetSlots, contestTierSetSlot, eventSlotSets, isSlotSetEditable, isTierSetEditable, picksFromSeasonPool, SeasonSlotStatus, seasonPoolOf, setSalaryCap, ContestType, SportEventStatus, TemplateCoverageMode, tierSetContestTypes, TierSetKind, tierSetSlotOf, type TierSetTemplateListing } from '@poolmaster/shared/domain';
 
 const oneSlot = { templateId: 'tiered-one-slot', coverageMode: TemplateCoverageMode.ONE_SLOT };
 const allListed = { templateId: 'tiered-whole-playoffs', coverageMode: TemplateCoverageMode.ALL_LISTED };
@@ -310,5 +310,14 @@ describe('picksFromSeasonPool (#3075)', () => {
     expect(picksFromSeasonPool(TemplateCoverageMode.SEASON, ContestType.RANDOM_DRAW)).toBe(false);
     expect(picksFromSeasonPool(TemplateCoverageMode.ONE_SLOT, ContestType.TIERED)).toBe(false);
     expect(picksFromSeasonPool(TemplateCoverageMode.FROM_SLOT, ContestType.BUDGET_PICK)).toBe(false);
+  });
+});
+
+describe('setSalaryCap', () => {
+  it('answers the cap a priced set is priced against, and null for a set not priced and for an event with no such set', () => {
+    const pricing = { platformPricingProfileId: 'pricing-golf', salaryCap: 50_000, unit: 100, topSharePercent: 24, floorSharePercent: 12, steepness: 1 };
+    expect(setSalaryCap({ pricing })).toBe(50_000);
+    expect(setSalaryCap({ pricing: null })).toBeNull();
+    expect(setSalaryCap(undefined)).toBeNull();
   });
 });

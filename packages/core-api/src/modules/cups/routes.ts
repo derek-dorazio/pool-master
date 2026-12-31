@@ -52,7 +52,7 @@ export function cupsModule(fastify: FastifyInstance, opts: CupsModuleOptions): v
       tags: ['Cups'],
       summary: 'List a season\'s cups',
       description:
-        `The league's cups of one season, by sports league and then cup (a Season Cup first): one per sport league Season and cup definition with a contest it counts (drafts left out), each with its standings and its contests. An open cup's standings are worked out from its contests' frozen places: a squad scores from its best entry on the league's points profile. A crowned cup answers the standings and contests its crowning saved, with \`contestId\` null for a contest that is gone. A cup shows once \`isShown\`. ${MEMBERS_ONLY} ${describePlanFeatureGate([PlanFeature.CUP_STANDINGS], true)}`,
+        `The league's cups of one season, by sports league and then cup (a Season Cup first): one per sport league Season and cup definition with a contest it counts (drafts left out), each with its standings and its contests. An open cup's standings are worked out from its contests' frozen places: a squad scores from its best entry on the league's points profile. A crowned cup answers the standings and contests its crowning saved, with \`contestId\` null for a contest that is gone. The standings are never paged, so every squad on the podium is in them, however many share a place. A cup shows once \`isShown\`. ${MEMBERS_ONLY} ${describePlanFeatureGate([PlanFeature.CUP_STANDINGS], true)}`,
       operationId: 'listCups',
       querystring: schemaRef('ListCupsQuery'),
       response: {

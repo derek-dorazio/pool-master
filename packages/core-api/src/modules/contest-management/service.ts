@@ -131,6 +131,7 @@ import {
   picksFromSeasonPool,
   soleItem,
   startingSlotOf,
+  needsGameChosen,
   picksByTier,
   contestTierCounts,
   isPicksByTierRules,
@@ -192,6 +193,9 @@ export interface ContestCreateSportEventState {
   scoringFamily: ScoringFamily;
 }
 
+/** A budget contest asking whether its set is priced: its event, and the slot definitions its coverage lists. */
+export interface SetPricedAsk { sportEventId: string; coveredSlotDefinitionIds: readonly string[] }
+
 export interface ContestCreateSportEventReader {
   findById(
     sportEventId: string,
@@ -230,6 +234,15 @@ export interface ContestCreateSportEventReader {
   isSlotFieldDecided(sportEventId: string, seasonSlotId: string): Promise<boolean>;
   /** Whether the event's slot played in the Season slot holds its player tier set yet (#2030): a contest picking players opens once it does. */
   isPlayerSetBuilt(sportEventId: string, seasonSlotId: string): Promise<boolean>;
+  /**
+   * Whether the team set each contest asked about picks from is priced (#4378), in the order asked:
+   * what Create contest refuses a budget contest without (`salaryCaps`, 409
+   * CONTEST_EVENT_NOT_PRICED), asked by the coverage its create checks, its template's listed slots.
+   * The slots' read alone (`EventSetSlotReader.findSetSlotOfEach`), however many asks.
+   * Don't use for: the cap itself (`SportEventTierService.salaryCaps`), or the tiers and pricing of
+   * the set a setup would pick from (`SportEventTierService.contestSets`).
+   */
+  areSetsPriced(asks: readonly SetPricedAsk[]): Promise<boolean[]>;
   /**
    * Why knockout round points cannot score each event (it plays no knockout round), or null when
    * they can (#2225, #2241, #3722): read together whatever the number of events (#3745). Every
@@ -517,7 +530,7 @@ export class ContestManagementService {
     this.now = deps.now;
     this.eventLists = deps.eventLists;
     this.offeringParticipants = deps.offeringParticipants;
-    this.offeringsReader = new ContestOfferingsReader({ templates: deps.contestSetups, seasons: deps.seasons, sportEvents: deps.sportEventReader, clutchCardOffering: deps.clutchCardOffering, seasonPools: deps.tiers, participants: deps.offeringParticipants, now: this.now });
+    this.offeringsReader = new ContestOfferingsReader({ templates: deps.contestSetups, seasons: deps.seasons, sportEvents: deps.sportEventReader, clutchCardOffering: deps.clutchCardOffering, seasonPools: deps.tiers, sets: deps.tiers, participants: deps.offeringParticipants, now: this.now });
   }
 
   /**
@@ -1420,7 +1433,7 @@ export class ContestManagementService {
    */
   private async assertSquaresGame(input: CreateContestRequest, sportEvents: readonly ContestCreateSportEventState[]): Promise<string | undefined> {
     const gameId = input.sportEventRoundMatchGameId;
-    if (input.contestType !== ContestType.SQUARES) {
+    if (!needsGameChosen(input.contestType)) {
       if (gameId !== undefined) {
         this.logger.warn({ contestType: input.contestType, sportEventRoundMatchGameId: gameId }, 'contest management create refused a game for a contest that is not squares');
         throw new ContestManagementError('Only a squares contest is played on one game.', CONTEST_SQUARES_GAME_INVALID);

@@ -506,13 +506,17 @@ describe('leaving and coming back — the member\'s own account only', () => {
 });
 
 describe('what the account answer offers agrees with what the writes accept', () => {
-  it.each(Object.values(UserStatus))('offers a member with an %s account Reactivate and Delete exactly when the service carries them out', async (status) => {
+  it.each(Object.values(UserStatus))('offers a member with an %s account Inactivate, Reactivate and Delete exactly when the service carries them out', async (status) => {
     const user = buildUser({ status });
     const offered = toUserDto(user);
+    const leaving = serviceFor(user);
     const coming = serviceFor(user);
     const going = serviceFor(user);
 
-    // Coming back succeeds unchanged for an account that never left, so what counts is whether it moved one.
+    // Leaving or coming back succeeds unchanged where there is nothing to change, so what counts is whether it moved the account.
+    await leaving.service.disableUser(self, user.id).catch(() => undefined);
+    expect(jest.mocked(leaving.users.moveStatus).mock.calls.length > 0).toBe(offered.canInactivate);
+
     await coming.service.enableUser(self, user.id).catch(() => undefined);
     expect(jest.mocked(coming.users.moveStatus).mock.calls.length > 0).toBe(offered.canReactivate);
 

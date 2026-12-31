@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PicksSubmitRefusal } from '@poolmaster/contract';
 import {
   confidenceOptions,
   describeMatchup,
@@ -8,7 +9,7 @@ import {
   survivorPickTeam,
   tiebreakerGame,
   teamSpread,
-  weekSubmitHint,
+  weekSubmitRefusalHint,
 } from './pick-em-week';
 import { NFL_TEAMS, pickEmWeekFixture, playoffSurvivorFixture, survivorWeekFixture, week1Games, weekPick } from './test/pick-em-fixtures';
 import { awayAtHomeSides, neutralSides } from './test/game-pick-sides';
@@ -65,19 +66,18 @@ describe('pick\'em week helpers', () => {
     expect(confidenceOptions(pickEmWeekFixture(), games[0])).toEqual([]);
   });
 
-  it('says what is left before a week can submit in the order to fix it: picks, then confidence values, then the tiebreaker', () => {
-    expect(weekSubmitHint(pickEmWeekFixture())).toBe('Pick every game to submit: 3 still to pick.');
-    const allPicked = (confidence: [number | null, number | null, number | null]) => week1Games({
+  it('says how many games are still to pick when the API refuses the submit for an unpicked game', () => {
+    expect(weekSubmitRefusalHint(pickEmWeekFixture(), PicksSubmitRefusal.PICKS_INCOMPLETE)).toBe('Pick every game to submit: 3 still to pick.');
+  });
+
+  it('says how many picks are still to rank, or that a value is used twice, when the API refuses the confidence values', () => {
+    const ranked = (confidence: [number | null, number | null, number | null]) => pickEmWeekFixture({ mode: 'CONFIDENCE', games: week1Games({
       1: { pick: weekPick(NFL_TEAMS.packers, { confidence: confidence[0] }) },
       2: { pick: weekPick(NFL_TEAMS.chiefs, { confidence: confidence[1] }) },
       3: { pick: weekPick(NFL_TEAMS.eagles, { confidence: confidence[2] }) },
-    });
-    expect(weekSubmitHint(pickEmWeekFixture({ mode: 'CONFIDENCE', games: allPicked([1, null, null]) })))
-      .toBe('Rank every pick from 1 to 3: 2 still to rank.');
-    expect(weekSubmitHint(pickEmWeekFixture({ mode: 'CONFIDENCE', games: allPicked([1, 1, 2]) })))
-      .toBe('Use each value from 1 to 3 once: a value is on more than one pick.');
-    expect(weekSubmitHint(pickEmWeekFixture({ mode: 'CONFIDENCE', games: allPicked([1, 2, 3]) }))).toBe('Enter your tiebreaker to submit.');
-    expect(weekSubmitHint(pickEmWeekFixture({ games: allPicked([null, null, null]), tiebreakerValue: 41 }))).toBeNull();
+    }) });
+    expect(weekSubmitRefusalHint(ranked([1, null, null]), PicksSubmitRefusal.CONFIDENCE_INVALID)).toBe('Rank every pick from 1 to 3: 2 still to rank.');
+    expect(weekSubmitRefusalHint(ranked([1, 1, 2]), PicksSubmitRefusal.CONFIDENCE_INVALID)).toBe('Use each value from 1 to 3 once: a value is on more than one pick.');
   });
 
   it('names the range the API answers when a voided game keeps its place, not the count of games left to pick', () => {
@@ -86,18 +86,12 @@ describe('pick\'em week helpers', () => {
       2: { pick: weekPick(NFL_TEAMS.chiefs, { confidence: null }) },
       3: { pick: weekPick(NFL_TEAMS.eagles, { confidence: null }) },
     });
-    expect(weekSubmitHint(pickEmWeekFixture({ mode: 'CONFIDENCE', games, confidenceCount: 4 })))
+    expect(weekSubmitRefusalHint(pickEmWeekFixture({ mode: 'CONFIDENCE', games, confidenceCount: 4 }), PicksSubmitRefusal.CONFIDENCE_INVALID))
       .toBe('Rank every pick from 1 to 4: 2 still to rank.');
   });
 
-  it('asks for no tiebreaker once its game has started, since there is no field left to enter it in', () => {
-    const games = week1Games({
-      1: { pick: weekPick(NFL_TEAMS.packers) },
-      2: { pick: weekPick(NFL_TEAMS.chiefs) },
-      3: { pick: weekPick(NFL_TEAMS.eagles) },
-    });
-    expect(weekSubmitHint(pickEmWeekFixture({ games }), { tiebreakerOpen: false })).toBeNull();
-    expect(weekSubmitHint(pickEmWeekFixture({ games }), { tiebreakerOpen: true })).toBe('Enter your tiebreaker to submit.');
+  it('says a ranked week waits for its poll, rather than asking for picks it has no games for', () => {
+    expect(weekSubmitRefusalHint(pickEmWeekFixture(), PicksSubmitRefusal.SLATE_NOT_SET)).toBe('This week’s games are set once its poll is out.');
   });
 });
 
@@ -108,9 +102,10 @@ describe('survivor week helpers', () => {
     expect(survivorPickTeam(survivorWeekFixture())).toBeNull();
   });
 
-  it('asks for one pick to submit, and nothing more once the week has it', () => {
-    expect(weekSubmitHint(survivorWeekFixture())).toBe('Pick one team to submit.');
-    expect(weekSubmitHint(survivorWeekFixture({ games: week1Games({ 3: { pick: weekPick(NFL_TEAMS.eagles) } }) }))).toBeNull();
+  it('asks for the week\'s one pick when the API refuses the submit for want of it, and says a used team must change', () => {
+    expect(weekSubmitRefusalHint(survivorWeekFixture(), PicksSubmitRefusal.ONE_PICK_REQUIRED)).toBe('Pick one team to submit.');
+    expect(weekSubmitRefusalHint(survivorWeekFixture({ games: week1Games({ 3: { pick: weekPick(NFL_TEAMS.eagles) } }) }), PicksSubmitRefusal.TEAM_ALREADY_USED))
+      .toBe('Your pick was used in another week or round. Pick another before you submit.');
   });
 
 });

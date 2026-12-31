@@ -8,7 +8,7 @@ import { CupStandingsGrid } from './cup-standings-grid';
 function standing(squadId: string, squadName: string, position: number, movement: number | null): CupStandingRowDto {
   return {
     squadId, squadName, squadIconKey: TeamIconKey.CAPTAIN_SMILE_OCEAN, squadStatus: SquadStatus.ACTIVE, position, tied: false, displayPosition: String(position),
-    points: 100 - position, wins: 0, podiums: 0, contestsCounted: 1, movement, pointsAfter: [], trophy: null,
+    points: 100 - position, wins: 0, podiums: 0, contestsCounted: 1, movement, pointsAfter: [], trophy: null, podiumPlace: null, leadMargin: null,
   };
 }
 

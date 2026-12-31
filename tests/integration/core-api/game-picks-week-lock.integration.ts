@@ -7,6 +7,7 @@
  */
 import { expect } from '@jest/globals';
 import {
+  PicksSubmitRefusal,
   ContestEntryStatus,
   ContestStatus,
   PickEmMode,
@@ -186,7 +187,7 @@ describe('a week of game picks judged under the entry\'s lock (#1268)', () => {
     const view = await predictionService().submitGamePicks(week);
     const again = await predictionService().submitGamePicks(week);
 
-    expect(view).toMatchObject({ status: ContestEntryStatus.SUBMITTED, pickedCount: 3, canSubmit: false });
+    expect(view).toMatchObject({ status: ContestEntryStatus.SUBMITTED, pickedCount: 3, submitRefusal: PicksSubmitRefusal.ALREADY_SUBMITTED });
     expect(again.submittedAt).toEqual(view.submittedAt);
     await expect(stored()).resolves.toEqual({ status: ContestEntryStatus.SUBMITTED, pickedCount: 3 });
   });
@@ -264,5 +265,16 @@ describe('a survivor week judged against the entry\'s other weeks under its lock
     expect(earlier.status).toBe('fulfilled');
     expect(later).toMatchObject({ status: 'rejected', reason: { code: 'PREDICTION_TEAM_ALREADY_USED' } });
     await expect(statuses()).resolves.toEqual([ContestEntryStatus.SUBMITTED, ContestEntryStatus.DRAFT]);
+  });
+
+  it('answers on the picks read that the second week cannot be submitted for its used team, once the first week is', async () => {
+    const { weekOf } = await seedSameTeamTwice();
+    const picks = predictionService();
+    const read = async () => (await picks.getGamePicks(weekOf(1))).submitRefusal;
+    await expect(read()).resolves.toBeNull();
+
+    await picks.submitGamePicks(weekOf(0));
+
+    await expect(read()).resolves.toBe(PicksSubmitRefusal.TEAM_ALREADY_USED);
   });
 });

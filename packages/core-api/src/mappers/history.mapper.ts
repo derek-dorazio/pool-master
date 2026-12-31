@@ -2,7 +2,7 @@ import type { z } from 'zod';
 import { TrophyKind, isHallOfLameRecord, scoreRankOf } from '@poolmaster/shared/domain';
 import type { ContestFinishedYearsResponseSchema, ContestResultSummaryDto, FinishedContestDtoSchema, HistorySummaryDto, PerpetualTrophyDto, PerpetualTrophyPlateDto, RecordDto, RecordStandDto, RecurringSportLeagueDto, SquadAllTimeHistoryDto, SquadYearHistoryDto, SquadYearLineDto } from '@poolmaster/shared/dto';
 import type { ContestResultView, FinishedContestView, HistorySummaryView, PerpetualPlateView, PerpetualTrophyView, RecordStandView, RecordView, RecurringSportLeagueView, SquadAllTimeHistoryView, SquadYearHistoryView, SquadYearView } from '../modules/history/history-views';
-import { championshipName, toChampionshipSquadDto, toChampionshipStandingRowDto } from './championship.mapper';
+import { championshipName, toChampionshipPlaceDto, toChampionshipSquadDto } from './championship.mapper';
 import { cupName, toCupPlaceDto } from './cups.mapper';
 
 export function toFinishedContestDto(view: FinishedContestView): z.infer<typeof FinishedContestDtoSchema> {
@@ -66,7 +66,7 @@ export function toSquadYearHistoryDto(view: SquadYearHistoryView): SquadYearHist
         pointsBehindLeader: championship.pointsBehindLeader,
         contestsCounted: championship.contestsCounted,
         contestsToGo: championship.contestsToGo,
-        standing: toChampionshipStandingRowDto(championship.standing),
+        standing: toChampionshipPlaceDto(championship.standing),
       },
     },
     cups: {

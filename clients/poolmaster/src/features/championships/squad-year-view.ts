@@ -1,11 +1,11 @@
 import { type CupTrophy, TrophyKind } from '@poolmaster/contract';
 import { displayString, enumLabel, type DisplayStringKey } from '@poolmaster/contract/display-strings';
-import type { ChampionshipStandingRowDto, SquadChampionshipDto, SquadCupDto, SquadTrophyDto, SquadYearLineDto } from '@/lib/api';
+import type { ChampionshipPlaceDto, SquadChampionshipDto, SquadCupDto, SquadTrophyDto, SquadYearLineDto } from '@/lib/api';
 import { historyYearTitle } from './championship-view';
 import { formatCupPoints, formatCupPointsCount, formatPlace } from '@/features/shared/ui';
 
 /** The squad's own counts, as the Championship tab's tiles count them for every squad. */
-export const SQUAD_MEDAL_TILES: { key: string; label: () => string; count: (row: ChampionshipStandingRowDto) => number }[] = [
+export const SQUAD_MEDAL_TILES: { key: string; label: () => string; count: (row: ChampionshipPlaceDto) => number }[] = [
   { key: 'firsts', label: () => displayString('page.championships.tileFirsts'), count: (row) => row.finishes[0] },
   { key: 'seconds', label: () => displayString('page.championships.tileSeconds'), count: (row) => row.finishes[1] },
   { key: 'thirds', label: () => displayString('page.championships.tileThirds'), count: (row) => row.finishes[2] },

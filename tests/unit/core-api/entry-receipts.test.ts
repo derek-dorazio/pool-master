@@ -199,7 +199,7 @@ describe('EntryReceipts', () => {
       submittedAt: SUBMITTED_AT,
       picksCloseAt: KICKOFF,
       ownEntry: true,
-      canSubmit: false,
+      submitRefusal: 'ALREADY_SUBMITTED',
       missedWeek: false,
       canEdit: false,
       pickedCount: 0,
