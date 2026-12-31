@@ -618,6 +618,14 @@ export const MatchStatusOrder = explicitOrder<MatchStatus>({
   [MatchStatus.CANCELLED]: 4,
 });
 
+/** Why a league takes no changes now (#4382), as the league-context read answers it and every write in the league refuses by. */
+export const LeagueChangeRefusal = {
+  /** A commissioner or a root admin inactivated the league. */
+  LEAGUE_INACTIVE: 'LEAGUE_INACTIVE',
+} as const;
+export type LeagueChangeRefusal = (typeof LeagueChangeRefusal)[keyof typeof LeagueChangeRefusal];
+export const LeagueChangeRefusalOrder = alphabeticalOrder('LeagueChangeRefusal');
+
 /** Why an entry's picks on a slot cannot change now (#4110), as the API's `slotPicksRefusal` answers it and the pick saves refuse by. */
 export const SlotPicksRefusal = {
   /** The entry is another team's. */

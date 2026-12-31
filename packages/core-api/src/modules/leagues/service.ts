@@ -20,6 +20,8 @@ import type {
 } from '@poolmaster/shared/domain';
 import { isActiveLeague, customPointsProblem, LeagueIconKey, LeagueRole, PlanFeature } from '@poolmaster/shared/domain';
 import type { LeagueDelete } from './league-delete';
+import { takesActivation, takesPermanentDelete } from './league-manager';
+import { isLeagueReadOnly } from './league-read-only';
 import { PlanFeatureNotIncludedError } from '../plans/plan-feature-error';
 import { ensureDefaultSquadForLeagueMember } from '../squads/default-squad';
 import { RESERVED_LEAGUE_CODES } from '../email';
@@ -277,7 +279,7 @@ export class LeagueService {
       throw new LeagueNotFoundError(leagueId);
     }
 
-    if (isActiveLeague(league)) {
+    if (!takesActivation(league)) {
       this.logger?.warn({
         action: 'league.activate.alreadyActive',
         data: { leagueId },
@@ -321,7 +323,7 @@ export class LeagueService {
       throw new LeagueNotFoundError(leagueId);
     }
 
-    if (!isActiveLeague(league)) {
+    if (isLeagueReadOnly(league)) {
       this.logger?.warn({
         action: 'league.updateDetails.readOnlyInactive',
         data: { leagueId },
@@ -376,7 +378,7 @@ export class LeagueService {
       this.logger?.warn({ action: 'league.updateCupSettings.notFound', data: { leagueId } }, 'Cannot update cup settings for missing league');
       throw new LeagueNotFoundError(leagueId);
     }
-    if (!isActiveLeague(league)) {
+    if (isLeagueReadOnly(league)) {
       this.logger?.warn({ action: 'league.updateCupSettings.readOnlyInactive', data: { leagueId } }, 'Rejected cup settings update for inactive league');
       throw new LeagueOperationError(
         'Inactive leagues are read-only outside lifecycle actions',
@@ -485,7 +487,7 @@ export class LeagueService {
       throw new LeagueNotFoundError(leagueId);
     }
 
-    if (isActiveLeague(league)) {
+    if (!takesPermanentDelete(league)) {
       this.logger?.warn({
         action: 'league.delete.requiresInactive',
         data: { leagueId },

@@ -1,4 +1,4 @@
-import { LeagueIconKey, LeagueMembershipStatus, LeagueRole, SquadStatus, TeamIconKey, LeagueStatus } from '@poolmaster/contract';
+import { LeagueChangeRefusal, LeagueIconKey, LeagueMembershipStatus, LeagueRole, SquadStatus, TeamIconKey, LeagueStatus } from '@poolmaster/contract';
 import type { UserDto, MemberUserDto, GenerateInviteLinkResponse, InvitationPreviewResponse, LeagueContextResponse, LeagueDto, LeagueInvitationDto, LeagueListResponse, LeagueMembershipDto, LeagueMembershipResponse, LeagueResponse, SquadDto, SquadListResponse, SquadResponse, SuccessResponse } from '@/lib/api';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 
@@ -322,6 +322,17 @@ function isActiveCommissionerMembership(membership: LeagueMembershipDto | null):
   return membership?.status === LeagueMembershipStatus.ACTIVE && membership.role === LeagueRole.COMMISSIONER;
 }
 
+/** What the server answers from the league's status (#4382), for a viewer who is a member of it. */
+function leagueStateAnswers(league: LeagueDto, managesLeague: boolean) {
+  const isActive = league.status === LeagueStatus.ACTIVE;
+  return {
+    changeRefusal: isActive ? null : LeagueChangeRefusal.LEAGUE_INACTIVE,
+    canLeave: isActive,
+    canActivate: managesLeague && !isActive,
+    canDelete: managesLeague && !isActive,
+  };
+}
+
 /**
  * #202 (A8) — the league-context read. It returns the league together with the viewer's own
  * edges in it, once, so nothing downstream repeats them.
@@ -340,13 +351,15 @@ export function getLeagueByCodeData(
 ): LeagueContextResponse {
   const squadMembership = context.squadMembership ?? null;
   const membership = context.membership ?? buildLeagueMembership({ leagueId: league.id });
+  const managesLeague = context.managesLeague ?? isActiveCommissionerMembership(membership);
   return {
     league,
     membership,
     squadMembership,
-    managesLeague: context.managesLeague ?? isActiveCommissionerMembership(membership),
+    managesLeague,
     seesSetupGuide: context.seesSetupGuide ?? isActiveCommissionerMembership(membership),
     squadName: squadMembership ? context.squadName ?? 'My Team' : null,
+    ...leagueStateAnswers(league, managesLeague),
   };
 }
 
@@ -367,6 +380,7 @@ export function createLeagueData(
     managesLeague: isActiveCommissionerMembership(membership),
     seesSetupGuide: isActiveCommissionerMembership(membership),
     squadName: null,
+    ...leagueStateAnswers(league, isActiveCommissionerMembership(membership)),
   };
 }
 

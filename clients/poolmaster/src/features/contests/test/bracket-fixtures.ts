@@ -341,6 +341,10 @@ export function bracketLeagueContextFixture(): LeagueContextResponse {
     },
     managesLeague: false,
     seesSetupGuide: false,
+    changeRefusal: null,
+    canLeave: true,
+    canActivate: false,
+    canDelete: false,
     squadMembership: {
       id: 'squad-membership-1',
       squadId: 'squad-1',

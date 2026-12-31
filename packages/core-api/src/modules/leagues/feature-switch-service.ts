@@ -8,9 +8,10 @@
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueFeatureSwitches, LeagueFeatureSwitchRepository, LeagueRepository } from '@poolmaster/shared/db';
-import { isActiveLeague, PlanFeature, type League } from '@poolmaster/shared/domain';
+import { PlanFeature, type League } from '@poolmaster/shared/domain';
 import { PlanFeatureNotIncludedError } from '../plans/plan-feature-error';
 import { LeagueNotFoundError, LeagueOperationError } from './service';
+import { isLeagueReadOnly } from './league-read-only';
 
 export interface LeagueFeatureSwitchServiceDeps {
   leagues: Pick<LeagueRepository, 'findById'>;
@@ -35,7 +36,7 @@ export class LeagueFeatureSwitchService {
   async update(leagueId: string, switches: LeagueFeatureSwitches, planFeatures: ReadonlySet<PlanFeature>): Promise<League> {
     const league = await this.deps.leagues.findById(leagueId);
     if (!league) throw new LeagueNotFoundError(leagueId);
-    if (!isActiveLeague(league)) {
+    if (isLeagueReadOnly(league)) {
       this.deps.logger?.warn({ action: 'league.featureSwitches.inactive', data: { leagueId } }, 'Refused a switch change on an inactive league');
       throw new LeagueOperationError('Inactive leagues are read-only outside lifecycle actions', 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE');
     }

@@ -131,7 +131,7 @@ duplication, not delivery.**
 | Surface | Viewer context it carries |
 |---|---|
 | League-scoped responses — squads, members, contests, entries | **none.** The client has it from the league-context call |
-| The league-context call — `getLeagueByCode` **and** `getLeague` | the viewer's `LeagueMembership` for that league **and** their `SquadMembership` in it |
+| The league-context call — `getLeagueByCode` **and** `getLeague` | the viewer's active `LeagueMembership` for that league **and** their active `SquadMembership` in it, each null once it has ended (#4383); beside them what the API decides for the viewer there: `managesLeague`, `seesSetupGuide`, `canLeave`, `canActivate`, `canDelete`, and `changeRefusal`, why the league takes no changes now (#4382) |
 | The leagues list — the one inherently multi-league surface | the viewer's `LeagueMembership[]`, once, as an array beside the leagues |
 | `isRootAdmin` | **neither.** It is a property of the `User`, read from the cached `UserDto` |
 

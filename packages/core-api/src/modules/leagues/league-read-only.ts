@@ -5,7 +5,7 @@
  * every "can I change this?" answer the API gives is false. Settlement, standings and results go
  * on; only activating the league again lifts it.
  */
-import { isActiveLeague, type League } from '@poolmaster/shared/domain';
+import { isActiveLeague, LeagueChangeRefusal, type League } from '@poolmaster/shared/domain';
 
 /** What the API answers to a write in an inactive league. */
 export const LEAGUE_READ_ONLY = {
@@ -14,7 +14,15 @@ export const LEAGUE_READ_ONLY = {
   statusCode: 400,
 } as const;
 
-/** Whether the league takes no writes now: it has been inactivated. */
+/**
+ * Why the league takes no changes now, or null while it takes them (#4382): the league-context
+ * read's `changeRefusal`, and through `isLeagueReadOnly` what every write in the league refuses by.
+ */
+export function leagueChangeRefusal(league: Pick<League, 'status'>): LeagueChangeRefusal | null {
+  return isActiveLeague(league) ? null : LeagueChangeRefusal.LEAGUE_INACTIVE;
+}
+
+/** Whether the league takes no writes now, for whichever reason `leagueChangeRefusal` gives. */
 export function isLeagueReadOnly(league: Pick<League, 'status'>): boolean {
-  return !isActiveLeague(league);
+  return leagueChangeRefusal(league) !== null;
 }
