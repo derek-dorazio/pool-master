@@ -80,11 +80,13 @@ export function isMatchStarted(status: MatchStatus): boolean {
 }
 
 /**
- * Statuses of a match no weekly pick can stand on, so its slot waits for no lock of it: called off,
- * or postponed (`gamePickVoidReasonOf`).
+ * Statuses of a weekly slot's match whose lock the slot does not wait for: cancelled, as it is not
+ * played, or postponed, as it is not played in this slot.
+ * Don't use for: whether a pick of the match is void (`gamePickVoidReasonOf`). A pick of a cancelled
+ * game is not voided.
  * Don't use for: a bracket's games. A postponed one is still played, and its pick stands.
  */
-export const NO_WEEKLY_PICK_MATCH_STATUSES: readonly MatchStatus[] = [MatchStatus.CANCELLED, MatchStatus.POSTPONED];
+export const NO_LOCK_WAIT_MATCH_STATUSES: readonly MatchStatus[] = [MatchStatus.CANCELLED, MatchStatus.POSTPONED];
 
 /**
  * Whether a field round is called off: its FIELD Match is CANCELLED (#3359). A called-off round

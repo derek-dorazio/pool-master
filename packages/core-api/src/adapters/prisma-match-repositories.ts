@@ -47,7 +47,7 @@ import type {
   HeldBracket,
   KeptBracketMatch,
 } from '@poolmaster/shared/db';
-import { gameKickoffOf, MATCH_INITIAL_STATUS, MatchStatus, isTestEvent, PeriodKind, UNPLAYED_MATCH_STATUSES, matchStatusMoveFrom, matchStatusMoveTo, seedGroupNameOf, UNDECIDED_MATCH_STATUSES, NO_WEEKLY_PICK_MATCH_STATUSES } from '@poolmaster/shared/domain';
+import { gameKickoffOf, MATCH_INITIAL_STATUS, MatchStatus, isTestEvent, PeriodKind, UNPLAYED_MATCH_STATUSES, matchStatusMoveFrom, matchStatusMoveTo, seedGroupNameOf, UNDECIDED_MATCH_STATUSES, NO_LOCK_WAIT_MATCH_STATUSES } from '@poolmaster/shared/domain';
 import { createGames, createMatches, createSideResults, createSideResultsAndReturn, moveGameStatus, moveMatchStatus, updateGame, updateGamesWhere, updateMatch, updateMatchesWhere, updateSideResult, updateSideResultsWhere, type MatchColumns } from './match-status';
 import { REAL_EVENT } from './prisma-synced-event';
 import type { BackgroundJobRequest, FactSource, GameResult, HomeAway, MatchPlace, NamedScheduledGame, ProviderCode, ProviderSyncKind, SportEventRoundMatchResults, SportEventRoundMatchGame, SportEventRoundMatchSchedule, SportEventRoundMatchScheduledGame, SportEventRoundMatchStructure, SportEventRoundMatchGameSideResult, SportEventRoundSlot, SquaresGameChoice } from '@poolmaster/shared/domain';
@@ -334,7 +334,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
             gameNumber: 1,
             locksAt: { gt: now },
             match: {
-              status: { notIn: [...NO_WEEKLY_PICK_MATCH_STATUSES] },
+              status: { notIn: [...NO_LOCK_WAIT_MATCH_STATUSES] },
               games: { some: { movedToGameId: null } },
               NOT: FIELD_MATCH_WHERE,
             },

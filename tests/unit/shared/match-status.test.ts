@@ -1,6 +1,6 @@
 /** The groups of Match and Game statuses that answer a question (#4438): decided, still without a result, begun, and no weekly pick can stand on. */
 import { describe, expect, it } from '@jest/globals';
-import { DECIDED_MATCH_STATUSES, isMatchStarted, MatchStatus, NO_WEEKLY_PICK_MATCH_STATUSES, UNDECIDED_MATCH_STATUSES } from '@poolmaster/shared/domain';
+import { DECIDED_MATCH_STATUSES, isMatchStarted, MatchStatus, NO_LOCK_WAIT_MATCH_STATUSES, UNDECIDED_MATCH_STATUSES } from '@poolmaster/shared/domain';
 
 const ALL = Object.values(MatchStatus);
 
@@ -14,7 +14,7 @@ describe('match status sets', () => {
     expect(ALL.filter(isMatchStarted).sort()).toEqual(['COMPLETED', 'IN_PROGRESS']);
   });
 
-  it('lets no weekly pick stand on a cancelled or postponed match, so a slot waits for no lock of either', () => {
-    expect([...NO_WEEKLY_PICK_MATCH_STATUSES].sort()).toEqual(['CANCELLED', 'POSTPONED']);
+  it('waits for no lock of a cancelled or postponed match, so either leaves its slot free to lock with the rest', () => {
+    expect([...NO_LOCK_WAIT_MATCH_STATUSES].sort()).toEqual(['CANCELLED', 'POSTPONED']);
   });
 });
