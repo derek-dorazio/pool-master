@@ -250,7 +250,7 @@ is `isActiveAccount` beside it.
 
 The signed-in user's answer says what this means for them, so no page works it out from the status
 (#4385): `accountLimit` is what the account is limited to (`HIDDEN_FROM_LEAGUES`, or null for an
-active one), and `canReactivate` and `canDelete` say which of the two actions its status allows, from
+active one), and `canInactivate`, `canReactivate` and `canDelete` say which actions its status allows, from
 the functions the writes check. None of them is a write lock.
 
 ---
