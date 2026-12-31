@@ -395,6 +395,20 @@ describe('My team › Your entries', () => {
     expect(screen.getByTestId('my-team-entry-entry-live-status')).toHaveTextContent(/^Live$/);
   });
 
+  it('offers Edit picks, to the entry\'s pick screen, on a submitted entry while its contest still takes changes', async () => {
+    primeTeam();
+    listCurrentContestsMock.mockResolvedValue(apiSuccess({ contests: [open] }));
+    listMyContestEntriesMock.mockResolvedValue(apiSuccess(myContestEntriesData([
+        { id: 'entry-open', contestId: 'contest-open', name: 'Sharks 1', status: 'SUBMITTED' },
+      ])));
+
+    renderTeamRoutes();
+
+    const section = within(await screen.findByTestId('my-team-your-entries'));
+    expect(await section.findByRole('link', { name: 'Edit picks' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-open/entries/entry-open');
+    expect(section.queryByRole('link', { name: 'Finish your picks' })).not.toBeInTheDocument();
+  });
+
   it('says the entries could not load, with a retry, when the team\'s entries fail', async () => {
     primeTeam();
     // In the API's order: Open, then Live.
