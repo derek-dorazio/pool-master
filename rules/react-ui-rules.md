@@ -535,8 +535,16 @@ commissioner and root admin alike.
   sit and in what order is the frame's behaviour, described in its entry.
 - **An action asks first when it cannot be undone, and every Delete or Remove asks**, whether
   or not it can be undone. The question is `asks` on the write's definition (§4 *Writes*),
-  never a dialog the page draws. `DeleteButton` and a `danger` row of a `RowActionsMenu`
-  (`writingRow`) take only a write that asks, by type.
+  never a dialog the page draws. `DeleteButton`, and `actionOf.remove` and `actionOf.delete`
+  wherever they are drawn (a slot's button or a `RowActionsMenu` row), take only a write that
+  asks, by type.
+- **An action in a slot is data, and the piece draws it.** A shared piece's action slot (a
+  section row's `actions`, a section's `trailing`, a page header's, a hero's, a notice's, an
+  empty or status message's) and a `RowActionsMenu` take `actionOf` data: `edit`, `create`,
+  `back`, `goes`, `opens`, `runs`, `remove`, `delete`. Each names the standard button it is,
+  and none takes a look, a size or a handler that writes. The piece decides the size, the
+  order and what folds into the "⋯"; a folded action asks, runs and reports as its button
+  would. `opens` only opens something the page holds: a write is `runs`, a page is `goes`.
 - **A screen links to the place that owns a piece of information and does not show it a second
   time.**
 - **A shared piece's behaviour is tested once, in the piece.** A screen's tests assert what

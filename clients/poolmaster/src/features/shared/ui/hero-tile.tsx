@@ -3,6 +3,8 @@ import { Link } from "react-router";
 import { cn } from "./class-names";
 import { Heading } from "./heading";
 import { PanelCard } from "./tile";
+import { hasActions, type ActionSlotValue } from "./action-data";
+import { ActionSlot } from "./action-slot";
 
 /**
  * A hero (#1763): the navy panel League Home leads with, one per contest that matters now. Its
@@ -20,7 +22,8 @@ export function HeroTile({
   title,
   to,
 }: {
-  actions?: ReactNode;
+  /** The tile's actions, as `actionOf` data, the main one first. A node the page drew is the old form. */
+  actions?: ActionSlotValue;
   children?: ReactNode;
   edge: "live" | "open";
   /** The line over the title. */
@@ -58,7 +61,7 @@ export function HeroTile({
       {eyebrow}
       <Heading data-testid={`${testId}-name`} id={titleId} level={2} size="xl" tone="inherit" variant="card">{title}</Heading>
       {children}
-      {actions ? <div className="relative mt-auto flex flex-wrap items-center gap-3" data-testid={`${testId}-actions`}>{actions}</div> : null}
+      {hasActions(actions) ? <div className="relative mt-auto flex flex-wrap items-center gap-3" data-testid={`${testId}-actions`}><ActionSlot about={title} actions={actions} place="hero" testId={`${testId}-actions`} /></div> : null}
     </PanelCard>
   );
 }

@@ -13,7 +13,8 @@ import {
   useDisplayPreferences,
   useListView,
   type ListViews,
-  type RowAction,
+  actionOf,
+  type ActionData,
 } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { buildSportEventPath } from './manage-navigation';
@@ -69,28 +70,30 @@ export function RootAdminStartingSoonPage() {
   const syncSchedule = useSyncLeagueSchedule({ onSuccess: queued('Event list sync'), onError: refused });
 
   /** The menu item for each action the API offers on the line. */
-  const rowAction = (row: UpcomingStartRow, action: StartWatchAction): RowAction | null => {
+  const rowAction = (row: UpcomingStartRow, action: StartWatchAction): ActionData | null => {
     const label = enumLabel('StartWatchAction', action);
     const testId = `root-admin-upcoming-start-${row.id}-action-${action}`;
     const event = row.slot.event;
     switch (action) {
+      // The two syncs still run on the page's own hooks from the row's press: the old form, which the
+      // root admin page work moves to `actionOf.runs` with a write definition (#4255).
       case StartWatchAction.SYNC_SCORES:
-        return event === null ? null : { label, testId, onSelect: () => syncScores.mutate(event.id) };
+        return event === null ? null : actionOf.opens({ label, testId, opens: () => syncScores.mutate(event.id) });
       case StartWatchAction.SYNC_SCHEDULE:
-        return { label, testId, onSelect: () => syncSchedule.mutate(row.slot.sportLeague.id) };
+        return actionOf.opens({ label, testId, opens: () => syncSchedule.mutate(row.slot.sportLeague.id) });
       case StartWatchAction.ENTER_KICKOFF:
-        return event === null || row.game === null ? null : { label, testId, onSelect: () => setDialog({ kind: 'kickoff', row }) };
+        return event === null || row.game === null ? null : actionOf.opens({ label, testId, opens: () => setDialog({ kind: 'kickoff', row }) });
       case StartWatchAction.SET_SLOT_WINDOW:
-        return { label, testId, onSelect: () => setDialog({ kind: 'window', row }) };
+        return actionOf.opens({ label, testId, opens: () => setDialog({ kind: 'window', row }) });
       case StartWatchAction.CONFIRM_SLOT_GAMES:
-        return { label, testId, onSelect: () => setDialog({ kind: 'games', row }) };
+        return actionOf.opens({ label, testId, opens: () => setDialog({ kind: 'games', row }) });
       // The lock dialog (#3080) is front-end phase work: the API offers it, and the menu leaves it out until then.
       case StartWatchAction.ADJUST_LOCK:
         return null;
       case StartWatchAction.WAIVE_FINDING:
-        return { label, testId, onSelect: () => setDialog({ kind: 'waive', row }) };
+        return actionOf.opens({ label, testId, opens: () => setDialog({ kind: 'waive', row }) });
       case StartWatchAction.OPEN_EVENT:
-        return event === null ? null : { label: `${label} ›`, testId, to: buildSportEventPath(row.slot.sportLeague.sportUrlSegment, event.id) };
+        return event === null ? null : actionOf.goes({ label: `${label} ›`, testId, to: buildSportEventPath(row.slot.sportLeague.sportUrlSegment, event.id) });
       default:
         return assertNever(action);
     }

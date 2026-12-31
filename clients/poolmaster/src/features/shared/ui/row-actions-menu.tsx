@@ -10,13 +10,11 @@ import {
   DropdownMenuTriggerSlot,
 } from "./dropdown-menu";
 import { Icon } from "./icon";
-import type { RowAction, RowRun, RowWrite } from "./row-action";
-
-/** A writing row's press, and where its write stands, as its runner hands them to the menu. */
-type RowRunner = Omit<RowRun, "question">;
+import { ActionData, type ActionInMenu, type ActionRun } from "./action-data";
 
 type RowActionsMenuProps = {
-  actions: RowAction[];
+  /** Made with `actionOf`. */
+  actions: readonly ActionData[];
   /** The button's accessible name, naming the row, e.g. "Actions for Masters Pool". */
   label: string;
   testId?: string;
@@ -27,28 +25,30 @@ type RowActionsMenuProps = {
  * this menu holds the quick actions. A row with no quick actions shows no button.
  *
  * Use it for: two or more quick actions on a list's row, or one that should not sit in the row.
- * An action that saves is a `writingRow`, which asks, runs and reports as a `Button` given the
- * same write would. An action that opens a form or another page is `onSelect` or `to`.
+ * Its rows are the actions a slot takes, made with `actionOf`: one that saves (`runs`, `remove`,
+ * `delete`) asks, runs and reports as a `Button` given the same write would; one that opens a
+ * form or another page is `edit`, `opens` or `goes`. A row that cannot be chosen now stays in
+ * the menu and says why.
  *
- * Do not use it for: a page's own actions (buttons in the page header), or a row's `onSelect`
- * that runs a write or opens a question the page draws: that is a `writingRow`.
+ * Do not use it for: a page's own actions (the page header's `actions`), or a press that runs a
+ * write or opens a question the page draws: that is `runs`, `remove` or `delete`.
  *
- * - Props that matter: `actions` (`tone="danger"` for one that removes or ends something, which
- *   confirms before it acts), `label` naming the row ("Actions for Masters Pool").
+ * - Props that matter: `actions`, and `label` naming the row ("Actions for Masters Pool").
  */
 export function RowActionsMenu({ actions, label, testId }: RowActionsMenuProps) {
   const [closes, setCloses] = useState(0);
-  // Where each writing row's write stands, by the row's label: told by its runner, which holds the run.
-  const [standing, setStanding] = useState<Record<string, { isBusy: boolean; isHeld: boolean } | undefined>>({});
-  const runners = useRef(new Map<string, RowRunner>());
+  // Where each writing row's write stands, by the row's place in the list: told by its runner, which holds the run.
+  const [standing, setStanding] = useState<Record<number, { isBusy: boolean; isHeld: boolean } | undefined>>({});
+  const runners = useRef(new Map<number, ActionRun>());
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   if (actions.length === 0) {
     return null;
   }
 
+  const rows = actions.map((action) => ActionData.drawnOf(action));
   // While a row's own write is on its way every row is off: what the others would act on is changing.
-  const isAnyBusy = actions.some((action) => standing[action.label]?.isBusy === true);
+  const isAnyBusy = rows.some((_, index) => standing[index]?.isBusy === true);
 
   return (
     <>
@@ -59,15 +59,18 @@ export function RowActionsMenu({ actions, label, testId }: RowActionsMenuProps) 
           </Button>
         </DropdownMenuTriggerSlot>
         <DropdownMenuContent align="end" testId={testId ? `${testId}-menu` : undefined} width="md">
-          {actions.map((action) => {
-            const text = <DropdownMenuItemText name={action.label} tone={action.tone} />;
-            const isBusy = standing[action.label]?.isBusy === true;
+          {rows.map((row, index) => {
+            const { menu } = row;
+            // A row that cannot be chosen now says why on its second line, and stays where the keyboard can reach it.
+            const text = <DropdownMenuItemText detail={row.unavailable} detailWraps name={row.label} tone={row.unavailable === undefined ? row.tone : "default"} isMuted={row.unavailable !== undefined} />;
+            const isBusy = standing[index]?.isBusy === true;
             // Held: another piece's run of the same write (the same action on another row) is on its way.
-            const isOff = isAnyBusy || standing[action.label]?.isHeld === true;
-            if (action.to !== undefined) {
+            const isOff = row.unavailable !== undefined || isAnyBusy || standing[index]?.isHeld === true;
+            const key = `${index}-${row.label}`;
+            if ("to" in menu && row.unavailable === undefined) {
               return (
-                <DropdownMenuItem aria-disabled={isOff || undefined} asChild data-testid={action.testId} key={action.label} onSelect={(event) => { if (isOff) event.preventDefault(); }}>
-                  <Link onClick={(event: MouseEvent) => { if (isOff) event.preventDefault(); }} to={action.to}>{text}</Link>
+                <DropdownMenuItem aria-disabled={isOff || undefined} asChild data-testid={row.testId} key={key} onSelect={(event) => { if (isOff) event.preventDefault(); }}>
+                  <Link onClick={(event: MouseEvent) => { if (isOff) event.preventDefault(); }} state={menu.state} to={menu.to}>{text}</Link>
                 </DropdownMenuItem>
               );
             }
@@ -76,18 +79,18 @@ export function RowActionsMenu({ actions, label, testId }: RowActionsMenuProps) 
                 aria-busy={isBusy || undefined}
                 // Off, and still where the keyboard is.
                 aria-disabled={isOff || undefined}
-                data-testid={action.testId}
-                key={action.label}
+                data-testid={row.testId}
+                key={key}
                 onSelect={(event) => {
-                  if (isOff) {
+                  if (isOff || "to" in menu) {
                     event.preventDefault();
                     return;
                   }
-                  if (action.runs === undefined) {
-                    action.onSelect();
+                  if ("onSelect" in menu) {
+                    menu.onSelect();
                     return;
                   }
-                  const runner = runners.current.get(action.label);
+                  const runner = runners.current.get(index);
                   event.preventDefault();
                   // The row may not have been drawn off yet for a run that started this instant.
                   if (runner === undefined || !runner.canPress()) return;
@@ -108,41 +111,40 @@ export function RowActionsMenu({ actions, label, testId }: RowActionsMenuProps) 
           })}
         </DropdownMenuContent>
       </DropdownMenu>
-      {actions.map((action) => (action.runs === undefined ? null : (
-        <RowWriteRunner
-          key={action.label}
+      {rows.map((row, index) => ("useRun" in row.menu && row.unavailable === undefined ? (
+        <ActionRunner
+          key={`${index}-${row.label}`}
           onRunEnd={() => setCloses((count) => count + 1)}
-          onStanding={(isBusy, isHeld) => setStanding((rows) => (
-            rows[action.label]?.isBusy === isBusy && rows[action.label]?.isHeld === isHeld ? rows : { ...rows, [action.label]: { isBusy, isHeld } }
-          ))}
+          onStanding={(isBusy, isHeld) => setStanding((all) => {
+            const stands = all[index];
+            return stands !== undefined && stands.isBusy === isBusy && stands.isHeld === isHeld ? all : { ...all, [index]: { isBusy, isHeld } };
+          })}
           ref={(runner) => {
-            if (runner === null) runners.current.delete(action.label);
-            else runners.current.set(action.label, runner);
+            if (runner === null) runners.current.delete(index);
+            else runners.current.set(index, runner);
           }}
-          runs={action.runs}
-          testId={action.testId}
+          useRun={row.menu.useRun}
         />
-      )))}
+      ) : null))}
     </>
   );
 }
 
-type RowWriteRunnerProps = {
+type ActionRunnerProps = {
   onRunEnd: () => void;
   /** Told whenever the row's write starts or stops being busy or held. */
   onStanding: (isBusy: boolean, isHeld: boolean) => void;
-  ref: Ref<RowRunner>;
-  runs: RowWrite;
-  testId: string | undefined;
+  ref: Ref<ActionRun>;
+  useRun: Extract<ActionInMenu, { useRun: unknown }>["useRun"];
 };
 
 /**
  * One writing row's press, question and refusal. It sits beside the menu, not inside it, since
  * the menu's rows are gone once it closes and the question has to outlive them. The run is the
- * hook's, so the row's busy and held come from it, as a `Button`'s do.
+ * action's own (`useAskedWrite`, as a `Button`'s is), so the row's busy and held come from it.
  */
-function RowWriteRunner({ onRunEnd, onStanding, ref, runs, testId }: RowWriteRunnerProps) {
-  const { question, ...run } = runs.useRun({ onRunEnd, testId });
+function ActionRunner({ onRunEnd, onStanding, ref, useRun }: ActionRunnerProps) {
+  const { question, ...run } = useRun({ onRunEnd });
   const { isBusy, isHeld } = run;
   useImperativeHandle(ref, () => run);
   const tell = useRef(onStanding);

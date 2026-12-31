@@ -132,7 +132,8 @@ export {
   DropdownMenuTriggerSlot,
 } from "./dropdown-menu";
 export { RowActionsMenu } from "./row-actions-menu";
-export { writingRow, type RowAction } from "./row-action";
+export type { ActionData } from "./action-data";
+export { actionOf } from "./action-of";
 export { Toaster } from "./toaster";
 export { dismissAllToasts, dismissToast, showToast, type ToastMessage } from "@/lib/toast-store";
 export { useMutationActionWorkflow, type MutationActionWorkflowResult } from "./mutation-action-workflow";

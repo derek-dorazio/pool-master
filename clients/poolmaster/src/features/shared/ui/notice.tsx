@@ -2,6 +2,8 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { CircleAlert, CircleCheck } from "lucide-react";
 import type { HTMLAttributes, ReactNode } from "react";
 import { cn } from "./class-names";
+import { hasActions, type ActionSlotValue } from "./action-data";
+import { ActionSlot } from "./action-slot";
 
 const noticeVariants = cva("flex items-start gap-3 rounded-lg border px-4 py-3 text-sm", {
   variants: {
@@ -22,7 +24,8 @@ const noticeVariants = cva("flex items-start gap-3 rounded-lg border px-4 py-3 t
 
 type NoticeProps = HTMLAttributes<HTMLDivElement> &
   VariantProps<typeof noticeVariants> & {
-    action?: ReactNode;
+    /** The notice's one action, as `actionOf` data. A node the page drew is the old form. */
+    action?: ActionSlotValue;
     title?: ReactNode;
   };
 
@@ -58,7 +61,7 @@ export function Notice({
         {children ? (
           <div className={title ? "mt-1" : undefined}>{children}</div>
         ) : null}
-        {action ? <div className="mt-3">{action}</div> : null}
+        {hasActions(action) ? <div className="mt-3"><ActionSlot actions={action} place="notice" /></div> : null}
       </div>
     </div>
   );

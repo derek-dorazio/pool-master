@@ -6,6 +6,7 @@ import { DataGridCell } from "./data-grid-cell";
 import { FactValue, type FactPeek } from "./fact-kinds";
 import { PeekCard } from "./details-peek";
 import { RowActionsMenu } from "./row-actions-menu";
+import { actionOf } from "./action-of";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 type Pool = { id: string; name: string; event: string; status: ContestStatus };
@@ -59,7 +60,7 @@ function Leaderboard() {
       emptyMessage="No entries."
       getRowId={(entry) => entry.id}
       headerTone="scoreboard"
-      rowActions={(entry) => <RowActionsMenu actions={[{ label: "View bracket", to: `/entries/${entry.id}` }]} label={`Actions for ${entry.name}`} />}
+      rowActions={(entry) => <RowActionsMenu actions={[actionOf.goes({ label: "View bracket", to: `/entries/${entry.id}` })]} label={`Actions for ${entry.name}`} />}
       rowNoun="page.shared.gridRowEntry"
       showColumnFilters={false}
     />

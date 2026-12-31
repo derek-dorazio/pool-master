@@ -3,6 +3,8 @@ import { RetryButton } from "./frame-buttons";
 import { cn } from "./class-names";
 import { Heading } from "./heading";
 import { loadingText, readFailureText } from "./state-copy";
+import { hasActions, type ActionSlotValue } from "./action-data";
+import { ActionSlot } from "./action-slot";
 
 /**
  * `inline` is one line inside a card that already has its title, such as a section whose list is
@@ -64,8 +66,8 @@ export function LoadingState({ body = loadingText(), lineId, rows = 0, size = "t
 }
 
 type ErrorStateProps = {
-  /** Another way out besides Try again, such as a link back to the welcome page. */
-  action?: ReactNode;
+  /** Another way out besides Try again, such as a link back to the welcome page, as `actionOf` data. A node the page drew is the old form. */
+  action?: ActionSlotValue;
   body?: ReactNode;
   /** The failed read is running again: Try again shows it is busy. */
   isRetrying?: boolean;
@@ -100,12 +102,12 @@ export function ErrorState({ action, body, isRetrying = false, lineId, onRetry, 
         {title && body ? " " : null}
         {body ?? (title ? null : readFailureText().title)}
       </p>
-      {onRetry || action ? (
+      {onRetry || hasActions(action) ? (
         <span className="ml-auto flex flex-wrap items-center gap-2">
           {onRetry ? (
             <RetryButton busy={isRetrying} inLine onClick={onRetry} />
           ) : null}
-          {action}
+          <ActionSlot actions={action} place="notice" />
         </span>
       ) : null}
     </div>
@@ -113,7 +115,8 @@ export function ErrorState({ action, body, isRetrying = false, lineId, onRetry, 
 }
 
 type EmptyStateProps = {
-  action?: ReactNode;
+  /** The one thing to do about it, as `actionOf` data. A node the page drew is the old form. */
+  action?: ActionSlotValue;
   body?: ReactNode;
   size?: StateSize;
   testId?: string;
@@ -130,7 +133,7 @@ export function EmptyState({ action, body, size = "tile", testId, title }: Empty
     <div className={cn("px-4 py-3.5", frame(size))} data-testid={testId}>
       {title ? <Heading level={2} variant="section">{title}</Heading> : null}
       {body ? <p className={cn("text-sm italic text-muted-foreground", title ? "mt-1" : undefined)}>{body}</p> : null}
-      {action ? <div className="mt-3">{action}</div> : null}
+      {hasActions(action) ? <div className="mt-3"><ActionSlot actions={action} place="state" /></div> : null}
     </div>
   );
 }

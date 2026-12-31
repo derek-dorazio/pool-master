@@ -4,6 +4,8 @@ import { Link } from "react-router";
 import { cn, PHONE_TAP_TARGET } from "./class-names";
 import { Heading } from "./heading";
 import { IconAvatar } from "./icon-avatar";
+import { hasActions, type ActionSlotValue } from "./action-data";
+import { ActionSlot } from "./action-slot";
 
 type Breadcrumb = {
   href?: string;
@@ -46,7 +48,7 @@ export type PageHeaderProps = {
    * The right slot holds at most two small buttons about this page's subject. They sit beside
    * the title while they fit, and wrap under it on a phone when they don't.
    */
-  | { actions?: ReactNode; search?: never }
+  | { actions?: ActionSlotValue; search?: never }
   /** Or the page's search box: beside the title on a desktop, a full-width line on a phone. */
   | { search: ReactNode; actions?: never }
 ) & (
@@ -151,9 +153,9 @@ export function PageHeader({
             {search}
           </div>
         ) : null}
-        {actions ? (
+        {hasActions(actions) ? (
           <div className="flex flex-wrap items-center gap-2" data-testid={testId ? `${testId}-actions` : undefined}>
-            {actions}
+            <ActionSlot about={title} actions={actions} place="header" testId={testId ? `${testId}-actions` : undefined} />
           </div>
         ) : null}
       </div>

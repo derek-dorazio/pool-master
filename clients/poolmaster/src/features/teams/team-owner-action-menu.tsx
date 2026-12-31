@@ -8,6 +8,7 @@ import {
   LinkButton,
   ReadOnlyDetailModal,
   RowActionsMenu,
+  actionOf,
   Text,
 } from '@/features/shared/ui';
 import { buildLeagueAdminTeamPath } from '@/features/leagues/league-routing';
@@ -123,12 +124,12 @@ export function TeamOwnerActionMenu({
       <RowActionsMenu
         actions={[
           ...(canPromote
-            ? [{ label: displayString('page.teams.teamOwnerMakeCommissioner'), onSelect: () => setActiveAction('promote'), testId: `${testPrefix}-promote-${ownerKey}` }]
+            ? [actionOf.opens({ label: displayString('page.teams.teamOwnerMakeCommissioner'), opens: () => setActiveAction('promote'), testId: `${testPrefix}-promote-${ownerKey}` })]
             : []),
           ...(canDemote
-            ? [{ label: displayString('page.teams.teamOwnerRemoveAsCommissioner'), onSelect: () => setActiveAction('demote'), testId: `${testPrefix}-demote-${ownerKey}` }]
+            ? [actionOf.opens({ label: displayString('page.teams.teamOwnerRemoveAsCommissioner'), opens: () => setActiveAction('demote'), testId: `${testPrefix}-demote-${ownerKey}` })]
             : []),
-          { label: displayString('page.teams.teamOwnerRemoveOwner'), onSelect: () => setActiveAction('remove'), testId: `${testPrefix}-remove-${ownerKey}`, tone: 'danger' },
+          actionOf.opens({ label: displayString('page.teams.teamOwnerRemoveOwner'), opens: () => setActiveAction('remove'), testId: `${testPrefix}-remove-${ownerKey}`, tone: 'danger' }),
         ]}
         label={displayString('page.teams.rowActionsFor', { name: ownerName })}
         testId={`${testPrefix}-${ownerKey}`}

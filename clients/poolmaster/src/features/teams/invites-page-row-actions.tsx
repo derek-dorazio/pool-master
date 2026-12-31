@@ -7,8 +7,7 @@ import {
   copyToClipboard,
   RowActionsMenu,
   showToast,
-  writingRow,
-  type RowAction,
+  actionOf,
 } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import type { InviteRow } from './invites-page-helpers';
@@ -88,17 +87,17 @@ export function InvitesPageRowActions({
     }
   }
 
-  const actions: RowAction[] = [
-    ...(isExpired ? [] : [{ label: displayString('page.teams.rowActionsCopyLink'), onSelect: () => void copyLink(), testId: `${testPrefix}-copy` }]),
+  const actions = [
+    ...(isExpired ? [] : [actionOf.opens({ label: displayString('page.teams.rowActionsCopyLink'), opens: () => void copyLink(), testId: `${testPrefix}-copy` })]),
     // The menu holds its rows while a resend replaces the code: the old link is dying, so there is nothing to copy yet.
     ...(isEmail && !isInactiveLeague
-      ? [writingRow({
+      ? [actionOf.runs({
           action: { write: resendInviteWrite, request: { path: { id: leagueId, invitationId: invitation.id } }, shown: { inviteLabel: label } },
           label: displayString('page.teams.rowActionsResend'),
           testId: `${testPrefix}-resend`,
         })]
       : []),
-    { label: displayString('page.teams.rowActionsCancelInvite'), onSelect: () => setIsCancelOpen(true), testId: `${testPrefix}-cancel`, tone: 'danger' },
+    actionOf.opens({ label: displayString('page.teams.rowActionsCancelInvite'), opens: () => setIsCancelOpen(true), testId: `${testPrefix}-cancel`, tone: 'danger' }),
   ];
 
   return (

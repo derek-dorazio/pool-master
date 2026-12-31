@@ -17,6 +17,7 @@ import {
   LoadingState,
   PageHeader,
   RowActionsMenu,
+  actionOf,
   type DataGridViews,
 } from '@/features/shared/ui';
 import { buildTeamDirectoryRows, type TeamDirectoryRow } from './team-directory';
@@ -102,11 +103,11 @@ export function ManageTeamsPage() {
           getRowLink={(row) => buildLeagueAdminTeamPath(leagueCode, row.team.id)}
           rowActions={(row) => (
             <RowActionsMenu
-              actions={[{
+              actions={[actionOf.goes({
                 label: displayString('page.teams.manageTeamsViewTeamPage'),
                 testId: `admin-team-actions-${row.team.id}-view`,
                 to: buildLeagueTeamHomePath(leagueCode, row.team.id),
-              }]}
+              })]}
               label={displayString('page.teams.rowActionsFor', { name: row.team.name })}
               testId={`admin-team-actions-${row.team.id}`}
             />

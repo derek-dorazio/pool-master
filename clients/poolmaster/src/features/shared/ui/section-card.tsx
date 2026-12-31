@@ -14,6 +14,8 @@ import { Text } from "./text";
 import { useAddressChoice } from "./use-address-choice";
 import { useReads, type Reads, type ReadsData, type ReadsState } from "./use-reads";
 import { ViewFilter, ViewLinks, type ViewLink } from "./view-filter";
+import { hasActions, type ActionSlotValue } from "./action-data";
+import { ActionSlot } from "./action-slot";
 
 /**
  * The one section look (#1561): a title bar with a rule, a body of rows, padded content or one
@@ -141,7 +143,8 @@ type PlainSectionCardProps = SectionCardFrameProps & {
   loading?: never;
   reads?: never;
   rows?: never;
-  trailing?: ReactNode;
+  /** One badge, count or filter, or the section's actions as `actionOf` data. A node holding a button is the old form. */
+  trailing?: ActionSlotValue;
 };
 
 /** A section that waits on its reads and draws their loading, failed and empty states itself. */
@@ -169,7 +172,7 @@ type ReadingSectionCardProps<TReads extends Reads> = SectionCardFrameProps & {
    * whose choices are the read's own (the years there are): it answers the picker's props, or
    * nothing, never a drawn element, and the card draws the `FilterPicker` once the data is there.
    */
-  trailing?: ReactNode | ((data: ReadsData<TReads>) => FilterPickerProps | undefined);
+  trailing?: ActionSlotValue | ((data: ReadsData<TReads>) => FilterPickerProps | undefined);
 };
 
 type SectionCardProps<TReads extends Reads> = PlainSectionCardProps | ReadingSectionCardProps<TReads>;
@@ -293,7 +296,7 @@ function SectionCardFrame(
     footer?: SectionFooter;
     /** The values Edit would open on are not there yet: the id of the line that says so. */
     editHeldBy?: string;
-    trailing?: ReactNode;
+    trailing?: ActionSlotValue;
   },
 ) {
   const {
@@ -320,7 +323,8 @@ function SectionCardFrame(
       {displayString('page.shared.sectionCardEdit')}
     </Button>
   ) : null;
-  const trailing = editButton || views ? <>{props.trailing}{views ? <CardViews views={views} /> : null}{editButton}</> : props.trailing;
+  const given = hasActions(props.trailing) ? <ActionSlot about={typeof title === "string" ? title : undefined} actions={props.trailing} place="title" testId={testId ? `${testId}-actions` : undefined} /> : null;
+  const trailing = editButton || views ? <>{given}{views ? <CardViews views={views} /> : null}{editButton}</> : given;
   return (
     <section
       aria-labelledby={titleId}
@@ -355,10 +359,14 @@ export function SectionRows({ children, testId }: { children: ReactNode; testId?
 
 /** Every SectionRow layout but `stacked`. */
 interface LinkableSectionRowProps {
-  /** Buttons that are their own targets, such as Edit picks; the row's `to` covers the rest of it. */
-  actions?: ReactNode;
-  /** A status badge or one action, drawn as given. */
-  aside?: ReactNode;
+  /**
+   * The row's actions, as `actionOf` data: each is its own target, and the row's `to` covers the
+   * rest of it. The row draws them and folds what does not fit into its "⋯". A node the page drew
+   * is the old form (`rules/architecture-principles.md` §5 row J).
+   */
+  actions?: ActionSlotValue;
+  /** A status badge, or one action as `actionOf` data. A node holding a button is the old form. */
+  aside?: ActionSlotValue;
   /** A checkbox at the row's start, which the whole row labels. Not with `to`. */
   control?: ReactNode;
   /** The row's muted fact line. */
@@ -413,8 +421,8 @@ type SectionRowProps = LinkableSectionRowProps | StackedSectionRowProps;
  * list has chosen (a year, say) and marks it current.
  */
 export function SectionRow({
-  actions,
-  aside,
+  actions: givenActions,
+  aside: givenAside,
   control,
   facts,
   isHighlighted = false,
@@ -438,6 +446,8 @@ export function SectionRow({
     }
   }, [isHighlighted]);
 
+  const aside = hasActions(givenAside) ? <ActionSlot about={typeof name === "string" ? name : undefined} actions={givenAside} place="row" testId={testId ? `${testId}-aside` : undefined} /> : null;
+  const actions = hasActions(givenActions) ? <ActionSlot about={typeof name === "string" ? name : undefined} actions={givenActions} place="row" testId={testId ? `${testId}-actions` : undefined} /> : null;
   const className = cn(
     "flex items-center justify-between gap-3 px-4 py-3 transition hover:bg-row-hover",
     isHighlighted || isSelected ? "bg-primary/10" : undefined,
