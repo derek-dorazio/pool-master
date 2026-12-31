@@ -57,4 +57,15 @@ describe("ChoiceList", () => {
     expect(screen.getByTestId("location")).toHaveTextContent("/how-to-play?sport=hockey&league=nhl");
     expect(onClick).toHaveBeenCalledTimes(1);
   });
+
+  it("writes a chosen line's count in the line's own dark words, so it reads on the tint, and any other line's in quiet grey", () => {
+    render(
+      <MemoryRouter>
+        <ChoiceList aria-label="Sports" items={[{ count: 8, isChosen: true, label: "Hockey", to: "?sport=hockey" }, { count: 5, isChosen: false, label: "Golf", to: "?sport=golf" }]} />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("8")).toHaveClass("text-foreground");
+    expect(screen.getByText("5")).toHaveClass("text-muted-foreground");
+  });
 });

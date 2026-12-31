@@ -73,7 +73,7 @@ export function ChoiceList({
               {item.count === undefined ? null : (
                 <>
                   {" "}
-                  <span className="shrink-0 font-body text-xs font-medium tabular-nums text-muted-foreground">{item.count}</span>
+                  <span className={cn("shrink-0 font-body text-xs font-medium tabular-nums", item.isChosen ? "text-foreground" : "text-muted-foreground")}>{item.count}</span>
                 </>
               )}
             </Link>
