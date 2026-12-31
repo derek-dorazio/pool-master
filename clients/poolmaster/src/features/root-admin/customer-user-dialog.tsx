@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { updateUserProfile, type CustomerUserDto } from '@/lib/api';
 import { useAuth } from '@/features/auth/auth-context';
-import { ConfirmDialog, DateDisplay, DetailEditModal, FormField, Input, Select, showToast } from '@/features/shared/ui';
+import { ConfirmDialog, DateDisplay, DetailEditModal, EnumBadge, FormField, Input, Select, showToast } from '@/features/shared/ui';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { useCustomerUserActions } from './customer-user-actions';
 import {
@@ -14,7 +14,6 @@ import {
   type CustomerUserFormValues,
 } from './customer-user-edit';
 import { customerUserName, customerUserRole } from './customer-user-facts';
-import { UserStatusBadge } from './user-status-badge';
 import { customerUserReads } from './use-customers-query';
 
 const TEST_ID = 'root-admin-customer-user-dialog';
@@ -75,7 +74,7 @@ export function CustomerUserDialog({ onClose, user }: { onClose: () => void; use
           { id: 'name', label: 'Name', value: name, testId: `${TEST_ID}-name` },
           { id: 'email', label: 'Email', value: user.email, testId: `${TEST_ID}-email` },
           { id: 'role', label: 'Role', value: customerUserRole(user), testId: `${TEST_ID}-role` },
-          { id: 'status', label: 'Status', value: <UserStatusBadge status={user.status} />, testId: `${TEST_ID}-status` },
+          { id: 'status', label: 'Status', value: <EnumBadge enum="UserStatus" value={user.status} />, testId: `${TEST_ID}-status` },
           {
             id: 'leagues',
             label: 'Leagues',

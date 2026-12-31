@@ -1,6 +1,5 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import { ContestStatus } from '@poolmaster/contract';
-import type { StatusBadgeProps } from '@/features/shared/ui';
 
 /**
  * How often a page re-reads a live contest's standings. The contest itself is not read on it: the
@@ -8,14 +7,6 @@ import type { StatusBadgeProps } from '@/features/shared/ui';
  * runs every 30-60s, so polling faster would only re-read the same data.
  */
 export const CONTEST_POLL_INTERVAL_MS = 30_000;
-
-/** The badge colour for each contest status; Live and Final get their own. */
-export const CONTEST_STATUS_TONES: Record<ContestStatus, NonNullable<StatusBadgeProps['tone']>> = {
-  DRAFT: 'neutral',
-  OPEN: 'active',
-  ACTIVE: 'live',
-  COMPLETED: 'final',
-};
 
 export function shouldPollContestEntries(status: ContestStatus | null | undefined) {
   return status === ContestStatus.ACTIVE;

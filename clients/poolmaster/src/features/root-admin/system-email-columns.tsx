@@ -1,8 +1,8 @@
 import { createColumnHelper } from '@tanstack/react-table';
 import { type EmailAudience, EmailAudienceOrder, type EmailTemplateStatus, EmailTemplateStatusOrder, explicitOrderValues, LeaguePlanOrder } from '@poolmaster/contract';
 import { enumLabel } from '@poolmaster/contract/display-strings';
+import { EnumBadge } from '@/features/shared/ui';
 import type { SystemEmailDto } from '@/lib/api';
-import { EmailStatusChip } from './email-status-chip';
 import { EVERY_PLAN, planText, SYSTEM_EMAIL_LABELS } from './system-email-labels';
 
 const PLAN_OPTIONS = [
@@ -45,7 +45,7 @@ export const systemEmailColumns = [
       info: 'On or Off by the email\'s own switch. Always on: an account email or the test email, which only "Send system email" in Email settings stops.',
       type: { kind: 'enum', order: EmailTemplateStatusOrder, label: (status) => enumLabel('EmailTemplateStatus', status as EmailTemplateStatus) },
     },
-    cell: ({ getValue }) => <EmailStatusChip status={getValue()} />,
+    cell: ({ getValue }) => <EnumBadge enum="EmailTemplateStatus" value={getValue()} />,
   }),
   columnHelper.accessor('sentLast30Days', {
     header: 'Sent (30 days)',

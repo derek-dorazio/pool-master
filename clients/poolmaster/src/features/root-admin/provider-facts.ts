@@ -1,14 +1,8 @@
 import { ProviderHealthStatus } from '@poolmaster/contract';
-import type { ChipProps } from '@/features/shared/ui';
 import type { ProviderSummaryDto } from '@/lib/api';
 
-export type ProviderStatus = NonNullable<ProviderSummaryDto['status']>;
-
-export const PROVIDER_STATUS_TONES: Record<ProviderStatus, ChipProps['tone']> = {
-  [ProviderHealthStatus.HEALTHY]: 'success',
-  [ProviderHealthStatus.DEGRADED]: 'warning',
-  [ProviderHealthStatus.DOWN]: 'danger',
-};
+/** What a provider's status reads as when no sync run of it finished in the last hour, so it has none (#1999). */
+export const NO_RUNS_TEXT = 'No runs';
 
 /** The share of its sync runs that failed in the last hour, as a percent to one place; null when none finished. */
 export function errorRatePercent(provider: Pick<ProviderSummaryDto, 'errorRate'>): number | null {
@@ -18,7 +12,7 @@ export function errorRatePercent(provider: Pick<ProviderSummaryDto, 'errorRate'>
 /** The error rate as the page shows it. */
 export function errorRateText(provider: Pick<ProviderSummaryDto, 'errorRate'>): string {
   const percent = errorRatePercent(provider);
-  return percent === null ? 'No runs' : `${String(percent)}%`;
+  return percent === null ? NO_RUNS_TEXT : `${String(percent)}%`;
 }
 
 /** A request rate a minute, or "Not paced" for a provider that does not pace its calls. */

@@ -3,9 +3,8 @@ import type { ColumnDef } from '@tanstack/react-table';
 import type { ReactNode } from 'react';
 import { ContestFormat, ContestStatus } from '@poolmaster/contract';
 import type { ContestDetailDto } from '@/lib/api';
-import { Chip, DataGrid, DetailsPeek, PeekCard, SectionCard, Text, WinnersBanner, formatDateTimeDisplay, useDisplayPreferences, type DataGridDetailRow } from '@/features/shared/ui';
+import { Chip, DataGrid, DetailsPeek, EnumBadge, PeekCard, SectionCard, Text, WinnersBanner, formatDateTimeDisplay, useDisplayPreferences, type DataGridDetailRow } from '@/features/shared/ui';
 import { ContestPageFrame } from './contest-header';
-import { ContestStatusBadge } from './contest-status-badge';
 import type { ScheduledEvent } from './schedule-changes';
 import { describeFinalStandings, type FinalRow } from './final-standings';
 import { contestSchedule } from './use-contest-schedule';
@@ -151,7 +150,7 @@ export function LeaderboardFrame({
       scheduledEvents={scheduledEvents}
       status={isFinal && settledNote ? (
         <span className="inline-flex items-center gap-1">
-          <ContestStatusBadge status={contest.status} />
+          <EnumBadge enum="ContestStatus" value={contest.status} />
           <DetailsPeek label={displayString('page.contests.lbAboutFinal')} testId="contest-leaderboard-settled-note">
             <PeekCard subtitle={settledNote} facts={[]} testId="contest-leaderboard-settled-note-card" title={displayString('page.contests.lbFinalResult')} />
           </DetailsPeek>

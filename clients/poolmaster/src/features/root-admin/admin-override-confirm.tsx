@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { enumLabel, sportWord } from '@poolmaster/contract/display-strings';
 import { AdminOverrideFact, AdminOverrideRemoval, AdminOverrideStatus, assertNever, PeriodKind, ProviderSyncFindingAction, type Sport } from '@poolmaster/contract';
-import { ConfirmDialog, DateDisplay, FormField, Notice, QueryState, StatusBadge, Text, Textarea, showToast } from '@/features/shared/ui';
+import { ConfirmDialog, DateDisplay, EnumBadge, FormField, Notice, QueryState, StatusBadge, Text, Textarea, showToast } from '@/features/shared/ui';
 import type { AdminOverrideConsequenceDto, AdminOverrideResponse, AdminOverrideValueDto } from '@/lib/api';
 import { automaticResettleText, ADMIN_OVERRIDE_WORDS } from './admin-override-text';
 import { ResettleQueuedAt } from './resettle-queued-at';
@@ -93,7 +93,7 @@ export function AdminOverrideBadges({ override, testId }: { override: Pick<Admin
     <span className="inline-flex flex-wrap items-center gap-2">
       <StatusBadge data-testid={`${testId}-kind`} tone="info">{`Admin · ${enumLabel('AdminOverrideKind', override.kind)}`}</StatusBadge>
       {override.status === AdminOverrideStatus.KEPT_OVER_FEED
-        ? <StatusBadge data-testid={`${testId}-kept`} tone="warning">{enumLabel('AdminOverrideStatus', override.status)}</StatusBadge>
+        ? <EnumBadge enum="AdminOverrideStatus" testId={`${testId}-kept`} value={override.status} />
         : null}
     </span>
   );

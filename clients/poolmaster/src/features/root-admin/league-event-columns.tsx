@@ -1,9 +1,9 @@
 import { eventNameLabel, enumLabel } from '@poolmaster/contract/display-strings';
 import { createColumnHelper } from '@tanstack/react-table';
 import { type SportEventReleaseMode, SportEventReleaseModeOrder, SportEventStatusOrder, SportLeagueIssueTypeOrder, type SportLeagueIssueType } from '@poolmaster/contract';
-import { StatusBadge, Text } from '@/features/shared/ui';
+import { EnumBadge, Text } from '@/features/shared/ui';
 import type { SportLeagueEventOverviewDto, SportLeagueSeasonDto } from '@/lib/api';
-import { formatSportEventStatus, sportEventStatusTone } from './sport-admin-utils';
+import { formatSportEventStatus } from './sport-admin-utils';
 import { SportLeagueIssueChips } from './sport-league-issue-chips';
 import { LeagueEventReleaseDate } from './league-event-release-date';
 
@@ -66,7 +66,7 @@ export function leagueEventColumns({
         info: 'Where the event is in its life: Draft, Scheduled, Postponed, In progress, Completed or Cancelled.',
         type: { kind: 'enum', order: SportEventStatusOrder, label: formatSportEventStatus },
       },
-      cell: ({ getValue }) => <StatusBadge tone={sportEventStatusTone(getValue())}>{formatSportEventStatus(getValue())}</StatusBadge>,
+      cell: ({ getValue }) => <EnumBadge enum="SportEventStatus" value={getValue()} />,
     }),
     columnHelper.accessor('startDate', {
       header: 'Starts',

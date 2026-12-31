@@ -49,6 +49,7 @@ lives in its feature folder (*Product pieces*, near the end).
 | A table with search, sort or filters | `DataGrid` |
 | A small table | `SimpleTable` |
 | Labels beside values | `FactList` |
+| A status the API sent | `EnumBadge`; a yes or no is `OnOffBadge` |
 | Space between things one under another | `Stack` |
 | Chips or buttons side by side that wrap | `Row` |
 | Tiles or cards in equal columns | `Grid` |
@@ -209,6 +210,27 @@ A bordered box.
   item 13 names. A page never types `rounded-2xl`, `rounded-3xl` or `rounded-4xl`.
 - **Story:** [tile.stories.tsx](./tile.stories.tsx)
 
+### `EnumBadge`
+A status the API sent, as a small pill: the page names the enum and passes the value, and the
+words (`enumLabel`) and the colour (`enum-tones.ts`) come with it.
+- **Use when:** showing any enum status: a contest, entry, event, match, sync, finding, user or email.
+- **Don't use when:** the words are free text or a name (`Chip`, `StatusBadge`); it needs a
+  sentence, a time or an action beside it (`Notice`, or a `SectionRow` with the badge as its value);
+  it is a yes or no (`OnOffBadge`); the page would have to work the status out, which the API must
+  send instead.
+- **Props that matter:** `enum` and `value`; `short` for the value's short words; `detail` for one
+  figure the API sent, formatted, after them ("Correct · 4 pts"), never one the page worked out, a
+  second status or a sentence. An enum it refuses has no colours yet: add its
+  table to `enum-tones.ts`, never a colour on a page.
+- **Story:** [enum-badge.stories.tsx](./enum-badge.stories.tsx)
+
+### `OnOffBadge`
+A yes or no the API sent, as a small pill.
+- **Use when:** it can only be read here, such as a grid cell or a page header.
+- **Don't use when:** the person can flip it here (`Switch`).
+- **Props that matter:** `on`; `words` for another pair of display strings.
+- **Story:** [on-off-badge.stories.tsx](./on-off-badge.stories.tsx)
+
 ### `LinkTile`
 A tile the whole of which is one link. It owns its hover, press and focus looks and fills its
 `Grid` cell.
@@ -223,10 +245,10 @@ A tile the whole of which is one link. It owns its hover, press and focus looks 
 - **Story:** [link-tile.stories.tsx](./link-tile.stories.tsx)
 
 ### `StatusBadge` and `Chip`
-Small pills.
+Small pills for words that are not an enum's; an enum status is an `EnumBadge`.
 - **Use when:** `Chip` for a sentence-case pill: `tone="brand"` is the gold one,
   `tone="brandTint"` something open or on offer, `tone="placeholder"` something not here yet, and
-  `asChild` puts it on a `Link`. `StatusBadge` for a status, and `tone="brandOutline"` for the
+  `asChild` puts it on a `Link`. `StatusBadge` for a small-caps one, and `tone="brandOutline"` for the
   outlined uppercase tagline pill.
 - **Story:** [status-badge.stories.tsx](./status-badge.stories.tsx)
 
