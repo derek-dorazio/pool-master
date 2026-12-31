@@ -14,6 +14,7 @@ export { CopyButton } from "./copy-button";
 export { SavedLine } from "./saved-line";
 export { PickChoice, PickChoiceSet, PicksSavedLine, type PickAction } from "./pick-choice";
 export { Breadcrumbs, PageHeader, type PageHeaderProps } from "./page-header";
+export { Page } from "./page";
 export { PendingPage } from "./pending-page";
 export { PageTabs, type PageLinkTab, type PageStateTab } from "./page-tabs";
 export { PanelTabbedCard, TabbedCard, type TabbedCardTab } from "./tabbed-card";
@@ -109,7 +110,7 @@ export { Switch, type SwitchProps } from "./switch";
 export { EmptyState, ErrorState, InlineError, LoadingState } from "./state";
 export { QueryState } from "./read-states";
 export { refetchFailed } from "./refetch-failed";
-export { loadingText, queryErrorText } from "./state-copy";
+export { loadingText } from "./state-copy";
 export { ProgressIndicator } from "./progress";
 export {
   SegmentedControl,

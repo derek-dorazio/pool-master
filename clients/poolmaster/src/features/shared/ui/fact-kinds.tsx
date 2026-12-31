@@ -66,7 +66,7 @@ type FactValueProps = {
  * Draws one fact by its kind: the one place a kind gets its look, read by every piece that takes
  * facts as data. A kind is added here once, never drawn by the piece that shows it.
  *
- * Use it for: a shared piece that takes facts as data, such as `DataGrid`'s cells.
+ * Use it for: a shared piece that takes facts as data, such as `Page`'s header and `DataGrid`'s cells.
  *
  * Do not use it for: a page, which gives its facts to the shared piece that shows them.
  */

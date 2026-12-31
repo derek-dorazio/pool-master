@@ -2,7 +2,7 @@ import type { ReactNode, Ref } from "react";
 import { RetryButton } from "./frame-buttons";
 import { cn } from "./class-names";
 import { Heading } from "./heading";
-import { loadingText, queryErrorText } from "./state-copy";
+import { loadingText, readFailureText } from "./state-copy";
 
 /**
  * `inline` is one line inside a card that already has its title, such as a section whose list is
@@ -98,7 +98,7 @@ export function ErrorState({ action, body, isRetrying = false, lineId, onRetry, 
       <p className="min-w-0 flex-1 basis-52" id={lineId}>
         {title ? <strong className="font-semibold">{title}</strong> : null}
         {title && body ? " " : null}
-        {body ?? (title ? null : queryErrorText())}
+        {body ?? (title ? null : readFailureText().title)}
       </p>
       {onRetry || action ? (
         <span className="ml-auto flex flex-wrap items-center gap-2">

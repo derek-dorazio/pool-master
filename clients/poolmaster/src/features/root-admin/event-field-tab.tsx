@@ -50,6 +50,7 @@ export function EventFieldTab() {
   const loaded = {
     data: fieldQuery.data && tiers && playersQuery.data ? { field: fieldQuery.data, tiers, players: playersQuery.data } : undefined,
     isError: failedQuery !== undefined,
+    error: failedQuery?.error,
     refetch: refetchFailed(fieldQuery, tiersQuery, playersQuery),
   };
 

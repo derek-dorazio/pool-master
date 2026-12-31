@@ -116,6 +116,15 @@ export class ApiError extends Error {
 }
 
 /**
+ * Whether the API answered and said no (4xx), so asking again would get the same answer. False
+ * for a fault of its own (5xx) or no answer at all, which trying again may put right. The one
+ * rule for offering Try again, for reads and writes alike.
+ */
+export function isRefusal(error: unknown): error is ApiError {
+  return error instanceof ApiError && error.status !== undefined && error.status < 500;
+}
+
+/**
  * A 2xx answer with an empty body where the API declares one (every 2xx but 204): thrown by the
  * client's response interceptor, so no call site checks for missing data. Its message is the
  * display string screens show.
@@ -137,6 +146,11 @@ export class ApiUnexpectedAnswerError extends Error {
 export function refusalOf(error: unknown): { code?: string; details?: unknown } | undefined {
   if (error instanceof ApiError) return { code: error.code, details: error.details };
   return isErrorEnvelope(error) ? error.error : undefined;
+}
+
+/** The code of a refusal, where it is one this build has words for. */
+export function refusalCodeOf(error: ApiError): ApiErrorCode | undefined {
+  return error.code !== undefined && isApiErrorCode(error.code) ? error.code : undefined;
 }
 
 const IssuePathsSchema = z.array(z.object({ path: z.array(z.union([z.string(), z.number()])) }));
