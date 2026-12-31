@@ -5,11 +5,14 @@ import { safeParse, type z } from "zod";
 import { useWrite, type ApiWrite, type WriteRequest } from "@/lib/api-writes";
 import { getLogger } from "@/lib/logger";
 import { Checkbox, FormField, Input, PasswordInput, Select, Textarea } from "./form-field";
+import { FormChecks, FormChoice, FormEmails, LockedValue, type CheckOption, type ChoiceOption } from "./form-field-kinds";
 import { IconPalette, type IconPaletteOption } from "./icon-palette";
 import { ExpandableRow } from "./expandable-row";
 import { ConfirmDialog } from "./modal-templates";
 import { Notice } from "./notice";
 import { Text } from "./text";
+import { timeZoneOptions } from "./time-zone-options";
+import { TimeZoneSelect } from "./time-zone-select";
 import { Tile } from "./tile";
 
 /**
@@ -66,6 +69,9 @@ type StringKey<Values> = { [Key in keyof Values & string]: Values[Key] extends s
 /** The keys that hold one of a known list. */
 type ChoiceKey<Values> = { [Key in keyof Values & string]: Values[Key] extends string ? (string extends Values[Key] ? never : Key) : never }[keyof Values & string];
 
+/** The keys that hold a list of texts. */
+type ListKey<Values> = { [Key in keyof Values & string]: Values[Key] extends readonly string[] ? Key : never }[keyof Values & string];
+
 type FieldWords = {
   /** The field's name, in sentence case. Its messages are built from it. */
   label: string;
@@ -73,6 +79,12 @@ type FieldWords = {
   help?: string;
   /** One short line about format or result only. */
   helperText?: string;
+  /**
+   * The API read says this value cannot change, and this is why, in a display string's words. The
+   * field then shows its value as fixed text behind a lock with the reason under it. One field; a
+   * whole form that cannot be saved is the frame's `unavailable`.
+   */
+  locked?: string;
 };
 
 /** `email` and `code` are looks of a text: the keyboard and the lettering. The API still owns what is valid. */
@@ -91,6 +103,10 @@ type SelectField = FieldWords & { kind: "select"; key: string; options: readonly
 type NumberField = FieldWords & { kind: "number"; key: string; min?: number; max?: number };
 type YesNoField = FieldWords & { kind: "yesNo"; key: string };
 type LongTextField = FieldWords & { kind: "longText"; key: string };
+type ChoiceField = FieldWords & { kind: "choice"; key: string; options: readonly ChoiceOption[]; look: "compact" | "cards" };
+type ChecksField = FieldWords & { kind: "checks"; key: string; options: readonly CheckOption[] };
+type EmailsField = FieldWords & { kind: "emails"; key: string };
+type TimeZoneField = FieldWords & { kind: "timeZone"; key: string };
 /** An icon is always chosen and every option is valid, so it has a label and no help, hint or message of its own. */
 type IconField = {
   kind: "icon";
@@ -105,7 +121,7 @@ type IconField = {
 };
 
 /** One field of a form, as data. Made only by the builder a frame hands to `fields`. */
-export type FormFieldEntry = TextField | LongTextField | IconField | PasswordField | SelectField | NumberField | YesNoField;
+export type FormFieldEntry = TextField | LongTextField | IconField | PasswordField | SelectField | NumberField | YesNoField | ChoiceField | ChecksField | EmailsField | TimeZoneField;
 
 /**
  * Makes a form's fields. Each kind takes the key it edits and its words. A kind that is not here
@@ -123,6 +139,14 @@ export type FormFieldEntry = TextField | LongTextField | IconField | PasswordFie
  *   only where the bound comes from an API read, never as a literal.
  * - `yesNo`: one yes or no, as a checkbox whose label is a positive statement. Saved with the
  *   form; a setting that applies the moment it is flipped is a `Switch`, not this.
+ * - `choice`: one of a few, all on show, where `select` hides them: a row of segments, or with
+ *   `look: "cards"` a card each, for options that need a line of description or a picture. An
+ *   option the API read says cannot be chosen carries `unavailable`, the reason, and stays visible.
+ * - `checks`: any number of a list, a tick each; the value is the list of ticked values, in the
+ *   options' order. An option may carry `locked`, the API's reason its tick cannot change.
+ * - `emails`: many email addresses in one box, an item each. Which are valid is the schema's
+ *   check on each item, and nothing else.
+ * - `timeZone`: a time zone, US zones first.
  * - `longText`: a description or a message.
  * - `icon`: one icon out of a set, each drawn by `drawIcon`. A large set gives `opensWith`: the
  *   field then shows the chosen icon and its name, and opens the set beneath when pressed.
@@ -134,6 +158,15 @@ export type FormFieldBuilder<Values> = {
   number: (key: NumberKey<Values>, field: FieldWords & { min?: number; max?: number }) => FormFieldEntry;
   yesNo: (key: YesNoKey<Values>, field: FieldWords) => FormFieldEntry;
   longText: (key: TextKey<Values>, field: FieldWords) => FormFieldEntry;
+  choice: <Key extends StringKey<Values>>(key: Key, field: FieldWords & {
+    options: readonly (FormOption<Values[Key] & string> & { description?: string; unavailable?: string })[];
+    look?: "compact" | "cards";
+    /** A picture for each card, on the cards look. */
+    drawPicture?: (value: Values[Key] & string) => ReactNode;
+  }) => FormFieldEntry;
+  checks: <Key extends ListKey<Values>>(key: Key, field: FieldWords & { options: readonly (FormOption<Values[Key] extends readonly (infer Item)[] ? Item & string : never> & { locked?: string })[] }) => FormFieldEntry;
+  emails: (key: ListKey<Values>, field: FieldWords) => FormFieldEntry;
+  timeZone: (key: TextKey<Values>, field: FieldWords) => FormFieldEntry;
   icon: <Key extends ChoiceKey<Values>>(key: Key, field: {
     label: string;
     options: readonly IconPaletteOption<Values[Key] & string>[];
@@ -152,6 +185,16 @@ function fieldBuilderOf<Values>(): FormFieldBuilder<Values> {
     number: (key, field) => ({ kind: "number", key, ...field }),
     yesNo: (key, field) => ({ kind: "yesNo", key, ...field }),
     longText: (key, field) => ({ kind: "longText", key, ...field }),
+    choice: (key, { drawPicture, look = "compact", options, ...field }) => ({
+      kind: "choice",
+      key,
+      look,
+      ...field,
+      options: options.map((option) => ({ ...option, picture: drawPicture?.(option.value) })),
+    }),
+    checks: (key, field) => ({ kind: "checks", key, ...field }),
+    emails: (key, field) => ({ kind: "emails", key, ...field }),
+    timeZone: (key, field) => ({ kind: "timeZone", key, ...field }),
     icon: (key, { drawIcon, options, ...field }) => ({
       kind: "icon",
       key,
@@ -202,7 +245,7 @@ function isOptional(schema: FormSchema, key: string): boolean {
 function asSent(values: FieldValues, fields: readonly FormFieldEntry[], schema: FormSchema): Record<string, unknown> {
   const sent: Record<string, unknown> = { ...values };
   for (const field of fields) {
-    if (field.kind === "icon" || field.kind === "yesNo") continue;
+    if (field.kind === "icon" || field.kind === "yesNo" || field.kind === "checks" || field.kind === "emails") continue;
     if (field.kind === "number") {
       const typed: unknown = values[field.key];
       if (typeof typed === "number" && !Number.isNaN(typed)) continue;
@@ -248,6 +291,12 @@ function issueWords(issue: z.core.$ZodIssue, label: string, isMissing: boolean):
   if (issue.code === "too_big" && issue.origin === "number") {
     return displayString('page.shared.formTooBig', { label, max: Number(issue.maximum) });
   }
+  if (issue.code === "too_small" && (issue.origin === "array" || issue.origin === "set")) {
+    return issue.minimum === 1 ? displayString('page.shared.formRequired', { label }) : displayString('page.shared.formTooFew', { label, min: Number(issue.minimum) });
+  }
+  if (issue.code === "too_big" && (issue.origin === "array" || issue.origin === "set")) {
+    return displayString('page.shared.formTooMany', { label, max: Number(issue.maximum) });
+  }
   if (issue.code === "invalid_format" && issue.format === "email") {
     return displayString('page.shared.formNotEmail');
   }
@@ -274,6 +323,8 @@ function ownChecks(sent: Record<string, unknown>, fields: readonly FormFieldEntr
   return errors;
 }
 
+/** The error type of a list of emails with addresses the API's check refused; its `types` holds them. */
+const EMAILS_NOT_VALID = "emailsNotValid";
 /** The error type of a password whose second box differs, shown under the second box. */
 const TYPED_AGAIN_DIFFERS = "typedAgainDiffers";
 
@@ -284,7 +335,8 @@ function resolverOf<Schema extends FormSchema>(schema: Schema, fields: readonly 
     const own = ownChecks(sent, fields, typedAgain());
     if (checked.success && Object.keys(own).length === 0) return { values: checked.data, errors: {} };
     const errors: Record<string, FieldError> = {};
-    for (const issue of checked.success ? [] : checked.error.issues) {
+    const issues = checked.success ? [] : checked.error.issues;
+    for (const issue of issues) {
       // A check on the whole request has no path; it is kept under the empty key.
       const key = issue.path.length === 0 ? "" : String(issue.path[0]);
       if (key in errors) continue;
@@ -292,12 +344,44 @@ function resolverOf<Schema extends FormSchema>(schema: Schema, fields: readonly 
         errors[key] = { type: issue.code };
         continue;
       }
-      const label = fields.find((field) => field.key === key)?.label ?? key;
+      const field = fields.find((each) => each.key === key);
+      const label = field?.label ?? key;
+      const list: unknown = sent[key];
+      if (field?.kind === "emails" && issue.path.length > 1 && Array.isArray(list)) {
+        // Every address the API's item check refused, named together and marked in the box.
+        const refused = issues.filter((each) => each.path[0] === key && typeof each.path[1] === "number").map((each) => String(list[Number(each.path[1])]));
+        const notValid = [...new Set(refused)];
+        errors[key] = { type: EMAILS_NOT_VALID, message: displayString('page.shared.formEmailsNotValid', { addresses: notValid.join(", ") }), types: { [EMAILS_NOT_VALID]: notValid } };
+        continue;
+      }
       errors[key] = { type: issue.code, message: issueWords(issue, label, sent[key] === undefined || sent[key] === null) };
     }
     // The API's check on a field is said first; the form's own only where the API had none.
     return { values: {}, errors: { ...own, ...errors } as FieldErrors<FormValues<Schema>> };
   };
+}
+
+/** A held value as text: what was typed or chosen, a number as its digits, nothing as empty. */
+function textOf(held: unknown): string {
+  return typeof held === "string" ? held : typeof held === "number" ? String(held) : "";
+}
+
+/** A held value as a list of texts: a ticked set, the addresses typed. */
+function listOf(held: unknown): string[] {
+  return Array.isArray(held) ? held.map(String) : [];
+}
+
+/** A locked field's value in words: an option by its label, a list joined, anything else as typed. */
+function shownValue(field: Exclude<FormFieldEntry, { kind: "icon" }>, held: unknown): string {
+  if (field.kind === "select" || field.kind === "choice") return field.options.find((option) => option.value === held)?.label ?? "";
+  if (field.kind === "checks") return field.options.filter((option) => listOf(held).includes(option.value)).map((option) => option.label).join(", ");
+  if (field.kind === "emails") return listOf(held).join(", ");
+  if (field.kind === "timeZone") {
+    const zones = timeZoneOptions(textOf(held));
+    return [...zones.us, ...zones.other].find((zone) => zone.value === held)?.label ?? "";
+  }
+  if (field.kind === "password") return "";
+  return textOf(held);
 }
 
 /** How a frame's form ended: saved, or left without saving. */
@@ -482,6 +566,29 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
             );
           }
           const shared = { error, help: field.help, helperText: field.helperText, id, label: field.label, optional: isOptional(schema, field.key) };
+          // Read as it changes only where the field draws from the value itself.
+          const drawsFromValue = field.locked !== undefined || field.kind === "choice" || field.kind === "checks" || field.kind === "emails" || field.kind === "timeZone";
+          const held: unknown = drawsFromValue ? form.watch(name) : undefined;
+          const set = (value: string | string[]) => {
+            clearRefusal();
+            form.setValue(name, value as PathValue<FormValues<Schema>, typeof name>, { shouldDirty: true, shouldValidate: error !== undefined });
+          };
+          if (field.locked !== undefined && field.kind !== "yesNo") {
+            return <FormField key={field.key} {...shared} error={undefined} helperText={field.locked} optional={false}><LockedValue testId={id} value={shownValue(field, held)} /></FormField>;
+          }
+          if (field.kind === "choice") {
+            return <FormField key={field.key} {...shared}><FormChoice label={field.label} look={field.look} onChange={set} options={field.options} testId={id} value={textOf(held)} /></FormField>;
+          }
+          if (field.kind === "checks") {
+            return <FormField key={field.key} {...shared}><FormChecks label={field.label} onChange={set} options={field.options} testId={id} value={listOf(held)} /></FormField>;
+          }
+          if (field.kind === "emails") {
+            const refused = (errors as Record<string, FieldError | undefined>)[field.key]?.types?.[EMAILS_NOT_VALID];
+            return <FormField key={field.key} {...shared}><FormEmails label={field.label} notValid={listOf(refused)} onChange={set} testId={id} value={listOf(held)} /></FormField>;
+          }
+          if (field.kind === "timeZone") {
+            return <FormField key={field.key} {...shared}><TimeZoneSelect data-testid={id} {...form.register(name)} value={textOf(held)} /></FormField>;
+          }
           if (field.kind === "text") {
             const look = field.as === "email"
               ? { autoCapitalize: "none", autoCorrect: "off", inputMode: "email", spellCheck: false } as const
@@ -529,10 +636,10 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
             return (
               <div className="space-y-1" key={field.key}>
                 <label className="flex min-h-11 items-center gap-3 sm:min-h-0" htmlFor={id}>
-                  <Checkbox aria-describedby={field.helperText === undefined ? undefined : `${id}-helper`} data-testid={id} id={id} {...form.register(name)} />
+                  <Checkbox aria-describedby={(field.locked ?? field.helperText) === undefined ? undefined : `${id}-helper`} data-testid={id} disabled={field.locked !== undefined} id={id} {...form.register(name)} />
                   <Text variant="strong">{field.label}</Text>
                 </label>
-                {field.helperText === undefined ? null : <Text id={`${id}-helper`} tone="muted" variant="caption">{field.helperText}</Text>}
+                {(field.locked ?? field.helperText) === undefined ? null : <Text id={`${id}-helper`} tone="muted" variant="caption">{field.locked ?? field.helperText}</Text>}
               </div>
             );
           }

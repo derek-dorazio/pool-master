@@ -714,7 +714,9 @@ the same way, so a screen writes none of that.
   read from it, and a hand-written schema is never needed), `fields` (the fields as data, each
   named by a key of the schema, made with the builder: `field.text` (with `as: "email"` or
   `as: "code"`), `field.longText`, `field.icon`, `field.password` (with `confirm` for the box it
-  is typed into again), `field.select`, `field.number`, `field.yesNo`), `values` (what it starts from), `write` and `request`, `title`, `open`,
+  is typed into again), `field.select`, `field.number`, `field.yesNo`, `field.choice` (segments, or `look: "cards"`),
+  `field.checks`, `field.emails`, `field.timeZone`; any of them but the icon takes `locked`,
+  the API's reason the value cannot change), `values` (what it starts from), `write` and `request`, `title`, `open`,
   `onClose`, and one `testId` (the dialog is `-dialog`, Save is `-save`, the message is
   `-message`, each field is `-<key>`).
 - **A screen cannot give:** a busy flag or busy words, a refusal or where it shows, its own Save
