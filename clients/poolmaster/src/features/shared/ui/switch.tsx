@@ -25,7 +25,7 @@ type SwitchLook = {
 
 export type SwitchProps<TAnswer = never, TRequest = never> = SwitchLook & (
   | { action: SwitchAction<TAnswer, TRequest>; onCheckedChange?: undefined }
-  /** In transition (#4254): a switch that saves nothing. Its one user, the leaderboard's My entries, becomes a `ViewFilter`; new code gives the switch its `action`. */
+  /** In transition (#4254): a switch that saves nothing. Its one user, the leaderboard's My entries, becomes a list's `views`; new code gives the switch its `action`. */
   | { action?: undefined; onCheckedChange: (checked: boolean) => void }
 );
 
@@ -43,7 +43,7 @@ export type SwitchProps<TAnswer = never, TRequest = never> = SwitchLook & (
  * It sits at the end of its `SectionRow` with `layout="setting"`.
  *
  * Do not use it for: a choice saved with a form (`Checkbox`); a filter or a view of what is on
- * the page (`ViewFilter`); one of several choices (`ChoiceChips`); an action, or anything that
+ * the page (a list's `views`); one of several choices (`FilterPicker`); an action, or anything that
  * should ask first (`Button`, with the question in the write's `asks`); a value the person can
  * see and not change (`StatusBadge`).
  */

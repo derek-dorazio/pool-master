@@ -1,7 +1,7 @@
 import type { StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { ChoiceCard, ChoiceCardText } from "./choice-card";
-import { ChoiceChips } from "./choice-chips";
+import { FilterPicker } from "./filter-picker";
 import { LinkTile } from "./link-tile";
 import { SegmentedControl } from "./tabs";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
@@ -19,7 +19,7 @@ const meta = {
         useWhen: "Choosing one of a few options whose content explains them, in a form.",
         notWhen: [
           { when: "the card opens a page", use: { LinkTile } },
-          { when: "the choices are short and kept in the page's link", use: { ChoiceChips } },
+          { when: "the choice filters the page and is kept in its link", use: { FilterPicker } },
           { when: "it chooses one short value inside a form or panel", use: { SegmentedControl } },
         ],
       },

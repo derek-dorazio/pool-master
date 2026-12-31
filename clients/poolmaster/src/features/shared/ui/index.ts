@@ -18,11 +18,12 @@ export { Page } from "./page";
 export { PendingPage } from "./pending-page";
 export { PageTabs, type PageLinkTab, type PageStateTab } from "./page-tabs";
 export { PanelTabbedCard, TabbedCard, type TabbedCardTab } from "./tabbed-card";
-export { FilterPicker, type FilterPickerGroup, type FilterPickerOption } from "./filter-picker";
+export { FilterPicker, type FilterPickerGroup, type FilterPickerLink, type FilterPickerOption } from "./filter-picker";
+export { useListView, type ListView, type ListViews } from "./list-views";
+export { useAddressChoice } from "./use-address-choice";
 export { YearPicker } from "./year-picker";
 export { yearPickerProps } from "./year-picker-props";
 export { ChoiceCard, ChoiceCardText } from "./choice-card";
-export { ChoiceChips, type ChoiceChip, type ClearableChoiceChip } from "./choice-chips";
 export { ChoiceList, type ChoiceListItem } from "./choice-list";
 export { LockedChoice } from "./locked-choice";
 export { cn, PHONE_TAP_TARGET } from "./class-names";
@@ -36,7 +37,6 @@ export {
   type DataGridFilter,
   type DataGridOption,
 } from "./data-grid-filters";
-export { ViewFilter, type ViewFilterOption } from "./view-filter";
 export { Eyebrow } from "./eyebrow";
 export { FormSection } from "./form-section";
 export { Heading } from "./heading";

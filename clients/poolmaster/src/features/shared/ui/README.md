@@ -142,6 +142,7 @@ The one section look: a title bar with a rule, a body, and an optional footer li
     season picker) and
     `footer` a link, or nothing: data, never a drawn element. A read that needs a value from another's data is its own piece inside the body,
     with a `QueryState`; so is one the body can draw without.
+  - `views` puts the list switch in the title bar (see *The list switch*).
   - `edit` puts one Edit in the title; with `reads` it is held until the data is there. In
     transition: it served the settings card, which is retired, and leaves with its last caller;
     nothing new uses it.
@@ -454,7 +455,7 @@ A page's views as underlined tabs on the header's bottom line.
 - **Props that matter:** `variant="link"` for views with their own address, `variant="state"`
   inside the page's own `Tabs` root; a tab's `count`. On a phone they scroll sideways through
   `useScrollRow`, keeping the selected tab in view.
-- **Don't use when:** the views are of one card (`TabbedCard`) or narrow one list (`ViewFilter`).
+- **Don't use when:** the views are of one card (`TabbedCard`) or of one list (`views`).
 - **Story:** [page-tabs.stories.tsx](./page-tabs.stories.tsx)
 
 ### `TabbedCard`
@@ -469,12 +470,26 @@ The tab root `PageTabs` `variant="state"` sits in, and a segmented choice of one
 - **Don't use when:** switching a page's views; that is `PageTabs`.
 - **Story:** [tabs.stories.tsx](./tabs.stories.tsx)
 
-### `ViewFilter`
-Which rows a list shows (Active / History, Pending / Expired). The grid prints how many rows the view holds.
-- **Use when:** it narrows one list. It is a radio group with one Tab stop.
-- **Props that matter:** `options` (`label`, `value`). It sits in a `DataGrid`'s header
-  through `views`; never a second row of `PageTabs` above a grid.
-- **Story:** [view-filter.stories.tsx](./view-filter.stories.tsx)
+### The list switch (`views`, drawn by `ViewFilter`)
+Two to four fixed views of one list or one card's subject (Active / History, Pending / Expired),
+as a small switch in that card's own title bar. Pages do not place `ViewFilter`: they give
+`views` to a `DataGrid` or a `SectionCard`, which draw it.
+- **Use when:** a fixed, short set of views of the one thing the card shows.
+- **Don't use when:** the set comes from data or is longer than four (`FilterPicker`); a choice
+  opens another page of the site (navigation: the app bar's rows or `PageTabs`); it chooses a
+  value in a form (`SegmentedControl`).
+- **What it does for you:** the choice is kept in the page's address under `param`, the first
+  view being the default, and replaces the history entry, so Back leaves the page. It is a radio
+  group with one Tab stop. In a grid whose `views` say which rows each `shows`, it narrows the
+  rows, counts each view and says the view's `empty` line when it holds none.
+- **Props that matter:** `label` (its name for a screen reader), `param`, `choices` (`value`,
+  `label`, `empty`), and a grid's `shows`, which only compares a field the API sent with the
+  view's value. Without `shows` each view is a read of its own. A `SectionCard` takes counts the
+  page read (`count`, `countNoun`), or `links` when its views have their own addresses.
+- **Declare it once**, outside the component, and give the same object to the grid or card and,
+  when the page's read depends on the choice, to `useListView`, which answers the chosen view.
+- **Story:** [view-filter.stories.tsx](./view-filter.stories.tsx), and in a grid
+  [data-grid.stories.tsx](./data-grid.stories.tsx)
 
 ### `NavigationBar` and `ToolsArea`
 `NavigationBar` is the bar under the app bar and its attached rows, in the league, Commissioner
@@ -483,17 +498,10 @@ tools and Manage. The app shell draws it from the navigation map; a page never r
 their navigation (#4309).
 - **Story:** [navigation-bar.stories.tsx](./navigation-bar.stories.tsx), [nav-menus.stories.tsx](./nav-menus.stories.tsx)
 
-### `ChoiceChips`
-Choices kept in the page's link, as a row of pill links that scrolls on a phone.
-- **Props that matter:** `layout="wrap"` for a list of every choice, `clearable` for a narrower
-  choice shown in place of the one it narrows.
-- **Story:** [choice-chips.stories.tsx](./choice-chips.stories.tsx)
-
 ### `ChoiceList`
 A column of indented links in a card, such as every sport and league beside How to Play's cards.
 - **Props that matter:** each item's `depth` and `tone` (`heading`, `muted`), and `mark`, a small
   tick named on hover (`ChoiceMark`), such as Create contest's sports leagues used this year.
-  `ChoiceChips` and `PageTabs` items take the same `mark`.
 - **Story:** [choice-list.stories.tsx](./choice-list.stories.tsx)
 
 ### `LockedChoice`
@@ -591,9 +599,15 @@ A radio choice drawn as a card, for options that need more than a label.
 ### `FilterPicker` and `YearPicker`
 A labelled drop-down filter. `YearPicker` is the one season picker, the `FilterPicker` labelled
 "Season".
-- **Use when:** a filter that changes every tab or the whole page, in the header's `tabsEnd`;
-  beside the view it narrows when a `DataGrid`'s `views` hold it (`views.end`); else at the end
-  of its section's title row.
+- **Use when:** a choice from a set that comes from data or is longer than four. A filter that
+  changes every tab or the whole page goes in the header's `tabsEnd`; one that narrows a grid's
+  chosen view goes in its `viewFilter`; else at the end of its section's title row. On a phone it
+  stands in for a side column of sports and leagues (`ChoiceList`).
+- **Don't use when:** the set is two to four fixed views of one list or card (`views`).
+- **Props that matter:** `label`, `options` (flat, or in named groups), and one of three ways to
+  choose: `param`, and the picker keeps the choice in the page's address; options with `to` and
+  `isChosen`, and it goes to the choice's link (`onPick` for what else happens then); or `value`
+  with `onChange`. An option's `mark` is a fact written as words after its name.
 - **Story:** [filter-picker.stories.tsx](./filter-picker.stories.tsx),
   [year-picker.stories.tsx](./year-picker.stories.tsx)
 
@@ -609,7 +623,7 @@ The switch (a toggle): one setting that is on or off and takes effect the moment
   and says its name and why in the app-level message, which stays until dismissed. Switches given the same
   write are one group: the others wait while one saves, and "Saved" shows beside the latest.
 - **Don't use when:** the choice is saved with a form (`Checkbox`); it filters or changes the view
-  of what is on the page (`ViewFilter`); it is one of several choices (`ChoiceChips`); it is an
+  of what is on the page (a list's `views`); it is one of several choices (`FilterPicker`); it is an
   action, or should ask first (`Button`).
 - **Props that matter:** `checked` (what the API last said), `label` for a screen reader, and
   `action`: an `apiSaveOnPress` write and the request for the value flipped to.
@@ -648,7 +662,7 @@ side, a player's row, a board's box, a bracket game's team) supplies only what i
   `writesThatWait` in `lib/api-writes.ts`.
 - **Don't use when:** the value is saved with a form (a radio or checkbox field); it is a setting
   that is on or off (`Switch`); it happens once (`Button` given its action); it changes what the
-  page shows (`ViewFilter`, `FilterPicker`); it can no longer change (`LockedChoice`).
+  page shows (a list's `views`, `FilterPicker`); it can no longer change (`LockedChoice`).
 - **Props that matter:** `isChosen` and `unavailable` (why it cannot be pressed, shown at its
   end), both facts from the API's answer; `pick`. `trial` is for the setup preview alone, which
   saves nothing.
@@ -678,8 +692,9 @@ filters and search narrow them. Above it the grid prints its row count, "12 entr
 "5 of 12 entries" while a filter or the search narrows it; no page prints one of its own beside it.
 - **Props that matter:** `rowNoun` (required: what one row is, a `page.shared.gridRow…` display
   string with `_one` / `_other` forms; add one there for a new kind of row); `search` (one box over every text column and all of a name's words) or the header's `searchTerm`;
-  `views` (a `ViewFilter` in the card's header, `end` for a filter of the chosen view, `status`
-  standing in while the chosen view loads or fails); `showColumnFilters` (on by
+  `views` (the list switch in the card's header, see *The list switch*), `viewFilter` (a
+  `FilterPicker`'s props, beside the views, for the chosen one) and `viewStatus` (stands in for
+  the table while the chosen view loads or fails); `showColumnFilters` (on by
   default: each filterable header shows a funnel). A list that can grow to hundreds of rows uses
   `search`. Each column states its type in `meta.type` (`DataGridColumnType`):
   `text`, `enum`, `boolean` (`nullable` adds (Blank)), `number`, `date`, `datetime` or
@@ -947,7 +962,7 @@ Every button and every link drawn as a button.
   button does something on the page (`onClick`).
 - **Don't use when:** it is a form's or dialog's Save or Cancel: the frame places those
   (`frame-buttons.tsx`, not exported). A link to another page is `LinkButton`. A setting that is
-  on or off is `Switch`. One of several choices is `ChoiceChips`.
+  on or off is `Switch`. One of several choices is `FilterPicker`.
 - **Don't:** look for `className`: it has none. A new look is a variant here, a new placement a
   `placement` field. A button `shared/ui` draws itself (a tile's face) uses `buttonVariants`.
   Don't call `useWrite` beside a button, swap its words while it works, or draw its refusal or

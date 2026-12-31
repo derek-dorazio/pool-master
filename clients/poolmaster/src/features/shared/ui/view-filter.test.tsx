@@ -1,9 +1,9 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { installScrollRowLayout } from "@/test/scroll-row-layout";
-import { ViewFilter } from "./view-filter";
+import { MemoryRouter } from "react-router";
+import { describe, expect, it, vi } from "vitest";
+import { ViewFilter, ViewLinks } from "./view-filter";
 
 const OPTIONS = [
   { label: "Pending", testId: "view-pending", value: "pending" },
@@ -16,9 +16,7 @@ describe("ViewFilter", () => {
 
     expect(screen.getByRole("radiogroup", { name: "Invites to show" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Pending" })).toBeChecked();
-    expect(screen.getByRole("radio", { name: "Pending" })).toHaveClass("border-selected");
     expect(screen.getByRole("radio", { name: "Expired" })).not.toBeChecked();
-    expect(screen.getByRole("radio", { name: "Expired" })).toHaveClass("border-transparent");
   });
 
   it("hands the page the view that was picked", async () => {
@@ -30,10 +28,10 @@ describe("ViewFilter", () => {
     expect(onChange).toHaveBeenCalledWith("expired");
   });
 
-  it("shows a visible focus ring on every view, inset so the scrolling row never clips it", () => {
+  it("shows a visible focus ring on every view", () => {
     render(<ViewFilter aria-label="Invites to show" onChange={() => undefined} options={OPTIONS} value="pending" />);
 
-    expect(screen.getByRole("radio", { name: "Expired" })).toHaveClass("focus-visible:ring-2", "focus-visible:ring-inset");
+    expect(screen.getByRole("radio", { name: "Expired" })).toHaveClass("focus-visible:ring-2");
   });
 });
 
@@ -66,25 +64,36 @@ describe("ViewFilter from the keyboard", () => {
   });
 });
 
-// A phone-width row: 250px wide, four 100px views, so the last one and a half sit off the right edge.
-describe("ViewFilter on a row too narrow for its views", () => {
-  let restoreLayout: () => void;
-  beforeEach(() => {
-    restoreLayout = installScrollRowLayout({ rowWidth: 250, tabWidth: 100 }).restore;
-  });
-  afterEach(() => restoreLayout());
-
-  it("opens scrolled so a chosen view at the end of the row is fully in view", () => {
+describe("ViewFilter's counts", () => {
+  it("shows a view's count as a number and reads it out in words, with one of a thing in the singular", () => {
     render(
       <ViewFilter
-        aria-label="Views"
+        aria-label="Invites to show"
         onChange={() => undefined}
-        options={["a", "b", "c", "d"].map((value) => ({ label: value.toUpperCase(), value }))}
-        value="d"
+        options={[
+          { count: { noun: "page.shared.gridRowInvite", total: 1200 }, label: "Pending", value: "pending" },
+          { count: { noun: "page.shared.gridRowInvite", total: 1 }, label: "Expired", value: "expired" },
+        ]}
+        value="pending"
       />,
     );
 
-    // D spans 300-400; a 250px row scrolled to its end shows 150-400.
-    expect(screen.getByRole("radiogroup", { name: "Views" }).scrollLeft).toBe(150);
+    expect(screen.getByRole("radio", { name: "Pending, 1,200 invites" })).toHaveTextContent("Pending1,200");
+    expect(screen.getByRole("radio", { name: "Expired, 1 invite" })).toHaveTextContent("Expired1");
+  });
+});
+
+describe("ViewLinks", () => {
+  it("draws views that have their own addresses as links in a named landmark, the open one marked current", () => {
+    render(
+      <MemoryRouter>
+        <ViewLinks aria-label="Team history views" links={[{ isChosen: true, label: "One year", to: "/2026" }, { isChosen: false, label: "All time", to: "/all" }]} />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole("navigation", { name: "Team history views" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "One year" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "All time" })).toHaveAttribute("href", "/all");
+    expect(screen.getByRole("link", { name: "All time" })).not.toHaveAttribute("aria-current");
   });
 });
