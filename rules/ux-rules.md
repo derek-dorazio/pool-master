@@ -538,7 +538,7 @@ administration area (root admin included), reusing the same shared components.
    shows behind an (i) after the name, never as text on the page; root admin grids explain
    every column. Quick actions that need no page of their own sit in a `RowActionsMenu`
    ("⋯") in `DataGrid`'s `rowActions` column, pinned to the right edge so a phone
-   reaches it without scrolling sideways; one that saves is a `writingRow`, which takes
+   reaches it without scrolling sideways; its rows are `actionOf` data, and one that saves (`runs`, `remove`, `delete`) takes
    the write a `Button` takes and asks, runs and reports the same way; a destructive one asks
    first (`asks` on its write's definition) and ends with a toast. A row with no quick actions shows no "⋯". A manage list's
    views (Active / History, Pending / Expired) are the list switch: two to four fixed

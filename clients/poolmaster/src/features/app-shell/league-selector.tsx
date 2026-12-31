@@ -4,7 +4,6 @@ import { ChevronDown, LogIn } from "lucide-react";
 import type { LeagueDto } from '@/lib/api';
 import { getLogger } from "@/lib/logger";
 import {
-  cn,
   DropdownMenu,
   DropdownMenuCheck,
   DropdownMenuContent,
@@ -25,8 +24,6 @@ import { LeagueIcon } from "@/features/leagues/league-icon";
 
 type LeagueSelectorProps = {
   activeLeagueCode?: string | null;
-  /** Placement in the app bar, which gives the selector its own full-width row on a phone. */
-  className?: string;
   // #202 (A8) — which of these leagues the viewer commissions travels beside the list, not on
   // each league row.
   commissionerLeagueIds: ReadonlySet<string>;
@@ -46,7 +43,6 @@ type LeagueSelectorProps = {
  */
 export function LeagueSelector({
   activeLeagueCode,
-  className,
   commissionerLeagueIds,
   leagues,
   offeredLeagues: selectorLeagues,
@@ -63,10 +59,7 @@ export function LeagueSelector({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        className={cn(
-          "flex h-12 min-w-0 items-center gap-2.5 rounded-md border border-inverse-border bg-on-inverse-subtle px-3.5 text-left text-on-inverse transition hover:bg-on-inverse-hover data-[state=open]:bg-on-inverse-hover lg:max-w-[34rem] lg:flex-1",
-          className,
-        )}
+        shape="box"
         testId="league-selector-toggle"
       >
         <span className="flex h-7 w-7 flex-none items-center justify-center rounded-md bg-primary text-primary-foreground">
@@ -108,10 +101,7 @@ export function LeagueSelector({
               }}
             >
               <span
-                className={cn(
-                  "flex h-8 w-8 flex-none items-center justify-center rounded-md",
-                  isCurrent ? "bg-primary text-primary-foreground" : "bg-muted text-foreground",
-                )}
+                className={`flex h-8 w-8 flex-none items-center justify-center rounded-md ${isCurrent ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"}`}
               >
                 <LeagueIcon iconKey={league.iconKey} size="sm" />
               </span>

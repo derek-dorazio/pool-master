@@ -53,6 +53,7 @@ describe('championship handlers', () => {
     contestYears: { findOpenYearSeasons: () => Promise.resolve([]), findUnfinished: () => Promise.resolve([]), findOpenYearStatuses: () => Promise.resolve([]) },
     seasons: { findLastUnfinishedSlots: () => Promise.resolve([]), findCurrentYears: () => Promise.resolve([2026]) },
     settleSeasons: { readSettleSeasons: () => Promise.resolve(new Map()) },
+    memberships: { findByLeagueAndUser: () => Promise.resolve(null) },
   });
 
   it('answers a league\'s championship calendar with its current year and each year open or closed', async () => {

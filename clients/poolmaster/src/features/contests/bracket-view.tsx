@@ -159,14 +159,16 @@ function PhoneBracket({ drawing, isOwnEntry, mode, tiebreaker }: DrawnBracketPro
     ...(drawing.middle ? [{ label: drawing.middle.label, value: 'middle', testId: 'bracket-tab-middle' }] : []),
   ];
   return (
-    <Tabs className="flex flex-col gap-3" data-layout="phone" data-testid="bracket-board" defaultValue="region-0">
-      <PageTabs aria-label={displayString('page.contests.viewRegions')} items={tabs} variant="state" />
-      {drawing.regions.map((group, index) => (
-        <TabsContent key={group.label} value={`region-${index}`}>
-          <PhoneRegion group={group} mode={mode} />
-        </TabsContent>
-      ))}
-      {middle ? <TabsContent value="middle">{middle}</TabsContent> : null}
+    <Tabs data-layout="phone" data-testid="bracket-board" defaultValue="region-0">
+      <div className="flex flex-col gap-3">
+        <PageTabs aria-label={displayString('page.contests.viewRegions')} items={tabs} variant="state" />
+        {drawing.regions.map((group, index) => (
+          <TabsContent key={group.label} value={`region-${index}`}>
+            <PhoneRegion group={group} mode={mode} />
+          </TabsContent>
+        ))}
+        {middle ? <TabsContent value="middle">{middle}</TabsContent> : null}
+      </div>
     </Tabs>
   );
 }

@@ -1,4 +1,3 @@
-import { formText } from '@/features/shared/ui/form-text';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { enumLabel } from '@poolmaster/contract/display-strings';
@@ -19,6 +18,7 @@ import {
   showToast,
   startToDateTimeLocalValue,
   useDisplayPreferences,
+  formText,
 } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { AdminOverrideBadges, AdminOverrideConfirm } from './admin-override-confirm';

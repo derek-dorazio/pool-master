@@ -1,8 +1,7 @@
-import { formText } from '@/features/shared/ui/form-text';
+import { formText, requestMaxLength } from '@/features/shared/ui';
 import { zUserProfileUpdateRequest } from '@poolmaster/contract/sdk/schemas';
 import { z } from 'zod';
 import type { CustomerUserDto } from '@/lib/api';
-import { requestMaxLength } from '@/features/shared/ui/request-bounds';
 
 export const CUSTOMER_USER_ROLES = ['MEMBER', 'ROOT_ADMIN'] as const;
 

@@ -151,4 +151,11 @@ describe("pool-master-3lo.4: shared form field primitives", () => {
     expect(screen.getByLabelText("Password")).toHaveAttribute("type", "text");
     expect(submitCount).toBe(0);
   });
+
+  it("sets text to copy or type exactly in even-width letters, and other text in the site's own", () => {
+    render(<><Input aria-label="Join link" as="code" /><Input aria-label="Team name" /></>);
+
+    expect(screen.getByLabelText("Join link")).toHaveClass("font-mono");
+    expect(screen.getByLabelText("Team name")).not.toHaveClass("font-mono");
+  });
 });

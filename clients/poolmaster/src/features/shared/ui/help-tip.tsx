@@ -3,6 +3,15 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { InfoPopover } from "./info-popover";
 
+/** The one (?) a piece draws after its title or name. */
+export type WordsHelp = {
+  /** What it explains, for a screen reader: "About deleting your account". */
+  label: string;
+  testId: string;
+  /** One to three sentences, plain text. */
+  text: string;
+};
+
 /**
  * Help (more-info pattern 1): "how does this work?" answered in place. A (?) right after a page
  * title, section title or form label opens a small navy tooltip: one to three plain sentences

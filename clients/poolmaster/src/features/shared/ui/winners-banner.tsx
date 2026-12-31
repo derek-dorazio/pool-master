@@ -38,7 +38,7 @@ export function WinnersBanner({
     <TileFrame as="section" aria-label={displayString('page.shared.winnersBannerWinners')} className="space-y-3" data-testid={testId} edge="open">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
         <div className="flex items-center gap-3" data-testid={`${testId}-winner`}>
-          <TrophyMark className="h-12 w-12 shrink-0" metal={winner.metal} />
+          <TrophyMark metal={winner.metal} size="lg" />
           <div className="min-w-0">
             <Text variant="label">{winner.label}</Text>
             <div className="break-words" data-testid={`${testId}-winner-names`}>
@@ -49,7 +49,7 @@ export function WinnersBanner({
         </div>
         {runnersUp.map((place) => (
           <TileFrame className="flex gap-2" data-testid={`${testId}-${place.metal}`} key={place.metal} padding="sm" variant="subtle">
-            <TrophyMark className="h-6 w-6 shrink-0 self-center" metal={place.metal} />
+            <span className="shrink-0 self-center"><TrophyMark metal={place.metal} size="sm" /></span>
             <div className="flex min-w-0 flex-col">
               <Text variant="label">{place.label}</Text>
               <div className="break-words" data-testid={`${testId}-${place.metal}-names`}>

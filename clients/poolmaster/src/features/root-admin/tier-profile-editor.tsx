@@ -71,12 +71,16 @@ export function PlatformTierProfileEditor(dialog: ProfileEditorProps<PlatformTie
           <div className="grid gap-2" data-testid="root-admin-tier-profile-editor-ranges">
             {rangeRows.fields.map((row, index) => (
               <div className="flex items-end gap-2" data-testid={`root-admin-tier-profile-editor-range-${String(index)}`} key={row.id}>
-                <FormField className="flex-1" error={errors.ranges?.[index]?.fromValue?.message} label={`Tier ${String(index + 1)} from`}>
-                  <Input data-testid={`root-admin-tier-profile-editor-range-from-${String(index)}`} step="1" type="number" {...form.register(`ranges.${index}.fromValue`, { valueAsNumber: true, onChange: clearError })} />
-                </FormField>
-                <FormField className="flex-1" error={errors.ranges?.[index]?.toValue?.message} label="to" helperText={index === rangeRows.fields.length - 1 ? 'Blank: and everyone after' : undefined}>
-                  <Input data-testid={`root-admin-tier-profile-editor-range-to-${String(index)}`} step="1" type="number" {...form.register(`ranges.${index}.toValue`, { setValueAs: nullableNumber, onChange: clearError })} />
-                </FormField>
+                <div className="flex-1">
+                  <FormField error={errors.ranges?.[index]?.fromValue?.message} label={`Tier ${String(index + 1)} from`}>
+                    <Input data-testid={`root-admin-tier-profile-editor-range-from-${String(index)}`} step="1" type="number" {...form.register(`ranges.${index}.fromValue`, { valueAsNumber: true, onChange: clearError })} />
+                  </FormField>
+                </div>
+                <div className="flex-1">
+                  <FormField error={errors.ranges?.[index]?.toValue?.message} label="to" helperText={index === rangeRows.fields.length - 1 ? 'Blank: and everyone after' : undefined}>
+                    <Input data-testid={`root-admin-tier-profile-editor-range-to-${String(index)}`} step="1" type="number" {...form.register(`ranges.${index}.toValue`, { setValueAs: nullableNumber, onChange: clearError })} />
+                  </FormField>
+                </div>
                 <TierRowButtons count={rangeRows.fields.length} index={index} move={(from, to) => rangeRows.move(from, to)} remove={(at) => rangeRows.remove(at)} testId="root-admin-tier-profile-editor-range" />
               </div>
             ))}

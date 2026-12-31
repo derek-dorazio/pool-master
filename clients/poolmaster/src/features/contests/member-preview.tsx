@@ -32,7 +32,7 @@ export function MemberPreview({
       <SectionRows>
         <SectionRow
           facts={namesEvent ? undefined : <span data-testid="contest-members-will-see-event">{eventName}</span>}
-          name={<span data-testid="contest-members-will-see-name">{shownName}</span>}
+          name={shownName}
           note={<span data-testid="contest-members-will-see-rules">{rules}</span>}
           picture={<FormatIllustration className="h-full w-full" contestType={contestType} testId="contest-members-will-see-picture" />}
         />

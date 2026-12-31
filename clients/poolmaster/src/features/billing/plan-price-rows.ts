@@ -3,8 +3,7 @@ import { explicitOrderValues, type LeaguePlan, LeaguePlanOrder } from '@poolmast
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import { z } from 'zod';
 import type { BillingConfig, ExpansionPrice, PlanConfig } from '@/lib/api';
-import { formatMoneyCents, formatNumber } from '@/features/shared/ui';
-import { requestMaxItems, requestNumberRange } from '@/features/shared/ui/request-bounds';
+import { formatMoneyCents, formatNumber, requestMaxItems, requestNumberRange } from '@/features/shared/ui';
 
 const toDollars = (cents: number) => cents / 100;
 
