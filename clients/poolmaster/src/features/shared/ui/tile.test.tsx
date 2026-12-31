@@ -5,7 +5,7 @@ import { PanelCard, Tile } from "./tile";
 describe("pool-master-3lo.2 / pool-master-fo5.4: shared Tile primitive", () => {
   it("rule: renders a semantic surface variant with caller-provided attributes", () => {
     render(
-      <Tile data-testid="tile" variant="interactive">
+      <Tile data-testid="tile" variant="subtle">
         Open contest
       </Tile>,
     );
@@ -13,10 +13,7 @@ describe("pool-master-3lo.2 / pool-master-fo5.4: shared Tile primitive", () => {
     const tile = screen.getByTestId("tile");
 
     expect(tile).toHaveTextContent("Open contest");
-    expect(tile).toHaveClass(
-      "bg-[var(--workflow-default-surface)]",
-      "hover:bg-[var(--workflow-default-hover-surface)]",
-    );
+    expect(tile).toHaveClass("border-border", "bg-background");
   });
 
   it("draws the navy panel with its own border and light text, so content on it needs no colour of its own", () => {

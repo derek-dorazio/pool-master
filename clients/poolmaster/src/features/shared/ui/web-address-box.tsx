@@ -1,5 +1,6 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { CopyButton } from "./copy-button";
+import { Row } from "./layout";
 import { Text } from "./text";
 import { Tile } from "./tile";
 
@@ -29,35 +30,32 @@ function displayAddress(url: string) {
 export function WebAddressBox({ isLive, notLiveHint, testId, url }: WebAddressBoxProps) {
   const address = displayAddress(url);
   return (
-    <Tile
-      className="flex flex-wrap items-center justify-between gap-3"
-      data-testid={testId}
-      padding="sm"
-      variant="subtle"
-    >
-      <Text
-        asChild
-        className="min-w-0 break-all underline underline-offset-4"
-        size="base"
-        tone="primary"
-        variant="strong"
-        weight="bold"
-      >
-        {isLive ? (
-          <a data-testid={testId ? `${testId}-link` : undefined} href={url} rel="noopener noreferrer" target="_blank">
-            {address}
-          </a>
-        ) : (
-          <span
-            aria-disabled="true"
-            data-testid={testId ? `${testId}-link` : undefined}
-            title={notLiveHint}
-          >
-            {address}
-          </span>
-        )}
-      </Text>
-      <CopyButton label={displayString('page.shared.webAddressBoxCopy')} size="sm" testId={testId ? `${testId}-copy` : undefined} text={url} />
+    <Tile data-testid={testId} padding="sm" variant="subtle">
+      <Row gap="normal" justify="between">
+        <Text
+          asChild
+          className="min-w-0 break-all underline underline-offset-4"
+          size="base"
+          tone="primary"
+          variant="strong"
+          weight="bold"
+        >
+          {isLive ? (
+            <a data-testid={testId ? `${testId}-link` : undefined} href={url} rel="noopener noreferrer" target="_blank">
+              {address}
+            </a>
+          ) : (
+            <span
+              aria-disabled="true"
+              data-testid={testId ? `${testId}-link` : undefined}
+              title={notLiveHint}
+            >
+              {address}
+            </span>
+          )}
+        </Text>
+        <CopyButton label={displayString('page.shared.webAddressBoxCopy')} size="sm" testId={testId ? `${testId}-copy` : undefined} text={url} />
+      </Row>
     </Tile>
   );
 }

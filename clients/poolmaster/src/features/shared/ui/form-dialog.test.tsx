@@ -1,0 +1,344 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState, type ReactNode } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+import { apiWrite } from "@/lib/api-writes";
+import { ApiError } from "@/lib/errors";
+import { dismissAllToasts, getShownToasts } from "@/lib/toast-store";
+import { FormDialog } from "./form-dialog";
+import { Toaster } from "./toaster";
+
+/** Stands in for a generated request schema: the limits are the API's, read by the form. */
+const zUpdateTeamRequest = z.object({
+  name: z.string().min(1).max(12),
+  motto: z.string().max(20).optional(),
+  iconKey: z.enum(["STAR", "FLAG"]),
+});
+type Request = { path: { id: string }; body: z.output<typeof zUpdateTeamRequest> };
+type Answer = { team: { id: string } };
+
+const mutationOf = (send: (request: Request) => Promise<Answer>) => () => ({ mutationFn: send });
+const log = { feature: "form-dialog-test", action: "team.save" };
+const ICONS = [{ key: "STAR", label: "Star" }, { key: "FLAG", label: "Flag" }] as const;
+
+function heldSend() {
+  let settle: (value: Answer) => void = () => undefined;
+  const send = vi.fn((_request: Request) => new Promise<Answer>((resolve) => { settle = resolve; }));
+  return { send, land: () => settle({ team: { id: "team-1" } }) };
+}
+
+function inApp(children: ReactNode) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  return render(<QueryClientProvider client={client}>{children}<Toaster /></QueryClientProvider>);
+}
+
+function EditTeam({ send, then }: { send: (request: Request) => Promise<Answer>; then?: (answer: Answer) => void }) {
+  const [open, setOpen] = useState(true);
+  const [write] = useState(() => apiWrite(mutationOf(send), {
+    invalidates: () => [],
+    saved: () => ({ title: "Team saved", tone: "success" }),
+    refused: { fallback: "That name is taken." },
+    log,
+  }));
+  return (
+    <>
+      <button onClick={() => setOpen(true)} type="button">Edit team</button>
+      <FormDialog
+        fields={(field) => [
+          field.text("name", { label: "Team name" }),
+          field.longText("motto", { label: "Motto" }),
+          field.icon("iconKey", { label: "Team icon", options: ICONS, drawIcon: (key) => <span>{key}</span> }),
+        ]}
+        onClose={() => setOpen(false)}
+        open={open}
+        request={(values) => ({ path: { id: "team-1" }, body: values })}
+        schema={zUpdateTeamRequest}
+        testId="edit-team"
+        then={then}
+        title="Edit team"
+        values={{ name: "Big Dawgs", motto: "", iconKey: "STAR" }}
+        write={write}
+      />
+    </>
+  );
+}
+
+/** A request with a value the form draws no field for, and a text the API clears only on null. */
+const zUpdateVenueRequest = z.object({
+  venue: z.string().max(20).nullish(),
+  note: z.string().max(20).nullable(),
+  code: z.string().max(3),
+});
+type VenueRequest = { path: { id: string }; body: z.output<typeof zUpdateVenueRequest> };
+
+function EditVenue({ code = "ABC", send }: { code?: string; send: (request: VenueRequest) => Promise<Answer> }) {
+  const [write] = useState(() => apiWrite(() => ({ mutationFn: send }), { invalidates: () => [], refused: { fallback: "We could not save that." }, log }));
+  return (
+    <FormDialog
+      fields={(field) => [field.text("venue", { label: "Venue" }), field.text("note", { label: "Note" })]}
+      onClose={() => undefined}
+      open
+      request={(values) => ({ path: { id: "event-1" }, body: values })}
+      schema={zUpdateVenueRequest}
+      testId="edit-venue"
+      title="Edit venue"
+      values={{ venue: "Rose Bowl", note: "Sold out", code }}
+      write={write}
+    />
+  );
+}
+
+const type = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const pressSave = () => fireEvent.click(screen.getByRole("button", { name: "Save" }));
+const isClosed = () => waitFor(() => expect(screen.queryByTestId("edit-team-dialog")).not.toBeInTheDocument());
+
+afterEach(() => dismissAllToasts());
+
+describe("FormDialog runs the one form in a dialog", () => {
+  it("sends the checked values as the request, confirms with the write's own words and closes", async () => {
+    const send = vi.fn((_request: Request) => Promise.resolve({ team: { id: "team-1" } }));
+    const then = vi.fn();
+    inApp(<EditTeam send={send} then={then} />);
+
+    type("Team name", "  Bigger Dawgs ");
+    type(/Motto/, "Woof");
+    fireEvent.click(screen.getByRole("button", { name: /Flag/ }));
+    pressSave();
+
+    await isClosed();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0]?.[0]).toEqual({ path: { id: "team-1" }, body: { name: "Bigger Dawgs", motto: "Woof", iconKey: "FLAG" } });
+    expect(then).toHaveBeenCalledWith({ team: { id: "team-1" } });
+    expect(getShownToasts().map((toast) => toast.title)).toEqual(["Team saved"]);
+  });
+
+  it("sends an optional text left empty as absent, and marks it optional beside its label", async () => {
+    const send = vi.fn((_request: Request) => Promise.resolve({ team: { id: "team-1" } }));
+    inApp(<EditTeam send={send} />);
+
+    expect(screen.getByText("(optional)")).toBeInTheDocument();
+    type("Team name", "Dawgs");
+    type(/Motto/, "   ");
+    pressSave();
+
+    await isClosed();
+    expect(send.mock.calls[0]?.[0].body).toEqual({ name: "Dawgs", iconKey: "STAR" });
+  });
+
+  it("keeps Save off until something has changed, for the button and for Enter, and turns it on with the first change", async () => {
+    const send = vi.fn((_request: Request) => Promise.resolve({ team: { id: "team-1" } }));
+    inApp(<EditTeam send={send} />);
+
+    const save = screen.getByRole("button", { name: "Save" });
+    expect(save).toBeDisabled();
+    expect(save).toHaveAccessibleDescription("Nothing has changed yet.");
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
+    fireEvent.submit(screen.getByLabelText("Team name"));
+    expect(screen.getByTestId("edit-team-dialog")).toBeInTheDocument();
+
+    type("Team name", "Big Dawgz");
+    await waitFor(() => expect(save).toBeEnabled());
+    expect(save).not.toHaveAccessibleDescription();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("turns Save on for a change that is wrong, and says what is wrong on the press", async () => {
+    const send = vi.fn((_request: Request) => Promise.resolve({ team: { id: "team-1" } }));
+    inApp(<EditTeam send={send} />);
+
+    type("Team name", "");
+    const save = screen.getByRole("button", { name: "Save" });
+    await waitFor(() => expect(save).toBeEnabled());
+    pressSave();
+
+    expect(await screen.findByText("Team name is required.")).toBeInTheDocument();
+  });
+
+  it("says a required field is required in the field's own name, moves the keyboard to it and sends nothing", async () => {
+    const send = vi.fn((_request: Request) => Promise.resolve({ team: { id: "team-1" } }));
+    inApp(<EditTeam send={send} />);
+
+    type("Team name", "   ");
+    pressSave();
+
+    expect(await screen.findByText("Team name is required.")).toBeInTheDocument();
+    const name = screen.getByLabelText("Team name");
+    expect(name).toHaveAttribute("aria-invalid", "true");
+    await waitFor(() => expect(name).toHaveFocus());
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("reads a length limit from the schema, says it in words, and checks the marked field again as it is typed", async () => {
+    const send = vi.fn((_request: Request) => Promise.resolve({ team: { id: "team-1" } }));
+    inApp(<EditTeam send={send} />);
+
+    type("Team name", "A name far too long");
+    pressSave();
+    expect(await screen.findByText("Team name must be 12 characters or fewer.")).toBeInTheDocument();
+
+    type("Team name", "Short");
+    await waitFor(() => expect(screen.queryByText("Team name must be 12 characters or fewer.")).not.toBeInTheDocument());
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("holds every field, Cancel and the X while it saves, still sends every value, and sends once for two presses", async () => {
+    const { send, land } = heldSend();
+    inApp(<EditTeam send={send} />);
+
+    type("Team name", "Dawgs");
+    pressSave();
+    const save = screen.getByTestId("edit-team-save");
+    await waitFor(() => expect(save).toHaveAttribute("aria-busy", "true"));
+    pressSave();
+    fireEvent.submit(screen.getByLabelText("Team name"));
+
+    expect(screen.getByLabelText("Team name")).toBeDisabled();
+    expect(screen.getByLabelText(/Motto/)).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Flag/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Close modal" })).toBeDisabled();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0]?.[0].body).toEqual({ name: "Dawgs", iconKey: "STAR" });
+
+    land();
+    await isClosed();
+  });
+
+  it("sends once when Save is pressed twice in the same instant, before anything has drawn again", async () => {
+    const { send, land } = heldSend();
+    inApp(<EditTeam send={send} />);
+
+    type("Team name", "Dawgs");
+    pressSave();
+    pressSave();
+    fireEvent.submit(screen.getByLabelText("Team name"));
+    await waitFor(() => expect(send).toHaveBeenCalled());
+    land();
+    await isClosed();
+
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends a cleared optional text as null where the schema takes null, and marks a null-only text optional", async () => {
+    const send = vi.fn((_request: VenueRequest) => Promise.resolve({ team: { id: "team-1" } }));
+    inApp(<EditVenue send={send} />);
+
+    expect(screen.getByLabelText(/Note \(optional\)/)).toBeInTheDocument();
+    type(/Venue/, "  ");
+    type(/Note/, "");
+    pressSave();
+
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send.mock.calls[0]?.[0].body).toEqual({ venue: null, note: null, code: "ABC" });
+  });
+
+  it("says at the top of the form that it could not be checked when a value with no field fails, and sends nothing", async () => {
+    const send = vi.fn((_request: VenueRequest) => Promise.resolve({ team: { id: "team-1" } }));
+    inApp(<EditVenue code="TOO-LONG" send={send} />);
+
+    type(/Venue/, "Cotton Bowl");
+    pressSave();
+
+    const message = screen.getByTestId("edit-venue-message");
+    await waitFor(() => expect(message).toHaveTextContent("We could not check this form. Reload the page and try again."));
+    expect(message).toHaveFocus();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("stays open when refused, keeps what was typed, and says why at the top of the form with the keyboard on it", async () => {
+    const send = vi.fn((_request: Request) => Promise.reject(new ApiError({}, 409)));
+    inApp(<EditTeam send={send} />);
+
+    type("Team name", "Taken");
+    pressSave();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("That name is taken.");
+    const message = screen.getByTestId("edit-team-message");
+    expect(message).toContainElement(alert);
+    // At the top: before the first field.
+    expect(message.compareDocumentPosition(screen.getByLabelText("Team name")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await waitFor(() => expect(message).toHaveFocus());
+    expect(screen.getByLabelText("Team name")).toHaveValue("Taken");
+    expect(screen.getByLabelText("Team name")).toBeEnabled();
+    expect(getShownToasts()).toEqual([]);
+  });
+
+  it("clears the refusal as soon as a field is typed in or an icon is chosen", async () => {
+    const send = vi.fn((_request: Request) => Promise.reject(new ApiError({}, 409)));
+    inApp(<EditTeam send={send} />);
+
+    type("Team name", "Taken");
+    pressSave();
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    type("Team name", "Free");
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+
+    pressSave();
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Flag/ }));
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  });
+
+  it("saves on Enter in a field, as the button does", async () => {
+    const send = vi.fn((_request: Request) => Promise.resolve({ team: { id: "team-1" } }));
+    inApp(<EditTeam send={send} />);
+
+    type("Team name", "Dawgs");
+    fireEvent.submit(screen.getByLabelText("Team name"));
+
+    await isClosed();
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks before discarding changes on Cancel, the X and Escape; Keep editing keeps them and Discard leaves", async () => {
+    const send = vi.fn((_request: Request) => Promise.resolve({ team: { id: "team-1" } }));
+    inApp(<EditTeam send={send} />);
+    type("Team name", "Unsaved");
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Keep editing" }));
+    await waitFor(() => expect(screen.queryByTestId("edit-team-discard")).not.toBeInTheDocument());
+    expect(screen.getByLabelText("Team name")).toHaveValue("Unsaved");
+
+    fireEvent.click(screen.getByRole("button", { name: "Close modal" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Keep editing" }));
+    await waitFor(() => expect(screen.queryByTestId("edit-team-discard")).not.toBeInTheDocument());
+
+    fireEvent.keyDown(screen.getByTestId("edit-team-dialog"), { key: "Escape" });
+    fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
+    await isClosed();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("leaves at once on Cancel when nothing was changed, and opens again from the values as they are", async () => {
+    const send = vi.fn((_request: Request) => Promise.resolve({ team: { id: "team-1" } }));
+    inApp(<EditTeam send={send} />);
+
+    type("Team name", "Unsaved");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
+    await isClosed();
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit team" }));
+    expect(await screen.findByLabelText("Team name")).toHaveValue("Big Dawgs");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await isClosed();
+    expect(screen.queryByTestId("edit-team-discard")).not.toBeInTheDocument();
+  });
+
+  it("asks the browser to confirm closing the tab only while something is changed", () => {
+    const send = vi.fn((_request: Request) => Promise.resolve({ team: { id: "team-1" } }));
+    inApp(<EditTeam send={send} />);
+    const closing = () => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    expect(closing()).toBe(false);
+    type("Team name", "Unsaved");
+    expect(closing()).toBe(true);
+  });
+});

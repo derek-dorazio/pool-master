@@ -101,6 +101,7 @@ are covered by the `sports/` row, not one row each.
 | Whether a contest's members choose their picks (a random draw deals them) | `member-picks.ts` | `membersPick` |
 | What makes a team entered in a contest: submitting, holding a box, or joining | `member-picks.ts` | `enteredBy` |
 | Whether an entry was submitted for at least one of its slots | `member-picks.ts` | `hasSubmittedSlot` |
+| Whether an entry has entered its contest, so shows to other teams | `member-picks.ts` | `hasEntered` |
 | Which contest types pick by tier (`picksPerTier`) | `contest-rules.ts` | `picksByTier`, `isPicksByTierRules` |
 | A player's rating | `player-rating.ts` | `playerRating` |
 | The Seasons a rating window reaches (current and previous) | `player-rating.ts` | `ratingWindowSeasonIds` |
