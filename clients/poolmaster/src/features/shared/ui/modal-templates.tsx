@@ -505,7 +505,7 @@ export type ReadOnlyDetailModalProps = BaseModalTemplateProps & {
   copyLabel?: string;
   details?: Array<{
     id: string;
-    label: ReactNode;
+    label: string;
     value: ReactNode;
   }>;
   /** What it shows under the details; without it the details stand alone. */

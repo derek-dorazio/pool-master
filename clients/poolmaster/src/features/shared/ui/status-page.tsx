@@ -19,8 +19,8 @@ const SYMBOLS: Record<StatusPageKind, { icon: LucideIcon; tone: string }> = {
 type StatusPageProps = {
   /** The one primary action: a `LinkButton` or a `Button`. */
   action?: ReactNode;
-  /** One plain line under the title. */
-  body: ReactNode;
+  /** One plain line under the title, where there is more to say. */
+  body?: string;
   bodyTestId?: string;
   /** Anything that must sit above the action, such as a danger `Notice` after a failed try. */
   children?: ReactNode;
@@ -50,7 +50,7 @@ export function StatusPage({ action, body, bodyTestId, children, kind, testId, t
     >
       <Icon aria-hidden className={`size-10 ${tone}`} data-testid={testId ? `${testId}-symbol` : undefined} />
       <Heading id={testId ? `${testId}-title` : undefined} level={1} variant="section">{title}</Heading>
-      <Text as="p" data-testid={bodyTestId} variant="meta">{body}</Text>
+      {body ? <Text as="p" data-testid={bodyTestId} variant="meta">{body}</Text> : null}
       {children}
       {action ? <div className="flex flex-wrap justify-center gap-3">{action}</div> : null}
     </TileFrame>

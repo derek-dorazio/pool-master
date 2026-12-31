@@ -5,7 +5,7 @@ import { Text } from "./text";
 /** One label and its value. */
 export type Fact = {
   id: string;
-  label: ReactNode;
+  label: string;
   value: ReactNode;
   /** A muted second line under the value, such as the names behind a count. */
   detail?: ReactNode;

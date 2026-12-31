@@ -103,20 +103,21 @@ const controlClassName =
   "w-full rounded-2xl border border-border bg-background px-4 py-3 text-base text-foreground outline-none sm:text-sm transition placeholder:text-muted-foreground focus:border-primary disabled:cursor-not-allowed disabled:opacity-70";
 
 /** An input a shared piece lays something over or beside. Not exported from `index.ts`. */
-export function InputFrame({ className, ...props }: ComponentProps<"input">) {
-  return <input className={cn(controlClassName, className)} {...props} />;
+export function InputFrame({ as, className, ...props }: ComponentProps<"input"> & { as?: "code" }) {
+  return <input className={cn(controlClassName, as === "code" && "font-mono", className)} {...props} />;
 }
 
 export type InputProps = Unstyled<ComponentProps<"input">> & {
   /**
    * `code` for text a person copies or types exactly, such as a web address: even-width letters.
-   * It does not change the case. The same word as the shared form's `text` field.
+   * It does not change the case. The shared form's `text` field adds capitals of its own to it,
+   * for a short code a person types.
    */
   as?: "code";
 };
 
-export function Input({ as, ...props }: InputProps) {
-  return <InputFrame className={as === "code" ? "font-mono" : undefined} {...props} />;
+export function Input(props: InputProps) {
+  return <InputFrame {...props} />;
 }
 
 export type PasswordInputProps = Omit<InputProps, "as" | "type">;

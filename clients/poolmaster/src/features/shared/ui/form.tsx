@@ -182,7 +182,7 @@ export type FormFieldEntry = TextField | LongTextField | IconField | PasswordFie
  * is raised and built here first, never drawn on a screen.
  *
  * - `text`: a name, an email, a code. One line. `as: "email"` and `as: "code"` set the keyboard
- *   and the lettering only.
+ *   and the lettering only: `code` is the `Input`'s even-width letters, here also in capitals.
  * - `password`: a password, with its show and hide button. `confirm` adds the box it is typed
  *   into again; that the two match is the one check the form itself owns, because the second
  *   value is never sent. It is not a precedent: every other check is the API's schema.
@@ -776,7 +776,7 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
           if (field.kind === "text") {
             const look = field.as === "email"
               ? { autoCapitalize: "none", autoCorrect: "off", inputMode: "email", spellCheck: false } as const
-              : field.as === "code" ? { autoCapitalize: "characters", autoCorrect: "off", className: "font-mono uppercase tracking-widest", spellCheck: false } as const : {};
+              : field.as === "code" ? { autoCapitalize: "characters", autoCorrect: "off", as: "code", className: "uppercase tracking-widest", spellCheck: false } as const : {};
             return <FormField key={field.key} {...shared}><InputFrame autoComplete={field.autoComplete ?? (field.as === "email" ? "email" : undefined)} data-testid={id} type="text" {...look} {...form.register(name)} /></FormField>;
           }
           if (field.kind === "password") {

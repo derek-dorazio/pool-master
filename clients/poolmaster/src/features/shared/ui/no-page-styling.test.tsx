@@ -12,6 +12,8 @@ type WaysInOf<TProps> = TProps extends unknown
 
 type IsAny<T> = 0 extends 1 & T ? true : false;
 
+type PropsWaysIn<TProps> = unknown extends TProps ? "its props cannot be read" : WaysInOf<TProps>;
+
 /**
  * What a page could style `TPiece` with; `never` for a closed piece. A piece whose props cannot be
  * read is reported, never skipped. A plain constant is not a piece.
@@ -20,10 +22,10 @@ type WaysIn<TPiece> = IsAny<TPiece> extends true
   ? "its props cannot be read"
   : TPiece extends string | number
     ? never
-    : TPiece extends () => unknown
-      ? never
+    : TPiece extends (...args: infer TArgs) => unknown
+      ? TArgs extends [] ? never : PropsWaysIn<Exclude<TArgs[0], undefined>>
       : TPiece extends (props: infer TProps, ...rest: never[]) => unknown
-        ? unknown extends TProps ? "its props cannot be read" : WaysInOf<TProps>
+        ? PropsWaysIn<TProps>
         : "its props cannot be read";
 
 /** The exports of an index that are pieces: named with a capital, as a component is. */
@@ -48,6 +50,7 @@ const Forwarded = forwardRef<HTMLDivElement, { className?: string }>(function Fo
   return <div {...props} ref={ref} />;
 });
 const Memoized = memo(Plain);
+const Optional = (props: { className?: string } = {}) => <div {...props} />;
 const Unreadable = (props: unknown) => <div>{String(props)}</div>;
 const Closed = memo(function Closed(props: { children?: ReactNode }) {
   return <div {...props} />;
@@ -76,6 +79,8 @@ describe("shared pieces and page styling", () => {
     takesNoStyling({ Forwarded });
     // @ts-expect-error -- through memo
     takesNoStyling({ Memoized });
+    // @ts-expect-error -- props that may be left out as a whole
+    takesNoStyling({ Optional });
     // @ts-expect-error -- reported, not skipped
     takesNoStyling({ Unreadable });
     // @ts-expect-error -- one open piece among closed ones

@@ -74,8 +74,8 @@ export function DetailsPeek(props: DetailsPeekProps) {
 }
 
 /** What an open peek is about, at the top of its card. */
-export function PeekTitle({ children }: { children: ReactNode }) {
-  return <span className="font-display text-base font-bold text-foreground">{children}</span>;
+export function PeekTitle({ children, testId }: { children: ReactNode; testId?: string }) {
+  return <span className="font-display text-base font-bold text-foreground" data-testid={testId}>{children}</span>;
 }
 
 export type PeekFact = { label: string; testId?: string; value: ReactNode };
@@ -93,15 +93,16 @@ export function PeekCard({
 }: {
   facts: readonly PeekFact[];
   link?: { label: string; testId: string; to: string };
-  subtitle?: ReactNode;
+  subtitle?: string;
+  /** Also names the title (`-title`) and the subtitle (`-subtitle`). */
   testId?: string;
-  title: ReactNode;
+  title: string;
 }) {
   return (
     <div className="text-sm" data-testid={testId}>
       <div className={cn("grid gap-0.5 px-4 py-3", (facts.length > 0 || link) && "border-b border-border")}>
-        <PeekTitle>{title}</PeekTitle>
-        {subtitle ? <span className="text-muted-foreground">{subtitle}</span> : null}
+        <PeekTitle testId={testId ? `${testId}-title` : undefined}>{title}</PeekTitle>
+        {subtitle ? <span className="text-muted-foreground" data-testid={testId ? `${testId}-subtitle` : undefined}>{subtitle}</span> : null}
       </div>
       {/* No facts yet, such as a squares box before the draw, is a card of its name alone. */}
       {facts.length > 0 ? (

@@ -1,13 +1,12 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { Check, X } from "lucide-react";
-import type { ReactNode } from "react";
 import { cn } from "./class-names";
 import { Text, type TextProps } from "./text";
 
 /** One requirement and whether it is met. */
 export type CheckItem = {
   id: string;
-  label: ReactNode;
+  label: string;
   isMet: boolean;
   testId?: string;
 };

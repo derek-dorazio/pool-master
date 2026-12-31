@@ -23,7 +23,7 @@ const noticeVariants = cva("flex items-start gap-3 rounded-lg border px-4 py-3 t
 type NoticeProps = Unstyled<HTMLAttributes<HTMLDivElement>> &
   VariantProps<typeof noticeVariants> & {
     action?: ReactNode;
-    title?: ReactNode;
+    title?: string;
   };
 
 /**

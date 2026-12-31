@@ -121,7 +121,7 @@ export function LeaderboardFrame({
   /** The contest's events as the board answers them, for the cancelled notice; the contest's own where the board lists none. */
   scheduledEvents?: readonly ScheduledEvent[];
   /** The settled words: `defaultSettledNote()` unless the board has words of its own, or null where a note of its own stands instead. */
-  settledNote?: ReactNode;
+  settledNote?: string | null;
   summary?: ReactNode;
 }) {
   const displayPreferences = useDisplayPreferences();

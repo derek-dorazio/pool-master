@@ -18,7 +18,7 @@ type ToolsAreaProps = {
   subTabs?: { items: PageLinkTab[]; label: string };
   testId?: string;
   /** What the tools act on, e.g. the league's name. */
-  title: ReactNode;
+  title: string;
 };
 
 /**
