@@ -3023,7 +3023,7 @@ describe('a squares contest\'s entry window, which closes at its game\'s kickoff
       sportEvents: fakeSportEventRepo({ findRowsByIds }),
     });
 
-    const [row] = await service.listCurrentContests('league-1', { userId: 'user-1', isRootAdmin: true });
+    const { contests: [row] } = await service.listCurrentContests('league-1', { userId: 'user-1', isRootAdmin: true });
     const times = await service.findContestTimes([live], new Map([[STARTED_EVENT.id, { ...STARTED_EVENT, status: SportEventStatus.COMPLETED }]]));
 
     expect({ locksAt: row.locksAt, startsAt: row.startsAt }).toEqual(times.get('live'));
@@ -3043,7 +3043,7 @@ describe('a squares contest\'s entry window, which closes at its game\'s kickoff
       now: () => new Date(KICKOFF.getTime() - 60 * 60_000),
     });
 
-    const [row] = await service.listCurrentContests('league-1', { userId: 'user-1', isRootAdmin: true });
+    const { contests: [row] } = await service.listCurrentContests('league-1', { userId: 'user-1', isRootAdmin: true });
     const times = await service.findContestTimes([squares], new Map([[STARTED_EVENT.id, STARTED_EVENT]]));
 
     expect({ locksAt: row.locksAt, startsAt: row.startsAt }).toEqual(times.get(squares.id));

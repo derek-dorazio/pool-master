@@ -69,7 +69,7 @@ function renderInvitations({ address = '/', isInactiveLeague = false } = {}) {
 type RowActionName = 'copy' | 'resend' | 'cancel';
 
 async function openRowActions(invitationId: string) {
-  await userEvent.click(await screen.findByTestId(`league-invitation-actions-${invitationId}`));
+  await userEvent.click(await screen.findByTestId(`league-waiting-invites-actions-${invitationId}`));
   await screen.findByRole('menu');
 }
 
@@ -77,14 +77,14 @@ async function openRowActions(invitationId: string) {
 async function rowActionsOffered(invitationId: string): Promise<RowActionName[]> {
   await openRowActions(invitationId);
   const offered = (['copy', 'resend', 'cancel'] as const).filter((action) =>
-    screen.queryByTestId(`league-invitation-actions-${invitationId}-${action}`));
+    screen.queryByTestId(`league-waiting-invites-actions-${invitationId}-${action}`));
   await userEvent.keyboard('{Escape}');
   return offered;
 }
 
 async function chooseRowAction(invitationId: string, action: RowActionName) {
   await openRowActions(invitationId);
-  await userEvent.click(screen.getByTestId(`league-invitation-actions-${invitationId}-${action}`));
+  await userEvent.click(screen.getByTestId(`league-waiting-invites-actions-${invitationId}-${action}`));
 }
 
 async function cancelInvite(invitationId: string) {
@@ -106,14 +106,14 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
 
     renderInvitations();
 
-    const email = await screen.findByTestId('league-invitation-email-1');
+    const email = await screen.findByTestId('league-waiting-invites-row-email-1');
     expect(email).toHaveTextContent('friend@example.com');
     expect(email).toHaveTextContent('Derek Dorazio');
     expect(within(email).getByTestId('league-invitation-status-email-1')).toHaveTextContent('Pending');
     expect(within(email).getByRole('button', { name: 'Actions for friend@example.com' })).toBeInTheDocument();
     expect(await rowActionsOffered('email-1')).toEqual(['copy', 'resend', 'cancel']);
 
-    const link = screen.getByTestId('league-invitation-link-1');
+    const link = screen.getByTestId('league-waiting-invites-row-link-1');
     expect(link).toHaveTextContent('Join link');
     expect(link).toHaveTextContent('2 joined');
     expect(link).toHaveTextContent('Never');
@@ -136,8 +136,8 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
 
     renderInvitations();
 
-    expect(await screen.findByTestId('league-invitation-email-1')).toHaveTextContent('A former member');
-    expect(screen.getByTestId('league-invitation-link-1')).toHaveTextContent('A former member');
+    expect(await screen.findByTestId('league-waiting-invites-row-email-1')).toHaveTextContent('A former member');
+    expect(screen.getByTestId('league-waiting-invites-row-link-1')).toHaveTextContent('A former member');
   });
 
   it('says where each email invite\'s email stands, warns when it could not be sent, and says nothing on a join link', async () => {
@@ -208,17 +208,17 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
 
     renderInvitations();
 
-    await screen.findByTestId('league-invitation-link-1');
+    await screen.findByTestId('league-waiting-invites-row-link-1');
     expect(screen.getByRole('radio', { name: 'Pending, 1 invite' })).toBeChecked();
-    expect(screen.getByTestId('league-invitations-table-row-count')).toHaveTextContent(/^1 invite$/);
-    expect(screen.queryByTestId('league-invitation-email-1')).not.toBeInTheDocument();
+    expect(screen.getByTestId('league-waiting-invites-table-row-count')).toHaveTextContent(/^1 invite$/);
+    expect(screen.queryByTestId('league-waiting-invites-row-email-1')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('radio', { name: 'Expired, 1 invite' }));
 
-    const email = await screen.findByTestId('league-invitation-email-1');
+    const email = await screen.findByTestId('league-waiting-invites-row-email-1');
     expect(within(email).getByTestId('league-invitation-status-email-1')).toHaveTextContent('Expired');
     expect(await rowActionsOffered('email-1')).toContain('resend');
-    expect(screen.queryByTestId('league-invitation-link-1')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('league-waiting-invites-row-link-1')).not.toBeInTheDocument();
   });
 
   it('offers no Copy on an expired invite, since its link no longer works', async () => {
@@ -229,7 +229,7 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
     renderInvitations();
     fireEvent.click(await screen.findByRole('radio', { name: 'Expired, 1 invite' }));
 
-    await screen.findByTestId('league-invitation-email-1');
+    await screen.findByTestId('league-waiting-invites-row-email-1');
     expect(await rowActionsOffered('email-1')).toEqual(['resend', 'cancel']);
   });
 
@@ -277,11 +277,11 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
     });
 
     renderInvitations();
-    await screen.findByTestId('league-invitation-email-2');
+    await screen.findByTestId('league-waiting-invites-row-email-2');
     fireEvent.change(screen.getByRole('searchbox', { name: 'Find an email' }), { target: { value: 'rival' } });
 
-    await waitFor(() => expect(screen.queryByTestId('league-invitation-email-1')).not.toBeInTheDocument());
-    expect(screen.getByTestId('league-invitation-email-2')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByTestId('league-waiting-invites-row-email-1')).not.toBeInTheDocument());
+    expect(screen.getByTestId('league-waiting-invites-row-email-2')).toBeInTheDocument();
   });
 
   it('lists every waiting invite, with no pages', async () => {
@@ -294,8 +294,8 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
 
     renderInvitations();
 
-    await screen.findByTestId('league-invitations-table');
-    expect(within(screen.getByTestId('league-invitations-table')).getAllByRole('row')).toHaveLength(31);
+    await screen.findByTestId('league-waiting-invites-table');
+    expect(within(screen.getByTestId('league-waiting-invites-table')).getAllByRole('row')).toHaveLength(31);
   });
 
   it('resends an email invite and reloads the list, telling the commissioner the old link stopped working', async () => {
@@ -344,7 +344,7 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(revokeInviteLinkMock).not.toHaveBeenCalled();
-    expect(screen.getByTestId('league-invitation-email-1')).toBeInTheDocument();
+    expect(screen.getByTestId('league-waiting-invites-row-email-1')).toBeInTheDocument();
   });
 
   it('shows the reason when a resend fails', async () => {
@@ -428,9 +428,9 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
     await chooseRowAction('email-1', 'resend');
 
     await waitFor(() => expect(resendLeagueInvitationMock).toHaveBeenCalledTimes(1));
-    expect(screen.getByTestId('league-invitation-actions-email-1-resend')).toHaveAttribute('aria-busy', 'true');
-    await userEvent.click(screen.getByTestId('league-invitation-actions-email-1-copy'));
-    await userEvent.click(screen.getByTestId('league-invitation-actions-email-1-resend'));
+    expect(screen.getByTestId('league-waiting-invites-actions-email-1-resend')).toHaveAttribute('aria-busy', 'true');
+    await userEvent.click(screen.getByTestId('league-waiting-invites-actions-email-1-copy'));
+    await userEvent.click(screen.getByTestId('league-waiting-invites-actions-email-1-resend'));
     expect(writeTextMock).not.toHaveBeenCalled();
     expect(resendLeagueInvitationMock).toHaveBeenCalledTimes(1);
   });
@@ -464,12 +464,12 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
 
     renderInvitations();
 
-    const error = await screen.findByTestId('league-invitations-error');
+    const error = await screen.findByTestId('league-waiting-invites-error');
     expect(error).toHaveTextContent("We couldn't load pending invites right now.");
     listLeagueInvitationsMock.mockResolvedValue({ data: { joinLinkId: null, invitations: [emailInvite()] } });
     fireEvent.click(within(error).getByRole('button', { name: 'Try again' }));
 
-    expect(await screen.findByTestId('league-invitation-email-1')).toBeInTheDocument();
+    expect(await screen.findByTestId('league-waiting-invites-row-email-1')).toBeInTheDocument();
   });
 
   it('disables inviting and offers no resend while the league is inactive, and says why, but still allows copying and cancelling', async () => {
@@ -477,7 +477,7 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
 
     renderInvitations({ isInactiveLeague: true });
 
-    await screen.findByTestId('league-invitation-email-1');
+    await screen.findByTestId('league-waiting-invites-row-email-1');
     expect(screen.getByTestId('league-invite-email')).toBeDisabled();
     expect(screen.getByTestId('league-create-join-url')).toBeDisabled();
     expect(screen.getByTestId('league-invites-inactive')).toHaveTextContent('nobody new can be invited');

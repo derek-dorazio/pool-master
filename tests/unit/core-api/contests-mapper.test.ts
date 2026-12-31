@@ -54,10 +54,10 @@ function answerOf(contestDetail: ContestDetail, entryReminder: EntryReminderOffe
 
 describe('toContestListResponse', () => {
   it('gives each listed contest its own row, its close and start and whether it takes entries, in the order given, and nothing else (#3980)', () => {
-    const response = toContestListResponse([
+    const response = toContestListResponse({ contests: [
       listed(buildContest({ id: 'contest-2', name: 'Second', sportEventIds: ['event-1'] }), { entriesOpen: true, locksAt: new Date('2026-04-09T12:35:00.000Z'), startsAt: new Date('2026-04-09T12:40:00.000Z') }),
       listed(buildContest({ id: 'contest-1', name: 'First', sportEventIds: ['event-1'] })),
-    ]);
+    ], noneInAnyView: false });
 
     expect(response.contests.map((contest) => [contest.id, contest.entriesOpen, contest.locksAt, contest.startsAt])).toEqual([
       ['contest-2', true, '2026-04-09T12:35:00.000Z', '2026-04-09T12:40:00.000Z'],
@@ -70,10 +70,10 @@ describe('toContestListResponse', () => {
   });
 
   it('says whether each contest\'s members choose their picks: not in a random draw, whose draw deals them (#2698)', () => {
-    const response = toContestListResponse([
+    const response = toContestListResponse({ contests: [
       listed(buildContest({ id: 'draw', contestType: ContestType.RANDOM_DRAW, sportEventIds: ['event-1'] })),
       listed(buildContest({ id: 'tiered', contestType: ContestType.TIERED, sportEventIds: ['event-1'] })),
-    ]);
+    ], noneInAnyView: false });
 
     expect(response.contests.map((contest) => [contest.id, contest.membersPick])).toEqual([['draw', false], ['tiered', true]]);
   });
@@ -83,7 +83,7 @@ describe('toContestResponse', () => {
   it('extends the contest\'s list row: every field of the row, with the same values, is on the one-contest answer', () => {
     const contest = buildContest({ id: 'contest-1', sportEventIds: ['event-1'] });
     const times = { locksAt: new Date('2026-04-09T12:35:00.000Z'), startsAt: new Date('2026-04-09T12:40:00.000Z') };
-    const [row] = toContestListResponse([listed(contest, { ...times, entriesOpen: true })]).contests;
+    const [row] = toContestListResponse({ contests: [listed(contest, { ...times, entriesOpen: true })], noneInAnyView: false }).contests;
 
     expect(answerOf(detail(contest, { times, entriesOpen: true })).contest).toMatchObject({ ...row });
   });

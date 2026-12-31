@@ -14,6 +14,7 @@ export { CopyButton } from "./copy-button";
 export { SavedLine } from "./saved-line";
 export { PickChoice, PickChoiceSet, PicksSavedLine, type PickAction, type PickNumber, type TrialPickNumber } from "./pick-choice";
 export { Breadcrumbs, PageHeader, type PageHeaderProps } from "./page-header";
+export { ListPage, ListSection } from "./list-page";
 export { Page } from "./page";
 export { PendingPage } from "./pending-page";
 export { PageTabs, type PageLinkTab, type PageStateTab } from "./page-tabs";
@@ -77,7 +78,7 @@ export { TimeZoneSelect } from "./time-zone-select";
 export { EnumBadge } from "./enum-badge";
 export { FactValue } from "./fact-kinds";
 // `Fact` here is the fact list's row; a fact by its kind is exported under its own name.
-export type { DateRangeValue, Fact as FactByKind, FactPeek } from "./fact-kinds";
+export type { DateRangeValue, DetailFact, Fact as FactByKind, FactPeek } from "./fact-kinds";
 export { MineMarker } from "./mine-marker";
 export { OnOffBadge } from "./on-off-badge";
 export { Chip, StatusBadge, type ChipProps, type StatusBadgeProps } from "./status-badge";

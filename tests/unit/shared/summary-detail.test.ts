@@ -186,6 +186,22 @@ describe('listResponse', () => {
     expect(ProbeList.description).toBe('The answer of a list route: `ProbeSummaryDto` rows and nothing else.');
   });
 
+  it('writes one member for every list whose views are different reads, required, and says in the route\'s description that it is asked only when the view is empty', () => {
+    const Viewed = listResponse('ViewedProbeListResponse', 'probes', ProbeSummary, LIST_DOC, { noneInAnyView: { from: 'Squad', of: 'the bench\'s probes' } });
+
+    expect(Object.keys(Viewed.shape)).toEqual(['probes', 'noneInAnyView']);
+    expect(Viewed.safeParse({ probes: [], noneInAnyView: true }).success).toBe(true);
+    expect(Viewed.safeParse({ probes: [] }).success).toBe(false);
+    expect(listResponseRef(Viewed)[LIST_ROUTE_DESCRIPTION]).toContain(
+      ' `noneInAnyView` says whether there are none of the bench\'s probes in any view: one exists read of Squad, made only when this view has no rows.',
+    );
+  });
+
+  it('throws when a list declares its own noneInAnyView among the values it words itself', () => {
+    expect(() => listResponse('OwnViewListResponse', 'probes', ProbeSummary, LIST_DOC, { fromRows: { noneInAnyView: { why: 'shown', schema: z.boolean() } }, loadedFromElsewhere: {} }))
+      .toThrow('OwnViewListResponse: "noneInAnyView" is a member of its own, never one of fromRows or loadedFromElsewhere.');
+  });
+
   it('refuses at compile time a second list, an object or an optional value beside its list, a value from the rows with no reason and a loaded aggregate with no decision', () => {
     const refused = () => {
       // @ts-expect-error A list answer has one list: an array beside it is a second one.

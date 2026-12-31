@@ -58,7 +58,7 @@ describe("FactValue, away from any table", () => {
   });
 
   it("draws a name that links, with its line and mark, and wraps it unless told one line", () => {
-    render(<MemoryRouter><FactValue fact={{ kind: "name", detail: "Bandits", isMine: true, name: "Chip Shots", to: "/entries/1" }} testId="name" /></MemoryRouter>);
+    render(<MemoryRouter><FactValue fact={{ kind: "name", detail: { kind: "text", text: "Bandits" }, isMine: true, name: "Chip Shots", to: "/entries/1" }} testId="name" /></MemoryRouter>);
 
     expect(screen.getByRole("link", { name: "Chip Shots" })).toHaveAttribute("href", "/entries/1");
     expect(screen.getByTestId("name")).not.toHaveClass("truncate");

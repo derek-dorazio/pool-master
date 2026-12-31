@@ -286,7 +286,7 @@ describe('ContestService entries — leaving a contest', () => {
     const viewer = { userId: owner.id, isRootAdmin: false };
     const entriesOpen = async () => [
       expectDefined(await service.getContestDetail(contest.id, viewer), 'contest').entriesOpen,
-      expectDefined((await service.listCurrentContests(league.id, viewer)).find((row) => row.contest.id === contest.id), 'row').entriesOpen,
+      expectDefined((await service.listCurrentContests(league.id, viewer)).contests.find((row) => row.contest.id === contest.id), 'row').entriesOpen,
     ];
 
     const whileOpen = await entriesOpen();
@@ -848,8 +848,8 @@ describe('ContestService.listCurrentContests — the league\'s contest rows (#39
     const setUp = world.addContest(league.id, { status: ContestStatus.DRAFT, ...world.coverageOfEvents([setUpEvent.id]) });
     await service.createEntry(contest.id, owner.id);
 
-    const forCommissioner = await service.listCurrentContests(league.id, { userId: commissioner.id, isRootAdmin: false });
-    const forMember = await service.listCurrentContests(league.id, { userId: owner.id, isRootAdmin: false });
+    const { contests: forCommissioner } = await service.listCurrentContests(league.id, { userId: commissioner.id, isRootAdmin: false });
+    const { contests: forMember } = await service.listCurrentContests(league.id, { userId: owner.id, isRootAdmin: false });
 
     expect(forCommissioner.map((row) => [row.contest.id, row.entriesOpen])).toEqual([[soon.id, true], [contest.id, true], [live.id, false], [setUp.id, false]]);
     expect(forCommissioner.map((row) => row.startsAt)).toEqual([soonEvent.startDate, expectDefined(world.sportEvents.get(expectDefined(contest.sportEventIds[0]))).startDate, liveEvent.startDate, setUpEvent.startDate]);
@@ -857,6 +857,30 @@ describe('ContestService.listCurrentContests — the league\'s contest rows (#39
     expect(forMember.map((row) => row.contest.id)).toEqual([soon.id, contest.id, live.id]);
     // The row holds the contest, its two times and the one answer: no count, cap or viewer fact.
     expect(Object.keys(expectDefined(forCommissioner.at(0))).sort()).toEqual(['contest', 'entriesOpen', 'eventName', 'locksAt', 'startsAt']);
+  });
+
+  it('lists a league\'s only contest while it is on no event yet, with no close, no start and no event name, taking no entries', async () => {
+    const { world, league, commissioner, service } = setup();
+    world.contests.clear();
+    const bare = world.addContest(league.id, { status: ContestStatus.DRAFT, ...world.coverageOfEvents([]) });
+
+    const { contests, noneInAnyView } = await service.listCurrentContests(league.id, { userId: commissioner.id, isRootAdmin: false });
+
+    expect(contests.map((row) => [row.contest.id, row.locksAt, row.startsAt, row.eventName, row.entriesOpen])).toEqual([[bare.id, null, null, null, false]]);
+    expect(noneInAnyView).toBe(false);
+  });
+
+  it('says a league has no contest in any view only when it has none at all: not while one is listed, and not when its only one has finished', async () => {
+    const { world, league, commissioner, service } = setup();
+    const viewer = { userId: commissioner.id, isRootAdmin: false };
+
+    const withOneOpen = await service.listCurrentContests(league.id, viewer);
+    for (const contest of world.contests.values()) world.contests.set(contest.id, { ...contest, status: ContestStatus.COMPLETED });
+    const withOneFinished = await service.listCurrentContests(league.id, viewer);
+    world.contests.clear();
+    const withNone = await service.listCurrentContests(league.id, viewer);
+
+    expect([withOneOpen, withOneFinished, withNone].map(({ contests, noneInAnyView }) => [contests.length, noneInAnyView])).toEqual([[1, false], [0, false], [0, true]]);
   });
 
   const inDays = (days: number) => new Date(Date.now() + days * 24 * 60 * 60 * 1000);
@@ -882,7 +906,7 @@ describe('ContestService.listCurrentContests — the league\'s contest rows (#39
     const viewer = { userId: commissioner.id, isRootAdmin: false };
     const contest = world.addContest(league.id, { status, ...world.coverageOfEvents(eventsOf(world)) });
 
-    const row = expectDefined((await service.listCurrentContests(league.id, viewer)).find((listed) => listed.contest.id === contest.id), 'row');
+    const row = expectDefined((await service.listCurrentContests(league.id, viewer)).contests.find((listed) => listed.contest.id === contest.id), 'row');
     const whole = expectDefined(await service.getContestDetail(contest.id, viewer), 'contest');
 
     expect({ locksAt: row.locksAt, startsAt: row.startsAt }).toEqual(whole.times);
@@ -898,7 +922,7 @@ describe('ContestService.listCurrentContests — the league\'s contest rows (#39
     const several = world.addContest(league.id, { status: ContestStatus.OPEN, seasonName: '2026-27', ...world.coverageOfEvents([first.id, second.id]) });
     const none = world.addContest(league.id, { status: ContestStatus.DRAFT, ...world.coverageOfEvents([]) });
 
-    const rows = await service.listCurrentContests(league.id, { userId: commissioner.id, isRootAdmin: false });
+    const { contests: rows } = await service.listCurrentContests(league.id, { userId: commissioner.id, isRootAdmin: false });
 
     const nameOf = (contestId: string) => expectDefined(rows.find((row) => row.contest.id === contestId), 'row').eventName;
     expect(nameOf(one.id)).toEqual({ name: 'The Open', weekName: null });
@@ -922,11 +946,11 @@ describe('ContestService.listCurrentContests — the league\'s contest rows (#39
     world.contests.set(onward.id, { ...onward, coveredSlots: [...onward.coveredSlots, later] });
 
     const viewer = { userId: commissioner.id, isRootAdmin: false };
-    const rows = await service.listCurrentContests(league.id, viewer);
+    const { contests: rows } = await service.listCurrentContests(league.id, viewer);
     // Once its later week's event is made, it is named the same.
     const week2 = world.addSportEvent({ startDate: inDays(8), name: 'Week 2' });
     world.contests.set(onward.id, { ...onward, ...world.coverageOfEvents([event.id, week2.id]) });
-    const afterWeek2 = expectDefined((await service.listCurrentContests(league.id, viewer)).find((row) => row.contest.id === onward.id), 'row');
+    const afterWeek2 = expectDefined((await service.listCurrentContests(league.id, viewer)).contests.find((row) => row.contest.id === onward.id), 'row');
     expect(afterWeek2.eventName).toEqual({ name: '2026-27', weekName: null });
 
     const nameOf = (contestId: string) => expectDefined(rows.find((row) => row.contest.id === contestId), 'row').eventName?.name;

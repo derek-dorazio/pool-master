@@ -132,7 +132,8 @@ backend/web boundary: a fact the web works out is a second computation of it, wh
   showing it; sending the API a list of statuses so the browser chooses the question.
 - **Commissioner lists that can grow use `DataGrid`.** Members, teams, invitations and
   contests can reach thousands of rows in a large league, so a commissioner screen listing
-  them uses `DataGrid` (`rules/ux-rules.md` §12 *League Pages and Commissioner Tools* item 7, *Lists scale*), unless the screen is
+  them uses `DataGrid`, through `ListPage` where the page is the list and `ListSection` where it
+  is one section (`rules/ux-rules.md` §12 *League Pages and Commissioner Tools* item 7, *Lists scale*), unless the screen is
   purpose-built UI such as a leaderboard, a board or a pick room. A small fixed list (a
   league's commissioners, a team's owners) stays a plain list. A purpose-built screen that
   offers a search or a filter (a leaderboard's search and **My entries** switch) sends it to
@@ -343,7 +344,8 @@ replaces the 2026-12-14 ruling on #3274 that mutations stay hand-written.
 A list route answers summary rows; what a row leaves out is the by-id read
 (`architecture-rules.md` §2 *A list answers summaries; an id answers the detail*).
 
-- **The page calls the list read once** and draws every row from it.
+- **The page calls the list read once** and draws every row from it. `ListPage` and `ListSection`
+  (`features/shared/ui/list-page.tsx`) run it from the options they are given.
 - **A row's detail is read when the row is opened**: the click, hover, expand or navigation that
   shows it, for that one id (`readWhenKnown` with the open row's id, or the detail page's own
   read). Never for every row: no `useQueries` over the rows, no read in a row component that runs

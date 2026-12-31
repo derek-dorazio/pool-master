@@ -12,7 +12,9 @@
  * - `listResponse`: the envelope of a list route. It takes only a Summary or a one-shape row, so a
  *   list of Details does not compile, and it carries the one list. A plain value may stand beside
  *   the list, declared as worked out from the rows (`fromRows`) or as loaded from elsewhere
- *   (`loadedFromElsewhere`, as on a row). `listResponseRef` is the only
+ *   (`loadedFromElsewhere`, as on a row). A list whose views are different reads declares
+ *   `noneInAnyView`, the one member this builder writes itself, so every such list says it alike.
+ *   `listResponseRef` is the only
  *   reference a route whose operation id starts with `list` accepts as its 200
  *   (`packages/core-api/src/core/typed-routes.ts`).
  *
@@ -293,6 +295,30 @@ interface ListMembers<FromRows extends FromRowsFields, Loaded extends LoadedFiel
   readonly loadedFromElsewhere: Loaded & PlainMembers<Loaded>;
 }
 
+/**
+ * Declared by a list whose views are different reads, such as current contests and finished ones,
+ * where an empty view does not say whether the list has ever held anything. The builder writes the
+ * member, `noneInAnyView`, and what the route says of it, so no route words or names its own.
+ *
+ * The service asks its owner one exists question, and only when this view came back empty: with
+ * rows in the view the answer is already false. The list's statement pin shows both.
+ *
+ * Don't use for: a list whose views filter rows the client already holds, or a list with no views;
+ * its own rows say it.
+ */
+interface NoneInAnyViewMember {
+  /** The table the exists question is asked of. */
+  readonly from: ModelName;
+  /** What the views show rows of, in words: "the league's contests". */
+  readonly of: string;
+}
+/** The name every such list gives it. */
+const NONE_IN_ANY_VIEW = 'noneInAnyView';
+
+function noneInAnyViewSentence(member: NoneInAnyViewMember | undefined): string {
+  return member === undefined ? '' : ` \`${NONE_IN_ANY_VIEW}\` says whether there are none of ${member.of} in any view: one exists read of ${member.from}, made only when this view has no rows.`;
+}
+
 function besideRows(fromRows: FromRowsFields): string {
   const fields = Object.entries(fromRows);
   return fields.length === 0 ? '' : ` Beside the rows, worked out from them: ${fields.map(([field, { why }]) => `\`${field}\` (${why})`).join('; ')}.`;
@@ -312,6 +338,13 @@ export function listResponse<Key extends string, Row extends ListRowSchema>(
   row: Row,
   doc: ListDoc,
 ): ListEnvelope<{ [Each in Key]: z.ZodArray<Row> }>;
+export function listResponse<Key extends string, Row extends ListRowSchema>(
+  name: `${string}ListResponse`,
+  key: Key,
+  row: Row,
+  doc: ListDoc,
+  members: { readonly noneInAnyView: NoneInAnyViewMember },
+): ListEnvelope<{ [Each in Key]: z.ZodArray<Row> } & { [NONE_IN_ANY_VIEW]: z.ZodBoolean }>;
 export function listResponse<
   Key extends string,
   Row extends ListRowSchema,
@@ -329,7 +362,7 @@ export function listResponse(
   key: string,
   row: ListRowSchema,
   doc: ListDoc,
-  members?: { readonly fromRows: FromRowsFields; readonly loadedFromElsewhere: LoadedFields },
+  members?: { readonly fromRows?: FromRowsFields; readonly loadedFromElsewhere?: LoadedFields; readonly noneInAnyView?: NoneInAnyViewMember },
 ): ListEnvelope<z.ZodRawShape> {
   const fromRows: FromRowsFields = members?.fromRows ?? {};
   const loaded: LoadedFields = members?.loadedFromElsewhere ?? {};
@@ -341,16 +374,23 @@ export function listResponse(
     ...doc.dontUseFor,
   ];
   const notFor = neighbours.length === 0 ? '' : ` Don't use for: ${neighbours.map(({ what, use }) => `${what} (use \`${use}\`)`).join('; ')}.`;
-  const routeDescription = `Purpose: ${doc.purpose} Returns: \`${of.name}\` rows: ${of.doc.holds}.${left} Detail: ${detail}.${besideRows(fromRows)}${notFor}${loadsSentence({ ...of.loaded, ...loaded })}`;
+  const routeDescription = `Purpose: ${doc.purpose} Returns: \`${of.name}\` rows: ${of.doc.holds}.${left} Detail: ${detail}.${besideRows(fromRows)}${noneInAnyViewSentence(members?.noneInAnyView)}${notFor}${loadsSentence({ ...of.loaded, ...loaded })}`;
   const unexplained = Object.entries(fromRows).find(([, each]) => each.why.trim() === '');
   if (unexplained !== undefined) {
     throw new Error(`${name}: "${unexplained[0]}" is worked out from the rows and gives no reason.`);
+  }
+  const reserved = [fromRows, loaded].some((each) => NONE_IN_ANY_VIEW in each);
+  if (reserved) {
+    throw new Error(`${name}: "${NONE_IN_ANY_VIEW}" is a member of its own, never one of fromRows or loadedFromElsewhere.`);
   }
   const list = { [key]: z.array(row).describe(`The rows, each a \`${of.name}\`.`), ...Object.fromEntries(Object.entries(fromRows).map(([field, each]) => [field, each.schema])) };
   if (Object.keys(list).length !== Object.keys(fromRows).length + 1) {
     throw new Error(`${name}: "${key}" is both the list and a value beside it.`);
   }
-  const shape = rowShape(name, list, loaded);
+  const viewMember: z.ZodRawShape = members?.noneInAnyView === undefined ? {} : {
+    [NONE_IN_ANY_VIEW]: z.boolean().describe(`True when there are none of ${members.noneInAnyView.of} in any view of this list, so it is new and not just empty here. Always false when this view has rows.`),
+  };
+  const shape = { ...rowShape(name, list, loaded), ...viewMember };
   const beside = Object.keys(shape).filter((field) => field !== key).map((field) => `\`${field}\``);
   const holds = beside.length === 0 ? 'and nothing else' : `and beside them ${beside.join(' and ')}`;
   const schema = registerSchema(name, z.object(shape).describe(`The answer of a list route: \`${of.name}\` rows ${holds}.`));

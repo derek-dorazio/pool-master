@@ -7,6 +7,7 @@ import { DataGridColumnFilter } from "./data-grid-column-filter";
 import { DataGridFilterSummary } from "./data-grid-filter-summary";
 import { DataGridSortButton } from "./data-grid-sort-button";
 import { FactList } from "./fact-list";
+import { ListPage, ListSection } from "./list-page";
 import { SectionCard } from "./section-card";
 import { SimpleTable } from "./simple-table";
 import { ViewFilter } from "./view-filter";
@@ -53,6 +54,8 @@ const meta = {
         job: "A table with search, sort and filters. A column names the kind of thing it holds (text, enum, yes or no, number, date, name, status, figure, picked team) and the grid draws, sorts and filters it. It never pages, prints its own row count, and keeps its filters and sort in the page link. Given `views` it draws the list switch in its header, counts each view and narrows its rows.",
         useWhen: "A list that can grow, or one that needs search, sorting or filters.",
         notWhen: [
+          { when: "the page is the list", use: { ListPage } },
+          { when: "the list is one section of a page", use: { ListSection } },
           { when: "it is a small fixed table, such as a top five or a plan comparison", use: { SimpleTable } },
           { when: "it is a few facts about one thing", use: { FactList } },
           { when: "the rows open or act inside a section of a page", use: { SectionCard } },

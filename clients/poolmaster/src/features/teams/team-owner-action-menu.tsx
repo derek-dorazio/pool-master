@@ -130,7 +130,7 @@ export function TeamOwnerActionMenu({
             : []),
           { label: displayString('page.teams.teamOwnerRemoveOwner'), onSelect: () => setActiveAction('remove'), testId: `${testPrefix}-remove-${ownerKey}`, tone: 'danger' },
         ]}
-        label={displayString('page.teams.rowActionsFor', { name: ownerName })}
+        label={displayString('page.shared.rowActionsFor', { name: ownerName })}
         testId={`${testPrefix}-${ownerKey}`}
       />
 
