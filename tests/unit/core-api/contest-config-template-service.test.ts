@@ -16,6 +16,7 @@ import {
 } from '../../../packages/core-api/src/modules/contest-config-templates/service';
 import { PICK_EM_SCORING, SQUARES_SCORING, TEST_SCORING } from '../../support/scoring-fixtures';
 import { leaguePollSizesOf } from '../../support/week-polls';
+import { withTypeDefinition } from '../../support/contest-type-definitions';
 
 /** A slot definition of the PGA TOUR's regular season: a tournament of its own. */
 function slot(overrides: Partial<ContestTemplateSlot> & { id: string }): ContestTemplateSlot {
@@ -40,7 +41,7 @@ function catalogEntryOf(row: ContestConfigTemplate): ContestCatalogEntry {
 }
 
 function template(overrides: Partial<ContestConfigTemplate>): ContestConfigTemplate {
-  return {
+  return withTypeDefinition({
     id: 'template',
     sportLeagueId: 'pga-league',
     coverageMode: TemplateCoverageMode.ONE_SLOT,
@@ -59,7 +60,7 @@ function template(overrides: Partial<ContestConfigTemplate>): ContestConfigTempl
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
     ...overrides,
-  };
+  });
 }
 
 /**

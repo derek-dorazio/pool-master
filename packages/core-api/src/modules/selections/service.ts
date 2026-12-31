@@ -788,7 +788,7 @@ export class SelectionService {
     const contest = await this.deps.contests.findWithDrawById(contestId);
     if (!contest) throw selectionErrors.contestNotFound(contestId);
     if (contest.contestType === ContestType.SQUARES) throw selectionErrors.contestTakesSquares(contestId);
-    if (isPredictionContestType(contest.contestType)) throw selectionErrors.contestTakesGamePicks(contestId);
+    if (isPredictionContestType(contest.typeDefinition)) throw selectionErrors.contestTakesGamePicks(contestId);
     return contest as RosterContest;
   }
 

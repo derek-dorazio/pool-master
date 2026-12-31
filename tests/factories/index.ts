@@ -22,6 +22,7 @@ import type {
   SportConfig,
   User,
 } from '@poolmaster/shared/domain/types';
+import { withTypeDefinition } from '../support/contest-type-definitions';
 import type { EventSyncedLeague, OpenCupContest, ProviderLeaguePace, SportEventParticipantView } from '@poolmaster/shared/db';
 import type { BracketBoard } from '../../packages/core-api/src/mappers/bracket-leaderboard.mapper';
 import type { PickEmBoard } from '../../packages/core-api/src/mappers/pick-em-leaderboard.mapper';
@@ -275,8 +276,9 @@ export function buildCoveredSlot(overrides: Partial<ContestCoveredSlot> = {}): C
   };
 }
 
-export function buildContest(overrides: Partial<Contest> = {}): Contest {
-  return {
+export function buildContest(overrides: Partial<Omit<Contest, 'typeDefinition'>> = {}): Contest {
+  // Its type's definition always follows its contest type, as the adapter attaches it (#4419).
+  return withTypeDefinition({
     id: nextId(),
     leagueId: 'league-1',
     leagueStatus: LeagueStatus.ACTIVE,
@@ -299,7 +301,7 @@ export function buildContest(overrides: Partial<Contest> = {}): Contest {
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
     ...overrides,
-  };
+  });
 }
 
 export function buildPayoutConfig(overrides: Partial<PayoutConfig> = {}): PayoutConfig {

@@ -1117,6 +1117,18 @@ and by the seeded-template test. A slot definition a template covers cannot be d
 | List | `public` | `listContestConfigTemplates`, `GET /contest-config-templates?sportLeagueId=` (#245; public since #803, see A11): one sport league's templates, active or not, whole, in the catalog order, for the root admin League page. `sportLeagueId` is required (400 `FST_ERR_VALIDATION` without it). Not the contest types pages' reads (`getHowToPlayCatalog`, `getContestTypesCatalog`) nor Create contest's (`listContestConfigTemplateChoices`) |
 | Update | `rootAdmin` | `updateContestConfigTemplate`, `PUT /api/v1/contest-config-templates/:templateId`, `ROOT_ADMIN` access like every other global-object write. Seeded rows only; there is no create or delete. The rules keep the template's contest type: a body of another type is 422 `CONTEST_CONFIG_TEMPLATE_RULES_MISMATCH` (#93). Only an active template can be the default: deactivating one clears it, and an inactive one cannot take it. Making one the default clears the default of the others with its sport league and contest type, so each sport league keeps one default for each format (#624, #802; a partial unique index since #2010). Until #248 it was `adminUpdateContestConfigTemplate` under `/api/v1/admin`, the last route there |
 
+### ContestTypeDefinition — `contest-type-definitions`
+
+What a contest type is, the same for every league (#4419): the first of three levels, above a
+`ContestConfigTemplate` (a setup of the type we ship for a sport league) and a
+`ContestConfiguration` (one contest's own settings). It is no table. The definitions are a list
+in `packages/shared/domain/static-data/`, read through `ContestTypeDefinitionReader`, so adding a
+type or a fact is a code change and there is no write operation.
+
+| Operation | Role | Notes |
+|---|---|---|
+| List | `authenticated` | `listContestTypeDefinitions`, `GET /contest-type-definitions` (#4419): every contest type's definition in the contest types' declared order, each whole: its code, an English description for agents and root admins (not a display string), and its facts as codes (`contestFormat`, `board`, `entryMethod`). No sport league and no words for members. Not the Contest types page's read (`getContestTypesCatalog`, the templates of each sport league grouped by type) nor How to Play's (`getHowToPlayCatalog`); a contest's own type facts come on the contest answer. No screen reads it yet (`noScreen`) |
+
 ### EventPage — `event-pages`
 
 A public page for one event a fan would name, Championship Weekend at

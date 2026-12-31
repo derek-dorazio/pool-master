@@ -251,6 +251,7 @@ async function placeOffer(
   for (const nextSlot of slots) {
     const setup: ContestOpeningSetup = {
       contestType: offer.template.contestType,
+      typeDefinition: offer.template.typeDefinition,
       scoring: offer.template.scoring,
       // Create contest counts a new contest's games over its template's listed slots (#2014).
       coverage: { slotDefinitionIds: offer.template.slots.map((slot) => slot.id) },

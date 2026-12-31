@@ -30,6 +30,7 @@ import { deliverQueuedEmail, emailServiceOver } from '../../support/email-servic
 import { expectDefined } from '../../support/expect-defined';
 import { entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { buildCoveredSlot } from '../../factories';
+import { withTypeDefinition } from '../../support/contest-type-definitions';
 
 function setup(options: { mailDelivery?: MailDeliveryProvider } = {}) {
   const world = new InMemoryContestWorld();
@@ -399,7 +400,7 @@ describe('ContestService entries — renaming and tiebreakers', () => {
   it('refuses a tiebreaker on a squares entry with CONTEST_FORMAT_MISMATCH, since its boxes win by the game\'s score, and saves nothing', async () => {
     const { world, owner, contest, service } = setup();
     const created = await service.createEntry(contest.id, owner.id);
-    world.contests.set(contest.id, { ...contest, contestType: ContestType.SQUARES });
+    world.contests.set(contest.id, withTypeDefinition({ ...contest, contestType: ContestType.SQUARES }));
 
     await expect(service.updateEntry(contest.id, created.id, owner.id, { tiebreakerValue: -3 })).rejects.toMatchObject({
       code: 'CONTEST_FORMAT_MISMATCH',
@@ -758,7 +759,7 @@ describe('ContestService entries — the viewer\'s own entries, and who has ente
     // In a contest whose members pick, the rival's unsubmitted entry is a draft: theirs alone to see.
     await expect(service.listEntries(contest.id, owner.id)).resolves.toMatchObject({ entries: [], enteredTeamCount: 0 });
 
-    world.contests.set(contest.id, { ...contest, contestType: ContestType.RANDOM_DRAW });
+    world.contests.set(contest.id, withTypeDefinition({ ...contest, contestType: ContestType.RANDOM_DRAW }));
     const list = await service.listEntries(contest.id, owner.id);
     expect(list.entries.map((entry) => entry.id)).toEqual([theirs.id]);
     expect(list.enteredTeamCount).toBe(1);

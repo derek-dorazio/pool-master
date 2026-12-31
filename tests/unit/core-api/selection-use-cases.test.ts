@@ -34,6 +34,7 @@ import {
 } from '../../support/repo-fakes';
 import { stubInstance } from '../../support/stub-instance';
 import { sportEventReadsOf, sportEventRowOf } from '../../support/sport-event-reads';
+import { withTypeDefinition } from '../../support/contest-type-definitions';
 
 // Selection use cases, played through SelectionService against a small stateful world.
 //
@@ -127,7 +128,7 @@ function entry(id: string, squadId: string, tiebreakerValue: number | null = nul
 }
 
 function buildWorld(options: WorldOptions = {}) {
-  const contest = {
+  const contest = withTypeDefinition({
     id: CONTEST_ID,
     leagueId: LEAGUE_ID,
     leagueStatus: LeagueStatus.ACTIVE,
@@ -139,7 +140,7 @@ function buildWorld(options: WorldOptions = {}) {
     status: options.status ?? ContestStatus.OPEN,
     contestType: ContestType.TIERED,
     ...TIMESTAMPS,
-  } as Contest;
+  }) as Contest;
   const configuration = {
     id: 'config-1',
     contestId: CONTEST_ID,

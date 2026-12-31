@@ -549,7 +549,7 @@ export class EventLifecycleService {
     const started = drafts.flatMap((contest) => {
       // Only a contest that starts on this event.
       const first = startingSlotOf(contest);
-      if (!isRosterContestType(contest.contestType) || first?.sportEventId !== sportEvent.id) return [];
+      if (!isRosterContestType(contest.typeDefinition) || first?.sportEventId !== sportEvent.id) return [];
       return hasSportEventStarted(cutoffTiming(contestCutoff(undefined, contest), sportEvent, []), now) ? [first] : [];
     });
     if (started.length === 0) return;

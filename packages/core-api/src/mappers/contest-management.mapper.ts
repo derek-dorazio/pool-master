@@ -3,7 +3,6 @@ import {
   byeCountsAsWin,
   contestRulesLimits,
   fixedEntryLimitOf,
-  contestFormatForContestType,
   contestScoringBounds,
   ContestType,
   ContestEventGroupOrder,
@@ -88,7 +87,7 @@ export function mapContestTemplateChoiceDto(
     id: template.id,
     sportLeagueId: template.sportLeagueId,
     coverageMode: template.coverageMode,
-    contestFormat: contestFormatForContestType(template.contestType),
+    contestFormat: template.typeDefinition.contestFormat,
     contestType: template.contestType,
     templateKey: template.templateKey,
     name: template.name,
@@ -100,7 +99,7 @@ export function mapContestTemplateChoiceDto(
     rulesLimits: contestRulesLimits(pollRankCount),
     fixedEntryLimit: fixedEntryLimitOf(template.contestType),
     scoringBounds: contestScoringBounds(),
-    byeCountsAsWin: byeCountsAsWin(template.contestType),
+    byeCountsAsWin: byeCountsAsWin(template.typeDefinition),
     tiebreaker: template.tiebreaker,
   };
 }

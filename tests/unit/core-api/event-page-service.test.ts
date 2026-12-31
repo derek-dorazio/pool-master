@@ -22,12 +22,13 @@ import {
 import type { ContestOpeningSetup } from '../../../packages/core-api/src/modules/contest-management/contest-opening';
 import { EventPageNotFoundError, EventPageService, eventPagesChangeAt, type EventPageServiceDeps } from '../../../packages/core-api/src/modules/event-pages/service';
 import { NO_POLL_SIZES } from '../../support/week-polls';
+import { withTypeDefinition } from '../../support/contest-type-definitions';
 
 const STAMP = new Date('2026-10-01T00:00:00.000Z');
 const DEFAULT_CLOSES_AT = new Date('2027-01-09T18:00:00.000Z');
 
 function template(id: string, rules: ContestConfigTemplate['rules']): ContestConfigTemplate {
-  return {
+  return withTypeDefinition({
     id,
     sportLeagueId: 'nfl',
     coverageMode: TemplateCoverageMode.ONE_SLOT,
@@ -45,7 +46,7 @@ function template(id: string, rules: ContestConfigTemplate['rules']): ContestCon
     maxEntriesPerSquad: null,
     createdAt: STAMP,
     updatedAt: STAMP,
-  };
+  });
 }
 
 const PAGE: EventPage = { id: 'page-cw', sport: Sport.FOOTBALL, sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend', displayOrder: 20, isActive: true, redirectTo: null, sportLeagueId: 'nfl', sportLeagueName: 'NFL', sportLeagueCompetitionSlotId: 'conference-championships' };
@@ -268,9 +269,9 @@ describe('EventPageService', () => {
     await service.getPage({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' });
 
     expect(asked.map((each) => each.setup)).toEqual([
-      { contestType: ContestType.TIERED, scoring: TEST_SCORING, coverage: { slotDefinitionIds: [] }, startSlot: { seasonSlotId: 'slot-cw-2027', slotDefinitionId: 'conference-championships' } },
-      { contestType: ContestType.BRACKET, scoring: TEST_SCORING, coverage: { slotDefinitionIds: [] }, startSlot: { seasonSlotId: 'slot-cw-2027', slotDefinitionId: 'conference-championships' } },
-      { contestType: ContestType.SQUARES, scoring: TEST_SCORING, coverage: { slotDefinitionIds: [] }, startSlot: { seasonSlotId: 'slot-cw-2027', slotDefinitionId: 'conference-championships' } },
+      withTypeDefinition({ contestType: ContestType.TIERED, scoring: TEST_SCORING, coverage: { slotDefinitionIds: [] }, startSlot: { seasonSlotId: 'slot-cw-2027', slotDefinitionId: 'conference-championships' } }),
+      withTypeDefinition({ contestType: ContestType.BRACKET, scoring: TEST_SCORING, coverage: { slotDefinitionIds: [] }, startSlot: { seasonSlotId: 'slot-cw-2027', slotDefinitionId: 'conference-championships' } }),
+      withTypeDefinition({ contestType: ContestType.SQUARES, scoring: TEST_SCORING, coverage: { slotDefinitionIds: [] }, startSlot: { seasonSlotId: 'slot-cw-2027', slotDefinitionId: 'conference-championships' } }),
     ]);
   });
 

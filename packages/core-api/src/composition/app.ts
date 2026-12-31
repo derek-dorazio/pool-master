@@ -67,6 +67,8 @@ import type { ContestConfigTemplateChoiceDto, ContestConfigTemplateDto, LiveScor
 import type { SportLeagueListResponse, SportListResponse } from '@poolmaster/shared/dto/sport-catalog.dto';
 import type { EventPageReadView, EventPageView } from '../modules/event-pages/service';
 import { contestConfigTemplatesModule } from '../modules/contest-config-templates/routes';
+import { contestTypeDefinitionsModule } from '../modules/contest-type-definitions/routes';
+import { ContestTypeDefinitionService } from '../modules/contest-type-definitions/service';
 import { eventsModule } from '../modules/events/routes';
 import { SeasonSlotDatesService } from '../modules/events/season-slot-dates-service';
 import { SlotTiebreakerService } from '../modules/events/slot-tiebreaker-service';
@@ -1243,6 +1245,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     slotResettles,
     jobs: backgroundJobs,
   });
+  app.register(contestTypeDefinitionsModule, { prefix: '/api/v1/contest-type-definitions', contestTypeDefinitionService: new ContestTypeDefinitionService(ports.contestTypeDefinitions) });
   app.register(sportsModule, { prefix: '/api/v1/sports', sports: owners.sportCatalog.sports, sportListCache: new ReadCache<SportListResponse>(publicReadTtlMs) });
   app.register(sportLeaguesModule, {
     prefix: '/api/v1/sport-leagues',
