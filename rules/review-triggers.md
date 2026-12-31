@@ -563,6 +563,20 @@ Read every added or changed line for these, and report each one found:
     architecture review's go (`workflow-rules.md` §2 *Architecture review before a cross-cutting
     change*) and the step it uses is the first that can hold the rule
     (`architecture-principles.md` §3 *How a rule is enforced*).
+15. **A rule outside the domain, or static content outside the model** — the owner's rule
+    (`architecture-principles.md` §2 *The principles*): no business logic in the front end or
+    the API layer, and no data, metadata, enum, list or other static content outside the
+    domain model, except display strings. Ask two questions of every added line. Does a page,
+    a route, a handler or a mapper decide something (a check, a refusal, a status move, a
+    derived fact, a limit), or does a service decide what a pure domain function could? Does
+    the diff add a `Record`, `Map`, list or constant of facts that is neither a table nor a
+    definition read through a port, and is neither in the model in another form (a
+    status move table, an enum's order) nor on the list of what is outside the model
+    (`domain-model-conventions-rules.md` §17 *A fixed set of facts is a definition, read
+    through a port*, **In the model, in another form** and **What is outside the domain
+    model**)? Either is blocking in new code. A
+    rule already inline that the slice touches moves in that slice; one it does not touch is a
+    ticket.
 
 For each finding, state **the model home it belongs in** (a column on a definition, a
 reference row, a mapping table, a field the API returns, one shared predicate) — "hard-coded"

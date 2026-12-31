@@ -37,13 +37,9 @@ export function LeagueInvitations({ isInactiveLeague, leagueId, membersByUserId 
         leagueId={leagueId}
       />
       <InvitesPageWaitingInvitesSection
-        invitations={invitations}
-        isError={invitationsQuery.isError}
         isInactiveLeague={isInactiveLeague}
-        isLoading={invitationsQuery.isLoading}
         leagueId={leagueId}
         membersByUserId={membersByUserId}
-        onRetry={() => void invitationsQuery.refetch()}
       />
     </div>
   );

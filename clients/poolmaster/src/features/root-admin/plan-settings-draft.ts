@@ -1,4 +1,4 @@
-import { formText } from '@/features/shared/ui/form-text';
+import { formText } from '@/features/shared/ui';
 import { zPlanConfig } from '@poolmaster/contract/sdk/schemas';
 import { z } from 'zod';
 import { PlanCap, type LeaguePlan, type PlanFeature } from '@poolmaster/contract';

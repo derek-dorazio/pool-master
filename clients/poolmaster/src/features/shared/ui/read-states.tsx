@@ -11,11 +11,11 @@ type ReadStatesProps<TData> = {
   /** The body, which only runs with data there. */
   children: (data: TData) => ReactNode;
   /** The empty line, and whether the data has nothing to show. */
-  empty?: { when: (data: TData) => boolean; words: ReactNode };
+  empty?: { when: (data: TData) => boolean; words: string };
   /** The failed line. */
-  failed?: ReactNode;
+  failed?: string;
   /** The loading line. */
-  loading?: ReactNode;
+  loading?: string;
   /** An id for the loading or failed line's words, for a control they explain. */
   lineId?: string;
   /** Placeholder rows under the loading line. */
@@ -60,7 +60,7 @@ export function ReadStates<TData>({ children, empty, failed, lineId, loading, ro
     });
   }
   /** The line keeps the words it was pressed on until its read settles. */
-  const [pressedWords, setPressedWords] = useState<ReactNode>(null);
+  const [pressedWords, setPressedWords] = useState<string | undefined>(undefined);
   const lineHeldFocus = useRef(false);
   const noteFocus = useCallback((isHeld: boolean) => { lineHeldFocus.current = isHeld; }, []);
   const takeFocus = useCallback(() => {
@@ -159,7 +159,7 @@ function LandingSpot({ takeFocus }: { takeFocus: () => boolean }) {
 type QueryStateEmpty<T> =
   | {
       /** What to say when the data is there but holds nothing to show. */
-      empty: ReactNode;
+      empty: string;
       /** Whether the data counts as empty. */
       isEmpty: (data: T) => boolean;
     }
@@ -167,8 +167,8 @@ type QueryStateEmpty<T> =
 
 type QueryStateProps<T> = QueryStateEmpty<T> & {
   children: (data: T) => ReactNode;
-  error?: ReactNode;
-  loading?: ReactNode;
+  error?: string;
+  loading?: string;
   query: QueryLike<T>;
   /** For a list: placeholder rows under the loading line. */
   rows?: number;

@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { DateDisplay, DetailEditModal, FormField, HelpTip, Select, showToast } from '@/features/shared/ui';
+import { DateDisplay, DetailEditModal, FormField, Select, showToast } from '@/features/shared/ui';
 import { SettingsSaveError } from '@/features/root-admin/settings-save-error';
 import { useSettingsGroupDialog } from '@/features/root-admin/use-settings-group-dialog';
 import { useSettingsGroupForm } from '@/features/root-admin/use-settings-group-form';
@@ -50,14 +50,8 @@ export function PaymentsDialog({ group, onClose }: { group: BillingSettingsGroup
           testId: `${testId}-last-changed`,
         },
       ]}
-      title={(
-        <span className="inline-flex items-center gap-2">
-          {mode === 'view' ? displayString('page.billing.paymentHistoryPayments') : displayString('page.billing.paymentsPaymentsEdit')}
-          <HelpTip label={displayString('page.billing.paymentsAboutPayments')} testId={`${testId}-help`}>
-            {displayString('page.billing.paymentsOffCommissionersExpand')}
-          </HelpTip>
-        </span>
-      )}
+      help={{ label: displayString('page.billing.paymentsAboutPayments'), testId: `${testId}-help`, text: displayString('page.billing.paymentsOffCommissionersExpand') }}
+      title={mode === 'view' ? displayString('page.billing.paymentHistoryPayments') : displayString('page.billing.paymentsPaymentsEdit')}
     >
       <div className="grid gap-4">
         <FormField label={displayString('page.billing.paymentHistoryPayments')}>

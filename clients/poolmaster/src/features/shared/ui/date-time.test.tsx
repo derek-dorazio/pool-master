@@ -28,6 +28,9 @@ const user: UserDto = {
   status: 'ACTIVE',
   name: 'Morgan Member',
   isRootAdmin: false,
+  accountLimit: null,
+  canReactivate: false,
+  canDelete: false,
   displayTimeZone: "America/New_York",
   displayLocale: "en-US",
 };

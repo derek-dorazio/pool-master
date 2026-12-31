@@ -31,7 +31,6 @@ describe("ChoiceList", () => {
       <MemoryRouter initialEntries={["/how-to-play"]}>
         <ChoiceList
           aria-label="Sports and leagues"
-          className="sticky"
           items={[
             { isChosen: false, label: "All sports", to: "?", tone: "heading" },
             { count: 8, isChosen: false, label: "Hockey", to: "?sport=hockey", tone: "heading" },
@@ -44,8 +43,7 @@ describe("ChoiceList", () => {
       </MemoryRouter>,
     );
 
-    const column = screen.getByRole("navigation", { name: "Sports and leagues" });
-    expect(column).toHaveClass("sticky");
+    expect(screen.getByRole("navigation", { name: "Sports and leagues" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Hockey 8" })).toHaveClass("pl-2", "font-display");
     expect(screen.getByRole("link", { name: "NHL" })).toHaveClass("pl-4");
     expect(screen.getByRole("link", { name: "Stanley Cup Final" })).toHaveClass("pl-7", "border-primary");

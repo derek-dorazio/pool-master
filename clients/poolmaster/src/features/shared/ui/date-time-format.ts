@@ -47,7 +47,7 @@ export function displayPreferencesOf(user: Pick<UserDto, 'displayTimeZone' | 'di
   };
 }
 
-export function normalizeDate(value: Date | string | null | undefined) {
+function normalizeDate(value: Date | string | null | undefined) {
   if (!value) {
     return null;
   }
@@ -199,6 +199,28 @@ export function localeDisplayName(locale: string, preferences: DisplayPreference
   }
 }
 
+/** A date in words, as `DateDisplay` writes it: "Oct 26, 2026, 3:04 PM EDT". A null `timeStyle` is the date alone. */
+export function formatDateWords(
+  value: Date | string | null | undefined,
+  preferences: DisplayPreferences,
+  { dateStyle = "medium", emptyLabel = "Unavailable", timeStyle = "short" }: {
+    dateStyle?: Intl.DateTimeFormatOptions["dateStyle"];
+    emptyLabel?: string;
+    timeStyle?: Intl.DateTimeFormatOptions["timeStyle"] | null;
+  } = {},
+) {
+  const date = normalizeDate(value);
+  // dateStyle and timeStyle can't be combined with timeZoneName, so a time gets its zone appended.
+  return date
+    ? new Intl.DateTimeFormat(preferences.locale, {
+        dateStyle,
+        timeStyle: timeStyle ?? undefined,
+        hour12: timeStyle ? preferences.hour12 : undefined,
+        timeZone: preferences.timeZone,
+      }).format(date) + (timeStyle ? ` ${timeZoneAbbreviation(date, preferences)}` : "")
+    : emptyLabel;
+}
+
 /** `value` in the member's zone with the zone named, e.g. "10/26/2026, 3:04 PM EDT". */
 export function formatDateTimeDisplay(
   value: Date | string | null | undefined,
@@ -221,7 +243,7 @@ export function formatDateTimeDisplay(
 }
 
 /** The zone's short name at `date` in the member's locale, e.g. "EDT" or "GMT+2". */
-export function timeZoneAbbreviation(date: Date, preferences: DisplayPreferences) {
+function timeZoneAbbreviation(date: Date, preferences: DisplayPreferences) {
   return (
     new Intl.DateTimeFormat(preferences.locale, {
       timeZone: preferences.timeZone,

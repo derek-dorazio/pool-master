@@ -1,4 +1,4 @@
-import { formText } from '@/features/shared/ui/form-text';
+import { formText } from '@/features/shared/ui';
 import type { SportEventParticipantDto, UpdateSportEventParticipantsRequest } from '@/lib/api';
 
 // #236: a field row is the shared SportEventParticipant; its price sits on the valuation.

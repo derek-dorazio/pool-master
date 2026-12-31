@@ -41,17 +41,15 @@ const TONE_CLASS_NAMES = {
  */
 export function ChoiceList({
   "aria-label": ariaLabel,
-  className,
   items,
   testId,
 }: {
   "aria-label": string;
-  className?: string;
   items: readonly ChoiceListItem[];
   testId?: string;
 }) {
   return (
-    <nav aria-label={ariaLabel} className={cn("rounded-lg border border-border bg-card p-2", className)} data-testid={testId}>
+    <nav aria-label={ariaLabel} className="rounded-lg border border-border bg-card p-2" data-testid={testId}>
       <ul className="space-y-0.5">
         {items.map((item, index) => (
           // Two lines can share a link: a sport and its "+ N more" both open the sport.

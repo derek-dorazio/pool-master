@@ -46,6 +46,26 @@ describe("pool-master-3ew: shared modal templates", () => {
     expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
   });
 
+  it("puts one (?) after a dialog's title, and names the dialog by the title's words alone", async () => {
+    render(
+      <FormModal
+        help={{ label: "About payments", testId: "pay-help", text: "While payments are off, commissioners expand for free." }}
+        onCancel={vi.fn()}
+        onOpenChange={vi.fn()}
+        onSave={vi.fn()}
+        open
+        saveLabel="Save"
+        title="Payments"
+      >
+        <p>Body</p>
+      </FormModal>,
+    );
+
+    expect(screen.getByRole("dialog", { name: "Payments" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "About payments" }));
+    expect(await screen.findByText("While payments are off, commissioners expand for free.")).toBeInTheDocument();
+  });
+
   it("shows the backend's error message in an alert when the form modal is given an API error", () => {
     render(
       <FormModal

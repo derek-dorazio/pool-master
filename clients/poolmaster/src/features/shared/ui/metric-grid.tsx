@@ -1,27 +1,34 @@
 import type { ReactNode } from "react";
 import { cn } from "./class-names";
 
+/** Two across on a phone, so a page's figures do not push its content a screen further down; six short ones go three across. */
+const COLUMNS = {
+  3: "grid-cols-2 sm:grid-cols-3",
+  4: "grid-cols-2 sm:grid-cols-4",
+  6: "grid-cols-3 sm:grid-cols-6",
+} as const;
+
 type MetricGridProps = {
   children: ReactNode;
-  className?: string;
+  /** How many figures share a line above a phone's width. */
+  columns?: keyof typeof COLUMNS;
+  testId?: string;
 };
 
 /**
  * A page's headline numbers, each a figure over its label.
  *
- * - Props that matter: `MetricTile` takes `label`, `value` and an optional `helperText`.
+ * - Props that matter: `columns` (`3`, or `4` or `6`), which a phone shows two across, and six
+ *   three across. `MetricTile` takes `label`, `value` and an optional `helperText`.
  */
-export function MetricGrid({ children, className }: MetricGridProps) {
-  return (
-    // Two across on a phone, so a page's figures do not push its content a screen further down.
-    <div className={cn("grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4", className)}>{children}</div>
-  );
+export function MetricGrid({ children, columns = 3, testId }: MetricGridProps) {
+  return <div className={cn("grid gap-3 sm:gap-4", COLUMNS[columns])} data-testid={testId}>{children}</div>;
 }
 
 type MetricTileProps = {
-  helperText?: ReactNode;
-  label: ReactNode;
-  value: ReactNode;
+  helperText?: string;
+  label: string;
+  value: number | string;
 };
 
 export function MetricTile({ helperText, label, value }: MetricTileProps) {

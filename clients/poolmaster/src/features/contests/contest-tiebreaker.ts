@@ -1,4 +1,4 @@
-import { formText } from '@/features/shared/ui/form-text';
+import { formText } from '@/features/shared/ui';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import { formatTiebreakerGuess } from '@poolmaster/contract';
 import type { ContestTiebreakerDto } from '@/lib/api';

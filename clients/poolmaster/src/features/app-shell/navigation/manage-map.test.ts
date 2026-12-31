@@ -104,8 +104,8 @@ describe('the Manage navigation map', () => {
     expect(waiting?.second?.current).toBe('rounds');
     expect(waiting?.second?.items[0]?.to).toBe('/manage/sports/golf/events/e1/field');
 
-    const read = at('/manage/sports/golf/events/e1/rounds', null, { answer: { event: { sportLeagueId: 'pga' } }, failed: false });
-    expect(read?.second?.wayBack).toEqual({ label: 'Events', testId: 'navigation-way-back', to: '/manage/sports/golf/leagues/pga/events' });
+    const read = at('/manage/sports/golf/events/e1/rounds', null, { answer: { event: { sportLeagueId: 'pga', sportLeagueName: 'PGA Tour' } }, failed: false });
+    expect(read?.second?.wayBack).toEqual({ label: 'PGA Tour events', testId: 'navigation-way-back', to: '/manage/sports/golf/leagues/pga/events' });
   });
 
   it('goes back to Sports from an event that cannot be read', () => {

@@ -32,7 +32,8 @@ are covered by the `sports/` row, not one row each.
 | Sports and their league definitions | `sports/` (`sports/registry.ts` and its neighbours) | `getSportDefinition`, `eventSportDefinition` |
 | A sport's scoring family, its words and league nouns, a participant status as words | `packages/contract/scoring-family.ts`, `packages/contract/sport-vocabulary.ts`, `packages/contract/league-nouns.ts`, `packages/contract/display-strings/` | `sportVocabulary`, `sportNoun`, `sportLeagueNounOf`, `enumLabel` with its `sport`: they word a code the API sent and decide nothing |
 | URL segments | `url-segment.ts` | `URL_SEGMENT_PATTERN` |
-| An account's status: whether it is active (A9), and who may move it to which status | `user-status.ts` | `isActiveAccount`, `isSuspendedAccount`, `userStatusMoveAllowed`; never a status comparison in core-api (the web app reads `status` off the DTO) |
+| An account's status: whether it is active (A9), and who may move it to which status | `user-status.ts` | `isActiveAccount`, `isSuspendedAccount`, `userStatusMoveAllowed`; never a status comparison in core-api |
+| What an account that is not active is limited to, and whether it can be reactivated by its own user or deleted (#4385) | `user-status.ts` | `accountLimitOf`, `canReactivateOwnAccount`, `isDeletableAccount`; the web app reads `accountLimit`, `canReactivate` and `canDelete` off `UserDto` |
 | A league's structure (phase and slot definitions) in order | `sport-league-structure.ts` | `orderSportLeagueStructure`, `compareSlotDefinitions` |
 | Seasons: the current Season, the previous Season ("last year's"), which to sync, event dates from slots | `sport-league-seasons.ts` | `currentSeasonOf`, `previousSeasonIds`, `seasonsToSync`, `eventDatesFromSlots` |
 | A sport league's setup checks: each check's verdict, action and target, judged by its one function before switch-on and by the open findings of its home kinds after | `sport-league-setup-checks.ts` | `sportLeagueSetupChecksOf`, `setupCheckFindingKinds` |
@@ -112,6 +113,7 @@ are covered by the `sports/` row, not one row each.
 | Contest rules in words (app and email alike) | `packages/contract/contest-rules-text.ts` | `formatContestRules`; it words resolved values and holds no default or derivation |
 | Contest scoring settings, score order and ranking | `contest-scoring.ts` | `knockoutRoundPoints`, `isParticipantScoring`, `contestScoringBounds`, `compareScores`, `rankSortedScores` |
 | Which contest formats fit a league and an event | `contest-validity.ts` | `isContestFormatValidForEvent`, `contestFormatForContestType` |
+| What a contest's board is, and how an entry in it is made, by contest type (#4377) | `contest-validity.ts` | `contestBoardForContestType` (the contest reads' `board`, and through `leaderboardKindOf` which leaderboard a contest has), `entryMethodForContestType` (`getContest`'s `entryMethod`) |
 | A template's coverage and the slots a contest covers | `template-coverage.ts` | `resolveCoveredSeasonSlots`, `templateCoverageProblem`, `playsBeforeKnockoutRounds` |
 | The one play order of a Season's slots (phase, competition, slot, id) | `play-order.ts` | `compareInPlayOrder` |
 | Where a contest starts: its first covered slot by `playOrder`, and through it the event it starts on | `contest-events.ts` | `startingSlotOf` |

@@ -3,7 +3,7 @@ import { createColumnHelper } from '@tanstack/react-table';
 import { useState } from 'react';
 import { TierProfileType, TierProfileTypeOrder } from '@poolmaster/contract';
 import { deletePlatformTierProfile, type PlatformTierProfileDto } from '@/lib/api';
-import { Button, DataGrid, QueryState, RowActionsMenu, SectionCard } from '@/features/shared/ui';
+import { Button, DataGrid, QueryState, RowActionsMenu, SectionCard, actionOf } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { ProfileDeleteDialog } from './profile-delete-dialog';
 import { ProfileDialog, type ProfileDialogState } from './profile-dialog';
@@ -89,7 +89,7 @@ export function PlatformTierProfilesSection() {
             openRowDialog={(profile) => setDialog({ mode: 'view', profile })}
             rowActions={(profile) => (
               <RowActionsMenu
-                actions={[{ label: 'Delete', onSelect: () => setDeleting(profile), testId: `root-admin-tier-profile-${profile.id}-delete`, tone: 'danger' }]}
+                actions={[actionOf.opens({ label: 'Delete', opens: () => setDeleting(profile), testId: `root-admin-tier-profile-${profile.id}-delete`, tone: 'danger' })]}
                 label={`Actions for ${profile.name}`}
                 testId={`root-admin-tier-profile-${profile.id}-actions`}
               />

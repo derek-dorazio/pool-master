@@ -1,6 +1,6 @@
 import { eventNameLabel } from '@poolmaster/contract/display-strings';
 import { withCoverage } from './covered-slots';
-import { ContestEntryStatus, ContestOpening, ContestOpeningReason, ContestType, formatContestTypeName, TierSetKind } from '@poolmaster/contract';
+import { ContestBoard, ContestEntryMethod, ContestEntryStatus, ContestOpening, ContestOpeningReason, ContestType, formatContestTypeName, TierSetKind } from '@poolmaster/contract';
 import { sportContestTypes, sportPlay } from '@/test/sport-play';
 import { RULES_LIMITS, SCORING_BOUNDS, tieredChoices } from '@/test/rules-bounds';
 import type {
@@ -133,6 +133,7 @@ export function buildSportEvent(overrides: Partial<SportEventDto> = {}): SportEv
     slotDefinitionIds: [],
     championshipYear: 2099,
     sportLeagueId: '00000000-0000-4000-8000-000000000002',
+    sportLeagueName: 'PGA Tour',
     ...sportPlay(overrides.sport ?? 'GOLF'),
     // The API answers it from the sport's definition; a test of a shoot-out sets it.
     playsMatches: false,
@@ -202,6 +203,9 @@ export function buildContest(overrides: Partial<ContestDetailDto> = {}): Contest
   const entriesOpen = overrides.entriesOpen ?? ((overrides.status ?? 'DRAFT') === 'OPEN' && !overrides.drawnAt);
   return withCoverage({
     membersPick: true,
+    // A tiered contest's, as its contest type below.
+    board: ContestBoard.ROSTER,
+    entryMethod: ContestEntryMethod.LINEUP,
     picksPlayers: false,
     startsAt: 'startsAt' in overrides ? overrides.startsAt ?? null : sportEvents.at(0)?.startDate ?? null,
     locksAt: 'locksAt' in overrides ? overrides.locksAt ?? null : fiveMinutesBefore(sportEvents.at(0)?.startDate ?? null),

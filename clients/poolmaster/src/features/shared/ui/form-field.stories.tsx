@@ -15,7 +15,7 @@ const meta = {
       {
         piece: { FormField },
         kind: "primitive",
-        job: "A label, its input and its error, with the inputs Input, Select, Textarea, Checkbox and PasswordInput.",
+        job: "A label, its input and its error, with the inputs Input, Select, Textarea, Checkbox and PasswordInput. An input fills the place it is in; it takes no width or look of the page's own.",
         useWhen: "A field on a HandWiredFormPage (FormPage and FormDialog draw their own fields from data), or a search box in a page's header.",
         notWhen: [
           { when: "the form is in a dialog, where fields are given as data", use: { FormDialog } },
@@ -51,3 +51,6 @@ export const Controls: StoryObj = {
     </div>
   ),
 };
+
+/** Text a person copies or types exactly: even-width letters. */
+export const Code: Story = { args: { children: <Input as="code" defaultValue="WEEKEND-WARRIORS" />, label: "League web address" } };

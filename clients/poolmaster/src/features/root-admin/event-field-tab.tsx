@@ -106,34 +106,36 @@ export function EventFieldTab() {
             />
           );
           return read.players.length === 0 ? teams : (
-            <Tabs className="flex flex-col gap-4" onValueChange={setFieldView} value={fieldView}>
-              <PageTabs
-                aria-label="Field"
-                items={[
-                  { label: 'Teams', value: 'teams', testId: 'root-admin-event-field-teams-tab' },
-                  { label: 'Players', value: 'players', testId: 'root-admin-event-field-players-tab' },
-                ]}
-                variant="state"
-              />
-              <TabsContent value="teams">{teams}</TabsContent>
-              <TabsContent value="players">
-                <div className="space-y-4">
-                  {playerSets.length > 1 ? (
-                    <FormField help="Each slot a Clutch Card can start at has its own player tiers, built from the players' ratings." label="Player tiers for">
-                      <Select
-                        data-testid="root-admin-event-field-player-slot"
-                        onChange={(change) => setChosenPlayerSlotId(change.target.value)}
-                        value={playerSet?.seasonSlotId ?? ''}
-                      >
-                        {playerSets.map((set) => (
-                          <option key={set.seasonSlotId} value={set.seasonSlotId}>{slotLabelOf(event, set)}</option>
-                        ))}
-                      </Select>
-                    </FormField>
-                  ) : null}
-                  <EventPlayerFieldCard players={read.players} showTiers={playerSet !== undefined} />
-                </div>
-              </TabsContent>
+            <Tabs onValueChange={setFieldView} value={fieldView}>
+              <div className="flex flex-col gap-4">
+                <PageTabs
+                  aria-label="Field"
+                  items={[
+                    { label: 'Teams', value: 'teams', testId: 'root-admin-event-field-teams-tab' },
+                    { label: 'Players', value: 'players', testId: 'root-admin-event-field-players-tab' },
+                  ]}
+                  variant="state"
+                />
+                <TabsContent value="teams">{teams}</TabsContent>
+                <TabsContent value="players">
+                  <div className="space-y-4">
+                    {playerSets.length > 1 ? (
+                      <FormField help="Each slot a Clutch Card can start at has its own player tiers, built from the players' ratings." label="Player tiers for">
+                        <Select
+                          data-testid="root-admin-event-field-player-slot"
+                          onChange={(change) => setChosenPlayerSlotId(change.target.value)}
+                          value={playerSet?.seasonSlotId ?? ''}
+                        >
+                          {playerSets.map((set) => (
+                            <option key={set.seasonSlotId} value={set.seasonSlotId}>{slotLabelOf(event, set)}</option>
+                          ))}
+                        </Select>
+                      </FormField>
+                    ) : null}
+                    <EventPlayerFieldCard players={read.players} showTiers={playerSet !== undefined} />
+                  </div>
+                </TabsContent>
+              </div>
             </Tabs>
           );
         }}

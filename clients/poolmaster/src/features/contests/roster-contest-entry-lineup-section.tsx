@@ -43,7 +43,7 @@ export function RosterContestEntryLineupSection({
   expandedGroupId: string | null;
   groupToggleRefs: RefObject<Record<string, HTMLButtonElement | null>>;
   /** How to pick, behind the title's (?), with its link to How to Play; none on a preview. */
-  howToPlay?: { help: ReactNode; link: { label: string; to: string } } | null;
+  howToPlay?: { help: string; link: { label: string; to: string } } | null;
   isBudget: boolean;
   isBusy: boolean;
   isEditable: boolean;

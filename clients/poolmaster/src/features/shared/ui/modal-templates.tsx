@@ -13,6 +13,7 @@ import { FactList, type Fact } from "./fact-list";
 import { FormField, Input } from "./form-field";
 import { CloseButton } from "./frame-buttons";
 import { Heading } from "./heading";
+import { HelpTip, type WordsHelp } from "./help-tip";
 import { Notice } from "./notice";
 import { PlainList } from "./plain-list";
 import { ReadStates } from "./read-states";
@@ -23,12 +24,12 @@ import { readsState } from "./use-reads";
 
 type ModalProps = {
   children: ReactNode;
-  className?: string;
   closeLabel?: string;
-  contentClassName?: string;
   description?: ReactNode;
   descriptionId?: string;
   footer?: ReactNode;
+  /** How the dialog works, behind one (?) after its title. */
+  help?: WordsHelp;
   /** Fills a phone's screen, for a dialog that holds a whole page (a pick screen's preview). */
   isFullScreenOnPhone?: boolean;
   isCloseDisabled?: boolean;
@@ -43,7 +44,7 @@ type ModalProps = {
   open: boolean;
   size?: "sm" | "md" | "lg" | "xl";
   testId?: string;
-  title: ReactNode;
+  title: string;
   titleId?: string;
 };
 
@@ -62,12 +63,11 @@ const modalSizeClassNames = {
  */
 export function Modal({
   children,
-  className,
   closeLabel = displayString('page.shared.modalClose'),
-  contentClassName,
   description,
   descriptionId,
   footer,
+  help,
   isFullScreenOnPhone = false,
   isCloseDisabled = false,
   onClose,
@@ -94,6 +94,12 @@ export function Modal({
     }
 
     window.requestAnimationFrame(() => {
+      // A frame has passed since the close. A person who has already moved on, to another control
+      // say, keeps the keyboard there: taking it back would also close a popover they just opened.
+      const active = document.activeElement;
+      if (active && active !== document.body && active !== target) {
+        return;
+      }
       target.focus();
     });
   }
@@ -139,17 +145,19 @@ export function Modal({
             isFullScreenOnPhone
               ? "max-sm:left-0 max-sm:top-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0"
               : null,
-            className,
           )}
           data-testid={testId}
         >
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0 space-y-2">
-              <Dialog.Title asChild>
-                <Heading level={2} tone="inherit" variant="section" {...(titleId ? { id: titleId } : {})}>
-                  {title}
-                </Heading>
-              </Dialog.Title>
+              <div className="flex items-center gap-2">
+                <Dialog.Title asChild>
+                  <Heading level={2} tone="inherit" variant="section" {...(titleId ? { id: titleId } : {})}>
+                    {title}
+                  </Heading>
+                </Dialog.Title>
+                {help ? <HelpTip label={help.label} testId={help.testId}>{help.text}</HelpTip> : null}
+              </div>
               {description ? (
                 <Dialog.Description
                   className="text-sm text-muted-foreground"
@@ -180,10 +188,10 @@ export function Modal({
                 onSubmit();
               }}
             >
-              <ModalBody contentClassName={contentClassName} footer={footer}>{children}</ModalBody>
+              <ModalBody footer={footer}>{children}</ModalBody>
             </form>
           ) : (
-            <ModalBody contentClassName={contentClassName} footer={footer}>{children}</ModalBody>
+            <ModalBody footer={footer}>{children}</ModalBody>
           )}
         </Dialog.Content>
       </Dialog.Portal>
@@ -192,10 +200,10 @@ export function Modal({
 }
 
 /** A dialog's content, then its footer of buttons. */
-function ModalBody({ children, contentClassName, footer }: { children: ReactNode; contentClassName?: string; footer?: ReactNode }) {
+function ModalBody({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
   return (
     <>
-      <div className={cn("mt-6", contentClassName)}>{children}</div>
+      <div className="mt-6">{children}</div>
 
       {footer ? (
         <div className="mt-6 flex flex-wrap justify-end gap-3">
@@ -207,12 +215,14 @@ function ModalBody({ children, contentClassName, footer }: { children: ReactNode
 }
 
 type BaseModalTemplateProps = {
-  description?: ReactNode;
+  description?: string;
+  /** How it works, behind one (?) after the title. */
+  help?: WordsHelp;
   onCancel: () => void;
   onOpenChange: (open: boolean) => void;
   open: boolean;
   testId?: string;
-  title: ReactNode;
+  title: string;
 };
 
 export type FormModalProps = BaseModalTemplateProps & {
@@ -223,7 +233,7 @@ export type FormModalProps = BaseModalTemplateProps & {
   /** What a refused save says for a code whose own message would mislead here. */
   errorContext?: ServerErrorDisplayProps["context"];
   errorFallback?: string;
-  errorMessage?: ReactNode;
+  errorMessage?: string | null;
   errorTitle?: string;
   isPending?: boolean;
   onSave: () => void;
@@ -246,6 +256,7 @@ export function FormModal({
   cancelLabel = "Cancel",
   children,
   description,
+  help,
   error,
   errorContext,
   errorFallback,
@@ -266,6 +277,7 @@ export function FormModal({
   return (
     <Modal
       description={description}
+      help={help}
       footer={(
         <DialogActions
           actionLabel={saveLabel}
@@ -293,17 +305,20 @@ export function FormModal({
     >
       {children}
       {error ? (
-        <ServerErrorBar
-          className="mt-4"
-          context={errorContext}
-          error={error}
-          fallback={errorFallback}
-          title={errorTitle ?? displayString('page.shared.modalTemplatesSaveFailed')}
-        />
+        <div className="mt-4">
+          <ServerErrorBar
+            context={errorContext}
+            error={error}
+            fallback={errorFallback}
+            title={errorTitle ?? displayString('page.shared.modalTemplatesSaveFailed')}
+          />
+        </div>
       ) : errorMessage ? (
-        <Notice className="mt-4" tone="danger">
-          {errorMessage}
-        </Notice>
+        <div className="mt-4">
+          <Notice tone="danger">
+            {errorMessage}
+          </Notice>
+        </div>
       ) : null}
     </Modal>
   );
@@ -312,8 +327,10 @@ export function FormModal({
 /** One action in a detail dialog's Actions section: its name, a line on what it does, and its button. */
 export type DetailAction = {
   id: string;
-  name: ReactNode;
-  description: ReactNode;
+  /** How it works, behind one (?) after its name. */
+  help?: WordsHelp;
+  name: string;
+  description: string;
   /** The button, which usually opens the action's own confirm dialog. */
   control: ReactNode;
   testId?: string;
@@ -400,6 +417,7 @@ export function DetailEditModal(props: DetailEditModalProps) {
     actions,
     canSave = true,
     description,
+  help,
     editTestId,
     error,
     errorFallback,
@@ -420,6 +438,7 @@ export function DetailEditModal(props: DetailEditModalProps) {
   return (
     <Modal
       description={description}
+      help={help}
       footer={props.mode === "view" ? (
         <>
           <CloseButton onClick={onCancel} type="button" />
@@ -462,6 +481,7 @@ export function DetailEditModal(props: DetailEditModalProps) {
                 <SectionRow
                   aside={action.control}
                   facts={action.description}
+                  help={action.help}
                   key={action.id}
                   layout="action"
                   name={action.name}
@@ -480,7 +500,7 @@ export function DetailEditModal(props: DetailEditModalProps) {
       ) : (
         <>
           {props.children}
-          {error ? <ServerErrorBar className="mt-4" error={error} fallback={errorFallback} title={displayString('page.shared.modalTemplatesSaveFailed')} /> : null}
+          {error ? <div className="mt-4"><ServerErrorBar error={error} fallback={errorFallback} title={displayString('page.shared.modalTemplatesSaveFailed')} /></div> : null}
         </>
       )}
     </Modal>
@@ -491,7 +511,7 @@ export type ReadOnlyDetailModalProps = BaseModalTemplateProps & {
   copyLabel?: string;
   details?: Array<{
     id: string;
-    label: ReactNode;
+    label: string;
     value: ReactNode;
   }>;
   /** What it shows under the details; without it the details stand alone. */
@@ -531,6 +551,7 @@ export function ReadOnlyDetailModal({
   copyLabel = displayString('page.shared.modalCopyDetails'),
   copyText,
   description,
+  help,
   detailContent,
   details,
   isFullScreenOnPhone = false,
@@ -544,6 +565,7 @@ export function ReadOnlyDetailModal({
   return (
     <Modal
       description={description}
+      help={help}
       footer={
         <>
           {copyText === undefined ? null : <CopyButton label={copyLabel} text={copyText} />}
@@ -594,7 +616,7 @@ export function ReadOnlyDetailModal({
 /** A box the person must type a value into before a destructive action unlocks. */
 export type ConfirmationInput = {
   expectedValue: string;
-  helperText?: ReactNode;
+  helperText?: string;
   label: string;
   onChange: (value: string) => void;
   testId?: string;
@@ -611,7 +633,7 @@ export type ConfirmDialogProps = {
   /** Only when it says what will happen ("Sam Lee will no longer be an owner of Incubus"). */
   description?: ReactNode;
   /** Why the last attempt failed: a red Notice above the buttons, and the dialog stays open. */
-  error?: ReactNode;
+  error?: string | null;
   isConfirmDisabled?: boolean;
   isPending?: boolean;
   onCancel: () => void;
@@ -620,7 +642,7 @@ export type ConfirmDialogProps = {
   open: boolean;
   pendingLabel?: string;
   testId?: string;
-  title: ReactNode;
+  title: string;
   /** `danger` for an action that destroys, removes or cannot be undone. */
   tone?: "default" | "danger";
 };
@@ -659,7 +681,7 @@ export function ConfirmDialog({
 
   return (
     <Modal
-      closeLabel={typeof title === "string" ? displayString('page.shared.confirmDialogClose', { title }) : undefined}
+      closeLabel={displayString('page.shared.confirmDialogClose', { title })}
       description={description}
       footer={(
         <DialogActions
@@ -694,9 +716,11 @@ export function ConfirmDialog({
       ) : null}
       {children}
       {error ? (
-        <Notice className="mt-4" data-testid={testId ? `${testId}-error` : undefined} tone="danger">
-          {error}
-        </Notice>
+        <div className="mt-4">
+          <Notice data-testid={testId ? `${testId}-error` : undefined} tone="danger">
+            {error}
+          </Notice>
+        </div>
       ) : null}
     </Modal>
   );
