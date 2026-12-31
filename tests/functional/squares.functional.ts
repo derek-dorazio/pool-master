@@ -197,12 +197,16 @@ describe('SDK Functional: Super Bowl squares', () => {
     expect(claimed.boxes).toHaveLength(19);
     expect([claimed.claimsOpen, claimed.drawOpen, claimed.digits]).toEqual([true, true, null]);
 
+    // The board says which entry can take no more boxes: Bob holds nine of ten; Alice, ten of the eleven allowed since the limit was raised.
+    expect(claimed.entries.map((entry) => entry.claimRefusal)).toEqual([null, null]);
+
     // --- The draw ------------------------------------------------------------------------------------
     expect((await drawSquaresNumbers({ throwOnError: false, client: alice.client, path: { contestId } })).response?.status).toBe(403);
     const drawn = expectMatchesSchema(SquaresBoardResponseSchema, (await drawSquaresNumbers({ client: commissioner.client, path: { contestId } })).data);
     const digits = expectDefined(drawn.digits ?? undefined);
     expect([...digits.rowDigits].sort((left, right) => left - right)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
     expect([drawn.claimsOpen, drawn.drawOpen]).toEqual([false, false]);
+    expect(drawn.entries.map((entry) => entry.claimRefusal)).toEqual(['SQUARES_CLAIMING_CLOSED', 'SQUARES_CLAIMING_CLOSED']);
     expect((await drawSquaresNumbers({ throwOnError: false, client: commissioner.client, path: { contestId } })).error?.error.code).toBe('SQUARES_ALREADY_DRAWN');
     // Drawn, the box limit is fixed: the manage page offers no change and the API refuses one.
     expect(expectDefined((await getContestConfiguration({ client: commissioner.client, path: { id: league.id, contestId } })).data).contest.canChangeBoxLimit).toBe(false);

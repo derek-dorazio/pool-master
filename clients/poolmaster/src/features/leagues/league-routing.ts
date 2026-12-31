@@ -1,8 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { ContestStatus, type ContestType } from '@poolmaster/contract';
+import { ContestStatus, type ContestType, type RefusalOffer } from '@poolmaster/contract';
 import type { ContestDetailDto, LeagueDto } from '@/lib/api';
 import { readCookie } from '@/lib/cookies';
-
 
 export const RECENT_LEAGUE_COOKIE = 'poolmaster_recent_league';
 
@@ -250,6 +249,16 @@ export function buildLeagueAdminChampionshipsEditPath(leagueCode: string) {
 /** Which sport leagues' upcoming events the league's commissioners are emailed about (#851). */
 export function buildLeagueAdminEventEmailsEditPath(leagueCode: string) {
   return `/league/${leagueCode}/admin/event-emails/edit`;
+}
+
+/** Where each next step a refusal offers takes the viewer (#4312): the one table from an offer to a page. */
+const REFUSAL_OFFER_PATHS: Readonly<Record<RefusalOffer, (leagueCode: string) => string>> = {
+  SEE_PLANS: buildLeagueAdminPlanPath,
+};
+
+/** The page a refusal's offered step opens in the league. */
+export function buildRefusalOfferPath(offer: RefusalOffer, leagueCode: string) {
+  return REFUSAL_OFFER_PATHS[offer](leagueCode);
 }
 
 /** The league's Plan page (#972): its plan and usage, the plans to move to, and the comparison. */

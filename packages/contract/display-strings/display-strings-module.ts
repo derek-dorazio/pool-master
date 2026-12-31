@@ -161,6 +161,7 @@ export type SharedEnums = {
   LeaguePlan: Enums.LeaguePlan;
   PlanFeature: Enums.PlanFeature;
   PlanFeatureGroup: Enums.PlanFeatureGroup;
+  RefusalOffer: Enums.RefusalOffer;
   LeaguePlanChangeReason: Enums.LeaguePlanChangeReason;
   LeaguePaymentKind: Enums.LeaguePaymentKind;
   PlanCap: Enums.PlanCap;

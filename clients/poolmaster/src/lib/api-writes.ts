@@ -520,6 +520,8 @@ export type SharedSaveOnPress<TAnswer, TRequest> = WriteAction<TAnswer, TRequest
   isFor: (write: ApiSaveOnPress<TAnswer, TRequest>) => boolean;
   /** Whether any run of the group is on its way at this instant, for a press that comes before the last one has rendered. */
   isAnyRunning: () => boolean;
+  /** The run the group started last, at this instant, as `useLatestRunOf` numbers them: for a run that finishes after its place has left the page. */
+  latestRunNow: () => number;
 };
 
 /**
@@ -560,5 +562,6 @@ export function useSharedSaveOnPress<TAnswer, TRequest extends WriteRequest>(
     isHeld: runs.some((run) => run.isRunning && !run.isOwn),
     isLatest: runs.at(-1)?.isOwn === true,
     isAnyRunning: () => queryClient.isMutating(ofThisGroup) > 0,
+    latestRunNow: () => queryClient.getMutationCache().findAll(ofThisGroup).at(-1)?.mutationId ?? 0,
   };
 }

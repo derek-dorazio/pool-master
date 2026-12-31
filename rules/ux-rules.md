@@ -186,7 +186,8 @@ Use those conventions as the starting point, but bias toward a consumer app:
   use less padding below `sm`, and dialogs size to `dvh`, not `vh`. Text
   links (the `link` button, breadcrumbs, section footer links, the footer,
   sortable column headers) are 44px tall below `sm` and checkboxes 24px; a
-  `Switch` is drawn 24px tall and takes a press within 44px; a text
+  `Switch` is drawn 24px tall and takes a press within 44px; a board's cells (`BoardCell`)
+  are smaller, so the whole board fits a phone; a text
   link a feature draws itself takes `PHONE_TAP_TARGET` (#930). A checkbox sits
   inside its `<label>` with its text, so the whole label carries the tap (a
   checkbox input can draw no larger hit area of its own).
@@ -535,7 +536,7 @@ administration area (root admin included), reusing the same shared components.
    never from boxes under them: the name sorts (ascending, descending, off; one column at a
    time; blanks last), and a funnel opens the column's filter in a popup over the rows with
    Clear, Cancel and Apply. Every column declares what it holds (`meta.type`: text, enum,
-   yes/no, number, date, date and time, date range, or the row's name, a status or a figure),
+   yes/no, number, date, date and time, date range, or the row's name, a status, a figure or a picked team),
    and the grid supplies the filter, the sort and the cell for that type; a column with no type
    neither sorts nor filters. A column list names kinds and draws nothing: a `cell` of its own on
    a member or commissioner grid is a review finding, and a cell no kind draws is raised as a

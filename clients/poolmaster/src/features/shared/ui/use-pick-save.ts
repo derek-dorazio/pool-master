@@ -1,5 +1,5 @@
 import { displayString } from "@poolmaster/contract/display-strings";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { refusalWordsOf, useIsWaitedOn, useLatestRunOf, useSharedSaveOnPress, waitsWith, type ApiSaveOnPress, type WriteRefused, type WriteRequest } from "@/lib/api-writes";
 import { hasQueuedPresses, queuePress, useQueuedPresses, waitingPresses } from "./pick-queue";
 import { useRefusalMessage } from "./use-refusal-message";
@@ -59,13 +59,11 @@ export function usePickSave<TAnswer, TRequest extends WriteRequest>(pick: Omit<P
   // the Submit, a save from elsewhere on the page. The message is kept with the run it is about,
   // so a piece first drawn while that run is still reading again leaves it standing.
   const latestRun = useLatestRunOf(pick.write);
-  const latestRunSeen = useRef(latestRun);
   useEffect(() => {
-    latestRunSeen.current = latestRun;
     refusalMessage.clearOlderThan(latestRun);
   }, [latestRun, refusalMessage]);
 
-  const { run } = write;
+  const { latestRunNow, run } = write;
   /**
    * Sends one request and answers whether it landed. Refused, it says why with the pick's name as
    * it was when asked (a refusal's re-read may have taken the row away), and adds that the picks
@@ -77,7 +75,7 @@ export function usePickSave<TAnswer, TRequest extends WriteRequest>(pick: Omit<P
     if (outcome.saved) return true;
     const refusal = refused === undefined ? outcome.refusal : refusalWordsOf(definition, outcome.error, refused);
     const droppedWithIt = waitingBehind();
-    refusalMessage.show(droppedWithIt === 0 ? refusal : `${refusal} ${displayString("page.shared.picksAfterNotSaved", { count: droppedWithIt })}`, label, latestRunSeen.current);
+    refusalMessage.show(droppedWithIt === 0 ? refusal : `${refusal} ${displayString("page.shared.picksAfterNotSaved", { count: droppedWithIt })}`, label, latestRunNow());
     return false;
   };
 
