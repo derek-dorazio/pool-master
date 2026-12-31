@@ -75,7 +75,8 @@ export type FormPageProps<Schema extends FormSchema, TAnswer, TRequest extends W
  *   the thing is submitted the page passes the write that saves the fields and no `submits`, so
  *   the button is Save and waits for a change: the page chooses by the API's status, and the form
  *   knows nothing of entries. A form that cannot be submitted yet passes the API's reason in words
- *   as `unavailable`. `unavailable` is the
+ *   as `unavailable`: its button is off with the reason shown, and its fields stay live, since
+ *   "pick every game first" is a pick screen's ordinary state and the name is typed meanwhile. `unavailable` is the
  *   sentence for a form that cannot be saved at all (an inactive league): the frame says it above
  *   the fields, holds the fields and turns the button off, so the page draws no notice of its own.
  *   `then` runs after a save, for the page to go where the new or changed thing lives; a form with
@@ -161,6 +162,10 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
   }, [isBlocked, isBusy]);
 
   const reasonId = `${formOf.testId}-save-reason`;
+  // A form that cannot be saved at all holds its fields, so nothing is typed to lose. One that
+  // cannot be submitted yet keeps them live: its reason is the ordinary state of a pick screen
+  // until the last pick is in, and the name and tiebreaker are filled in meanwhile.
+  const holdsFields = unavailable !== undefined && formOf.submits === undefined;
   const off = unavailable ?? (engine.canSave ? undefined : displayString('page.shared.formNothingChanged'));
   const save = {
     "aria-describedby": off === undefined ? undefined : reasonId,
@@ -174,7 +179,7 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
     <>
       {unavailable === undefined ? null : <Notice className="mb-4" data-testid={`${formOf.testId}-unavailable`} id={reasonId} tone="warning">{unavailable}</Notice>}
       {engine.message}
-      <fieldset className="m-0 min-w-0 border-0 p-0" disabled={unavailable !== undefined}>{engine.fields}</fieldset>
+      <fieldset className="m-0 min-w-0 border-0 p-0" disabled={holdsFields}>{engine.fields}</fieldset>
     </>
   );
   const actions = (

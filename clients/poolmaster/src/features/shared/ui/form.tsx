@@ -52,7 +52,8 @@ import { Tile } from "./tile";
  *   two at most.
  * - The button is held, not queued, while another write that waits with the form's write
  *   (`writesThatWait`) is on its way: a Submit never passes a pick still saving. A press, or
- *   Enter in a field, then sends nothing.
+ *   Enter in a field, then sends nothing. The next run of any of those writes takes the form's
+ *   last refusal away, so a refused Submit is gone once the next pick is made.
  * - Two presses in one instant send once.
  * - A check that fails on a value the form draws no field for (the schema is the whole request)
  *   says so at the top of the form and is logged as an error: it is a fault in the screen.
@@ -615,6 +616,15 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     if (save.error !== null) save.reset();
     setHasUnshownCheck(false);
   };
+  // The next run of any write that waits with the form's write takes the form's last refusal
+  // away, as it does a `Button`'s: a refused Submit does not stand beside the "Saved" of a pick
+  // made after it. The refusal is kept with the run it came from.
+  const refusedAt = useRef(0);
+  const { latestRun } = group;
+  const { error: refusedBy, reset: forgetRefusal } = save;
+  useEffect(() => {
+    if (refusedBy !== null && latestRun > refusedAt.current) forgetRefusal();
+  }, [forgetRefusal, latestRun, refusedBy]);
   const showMessage = () => {
     message.current?.focus({ preventScroll: true });
     message.current?.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -654,6 +664,7 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
   const checkAndSave = form.handleSubmit(async (checked) => {
     const outcome = await save.run(request(checked));
     if (!outcome.saved) {
+      refusedAt.current = group.latestRunNow();
       const about = fieldRefused(outcome.error);
       if (about === undefined) showMessage();
       else focusWhenLive.current = about;

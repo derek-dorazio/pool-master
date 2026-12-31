@@ -147,7 +147,7 @@ const meta = {
       {
         piece: { FormPage },
         kind: "composite",
-        job: "The one form, as a page. It checks from the API's request schema, saves, says a refusal at its top, places one Cancel and one Save, Create or Submit, keeps that button in reach on a phone, and asks before changes are discarded by Cancel, a link or Back. Submit is this form's button too (`submits`): on from the start, it sends the fields beside it in the one request, and it is held while a write that waits with the form's write is on its way, so a Submit never passes a pick still saving. A form that cannot be submitted takes the API's reason in words as `unavailable`.",
+        job: "The one form, as a page. It checks from the API's request schema, saves, says a refusal at its top, places one Cancel and one Save, Create or Submit, keeps that button in reach on a phone, and asks before changes are discarded by Cancel, a link or Back. Submit is this form's button too (`submits`): on from the start, it sends the fields beside it in the one request, and it is held while a write that waits with the form's write is on its way, so a Submit never passes a pick still saving. A form that cannot be submitted yet takes the API's reason in words as `unavailable`: its button is off with the reason shown and its fields stay live.",
         useWhen: "A form the person came to the page to fill in: creating a thing on its own page, an edit that needs room, one tab of settings, or the Name and submit card at the end of a pick screen (`inSection`, with `submits` on a draft and the save of its fields once submitted). One per page.",
         notWhen: [
           { when: "it is a quick edit or create started from a list or a button", use: { FormDialog } },

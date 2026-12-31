@@ -7,6 +7,7 @@ import { apiSaveOnPress, apiWrite, writesThatWait } from "@/lib/api-writes";
 import { ApiError } from "@/lib/errors";
 import { dismissAllToasts } from "@/lib/toast-store";
 import { DataMemoryRouter } from "@/test/data-memory-router";
+import { FormDialog } from "./form-dialog";
 import { FormPage } from "./form-page";
 import { PickChoice, PickChoiceSet } from "./pick-choice";
 import { Toaster } from "./toaster";
@@ -32,8 +33,10 @@ function heldPick() {
  * the submit on a draft and the save of the name and tiebreaker on a submitted entry. The three
  * writes wait for each other, as a pick screen's do.
  */
-function NameAndSubmit({ isSubmitted = false, sendPick = () => Promise.resolve({ team: "Chiefs" }), sendSave, sendSubmit }: {
+function NameAndSubmit({ isSubmitted = false, sendPick = () => Promise.resolve({ team: "Chiefs" }), sendSave, sendSubmit, unavailable }: {
   isSubmitted?: boolean;
+  /** Why the API says the entry cannot be submitted yet, in words. */
+  unavailable?: string;
   sendPick?: (request: PickRequest) => Promise<Picks>;
   sendSave?: (request: SubmitRequest) => Promise<Entry>;
   sendSubmit?: (request: SubmitRequest) => Promise<Entry>;
@@ -58,6 +61,7 @@ function NameAndSubmit({ isSubmitted = false, sendPick = () => Promise.resolve({
         submits={isSubmitted ? undefined : "Submit"}
         testId="finish"
         title="Name and submit"
+        unavailable={unavailable}
         values={{ entryName: "Big Dawgs", tiebreakerValue: 41 }}
         write={isSubmitted ? writes.save : writes.submit}
       />
@@ -65,14 +69,19 @@ function NameAndSubmit({ isSubmitted = false, sendPick = () => Promise.resolve({
   );
 }
 
-function show(props: Parameters<typeof NameAndSubmit>[0] = {}) {
+type CardProps = Parameters<typeof NameAndSubmit>[0];
+
+function show(props: CardProps = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  return render(
+  const page = (card: CardProps) => (
     <QueryClientProvider client={client}>
-      <DataMemoryRouter><NameAndSubmit {...props} /></DataMemoryRouter>
+      <DataMemoryRouter><NameAndSubmit {...card} /></DataMemoryRouter>
       <Toaster />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const { rerender } = render(page(props));
+  // The same card given new props, as a read's new answer reaches a page that stays.
+  return { rerender: (next: CardProps) => rerender(page(next)) };
 }
 
 const button = () => screen.getByTestId("finish-save");
@@ -131,6 +140,35 @@ describe("a form that submits", () => {
     await waitFor(() => expect(screen.getByTestId("finish-entryName")).toHaveAccessibleDescription("You already have another entry with that name in this contest."));
     expect(screen.getByTestId("finish-message")).toBeEmptyDOMElement();
   });
+
+  it("takes a refused submit's message away once the next pick of its group is made", async () => {
+    show({ sendSubmit: () => Promise.reject(new ApiError({}, 409)) });
+    fireEvent.click(button());
+    await waitFor(() => expect(screen.getByTestId("finish-message")).toHaveTextContent("We could not submit your picks."));
+    await waitFor(() => expect(pick()).not.toHaveAttribute("aria-disabled"));
+
+    fireEvent.click(pick());
+
+    await waitFor(() => expect(screen.getByTestId("finish-message")).toBeEmptyDOMElement());
+  });
+
+  it("keeps its fields live while it cannot be submitted yet: the button is off with the reason, and a name typed meanwhile goes with the submit once the reason has gone", async () => {
+    const sendSubmit = vi.fn((_request: SubmitRequest) => Promise.resolve<Entry>({ entryId: "entry-1" }));
+    const { rerender } = show({ sendSubmit, unavailable: "Pick every game before you submit." });
+    expect(button()).toBeDisabled();
+    expect(button()).toHaveAccessibleDescription("Pick every game before you submit.");
+    expect(screen.getByLabelText(/^Entry name/)).toBeEnabled();
+    fireEvent.change(screen.getByLabelText(/^Entry name/), { target: { value: "Mad Dawgs" } });
+    fireEvent.submit(screen.getByTestId("finish-page"));
+    expect(sendSubmit).not.toHaveBeenCalled();
+
+    rerender({ sendSubmit });
+
+    await waitFor(() => expect(button()).toBeEnabled());
+    fireEvent.click(button());
+    await waitFor(() => expect(sendSubmit).toHaveBeenCalledTimes(1));
+    expect(sendSubmit.mock.calls[0]?.[0].body.entryName).toBe("Mad Dawgs");
+  });
 });
 
 describe("the same card once its entry is submitted, given the save of its name and tiebreaker", () => {
@@ -150,5 +188,54 @@ describe("the same card once its entry is submitted, given the save of its name 
     expect(sendSubmit).not.toHaveBeenCalled();
     // A form that stays starts again from what was saved.
     await waitFor(() => expect(button()).toBeDisabled());
+  });
+});
+
+describe("a form in a dialog whose write waits with another", () => {
+  function RenameBesideAPick({ sendPick, sendSave }: { sendPick: (request: PickRequest) => Promise<Picks>; sendSave: (request: SubmitRequest) => Promise<Entry> }) {
+    const [writes] = useState(() => {
+      const pickSave = apiSaveOnPress<Picks, PickRequest>(() => ({ mutationFn: sendPick }), { caches: () => [], invalidates: () => [], log: { feature: "form-submits-test", action: "dialog.pick" }, toastWhen: () => null });
+      const save = apiWrite<Entry, SubmitRequest>(() => ({ mutationFn: sendSave }), { invalidates: () => [], log: { feature: "form-submits-test", action: "dialog.save" } });
+      writesThatWait(pickSave, save);
+      return { pickSave, save };
+    });
+    return (
+      <>
+        <PickChoiceSet label="Bills at Chiefs" selects="one">
+          <PickChoice isChosen={false} pick={{ write: writes.pickSave, request: { path: { entryId: "entry-1" }, body: { team: "Chiefs" } }, label: "Chiefs" }}>Chiefs</PickChoice>
+        </PickChoiceSet>
+        <FormDialog
+          creates="Name entry"
+          fields={(field) => [field.text("entryName", { label: "Entry name" })]}
+          onClose={() => undefined}
+          open
+          request={(values) => ({ path: { entryId: "entry-1" }, body: values })}
+          schema={zSubmitRequest.pick({ entryName: true })}
+          testId="rename"
+          title="Name your entry"
+          values={{ entryName: "Big Dawgs" }}
+          write={writes.save}
+        />
+      </>
+    );
+  }
+
+  it("holds the dialog's button, sending nothing on a press, while the other write is on its way", async () => {
+    const { send: sendPick, land } = heldPick();
+    const sendSave = vi.fn((_request: SubmitRequest) => Promise.resolve<Entry>({ entryId: "entry-1" }));
+    const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    render(<QueryClientProvider client={client}><DataMemoryRouter><RenameBesideAPick sendPick={sendPick} sendSave={sendSave} /></DataMemoryRouter></QueryClientProvider>);
+    // The pick sits behind the open dialog, so it is pressed as a script would press it.
+    fireEvent.click(screen.getByRole("radio", { name: /Chiefs/, hidden: true }));
+    await waitFor(() => expect(sendPick).toHaveBeenCalledTimes(1));
+
+    await waitFor(() => expect(screen.getByTestId("rename-save")).toHaveAttribute("data-held"));
+    fireEvent.click(screen.getByTestId("rename-save"));
+    expect(sendSave).not.toHaveBeenCalled();
+
+    land();
+    await waitFor(() => expect(screen.getByTestId("rename-save")).not.toHaveAttribute("data-held"));
+    fireEvent.click(screen.getByTestId("rename-save"));
+    await waitFor(() => expect(sendSave).toHaveBeenCalledTimes(1));
   });
 });
