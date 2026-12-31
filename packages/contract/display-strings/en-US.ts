@@ -1078,6 +1078,9 @@ export const enUS = {
       ALL_TIME_SUMMARY: 'All years',
       RECORD_BOOK: 'Record book',
     },
+    RefusalOffer: {
+      SEE_PLANS: 'See plans',
+    },
     PlanFeatureGroup: {
       EMAILS: 'Emails',
       CHAMPIONSHIPS: 'Championships',

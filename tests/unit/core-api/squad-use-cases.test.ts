@@ -10,7 +10,7 @@ import {
   type User,
   SquadStatus,
 } from '@poolmaster/shared/domain';
-import { SquadNotFoundError, SquadOperationError } from '../../../packages/core-api/src/modules/squads/errors';
+import { SquadNameTakenError, SquadNotFoundError, SquadOperationError } from '../../../packages/core-api/src/modules/squads/errors';
 import { SquadService, type SquadServiceDeps } from '../../../packages/core-api/src/modules/squads/service';
 import { inMemoryLeagueWorld, type InMemoryLeagueWorld } from '../../support/in-memory-league-world';
 import type { ContestEntryStandingRepository } from '@poolmaster/shared/db';
@@ -70,7 +70,7 @@ async function rejectionCode(promise: Promise<unknown>): Promise<string> {
   try {
     await promise;
   } catch (error) {
-    if (error instanceof SquadOperationError) {
+    if (error instanceof SquadOperationError || error instanceof SquadNameTakenError) {
       return error.code;
     }
     // The last-commissioner refusal is the league module's own error, read by its code.
