@@ -1,6 +1,6 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useQueryClient } from '@tanstack/react-query';
-import type { DataGridPeek } from '@/features/shared/ui';
+import type { FactPeek } from '@/features/shared/ui';
 import { teamPeekQueryOptions } from '@/features/teams/use-league-squad-query';
 import { EntryTeamCard } from './entry-team-card';
 
@@ -16,7 +16,7 @@ export interface PeekedEntry {
  * is read by its id when the peek first opens (a mouse starts the read as it arrives), once per
  * team, and not before.
  */
-export function useEntryPeek({ leagueCode, leagueId }: { leagueCode: string; leagueId: string }): (entry: PeekedEntry) => DataGridPeek {
+export function useEntryPeek({ leagueCode, leagueId }: { leagueCode: string; leagueId: string }): (entry: PeekedEntry) => FactPeek {
   const queryClient = useQueryClient();
   return ({ entryName, squadId, testId }) => ({
     children: <EntryTeamCard leagueCode={leagueCode} leagueId={leagueId} squadId={squadId} testId={testId} />,

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ColumnDef } from "@tanstack/react-table";
 import { ContestStatus, ContestStatusOrder } from "@poolmaster/contract";
 import { DataGrid } from "./data-grid";
-import type { DataGridPeek } from "./data-grid-filters";
+import type { FactPeek } from "./fact-kinds";
 import { PeekCard } from "./details-peek";
 import { RowActionsMenu } from "./row-actions-menu";
 
@@ -26,7 +26,7 @@ const ENTRIES: Entry[] = [
 /** The team the story's viewer owns. */
 const MY_TEAM = "Birdie Bandits";
 
-function teamPeek({ id, name, team }: Entry): DataGridPeek {
+function teamPeek({ id, name, team }: Entry): FactPeek {
   return { children: <PeekCard facts={[{ label: "Owner", value: "Sam Rivera" }]} title={team} />, label: `About ${name}`, testId: `peek-${id}` };
 }
 

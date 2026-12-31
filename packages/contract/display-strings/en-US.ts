@@ -2673,6 +2673,8 @@ export const enUS = {
       filterSummaryFiltered: 'Filtered:',
       filterSummaryClearAllFilters: 'Clear all filters',
       mineYours: 'Yours',
+      factYes: 'Yes',
+      factNo: 'No',
       dataGridActions: 'Actions',
       dataGridOpen: 'Open',
       dataGridOpenDetails: 'Open details',

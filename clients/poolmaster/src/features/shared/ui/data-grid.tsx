@@ -359,8 +359,8 @@ function DataGridBody<TData>({
   const rowsHaveLinks = getRowLink !== undefined;
   const gridColumns = useMemo(() => {
     refuseColumns(columns, { rowsHaveLinks });
-    return withGridFilters(columns, preferences);
-  }, [columns, preferences, rowsHaveLinks]);
+    return withGridFilters(columns);
+  }, [columns, rowsHaveLinks]);
   const globalFilterFn = useMemo(() => searchFn(gridColumns), [gridColumns]);
   const [ownSearchTerm, setOwnSearchTerm] = useState("");
   const globalFilter = searchTerm ?? ownSearchTerm;

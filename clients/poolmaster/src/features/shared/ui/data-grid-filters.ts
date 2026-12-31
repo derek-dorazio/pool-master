@@ -10,8 +10,8 @@ import {
   type Table,
   type TableOptions,
 } from "@tanstack/react-table";
-import type { DetailsPeekProps } from "./details-peek";
 import type { TonedEnum } from "./enum-tones";
+import type { DateRangeValue, FactPeek } from "./fact-kinds";
 import { compareByEnumOrder, explicitOrderValues, type EnumOrder } from "@poolmaster/contract";
 import {
   describeSpan,
@@ -21,7 +21,6 @@ import {
   type DateSpan,
 } from "./data-grid-date-spans";
 import {
-  formatGridDate,
   isDateOnly,
   startOfZonedDay,
   type DateDisplayFormat,
@@ -96,12 +95,6 @@ export type DataGridValueType =
   | ({ kind: "date" | "datetime" | "dateRange" } & DataGridDates);
 
 /**
- * The (i) after a row's name: what `DetailsPeek` takes. The card reads what it shows by id when it
- * opens, so the column gives it the row's id and never the data.
- */
-export type DataGridPeek = Pick<DetailsPeekProps, "children" | "label" | "onHoverStart" | "testId">;
-
-/**
  * The thing the row is about: an entry, a member, a contest, a team. The column's value is its
  * name, which the grid draws in strong text and sorts and filters as `text`. In a column pinned at
  * the start the name keeps to one line, whole on hover; elsewhere it wraps.
@@ -121,7 +114,7 @@ type DataGridNameType<Row> = {
   /** Whether the row is the viewer's own, marked "Yours": an id compared with one the page read, never a name. */
   isMine?: (row: Row) => boolean;
   /** The (i) after the name, or null for a row with nothing to say. */
-  peek?: (row: Row) => DataGridPeek | null;
+  peek?: (row: Row) => FactPeek | null;
   /** Words the search also finds the row by, though the name cell does not show them, such as the team behind an entry's (i). */
   alsoFoundBy?: (row: Row) => string | null;
 };
@@ -153,9 +146,6 @@ export type DataGridColumnType<Row = never> =
   | DataGridNameType<Row>
   | DataGridStatusType
   | DataGridFigureType<Row>;
-
-/** A dateRange column's value: either end may be blank, leaving that side open. */
-export type DateRangeValue = { start: string | null; end: string | null };
 
 /** The value "(None)" and "(Blank)" stand for: a cell holding no value. */
 export const NO_VALUE = "\u0000none";
@@ -190,7 +180,7 @@ export type DateFilter = {
 export type DataGridFilter = EnumFilter | TextFilter | NumberFilter | DateFilter;
 
 /** What a column filters and sorts as: a name as text, a status as its enum, a figure as its number. */
-export function valueTypeOf<Row>(type: DataGridColumnType<Row>): DataGridValueType {
+function valueTypeOf<Row>(type: DataGridColumnType<Row>): DataGridValueType {
   switch (type.kind) {
     case "name":
       return { kind: "text" };
@@ -216,7 +206,7 @@ export function columnTypeOf<TData>(column: Column<TData>): DataGridValueType | 
   return type && valueTypeOf(type);
 }
 
-function asText(value: unknown): string {
+export function asText(value: unknown): string {
   return typeof value === "string" ? value : typeof value === "number" || typeof value === "boolean" ? String(value) : JSON.stringify(value);
 }
 
@@ -382,7 +372,6 @@ export type DataGridColumns<TData> = TableOptions<TData>["columns"];
  */
 export function withGridFilters<TData>(
   columns: DataGridColumns<TData>,
-  preferences: DisplayPreferences,
 ): DataGridColumns<TData> {
   return columns.map((column) => {
     const declared = column.meta?.type;
@@ -390,10 +379,10 @@ export function withGridFilters<TData>(
       return { enableSorting: false, enableColumnFilter: false, ...column };
     }
     const type = valueTypeOf(declared);
-    const write = cellWriter(type, preferences);
     return {
       ...column,
-      ...(write && column.cell === undefined ? { cell: ({ getValue }: { getValue: () => unknown }) => write(getValue()) } : {}),
+      // Named even when the column gives none, so the table adds no drawing of its own and `DataGridCell` draws the kind.
+      ...(declared.kind === "number" || declared.kind === "enum" ? {} : { cell: column.cell }),
       filterFn: column.filterFn ?? (declared.kind === "name" ? nameFilter(declared) : matchesFilter),
       sortingFn: column.sortingFn ?? sortingFnFor<TData>(type),
       ...(type.kind === "boolean" && column.invertSorting === undefined ? { invertSorting: true } : {}),
@@ -447,30 +436,6 @@ export function searchFn<TData>(columns: DataGridColumns<TData>): FilterFn<TData
   return (row, columnId, term: string, addMeta) => {
     const name = names.get(columnId);
     return name ? hasTerm(nameWords(name, row.getValue(columnId), row.original), term) : filterFns.includesString(row, columnId, term, addMeta);
-  };
-}
-
-/**
- * How the grid writes a typed cell the column leaves to it: dates in the member's locale, zone
- * and clock, padded (`formatGridDate`); a range as both ends in full; yes/no as Yes or No.
- */
-function cellWriter(type: DataGridValueType, preferences: DisplayPreferences): ((value: unknown) => string) | null {
-  if (type.kind === "boolean") {
-    return (value) => (value === true ? "Yes" : value === false ? "No" : "");
-  }
-  if (type.kind !== "date" && type.kind !== "datetime" && type.kind !== "dateRange") {
-    return null;
-  }
-  const options = { format: type.format ?? "words", withTime: type.kind === "datetime" };
-  const date = (value: unknown) =>
-    typeof value === "string" || value instanceof Date ? formatGridDate(value, options, preferences) : "";
-  if (type.kind !== "dateRange") {
-    return (value) => date(value) || (type.blank ?? "");
-  }
-  return (value) => {
-    const range = value as DateRangeValue | null | undefined;
-    if (!range || isBlankValue(range)) return type.blank ?? "";
-    return `${date(range.start) || "…"} – ${date(range.end) || "…"}`;
   };
 }
 

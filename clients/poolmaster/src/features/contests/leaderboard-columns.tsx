@@ -2,7 +2,7 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { ContestEntryStandingSummaryDto } from '@/lib/api';
 import { buildLeagueContestEntryPath } from '@/features/leagues/league-routing';
-import type { DataGridPeek } from '@/features/shared/ui';
+import type { FactPeek } from '@/features/shared/ui';
 import type { PeekedEntry } from './use-entry-peek';
 
 /** The columns every contest leaderboard shares (#1277): each names its kind, and the grid draws it. */
@@ -59,7 +59,7 @@ export function entryColumn<Row extends BoardRow>({
   isMine: (row: NoInfer<Row>) => boolean;
   leagueCode: string;
   /** The (i)'s words and card for an entry (`useEntryPeek`). */
-  peekOf: (entry: PeekedEntry) => DataGridPeek;
+  peekOf: (entry: PeekedEntry) => FactPeek;
 }): ColumnDef<Row> {
   return {
     id: 'entry',

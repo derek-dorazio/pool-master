@@ -30,10 +30,8 @@ export {
   type DataGridColumnOptions,
   type DataGridColumns,
   type DataGridColumnType,
-  type DataGridPeek,
   type DataGridFilter,
   type DataGridOption,
-  type DateRangeValue,
 } from "./data-grid-filters";
 export { ViewFilter, type ViewFilterOption } from "./view-filter";
 export { Eyebrow } from "./eyebrow";
@@ -74,6 +72,7 @@ export { rowCountText } from "./row-count-text";
 export { browserLocale, browserTimeZone, timeZoneLabel } from "./time-zone-options";
 export { TimeZoneSelect } from "./time-zone-select";
 export { EnumBadge } from "./enum-badge";
+export type { DateRangeValue, FactPeek } from "./fact-kinds";
 export { MineMarker } from "./mine-marker";
 export { OnOffBadge } from "./on-off-badge";
 export { Chip, StatusBadge, type ChipProps, type StatusBadgeProps } from "./status-badge";
