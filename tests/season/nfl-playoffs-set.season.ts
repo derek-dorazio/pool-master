@@ -20,6 +20,7 @@ import { sideLineBody } from '../support/match-requests';
 import { awaitJobsIdle, must, SEASON_DATABASE_URL, sleep } from './harness';
 import { awaitPickRoom, contestFromSetup, enter, entrySlotOf, openFindings, pickRoster, SCHEDULE_AHEAD_MS, seasonCast } from './journey';
 import { ROSTER_CONTEST_TYPES, rosterJourneysOn } from './roster-journeys';
+import { fieldTierCounts } from './committed-set';
 import { SeasonRun } from './run';
 import { scoreOfText } from '../support/score-text';
 import { leagueEventAtProviderId } from '../support/league-event-reads';
@@ -78,6 +79,8 @@ test('scores and settles an entry on the played NFL playoffs from the NFL\'s def
   expect([event.status, event.roundCount]).toEqual(['SCHEDULED', 4]);
   const field = (await must(listEventParticipants({ client: a, path: { eventId } }), 'Read the field')).participants;
   expect([event.participantCount, field.length]).toEqual([14, 14]);
+  // Two conferences of seven seeds, tiered as seeds 1 and 2, seeds 3 and 4, and the rest (#4367).
+  expect(await fieldTierCounts(eventId)).toEqual([[1, 4], [2, 4], [3, 6]]);
   const rowOf = (team: string) => {
     const row = field.find((each) => each.participant.name === team);
     if (row === undefined) throw new Error(`${team} is not in the field`);
@@ -111,8 +114,8 @@ test('scores and settles an entry on the played NFL playoffs from the NFL\'s def
   expect(contest.status).toBe(ContestStatus.OPEN);
   const contestId = contest.id;
 
-  // One team from each of the NFL's seed tiers (#2160): a 1 seed, a 2 to 4 seed, and a 5 seed or below.
-  const lineup = ['Seattle Seahawks', 'New England Patriots', 'Los Angeles Rams'];
+  // One team from each of the NFL's seed tiers (#2160): a 1 or 2 seed, a 3 or 4 seed, and a 5 seed or below.
+  const lineup = ['Seattle Seahawks', 'Philadelphia Eagles', 'Los Angeles Rams'];
   const entryId = await enter(member, contestId);
   for (const team of lineup) {
     expect((await selectContestPick({ throwOnError: false, client: member.client, path: { contestId, entryId, sportEventParticipantId: rowOf(team) } })).response?.status).toBe(200);
@@ -228,13 +231,13 @@ test('scores and settles an entry on the played NFL playoffs from the NFL\'s def
   // --- The settled contest ----------------------------------------------------------------------
   const board = await openedLineupBoard(member.client, contestId);
   const points = Object.fromEntries(board.entries.flatMap((entry) => entry.lineup.picks).map((pick) => [pick.participantName, scoreOfText(pick.totalText)]));
-  // The Seahawks' bye counts as a win, 1, then 2 + 4 + 8; the Patriots 1 + 2 + 4; the Rams 1 + 2.
+  // The Seahawks' bye counts as a win, 1, then 2 + 4 + 8; the Eagles lost their first game; the Rams 1 + 2.
   expect(points).toEqual({
     'Seattle Seahawks': 15,
-    'New England Patriots': 7,
+    'Philadelphia Eagles': 0,
     'Los Angeles Rams': 3,
   });
-  expect(board.entries.map((entry) => [scoreOfText(entry.totalText), entry.displayPosition])).toEqual([[25, '1']]);
+  expect(board.entries.map((entry) => [scoreOfText(entry.totalText), entry.displayPosition])).toEqual([[18, '1']]);
   expect((await must(getContest({ client: member.client, path: { contestId } }), 'Read the contest')).contest.status).toBe(ContestStatus.COMPLETED);
   // The Clutch Card settled once every Game's final box score loaded, its one entry first on points from its players' lines.
   // Its settle waits on each Game's final box score, looking again every two minutes, so it can come a few minutes after the rest.

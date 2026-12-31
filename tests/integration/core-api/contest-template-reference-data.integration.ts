@@ -13,8 +13,10 @@ import {
   assertNever,
   knockoutRoundPoints,
   ScoringDefinition,
+  findThinPlayoffTier,
   getTieredRosterSize,
   placeByLayout,
+  tierCountOf,
   TierProfileType,
   templateCoverageProblem,
   type ContestRoundCoverage,
@@ -1331,8 +1333,8 @@ describe('The seeded NCAA Men\'s Football league and its knockout templates', ()
     await expect(knockoutDefinitions('NCAA Men\'s Football')).resolves.toEqual([
       ['First Round', 'ROUND_OF_16', 'FIXED'], [null, 'QUARTERFINAL', 'FIXED'], [null, 'SEMIFINAL', 'FIXED'], ['National Championship', 'FINAL', 'FIXED'],
     ]);
-    // The NFL keeps its playoff-seeds tier profile.
-    expect(platformTierProfileCodes.get(nfl?.platformTierProfileId ?? '')).toBe('PLAYOFF_SEEDS_1_4_REST');
+    // The NFL names a playoff-seeds tier profile of its own field's size.
+    expect(platformTierProfileCodes.get(nfl?.platformTierProfileId ?? '')).toBe('SEEDS_2_4_REST');
   });
 
   it('gives the College Football Playoff one pick-3 tiered and one pick-3 budget template and Straight up, Escalating and Full random draws, Full the default, on round values 1, 2, 4, 8 but Straight up\'s 1 a round (#2164)', async () => {
@@ -1702,19 +1704,43 @@ describe('Seeded knockout templates follow the template review (#2164)', () => {
       ['ncaamf', 'SEEDS_4_8_12', 'STANDARD_BY_SEED'],
       ['ncaamh', 'REGION_SEEDS_EACH', 'STANDARD_BY_SEED'],
       ['ncaawb', 'REGION_SEED_LINES_4', 'STANDARD_BY_SEED'],
-      ['nfl', 'PLAYOFF_SEEDS_1_4_REST', 'STANDARD_BY_SEED'],
-      ['nhl', 'SEEDS_1_2_REST', 'STANDARD_BY_SEED'],
+      ['nfl', 'SEEDS_2_4_REST', 'STANDARD_BY_SEED'],
+      ['nhl', 'SEEDS_2_4_REST', 'STANDARD_BY_SEED'],
       ['ucl', 'TIERS_4_OF_4_BY_ODDS', 'STANDARD'],
       ['womens-world-cup', 'TIERS_4_OF_4_BY_ODDS', 'STANDARD'],
       ['world-cup', 'TIERS_4_OF_8_BY_ODDS', 'STANDARD'],
     ]);
   });
 
+  it('leaves every tier of a team playoff with a tiered template at least four teams when its field is full, an entry picking 2 to 4, in every sport league, on or off', async () => {
+    const owners = integrationAdapters();
+    const leagues = await getPrisma().sportLeague.findMany({ where: { platformTierProfile: { type: 'RANGES' } }, select: { id: true, urlSegment: true } });
+
+    const checked: string[] = [];
+    const problems: string[] = [];
+    for (const league of leagues) {
+      const profile = expectDefined(await owners.platformTierProfiles.findBySportLeague(league.id));
+      const fields = await owners.bracketSeats.findPublishedSeatsOfCompetitions(await owners.contestSetups.findSlotDefinitionIdsOfTieredSetups(league.id));
+      for (const seats of fields.values()) {
+        checked.push(league.urlSegment);
+        const thin = findThinPlayoffTier(profile, seats);
+        if (thin !== null) problems.push(`${league.urlSegment}: tier ${String(thin.tierNumber)} holds ${String(thin.teamCount)} teams`);
+      }
+      for (const setup of await owners.contestSetups.findSetupsOfSportLeague(league.id)) {
+        if (setup.rules.contestType !== ContestType.TIERED) continue;
+        const picks = getTieredRosterSize(tierCountOf(profile), setup.rules.picksPerTier);
+        if (picks < 2 || picks > 4) problems.push(`${setup.templateKey}: an entry picks ${String(picks)} teams`);
+      }
+    }
+
+    expect(problems).toEqual([]);
+    expect(checked.sort()).toEqual(['mlb', 'mls', 'nba', 'ncaamb', 'ncaamf', 'ncaamh', 'ncaawb', 'nfl', 'nhl']);
+  });
+
   it.each([
     ['SEEDS_4_8_12', 12, [1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3]],
     ['SEEDS_2_5_REST', 10, [1, 1, 2, 2, 2, 3, 3, 3, 3, 3]],
-    ['SEEDS_1_2_REST', 4, [1, 2, 3, 3]],
-    ['SEEDS_2_4_REST', 6, [1, 1, 2, 2, 3, 3]],
+    ['SEEDS_2_4_REST', 8, [1, 1, 2, 2, 3, 3, 3, 3]],
     ['SEEDS_3_6_REST', 9, [1, 1, 1, 2, 2, 2, 3, 3, 3]],
     ['REGION_SEED_LINES_4', 16, [1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4]],
     ['REGION_SEEDS_EACH', 4, [1, 2, 3, 4]],

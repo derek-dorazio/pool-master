@@ -331,7 +331,7 @@ describe('RootAdminSportsPage', () => {
     listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
     const mlb = sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', syncProviders: syncProvidersFixture() });
     getSportLeagueSettingsMock.mockResolvedValue({ data: { sportLeague: mlb } });
-    listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [{ id: PLATFORM_TIER_PROFILE_ID, name: '4 tiers of 3' }, { id: OTHER_PLATFORM_TIER_PROFILE_ID, name: '6 tiers of 5' }] } });
+    listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [{ id: PLATFORM_TIER_PROFILE_ID, name: '4 tiers of 4' }, { id: OTHER_PLATFORM_TIER_PROFILE_ID, name: '6 tiers of 5' }] } });
     listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
     updateSportLeagueMock.mockResolvedValue({ data: { sportLeague: { ...mlb, platformTierProfileId: OTHER_PLATFORM_TIER_PROFILE_ID, autoReleaseDaysBeforeStart: null } } });
     renderPage();
@@ -402,7 +402,7 @@ describe('RootAdminSportsPage', () => {
     listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
     const mlb = sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', syncProviders: syncProvidersFixture() });
     getSportLeagueSettingsMock.mockResolvedValue({ data: { sportLeague: mlb } });
-    listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [{ id: PLATFORM_TIER_PROFILE_ID, name: '4 tiers of 3' }, { id: OTHER_PLATFORM_TIER_PROFILE_ID, name: '6 tiers of 5' }] } });
+    listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [{ id: PLATFORM_TIER_PROFILE_ID, name: '4 tiers of 4' }, { id: OTHER_PLATFORM_TIER_PROFILE_ID, name: '6 tiers of 5' }] } });
     listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
     updateSportLeagueMock.mockResolvedValue({ data: { sportLeague: { ...mlb, platformTierProfileId: OTHER_PLATFORM_TIER_PROFILE_ID } } });
     renderPage();
@@ -463,7 +463,7 @@ describe('RootAdminSportsPage', () => {
     listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
     const mlb = sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', syncProviders: syncProvidersFixture() });
     getSportLeagueSettingsMock.mockResolvedValue({ data: { sportLeague: mlb } });
-    listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [{ id: PLATFORM_TIER_PROFILE_ID, name: '4 tiers of 3' }, { id: OTHER_PLATFORM_TIER_PROFILE_ID, name: '6 tiers of 5' }] } });
+    listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [{ id: PLATFORM_TIER_PROFILE_ID, name: '4 tiers of 4' }, { id: OTHER_PLATFORM_TIER_PROFILE_ID, name: '6 tiers of 5' }] } });
     listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
     updateSportLeagueMock.mockResolvedValue({
       error: { error: { code: 'PROFILE_FIRST_SOURCES_DIFFER', message: 'Tier profile 6 tiers of 5 starts with SEED and pricing profile Standard starts with ODDS.' } },
@@ -480,6 +480,29 @@ describe('RootAdminSportsPage', () => {
     expect(await screen.findByText('The tier profile and the pricing profile must start with the same order source.')).toBeInTheDocument();
     expect(screen.getAllByText('The tier profile and the pricing profile must start with the same order source.')).toHaveLength(1);
     expect(screen.getByTestId('root-admin-sport-league-settings-pricing-profile-input')).toBeInTheDocument();
+  });
+
+  it('shows a refusal of a tier profile that leaves a playoff tier too small under the tier profile, with the tier and team count the API names, not above the form', async () => {
+    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
+    const mlb = sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', syncProviders: syncProvidersFixture() });
+    getSportLeagueSettingsMock.mockResolvedValue({ data: { sportLeague: mlb } });
+    listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [{ id: PLATFORM_TIER_PROFILE_ID, name: '4 tiers of 4' }, { id: OTHER_PLATFORM_TIER_PROFILE_ID, name: '6 tiers of 5' }] } });
+    listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
+    updateSportLeagueMock.mockResolvedValue({
+      error: { error: { code: 'PLATFORM_TIER_PROFILE_TIER_TOO_SMALL', message: 'A playoff tier holds at least 4 teams.', details: { tierNumber: 3, teamCount: 2, minTeamCount: 4 } } },
+      response: { status: 422 },
+    });
+    renderPage();
+
+    await userEvent.click(await screen.findByTestId('root-admin-sports-settings-mlb'));
+    await userEvent.click(await screen.findByTestId('root-admin-sport-league-settings-edit'));
+    await screen.findByRole('option', { name: '6 tiers of 5' });
+    await userEvent.selectOptions(screen.getByTestId('root-admin-sport-league-settings-tier-profile-input'), '6 tiers of 5');
+    await userEvent.click(screen.getByTestId('root-admin-sport-league-settings-save'));
+
+    expect(await screen.findByText('Tier 3 would hold 2 teams when the playoff field is full. A playoff tier holds at least 4.')).toBeInTheDocument();
+    expect(screen.queryByText(displayString('error.PLATFORM_TIER_PROFILE_TIER_TOO_SMALL'))).not.toBeInTheDocument();
+    expect(screen.getByTestId('root-admin-sport-league-settings-tier-profile-input')).toBeInTheDocument();
   });
 
   it('says so in the settings dialog when the sport league cannot be read', async () => {

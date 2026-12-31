@@ -9,12 +9,12 @@ import type { SportDefinition } from './sport-definition';
  * postseason slots' pairing RESEEDED, #722), so the best seed left always hosts.
  *
  * The NFL playoffs are 14 teams in four rounds, seven seeds in each conference with the 1 seed on
- * a bye; a bye counts as a win (#2170). Its tier profile is seven tiers of two (#1844), assigned like any
- * sport's from odds or ranking.
+ * a bye; a bye counts as a win (#2170). Its tiers are the tier profile its sport league names
+ * (`SportLeague.platformTierProfileId`).
  *
  * NCAA Men's Football is a second sport league (#707). Its College Football Playoff is a fixed
  * bracket of 12 teams in four rounds, the top four seeds on byes into the quarterfinals. It names a tier
- * profile of six tiers of two (`SportLeague.platformTierProfileId`). Every round is named by its slot (#2006).
+ * profile of its own. Every round is named by its slot (#2006).
  */
 export const americanFootballSportDefinition: SportDefinition = {
   sport: Sport.FOOTBALL,

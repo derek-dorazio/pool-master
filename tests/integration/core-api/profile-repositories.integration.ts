@@ -40,13 +40,13 @@ const STANDARD_VALUES = { salaryCap: 50_000, unit: 100, topSharePercent: 24, flo
 const ODDS_FIRST = [FieldOrderBasis.ODDS, FieldOrderBasis.SEED, FieldOrderBasis.RANKING];
 const SEED_FIRST = [FieldOrderBasis.SEED, FieldOrderBasis.ODDS, FieldOrderBasis.RANKING];
 const EQUAL_GROUPS = { type: TierProfileType.EQUAL_GROUPS, sources: ODDS_FIRST } as const;
-const SEED_RANGES = [{ tierNumber: 1, fromValue: 1, toValue: 1 }, { tierNumber: 2, fromValue: 2, toValue: 4 }, { tierNumber: 3, fromValue: 5, toValue: null }];
+const SEED_RANGES = [{ tierNumber: 1, fromValue: 1, toValue: 2 }, { tierNumber: 2, fromValue: 3, toValue: 4 }, { tierNumber: 3, fromValue: 5, toValue: null }];
 
 /** The tier profile the template review's migration (#2164) gave each playoff, by URL segment. */
 const PROFILES_FROM_THE_TEMPLATE_REVIEW: Record<string, string> = {
   ncaamf: 'SEEDS_4_8_12',
   nba: 'SEEDS_2_5_REST',
-  nhl: 'SEEDS_1_2_REST',
+  nhl: 'SEEDS_2_4_REST',
   mlb: 'SEEDS_2_4_REST',
   mls: 'SEEDS_3_6_REST',
   ncaamb: 'REGION_SEED_LINES_4',
@@ -67,7 +67,7 @@ describe('The migration to tier and pricing profiles', () => {
       include: { sport: true, platformTierProfile: true },
       orderBy: [{ sport: { sport: 'asc' } }, { name: 'asc' }],
     });
-    const overrides: Record<string, string> = { pwhl: 'TIERS_2_OF_2', nfl: 'PLAYOFF_SEEDS_1_4_REST', ...PROFILES_FROM_THE_TEMPLATE_REVIEW };
+    const overrides: Record<string, string> = { pwhl: 'TIERS_2_OF_2', nfl: 'SEEDS_2_4_REST', ...PROFILES_FROM_THE_TEMPLATE_REVIEW };
 
     const mismatched = leagues.flatMap((league) => {
       const expected = overrides[league.urlSegment] ?? SPORT_PLATFORM_TIER_PROFILE_CODE[league.sport.sport];
@@ -94,16 +94,18 @@ describe('The migration to tier and pricing profiles', () => {
         .map(({ code }) => `${section}.${code}`);
     };
 
-    // 23 with the Clutch Card stars (#2030).
-    expect(tiers.length).toBe(23);
+    // 18 once the layouts no league names went (#4358, #4367).
+    expect(tiers.length).toBe(18);
     expect(pricing.length).toBe(3);
     expect([...unseeded('tierProfile', tiers), ...unseeded('pricingProfile', pricing)]).toEqual([]);
   });
 
-  it('makes each old layout a profile whose last tier takes everyone left, named and coded for its count and size', async () => {
-    const profiles = await getPrisma().platformTierProfile.findMany({ where: { code: { in: [...Object.values(SPORT_PLATFORM_TIER_PROFILE_CODE), 'TIERS_6_OF_2', 'TIERS_2_OF_2'] } } });
+  it('names and codes each equal-groups profile that orders by odds, seed and rank for its count and size, its last tier taking everyone left', async () => {
+    const profiles = await getPrisma().platformTierProfile.findMany({ where: { type: 'EQUAL_GROUPS', AND: ODDS_FIRST.map((basis) => ({ sources: { some: { basis } } })), code: { not: { startsWith: 'TEST_' } } } });
 
-    expect(profiles.length).toBe(12);
+    expect(profiles.map((profile) => profile.code).sort()).toEqual([
+      'TIERS_2_OF_2', 'TIERS_3_OF_3', 'TIERS_4_OF_16', 'TIERS_4_OF_4', 'TIERS_4_OF_6', 'TIERS_5_OF_10', 'TIERS_5_OF_8', 'TIERS_6_OF_10', 'TIERS_6_OF_8',
+    ]);
     for (const profile of profiles) {
       expect(profile).toMatchObject({
         code: `TIERS_${profile.tierCount}_OF_${profile.tierSize}`,
@@ -146,7 +148,7 @@ describe('The migration to tier and pricing profiles', () => {
 
     expect(sourcesOf(standard.sources)).toEqual(ODDS_FIRST);
     expect([golfTiers.type, sourcesOf(golfTiers.sources)]).toEqual(['EQUAL_GROUPS', ODDS_FIRST]);
-    expect(nfl.platformTierProfile).toMatchObject({ code: 'PLAYOFF_SEEDS_1_4_REST', type: 'RANGES', tierCount: null, tierSize: null, lastTier: null, lastTierMax: null });
+    expect(nfl.platformTierProfile).toMatchObject({ code: 'SEEDS_2_4_REST', type: 'RANGES', tierCount: null, tierSize: null, lastTier: null, lastTierMax: null });
     expect(nfl.platformTierProfile.ranges.map(({ tierNumber, fromValue, toValue }) => ({ tierNumber, fromValue, toValue }))).toEqual(SEED_RANGES);
     expect(sourcesOf(nfl.platformTierProfile.sources)).toEqual(SEED_FIRST);
     expect(nfl.platformPricingProfile).toMatchObject({ code: 'STANDARD_BY_SEED', ...STANDARD_VALUES });
@@ -227,7 +229,7 @@ describe('PrismaPlatformTierProfileRepository', () => {
     const { platformTierProfiles } = integrationOwners().profiles;
 
     await expect(platformTierProfiles.findSources(await idOf('TIERS_6_OF_10'))).resolves.toEqual(ODDS_FIRST);
-    await expect(platformTierProfiles.findSources(await idOf('PLAYOFF_SEEDS_1_4_REST'))).resolves.toEqual(SEED_FIRST);
+    await expect(platformTierProfiles.findSources(await idOf('SEEDS_2_4_REST'))).resolves.toEqual(SEED_FIRST);
     await expect(platformTierProfiles.findSources(randomUUID())).resolves.toBeNull();
   });
 

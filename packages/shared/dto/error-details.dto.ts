@@ -77,6 +77,13 @@ const ProviderSwitchNotReadyDetailsSchema = z.object({
   ...StrandedClutchCardsShape,
 }).describe('The details of 409 PROVIDER_SWITCH_NOT_READY: the state and blockers of the change, and the Clutch Cards it would strand (blocker CLUTCH_CARD_RUNNING), as its preview answers them.');
 
+/** 422 PLATFORM_TIER_PROFILE_TIER_TOO_SMALL: the playoff tier the refused profile would leave short (#4367). */
+const PlayoffTierTooSmallDetailsSchema = z.object({
+  tierNumber: z.number().int().min(1).describe('The first tier the profile would leave with too few teams, from 1.'),
+  teamCount: z.number().int().min(0).describe('How many teams the tier would hold with every place in the playoff field filled.'),
+  minTeamCount: z.number().int().min(1).describe('The fewest teams a team playoff\'s tier holds.'),
+}).describe('The details of 422 PLATFORM_TIER_PROFILE_TIER_TOO_SMALL: which tier of the league\'s playoff the refused tier profile would leave with too few teams.');
+
 registerSchema('PlanFeatureRefusalDetails', PlanFeatureRefusalDetailsSchema);
 registerSchema('PlanLimitRefusalDetails', PlanLimitRefusalDetailsSchema);
 registerSchema('LeagueCodeRefusalDetails', LeagueCodeRefusalDetailsSchema);
@@ -85,6 +92,7 @@ registerSchema('EntryNameRefusalDetails', EntryNameRefusalDetailsSchema);
 registerSchema('EntryTiebreakerRefusalDetails', EntryTiebreakerRefusalDetailsSchema);
 registerSchema('ClutchCardsRunningDetails', ClutchCardsRunningDetailsSchema);
 registerSchema('ProviderSwitchNotReadyDetails', ProviderSwitchNotReadyDetailsSchema);
+registerSchema('PlayoffTierTooSmallDetails', PlayoffTierTooSmallDetailsSchema);
 
 export type PlanFeatureRefusalDetails = z.infer<typeof PlanFeatureRefusalDetailsSchema>;
 export type PlanLimitRefusalDetails = z.infer<typeof PlanLimitRefusalDetailsSchema>;

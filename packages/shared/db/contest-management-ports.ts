@@ -239,6 +239,13 @@ export interface ContestSetupRepository {
    */
   findSlotDefinitionIdsOfSetups(sportLeagueId: string, slotDefinitionIds: readonly string[]): Promise<ReadonlySet<string>>;
   /**
+   * Every slot definition a tiered setup of the sport league lists, the setup switched on or off:
+   * where the league's tier profile lays out a contest's picks (#4367). One read.
+   * Called by: `SportLeagueService.updateSportLeague`, before the league names another tier profile.
+   * Don't use for: which of some slots any active setup lists (`findSlotDefinitionIdsOfSetups`).
+   */
+  findSlotDefinitionIdsOfTieredSetups(sportLeagueId: string): Promise<string[]>;
+  /**
    * Whether the sport league offers a contest picking players: an active template of one, so its box
    * scores are worth syncing (`syncKindsOffered`, #3288). One read.
    * Called by: `SportLeagueService.selectSyncProviders`; `SportLeaguePageReader`, for the Syncs card's box score sync.

@@ -137,3 +137,19 @@ export async function loadedBoxScoreLines(sportLeagueId: string): Promise<string
 export async function openFindingsLeft(admin: Client): Promise<string[]> {
   return (await openFindings(admin)).map((finding) => `${finding.kind} ${finding.sportLeague.name}`);
 }
+
+/** How many of an event's teams auto-tiering placed in each tier: `[tier, teams]`, in tier order. No route counts a tier's teams, so they are read from the run's own database. */
+export async function fieldTierCounts(sportEventId: string): Promise<Array<[number, number]>> {
+  const prisma = new PrismaClient({ datasourceUrl: SEASON_DATABASE_URL });
+  try {
+    const tiers = await prisma.sportEventSlotTier.findMany({
+      // The field's tiers, which a team roster picks from; the event also holds its players' tier sets.
+      where: { slot: { sportEventId }, setKind: 'FIELD' },
+      orderBy: { tierNumber: 'asc' },
+      select: { tierNumber: true, _count: { select: { valuations: true } } },
+    });
+    return tiers.map((tier) => [tier.tierNumber, tier._count.valuations]);
+  } finally {
+    await prisma.$disconnect();
+  }
+}

@@ -795,6 +795,12 @@ operations and their codes are in `docs/DOMAIN-OPERATIONS.md`.
   majors is the Majors Cup or the Grand Slam Cup, which sum the per-major contests. If a
   multi-event field contest is ever wanted, it takes one set of picks made once from fields
   known at pick time, and is built only if it needs nothing special to set up.
+- **A team playoff's tiers hold at least four teams, and an entry picks 2 to 4.** In a tiered contest
+  on a team playoff an entry picks one team from each tier, 2 to 4 in all, and no tier holds fewer
+  than four teams when every place in the field is filled (Derek, 2026-12-31, #4367): with a tier of
+  two, half the entries share a pick. It is one rule for every league; the league names a tier
+  profile that meets it, and naming one that does not is refused
+  (`PLATFORM_TIER_PROFILE_TIER_TOO_SMALL`, `findThinPlayoffTier`). Individual sports are not under it.
 - **A contest's coverage is fixed when it is made.** A template lists slot definitions, never a
   whole phase (a contest on an open phase could not say which slots it was played on), and no
   handler adds a newly created slot to an existing contest. A later change to a league's
