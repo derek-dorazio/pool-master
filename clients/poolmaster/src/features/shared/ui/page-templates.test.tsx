@@ -130,6 +130,39 @@ describe("PublicInviteJoinPage", () => {
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
+  it("opens what the main action opens from the row and from the phone's bar", async () => {
+    const { scroll } = stubIntersectionObserver();
+    const opens = vi.fn();
+    renderJoinPage({ actions: () => [actionOf.opens({ label: "Read the rules", opens, testId: "rules" })] });
+
+    fireEvent.click(await screen.findByTestId("rules"));
+    scroll(false);
+    fireEvent.click(screen.getByTestId("rules-sticky"));
+
+    expect(opens).toHaveBeenCalledTimes(2);
+  });
+
+  it("repeats a main action that has no test id in the phone's bar all the same", async () => {
+    const { scroll } = stubIntersectionObserver();
+    renderJoinPage({ actions: () => [actionOf.goes({ label: "Sign in", to: "/login" })] });
+
+    await screen.findByRole("link", { name: "Sign in" });
+    scroll(false);
+
+    expect(within(screen.getByTestId("join-sticky")).getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
+  });
+
+  it("shows the invitation with no button and no phone bar when there is nothing to offer this viewer", async () => {
+    const { scroll } = stubIntersectionObserver();
+    renderJoinPage({ actions: () => [] });
+
+    expect(await screen.findByText("League: Mathworks")).toBeInTheDocument();
+    scroll(false);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("join-sticky")).not.toBeInTheDocument();
+  });
+
   it("draws the form it is given as a section under the invitation, and leaves the phone's bar to it", async () => {
     const { scroll } = stubIntersectionObserver();
     const send = vi.fn((_request: Request) => Promise.resolve({ id: "membership-1" }));
