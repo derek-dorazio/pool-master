@@ -1,5 +1,8 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { ChoiceList } from "./choice-list";
+import { ChoiceChips } from "./choice-chips";
+import { PageTabs } from "./page-tabs";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
   title: "Navigation/ChoiceList",
@@ -19,7 +22,21 @@ const meta = {
       { count: 14, isChosen: false, label: "Soccer", to: "?sport=soccer", tone: "heading" },
     ],
   },
-} satisfies Meta<typeof ChoiceList>;
+  parameters: {
+    inventory: [
+      {
+        piece: { ChoiceList },
+        kind: "primitive",
+        job: "A column of indented links in a card that filters one page by a long nested list, such as every sport and league.",
+        useWhen: "One page is filtered by a nested list too long for a row of chips.",
+        notWhen: [
+          { when: "it moves between the pages of an area", use: { PageTabs } },
+          { when: "the choices are few and flat", use: { ChoiceChips } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof ChoiceList>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

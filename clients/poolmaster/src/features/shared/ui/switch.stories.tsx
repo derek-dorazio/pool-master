@@ -1,10 +1,15 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import type { ApiSaveOnPress } from "@/lib/api-writes";
 import { ApiError } from "@/lib/errors";
 import { answerAfter, gallerySaveOnPress } from "@/test/gallery-sends";
 import { SectionCard, SectionRow, SectionRows } from "./section-card";
 import { Switch } from "./switch";
+import { Button } from "./action-button";
+import { ChoiceChips } from "./choice-chips";
+import { FormField } from "./form-field";
+import { ViewFilter } from "./view-filter";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 type Request = { path: { settingId: string }; body: { enabled: boolean } };
 type Answer = { enabled: boolean };
@@ -54,7 +59,23 @@ const meta = {
   title: "Forms/Switch",
   component: Settings,
   args: { names: ["Contest updates"] },
-} satisfies Meta<typeof Settings>;
+  parameters: {
+    inventory: [
+      {
+        piece: { Switch },
+        kind: "primitive",
+        job: "One setting that is on or off and takes effect the moment it is flipped. Given its write, it saves the flip itself, says \"Saved\" beside itself, and goes back and says why when refused.",
+        useWhen: "The setting applies at once and has no Save, such as an email notification.",
+        notWhen: [
+          { when: "the choice is saved with a form (a Checkbox)", use: { FormField } },
+          { when: "it filters or changes the view of what is on the page", use: { ViewFilter } },
+          { when: "it is one of several choices", use: { ChoiceChips } },
+          { when: "it is an action, or should ask first", use: { Button } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof Settings>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
