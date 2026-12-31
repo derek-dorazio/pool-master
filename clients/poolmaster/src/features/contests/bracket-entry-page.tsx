@@ -1,4 +1,4 @@
-import { ContestEntryStatus } from '@poolmaster/contract';
+import { ContestEntryStatus, PicksSubmitRefusal } from '@poolmaster/contract';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import type { ContestDetailDto, ContestEntryDetailDto } from '@/lib/api';
 import {
@@ -21,7 +21,7 @@ import { EntryFinishCard } from './entry-finish-card';
 import { entryFinishStatus, entryStatusLine } from './entry-status-line';
 import { useContestLeagueCode } from './use-contest-league';
 import { contestMatchNoun, contestParticipantNoun, contestScoreUnit, gamePickErrorValues } from './contest-sport';
-import { gameEntryFinish, submitClosed } from './game-entry-finish';
+import { gameEntryFinish } from './game-entry-finish';
 import { useGamePicks } from './use-game-picks';
 import { TiebreakerNumberField } from './tiebreaker-number-field';
 
@@ -69,23 +69,21 @@ export function BracketEntryPage({ contest, entry }: { contest: ContestDetailDto
   const scoreUnit = contestScoreUnit(contest.sport);
   const submits = canPick && !isSubmitted;
   const {
-    canSubmit, cardError, isChanged, press, tiebreakerInvalid, tiebreakerText, typedTiebreaker,
+    cardError, hint, isChanged, press, tiebreakerInvalid, tiebreakerText,
   } = gameEntryFinish({
     card,
     errorMessage,
     gamePicks,
     name,
+    refusalHint: (refusal) => (refusal === PicksSubmitRefusal.PICKS_INCOMPLETE
+      ? displayString('page.contests.bracketPickEvery', { match: match.one, n: gamePicks.gameCount - gamePicks.pickedCount })
+      : enumLabel('PicksSubmitRefusal', refusal)),
     submitFallback: displayString('page.contests.bracketSubmitFailed'),
     submits,
     tiebreakerDraft: canPick ? tiebreaker.draft : null,
+    tiebreakerOpen: canPick,
   });
   const pickError = errorMessage(picks.error, displayString('page.contests.entrySaveFailed'));
-  const stillToPick = gamePicks.gameCount - gamePicks.pickedCount;
-  // What still blocks Submit, counting a tiebreaker typed but not yet saved: the submit takes it with it.
-  const hint = stillToPick > 0
-    ? displayString('page.contests.bracketPickEvery', { match: match.one, n: stillToPick })
-    : gamePicks.tiebreaker !== null && (typedTiebreaker ?? gamePicks.tiebreakerValue) === null ? displayString('page.contests.bracketEnterTiebreaker')
-    : canSubmit ? null : submitClosed();
   const nameEditable = contest.entriesOpen;
 
   return (
@@ -132,7 +130,7 @@ export function BracketEntryPage({ contest, entry }: { contest: ContestDetailDto
       {canPick || nameEditable ? (
         <EntryFinishCard
           action={submits ? {
-            disabled: hint !== null || !canSubmit || tiebreakerInvalid || !name.isValid || card.isBusy,
+            disabled: hint !== null || tiebreakerInvalid || !name.isValid || card.isBusy,
             isBusy: card.isBusy,
             label: displayString('page.contests.bracketSubmit'),
             onClick: press,

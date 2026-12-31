@@ -1625,7 +1625,7 @@ describe('game pick actions read what each one checks (#3989)', () => {
 
     const { result: week, statements } = await recordStatements(save);
 
-    expect(week).toMatchObject({ pickedCount: 2, canSubmit: true });
+    expect(week).toMatchObject({ pickedCount: 2, submitRefusal: null });
     expectCountsWithin(statementCounts(statements), [
       // The entry by its address, then its lock; its picks as the screen shows them, then under the lock.
       ['DELETE contest_entry_round_match_predictions', 1],

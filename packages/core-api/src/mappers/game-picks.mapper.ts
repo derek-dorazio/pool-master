@@ -74,7 +74,7 @@ export function toGamePicksResponse(view: GamePicksView): GamePicksResponse {
     survivor: view.survivor,
     status: view.status,
     ownEntry: view.ownEntry,
-    canSubmit: view.canSubmit,
+    submitRefusal: view.submitRefusal,
     missedWeek: view.missedWeek,
     canEdit: view.canEdit,
     pickedCount: view.pickedCount,

@@ -9,6 +9,7 @@ import { AWAY_SIDE, HOME_SIDE, pickSideOf, withHomeAway, homeAwayOf } from '../.
 import { expect } from '@jest/globals';
 import type { ContestEntryRoundMatchPredictionWrite } from '@poolmaster/shared/db';
 import {
+  PicksSubmitRefusal,
   BackgroundJobType,
   ContestEntryStatus,
   ContestStatus,
@@ -389,7 +390,7 @@ describe('PredictionService.saveGamePicks — what a save is refused for', () =>
       ...context.input, picks: [context.pick(context.games.thursday, 2), context.pick(context.games.sunday, 2)],
     });
     expect(view.pickedCount).toBe(2);
-    expect(view.canSubmit).toBe(false);
+    expect(view.submitRefusal).toBe(PicksSubmitRefusal.PICKS_INCOMPLETE);
   });
 });
 
@@ -400,7 +401,7 @@ describe('PredictionService.submitGamePicks — submitting the week', () => {
 
     expect(view.status).toBe(ContestEntryStatus.SUBMITTED);
     expect(view.submittedAt).toEqual(NOW);
-    expect(view.canSubmit).toBe(false);
+    expect(view.submitRefusal).toBe(PicksSubmitRefusal.ALREADY_SUBMITTED);
     expect(context.weekStatus()).toBe(ContestEntryStatus.SUBMITTED);
   });
 
@@ -491,8 +492,8 @@ describe('PredictionService.submitGamePicks — submitting the week', () => {
       picks: [context.pick(context.games.thursday, 3), context.pick(context.games.sunday, 2), context.pick(context.games.monday, 1)],
     });
 
-    // The picks are complete, which is all `canSubmit` says: the submit itself can carry the tiebreaker (#4313).
-    expect((await context.service.getGamePicks(context.input)).canSubmit).toBe(true);
+    // The picks are complete, which is all `submitRefusal` says: the submit itself can carry the tiebreaker (#4313).
+    expect((await context.service.getGamePicks(context.input)).submitRefusal).toBeNull();
     await expectRefused(context.service.submitGamePicks(context.input), 'CONTEST_TIEBREAKER_MISSING', 409);
     expect(context.weekStatus()).toBe(ContestEntryStatus.DRAFT);
   });
@@ -590,7 +591,7 @@ describe('PredictionService — a submitted week before the first kickoff', () =
     const view = await context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.sunday, null)] });
     expect(view.status).toBe(ContestEntryStatus.DRAFT);
     expect(view.submittedAt).toBeNull();
-    expect(view.canSubmit).toBe(false);
+    expect(view.submitRefusal).toBe(PicksSubmitRefusal.CONFIDENCE_INVALID);
   });
 
   it('answers that the save returned the week to draft only for the save that did, not for a draft week\'s save or a submitted week\'s valid change', async () => {
@@ -821,7 +822,7 @@ describe('PredictionService — whether the week can still change (#2633)', () =
     expect((await draft.service.getGamePicks(draft.input)).missedWeek).toBe(false);
     draft.setNow(at(2));
     draft.setContestStatus(ContestStatus.ACTIVE);
-    expect((await draft.service.getGamePicks(draft.input)).missedWeek).toBe(true);
+    expect(await draft.service.getGamePicks(draft.input)).toMatchObject({ missedWeek: true, submitRefusal: PicksSubmitRefusal.PICKS_CLOSED });
     expect((await draft.service.getGamePicks({ ...draft.input, actorUserId: draft.bob.id })).missedWeek).toBe(false);
 
     const submitted = setup();
@@ -957,7 +958,7 @@ describe('PredictionService.getGamePicks — what each viewer sees', () => {
     expect(own.ownEntry).toBe(true);
     expect(own.games.map((game) => game.pick?.confidence)).toEqual([3, 1, 2]);
     expect(other.ownEntry).toBe(false);
-    expect(other.canSubmit).toBe(false);
+    expect(other.submitRefusal).toBe(PicksSubmitRefusal.PICKS_CLOSED);
     expect(other.games.map((game) => game.pick)).toEqual([null, null, null]);
     expect(other.pickedCount).toBe(0);
   });
@@ -1286,7 +1287,7 @@ describe('PredictionService — a ranked pick\'em\'s slate (#2165)', () => {
 
     const view = await context.service.getGamePicks(context.input);
 
-    expect(view).toMatchObject({ slate: { rankedTopN: 25, setAt: null }, gameCount: 0, canSubmit: false });
+    expect(view).toMatchObject({ slate: { rankedTopN: 25, setAt: null }, gameCount: 0, submitRefusal: PicksSubmitRefusal.SLATE_NOT_SET });
     expect(view.games.every((game) => !game.inSlate && !game.canPick)).toBe(true);
     await expectRefused(
       context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.thursday, 1)] }),
