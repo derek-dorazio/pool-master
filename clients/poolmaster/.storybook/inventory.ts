@@ -211,3 +211,65 @@ export function inventoryText(rows: readonly InventoryRow[]): string {
   const count = `${rows.length} shared ${rows.length === 1 ? 'piece' : 'pieces'}`;
   return [count, ...blocks].join('\n\n');
 }
+
+/**
+ * A real task written as the shared pieces that draw it, because a planner maps a screen, not a
+ * component. Each line names what is on the screen and the piece that draws it, as a UI ticket's
+ * component table does.
+ */
+export type Composition = {
+  /** The task as a person would say it: "Invite people". */
+  task: string;
+  pieces: readonly [CompositionLine, ...CompositionLine[]];
+  /** What the task still draws by hand until its piece is built, in words. Left out when nothing is. */
+  stillOwed?: string;
+};
+
+export type CompositionLine = {
+  /** The element on the screen. */
+  element: string;
+  /** The piece that draws it: `{ DataGrid }`. It must have an inventory entry. */
+  use: NamedPiece;
+};
+
+export type CompositionRow = { task: string; pieces: readonly { element: string; use: string }[]; stillOwed: string | null };
+
+/** The compositions with their names read out. Refuses when a line names a piece the inventory does not hold. */
+export function buildCompositions(compositions: readonly Composition[], modules: Readonly<Record<string, StoryModule>>): CompositionRow[] {
+  const problems: string[] = [];
+  const pieces = new Map<string, Piece | undefined>();
+  for (const storyModule of Object.values(modules)) {
+    for (const entry of storyModule.default?.parameters?.inventory ?? []) {
+      const name = Object.keys(entry.piece)[0] ?? '';
+      pieces.set(name, entry.piece[name]);
+    }
+  }
+  const rows = compositions.map((composition) => ({
+    task: composition.task,
+    stillOwed: composition.stillOwed ?? null,
+    pieces: composition.pieces.map((line) => {
+      const { name, piece } = readName(line.use, `The task "${composition.task}": ${line.element}`, problems);
+      if (pieces.get(name) !== piece || !pieces.has(name)) {
+        problems.push(`The task "${composition.task}" draws ${line.element} with ${name}, which has no inventory entry under that name.`);
+      }
+      return { element: line.element, use: name };
+    }),
+  }));
+  if (problems.length > 0) {
+    throw new Error(`The worked tasks cannot be built:\n- ${problems.join('\n- ')}`);
+  }
+  return rows;
+}
+
+/** The worked tasks as text, for an agent filling in a UI ticket's component table. */
+export function compositionsText(rows: readonly CompositionRow[]): string {
+  return rows
+    .map((row) =>
+      [
+        row.task,
+        ...row.pieces.map((line) => `  ${line.element}: ${line.use}`),
+        ...(row.stillOwed === null ? [] : [`  Still drawn by hand: ${row.stillOwed}`]),
+      ].join('\n'),
+    )
+    .join('\n\n');
+}

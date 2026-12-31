@@ -9,18 +9,22 @@ import { loadAppModule } from './load-app-module.mjs';
  *   npm run gallery:inventory                 every piece
  *   npm run gallery:inventory -- composite    one kind: primitive or composite
  *   npm run gallery:inventory -- dialog       pieces whose name, job or guidance mention a word
+ *   npm run gallery:inventory -- tasks        six real tasks, each as the pieces that draw it
  *
  * `--check` builds the inventory and prints only its count: `gallery:build` runs it first, so a
  * shared piece with no entry, or an entry pointing at nothing, stops the gallery building.
  */
 const [filter = ''] = process.argv.slice(2);
 
-const { inventory } = await loadAppModule('/.storybook/inventory-entries.ts');
-const { inventoryText, narrowInventory } = await loadAppModule('/.storybook/inventory.ts');
+const { compositions, inventory } = await loadAppModule('/.storybook/inventory-entries.ts');
+const { compositionsText, inventoryText, narrowInventory } = await loadAppModule('/.storybook/inventory.ts');
 
 const rows = inventory();
+const tasks = compositions();
 if (filter === '--check') {
-  console.log(`The component inventory builds: ${rows.length} shared pieces.`);
+  console.log(`The component inventory builds: ${rows.length} shared pieces, ${tasks.length} worked tasks.`);
+} else if (filter === 'tasks') {
+  console.log(compositionsText(tasks));
 } else {
   const isKind = filter === 'primitive' || filter === 'composite';
   console.log(inventoryText(narrowInventory(rows, isKind ? filter : 'all', isKind ? '' : filter)));

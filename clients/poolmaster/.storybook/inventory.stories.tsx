@@ -5,11 +5,11 @@ import { Stack } from '../src/features/shared/ui/layout';
 import { PageHeader } from '../src/features/shared/ui/page-header';
 import { PlainList } from '../src/features/shared/ui/plain-list';
 import { SimpleTable, TableBody, TableCell, TableHead, TableHeaderCell, TableRow } from '../src/features/shared/ui/simple-table';
-import { SectionEmpty } from '../src/features/shared/ui/section-card';
+import { SectionBody, SectionCard, SectionEmpty, SectionNote } from '../src/features/shared/ui/section-card';
 import { Text } from '../src/features/shared/ui/text';
 import { ViewFilter } from '../src/features/shared/ui/view-filter';
 import { narrowInventory, notWhenLine, type InventoryRow } from './inventory';
-import { inventory } from './inventory-entries';
+import { compositions, inventory } from './inventory-entries';
 
 type Kind = InventoryRow['kind'] | 'all';
 
@@ -78,6 +78,40 @@ function Inventory() {
   );
 }
 
+/**
+ * Six real tasks, each as the pieces that draw it: where a planner starts a screen's component
+ * table. `npm run gallery:inventory -- tasks` prints the same.
+ */
+function WorkedTasks() {
+  const [tasks] = useState(compositions);
+  return (
+    <Stack gap="section">
+      <PageHeader meta="Each task as the shared pieces that draw it" title="Worked tasks" />
+      {tasks.map((task) => (
+        <SectionCard key={task.task} title={task.task}>
+          <SimpleTable density="compact">
+            <TableHead>
+              <TableRow>
+                <TableHeaderCell>On the screen</TableHeaderCell>
+                <TableHeaderCell>The piece</TableHeaderCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {task.pieces.map((line) => (
+                <TableRow key={line.element}>
+                  <TableCell>{line.element}</TableCell>
+                  <TableCell>{line.use}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </SimpleTable>
+          {task.stillOwed === null ? null : <SectionBody><SectionNote>Still drawn by hand: {task.stillOwed}.</SectionNote></SectionBody>}
+        </SectionCard>
+      ))}
+    </Stack>
+  );
+}
+
 const meta = {
   title: 'Inventory',
   component: Inventory,
@@ -90,3 +124,5 @@ const meta = {
 export default meta;
 
 export const AllPieces: StoryObj<typeof meta> = { name: 'All pieces' };
+
+export const Tasks: StoryObj<typeof meta> = { name: 'Worked tasks', render: () => <WorkedTasks /> };

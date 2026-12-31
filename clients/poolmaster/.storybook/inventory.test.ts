@@ -1,4 +1,4 @@
-import { buildInventory, inventoryText, narrowInventory, type InventoryEntry, type StoryModule } from './inventory';
+import { buildCompositions, buildInventory, compositionsText, inventoryText, narrowInventory, type Composition, type InventoryEntry, type StoryModule } from './inventory';
 
 const Tile = () => null;
 const LinkTile = () => null;
@@ -126,6 +126,27 @@ describe('inventoryText', () => {
         '  Not when the whole tile is a link: use LinkTile',
         '  Stories: clients/poolmaster/src/features/shared/ui/tile.stories.tsx',
       ].join('\n'),
+    );
+  });
+});
+
+describe('buildCompositions', () => {
+  const task: Composition = {
+    task: 'Open an event',
+    pieces: [{ element: 'One event', use: { LinkTile } }],
+    stillOwed: 'the countdown',
+  };
+
+  it('prints a task as each element and the piece that draws it, then what is still drawn by hand', () => {
+    const rows = buildCompositions([task, { task: 'Frame a list', pieces: [{ element: 'The frame', use: { Tile } }] }], modules);
+    expect(compositionsText(rows)).toBe(
+      ['Open an event', '  One event: LinkTile', '  Still drawn by hand: the countdown', '', 'Frame a list', '  The frame: Tile'].join('\n'),
+    );
+  });
+
+  it('refuses a task that names a piece the inventory does not hold', () => {
+    expect(() => buildCompositions([{ ...task, pieces: [{ element: 'One event', use: { Card } }] }], modules)).toThrow(
+      'The task "Open an event" draws One event with Card, which has no inventory entry under that name',
     );
   });
 });
