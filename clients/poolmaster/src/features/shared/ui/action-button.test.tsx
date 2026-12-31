@@ -377,4 +377,22 @@ describe("Button whose write words its refusal from the press", () => {
 
     await waitFor(() => expect(getShownToasts().map((toast) => toast.title)).toEqual(["Jets could not be removed."]));
   });
+
+  it("says the shared refusal words, and stays on screen, when the definition's refusal function throws", async () => {
+    const write = apiWrite<Answer, Request>(mutationOf(() => Promise.reject(new ApiError({}, 409))), {
+      invalidates: () => [],
+      refused: () => {
+        throw new Error("no words");
+      },
+      asks: { title: () => "Remove Jets?", confirmLabel: "Remove" },
+      log,
+    });
+    inApp(<Button action={{ write, request }} data-testid="remove">Remove Jets</Button>);
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove Jets" }));
+    fireEvent.click(screen.getByTestId("remove-confirm"));
+
+    // Inside the open question, which draws the refusal from the hook as well as from the press's answer.
+    expect(await screen.findByTestId("remove-dialog-error")).toHaveTextContent("That did not go through.");
+  });
 });

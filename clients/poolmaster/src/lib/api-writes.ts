@@ -216,6 +216,20 @@ export function apiSaveOnPress<TAnswer, TRequest extends WriteRequest>(
 }
 
 /**
+ * A definition's refusal words for one press. A function that throws is logged and leaves the
+ * shared words: whatever a definition's functions do, the press is answered and the page stands.
+ */
+function wordsOf<TRequest, TShown>(by: WriteRefusedBy<TRequest, TShown>, request: TRequest, shown: TShown): WriteRefused {
+  if (typeof by !== 'function') return by;
+  try {
+    return by(request, shown);
+  } catch (fault) {
+    getLogger().child({ feature: 'api-writes' }).error({ action: 'write.refusalWordsFailed', err: fault }, "A write's refusal words could not be worked out");
+    return {};
+  }
+}
+
+/**
  * A run that did not save, in words. The API's refusal code has words of its own, and they win.
  * Otherwise it is the definition's sentence, or the shared "That did not go through.". "Try
  * again." follows only when trying again can help: the API could not be reached or answered
@@ -223,7 +237,7 @@ export function apiSaveOnPress<TAnswer, TRequest extends WriteRequest>(
  * words for a failed request ("Failed to fetch") are never shown.
  */
 function refusalWords<TRequest, TShown>(error: Error, by: WriteRefusedBy<TRequest, TShown>, request: TRequest, shown: TShown): string {
-  const refused = typeof by === 'function' ? by(request, shown) : by;
+  const refused = wordsOf(by, request, shown);
   // The API answered 2xx with no body: the write may have been saved, so it keeps its own words and never says "did not go through".
   if (error instanceof ApiUnexpectedAnswerError) return error.message;
   if (error instanceof ApiError && error.code !== undefined && isApiErrorCode(error.code)) return errorCodeMessage(error.code, refused);
