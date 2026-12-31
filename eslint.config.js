@@ -102,6 +102,12 @@ const WEB_CONTRACT_ONLY = [
   { group: ['@poolmaster/core-api', '@poolmaster/core-api/*'], message: 'The web imports only the contract: @poolmaster/contract, or the SDK through @/lib/api (#3162).' },
 ];
 
+/** #4251 — a page takes a shared piece from the index, which leaves out what would let it restyle one. */
+const SHARED_UI_BY_ITS_INDEX = {
+  group: ['**/shared/ui/*'],
+  message: 'Import from @/features/shared/ui. Its other files hold the class helpers and frames only shared pieces use (rules/react-ui-rules.md §5).',
+};
+
 /** #3162 — the contract imports nothing of the shared package or the API. */
 const CONTRACT_IMPORTS_ITSELF = [
   { group: ['@poolmaster/shared', '@poolmaster/shared/*', '@poolmaster/core-api', '@poolmaster/core-api/*'], message: 'The contract imports only itself and its own dependencies; the shared package and the API import it (#3162).' },
@@ -326,7 +332,7 @@ export default tseslint.config(
       ],
       'no-restricted-imports': [
         'error',
-        { paths: [{ name: 'axios', message: 'Non-SDK HTTP call — use generated SDK operations from @/lib/api.' }], patterns: WEB_CONTRACT_ONLY },
+        { paths: [{ name: 'axios', message: 'Non-SDK HTTP call — use generated SDK operations from @/lib/api.' }], patterns: [...WEB_CONTRACT_ONLY, SHARED_UI_BY_ITS_INDEX] },
       ],
     },
   },

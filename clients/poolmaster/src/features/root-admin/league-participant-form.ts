@@ -1,9 +1,8 @@
-import { formText } from '@/features/shared/ui/form-text';
+import { formText, requestMaxLength } from '@/features/shared/ui';
 import { zUpdateParticipantRequest } from '@poolmaster/contract/sdk/schemas';
 import { ParticipantAddedBy } from '@poolmaster/contract';
 import { z } from 'zod';
 import type { SportLeagueParticipantOverviewDto, UpdateParticipantData } from '@/lib/api';
-import { requestMaxLength } from '@/features/shared/ui/request-bounds';
 
 const NAME_MAX = requestMaxLength(zUpdateParticipantRequest.shape.name.unwrap());
 const SHORT_NAME_MAX = requestMaxLength(zUpdateParticipantRequest.shape.shortName.unwrap());

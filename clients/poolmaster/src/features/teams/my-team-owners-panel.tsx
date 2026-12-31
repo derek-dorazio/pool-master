@@ -1,8 +1,7 @@
-import { formText } from '@/features/shared/ui/form-text';
 import { InvitationState, LeagueRole } from '@poolmaster/contract';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import type { SquadDto, TeamOwnerInvitationDto } from '@/lib/api';
-import { Button, Heading, Input, Notice, Stack, StatusBadge, Text, Tile, Row } from '@/features/shared/ui';
+import { Button, Heading, Input, Notice, Stack, StatusBadge, Text, Tile, Row, formText } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { TeamOwnerActionMenu } from './team-owner-action-menu';
 import { type TeamMember, teamPageFallbackError } from './my-team-shared';
@@ -77,7 +76,7 @@ export function MyTeamOwnersPanel({
           </Button>
         </div>
         {inviteError ? (
-          <Notice className="mt-3" tone="danger">{extractErrorMessage(inviteError, { fallback: teamPageFallbackError() })}</Notice>
+          <div className="mt-3"><Notice tone="danger">{extractErrorMessage(inviteError, { fallback: teamPageFallbackError() })}</Notice></div>
         ) : null}
       </Tile>
 
@@ -202,7 +201,7 @@ export function MyTeamOwnersPanel({
             </Button>
           </div>
           {replaceError ? (
-            <Notice className="mt-3" tone="danger">{extractErrorMessage(replaceError, { fallback: teamPageFallbackError() })}</Notice>
+            <div className="mt-3"><Notice tone="danger">{extractErrorMessage(replaceError, { fallback: teamPageFallbackError() })}</Notice></div>
           ) : null}
         </Tile>
       ) : null}

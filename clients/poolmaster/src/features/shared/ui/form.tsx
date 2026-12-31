@@ -8,7 +8,7 @@ import { useWrite, type ApiWrite, type WriteRequest } from "@/lib/api-writes";
 import { ApiError } from "@/lib/errors";
 import { getLogger } from "@/lib/logger";
 import { LinkButton } from "./button";
-import { Checkbox, FormField, Input, PasswordInput, Select, Textarea } from "./form-field";
+import { Checkbox, FormField, Input, InputFrame, PasswordInput, Select, Textarea } from "./form-field";
 import { addressesIn } from "./email-addresses";
 import { FormChecks, FormChoice, FormEmails, LockedValue, type CheckOption, type ChoiceOption } from "./form-field-kinds";
 import { IconPalette, type IconPaletteOption } from "./icon-palette";
@@ -674,17 +674,18 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
       // Always there, so it can take the keyboard the moment a refusal fills it.
       <div className="rounded-lg outline-none" data-testid={`${testId}-message`} ref={message} tabIndex={-1}>
         {save.refusal === null || refusedField !== undefined ? null : (
-          <Notice
-            action={offer === undefined || offerTo === undefined ? undefined : (
-              <LinkButton data-testid={`${testId}-offer`} size="sm" to={offerTo(offer)} variant="secondary">{enumLabel('RefusalOffer', offer)}</LinkButton>
-            )}
-            className="mb-4"
-            tone="danger"
-          >
-            {save.refusal}
-          </Notice>
+          <div className="mb-4">
+            <Notice
+              action={offer === undefined || offerTo === undefined ? undefined : (
+                <LinkButton data-testid={`${testId}-offer`} size="sm" to={offerTo(offer)} variant="secondary">{enumLabel('RefusalOffer', offer)}</LinkButton>
+              )}
+              tone="danger"
+            >
+              {save.refusal}
+            </Notice>
+          </div>
         )}
-        {hasUnshownCheck ? <Notice className="mb-4" tone="danger">{displayString('page.shared.formCannotCheck')}</Notice> : null}
+        {hasUnshownCheck ? <div className="mb-4"><Notice tone="danger">{displayString('page.shared.formCannotCheck')}</Notice></div> : null}
       </div>
     ),
     fields: (
@@ -776,7 +777,7 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
             const look = field.as === "email"
               ? { autoCapitalize: "none", autoCorrect: "off", inputMode: "email", spellCheck: false } as const
               : field.as === "code" ? { autoCapitalize: "characters", autoCorrect: "off", className: "font-mono uppercase tracking-widest", spellCheck: false } as const : {};
-            return <FormField key={field.key} {...shared}><Input autoComplete={field.autoComplete ?? (field.as === "email" ? "email" : undefined)} data-testid={id} type="text" {...look} {...form.register(name)} /></FormField>;
+            return <FormField key={field.key} {...shared}><InputFrame autoComplete={field.autoComplete ?? (field.as === "email" ? "email" : undefined)} data-testid={id} type="text" {...look} {...form.register(name)} /></FormField>;
           }
           if (field.kind === "password") {
             const differs = (errors as Record<string, FieldError | undefined>)[field.key]?.type === TYPED_AGAIN_DIFFERS;

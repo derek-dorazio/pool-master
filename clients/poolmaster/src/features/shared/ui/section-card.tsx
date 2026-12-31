@@ -4,8 +4,9 @@ import { Link } from "react-router";
 import { Button } from "./button";
 import { cn, PHONE_TAP_TARGET } from "./class-names";
 import { FilterPicker, type FilterPickerProps } from "./filter-picker";
-import { Heading } from "./heading";
-import { HelpTip } from "./help-tip";
+import { HeadingFrame } from "./heading";
+import { HelpTip, type WordsHelp } from "./help-tip";
+import { Icon, type WordsIcon } from "./icon";
 import { ReadStates } from "./read-states";
 import { EmptyState, type StateSize } from "./state";
 import { useListView, type ListView, type ListViews, type TwoToFour } from "./list-views";
@@ -34,6 +35,7 @@ export function SectionTitle({
   help,
   helpLink,
   helpTestId,
+  icon,
   id,
   level = 2,
   testId,
@@ -42,15 +44,16 @@ export function SectionTitle({
   trailing,
 }: {
   /** How the section works, in one to three sentences, shown by the title's (?). */
-  help?: ReactNode;
+  help?: string;
   /** The (?)'s one link on, such as How to Play. */
   helpLink?: { label: string; to: string };
   /** The (?)'s test id, when the title has none to derive it from. */
   helpTestId?: string;
+  icon?: WordsIcon;
   id?: string;
   level?: 2 | 3 | 4;
   testId?: string;
-  title: ReactNode;
+  title: string;
   tone?: SectionTone;
   trailing?: ReactNode;
 }) {
@@ -58,7 +61,7 @@ export function SectionTitle({
     <div className="flex min-h-11 flex-wrap items-center gap-x-2 gap-y-2">
       {/* The title and its (?) never part: on a phone a long title wraps with the (?) beside it. */}
       <span className="flex min-w-0 items-center">
-        <Heading
+        <HeadingFrame
           className={cn("flex items-center gap-2", tone === "danger" ? "text-destructive" : undefined)}
           data-testid={testId}
           id={id}
@@ -67,8 +70,9 @@ export function SectionTitle({
           tone={tone === "danger" ? "inherit" : "default"}
           variant="card"
         >
+          {icon ? <Icon {...icon} size={18} /> : null}
           {title}
-        </Heading>
+        </HeadingFrame>
         {help ? (
           <HelpTip
             label={displayString('page.shared.sectionCardHowThisSection')}
@@ -97,7 +101,6 @@ export type SectionCardViews =
 
 type SectionCardBaseProps = {
   bare?: boolean;
-  className?: string;
   /**
    * "See it, then Edit": one Edit button in the title bar that opens the section's `FormModal`,
    * over `SectionRow`s with `layout="setting"` showing the current values.
@@ -105,9 +108,11 @@ type SectionCardBaseProps = {
   edit?: { onClick: () => void; testId?: string };
   headingLevel?: 2 | 3 | 4;
   /** How the section works, behind the title's (?). */
-  help?: ReactNode;
+  help?: string;
   /** The (?)'s one link on, such as How to Play. */
   helpLink?: { label: string; to: string };
+  /** One icon before the title, such as a trophy. */
+  icon?: WordsIcon;
   padded?: boolean;
   testId?: string;
   titleTestId?: string;
@@ -119,12 +124,12 @@ type SectionCardTitleProps =
   (
     | {
         /** The section's name, which also names it for screen readers. */
-        title: ReactNode;
+        title: string;
         tone?: "default";
       }
     | {
         /** A danger zone's title and help default to "Danger zone" and that its actions confirm first. */
-        title?: ReactNode;
+        title?: string;
         tone: "danger";
       }
   );
@@ -298,12 +303,12 @@ function SectionCardFrame(
   const {
     bare = false,
     children,
-    className,
     edit,
     editHeldBy,
     footer,
     headingLevel = 2,
     helpLink,
+    icon,
     padded = false,
     testId,
     titleTestId,
@@ -315,7 +320,7 @@ function SectionCardFrame(
   const help = props.help ?? (tone === "danger" ? displayString('page.shared.dangerZoneHelp') : undefined);
   const titleId = useId();
   const editButton = edit ? (
-    <Button aria-label={displayString('page.shared.sectionCardEditTitle', { title: typeof title === "string" ? title : displayString('page.shared.sectionCardSection') })} aria-describedby={editHeldBy} aria-disabled={editHeldBy ? true : undefined} data-testid={edit.testId} onClick={editHeldBy ? undefined : edit.onClick} size="sm" variant="secondary">
+    <Button aria-label={displayString('page.shared.sectionCardEditTitle', { title })} aria-describedby={editHeldBy} aria-disabled={editHeldBy ? true : undefined} data-testid={edit.testId} onClick={editHeldBy ? undefined : edit.onClick} size="sm" variant="secondary">
       {displayString('page.shared.sectionCardEdit')}
     </Button>
   ) : null;
@@ -326,12 +331,11 @@ function SectionCardFrame(
       className={cn(
         bare ? "space-y-4" : "overflow-hidden rounded-lg border bg-card",
         !bare && (tone === "danger" ? "border-destructive/40" : "border-border"),
-        className,
       )}
       data-testid={testId}
     >
       <div className={cn("border-b", tone === "danger" ? "border-destructive/40" : "border-border", bare ? "pb-1" : "px-4 py-1")}>
-        <SectionTitle help={help} helpLink={helpLink} helpTestId={!titleTestId && testId ? `${testId}-help` : undefined} id={titleId} level={headingLevel} testId={titleTestId} title={title} tone={tone} trailing={trailing} />
+        <SectionTitle help={help} helpLink={helpLink} helpTestId={!titleTestId && testId ? `${testId}-help` : undefined} icon={icon} id={titleId} level={headingLevel} testId={titleTestId} title={title} tone={tone} trailing={trailing} />
       </div>
       {padded && !bare ? <SectionBody testId={testId ? `${testId}-body` : undefined}>{children}</SectionBody> : children}
       {footer ? <SectionFooterLink label={footer.label} testId={footer.testId} to={footer.to} /> : null}
@@ -372,7 +376,9 @@ interface LinkableSectionRowProps {
    * `stacked` (see `StackedSectionRowProps`) is a row whose figure can run long.
    */
   layout?: "action" | "row" | "setting";
-  name: ReactNode;
+  /** One icon before the name, such as a trophy. */
+  icon?: WordsIcon;
+  name: string;
   /** A marker beside the name, such as You or Inactive. */
   nameAddon?: ReactNode;
   /** A second muted line. */
@@ -398,7 +404,13 @@ interface StackedSectionRowProps extends Omit<LinkableSectionRowProps, "actions"
   to?: never;
 }
 
-type SectionRowProps = LinkableSectionRowProps | StackedSectionRowProps;
+/** The (?) is a button of its own, so a row that is itself a link or a checkbox's label has none. */
+type RowHelp =
+  | { help?: never }
+  /** How the row works, behind one (?) after its name. */
+  | { control?: never; help: WordsHelp; to?: never };
+
+type SectionRowProps = (LinkableSectionRowProps | StackedSectionRowProps) & RowHelp;
 
 /**
  * One row of a section: a name, up to two muted fact lines, and at the right one figure
@@ -409,13 +421,16 @@ type SectionRowProps = LinkableSectionRowProps | StackedSectionRowProps;
  * toggles it. `picture` puts a small drawing at the row's start (a contest type's picture),
  * 64×40 on a phone and 96×60 from the small breakpoint up. Rows tint on hover; `isHighlighted`
  * tints the row the viewer came from and scrolls it into view, and `isSelected` tints the one a
- * list has chosen (a year, say) and marks it current.
+ * list has chosen (a year, say) and marks it current. `icon` is one decorative icon before the
+ * name, and `help` one (?) after it, on a row that is not itself a link.
  */
 export function SectionRow({
   actions,
   aside,
   control,
   facts,
+  help,
+  icon,
   isHighlighted = false,
   isSelected = false,
   layout = "row",
@@ -441,13 +456,15 @@ export function SectionRow({
     "flex items-center justify-between gap-3 px-4 py-3 transition hover:bg-row-hover",
     isHighlighted || isSelected ? "bg-primary/10" : undefined,
   );
+  const words = <>{icon ? <Icon {...icon} inline size={16} /> : null}{name}</>;
+  const tip = help ? <HelpTip label={help.label} testId={help.testId}>{help.text}</HelpTip> : null;
   const ariaCurrent = isSelected ? "true" : undefined;
   if (layout === "action") {
     return (
       <li className="even:bg-row-alt">
         <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4" data-testid={testId}>
           <div className="min-w-0 max-w-xl">
-            <Text as="div" size="base" variant="strong" weight="semibold">{name}</Text>
+            <Text as="div" size="base" variant="strong" weight="semibold">{words}{tip}</Text>
             {facts ? <div className="mt-0.5"><Text as="div" variant="meta">{facts}</Text></div> : null}
           </div>
           {aside ? <div className="flex-none self-start sm:self-center">{aside}</div> : null}
@@ -459,7 +476,7 @@ export function SectionRow({
     return (
       <li className="even:bg-row-alt">
         <div className="min-w-0 px-4 py-3" data-testid={testId}>
-          <Text as="div" size="base" variant="strong" weight="semibold">{name}</Text>
+          <Text as="div" size="base" variant="strong" weight="semibold">{words}{tip}</Text>
           {value !== undefined && value !== null ? <div className="block break-words text-sm font-semibold tabular-nums text-foreground" data-testid={valueTestId}>{value}</div> : null}
           {facts ? <div className="mt-0.5"><Text as="div" variant="meta">{facts}</Text></div> : null}
         </div>
@@ -471,7 +488,7 @@ export function SectionRow({
       <li className="even:bg-row-alt">
         {/* Wraps: a value too long to share the line drops under its name, still at the right. */}
         <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2" data-testid={testId}>
-          <div className="min-w-0"><Text as="div" variant="meta"><div className="flex min-w-0 items-center gap-1">{name}</div></Text></div>
+          <div className="min-w-0"><Text as="div" variant="meta"><div className="flex min-w-0 items-center gap-1">{words}{tip}</div></Text></div>
           <div className="ml-auto flex min-w-0 items-center justify-end gap-3 text-right">
             {value !== undefined && value !== null ? <div className="min-w-0 break-words"><Text as="div" data-testid={valueTestId} variant="strong" weight="semibold">{value}</Text></div> : null}
             {aside ? <span className="flex flex-none items-center">{aside}</span> : null}
@@ -486,7 +503,8 @@ export function SectionRow({
       {picture ? <span className="block aspect-[16/10] w-16 flex-none self-start overflow-hidden rounded-md sm:w-24 sm:self-center" data-testid={testId ? `${testId}-picture` : undefined}>{picture}</span> : null}
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-2">
-          <span className="truncate font-semibold text-foreground" id={nameId}>{name}</span>
+          <span className="truncate font-semibold text-foreground" id={nameId}>{words}</span>
+          {tip}
           {nameAddon}
         </span>
         {facts ? <span className="block text-sm text-muted-foreground">{facts}</span> : null}
@@ -564,7 +582,7 @@ export function SectionNote({ children, testId, tone = "muted" }: { children: Re
 }
 
 /** A section with nothing to show: one short muted line in italics, so it never reads as data. */
-export function SectionEmpty({ children, testId }: { children: ReactNode; testId?: string }) {
+export function SectionEmpty({ children, testId }: { children: string; testId?: string }) {
   return <EmptyState body={children} size="inline" testId={testId} />;
 }
 

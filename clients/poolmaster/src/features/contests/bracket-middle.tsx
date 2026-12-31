@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Text, cn } from '@/features/shared/ui';
+import { Text } from '@/features/shared/ui';
 import { BracketChampionCard } from './bracket-champion-card';
 import { BracketTree, type BracketPicking } from './bracket-tree';
 import { splitMiddle, type BracketChampion, type BracketGroup } from './bracket-view-model';
@@ -30,7 +30,7 @@ export function BracketMiddle({
       <div className="flex w-full items-center justify-center gap-2">
         {left.length > 0 ? <BracketTree columnClassName={columnClassName} picking={picking} rounds={left} showHeaders /> : null}
         {final && finalRound ? (
-          <div className={cn('flex flex-col gap-3', columnClassName)}>
+          <div className={`flex flex-col gap-3 ${columnClassName}`}>
             <BracketTree columnClassName="min-w-0 flex-1" picking={picking} rounds={[{ ...finalRound, games: [final] }]} showHeaders />
             {champion ? <BracketChampionCard champion={champion} isOwnEntry={isOwnEntry} /> : null}
           </div>

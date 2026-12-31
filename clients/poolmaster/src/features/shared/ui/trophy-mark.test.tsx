@@ -34,4 +34,13 @@ describe("TrophyMark", () => {
     expect(bronze).toHaveAttribute("data-metal", "bronze");
     expect(bronze).toHaveClass("text-[color:var(--trophy-bronze)]");
   });
+
+  it("comes in three sizes: beside words, on its own, and over the winner's name", () => {
+    render(<><TrophyMark size="sm" /><TrophyMark /><TrophyMark size="lg" /></>);
+    const [small, middle, large] = screen.getAllByTestId("trophy-mark");
+
+    expect(small).toHaveClass("size-6");
+    expect(middle).toHaveClass("size-10");
+    expect(large).toHaveClass("size-12");
+  });
 });

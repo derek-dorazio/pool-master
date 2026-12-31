@@ -26,7 +26,6 @@ export { yearPickerProps } from "./year-picker-props";
 export { ChoiceCard, ChoiceCardText } from "./choice-card";
 export { ChoiceList, type ChoiceListItem } from "./choice-list";
 export { LockedChoice } from "./locked-choice";
-export { cn, PHONE_TAP_TARGET } from "./class-names";
 export { ConfirmDialog, type ConfirmationInput, type ConfirmDialogProps } from "./modal-templates";
 export { DataGrid, type DataGridDetailRow, type DataGridRowTone, type DataGridViews } from "./data-grid";
 export {
@@ -47,6 +46,7 @@ export {
   formatDateDisplay,
   formatDayDisplay,
   formatDateTimeDisplay,
+  formatDateWords,
   formatMonthYearDisplay,
   localeDisplayName,
   timeZoneGenericName,
@@ -86,8 +86,10 @@ export { Checkbox, FormField, Input, PasswordInput, Select, Textarea } from "./f
 export { FormDialog } from "./form-dialog";
 export { FormPage } from "./form-page";
 export type { FormFieldBuilder } from "./form";
+export { formText } from "./form-text";
+export { requestMaxItems, requestMaxLength, requestMinLength, requestNumberRange, requestWholeNumbers } from "./request-bounds";
 export { HandWiredFormPage, FormPageRefusal } from "./hand-wired-form-page";
-export { IconAvatar } from "./icon-avatar";
+export { IconAvatar, type IconAvatarTheme } from "./icon-avatar";
 export { IconPalette } from "./icon-palette";
 export { CountPeek } from "./count-peek";
 export { DetailsPeek, PeekCard, type PeekFact } from "./details-peek";

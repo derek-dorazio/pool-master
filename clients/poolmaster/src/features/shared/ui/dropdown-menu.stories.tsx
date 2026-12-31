@@ -17,7 +17,7 @@ import type { GalleryMeta } from "../../../../.storybook/inventory";
 function LeagueSwitcher() {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger aria-label="Switch league" testId="story-menu">Weekend Warriors</DropdownMenuTrigger>
+      <DropdownMenuTrigger aria-label="Switch league" shape="box" testId="story-menu">Weekend Warriors</DropdownMenuTrigger>
       <DropdownMenuContent testId="story-menu-content" width="md">
         <DropdownMenuLabel>Your leagues</DropdownMenuLabel>
         <DropdownMenuItem isSelected>
@@ -39,12 +39,13 @@ function LeagueSwitcher() {
 const meta = {
   title: "Navigation/DropdownMenu",
   component: LeagueSwitcher,
+  decorators: [(Story) => <div className="bg-surface-inverse p-4"><Story /></div>],
   parameters: {
     inventory: [
       {
         piece: { DropdownMenu },
         kind: "primitive",
-        job: "The one dropdown menu: a button that opens a short list of choices. It never opens on hover.",
+        job: "The one dropdown menu: a button that opens a short list of choices. It never opens on hover. The trigger's `shape` is `pill`; `box` is the league chooser's alone and goes when the chooser becomes its own piece (#4309), so use it nowhere else.",
         useWhen: "The account menu, a league switch, or a short list of actions.",
         notWhen: [
           { when: "it is a row's quick actions", use: { RowActionsMenu } },

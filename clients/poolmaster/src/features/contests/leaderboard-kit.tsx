@@ -49,7 +49,6 @@ export function ScoreboardGrid<Row extends BoardRow>({
   rowActions,
   rowTestIdPrefix,
   tableTestId,
-  toolbarActions,
   trailing,
 }: {
   columns: ColumnDef<Row>[];
@@ -64,8 +63,6 @@ export function ScoreboardGrid<Row extends BoardRow>({
   rowActions?: (row: Row) => ReactNode;
   rowTestIdPrefix: string;
   tableTestId: string;
-  /** The board's own buttons at the toolbar's end, after the "My entries" switch, such as "Show all details". */
-  toolbarActions?: ReactNode;
   /** The title bar's trailing slot: the viewer's best place (`YourBestNote`). */
   trailing?: ReactNode;
 }) {
@@ -89,12 +86,7 @@ export function ScoreboardGrid<Row extends BoardRow>({
         // Flipping the filter starts the board again from its first page, as the lineup board does.
         tableTestId={tableTestId}
         detailRows={detailRows}
-        toolbarEnd={hasMine || toolbarActions ? (
-          <span className="flex flex-wrap items-center gap-3">
-            {hasMine ? <MyEntriesToggle checked={myEntriesFilter.isOn} onCheckedChange={myEntriesFilter.setOn} /> : null}
-            {toolbarActions}
-          </span>
-        ) : undefined}
+        toolbarEnd={hasMine ? <MyEntriesToggle checked={myEntriesFilter.isOn} onCheckedChange={myEntriesFilter.setOn} /> : undefined}
       />
     </LeaderboardSection>
   );

@@ -98,14 +98,11 @@ export function ChampionshipPage() {
       </MetricGrid>
 
       <SectionCard
-        help={league ? (
-          <>
-            {championship.isOver
-              ? displayString('page.championships.championshipThisYearIs')
-              : displayString('page.championships.championshipProfiles', { points: profileNames.points ?? '…', counted: profileNames.championship ?? '…' })}
-            {' '}{displayString('page.championships.championshipEveryCountsSame')}
-          </>
-        ) : undefined}
+        help={league
+          ? `${championship.isOver
+            ? displayString('page.championships.championshipThisYearIs')
+            : displayString('page.championships.championshipProfiles', { points: profileNames.points ?? '…', counted: profileNames.championship ?? '…' })} ${displayString('page.championships.championshipEveryCountsSame')}`
+          : undefined}
         padded
         title={displayString('page.championships.championshipFinishesIn', { year })}
         trailing={(

@@ -112,7 +112,7 @@ export function PageHeader({
           className="mb-2 flex items-center justify-between gap-3"
           data-testid={testId ? `${testId}-trail-row` : undefined}
         >
-          <Breadcrumbs className="min-w-0" items={breadcrumbs ?? []} label={breadcrumbLabel} singleLine />
+          <Breadcrumbs items={breadcrumbs ?? []} label={breadcrumbLabel} singleLine />
           {statusSlot}
         </div>
       ) : null}
@@ -183,18 +183,16 @@ export function PageHeader({
  * beside its status chip.
  */
 export function Breadcrumbs({
-  className,
   items,
   label = "Breadcrumbs",
   singleLine = false,
 }: {
-  className?: string;
   items: Breadcrumb[];
   label?: string;
   singleLine?: boolean;
 }) {
   return (
-    <nav aria-label={label} className={className}>
+    <nav aria-label={label} className="min-w-0">
       <ol className={cn("flex items-center gap-2 text-sm text-muted-foreground", singleLine ? "flex-nowrap" : "flex-wrap")}>
         {items.map((breadcrumb, index) => {
           const isLast = index === items.length - 1;

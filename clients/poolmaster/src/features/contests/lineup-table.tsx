@@ -1,6 +1,6 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { ReactNode } from 'react';
-import { Chip, DetailsPeek, PeekCard, Text, cn } from '@/features/shared/ui';
+import { Chip, DetailsPeek, PeekCard, Text } from '@/features/shared/ui';
 import { upperFirst } from '@/lib/upper-first';
 import type { LeaderboardDetailColumn, LeaderboardPickRow } from './scoring-family-ui/types';
 
@@ -49,7 +49,7 @@ const PINNED_CELL_SURFACE =
  */
 export function LineupColumns({ children, contentTestId, testId }: { children: ReactNode; contentTestId?: string; testId?: string }) {
   return (
-    <div className={cn('overflow-x-auto [container-type:inline-size]', POS_WIDTH)} data-testid={testId}>
+    <div className={`overflow-x-auto [container-type:inline-size] ${POS_WIDTH}`} data-testid={testId}>
       <div className="min-w-min" data-testid={contentTestId}>{children}</div>
     </div>
   );
@@ -63,8 +63,8 @@ export function LineupColumnHeads({ columns, participant }: { columns: readonly 
       data-testid="contest-leaderboard-column-headers"
       style={{ gridTemplateColumns: gridColumns(columns) }}
     >
-      <div className={cn(PINNED_POSITION, 'rounded-l-lg bg-surface-inverse')}><Text as="div" tone="primary" variant="label">{displayString('page.contests.boardPos')}</Text></div>
-      <div className={cn(PINNED_NAME, 'bg-surface-inverse')}><Text as="div" tone="primary" variant="label">{upperFirst(participant)}</Text></div>
+      <div className={`${PINNED_POSITION} rounded-l-lg bg-surface-inverse`}><Text as="div" tone="primary" variant="label">{displayString('page.contests.boardPos')}</Text></div>
+      <div className={`${PINNED_NAME} bg-surface-inverse`}><Text as="div" tone="primary" variant="label">{upperFirst(participant)}</Text></div>
       <Text align="right" tone="primary" variant="label">{displayString('page.contests.boardTot')}</Text>
       {columns.map((column) => (
         <Text align="right" data-testid={column.testId} key={column.key} tone="primary" variant="label">{column.label}</Text>
@@ -88,14 +88,14 @@ export function LineupPickRow({
 }) {
   // #1740 — a pick outside the best N: listed, struck through and in italics, out of the total.
   const droppedLook = { setApart: pick.isDropped, tone: pick.isDropped ? 'muted' : 'default' } as const;
-  const droppedClass = pick.isDropped ? 'line-through decoration-muted-foreground' : undefined;
+  const droppedClass = pick.isDropped ? 'line-through decoration-muted-foreground' : '';
   const testId = `contest-leaderboard-pick-${entryId}-${pick.pickId}`;
   return (
     <div className="group/pick px-4 py-2 transition hover:bg-row-hover" data-testid={testId}>
       <div className="grid items-start gap-2" style={{ gridTemplateColumns: gridColumns(columns) }}>
-        <div className={cn(PINNED_POSITION, PINNED_CELL_SURFACE)} data-testid={`${testId}-position`}><Text as="div" tone="muted">{pick.position ?? NO_SCORE}</Text></div>
+        <div className={`${PINNED_POSITION} ${PINNED_CELL_SURFACE}`} data-testid={`${testId}-position`}><Text as="div" tone="muted">{pick.position ?? NO_SCORE}</Text></div>
         {/* The worst M - N picks: visibly present, visibly excluded from the total. */}
-        <div className={cn(PINNED_NAME, PINNED_CELL_SURFACE, 'min-w-0', droppedClass)} data-dropped={pick.isDropped || undefined} data-testid={`${testId}-name`}>
+        <div className={`${PINNED_NAME} ${PINNED_CELL_SURFACE} min-w-0 ${droppedClass}`} data-dropped={pick.isDropped || undefined} data-testid={`${testId}-name`}>
           <Text {...droppedLook} as="div" truncate>{pick.participantName}</Text>
           {pick.statLine ? (
             // Inside the name's cell, a dropped pick's line is struck through and italic with it.

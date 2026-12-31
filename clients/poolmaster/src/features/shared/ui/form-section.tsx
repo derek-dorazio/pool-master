@@ -21,7 +21,7 @@ export function FormSection({
 }: {
   children: ReactNode;
   /** How the section works, in one to three sentences, behind the title's (?). */
-  help?: ReactNode;
+  help?: string;
   /** The step's number, for a form filled in order; left out, the title stands alone. */
   step?: number;
   testId?: string;

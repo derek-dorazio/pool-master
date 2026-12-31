@@ -15,7 +15,7 @@ import { ChevronRight, Info, Maximize2 } from "lucide-react";
 import { useInRouterContext, useSearchParams } from "react-router";
 import { Button } from "./button";
 import { cn } from "./class-names";
-import { Input } from "./form-field";
+import { InputFrame } from "./form-field";
 import { InfoPopover } from "./info-popover";
 import { InlinePair, Row } from "./layout";
 import type { RowNoun } from "./row-count-text";
@@ -574,7 +574,7 @@ function DataGridBody<TData>({
   }
 
   const searchBox = search ? (
-    <Input
+    <InputFrame
       aria-label={search.label}
       className={viewSwitch ? undefined : "max-w-sm"}
       data-testid={search.testId}

@@ -164,7 +164,7 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
   } as const;
   const body = (
     <>
-      {unavailable === undefined ? null : <Notice className="mb-4" data-testid={`${formOf.testId}-unavailable`} id={reasonId} tone="warning">{unavailable}</Notice>}
+      {unavailable === undefined ? null : <div className="mb-4"><Notice data-testid={`${formOf.testId}-unavailable`} id={reasonId} tone="warning">{unavailable}</Notice></div>}
       {engine.message}
       <fieldset className="m-0 min-w-0 border-0 p-0" disabled={unavailable !== undefined}>{engine.fields}</fieldset>
     </>

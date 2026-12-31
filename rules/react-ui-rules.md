@@ -723,6 +723,9 @@ accumulate.
   or feature-level component and import it.
 - If a shared piece is almost right, raise an enhancement to it. Do not create a
   near-duplicate just to get one extra class string.
+- **A page imports a shared piece from `features/shared/ui`, never from a file inside it**
+  (`no-restricted-imports` in `eslint.config.js`). What the index leaves out, such as a
+  `…Frame`, is for the other shared pieces only.
 
 ### Component Gallery
 
@@ -804,9 +807,13 @@ accumulate.
   hover colour. It takes
   no `className` and no `style` (#4251): the space around words is a `Stack`'s, a `Row`'s or an
   `InlinePair`'s. Words that open a page are a `TextLink`, never a router `Link` with a class. An icon is an `Icon`, whose `tone` colours
-  it and whose `size` sets it. `Icon`, `Tile`, `PanelCard`, `StatusBadge`, `Chip`, `HelpTip`, `SimpleTable` and its
-  parts take no `className` and no `style` either (#4251): their looks are their named options (`emphasis`
-  colours a tile's edge), and what a tile holds is laid out inside it. Where a pattern repeats inside
+  it and whose `size` sets it. **No shared piece takes a `className` or a `style`** (#4251):
+  its looks are its named options, and what it holds is laid out inside it.
+  `no-page-styling.test.tsx` holds this for every piece the index exports, by its type. A
+  title, a name and a label are words (`string`): the icon before them and the (?) after them
+  are the piece's `icon` and `help`. An input fills the place it is in, so a page that needs a
+  narrower one puts it in a `Row` or a `Grid`, and in a plain `div` with a width only until the
+  page takes the shared form. Where a pattern repeats inside
   a composite (`SectionRow`, `PageHeader`'s fact line) the composite owns it, and the page
   passes plain content. Space, rows and columns are `Stack`, `Row`, `Grid` and `InlinePair`, never
   a new hand-typed flex, grid, gap or `space-y-` class; pages keep the rest of the layout classes

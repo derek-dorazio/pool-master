@@ -597,7 +597,7 @@ describe('My team › Team icon in the heading', () => {
     renderTeamRoutes();
 
     const icon = await screen.findByLabelText('Casey Crushers icon');
-    expect(icon).toHaveClass(getTeamIconOption(buildLeagueSquad().iconKey).themeClass);
+    expect(icon).toHaveClass(`team-icon-theme-${getTeamIconOption(buildLeagueSquad().iconKey).theme}`);
     expect(icon).not.toHaveClass('bg-primary/10');
   });
 
@@ -607,7 +607,7 @@ describe('My team › Team icon in the heading', () => {
     renderTeamRoutes('/league/BIGDAWGS/teams/team-2');
 
     const icon = await screen.findByLabelText('Rival Squad icon');
-    expect(icon).toHaveClass(getTeamIconOption(rivalTeam.iconKey).themeClass);
+    expect(icon).toHaveClass(`team-icon-theme-${getTeamIconOption(rivalTeam.iconKey).theme}`);
     expect(icon).not.toHaveClass('bg-primary/10');
   });
 });

@@ -143,7 +143,7 @@ function Name({ fact, isOneLine, linkProps, testId }: Omit<FactValueProps, "fact
               <Link title={title} {...linkProps} className={cn("text-left hover:underline", linkProps === undefined ? PHONE_REACH : null, linkProps?.className)} data-testid={testId} to={to}>{name}</Link>
             )}
           </Text>
-          {peek ? <DetailsPeek {...peek} className="-my-2" /> : null}
+          {peek ? <DetailsPeek {...peek} /> : null}
         </span>
         {isMine ? <span className="flex-none"><MineMarker /></span> : null}
       </span>

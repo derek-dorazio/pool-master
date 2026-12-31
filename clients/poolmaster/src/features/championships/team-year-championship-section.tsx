@@ -34,7 +34,7 @@ export function TeamYearChampionshipSection({ championship, onPlace, place, squa
             />
           </SectionRows>
           <SectionBody>
-            <MetricGrid className="grid-cols-3 sm:grid-cols-6">
+            <MetricGrid columns={6}>
               {SQUAD_MEDAL_TILES.map((tile) => (
                 <div data-testid={`team-year-tile-${tile.key}`} key={tile.key}>
                   <MetricTile label={tile.label()} value={tile.count(championship.standing)} />

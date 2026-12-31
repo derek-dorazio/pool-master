@@ -18,8 +18,6 @@ export type CheckListSurface = "default" | "inverse";
 export type CheckListProps = {
   items: readonly CheckItem[];
   surface?: CheckListSurface;
-  /** Spacing around the list only, such as a top margin. */
-  className?: string;
   testId?: string;
 };
 
@@ -45,10 +43,10 @@ const LABEL_TONE: Record<CheckListSurface, { met: TextProps["tone"]; unmet: Text
  *
  * - Props that matter: `items` (`label`, `isMet`); `surface="inverse"` on a navy panel.
  */
-export function CheckList({ className, items, surface = "default", testId }: CheckListProps) {
+export function CheckList({ items, surface = "default", testId }: CheckListProps) {
   const ordered = [...items.filter((item) => !item.isMet), ...items.filter((item) => item.isMet)];
   return (
-    <ul className={cn("m-0 grid list-none gap-1.5 p-0", className)} data-testid={testId}>
+    <ul className="m-0 grid list-none gap-1.5 p-0" data-testid={testId}>
       {ordered.map((item) => (
         <li className="flex items-center gap-2" data-met={item.isMet} data-testid={item.testId} key={item.id}>
           <span

@@ -62,7 +62,6 @@ function EntryBlock({
               <span className="flex items-center">
                 <Text size="inherit" weight="medium">{entry.name}</Text>
                 <EntryDetailsPeek
-                  className="-my-2"
                   entryName={entry.name}
                   leagueCode={leagueCode}
                   leagueId={contest.leagueId}
@@ -145,15 +144,16 @@ export function LeaderboardEntryRows({ contest, emptyMessage, entries, leagueCod
     <LeaderboardSection>
       {entries.length > 0 ? (
         <div className="flex flex-wrap items-center gap-3">
-          <Input
-            aria-label={displayString('page.contests.boardFindEntry')}
-            className="max-w-xs"
-            data-testid="contest-leaderboard-search"
-            onChange={(event) => onSearch(event.target.value)}
-            placeholder={displayString('page.contests.boardFindEntry')}
-            type="search"
-            value={search}
-          />
+          <div className="w-full max-w-xs">
+            <Input
+              aria-label={displayString('page.contests.boardFindEntry')}
+              data-testid="contest-leaderboard-search"
+              onChange={(event) => onSearch(event.target.value)}
+              placeholder={displayString('page.contests.boardFindEntry')}
+              type="search"
+              value={search}
+            />
+          </div>
           {/* #1750 — the switch is offered when the whole board holds one of the viewer's entries. */}
           {entries.some(isMine) ? <MyEntriesToggle checked={myEntriesFilter.isOn} onCheckedChange={myEntriesFilter.setOn} /> : null}
         </div>
