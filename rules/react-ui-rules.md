@@ -437,8 +437,9 @@ no read says so with an empty list.
 
 ### Shared-Component and Helper Adoption Gate
 
-Before adding new page-local UI, data-formatting, error-parsing, or form helper
-code, check whether a shared component or helper already exists.
+A page adds no UI of its own: when no shared piece covers an element, the gap is raised
+(*A Page Is Made Of Shared Pieces; A Gap Is Raised, Never Built In Place*, below). Before
+adding a data-formatting or error-parsing helper, check whether a shared one already exists.
 
 Rules:
 
@@ -452,12 +453,11 @@ Rules:
   (`TableHead`, `TableBody`, `TableRow`, `TableHeaderCell`, `TableCell`), a table that needs
   search or sorting is a `DataGrid`, and an upload preview is an `UploadPreviewTable`. New shared primitives belong under
   `clients/poolmaster/src/features/shared/ui/`.
-- If the existing shared primitive is missing a needed variant, extend the
-  primitive rather than creating a page-local near-duplicate.
+- If the existing shared piece is missing a needed variant, raise an enhancement to it;
+  never create a page-local near-duplicate.
 - Duplicated helpers such as error-message extraction, date/number formatting,
   or action-card rendering should be extracted once and reused.
-- The `poolmaster/no-bare-ui-controls` ESLint rule records the current bare-control
-  baseline. New work should drive that count down, not add to it.
+- The `poolmaster/no-bare-ui-controls` ESLint rule fails a bare control in feature code.
 - **A new pattern replaces the old one everywhere, in the same epic** (#1615). A ticket that
   introduces a shared component or paradigm in place of an older one converts every call
   site and deletes the old component before its epic closes; "migrate as touched" is not
@@ -471,6 +471,66 @@ Rules:
   created**, and none is raised (principle 8, *No grandfathering*): a PR that makes a check
   stricter fixes every copy it finds. The baselines that still exist only shrink
   (`rules:check:baseline-ratchet`) until #2825 deletes each with its code path.
+
+### A Page Is Made Of Shared Pieces; A Gap Is Raised, Never Built In Place
+
+Owner 2026-12-30 (#4236, decisions log #3260). Three passes built pages first and each left
+its own forms, buttons and states behind, so this is the order of work for every screen, member,
+commissioner and root admin alike.
+
+- **Start from the composites.** A page is a page frame, sections, lists, forms and actions
+  from `features/shared/ui`, given the page's reads, writes, data and words. It is not their
+  primitives arranged again. An agent finds the piece for a job in *Which piece for which job*
+  in `clients/poolmaster/src/features/shared/ui/README.md` (the generated inventory and its text
+  command replace that table under #4253); a person looks in the published gallery, whose
+  address is in `docs/CI-AND-QUALITY-GATES.md`, *The component gallery on GitHub Pages*.
+- **A page builds nothing of its own.** No form, dialog, button row, message, loading or failed
+  state, table or layout wrapper is written for one screen, however small. A mock is never the
+  spec for one.
+- **When the pieces do not cover something, the build stops on that point and raises exactly
+  one of three things**, and carries on with what does not depend on the answer:
+  1. *an enhancement* to a shared component (the default: try this first);
+  2. *a new shared component*;
+  3. *an exception* to do it in the page.
+
+  Each gets a UX review and the owner's approval before it is built. An enhancement or a new
+  component also has its spec (what it is for, when to use it, when not and what to use
+  instead) approved by the architecture review before the build (`workflow-rules.md` §2
+  *Architecture review before a cross-cutting change*). It is then built in `shared/ui` first,
+  with its story, its tests and its entry, and the page uses it after it has merged. A missing
+  kind of form field is such a gap: the plan names it and it is added to the shared form.
+- **An approved exception is built only from what `shared/ui` exports.** It does not reopen
+  `className`, a drawn slot or an unexported hook. The ticket and the PR carry the approval; a
+  comment in the page's file says in words what the exception is and why, for the next reader.
+  The comment has no fixed wording and nothing reads or counts it.
+- **Working around a gap is the same as building in place**: a `className` to restyle a piece,
+  a drawn slot filled with a hand-made control, a primitive used where a composite exists, a
+  second copy of a piece's behaviour.
+- **One Save per page.** A page shows at most one form's Save. Where a page seems to need a
+  second form, the planner asks the owner first; the default is tabs or a smaller page of its
+  own.
+- **The form has two frames.** The *form page* is a whole page or one section of a page, for a
+  form the person came to the page to fill in. The *form dialog* is for a quick edit or create
+  started from a list or a button, where leaving the page would lose the person's place (Create
+  league, Join league, Invite people). There is no third frame: a group of settings is a set
+  of tabs with one form page and one Save each, not cards whose Edit opens a dialog (owner
+  2026-12-30 for League settings; My account follows it). A dialog holds a few simple fields;
+  a form that needs sections or room is a page. Root admin
+  uses the same two frames.
+- **The frame places a form's and a dialog's buttons; a page places none of them.** Where they
+  sit and in what order is the frame's behaviour, described in its entry.
+- **An action asks first when it cannot be undone, and every Delete or Remove asks**, whether
+  or not it can be undone. The question is `asks` on the write's definition (§4 *Writes*),
+  never a dialog the page draws.
+- **A screen links to the place that owns a piece of information and does not show it a second
+  time.**
+- **A shared piece's behaviour is tested once, in the piece.** A screen's tests assert what
+  the screen sends and shows (`testing-rules.md` §2 *Which tests a change needs*, the web rows).
+
+What a ticket for a screen carries is `workflow-rules.md` §1 *A slice ticket is a checklist*,
+**Pieces**; what a reviewer asks is `review-triggers.md` §8 *Reviewing for UI conformance*.
+What is held today by an export that no longer exists is rows J and K of
+`architecture-principles.md` §5 *In transition*.
 
 ### Server Data Form-State Hazard
 
@@ -594,8 +654,9 @@ accumulate.
 - **A form is the shared form in one of its frames** (#4236, owner 2026-12-30). A screen
   gives a frame the request schema, the fields as data, the starting values and the write;
   the frame checks, saves, shows the refusal at the top of the form and asks before changes
-  are discarded. The first frame on it is `FormDialog`; the page, card and see-then-edit
-  frames follow, and until a form's frame has moved it stays as the bullets below describe.
+  are discarded. There are two frames (*A Page Is Made Of Shared Pieces; A Gap Is
+  Raised, Never Built In Place*, above): `FormDialog` is built and the form page follows, and
+  until a form has moved onto its frame it stays as the bullets below describe.
   New code does not call `useForm` beside a frame that has moved. What a screen gives and
   cannot give is in `clients/poolmaster/src/features/shared/ui/README.md`, *FormDialog*.
 - Use React Hook Form for any form with more than two fields, multi-step forms,
@@ -626,14 +687,13 @@ accumulate.
 
 ### Component Reuse Threshold
 
-- Apply the rule of two: the second time the same layout, action row, form
-  field cluster, error panel, tile, status treatment, or table shell appears,
-  extract a reusable component or shared helper.
-- The rule of two covers composites as much as primitives: a team row, a
-  leaderboard, a contest card, a page section. Before building any card, row,
-  table or section, search the web app for one with the same shape (the shared
-  UI layer first, then the feature folder that owns the concept) and reuse or
-  extend it. Where the extracted piece lives is the location rule in
+- **UI has no first hand-built copy.** A layout, action row, form field cluster, error
+  panel, tile, status treatment, table shell, card, row or section is a shared piece from
+  the start, composites as much as primitives; where none covers it the gap is raised
+  (*A Page Is Made Of Shared Pieces; A Gap Is Raised, Never Built In Place*, above). The
+  rule of two is for helpers that draw nothing (formatting, parsing): the second use
+  extracts a shared helper.
+- Where a piece lives is the location rule in
   `clients/poolmaster/src/features/shared/ui/README.md`: generic pieces in
   `features/shared/ui`, a product piece in the feature folder that owns it.
 - `npm run rules:check:duplicates` fails CI on any near-identical block in
@@ -643,7 +703,7 @@ accumulate.
   alerts.
 - Do not copy a page-local helper into another page. Move it to a shared helper
   or feature-level component and import it.
-- If a shared primitive is almost right, extend the primitive. Do not create a
+- If a shared piece is almost right, raise an enhancement to it. Do not create a
   near-duplicate just to get one extra class string.
 
 ### Component Gallery
@@ -709,8 +769,8 @@ accumulate.
   `variant`), and a dropdown menu entry is a `MenuItem`. A `Button`, `LinkButton` or `MenuItem`
   takes no `className` at all (#1615, #3163): its look is `variant`, `size` and `layout`, and
   where it sits is the typed `placement` prop (width, space above or after, row end, no shrink,
-  sitting in a line of text). A look the props don't offer is a new variant in
-  `shared/ui/button.tsx`; a placement they don't offer is a new `placement` field there.
+  sitting in a line of text). A look or a placement the props don't offer is a gap, raised as an enhancement
+  (*A Page Is Made Of Shared Pieces; A Gap Is Raised, Never Built In Place*, above).
 - **Text styles live in the shared parts; pages pick a part.** A title is a `Heading`, the small
   uppercase line over one is an `Eyebrow`, and every other piece of text is a `Text`: `body`
   (running text), `meta` (the muted line under a name: counts, dates, a team line), `caption`
@@ -730,7 +790,7 @@ accumulate.
   `rules:check:text-styles` counts those classes in each web source file outside
   `features/shared/ui` against `scripts/text-style-baseline.json`: a file over its entry fails,
   and a file under it fails until its entry is lowered (`node scripts/check-text-styles.mjs
-  --update`, which only ever lowers entries), so the baseline only shrinks. A look no variant covers gets a variant in `shared/ui`, never a class on the page.
+  --update`, which only ever lowers entries), so the baseline only shrinks. A look no variant covers is a gap, raised as an enhancement, never a class on the page.
 
 ### Frontend Logging Discipline
 

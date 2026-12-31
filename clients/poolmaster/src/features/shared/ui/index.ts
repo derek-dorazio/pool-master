@@ -8,6 +8,7 @@ export { BoardBand, BoardCellContent } from "./board-cell";
 export { boardAxisClassName, boardCellClassName, type BoardCellState } from "./board-cell-styles";
 export { Button, type ButtonAction } from "./action-button";
 export { LinkButton, type LinkButtonProps } from "./button";
+export { BackButton, CreateButton, EditButton } from "./named-buttons";
 export { copyToClipboard } from "./clipboard";
 export { CopyButton } from "./copy-button";
 export { SavedLine } from "./saved-line";

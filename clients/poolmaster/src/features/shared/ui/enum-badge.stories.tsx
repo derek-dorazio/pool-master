@@ -1,15 +1,34 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import type { SharedEnums } from "@poolmaster/contract/display-strings";
 import type { ReactElement } from "react";
 import { EnumBadge, type EnumBadgeProps } from "./enum-badge";
 import { ENUM_TONES, type TonedEnum } from "./enum-tones";
 import { Text } from "./text";
+import { Notice } from "./notice";
+import { OnOffBadge } from "./on-off-badge";
+import { Chip } from "./status-badge";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
   title: "Content/EnumBadge",
   component: EnumBadge,
   args: { enum: "ContestStatus", value: "ACTIVE" },
-} satisfies Meta<typeof EnumBadge>;
+  parameters: {
+    inventory: [
+      {
+        piece: { EnumBadge },
+        kind: "primitive",
+        job: "A status the API sent, as a small pill. The page names the enum and passes the value; the words and the colour come from one place, so a status reads and looks the same on every screen.",
+        useWhen: "Any enum status from the API, in a header, a row or a grid cell: a contest, entry, event, match, sync, finding, user or email.",
+        notWhen: [
+          { when: "the words are free text or a name, such as a plan or \"New\"", use: { Chip } },
+          { when: "it needs a sentence, a time or an action beside it", use: { Notice } },
+          { when: "it is a yes or no", use: { OnOffBadge } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof EnumBadge>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

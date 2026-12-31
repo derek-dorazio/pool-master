@@ -1,7 +1,10 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import type { ColumnDef } from "@tanstack/react-table";
 import { DataGrid } from "./data-grid";
 import { optionsFromLabels } from "../../../test/data-grid-options";
+import { DataGridColumnFilter } from "./data-grid-column-filter";
+import { FilterPicker } from "./filter-picker";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 type Team = { id: string; name: string; conference: string };
 
@@ -28,7 +31,21 @@ function ConferenceFilter() {
 const meta = {
   title: "Tables/DataGridColumnFilter",
   component: ConferenceFilter,
-} satisfies Meta<typeof ConferenceFilter>;
+  parameters: {
+    inventory: [
+      {
+        piece: { DataGridColumnFilter },
+        kind: "primitive",
+        job: "The funnel in a DataGrid column's header and the filter it opens. DataGrid's own part.",
+        useWhen: "Never from a page: DataGrid draws it for each column that states its type.",
+        notWhen: [
+          { when: "a page needs a table that filters", use: { DataGrid } },
+          { when: "a filter changes the whole page", use: { FilterPicker } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof ConferenceFilter>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

@@ -1,12 +1,27 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { Toast, ToastProvider, ToastViewport } from "./toast";
+import { Toaster } from "./toaster";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
   title: "Feedback/Toast",
   component: Toast,
   args: { open: true, title: "Picks saved", description: "You can change them until 7:00 AM ET." },
   decorators: [(Story) => <ToastProvider><Story /><ToastViewport /></ToastProvider>],
-} satisfies Meta<typeof Toast>;
+  parameters: {
+    inventory: [
+      {
+        piece: { Toast },
+        kind: "primitive",
+        job: "The drawn toast and its parts (ToastProvider, ToastViewport). The Toaster's own part.",
+        useWhen: "Never from a page: the app's one Toaster draws every toast.",
+        notWhen: [
+          { when: "a write went through: its definition's `saved` answers the toast", use: { Toaster } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof Toast>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

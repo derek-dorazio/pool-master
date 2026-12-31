@@ -1,5 +1,8 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { WinnersBanner } from "./winners-banner";
+import { Notice } from "./notice";
+import { TrophyMark } from "./trophy-mark";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
   title: "Content/WinnersBanner",
@@ -13,7 +16,22 @@ const meta = {
     winner: { label: "Winner", metal: "gold", names: ["Big Hitters"], score: "11 pts" },
     yourFinish: "You finished 3rd of 14",
   },
-} satisfies Meta<typeof WinnersBanner>;
+  parameters: {
+    inventory: [
+      {
+        piece: { WinnersBanner },
+        kind: "composite",
+        job: "A final contest's winners above its standings: the winner and score with the gold trophy, 2nd and 3rd beside it, and the viewer's own finish.",
+        useWhen: "A contest is final and its page leads with who won.",
+        notWhen: [
+          { when: "the news is anything but a final result", use: { Notice } },
+          { when: "it marks one place in a row", use: { TrophyMark } },
+        ],
+        builtFrom: [{ TrophyMark }],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof WinnersBanner>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

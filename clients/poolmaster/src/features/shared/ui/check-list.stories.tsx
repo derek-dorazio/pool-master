@@ -1,6 +1,10 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { CheckList } from "./check-list";
 import { Tile } from "./tile";
+import { FactList } from "./fact-list";
+import { PlainList } from "./plain-list";
+import { StageTrack } from "./stage-track";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
   title: "Content/CheckList",
@@ -13,7 +17,22 @@ const meta = {
       { id: "close", isMet: true, label: "Entries close in the future" },
     ],
   },
-} satisfies Meta<typeof CheckList>;
+  parameters: {
+    inventory: [
+      {
+        piece: { CheckList },
+        kind: "primitive",
+        job: "Requirements, each met or not, missing ones first.",
+        useWhen: "A readiness check, such as a contest's setup.",
+        notWhen: [
+          { when: "the lines are plain, with nothing met or unmet", use: { PlainList } },
+          { when: "each line is a label and its value", use: { FactList } },
+          { when: "it is a fixed run of stages with one current", use: { StageTrack } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof CheckList>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
