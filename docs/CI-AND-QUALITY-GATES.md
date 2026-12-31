@@ -96,6 +96,14 @@ stories do not build, so a failure here is almost always Pages itself (the repos
 Settings, Pages, Source must be "GitHub Actions"). The site is public and carries a `noindex`
 tag; the hosting is revisited if the repository goes private.
 
+Its address is <https://derek-dorazio.github.io/pool-master/>, and this is the one place it is
+written: a rule, a skill or a README that sends a reader to the gallery points here, so a move
+changes one line. The gallery's first page is the component inventory, built from the entry
+beside each shared piece's stories (`clients/poolmaster/.storybook/inventory.ts`). An agent reads
+the same inventory as text with `npm run gallery:inventory`, which needs no browser. The
+`poolmaster-build` job's gallery build fails a PR whose shared piece has no entry, or whose entry
+points at a piece with none; that is the gallery build refusing, not a check of its own.
+
 ### Why the gated jobs carry `!cancelled()`
 
 A path-filter job called `changes` classifies which areas a change touches,

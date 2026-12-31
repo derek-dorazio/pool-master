@@ -1,6 +1,8 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { FormSection } from "./form-section";
 import { Input } from "./form-field";
+import { SectionCard } from "./section-card";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
   title: "Forms/FormSection",
@@ -11,7 +13,20 @@ const meta = {
     step: 4,
     title: "Name",
   },
-} satisfies Meta<typeof FormSection>;
+  parameters: {
+    inventory: [
+      {
+        piece: { FormSection },
+        kind: "primitive",
+        job: "One part of a setup form inside its card, numbered when the form is a sequence.",
+        useWhen: "A FormPage has parts.",
+        notWhen: [
+          { when: "it is a part of a page that is not a form", use: { SectionCard } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof FormSection>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

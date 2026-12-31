@@ -1,7 +1,12 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { DetailsPeek, PeekCard } from "./details-peek";
 import { LoadingState } from "./state";
 import { Text } from "./text";
+import { ExpandableRow } from "./expandable-row";
+import { HelpTip } from "./help-tip";
+import { ReadOnlyDetailModal } from "./modal-templates";
+import { Notice } from "./notice";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
   title: "More info/DetailsPeek",
@@ -22,7 +27,23 @@ const meta = {
     ),
   },
   decorators: [(Story) => <span className="inline-flex items-center gap-2"><Text variant="strong">Weekend Warriors 2</Text><Story /></span>],
-} satisfies Meta<typeof DetailsPeek>;
+  parameters: {
+    inventory: [
+      {
+        piece: { DetailsPeek },
+        kind: "primitive",
+        job: "An (i) after the name of one thing that opens a peek of its facts (a PeekCard). A value or a board cell can be the way in instead.",
+        useWhen: "Facts about one entry, event, player or team in a list, behind a click or hover that makes its own read.",
+        notWhen: [
+          { when: "it explains how something works", use: { HelpTip } },
+          { when: "it is a row's breakdown that stays open to compare", use: { ExpandableRow } },
+          { when: "the reader must know it now", use: { Notice } },
+          { when: "it is a look-only dialog of a whole record", use: { ReadOnlyDetailModal } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof DetailsPeek>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

@@ -1,5 +1,9 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { FactList } from "./fact-list";
+import { MetricGrid } from "./metric-grid";
+import { PlainList } from "./plain-list";
+import { SimpleTable } from "./simple-table";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
   title: "Content/FactList",
@@ -11,7 +15,22 @@ const meta = {
       { id: "created", label: "Created", value: "Apr 7, 2026, 9:14 AM" },
     ],
   },
-} satisfies Meta<typeof FactList>;
+  parameters: {
+    inventory: [
+      {
+        piece: { FactList },
+        kind: "primitive",
+        job: "Labels beside their values.",
+        useWhen: "A few facts about one thing.",
+        notWhen: [
+          { when: "they are a page's headline numbers", use: { MetricGrid } },
+          { when: "they are rows with columns", use: { SimpleTable } },
+          { when: "they are plain lines with no label", use: { PlainList } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof FactList>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
