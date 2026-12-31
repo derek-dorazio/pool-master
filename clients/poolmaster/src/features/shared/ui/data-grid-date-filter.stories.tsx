@@ -1,6 +1,9 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import type { ColumnDef } from "@tanstack/react-table";
 import { DataGrid } from "./data-grid";
+import { DataGridDateFilter } from "./data-grid-date-filter";
+import { DateTimeField } from "./date-time";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 type League = {
   id: string;
@@ -35,7 +38,21 @@ function TypedColumns() {
 const meta = {
   title: "Tables/DataGridDateFilter",
   component: TypedColumns,
-} satisfies Meta<typeof TypedColumns>;
+  parameters: {
+    inventory: [
+      {
+        piece: { DataGridDateFilter },
+        kind: "primitive",
+        job: "The filter of a DataGrid date column: spans such as \"Past 2 hours\" or a picked range. DataGrid's own part.",
+        useWhen: "Never from a page: a column whose type is a date gets it from DataGrid.",
+        notWhen: [
+          { when: "a page needs a table that filters by date", use: { DataGrid } },
+          { when: "a date and time is entered in a form", use: { DateTimeField } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof TypedColumns>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

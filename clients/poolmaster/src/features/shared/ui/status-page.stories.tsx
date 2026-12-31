@@ -1,7 +1,9 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { Button, LinkButton } from "./button";
 import { Notice } from "./notice";
 import { StatusPage } from "./status-page";
+import { QueryState } from "./state";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
   title: "Page templates/StatusPage",
@@ -12,7 +14,20 @@ const meta = {
     body: "The link may be old or mistyped.",
     action: <LinkButton to="/">Go to my leagues</LinkButton>,
   },
-} satisfies Meta<typeof StatusPage>;
+  parameters: {
+    inventory: [
+      {
+        piece: { StatusPage },
+        kind: "composite",
+        job: "A page that is only a status: a symbol, a title, one plain line and one action.",
+        useWhen: "Not found, a crash, a dead or expired link, or the done or confirm step after a link from an email.",
+        notWhen: [
+          { when: "the page has content that failed to load", use: { QueryState } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof StatusPage>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

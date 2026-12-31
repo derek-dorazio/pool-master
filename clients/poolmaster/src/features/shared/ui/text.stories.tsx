@@ -1,11 +1,30 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { Text } from "./text";
+import { DateDisplay } from "./date-time";
+import { Eyebrow } from "./eyebrow";
+import { Heading } from "./heading";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
   title: "Content/Text",
   component: Text,
   args: { children: "Scottie Scheffler" },
-} satisfies Meta<typeof Text>;
+  parameters: {
+    inventory: [
+      {
+        piece: { Text },
+        kind: "primitive",
+        job: "Every piece of text that is not a title or the line over one: body, meta, caption, label, value, strong and numeral.",
+        useWhen: "Any words or figures on screen.",
+        notWhen: [
+          { when: "it is a title", use: { Heading } },
+          { when: "it is the line over a title", use: { Eyebrow } },
+          { when: "it is a date or time", use: { DateDisplay } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof Text>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

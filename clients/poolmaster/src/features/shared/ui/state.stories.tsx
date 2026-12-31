@@ -1,14 +1,33 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { Button } from "./button";
 import { EmptyState, ErrorState, InlineError, LoadingState, QueryState } from "./state";
 import { Text } from "./text";
+import { Notice } from "./notice";
+import { PendingPage } from "./pending-page";
+import { StatusPage } from "./status-page";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const refetch = () => undefined;
 
 const meta = {
   title: "Feedback/QueryState",
   component: LoadingState,
-} satisfies Meta<typeof LoadingState>;
+  parameters: {
+    inventory: [
+      {
+        piece: { QueryState },
+        kind: "composite",
+        job: "A read's loading, failed and empty states, one look everywhere, with Retry from the read itself (with LoadingState, EmptyState, ErrorState and InlineError).",
+        useWhen: "Anything drawn from a read.",
+        notWhen: [
+          { when: "the whole page is only a status", use: { StatusPage } },
+          { when: "the header names the thing being read", use: { PendingPage } },
+          { when: "the message is not a read's state", use: { Notice } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof LoadingState>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

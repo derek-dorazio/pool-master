@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { Trophy } from "lucide-react";
 import { Button } from "./button";
 import { Input } from "./form-field";
@@ -6,12 +6,32 @@ import { PageHeader, Breadcrumbs } from "./page-header";
 import { PageTabs } from "./page-tabs";
 import { Chip, StatusBadge } from "./status-badge";
 import { YearPicker } from "./year-picker";
+import { FormPage } from "./form-page";
+import { PendingPage } from "./pending-page";
+import { SectionCard } from "./section-card";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
   title: "Page/PageHeader",
   component: PageHeader,
   args: { title: "Contests" },
-} satisfies Meta<typeof PageHeader>;
+  parameters: {
+    inventory: [
+      {
+        piece: { PageHeader },
+        kind: "composite",
+        job: "The one header at the top of a page: breadcrumb, title, fact line, one status chip, at most two actions or a search box, and the page's tabs.",
+        useWhen: "Always, once per page.",
+        notWhen: [
+          { when: "the title is inside a card or a section", use: { SectionCard } },
+          { when: "the page is a full-page edit, which brings its own", use: { FormPage } },
+          { when: "the header names the thing still being read", use: { PendingPage } },
+        ],
+        builtFrom: [{ PageTabs }],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof PageHeader>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

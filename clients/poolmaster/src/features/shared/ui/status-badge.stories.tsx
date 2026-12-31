@@ -1,11 +1,40 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { Chip, StatusBadge } from "./status-badge";
+import { ChoiceChips } from "./choice-chips";
+import { Notice } from "./notice";
+import { SeedChip } from "./seed-chip";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
   title: "Content/StatusBadge",
   component: StatusBadge,
   args: { children: "Live" },
-} satisfies Meta<typeof StatusBadge>;
+  parameters: {
+    inventory: [
+      {
+        piece: { StatusBadge },
+        kind: "primitive",
+        job: "A small pill for a status.",
+        useWhen: "A status beside the thing it describes.",
+        notWhen: [
+          { when: "it is a sentence-case pill that is not a status", use: { Chip } },
+          { when: "the reader must act on it", use: { Notice } },
+        ],
+      },
+      {
+        piece: { Chip },
+        kind: "primitive",
+        job: "A sentence-case pill: gold, something open or on offer, or something not here yet.",
+        useWhen: "A short label on a card or row that is not a status.",
+        notWhen: [
+          { when: "it is a status", use: { StatusBadge } },
+          { when: "the pills are choices kept in the link", use: { ChoiceChips } },
+          { when: "it is a knockout seed", use: { SeedChip } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof StatusBadge>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

@@ -1,6 +1,12 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { FormField, Input } from "./form-field";
 import { FormPage } from "./form-page";
+import { FormDialog } from "./form-dialog";
+import { FormSection } from "./form-section";
+import { PageHeader } from "./page-header";
+import { StatusPage } from "./status-page";
+import { StickyActionBar } from "./sticky-action-bar";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
   title: "Forms/FormPage",
@@ -21,7 +27,22 @@ const meta = {
     submitLabel: "Save",
     title: "Edit league",
   },
-} satisfies Meta<typeof FormPage>;
+  parameters: {
+    inventory: [
+      {
+        piece: { FormPage },
+        kind: "composite",
+        job: "A full-page edit: the page's header, the fields, and one Cancel and Save footer that a phone keeps in reach.",
+        useWhen: "An edit bigger than three simple fields, or one with sections.",
+        notWhen: [
+          { when: "it has three simple fields or fewer", use: { FormDialog } },
+          { when: "the page is only a status", use: { StatusPage } },
+        ],
+        builtFrom: [{ PageHeader }, { FormSection }, { StickyActionBar }],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof FormPage>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

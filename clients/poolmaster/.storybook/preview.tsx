@@ -4,6 +4,7 @@ import { useLayoutEffect } from 'react';
 import { MemoryRouter } from 'react-router';
 import { Toaster } from '../src/features/shared/ui/toaster';
 import '../src/styles/globals.css';
+import { PiecePage } from './piece-page';
 
 type Scheme = 'light' | 'dark';
 
@@ -31,6 +32,8 @@ const withAppFrame: Decorator = (Story, context) => (
 
 const preview: Preview = {
   decorators: [withAppFrame],
+  // Every piece gets its own page: its inventory entry and its options (`piece-page.tsx`).
+  tags: ['autodocs'],
   globalTypes: {
     scheme: {
       description: 'Light or dark',
@@ -49,6 +52,9 @@ const preview: Preview = {
   parameters: {
     layout: 'fullscreen',
     controls: { expanded: true },
+    docs: { page: PiecePage },
+    // The inventory opens first; the pieces follow under their headings, in the sidebar's own order.
+    options: { storySort: { order: ['Inventory', '*'] } },
     // The two widths every screen is checked at (rules/ux-rules.md): a phone and a laptop.
     viewport: {
       options: {

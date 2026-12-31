@@ -1,9 +1,15 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { Button } from "./button";
 import { FormField, Input } from "./form-field";
 import { ConfirmDialog, type ConfirmDialogProps, DetailEditModal, FormModal, ReadOnlyDetailModal } from "./modal-templates";
 import { Text } from "./text";
+import { Button as ActionButton } from "./action-button";
+import { DetailsPeek } from "./details-peek";
+import { ExpandableRow } from "./expandable-row";
+import { FormDialog } from "./form-dialog";
+import { FormPage } from "./form-page";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
   title: "Dialogs/FormModal",
@@ -22,7 +28,52 @@ const meta = {
     saveLabel: "Save",
     title: "Edit team",
   },
-} satisfies Meta<typeof FormModal>;
+  parameters: {
+    inventory: [
+      {
+        piece: { ConfirmDialog },
+        kind: "composite",
+        job: "Yes or no before an action that cannot be undone, with type-to-confirm when asked for.",
+        useWhen: "A shared piece asks a question itself. A page never draws one.",
+        notWhen: [
+          { when: "a page's action must ask first: state `asks` on its write", use: { Button: ActionButton } },
+          { when: "there is something to fill in", use: { FormDialog } },
+        ],
+      },
+      {
+        piece: { FormModal },
+        kind: "composite",
+        job: "Leaving: the dialog form before FormDialog. Its callers move as each area is rebuilt.",
+        useWhen: "Never in new code.",
+        notWhen: [
+          { when: "a form is needed in a dialog", use: { FormDialog } },
+        ],
+      },
+      {
+        piece: { ReadOnlyDetailModal },
+        kind: "composite",
+        job: "A look-only dialog: a record's details, a sentence on why an action is not available, or a whole page shown unboxed.",
+        useWhen: "A record is opened from a list only to be read, and is more than a peek holds.",
+        notWhen: [
+          { when: "it is a few facts about one thing in a list", use: { DetailsPeek } },
+          { when: "it can be edited", use: { FormDialog } },
+          { when: "it is a row's breakdown", use: { ExpandableRow } },
+        ],
+      },
+      {
+        piece: { DetailEditModal },
+        kind: "composite",
+        job: "A dialog that shows a thing's settings first and edits them on Edit, with DialogSection for its titled parts. Root admin only.",
+        useWhen: "An existing root admin dialog that looks before it edits. No new screen starts here.",
+        notWhen: [
+          { when: "a member or commissioner screen edits a few fields", use: { FormDialog } },
+          { when: "a member or commissioner screen edits more", use: { FormPage } },
+          { when: "the dialog only shows", use: { ReadOnlyDetailModal } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof FormModal>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

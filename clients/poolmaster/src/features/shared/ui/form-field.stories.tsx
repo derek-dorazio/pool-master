@@ -1,11 +1,32 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { Checkbox, FormField, Input, PasswordInput, Select, Textarea } from "./form-field";
+import { DateTimeField } from "./date-time";
+import { FormDialog } from "./form-dialog";
+import { Switch } from "./switch";
+import { TimeZoneSelect } from "./time-zone-select";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
   title: "Forms/FormField",
   component: FormField,
   args: { label: "Team name", children: <Input defaultValue="Weekend Warriors" /> },
-} satisfies Meta<typeof FormField>;
+  parameters: {
+    inventory: [
+      {
+        piece: { FormField },
+        kind: "primitive",
+        job: "A label, its input and its error, with the inputs Input, Select, Textarea, Checkbox and PasswordInput.",
+        useWhen: "A field on a FormPage, or a search box in a page's header.",
+        notWhen: [
+          { when: "the form is in a dialog, where fields are given as data", use: { FormDialog } },
+          { when: "the setting applies the moment it is flipped", use: { Switch } },
+          { when: "it takes a date and time", use: { DateTimeField } },
+          { when: "it takes a time zone", use: { TimeZoneSelect } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof FormField>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
