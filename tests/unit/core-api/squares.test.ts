@@ -319,6 +319,24 @@ describe('SquaresService claiming boxes', () => {
     expect(context.squares.boxesOf(context.contest.id)).toEqual([]);
   });
 
+  it.each<[string, (context: ReturnType<typeof setup>) => void, ContestStatus | undefined, string | null]>([
+    ['claims are open and it has room', () => undefined, undefined, null],
+    ['it holds all the boxes it may', (context) => { context.squares.addBox(context.contest.id, context.alice.id, 9, 9); }, undefined, 'SQUARES_BOX_LIMIT_REACHED'],
+    ['the numbers are drawn', (context) => { context.drawInOrder(); }, undefined, 'SQUARES_CLAIMING_CLOSED'],
+    ['the Game has locked', (context) => { context.setNow(KICKOFF); }, undefined, 'SQUARES_CLAIMING_CLOSED'],
+    ['the contest is not open', () => undefined, ContestStatus.ACTIVE, 'SQUARES_CLAIMING_CLOSED'],
+  ])('answers the claim of an empty box as the board said it would when %s', async (_when, arrange, status, expected) => {
+    const context = setup({ maxSquaresPerEntry: 1, status });
+    arrange(context);
+    const alice = context.actor('Alice');
+
+    const said = (await context.service.getBoard(context.contest.id, alice)).entries.find((entry) => entry.contestEntryId === context.alice.id)?.claimRefusal;
+    const refusedWith = await context.service.claim(context.contest.id, 0, 0, context.alice.id, alice).then(() => null, (error: unknown) => (error instanceof SelectionError ? error.code : error));
+
+    expect(said).toBe(expected);
+    expect(refusedWith).toBe(expected);
+  });
+
   it('refuses a box someone already holds', async () => {
     const context = setup();
     context.squares.addBox(context.contest.id, context.bob.id, 4, 4);
@@ -331,6 +349,22 @@ describe('SquaresService claiming boxes', () => {
     context.squares.addBox(context.contest.id, context.alice.id, 0, 1);
     await expectRefused(context.service.claim(context.contest.id, 0, 2, context.alice.id, context.actor('Alice')), 'SQUARES_BOX_LIMIT_REACHED', 409);
     expect(context.squares.boxesOf(context.contest.id)).toHaveLength(2);
+  });
+
+  it('says on the board why each entry cannot claim another box: at the limit until one is cleared, and closed for every entry once claiming is', async () => {
+    const context = setup({ maxSquaresPerEntry: 2 });
+    const refusals = (board: { entries: { entryName: string; claimRefusal: string | null }[] }) => Object.fromEntries(board.entries.map((entry) => [entry.entryName, entry.claimRefusal]));
+    const alice = context.actor('Alice');
+
+    expect(refusals(await context.service.claim(context.contest.id, 0, 0, context.alice.id, alice))).toEqual({ Alice: null, Bob: null });
+    // Told in the claim's own answer, the same whoever reads the board.
+    expect(refusals(await context.service.claim(context.contest.id, 0, 1, context.alice.id, alice))).toEqual({ Alice: 'SQUARES_BOX_LIMIT_REACHED', Bob: null });
+    expect(refusals(await context.service.getBoard(context.contest.id, context.actor('Bob')))).toEqual({ Alice: 'SQUARES_BOX_LIMIT_REACHED', Bob: null });
+    await expectRefused(context.service.claim(context.contest.id, 0, 2, context.alice.id, alice), 'SQUARES_BOX_LIMIT_REACHED', 409);
+    expect(refusals(await context.service.clear(context.contest.id, 0, 1, alice))).toEqual({ Alice: null, Bob: null });
+
+    context.setNow(KICKOFF);
+    expect(refusals(await context.service.getBoard(context.contest.id, alice))).toEqual({ Alice: 'SQUARES_CLAIMING_CLOSED', Bob: 'SQUARES_CLAIMING_CLOSED' });
   });
 
   it('names the limit as one box when an entry may hold only one', async () => {

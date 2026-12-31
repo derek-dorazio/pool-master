@@ -50,7 +50,7 @@ function FactValue({ fact, align }: { fact: Fact; align: "left" | "right" }) {
     <dd className={cn("m-0 min-w-0", align === "right" ? "text-right" : null)} data-testid={fact.testId}>
       <Text variant="value" weight="semibold">{fact.value}</Text>
       {fact.detail ? (
-        <Text as="span" className="block" variant="meta">
+        <Text as="div" variant="meta">
           {fact.detail}
         </Text>
       ) : null}
@@ -95,8 +95,8 @@ export function FactList({
     >
       {facts.map((fact) => (
         <div className={cn("flex items-baseline justify-between gap-4", ROW_PADDING[density])} key={fact.id}>
-          <Text asChild className="min-w-0" variant="meta">
-            <dt>{fact.label}</dt>
+          <Text asChild variant="meta">
+            <dt className="min-w-0">{fact.label}</dt>
           </Text>
           <FactValue align="right" fact={fact} />
         </div>

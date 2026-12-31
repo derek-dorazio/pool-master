@@ -21,7 +21,9 @@ export function ParticipantLine({
     <>
       <Text as="div" tone="default" truncate={truncate} variant="strong">{name}</Text>
       {affiliation ? (
-        <Text as="div" className="mt-1" size={density === 'compact' ? 'xs' : 'sm'} variant="meta">{affiliation}</Text>
+        <div className="mt-1">
+          <Text as="div" size={density === 'compact' ? 'xs' : 'sm'} variant="meta">{affiliation}</Text>
+        </div>
       ) : null}
     </>
   );

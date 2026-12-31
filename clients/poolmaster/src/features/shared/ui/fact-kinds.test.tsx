@@ -1,4 +1,4 @@
-import { ContestStatus } from "@poolmaster/contract";
+import { ContestStatus, PickOutcome } from "@poolmaster/contract";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
@@ -38,6 +38,23 @@ describe("FactValue, away from any table", () => {
   it("draws a status in its display words, and nothing for none", () => {
     expect(textOf({ kind: "status", enumName: "ContestStatus", value: ContestStatus.COMPLETED })).toBe("Final");
     expect(textOf({ kind: "status", enumName: "ContestStatus", value: null })).toBe("");
+  });
+
+  it.each([
+    [PickOutcome.PENDING, "none"],
+    [PickOutcome.CORRECT, "right"],
+    [PickOutcome.PUSH, "none"],
+    [PickOutcome.BUSTED, "wrong"],
+  ])("marks a picked team whose outcome is %s as %s", (outcome, mark) => {
+    render(<FactValue fact={{ kind: "team", name: "Duke", outcome, seed: 1 }} testId="team" />);
+
+    expect(screen.getByTestId("team")).toHaveTextContent("1Duke");
+    expect(screen.getByTestId("team")).toHaveAttribute("data-mark", mark);
+  });
+
+  it("draws a team without a seed as its name alone, and a dash for no team", () => {
+    expect(textOf({ kind: "team", name: "Duke" })).toBe("Duke");
+    expect(textOf({ kind: "team", name: null })).toBe("—");
   });
 
   it("draws a name that links, with its line and mark, and wraps it unless told one line", () => {

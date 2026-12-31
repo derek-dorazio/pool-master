@@ -125,16 +125,16 @@ function BudgetRulesInputs({
           />
         </FormField>
       </div>
-      <Text as="div" className="rounded-xl bg-muted/40 px-4 py-3" data-testid="contest-budget-salary-cap">
-        <Text size="inherit" weight="semibold">
+      <div className="rounded-xl bg-muted/40 px-4 py-3" data-testid="contest-budget-salary-cap">
+        <Text as="p" weight="semibold">
           {salaryCap === null ? displayString('page.contests.rulesSalaryCapNotSet') : displayString('page.contests.rulesSalaryCap', { amount: formatDollars(salaryCap) })}
         </Text>
-        <Text className="block" variant="caption">
+        <Text as="p" variant="caption">
           {salaryCap === null
             ? displayString('page.contests.rulesNoPrices', { participants: participant.many })
             : displayString('page.contests.rulesSalaryCapSource')}
         </Text>
-      </Text>
+      </div>
     </div>
   );
 }
@@ -216,7 +216,7 @@ function PickEmRulesInputs({
         />
       </FormField>
       {rankedTopNMax !== null && (
-        <Text as="div" className="space-y-3">
+        <div className="space-y-3">
           <label className="flex items-center gap-3">
             <Checkbox
               aria-describedby="contest-pick-em-ranked-hint"
@@ -230,7 +230,7 @@ function PickEmRulesInputs({
             />
             <Text as="span" tone="default" weight="medium">{displayString('page.contests.rankedGamesOnly')}</Text>
           </label>
-          <Text as="p" id="contest-pick-em-ranked-hint" size="inherit" tone="muted">
+          <Text as="p" id="contest-pick-em-ranked-hint" tone="muted">
             {describeRankedTopN(values.pickEmRanked ? Number(values.pickEmRankedTopN) || rankedTopNMax : rankedTopNMax)}
           </Text>
           {values.pickEmRanked && (
@@ -245,7 +245,7 @@ function PickEmRulesInputs({
               />
             </FormField>
           )}
-        </Text>
+        </div>
       )}
     </div>
   );
@@ -317,18 +317,18 @@ const RULES_INPUTS: Record<EditableContestType, (props: RulesInputsProps) => Rea
         />
       </FormField>
       )}
-      <Text as="div" className="space-y-1">
-        <label className="flex items-center gap-3 font-medium text-foreground">
+      <div className="space-y-1">
+        <label className="flex items-center gap-3">
           <Checkbox
             aria-describedby="contest-survivor-reuse-teams-hint"
             checked={values.survivorReuseTeams}
             data-testid="contest-survivor-reuse-teams"
             onChange={(event) => onChange({ survivorReuseTeams: event.target.checked })}
           />
-          <span>{displayString('page.contests.rulesSurvivorReuse')}</span>
+          <Text variant="strong">{displayString('page.contests.rulesSurvivorReuse')}</Text>
         </label>
-        <Text as="p" id="contest-survivor-reuse-teams-hint" size="inherit" tone="muted">{displayString('page.contests.rulesSurvivorReuseHint')}</Text>
-      </Text>
+        <Text as="p" id="contest-survivor-reuse-teams-hint" tone="muted">{displayString('page.contests.rulesSurvivorReuseHint')}</Text>
+      </div>
     </div>
     );
   },

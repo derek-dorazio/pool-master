@@ -1,4 +1,4 @@
-import { ContestStatus, ContestStatusOrder } from "@poolmaster/contract";
+import { ContestStatus, ContestStatusOrder, PickOutcome } from "@poolmaster/contract";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -180,6 +180,33 @@ describe("figure column", () => {
     fireEvent.click(screen.getByTestId("data-grid-sort-place"));
 
     expect(shownRows()).toEqual(["b", "a", "c"]);
+  });
+});
+
+describe("team column", () => {
+  const TEAM: ColumnDef<Row> = {
+    accessorKey: "team",
+    header: "Team",
+    meta: { type: { kind: "team", outcome: (row) => (row.id === "a" ? PickOutcome.CORRECT : PickOutcome.BUSTED), seed: (row) => row.place } },
+  };
+
+  it("draws the row's team with its seed and its pick's mark, read-only, and a dash for a row with none", () => {
+    renderGrid([TEAM]);
+
+    expect(screen.getByTestId("board-team-a")).toHaveTextContent("10Casey Crushers");
+    expect(screen.getByTestId("board-team-a")).toHaveAttribute("data-mark", "right");
+    expect(screen.getByTestId("board-team-c")).toHaveTextContent("Bandits");
+    expect(screen.getByTestId("board-team-c")).toHaveAttribute("data-mark", "wrong");
+    expect(within(screen.getByTestId("board-team-a")).queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.getByTestId("board-team-b")).toHaveTextContent("—");
+  });
+
+  it("sorts by the team's name, a row with none last", async () => {
+    renderGrid([TEAM]);
+
+    await userEvent.click(screen.getByRole("button", { name: /^Team/ }));
+
+    expect(shownRows()).toEqual(["c", "a", "b"]);
   });
 });
 

@@ -1,10 +1,9 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router';
 import { formatContestTypeName, formatParticipantCount, ContestType, type Sport, type SportNoun, sportVocabulary } from '@poolmaster/contract';
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import type { ContestConfigTemplateDto, ContestOfferingDto } from '@/lib/api';
 import { buildLeagueAdminContestPath } from '@/features/leagues/league-routing';
-import { ChoiceCard, ChoiceCardText, CountPeek, FormSection, Stack, Text, formatDateDisplay, useDisplayPreferences } from '@/features/shared/ui';
+import { ChoiceCard, ChoiceCardText, CountPeek, FormSection, Row, Stack, Text, TextLink, formatDateDisplay, useDisplayPreferences } from '@/features/shared/ui';
 import { offeringParticipantsQueryOptions } from '../contest-offering-participants-query';
 import { FORMAT_CHOICES, formatChoicesFor, type CreatableContestType } from './create-contest-helpers';
 import type { WaitingFormat } from './use-create-contest-form';
@@ -21,7 +20,7 @@ function OfferingCoverage({ offering }: { offering: CoveredOffering }) {
     <span className="block min-w-0 flex-1">
       <Text size="inherit" tone="inherit" weight="semibold">{offering.label}</Text>
       {dates === null ? null : (
-        <Text className="block" variant="caption">{dates[0] === dates[1] ? dates[0] : displayString('word.dateRange', { first: dates[0], last: dates[1] })}</Text>
+        <Text as="p" variant="caption">{dates[0] === dates[1] ? dates[0] : displayString('word.dateRange', { first: dates[0], last: dates[1] })}</Text>
       )}
     </span>
   );
@@ -176,11 +175,11 @@ export function CreateContestFormatSection({
                 />
               </ChoiceCard>
               {runningContestId === undefined ? null : (
-                <Text asChild size="sm">
-                  <Link className="justify-self-start underline" data-testid={`contest-format-${choice.contestType}-running`} to={buildLeagueAdminContestPath(leagueCode, runningContestId)}>
+                <Row>
+                  <TextLink size="sm" testId={`contest-format-${choice.contestType}-running`} to={buildLeagueAdminContestPath(leagueCode, runningContestId)} underline="always">
                     {displayString('page.contests.createSetupRunning')}
-                  </Link>
-                </Text>
+                  </TextLink>
+                </Row>
               )}
             </div>
           );

@@ -4400,7 +4400,6 @@ export const enUS = {
       squaresLoadFailed: "We couldn't load this grid.",
       squaresHomeTeam: 'Home team',
       squaresAwayTeam: 'Away team',
-      squaresBoxFailed: 'We could not change that box. Please try again.',
       squaresScoreAndWinners: 'Score and winners',
       squaresScore: 'Score',
       squaresWinners: 'Winners',

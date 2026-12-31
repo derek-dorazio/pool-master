@@ -1,11 +1,10 @@
 import { CircleCheck } from 'lucide-react';
-import { Link } from 'react-router';
 import { formatContestTypeName } from '@poolmaster/contract';
 import { displayString, eventNameLabel } from '@poolmaster/contract/display-strings';
 import type { ContestEventDto } from '@/lib/api';
 import { FormatIllustration } from '@/features/contest-types/illustrations';
 import { buildLeagueAdminContestPath, buildLeagueAdminContestSetupPath, buildLeagueAdminContestsPath } from '@/features/leagues/league-routing';
-import { Text, Tile, formatDateDisplay, useDisplayPreferences } from '@/features/shared/ui';
+import { Icon, LinkTile, Text, TextLink, Tile, formatDateDisplay, useDisplayPreferences } from '@/features/shared/ui';
 import { formatEventStartsIn } from '../contest-readiness';
 
 type ListedContestType = ContestEventDto['contestTypes'][number];
@@ -36,12 +35,14 @@ export function ContestEventTile({ event, isComingSoon, leagueCode, templateId }
   const testId = `create-contest-event-${event.sportEventId}`;
   return (
     <Tile className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2" data-testid={testId} padding="sm" variant={isComingSoon ? 'subtle' : 'default'}>
-      <Link className="min-w-48 flex-1 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid={`${testId}-set-up`} to={buildLeagueAdminContestSetupPath(leagueCode, event.sportEventId, { templateId })}>
-        <Text className="block truncate" weight="semibold">{name}</Text>
-        <Text className="block" variant="caption">
+      <div className="min-w-48 flex-1">
+        <div className="flex">
+          <TextLink size="sm" testId={`${testId}-set-up`} to={buildLeagueAdminContestSetupPath(leagueCode, event.sportEventId, { templateId })} truncate weight="semibold">{name}</TextLink>
+        </div>
+        <Text as="p" variant="caption">
           {displayString('page.contests.createListStarts', { date: formatDateDisplay(event.startDate, displayPreferences), startsIn: formatEventStartsIn(event.startDate) })}
         </Text>
-      </Link>
+      </div>
       <ul className="flex flex-wrap items-center gap-1.5">
         {event.contestTypes.map((type) => {
           const contestType = formatContestTypeName(type.contestType);
@@ -51,20 +52,16 @@ export function ContestEventTile({ event, isComingSoon, leagueCode, templateId }
             : displayString(running === 1 ? 'page.contests.createListRunningType' : 'page.contests.createListRunningTypes', { contestType, event: name });
           return (
             <li key={type.contestType}>
-              <Link
-                aria-label={label}
-                className="relative block overflow-hidden rounded-md border border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                data-testid={`${testId}-${type.contestType}`}
-                title={label}
-                to={contestTypeTarget(leagueCode, event, type, templateId)}
-              >
-                <FormatIllustration className="h-8 w-12" contestType={type.contestType} />
-                {running === 0 ? null : (
-                  <Text asChild tone="primary">
-                    <CircleCheck aria-hidden className="absolute right-0.5 top-0.5 rounded-full bg-background" data-testid={`${testId}-${type.contestType}-running`} size={12} />
-                  </Text>
-                )}
-              </Link>
+              <LinkTile label={label} padding="none" testId={`${testId}-${type.contestType}`} to={contestTypeTarget(leagueCode, event, type, templateId)}>
+                <span className="relative block overflow-hidden rounded-lg">
+                  <FormatIllustration className="h-8 w-12" contestType={type.contestType} />
+                  {running === 0 ? null : (
+                    <span className="absolute right-0.5 top-0.5 rounded-full bg-background" data-testid={`${testId}-${type.contestType}-running`}>
+                      <Icon icon={CircleCheck} size={12} tone="primary" />
+                    </span>
+                  )}
+                </span>
+              </LinkTile>
             </li>
           );
         })}
