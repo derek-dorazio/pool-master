@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { WriteRequest } from "@/lib/api-writes";
 import { cn } from "./class-names";
 import { DetailsPeek, PeekCard, type PeekFact } from "./details-peek";
-import { PickChoice, type PickAction } from "./pick-choice";
+import { CellPickChoice, type PickAction } from "./pick-choice";
 import { SimpleTable, TableBody, TableCell, TableHead, TableHeaderCell } from "./simple-table";
 
 /** A row or a column of a board: the number beside it, and whether it is the one being played now. */
@@ -21,7 +21,8 @@ export type BoardLine = {
  *
  * Use it for: a contest's board, where every cell must show at once.
  *
- * Do not use it for: rows that are things with names and figures (`SimpleTable`, `DataGrid`).
+ * Do not use it for: a table of records, rows that are things with names and figures
+ * (`SimpleTable`, `DataGrid`).
  */
 export function Board({ caption, columns, renderCell, rows, sideBand, topBand }: {
   /** What the board is, for a screen reader: "Chiefs rows, Eagles columns". */
@@ -186,7 +187,7 @@ export function BoardCell<TAnswer = never, TRequest extends WriteRequest = never
   if (pick !== undefined) {
     return (
       <div className={look}>
-        <PickChoice cell={{ column: columnIndex, marks, name }} isChosen={!isEmpty} pick={pick} testId={testId}>{content}</PickChoice>
+        <CellPickChoice cell={{ column: columnIndex, isLinked, isMine, isNow, isWon, name }} isChosen={!isEmpty} pick={pick} testId={testId}>{content}</CellPickChoice>
       </div>
     );
   }

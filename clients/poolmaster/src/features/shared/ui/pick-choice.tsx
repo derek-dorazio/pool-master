@@ -94,8 +94,6 @@ type PickChoiceLook = {
    */
   unavailable?: string;
   testId?: string;
-  /** A cell of a board, which `BoardCell` alone gives. */
-  cell?: PickChoiceCell;
 };
 
 /**
@@ -104,13 +102,16 @@ type PickChoiceLook = {
  * room for words, so it is spoken by `name`, and it takes no `unavailable`: a cell that cannot be
  * pressed is not a choice.
  */
-export type PickChoiceCell = {
+type PickChoiceCell = {
   /** What it is and what a press does, in full ("Row 5, column 8: empty. Tap to claim."). */
   name: string;
   /** Its column on the board, which up and down arrows keep to. */
   column: number;
-  /** What the cell is marked with (`data-mine`), for whatever finds it on the page. */
-  marks: Readonly<Record<`data-${string}`, true | undefined>>;
+  /** What the cell shows of itself, as marks (`data-mine`) for whatever finds it on the page. */
+  isLinked: boolean;
+  isMine: boolean;
+  isNow: boolean;
+  isWon: boolean;
 };
 
 export type PickChoiceProps<TAnswer = never, TRequest = never> = PickChoiceLook & (
@@ -142,12 +143,23 @@ export type PickChoiceProps<TAnswer = never, TRequest = never> = PickChoiceLook 
  * shows (`ViewFilter`, `FilterPicker`); a choice that can no longer change (`LockedChoice`).
  */
 export function PickChoice<TAnswer = never, TRequest extends WriteRequest = never>(props: PickChoiceProps<TAnswer, TRequest>) {
-  const { cell, children, isChosen, pick, testId, trial, unavailable } = props;
-  if (pick !== undefined) return <SavingPickChoice cell={cell} isChosen={isChosen} pick={pick} testId={testId} unavailable={unavailable}>{children}</SavingPickChoice>;
-  return <PickChoiceSurface cell={cell} isChosen={isChosen} isHeld={trial.isHeld} onPress={trial.choose} testId={testId} unavailable={unavailable}>{children}</PickChoiceSurface>;
+  const { children, isChosen, pick, testId, trial, unavailable } = props;
+  if (pick !== undefined) return <SavingPickChoice isChosen={isChosen} pick={pick} testId={testId} unavailable={unavailable}>{children}</SavingPickChoice>;
+  return <PickChoiceSurface isChosen={isChosen} isHeld={trial.isHeld} onPress={trial.choose} testId={testId} unavailable={unavailable}>{children}</PickChoiceSurface>;
 }
 
-function SavingPickChoice<TAnswer, TRequest extends WriteRequest>({ cell, children, isChosen, pick, testId, unavailable }: PickChoiceLook & { pick: PickAction<TAnswer, TRequest> }) {
+/** A board's cell as a pick choice. For `BoardCell` alone, so it is not exported from the shared layer: a page gives `BoardCell` a `pick`. */
+export function CellPickChoice<TAnswer, TRequest extends WriteRequest>({ cell, children, isChosen, pick, testId }: {
+  cell: PickChoiceCell;
+  children: ReactNode;
+  isChosen: boolean;
+  pick: PickAction<TAnswer, TRequest>;
+  testId: string;
+}) {
+  return <SavingPickChoice cell={cell} isChosen={isChosen} pick={pick} testId={testId}>{children}</SavingPickChoice>;
+}
+
+function SavingPickChoice<TAnswer, TRequest extends WriteRequest>({ cell, children, isChosen, pick, testId, unavailable }: PickChoiceLook & { cell?: PickChoiceCell; pick: PickAction<TAnswer, TRequest> }) {
   const set = useSet();
   const id = useId();
   const write = useSharedSaveOnPress(pick.write);
@@ -205,7 +217,7 @@ function SavingPickChoice<TAnswer, TRequest extends WriteRequest>({ cell, childr
 }
 
 /** The surface as drawn. Busy, held or unavailable, it ignores a press by `aria-disabled`, never the native `disabled`, so the keyboard keeps its place on it. */
-function PickChoiceSurface({ cell, children, isBusy = false, isChosen, isHeld = false, onPress, testId, unavailable }: PickChoiceLook & { isBusy?: boolean; isHeld?: boolean; onPress: () => void }) {
+function PickChoiceSurface({ cell, children, isBusy = false, isChosen, isHeld = false, onPress, testId, unavailable }: PickChoiceLook & { cell?: PickChoiceCell; isBusy?: boolean; isHeld?: boolean; onPress: () => void }) {
   const { selects } = useSet();
   const reasonId = useId();
   const isUnavailable = unavailable !== undefined;
@@ -219,7 +231,6 @@ function PickChoiceSurface({ cell, children, isBusy = false, isChosen, isHeld = 
       // A chosen radio is not dimmed: pressing it again simply does nothing, as on any radio.
       aria-disabled={isBusy || isHeld || isUnavailable || undefined}
       aria-pressed={selects === "several" ? isChosen : undefined}
-      {...cell?.marks}
       aria-label={cell?.name}
       className={cell === undefined
         // On a phone a press lands within 44px (`rules/ux-rules.md` §3).
@@ -228,9 +239,13 @@ function PickChoiceSurface({ cell, children, isBusy = false, isChosen, isHeld = 
         : cn(buttonVariants({ size: "cell", variant: "ghost" }), isBusy && isChosen && "bg-selected/15")}
       data-column={cell?.column}
       data-held={isHeld || undefined}
+      data-linked={cell?.isLinked || undefined}
+      data-mine={cell?.isMine || undefined}
+      data-now={cell?.isNow || undefined}
       data-pick-choice=""
       data-testid={testId}
       data-unavailable={isUnavailable || undefined}
+      data-winner={cell?.isWon || undefined}
       onClick={ignoresPress ? undefined : onPress}
       role={selects === "one" ? "radio" : undefined}
       type="button"
