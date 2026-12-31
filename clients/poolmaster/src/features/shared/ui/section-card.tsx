@@ -477,10 +477,17 @@ export function SectionRow({
   const aside = asideIsAnAction ? null : asideSlot;
   const actionsSlot = hasActions(givenActions) ? <ActionSlot about={about} actions={givenActions} place="row" testId={testId ? `${testId}-actions` : undefined} /> : null;
   const actions = asideIsAnAction ? <>{asideSlot}{actionsSlot}</> : actionsSlot;
+  const isPressable = Boolean(to || control);
+  /** What the row's look says, for a test to read: pressing it does something, its name takes more than one line, it is the one come from. */
+  const look = {
+    "data-highlighted": isHighlighted || undefined,
+    "data-name-wraps": nameWraps || undefined,
+    "data-pressable": isPressable || undefined,
+  };
   const className = cn(
     "flex items-center justify-between gap-3 px-4 py-3",
     // Tint means pressing the row does something; the arrow means it goes somewhere.
-    to || control ? "transition hover:bg-row-hover active:bg-row-hover" : undefined,
+    isPressable ? "transition hover:bg-row-hover active:bg-row-hover" : undefined,
     isHighlighted || isSelected ? "bg-primary/10" : undefined,
   );
   const words = <>{icon ? <Icon {...icon} inline size={16} /> : null}{name}</>;
@@ -524,7 +531,7 @@ export function SectionRow({
       </li>
     );
   }
-  const arrow = to ? <IconFrame className="pointer-events-none flex-none" data-testid="section-row-opens" icon={ChevronRight} size={16} tone="muted" /> : null;
+  const arrow = to ? <IconFrame className="flex-none" data-testid="section-row-opens" icon={ChevronRight} size={16} tone="muted" /> : null;
   const content = (
     <>
       {control ? <span className="flex flex-none items-center">{control}</span> : null}
@@ -539,7 +546,7 @@ export function SectionRow({
         {note ? <span className="block text-sm text-muted-foreground">{note}</span> : null}
       </span>
       {value || aside || (arrow && !actions) ? (
-        <span className={cn("flex min-h-6 flex-none items-center gap-2", nameWraps && "self-start")} data-testid="section-row-end">
+        <span className={cn("flex min-h-6 flex-none items-center gap-2", nameWraps && "self-start")}>
           {value ? <span className="font-semibold tabular-nums text-foreground" data-testid={valueTestId}>{value}</span> : null}
           {aside}
           {actions ? null : arrow}
@@ -550,12 +557,13 @@ export function SectionRow({
 
   if (actions) {
     // The row's link stretches over the whole row beneath the buttons, so the buttons stay their
-    // own targets (a button is never inside a link) and a tap anywhere else opens `to`.
+    // own targets (a button is never inside a link) and a tap anywhere else opens `to`: the space
+    // around the buttons, and the arrow, let a press through to the link.
     return (
       <li className="even:bg-row-alt">
         <div
           className={cn(className, "relative flex-wrap")}
-          data-highlighted={isHighlighted || undefined}
+          {...look}
           data-testid={testId}
           ref={rowRef as RefObject<HTMLDivElement>}
         >
@@ -563,7 +571,7 @@ export function SectionRow({
             <Link aria-current={ariaCurrent} aria-labelledby={nameId} className="absolute inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring" data-testid={testId ? `${testId}-link` : undefined} ref={linkRef} to={to} />
           ) : null}
           {content}
-          <span className={cn("relative flex w-full flex-wrap items-center gap-2 sm:w-auto", nameWraps && "sm:-mt-1.5 sm:self-start")} data-testid={testId ? `${testId}-actions` : undefined}>{actions}{arrow ? <span className="pointer-events-none ml-auto">{arrow}</span> : null}</span>
+          <span className={cn("pointer-events-none relative flex w-full flex-wrap items-center gap-2 sm:w-auto", nameWraps && "sm:-mt-1.5 sm:self-start")} data-testid={testId ? `${testId}-actions` : undefined}><span className="pointer-events-auto contents">{actions}</span>{arrow ? <span className="ml-auto">{arrow}</span> : null}</span>
         </div>
       </li>
     );
@@ -572,21 +580,21 @@ export function SectionRow({
   return (
     <li className="even:bg-row-alt">
       {to ? (
-        <Link aria-current={ariaCurrent} className={className} data-highlighted={isHighlighted || undefined} data-testid={testId} ref={linkRef} to={to}>
+        <Link aria-current={ariaCurrent} className={className} {...look} data-testid={testId} ref={linkRef} to={to}>
           {content}
         </Link>
       ) : control ? (
         <label
           aria-current={ariaCurrent}
           className={cn(className, "cursor-pointer")}
-          data-highlighted={isHighlighted || undefined}
+          {...look}
           data-testid={testId}
           ref={rowRef as RefObject<HTMLLabelElement>}
         >
           {content}
         </label>
       ) : (
-        <div aria-current={ariaCurrent} className={className} data-highlighted={isHighlighted || undefined} data-testid={testId} ref={rowRef as RefObject<HTMLDivElement>}>
+        <div aria-current={ariaCurrent} className={className} {...look} data-testid={testId} ref={rowRef as RefObject<HTMLDivElement>}>
           {content}
         </div>
       )}

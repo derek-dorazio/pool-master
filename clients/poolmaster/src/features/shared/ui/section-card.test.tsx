@@ -277,58 +277,59 @@ describe("SectionRow", () => {
     expect(await screen.findByText("You can delete it once you run no league.")).toBeInTheDocument();
   });
 
-  it("ends a row that goes somewhere in one arrow after its figure, hidden from a screen reader, and tints it", () => {
+  it("ends a row that goes somewhere in one arrow after its figure, hidden from a screen reader, and shows it can be pressed", () => {
     render(<SectionRows><SectionRow name="Masters Pool" testId="row" to="/c/1" value="3rd" valueTestId="value" /></SectionRows>, { wrapper: MemoryRouter });
 
     const arrow = screen.getByTestId("section-row-opens");
     expect(arrow).toHaveAttribute("aria-hidden", "true");
     expect(screen.getByTestId("value").compareDocumentPosition(arrow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByRole("link", { name: /^Masters Pool/ })).toHaveClass("hover:bg-row-hover", "active:bg-row-hover");
+    expect(screen.getByRole("link", { name: /^Masters Pool/ })).toHaveAttribute("data-pressable", "true");
   });
 
-  it("gives a row that opens nothing no arrow, no tint and no tab stop, so it never looks pressable", async () => {
+  it("gives a row that opens nothing no arrow, no pressable look and no tab stop, so it never looks pressable", async () => {
     render(<SectionRows><SectionRow name="Deleted contest" testId="row" value="$49" /></SectionRows>);
 
     expect(screen.queryByTestId("section-row-opens")).not.toBeInTheDocument();
-    expect(screen.getByTestId("row")).not.toHaveClass("hover:bg-row-hover");
+    expect(screen.getByTestId("row")).not.toHaveAttribute("data-pressable");
     await userEvent.tab();
     expect(document.body).toHaveFocus();
   });
 
-  it("tints a row that is its checkbox's label but gives it no arrow, since pressing it goes nowhere", () => {
+  it("shows that a row that is its checkbox's label can be pressed but gives it no arrow, since pressing it goes nowhere", () => {
     render(<SectionRows><SectionRow control={<input type="checkbox" />} name="Weekly email" testId="row" /></SectionRows>);
 
-    expect(screen.getByTestId("row")).toHaveClass("hover:bg-row-hover", "cursor-pointer");
+    expect(screen.getByTestId("row")).toHaveAttribute("data-pressable", "true");
     expect(screen.queryByTestId("section-row-opens")).not.toBeInTheDocument();
   });
 
-  it("puts the arrow after the row's buttons when it has both, and lets a press on it reach the row's link", () => {
+  it("puts the arrow after the row's buttons when it has both, and outside every button, so pressing it is not pressing one", () => {
     render(<SectionRows><SectionRow actions={<button type="button">Edit picks</button>} name="Rose Bowl" testId="row" to="/c/2" /></SectionRows>, { wrapper: MemoryRouter });
 
     const arrow = screen.getByTestId("section-row-opens");
     expect(screen.getByRole("button", { name: "Edit picks" }).compareDocumentPosition(arrow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(arrow).toHaveClass("pointer-events-none");
+    expect(screen.getByRole("button", { name: "Edit picks" })).not.toContainElement(arrow);
+    expect(screen.getByTestId("row")).toHaveAttribute("data-pressable", "true");
   });
 
-  it("draws no arrow and no tint on a row that only holds buttons", () => {
+  it("draws no arrow and no pressable look on a row that only holds buttons", () => {
     render(<SectionRows><SectionRow actions={<button type="button">Remove</button>} name="Sam" testId="row" /></SectionRows>);
 
     expect(screen.queryByTestId("section-row-opens")).not.toBeInTheDocument();
-    expect(screen.getByTestId("row")).not.toHaveClass("hover:bg-row-hover");
+    expect(screen.getByTestId("row")).not.toHaveAttribute("data-pressable");
   });
 
-  it("wraps a long name whole, and stands the figure and arrow beside its first line only while it wraps", () => {
+  it("draws a long name whole, and says that it wraps only while it does", () => {
     let height = 48;
     vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(() => height);
     vi.spyOn(window, "getComputedStyle").mockReturnValue({ lineHeight: "24px" } as CSSStyleDeclaration);
     render(<SectionRows><SectionRow name="A free grant with a long reason" testId="row" to="/c/1" value="$0" /></SectionRows>, { wrapper: MemoryRouter });
 
-    expect(screen.getByText("A free grant with a long reason")).not.toHaveClass("truncate");
-    expect(screen.getByTestId("section-row-end")).toHaveClass("self-start");
+    expect(screen.getByText("A free grant with a long reason")).toBeInTheDocument();
+    expect(screen.getByTestId("row")).toHaveAttribute("data-name-wraps", "true");
 
     height = 24;
     act(() => resizeAll());
-    expect(screen.getByTestId("section-row-end")).not.toHaveClass("self-start");
+    expect(screen.getByTestId("row")).not.toHaveAttribute("data-name-wraps");
     vi.restoreAllMocks();
   });
 
