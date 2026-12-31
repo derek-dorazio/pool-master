@@ -271,9 +271,12 @@ of this section.
 ### Validity / Compatibility Matrices Source of Truth
 
 Small enumerated compatibility matrices — `(plays matches × contestFormat) → valid?`,
-provider × sport, selection-mode-per-contest-format — **live in code as TypeScript const
-maps, not in the database.** The criteria for that choice, its tradeoffs, and the rejected
-alternatives are in [ADR-0007](../docs/adr/0007-small-validity-matrices-live-in-code.md).
+provider × sport, selection-mode-per-contest-format — **live in code, not in the database.**
+The criteria for that choice, its tradeoffs, and the rejected alternatives are in
+[ADR-0007](../docs/adr/0007-small-validity-matrices-live-in-code.md). A matrix is not a bare
+const map: it is a field on the definition of the enum it is keyed by, read through that
+definition's port (`domain-model-conventions-rules.md` §17 *A fixed set of facts is a
+definition, read through a port*).
 
 The one prohibition, stated here because it is a rule rather than a decision:
 

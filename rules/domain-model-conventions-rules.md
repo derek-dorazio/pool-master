@@ -1505,15 +1505,16 @@ instead of a database table.
   and the comment on the static adapter say what belongs there (facts fixed between
   deployments), what does not (anything that can change while the app runs, or a fact about
   one row), and how to add or change an entry; each list's file and each port carries a
-  purpose comment. Only the static adapter imports its
-  value; everything else may only `import type` it (a compile-time type reads the list's type
-  with `typeof`).
+  purpose comment. Only the composition root imports a list's value, to hand it to the static
+  adapter; everything else may only `import type` it (a compile-time type reads the list's
+  type with `typeof`).
 - **The port and the adapter.** One generic read-only port, `DefinitionReader<Code,
   Definition>`, with two questions: the definition of one code, and every definition in the
   enum's declared order. Each set names its alias (`ContestTypeDefinitionReader`), so a service
-  says what it depends on. One generic static adapter (`staticDefinitionReader`; `Static…` names where it loads from, as
-  `Prisma…` does) builds a reader from any such list; the
-  composition root builds each reader once (`architecture-principles.md` §4 *The target shape*).
+  says what it depends on. One generic static adapter (`staticDefinitionReader`; `Static…`
+  names where it loads from, as `Prisma…` does) builds a reader from any list it is handed;
+  the composition root builds each reader once (`architecture-principles.md` §4 *The target
+  shape*).
   There is no adapter class per set.
 - **Who hands the definition over.** A pure domain function takes the definition, never the
   code and never the reader. Where shared domain functions read a set's facts off a holder (a
@@ -1548,10 +1549,28 @@ instead of a database table.
 - **The API.** A definition a screen or an agent needs is returned by a named read from the
   same object, and the web holds none of its facts (*The web app holds no domain values*,
   above). A set nothing reads over HTTP gets no route.
+- **What is not a definition.** Each of these is keyed by an enum and stays as its own rule
+  has it, because it is not a fact about what a member of a fixed set *is*:
+  - A lifecycle status's transition table (`X_STATUS_MOVES`) and the predicates beside the
+    status enum. The table is the state machine: the move type is derived from it and one move
+    method reads it (`architecture-rules.md` §5; *One computation per fact*, above).
+  - An enum's declared order (§2 *Every enum declares its order*). It is the order of the
+    set, not a fact on one member, and `allDefinitions()` answers in it.
+  - Display strings keyed by the enum (§2 *Every enum value has its words in the
+    display-string module*). Words are not facts.
+  - An error code's HTTP status and details, and a record that maps an enum to a DTO or
+    payload shape. These are the contract, a type, not product facts.
+  - A registry that picks code (**Data or code**, above).
+  - A single value keyed by nothing (a time window, a limit). It is a named constant in the
+    domain file of the thing it belongs to, or a platform setting if it changes without a
+    deployment; a fact about one league or season is a column (*Per-league facts*, above).
 - **Smell:** a `Record`, `Map`, `switch` or helper keyed by a product enum that returns a yes or
   no, a number or another enum; a second list keyed by an enum that already has a definition; a
   value import of a `static-data/` list outside the composition root.
-- **Held by** the compiler and review. It adds no lint rule, check script or start-up check.
+- **Held by** the compiler, which proves every member has every fact, and review, which
+  checks who imports a list's value: the package's export map lets any backend module reach
+  `static-data/`. It adds no lint rule, check script or start-up check; where the existing
+  import boundary rule lists restricted paths, `static-data/` joins that list.
 
 ### What stays in code
 

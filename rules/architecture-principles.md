@@ -117,8 +117,9 @@ schema.prisma (model, /// docs)
 - **Code-only data is part of the domain model.** A fixed set of facts (what a contest type
   is, what a scoring family stores) is a named definition type, read through a port, whose
   adapter loads it from a code package instead of a table. No list or branch keyed by an enum
-  holds a fact outside it (`domain-model-conventions-rules.md` §17 *A fixed set of facts is a
-  definition, read through a port*).
+  holds such a fact outside it; status move tables, enum order, display strings and contract
+  shapes are not definitions (`domain-model-conventions-rules.md` §17 *A fixed set of facts is
+  a definition, read through a port*, **What is not a definition**).
 - **Follow-up work** is a domain event in the write's transaction, then the handler map, then a job.
 - **A job starts three ways only:** a domain event's handler, a sweep or an admin or webhook route
   that the composition root handed a starter, or a running job's own return value (its next run
