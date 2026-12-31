@@ -444,7 +444,7 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
     await waitFor(() => expect(writeTextMock).toHaveBeenCalledWith(`${window.location.origin}/invite/link-code`));
   });
 
-  it('says the waiting invites could not load, in red with Retry, and reads them again on Retry', async () => {
+  it('says the waiting invites could not load, in red with Try again, and reads them again on Try again', async () => {
     listLeagueInvitationsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } }, status: 500 });
 
     renderInvitations();
@@ -452,7 +452,7 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
     const error = await screen.findByTestId('league-invitations-error');
     expect(error).toHaveTextContent("We couldn't load pending invites right now.");
     listLeagueInvitationsMock.mockResolvedValue({ data: { joinLinkId: null, invitations: [emailInvite()] } });
-    fireEvent.click(within(error).getByRole('button', { name: 'Retry' }));
+    fireEvent.click(within(error).getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByTestId('league-invitation-email-1')).toBeInTheDocument();
   });

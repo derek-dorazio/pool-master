@@ -61,12 +61,12 @@ describe('ManageSportRoute', () => {
     expect(await screen.findByTestId('root-admin-sport-error')).toBeInTheDocument();
   });
 
-  it('reads the sports again on Retry after they could not be loaded, then shows the pages', async () => {
+  it('reads the sports again on Try again after they could not be loaded, then shows the pages', async () => {
     listSportsMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } }, status: 500 });
     listSportsMock.mockResolvedValue({ data: { sports: SPORTS_FIXTURE } });
     renderAt('/manage/sports/golf', freshClient());
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByText('Sport pages')).toBeInTheDocument();
   });

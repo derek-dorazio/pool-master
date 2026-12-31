@@ -17,7 +17,7 @@ import { PublicInviteJoinPage } from '../src/features/shared/ui/page-templates';
 import { RowActionsMenu } from '../src/features/shared/ui/row-actions-menu';
 import { SavedLine } from '../src/features/shared/ui/saved-line';
 import { SectionCard } from '../src/features/shared/ui/section-card';
-import { QueryState } from '../src/features/shared/ui/state';
+import { QueryState } from '../src/features/shared/ui/read-states';
 import { StatStrip } from '../src/features/shared/ui/stat-strip';
 import { StickyActionBar } from '../src/features/shared/ui/sticky-action-bar';
 import { Switch } from '../src/features/shared/ui/switch';

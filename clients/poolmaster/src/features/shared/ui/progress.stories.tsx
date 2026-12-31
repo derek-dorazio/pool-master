@@ -1,7 +1,7 @@
 import type { StoryObj } from "@storybook/react-vite";
 import { ProgressIndicator } from "./progress";
 import { StageTrack } from "./stage-track";
-import { QueryState } from "./state";
+import { QueryState } from "./read-states";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {

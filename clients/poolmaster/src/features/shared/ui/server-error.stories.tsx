@@ -2,7 +2,7 @@ import type { StoryObj } from "@storybook/react-vite";
 import { ServerErrorBar } from "./server-error";
 import { FormDialog } from "./form-dialog";
 import { Notice } from "./notice";
-import { QueryState } from "./state";
+import { QueryState } from "./read-states";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {

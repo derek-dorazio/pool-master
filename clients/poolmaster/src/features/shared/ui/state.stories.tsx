@@ -1,28 +1,25 @@
 import type { StoryObj } from "@storybook/react-vite";
 import { Button } from "./button";
-import { EmptyState, ErrorState, InlineError, LoadingState, QueryState } from "./state";
-import { Text } from "./text";
-import { Notice } from "./notice";
-import { PendingPage } from "./pending-page";
+import { EmptyState, ErrorState, InlineError, LoadingState } from "./state";
+import { QueryState } from "./read-states";
+import { SectionCard } from "./section-card";
 import { StatusPage } from "./status-page";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
-const refetch = () => undefined;
-
 const meta = {
-  title: "Feedback/QueryState",
+  title: "Feedback/States",
   component: LoadingState,
   parameters: {
     inventory: [
       {
-        piece: { QueryState },
-        kind: "composite",
-        job: "A read's loading, failed and empty states, one look everywhere, with Retry from the read itself (with LoadingState, EmptyState, ErrorState and InlineError).",
-        useWhen: "Anything drawn from a read.",
+        piece: { LoadingState },
+        kind: "primitive",
+        job: "The drawn loading, empty and failed states, one look everywhere (LoadingState, EmptyState, ErrorState), and InlineError for a one-line failure beside what failed.",
+        useWhen: "Inside a shared piece that draws a read's states, or a state drawn by hand where no read is behind it.",
         notWhen: [
+          { when: "a section waits on its read: give the card `reads`", use: { SectionCard } },
+          { when: "one query is read outside a section, such as in a dialog or a peek", use: { QueryState } },
           { when: "the whole page is only a status", use: { StatusPage } },
-          { when: "the header names the thing being read", use: { PendingPage } },
-          { when: "the message is not a read's state", use: { Notice } },
         ],
       },
     ],
@@ -49,23 +46,12 @@ export const InlineErrorLine: StoryObj = {
   render: () => <InlineError>That name is already taken.</InlineError>,
 };
 
-/** A failure reading again cannot fix (no access, not found) draws no Retry. */
+/** A failure reading again cannot fix (no access, not found) draws no Try again. */
 export const ErrorPermanent: StoryObj = {
   render: () => <ErrorState body="Only members of this league can see it." onRetry={null} title="You do not have access to this league." />,
 };
 
-/** One component for a query's loading, error, empty and data branches. */
-export const QueryBranches: StoryObj = {
-  render: () => (
-    <div className="grid gap-6">
-      <QueryState query={{ data: undefined, isError: false, refetch }}>{() => null}</QueryState>
-      <QueryState query={{ data: undefined, isError: true, refetch }}>{() => null}</QueryState>
-      <QueryState empty={<Text>No entries yet.</Text>} isEmpty={(rows: string[]) => rows.length === 0} query={{ data: [], isError: false, refetch }}>
-        {() => null}
-      </QueryState>
-      <QueryState query={{ data: ["Scheffler", "McIlroy"], isError: false, refetch }}>
-        {(rows) => <Text>{rows.join(", ")}</Text>}
-      </QueryState>
-    </div>
-  ),
+/** Try again was pressed and the read is running: the button is busy. */
+export const ErrorTryingAgain: StoryObj = {
+  render: () => <ErrorState isRetrying onRetry={() => undefined} />,
 };

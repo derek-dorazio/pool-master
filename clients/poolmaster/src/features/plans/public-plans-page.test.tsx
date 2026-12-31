@@ -212,7 +212,7 @@ describe('PublicPlansPage', () => {
     renderPage();
 
     expect(await screen.findByText("We couldn't load the plans.")).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect(screen.queryByTestId('plan-cards')).not.toBeInTheDocument();
   });
 });

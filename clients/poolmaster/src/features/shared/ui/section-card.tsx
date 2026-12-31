@@ -3,9 +3,13 @@ import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react"
 import { Link } from "react-router";
 import { Button } from "./button";
 import { cn, PHONE_TAP_TARGET } from "./class-names";
+import { FilterPicker, type FilterPickerProps } from "./filter-picker";
 import { Heading } from "./heading";
 import { HelpTip } from "./help-tip";
+import { ReadStates } from "./read-states";
+import { EmptyState, type StateSize } from "./state";
 import { Text } from "./text";
+import { useReads, type Reads, type ReadsData, type ReadsState } from "./use-reads";
 
 /**
  * The one section look (#1561): a title bar with a rule, a body of rows, padded content or one
@@ -79,14 +83,12 @@ export function SectionTitle({
 
 type SectionCardBaseProps = {
   bare?: boolean;
-  children: ReactNode;
   className?: string;
   /**
    * "See it, then Edit": one Edit button in the title bar that opens the section's `FormModal`,
    * over `SectionRow`s with `layout="setting"` showing the current values.
    */
   edit?: { onClick: () => void; testId?: string };
-  footer?: SectionFooter;
   headingLevel?: 2 | 3 | 4;
   /** How the section works, behind the title's (?). */
   help?: ReactNode;
@@ -95,10 +97,9 @@ type SectionCardBaseProps = {
   padded?: boolean;
   testId?: string;
   titleTestId?: string;
-  trailing?: ReactNode;
 };
 
-type SectionCardProps = SectionCardBaseProps &
+type SectionCardTitleProps =
   (
     | {
         /** The section's name, which also names it for screen readers. */
@@ -112,18 +113,121 @@ type SectionCardProps = SectionCardBaseProps &
       }
   );
 
+type SectionCardFrameProps = SectionCardBaseProps & SectionCardTitleProps;
+
+/** A section whose body is drawn as given: it reads nothing itself, or its page has the data. */
+type PlainSectionCardProps = SectionCardFrameProps & {
+  children: ReactNode;
+  empty?: never;
+  failed?: never;
+  footer?: SectionFooter;
+  loading?: never;
+  reads?: never;
+  rows?: never;
+  trailing?: ReactNode;
+};
+
+/** A section that waits on its reads and draws their loading, failed and empty states itself. */
+type ReadingSectionCardProps<TReads extends Reads> = SectionCardFrameProps & {
+  /**
+   * What the body needs: one read's generated query options, or several by name
+   * (`{ entries, contests }`). The card runs them. A read the body can draw without is left to
+   * its own piece inside the body, and so is one that needs a value from another's data.
+   */
+  reads: TReads;
+  /** The body, which only runs once every read's data is there. */
+  children: (data: ReadsData<TReads>) => ReactNode;
+  /** The one line in place of the body when there are no rows. `when` asks only that; any other reason is a fact from the API. */
+  empty?: { when: (data: ReadsData<TReads>) => boolean; words: string };
+  /** What did not load, when the shared sentence is too little. */
+  failed?: string;
+  /** What is loading, when the shared "Loading..." is too little. */
+  loading?: string;
+  /** Placeholder rows while loading. */
+  rows?: number;
+  /** Where the section leads, in every state; as a function of the data, once the data is there, or nothing. */
+  footer?: SectionFooter | ((data: ReadsData<TReads>) => SectionFooter | undefined);
+  /**
+   * Given as is, one badge, count or filter in every state. As a function of the data, a filter
+   * whose choices are the read's own (the years there are): it answers the picker's props, or
+   * nothing, never a drawn element, and the card draws the `FilterPicker` once the data is there.
+   */
+  trailing?: ReactNode | ((data: ReadsData<TReads>) => FilterPickerProps | undefined);
+};
+
+type SectionCardProps<TReads extends Reads> = PlainSectionCardProps | ReadingSectionCardProps<TReads>;
+
 /**
  * A titled section: its title bar, its body and an optional footer link. The body is unpadded,
  * for `SectionRows` or a `SectionEmpty` line; `padded` gives other content the card's padding.
  * `bare` keeps the title and rule but drops the box, for long page content such as Owners;
  * `tone="danger"` is a danger zone, titled "Danger zone" unless it says otherwise.
+ *
+ * Given `reads`, the card runs them and draws every state but the body's: failed (one line and
+ * one Try again, which re-reads only what failed) if any read failed, else loading while any has
+ * no data, else the `empty` line, else the body. The title bar stays through all of them, `Edit`
+ * held until the data is there, and reading again behind data already shown draws nothing.
+ *
+ * Use `reads` for: a section that shows data it reads itself, from one read or several.
+ *
+ * Do not use `reads` for: a read inside a dialog or a peek (`QueryState`); a list with search,
+ * sort or filters (`DataGrid`); a page that waits on one read which also names its header
+ * (`PendingPage`, until the page frame of #4242 takes `reads`).
  */
-export function SectionCard(props: SectionCardProps) {
+export function SectionCard<TReads extends Reads = never>(props: SectionCardProps<TReads>) {
+  return waitsOnReads(props) ? <ReadingSectionCard {...props} /> : <SectionCardFrame {...props} />;
+}
+
+function waitsOnReads<TReads extends Reads>(props: SectionCardProps<TReads>): props is ReadingSectionCardProps<TReads> {
+  return props.reads !== undefined;
+}
+
+function ReadingSectionCard<TReads extends Reads>({
+  children,
+  empty,
+  failed,
+  footer,
+  loading,
+  reads,
+  rows = 3,
+  trailing,
+  ...frame
+}: ReadingSectionCardProps<TReads>) {
+  const state: ReadsState<ReadsData<TReads>> = useReads(reads);
+  const lineId = useId();
+  const { bare = false, padded = false, testId } = frame;
+  const picker = typeof trailing === "function" && state.status === "ready" ? trailing(state.data) : undefined;
+  // A line with no box around it takes one of its own; one in a padded body adds no padding.
+  const size: StateSize = bare ? "tile" : padded ? "plain" : "inline";
+  return (
+    <SectionCardFrame
+      {...frame}
+      footer={typeof footer === "function" ? (state.status === "ready" ? footer(state.data) : undefined) : footer}
+      editHeldBy={state.status === "ready" ? undefined : lineId}
+      trailing={typeof trailing !== "function" ? trailing : picker ? <FilterPicker {...picker} /> : undefined}
+    >
+      <ReadStates empty={empty} failed={failed} lineId={lineId} loading={loading} rows={rows} size={size} state={state} testId={testId}>
+        {children}
+      </ReadStates>
+    </SectionCardFrame>
+  );
+}
+
+function SectionCardFrame(
+  props: SectionCardFrameProps & {
+    children: ReactNode;
+    footer?: SectionFooter;
+    /** The values Edit would open on are not there yet: the id of the line that says so. */
+    editHeldBy?: string;
+    trailing?: ReactNode;
+  },
+) {
   const {
     bare = false,
     children,
     className,
     edit,
+    editHeldBy,
     footer,
     headingLevel = 2,
     helpLink,
@@ -137,7 +241,7 @@ export function SectionCard(props: SectionCardProps) {
   const help = props.help ?? (tone === "danger" ? displayString('page.shared.dangerZoneHelp') : undefined);
   const titleId = useId();
   const editButton = edit ? (
-    <Button aria-label={displayString('page.shared.sectionCardEditTitle', { title: typeof title === "string" ? title : displayString('page.shared.sectionCardSection') })} data-testid={edit.testId} onClick={edit.onClick} size="sm" variant="secondary">
+    <Button aria-label={displayString('page.shared.sectionCardEditTitle', { title: typeof title === "string" ? title : displayString('page.shared.sectionCardSection') })} aria-describedby={editHeldBy} aria-disabled={editHeldBy ? true : undefined} data-testid={edit.testId} onClick={editHeldBy ? undefined : edit.onClick} size="sm" variant="secondary">
       {displayString('page.shared.sectionCardEdit')}
     </Button>
   ) : null;
@@ -387,7 +491,7 @@ export function SectionNote({ children, testId, tone = "muted" }: { children: Re
 
 /** A section with nothing to show: one short muted line in italics, so it never reads as data. */
 export function SectionEmpty({ children, testId }: { children: ReactNode; testId?: string }) {
-  return <p className="px-4 py-3.5 text-sm italic text-muted-foreground" data-testid={testId}>{children}</p>;
+  return <EmptyState body={children} size="inline" testId={testId} />;
 }
 
 /**

@@ -1,6 +1,7 @@
 import type { StoryObj } from "@storybook/react-vite";
 import { PendingPage } from "./pending-page";
-import { ErrorState, LoadingState, QueryState } from "./state";
+import { ErrorState, LoadingState } from "./state";
+import { QueryState } from "./read-states";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {

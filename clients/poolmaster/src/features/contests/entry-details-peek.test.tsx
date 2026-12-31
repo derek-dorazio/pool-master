@@ -102,14 +102,14 @@ describe('EntryDetailsPeek', () => {
     expect(getLeagueSquadMock).toHaveBeenCalledTimes(1);
   });
 
-  it('says so in the peek, in the shared red line with Retry, when the team cannot be read', async () => {
+  it('says so in the peek, in the shared red line with Try again, when the team cannot be read', async () => {
     drawEntries([{ entryId: 'entry-1', entryName: 'Ghost 1', squadId: 'team-gone' }]);
 
     fireEvent.click(screen.getByRole('button', { name: 'About Ghost 1' }));
 
     const error = await screen.findByTestId('peek-entry-1-error');
     expect(error).toHaveTextContent("We couldn't load this team.");
-    expect(within(error).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(within(error).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
   it('names a lone owner in the singular, and says None for a team with no active owner', async () => {

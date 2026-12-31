@@ -2,7 +2,7 @@ import type { StoryObj } from "@storybook/react-vite";
 import { Button, LinkButton } from "./button";
 import { Notice } from "./notice";
 import { StatusPage } from "./status-page";
-import { QueryState } from "./state";
+import { QueryState } from "./read-states";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {

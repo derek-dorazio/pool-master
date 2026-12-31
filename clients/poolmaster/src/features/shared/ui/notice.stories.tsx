@@ -2,7 +2,7 @@ import type { StoryObj } from "@storybook/react-vite";
 import { Button } from "./button";
 import { Notice } from "./notice";
 import { HelpTip } from "./help-tip";
-import { QueryState } from "./state";
+import { QueryState } from "./read-states";
 import { StatusPage } from "./status-page";
 import { Toaster } from "./toaster";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
