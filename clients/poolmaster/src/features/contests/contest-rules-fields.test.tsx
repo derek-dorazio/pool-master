@@ -3,7 +3,7 @@ import { PickEmMode, ContestType, Sport, sportVocabulary } from '@poolmaster/con
 import { describe, expect, it, vi } from 'vitest';
 import { ContestRulesFields } from './contest-rules-fields';
 import { RULES_LIMITS, tieredChoices } from '@/test/rules-bounds';
-import { type ContestRulesBounds } from './contest-rules-form';
+import type { ContestRulesBounds } from './contest-rules/rules-module';
 import { SETUP_RULES_VALUES } from './test/contest-rules-values';
 
 /** The API's bounds for an event with no tiers yet, and for six tiers of five. */
