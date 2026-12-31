@@ -1,6 +1,12 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { queryOptions } from "@tanstack/react-query";
+import { LinkButton } from "./button";
 import { CountPeek } from "./count-peek";
+import { DataGrid } from "./data-grid";
+import { DetailsPeek } from "./details-peek";
+import { PlainList } from "./plain-list";
+import { SimpleTable } from "./simple-table";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 type Team = { name: string };
 
@@ -25,7 +31,24 @@ const meta = {
   title: "More info/CountPeek",
   component: TeamsCount,
   args: { answer: 5, count: 5 },
-} satisfies Meta<typeof TeamsCount>;
+  parameters: {
+    inventory: [
+      {
+        piece: { CountPeek },
+        kind: "composite",
+        job: "A count with its noun that opens the names it counts. The names are read when someone opens it, never before, and are shown in the API's order.",
+        useWhen: "A count on screen where the names behind it answer \"who?\", such as the teams a contest covers, and the API bounds the list.",
+        notWhen: [
+          { when: "there are three names or fewer, which are written out", use: { PlainList } },
+          { when: "each name has facts of its own (a dialog with a small table)", use: { SimpleTable } },
+          { when: "it is a list to work with, or one that grows with a league", use: { DataGrid } },
+          { when: "the count goes to a page", use: { LinkButton } },
+          { when: "it is facts about one thing (with a PeekCard)", use: { DetailsPeek } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof TeamsCount>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
