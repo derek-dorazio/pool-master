@@ -124,20 +124,22 @@ function openingRoundIsDrawn(knockout: ReadonlyArray<Pick<SportEventRoundMatchSt
 }
 
 /**
- * Whether a team with no row in the event's field is out of the event (#2971): the same reading
- * as `leftOutOfKnockout`, for a whole-Season contest's team the event's field does not hold. No
+ * Where a team with no row in the event's field stands in the event (#2971): out or still in, by the same
+ * reading as `leftOutOfKnockout`, for a whole-Season contest's team the event's field does not hold. No
  * row means out only once the field is known to be whole: on an event with Season seats, once its
  * opening round has every side drawn; on an event with none, once it is released. Before that
- * nothing says the team is out, and it reads as still in. `seated` is whether the event has Season
+ * nothing says the team is out, and it is still in. `seated` is whether the event has Season
  * seats (its field rows' `holdsSeat` is then set). `matches` are the event's head-to-head matches.
  */
-export function isOutWithNoFieldRow(
+export function knockoutStandingWithNoFieldRow(
   seated: boolean,
   matches: ReadonlyArray<Pick<SportEventRoundMatchStructure, 'roundNumber' | 'sides' | 'slot'>>,
   event: { status: SportEventStatus },
-): boolean {
-  if (!seated) return event.status !== SportEventStatus.DRAFT;
-  return openingRoundIsDrawn(matches.filter((match) => playsKnockoutRounds(match.slot.slotKind)));
+): KnockoutStanding {
+  const isFieldWhole = seated
+    ? openingRoundIsDrawn(matches.filter((match) => playsKnockoutRounds(match.slot.slotKind)))
+    : event.status !== SportEventStatus.DRAFT;
+  return isFieldWhole ? KnockoutStanding.OUT : KnockoutStanding.IN;
 }
 
 /** How a completed match went for one team: a group matchday can end level. */
@@ -181,7 +183,8 @@ export interface KnockoutTeamRecord {
 }
 
 /**
- * Where a team stands in its event, the one place it is decided (#4287). A row no longer active in the
+ * Where a team in its event's field stands, the one place it is decided (#4287); one with no row there is
+ * `knockoutStandingWithNoFieldRow`'s. A row no longer active in the
  * field is withdrawn, even with games won; the event's winner is the champion; any other team is in or
  * out as its games and seat say (`isStillIn`). The winner is the team whose standing is complete in
  * first place: a week of games that forms no bracket completes its teams too, but places none.
