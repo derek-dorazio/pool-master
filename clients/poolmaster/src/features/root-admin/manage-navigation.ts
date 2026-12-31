@@ -1,21 +1,5 @@
-import { enumLabel } from '@poolmaster/contract/display-strings';
-import { ProviderDocumentDownload, type Sport, sportVocabulary } from '@poolmaster/contract';
+import { ProviderDocumentDownload } from '@poolmaster/contract';
 import type { SportLeagueSyncDto } from '@/lib/api';
-import type { PageLinkTab } from '@/features/shared/ui';
-import { upperFirst } from '@/lib/upper-first';
-import { isAtOrUnder } from '@/lib/route-paths';
-
-type ManageSectionDefinition = {
-  /** The tab's selector suffix. */
-  key: string;
-  title: string;
-  to: string;
-  /**
-   * Every path the tab stays lit under (#1848). Where two tabs' paths nest, the longest match
-   * wins.
-   */
-  paths: readonly string[];
-};
 
 /**
  * Every sport's Manage pages sit under one path (the #599 racing plan Q9.6): its events,
@@ -84,21 +68,6 @@ export const CUSTOMER_USER_PARAM = 'user';
 /** What each plan costs and what expanding a contest costs on it (#1886). */
 export const PRICING_PATH = '/manage/pricing';
 
-/**
- * Manage's top menu, in order (#1848, #3308): Sports · Findings · Activity · Notifications ·
- * Providers · Customers · Plans · Pricing. Load a document sits under Providers.
- */
-const MANAGE_SECTION_DEFINITIONS: ManageSectionDefinition[] = [
-  { key: 'sports', title: 'Sports', to: SPORTS_PATH, paths: [SPORTS_PATH, '/manage/events', '/manage/content-configuration'] },
-  { key: 'findings', title: 'Findings', to: FINDINGS_PATH, paths: [FINDINGS_PATH] },
-  { key: 'activity', title: 'Activity', to: ACTIVITY_PATH, paths: [ACTIVITY_PATH] },
-  { key: 'notifications', title: 'Notifications', to: NOTIFICATIONS_PATH, paths: [NOTIFICATIONS_PATH] },
-  { key: 'providers', title: 'Providers', to: PROVIDERS_PATH, paths: [PROVIDERS_PATH] },
-  { key: 'customers', title: 'Customers', to: CUSTOMER_LEAGUES_PATH, paths: [CUSTOMERS_PATH] },
-  { key: 'plans', title: 'Plans', to: '/manage/plans', paths: ['/manage/plans'] },
-  { key: 'pricing', title: 'Pricing', to: PRICING_PATH, paths: [PRICING_PATH] },
-];
-
 /** Where `/manage` itself lands (#3308): Findings, what needs the root admin now. */
 export const MANAGE_LANDING_PATH = FINDINGS_PATH;
 
@@ -136,100 +105,5 @@ export function buildSyncFindingMapParticipantPath(findingId: string) {
   return `${FINDINGS_PATH}/${findingId}/map-participant`;
 }
 
-/** The longest of `paths` the page sits at or under; 0 when none. */
-function matchLength(pathname: string, paths: readonly string[]): number {
-  return Math.max(0, ...paths.filter((path) => isAtOrUnder(pathname, path)).map((path) => path.length));
-}
-
 /** What the Findings menu item's count says, on hover. */
 export const FINDINGS_COUNT_HINT = 'Findings that need an action';
-
-/**
- * Manage's top tabs; a tool's sub-pages keep its tab lit, the tab with the longest matching path.
- * Findings carries `findingsCount`, the API's count of findings that need an action (#3308),
- * once it has been read.
- */
-export function buildManageTabs(pathname: string, findingsCount: number | null = null): PageLinkTab[] {
-  const lengths = MANAGE_SECTION_DEFINITIONS.map((section) => matchLength(pathname, section.paths));
-  const best = Math.max(...lengths);
-  return MANAGE_SECTION_DEFINITIONS.map((section, index) => ({
-    isActive: best > 0 && lengths[index] === best,
-    label: section.title,
-    testId: `root-admin-manage-menu-${section.key}`,
-    to: section.to,
-    ...(section.key === 'findings' && findingsCount !== null ? { count: findingsCount, countHint: FINDINGS_COUNT_HINT } : {}),
-  }));
-}
-
-const STATIC_BREADCRUMB_LABELS: Record<string, string> = {
-  sports: 'Sports',
-  events: 'Events',
-  'content-configuration': 'Contest templates',
-  activity: 'Activity',
-  notifications: 'Notifications',
-  leagues: 'Leagues',
-  users: 'Users',
-  plans: 'Plans',
-  'load-document': 'Load a document',
-  findings: 'Findings',
-  'map-participant': 'Map participant',
-  providers: 'Providers',
-  field: 'Field',
-  tiers: 'Tiers',
-  results: 'Results',
-  new: 'New',
-  edit: 'Edit details',
-  schedule: 'Schedule',
-  profiles: 'Profiles',
-  'championship-years': 'Championship years',
-  'starting-soon': 'Starting soon',
-};
-
-/** A sport's two lists, labelled in the sport's own words: "Tournaments", "Golfers". */
-const SPORT_LIST_LABELS = {
-  events: (sport: Sport) => upperFirst(sportVocabulary(sport).event.many),
-  participants: (sport: Sport) => upperFirst(sportVocabulary(sport).participant.many),
-} as const satisfies Record<string, (sport: Sport) => string>;
-
-function isSportListSegment(segment: string): segment is keyof typeof SPORT_LIST_LABELS {
-  return Object.hasOwn(SPORT_LIST_LABELS, segment);
-}
-
-/** A sport as an address names it: the platform's sports, as `listSports` gives them. */
-export interface SportAddress {
-  sport: Sport;
-  urlSegment: string;
-}
-
-/**
- * The label of the segment at `index` of a path under `/manage`. Under `sports/<sport>/`, the
- * sport, found among `sports` by its URL segment, reads its name and its lists read the sport's
- * words.
- */
-export function getManageBreadcrumbLabel(segments: readonly string[], index: number, sports: readonly SportAddress[] = []): string {
-  const segment = segments[index];
-  const sport = segments[0] === 'sports' ? sports.find((candidate) => candidate.urlSegment === segments[1])?.sport ?? null : null;
-  if (sport && index === 1) {
-    return enumLabel('Sport', sport);
-  }
-  if (sport && index === 2 && isSportListSegment(segment)) {
-    return SPORT_LIST_LABELS[segment](sport);
-  }
-  if (sport && index === 2 && segment === 'leagues') {
-    return 'Sport leagues';
-  }
-
-  const staticLabel = STATIC_BREADCRUMB_LABELS[segment];
-  if (staticLabel) {
-    return staticLabel;
-  }
-
-  const section = MANAGE_SECTION_DEFINITIONS.find(
-    (candidate) => candidate.key === segment,
-  );
-  if (section) {
-    return section.title;
-  }
-
-  return decodeURIComponent(segment);
-}

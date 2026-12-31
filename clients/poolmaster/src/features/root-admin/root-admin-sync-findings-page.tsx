@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { DataGrid, QueryState, SectionCard, type DataGridViews } from '@/features/shared/ui';
 import type { ProviderSyncFindingDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
-import { FindingsPageTabs } from './findings-page-tabs';
 import { syncFindingColumns, syncFindingLeagueOptions } from './sync-finding-columns';
 import { SyncFindingDialog } from './sync-finding-dialog';
 import { SyncFindingRowActions } from './sync-finding-row-actions';
@@ -38,7 +37,6 @@ export function RootAdminSyncFindingsPage() {
   return (
     <section className="space-y-6" data-testid="root-admin-sync-findings-page">
       <ManagePageHeader
-        tabs={<FindingsPageTabs active="open" />}
         testId="root-admin-sync-findings-header"
         title="Findings"
         help={(

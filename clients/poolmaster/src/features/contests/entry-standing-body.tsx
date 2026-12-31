@@ -168,7 +168,6 @@ export function EntryStandingBody({ contest, entry, isMine }: EntryStandingBodyP
           <BracketView
             drawing={drawBracket(picks.games)}
             isOwnEntry={isMine}
-            picking={null}
             tiebreaker={describeBracketTiebreaker(picks.tiebreakerValue, contestScoreUnit(sport))}
           />
         </div>
