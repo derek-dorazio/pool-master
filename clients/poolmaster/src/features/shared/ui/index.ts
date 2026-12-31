@@ -7,6 +7,7 @@ export type { NavMenuItem } from "./nav-menus";
 export { Board, BoardCell, type BoardCellState, type BoardLine } from "./board-cell";
 export { Button, type ButtonAction } from "./action-button";
 export { LinkButton, type LinkButtonProps } from "./button";
+export { BackButton, CreateButton, EditButton } from "./named-buttons";
 export { copyToClipboard } from "./clipboard";
 export { CopyButton } from "./copy-button";
 export { SavedLine } from "./saved-line";

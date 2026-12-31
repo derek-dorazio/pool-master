@@ -4,7 +4,7 @@ import { Navigate, useParams } from 'react-router';
 import { ContestFormat, ContestType, SlotKind, SportEventStatus } from '@poolmaster/contract';
 import { buildLeagueContestEntryLinkPath, buildLeagueContestPath } from '@/features/leagues/league-routing';
 import type { ContestDetailDto, ContestEntryDetailDto } from '@/lib/api';
-import { ErrorState, LinkButton, LoadingState } from '@/features/shared/ui';
+import { BackButton, ErrorState, LoadingState } from '@/features/shared/ui';
 import { extractErrorMessage, hasErrorCode } from '@/lib/errors';
 import { BracketEntryPage } from './bracket-entry-page';
 import { ContestEventSwitcher, ContestSlotSwitcher } from './contest-event-switcher';
@@ -52,7 +52,7 @@ function EntryNotRead({ contestId, error, onRetry }: { contestId: string; error:
   const isMissing = hasErrorCode(error, 'CONTEST_ENTRY_NOT_FOUND');
   return (
     <ErrorState
-      action={isMissing ? <LinkButton to={buildLeagueContestPath(leagueCode, contestId)} variant="subtle">{displayString('page.contests.standingBackToBoard')}</LinkButton> : undefined}
+      action={isMissing ? <BackButton label={displayString('page.contests.standingBackToBoard')} to={buildLeagueContestPath(leagueCode, contestId)} /> : undefined}
       body={extractErrorMessage(error, { fallback: displayString('page.contests.rosterLoadFailed') })}
       onRetry={isMissing ? null : onRetry}
       testId="contest-entry-error"

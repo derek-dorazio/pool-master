@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useParams } from 'react-router';
 import { buildLeaguePath } from '@/features/leagues/league-routing';
-import { ErrorState, LinkButton, LoadingState, PendingPage } from '@/features/shared/ui';
+import { BackButton, ErrorState, LoadingState, PendingPage } from '@/features/shared/ui';
 import { hasErrorCode } from '@/lib/errors';
 
 /**
@@ -16,7 +16,7 @@ export function ContestPagePending({ error, onRetry }: { error: unknown; onRetry
   if (hasErrorCode(error, 'CONTEST_NOT_FOUND')) {
     return (
       <ErrorState
-        action={<LinkButton to={buildLeaguePath(leagueCode)} variant="subtle">{displayString('page.contests.pendingBackToLeague')}</LinkButton>}
+        action={<BackButton label={displayString('page.contests.pendingBackToLeague')} to={buildLeaguePath(leagueCode)} />}
         body={displayString('page.contests.pendingNotFound')}
         onRetry={null}
         testId="contest-page-not-found"
