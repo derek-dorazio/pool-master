@@ -21,6 +21,7 @@ import {
   HelpTip,
   LinkButton,
   LoadingState,
+  MineMarker,
   Notice,
   SectionCard,
   Text,
@@ -40,7 +41,6 @@ import { contestRosterParticipantNoun } from './contest-sport';
 import { EntryDetailsToggle } from './entry-details-toggle';
 import { useOpenEntryRows } from './use-open-entry-rows';
 import { useLandOnEntry, useLinkedEntry } from './use-linked-entry';
-import { MineMarker } from './mine-marker';
 import { CONTEST_TYPE_ICONS } from './contest-type-icons';
 import { SquaresBoardView } from './squares-board-view';
 import { SendReminderAction } from './send-reminder-action';

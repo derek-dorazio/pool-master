@@ -2062,6 +2062,7 @@ describe('Commissioner tools › Contests › Create contest › the plan\'s spo
     getLeaguePlanUsageMock.mockResolvedValue({ data: {
       years: [], openContests: [], fullestOpenContest: null,
       capUsage: { ENTRIES_PER_CONTEST: 0, SPORTS_LEAGUES_PER_YEAR: 2 },
+      plansBelowUse: { ENTRIES_PER_CONTEST: [], SPORTS_LEAGUES_PER_YEAR: [] },
       planChanges: [],
       upgradeTo,
     } });
@@ -2147,7 +2148,7 @@ describe('Commissioner tools › Contests › Create contest › the plan\'s spo
     await waitFor(() => expect(getLeaguePlanUsageMock).toHaveBeenCalled());
     expect(screen.queryByTestId('create-contest-plan-refused')).not.toBeInTheDocument();
 
-    answer({ data: { years: [], openContests: [], fullestOpenContest: null, capUsage: { ENTRIES_PER_CONTEST: 0, SPORTS_LEAGUES_PER_YEAR: 2 }, planChanges: [], upgradeTo: 'PREMIUM' } });
+    answer({ data: { years: [], openContests: [], fullestOpenContest: null, capUsage: { ENTRIES_PER_CONTEST: 0, SPORTS_LEAGUES_PER_YEAR: 2 }, plansBelowUse: { ENTRIES_PER_CONTEST: [], SPORTS_LEAGUES_PER_YEAR: [] }, planChanges: [], upgradeTo: 'PREMIUM' } });
 
     expect(await screen.findByTestId('create-contest-plan-refused')).toHaveTextContent('upgrading to Premium.');
   });

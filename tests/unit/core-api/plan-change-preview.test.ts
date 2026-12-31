@@ -1,5 +1,5 @@
 import { LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
-import { capUsage, fullestOpenContest, mayPickPlan, planChangePreviews, upgradeTo } from '../../../packages/core-api/src/modules/plans/plan-change-preview';
+import { capUsage, fullestOpenContest, mayPickPlan, planChangePreviews, plansBelowUse, upgradeTo } from '../../../packages/core-api/src/modules/plans/plan-change-preview';
 import type { PlanEntitlements } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
 
 // What moving a league to another plan would do (#972, #3134): the API works it out so the Plan
@@ -89,6 +89,19 @@ describe('planChangePreviews', () => {
     const switchedOff = { ...PRO, features: new Set([PlanFeature.EMAIL_CONTEST_OPENED, PlanFeature.PAST_YEARS]), switchedOff: new Set([PlanFeature.CHAMPIONSHIP]) };
 
     expect(planChangePreviews(switchedOff, [FREE], USAGE, commissioner)[0]?.hiddenFeatures).toEqual([PlanFeature.PAST_YEARS]);
+  });
+});
+
+describe('plansBelowUse', () => {
+  it('names, cap by cap, every plan the league already uses more than, its own included, and never one with no limit', () => {
+    expect(plansBelowUse([FREE, PRO, PLATINUM], { ...USAGE, openContests: [{ contestId: 'c-1', name: 'Huge', entryCount: 51 }] }))
+      .toEqual({ ENTRIES_PER_CONTEST: [LeaguePlan.FREE, LeaguePlan.PRO], SPORTS_LEAGUES_PER_YEAR: [LeaguePlan.FREE] });
+  });
+
+  it('leaves out a plan the league uses exactly to its limit', () => {
+    const atFreeLimits = { years: [{ championshipYear: 2026, sportLeagueIds: ['sl-1'] }], openContests: [{ contestId: 'c-1', name: 'Full', entryCount: 20 }] };
+
+    expect(plansBelowUse([FREE, PRO, PLATINUM], atFreeLimits)).toEqual({ ENTRIES_PER_CONTEST: [], SPORTS_LEAGUES_PER_YEAR: [] });
   });
 });
 

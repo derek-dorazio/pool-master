@@ -63,8 +63,9 @@ const submitGamePicksWrite = apiWrite(submitGamePicksMutation, {
 });
 
 /**
- * A game pick screen's writes wait for each other: a pick takes no press while another pick, the
- * card's save or the submit is on its way, and the submit never passes a pick still being saved.
+ * A game pick screen's writes wait for each other: picks are saved one at a time in the order
+ * pressed, a pick takes no press while the card's save or the submit is on its way, and the
+ * submit never passes a pick still being saved or waiting its turn.
  */
 writesThatWait(saveGamePicksWrite, submitGamePicksWrite, renameEntryWrite);
 

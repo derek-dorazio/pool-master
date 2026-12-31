@@ -98,6 +98,9 @@ describe('PublicPlansPage', () => {
     renderPage();
 
     expect(await screen.findByTestId('plan-comparison-column-PRO')).toHaveAttribute('data-highlighted', 'true');
+    // The one tinted column runs down every row: Pro is the second plan.
+    expect(within(screen.getByTestId('plan-comparison-row-ENTRIES_PER_CONTEST')).getAllByRole('cell').map((cell) => cell.hasAttribute('data-highlighted'))).toEqual([false, true, false, false]);
+    expect(within(screen.getByTestId('plan-comparison-row-contest-types')).getAllByRole('cell').map((cell) => cell.hasAttribute('data-highlighted'))).toEqual([false, true, false, false]);
     expect(screen.getByTestId('plan-comparison-column-PREMIUM')).not.toHaveAttribute('data-highlighted');
     expect(screen.getByTestId('public-plans-header')).toHaveTextContent('Pro free for 3 months · Every plan');
   });

@@ -2,13 +2,12 @@ import type { ReactNode } from 'react';
 import type { SlotPicksRefusal } from '@poolmaster/contract';
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import type { ContestDetailDto, ContestEntryDetailDto } from '@/lib/api';
-import { Notice, SectionCard } from '@/features/shared/ui';
+import { MineMarker, Notice, SectionCard } from '@/features/shared/ui';
 import type { ContestCoveredSlot } from './contest-events';
 import { ContestPageFrame } from './contest-header';
 import { contestRosterParticipantNoun } from './contest-sport';
 import { EntryLineupPicks } from './entry-lineup-picks';
 import { EntryResultStandingSection } from './entry-result-standing-section';
-import { MineMarker } from './mine-marker';
 import { useContestLeagueCode } from './use-contest-league';
 
 /**
