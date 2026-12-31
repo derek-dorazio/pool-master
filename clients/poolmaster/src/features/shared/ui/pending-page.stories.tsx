@@ -6,7 +6,7 @@ import { QueryState } from "./read-states";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
-  title: "Feedback/PendingPage",
+  title: "Page templates/PendingPage",
   component: PendingPage,
   args: { children: <LoadingState body="Loading this member..." /> },
   parameters: {

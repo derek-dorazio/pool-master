@@ -12,7 +12,7 @@ import { SectionCard } from "./section-card";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
-  title: "Page/PageHeader",
+  title: "Layout/PageHeader",
   component: PageHeader,
   args: { title: "Contests" },
   parameters: {

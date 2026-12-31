@@ -86,7 +86,7 @@ writesThatWait(savesAPick, submits);
  * refusal in words. Press each one to see it.
  */
 const meta = {
-  title: "Primitives/Button with an action",
+  title: "Buttons/Button with an action",
   component: Button,
   parameters: {
     inventory: [

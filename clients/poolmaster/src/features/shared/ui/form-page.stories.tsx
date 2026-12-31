@@ -77,7 +77,7 @@ function EntrySection() {
  * button, checks on the press, shows a refusal at the top and asks before changes are discarded.
  */
 const meta = {
-  title: "Forms/FormPage",
+  title: "Page templates/FormPage",
   component: TeamPage,
   parameters: {
     inventory: [
