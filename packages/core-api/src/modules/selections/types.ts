@@ -264,7 +264,8 @@ export type LineupSummary = BudgetLineupSummary;
  * What one pick change left on the entry (#1259): only what changed, for the room to merge into
  * what it already shows. `picks` are the entry's own picks in the event, every one of them, so a
  * swap the room guessed differently is put right; `entryStatus` is the entry's status in the
- * event, as a change can send a submitted lineup back to draft; `lineupSummary` is the viewed
+ * event, as a change can send a submitted lineup back to draft, and `returnedToDraft` says
+ * whether this change did; `lineupSummary` is the viewed
  * lineup's budget summary, whose cheapest fill only the server can work out.
  */
 export interface SelectionPickResult {
@@ -272,6 +273,8 @@ export interface SelectionPickResult {
   entryId: string;
   sportEventId: string;
   entryStatus: ContestEntryStatus;
+  /** This change sent the entry's submitted lineup back to DRAFT: it could no longer be submitted with it. */
+  returnedToDraft: boolean;
   picks: PickHistoryRow[];
   lineupSummary: LineupSummary | null;
 }

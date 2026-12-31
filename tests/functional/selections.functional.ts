@@ -442,10 +442,15 @@ describe('SDK Functional: Roster Selection', () => {
     const unpicked = await unpickFor(fixture.firstEventParticipantId);
     expect(unpicked.response.status).toBe(200);
     expect(unpicked.data.entryStatus).toBe('DRAFT');
+    // The answer says this change sent the submitted entry back to draft, and matches the published schema.
+    expectMatchesSchema(SelectionPickResponseSchema, unpicked.data);
+    expect(unpicked.data.returnedToDraft).toBe(true);
     const overCap = await pickFor(fixture.secondEventParticipantId);
     expect(overCap.response.status).toBe(200);
     expect(overCap.data.lineupSummary).toMatchObject({ spent: 5100, isOverBudget: true, openSlots: 0 });
     expect(overCap.data.entryStatus).toBe('DRAFT');
+    // A draft before and after: this change sent nothing back.
+    expect(overCap.data.returnedToDraft).toBe(false);
     expect(await entryStatus()).toBe('DRAFT');
 
     expectFunctionalError(await submit(), { status: 409, code: 'ENTRY_OVER_BUDGET' });

@@ -95,8 +95,9 @@ Use those conventions as the starting point, but bias toward a consumer app:
   - **Cancel leaves without writing.**
   - **A pick that saves as it is tapped** shows a quiet "Saved" line beside the
     picks, not a toast for each tap. A toast comes on Submit, and when a change
-    turns a submitted entry back into a draft. The line is the shared `SavedLine`,
-    in the picks section's title row. A tiebreaker or name saved with the
+    turns a submitted entry back into a draft. The line is the shared `SavedLine`
+    (`PicksSavedLine` where the picks are `PickChoice`s), in the picks section's title row.
+    A refused pick goes back, and the app-level message names the pick and why. A tiebreaker or name saved with the
     card's Save button on an entry that stays submitted is a Save, and shows
     its toast.
 - **Dialogs and save feedback** (#1599). Every dialog is one of three shared
@@ -572,9 +573,10 @@ administration area (root admin included), reusing the same shared components.
    `EntryStatusPeek`, a `DetailsPeek` whose card holds the status, the contest's
    phase and the entry's dates, §15 *Showing More*), not badges and a details panel above
    the picks, and the entry's name, its tiebreaker and the one Submit for the
-   whole entry come after the picks. A team or tie to pick in a pick'em,
-   survivor or bracket game is a `PickOption` (pressed and marked "Your pick",
-   "Used · Week 11" for a spent survivor team, naming the week it was used), and a `PickedLine` once picks lock. An
+   whole entry come after the picks. A team to pick in a pick'em or survivor
+   game is a `PickOption`, which draws the inside of the shared `PickChoice` (checked with a
+   check mark once picked, "Used · Week 11" for a spent survivor team, naming the week it was
+   used; while one pick saves it spins and the other choices are dimmed and take no press), and a `PickedLine` once picks lock. An
    event's page in Manage is one `EventPageLayout` whatever its sport, laid out as
    a league's: its header (trail to its league, status, sync health, issues, a
    Release chip while it is a draft, ⚙) over the tabs Field, Rounds and matches,

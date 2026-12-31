@@ -354,6 +354,8 @@ async function completeEntry(page: Page, contestId: string, entryId: string): Pr
     // Each game's first team; a bracket shows a later game's side once an earlier pick decides it,
     // so the games are read again after each pick. A bracket game's open side (a bye seed's
     // opponent still to come) carries the game's test id as a prefix, so games match it exactly.
+    // A picked team: a bracket's pressed button, or a pick'em or survivor game's checked choice.
+    const PICKED = '[aria-pressed="true"], [aria-checked="true"]';
     const gameTestIds = async () => (await page.locator('[data-testid^="pick-em-game-"], [data-testid^="bracket-game-"]')
       .evaluateAll((elements) => elements.map((element) => element.getAttribute('data-testid') ?? '')))
       .filter((testId) => /^pick-em-game-.+-kickoff$|^bracket-game-\d+-\d+$/.test(testId))
@@ -365,13 +367,13 @@ async function completeEntry(page: Page, contestId: string, entryId: string): Pr
     const nextTeam = async (): Promise<Locator | undefined> => {
       for (const gameTestId of await gameTestIds()) {
         const teams = page.locator(`[data-testid^="${gameTestId}-team-"]`);
-        if ((await teams.count()) > 0 && (await page.locator(`[data-testid^="${gameTestId}-team-"][aria-pressed="true"]`).count()) === 0) return teams.first();
+        if ((await teams.count()) > 0 && (await page.locator(`[data-testid^="${gameTestId}-team-"]:is(${PICKED})`).count()) === 0) return teams.first();
       }
       return undefined;
     };
     for (let team = await nextTeam(); team && !(await submit.isEnabled()); team = await nextTeam()) {
       await clickAndWrite(page, team, 'PUT', selections);
-      await expect(team).toHaveAttribute('aria-pressed', 'true');
+      await expect(team.and(page.locator(PICKED))).toBeVisible();
     }
     const tiebreaker = page.getByTestId('pick-em-tiebreaker-input').or(page.getByTestId('bracket-tiebreaker-input'));
     if ((await tiebreaker.count()) > 0) await tiebreaker.fill('40');

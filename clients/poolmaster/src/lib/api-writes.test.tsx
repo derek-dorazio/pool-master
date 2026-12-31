@@ -155,6 +155,42 @@ describe('useWrite runs one defined write', () => {
     await waitFor(() => expect(result.current.isPending).toBe(false));
   });
 
+  it('is over for a save on a press when the API answers, saying Saved, while the read it made stale is still being read again', async () => {
+    const queryClient = newClient();
+    let answerReread: (list: string[]) => void = () => undefined;
+    let reads = 0;
+    function ShowsTheList() {
+      useQuery({
+        queryKey: teamListKey,
+        queryFn: () => {
+          reads += 1;
+          // The first read answers; the re-read after the save is held.
+          return reads === 1 ? Promise.resolve(['first']) : new Promise<string[]>((resolve) => { answerReread = resolve; });
+        },
+      });
+      return null;
+    }
+    const write = apiSaveOnPress(generatedMutation(savesTheName), { caches: () => [], invalidates: () => [teamListKey], toastWhen: () => null, log });
+    const { result } = renderHook(() => useWrite(write), {
+      wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={queryClient}><ShowsTheList />{children}</QueryClientProvider>,
+    });
+    await waitFor(() => expect(queryClient.getQueryData(teamListKey)).toEqual(['first']));
+
+    await act(async () => { await result.current.run(request); });
+
+    // The re-read has started and not answered, and the save is over all the same.
+    expect(reads).toBe(2);
+    await waitFor(() => expect(result.current.savedInPlace.isShown).toBe(true));
+    expect(result.current.isPending).toBe(false);
+    expect(queryClient.getQueryData(teamListKey)).toEqual(['first']);
+
+    await act(async () => {
+      answerReread(['second']);
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(queryClient.getQueryData(teamListKey)).toEqual(['second']));
+  });
+
   it('logs the ids a request\'s path names and nothing else of the request', async () => {
     logged.length = 0;
     const revoke = apiWrite(
@@ -320,6 +356,8 @@ describe('a write sends what the pressed render shows (#3613)', () => {
     const write = apiSaveOnPress(() => ({
       mutationFn: (sent: TeamRequest): Promise<Answer> => Promise.resolve({ team: { id: sent.path.teamId, name: sent.body.name }, returnedToDraft: sent.body.name === 'no longer passes' }),
     }), {
+      // No read is cached here: the harness itself holds what the answer says.
+      caches: () => [],
       invalidates: () => [],
       toastWhen: (answer) => (answer.returnedToDraft ? { title: 'Your entry is a draft again' } : null),
       log,
