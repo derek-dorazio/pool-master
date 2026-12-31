@@ -104,7 +104,10 @@ export type DataGridValueType =
  */
 type DataGridNameType<Row> = {
   kind: "name";
-  /** The page the name links to: the row's one link. A grid with `getRowLink` links the name itself, so its name column gives none. */
+  /**
+   * The page the name links to: the row's one link. A grid with `getRowLink` already links its
+   * rows, on their first cell whichever column that is, so its name column gives none.
+   */
   to?: (row: Row) => string;
   /**
    * One supporting fact that belongs to the name, in a muted line under it, such as a team under
@@ -407,9 +410,11 @@ function nameFilter<TData>(type: DataGridNameType<TData>) {
       : matchesFilter(row, columnId, filter);
 }
 
-/** A column's id as the table gives it: its own, or its accessor key's. */
+/** A column's id as the table gives it: its own, else its accessor key's, else its text header. */
 function columnIdOf<TData>(column: DataGridColumns<TData>[number]): string | undefined {
-  return column.id ?? ("accessorKey" in column ? String(column.accessorKey).replaceAll(".", "_") : undefined);
+  if (column.id !== undefined) return column.id;
+  if ("accessorKey" in column) return String(column.accessorKey).replaceAll(".", "_");
+  return typeof column.header === "string" ? column.header : undefined;
 }
 
 /**

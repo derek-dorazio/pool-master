@@ -108,6 +108,14 @@ describe("name column", () => {
     expect(shownRows()).toEqual(["c"]);
   });
 
+  it("finds a row by the words the column adds when the column's text header is its id", async () => {
+    renderGrid([{ accessorFn: (row) => row.name, header: "Entry", meta: { type: { kind: "name", alsoFoundBy: (row) => (row.id === "b" ? "Hidden Owner" : null) } } }]);
+
+    await userEvent.type(screen.getByRole("searchbox", { name: "Find an entry" }), "hidden");
+
+    expect(shownRows()).toEqual(["b"]);
+  });
+
   it("filters Contains through all its words, and Starts with by the name alone", async () => {
     renderGrid([nameColumn({ detail: (row) => row.team })]);
 

@@ -233,18 +233,24 @@ function filterLabel(header: unknown, columnId: string): string {
   return typeof header === "string" ? header : columnId;
 }
 
-/** A column pinned at the start: stuck to the left edge, over the cells scrolling under it. */
-const PINNED_START_CELL = "sticky left-0 z-[1]";
+/**
+ * A pinned cell sits over the cells scrolling under it, which also makes it a stacking layer of its
+ * own: a callout opened inside it, such as a name's (i), would be drawn under the pinned cells of
+ * the rows below. So a cell goes over the other pinned ones while something in it is open.
+ */
+const PINNED_CELL_LAYER = "z-[1] has-[[aria-expanded=true]]:z-[2]";
+/** A column pinned at the start: stuck to the left edge. */
+const PINNED_START_CELL = `sticky left-0 ${PINNED_CELL_LAYER}`;
 /** A pinned body cell's solid fill, with the row's hover laid over it like the cells around it. */
 const PINNED_BODY_SURFACE =
   "bg-card group-hover:[background-image:linear-gradient(var(--table-row-hover-surface),var(--table-row-hover-surface))]";
 
 /**
- * The row actions' column: pinned to the right edge, over the cells scrolling under it. Its left
+ * The row actions' column: pinned to the right edge. Its left
  * edge shows where they pass under it, so a wide grid's last column reads as scrolled, not cut
  * off (#2699).
  */
-const PINNED_END_CELL = "sticky right-0 z-[1] border-l border-border/60 text-right";
+const PINNED_END_CELL = `sticky right-0 ${PINNED_CELL_LAYER} border-l border-border/60 text-right`;
 /** The classes that leave a column off the screens its `screen` excludes. */
 const SCREEN_CELL = { wide: "max-sm:hidden", phone: "sm:hidden" } as const;
 
