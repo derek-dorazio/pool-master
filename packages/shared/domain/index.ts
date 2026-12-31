@@ -76,6 +76,8 @@ export * from './league-plans';
 export * from './event-pages';
 export * from './url-segment';
 export * from './time-zones';
+export * from './durations';
+export * from './text-lengths';
 export * from './calendar-weeks';
 export * from './lock-time';
 export * from './game-overdue';

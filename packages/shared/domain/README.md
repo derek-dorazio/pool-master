@@ -22,6 +22,8 @@ are covered by the `sports/` row, not one row each.
 |---|---|---|
 | Enums and their order (the contract's vocabulary, which the web app imports too) | `packages/contract/enums.ts`, `packages/contract/enum-order.ts` | `compareByEnumOrder`; a status group or any other rule over an enum lives with its owner in this folder, never in the contract |
 | What an event's status says: released, seen by a viewer (a draft is a root admin's alone), started, finished, not over; whether a Season slot has started, or is due to start; when a slot's or an event's play is over by | `sport-event-status.ts` | `isEventReleased`, `isEventVisibleTo`, `isSportEventStatusFinished`, `hasSportEventStarted`, `hasSeasonSlotStarted`, `isSeasonSlotDue`, `seasonSlotDueAt`, `seasonSlotEndsBy`, `hasSeasonSlotEnded`, `sportEventEndsBy`; never a local list of statuses, never a slot's stored `endsAt` or an event's stored `endDate` read as a time |
+| A minute, an hour and a day in milliseconds | `durations.ts` | `MINUTE_MS`, `HOUR_MS`, `DAY_MS`; never declared again, and never a product number beside them: how long a thing lasts is on that thing |
+| How long a text may be when the limit only keeps it storable | `text-lengths.ts` | `CODE_MAX_LENGTH`, `NAME_MAX_LENGTH`, `NOTE_MAX_LENGTH`, read by request schemas; a length that is a rule of its own is on the thing it limits |
 | The day a day-only start or end names, in the sport league's time zone | `lock-time.ts` | `dayOnlyDay`; never the stored 00:00 UTC instant read as a time |
 | Which group of Create contest's event list an event is in: Ready (a setup opens now) or Coming soon (none opens yet, starts within 4 weeks), else not listed | `contest-event-group.ts` | `contestEventGroup`; the 4-week window is its own constant (`COMING_SOON_WITHIN_WEEKS`), which the API sends with the list for its empty message, never a second copy in the web; `isLaterContestEvent` for the next event an empty list names |
 | A Game kickoff's earliest and latest start (a day-only kickoff's whole day) | `game-overdue.ts` | `gameStartSpan`; scores due by `isScheduledGameDueForScores` (`sync-due-work.ts`) |
@@ -124,7 +126,7 @@ are covered by the `sports/` row, not one row each.
 | Whether a squares entry has room for another box (#4295), which the claim refuses by and the board's `claimRefusal` answers from | `squares.ts` | `hasRoomForSquare` |
 | What settlement saves of a pick and an entry: a game pick's settled result, a survivor week's settled outcome and what decided it (#3969), a roster pick counted or dropped at its scored value (#3970) | `settled-results.ts` | `SettledPick`, `settledPickResultOf`, `SurvivorWeekCause`, `SettledRosterPick`, `RosterPickResult`; the settle step (`ContestSettlementService`) is their one writer |
 | Cup and championship points: a finish's points on a points profile, a profile's preview, and whether custom points are a points table | `cup-points.ts` | `pointsOf`, `pointsProfilePreview`, `customPointsProblem`, `rankCupTallies`; an open year's profiles in force are `OpenChampionshipReader.readScoring`'s (#2035) |
-| Whether a contest counts in a cup: its setup counts in cups, the cup's definition lists its contest type and covers every slot it covers; and whether a cup was crowned in the last week | `cup-counting.ts` | `contestCountsInCup`, `isCupRecentlyCrowned` (#2036); the cups a contest counts in are `CupService.cupsCountingContest` |
+| Whether a contest counts in a cup: its setup counts in cups, the cup's definition lists its contest type and covers every slot it covers; whether a cup was crowned in the last week; and how long its contests have to go final before it is flagged | `cup-counting.ts` | `contestCountsInCup`, `isCupRecentlyCrowned`, `CUP_CROWNING_GRACE_MS` (#2036); the cups a contest counts in are `CupService.cupsCountingContest` |
 | A year or a cup that is over: its places, points, champions and names as its close or crowning saved them | `packages/shared/db/closed-history-ports.ts` | `ClosedYearReader`, `CrownedCupReader` (#3971); never recomputed from finishes, contests or profiles. Made into pages only by the readers built on them alone (#4016): `ClosedChampionshipReader`, `ClosedHistoryReader` and `CrownedCupHistory` |
 | A year or a cup still running: its places, points and contests as they stand | `packages/core-api/src/modules/championship/open-championship-reader.ts`, `packages/core-api/src/modules/history/open-history-reader.ts`, `packages/core-api/src/modules/cups/open-cup-reader.ts` | `OpenChampionshipReader`, `OpenHistoryReader`, `OpenCupReader` (#4016); never asked for a closed year or a crowned cup. `ChampionshipService`, `HistoryService` and `CupService` put a page together from the two |
 | A league's final contests with what keys and names their trophy: Season, covered slot definitions, event name and finishes | `packages/core-api/src/modules/championship/trophy-contests.ts` | `TrophyContests` (#3998): joins, by id, `FinalContestReader`, `ChampionshipSeasonReader`, `ChampionshipEventReader` and `ContestFinishRepository`. The open years' trophies and record book and the year's close read this one join; a closed year reads what its close saved |
@@ -177,7 +179,7 @@ are covered by the `sports/` row, not one row each.
 | The product's name | `packages/contract/brand.ts` | `PRODUCT_NAME` |
 | Root admin page shapes (Customers, Sports, League page) | `customers.ts`, `sport-league-overview.ts`, `sport-league-page.ts` | |
 | A person's name (first and last, else username, else email) | `person-name.ts` | `formatPersonName`; the API sends it as `name`, and the web app never formats one |
-| Where a league or team-owner invitation stands (pending, accepted, expired, revoked) | `invitation-state.ts` | `invitationStateOf`; expiry is never stored, and the web app shows the API's answer |
+| Where a league or team-owner invitation stands (pending, accepted, expired, revoked), how long one lasts, and why one cannot be accepted | `invitation-state.ts` | `invitationStateOf`, `INVITE_EXPIRY_DAYS`, `INVITE_LINK_EXPIRY_DAYS_MAX`, `InvitationRefusal`; expiry is never stored, and the web app shows the API's answer |
 
 ## Stored facts and their one writer (core-api)
 
@@ -224,3 +226,68 @@ A fact the database stores is written by one service; every other caller goes th
 | Contest standings and settlement | `ContestSettlementService` (`contests/contest-settlement-service.ts`) |
 | Cups and the championship | `CupService` (`cups/service.ts`: whether a cup is shown, over or due, `crowningOf`, and what holds a finished cup, `crowningHoldOf`), `contestCountsInCup` (`cup-counting.ts`: whether a contest counts in a cup), `CupCrowningService` (`cups/cup-crowning-service.ts`: crowning), `ChampionshipService` (`championship/service.ts`), `ChampionshipYearCloseService` (`championship/year-close-service.ts`) |
 | What a league's plan allows | `PlanEntitlementsService` (`plans/plan-entitlements-service.ts`) |
+
+## Copy this: a limit, a timing or a set
+
+How a number or a set declared in a service or a request schema moves onto the domain object that
+owns it (`rules/domain-model-conventions-rules.md` §17 *A fixed set of facts is a definition, read
+through a port*, **Prefer a property on what already exists**). No behaviour changes: every value
+keeps its number and every set its members. The finished examples:
+
+| Kind | Example | Was in |
+|---|---|---|
+| Limit | `INVITE_LINK_EXPIRY_DAYS_MAX` in `invitation-state.ts`, read by `GenerateInviteLinkRequestSchema` | a bare `90` in the schema |
+| Timing | `INVITE_EXPIRY_DAYS` in `invitation-state.ts`, `CUP_CROWNING_GRACE_MS` in `cup-counting.ts` | the service that used it |
+| Set | `InvitationRefusal` in `invitation-state.ts` | the service that used it |
+
+**Per file**
+
+1. Say what kind each value is; the first line that fits decides.
+   - A unit of time: import `durations.ts`.
+   - Process tuning, by the test in §17 (**What is outside the domain model**): leave it, and list it
+     in the PR.
+   - A bound on shape (a side is 1 or 2, a list has at least one item): leave it.
+   - A length that only keeps a text storable: read the length of that kind from `text-lengths.ts`
+     when the number is the same. When it is not, leave the number.
+   - Anything else is a product number or a set: go on.
+2. Find the thing it belongs to in the first table above, and open that thing's file.
+3. Add the value there, with a comment that says what it is for and its unit in its name (`_DAYS`,
+   `_MS`, `_MAX`). A value that is one of a list is a field on that list's definition. A set
+   the API sends is an enum in `packages/contract/enums.ts`; any other set goes in the owner's file
+   as it is.
+4. Point every reader at it: services import from `@poolmaster/shared/domain`, a request schema from
+   the domain, tests from where the value now lives. The words that state the number (a route
+   description, a doc) are read against it.
+5. Update the owner's row in the first table.
+
+**Delete**
+
+- The old declaration, in the same PR. No re-export from the old file.
+- Every other declaration of the same value, found by searching for its number and its name.
+- A test that only checked the old declaration.
+
+**Test**
+
+- A limit: the request schema takes the value and refuses one past it.
+- A timing: the function that uses it, just inside and just past.
+- A set: the existing tests, importing it from its new home.
+- Existing suites pass with only their imports changed. A changed expectation means behaviour
+  changed: stop.
+- Run the search your ticket was made from again. It returns only what the ticket says stays.
+
+**Stop and ask**
+
+Leave the value where it is, list it in the PR under "For Derek" with its places and numbers, and
+carry on with the rest, when:
+
+- two copies of one value disagree (never pick one);
+- no row above names its owner, or two could;
+- the tuning test does not settle it;
+- the number differs by sport, league or plan, or an admin should be able to change it.
+
+**Never**
+
+- a constants file;
+- a new type for one number;
+- a runtime setting for a value that is fixed today;
+- a rounded or tidied number.
