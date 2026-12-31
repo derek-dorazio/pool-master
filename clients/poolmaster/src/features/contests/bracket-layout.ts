@@ -18,6 +18,7 @@ type BracketGameTeam = Pick<NonNullable<PickEmGame['sides'][number]['team']>, 's
 export type BracketGame = Pick<PickEmGame, 'sportEventRoundMatchId' | 'roundNumber' | 'matchNumber' | 'slot' | 'isFinal' | 'seedGroupId' | 'seedGroupName' | 'status'> & {
   pick: Pick<NonNullable<PickEmGame['pick']>, 'sportEventParticipantId' | 'fedSeasonSeatId' | 'outcome' | 'points'> | null;
   sides: Array<{
+    sideNumber: number;
     team: BracketGameTeam | null;
     predictedTeam: BracketGameTeam | null;
     predictedFedSeat: { seasonSeatId: string; seedNumber: number | null; candidates: Array<{ name: string }> } | null;

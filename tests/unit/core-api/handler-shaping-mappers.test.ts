@@ -23,7 +23,7 @@ function seriesMatch(): SportEventRoundMatchResults {
 }
 
 describe('toSquaresGameChoicesResponse', () => {
-  it('sends each Game with its round, who plays where in that Game and its kickoff, Game 1 at its match\'s date and a later Game at its own, and no score, and makes the first Game the default', () => {
+  it('sends each Game with its round, who plays where in that Game, the side playing away in it first, and its kickoff, Game 1 at its match\'s date and a later Game at its own, and no score, and makes the first Game the default', () => {
     const match = seriesMatch();
     const gameOne = expectDefined(match.games[0]);
     const gameTwo: SportEventRoundMatchGame = { ...gameOne, id: 'game-2', gameNumber: 2, scheduledDate: GAME_2_START, sides: gameOne.sides.map((side) => ({ ...side, homeAway: side.homeAway === HomeAway.HOME ? HomeAway.AWAY : HomeAway.HOME })) };
@@ -31,8 +31,8 @@ describe('toSquaresGameChoicesResponse', () => {
 
     expect(toSquaresGameChoicesResponse([{ game: gameOne, match }, { game: gameTwo, match }])).toEqual({
       games: [
-        { sportEventRoundMatchGameId: gameOne.id, gameNumber: 1, scheduledDate: KICKOFF.toISOString(), roundNumber: 1, sides },
-        { sportEventRoundMatchGameId: 'game-2', gameNumber: 2, scheduledDate: GAME_2_START.toISOString(), roundNumber: 1, sides: sides.map((side) => ({ ...side, homeAway: side.homeAway === HomeAway.HOME ? HomeAway.AWAY : HomeAway.HOME })) },
+        { sportEventRoundMatchGameId: gameOne.id, gameNumber: 1, scheduledDate: KICKOFF.toISOString(), roundNumber: 1, isNeutralSite: false, sides },
+        { sportEventRoundMatchGameId: 'game-2', gameNumber: 2, scheduledDate: GAME_2_START.toISOString(), roundNumber: 1, isNeutralSite: false, sides: [...sides].reverse().map((side) => ({ ...side, homeAway: side.homeAway === HomeAway.HOME ? HomeAway.AWAY : HomeAway.HOME })) },
       ],
       defaultSportEventRoundMatchGameId: gameOne.id,
     });

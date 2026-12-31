@@ -4,10 +4,9 @@
  * each answer adds its own times (`toBoardReadResponse`).
  */
 
-import type { HomeAway, MatchStatus, SportEventStatus, SurvivorContestRules, SurvivorWeekOutcome } from '@poolmaster/shared/domain';
+import type { HomeAway, MatchStatus, SportEventStatus, SurvivorContestRules, SurvivorWeekOutcome, CheckTimes } from '@poolmaster/shared/domain';
 import { ContestStatus, LeaderboardKind, markSharedPlaces } from '@poolmaster/shared/domain';
 import type { SurvivorLeaderboardResponse } from '@poolmaster/shared/dto';
-import type { BoardCheckTimes } from '../modules/contests/contest-status-check';
 
 export interface SurvivorLeaderboardWeekRow {
   /** The covered slot the week is (#2016). */
@@ -76,7 +75,7 @@ export interface SurvivorLeaderboardModel {
 }
 
 /** The board as the cache keeps it: no time worked out from now. */
-export type SurvivorBoard = Omit<SurvivorLeaderboardResponse, keyof BoardCheckTimes>;
+export type SurvivorBoard = Omit<SurvivorLeaderboardResponse, keyof CheckTimes>;
 
 /** An entry's pick in the week being played, once its game has kicked off; the model holds no team before then. */
 function currentWeekPickOf(entry: SurvivorLeaderboardEntryRow, liveWeekId: string | null) {

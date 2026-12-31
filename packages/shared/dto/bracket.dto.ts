@@ -45,21 +45,22 @@ export const SportEventRoundMatchGameDtoSchema = z.object({
   status: MatchStatusDtoSchema,
   isFinal: z.boolean().describe('True once the game is decided (COMPLETED). The server\'s own fact, so a client never re-derives it from the status.'),
   scheduledDate: z.iso.datetime().nullable().describe('The game\'s start; null until it is announced.'),
-  sideResults: z.array(GameSideResultDtoSchema).describe('Each side\'s result in the game, side 1 first, from the moment the game is loaded: where the side plays it, then its scores once they are in.'),
+  isNeutralSite: z.boolean().describe('True when neither side is at home: a client then joins the two sides by "vs" rather than "at". Decided by the server with the order of the sides.'),
+  sideResults: z.array(GameSideResultDtoSchema).describe('Each side\'s result in the game, from the moment the game is loaded: where the side plays it, then its scores once they are in. The sides are in the order a schedule names them, which is this list\'s order: a client draws them as sent, joined by "vs" where `isNeutralSite` and "at" otherwise, gives a place in the list no meaning of its own (the first is not "the away side": read `homeAway`), and finds a particular side by `sideNumber`.'),
 }).describe('One game of a match (#2007): a single game is its match\'s game 1, a best-of series one game per game played.');
 export type SportEventRoundMatchGameDto = z.infer<typeof SportEventRoundMatchGameDtoSchema>;
 
-const ScheduledGameDtoSchema = SportEventRoundMatchGameDtoSchema.omit({ sideResults: true }).extend({
+const ScheduledGameDtoSchema = SportEventRoundMatchGameDtoSchema.omit({ sideResults: true, isNeutralSite: true }).extend({
   sides: z.array(z.object({
     sideNumber: sideNumber.describe('The match side: 1 or 2.'),
     homeAway: HomeAwayDtoSchema,
-  }).describe('Where one side plays the game.')).describe('Where each side plays the game, side 1 first.'),
+  }).describe('Where one side plays the game.')).describe('Where each side plays the game, in the order a schedule names this game. Find a particular side by `sideNumber`.'),
 }).describe('One game of a match as it is scheduled: when it starts, where it stands and where each side plays. Its score is read by its id (`getGameResult`).');
 export type ScheduledGameDto = z.infer<typeof ScheduledGameDtoSchema>;
 
 const GameResultDtoSchema = z.object({
   gameId: z.uuid().describe('The Game the result is of.'),
-  sideResults: z.array(GameSideResultDtoSchema).describe('Each side\'s result in the game, side 1 first; its scores are null until they are in.'),
+  sideResults: z.array(GameSideResultDtoSchema).describe('Each side\'s result in the game, in the order a schedule names the game; its scores are null until they are in. Find a particular side by `sideNumber`.'),
 }).describe('One game\'s result: each side\'s score, shoot-out and period scores.');
 export type GameResultDto = z.infer<typeof GameResultDtoSchema>;
 
@@ -92,7 +93,7 @@ export const SportEventRoundMatchDtoSchema = z.object({
   roundNumber: z.number().int().describe('The round the match is played in.'),
   slot: SportEventRoundSlotDtoSchema.describe('The slot the match\'s round is played in: the round\'s label and whether the match is the final.'),
   matchNumber: z.number().int().describe('Unique within its round (#2161): the match\'s place in the round and its display order. Two rounds each have a match 1, so a match is named by roundNumber and matchNumber together.'),
-  isNeutralSite: z.boolean().describe('True when neither side is at home: screens then say "vs" rather than "at".'),
+  isNeutralSite: z.boolean().describe('True when neither side is at home: a client then joins the two sides by "vs" rather than "at". Decided by the server with the order of the sides.'),
   scheduledDate: z.iso.datetime().nullable().describe('Tip-off or kickoff; null until it is announced.'),
   status: MatchStatusDtoSchema,
   isFinal: z.boolean().describe('True once the match is decided (COMPLETED): its winner, or its tie, stands. The server\'s own fact, so a client never re-derives it from the status.'),
@@ -103,7 +104,7 @@ export const SportEventRoundMatchDtoSchema = z.object({
   seedGroupId: z.uuid().nullable().describe('The seed group the match is played inside (a region, conference or draw quarter); null where it is in no one group, such as a final. Group a bracket\'s matches by it. In a reseeded round each team stays in its group.'),
   seedGroupCode: z.string().nullable().describe('That group\'s code in the competition (AFC, REGION_1): what a test bracket names it by. Null with `seedGroupId`.'),
   seedGroupName: z.string().nullable().describe('That group\'s name to show ("AFC", "East"): its name this Season where it takes one, else its own. Null with `seedGroupId`.'),
-  sides: z.array(SportEventRoundMatchSideDtoSchema).describe('Side 1 then side 2. The winner is the side whose outcome is WON.'),
+  sides: z.array(SportEventRoundMatchSideDtoSchema).describe('The match\'s two sides, in the order a schedule names them, which is this list\'s order: a client draws them as sent, joined by "vs" where `isNeutralSite` and "at" otherwise, gives a place in the list no meaning of its own (the first is not "the away side": read `homeAway`), and finds a particular side by `sideNumber`. A series is named as its game 1 is. The winner is the side whose outcome is WON.'),
   games: z.array(ScheduledGameDtoSchema).describe('The match\'s games in game-number order: a single game has its game 1 from the moment the match is loaded.'),
 }).describe('One game or match of an event, which in a bracket is also a slot naming where its winner goes. It carries no score: a game\'s is read by its id (`getGameResult`).');
 export type SportEventRoundMatchDto = z.infer<typeof SportEventRoundMatchDtoSchema>;
@@ -118,11 +119,12 @@ const SquaresGameChoiceDtoSchema = z.object({
   gameNumber: z.number().int().min(1).describe('Its number in its match: 1 for a single game, a series\' games in the order they are played.'),
   scheduledDate: z.iso.datetime().nullable().describe('The Game\'s kickoff, which closes a squares contest on it; null while it is to be announced.'),
   roundNumber: z.number().int().describe('The round of the match it is a Game of, for the round\'s name.'),
+  isNeutralSite: z.boolean().describe('True when neither side is at home: a client then joins the two sides by "vs" rather than "at". Decided by the server with the order of the sides.'),
   sides: z.array(z.object({
     sideNumber: sideNumber.describe('The side\'s fixed place in the match: 1 or 2.'),
     sportEventParticipantId: z.uuid().nullable().describe('The field row playing the side; null until it is decided.'),
     homeAway: HomeAwayDtoSchema,
-  })).describe('The Game\'s two sides, side 1 then side 2. A screen bills them from `homeAway`: "away at home", or "vs" where neither side is home.'),
+  })).describe('The Game\'s two sides, in the order a schedule names them, which is this list\'s order: a client draws them as sent, joined by "vs" where `isNeutralSite` and "at" otherwise, gives a place in the list no meaning of its own (the first is not "the away side": read `homeAway`), and finds a particular side by `sideNumber`.'),
 }).describe('A Game a squares contest can be played on.');
 
 export const SquaresGameChoicesResponseSchema = z.object({
