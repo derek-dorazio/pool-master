@@ -627,15 +627,18 @@ A table that needs search, sorting or filters. It never pages: every row shows, 
 filters and search narrow them. Above it the grid prints its row count, "12 entries", or
 "5 of 12 entries" while a filter or the search narrows it; no page prints one of its own beside it.
 - **Props that matter:** `rowNoun` (required: what one row is, a `page.shared.gridRow…` display
-  string with `_one` / `_other` forms; add one there for a new kind of row); `search` (one box over every text column) or the header's `searchTerm`;
+  string with `_one` / `_other` forms; add one there for a new kind of row); `search` (one box over every text column and all of a name's words) or the header's `searchTerm`;
   `views` (a `ViewFilter` in the card's header, `end` for a filter of the chosen view, `status`
   standing in while the chosen view loads or fails); `showColumnFilters` (on by
   default: each filterable header shows a funnel). A list that can grow to hundreds of rows uses
   `search`. Each column states its type in `meta.type` (`DataGridColumnType`):
   `text`, `enum`, `boolean` (`nullable` adds (Blank)), `number`, `date`, `datetime` or
   `dateRange` (`direction` required, `format` words or numeric, `blank` for an empty cell's
-  words). The accessor returns the real value, and the grid writes number and date cells
-  itself; a column without a type neither sorts nor filters. An `enum` column gives its shared
+  words); or a kind the grid draws whole: `name` (what the row is, with its link, one line under
+  it, "Yours" and an (i)), `status` (an enum's badge) or `figure` (a place, points or total in
+  the API's own text). The accessor returns the real value, and the grid writes number and
+  date cells itself, and the whole of a `name`, `status` or `figure` cell, whose column gives no
+  `cell`; a column without a type neither sorts nor filters. An `enum` column gives its shared
   enum's `order` and `label`, or `values` in their natural order, plus `initial` for a starting
   filter and `manyPerCell` for a cell holding a list. The list gets a search box above eight
   values: a short list is read at a glance, and a box there is one more thing to skip. Blank

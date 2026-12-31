@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation, useNavigationType, useParams } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
@@ -104,22 +105,22 @@ describe('Bracket contest leaderboard', () => {
     }
   });
 
-  it('ranks a bracket contest\'s entries from the bracket board with place, entry with its bracket icon and (i), champion, points and most possible, and never reads the roster board', async () => {
+  it('ranks a bracket contest\'s entries from the bracket board with place, entry with its (i), champion, points and most possible, and never reads the roster board', async () => {
     primeMocks();
     getBracketLeaderboardMock.mockResolvedValue({ data: bracketLeaderboardFixture() });
     renderLeaderboard();
 
     const leader = await screen.findByTestId('bracket-leaderboard-row-entry-2');
-    expect(within(leader).getByTestId('bracket-leaderboard-place-entry-2')).toHaveTextContent('1');
+    expect(within(leader).getByTestId('bracket-leaderboard-table-place-entry-2')).toHaveTextContent('1');
     expect(leader).toHaveTextContent('Chalk All The Way');
     expect(leader).not.toHaveTextContent('Derek’s Great Golf Guys');
     expect(within(leader).getByRole('button', { name: 'About Chalk All The Way' })).toBeInTheDocument();
-    expect(within(leader).getByRole('link', { name: 'View bracket: Chalk All The Way' })).toHaveAttribute('title', 'View bracket');
+    expect(within(leader).getByRole('button', { name: 'Actions for Chalk All The Way' })).toBeInTheDocument();
     expect(within(leader).getByTestId('bracket-leaderboard-champion-entry-2')).toHaveTextContent('1Duke');
     expect(within(leader).getByTestId('bracket-leaderboard-champion-entry-2')).toHaveAttribute('data-mark', 'none');
-    expect(within(leader).getByTestId('bracket-leaderboard-points-entry-2')).toHaveTextContent('12');
-    expect(within(leader).getByTestId('bracket-leaderboard-max-entry-2')).toHaveTextContent('20');
-    expect(screen.getAllByRole('columnheader').map((header) => header.textContent.replace(/[^A-Za-z]/g, ''))).toEqual(['Place', 'Entry', 'Champion', 'Pts', 'Max']);
+    expect(within(leader).getByTestId('bracket-leaderboard-table-total-entry-2')).toHaveTextContent('12');
+    expect(within(leader).getByRole('cell', { name: '20' })).toBeInTheDocument();
+    expect(screen.getAllByRole('columnheader').map((header) => header.textContent.replace(/[^A-Za-z]/g, ''))).toEqual(['Place', 'Entry', 'Champion', 'Pts', 'Max', 'Actions']);
 
     const mine = screen.getByTestId('bracket-leaderboard-row-entry-1');
     expect(mine).toHaveTextContent('Yours');
@@ -149,18 +150,19 @@ describe('Bracket contest leaderboard', () => {
     expect(header).toHaveClass('sticky', 'left-0');
     expect(within(screen.getByTestId('bracket-leaderboard-row-entry-2')).getAllByRole('cell')[1]).toHaveClass('sticky', 'left-0');
     expect(screen.getByRole('columnheader', { name: 'Champion' })).not.toHaveClass('sticky');
-    const name = screen.getByTestId('bracket-leaderboard-entry-link-entry-2');
+    const name = screen.getByTestId('bracket-leaderboard-table-entry-entry-2');
     expect(name).toHaveClass('truncate');
     expect(name).toHaveAttribute('title', 'Chalk All The Way');
   });
 
-  it('opens an entry\'s bracket on its own page from its bracket icon, reading no picks on the board', async () => {
+  it('opens an entry\'s bracket on its own page from View bracket in its row\'s actions, reading no picks on the board', async () => {
     primeMocks();
     getBracketLeaderboardMock.mockResolvedValue({ data: bracketLeaderboardFixture() });
     renderLeaderboard();
 
     await screen.findByText('Yours');
-    fireEvent.click(screen.getByRole('link', { name: 'View bracket: Chalk All The Way' }));
+    await userEvent.click(screen.getByTestId('bracket-leaderboard-actions-entry-2'));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'View bracket' }));
 
     expect(await screen.findByTestId('entry-destination')).toHaveTextContent('entry-2');
     expect(getGamePicksMock).not.toHaveBeenCalled();
@@ -199,7 +201,7 @@ describe('Bracket contest leaderboard', () => {
 
     // Once the viewer's league has loaded the board stops re-rendering its rows.
     await screen.findByText('Yours');
-    fireEvent.click(screen.getByTestId('bracket-leaderboard-entry-link-entry-2'));
+    fireEvent.click(screen.getByTestId('bracket-leaderboard-table-entry-entry-2'));
 
     expect(await screen.findByTestId('entry-destination')).toHaveTextContent('entry-2');
   });

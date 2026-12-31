@@ -15,6 +15,7 @@ import {
   ErrorState,
   FormField,
   LoadingState,
+  MineMarker,
   PicksSavedLine,
   SectionCard,
   Select,
@@ -24,7 +25,6 @@ import {
 import { ApiError, errorCodeMessage, extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { MineMarker } from './mine-marker';
 import { formatClaimedCount, formatGridTaken, squaresMomentRows, squaresPeriodNames } from './squares-board-data';
 import { SquaresScoreTable } from './squares-score-table';
 import { SquaresBoard } from './squares-board';
