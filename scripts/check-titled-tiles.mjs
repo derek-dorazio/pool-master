@@ -4,8 +4,8 @@
  *
  * This check finds every `Tile` or `PanelCard` (#3163) in web app source outside `features/shared/ui` whose content
  * holds a title: a `Heading`, an `Eyebrow`, a `SectionTitle` or an `<h1>`–`<h6>`, short of a
- * `Tile` nested inside it. A `PanelCard` with a `photo` is the page's hero, whose title belongs
- * in it. It compares each file's count with `scripts/titled-tile-baseline.json`, the titled tiles
+ * `Tile` nested inside it. The one exception is the page's hero: a `PanelCard` with a `photo` whose
+ * content holds the page's level 1 title. It compares each file's count with `scripts/titled-tile-baseline.json`, the titled tiles
  * member and event pages still hold until their own cleanup tickets reach them. Billing and site
  * admin hold none. Commissioner tools hold one: `contests/contest-status-card.tsx`, the contest
  * lifecycle panel that #1609 replaces; no other Commissioner tools file is ever listed.
@@ -35,14 +35,22 @@ export function countTitledTiles(text, fileName = 'page.tsx') {
     if (ts.isJsxSelfClosingElement(node)) return node.tagName.getText(source);
     return null;
   };
-  // Whether a tile's content holds a title, not counting what sits inside a nested tile.
-  const holdsTitle = (node) => {
+  const attribute = (node, name) => {
+    const tag = ts.isJsxElement(node) ? node.openingElement : node;
+    return tag.attributes.properties.find((property) => ts.isJsxAttribute(property) && property.name.getText(source) === name);
+  };
+  const isTitle = (node) => TITLE_TAG.test(tagName(node) ?? '');
+  /** The page's own title: an `<h1>`, or a `Heading` with `level={1}`. */
+  const isPageTitle = (node) =>
+    tagName(node) === 'h1' || (tagName(node) === 'Heading' && attribute(node, 'level')?.initializer?.getText(source) === '{1}');
+  // Whether a tile's content holds such a title, not counting what sits inside a nested tile.
+  const holds = (node, isWanted) => {
     let found = false;
     const visit = (child) => {
       if (found) return;
       const name = tagName(child);
       if (name && TILE_TAG.test(name)) return;
-      if (name && TITLE_TAG.test(name)) {
+      if (isWanted(child)) {
         found = true;
         return;
       }
@@ -51,10 +59,10 @@ export function countTitledTiles(text, fileName = 'page.tsx') {
     ts.forEachChild(node, visit);
     return found;
   };
-  // A panel with a `photo` opens its page and holds the page's own title below the picture (#4296).
-  const hasPhoto = (node) => node.openingElement.attributes.properties.some((attribute) => ts.isJsxAttribute(attribute) && attribute.name.getText(source) === 'photo');
+  // A panel with a `photo` that holds the page's level 1 title is the page's hero (#4296).
+  const isPageHero = (node) => tagName(node) === 'PanelCard' && attribute(node, 'photo') !== undefined && holds(node, isPageTitle);
   const walk = (node) => {
-    if (ts.isJsxElement(node) && TILE_TAG.test(tagName(node) ?? '') && !hasPhoto(node) && holdsTitle(node)) count += 1;
+    if (ts.isJsxElement(node) && TILE_TAG.test(tagName(node) ?? '') && holds(node, isTitle) && !isPageHero(node)) count += 1;
     ts.forEachChild(node, walk);
   };
   walk(source);

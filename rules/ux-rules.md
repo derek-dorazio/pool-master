@@ -710,9 +710,9 @@ administration area (root admin included), reusing the same shared components.
 
     `npm run rules:check:titled-tiles` finds every `Tile` outside
     `features/shared/ui` that holds its own `Heading`, `Eyebrow`, `SectionTitle`
-    or `<h1>`–`<h6>`, except the photo hero, which holds its page's title. Its
-    baseline, `scripts/titled-tile-baseline.json`, lists
-    the member and event pages still waiting for their cleanup and only ever
+    or `<h1>`–`<h6>`, except the photo hero: a `PanelCard` with `photo` whose
+    content holds the page's level 1 title. Its baseline,
+    `scripts/titled-tile-baseline.json`, lists the member and event pages still waiting for their cleanup and only ever
     shrinks; a new titled tile fails. Billing and site admin are not in it.
     Commissioner tools has one exception, `contests/contest-status-card.tsx`,
     the contest lifecycle panel that #1609 replaces; no other Commissioner

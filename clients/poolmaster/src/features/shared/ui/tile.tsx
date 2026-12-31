@@ -85,7 +85,7 @@ function PanelPhoto({ src, testId }: PanelPhotoProps) {
   return <img alt="" className="aspect-[5/2] w-full object-cover" data-testid={testId} height={480} onError={() => setFailedSrc(src)} src={src} width={1200} />;
 }
 
-type PhotoPanelProps = Omit<TileProps, "className" | "padding"> & {
+type PhotoPanelProps = Omit<TileProps, "className" | "padding" | "style"> & {
   /**
    * A sport's photo across the top of the one panel that opens a page, cropped to 5:2 from its
    * centre, with the content below it. It is decoration with an empty `alt`: never the only place
@@ -96,6 +96,7 @@ type PhotoPanelProps = Omit<TileProps, "className" | "padding"> & {
   photo: PanelPhotoProps;
   className?: never;
   padding?: never;
+  style?: never;
 };
 
 export type PanelCardProps = (TileProps & { photo?: never }) | PhotoPanelProps;

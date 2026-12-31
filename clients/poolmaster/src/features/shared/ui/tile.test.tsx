@@ -87,11 +87,13 @@ describe("pool-master-3lo.2 / pool-master-fo5.4: shared Tile primitive", () => {
     expect(screen.getByTestId("photo")).toHaveAttribute("src", "/golf.jpg");
   });
 
-  it("lets a page set neither the padding nor a class on a panel with a photo", () => {
+  it("lets a page set no padding, class or style on a panel with a photo", () => {
     // @ts-expect-error the photo's panel owns its padding
     render(<PanelCard padding="sm" photo={{ src: "/football.jpg" }}>One</PanelCard>);
     // @ts-expect-error the photo's panel owns its look
     render(<PanelCard className="p-1" data-testid="classed" photo={{ src: "/football.jpg" }}>Two</PanelCard>);
+    // @ts-expect-error the photo's panel owns its look, inline styles included
+    render(<PanelCard photo={{ src: "/football.jpg" }} style={{ padding: 3 }}>Three</PanelCard>);
 
     expect(screen.getByTestId("classed")).not.toHaveClass("p-1");
   });
