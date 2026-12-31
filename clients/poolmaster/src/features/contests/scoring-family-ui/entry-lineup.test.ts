@@ -52,16 +52,17 @@ describe('An entry\'s lineup read alone', () => {
     expect(row).toMatchObject({ total: '3' });
   });
 
-  it('lists a season\'s teams not in the event after the picks, a cell for every column, and says Out once they are', () => {
-    const lineup = rosterPicks({ picksOutsideField: [
-      { pickId: 'pick-8', participantId: 'participant-8', participantName: 'Rory McIlroy', isAlive: true },
-      { pickId: 'pick-9', participantId: 'participant-9', participantName: 'Jon Rahm', isAlive: false },
+  it('gives a season\'s teams not in the event the standing the API sends in the Status column, even where no pick is in the event', () => {
+    const lineup = rosterPicks({ picks: [], picksOutsideField: [
+      { pickId: 'pick-8', participantId: 'participant-8', participantName: 'Morocco', standing: 'IN' },
+      { pickId: 'pick-9', participantId: 'participant-9', participantName: 'Qatar', standing: 'OUT' },
     ] });
+    const { columns, rows } = view(lineup, 'SOCCER');
 
-    expect(view(lineup).rows.map((row) => [row.participantName, row.total, row.statLine])).toEqual([
-      ['Scottie Scheffler', '-7', 'Tier 1'], ['Rory McIlroy', null, undefined], ['Jon Rahm', null, 'Out'],
+    expect(columns.map((column) => column.label)).toEqual(['Wins', 'Status']);
+    expect(rows.map((row) => [row.participantName, row.total, row.detailCells.map((cell) => cell.standing?.value ?? cell.text)])).toEqual([
+      ['Morocco', null, [null, 'IN']], ['Qatar', null, [null, 'OUT']],
     ]);
-    expect(cells(lineup)[1]).toEqual([null, null, null]);
   });
 
   it('strikes nothing itself but says which picks are out of the total, in the API\'s order', () => {

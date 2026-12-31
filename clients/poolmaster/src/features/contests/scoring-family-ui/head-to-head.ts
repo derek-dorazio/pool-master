@@ -42,10 +42,17 @@ export function opponentLabel(opponent: { name: string; shortName: string | null
   return opponent ? opponent.shortName ?? opponent.name : displayString('page.contests.h2hTbd');
 }
 
+const statusCellTestId = (entryId: string, pickId: string) => `contest-leaderboard-pick-status-${entryId}-${pickId}`;
+
 /** The Status cell: where the API says the team stands, with the round it went out in, in the sport's words. */
 function standingCell({ outInRoundNumber, standing }: KnockoutTeam['knockout'], sport: Sport, context: LeaderboardContext): Pick<LeaderboardDetailCell, 'text' | 'standing'> {
   const round = standing === KnockoutStanding.OUT && outInRoundNumber !== null ? context.roundName(outInRoundNumber) : undefined;
   return { text: null, standing: { value: standing, sport, detail: round } };
+}
+
+/** The one cell a team with no row in the event's field has: its standing there. It has no games or wins to show. */
+export function outsideFieldCells(entryId: string, pickId: string, standing: KnockoutStanding, sport: Sport): LeaderboardDetailCell[] {
+  return [{ key: 'status', testId: statusCellTestId(entryId, pickId), text: null, standing: { value: standing, sport } }];
 }
 
 export function knockoutColumns(showsBonus: boolean): LeaderboardDetailColumn[] {
@@ -54,7 +61,7 @@ export function knockoutColumns(showsBonus: boolean): LeaderboardDetailColumn[] 
     ...(showsBonus
       ? [{ key: 'upset-bonus', label: displayString('page.contests.h2hUpset'), testId: 'contest-leaderboard-upset-bonus-header', width: 'minmax(56px,0.3fr)' }]
       : []),
-    { key: 'status', label: displayString('page.contests.h2hStatus'), testId: 'contest-leaderboard-status-header', width: 'minmax(128px,0.6fr)' },
+    { key: 'status', label: displayString('page.contests.h2hStatus'), testId: 'contest-leaderboard-status-header', width: 'minmax(140px,0.6fr)' },
   ];
 }
 
@@ -105,7 +112,7 @@ export function knockoutPickDetail(
           text: scored && scored.upsetBonusPoints > 0 ? `+${String(scored.upsetBonusPoints)}` : null,
         }]
         : []),
-      { key: 'status', testId: `contest-leaderboard-pick-status-${entryId}-${pickId}`, ...standingCell(knockout, sport, context) },
+      { key: 'status', testId: statusCellTestId(entryId, pickId), ...standingCell(knockout, sport, context) },
     ],
     statLine: latest ? `${context.roundName(latest.roundNumber)}: ${describeResult(latest)}` : undefined,
   };
