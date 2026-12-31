@@ -775,7 +775,7 @@ export const enUS = {
       ACTIVE: 'Active',
       IN_PROGRESS: 'In progress',
       COMPLETE: { name: 'Complete', short: 'F' },
-      // Out of the event: a screen names these with the sport's words (`eliminated`, `withdrawn`).
+      // Out of the event: `enumLabel` given a sport reads the sport's own words (`eliminated`, `withdrawn`).
       WITHDRAWN: 'Withdrawn',
       ELIMINATED: 'Eliminated',
     },

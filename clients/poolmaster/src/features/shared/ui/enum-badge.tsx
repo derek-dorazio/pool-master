@@ -1,3 +1,4 @@
+import type { Sport } from "@poolmaster/contract";
 import { displayString, enumLabel, type SharedEnums } from "@poolmaster/contract/display-strings";
 import { ENUM_TONES, type TonedEnum } from "./enum-tones";
 import { StatusBadge, type StatusBadgeProps } from "./status-badge";
@@ -18,6 +19,11 @@ export type EnumBadgeProps<E extends TonedEnum> = {
    * colour, and is never something the page worked out, a second status or a sentence.
    */
   detail?: string;
+  /**
+   * The sport the row or page belongs to, as the API sent it: a value the sport has its own word for
+   * reads in it ("Cut" in golf). A list across sports passes each row's own. It never changes the colour.
+   */
+  sport?: Sport | null;
   testId?: string;
 };
 
@@ -39,8 +45,8 @@ export type EnumBadgeProps<E extends TonedEnum> = {
  *   a second status or a sentence. An enum it refuses has no colours yet: add its table to
  *   `enum-tones.ts`, never a colour on a page.
  */
-export function EnumBadge<E extends TonedEnum>({ detail, enum: enumName, short = false, testId, value }: EnumBadgeProps<E>) {
-  const words = enumLabel(enumName, value, { form: short ? "short" : "name" });
+export function EnumBadge<E extends TonedEnum>({ detail, enum: enumName, short = false, sport, testId, value }: EnumBadgeProps<E>) {
+  const words = enumLabel(enumName, value, { form: short ? "short" : "name", sport });
   return (
     <StatusBadge data-testid={testId} tone={tones[enumName][value]}>
       {detail === undefined ? words : displayString("page.shared.badgeDetail", { words, detail })}

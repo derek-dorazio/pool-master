@@ -30,7 +30,7 @@ are covered by the `sports/` row, not one row each.
 | Domain types mirroring the schema | `types.ts`, `sport-catalog-types.ts`, `contest-management-types.ts` | |
 | Untrusted JSON read as a shape | `unvalidated.ts` | `Unvalidated<T>` |
 | Sports and their league definitions | `sports/` (`sports/registry.ts` and its neighbours) | `getSportDefinition`, `eventSportDefinition` |
-| A sport's scoring family, its words and league nouns, a participant status as words | `packages/contract/scoring-family.ts`, `packages/contract/sport-vocabulary.ts`, `packages/contract/league-nouns.ts`, `packages/contract/participant-status-label.ts` | `sportVocabulary`, `sportNoun`, `sportLeagueNounOf`, `formatParticipantStatusLabel`: they word a code the API sent and decide nothing |
+| A sport's scoring family, its words and league nouns, a participant status as words | `packages/contract/scoring-family.ts`, `packages/contract/sport-vocabulary.ts`, `packages/contract/league-nouns.ts`, `packages/contract/display-strings/` | `sportVocabulary`, `sportNoun`, `sportLeagueNounOf`, `enumLabel` with its `sport`: they word a code the API sent and decide nothing |
 | URL segments | `url-segment.ts` | `URL_SEGMENT_PATTERN` |
 | An account's status: whether it is active (A9), and who may move it to which status | `user-status.ts` | `isActiveAccount`, `isSuspendedAccount`, `userStatusMoveAllowed`; never a status comparison in core-api (the web app reads `status` off the DTO) |
 | A league's structure (phase and slot definitions) in order | `sport-league-structure.ts` | `orderSportLeagueStructure`, `compareSlotDefinitions` |

@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { ContestStatus, SurvivorWeekOutcome } from "@poolmaster/contract";
+import { ContestStatus, Sport, SurvivorWeekOutcome } from "@poolmaster/contract";
 import { enumLabel, type SharedEnums } from "@poolmaster/contract/display-strings";
 import { describe, expect, it } from "vitest";
 import themeCss from "@/styles/globals.css?raw";
@@ -87,6 +87,22 @@ describe("EnumBadge", () => {
 
     expect(screen.getByTestId("with")).toHaveTextContent(/^Correct · 4 pts$/);
     expect(screen.getByTestId("with")).toHaveClass([...screen.getByTestId("without").classList].join(" "), { exact: true });
+  });
+
+  it.each([
+    ["the sport's own word where it has one", Sport.GOLF, /^Cut$/],
+    ["the common word for a sport with none of its own", Sport.HORSE_RACING, /^Eliminated$/],
+    ["the common word where no sport is named", null, /^Eliminated$/],
+  ])("draws a participant out of its event in %s, always in the same colour", (_case, sport, words) => {
+    render(
+      <>
+        <EnumBadge enum="SportEventParticipantStatus" sport={sport} testId="badge" value="ELIMINATED" />
+        <StatusBadge data-testid="expected" tone={ENUM_TONES.SportEventParticipantStatus.ELIMINATED} />
+      </>,
+    );
+
+    expect(screen.getByTestId("badge")).toHaveTextContent(words);
+    expect(screen.getByTestId("badge")).toHaveClass([...screen.getByTestId("expected").classList].join(" "), { exact: true });
   });
 
   it.each([ContestStatus.ACTIVE, ContestStatus.COMPLETED])(
