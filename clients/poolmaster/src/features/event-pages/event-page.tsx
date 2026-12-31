@@ -1,17 +1,16 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useEffect, useMemo, useRef, type ReactElement } from 'react';
 import { Navigate, useParams } from 'react-router';
-import { EventPageOfferState } from '@poolmaster/contract';
+import { EventPageOfferState, sportHeaderImagePath } from '@poolmaster/contract';
 import type { EventPageDto, EventPageOfferDto, EventPageResponse } from '@/lib/api';
 import { isAddressLeadingNowhere } from './event-page-address';
 import { getLogger } from '@/lib/logger';
 import { previewOffer } from '@/features/plans/preview-offer';
 import { useLeaguePlansQuery } from '@/features/plans/use-league-plans-query';
-import { Breadcrumbs, Chip, cn, EmptyState, ErrorState, Eyebrow, formatDateDisplay, formatDateTimeDisplay, Heading, LinkButton, LoadingState, NumberedSteps, PanelCard, PlainList, StickyActionBar, Text, useDisplayPreferences } from '@/features/shared/ui';
+import { Breadcrumbs, Chip, cn, EmptyState, ErrorState, Eyebrow, formatDateDisplay, formatDateTimeDisplay, Heading, LinkButton, LoadingState, NumberedSteps, PanelCard, PlainList, Stack, StickyActionBar, Text, useDisplayPreferences } from '@/features/shared/ui';
 import { LandingDisclaimer } from './components/landing-disclaimer';
 import { LandingSection } from './components/landing-section';
 import { NextUpCard } from './components/next-up-card';
-import { PhotoHero } from './components/photo-hero';
 import { StartButton } from './components/start-button';
 import { EVENT_PAGE_ACTIONS, eventPageCopy, eventPageOfferCopy, SLOT_DATE_TO_BE_SET, type EventPageCopy } from './event-page-copy';
 import { buildHowToPlaySportPath } from './event-page-paths';
@@ -65,26 +64,28 @@ function EventPageContent({ page, nextUp }: { page: EventPageDto; nextUp: EventP
 
   return (
     <section className="space-y-10 pb-20 md:pb-0" data-testid="event-page">
-      <PhotoHero sportUrlSegment={page.sportUrlSegment}>
-        <Breadcrumbs items={[{ label: displayString('page.eventPages.eventHowToPlayCrumb'), href: '/how-to-play' }, { label: sportName, href: buildHowToPlaySportPath(page.sportUrlSegment) }, { label: copy.name }]} />
-        {copy.eyebrow ? <Eyebrow>{copy.eyebrow}</Eyebrow> : null}
-        <Heading data-testid="event-page-name" level={1} variant="hero">{copy.name}</Heading>
-        <p className="max-w-2xl text-base text-muted-foreground" data-testid="event-page-hook">{copy.hook}</p>
-        {primary ? (
-          <div className="flex flex-wrap gap-2" data-testid="event-page-when">
-            <Chip>{formatDateDisplay(primary.nextSlot.startDate, displayPreferences, SLOT_DATE_TO_BE_SET)}</Chip>
-            <Chip data-testid="event-page-closes">{primary.closesAt === null ? displayString('word.opensOnceGameTimeSet') : displayString('page.eventPages.eventEntriesClose', { when: formatDateTimeDisplay(primary.closesAt, displayPreferences) })}</Chip>
+      <PanelCard photo={{ src: sportHeaderImagePath(page.sportUrlSegment), testId: 'event-page-photo' }}>
+        <Stack>
+          <Breadcrumbs items={[{ label: displayString('page.eventPages.eventHowToPlayCrumb'), href: '/how-to-play' }, { label: sportName, href: buildHowToPlaySportPath(page.sportUrlSegment) }, { label: copy.name }]} />
+          {copy.eyebrow ? <Eyebrow>{copy.eyebrow}</Eyebrow> : null}
+          <Heading data-testid="event-page-name" level={1} variant="hero">{copy.name}</Heading>
+          <p className="max-w-2xl text-base text-muted-foreground" data-testid="event-page-hook">{copy.hook}</p>
+          {primary ? (
+            <div className="flex flex-wrap gap-2" data-testid="event-page-when">
+              <Chip>{formatDateDisplay(primary.nextSlot.startDate, displayPreferences, SLOT_DATE_TO_BE_SET)}</Chip>
+              <Chip data-testid="event-page-closes">{primary.closesAt === null ? displayString('word.opensOnceGameTimeSet') : displayString('page.eventPages.eventEntriesClose', { when: formatDateTimeDisplay(primary.closesAt, displayPreferences) })}</Chip>
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground" data-testid="event-page-between-seasons">
+              {displayString('page.eventPages.eventTheNextOne')}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-3" ref={hero}>
+            <StartButton request={startRequest} testId="event-page-start">{EVENT_PAGE_ACTIONS.start}</StartButton>
           </div>
-        ) : (
-          <p className="text-sm text-muted-foreground" data-testid="event-page-between-seasons">
-            {displayString('page.eventPages.eventTheNextOne')}
-          </p>
-        )}
-        <div className="flex flex-wrap items-center gap-3" ref={hero}>
-          <StartButton request={startRequest} testId="event-page-start">{EVENT_PAGE_ACTIONS.start}</StartButton>
-        </div>
-        {gift ? <Chip data-testid="event-page-gift" tone="active">{gift}</Chip> : null}
-      </PhotoHero>
+          {gift ? <Chip data-testid="event-page-gift" tone="active">{gift}</Chip> : null}
+        </Stack>
+      </PanelCard>
 
       {page.offers.length > 0 ? (
         <LandingSection

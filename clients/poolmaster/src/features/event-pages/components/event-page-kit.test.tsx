@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import { LandingDisclaimer } from './landing-disclaimer';
 import { LandingSection } from './landing-section';
 import { NextUpCard } from './next-up-card';
-import { PhotoHero } from './photo-hero';
 import { StartButton } from './start-button';
 
 describe('StartButton', () => {
@@ -39,16 +38,6 @@ describe('LandingSection', () => {
     render(<LandingSection testId="section" title="Ready before kickoff"><p>Body</p></LandingSection>);
 
     expect(screen.getByTestId('section')).toHaveTextContent(/^Ready before kickoffBody$/);
-  });
-});
-
-describe('PhotoHero', () => {
-  it("heads the hero with the sport's photo, shared with its email, above the hero's content", () => {
-    render(<PhotoHero sportUrlSegment="football"><h1>Super Bowl</h1></PhotoHero>);
-
-    expect(screen.getByTestId('event-page-photo')).toHaveAttribute('src', '/email/sports/football.jpg');
-    expect(screen.getByTestId('event-page-photo')).toHaveAttribute('alt', '');
-    expect(screen.getByRole('heading', { name: 'Super Bowl' })).toBeInTheDocument();
   });
 });
 
