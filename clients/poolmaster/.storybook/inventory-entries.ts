@@ -7,9 +7,18 @@ import { buildCompositions, buildInventory, type CompositionRow, type InventoryR
  */
 const storyModules = import.meta.glob<StoryModule>('../src/**/*.stories.tsx', { eager: true });
 
+/** Every file of a feature's `components/` folder, and each folder's index. */
+const productPieces = {
+  files: import.meta.glob<Record<string, unknown>>(
+    ['../src/features/*/components/**/*.tsx', '!**/*.test.tsx', '!**/*.stories.tsx'],
+    { eager: true },
+  ),
+  indexes: import.meta.glob<Record<string, unknown>>('../src/features/*/components/index.ts', { eager: true }),
+};
+
 /** Built once per load. Throws, and so stops the gallery build and the command, when an entry is missing or wrong. */
 export function inventory(): InventoryRow[] {
-  return buildInventory(storyModules);
+  return buildInventory(storyModules, productPieces);
 }
 
 /** The worked tasks, checked against the same entries. */
