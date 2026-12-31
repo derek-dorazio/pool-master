@@ -906,7 +906,7 @@ Page shapes that are not a template of their own:
 - **A page whose header names what is read** is a `Page` with `reads`. A header that is fixed
   text stays put, and the section that waits takes the read.
 - **League pages and administration areas** use `NavigationBar` (drawn by the app shell),
-  `ToolsArea`, `PageHeader`, settings tabs, a danger-zone `SectionCard` of `layout="action"` rows, and a form page for a
+  `PageHeader`, settings tabs, a danger-zone `SectionCard` of `layout="action"` rows, and a form page for a
   full-page edit (`rules/ux-rules.md` §12 *League Pages and Commissioner Tools*).
 - **Public and landing pages** use `NumberedSteps` or `StepStrip`, `FaqList`,
   `ExpandableTile`, `Countdown`, `StickyActionBar` and the event page kit in

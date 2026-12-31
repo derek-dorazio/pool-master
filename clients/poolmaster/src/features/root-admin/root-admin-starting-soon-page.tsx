@@ -17,7 +17,6 @@ import {
 } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { buildSportEventPath } from './manage-navigation';
-import { FindingsPageTabs } from './findings-page-tabs';
 import { EnterKickoffDialog, UpcomingSlotDialog, WaiveStartFindingDialog } from './upcoming-start-dialogs';
 import { upcomingStartColumns, upcomingStartLeagueOptions } from './upcoming-starts-columns';
 import {
@@ -99,7 +98,6 @@ export function RootAdminStartingSoonPage() {
   return (
     <section className="space-y-6" data-testid="root-admin-starting-soon-page">
       <ManagePageHeader
-        tabs={<FindingsPageTabs active="starting-soon" />}
         testId="root-admin-starting-soon-header"
         title="Starting soon"
         help={(
