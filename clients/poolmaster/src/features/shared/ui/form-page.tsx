@@ -9,7 +9,7 @@ import { Notice } from "./notice";
 import { Page, type PageFacts } from "./page";
 import { SectionCard } from "./section-card";
 import { StickyActionBar } from "./sticky-action-bar";
-import { Tile } from "./tile";
+import { TileFrame } from "./tile";
 
 type FormPageFrame = {
   title: string;
@@ -201,7 +201,7 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
         </SectionCard>
       ) : (
         <>
-          <Tile className="p-5" padding="none">{body}</Tile>
+          <TileFrame className="p-5" padding="none">{body}</TileFrame>
           {actions}
         </>
       )}
@@ -210,7 +210,7 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
   );
   if (inSection) return formElement;
   const titleAside = help === undefined ? null : (
-    <HelpTip className="-my-2" label={displayString('page.shared.formHowThisForm')} testId={`${formOf.testId}-help`}>
+    <HelpTip label={displayString('page.shared.formHowThisForm')} testId={`${formOf.testId}-help`}>
       {help}
     </HelpTip>
   );

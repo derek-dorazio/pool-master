@@ -22,15 +22,15 @@ import { formatPoints } from './bracket-layout';
 import { EventScheduleChip } from './event-schedule-chip';
 
 /** What a press on a side does: the pick it saves, or a setup preview's trial, which saves nothing. Each may carry the number saved with the pick. */
-export type GameSidePress<TAnswer = never, TRequest = never> =
-  | { pick: PickAction<TAnswer, TRequest>; trial?: undefined; number?: GameSideNumber<PickNumber<TRequest>> }
+export type GameSidePress<TAnswer = never, TRequest = never, TShown = undefined> =
+  | { pick: PickAction<TAnswer, TRequest, TShown>; trial?: undefined; number?: GameSideNumber<PickNumber<TRequest>> }
   | { pick?: undefined; trial: { choose: () => void; isHeld: boolean }; number?: GameSideNumber<TrialPickNumber> };
 
 /** A pick's number as the card takes it: the card gives it its test id. */
 type GameSideNumber<TNumber> = Omit<TNumber, 'testId'>;
 
 /** One side of the game. */
-export interface GameSide<TAnswer = never, TRequest = never> {
+export interface GameSide<TAnswer = never, TRequest = never, TShown = undefined> {
   /** What the side is picked as: its field row. Its test ids end with it. */
   id: string;
   name: string;
@@ -45,7 +45,7 @@ export interface GameSide<TAnswer = never, TRequest = never> {
   /** The week it was used in, as the API names it, with a refusal that has one: "Used · Week 11". */
   usedIn?: string | null;
   /** What pressing it does. Left out, the side is a line to read, marked when chosen. */
-  press?: GameSidePress<TAnswer, TRequest>;
+  press?: GameSidePress<TAnswer, TRequest, TShown>;
   /** The number the pick was saved with, on a side that takes no press: a value, or null for none given. Left out where picks carry none. */
   savedNumber?: number | null;
 }
@@ -55,7 +55,7 @@ export type GameCardOutcome =
   | { enum: 'PickOutcome'; value: PickOutcome; points: number | null }
   | { enum: 'SurvivorWeekOutcome'; value: SurvivorWeekOutcome };
 
-export interface GameCardProps<TAnswer = never, TRequest = never> {
+export interface GameCardProps<TAnswer = never, TRequest = never, TShown = undefined> {
   /** The card's own; every id inside it starts with this one. */
   testId: string;
   /** When the game starts, an ISO time; drawn in the viewer's time zone. */
@@ -73,7 +73,7 @@ export interface GameCardProps<TAnswer = never, TRequest = never> {
   /** How the pick stands, as the API sends it once it may be shown. Left out or null, nothing is drawn. */
   outcome?: GameCardOutcome | null;
   /** The two sides in the order a schedule names them, or three where a tie can be picked (the tie second). Null is a side not known yet. */
-  sides: readonly (GameSide<TAnswer, TRequest> | null)[];
+  sides: readonly (GameSide<TAnswer, TRequest, TShown> | null)[];
   /**
    * What the game's own pick is called for a screen reader ("Bills at Chiefs"), when its sides are
    * one answer. Left out where they are read-only, or where the answer is among more games than
@@ -100,7 +100,7 @@ export interface GameCardProps<TAnswer = never, TRequest = never> {
  * Do not use it for: one participant picked from a long field (the pick row); a bracket's seat
  * (the bracket's own card); a score with nothing to pick (`SimpleTable`, `DataGrid`); a squares box.
  */
-export function GameCard<TAnswer = never, TRequest extends WriteRequest = never>({
+export function GameCard<TAnswer = never, TRequest extends WriteRequest = never, TShown = undefined>({
   density = 'roomy',
   footnote,
   isTiebreakerGame = false,
@@ -113,7 +113,7 @@ export function GameCard<TAnswer = never, TRequest extends WriteRequest = never>
   startsAt,
   status,
   testId,
-}: GameCardProps<TAnswer, TRequest>) {
+}: GameCardProps<TAnswer, TRequest, TShown>) {
   const displayPreferences = useDisplayPreferences();
   const drawnSides = (
     <div className={cn('grid gap-2', sides.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
@@ -168,7 +168,7 @@ function SideToBeDecided() {
   );
 }
 
-function GameSideLine<TAnswer, TRequest extends WriteRequest>({ side, testId }: { side: GameSide<TAnswer, TRequest>; testId: string }) {
+function GameSideLine<TAnswer, TRequest extends WriteRequest, TShown>({ side, testId }: { side: GameSide<TAnswer, TRequest, TShown>; testId: string }) {
   const { isChosen, press, savedNumber } = side;
   const sideTestId = `${testId}-team-${side.id}`;
   if (press === undefined) {
@@ -183,9 +183,9 @@ function GameSideLine<TAnswer, TRequest extends WriteRequest>({ side, testId }: 
   const shared = { isChosen, testId: sideTestId, unavailable: sideRefusalWords(side) };
   const name = <SideName side={side} testId={testId} />;
   const numberTestId = `${testId}-confidence`;
-  return press.pick === undefined
-    ? <PickChoice {...shared} number={press.number && { ...press.number, testId: numberTestId }} trial={press.trial}>{name}</PickChoice>
-    : <PickChoice {...shared} number={press.number && { ...press.number, testId: numberTestId }} pick={press.pick}>{name}</PickChoice>;
+  return press.trial === undefined
+    ? <PickChoice {...shared} number={press.number && { ...press.number, testId: numberTestId }} pick={press.pick}>{name}</PickChoice>
+    : <PickChoice {...shared} number={press.number && { ...press.number, testId: numberTestId }} trial={press.trial}>{name}</PickChoice>;
 }
 
 /** Why the side takes no press, in words: with the week it names, "Used · Week 11". */

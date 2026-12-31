@@ -18,10 +18,10 @@ function pickOutcome(gamePicks: PickEmWeek, pick: PickEmGame['pick']): GameCardO
 }
 
 /** What a press on a team does: the page's saving pick, or the setup preview's trial. */
-type PressOf<TAnswer, TRequest> = (game: PickEmGame, team: PickEmTeam) => GameSidePress<TAnswer, TRequest>;
+type PressOf<TAnswer, TRequest, TShown> = (game: PickEmGame, team: PickEmTeam) => GameSidePress<TAnswer, TRequest, TShown>;
 
 /** A game's side as the card draws it; null while its team is not known. */
-function gameSide<TAnswer, TRequest>(gamePicks: PickEmWeek, game: PickEmGame, side: PickEmSide | undefined, pressOf: PressOf<TAnswer, TRequest>): GameSide<TAnswer, TRequest> | null {
+function gameSide<TAnswer, TRequest, TShown>(gamePicks: PickEmWeek, game: PickEmGame, side: PickEmSide | undefined, pressOf: PressOf<TAnswer, TRequest, TShown>): GameSide<TAnswer, TRequest, TShown> | null {
   const team = side?.predictedTeam ?? null;
   if (side === undefined || team === null) return null;
   return {
@@ -49,10 +49,10 @@ function savedTiebreaker({ tiebreakerValue }: Pick<PickEmWeek, 'tiebreakerValue'
  * pick, and a team it used in another week can't be tapped. The API says which games take a pick,
  * and marks a locked one against its result.
  */
-export function PickEmGames<TAnswer = never, TRequest extends WriteRequest = never>({ gamePicks, pressOf }: {
+export function PickEmGames<TAnswer = never, TRequest extends WriteRequest = never, TShown = undefined>({ gamePicks, pressOf }: {
   gamePicks: PickEmWeek;
   /** What a press on a team does: the pick it saves, or a setup preview's trial. */
-  pressOf: PressOf<TAnswer, TRequest>;
+  pressOf: PressOf<TAnswer, TRequest, TShown>;
 }) {
   // The API sends the week's games in the order the screen lists them (#3140).
   const { games, slate } = gamePicks;

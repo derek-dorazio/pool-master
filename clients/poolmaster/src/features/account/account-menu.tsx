@@ -8,6 +8,7 @@ import {
   DropdownMenuItemText,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  Icon,
 } from "@/features/shared/ui";
 
 type AccountMenuProps = {
@@ -29,7 +30,7 @@ function InitialsCircle({ initials, size }: { initials: string | null; size: "sm
           : "flex h-9 w-9 flex-none items-center justify-center rounded-pill border-2 border-selected font-display text-sm font-extrabold text-foreground"
       }
     >
-      {initials ?? <UserRound className="h-4 w-4" data-testid="account-menu-person-icon" />}
+      {initials ?? <Icon data-testid="account-menu-person-icon" icon={UserRound} size={16} />}
     </span>
   );
 }
@@ -47,7 +48,7 @@ export function AccountMenu({ initials, profilePath, userName, onLogout, isRootA
         testId="account-menu-trigger"
       >
         <InitialsCircle initials={initials} size="sm" />
-        <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 opacity-70" strokeWidth={2.5} />
+        <span className="opacity-70"><Icon icon={ChevronDown} size={14} strokeWidth={2.5} /></span>
       </DropdownMenuTrigger>
 
       <DropdownMenuContent align="end" testId="account-menu-panel" width="md">

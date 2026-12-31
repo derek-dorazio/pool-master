@@ -30,4 +30,12 @@ describe('Icon', () => {
 
     expect(screen.getByTestId('award')).toHaveClass('inline', 'mr-2');
   });
+
+  it('lets a page set no class or style on an icon', () => {
+    // @ts-expect-error an icon's look is its tone and size
+    const classed = <Icon className="size-9" icon={Award} />;
+    // @ts-expect-error an icon's look is its tone and size, inline styles included
+    const styled = <Icon icon={Award} style={{ opacity: 0.5 }} />;
+    expect([classed, styled]).toHaveLength(2);
+  });
 });

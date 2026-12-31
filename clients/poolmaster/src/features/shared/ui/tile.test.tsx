@@ -72,7 +72,7 @@ describe("pool-master-3lo.2 / pool-master-fo5.4: shared Tile primitive", () => {
   it("clips the photo to the panel's corner and keeps the panel's own padding around the content only", () => {
     render(<PanelCard data-testid="panel" photo={{ src: "/football.jpg", testId: "photo" }}>Super Bowl</PanelCard>);
 
-    expect(screen.getByTestId("panel")).toHaveClass("overflow-hidden", "rounded-2xl", "p-0");
+    expect(screen.getByTestId("panel")).toHaveClass("overflow-clip", "rounded-2xl", "p-0");
     expect(screen.getByText("Super Bowl")).toHaveClass("p-5", "sm:p-8");
   });
 
@@ -96,6 +96,41 @@ describe("pool-master-3lo.2 / pool-master-fo5.4: shared Tile primitive", () => {
     render(<PanelCard photo={{ src: "/football.jpg" }} style={{ padding: 3 }}>Three</PanelCard>);
 
     expect(screen.getByTestId("classed")).not.toHaveClass("p-1");
+  });
+
+  it.each([
+    ["featured", "border-primary"],
+    ["mine", "border-primary/40"],
+    ["danger", "border-destructive"],
+  ] as const)("draws the %s tile's border in its own colour in place of the plain one, on its normal fill", (emphasis, border) => {
+    render(<Tile data-testid="tile" emphasis={emphasis}>Entry</Tile>);
+
+    expect(screen.getByTestId("tile")).toHaveClass(border, "bg-card");
+    expect(screen.getByTestId("tile")).not.toHaveClass("border-border");
+  });
+
+  it("clips content that reaches the edges to the corners without letting it widen the page, and leaves a padded tile unclipped", () => {
+    render(
+      <>
+        <Tile data-testid="flush" padding="none">Rows</Tile>
+        <Tile data-testid="padded">Words</Tile>
+      </>,
+    );
+
+    expect(screen.getByTestId("flush")).toHaveClass("min-w-0", "overflow-clip", "p-0");
+    expect(screen.getByTestId("padded")).not.toHaveClass("overflow-clip");
+  });
+
+  it("lets a page set no class or style on a tile or a panel", () => {
+    // @ts-expect-error a tile's look is its options
+    const classedTile = <Tile className="p-9">One</Tile>;
+    // @ts-expect-error a tile's look is its options, inline styles included
+    const styledTile = <Tile style={{ padding: 3 }}>Two</Tile>;
+    // @ts-expect-error a panel's look is its options
+    const classedPanel = <PanelCard className="p-9">Three</PanelCard>;
+    // @ts-expect-error a panel's look is its options, inline styles included
+    const styledPanel = <PanelCard style={{ padding: 3 }}>Four</PanelCard>;
+    expect([classedTile, styledTile, classedPanel, styledPanel]).toHaveLength(4);
   });
 
   it("renders as a labelled section when asked, so a hero stays a page region", () => {

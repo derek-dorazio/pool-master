@@ -9,12 +9,14 @@ export function NextUpCard({ actionLabel, name, testId, to }: {
   to: string;
 }) {
   return (
-    <PanelCard className="flex flex-wrap items-center justify-between gap-4" data-testid={testId} padding="md">
-      <div>
-        <Eyebrow>{displayString('page.eventPages.nextUpNextUp')}</Eyebrow>
-        <Heading level={2} variant="card" size="xl">{name}</Heading>
+    <PanelCard data-testid={testId} padding="md">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <Eyebrow>{displayString('page.eventPages.nextUpNextUp')}</Eyebrow>
+          <Heading level={2} variant="card" size="xl">{name}</Heading>
+        </div>
+        <LinkButton to={to} variant="secondary">{actionLabel}</LinkButton>
       </div>
-      <LinkButton to={to} variant="secondary">{actionLabel}</LinkButton>
     </PanelCard>
   );
 }

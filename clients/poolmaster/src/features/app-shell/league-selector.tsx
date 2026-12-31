@@ -80,7 +80,7 @@ export function LeagueSelector({
             {activeLeague?.name ?? displayString('page.appShell.leagueSelectorSelectLeague')}
           </Text>
         </span>
-        <ChevronDown aria-hidden="true" className="h-4 w-4 flex-none opacity-70" strokeWidth={2.5} />
+        <span className="flex-none opacity-70"><Icon icon={ChevronDown} size={16} strokeWidth={2.5} /></span>
       </DropdownMenuTrigger>
 
       <DropdownMenuContent testId="league-selector-menu" width="lg">
