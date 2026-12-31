@@ -20,7 +20,7 @@
  * picked.
  */
 
-import { OWN_TEAM_SET, type ContestSetChoice, type EventSetSlotReads } from './event-set-slot-reader';
+import { OWN_TEAM_SET, type ContestSetAsk, type ContestSetChoice, type EventSetSlotReads } from './event-set-slot-reader';
 import { EventFieldVersions } from './event-derivations';
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
@@ -69,6 +69,7 @@ import {
   type SportEventSlotParticipantValuation,
   type SportEventSlotTier,
   type ContestSetSlot,
+  setSalaryCap,
   slotTierLayoutOf,
   type SportEventShownTierSlot,
   type SportEventTierSlot,
@@ -231,6 +232,14 @@ export interface SeasonPoolRequest {
  */
 export type SeasonPoolValue = SeasonPool;
 
+/** The set a contest picks from, as Create contest's Set up reads it (`SportEventTierService.contestSets`, #4378). */
+export interface ContestSet {
+  /** How many each of its tiers holds, largest first: empty while it has no tiers, 0 for a tier with nobody in it. */
+  tierSizes: number[];
+  /** Whether it is priced, so a budget contest has a salary cap to pick under. */
+  isPriced: boolean;
+}
+
 /** What a whole-Season pool is checked from (`seasonPoolValues`). */
 export interface SeasonPoolReads {
   setSlots: Pick<EventSetSlotReads, 'findSetSlotOfEach'>;
@@ -355,8 +364,10 @@ export class SportEventTierService {
    */
   async salaryCaps(sportEventIds: readonly string[], choice: ContestSetChoice | null): Promise<Map<string, number>> {
     const slots = await this.tierSetSlots(sportEventIds, choice);
-    return new Map([...slots].flatMap(([sportEventId, slot]): Array<[string, number]> =>
-      slot.pricing === null ? [] : [[sportEventId, slot.pricing.salaryCap]]));
+    return new Map([...slots].flatMap(([sportEventId, slot]): Array<[string, number]> => {
+      const salaryCap = setSalaryCap(slot);
+      return salaryCap === null ? [] : [[sportEventId, salaryCap]];
+    }));
   }
 
   /** The one event's slot whose set a contest picks from (`tierSetSlots`), or undefined when it covers none. */
@@ -412,6 +423,31 @@ export class SportEventTierService {
     if (slotIds.length === 0) return asks.map(() => 0);
     const counts = await this.deps.sportEvents.countTiers(slotIds, [...new Set(chosen.map(({ setKind }) => setKind))]);
     return chosen.map(({ setKind, slot }) => (slot === undefined ? 0 : counts.get(setKind)?.get(slot.id) ?? 0));
+  }
+
+  /**
+   * The set each contest asked about picks from, each answer carrying its ask (#4378): how many each of its
+   * tiers holds, and whether it is priced; no tiers and not priced where the event has no such set.
+   * The slots' read (`EventSetSlotReader.findSetSlotOfEach`), one count of the tiers and one of who
+   * is placed in them, however many asks, and none for no ask.
+   * Use for: Create contest's Set up, where several setups on one event pick from different sets.
+   * Don't use for: a contest's own tiers (`tierSizes`) or cap (`salaryCaps`), or who is in a tier
+   * (`roomPickSet`).
+   */
+  async contestSets<Ask extends ContestSetAsk>(asks: readonly Ask[]): Promise<Array<ContestSet & { ask: Ask }>> {
+    if (asks.length === 0) return [];
+    const slots = await this.deps.setSlots.findSetSlotOfEach(asks);
+    const chosen = asks.map((ask, index) => ({ ask, setKind: ask.setKind, slot: slots.at(index) }));
+    const setKinds = [...new Set(asks.map(({ setKind }) => setKind))];
+    const slotIdsOf = (kind: TierSetKind) => [...new Set(chosen.flatMap(({ setKind, slot }) => (slot === undefined || setKind !== kind ? [] : [slot.id])))];
+    const sets = setKinds.map((setKind) => ({ setKind, slotIds: slotIdsOf(setKind) }));
+    const slotIds = [...new Set(sets.flatMap((set) => set.slotIds))];
+    const sizes = await this.tierSizesOfSets(sets, slotIds.length === 0 ? new Map() : await this.deps.sportEvents.countTiers(slotIds, setKinds));
+    return chosen.map(({ ask, setKind, slot }) => ({
+      ask,
+      tierSizes: slot === undefined ? [] : sizes.get(setKind)?.get(slot.id) ?? [],
+      isPriced: setSalaryCap(slot) !== null,
+    }));
   }
 
   /**

@@ -6,7 +6,7 @@ import type { SportDefinition } from './sport-definition';
  * bracket's matches, as basketball and hockey are. Its one sport league is the MLB postseason,
  * where every round is a series: one bracket match whose scores are the games each side won.
  *
- * Twelve teams in four rounds, four tiers of three. Each league's top two seeds skip the Wild Card
+ * Twelve teams in four rounds. Each league's top two seeds skip the Wild Card
  * Series and start in the Division Series, named straight into their match as the CFP's byes
  * are. A final that is a series has no single game for a squares pool, and baseball keeps no
  * score by period, so it offers no squares.
