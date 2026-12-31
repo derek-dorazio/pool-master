@@ -110,7 +110,7 @@ export function isOneRead(reads: Reads): reads is Read {
 
 /**
  * Runs the reads a shared piece is given and says where they stand together. Only for the shared
- * pieces that take `reads` (`SectionCard` and `Page`; the grid next), which draw the
+ * pieces that take `reads` (`SectionCard`, `Page`, `ListPage` and `ListSection`), which draw the
  * answer with `ReadStates`; a page hands its options to one of them and never sees a loading or
  * error flag. A sibling that names the same read shares its cache entry, so nothing is read twice.
  */

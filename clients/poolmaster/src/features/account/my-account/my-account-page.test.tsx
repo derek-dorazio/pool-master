@@ -113,7 +113,7 @@ describe('My account page', () => {
     const line = await screen.findByTestId('my-payment-0f6e3c1a-2222-4b4b-9c9c-000000000001');
     expect(line).toHaveTextContent('Big Dawgs');
     expect(line).toHaveTextContent('$0');
-    expect(within(line).getByRole('link', { name: 'Masters Pool: up to 50 entries' })).toHaveAttribute('href', '/league/BIGDAWGS');
+    expect(screen.getByRole('link', { name: /^Masters Pool: up to 50 entries/ })).toHaveAttribute('href', '/league/BIGDAWGS');
   });
 
   it('says the member has no payments yet when they have made none', async () => {

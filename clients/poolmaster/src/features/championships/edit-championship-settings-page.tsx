@@ -1,4 +1,3 @@
-import { formText } from '@/features/shared/ui/form-text';
 import { zUpdateLeagueChampionshipSettingsRequest } from '@poolmaster/contract/sdk/schemas';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { LeagueFeatureSwitch, PointsProfileKind, PlanFeature } from '@poolmaster/contract';
@@ -18,8 +17,7 @@ import { isFeatureInPlan } from '@/features/plans/plan-features';
 import { PlanNote } from '@/features/plans/plan-note';
 import { championshipReads, useCurrentChampionshipYear, useChampionshipProfilesQuery } from './use-championship-query';
 import { cupReads } from './use-cups-query';
-import { requestMaxLength } from '@/features/shared/ui/request-bounds';
-import { Checkbox, ChoiceCard, ChoiceCardText, FormField, HandWiredFormPage, FormSection, Input, Notice, QueryState, Text, formatNumberList } from '@/features/shared/ui';
+import { Checkbox, ChoiceCard, ChoiceCardText, FormField, HandWiredFormPage, FormSection, Input, Notice, QueryState, Text, formatNumberList, formText, requestMaxLength } from '@/features/shared/ui';
 import {
   championshipProfileWords,
   customPlaces,

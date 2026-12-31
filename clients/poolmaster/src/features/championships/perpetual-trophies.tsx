@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { Award } from 'lucide-react';
 import type { SquadPerpetualPlateDto } from '@/lib/api';
-import { ErrorState, Icon, SectionCard, SectionRow, SectionRows } from '@/features/shared/ui';
+import { ErrorState, SectionCard, SectionRow, SectionRows } from '@/features/shared/ui';
 import { describePlateWinners, describeWonPlate, perpetualTrophyKey } from './perpetual-trophy-view';
 import { usePerpetualTrophiesQuery } from './use-championship-query';
 
@@ -28,12 +28,8 @@ export function PerpetualTrophies({ leagueId }: { leagueId: string }) {
           headingLevel={3}
           key={perpetualTrophyKey(trophy)}
           testId={`perpetual-trophy-${perpetualTrophyKey(trophy)}`}
-          title={(
-            <>
-              <Icon icon={Award} size={18} tone="primary" />
-              {trophy.name}
-            </>
-          )}
+          icon={{ icon: Award, tone: 'primary' }}
+          title={trophy.name}
           trailing={trophy.sportLeagueName}
         >
           <SectionRows>
@@ -58,12 +54,8 @@ export function SquadPerpetualPlates({ plates }: { plates: SquadPerpetualPlateDt
     <SectionRow
       key={`${perpetualTrophyKey(won.trophy)}-${won.plate.seasonId}`}
       layout="stacked"
-      name={(
-        <>
-          <Icon icon={Award} inline size={16} tone="muted" />
-          {describeWonPlate(won)}
-        </>
-      )}
+      icon={{ icon: Award, tone: 'muted' }}
+      name={describeWonPlate(won)}
       testId={`team-history-plate-${perpetualTrophyKey(won.trophy)}-${won.plate.seasonId}`}
     />
   ));

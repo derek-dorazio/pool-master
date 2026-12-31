@@ -1,5 +1,5 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { PickChoice, PickChoiceSet, TeamLine, Text, cn } from '@/features/shared/ui';
+import { PickChoice, PickChoiceSet, TeamLine, Text } from '@/features/shared/ui';
 import type { BracketTeam } from './bracket-layout';
 import type { BracketDrawnGame, BracketDrawnRound, BracketLine } from './bracket-view-model';
 import type { GamePickAction } from './use-game-picks';
@@ -107,9 +107,9 @@ export function BracketTree({
   winner?: { line: BracketLine | null; testId: string };
 }) {
   return (
-    <div className={cn('flex items-stretch gap-2', isMirrored && 'flex-row-reverse')}>
+    <div className={`flex items-stretch gap-2 ${isMirrored ? 'flex-row-reverse' : ''}`}>
       {rounds.map((round) => (
-        <div className={cn('flex flex-col', columnClassName)} data-testid={`bracket-round-${round.roundNumber}`} key={round.roundNumber}>
+        <div className={`flex flex-col ${columnClassName}`} data-testid={`bracket-round-${round.roundNumber}`} key={round.roundNumber}>
           {showHeaders ? (
             <div className="pb-1"><Text align={isMirrored ? 'right' : 'left'} as="div" variant="label">{round.label}</Text></div>
           ) : null}
@@ -121,7 +121,7 @@ export function BracketTree({
         </div>
       ))}
       {winner ? (
-        <div className={cn('flex flex-col', columnClassName)}>
+        <div className={`flex flex-col ${columnClassName}`}>
           <WinnerColumn isMirrored={isMirrored} line={winner.line} testId={winner.testId} />
         </div>
       ) : null}

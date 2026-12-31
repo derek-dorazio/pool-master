@@ -9,7 +9,7 @@ import {
   revokeSquadOwnerInvitationMutation,
 } from '@/lib/api';
 import { apiWrite, useWrite } from '@/lib/api-writes';
-import { formText } from '@/features/shared/ui/form-text';
+import { formText } from '@/features/shared/ui';
 import { teamReads } from './use-league-squads-query';
 import { teamOwnerInvitationReads } from './use-team-owner-invitations-query';
 import { leagueContextReadsOfEveryLeague } from '@/features/leagues/league-cache';

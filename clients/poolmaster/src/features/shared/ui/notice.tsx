@@ -1,7 +1,9 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { CircleAlert, CircleCheck } from "lucide-react";
-import type { HTMLAttributes, ReactNode } from "react";
-import { cn } from "./class-names";
+import type { HTMLAttributes } from "react";
+import { cn, type Unstyled } from "./class-names";
+import { hasActions, type OneActionSlotValue } from "./action-data";
+import { ActionSlot } from "./action-slot";
 
 const noticeVariants = cva("flex items-start gap-3 rounded-lg border px-4 py-3 text-sm", {
   variants: {
@@ -20,10 +22,11 @@ const noticeVariants = cva("flex items-start gap-3 rounded-lg border px-4 py-3 t
   },
 });
 
-type NoticeProps = HTMLAttributes<HTMLDivElement> &
+type NoticeProps = Unstyled<HTMLAttributes<HTMLDivElement>> &
   VariantProps<typeof noticeVariants> & {
-    action?: ReactNode;
-    title?: ReactNode;
+    /** The notice's one action, as `actionOf` data. A node the page drew is the old form. */
+    action?: OneActionSlotValue;
+    title?: string;
   };
 
 /**
@@ -38,7 +41,6 @@ type NoticeProps = HTMLAttributes<HTMLDivElement> &
 export function Notice({
   action,
   children,
-  className,
   title,
   tone,
   ...props
@@ -46,7 +48,7 @@ export function Notice({
   const Icon = tone === "success" ? CircleCheck : CircleAlert;
   return (
     <div
-      className={cn(noticeVariants({ className, tone }))}
+      className={cn(noticeVariants({ tone }))}
       role={tone === "danger" ? "alert" : undefined}
       {...props}
     >
@@ -58,7 +60,7 @@ export function Notice({
         {children ? (
           <div className={title ? "mt-1" : undefined}>{children}</div>
         ) : null}
-        {action ? <div className="mt-3">{action}</div> : null}
+        {hasActions(action) ? <div className="mt-3"><ActionSlot actions={action} place="notice" /></div> : null}
       </div>
     </div>
   );

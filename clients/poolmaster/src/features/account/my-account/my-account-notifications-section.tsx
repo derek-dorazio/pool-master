@@ -2,7 +2,7 @@ import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import { getUserEmailPreferencesOptions, updateUserEmailPreferenceMutation } from '@/lib/api';
 import { apiSaveOnPress } from '@/lib/api-writes';
 import { extractErrorMessage } from '@/lib/errors';
-import { HelpTip, QueryState, SectionCard, SectionRow, SectionRows, Switch } from '@/features/shared/ui';
+import { QueryState, SectionCard, SectionRow, SectionRows, Switch } from '@/features/shared/ui';
 import { EMAIL_CATEGORY_COPY, useOwnEmailPreferences } from '../email-preferences';
 import { SELF_USER_ID } from '../user-routing';
 
@@ -54,14 +54,8 @@ export function MyAccountNotificationsSection() {
                 />
               )}
               key={category}
-              name={(
-                <>
-                  {label}
-                  <HelpTip label={displayString('page.shared.aboutLabel', { label })} testId={`my-account-notifications-${category}-help`}>
-                    {description}
-                  </HelpTip>
-                </>
-              )}
+              help={{ label: displayString('page.shared.aboutLabel', { label }), testId: `my-account-notifications-${category}-help`, text: description }}
+              name={label}
               testId={`my-account-notifications-row-${category}`}
             />
           );

@@ -16,7 +16,7 @@ import {
 function TestMenu({ name, onPick = () => undefined }: { name: string; onPick?: (item: string) => void }) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger testId={`${name}-trigger`}>{name}</DropdownMenuTrigger>
+      <DropdownMenuTrigger shape="pill" testId={`${name}-trigger`}>{name}</DropdownMenuTrigger>
       <DropdownMenuContent testId={`${name}-menu`} width="md">
         <DropdownMenuLabel>Choices</DropdownMenuLabel>
         <DropdownMenuItem data-testid={`${name}-first`} isSelected onSelect={() => onPick('first')}>

@@ -1,10 +1,9 @@
-import { formText } from '@/features/shared/ui/form-text';
 import { useState, type ReactNode } from 'react';
 import { enumLabel } from '@poolmaster/contract/display-strings';
 import { PasswordResetLinkOutcome, UserStatus } from '@poolmaster/contract';
 import { deleteUser, resetUserPassword, setUserStatus, type CustomerUserDto } from '@/lib/api';
 import { MY_ACCOUNT_PATH } from '@/features/account/user-routing';
-import { Button, ConfirmDialog, HelpTip, Input, LinkButton, Select, showToast, Text, type DetailAction } from '@/features/shared/ui';
+import { Button, ConfirmDialog, Input, LinkButton, Select, showToast, Text, type DetailAction, formText } from '@/features/shared/ui';
 import { ApiError, extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { customerUserName } from './customer-user-facts';
@@ -155,15 +154,12 @@ export function useCustomerUserActions({
     },
     {
       id: 'status',
-      name: (
-        <span className="inline-flex items-center gap-1">
-          Status
-          <HelpTip label="About account status" testId={`${TEST_ID}-status-help`}>
-            Inactive: the person left the site and can come back on their own. Suspended: locked out until a
-            root admin sets the account back.
-          </HelpTip>
-        </span>
-      ),
+      help: {
+        label: 'About account status',
+        testId: `${TEST_ID}-status-help`,
+        text: 'Inactive: the person left the site and can come back on their own. Suspended: locked out until a root admin sets the account back.',
+      },
+      name: 'Status',
       description: 'Active, Inactive or Suspended. Leaving Active signs the person out everywhere.',
       control: (
         <Select

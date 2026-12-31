@@ -131,7 +131,7 @@ Rules:
 - Keep one domain area per module.
 - Route files define Fastify schemas and wire handlers.
 - Handlers translate HTTP concerns to service calls.
-- Services own business logic.
+- Services apply the domain's rules (`architecture-principles.md` §2 *The principles*).
 - Mappers translate domain/service results to DTOs.
 
 ### Route Authorization

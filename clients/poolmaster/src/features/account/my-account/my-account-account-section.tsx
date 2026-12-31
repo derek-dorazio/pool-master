@@ -7,7 +7,7 @@ import { deleteUser, disableUser, enableUser, type UserDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
 import { useAuth } from '@/features/auth/auth-context';
 import { authMeReads, setAuthSessionUser } from '@/features/auth/auth-session-cache';
-import { Button, ConfirmDialog, HelpTip, SectionCard, SectionRow, SectionRows, useMutationActionWorkflow } from '@/features/shared/ui';
+import { Button, ConfirmDialog, SectionCard, SectionRow, SectionRows, useMutationActionWorkflow } from '@/features/shared/ui';
 import { SELF_USER_ID } from '../user-routing';
 import { accountActionError } from './my-account-helpers';
 
@@ -112,14 +112,8 @@ export function MyAccountAccountSection({ user }: { user: UserDto }) {
                 {displayString('page.account.accountDelete')}
               </Button>
             )}
-            name={(
-              <>
-                {displayString('page.account.accountDeleteAccount')}
-                <HelpTip label={displayString('page.account.accountAboutDeletingYour')} testId="my-account-delete-help">
-                  {displayString('page.account.accountYouCanDelete')}
-                </HelpTip>
-              </>
-            )}
+            help={{ label: displayString('page.account.accountAboutDeletingYour'), testId: 'my-account-delete-help', text: displayString('page.account.accountYouCanDelete') }}
+            name={displayString('page.account.accountDeleteAccount')}
             testId="my-account-delete"
           />
         </SectionRows>

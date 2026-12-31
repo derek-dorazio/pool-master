@@ -21,10 +21,10 @@ import {
   timeZoneLabel,
   TimeZoneSelect,
   useDisplayPreferences,
+  formText,
 } from '@/features/shared/ui';
 import { SELF_USER_ID } from '../user-routing';
 import { matchMyDevice } from './my-account-helpers';
-import { formText } from '@/features/shared/ui/form-text';
 import { useSectionDialog } from './use-section-dialog';
 
 const PreferencesFormSchema = zUserPreferencesUpdateRequest.extend({

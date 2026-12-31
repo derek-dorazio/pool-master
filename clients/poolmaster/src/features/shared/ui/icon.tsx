@@ -39,6 +39,9 @@ export function IconFrame({ className, icon: Glyph, inline, tone, ...props }: Ic
 
 export type IconProps = Unstyled<IconFrameProps>;
 
+/** An icon a piece draws before its title or name. Decoration: the words say it. */
+export type WordsIcon = Pick<IconProps, "icon" | "tone">;
+
 /**
  * A decorative icon in one of the theme's text colours, so pages pick a tone instead of typing a
  * colour class. It is hidden from screen readers; give the control around it its name.

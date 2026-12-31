@@ -21,7 +21,6 @@ import {
   EnumBadge,
   Text,
   Tile,
-  cn,
   formatDateTimeDisplay,
   formatNumber,
   useDisplayPreferences,
@@ -58,7 +57,7 @@ export function ContestHeroes({
   now: Date;
 }) {
   return (
-    <div className={cn('grid items-stretch gap-4', HERO_COLUMNS[contests.length] ?? HERO_COLUMNS[3])} data-testid="league-home-heroes">
+    <div className={`grid items-stretch gap-4 ${HERO_COLUMNS[contests.length] ?? HERO_COLUMNS[3]}`} data-testid="league-home-heroes">
       {contests.map((contest) => contest.status === ContestStatus.ACTIVE ? (
         <LiveHero
           contest={contest}
@@ -190,7 +189,7 @@ function LiveHero({
 function HeroStandingRow({ row, testId }: { row: StandingRow; testId: string }) {
   return (
     <li
-      className={cn('flex items-center justify-between gap-3 px-3 py-1.5', row.isMine ? 'bg-on-inverse-hover' : undefined)}
+      className={`flex items-center justify-between gap-3 px-3 py-1.5 ${row.isMine ? 'bg-on-inverse-hover' : ''}`}
       data-mine={row.isMine || undefined}
       data-testid={`${testId}-standing-${row.entryId}`}
     >

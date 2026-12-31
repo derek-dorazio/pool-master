@@ -4,7 +4,7 @@ import { LeaderboardKind } from '@poolmaster/contract';
 import { Navigate } from 'react-router';
 import type { ContestDetailDto, ContestEntryStandingSummaryDto } from '@/lib/api';
 import { buildLeagueContestEntryPath } from '@/features/leagues/league-routing';
-import { RowActionsMenu } from '@/features/shared/ui';
+import { RowActionsMenu, actionOf } from '@/features/shared/ui';
 import { contestScoreUnit } from './contest-sport';
 import { settledNote, entryColumn, isMySquadsEntry, placeColumn, toBoardRow, totalColumn } from './leaderboard-columns';
 import { LeaderboardFrame, ScoreboardGrid, YourBestNote } from './leaderboard-kit';
@@ -132,11 +132,11 @@ export function BracketLeaderboard({ contest }: { contest: ContestDetailDto }) {
         emptyMessage={displayString('page.contests.boardNoBrackets')}
         rowActions={({ entryId, entryName }) => (
           <RowActionsMenu
-            actions={[{
+            actions={[actionOf.goes({
               label: displayString('page.contests.boardViewBracket'),
               testId: `${TEST_ID}-open-${entryId}`,
               to: buildLeagueContestEntryPath(leagueCode, contestId, entryId),
-            }]}
+            })]}
             label={displayString('page.contests.boardActionsFor', { entry: entryName })}
             testId={`${TEST_ID}-actions-${entryId}`}
           />

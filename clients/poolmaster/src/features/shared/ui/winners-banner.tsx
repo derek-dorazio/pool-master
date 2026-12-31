@@ -150,7 +150,7 @@ function WinnersPlace({ kind, place, testId }: { kind: WinnersBannerKind; place:
   if (isFirst) {
     return (
       <div aria-labelledby={labelId} className="flex items-center gap-3" data-testid={testId} role="group">
-        <TrophyMark className="h-12 w-12 shrink-0" metal={metal} />
+        <TrophyMark metal={metal} size="lg" />
         <div className="min-w-0">
           {label}
           {names}
@@ -161,7 +161,7 @@ function WinnersPlace({ kind, place, testId }: { kind: WinnersBannerKind; place:
   }
   return (
     <TileFrame aria-labelledby={labelId} className="flex gap-2" data-testid={testId} padding="sm" role="group" variant="subtle">
-      <TrophyMark className="h-6 w-6 shrink-0 self-center" metal={metal} />
+      <span className="shrink-0 self-center"><TrophyMark metal={metal} size="sm" /></span>
       <div className="flex min-w-0 flex-col">
         {label}
         {names}
