@@ -179,8 +179,13 @@ export function TableHead({ tone, ...props }: TableHeadProps) {
   return <thead className={cn(HEADER_TONE[headerTone], firstColumn === "stays" ? FIRST_CELL_IN_HEADER[headerTone] : null)} {...props} />;
 }
 
+/**
+ * The rows. On a phone each is at least 44px tall, so a (?) or a link in one row is never under the
+ * thumb with the next row's. A compact table, a board of small cells or a few figures, keeps its own height.
+ */
 export function TableBody(props: Unstyled<ComponentProps<"tbody">>) {
-  return <tbody {...props} />;
+  const { density } = useContext(TableContext);
+  return <tbody className={density === "default" ? "max-sm:[&>tr]:h-11" : undefined} {...props} />;
 }
 
 export type TableRowProps = Unstyled<ComponentProps<"tr">> & {
