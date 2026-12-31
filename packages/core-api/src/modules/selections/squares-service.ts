@@ -569,9 +569,9 @@ function isBoardFull(claimedCount: number): boolean {
  * Whether the digits can still be drawn: the contest is OPEN or live, and the first period's score
  * is not in (nor the Game over or cancelled). Claimed or not, the draw does not wait for kickoff.
  */
-function isDrawOpen(context: Pick<SquaresGameContext, 'contest' | 'game'>): boolean {
-  const { contest, game } = context;
+function isDrawOpen(context: Pick<SquaresGameContext, 'contest' | 'game' | 'periods'>): boolean {
+  const { contest, game, periods } = context;
   if (contest.status !== ContestStatus.OPEN && contest.status !== ContestStatus.ACTIVE) return false;
   if (game.status === MatchStatus.COMPLETED || game.status === MatchStatus.CANCELLED) return false;
-  return !squaresScoringMoments(game, Number.MAX_SAFE_INTEGER).some((moment) => moment.periodNumber === 1);
+  return !squaresScoringMoments(game, periods.count).some((moment) => moment.periodNumber === 1);
 }

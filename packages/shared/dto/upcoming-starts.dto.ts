@@ -59,10 +59,11 @@ const UpcomingStartGameDtoSchema = z.object({
   kickoffPrecision: z.enum(StartPrecision).nullable().describe('How precise the kickoff is: DATE when the feed sent its day only, so its time is missing; null with no kickoff.'),
   kickoffOverrideId: z.uuid().nullable().describe('The standing override of a kickoff a root admin entered (enterGameKickoff; AdminOverrideDto.id, read and removed through getAdminOverride and removeAdminOverride); null where the kickoff is the feed\'s. The sync keeps an entered kickoff until the feed sends a timed one, which replaces it.'),
   status: z.enum(MatchStatus).describe('The feed\'s status of the Game.'),
+  isNeutralSite: z.boolean().describe('True when neither side is at home: a client then joins the two sides by "vs" rather than "at". Decided by the server with the order of the sides.'),
   sides: z.array(z.object({
     sideNumber: z.number().int().min(1),
     participantName: z.string().nullable().describe('The side\'s participant; null while its seat is not filled.'),
-  })).describe('Its Match\'s sides, in side order.'),
+  })).describe('Its Match\'s sides, in the order a schedule names them, which is this list\'s order: a client draws them as sent.'),
   ...LOCK_FIELDS,
   ...WATCH_FIELDS,
 }).describe('A Game of the slot whose kickoff is in the window, or that holds an open start finding.');

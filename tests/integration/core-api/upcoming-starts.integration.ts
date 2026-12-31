@@ -8,6 +8,7 @@ import { createFeedGame } from '../../support/feed-game-writes';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import {
+  HomeAway,
   AdminOverrideCloseReason,
   AdminOverrideFact,
   AdminOverrideKind,
@@ -30,6 +31,7 @@ import { cleanupTestData, createTestUser, eachCallAsWriteRoute, getPrisma, setup
 import { get } from '../list-route-seeds';
 import { refreshEventLocks } from '../event-locks';
 import { expectConstantQueries } from '../query-scaling';
+import { createMatchRow } from '../../support/match-rows';
 import { createContestRow } from '../../support/contest-rows';
 import { linkedProviderEvent } from '../../support/event-edition';
 import { mapGameAtProvider } from '../../support/game-provider-mappings';
@@ -133,6 +135,25 @@ describe('UpcomingStartsReader.findUpcomingStarts: the slots and Games Upcoming 
     expect(slots[0]?.sportLeague.timeZone).toBe('America/Denver');
     expect(slots[0]?.games.map((game) => [game.id, game.kickoff])).toEqual([[earlyGame.id, at(-2 * HOUR)], [lateGame.id, at(3 * HOUR)]]);
     expect(slots[0]?.event).toEqual({ id: soon.id, name: { name: 'Starts Open', weekName: null }, status: expect.any(String) });
+  });
+
+  it('names a Game\'s visitor first where one side hosts it, and side 1 first at a neutral site (#4406)', async () => {
+    const event = await eventStarting(await syncedLeague(), at(-2 * HOUR));
+    const prisma = getPrisma();
+    const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id, roundNumber: 1 }, select: { id: true } });
+    const seated = async (matchNumber: number, isNeutralSite: boolean) => {
+      const match = await createMatchRow(prisma, { sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: event.sportEventSlotId, matchNumber, teams: [null, null], isNeutralSite, scheduledDate: at(matchNumber * HOUR) });
+      return prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: match.id }, select: { id: true } });
+    };
+    const [hosted, neutral] = [await seated(1, false), await seated(2, true)];
+    // The hosted Game's home team is its side 1.
+    for (const [sideNumber, homeAway] of [[1, HomeAway.HOME], [2, HomeAway.AWAY]] as const) {
+      await prisma.sportEventRoundMatchGameSideResult.updateMany({ where: { sportEventRoundMatchGameId: hosted.id, side: { sideNumber } }, data: { homeAway } });
+    }
+
+    const slot = (await reader().findUpcomingStarts(WINDOW)).find((each) => each.seasonSlotId === event.seasonSlotId);
+
+    expect(slot?.games.map((game) => [game.id, game.isNeutralSite, game.sides.map((side) => side.sideNumber)])).toEqual([[hosted.id, false, [2, 1]], [neutral.id, true, [1, 2]]]);
   });
 
   it('[in-window] reads a slot under way since before the window for its Games kicking off in it, and leaves out one under way with none in it', async () => {

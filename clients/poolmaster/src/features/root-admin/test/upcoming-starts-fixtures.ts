@@ -35,6 +35,7 @@ export function upcomingGame(overrides: Partial<UpcomingStartGame> = {}): Upcomi
     locksAt: '2026-12-10T23:55:00.000Z',
     lockSource: 'START_TIME',
     status: 'SCHEDULED',
+    isNeutralSite: true,
     sides: [{ sideNumber: 1, participantName: 'Falcons' }, { sideNumber: 2, participantName: 'Buccaneers' }],
     watchState: 'UPCOMING',
     minutesToStart: 120,

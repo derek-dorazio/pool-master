@@ -1,7 +1,7 @@
 /** Prisma adapter for StartWatchGameReader (#3994): the events and Games the watch over posted starts reads. */
 import type { Prisma } from '@prisma/client';
 import type { NamedStartGame, StartGameRow, StartWatchGameReader, WatchedSlotEvent } from '@poolmaster/shared/db';
-import { gameKickoffWithPrecisionOf } from '@poolmaster/shared/domain';
+import { gameKickoffWithPrecisionOf, homeAwayOf } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
 import { gameKickoffWhere } from './prisma-game-kickoff';
 import { lockOf } from './prisma-lock';
@@ -61,6 +61,8 @@ export class PrismaStartWatchGameReader implements StartWatchGameReader {
             ...START_GAME_SELECT,
             locksAt: true,
             lockSource: true,
+            isNeutralSite: true,
+            sideResults: { select: { homeAway: true, side: { select: { sideNumber: true } } } },
             match: { select: { ...START_GAME_SELECT.match.select, sides: { select: { sideNumber: true, sportEventParticipant: { select: { participantId: true } } }, orderBy: { sideNumber: 'asc' } } } },
           },
           orderBy: { id: 'asc' },
@@ -72,7 +74,12 @@ export class PrismaStartWatchGameReader implements StartWatchGameReader {
       games: games.map((game) => ({
         ...toStartGame(game),
         lock: lockOf(game),
-        sides: game.match.sides.map((side) => ({ sideNumber: side.sideNumber, participantId: side.sportEventParticipant?.participantId ?? null })),
+        isNeutralSite: game.isNeutralSite,
+        sides: game.match.sides.map(({ sideNumber, sportEventParticipant }) => ({
+          sideNumber,
+          participantId: sportEventParticipant?.participantId ?? null,
+          homeAway: homeAwayOf({ sides: game.sideResults.map(({ homeAway, side }) => ({ sideNumber: side.sideNumber, homeAway })) }, sideNumber),
+        })),
       })),
     }] as const));
   }

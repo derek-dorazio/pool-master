@@ -88,16 +88,14 @@ export type SquaresGame = Pick<SportEventRoundMatchGame, 'status' | 'sideResults
  * (`runningPeriodScores`, the one sum), then the final score once the Game is completed.
  */
 export function squaresScoringMoments(game: SquaresGame, periodCount: number): SquaresScoringMoment[] {
-  const side = (totals: ReadonlyMap<number, number>, sideNumber: number) => totals.get(sideNumber) ?? 0;
-  const moments: SquaresScoringMoment[] = runningPeriodScores(game)
-    .filter((period) => period.kind === PeriodKind.REGULAR && period.periodNumber < periodCount)
-    .map(({ periodNumber, totals }) => ({ periodNumber, isFinal: false, row: side(totals, SQUARES_ROW_SIDE), column: side(totals, SQUARES_COLUMN_SIDE) }));
+  const periodEnds = runningPeriodScores(game).filter((period) => period.kind === PeriodKind.REGULAR);
   const row = gameScoreOf(game, SQUARES_ROW_SIDE);
   const column = gameScoreOf(game, SQUARES_COLUMN_SIDE);
-  if (game.status === MatchStatus.COMPLETED && row !== null && column !== null) {
-    moments.push({ periodNumber: periodCount, isFinal: true, row, column });
-  }
-  return moments.sort((left, right) => left.periodNumber - right.periodNumber);
+  return squaresMomentsOf(periodCount).flatMap((moment) => {
+    if (moment.isFinal) return game.status === MatchStatus.COMPLETED && row !== null && column !== null ? [{ ...moment, row, column }] : [];
+    const end = periodEnds.find((period) => period.periodNumber === moment.periodNumber);
+    return end === undefined ? [] : [{ ...moment, row: end.totals.get(SQUARES_ROW_SIDE) ?? 0, column: end.totals.get(SQUARES_COLUMN_SIDE) ?? 0 }];
+  });
 }
 
 /**
@@ -105,8 +103,7 @@ export function squaresScoringMoments(game: SquaresGame, periodCount: number): S
  * final. A squares contest waits for all of them before it settles (#711).
  */
 export function hasEverySquaresScoringMoment(moments: readonly SquaresMoment[], periodCount: number): boolean {
-  const periodEnds = new Set(moments.filter((moment) => !moment.isFinal).map((moment) => moment.periodNumber));
-  return periodEnds.size === periodCount - 1 && moments.some((moment) => moment.isFinal);
+  return squaresMomentsOf(periodCount).every((due) => moments.some((moment) => moment.periodNumber === due.periodNumber && moment.isFinal === due.isFinal));
 }
 
 /** The grid position holding a running score's box: the row of side 1's last digit and the column of side 2's. */
