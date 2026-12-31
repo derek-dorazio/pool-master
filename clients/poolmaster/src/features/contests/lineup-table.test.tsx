@@ -46,17 +46,17 @@ describe('LineupPickRow', () => {
     expect(screen.getByTestId(`${ROW}-stats`)).toHaveTextContent('2 goals (10)');
   });
 
-  it('names an unplayed round\'s cell for a screen reader, shows a status as a chip, and opens what a count was made of', async () => {
+  it('names an unplayed round\'s cell for a screen reader, shows a team\'s standing with the round it went out in, and opens what a count was made of', async () => {
     showPick({
       detailCells: [
         { key: 'round', testId: 'round', text: '+8', unplayed: { ariaLabel: 'Round 3 not played, counts +8' } },
-        { key: 'status', testId: 'status', text: 'In', chip: 'success' },
+        { key: 'status', testId: 'status', text: null, standing: { value: 'OUT', sport: 'BASKETBALL', detail: 'Sweet 16' } },
         { key: 'wins', testId: 'wins', text: '2', peek: { title: 'Duke', facts: [{ label: 'Round 1', value: 'beat Texas' }] } },
       ],
     });
 
     expect(screen.getByLabelText('Round 3 not played, counts +8')).toHaveAttribute('data-unplayed', 'true');
-    expect(screen.getByTestId('status')).toHaveTextContent('In');
+    expect(screen.getByTestId('status')).toHaveTextContent(/^Out · Sweet 16$/);
     fireEvent.click(screen.getByTestId('wins-peek'));
     expect(await screen.findByText('beat Texas')).toBeInTheDocument();
   });

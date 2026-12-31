@@ -10,7 +10,7 @@ import type { GalleryMeta } from "../../../../.storybook/inventory";
  * dialog draws Close, an error line draws Try again. A page never imports these.
  */
 const meta = {
-  title: "Primitives/Frame buttons",
+  title: "Buttons/Frame buttons",
   component: SaveButton,
   parameters: {
     inventory: [

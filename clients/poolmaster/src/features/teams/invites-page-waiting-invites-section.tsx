@@ -4,8 +4,8 @@ import { useState } from 'react';
 import type { LeagueInvitationDto, LeagueMembershipDto, ListLeagueInvitationsResponse } from '@/lib/api';
 import {
   DateDisplay,
+  EnumBadge,
   ListSection,
-  StatusBadge,
   Text,
   type DataGridColumns,
 } from '@/features/shared/ui';
@@ -67,11 +67,11 @@ const COLUMNS: DataGridColumns<InviteRow> = [
     enableSorting: false,
     enableGlobalFilter: false,
     cell: ({ row }) => (
-      <StatusBadge data-testid={`league-invitation-status-${row.original.invitation.id}`} tone={row.original.isExpired ? 'neutral' : 'active'}>
-        {row.original.isExpired
-          ? displayString('page.teams.waitingInvitesExpired')
-          : row.original.isEmail ? displayString('page.teams.waitingInvitesPending') : displayString('page.teams.waitingInvitesLinkActive')}
-      </StatusBadge>
+      <EnumBadge
+        enum="InvitationState"
+        testId={`league-invitation-status-${row.original.invitation.id}`}
+        value={row.original.invitation.status}
+      />
     ),
   },
   {

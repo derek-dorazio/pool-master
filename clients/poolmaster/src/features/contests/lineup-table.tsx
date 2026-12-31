@@ -1,6 +1,6 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { ReactNode } from 'react';
-import { Chip, DetailsPeek, PeekCard, Text, cn } from '@/features/shared/ui';
+import { DetailsPeek, EnumBadge, PeekCard, Text, cn } from '@/features/shared/ui';
 import { upperFirst } from '@/lib/upper-first';
 import type { LeaderboardDetailColumn, LeaderboardPickRow } from './scoring-family-ui/types';
 
@@ -128,8 +128,8 @@ export function LineupPickRow({
               >
                 <PeekCard facts={cell.peek.facts} title={cell.peek.title} />
               </DetailsPeek>
-            ) : cell.chip && cell.text ? (
-              <Chip size="compact" tone={cell.chip}>{cell.text}</Chip>
+            ) : cell.standing ? (
+              <EnumBadge detail={cell.standing.detail} enum="KnockoutStanding" sport={cell.standing.sport} value={cell.standing.value} />
             ) : (cell.text ?? NO_SCORE)}
           </Text>
         ))}

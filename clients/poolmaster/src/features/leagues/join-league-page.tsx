@@ -140,7 +140,7 @@ function JoinLeagueByInvite({ inviteCode }: { inviteCode: string }) {
   // A link with no code is as unusable as one the server doesn't know.
   const unusableInvitation = !inviteCode || hasErrorCode(invitationQuery.error, 'LEAGUE_INVITATION_NOT_FOUND')
     ? UNKNOWN_INVITATION
-    : describeUnusableInvitation(invitationQuery.data?.status);
+    : describeUnusableInvitation(invitationQuery.data);
 
   if (unusableInvitation) {
     return <InvitationStatusPage invitation={unusableInvitation} />;

@@ -54,7 +54,6 @@ export function toCupDto(view: CupView): CupDto {
       id: row.id,
       contestId: row.contestId,
       name: row.name,
-      status: row.status,
       contestType: row.contestType,
       count: row.count,
       firstEventStartsAt: row.firstEventStartsAt.toISOString(),

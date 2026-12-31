@@ -1,11 +1,16 @@
 import { displayString } from "@poolmaster/contract/display-strings";
-import { StatusBadge } from "./status-badge";
+import { BadgeWithDetail } from "./status-badge";
 
 export type OnOffBadgeProps = {
   /** The yes or no, as the API sent it. */
   on: boolean;
   /** Other words for the pair, both from display strings. "On" and "Off" unless given. */
   words?: { on: string; off: string };
+  /**
+   * One figure or name the API sent that belongs to the answer, drawn after its words: "In · 2 lives".
+   * As `EnumBadge`'s: it never changes the colour, and is never something the page worked out.
+   */
+  detail?: string;
   testId?: string;
 };
 
@@ -18,16 +23,13 @@ export type OnOffBadgeProps = {
  * Do not use it for: a setting the person can flip here (`Switch`); a status with more than two
  * values (`EnumBadge`).
  *
- * - Props that matter: `on`; `words` for another pair of display strings.
+ * - Props that matter: `on`; `words` for another pair of display strings; `detail` for one figure or
+ *   name the API sent, after them ("In · 2 lives left").
  */
-export function OnOffBadge({ on, testId, words }: OnOffBadgeProps) {
+export function OnOffBadge({ detail, on, testId, words }: OnOffBadgeProps) {
   const { on: onWords, off: offWords } = words ?? {
     on: displayString("page.shared.badgeOn"),
     off: displayString("page.shared.badgeOff"),
   };
-  return (
-    <StatusBadge data-testid={testId} tone={on ? "active" : "neutral"}>
-      {on ? onWords : offWords}
-    </StatusBadge>
-  );
+  return <BadgeWithDetail detail={detail} testId={testId} tone={on ? "active" : "neutral"} words={on ? onWords : offWords} />;
 }
