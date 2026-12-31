@@ -3,8 +3,12 @@ import { createElement, type ReactNode } from "react";
 import { AskedQuestion } from "./modal-templates";
 import { useAskedWrite, type ButtonAction } from "./use-asked-write";
 
-/** A row's run as the menu sees it, whatever the write's own types: its press, and its question drawn. */
-type RowRun = { asksFirst: boolean; press: () => void; question: ReactNode };
+/**
+ * A row's run as the menu sees it, whatever the write's own types: its press, where its write
+ * stands (busy with its own run, or held by another piece's run of the same group), and its
+ * question drawn.
+ */
+export type RowRun = { asksFirst: boolean; canPress: () => boolean; isBusy: boolean; isHeld: boolean; press: () => void; question: ReactNode };
 
 /**
  * The write a row runs, as `writingRow` made it: the row's own hook, with the write's types kept
@@ -56,8 +60,8 @@ export function writingRow<TAnswer, TRequest extends WriteRequest, TShown = unde
   return {
     ...line,
     runs: new RowWrite(function useRowRun(options) {
-      const { asksFirst, press, question } = useAskedWrite(action, options);
-      return { asksFirst, press, question: question === null ? null : createElement(AskedQuestion<TRequest, TShown>, question) };
+      const { question, ...run } = useAskedWrite(action, options);
+      return { ...run, question: question === null ? null : createElement(AskedQuestion<TRequest, TShown>, question) };
     }),
   };
 }

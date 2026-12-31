@@ -16,6 +16,9 @@ export type ButtonAction<TAnswer, TRequest, TShown> = {
   then?: (answer: TAnswer) => void;
 } & (undefined extends TShown ? { shown?: undefined } : { shown: TShown });
 
+/** What `useAskedWrite` answers. `question` is what `AskedQuestion` takes, for the piece to draw beside itself; nothing for a write that does not ask. */
+export type AskedWrite<TRequest, TShown> = { asksFirst: boolean; canPress: () => boolean; isBusy: boolean; isHeld: boolean; press: () => void; question: AskedQuestionProps<TRequest, TShown> | null };
+
 /**
  * Everything around the press of a piece that runs a write, for the two pieces that have one:
  * `Button` given an `action`, and a `RowActionsMenu` row that runs a write. One hook, so the two
@@ -26,9 +29,6 @@ export type ButtonAction<TAnswer, TRequest, TShown> = {
  *
  * `onRunEnd` is called when a run that asked nothing has ended, saved or not (a menu closes then).
  */
-/** What `useAskedWrite` answers. `question` is what `AskedQuestion` takes, for the piece to draw beside itself; nothing for a write that does not ask. */
-export type AskedWrite<TRequest, TShown> = { asksFirst: boolean; isBusy: boolean; isHeld: boolean; press: () => void; question: AskedQuestionProps<TRequest, TShown> | null };
-
 export function useAskedWrite<TAnswer, TRequest extends WriteRequest, TShown>(
   action: ButtonAction<TAnswer, TRequest, TShown>,
   { onRunEnd, testId }: { onRunEnd?: () => void; testId?: string } = {},
@@ -105,6 +105,8 @@ export function useAskedWrite<TAnswer, TRequest extends WriteRequest, TShown>(
     isHeld,
     /** Whether a press opens a question before anything is sent. */
     asksFirst: asks !== undefined,
+    /** Whether a press now would do anything: not while this piece's run, or another write of its group, is on its way. */
+    canPress: () => !isSent.current && !group.isAnyRunning(),
     press,
     question,
   };

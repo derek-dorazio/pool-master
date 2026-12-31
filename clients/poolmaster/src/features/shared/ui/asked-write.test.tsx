@@ -352,3 +352,80 @@ describe("a menu row whose write asks nothing", () => {
     expect(screen.getByTestId("copy")).not.toHaveAttribute("aria-disabled");
   });
 });
+
+describe("two rows of one list given the same write hold each other, as two Buttons do", () => {
+  /** Two rows' menus on one definition, with a send the test lands itself. */
+  function twoRows(asks: boolean) {
+    const lands: ((value: Answer) => void)[] = [];
+    const send = vi.fn((_request: Request) => new Promise<Answer>((resolve) => { lands.push(resolve); }));
+    const asking = apiWrite(mutationOf(send), { invalidates: () => [], asks: { title: () => "Delete this team?", confirmLabel: "Delete team", tone: "danger" }, log });
+    const plain = apiWrite(mutationOf(send), { invalidates: () => [], log });
+    const menuOf = (team: string) => (
+      <RowActionsMenu
+        actions={[
+          asks
+            ? writingRow({ action: { write: asking, request: { path: { teamId: team } } }, label: "Run", testId: `${team}-run`, tone: "danger" })
+            : writingRow({ action: { write: plain, request: { path: { teamId: team } } }, label: "Run", testId: `${team}-run` }),
+          { label: "View", testId: `${team}-view`, to: "/elsewhere" },
+        ]}
+        label={`Actions for ${team}`}
+        testId={`${team}-menu`}
+      />
+    );
+    inApp(<>{menuOf("a")}{menuOf("b")}</>);
+    return { send, landFirst: () => lands[0]?.(answer) };
+  }
+  // A question that is saving holds the page under it, as a modal does; the test presses through it.
+  const user = userEvent.setup({ pointerEventsCheck: 0 });
+
+  it("a row that asks nothing: the other row's is drawn off without a busy mark, sends nothing, leaves its menu usable, and works once the first has landed", async () => {
+    const { send, landFirst } = twoRows(false);
+    await user.click(screen.getByRole("button", { name: "Actions for a" }));
+    await user.click(screen.getByTestId("a-run"));
+    await waitFor(() => expect(screen.getByTestId("a-run")).toHaveAttribute("aria-busy", "true"));
+    // Every row of the busy row's own menu is off, a link included.
+    expect(screen.getByTestId("a-view")).toHaveAttribute("aria-disabled", "true");
+    await user.keyboard("{Escape}");
+
+    await user.click(screen.getByRole("button", { name: "Actions for b" }));
+    const held = await screen.findByTestId("b-run");
+    expect(held).toHaveAttribute("aria-disabled", "true");
+    expect(held).not.toHaveAttribute("aria-busy");
+    expect(screen.getByTestId("b-view")).not.toHaveAttribute("aria-disabled");
+    await user.click(held);
+    expect(send).toHaveBeenCalledTimes(1);
+
+    landFirst();
+    await waitFor(() => expect(screen.getByTestId("b-run")).not.toHaveAttribute("aria-disabled"));
+    await user.click(screen.getByTestId("b-run"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+    expect(send.mock.calls[1]?.[0]).toEqual({ path: { teamId: "b" } });
+  });
+
+  it("a row that asks: while the first row's confirmed run is on its way the other row's is off and opens no question, and it asks once the first has landed", async () => {
+    const { send, landFirst } = twoRows(true);
+    await user.click(screen.getByRole("button", { name: "Actions for a" }));
+    await user.click(screen.getByTestId("a-run"));
+    await user.click(await screen.findByTestId("a-run-confirm"));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+
+    await user.click(screen.getByTestId("b-menu"));
+    const held = await screen.findByTestId("b-run");
+    expect(held).toHaveAttribute("aria-disabled", "true");
+    await user.click(held);
+    expect(screen.queryByTestId("b-run-dialog")).not.toBeInTheDocument();
+    // The press did nothing: no question, and the menu is still there to close.
+    expect(screen.getByTestId("b-run")).toBeInTheDocument();
+    await user.click(screen.getByTestId("b-menu"));
+    await waitFor(() => expect(screen.queryByTestId("b-run")).not.toBeInTheDocument());
+
+    landFirst();
+    await waitFor(() => expect(screen.queryByTestId("a-run-dialog")).not.toBeInTheDocument());
+    // The closed question hands the keyboard back to its row's "⋯" first.
+    await waitFor(() => expect(screen.getByTestId("a-menu")).toHaveFocus());
+    await user.click(screen.getByTestId("b-menu"));
+    await waitFor(() => expect(screen.getByTestId("b-run")).not.toHaveAttribute("aria-disabled"));
+    await user.click(screen.getByTestId("b-run"));
+    expect(await screen.findByTestId("b-run-dialog")).toBeInTheDocument();
+  });
+});
