@@ -1347,6 +1347,13 @@ export const enUS = {
       COUNTED: 'Final',
       NO_RESULT: 'No result',
     },
+    KnockoutStanding: {
+      IN: 'In',
+      OUT: 'Out',
+      CHAMPION: 'Champion',
+      // `enumLabel` given a sport reads the sport's own word (`withdrawn`).
+      WITHDRAWN: 'Withdrawn',
+    },
     ClosedYearFinishOutcome: {
       PLACED: 'Placed',
       ENTERED_NOT_PLACED: 'Not placed',
@@ -4808,10 +4815,6 @@ export const enUS = {
       h2hBeat: 'beat {{opponent}}',
       h2hLostTo: 'lost to {{opponent}}',
       h2hDrewWith: 'drew with {{opponent}}',
-      h2hChampion: 'Champion',
-      h2hIn: 'In',
-      h2hOutRound: 'Out · {{round}}',
-      h2hOut: 'Out',
       h2hTbd: 'TBD',
       h2hWins: 'Wins',
       h2hUpset: 'Upset',

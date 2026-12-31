@@ -106,6 +106,7 @@ export type EnumLabelOptions = { readonly form?: DisplayForm; readonly locale?: 
  */
 const ENUM_SPORT_WORDS: { readonly [E in SharedEnumName]?: { readonly [V in SharedEnums[E]]?: GenericSportWordRole } } = {
   SportEventParticipantStatus: { ELIMINATED: 'eliminated', WITHDRAWN: 'withdrawn' },
+  KnockoutStanding: { WITHDRAWN: 'withdrawn' },
 };
 
 /**

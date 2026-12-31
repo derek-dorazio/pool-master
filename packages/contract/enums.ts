@@ -708,6 +708,27 @@ export const MatchSideOutcomeOrder = explicitOrder<MatchSideOutcome>({
 });
 
 /**
+ * Where a team stands in a knockout event (#4287), the same for every entry that holds it. IN: still
+ * in the running. OUT: it lost a knockout match, or a group stage left it out of the knockout.
+ * CHAMPION: it won the event. WITHDRAWN: it is no longer active in the event's field, whatever its
+ * games say. Decided by head-to-head scoring (`knockoutStandingOf`) when read, and never stored.
+ */
+export const KnockoutStanding = {
+  IN: 'IN',
+  OUT: 'OUT',
+  CHAMPION: 'CHAMPION',
+  WITHDRAWN: 'WITHDRAWN',
+} as const;
+export type KnockoutStanding = (typeof KnockoutStanding)[keyof typeof KnockoutStanding];
+/** The furthest a team got first: the champion, a team still in, one that is out, one withdrawn. */
+export const KnockoutStandingOrder = explicitOrder<KnockoutStanding>({
+  [KnockoutStanding.CHAMPION]: 0,
+  [KnockoutStanding.IN]: 1,
+  [KnockoutStanding.OUT]: 2,
+  [KnockoutStanding.WITHDRAWN]: 3,
+});
+
+/**
  * The value a lineup shows beside each pick (#1740, #3140): a tiered contest's tier, a budget
  * contest's price. Contest types whose picks show neither have none.
  */

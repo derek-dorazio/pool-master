@@ -166,7 +166,7 @@ test('releases a fed draw before its first round though the teams that enter a l
     expect([knockout.wins, scoreOfText(pick.totalText)]).toEqual([winsOf(pick.sportEventParticipantId) + (entrant ? 1 : 0), winsOf(pick.sportEventParticipantId) + (entrant ? 1 : 0)]);
     expect(knockout.games[0]?.roundNumber).toBe(entrant ? 2 : 1);
     const lost = knockout.games.find((game) => game.outcome === 'LOST');
-    expect([knockout.isAlive, knockout.outInRoundNumber]).toEqual(lost === undefined ? [true, null] : [false, lost.roundNumber]);
+    expect([knockout.standing === 'OUT', knockout.outInRoundNumber]).toEqual(lost === undefined ? [false, null] : [true, lost.roundNumber]);
   }
   expect(await openFindingsLeft(a)).toEqual([]);
   expect([started.vendor.unscripted, started.vendor.violations, started.vendor.failures]).toEqual([[], [], []]);

@@ -7,6 +7,7 @@ import {
   CupContestCount,
   EmailTemplateStatus,
   InvitationState,
+  KnockoutStanding,
   MatchStatus,
   PickOutcome,
   ProviderHealthStatus,
@@ -79,6 +80,13 @@ export const ENUM_TONES = {
     [CupContestCount.LIVE]: "live",
     [CupContestCount.COUNTED]: "final",
     [CupContestCount.NO_RESULT]: "neutral",
+  },
+  /** A team out of its event is grey, as `SportEventParticipantStatus` colours one. */
+  KnockoutStanding: {
+    [KnockoutStanding.IN]: "active",
+    [KnockoutStanding.OUT]: "neutral",
+    [KnockoutStanding.CHAMPION]: "success",
+    [KnockoutStanding.WITHDRAWN]: "neutral",
   },
   EmailTemplateStatus: {
     [EmailTemplateStatus.ON]: "success",
