@@ -98,15 +98,13 @@ export function ChampionshipsLayout() {
   return (
     <section className="space-y-6" data-testid="championships-page">
       <ChampionshipsHeader
-        leagueCode={leagueCode}
         season={{
           onChange: (nextYear) => void navigate(teamId === null ? championshipsYearTabPaths(leagueCode, nextYear)[tab] : buildLeagueTeamYearPath(leagueCode, nextYear, teamId)),
           openYears,
+          year,
           years: championshipYears(calendar),
         }}
-        tab={tab}
         title={championshipsTitle(year, isClosed)}
-        year={year}
       />
       {isPastYearLocked
         ? <PlanLockedNotice feature={PlanFeature.PAST_YEARS} managesLeague={viewer.managesLeague} leagueCode={leagueCode} />

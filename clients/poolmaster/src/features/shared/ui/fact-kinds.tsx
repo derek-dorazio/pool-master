@@ -147,9 +147,9 @@ function Name({ fact, isOneLine, linkProps, testId }: Omit<FactValueProps, "fact
         {isMine ? <span className="flex-none"><MineMarker /></span> : null}
       </span>
       {detail ? (
-        <Text className="max-w-full" data-testid={testId && `${testId}-detail`} title={isOneLine ? detail : undefined} tone="muted" truncate={isOneLine} variant="caption">
-          {detail}
-        </Text>
+        <span className="flex max-w-full">
+          <Text data-testid={testId && `${testId}-detail`} tone="muted" truncate={isOneLine} variant="caption">{detail}</Text>
+        </span>
       ) : null}
     </span>
   );

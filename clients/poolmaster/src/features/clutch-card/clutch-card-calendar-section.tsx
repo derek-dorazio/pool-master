@@ -1,9 +1,8 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { Link } from 'react-router';
 import { EventPageOfferState } from '@poolmaster/contract';
 import { eventPageCopy, SLOT_DATE_TO_BE_SET } from '@/features/event-pages/event-page-copy';
 import { LandingSection } from '@/features/event-pages/components/landing-section';
-import { Chip, formatDateDisplay, SectionCard, Text, useDisplayPreferences } from '@/features/shared/ui';
+import { Chip, formatDateDisplay, Heading, LinkTile, Row, Stack, Text, useDisplayPreferences } from '@/features/shared/ui';
 import { CLUTCH_CARD_COPY as COPY } from './clutch-card-copy';
 import type { CalendarEntry } from './clutch-card-types';
 
@@ -13,15 +12,16 @@ function CalendarCard({ entry }: { entry: CalendarEntry }) {
   const isOpen = offer.state === EventPageOfferState.OPEN;
   const testId = `clutch-card-calendar-${page.urlSegment}`;
   return (
-    <Link className="block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid={testId} to={page.path}>
-      <SectionCard className={isOpen ? 'h-full border-primary' : 'h-full border-dashed'} headingLevel={3} padded title={eventPageCopy(page).name}>
+    <LinkTile emphasis={isOpen ? 'featured' : 'normal'} testId={testId} to={page.path}>
+      <Stack gap="tight">
+        <Heading level={3} variant="card">{eventPageCopy(page).name}</Heading>
         <Text as="p" variant="meta">{`${page.sportLeagueName} · ${formatDateDisplay(offer.nextSlot.startDate, displayPreferences, SLOT_DATE_TO_BE_SET)}`}</Text>
-        <div className="mt-2 flex flex-wrap gap-2">
+        <Row>
           <Chip data-testid={`${testId}-state`} tone={isOpen ? 'active' : undefined}>{isOpen ? COPY.calendar.open : COPY.calendar.notYet}</Chip>
           <Chip data-testid={`${testId}-closes`}>{offer.closesAt === null ? displayString('word.opensOnceGameTimeSet') : `${COPY.calendar.picksClose} ${formatDateDisplay(offer.closesAt, displayPreferences)}`}</Chip>
-        </div>
-      </SectionCard>
-    </Link>
+        </Row>
+      </Stack>
+    </LinkTile>
   );
 }
 

@@ -52,7 +52,7 @@ export function ClutchCardPage() {
             <br />
             {COPY.taglineQuestion}
           </Heading>
-          <Text as="p" className="max-w-2xl" size="base" variant="meta">{COPY.lede}</Text>
+          <Text as="p" measure="reading" size="base" variant="meta">{COPY.lede}</Text>
           <div className="flex flex-wrap items-center gap-3" ref={hero}>
             {startAction('clutch-card-start')}
             {cardTypes.length > 0 ? <LinkButton to="#card-types" variant="ghost">{COPY.seeCards}</LinkButton> : null}

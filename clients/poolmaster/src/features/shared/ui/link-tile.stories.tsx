@@ -9,6 +9,7 @@ import { ChoiceCard } from "./choice-card";
 import { ExpandableTile } from "./expandable-tile";
 import { SectionCard } from "./section-card";
 import { Tile } from "./tile";
+import { TextLink } from "./text-link";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
@@ -28,6 +29,7 @@ const meta = {
           { when: "the tile opens in place", use: { ExpandableTile } },
           { when: "it is one of several options to pick", use: { ChoiceCard } },
           { when: "it holds a button or a second link", use: { Tile } },
+          { when: "only the name on it opens the page", use: { TextLink } },
         ],
       },
     ],

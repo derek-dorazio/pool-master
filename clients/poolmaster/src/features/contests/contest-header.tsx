@@ -3,10 +3,6 @@ import type { ReactNode } from 'react';
 import type { ContestEntryStatus } from '@poolmaster/contract';
 import { Navigate, useLocation } from 'react-router';
 import type { ContestDetailDto } from '@/lib/api';
-import {
-  buildContestBreadcrumb,
-  buildLeagueContestPath,
-} from '@/features/leagues/league-routing';
 import { useLeagueContextById } from '@/features/leagues/use-league-context';
 import { EnumBadge, Notice, PageHeader } from '@/features/shared/ui';
 import { EntryStatusPeek, type EntryStatusFact } from './entry-status-peek';
@@ -36,17 +32,16 @@ function useOwnLeagueAddress(leagueId: string, leagueCode: string): string | nul
 }
 
 /**
- * Every contest page's frame: the shared `PageHeader` with the trail Contests / contest (/ entry),
- * the contest's status badge in its status slot, the name and the summary as its fact line, then
- * the page's body. A contest has one page, whose view follows its stage (#1739), so the frame
- * carries no tabs. Contests opens the league's contests on this contest (#1392). A URL naming
- * another league is replaced with the contest's own league's (#1412).
+ * Every contest page's frame: the shared `PageHeader` with the contest's status badge in its status
+ * slot, the name and the summary as its fact line, then the page's body. A contest has one page,
+ * whose view follows its stage (#1739), so the frame carries no tabs. The way back to the
+ * contest's list, and from an entry to its contest, is the navigation's, which the app shell draws
+ * (#4309). A URL naming another league is replaced with the contest's own league's (#1412).
  */
 export function ContestPageFrame({
   actions,
   children,
   contest,
-  entryName,
   headerTestId,
   leagueCode,
   notes,
@@ -61,8 +56,6 @@ export function ContestPageFrame({
   /** The page's body, under the header. */
   children?: ReactNode;
   contest: FramedContest;
-  /** On an entry's page, the entry's name, the trail's last step ('' while it loads). */
-  entryName?: string;
   /** The header's test id; its heading is `<headerTestId>-name`. */
   headerTestId: string;
   leagueCode: string;
@@ -84,21 +77,10 @@ export function ContestPageFrame({
   if (ownLeagueAddress) {
     return <Navigate replace to={ownLeagueAddress} />;
   }
-  const isEntryPage = entryName !== undefined;
-  const trail = [
-    buildContestBreadcrumb(leagueCode, contest),
-    isEntryPage
-      ? { href: buildLeagueContestPath(leagueCode, contest.id), label: contest.name }
-      : { label: contest.name },
-    ...(isEntryPage ? [{ label: entryName || displayString('page.contests.headerEntry') }] : []),
-  ];
-
   return (
     <section className="space-y-6" data-testid={testId}>
       <PageHeader
         actions={actions}
-        breadcrumbLabel={displayString('page.contests.headerBreadcrumbs')}
-        breadcrumbs={trail}
         description={notes}
         meta={summary}
         status={status === undefined ? <EnumBadge enum="ContestStatus" value={contest.status} /> : status}
@@ -161,7 +143,6 @@ export function ContestEntryFrame({
   return (
     <ContestPageFrame
       contest={contest}
-      entryName={title}
       headerTestId="contest-entry-header"
       leagueCode={leagueCode}
       status={null}

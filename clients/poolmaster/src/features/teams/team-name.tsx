@@ -1,7 +1,6 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { TeamIconKey } from '@poolmaster/contract';
-import { Link } from 'react-router';
-import { Chip, MineMarker, Text } from '@/features/shared/ui';
+import { Chip, MineMarker, Text, TextLink } from '@/features/shared/ui';
 import { TeamAvatar } from './team-avatar';
 
 /**
@@ -35,9 +34,7 @@ export function TeamName({
       <div className="min-w-0">
         <div className="flex min-w-0 items-center gap-2">
           {to ? (
-            <Text asChild size="inherit" truncate variant="strong" weight="semibold">
-              <Link className="hover:underline" data-testid={testId} to={to}>{name}</Link>
-            </Text>
+            <TextLink testId={testId} to={to} truncate variant="strong" weight="semibold">{name}</TextLink>
           ) : (
             <Text data-testid={testId} size="inherit" truncate variant="strong" weight="semibold">{name}</Text>
           )}

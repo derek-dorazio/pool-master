@@ -41,7 +41,9 @@ export function WinnersBanner({
           <TrophyMark className="h-12 w-12 shrink-0" metal={winner.metal} />
           <div className="min-w-0">
             <Text variant="label">{winner.label}</Text>
-            <Text as="p" className="break-words" data-testid={`${testId}-winner-names`} size="lg" variant="display">{winner.names.join(", ")}</Text>
+            <div className="break-words" data-testid={`${testId}-winner-names`}>
+              <Text as="p" size="lg" variant="display">{winner.names.join(", ")}</Text>
+            </div>
             <Text as="p" data-testid={`${testId}-winner-score`} tone="muted" variant="value">{winner.score}</Text>
           </div>
         </div>
@@ -50,8 +52,12 @@ export function WinnersBanner({
             <TrophyMark className="h-6 w-6 shrink-0 self-center" metal={place.metal} />
             <div className="flex min-w-0 flex-col">
               <Text variant="label">{place.label}</Text>
-              <Text as="p" className="break-words" data-testid={`${testId}-${place.metal}-names`}>{place.names.join(", ")}</Text>
-              <Text as="p" className="mt-auto" data-testid={`${testId}-${place.metal}-score`} tone="muted" variant="value">{place.score}</Text>
+              <div className="break-words" data-testid={`${testId}-${place.metal}-names`}>
+                <Text as="p">{place.names.join(", ")}</Text>
+              </div>
+              <div className="mt-auto">
+                <Text as="p" data-testid={`${testId}-${place.metal}-score`} tone="muted" variant="value">{place.score}</Text>
+              </div>
             </div>
           </Tile>
         ))}

@@ -68,6 +68,11 @@ const config: Config = {
           inverse: "var(--surface-inverse)",
           "inverse-deep": "var(--surface-inverse-deep)",
         },
+        "nav-row": {
+          league: "var(--nav-row-league)",
+          tools: "var(--nav-row-tools)",
+          manage: "var(--nav-row-manage)",
+        },
         label: "var(--text-label)",
         "label-on-inverse": "var(--text-label-on-inverse)",
         // Mixed so a tint takes an alpha (`bg-selected/15`, the viewer's own squares box).

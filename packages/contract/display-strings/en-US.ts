@@ -3120,6 +3120,7 @@ export const enUS = {
     },
     appShell: {
       appShellHome: 'Home',
+      navigationContest: 'Contest',
       appShellHowToPlay: 'How to Play',
       appShellPlans: 'Plans',
       errorBoundaryReload: 'Reload',
@@ -4518,7 +4519,6 @@ export const enUS = {
       // An entry page while it loads.
       entryLoadFailed: "We couldn't load this contest entry.",
       entryLoading: 'Loading contest entry...',
-      headerBreadcrumbs: 'Contest breadcrumbs',
       tiebreakerWholeNumber: 'Enter a whole number from {{min}} to {{max}}.',
       createNameHelp: 'Filled from the event and format until you change it.',
       createNameTitle: 'Name',
@@ -4774,7 +4774,6 @@ export const enUS = {
       gridBoxEmpty: '{{place}}: empty',
       gridTapClear: '{{label}}. Tap to clear.',
       gridTapClaim: '{{label}}. Tap to claim.',
-      headerEntry: 'Entry',
       headerRules: 'Rules',
       boardChampion: 'Champion',
       boardPts: 'Pts',
