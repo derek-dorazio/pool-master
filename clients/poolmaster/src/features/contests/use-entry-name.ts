@@ -1,42 +1,24 @@
 import { formText } from '@/features/shared/ui/form-text';
 import { useState } from 'react';
-import { displayString } from '@poolmaster/contract/display-strings';
-import { updateContestEntryMutation, type ContestDetailDto } from '@/lib/api';
-import { apiWrite, useWrite } from '@/lib/api-writes';
-import { contestEntryWriteReads } from './use-contest-entries';
-
-/** The entry's new name. The entry's own read is among the contest's entry reads. */
-export const renameEntryWrite = apiWrite(updateContestEntryMutation, {
-  log: { feature: 'entry-name', action: 'entry.rename' },
-  invalidates: (_answer, request) => contestEntryWriteReads(request.path.contestId),
-  saved: () => ({ title: displayString('page.contests.entryNameSaved'), tone: 'success' }),
-});
 
 /**
- * The entry's name on a pick screen whose picks save one at a time (#1769): the draft being typed
- * in the Name and submit card, and the save that the card's one button runs.
+ * The entry's name being typed in the Name and submit card of a pick screen whose picks save one
+ * at a time (#1769). The card's one button sends it with the submit or the save (#4313).
  */
-export function useEntryName({ contest, entryId, savedName }: { contest: Pick<ContestDetailDto, 'id'>; entryId: string; savedName: string }) {
+export function useEntryName({ savedName }: { savedName: string }) {
   // Null until the viewer types, so a refetch never overwrites what is being typed.
   const [draft, setDraft] = useState<string | null>(null);
-  const rename = useWrite(renameEntryWrite);
   const value = draft ?? savedName;
-  const trimmed = formText().parse(value);
+  const typed = formText().parse(value);
   return {
-    error: rename.error,
-    /** The name typed differs from the saved one, so the card's button saves it. */
-    isChanged: draft !== null && trimmed !== savedName,
-    isPending: rename.isPending,
-    isValid: trimmed !== '',
+    /** Shows the saved name again, once the typed one is saved. */
+    clear: () => setDraft(null),
+    /** The name typed differs from the saved one, so the card's button sends it. */
+    isChanged: draft !== null && typed !== savedName,
+    isValid: typed !== '',
     onChange: setDraft,
-    reset: rename.reset,
-    /** Saves the typed name when it changed. Answers false only when the save was refused. */
-    save: async () => {
-      if (draft === null || trimmed === savedName || trimmed === '') return true;
-      const outcome = await rename.run({ path: { contestId: contest.id, entryId }, body: { name: trimmed } });
-      if (outcome.saved) setDraft(null);
-      return outcome.saved;
-    },
+    /** The name as it is sent: without the spaces around it. */
+    typed,
     value,
   };
 }

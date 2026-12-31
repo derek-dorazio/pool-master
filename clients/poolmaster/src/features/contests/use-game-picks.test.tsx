@@ -77,7 +77,7 @@ describe('useGamePicks', () => {
     expect(getShownToasts()).toHaveLength(0);
   });
 
-  it('keeps a tiebreaker being typed when a pick is saved, and drops it for the saved one only when the tiebreaker itself is saved', async () => {
+  it('keeps a tiebreaker being typed when a pick is saved, and drops it for the saved one only when the card\'s save lands', async () => {
     saveGamePicksMock.mockResolvedValue({ data: { ...gamePicksFixture({ tiebreakerValue: 151 }), returnedToDraft: false } });
     const { result } = renderGamePicks();
     await waitFor(() => expect(result.current.gamePicksQuery.data).toBeDefined());
@@ -87,14 +87,10 @@ describe('useGamePicks', () => {
     await waitFor(() => expect(result.current.picks.savedInPlace.isShown).toBe(true));
     expect(result.current.tiebreaker.draft).toBe('151');
 
-    let landed: boolean | undefined;
-    await act(async () => { landed = await result.current.tiebreaker.save(151); });
+    await act(async () => { await result.current.card.save({ tiebreakerValue: 151 }); });
 
-    expect(landed).toBe(true);
     expect(saveGamePicksMock).toHaveBeenLastCalledWith(expect.objectContaining({ body: { picks: [], tiebreakerValue: 151 } }));
     expect(result.current.tiebreaker.draft).toBeNull();
-    // The entry is still a draft, so Submit follows and says it: the tiebreaker's save shows no toast of its own.
-    expect(getShownToasts()).toHaveLength(0);
   });
 
   it('tells the member in a toast when the API says a pick save sent the submitted entry back to draft', async () => {
@@ -123,7 +119,7 @@ describe('useGamePicks', () => {
     const { result } = renderGamePicks();
     await waitFor(() => expect(result.current.gamePicksQuery.data).toBeDefined());
 
-    await act(async () => { await result.current.tiebreaker.save(151); });
+    await act(async () => { await result.current.card.save({ tiebreakerValue: 151 }); });
 
     expect(getShownToasts().map((toast) => toast.title)).toEqual(['Tiebreaker saved']);
   });
@@ -138,8 +134,8 @@ describe('useGamePicks', () => {
     await waitFor(() => expect(result.current.picks.error).not.toBeNull());
     expect(invalidated).toContainEqual(picksKey);
     expect(result.current.picks.savedInPlace.isShown).toBe(false);
-    // The tiebreaker's save is run apart, so the card shows no refusal of a pick.
-    expect(result.current.tiebreaker.error).toBeNull();
+    // The card's save is a write of its own, so the card shows no refusal of a pick.
+    expect(result.current.card.saveError).toBeNull();
   });
 
   it('keeps the submitted picks, says Picks submitted and refreshes the entry list and the leaderboards', async () => {
@@ -148,26 +144,24 @@ describe('useGamePicks', () => {
     const { contest, invalidated, picksKey, queryClient, result } = renderGamePicks();
     await waitFor(() => expect(result.current.gamePicksQuery.data).toBeDefined());
 
-    let landed: boolean | undefined;
-    await act(async () => { landed = await result.current.finishSteps.submit.run(); });
+    await act(async () => { await result.current.card.submit({}); });
 
-    expect(landed).toBe(true);
     expect(queryClient.getQueryData(picksKey)).toEqual(submitted);
     expect(invalidated).toContainEqual(listContestEntriesQueryKey({ path: { contestId: contest.id } }));
     expect(invalidated).toContainEqual(getBracketLeaderboardQueryKey({ path: { contestId: contest.id } }));
     expect(getShownToasts().map((toast) => toast.title)).toEqual(['Picks submitted']);
   });
 
-  it('answers a refused submit as not landed, with the refusal kept for the card and no toast', async () => {
+  it('keeps a refused submit\'s refusal and the typed tiebreaker for the card, with no toast', async () => {
     submitGamePicksMock.mockResolvedValue({ error: { error: { code: 'PREDICTION_WEEK_INCOMPLETE', message: 'Pick every game.' } }, status: 409 });
     const { result } = renderGamePicks();
     await waitFor(() => expect(result.current.gamePicksQuery.data).toBeDefined());
 
-    let landed: boolean | undefined;
-    await act(async () => { landed = await result.current.finishSteps.submit.run(); });
+    act(() => result.current.tiebreaker.setDraft('151'));
+    await act(async () => { await result.current.card.submit({}); });
 
-    expect(landed).toBe(false);
-    await waitFor(() => expect(result.current.finishSteps.submit.error).not.toBeNull());
+    expect(result.current.tiebreaker.draft).toBe('151');
+    await waitFor(() => expect(result.current.card.submitError).not.toBeNull());
     expect(getShownToasts()).toHaveLength(0);
   });
 });

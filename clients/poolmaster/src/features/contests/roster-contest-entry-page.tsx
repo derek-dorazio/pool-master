@@ -125,31 +125,19 @@ export function RosterContestEntryPage({ contest, entry: savedEntry }: { contest
     );
   }, [contest.status, contestId, selectionStateQuery.data, entryId, logger]);
 
+  /** The name and tiebreaker typed that differ from the saved ones: what Submit takes with it and Save saves. */
+  const changedDetails = () => {
+    const name = formText().parse(entryNameDraft);
+    const typedTiebreaker = Number.parseInt(formText().parse(tiebreakerDraft), 10);
+    return {
+      ...(name !== '' && name !== (savedDetails?.selectedEntryName ?? '') && { name }),
+      ...(Number.isFinite(typedTiebreaker) && typedTiebreaker !== (savedDetails?.tiebreakerValue ?? null) && { tiebreakerValue: typedTiebreaker }),
+    };
+  };
+
   const saveEntryDetailsMutation = useInvalidatingMutation({
     mutationFn: async () => {
-      const trimmedName = formText().parse(entryNameDraft);
-      const normalizedTiebreaker = formText().parse(tiebreakerDraft);
-      const body: { name?: string; tiebreakerValue?: number } = {};
-
-      if (
-        trimmedName
-        && trimmedName !== (selectionStateQuery.data?.selectedEntryName ?? '')
-      ) {
-        body.name = trimmedName;
-      }
-
-      const currentTiebreakerValue = selectionStateQuery.data?.tiebreakerValue ?? null;
-      const nextTiebreakerValue =
-        normalizedTiebreaker.length === 0 ? null : Number.parseInt(normalizedTiebreaker, 10);
-
-      if (
-        normalizedTiebreaker.length > 0
-        && Number.isFinite(nextTiebreakerValue)
-      ) {
-        if (nextTiebreakerValue !== currentTiebreakerValue) {
-          body.tiebreakerValue = nextTiebreakerValue as number;
-        }
-      }
+      const body = changedDetails();
 
       if (!Object.keys(body).length) {
         return null;
@@ -295,12 +283,13 @@ export function RosterContestEntryPage({ contest, entry: savedEntry }: { contest
   });
 
   // Submitting is what makes the entry count (#481), one event's picks at a time (#713); the
-  // server refuses an incomplete lineup.
+  // server refuses an incomplete lineup. The name and tiebreaker that changed go with it: all of it is saved, or none (#4313).
   const submitEntryMutation = useInvalidatingMutation({
     mutationFn: async (sportEventId: string) => {
       // Submitted on the event's entry slot (#2016).
       const contestSeasonSlotId = entrySlotIdOfEvent(contest, sportEventId) ?? '';
-      const response = await submitContestEntry({ path: { contestId, entryId, contestSeasonSlotId } });
+      const { name: entryName, ...changed } = changedDetails();
+      const response = await submitContestEntry({ path: { contestId, entryId, contestSeasonSlotId }, body: { ...changed, ...(entryName !== undefined && { entryName }) } });
       return response.data;
     },
     onSuccess: (selectionState) => {
@@ -393,11 +382,10 @@ export function RosterContestEntryPage({ contest, entry: savedEntry }: { contest
     || submitEntryMutation.isPending
     || pickChangeMutation.isPending;
 
-  // Saves the tiebreaker, then submits. A failure at either step stays on the page: each
-  // mutation's own error state shows the reason.
+  // A refusal stays on the page: the mutation's own error state shows the reason.
   async function submitEntry() {
+    saveEntryDetailsMutation.reset();
     try {
-      await saveEntryDetailsMutation.mutateAsync();
       await submitEntryMutation.mutateAsync(shownEventId);
     } catch {
       return;
@@ -408,6 +396,7 @@ export function RosterContestEntryPage({ contest, entry: savedEntry }: { contest
   const isDraftChanged = editedEntryName !== null || editedTiebreaker !== null;
   // Saves the name and tiebreaker alone, once the entry is submitted and they change.
   async function saveEntryDetails() {
+    submitEntryMutation.reset();
     try {
       await saveEntryDetailsMutation.mutateAsync();
     } catch {

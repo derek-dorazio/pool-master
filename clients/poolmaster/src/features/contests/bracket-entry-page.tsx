@@ -36,7 +36,7 @@ export function BracketEntryPage({ contest, entry }: { contest: ContestDetailDto
   // A bracket covers one event (#721) and is picked once, on the contest's one entry slot (#2016).
   const contestSeasonSlotId = contest.coveredSlots.at(0)?.entrySlotId ?? '';
 
-  const { finishSteps, gamePicksQuery, name, picks, tiebreaker } = useGamePicks({ contest, entryId, contestSeasonSlotId });
+  const { card, gamePicksQuery, name, picks, tiebreaker } = useGamePicks({ contest, entryId, contestSeasonSlotId });
   const leagueCode = useContestLeagueCode();
 
   if (gamePicksQuery.isLoading) {
@@ -69,17 +69,19 @@ export function BracketEntryPage({ contest, entry }: { contest: ContestDetailDto
   const scoreUnit = contestScoreUnit(contest.sport);
   const submits = canPick && !isSubmitted;
   const {
-    canSubmit, finish, finishError, isChanged, isFinishing, tiebreakerInvalid, tiebreakerText, typedTiebreaker,
+    canSubmit, cardError, isChanged, press, tiebreakerInvalid, tiebreakerText, typedTiebreaker,
   } = gameEntryFinish({
+    card,
     errorMessage,
     gamePicks,
-    steps: finishSteps,
+    name,
     submitFallback: displayString('page.contests.bracketSubmitFailed'),
     submits,
+    tiebreakerDraft: tiebreaker.draft,
   });
   const pickError = errorMessage(picks.error, displayString('page.contests.entrySaveFailed'));
   const stillToPick = gamePicks.gameCount - gamePicks.pickedCount;
-  // What still blocks Submit, counting a tiebreaker typed but not yet saved: the button saves it first.
+  // What still blocks Submit, counting a tiebreaker typed but not yet saved: the submit takes it with it.
   const hint = stillToPick > 0
     ? displayString('page.contests.bracketPickEvery', { match: match.one, n: stillToPick })
     : gamePicks.tiebreaker !== null && (typedTiebreaker ?? gamePicks.tiebreakerValue) === null ? displayString('page.contests.bracketEnterTiebreaker')
@@ -130,28 +132,28 @@ export function BracketEntryPage({ contest, entry }: { contest: ContestDetailDto
       {canPick || nameEditable ? (
         <EntryFinishCard
           action={submits ? {
-            disabled: hint !== null || !canSubmit || tiebreakerInvalid || !name.isValid || isFinishing,
-            isBusy: isFinishing,
+            disabled: hint !== null || !canSubmit || tiebreakerInvalid || !name.isValid || card.isBusy,
+            isBusy: card.isBusy,
             label: displayString('page.contests.bracketSubmit'),
-            onClick: () => void finish(),
+            onClick: press,
             testId: 'bracket-submit',
           } : isChanged ? {
-            disabled: tiebreakerInvalid || !name.isValid || isFinishing,
-            isBusy: isFinishing,
+            disabled: tiebreakerInvalid || !name.isValid || card.isBusy,
+            isBusy: card.isBusy,
             label: displayString('page.contests.entrySave'),
-            onClick: () => void finish(),
+            onClick: press,
             testId: 'bracket-save',
           } : null}
-          error={finishError}
+          error={cardError}
           errorTestId="bracket-submit-error"
-          name={nameEditable ? { disabled: isFinishing, onChange: name.onChange, testId: 'contest-entry-name-input', value: name.value } : null}
+          name={nameEditable ? { disabled: card.isBusy, onChange: name.onChange, testId: 'contest-entry-name-input', value: name.value } : null}
           status={canPick ? entryFinishStatus({ closes: closesAt, hint, isSubmitted }) : enumLabel('ContestEntryStatus', gamePicks.status)}
           statusTestId="bracket-finish-status"
           testId="bracket-finish"
         >
           {canPick && gamePicks.tiebreaker ? (
             <TiebreakerNumberField
-              disabled={isFinishing}
+              disabled={card.isBusy}
               label={displayString('page.contests.bracketTiebreaker', { unit: scoreUnit })}
               range={gamePicks.tiebreaker}
               onChange={tiebreaker.setDraft}
