@@ -91,7 +91,7 @@ export const COMPOSITIONS: readonly Composition[] = [
   {
     task: 'Read a leaderboard',
     pieces: [
-      { element: 'The contest\'s name, status and tabs', use: { PageHeader } },
+      { element: 'The contest\'s name and status', use: { PageHeader } },
       { element: 'The contest\'s status', use: { EnumBadge } },
       { element: 'The winners, once it is final', use: { WinnersBanner } },
       { element: 'The table under every leaderboard, which the leaderboard kit in the contests feature draws', use: { DataGrid } },

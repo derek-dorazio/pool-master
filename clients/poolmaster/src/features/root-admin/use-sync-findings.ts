@@ -47,8 +47,8 @@ export function useSyncFindingsQuery() {
 
 /**
  * The Findings menu's count (#3308): how many findings need an action now, as the API counts them.
- * Read when Manage or a Findings tab opens, after a change to a finding, and when the admin comes
- * back to the browser tab.
+ * Read when Manage opens and each time a Findings page opens (the shell's navigation asks), after a
+ * change to a finding, and when the admin comes back to the browser tab.
  */
 export function useSyncFindingCountsQuery() {
   return useQuery({
