@@ -497,7 +497,7 @@ describe('ManageContestsPage', () => {
     expect(screen.getByTestId('commissioner-tools-menu-settings')).not.toHaveAttribute('aria-current');
   });
 
-  it('offers a commissioner of an active league Create contest when the league has none, beside a way to browse every contest type', async () => {
+  it('offers a commissioner of an active league one Create contest, in the page header, when the league has none, beside a way to browse every contest type', async () => {
     primeCommonMocks();
     listCurrentContestsMock.mockResolvedValue(apiSuccess({ contests: [] }));
 
@@ -505,7 +505,9 @@ describe('ManageContestsPage', () => {
 
     const empty = within(await screen.findByTestId('manage-contests-empty'));
     expect(empty.getByText('No contests yet')).toBeInTheDocument();
-    expect(empty.getByRole('link', { name: 'Create contest' })).toHaveAttribute('href', '/league/BIGDAWGS/admin/contests/new');
+    // One main action in view: the header's Create contest, and none repeated in the empty state.
+    expect(empty.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Create contest' })).toHaveLength(1);
     expect(screen.getByTestId('manage-contests-create-link')).toHaveAttribute('href', '/league/BIGDAWGS/admin/contests/new');
     expect(screen.getByTestId('manage-contests-contest-types-link')).toHaveAttribute('href', '/league/BIGDAWGS/admin/contest-types');
   });
