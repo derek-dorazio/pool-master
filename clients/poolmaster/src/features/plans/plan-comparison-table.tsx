@@ -56,7 +56,7 @@ export function PlanComparisonTable({ plans, featureGroups, initiallyFolded = []
   });
 
   return (
-    <SimpleTable data-testid="plan-comparison-table" firstColumn="stays">
+    <SimpleTable aria-label={displayString('page.plans.planComparisonTableWhatThePlan')} data-testid="plan-comparison-table" firstColumn="stays">
       <TableHead tone="plain">
         <tr>
           <TableHeaderCell>

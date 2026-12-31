@@ -2649,6 +2649,7 @@ export const enUS = {
       ordinalFew: '{{n}}rd',
       ordinalOther: '{{n}}th',
       placeTied: 'T{{n}}',
+      simpleTableScrollBox: 'Table',
       tableCheckIncluded: 'Included',
       tableCheckNotIncluded: 'Not included',
       checkListDone: 'Done: ',

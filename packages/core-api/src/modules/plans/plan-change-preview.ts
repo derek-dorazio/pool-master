@@ -76,7 +76,7 @@ export function capUsage(usage: LeaguePlanUsage): Record<PlanCap, number> {
 }
 
 /** Whether what a league uses is more than a cap allows; one exactly at its cap is not over, and no cap is never over. */
-function isOverCap(used: number, cap: number | null): cap is number {
+function isOverCap(used: number, cap: number | null): boolean {
   return cap !== null && used > cap;
 }
 
@@ -126,7 +126,7 @@ function planChangePreview(
     isUpgrade: LeaguePlanOrder.orderIndex[target.plan] > LeaguePlanOrder.orderIndex[current.plan],
     entriesLimit: contestsOverEntries.length ? entriesCap : null,
     contestsOverEntries,
-    sportLeaguesOver: busiest !== null && isOverCap(busiest.sportLeagueIds.length, sportLeaguesCap)
+    sportLeaguesOver: busiest !== null && sportLeaguesCap !== null && isOverCap(busiest.sportLeagueIds.length, sportLeaguesCap)
       ? { championshipYear: busiest.championshipYear, sportLeagueIds: busiest.sportLeagueIds, limit: sportLeaguesCap }
       : null,
     hiddenFeatures: Object.values(PlanFeature)

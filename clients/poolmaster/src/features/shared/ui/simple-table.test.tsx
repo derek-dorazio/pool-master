@@ -1,5 +1,6 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { resizeAll } from "@/test/resize-observer";
 import {
   SimpleTable,
   TableBody,
@@ -149,6 +150,52 @@ describe("SimpleTable", () => {
     expect(table).toHaveClass(edge);
     fireEvent.scroll(screen.getByTestId("plans-scroll"), { target: { scrollLeft: 0 } });
     expect(table).not.toHaveClass(edge);
+  });
+
+  describe("a table's scroll box", () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    /** jsdom lays nothing out: gives every element a table's width inside a phone's. */
+    function layOut({ box, table }: { box: number; table: number }) {
+      vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(box);
+      vi.spyOn(Element.prototype, "scrollWidth", "get").mockReturnValue(Math.max(box, table));
+    }
+
+    function renderWithButton(label?: string) {
+      render(
+        <SimpleTable aria-label={label} data-testid="plans" firstColumn="stays">
+          <TableBody><TableRow><TableHeaderCell scope="row"><button type="button">About entries</button></TableHeaderCell><TableCell>20</TableCell></TableRow></TableBody>
+        </SimpleTable>,
+      );
+    }
+
+    it("is a Tab stop named after the table while the table is wider than it, even with a button inside, so the keyboard can scroll it", () => {
+      layOut({ box: 360, table: 520 });
+      renderWithButton("What the plan includes");
+
+      const box = screen.getByRole("region", { name: "What the plan includes" });
+      expect(box).toBe(screen.getByTestId("plans-scroll"));
+      expect(box).toHaveAttribute("tabindex", "0");
+    });
+
+    it("still has a name when the table has none of its own", () => {
+      layOut({ box: 360, table: 520 });
+      renderWithButton();
+
+      expect(screen.getByRole("region", { name: "Table" })).toHaveAttribute("tabindex", "0");
+    });
+
+    it("adds no Tab stop and no region when the table fits, and becomes one when its place gets narrower", () => {
+      layOut({ box: 720, table: 520 });
+      renderWithButton("What the plan includes");
+
+      expect(screen.queryByRole("region")).not.toBeInTheDocument();
+      expect(screen.getByTestId("plans-scroll")).not.toHaveAttribute("tabindex");
+
+      layOut({ box: 360, table: 520 });
+      act(() => resizeAll());
+      expect(screen.getByRole("region", { name: "What the plan includes" })).toHaveAttribute("tabindex", "0");
+    });
   });
 
   it("gives a staying first cell each row's own fill, so nothing shows through it", () => {

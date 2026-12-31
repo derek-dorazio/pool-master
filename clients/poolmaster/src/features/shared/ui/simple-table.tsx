@@ -1,6 +1,6 @@
 import { displayString } from "@poolmaster/contract/display-strings";
 import { Check, ChevronDown, Minus } from "lucide-react";
-import { createContext, useContext, useMemo, useState, type ComponentProps } from "react";
+import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { cn } from "./class-names";
 import { Icon } from "./icon";
 
@@ -81,6 +81,8 @@ const ALIGN: Record<Align, string> = {
 };
 
 export type SimpleTableProps = ComponentProps<"table"> & {
+  /** The table's name for a screen reader, which its scroll box takes too when it is a Tab stop. */
+  "aria-label"?: string;
   /** The table's; its scroll box's is the same with `-scroll`. */
   "data-testid"?: string;
   /** `default` in a card with no padding, `compact` inside a padded one. It sets the text size too. */
@@ -94,21 +96,47 @@ export type SimpleTableProps = ComponentProps<"table"> & {
   surface?: Surface;
 };
 
+/** Whether the table is wider than its box now, measured again whenever either changes size. */
+function useOverflows() {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const tableRef = useRef<HTMLTableElement>(null);
+  const [overflows, setOverflows] = useState(false);
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    const table = tableRef.current;
+    if (!box || !table) return;
+    const measure = () => setOverflows(box.scrollWidth > box.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    observer.observe(table);
+    return () => observer.disconnect();
+  }, []);
+  return { boxRef, overflows, tableRef };
+}
+
 /**
  * A table wider than its place scrolls sideways inside its own box, so a page never wraps it.
+ * While it is wider, the box is a named Tab stop the arrow keys scroll: a browser makes a scroll
+ * box one by itself only when nothing inside it takes focus, and a cell may hold a button.
  */
-export function SimpleTable({ className, density = "default", firstColumn = "scrolls", surface = "default", "data-testid": testId, ...props }: SimpleTableProps) {
+export function SimpleTable({ "aria-label": label, className, density = "default", firstColumn = "scrolls", surface = "default", "data-testid": testId, ...props }: SimpleTableProps) {
   const [isScrolled, setIsScrolled] = useState(false);
+  const { boxRef, overflows, tableRef } = useOverflows();
   const style = useMemo(() => ({ density, firstColumn, surface }), [density, firstColumn, surface]);
   const stays = firstColumn === "stays";
   return (
     <TableContext.Provider value={style}>
       <div
+        ref={boxRef}
         className="overflow-x-auto"
+        {...(overflows ? { "aria-label": label ?? displayString("page.shared.simpleTableScrollBox"), role: "region", tabIndex: 0 } : {})}
         data-testid={testId ? `${testId}-scroll` : undefined}
         onScroll={stays ? (event) => setIsScrolled(event.currentTarget.scrollLeft > 0) : undefined}
       >
         <table
+          ref={tableRef}
+          aria-label={label}
           className={cn(
             "w-full text-left",
             TEXT_SIZE[density],
