@@ -2843,6 +2843,7 @@ export const enUS = {
       stateNotFound: "We can't find this.",
       stateNotFoundWhy: 'It may have been removed, or the link may be wrong.',
       stateLoading: 'Loading...',
+      stateNotRefreshed: "We couldn't refresh this, so it may be out of date.",
       stateQueryError: 'That did not load.',
       timeZoneEastern: 'Eastern (New York)',
       timeZoneCentral: 'Central (Chicago)',

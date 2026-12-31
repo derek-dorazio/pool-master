@@ -293,7 +293,9 @@ give way to a grouped filter picker (`FilterPicker`).
   again cannot fix, which the shared parts tell by the API's answer: a thing that is not there, is
   not this viewer's to see, or was refused for a reason of its own. The line then says why. A rate
   limit is "not now", so it keeps Try again (`isRefusal`, the same rule a save's "Try again."
-  follows). A page about a thing that is not there is a `StatusPage` with one way on. A
+  follows). A page about a thing that is not there is a `StatusPage` with one way on. A refresh
+  that goes wrong keeps what is on screen, and anything typed in it, under a notice with Try
+  again; a refusal takes it away (#4338). A
   button's pending label ("Saving...") is not a page state. The shared parts are named in
   `clients/poolmaster/src/features/shared/ui/README.md`, and
   `poolmaster/no-hand-written-query-states` fails a hand-drawn state in feature code, root

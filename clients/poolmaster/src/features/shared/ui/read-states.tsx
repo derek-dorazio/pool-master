@@ -1,5 +1,7 @@
 import { displayString } from "@poolmaster/contract/display-strings";
 import { useCallback, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { RetryButton } from "./frame-buttons";
+import { Notice } from "./notice";
 import { EmptyState, ErrorState, LoadingState, type StateSize } from "./state";
 import { failedLineText } from "./state-copy";
 import type { QueryLike, ReadFailure, ReadsState } from "./use-reads";
@@ -32,24 +34,29 @@ type ReadStatesProps<TData> = {
  * read settles; after another failure the focus is still on the button, and when the data lands
  * it moves to the start of what replaced the line. Focus the person has moved elsewhere stays there.
  * A read the API refused (not there, not this viewer's to see, or any other no) offers no Try again.
+ * Data already shown stays when a refresh goes wrong, under a notice with Try again, so nothing
+ * typed is lost; only a refusal takes it away.
  * A press belongs to the failure it was made on, so a piece that moves to another read meanwhile
  * shows that read loading.
  */
 export function ReadStates<TData>({ children, empty, failed, lineId, loading, rows, size, state, testId }: ReadStatesProps<TData>) {
-  const isRereading = state.status === "failed" && state.isRetrying;
+  /** The reads that failed, whether there is an earlier answer to show or not. */
+  const failedReads = state.status === "failed" ? state : state.status === "ready" ? state.notRefreshed : undefined;
+  const isRereading = failedReads?.isRetrying ?? false;
+  const phase = state.status === "ready" && state.notRefreshed ? "notRefreshed" : state.status;
   /** `pressedOn` is the failure Try again was pressed on, until its read settles. */
-  const [seen, setSeen] = useState<{ status: ReadsState<unknown>["status"]; isRereading: boolean; pressedOn: string | null; hasLanded: boolean }>(
-    { status: state.status, isRereading, pressedOn: null, hasLanded: false },
+  const [seen, setSeen] = useState<{ phase: typeof phase; isRereading: boolean; pressedOn: string | null; hasLanded: boolean }>(
+    { phase, isRereading, pressedOn: null, hasLanded: false },
   );
   const isTryingAgain = state.status === "loading" && seen.pressedOn === state.lastFailure;
-  if (seen.status !== state.status || seen.isRereading !== isRereading) {
+  if (seen.phase !== phase || seen.isRereading !== isRereading) {
     // A press lasts until its read settles: with the data (landed) or failed again.
-    const hasFailedAgain = state.status === "failed" && !isRereading;
+    const hasFailedAgain = failedReads !== undefined && !isRereading;
     setSeen({
-      status: state.status,
+      phase,
       isRereading,
-      pressedOn: state.status === "ready" || hasFailedAgain ? null : seen.pressedOn,
-      hasLanded: state.status === "ready" && seen.pressedOn !== null,
+      pressedOn: phase === "ready" || hasFailedAgain ? null : seen.pressedOn,
+      hasLanded: phase === "ready" && seen.pressedOn !== null,
     });
   }
   /** The line keeps the words it was pressed on until its read settles. */
@@ -64,6 +71,14 @@ export function ReadStates<TData>({ children, empty, failed, lineId, loading, ro
   const words = (failure: ReadFailure) => failedLineText(failure, failed);
   const idOf = (part: string) => (testId ? `${testId}-${part}` : undefined);
 
+  // While the read runs the button is busy and ignores the press.
+  const tryAgain = () => {
+    if (failedReads === undefined) return;
+    setSeen((current) => ({ ...current, pressedOn: failedReads.lastFailure }));
+    setPressedWords(words(failedReads.failure));
+    failedReads.retry();
+  };
+
   if (state.status === "failed" && state.failure.kind !== "wentWrong") {
     // Reading again cannot help: the line says why, and offers no Try again.
     return <ErrorState body={words(state.failure)} lineId={lineId} onRetry={null} size={size} testId={idOf("error")} />;
@@ -75,13 +90,7 @@ export function ReadStates<TData>({ children, empty, failed, lineId, loading, ro
         isRetrying={isRereading || state.status === "loading"}
         lineId={lineId}
         onLeave={noteFocus}
-        // While the read runs the button is busy and ignores the press.
-        onRetry={() => {
-          if (state.status !== "failed") return;
-          setSeen((current) => ({ ...current, pressedOn: state.lastFailure }));
-          setPressedWords(words(state.failure));
-          state.retry();
-        }}
+        onRetry={tryAgain}
         size={size}
         testId={idOf("error")}
       />
@@ -93,6 +102,7 @@ export function ReadStates<TData>({ children, empty, failed, lineId, loading, ro
   return (
     <>
       {seen.hasLanded ? <LandingSpot takeFocus={takeFocus} /> : null}
+      {state.notRefreshed ? <NotRefreshedNotice isRetrying={isRereading} onLeave={noteFocus} onRetry={tryAgain} size={size} testId={idOf("not-refreshed")} /> : null}
       {empty?.when(state.data) ? <EmptyState body={empty.words} size={size} testId={idOf("empty")} /> : children(state.data)}
     </>
   );
@@ -100,12 +110,36 @@ export function ReadStates<TData>({ children, empty, failed, lineId, loading, ro
 
 /** The failed line, which says as it leaves the page whether the focus was on it. */
 function FailedLine({ onLeave, ...line }: ComponentProps<typeof ErrorState> & { onLeave: (isFocusHeld: boolean) => void }) {
-  const lineRef = useRef<HTMLDivElement>(null);
+  return <ErrorState {...line} ref={useLeavingFocus(onLeave)} />;
+}
+
+/**
+ * Above data whose last refresh went wrong: what is on screen is the last answer, and stays with
+ * anything typed in it. Says as it leaves whether the focus was on it.
+ */
+function NotRefreshedNotice({ isRetrying, onLeave, onRetry, size, testId }: {
+  isRetrying: boolean;
+  onLeave: (isFocusHeld: boolean) => void;
+  onRetry: () => void;
+  size: StateSize;
+  testId?: string;
+}) {
+  const boxRef = useLeavingFocus(onLeave);
+  return (
+    <div className={size === "inline" ? "px-4 py-3" : "mb-4"} data-testid={testId} ref={boxRef} role="status">
+      <Notice action={<RetryButton busy={isRetrying} onClick={onRetry} />} tone="warning">{displayString("page.shared.stateNotRefreshed")}</Notice>
+    </div>
+  );
+}
+
+/** Tells, as the element leaves the page, whether the focus was in it. */
+function useLeavingFocus(onLeave: (isFocusHeld: boolean) => void) {
+  const elementRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const element = lineRef.current;
+    const element = elementRef.current;
     return () => onLeave(element?.contains(document.activeElement) ?? false);
   }, [onLeave]);
-  return <ErrorState {...line} ref={lineRef} />;
+  return elementRef;
 }
 
 /**

@@ -44,6 +44,15 @@ export const Failed: Story = {
   render: () => <QueryState query={{ data: undefined, isError: true, error: new Error("Failed to fetch"), refetch }}>{() => null}</QueryState>,
 };
 
+/** The data is the API's last answer: running the read again went wrong. */
+export const NotRefreshed: Story = {
+  render: () => (
+    <QueryState query={{ data: ["Scheffler", "McIlroy"], isError: true, error: new Error("Failed to fetch"), refetch }}>
+      {(rows) => <Text>{rows.join(", ")}</Text>}
+    </QueryState>
+  ),
+};
+
 export const Empty: Story = {
   render: () => (
     <QueryState empty="No entries yet." isEmpty={(rows) => rows.length === 0} query={{ data: [] as string[], isError: false, error: null, refetch }}>
