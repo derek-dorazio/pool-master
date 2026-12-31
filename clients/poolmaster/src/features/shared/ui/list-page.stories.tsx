@@ -12,11 +12,10 @@ import { CreateButton } from "./named-buttons";
 import { Page } from "./page";
 import { QueryState } from "./read-states";
 import { SectionCard } from "./section-card";
-import { SimpleTable } from "./simple-table";
 import { Text } from "./text";
 
 const meta = {
-  title: "Page/ListPage",
+  title: "Page templates/ListPage",
   parameters: {
     inventory: [
       {
@@ -30,18 +29,6 @@ const meta = {
           { when: "it is a leaderboard, or its rows stand under group headings", use: { DataGrid } },
         ],
         builtFrom: [{ Page }, { DataGrid }, { CreateButton }],
-      },
-      {
-        piece: { ListSection },
-        kind: "composite",
-        job: "The same list as ListPage, as one section of a page: its title, (i) and Create in the title bar, the table under it.",
-        useWhen: "A list that can grow and stands beside other sections, such as a league's waiting invites.",
-        notWhen: [
-          { when: "the page is the list", use: { ListPage } },
-          { when: "the list is short and its rows only open or act", use: { SectionCard } },
-          { when: "it is a small fixed table", use: { SimpleTable } },
-        ],
-        builtFrom: [{ SectionCard }, { DataGrid }, { CreateButton }],
       },
     ],
   },
@@ -148,21 +135,5 @@ export const RowOpenFromItsLink: StoryObj = {
         testId="pools"
       />
     </AtLink>
-  ),
-};
-
-/** The list as a section, with its Create in the title bar. */
-export const AsASection: StoryObj = {
-  render: () => (
-    <ListSection<Pool>
-      columns={COLUMNS}
-      create={{ label: "Create contest", to: "/contests/new" }}
-      empty="No contests yet."
-      help="Finished contests are under History."
-      read={loaded}
-      rowNoun="page.shared.gridRowContest"
-      testId="pools"
-      title="Contests"
-    />
   ),
 };
