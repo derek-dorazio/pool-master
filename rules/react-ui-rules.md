@@ -687,7 +687,7 @@ accumulate.
   `page`, `section`, `subtitle`, `label`, `eyebrow`, or `card` with a `size`), so no page types a heading's font, size or
   `title-card` class string by hand. Small labels over a title are `Eyebrow`, in label blue (`text-label`),
   or `tone="inverse"` on a navy panel (a `Tile` with `variant="inverse"` or `"inverseDeep"`, never hand-built). The gold pill is a `Chip` with `tone="brand"` (`asChild` when it is a link), and the outlined uppercase tagline pill is a `StatusBadge` with `tone="brandOutline"`. The selected tab is `bg-selected`. A leaderboard's total is a `DataGrid` column of the
-  `figure` kind, which draws it condensed (`score-total` by hand only outside a grid, and in
+  `figure` kind, which draws it in strong figures (`score-total`, condensed, only outside a grid, and in
   `squad-standing-columns.tsx` until that page moves onto the kind), and a leaderboard's `DataGrid` takes `headerTone="scoreboard"`
   (navy header, gold column names). A `Button` or `LinkButton` used as a row or card, not as a button, takes
   `layout="row"` (sentence case, full width, left aligned, wraps; colour still comes from
