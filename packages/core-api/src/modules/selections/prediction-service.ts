@@ -32,6 +32,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { EventBracketSeats, EventBracketSeatsReads } from '../events/event-bracket-seats-reader';
 import type { Clock } from '../../core/clock';
 import {
+  GameSidePickRefusal,
   SlotPicksRefusal,
   LeagueStatus,
   ContestEntryStatus,
@@ -186,8 +187,14 @@ export interface GamePicksInput {
   actorUserId?: string;
 }
 
+/**
+ * One game's pick as a save asks for it: with no `confidence` it keeps the value the entry's pick
+ * on the game holds, null clears it, and a value another pick holds is exchanged with it.
+ */
+export type GamePickChange = Omit<ContestEntryRoundMatchPredictionWrite, 'confidence'> & { confidence?: number | null };
+
 export interface SaveGamePicksInput extends GamePicksInput {
-  picks: readonly ContestEntryRoundMatchPredictionWrite[];
+  picks: readonly GamePickChange[];
   /** The week's tiebreaker, its tiebreaker game's total points; undefined leaves it as it is. */
   tiebreakerValue?: number | null;
 }
@@ -217,6 +224,10 @@ export interface GamePickSide extends WeekGameSide {
   spread: number | null;
   /** The side's team's rank in its week's poll (#2165); null when unranked, or for a pool that is not ranked. */
   pollRank: number | null;
+  /** Why the entry may not pick this side's team though its game takes picks (`teamPickRefusal`); null when it may, on a side with no team, and to anyone but its own team. */
+  pickRefusal: GameSidePickRefusal | null;
+  /** The week the entry used the team in, with `TEAM_USED`; else null. */
+  usedInSlot: { contestSeasonSlotId: string; name: string } | null;
 }
 
 /**
@@ -248,12 +259,14 @@ export interface GamePickGame {
    * awaited. A game outside it takes no pick and counts for nothing.
    */
   inSlate: boolean;
+  /** Whether the viewer can make or change the entry's pick on this game now: the week takes changes, the game's pick has not locked, and it is in the slate. */
+  canPick: boolean;
   revealed: boolean;
   /** Null when the entry has none, or the viewer may not see it yet. */
   pick: ContestEntryRoundMatchPrediction | null;
-  /** How the pick stands: what its week's settlement saved once that week has settled, else against the results so far; null with no pick shown, or where it is not scored. */
+  /** How the pick stands: what its week's settlement saved once that week has settled, else against the results so far; null with no pick shown, while the pick can still change (its game has not locked), or where it is not scored. */
   pickScore: ScoredBracketPick | null;
-  /** A survivor pick's week, as the entry's season decides it (#1992); null with no pick shown, and outside a survivor pool. */
+  /** A survivor pick's week, as the entry's season decides it (#1992); null with no pick shown, while its game has not locked, and outside a survivor pool. */
   survivorOutcome: SurvivorWeekOutcome | null;
 }
 
@@ -297,8 +310,9 @@ export interface GamePicksView {
    */
   confidenceCount: number | null;
   /**
-   * The confidence values a pick may carry, largest first (#2629): 1 to `confidenceCount`, without
-   * the values the entry's voided picks keep (#2674). Empty where picks carry none.
+   * The confidence values a pick that can still change may carry, largest first (#2629): 1 to
+   * `confidenceCount`, without the values the entry's voided picks keep (#2674) and those of its
+   * picks on locked games, which can no longer give them up. Empty where picks carry none.
    */
   confidenceValues: number[];
   /** The game the tiebreaker guesses the total points of: a bracket's final, a week's last game; null while there is none. */
@@ -352,7 +366,10 @@ export interface PreviewGamesInput {
   rules: PickEmContestRules | BracketContestRules | SurvivorContestRules;
   /** A pick'em setup's pick basis, from its template's scoring (#2018); straight up when left out. */
   pickBasis?: GamePickBasis;
+  /** The trial picks before the change. */
   picks: readonly WeekPrediction[];
+  /** The one just made, taken on them as a save takes one. */
+  change?: GamePickChange;
 }
 
 /** One game of a pick preview, with the trial pick that stands on it. */
@@ -625,6 +642,9 @@ type PickWindowWeek = Pick<PickPageWeek, 'contest' | 'engine' | 'window' | 'week
 /** What decides when the tiebreaker closes and is revealed: its game's pick. */
 type TiebreakerWindow = Pick<PickPageWeek, 'tiebreakerGame' | 'engine' | 'contest' | 'window' | 'now'>;
 
+/** What decides which teams the entry may pick: the withdrawn, and a survivor's used ones. */
+type TeamPickRules = Pick<PickPageWeek, 'withdrawn' | 'season'>;
+
 /** What decides which picks stand: the teams each game offers the entry. */
 type PickedGames = Pick<WeekSetup, 'engine' | 'games' | 'seedOf' | 'withdrawn' | 'fedSeats' | 'reseedByes'>;
 
@@ -642,6 +662,35 @@ interface ContestWeek {
 }
 
 /**
+ * The picks a change writes, given the picks that stand before it. One sent with no confidence
+ * value keeps the value the entry's pick on the game holds. A value is used once, so one sent with
+ * a value another pick holds exchanges the two: that pick takes the value this one held, or none,
+ * and is written too. A pick that can no longer change (`canGiveUp`), and one the change itself
+ * sends a value for, keeps its own.
+ */
+function changedPicks(changes: readonly GamePickChange[], standing: readonly WeekPrediction[], canGiveUp: (sportEventRoundMatchId: string) => boolean): ContestEntryRoundMatchPredictionWrite[] {
+  const held = new Map(standing.map((pick) => [pick.sportEventRoundMatchId, pick.confidence]));
+  const given = new Set(changes.filter((pick) => pick.confidence !== undefined).map((pick) => pick.sportEventRoundMatchId));
+  const exchanged = new Set<string>();
+  for (const { sportEventRoundMatchId, confidence } of changes) {
+    if (confidence === undefined) continue;
+    const holder = confidence === null ? undefined : standing.find((each) => (
+      !given.has(each.sportEventRoundMatchId) && held.get(each.sportEventRoundMatchId) === confidence && canGiveUp(each.sportEventRoundMatchId)
+    ));
+    if (holder !== undefined) {
+      held.set(holder.sportEventRoundMatchId, held.get(sportEventRoundMatchId) ?? null);
+      exchanged.add(holder.sportEventRoundMatchId);
+    }
+    held.set(sportEventRoundMatchId, confidence);
+  }
+  const sent = new Set(changes.map((pick) => pick.sportEventRoundMatchId));
+  return [...changes, ...standing.filter((pick) => exchanged.has(pick.sportEventRoundMatchId) && !sent.has(pick.sportEventRoundMatchId))]
+    .map(({ sportEventRoundMatchId, sportEventParticipantId, fedSeasonSeatId }) => ({
+      sportEventRoundMatchId, sportEventParticipantId, fedSeasonSeatId, confidence: held.get(sportEventRoundMatchId) ?? null,
+    }));
+}
+
+/**
  * A pick with the number of the side it picks (#2046): the side its game's predicted sides put its
  * team on, which in a bracket's later game the entry's earlier picks decide.
  */
@@ -653,19 +702,50 @@ function withPickedSide(pick: ContestEntryRoundMatchPredictionWrite, sides: Read
 }
 
 /**
+ * Why an entry may not pick a team its game offers: withdrawn after the draw (#704), or used in
+ * another week of a survivor season (#719). Null when it may. The one rule a pick screen's sides
+ * and a save both ask.
+ */
+function teamPickRefusal({ withdrawn, season }: TeamPickRules, sportEventParticipantId: string): GameSidePickRefusal | null {
+  if (withdrawn.has(sportEventParticipantId)) return GameSidePickRefusal.TEAM_WITHDRAWN;
+  return usedSlotIdOf(season, sportEventParticipantId) === null ? null : GameSidePickRefusal.TEAM_USED;
+}
+
+/** The covered slot of the other week a survivor entry used the team in; null for a team it has not used, and outside a survivor pool. */
+function usedSlotIdOf(season: PredictionSeason | null, sportEventParticipantId: string): string | null {
+  const participantId = season?.participantIdOf.get(sportEventParticipantId);
+  return participantId === undefined ? null : season?.usedTeamSlots.get(participantId) ?? null;
+}
+
+/** What a side says of the entry's picking it: why not, and the week its team was used in. */
+function sidePickRefusal(rules: TeamPickRules, team: GamePickTeam | null): Pick<GamePickSide, 'pickRefusal' | 'usedInSlot'> {
+  const pickRefusal = team === null ? null : teamPickRefusal(rules, team.sportEventParticipantId);
+  if (team === null || pickRefusal !== GameSidePickRefusal.TEAM_USED) return { pickRefusal, usedInSlot: null };
+  const slotId = usedSlotIdOf(rules.season, team.sportEventParticipantId);
+  const week = rules.season?.slotWeeks.find((each) => each.contestSeasonSlotId === slotId);
+  return { pickRefusal, usedInSlot: week === undefined ? null : { contestSeasonSlotId: week.contestSeasonSlotId, name: week.name } };
+}
+
+/**
  * One game as a pick screen draws it, for a saved entry's week and a setup's preview alike: when
- * it kicks off, its real and predicted sides (a bracket's from the picks before it), and whether
- * its pick is closed for the contest given, an opened one for a preview.
+ * it kicks off, its real and predicted sides (a bracket's from the picks before it), whether its
+ * pick is closed for the contest given, an opened one for a preview, and what the viewer may pick
+ * on it.
  */
 function gameRow(
-  setup: Pick<WeekSetup, 'engine' | 'sportEvent' | 'window' | 'games' | 'fedSeats' | 'slate'>,
+  setup: Pick<WeekSetup, 'engine' | 'sportEvent' | 'window' | 'games' | 'fedSeats' | 'slate' | 'withdrawn'>,
   contest: Pick<Contest, 'status' | 'drawnAt' | 'leagueStatus'>,
   teams: TeamLookup,
   match: SportEventRoundMatchSchedule,
   sides: PredictedSides | undefined,
+  /** The viewer's own picking: whether the week takes their changes, and the season of a survivor entry. */
+  picking: { takesChanges: boolean; season: PredictionSeason | null },
   now: Date,
 ): Omit<GamePreview, 'pick'> {
   const shownSides = sides ?? realSides(match);
+  const locked = !areMatchPicksOpen(setup.engine.pickWindow, contest, setup.window, match, now);
+  const inSlate = setup.games.some((game) => game.id === match.id);
+  const canPick = picking.takesChanges && !locked && inSlate;
   return {
     match,
     ...weekGameKickoff(match, setup.sportEvent.startDate),
@@ -673,10 +753,11 @@ function gameRow(
       const predicted = predictedOn(shownSides, side.sideNumber);
       const fedSeat = predicted?.kind === PickHolderKind.FED_SEAT ? setup.fedSeats.find((seat) => seat.seasonSeatId === predicted.seasonSeatId) : undefined;
       const matchSide = match.sides.find((each) => each.sideNumber === side.sideNumber);
+      const predictedTeam = teams.byField(predicted === null ? null : pickedTeamOf(predicted, setup.games, setup.fedSeats));
       return {
         ...side,
         // A fed seat's team is the one that came through it, once its play-in is final (10h.2f.2).
-        predictedTeam: teams.byField(predicted === null ? null : pickedTeamOf(predicted, setup.games, setup.fedSeats)),
+        predictedTeam,
         predictedFedSeat: fedSeat === undefined ? null : {
           seasonSeatId: fedSeat.seasonSeatId,
           seedNumber: fedSeat.seed,
@@ -684,11 +765,14 @@ function gameRow(
         },
         spread: matchSide?.spread ?? null,
         pollRank: setup.slate === null ? null : pollRankOf(setup.slate.polls, match, matchSide?.sportEventParticipantId ?? null),
+        // Asked only where the viewer could pick: on another team's entry it would show picks not yet revealed. A fed seat is picked as a seat.
+        ...sidePickRefusal({ withdrawn: setup.withdrawn, season: picking.season }, canPick && fedSeat === undefined ? predictedTeam : null),
       };
     }),
     locksAt: matchPickLocksAt(setup.engine.pickWindow, setup.window, match),
-    locked: !areMatchPicksOpen(setup.engine.pickWindow, contest, setup.window, match, now),
-    inSlate: setup.games.some((game) => game.id === match.id),
+    locked,
+    inSlate,
+    canPick,
   };
 }
 
@@ -750,7 +834,7 @@ export class PredictionService {
       if (!game) throw this.gameNotPickedError(context, pick.sportEventRoundMatchId);
       this.assertGameOpen(context, game);
       // A team withdrawn after the draw (#704) is in no game: an earlier pick of it stands, a new one can't.
-      if (pick.sportEventParticipantId !== null && context.withdrawn.has(pick.sportEventParticipantId)) {
+      if (pick.sportEventParticipantId !== null && teamPickRefusal(context, pick.sportEventParticipantId) === GameSidePickRefusal.TEAM_WITHDRAWN) {
         throw selectionErrors.teamNotInGame(pick.sportEventParticipantId, game.id);
       }
       this.assertFedSidePickedBySeat(context, pick);
@@ -760,24 +844,29 @@ export class PredictionService {
     // name a team its game offers the entry, its earlier picks included; a pick already saved
     // that no longer does (a bracket pick that followed from a changed one) is cleared. The team
     // is checked before the pick's confidence value, as it always was (#716).
-    const saved = new Map(input.picks.map((pick) => [pick.sportEventRoundMatchId, pick]));
+    const asked = new Set(input.picks.map((pick) => pick.sportEventRoundMatchId));
     const { after, returnedToDraft, written } = await this.writeWeek(context, (current) => {
+      const picks = changedPicks(input.picks, current.predictions, (matchId) => {
+        const game = gamesById.get(matchId);
+        return game !== undefined && areMatchPicksOpen(current.engine.pickWindow, current.contest, current.window, game, current.now);
+      });
+      const changed = new Set(picks.map((pick) => pick.sportEventRoundMatchId));
       const resolved = this.resolvePicks(current, [
-        ...current.predictions.filter((prediction) => !saved.has(prediction.sportEventRoundMatchId)),
-        ...input.picks,
+        ...current.predictions.filter((prediction) => !changed.has(prediction.sportEventRoundMatchId)),
+        ...picks,
       ]);
-      const refused = resolved.stranded.find((pick) => saved.has(pick.sportEventRoundMatchId));
+      const refused = resolved.stranded.find((pick) => asked.has(pick.sportEventRoundMatchId));
       if (refused) throw selectionErrors.teamNotInGame(holderIdOf(holderOf(refused)), refused.sportEventRoundMatchId);
-      for (const pick of input.picks) this.assertTeamUnused(current, pick, resolved.kept);
+      for (const pick of picks) this.assertTeamUnused(current, pick, resolved.kept);
       // The week's one pick stands once its game locks (survivor), so no other can replace it.
       const lockedPick = this.lockedOnlyPick(current);
       if (this.weekPicksRefusal(current) === SlotPicksRefusal.PICK_LOCKED && lockedPick !== null) throw selectionErrors.gameStarted(lockedPick.sportEventRoundMatchId);
       // A pick this change clears (its team no longer in the game) is cleared only while its game is open.
       for (const pick of resolved.stranded) {
         const game = gamesById.get(pick.sportEventRoundMatchId);
-        if (game && !saved.has(game.id)) this.assertGameOpen(current, game);
+        if (game && !asked.has(game.id)) this.assertGameOpen(current, game);
       }
-      for (const pick of input.picks) {
+      for (const pick of picks) {
         if (!current.engine.acceptsConfidence({
           configuration: current.configuration?.rules,
           confidence: pick.confidence,
@@ -790,7 +879,7 @@ export class PredictionService {
       }
       return {
         after: resolved.kept,
-        saves: input.picks.map((pick) => withPickedSide(pick, resolved.sides)),
+        saves: picks.filter((pick) => !resolved.stranded.includes(pick)).map((pick) => withPickedSide(pick, resolved.sides)),
         clearedMatchIds: resolved.stranded.map((pick) => pick.sportEventRoundMatchId),
         tiebreakerValue: input.tiebreakerValue,
       };
@@ -1059,14 +1148,13 @@ export class PredictionService {
    * A survivor pick names a team the entry has not picked in another week it submitted, nor in
    * another round of this event (#785) among the picks that stand after the change.
    */
-  private assertTeamUnused(context: Pick<WeekToWrite, 'entry' | 'season'>, pick: WeekPrediction, standing: readonly WeekPrediction[]): void {
+  private assertTeamUnused(context: Pick<PickPageWeek, 'entry' | 'season' | 'withdrawn'>, pick: WeekPrediction, standing: readonly WeekPrediction[]): void {
     // A seat pick is a bracket's only (`assertFedSidePickedBySeat`); survivor reads teams.
     const { sportEventParticipantId } = pick;
     if (context.season === null || sportEventParticipantId === null) return;
-    const participantId = context.season.participantIdOf.get(sportEventParticipantId);
     const usedInAnotherRound = standing.some((other) => other.sportEventRoundMatchId !== pick.sportEventRoundMatchId
       && other.sportEventParticipantId === sportEventParticipantId);
-    if (usedInAnotherRound || (participantId !== undefined && context.season.usedTeamSlots.has(participantId))) {
+    if (usedInAnotherRound || teamPickRefusal(context, sportEventParticipantId) === GameSidePickRefusal.TEAM_USED) {
       throw selectionErrors.teamAlreadyUsed(context.entry.id, sportEventParticipantId);
     }
   }
@@ -1079,7 +1167,7 @@ export class PredictionService {
    * the event's own, so a seat of another Season competition is never one. Whether the seat is in
    * the game, on the side picked, is the bracket rule's (`resolveBracketPicks`).
    */
-  private assertFedSidePickedBySeat(context: Pick<WeekSetup, 'fedSeats' | 'games'>, pick: WeekPrediction): void {
+  private assertFedSidePickedBySeat(context: Pick<WeekSetup, 'fedSeats' | 'games'>, pick: Omit<WeekPrediction, 'confidence'>): void {
     const holder = holderOf(pick);
     if (holder.kind === PickHolderKind.FED_SEAT) {
       if (!context.fedSeats.some((seat) => seat.seasonSeatId === holder.seasonSeatId)) throw selectionErrors.seatNotFed(holder.seasonSeatId, pick.sportEventRoundMatchId);
@@ -1520,19 +1608,21 @@ export class PredictionService {
     const status = contestEntrySlotStatus(entry, context.entrySlotId);
     // A ranked pick'em shows the whole week, each game marked in or out of its slate (#2165).
     // In the order the screen lists them (#3140): the engine's, by place or by kickoff.
+    const canEdit = this.weekPicksRefusal(context) === null;
     const viewGames = weekGames.map((match): GamePickGame => {
       const revealed = areMatchPicksRevealed(engine.pickWindow, contest, window, match, now);
       const shown = ownEntry || revealed;
-      const prediction = predictionByMatchId.get(match.id) ?? null;
+      const prediction = shown ? predictionByMatchId.get(match.id) ?? null : null;
       // Another team's predicted sides would show its picks, so until they are revealed it sees the game's own.
+      const row = gameRow(context, contest, teams, match, shown ? resolved.sides.get(match.id) : undefined, { takesChanges: canEdit, season: context.season }, now);
+      // A pick has an outcome to show only once it can no longer change.
+      const marked = prediction !== null && row.locked;
       return {
-        ...gameRow(context, contest, teams, match, shown ? resolved.sides.get(match.id) : undefined, now),
+        ...row,
         revealed,
-        pick: shown ? prediction : null,
-        pickScore: shown && prediction !== null ? score?.picks.get(match.id) ?? null : null,
-        survivorOutcome: shown && prediction !== null && context.season !== null
-          ? context.season.outcome
-          : null,
+        pick: prediction,
+        pickScore: marked ? score?.picks.get(match.id) ?? null : null,
+        survivorOutcome: marked ? context.season?.outcome ?? null : null,
       };
     }).sort(engine.compareGames);
     const everyPickShown = viewGames.every((game) => ownEntry || game.revealed);
@@ -1542,7 +1632,8 @@ export class PredictionService {
       && (contest.status === ContestStatus.OPEN || contest.status === ContestStatus.ACTIVE)
       && !hasSportEventStarted(window, now)
       && this.findWeekIssues(context, context.predictions, contestEntrySlotTiebreaker(entry, context.entrySlotId)).length === 0;
-    const canEdit = this.weekPicksRefusal(context) === null;
+    // Of the picks shown only: another team's hidden pick is not told by the value it holds.
+    const lockedConfidences = viewGames.flatMap((game) => (game.locked && game.pick !== null && game.pick.confidence !== null ? [game.pick.confidence] : []));
     const missedWeek = ownEntry && status !== ContestEntryStatus.SUBMITTED && hasSportEventStarted(window, now);
 
     return {
@@ -1575,7 +1666,7 @@ export class PredictionService {
       confidenceValues: engine.confidenceValues({
         configuration: context.configuration?.rules,
         confidenceCount: context.confidenceGames.length,
-        heldConfidences: heldConfidences(context),
+        heldConfidences: [...heldConfidences(context), ...lockedConfidences],
       }),
       tiebreaker: context.configuration?.tiebreaker ?? null,
       tiebreakerMatchId: context.tiebreakerGame?.id ?? null,
@@ -1610,16 +1701,24 @@ export class PredictionService {
     const setup = this.weekSetup(rules, input.pickBasis ?? GamePickBasis.STRAIGHT_UP, { coverage: { slotDefinitionIds: matches.map((match) => match.slot.slotDefinitionId) }, coveredSlots: [] }, sportEvent, matches, field, fedPlaces, polls);
     const { engine, games, weekGames } = setup;
     // A trial pick on a game outside a ranked setup's slate is dropped, as one the setup can't take is.
-    const gameIds = new Set(games.map((game) => game.id));
     const weekGameIds = new Set(weekGames.map((game) => game.id));
-    const unknown = input.picks.find((pick) => !weekGameIds.has(pick.sportEventRoundMatchId));
+    const now = this.now();
+    const gamesById = new Map(games.map((game) => [game.id, game]));
+    const changed = changedPicks(input.change === undefined ? [] : [input.change], input.picks, (matchId) => {
+      const game = gamesById.get(matchId);
+      return game !== undefined && areMatchPicksOpen(engine.pickWindow, OPENED_CONTEST, setup.window, game, now);
+    });
+    const changedIds = new Set(changed.map((pick) => pick.sportEventRoundMatchId));
+    // The change last: a week that holds one pick keeps the latest.
+    const picks = [...input.picks.filter((pick) => !changedIds.has(pick.sportEventRoundMatchId)), ...changed];
+    const unknown = picks.find((pick) => !weekGameIds.has(pick.sportEventRoundMatchId));
     if (unknown) throw selectionErrors.gameNotFound(unknown.sportEventRoundMatchId, sportEvent.id);
 
     // A saved pick with a confidence value the pool does not take is refused; a trial one is
     // dropped, as a tie pick the sport does not offer is, so the screen shows what would stand.
     const resolved = engine.resolvePicks({
       games,
-      predictions: input.picks.filter((pick) => gameIds.has(pick.sportEventRoundMatchId)).map((pick) => ({
+      predictions: picks.filter((pick) => gamesById.has(pick.sportEventRoundMatchId)).map((pick) => ({
         ...pick,
         confidence: engine.acceptsConfidence({ configuration: rules, confidence: pick.confidence, confidenceCount: setup.confidenceRange.games.length })
           ? pick.confidence
@@ -1631,7 +1730,6 @@ export class PredictionService {
       reseedByes: setup.reseedByes,
     });
     const pickByMatchId = new Map(resolved.kept.map((pick) => [pick.sportEventRoundMatchId, pick]));
-    const now = this.now();
 
     return {
       sportEventId: sportEvent.id,
@@ -1647,7 +1745,7 @@ export class PredictionService {
       tiebreakerMatchId: setup.tiebreakerGame?.id ?? null,
       // In the order the pick screen lists them (#3140), as an entry's week is.
       games: weekGames.map((match) => ({
-        ...gameRow(setup, OPENED_CONTEST, teams, match, resolved.sides.get(match.id), now),
+        ...gameRow(setup, OPENED_CONTEST, teams, match, resolved.sides.get(match.id), { takesChanges: true, season: null }, now),
         pick: pickByMatchId.get(match.id) ?? null,
       })).sort(engine.compareGames),
     };

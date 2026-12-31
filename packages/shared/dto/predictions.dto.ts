@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { registerSchema } from './schema-registry';
 import { ContestTiebreakerDtoSchema } from './contest-tiebreaker.dto';
 import { SportEventRoundSlotDtoSchema } from './bracket.dto';
-import { ContestEntryStatus, HomeAway, MatchSideOutcome, MatchStatus, PickEmMode, PickOutcome, PredictionVoidReason, ContestType, SurvivorWeekOutcome } from '@poolmaster/contract';
+import { ContestEntryStatus, GameSidePickRefusal, HomeAway, MatchSideOutcome, MatchStatus, PickEmMode, PickOutcome, PredictionVoidReason, ContestType, SurvivorWeekOutcome } from '@poolmaster/contract';
 
 // --- Requests ---
 
@@ -14,7 +14,7 @@ export const GamePickWriteSchema = z.object({
   sportEventRoundMatchId: z.uuid().describe('The game picked: one of the event\'s games.'),
   sportEventParticipantId: z.uuid().nullable().optional().describe('The team picked to win: the field row of one of the two teams the game offers the entry. In a bracket a later game offers the teams the entry picked to win the games before it. There are no tie picks (#2016). Omitted or null when the pick names a play-in-fed seat instead (`fedSeasonSeatId`): a pick names exactly one.'),
   fedSeasonSeatId: z.uuid().nullable().optional().describe('In a bracket, the play-in-fed seat picked to win (10h.2f.2): a side a play-in feeds is picked as its seat, its side\'s `fedSeat.seasonSeatId`, before and after the play-in is played, never as the team that came through it (422 PICK_FED_SIDE_BY_SEAT). A seat no play-in of this bracket feeds is refused with 422 PICK_SEAT_NOT_FED. Omitted or null when the pick names a team.'),
-  confidence: z.number().int().min(1).nullable().optional().describe('A confidence pool\'s value for this pick, 1 to the week\'s number of games. Omitted or null in a straight-up pool, and until the entry gives one. A value may repeat until the week is submitted.'),
+  confidence: z.number().int().min(1).nullable().optional().describe('A confidence pool\'s value for this pick, 1 to the week\'s number of games. A save that omits it keeps the value the entry\'s pick on the game holds, so a change of team never loses it; an explicit null clears it. A value another of the entry\'s picks holds is exchanged with it: that pick takes the value this one held, or none, in the same save, unless its game has locked or the request gives it a value of its own. Null or omitted in a straight-up pool.'),
 }).refine((pick) => (pick.sportEventParticipantId ?? null) !== null ? (pick.fedSeasonSeatId ?? null) === null : (pick.fedSeasonSeatId ?? null) !== null, {
   error: 'A pick names a team or a play-in-fed seat, exactly one.',
 }).describe('One game\'s pick as it is saved: a team, or in a bracket a play-in-fed seat.');
@@ -61,6 +61,11 @@ const GamePickSideDtoSchema = WeekGameSideDtoSchema.extend({
   predictedFedSeat: GamePickFedSeatDtoSchema.nullable().describe('In a bracket, the play-in-fed seat the entry\'s own picks put on this side (10h.2f.2): on a first-round side a play-in feeds, and on a later side the entry picked that seat to reach. A pick of this side names the seat (`fedSeasonSeatId`). `predictedTeam` is the team that came through it once its play-in is final, else null. Null on every other side.'),
   spread: z.number().nullable().describe('The points spread, on side 1 only (#720): -3.5 has side 1 favoured by 3.5, +3.5 has it getting 3.5. Null until set, and always on side 2.'),
   pollRank: z.number().int().min(1).nullable().describe('In a ranked pick\'em (#2165), the side\'s team\'s rank in its week\'s stored poll; null when it is unranked, while the poll is awaited, and in every other pool.'),
+  pickRefusal: z.enum(GameSidePickRefusal).nullable().describe('Why the caller\'s entry cannot pick the team predicted on this side, on a game that takes its picks (`canPick`): TEAM_WITHDRAWN once it is out of the event, TEAM_USED when a survivor entry picked it in another submitted week (`usedInSlot`). The save refuses by the same rule. Null when it can be picked, on a side with no team or a play-in-fed seat, and wherever `canPick` is false.'),
+  usedInSlot: z.object({
+    contestSeasonSlotId: z.uuid(),
+    name: z.string().describe('What the week is called: "Week 11", or a playoff\'s round.'),
+  }).nullable().describe('The covered slot the entry used the team in, with `pickRefusal` TEAM_USED; null otherwise.'),
 }).describe('One side of a game on a pick screen (#2016).');
 
 export const GamePicksSlateDtoSchema = z.object({
@@ -75,9 +80,9 @@ export const GamePickDtoSchema = z.object({
   sideNumber: z.number().int().min(1).max(2).nullable().describe('The side the picked team or seat is on (#2016): its side in the game\'s `sides`, by the entry\'s own predicted teams in a bracket. Null only while the team picked is on neither side as the entry\'s picks now stand.'),
   confidence: z.number().int().nullable().describe('The pick\'s confidence value; null in a straight-up pool, in a bracket, or until given.'),
   pickedAt: z.iso.datetime(),
-  outcome: z.enum(PickOutcome).nullable().describe('How the pick stands against the results: CORRECT once its team won the game (in a bracket, its round; against the spread, covered), BUSTED once it can no longer come true (a loss, a tie, a failure to cover, or in a bracket its team out), PUSH against the spread when the game landed exactly on it, else PENDING. In a settled week it is what the settlement saved, which a corrected score changes only once the week is settled again; null there on a week that was not submitted.'),
-  points: z.number().int().nullable().describe('What the pick earned when CORRECT: in a bracket its round\'s value plus any upset bonus, in a pick\'em pool 1 point straight up or its confidence value. 0 when BUSTED or PUSH, null while PENDING or not scored.'),
-  survivorOutcome: z.enum(SurvivorWeekOutcome).nullable().describe('In a survivor pool, the pick\'s week as the entry\'s season decides it (#1992): SURVIVED when its team won or its game was cancelled; after a loss or a tie, LIFE_LOST when that cost a life the entry stays in with (a contest of two lives), ELIMINATED when it was the entry\'s last; PENDING while the game is unplayed. Null in the other pools, before the week starts, and for a week after the entry went out.'),
+  outcome: z.enum(PickOutcome).nullable().describe('How the pick stands against the results, sent once the game\'s pick has locked (`locked`) and null before, so a client shows any outcome it is given: CORRECT once its team won the game (in a bracket, its round; against the spread, covered), BUSTED once it can no longer come true (a loss, a tie, a failure to cover, or in a bracket its team out), PUSH against the spread when the game landed exactly on it, else PENDING. In a settled week it is what the settlement saved, which a corrected score changes only once the week is settled again; null there on a week that was not submitted.'),
+  points: z.number().int().nullable().describe('What the pick earned when CORRECT: in a bracket its round\'s value plus any upset bonus, in a pick\'em pool 1 point straight up or its confidence value. 0 when BUSTED or PUSH, null while PENDING, not scored or not locked.'),
+  survivorOutcome: z.enum(SurvivorWeekOutcome).nullable().describe('In a survivor pool, the pick\'s week as the entry\'s season decides it (#1992): SURVIVED when its team won or its game was cancelled; after a loss or a tie, LIFE_LOST when that cost a life the entry stays in with (a contest of two lives), ELIMINATED when it was the entry\'s last; PENDING while the game is unplayed. Null in the other pools, before the week starts, until the pick\'s game has locked, and for a week after the entry went out.'),
 }).describe('An entry\'s pick on one game.');
 export type GamePickDto = z.infer<typeof GamePickDtoSchema>;
 
@@ -97,6 +102,7 @@ export const GamePickGameDtoSchema = z.object({
   sides: z.array(GamePickSideDtoSchema).describe('The game\'s two sides, side 1 then side 2 (#2016). A screen bills them from `homeAway`: "away at home", or "vs" where neither side is home.'),
   locked: z.boolean().describe('Whether the game\'s pick can no longer change: its lock (`locksAt`) has passed or it has none yet, or the contest no longer takes picks.'),
   inSlate: z.boolean().describe('Whether the game is in the week\'s slate (#2165): every game but in a ranked pick\'em, where only a game with a team ranked its top N is, and none while the poll is awaited. A game outside it takes no pick (422 PREDICTION_GAME_NOT_IN_SLATE) and counts for nothing.'),
+  canPick: z.boolean().describe('Whether the caller can make or change their entry\'s pick on this game now: the week takes their changes (`canEdit`), the game\'s pick has not locked and it is in the slate. A client offers the game\'s sides to press only when this is true, each one\'s own reason in `pickRefusal`, and shows them read-only otherwise. In a setup\'s preview, as an entry would find it once the contest opens.'),
   revealed: z.boolean().describe('Whether picks on this game are shown to the whole league: from its kickoff once the contest is live.'),
   pick: GamePickDtoSchema.nullable().describe('The entry\'s pick on the game. Null when it has none, and on another team\'s entry until the game is revealed.'),
 }).describe('One game of the event with the entry\'s pick on it.');
@@ -146,7 +152,7 @@ export const GamePicksResponseSchema = z.object({
   pickedCount: z.number().int().describe('How many of the games have a pick. Counted on the caller\'s own entry; on another team\'s, only revealed games are counted.'),
   gameCount: z.number().int(),
   confidenceCount: z.number().int().nullable().describe('A confidence pool\'s values run 1 to this (#2674): the week\'s games and its covered games postponed or moved away, whose voided picks keep their values and score 0. Null outside a confidence pool.'),
-  confidenceValues: z.array(z.number().int().min(1)).describe('The confidence values a pick may carry, largest first (#2629): 1 to `confidenceCount` in a confidence pool, each used once, without the values the entry\'s voided picks keep (#2674). Empty where picks carry none. A client offers these and holds no range of its own.'),
+  confidenceValues: z.array(z.number().int().min(1)).describe('The confidence values a pick may carry, largest first (#2629): 1 to `confidenceCount` in a confidence pool, each used once, without the values the entry\'s voided picks keep (#2674) and those its picks on locked games hold, which can no longer give them up. They are what any pick that can still change may take. Empty where picks carry none. A client offers these and holds no range of its own.'),
   tiebreakerMatchId: z.uuid().nullable().describe('The game whose total points the tiebreaker guesses: a bracket\'s final, a pick\'em week\'s last game by kickoff. Null while there is none.'),
   tiebreakerValue: z.number().int().nullable().describe('The entry\'s tiebreaker for the event, the tiebreaker game\'s total points. Null when not given, and on another team\'s entry until that game\'s picks are revealed.'),
   tiebreaker: ContestTiebreakerDtoSchema.nullable().describe('The contest\'s tiebreaker (#368): what the guess is of and the range a save takes. Null when the contest has none, and its entries submit without a guess.'),

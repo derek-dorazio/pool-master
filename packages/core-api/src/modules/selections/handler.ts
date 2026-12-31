@@ -22,7 +22,7 @@ import type {
   SelectionStateQuery,
   SelectionStateResponse,
 } from '@poolmaster/shared/dto';
-import { toGamePickWrites, toGamePicksResponse, toSaveGamePicksResponse } from '../../mappers/game-picks.mapper';
+import { toGamePickChange, toGamePicksResponse, toSaveGamePicksResponse } from '../../mappers/game-picks.mapper';
 import { toSelectionPickResponse, toSelectionStateResponse } from '../../mappers/selections.mapper';
 import type { PredictionService } from './prediction-service';
 import type { SelectionService } from './service';
@@ -126,7 +126,7 @@ export function createSelectionHandlers(service: SelectionService, pickChanges: 
     if (!parsed.success) throw selectionErrors.gamePicksInvalid(parsed.error.issues.map((issue) => issue.message).join(' '));
     const view = await predictions.saveGamePicks({
       ...gamePicksInput(request),
-      picks: toGamePickWrites(request.body),
+      picks: request.body.picks.map(toGamePickChange),
       tiebreakerValue: request.body.tiebreakerValue,
     });
     return toSaveGamePicksResponse(view);

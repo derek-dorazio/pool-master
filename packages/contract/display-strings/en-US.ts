@@ -212,6 +212,10 @@ export const enUS = {
       LOCKED: 'Picks are locked. Scores appear once picks are revealed.',
       PICK_LOCKED: 'This pick is locked. Its result appears once picks are revealed.',
     },
+    GameSidePickRefusal: {
+      TEAM_WITHDRAWN: 'Withdrawn',
+      TEAM_USED: 'Used',
+    },
     ContestEntryRefusal: {
       ENTRIES_CLOSED: 'Entries are closed.',
       NO_TEAM: 'You need a team in this league to enter.',
