@@ -3,7 +3,7 @@ import { RetryButton } from "./frame-buttons";
 import { cn } from "./class-names";
 import { Heading } from "./heading";
 import { loadingText, readFailureText } from "./state-copy";
-import { hasActions, type ActionSlotValue } from "./action-data";
+import { hasActions, type OneActionSlotValue } from "./action-data";
 import { ActionSlot } from "./action-slot";
 
 /**
@@ -67,7 +67,7 @@ export function LoadingState({ body = loadingText(), lineId, rows = 0, size = "t
 
 type ErrorStateProps = {
   /** Another way out besides Try again, such as a link back to the welcome page, as `actionOf` data. A node the page drew is the old form. */
-  action?: ActionSlotValue;
+  action?: OneActionSlotValue;
   body?: ReactNode;
   /** The failed read is running again: Try again shows it is busy. */
   isRetrying?: boolean;
@@ -116,7 +116,7 @@ export function ErrorState({ action, body, isRetrying = false, lineId, onRetry, 
 
 type EmptyStateProps = {
   /** The one thing to do about it, as `actionOf` data. A node the page drew is the old form. */
-  action?: ActionSlotValue;
+  action?: OneActionSlotValue;
   body?: ReactNode;
   size?: StateSize;
   testId?: string;

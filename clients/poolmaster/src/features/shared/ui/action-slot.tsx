@@ -41,8 +41,8 @@ type ActionSlotProps = {
 
 /**
  * Draws a slot's actions, for the shared pieces that have an action slot. It decides everything
- * a page used to decide: the size, from the place; the order, the main action last; and the
- * fold. Up to two actions are drawn as their standard buttons. More than two keep the main one
+ * a page used to decide: the size, from the place; the order, the main action last and a
+ * destructive one first, never the main one; and the fold. Up to two actions are drawn as their standard buttons. More than two keep the main one
  * as a button and fold the rest into the "⋯" menu, and so does a row's second action on a
  * phone. A folded action is the same action: it asks, runs, says why it is unavailable and
  * reports as its button would.
@@ -52,8 +52,12 @@ type ActionSlotProps = {
 export function ActionSlot({ about, actions, place, testId }: ActionSlotProps) {
   const isRoomy = useMediaQuery(ROOMY_QUERY);
   if (!isActionData(actions)) return actions;
-  const list = actions instanceof ActionData ? [actions] : actions;
-  if (list.length === 0) return null;
+  const given = actions instanceof ActionData ? [actions] : actions;
+  if (given.length === 0) return null;
+  // A destructive action is never the main one: it goes after the others in importance, so it is drawn first, apart
+  // from where the main action sits, and is the first to fold.
+  const isDanger = (action: ActionData) => ActionData.drawnOf(action).tone === "danger";
+  const list = [...given.filter((action) => !isDanger(action)), ...given.filter(isDanger)];
   const { foldsSecondOnPhone, mainIsPrimary, size } = PLACES[place];
   const drawnAsButtons = list.length > 2 || (list.length === 2 && foldsSecondOnPhone && !isRoomy) ? 1 : list.length;
   const buttons = list.slice(0, drawnAsButtons).map((action, index) => ({ drawn: ActionData.drawnOf(action), isMain: index === 0 }));

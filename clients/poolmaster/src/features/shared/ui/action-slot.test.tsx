@@ -226,6 +226,82 @@ describe("the slot decides the order and the fold", () => {
   });
 });
 
+describe("a row menu whose actions change while its save is on its way", () => {
+  /** A menu whose first row is a write until `after` replaces it, as a save's re-read does. */
+  function changingMenu(after: (send: () => Promise<Answer>) => ActionData) {
+    let lands: (value: Answer) => void = () => undefined;
+    const send = vi.fn(() => new Promise<Answer>((resolve) => { lands = resolve; }));
+    const write = plainWrite(send);
+    const menu = (first: ActionData) => (
+      <SectionRows><SectionRow actions={[actionOf.goes({ label: "View", to: "/view" }), first, actionOf.goes({ label: "History", to: "/history" })]} name="Big Dawgs" /></SectionRows>
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    const wrap = (children: ReactNode) => <MemoryRouter><QueryClientProvider client={client}>{children}<Toaster /></QueryClientProvider></MemoryRouter>;
+    const view = render(wrap(menu(actionOf.runs({ label: "Open to league", action: { write, request } }))));
+    return { redraw: () => view.rerender(wrap(menu(after(send)))), land: () => lands(answer) };
+  }
+
+  it.each([
+    ["is replaced by another kind of row", () => actionOf.goes({ label: "View contest", to: "/contest" })],
+    ["becomes unavailable", (send: () => Promise<Answer>) => actionOf.runs({ label: "Open to league", action: { write: plainWrite(send), request }, unavailable: "Already open." })],
+  ])("leaves the other rows on once the save has landed, when the row that ran it %s", async (_name, after) => {
+    const { land, redraw } = changingMenu(after);
+    await userEvent.click(screen.getByRole("button", { name: "More actions for Big Dawgs" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Open to league" }));
+    await waitFor(() => expect(screen.getByRole("menuitem", { name: "History" })).toHaveAttribute("aria-disabled", "true"));
+
+    // The re-read answers while the save is still on its way, and the row that ran it is gone.
+    redraw();
+    land();
+    await waitFor(() => expect(getShownToasts().map((toast) => toast.title)).toEqual(["Reminder sent"]));
+
+    await userEvent.click(screen.getByRole("button", { name: "More actions for Big Dawgs" }));
+    expect(screen.getByRole("menuitem", { name: "History" })).not.toHaveAttribute("aria-disabled");
+  });
+});
+
+describe("a section row's aside given an action", () => {
+  it("draws the action beside the row's link, never inside it, and the rest of the row still opens the row's page", () => {
+    setDeviceWidth(DESKTOP);
+    const opens = vi.fn();
+    inApp(<SectionRows><SectionRow aside={actionOf.opens({ label: "Scoring details", opens })} name="Big Dawgs" testId="row" to="/team" /></SectionRows>);
+
+    const button = screen.getByRole("button", { name: "Scoring details" });
+    const link = screen.getByRole("link", { name: "Big Dawgs" });
+    expect(link).toHaveAttribute("href", "/team");
+    expect(link).not.toContainElement(button);
+    fireEvent.click(button);
+    expect(opens).toHaveBeenCalledTimes(1);
+  });
+
+  it("is refused by type on a row that leads with a checkbox, since the whole row is that checkbox's label", () => {
+    const row = (
+      // @ts-expect-error an action as data cannot be the aside of a row with a control
+      <SectionRow aside={actionOf.opens({ label: "Scoring details", opens: vi.fn() })} control={<input aria-label="Pick Big Dawgs" type="checkbox" />} name="Big Dawgs" />
+    );
+    expect(row).toBeDefined();
+  });
+});
+
+describe("the order keeps a destructive action from being the main one", () => {
+  it("draws a remove listed first before the others, so the plain action stays last, where the main one sits", () => {
+    setDeviceWidth(DESKTOP);
+    const action = { write: askingWrite(() => Promise.resolve(answer)), request };
+    inApp(<div data-testid="slot"><ActionSlot actions={[actionOf.remove({ action }), actionOf.edit({ opens: vi.fn() })]} place="header" /></div>);
+
+    expect(within(screen.getByTestId("slot")).getAllByRole("button").map((button) => button.textContent)).toEqual(["Remove", "Edit"]);
+  });
+
+  it("folds a remove into the menu and keeps a plain action as the button when there are more than two", async () => {
+    const action = { write: askingWrite(() => Promise.resolve(answer)), request };
+    inApp(<ActionSlot actions={[actionOf.remove({ action }), actionOf.edit({ opens: vi.fn() }), actionOf.goes({ label: "View", to: "/view" })]} place="header" />);
+
+    expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "More actions" }));
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["View", "Remove"]);
+  });
+});
+
 describe("a piece's slot takes the data form or the page's own node", () => {
   it("draws actions given as data in a section's title line, a page header, a notice, an empty state and a status page", () => {
     setDeviceWidth(DESKTOP);

@@ -119,7 +119,8 @@ export const actionOf = {
   /**
    * A dialog or panel the page opens that is neither an edit nor a create. The one builder that
    * takes a press: the handler only opens something the page holds. A write is `runs`, a page is
-   * `goes`.
+   * `goes`. One stated exception: a press that copies what the row shows to the clipboard (Copy
+   * link), which opens nothing and writes nothing.
    *
    * `tone: "danger"` is in transition (`rules/architecture-principles.md` §5 row J): a page
    * that still draws its own question for a remove or a delete. It takes no new caller; the

@@ -114,6 +114,13 @@ export function RowActionsMenu({ actions, label, testId }: RowActionsMenuProps) 
       {rows.map((row, index) => ("useRun" in row.menu && row.unavailable === undefined ? (
         <ActionRunner
           key={`${index}-${row.label}`}
+          onGone={() => setStanding((all) => {
+            // A row that is gone, replaced or no longer able to run holds nothing: its run's last word must not keep the others off.
+            if (all[index] === undefined) return all;
+            const rest = { ...all };
+            delete rest[index];
+            return rest;
+          })}
           onRunEnd={() => setCloses((count) => count + 1)}
           onStanding={(isBusy, isHeld) => setStanding((all) => {
             const stands = all[index];
@@ -131,6 +138,8 @@ export function RowActionsMenu({ actions, label, testId }: RowActionsMenuProps) 
 }
 
 type ActionRunnerProps = {
+  /** Told when the runner leaves: its row was replaced, taken away or became unavailable. */
+  onGone: () => void;
   onRunEnd: () => void;
   /** Told whenever the row's write starts or stops being busy or held. */
   onStanding: (isBusy: boolean, isHeld: boolean) => void;
@@ -143,14 +152,17 @@ type ActionRunnerProps = {
  * the menu's rows are gone once it closes and the question has to outlive them. The run is the
  * action's own (`useAskedWrite`, as a `Button`'s is), so the row's busy and held come from it.
  */
-function ActionRunner({ onRunEnd, onStanding, ref, useRun }: ActionRunnerProps) {
+function ActionRunner({ onGone, onRunEnd, onStanding, ref, useRun }: ActionRunnerProps) {
   const { question, ...run } = useRun({ onRunEnd });
   const { isBusy, isHeld } = run;
   useImperativeHandle(ref, () => run);
   const tell = useRef(onStanding);
+  const gone = useRef(onGone);
   useEffect(() => {
     tell.current = onStanding;
+    gone.current = onGone;
   });
+  useEffect(() => () => gone.current(), []);
   useEffect(() => {
     tell.current(isBusy, isHeld);
   }, [isBusy, isHeld]);

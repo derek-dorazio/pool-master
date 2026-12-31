@@ -39,7 +39,7 @@ const meta = {
       {
         piece: { actionOf },
         kind: "composite",
-        job: "The builders of an action as data: `edit`, `create`, `back`, `goes`, `opens`, `runs`, `remove`, `delete`. Each names the standard button the action is and takes only what it is about: where it goes, or the write a `Button` takes. None takes a look, a size or a handler that writes; `remove` and `delete` take only a write that asks. `label` on `edit`, `remove` and `delete` is for a different noun (\"Edit rules\"), never a different verb. `opens` only opens something the page holds.",
+        job: "The builders of an action as data: `edit`, `create`, `back`, `goes`, `opens`, `runs`, `remove`, `delete`. Each names the standard button the action is and takes only what it is about: where it goes, or the write a `Button` takes. None takes a look, a size or a handler that writes; `remove` and `delete` take only a write that asks. `label` on `edit`, `remove` and `delete` is for a different noun (\"Edit rules\"), never a different verb. `opens` only opens something the page holds (or copies what the row shows, as Copy link does).",
         useWhen: "A shared piece has a slot for actions (a section row, a section's title line, a page header, a hero tile, a notice, an empty or status message) or the actions are a row's \"⋯\" menu.",
         notWhen: [
           { when: "the button sits in the page's own layout, outside any piece's slot", use: { Button } },

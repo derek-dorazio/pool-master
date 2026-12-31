@@ -51,6 +51,9 @@ export class ActionData {
 /** What an action slot takes while its old form stands: a node the page drew, or actions as data. */
 export type ActionSlotValue = ReactNode | ActionData | readonly ActionData[];
 
+/** The same for a slot that holds one action. */
+export type OneActionSlotValue = ReactNode | ActionData;
+
 /** Whether a slot was given actions as data, not something the page drew. An empty list counts: it draws nothing either way. */
 export function isActionData(value: unknown): value is ActionData | readonly ActionData[] {
   if (value instanceof ActionData) return true;

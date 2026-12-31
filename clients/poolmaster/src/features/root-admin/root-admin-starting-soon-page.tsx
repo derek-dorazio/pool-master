@@ -76,7 +76,7 @@ export function RootAdminStartingSoonPage() {
     const event = row.slot.event;
     switch (action) {
       // The two syncs still run on the page's own hooks from the row's press: the old form, which the
-      // root admin page work moves to `actionOf.runs` with a write definition (#4255).
+      // root admin page work moves to `actionOf.runs` with a write definition (#4355).
       case StartWatchAction.SYNC_SCORES:
         return event === null ? null : actionOf.opens({ label, testId, opens: () => syncScores.mutate(event.id) });
       case StartWatchAction.SYNC_SCHEDULE:

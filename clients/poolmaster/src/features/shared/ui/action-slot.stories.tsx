@@ -25,7 +25,7 @@ const meta = {
       {
         piece: { ActionSlot },
         kind: "composite",
-        job: "Draws a slot's `actionOf` data for the shared piece that has the slot, and decides what a page used to: the size from the place, the order (the main action is listed first and drawn last), and the fold. Up to two actions are their standard buttons; more than two keep the main one and fold the rest into the \"⋯\" menu, and so does a section row's second action on a phone. A folded action asks, runs, says why it is unavailable and reports as its button would.",
+        job: "Draws a slot's `actionOf` data for the shared piece that has the slot, and decides what a page used to: the size from the place, the order (the main action is listed first and drawn last; a remove or a delete is never the main one and is drawn first), and the fold. Up to two actions are their standard buttons; more than two keep the main one and fold the rest into the \"⋯\" menu, and so does a section row's second action on a phone. A folded action asks, runs, says why it is unavailable and reports as its button would.",
         useWhen: "You are building or changing a shared piece that has an action slot. A page never draws it: it gives the piece's slot its `actionOf` data.",
         notWhen: [
           { when: "the actions are a list row's quick actions with nothing shown in the row", use: { RowActionsMenu } },

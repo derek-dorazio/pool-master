@@ -14,7 +14,7 @@ import { Text } from "./text";
 import { useAddressChoice } from "./use-address-choice";
 import { useReads, type Reads, type ReadsData, type ReadsState } from "./use-reads";
 import { ViewFilter, ViewLinks, type ViewLink } from "./view-filter";
-import { hasActions, type ActionSlotValue } from "./action-data";
+import { hasActions, isActionData, type ActionSlotValue } from "./action-data";
 import { ActionSlot } from "./action-slot";
 
 /**
@@ -365,7 +365,7 @@ interface LinkableSectionRowProps {
    * is the old form (`rules/architecture-principles.md` §5 row J).
    */
   actions?: ActionSlotValue;
-  /** A status badge, or one action as `actionOf` data. A node holding a button is the old form. */
+  /** A status badge, or one action as `actionOf` data (not on a row with `control`), which a row with `to` draws beside its link. A node holding a button is the old form. */
   aside?: ActionSlotValue;
   /** A checkbox at the row's start, which the whole row labels. Not with `to`. */
   control?: ReactNode;
@@ -407,7 +407,10 @@ interface StackedSectionRowProps extends Omit<LinkableSectionRowProps, "actions"
   to?: never;
 }
 
-type SectionRowProps = LinkableSectionRowProps | StackedSectionRowProps;
+/** A row that leads with a checkbox is that checkbox's label, so its `aside` cannot be an action: a button never sits inside a label. */
+type AsideBesideControl = { control?: undefined } | { aside?: ReactNode };
+
+type SectionRowProps = (LinkableSectionRowProps & AsideBesideControl) | StackedSectionRowProps;
 
 /**
  * One row of a section: a name, up to two muted fact lines, and at the right one figure
@@ -446,8 +449,14 @@ export function SectionRow({
     }
   }, [isHighlighted]);
 
-  const aside = hasActions(givenAside) ? <ActionSlot about={typeof name === "string" ? name : undefined} actions={givenAside} place="row" testId={testId ? `${testId}-aside` : undefined} /> : null;
-  const actions = hasActions(givenActions) ? <ActionSlot about={typeof name === "string" ? name : undefined} actions={givenActions} place="row" testId={testId ? `${testId}-actions` : undefined} /> : null;
+  const about = typeof name === "string" ? name : undefined;
+  const asideSlot = hasActions(givenAside) ? <ActionSlot about={about} actions={givenAside} place="row" testId={testId ? `${testId}-aside` : undefined} /> : null;
+  // An action given as data is a control of its own: an ordinary row draws it with its actions, beside the row's link
+  // and never inside it. The `action` and `setting` layouts are not links, and keep it in place.
+  const asideIsAnAction = layout === "row" && asideSlot !== null && isActionData(givenAside);
+  const aside = asideIsAnAction ? null : asideSlot;
+  const actionsSlot = hasActions(givenActions) ? <ActionSlot about={about} actions={givenActions} place="row" testId={testId ? `${testId}-actions` : undefined} /> : null;
+  const actions = asideIsAnAction ? <>{asideSlot}{actionsSlot}</> : actionsSlot;
   const className = cn(
     "flex items-center justify-between gap-3 px-4 py-3 transition hover:bg-row-hover",
     isHighlighted || isSelected ? "bg-primary/10" : undefined,

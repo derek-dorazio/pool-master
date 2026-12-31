@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Heading } from "./heading";
 import { Text } from "./text";
 import { Tile } from "./tile";
-import { hasActions, type ActionSlotValue } from "./action-data";
+import { hasActions, type OneActionSlotValue } from "./action-data";
 import { ActionSlot } from "./action-slot";
 
 /** What the page is saying, which picks its symbol. */
@@ -20,7 +20,7 @@ const SYMBOLS: Record<StatusPageKind, { icon: LucideIcon; tone: string }> = {
 
 type StatusPageProps = {
   /** The one primary action, as `actionOf` data. A `LinkButton` or a `Button` the page drew is the old form. */
-  action?: ActionSlotValue;
+  action?: OneActionSlotValue;
   /** One plain line under the title. */
   body: ReactNode;
   bodyTestId?: string;
