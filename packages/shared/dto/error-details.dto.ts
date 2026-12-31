@@ -14,10 +14,11 @@ import type { CreateSquadRequest, UpdateSquadRequest } from './squads.dto';
 /**
  * The member a refusal about one field of the request it refused carries (#4312): `field`, the
  * request body's own property name. A code is one rule and names one field; where its routes spell
- * the property differently, `field` is the closed union of the spellings and the refusing function
- * is told which its request used. Each spelling is checked where it is made against the request type
- * of every route that uses it (`'name' satisfies keyof (A | B)`: a key of each), so renaming the
- * property does not compile. Read through `refusedFieldOf`, never by code.
+ * the property differently, `field` is the closed union of the spellings and the refusing function is
+ * told which its request used; a second code is only for a different rule. Each spelling is checked
+ * where it is made against the request type of every route that uses it (`'name' satisfies keyof (A |
+ * B)`: a key of each), so renaming the property does not compile. Read through `refusedFieldOf`,
+ * never by code.
  */
 const refusedFieldShape = <const F extends string>(...spellings: [F, ...F[]]) => ({
   field: z.enum(spellings).describe('The property of the refused request body the refusal is about, spelled as the request schema spells it.'),
