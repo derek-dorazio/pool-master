@@ -819,7 +819,7 @@ describe('ContestService.getSurvivorLeaderboard', () => {
     context.playWeek1();
     context.play(context.gamesByNumber.g3, MatchSide.HOME);
     context.setNow(later(WEEK_2, 2));
-    const asked = async (name: string) => (await context.contestService.listMyLeagueEntries(context.contest.leagueId, context.userOf(name))).map((entry) => entry.openPickSlot !== null);
+    const asked = async (name: string) => (await context.contestService.listMyLeagueEntries(context.contest.leagueId, context.userOf(name))).entries.map((entry) => entry.openPickSlot !== null);
 
     expect({ alice: await asked('Alice'), bob: await asked('Bob'), cara: await asked('Cara') }).toEqual({ alice: [true], bob: [false], cara: [false] });
   });

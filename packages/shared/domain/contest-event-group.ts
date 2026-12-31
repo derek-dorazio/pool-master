@@ -27,6 +27,11 @@ export function contestEventGroup(openings: readonly ContestOpening[], startDate
   return openings.includes(ContestOpening.NOT_YET) && startsWithin ? ContestEventGroup.COMING_SOON : null;
 }
 
+/** When an event further off comes within `COMING_SOON_WITHIN_WEEKS` of its start, and is listed as Coming soon (#4401). */
+export function comingSoonFrom(startDate: Date): Date {
+  return new Date(startDate.getTime() - COMING_SOON_WITHIN_DAYS * DAY_MS);
+}
+
 /**
  * Whether an event is left off the list only for being further off (#3977): no setup opens on it
  * yet, one still waits (NOT_YET), and it starts after `COMING_SOON_WITHIN_WEEKS`. Create contest's

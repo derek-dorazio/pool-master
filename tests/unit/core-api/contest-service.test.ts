@@ -2927,7 +2927,7 @@ describe('ContestService list reads', () => {
       }),
     });
 
-    const entries = await service.listMyLeagueEntries('league-1', 'user-1');
+    const { entries } = await service.listMyLeagueEntries('league-1', 'user-1');
 
     expect(entries.map((entry) => entry.id)).toEqual(['entry-1']);
   });

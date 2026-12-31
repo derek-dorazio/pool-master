@@ -52,12 +52,15 @@ function answerOf(contestDetail: ContestDetail, entryReminder: EntryReminderOffe
   return toContestResponse(contestDetail, entryReminder);
 }
 
+/** When a list was answered and when to read it again, as the service gives them beside its rows (#4401). */
+const LIST_TIMES = { answeredAt: new Date('2026-04-01T12:00:00.000Z'), checkAgainAt: new Date('2026-04-09T12:35:00.000Z') };
+
 describe('toContestListResponse', () => {
   it('gives each listed contest its own row, its close and start and whether it takes entries, in the order given, and nothing else (#3980)', () => {
     const response = toContestListResponse({ contests: [
       listed(buildContest({ id: 'contest-2', name: 'Second', sportEventIds: ['event-1'] }), { entriesOpen: true, locksAt: new Date('2026-04-09T12:35:00.000Z'), startsAt: new Date('2026-04-09T12:40:00.000Z') }),
       listed(buildContest({ id: 'contest-1', name: 'First', sportEventIds: ['event-1'] })),
-    ], noneInAnyView: false });
+    ], noneInAnyView: false, times: LIST_TIMES });
 
     expect(response.contests.map((contest) => [contest.id, contest.entriesOpen, contest.locksAt, contest.startsAt])).toEqual([
       ['contest-2', true, '2026-04-09T12:35:00.000Z', '2026-04-09T12:40:00.000Z'],
@@ -73,7 +76,7 @@ describe('toContestListResponse', () => {
     const response = toContestListResponse({ contests: [
       listed(buildContest({ id: 'draw', contestType: ContestType.RANDOM_DRAW, sportEventIds: ['event-1'] })),
       listed(buildContest({ id: 'tiered', contestType: ContestType.TIERED, sportEventIds: ['event-1'] })),
-    ], noneInAnyView: false });
+    ], noneInAnyView: false, times: LIST_TIMES });
 
     expect(response.contests.map((contest) => [contest.id, contest.membersPick])).toEqual([['draw', false], ['tiered', true]]);
   });
@@ -82,7 +85,7 @@ describe('toContestListResponse', () => {
     const response = toContestListResponse({ contests: [
       listed(buildContest({ id: 'squares', contestType: ContestType.SQUARES, sportEventIds: ['event-1'] })),
       listed(buildContest({ id: 'tiered', contestType: ContestType.TIERED, sportEventIds: ['event-1'] })),
-    ], noneInAnyView: false });
+    ], noneInAnyView: false, times: LIST_TIMES });
 
     expect(response.contests.map((contest) => [contest.id, contest.board])).toEqual([['squares', ContestBoard.SQUARES], ['tiered', ContestBoard.ROSTER]]);
   });
@@ -98,7 +101,7 @@ describe('toContestResponse', () => {
   it('extends the contest\'s list row: every field of the row, with the same values, is on the one-contest answer', () => {
     const contest = buildContest({ id: 'contest-1', sportEventIds: ['event-1'] });
     const times = { locksAt: new Date('2026-04-09T12:35:00.000Z'), startsAt: new Date('2026-04-09T12:40:00.000Z') };
-    const [row] = toContestListResponse({ contests: [listed(contest, { ...times, entriesOpen: true })], noneInAnyView: false }).contests;
+    const [row] = toContestListResponse({ contests: [listed(contest, { ...times, entriesOpen: true })], noneInAnyView: false, times: LIST_TIMES }).contests;
 
     expect(answerOf(detail(contest, { times, entriesOpen: true })).contest).toMatchObject({ ...row });
   });
@@ -284,12 +287,12 @@ describe('contest entry mappers', () => {
     expect(toContestEntryListResponse({ entries: [row, row], enteredTeamCount: 1, leagueTeamCount: 4 })).toEqual({ entries: [listed, listed], enteredTeamCount: 1, leagueTeamCount: 4 });
   });
 
-  it('answers the viewer\'s entries as the one list of rows the service gives, in its order, and nothing else', () => {
+  it('answers the viewer\'s entries as the one list of rows the service gives, in its order, with when it was answered and when to read it again beside them', () => {
     const mine = [
       { id: row.id, name: row.name, contestId: row.contestId, status: ContestEntryStatus.SUBMITTED, openPickSlot: { contestSeasonSlotId: 'contest-slot-2', weekNumber: 2, status: ContestEntryStatus.DRAFT }, canAddEntry: false },
       { id: 'entry-2', name: 'Second', contestId: row.contestId, status: ContestEntryStatus.DRAFT, openPickSlot: null, canAddEntry: false },
     ];
 
-    expect(toMyContestEntryListResponse(mine)).toEqual({ entries: mine });
+    expect(toMyContestEntryListResponse({ entries: mine, times: LIST_TIMES })).toEqual({ entries: mine, answeredAt: '2026-04-01T12:00:00.000Z', checkAgainAt: '2026-04-09T12:35:00.000Z' });
   });
 });

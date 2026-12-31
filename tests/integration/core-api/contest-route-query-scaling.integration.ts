@@ -237,6 +237,13 @@ async function seedOpenContestAwaitingTeams(teams: number) {
   return { ...seeded, contest };
 }
 
+/**
+ * What one read of each list costs, as it did before the list said when to read it again (#4401):
+ * that time comes from the rows the read has loaded, so it adds none.
+ */
+const CURRENT_CONTESTS_STATEMENTS = 17;
+const MY_ENTRIES_STATEMENTS = 16;
+
 /** A league whose commissioner has a team with one draft entry in each of `contests` OPEN contests, each over `events` upcoming majors of its own. */
 async function seedMyEntries({ contests, events, contestType = ContestType.TIERED, notEntered = 0 }: { contests: number; events: number; contestType?: ContestType; notEntered?: number }) {
   const prisma = getPrisma();
@@ -931,14 +938,17 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     });
   });
 
-  it("GET my entries in a league's current contests: reads the entry limits of the open contests my team is in and of no other, the same statements with 18 more open contests in the league (#3980)", async () => {
+  it("GET my entries in a league's current contests: reads the entry limits of the open contests my team is in and of no other, the same statements with 18 more open contests in the league, none of them for when to read the list again (#3980, #4401)", async () => {
     const read = async (notEntered: number) => {
       const { league, viewer, entered } = await seedMyEntries({ contests: 2, events: 1, notEntered });
       const { result, statements } = await recordStatements(() => get(`/api/v1/leagues/${league.id}/contests/my-entries`, viewer));
       const limits = statementsOn(statements, StatementVerb.SELECT, 'contest_configurations');
+      const { entries, answeredAt, checkAgainAt } = okBody(result, MyContestEntryListResponseSchema);
+      expect(expectDefined(checkAgainAt) > answeredAt).toBe(true);
       return {
         entered,
-        rowContests: okBody(result, MyContestEntryListResponseSchema).entries.map((entry) => entry.contestId),
+        rowContests: entries.map((entry) => entry.contestId),
+        statements: statements.length,
         counts: statementCounts(statements),
         limitReads: limits.length,
         limitsAsked: limits.flatMap((statement) => statementParams(statement)).filter((param): param is string => typeof param === 'string'),
@@ -949,6 +959,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     const among = await read(18);
 
     expect(among.counts).toEqual(alone.counts);
+    expect(alone.statements).toBe(MY_ENTRIES_STATEMENTS);
     expect(among.limitReads).toBe(1);
     expect([...among.limitsAsked].sort()).toEqual([...among.entered].sort());
     expect([...among.rowContests].sort()).toEqual([...among.entered].sort());
@@ -1111,21 +1122,25 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     expect(datedEventReads(page.statements)).toHaveLength(1);
   });
 
-  it("GET a league's current contests: the same statements for an open contest covering 1 slot as for one covering 18, each row's close and start the ones GET that contest answers (#3980)", async () => {
+  it("GET a league's current contests: the same statements for an open contest covering 1 slot as for one covering 18, each row's close and start the ones GET that contest answers, and when to read the list again the soonest of them, read by no statement of its own (#3980, #4401)", async () => {
     const read = async (events: number) => {
       const { league, viewer } = await seedMyEntries({ contests: 1, events });
       const list = await recordStatements(() => get(`/api/v1/leagues/${league.id}/contests/`, viewer));
-      const row = expectDefined(okBody(list.result, ContestListResponseSchema).contests.at(0));
+      const { contests, answeredAt, checkAgainAt } = okBody(list.result, ContestListResponseSchema);
+      const row = expectDefined(contests.at(0));
       const whole = okBody(await get(`/api/v1/contests/${row.id}`, viewer), ContestResponseSchema).contest;
-      return { row, whole, statements: list.statements.map(({ sql }) => sql) };
+      return { row, whole, answeredAt, checkAgainAt, statements: list.statements.map(({ sql }) => sql) };
     };
 
     const [one, eighteen] = [await read(1), await read(18)];
 
     expect(eighteen.whole.coveredSlots).toHaveLength(18);
     expect(eighteen.statements).toHaveLength(one.statements.length);
-    for (const { row, whole } of [one, eighteen]) {
+    expect(one.statements).toHaveLength(CURRENT_CONTESTS_STATEMENTS);
+    for (const { row, whole, answeredAt, checkAgainAt } of [one, eighteen]) {
       expect(row.locksAt).not.toBeNull();
+      expect(checkAgainAt).toBe(row.locksAt);
+      expect(expectDefined(checkAgainAt) > answeredAt).toBe(true);
       expect({ locksAt: row.locksAt, startsAt: row.startsAt, entriesOpen: row.entriesOpen, eventName: row.eventName })
         .toEqual({ locksAt: whole.locksAt, startsAt: whole.startsAt, entriesOpen: whole.entriesOpen, eventName: whole.eventName });
     }

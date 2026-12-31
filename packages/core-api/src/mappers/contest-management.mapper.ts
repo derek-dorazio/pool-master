@@ -12,11 +12,13 @@ import {
   isParticipantScoring,
   isPickEmScoring,
   ScoringDefinition,
+  type CheckTimes,
   type ContestConfigTemplate,
   type TemplateChoice,
   type ContestRules,
   type ContestScoring,
 } from '@poolmaster/shared/domain';
+import { toCheckTimes } from './contest-board.mapper';
 import type { SportEventTierGroup } from '../modules/events/sport-event-tier-service';
 import type { LeagueContestOffering } from '../modules/contest-management/offerings';
 import type { OfferingParticipant } from '../modules/contest-management/offering-participants-reader';
@@ -135,8 +137,9 @@ function toContestOfferingDto(offering: LeagueContestOffering): ContestOfferingD
 }
 
 /** Create contest's Set up answer (#3960): one event's offerings, and the event as the header shows it. */
-export function toContestOfferingListResponse(offerings: readonly LeagueContestOffering[], event: OfferingsEvent): ContestOfferingListResponse {
+export function toContestOfferingListResponse(offerings: readonly LeagueContestOffering[], event: OfferingsEvent, times: CheckTimes): ContestOfferingListResponse {
   return {
+    ...toCheckTimes(times),
     offerings: offerings.map(toContestOfferingDto),
     event: {
       sportEventId: event.sportEventId,
@@ -157,8 +160,9 @@ export function toContestOfferingParticipantListResponse(participants: readonly 
 }
 
 /** Create contest's event list (#3960): the listings in their groups, each group once, READY first, with what its empty message names (#3977). */
-export function toContestEventListResponse({ listings, comingSoonWithinWeeks, nextLaterStartDate }: LeagueContestEventList): ContestEventListResponse {
+export function toContestEventListResponse({ listings, comingSoonWithinWeeks, nextLaterStartDate, times }: LeagueContestEventList): ContestEventListResponse {
   return {
+    ...toCheckTimes(times),
     comingSoonWithinWeeks,
     nextLaterStartDate: nextLaterStartDate === null ? null : nextLaterStartDate.toISOString(),
     groups: explicitOrderValues(ContestEventGroupOrder).flatMap((group) => {

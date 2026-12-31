@@ -483,6 +483,8 @@ export function myContestEntriesData(
       openPickSlot: entry.openPickSlot ?? null,
       canAddEntry: entry.canAddEntry ?? false,
     })),
+    answeredAt: '2026-04-01T12:00:00.000Z',
+    checkAgainAt: null,
   };
 }
 

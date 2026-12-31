@@ -18,9 +18,10 @@ import {
   type EventPage,
   type EventPageNextSlot,
   type EventPageOffer,
+  eventPagesChangeAt,
 } from '@poolmaster/shared/domain';
 import type { ContestOpeningSetup } from '../../../packages/core-api/src/modules/contest-management/contest-opening';
-import { EventPageNotFoundError, EventPageService, eventPagesChangeAt, type EventPageServiceDeps } from '../../../packages/core-api/src/modules/event-pages/service';
+import { EventPageNotFoundError, EventPageService, type EventPageServiceDeps } from '../../../packages/core-api/src/modules/event-pages/service';
 import { NO_POLL_SIZES } from '../../support/week-polls';
 
 const STAMP = new Date('2026-10-01T00:00:00.000Z');
@@ -241,7 +242,7 @@ describe('EventPageService', () => {
       ['bracket', EventPageOfferState.OPEN, '2027-01-16T21:30:00.000Z'],
       ['squares', EventPageOfferState.OPEN, '2027-01-16T21:30:00.000Z'],
     ]);
-    expect(eventPagesChangeAt([view])).toEqual(new Date('2027-01-16T21:30:00.000Z'));
+    expect(eventPagesChangeAt([view], STAMP)).toEqual(new Date('2027-01-16T21:30:00.000Z'));
   });
 
   it('carries each offer\'s cutoff, and says the pages change at the soonest one, so no copy is kept past it (#1181)', async () => {
@@ -258,8 +259,23 @@ describe('EventPageService', () => {
     expect(view.offers.map((each) => each.closesAt?.toISOString())).toEqual([
       '2027-01-24T20:00:00.000Z', '2027-01-16T21:30:00.000Z', '2027-01-16T21:30:00.000Z',
     ]);
-    expect(eventPagesChangeAt([view])).toEqual(new Date('2027-01-16T21:30:00.000Z'));
-    expect(eventPagesChangeAt([{ page: PAGE, offers: [] }])).toBeNull();
+    expect(eventPagesChangeAt([view], STAMP)).toEqual(new Date('2027-01-16T21:30:00.000Z'));
+    // Read once that offer has closed, the next change is the first offer's own close.
+    expect(eventPagesChangeAt([view], new Date('2027-01-16T21:30:00.000Z'))).toEqual(new Date('2027-01-24T20:00:00.000Z'));
+    expect(eventPagesChangeAt([{ offers: [] }], STAMP)).toBeNull();
+  });
+
+  it('says the pages change as an offer\'s slot starts and ends too, once its close is behind (#4401)', async () => {
+    const [startsAt, endsAt] = [new Date('2027-01-24T20:00:00.000Z'), new Date('2027-01-25T04:00:00.000Z')];
+    const { service } = build({
+      slots: { 'conference-championships': [{ ...nextSlot('cw-2027', startsAt.toISOString()), endDate: endsAt }] },
+      closesAt: { 'cw-2027': new Date('2027-01-16T21:30:00.000Z') },
+    });
+
+    const view = await service.getPage({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' });
+
+    const changeAfter = (readAt: Date) => eventPagesChangeAt([view], readAt);
+    expect([changeAfter(new Date('2027-01-17T00:00:00.000Z')), changeAfter(startsAt), changeAfter(endsAt)]).toEqual([startsAt, endsAt, null]);
   });
 
   it('asks about each offer by its template\'s contest type, scoring and slots and the Season slot it would start at (#2015)', async () => {

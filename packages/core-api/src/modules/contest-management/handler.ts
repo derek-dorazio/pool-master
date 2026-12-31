@@ -60,9 +60,9 @@ export function createContestManagementHandlers(
     const logger = createRequestContextLogger(request);
     const { sportEventId } = request.query;
     logger.debug({ leagueId: request.params.id, sportEventId }, 'contest management offerings route start');
-    const { offerings, event } = await contestManagementService.listOfferingsOn(request.params.id, sportEventId);
+    const { offerings, event, times } = await contestManagementService.listOfferingsOn(request.params.id, sportEventId);
     logger.info({ leagueId: request.params.id, sportEventId, offeringCount: offerings.length }, 'contest management offerings route completed');
-    return reply.send(toContestOfferingListResponse(offerings, event));
+    return reply.send(toContestOfferingListResponse(offerings, event, times));
   }
 
   async function listOfferingParticipants(

@@ -61,7 +61,7 @@ import { SquadOwnerInvitationService } from '../modules/squads/owner-invitation-
 import { YearReviewService } from '../modules/history/year-review-service';
 import { contestManagementModule } from '../modules/contest-management/routes';
 import { readPublicReadCacheTtlMs } from '../core/public-cache';
-import { ReadCache } from '../core/read-cache';
+import { ReadCache, type KeptRead } from '../core/read-cache';
 import type { ContestConfigTemplateChoiceDto, ContestConfigTemplateDto, LiveScoreResult } from '@poolmaster/shared/dto';
 import type { SportLeagueListResponse, SportListResponse } from '@poolmaster/shared/dto/sport-catalog.dto';
 import type { EventPageReadView, EventPageView } from '../modules/event-pages/service';
@@ -1163,7 +1163,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     tiers,
     contestOpened: contestNotices,
     // Create contest's event list is the same for every office league (#3960): kept per sport league like the public lists.
-    eventLists: new ReadCache<ContestEventList>(publicReadTtlMs),
+    eventLists: new ReadCache<KeptRead<ContestEventList>>(publicReadTtlMs),
   });
   app.register(contestsModule, {
     prefix: '/api/v1/leagues/:id/contests',
@@ -1264,7 +1264,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   app.register(platformPointsProfilesModule, { prefix: '/api/v1/points-profiles', platformChampionshipSettingsProfiles: profiles.platformChampionshipSettingsProfiles });
   app.register(championshipYearsAdminModule, { prefix: '/api/v1/championship-years', championshipYearsAdmin: new ChampionshipYearAdminService({ now: now, years: ports.championshipYears, settleSeasons: ports.settleSeasons, contestYears: ports.contestYears, leagues: ports.leagues }) });
   app.register(platformChampionshipProfilesModule, { prefix: '/api/v1/championship-profiles', platformChampionshipSettingsProfiles: profiles.platformChampionshipSettingsProfiles });
-  app.register(eventPagesModule, { prefix: '/api/v1/event-pages', eventPageService, eventPageReadCaches: { lists: new ReadCache<EventPageView[]>(publicReadTtlMs), pages: new ReadCache<EventPageReadView>(publicReadTtlMs) } });
+  app.register(eventPagesModule, { prefix: '/api/v1/event-pages', eventPageService, eventPageReadCaches: { lists: new ReadCache<KeptRead<EventPageView[]>>(publicReadTtlMs), pages: new ReadCache<KeptRead<EventPageReadView>>(publicReadTtlMs) } });
   app.register(participantsModule, { prefix: '/api/v1/participants', participantService });
   app.register(platformModule, { prefix: '/api/v1/platform', ingestionConfigService, platformSettingsService, cdn });
   app.register(emailTestModule, { prefix: '/api/v1/platform/email', emailTest });

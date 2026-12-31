@@ -49,7 +49,8 @@ import { testDomainEvents } from '../../support/domain-events';
 import { createContestSportEventReader } from '../../../packages/core-api/src/modules/contest-management/contest-sport-event-reader';
 import { EventGamesReader } from '../../../packages/core-api/src/modules/events/event-games-reader';
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
-import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
+import { ReadCache, type KeptRead } from '../../../packages/core-api/src/core/read-cache';
+import { expectDefined } from '../../support/expect-defined';
 import { routeUnitOfWorkOverADouble } from '../../support/unit-of-work';
 import type { ContestEventList } from '../../../packages/core-api/src/modules/contest-management/event-list';
 import { NO_POLL_SIZES } from '../../support/week-polls';
@@ -294,7 +295,7 @@ function service(leagueContests: RunningContestShape[], templates: ContestConfig
     squadsYetToEnter: { ofContest: async () => ({ squadsYetToEnter: [], nobodyHasEntered: false }), ofContestJustOpened: async () => ({ squadsYetToEnter: [], nobodyHasEntered: true }) },
     pollSizes: NO_POLL_SIZES,
     closedYears: { findYearNumbers: async () => [] },
-    eventLists: new ReadCache<ContestEventList>(30_000),
+    eventLists: new ReadCache<KeptRead<ContestEventList>>(30_000),
     domainEvents: testDomainEvents(),
     now: () => NOW,
   } satisfies ContestManagementServiceDeps;
@@ -501,6 +502,25 @@ describe('ContestManagementService.listContestEvents', () => {
 
     expect(list.listings.map((listing) => listing.group)).toEqual([ContestEventGroup.COMING_SOON]);
     expect(marks(list)).toEqual([[ContestType.CLUTCH_CARD, []]]);
+  });
+
+  it('says to read the list again when the next slot it offers starts, and at that time works it out afresh rather than answering the copy it kept (#4401)', async () => {
+    const firstStart = expectDefined(SLOTS[0].slot.startsAt);
+    const clock = { now: new Date(firstStart.getTime() - 10_000) };
+    const { deps } = service([]);
+    const management = new ContestManagementService({ ...deps, now: () => clock.now });
+
+    const before = await management.listContestEvents('league-1', NFL);
+    clock.now = new Date(firstStart.getTime() - 1);
+    const stillBefore = await management.listContestEvents('league-1', NFL);
+    expect(deps.contestSetups.findActiveSetupsOfLeagues).toHaveBeenCalledTimes(1);
+    clock.now = firstStart;
+    const atStart = await management.listContestEvents('league-1', NFL);
+
+    expect(before.times).toEqual({ answeredAt: new Date(firstStart.getTime() - 10_000), checkAgainAt: firstStart });
+    expect(stillBefore.times).toEqual({ answeredAt: new Date(firstStart.getTime() - 1), checkAgainAt: firstStart });
+    expect(deps.contestSetups.findActiveSetupsOfLeagues).toHaveBeenCalledTimes(2);
+    expect(atStart.times.checkAgainAt).not.toEqual(firstStart);
   });
 
   it('sends the Coming soon window it lists by, and no later start when every waiting event is listed', async () => {

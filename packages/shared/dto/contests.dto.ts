@@ -331,6 +331,14 @@ export const ContestStatusResponseSchema = z.object({
 }).describe('A contest\'s status check.');
 export type ContestStatusResponse = z.infer<typeof ContestStatusResponseSchema>;
 
+/** Beside the rows of a list that is read again on a timer (#4401): when it was answered. */
+const ANSWERED_AT = {
+  answeredAt: {
+    why: 'what `checkAgainAt` is counted from',
+    schema: z.iso.datetime().describe('The server\'s time when it answered. A client waits `checkAgainAt` less this from when the answer arrived, so a wrong clock on its device changes nothing.'),
+  },
+} as const;
+
 export const ContestListResponseSchema = listResponse('ContestListResponse', 'contests', ContestSummaryDtoSchema, {
   purpose: 'A league\'s current contests (Set up, Open and Live) for League Home, the Contests page, Manage contests and My team, in the order every screen lists them: OPEN first, then ACTIVE, then DRAFT, each by `locksAt`, soonest first, with no lock yet last. A client keeps this order.',
   detail: 'getContest',
@@ -339,7 +347,17 @@ export const ContestListResponseSchema = listResponse('ContestListResponse', 'co
     { what: 'the viewer\'s own entries, their places and the slot waiting for their picks', use: 'listMyContestEntries' },
     { what: 'how many entries a contest holds, whether it is full, or whether the viewer may enter', use: 'getContest' },
   ],
-}, { noneInAnyView: { from: 'Contest', of: 'the league\'s contests, current or finished', countsUnseen: 'a contest still being set up' } });
+}, {
+  fromRows: {
+    ...ANSWERED_AT,
+    checkAgainAt: {
+      why: 'the soonest `locksAt` or `startsAt` of the rows that is still ahead, so the page never works out from its own clock that a contest has closed or started',
+      schema: z.iso.datetime().nullable().describe('When to read the list again, always after `answeredAt`: the soonest `locksAt` or `startsAt` on its rows still ahead, and no later than 30 seconds on while an open contest is past its lock and has still to go live. One time for the whole list. Null when no row has a time ahead: read no more on a timer.'),
+    },
+  },
+  loadedFromElsewhere: {},
+  noneInAnyView: { from: 'Contest', of: 'the league\'s contests, current or finished', countsUnseen: 'a contest still being set up' },
+});
 export type ContestListResponse = z.infer<typeof ContestListResponseSchema>;
 
 export const ContestEntryResponseSchema = z.object({
@@ -428,6 +446,15 @@ export const MyContestEntryListResponseSchema = listResponse('MyContestEntryList
     { what: 'everyone\'s entries in one contest', use: 'listContestEntries' },
     { what: 'an entry\'s picks', use: 'getContestEntry' },
   ],
+}, {
+  fromRows: {
+    ...ANSWERED_AT,
+    checkAgainAt: {
+      why: 'the soonest lock or start still ahead of a slot the rows\' contests cover, when which slot waits for picks and whether an entry can be added change',
+      schema: z.iso.datetime().nullable().describe('When to read the list again, always after `answeredAt`: the soonest lock or start still ahead of any slot the entered contests cover, and no later than 30 seconds on while an open contest is past its lock and has still to go live, or while an `openPickSlot` is past its first lock and closes with a later game. One time for the whole list. Null when nothing is ahead: read no more on a timer.'),
+    },
+  },
+  loadedFromElsewhere: {},
 });
 export type MyContestEntryListResponse = z.infer<typeof MyContestEntryListResponseSchema>;
 
