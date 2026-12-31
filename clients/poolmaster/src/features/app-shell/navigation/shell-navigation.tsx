@@ -1,13 +1,12 @@
+import { displayString } from '@poolmaster/contract/display-strings';
 import { skipToken, useQuery } from '@tanstack/react-query';
 import { matchPath, useLocation } from 'react-router';
 import { useCurrentChampionshipYear } from '@/features/championships/use-championship-query';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { LEAGUE_MAP, leagueEndLink, type LeagueFacts } from './league-map';
 import { NavigationBar } from '@/features/shared/ui';
+import { TOOLS_MAP, toolsExit, type ToolsFacts } from './tools-map';
 import { recordAt, resolveNavigation, type NavigationMap, type RecordReadState } from './navigation-map';
-
-/** The pages of Commissioner tools, which have their own navigation and so stand outside the league's. */
-const TOOLS_ROOT = '/league/:leagueCode/admin';
 
 /** A read that is never made: what a page whose record names no read asks for. */
 const NO_RECORD_READ = { queryKey: ['navigation', 'no-record-read'], queryFn: skipToken } as const;
@@ -32,6 +31,17 @@ function LeagueNavigation({ leagueCode, pathname }: { leagueCode: string; pathna
   return resolved === null ? null : <NavigationBar {...resolved} endLink={leagueEndLink(leagueCode, facts)} mode="league" />;
 }
 
+/** Commissioner tools' bar and its rows, from the tools map and the address, for those the API says manage the league. */
+function ToolsNavigation({ leagueCode, pathname }: { leagueCode: string; pathname: string }) {
+  const { viewer } = useLeagueContext(leagueCode);
+  const facts: ToolsFacts = { managesLeague: viewer.managesLeague };
+  const recordRead = useRecordRead(TOOLS_MAP, pathname);
+  const resolved = resolveNavigation(TOOLS_MAP, pathname, facts, recordRead);
+  // The route's guard sends anyone else back to the league; the tools' bar is not drawn for them meanwhile.
+  if (resolved === null || !facts.managesLeague) return null;
+  return <NavigationBar {...resolved} exit={toolsExit(leagueCode)} mode="tools" modeName={displayString('page.leagues.commissionerToolsCommissionerTools')} />;
+}
+
 /**
  * The app's navigation, drawn under the app bar: the mode comes from the address, and the bar, its
  * rows and the chosen item of each from that mode's map. No page renders navigation or passes it
@@ -39,8 +49,11 @@ function LeagueNavigation({ leagueCode, pathname }: { leagueCode: string; pathna
  */
 export function ShellNavigation() {
   const { pathname } = useLocation();
-  if (matchPath({ path: TOOLS_ROOT, end: false }, pathname)) return null;
   const league = matchPath({ path: LEAGUE_MAP.root, end: false }, pathname);
   const leagueCode = league?.params['leagueCode'];
-  return leagueCode === undefined ? null : <LeagueNavigation leagueCode={leagueCode} pathname={pathname} />;
+  if (leagueCode === undefined) return null;
+  // Commissioner tools sits under the league's address and has its own bar.
+  return matchPath({ path: TOOLS_MAP.root, end: false }, pathname)
+    ? <ToolsNavigation leagueCode={leagueCode} pathname={pathname} />
+    : <LeagueNavigation leagueCode={leagueCode} pathname={pathname} />;
 }

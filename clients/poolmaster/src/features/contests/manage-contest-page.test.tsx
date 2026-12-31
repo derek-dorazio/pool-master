@@ -2,14 +2,14 @@ import { enumLabel } from '@poolmaster/contract/display-strings';
 import { PlanFeature, ContestType } from '@poolmaster/contract';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, Outlet } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ContestDetailDto, ContestExpansionResponse, ContestManagementDetailDto, ContestStartDto, SportEventDto } from '@/lib/api';
 import { SCORING_BOUNDS, tieredChoices } from '@/test/rules-bounds';
 import { bindApiMocks } from '@/test/msw-api';
 import { Toaster } from '@/features/shared/ui';
 import { AuthProvider } from '@/features/auth/auth-provider';
-import { CommissionerToolsLayout } from '@/features/leagues/commissioner-tools-layout';
+import { ShellNavigation } from '@/features/app-shell/navigation/shell-navigation';
 import {
   apiSuccess,
   buildCurrentUser,
@@ -87,7 +87,7 @@ function renderAt(path: string) {
           <Routes>
             <Route element={<MemberRouteGuard />}>
               <Route element={<CommissionerRouteGuard />} path="/league/:leagueCode/admin">
-                <Route element={<CommissionerToolsLayout />}>
+                <Route element={<><ShellNavigation /><Outlet /></>}>
                   <Route element={<div data-testid="contests-list-destination" />} path="contests" />
                   <Route element={<ManageContestPage />} path="contests/:contestId" />
                   <Route element={<EditContestPage />} path="contests/:contestId/edit" />

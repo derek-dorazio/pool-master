@@ -433,11 +433,14 @@ administration area (root admin included), reusing the same shared components.
    Commissioner tools button at its right end. The league selector stays in the
    app bar. An administration area replaces the league menu with its own frame.
    How the areas and their levels are drawn is §5 *Moving around: one bar, three levels*;
-   until the shared navigation is built, the next two sentences describe what stands.
-   Commissioner tools (`ToolsArea`) is a slim navy band naming the area, the
-   league and the way back, then its tools as one row of `PageTabs` on every
-   width, with no side menu; a tool's sub-pages keep its tab lit. Manage, the
-   root admin area, uses the same frame: its menu is Sports · Findings ·
+   the league and Commissioner tools are drawn that way, and until Manage is, the
+   rest of this item describes what stands for it.
+   Commissioner tools is the bar in its navy mode: the way back to the league
+   first, then Settings, Members, Invites and Contests; Settings opens its own
+   pages (General, Championships, Event emails, Plan) as the second row, and a
+   managed team or contest has its way back to its list there. Manage, the
+   root admin area, still uses the old frame (`ToolsArea`: a slim navy band
+   naming the area, then its tools as one row of `PageTabs`): its menu is Sports · Findings ·
    Activity · Notifications · Providers · Customers · Plans · Pricing, with
    Findings its landing page, the root admin's start (#3308). The Findings item
    carries the API's count of findings that need an action
