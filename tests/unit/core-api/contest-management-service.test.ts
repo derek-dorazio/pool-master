@@ -380,6 +380,7 @@ function createContestConfigTemplateRepo(scoring: ContestScoringSettings = GOLF_
     countSetups: jest.fn(async () => ({ contestSetupCount: 0, rosterSetupCount: 0 })),
     findPlayerPickLeagueIdsOf: jest.fn(async () => new Set<string>()),
     findSlotDefinitionIdsOfSetups: jest.fn(async () => new Set<string>()),
+    findSlotDefinitionIdsOfTieredSetups: jest.fn(async () => []),
     findSetupById: jest.fn(async (id: string) => templateOf(id)),
     findSetupsByIds: jest.fn(async (ids: readonly string[]) => ids.map(templateOf)),
     findContestTypesOfSetups: jest.fn(async () => new Map()),
