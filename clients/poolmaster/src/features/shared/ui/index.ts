@@ -74,7 +74,9 @@ export { rowCountText } from "./row-count-text";
 export { browserLocale, browserTimeZone, timeZoneLabel } from "./time-zone-options";
 export { TimeZoneSelect } from "./time-zone-select";
 export { EnumBadge } from "./enum-badge";
-export type { DateRangeValue, FactPeek } from "./fact-kinds";
+export { FactValue } from "./fact-kinds";
+// `Fact` here is the fact list's row; a fact by its kind is exported under its own name.
+export type { DateRangeValue, Fact as FactByKind, FactPeek } from "./fact-kinds";
 export { MineMarker } from "./mine-marker";
 export { OnOffBadge } from "./on-off-badge";
 export { Chip, StatusBadge, type ChipProps, type StatusBadgeProps } from "./status-badge";

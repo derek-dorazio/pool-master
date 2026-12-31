@@ -918,6 +918,26 @@ describe("PickChoice that saves nothing (a setup preview's trial)", () => {
   });
 });
 
+describe("PickChoice drawn as a row of a list", () => {
+  it("draws its tick in a check box at its start when chosen, an empty box when not, and no tick at its end", () => {
+    render(
+      <PickChoiceSet label="Tier 1" selects="several">
+        <PickChoice isChosen look="row" testId="picked" trial={{ choose: () => undefined, isHeld: false }}>Scheffler</PickChoice>
+        <PickChoice isChosen={false} look="row" testId="open" trial={{ choose: () => undefined, isHeld: false }}>McIlroy</PickChoice>
+      </PickChoiceSet>,
+    );
+
+    const picked = screen.getByTestId("picked");
+    const box = within(picked).getByTestId("pick-choice-box");
+    expect(box).toHaveAttribute("aria-hidden", "true");
+    expect(within(box).getByTestId("pick-choice-chosen-mark")).toBeInTheDocument();
+    expect(within(picked).getAllByTestId("pick-choice-chosen-mark")).toHaveLength(1);
+    expect(picked).toHaveAttribute("aria-pressed", "true");
+    expect(within(screen.getByTestId("open")).getByTestId("pick-choice-box")).toBeEmptyDOMElement();
+    expect(screen.getByTestId("open")).toHaveAttribute("aria-pressed", "false");
+  });
+});
+
 describe("the group's Saved line and the group itself", () => {
   it("starts with no Saved on a page opened again after a pick was saved on it", async () => {
     const send = vi.fn(() => Promise.resolve(answer("Chiefs")));

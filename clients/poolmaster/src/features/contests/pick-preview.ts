@@ -167,7 +167,7 @@ export function trialAfter(week: Pick<PickEmWeek, 'games'>, change: GamePickWrit
  * When each trial pick was made, by field row: its place in tap order, so a full tier's swap
  * drops the newest as an entry's does.
  */
-export function trialPickedAtById(trialIds: readonly string[]): Map<string, string> {
+function trialPickedAtById(trialIds: readonly string[]): Map<string, string> {
   return new Map(trialIds.map((participantId, index) => [participantId, String(index).padStart(4, '0')]));
 }
 

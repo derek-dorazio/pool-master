@@ -8,6 +8,8 @@ import {
   LockedSelectionGroup,
   TiebreakerField,
   type SelectionGroup,
+  type SelectionParticipant,
+  type TierRowPress,
 } from "./contest-entry-selection";
 
 function buildParticipant(
@@ -49,6 +51,10 @@ function buildGroup(
 
 const GOLFER = sportVocabulary(Sport.GOLF).participant;
 
+/** A row's press as a trial that saves nothing: what these tests need to see a press reach the caller. The save is the pick choice's own, tested there. */
+const trialOf = (choose: (participant: SelectionParticipant) => void, isHeld = false): TierRowPress =>
+  (participant) => ({ trial: { choose: () => choose(participant), isHeld } });
+
 describe("pool-master-dn4.7: contest entry selection components", () => {
   it("rule: renders editable tier summary chips and participant option cards", async () => {
     const user = userEvent.setup();
@@ -59,9 +65,8 @@ describe("pool-master-dn4.7: contest entry selection components", () => {
       <EditableSelectionGroup
         noun={GOLFER} sport="GOLF"
         group={buildGroup(["sep-1"])}
-        isBusy={false}
         isExpanded
-        onParticipantSelect={handleParticipantSelect}
+        pressOf={trialOf(handleParticipantSelect)}
         onToggle={handleToggle}
         setToggleRef={vi.fn()}
       />,
@@ -70,7 +75,8 @@ describe("pool-master-dn4.7: contest entry selection components", () => {
     expect(screen.getByTestId("contest-entry-group-tier-a")).toBeInTheDocument();
     expect(screen.getAllByText("Scottie Scheffler")).toHaveLength(2);
     expect(screen.getByText("1/2 saved")).toBeInTheDocument();
-    expect(screen.getByRole("checkbox", { name: "Selected" })).toBeChecked();
+    expect(screen.getByTestId("contest-entry-participant-sep-1")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("contest-entry-participant-sep-2")).toHaveAttribute("aria-pressed", "false");
 
     await user.click(
       screen.getByTestId("contest-entry-participant-sep-2"),
@@ -95,9 +101,8 @@ describe("pool-master-dn4.7: contest entry selection components", () => {
       <EditableSelectionGroup
         noun={sportVocabulary(Sport.BASKETBALL).participant} sport="BASKETBALL"
         group={group}
-        isBusy={false}
         isExpanded
-        onParticipantSelect={vi.fn()}
+        pressOf={trialOf(vi.fn())}
         onToggle={vi.fn()}
         setToggleRef={vi.fn()}
       />,
@@ -107,23 +112,20 @@ describe("pool-master-dn4.7: contest entry selection components", () => {
     expect(screen.getByTestId("contest-entry-selected-sep-1")).toHaveTextContent("(1) Duke");
   });
 
-  it("rule: marks replacement choices when a tier is full", () => {
+  it("a full tier's other golfers can still be pressed, since a press there swaps one out", () => {
     render(
       <EditableSelectionGroup
         noun={GOLFER} sport="GOLF"
         group={buildGroup(["sep-1", "sep-2"])}
-        isBusy={false}
         isExpanded
-        onParticipantSelect={vi.fn()}
+        pressOf={trialOf(vi.fn())}
         onToggle={vi.fn()}
         setToggleRef={vi.fn()}
       />,
     );
 
     expect(screen.getByText("2/2 saved")).toBeInTheDocument();
-    expect(
-      screen.getByRole("checkbox", { name: "Replace selection" }),
-    ).toBeInTheDocument();
+    expect(screen.getByTestId("contest-entry-participant-sep-3")).not.toHaveAttribute("aria-disabled");
   });
 
   it("rule: renders locked selections as read-only rows", () => {
@@ -140,9 +142,8 @@ describe("pool-master-dn4.7: contest entry selection components", () => {
       <EditableSelectionGroup
         noun={GOLFER} sport="GOLF"
         group={buildGroup(["sep-1"])}
-        isBusy={false}
         isExpanded={false}
-        onParticipantSelect={vi.fn()}
+        pressOf={trialOf(vi.fn())}
         onToggle={vi.fn()}
         setToggleRef={vi.fn()}
       />,
@@ -206,9 +207,8 @@ describe("contest entry selection: withdrawn golfers and card details", () => {
       <EditableSelectionGroup
         noun={GOLFER} sport="GOLF"
         group={group}
-        isBusy={false}
         isExpanded
-        onParticipantSelect={onParticipantSelect}
+        pressOf={trialOf(onParticipantSelect)}
         onToggle={vi.fn()}
         setToggleRef={vi.fn()}
       />,
@@ -220,8 +220,8 @@ describe("contest entry selection: withdrawn golfers and card details", () => {
     renderEditable(groupWithWithdrawn(["sep-1", "sep-2"]), onSelect);
 
     const withdrawn = screen.getByTestId("contest-entry-participant-sep-2");
-    expect(withdrawn).toBeEnabled();
-    expect(withdrawn).toHaveTextContent("Selected");
+    expect(withdrawn).not.toHaveAttribute("aria-disabled");
+    expect(withdrawn).toHaveAttribute("aria-pressed", "true");
 
     await userEvent.setup().click(withdrawn);
     expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ sportEventParticipantId: "sep-2" }));
@@ -231,7 +231,7 @@ describe("contest entry selection: withdrawn golfers and card details", () => {
     renderEditable(groupWithWithdrawn(["sep-1"]));
 
     const withdrawn = screen.getByTestId("contest-entry-participant-sep-2");
-    expect(withdrawn).toBeDisabled();
+    expect(withdrawn).toHaveAttribute("aria-disabled", "true");
     expect(withdrawn).toHaveTextContent("Withdrawn");
     expect(withdrawn).not.toHaveTextContent("SportEventParticipant");
     expect(withdrawn).not.toHaveTextContent("WITHDRAWN");
@@ -243,36 +243,34 @@ describe("contest entry selection: withdrawn golfers and card details", () => {
         noun={{ one: "horse", many: "horses" }}
         sport="HORSE_RACING"
         group={groupWithWithdrawn(["sep-1"])}
-        isBusy={false}
         isExpanded
-        onParticipantSelect={vi.fn()}
+        pressOf={trialOf(vi.fn())}
         onToggle={vi.fn()}
         setToggleRef={vi.fn()}
       />,
     );
 
     const scratched = screen.getByTestId("contest-entry-participant-sep-2");
-    expect(scratched).toBeDisabled();
+    expect(scratched).toHaveAttribute("aria-disabled", "true");
     expect(scratched).toHaveTextContent("Scratched");
     expect(scratched).not.toHaveTextContent("Withdrawn");
   });
 
-  it("disables every golfer while a pick is saving", () => {
+  it("holds every golfer while a preview's trial is being read", () => {
     render(
       <EditableSelectionGroup
         noun={GOLFER} sport="GOLF"
         group={buildGroup(["sep-1"])}
-        isBusy
         isExpanded
-        onParticipantSelect={vi.fn()}
+        pressOf={trialOf(vi.fn(), true)}
         onToggle={vi.fn()}
         setToggleRef={vi.fn()}
       />,
     );
-    expect(screen.getByTestId("contest-entry-participant-sep-3")).toBeDisabled();
+    expect(screen.getByTestId("contest-entry-participant-sep-3")).toHaveAttribute("aria-disabled", "true");
   });
 
-  it("shows a golfer's price and ranking when they have them", () => {
+  it("shows a golfer's world ranking in the tier's rank column, and no salary or rank number of the tier", () => {
     const group = buildGroup([]);
     renderEditable({
       ...group,
@@ -284,11 +282,13 @@ describe("contest entry selection: withdrawn golfers and card details", () => {
     });
 
     const card = screen.getByTestId("contest-entry-participant-sep-1");
-    expect(card).toHaveTextContent("3200 salary");
-    expect(card).toHaveTextContent("Ranking #1");
+    expect(card).toHaveTextContent("Rank 1");
+    expect(card).not.toHaveTextContent("3200");
+    expect(card).not.toHaveTextContent("Contest rank");
+    expect(card).not.toHaveTextContent("In the field");
   });
 
-  it("draws each locked pick as a row whose name, ranks and status read at any width, with no column table to scroll", () => {
+  it("draws each locked pick as one line of a list with its name and world ranking, with no column table to scroll", () => {
     render(<LockedSelectionGroup noun={GOLFER} sport="GOLF" group={buildGroup(["sep-1", "sep-2"])} />);
 
     const tier = screen.getByTestId("contest-entry-group-tier-a");
@@ -297,10 +297,22 @@ describe("contest entry selection: withdrawn golfers and card details", () => {
 
     const row = screen.getByTestId("contest-entry-locked-participant-tier-a-sep-2");
     expect(row.tagName).not.toBe("TR");
-    expect(within(row).getByText("Rory McIlroy")).toBeInTheDocument();
-    // Each rank keeps its words together, so a phone wraps between facts, never inside one.
-    expect(within(row).getByText(/Contest\u00a0rank\u00a0#2 · Ranking\u00a0#2$/, { normalizer: (text) => text })).toBeInTheDocument();
-    expect(within(row).getByTestId("contest-entry-locked-participant-tier-a-sep-2-status")).toHaveTextContent("Active");
+    expect(row).toHaveTextContent("Rory McIlroy Rank 2");
+    // No rank number of the tier, and no status for a golfer still in the field (#3451).
+    expect(row).not.toHaveTextContent("Contest");
+    expect(row).not.toHaveTextContent("Active");
+    expect(within(row).getByRole("img", { name: "Locked" })).toBeInTheDocument();
+  });
+
+  it("says in the sport's word when a locked pick is out of the event", () => {
+    const group = buildGroup(["sep-1", "sep-2"]);
+    group.participants = group.participants.map((participant) => (participant.sportEventParticipantId === "sep-2"
+      ? { ...participant, status: SportEventParticipantStatus.WITHDRAWN, isAvailable: false }
+      : participant));
+    render(<LockedSelectionGroup noun={{ one: "horse", many: "horses" }} sport="HORSE_RACING" group={group} />);
+
+    expect(screen.getByTestId("contest-entry-locked-participant-tier-a-sep-2-reason")).toHaveTextContent("Scratched");
+    expect(screen.queryByTestId("contest-entry-locked-participant-tier-a-sep-1-reason")).not.toBeInTheDocument();
   });
 
   it("says no golfer was saved for a locked tier the entry left empty", () => {
