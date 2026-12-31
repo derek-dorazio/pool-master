@@ -207,7 +207,7 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
       path: path(week1, entries.alice),
       body: { picks: [week1.pick(1, 'home', 4), week1.pick(2, 'home', 3), week1.pick(3, 'home', 2), week1.pick(4, 'away', 1)], tiebreakerValue: 140 },
     })).data);
-    expect(aliceWeek1).toMatchObject({ mode: PickEmMode.CONFIDENCE, gameCount: 4, pickedCount: 4, tiebreakerMatchId: week1.gameId(4), tiebreakerValue: 140, canSubmit: true });
+    expect(aliceWeek1).toMatchObject({ mode: PickEmMode.CONFIDENCE, gameCount: 4, pickedCount: 4, tiebreakerMatchId: week1.gameId(4), tiebreakerValue: 140, submitRefusal: null });
     expect((await submitGamePicks({ body: {}, client: alice.client, path: path(week1, entries.alice) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
     // Bob: Duke 3, Houston 4, Purdue 1, Colgate 2; tiebreaker 125.
     await saveGamePicks({
@@ -222,7 +222,7 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
       path: path(week1, entries.cara),
       body: { picks: [week1.pick(1, 'away', 4), week1.pick(2, 'home', 1), week1.pick(3, 'away', 3), week1.pick(4, 'home', 2)] },
     })).data);
-    expect(caraWeek1).toMatchObject({ pickedCount: 4, tiebreakerMatchId: week1.gameId(4), tiebreakerValue: null, canSubmit: true });
+    expect(caraWeek1).toMatchObject({ pickedCount: 4, tiebreakerMatchId: week1.gameId(4), tiebreakerValue: null, submitRefusal: null });
     // Submit carries the tiebreaker, so its picks alone let it be pressed; sent without one it is refused.
     expectFunctionalError(await submitGamePicks({ body: {}, throwOnError: false, client: cara.client, path: path(week1, entries.cara) }), { status: 409, code: 'CONTEST_TIEBREAKER_MISSING' });
     await saveGamePicks({ client: cara.client, path: path(week1, entries.cara), body: { picks: [], tiebreakerValue: 150 } });

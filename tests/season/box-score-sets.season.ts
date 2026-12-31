@@ -9,7 +9,7 @@
  */
 import { getEvent, releaseEvent } from '@poolmaster/contract/sdk';
 import { Sport } from '@poolmaster/shared/domain';
-import { loadCommittedSet, loadedBoxScoreLines, openFindingsLeft, playCommittedSet, statedBoxScoreLines } from './committed-set';
+import { fieldTierCounts, loadCommittedSet, loadedBoxScoreLines, openFindingsLeft, playCommittedSet, statedBoxScoreLines } from './committed-set';
 import { must } from './harness';
 import { ROSTER_CONTEST_TYPES, rosterJourneysOn, type RosterJourneys } from './roster-journeys';
 import { SeasonRun } from './run';
@@ -29,11 +29,11 @@ afterAll(async () => {
 });
 
 const SETS = [
-  ['MLB postseason', 'baseball-2026-mlb-postseason/mlb', Sport.BASEBALL],
-  ['NHL playoffs', 'hockey-2026-nhl-playoffs/nhl', Sport.HOCKEY],
+  ['MLB postseason', 'baseball-2026-mlb-postseason/mlb', Sport.BASEBALL, [[1, 4], [2, 4], [3, 4]]],
+  ['NHL playoffs', 'hockey-2026-nhl-playoffs/nhl', Sport.HOCKEY, [[1, 4], [2, 4], [3, 8]]],
 ] as const;
 
-test.each(SETS)('the played %s set: every Game holds the box score lines its documents state, each on the participant of its id', async (name, folder, sport) => {
+test.each(SETS)('the played %s set: every Game holds the box score lines its documents state, each on the participant of its id, and its teams tiered four or more to a tier by seed', async (name, folder, sport, tierCounts) => {
   if (run === undefined) throw new Error('The site did not start');
   const a = run.admin;
   const { committed, sportLeagueId, eventIds } = await loadCommittedSet(a, folder);
@@ -42,6 +42,7 @@ test.each(SETS)('the played %s set: every Game holds the box score lines its doc
   expect(stated.length).toBeGreaterThan(0);
   expect(await loadedBoxScoreLines(sportLeagueId)).toEqual([]);
   const [eventId] = eventIds;
+  expect(await fieldTierCounts(eventId)).toEqual(tierCounts);
   rosters.set(name, await rosterJourneysOn(run, sport, sportLeagueId, eventId, name));
 
   await playCommittedSet(a, committed);

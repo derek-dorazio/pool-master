@@ -12,11 +12,14 @@ import {
   countedChampionshipFinishes,
   type League,
   type PointsProfile,
+  PodiumPlace,
   rankChampionshipTallies,
   rankChampionshipYear,
   type SettledContestSquadFinish,
   type Squad,
   tallyChampionship,
+  tallyPodiumPlace,
+  withPodium,
 } from '@poolmaster/shared/domain';
 import type { CupContests } from '../cups/cup-contests';
 import { type ChampionshipYearSummaryView, type ChampionshipYearView, squadsNamed, standingView, tileViews } from './championship-views';
@@ -159,7 +162,7 @@ export function openYearLeaders(openYears: OpenYears): ChampionshipYearSummaryVi
   return [...countedFinishesByYear(openYears)].map(([year, finishes]) => ({
     year,
     isOver: false,
-    leaders: squadsNamed(rankChampionshipYear(leagueSquads, finishes).filter((row) => row.position === 1 && row.points > 0).map((row) => row.squadId), leagueSquads),
+    leaders: squadsNamed(rankChampionshipYear(leagueSquads, finishes).filter((row) => tallyPodiumPlace(row) === PodiumPlace.FIRST).map((row) => row.squadId), leagueSquads),
   }));
 }
 
@@ -195,10 +198,10 @@ function openYearView({ leagueId, cupName, leagueSquads }: OpenYears, year: numb
     cupName,
     isOver: false,
     contestsCounted: new Set(finishes.map((finish) => finish.contestId)).size,
-    standings: ranked.flatMap((row) => {
+    standings: withPodium(ranked.flatMap((row) => {
       const squad = squadById.get(row.squadId);
       return squad === undefined ? [] : [standingView(squad, row, before === null ? null : (before.get(row.squadId) ?? row.position) - row.position)];
-    }),
+    })),
     tiles: tileViews(ranked, squadById),
   };
 }

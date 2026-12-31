@@ -1,4 +1,9 @@
 import {
+  CupTrophy,
+  PodiumPlace,
+  podiumPlaceFor,
+  trophyForPlace,
+  withPodium,
   CUSTOM_POINTS_MAX,
   CUSTOM_POINTS_MAX_PLACES,
   customPointsProblem,
@@ -114,6 +119,45 @@ describe('ranking cup totals (#841)', () => {
     ]);
     expect(ranked.map((row) => [row.squadId, row.displayPosition, row.tied])).toEqual([
       ['a', '1', false], ['b', '2', false], ['c', 'T3', true], ['d', 'T3', true], ['e', '5', false],
+    ]);
+  });
+});
+
+describe('the podium of a ranking (#4392)', () => {
+  const podiumOf = (rows: Array<[position: number, points: number]>) =>
+    withPodium(rows.map(([position, points]) => ({ position, points }))).map((row) => [row.podiumPlace, row.leadMargin]);
+
+  it('places 1st, 2nd and 3rd and nobody below, and says how far the sole leader is ahead of the next row alone', () => {
+    expect(podiumOf([[1, 1800], [2, 1650], [3, 1350], [4, 900]])).toEqual([
+      [PodiumPlace.FIRST, 150], [PodiumPlace.SECOND, null], [PodiumPlace.THIRD, null], [null, null],
+    ]);
+  });
+
+  it('gives squads tied for 1st the same place and no lead margin, leaving 2nd empty and the next squad 3rd', () => {
+    expect(podiumOf([[1, 1800], [1, 1800], [3, 1350]])).toEqual([[PodiumPlace.FIRST, null], [PodiumPlace.FIRST, null], [PodiumPlace.THIRD, null]]);
+  });
+
+  it('gives a finishing place of 1, 2 or 3 its podium place on any board, and none below 3rd or to a row with no counted result', () => {
+    expect([1, 2, 3, 4, null].map(podiumPlaceFor)).toEqual([PodiumPlace.FIRST, PodiumPlace.SECOND, PodiumPlace.THIRD, null, null]);
+  });
+
+  it('gives only the three squads tied for 1st a place, the next being 4th', () => {
+    expect(podiumOf([[1, 900], [1, 900], [1, 900], [4, 500]])).toEqual([[PodiumPlace.FIRST, null], [PodiumPlace.FIRST, null], [PodiumPlace.FIRST, null], [null, null]]);
+  });
+
+  it('places nobody at 0 points: no leader before a contest has counted, and a leader ahead of squads still at 0 by all its points', () => {
+    expect(podiumOf([[1, 0], [1, 0]])).toEqual([[null, null], [null, null]]);
+    expect(podiumOf([[1, 1000], [2, 0], [2, 0]])).toEqual([[PodiumPlace.FIRST, 1000], [null, null], [null, null]]);
+  });
+
+  it('answers a margin of 0 for a leader ahead on a tie-break alone, and none for the only squad ranked', () => {
+    expect(podiumOf([[1, 1000], [2, 1000]])[0]).toEqual([PodiumPlace.FIRST, 0]);
+    expect(podiumOf([[1, 1000]])).toEqual([[PodiumPlace.FIRST, null]]);
+  });
+
+  it('hands each podium place its trophy, and none below 3rd or at 0 points', () => {
+    expect([1, 2, 3, 4].map((position) => trophyForPlace(position, 10)).concat(trophyForPlace(1, 0))).toEqual([
+      CupTrophy.CHAMPION, CupTrophy.RUNNER_UP, CupTrophy.THIRD, null, null,
     ]);
   });
 });

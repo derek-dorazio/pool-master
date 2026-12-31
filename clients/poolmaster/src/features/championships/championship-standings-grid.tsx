@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useMemo } from 'react';
-import type { ChampionshipStandingRowDto } from '@/lib/api';
+import type { ChampionshipPlaceDto } from '@/lib/api';
 import { Button, formatOrdinal, Text, useDisplayPreferences } from '@/features/shared/ui';
 import type { ContestResultFilter } from './championship-view';
 import { squadStandingColumns } from './squad-standing-columns';
@@ -27,14 +27,14 @@ export function ChampionshipStandingsGrid({
   places: number;
   focusSquadId: string | null;
   onFilter: (filter: ContestResultFilter) => void;
-  rows: ChampionshipStandingRowDto[];
+  rows: ChampionshipPlaceDto[];
   searchable?: boolean;
 }) {
   const { locale } = useDisplayPreferences();
-  const columns = useMemo<ColumnDef<ChampionshipStandingRowDto, string | number>[]>(
+  const columns = useMemo<ColumnDef<ChampionshipPlaceDto, string | number>[]>(
     () => [
-      ...squadStandingColumns<ChampionshipStandingRowDto>({ focusSquadId, locale, testIdPrefix: 'championship' }),
-      ...Array.from({ length: places }, (_, index): ColumnDef<ChampionshipStandingRowDto, string | number> => ({
+      ...squadStandingColumns<ChampionshipPlaceDto>({ focusSquadId, locale, testIdPrefix: 'championship' }),
+      ...Array.from({ length: places }, (_, index): ColumnDef<ChampionshipPlaceDto, string | number> => ({
         id: `finish-${index + 1}`,
         meta: { type: { kind: 'number' } },
         header: formatOrdinal(index + 1),

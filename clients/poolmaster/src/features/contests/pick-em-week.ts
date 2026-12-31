@@ -1,6 +1,6 @@
-import { PickEmMode, ContestType, formatSpread } from '@poolmaster/contract';
+import { PicksSubmitRefusal, ContestType, formatSpread } from '@poolmaster/contract';
 import type { GamePicksResponse, SaveGamePicksRequest } from '@/lib/api';
-import { displayString } from '@poolmaster/contract/display-strings';
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import { billedPickSides } from '@/lib/match-sides';
 import { teamLabel } from './pick-em-board';
 
@@ -146,29 +146,21 @@ function confidenceHint(gamePicks: GamePicksResponse): string | null {
   return null;
 }
 
-/** Why the week cannot be submitted yet, in the order the entry would fix it, or null. */
-export function weekSubmitHint(
-  gamePicks: GamePicksResponse,
-  /** False once the tiebreaker's game has started: there is no field left to enter it in. */
-  { tiebreakerOpen = true }: { tiebreakerOpen?: boolean } = {},
-): string | null {
-  if (isSurvivorWeek(gamePicks)) {
-    return gamePicks.pickedCount === 0 ? displayString('page.contests.weekPickOne') : null;
+/** The words for the API's reason the week cannot be submitted: how many games or ranks are left where the page can say, else the reason's own. */
+export function weekSubmitRefusalHint(gamePicks: GamePicksResponse, refusal: PicksSubmitRefusal): string {
+  switch (refusal) {
+    case PicksSubmitRefusal.PICKS_INCOMPLETE:
+      return displayString('page.contests.weekPickEvery', { n: gamePicks.gameCount - gamePicks.pickedCount });
+    case PicksSubmitRefusal.CONFIDENCE_INVALID:
+      return confidenceHint(gamePicks) ?? enumLabel('PicksSubmitRefusal', refusal);
+    case PicksSubmitRefusal.ONE_PICK_REQUIRED:
+      return displayString('page.contests.weekPickOne');
+    case PicksSubmitRefusal.PICKS_CLOSED:
+    case PicksSubmitRefusal.ALREADY_SUBMITTED:
+    case PicksSubmitRefusal.SLATE_NOT_SET:
+    case PicksSubmitRefusal.TEAM_ALREADY_USED:
+      return enumLabel('PicksSubmitRefusal', refusal);
   }
-  const stillToPick = gamePicks.gameCount - gamePicks.pickedCount;
-  if (stillToPick > 0) {
-    return displayString('page.contests.weekPickEvery', { n: stillToPick });
-  }
-  if (gamePicks.mode === PickEmMode.CONFIDENCE) {
-    const hint = confidenceHint(gamePicks);
-    if (hint) {
-      return hint;
-    }
-  }
-  if (gamePicks.tiebreaker !== null && gamePicks.tiebreakerValue === null && tiebreakerOpen) {
-    return displayString('page.contests.weekEnterTiebreaker');
-  }
-  return null;
 }
 
 /**

@@ -3,15 +3,16 @@ import type { PrismaClient } from '@prisma/client';
 import { Sport } from '@poolmaster/shared/domain';
 
 /**
- * The tier profile the migration points each sport's leagues at (#1844), by its code: each sport's
- * former code layout. A test league names the one its sport's leagues name, so it tiers as they do.
+ * The tier profile a test league of each sport names, by its code: an equal-groups profile ordered by
+ * odds, since most test fields state no seeds. A league whose playoff tiers are seed ranges names
+ * another in the reference data; a test about seed ranges uses that league or names a profile itself.
  */
 export const SPORT_PLATFORM_TIER_PROFILE_CODE: Record<Sport, string> = {
   [Sport.GOLF]: 'TIERS_6_OF_10',
   [Sport.TENNIS]: 'TIERS_6_OF_8',
   [Sport.BASKETBALL]: 'TIERS_4_OF_16',
-  [Sport.FOOTBALL]: 'TIERS_7_OF_2',
-  [Sport.BASEBALL]: 'TIERS_4_OF_3',
+  [Sport.FOOTBALL]: 'TIERS_4_OF_4',
+  [Sport.BASEBALL]: 'TIERS_4_OF_4',
   [Sport.HOCKEY]: 'TIERS_4_OF_4',
   [Sport.SOCCER]: 'TIERS_4_OF_4',
   [Sport.AUTO_RACING]: 'TIERS_5_OF_8',

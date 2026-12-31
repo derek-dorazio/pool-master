@@ -63,6 +63,9 @@ export type PredictionIssue =
   | { kind: typeof PredictionIssueKind.TEAM_ALREADY_USED; sportEventParticipantId: string }
   | { kind: typeof PredictionIssueKind.ENTRY_ELIMINATED };
 
+/** What the picks themselves stop a submit by, by an engine's rules: every issue but the tiebreaker, which the submit can carry. */
+export type PickIssue = Exclude<PredictionIssue, { kind: typeof PredictionIssueKind.TIEBREAKER_MISSING }>;
+
 /**
  * What the entry's earlier weeks leave it for this one (#719): the teams it has used, by
  * participant, and whether it is already out. Read only for an engine that `readsEarlierWeeks`.
@@ -212,5 +215,5 @@ export interface PredictionEngine {
     heldConfidences: readonly number[];
     /** The entry's other weeks; null or left out for an engine that does not read them. */
     season?: PredictionSeason | null;
-  }): PredictionIssue[];
+  }): PickIssue[];
 }

@@ -142,7 +142,7 @@ export function pickEmWeekFixture(overrides: Partial<GamePicksResponse> = {}): G
     voidedPicks: [],
     status: 'DRAFT',
     ownEntry: true,
-    canSubmit: false,
+    submitRefusal: overrides.contestType === ContestType.SURVIVOR ? 'ONE_PICK_REQUIRED' : 'PICKS_INCOMPLETE',
     pickedCount: games.filter((each) => each.pick !== null).length,
     gameCount: games.length,
     // As the API answers them (#2629): 1 to the game count, largest first, without a locked pick's, in a confidence pool only.

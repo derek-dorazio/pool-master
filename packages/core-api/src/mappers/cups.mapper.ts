@@ -1,7 +1,7 @@
 import { cupWords } from '@poolmaster/shared/display-strings';
 import { scoreRankOf } from '@poolmaster/shared/domain';
 import type { CupDto, CupProjectionDto, CupSquadPointsDto, CupPlaceDto, CupStandingRowDto } from '@poolmaster/shared/dto';
-import type { CupIdentityView, CupPlaceView, CupProjectionView, CupSquadPointsView, CupStandingView, CupView } from '../modules/cups/cup-views';
+import type { CupIdentityView, CupPlaceView, CupProjectionView, CupSquadPointsView, CupStandingView, SeasonCupView } from '../modules/cups/cup-views';
 
 /** The cup's full name in the source language: its Season, its sports league and its own name, "2026 PGA TOUR Season Cup". */
 export function cupName(cup: Pick<CupIdentityView, 'championshipYear' | 'sportLeagueName' | 'nameKind' | 'properName'>): string {
@@ -27,10 +27,10 @@ export function toCupPlaceDto(row: CupPlaceView): CupPlaceDto {
 }
 
 function toCupStandingRowDto(row: CupStandingView): CupStandingRowDto {
-  return { ...toCupPlaceDto(row), pointsAfter: row.pointsAfter };
+  return { ...toCupPlaceDto(row), podiumPlace: row.podiumPlace, leadMargin: row.leadMargin, pointsAfter: row.pointsAfter };
 }
 
-export function toCupDto(view: CupView): CupDto {
+export function toCupDto(view: SeasonCupView): CupDto {
   return {
     id: view.cup.id,
     leagueId: view.leagueId,
@@ -60,6 +60,13 @@ export function toCupDto(view: CupView): CupDto {
       completedAt: row.completedAt?.toISOString() ?? null,
       winners: row.winners.map((squad) => ({ squadId: squad.id, squadName: squad.name })),
     })),
+    nextContestToCount: view.nextContestToCount === null ? null : {
+      id: view.nextContestToCount.id,
+      name: view.nextContestToCount.name,
+      count: view.nextContestToCount.count,
+      firstEventStartsAt: view.nextContestToCount.firstEventStartsAt.toISOString(),
+    },
+    isSportLeagueDefault: view.isSportLeagueDefault,
   };
 }
 

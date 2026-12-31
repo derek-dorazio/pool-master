@@ -21,6 +21,7 @@ import { AWAY_SIDE, HOME_SIDE, homeAwayOf, legacyMatch, MatchSide, type HomeAway
 import { fakeLogger } from '../../support/fake-logger';
 import { expect, jest } from '@jest/globals';
 import {
+  PicksSubmitRefusal,
   BackgroundJobType,
   ContestEntryStatus,
   GameSidePickRefusal,
@@ -640,7 +641,7 @@ describe('PredictionService — a survivor week', () => {
     const view = await context.predictions.saveGamePicks({ ...context.input('Alice'), picks: [context.pickOf(g6, 'Jets')] });
 
     expect(view.pickedCount).toBe(1);
-    expect(view.canSubmit).toBe(true);
+    expect(view.submitRefusal).toBeNull();
     expect(context.storedPicks('entry-alice').filter((id) => id === g5.id || id === g6.id)).toEqual([g6.id]);
     const submitted = await context.predictions.submitGamePicks(context.input('Alice'));
     expect(submitted.status).toBe(ContestEntryStatus.SUBMITTED);
@@ -654,6 +655,7 @@ describe('PredictionService — a survivor week', () => {
       'PREDICTION_ONE_PICK_REQUIRED',
       409,
     );
+    expect((await context.predictions.getGamePicks(context.input('Alice'))).submitRefusal).toBe(PicksSubmitRefusal.ONE_PICK_REQUIRED);
     await expectRefused(context.predictions.submitGamePicks(context.input('Alice')), 'PREDICTION_ONE_PICK_REQUIRED', 409);
   });
 
@@ -662,7 +664,7 @@ describe('PredictionService — a survivor week', () => {
     const { g6 } = context.gamesByNumber;
     const view = await context.predictions.getGamePicks(context.input('Bob'));
     expect(view.survivor?.eliminatedInSlotId).toBe(context.slotOf(context.week2.id));
-    expect(view.canSubmit).toBe(false);
+    expect(view.submitRefusal).toBe(PicksSubmitRefusal.PICKS_CLOSED);
     expect(view.canEdit).toBe(false);
 
     await expectRefused(context.predictions.saveGamePicks({ ...context.input('Bob'), picks: [context.pickOf(g6, 'Jets')] }), 'PREDICTION_ENTRY_ELIMINATED', 409);

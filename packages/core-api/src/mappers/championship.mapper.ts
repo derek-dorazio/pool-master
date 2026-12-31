@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { ChampionshipCalendarResponse, CurrentChampionshipYearResponseSchema, ChampionshipDto, ChampionshipYearAdminDto, ChampionshipProfilesResponse, PointsProfileDto, ChampionshipSquadDto, ChampionshipStandingRowDto } from '@poolmaster/shared/dto';
+import type { ChampionshipCalendarResponse, CurrentChampionshipYearResponseSchema, ChampionshipDto, ChampionshipYearAdminDto, ChampionshipProfilesResponse, PointsProfileDto, ChampionshipPlaceDto, ChampionshipSquadDto, ChampionshipStandingRowDto } from '@poolmaster/shared/dto';
 import { testSlotName } from '@poolmaster/shared/display-strings';
 import {
   CHAMPIONSHIP_MATRIX_PLACES,
@@ -12,7 +12,7 @@ import {
 } from '@poolmaster/shared/domain';
 import type { ChampionshipCalendarView } from '../modules/championship/calendar-service';
 import type { ChampionshipYearAdminView } from '../modules/championship/year-admin-service';
-import type { ChampionshipStandingView, ChampionshipYearView } from '../modules/championship/championship-views';
+import type { ChampionshipRankedView, ChampionshipStandingView, ChampionshipYearView } from '../modules/championship/championship-views';
 import type { ChampionshipProfilesView } from '../modules/championship/service';
 
 /** The championship's name: the year and the league's cup name, "2026 Derek's Pool Cup". */
@@ -24,7 +24,7 @@ export function toChampionshipSquadDto(squad: Squad): ChampionshipSquadDto {
   return { squadId: squad.id, squadName: squad.name, squadIconKey: squad.iconKey };
 }
 
-export function toChampionshipStandingRowDto(row: ChampionshipStandingView): ChampionshipStandingRowDto {
+export function toChampionshipPlaceDto(row: ChampionshipStandingView): ChampionshipPlaceDto {
   return {
     squadId: row.squad.id,
     squadName: row.squad.name,
@@ -40,6 +40,10 @@ export function toChampionshipStandingRowDto(row: ChampionshipStandingView): Cha
     played: row.played,
     movement: row.movement,
   };
+}
+
+function toChampionshipStandingRowDto(row: ChampionshipRankedView): ChampionshipStandingRowDto {
+  return { ...toChampionshipPlaceDto(row), podiumPlace: row.podiumPlace, leadMargin: row.leadMargin };
 }
 
 export function toChampionshipDto(view: ChampionshipYearView): ChampionshipDto {

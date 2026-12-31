@@ -81,7 +81,7 @@ import { rowSideTeam } from '../../support/match-rows';
 import { anySeason, contestOnEvents, contestTemplateId, entrySlotIdsOfRow, entrySlotsCreate, standingSlotOfEventRow, entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { squaresGameCreate } from '../../support/squares-game-row';
 import { newScoringConfigurationId, newTemplateScoringConfigurationId, newTemplateScoringConfigurationIds, PICK_EM_SCORING, templateScoringConfigurationId } from '../../support/scoring-configuration';
-import { newRulesConfigurationId, newTemplateRulesConfigurationId } from '../../support/rules-configuration';
+import { newRulesConfigurationId, newTemplateRulesConfigurationId, testRules } from '../../support/rules-configuration';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { scoreOfText } from '../../support/score-text';
 import { type SettledPlace, writeSettledSlotStandings } from '../../support/settled-standings';
@@ -488,9 +488,9 @@ function answeredOk(response: Awaited<ReturnType<typeof get>>) {
  * each on a test slot of one definition, with `templates` active one-slot templates listing that
  * definition (#2020): every template is offered on every event's slot. The first event starts
  * `startsInDays` days ahead (30 unless given) and each later one a day after the one before, unless
- * `startsInDaysOf` names when the one at that index starts. The test deletes them.
+ * `startsInDaysOf` names when the one at that index starts. The templates take `contestTypes` in turn, tiered unless given. The test deletes them.
  */
-async function seedOfferings({ templates, events, startsInDays, startsInDaysOf }: { templates: number; events: number; startsInDays?: number; startsInDaysOf?: (index: number) => number | undefined }) {
+async function seedOfferings({ templates, events, startsInDays, startsInDaysOf, contestTypes = [ContestType.TIERED] }: { templates: number; events: number; startsInDays?: number; startsInDaysOf?: (index: number) => number | undefined; contestTypes?: readonly (typeof ContestType.TIERED | typeof ContestType.BUDGET_PICK)[] }) {
   const prisma = getPrisma();
   const first = await seedEventWithField(0, { ownSportLeague: true, ...(startsInDays === undefined ? {} : { startsInDays }) });
   const { sportLeagueId, sportLeagueSeasonId } = first.event;
@@ -508,17 +508,18 @@ async function seedOfferings({ templates, events, startsInDays, startsInDaysOf }
     .map((slot) => slot.seasonSlot.sportLeagueCompetitionSlotId))];
   const scoringConfigurationIds = await newTemplateScoringConfigurationIds(prisma, templates);
   for (const [index, scoringConfigurationId] of scoringConfigurationIds.entries()) {
+    const contestType = expectDefined(contestTypes.at(index % contestTypes.length));
     await prisma.contestConfigTemplate.create({
       data: {
         scoringConfigurationId,
         sportLeagueId,
         coverageMode: 'ONE_SLOT' as const,
-        contestType: ContestType.TIERED,
+        contestType,
         templateKey: `${SCALING_TEMPLATE_KEY}-${String(index)}`,
         name: `Scaling Template ${String(index)}`,
         description: 'A query-scaling fixture.',
         sortOrder: index,
-        rulesConfigurationId: await newTemplateRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 }),
+        rulesConfigurationId: await newTemplateRulesConfigurationId(prisma, contestType === ContestType.TIERED ? { contestType, picksPerTier: 1, countedScores: 2 } : testRules(contestType)),
         slots: { create: definitionIds.map((sportLeagueCompetitionSlotId) => ({ sportLeagueCompetitionSlotId })) },
       },
     });
@@ -1302,8 +1303,14 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
   it("GET a league's offerings on one event: the same statements for 2 templates as for 20 (#2020, #3960)", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/leagues/{id}/contest-management/offerings',
-      // Two events a seed: the read is the asked event's alone, whatever else its Season holds.
-      seed: (templates) => seedOfferings({ templates, events: 2 }),
+      // Two events a seed: the read is the asked event's alone, whatever else its Season holds. Every
+      // other setup is a budget one and the events have a field, so each open offering's tiers or
+      // prices are asked about (#4378).
+      seed: async (templates) => {
+        const seeded = await seedOfferings({ templates, events: 2, contestTypes: [ContestType.TIERED, ContestType.BUDGET_PICK] });
+        await withGolferOnEach(seeded);
+        return seeded;
+      },
       call: ({ league, commissioner, eventIds }) => get(`/api/v1/leagues/${league.id}/contest-management/offerings?sportEventId=${expectDefined(eventIds[0])}`, commissioner),
       rowsShown: (response) => okBody(response, ContestOfferingListResponseSchema).offerings.length,
     });
@@ -1679,7 +1686,7 @@ describe('game pick actions read what each one checks (#3989)', () => {
 
     const { result: week, statements } = await recordStatements(save);
 
-    expect(week).toMatchObject({ pickedCount: 2, canSubmit: true });
+    expect(week).toMatchObject({ pickedCount: 2, submitRefusal: null });
     expectCountsWithin(statementCounts(statements), [
       // The entry by its address, then its lock; its picks as the screen shows them, then under the lock.
       ['DELETE contest_entry_round_match_predictions', 1],

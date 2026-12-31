@@ -11,6 +11,7 @@ import { NO_POLLS } from '../../support/week-polls';
 import { AWAY_SIDE, HOME_SIDE, MatchSide, pickSideOf, predictedHomeAndAway, withHomeAway } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import {
+  PicksSubmitRefusal,
   ContestEntryStatus,
   ContestStatus,
   GameSidePickRefusal,
@@ -172,7 +173,7 @@ describe('PredictionService on a bracket — filling it in', () => {
     const context = setup();
     const view = await context.service.getGamePicks(context.input);
 
-    expect(view).toMatchObject({ contestType: ContestType.BRACKET, mode: null, gameCount: 7, pickedCount: 0, tiebreakerValue: null, canSubmit: false });
+    expect(view).toMatchObject({ contestType: ContestType.BRACKET, mode: null, gameCount: 7, pickedCount: 0, tiebreakerValue: null, submitRefusal: PicksSubmitRefusal.PICKS_INCOMPLETE });
     expect(predicted(view, 1)).toEqual(['T1', 'T8']);
     expect(predicted(view, 5)).toEqual([null, null]);
     expect(game(view, 5).sides.map((side) => side.team)).toEqual([null, null]);
@@ -328,11 +329,11 @@ describe('PredictionService on a bracket — the tiebreaker and submitting', () 
   it('submits a bracket with every game picked and a tiebreaker, which it reports it can until then', async () => {
     const context = setup();
     const ready = await context.service.saveGamePicks({ ...context.input, picks: CHALK, tiebreakerValue: 140 });
-    expect(ready.canSubmit).toBe(true);
+    expect(ready.submitRefusal).toBeNull();
 
     const view = await context.service.submitGamePicks(context.input);
     expect(view.status).toBe(ContestEntryStatus.SUBMITTED);
-    expect(view.canSubmit).toBe(false);
+    expect(view.submitRefusal).toBe(PicksSubmitRefusal.ALREADY_SUBMITTED);
   });
 
   it('sends a submitted bracket back to DRAFT when a changed pick clears the picks after it', async () => {
