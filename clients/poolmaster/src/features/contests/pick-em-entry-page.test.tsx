@@ -267,7 +267,7 @@ describe('Pick\'em contest entry page', () => {
       2: { pick: weekPick(NFL_TEAMS.chiefs) },
       3: { pick: weekPick(NFL_TEAMS.eagles) },
     });
-    const complete = pickEmWeekFixture({ games: picked, tiebreakerValue: 44, canSubmit: true });
+    const complete = pickEmWeekFixture({ games: picked, tiebreakerValue: 44, submitRefusal: null });
     primeMocks({ week: complete });
     let answerTheSave: () => void = () => undefined;
     saveGamePicksMock.mockReturnValue(new Promise((resolve) => {
@@ -291,7 +291,7 @@ describe('Pick\'em contest entry page', () => {
       2: { pick: weekPick(NFL_TEAMS.chiefs) },
       3: { pick: weekPick(NFL_TEAMS.eagles) },
     });
-    primeMocks({ week: pickEmWeekFixture({ games: picked, canSubmit: true }) });
+    primeMocks({ week: pickEmWeekFixture({ games: picked, submitRefusal: null }) });
     let answerTheSubmit: () => void = () => undefined;
     submitGamePicksMock.mockReturnValue(new Promise((resolve) => {
       answerTheSubmit = () => resolve({ data: pickEmWeekFixture({ games: picked, tiebreakerValue: 44, status: 'SUBMITTED' }) });
@@ -316,7 +316,7 @@ describe('Pick\'em contest entry page', () => {
       2: { pick: weekPick(NFL_TEAMS.chiefs) },
       3: { pick: weekPick(NFL_TEAMS.eagles) },
     });
-    primeMocks({ week: pickEmWeekFixture({ games: picked, canSubmit: true }) });
+    primeMocks({ week: pickEmWeekFixture({ games: picked, submitRefusal: null }) });
     submitGamePicksMock.mockResolvedValue({ data: pickEmWeekFixture({ games: picked, tiebreakerValue: 44, status: 'SUBMITTED' }) });
     renderPickEmEntry();
 
@@ -341,7 +341,7 @@ describe('Pick\'em contest entry page', () => {
       2: { pick: weekPick(NFL_TEAMS.chiefs) },
       3: { pick: weekPick(NFL_TEAMS.eagles) },
     });
-    primeMocks({ week: pickEmWeekFixture({ games: picked, canSubmit: true, tiebreakerValue: 44 }) });
+    primeMocks({ week: pickEmWeekFixture({ games: picked, submitRefusal: null, tiebreakerValue: 44 }) });
     submitGamePicksMock.mockResolvedValue({ data: pickEmWeekFixture({ games: picked, tiebreakerValue: 44, status: 'SUBMITTED' }) });
     const { queryClient } = renderPickEmEntry();
     fireEvent.change(await screen.findByTestId('contest-entry-name-input'), { target: { value: 'Sunday Charge' } });
@@ -383,7 +383,7 @@ describe('Pick\'em contest entry page', () => {
       2: { pick: weekPick(NFL_TEAMS.chiefs) },
       3: { pick: weekPick(NFL_TEAMS.eagles) },
     });
-    primeMocks({ week: pickEmWeekFixture({ games: picked, canEdit: true, canSubmit: true }) });
+    primeMocks({ week: pickEmWeekFixture({ games: picked, canEdit: true, submitRefusal: null }) });
     renderPickEmEntry();
 
     expect(await screen.findByTestId('pick-em-submit')).toBeDisabled();
@@ -424,7 +424,7 @@ describe('Pick\'em contest entry page', () => {
       2: { pick: weekPick(NFL_TEAMS.chiefs) },
       3: { pick: weekPick(NFL_TEAMS.eagles) },
     });
-    primeMocks({ week: pickEmWeekFixture({ games: picked, tiebreakerValue: 44, canSubmit: true }) });
+    primeMocks({ week: pickEmWeekFixture({ games: picked, tiebreakerValue: 44, submitRefusal: null }) });
     submitGamePicksMock.mockResolvedValue({
       data: pickEmWeekFixture({ games: picked, tiebreakerValue: 44, status: 'SUBMITTED' }),
     });
@@ -440,17 +440,20 @@ describe('Pick\'em contest entry page', () => {
     }));
   });
 
-  it('keeps Submit week off and says submitting is closed when the server says the week cannot submit, though every game is picked and the tiebreaker saved', async () => {
+  it.each([
+    ['PICKS_CLOSED', 'These picks can’t be submitted any more.'],
+    ['SLATE_NOT_SET', 'This week’s games are set once its poll is out.'],
+  ] as const)('keeps Submit week off for the server\'s reason %s, and says "%s", though every game is picked and the tiebreaker saved', async (submitRefusal, words) => {
     const picked = week1Games({
       1: { pick: weekPick(NFL_TEAMS.packers) },
       2: { pick: weekPick(NFL_TEAMS.chiefs) },
       3: { pick: weekPick(NFL_TEAMS.eagles) },
     });
-    primeMocks({ week: pickEmWeekFixture({ games: picked, tiebreakerValue: 44, canSubmit: false }) });
+    primeMocks({ week: pickEmWeekFixture({ games: picked, tiebreakerValue: 44, submitRefusal }) });
     renderPickEmEntry();
 
     expect(await screen.findByTestId('pick-em-submit')).toBeDisabled();
-    expect(screen.getByTestId('pick-em-finish-status')).toHaveTextContent('Submitting is closed.');
+    expect(screen.getByTestId('pick-em-finish-status')).toHaveTextContent(words);
   });
 
   it('stays on the week with the refusal shown when its submit is refused', async () => {
@@ -459,7 +462,7 @@ describe('Pick\'em contest entry page', () => {
       2: { pick: weekPick(NFL_TEAMS.chiefs) },
       3: { pick: weekPick(NFL_TEAMS.eagles) },
     });
-    primeMocks({ week: pickEmWeekFixture({ games: picked, tiebreakerValue: 44, canSubmit: true }) });
+    primeMocks({ week: pickEmWeekFixture({ games: picked, tiebreakerValue: 44, submitRefusal: null }) });
     submitGamePicksMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Boom' } }, status: 500 });
     renderPickEmEntry();
 
@@ -471,7 +474,7 @@ describe('Pick\'em contest entry page', () => {
   });
 
   it('ranks a confidence pool\'s picks on the team picked, sending only the pick and its new value, and shows both picks as the server swapped them', async () => {
-    const ranked = (packers: number, chiefs: number) => pickEmWeekFixture({ mode: 'CONFIDENCE', games: week1Games({
+    const ranked = (packers: number, chiefs: number) => pickEmWeekFixture({ mode: 'CONFIDENCE', submitRefusal: 'CONFIDENCE_INVALID', games: week1Games({
       1: { pick: weekPick(NFL_TEAMS.packers, { confidence: packers }) },
       2: { pick: weekPick(NFL_TEAMS.chiefs, { confidence: chiefs }) },
       3: { pick: weekPick(NFL_TEAMS.eagles, { confidence: null }) },
@@ -729,7 +732,7 @@ describe('Survivor contest entry page', () => {
   it('saves the tapped team as the week\'s one pick and names it', async () => {
     primeSurvivor();
     saveGamePicksMock.mockResolvedValue({
-      data: survivorWeekFixture({ games: week1Games({ 3: { pick: weekPick(NFL_TEAMS.eagles) } }), canSubmit: true }),
+      data: survivorWeekFixture({ games: week1Games({ 3: { pick: weekPick(NFL_TEAMS.eagles) } }), submitRefusal: null }),
     });
     renderPickEmEntry();
 
@@ -750,7 +753,7 @@ describe('Survivor contest entry page', () => {
     ['PENDING', 'Pending', 'PENDING'],
   ] as const)('marks a locked survivor pick by its week outcome from the API: a %s week reads "%s"', async (survivorOutcome, mark, outcome) => {
     const pick = weekPick(NFL_TEAMS.eagles, { outcome, survivorOutcome });
-    primeSurvivor(survivorWeekFixture({ games: week1Games({ 3: { pick, locked: true } }), canSubmit: false }));
+    primeSurvivor(survivorWeekFixture({ games: week1Games({ 3: { pick, locked: true } }), submitRefusal: 'PICKS_CLOSED' }));
     renderPickEmEntry();
 
     expect(await screen.findByTestId('pick-em-game-1-3-outcome')).toHaveTextContent(new RegExp(`^${mark}$`));
