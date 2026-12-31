@@ -1,7 +1,7 @@
 import type { StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { SimpleTable, TableBody, TableCell, TableCheckCell, TableGroupRow, TableHead, TableHeaderCell, TableRow } from "./simple-table";
-import { BoardBand } from "./board-cell";
+import { Board } from "./board-cell";
 import { DataGrid } from "./data-grid";
 import { FactList } from "./fact-list";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
@@ -12,7 +12,7 @@ const ROWS = [
   { place: 3, name: "Bogey Men", points: "-9" },
 ];
 
-function Board(props: { density?: "default" | "compact"; surface?: "default" | "inverse" }) {
+function TopSquads(props: { density?: "default" | "compact"; surface?: "default" | "inverse" }) {
   return (
     <SimpleTable {...props}>
       <TableHead>
@@ -37,7 +37,7 @@ function Board(props: { density?: "default" | "compact"; surface?: "default" | "
 
 const meta = {
   title: "Tables/SimpleTable",
-  component: Board,
+  component: TopSquads,
   parameters: {
     inventory: [
       {
@@ -48,12 +48,12 @@ const meta = {
         notWhen: [
           { when: "it needs search, sort or filters, or can grow", use: { DataGrid } },
           { when: "it is labels beside values", use: { FactList } },
-          { when: "it is a board of small cells", use: { BoardBand } },
+          { when: "it is a board of small cells", use: { Board } },
         ],
       },
     ],
   },
-} satisfies GalleryMeta<typeof Board>;
+} satisfies GalleryMeta<typeof TopSquads>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

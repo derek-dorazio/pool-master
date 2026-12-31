@@ -25,7 +25,7 @@ import type { ReadCache } from '../../core/read-cache';
 import { ContestLifecycle } from '../contests/contest-lifecycle';
 import type { CupService } from '../cups/service';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
-import type { ApiErrorCode } from '@poolmaster/contract';
+import type { ApiErrorDetails, PlainErrorCode } from '@poolmaster/contract';
 import type { ContestManagementDetailDto, ContestManagementSportEventDto, ContestConfigurationRequest, UpdateContestConfigurationRequest, CreateContestRequest, SetContestCoverageRequest } from '@poolmaster/shared/dto';
 import {
   CONTEST_ALREADY_RUNNING,
@@ -137,6 +137,7 @@ import {
   contestsRunningOnSlots,
   formatContestTypeName,
   itemAt,
+  RefusalOffer,
 } from '@poolmaster/shared/domain';
 import { toEffectiveTierDtoList, withScoringOfType } from '../../mappers/contest-management.mapper';
 import { eventOpening, scoresKnockoutRounds, type EventOpeningReason } from './contest-opening';
@@ -269,7 +270,7 @@ function eventGamesOf(counts: ReadonlyMap<string, EventGames>, sportEventId: str
 }
 
 /** What Create contest refuses a week-by-week contest with, for each wait its event's games give (`weeklyGamesWait`, #3851). */
-const WEEKLY_GAMES_REFUSALS: Readonly<Record<WeeklyGamesWait, { message: string; code: ApiErrorCode; log: string }>> = {
+const WEEKLY_GAMES_REFUSALS: Readonly<Record<WeeklyGamesWait, { message: string; code: PlainErrorCode; log: string }>> = {
   [ContestOpeningReason.GAMES_NOT_SET]: {
     message: 'A pick\'em contest\'s events must each have games to pick.',
     code: CONTEST_EVENT_HAS_NO_GAMES,
@@ -355,7 +356,7 @@ export interface ContestManagementServiceDeps {
 }
 
 /** What the server says when a new contest's coverage cannot be resolved (#2014), one line per problem. */
-const COVERAGE_REFUSALS: Readonly<Record<ContestCoverageProblem, { message: string; code: ApiErrorCode }>> = {
+const COVERAGE_REFUSALS: Readonly<Record<ContestCoverageProblem, { message: string; code: PlainErrorCode }>> = {
   [ContestCoverageProblem.NO_LISTED_SLOT]: {
     message: 'This event has none of the slots the contest type covers.',
     code: CONTEST_COVERAGE_NO_LISTED_SLOT,
@@ -375,7 +376,7 @@ const COVERAGE_REFUSALS: Readonly<Record<ContestCoverageProblem, { message: stri
  * cutoff kind, so each is worded once. Its first covered Game, which for a contest not made yet is
  * the event's start; or a squares contest's own Game's kickoff.
  */
-const CUTOFF_PASSED: Readonly<Record<ContestCutoffKind, { message: string; code: ApiErrorCode }>> = {
+const CUTOFF_PASSED: Readonly<Record<ContestCutoffKind, { message: string; code: PlainErrorCode }>> = {
   [ContestCutoffKind.FIRST_COVERED_GAME]: {
     message: 'Selected sporting event has already started, so contests can no longer be created on it.',
     code: 'CONTEST_FIRST_GAME_STARTED',
@@ -390,7 +391,7 @@ const CUTOFF_PASSED: Readonly<Record<ContestCutoffKind, { message: string; code:
  * What the server says when an event does not open to a new contest yet (#1932): one code per
  * wait, keyed by the one rule's reason. A passed cutoff is `CUTOFF_PASSED`'s.
  */
-const NOT_OPEN_REFUSALS: Readonly<Record<Exclude<EventOpeningReason, 'EVENT_STARTED'>, { message: string; code: ApiErrorCode }>> = {
+const NOT_OPEN_REFUSALS: Readonly<Record<Exclude<EventOpeningReason, 'EVENT_STARTED'>, { message: string; code: PlainErrorCode }>> = {
   [ContestOpeningReason.EVENT_NOT_RELEASED]: {
     message: 'Selected sporting event is not released for contest creation yet.',
     code: 'SPORT_EVENT_NOT_RELEASED',
@@ -411,7 +412,7 @@ type ContestOpenRefusal = typeof ContestOpeningReason.EVENT_STARTED | typeof Con
   | typeof ContestOpeningReason.FIELD_NOT_DECIDED | typeof ContestOpeningReason.PICKS_NOT_TIERED | typeof ContestOpeningReason.RULES_DO_NOT_FIT_TIERS;
 
 /** What the server says when "Open to league" is refused, one code per reason. */
-const OPEN_REFUSALS: Readonly<Record<ContestOpenRefusal, { message: string; code: ApiErrorCode }>> = {
+const OPEN_REFUSALS: Readonly<Record<ContestOpenRefusal, { message: string; code: PlainErrorCode }>> = {
   ...NOT_OPEN_REFUSALS,
   [ContestOpeningReason.EVENT_STARTED]: {
     message: 'This contest\'s event has already started, so it can no longer be opened.',
@@ -432,7 +433,7 @@ const OPEN_REFUSALS: Readonly<Record<ContestOpenRefusal, { message: string; code
 };
 
 /** What the server says when a one-event contest is given more events, one line per such type. */
-const ONE_EVENT_REFUSALS: Readonly<Record<OneEventContestType, { message: string; code: ApiErrorCode }>> = {
+const ONE_EVENT_REFUSALS: Readonly<Record<OneEventContestType, { message: string; code: PlainErrorCode }>> = {
   [ContestType.RANDOM_DRAW]: {
     message: 'A random-draw contest covers one event: the draw deals that event\'s field.',
     code: CONTEST_DRAW_SINGLE_EVENT,
@@ -842,7 +843,7 @@ export class ContestManagementService {
     }
     if (created.status === 'sportsLeagueLimitReached') {
       this.logger.warn({ leagueId: context.leagueId, championshipYear, sportLeagueId: sportEvent.sportLeagueId, used: created.sportLeagueCount, cap: limits.sportLeaguesPerYear }, 'contest management create contest refused past the plan\'s sports leagues a year');
-      throw sportsLeagueLimitError(created.sportLeaguesPerYear, championshipYear, created.sportLeagueCount, 'New contests can only be in those.');
+      throw new SportsLeagueLimitError(created.sportLeaguesPerYear, championshipYear, created.sportLeagueCount);
     }
     const { contest } = created;
     // The cups its Season has that count it are made with it (#2036): a contest no cup counts makes none.
@@ -2010,13 +2011,19 @@ function runningOnOfferings(contests: readonly RunningContestShape[], offerings:
   }))];
 }
 
-/** A season without room for the contest's sports league (#947); `outcome` says what is refused. */
-function sportsLeagueLimitError(cap: number, championshipYear: number, used: number, outcome: string): ContestManagementError {
-  return new ContestManagementError(
-    `This league's plan allows ${cap} ${cap === 1 ? 'sports league' : 'sports leagues'} a year, and ${championshipYear} already has contests in ${used}. ${outcome}`,
-    'PLAN_SPORTS_LEAGUE_LIMIT_REACHED',
-    409,
-  );
+/**
+ * A season without room for the new contest's sports league (#947). Only the league's commissioners
+ * create a contest, so whoever is refused may see the plans (#4312).
+ */
+class SportsLeagueLimitError extends Error {
+  readonly code = 'PLAN_SPORTS_LEAGUE_LIMIT_REACHED';
+  readonly statusCode = 409;
+  readonly details: ApiErrorDetails<'PLAN_SPORTS_LEAGUE_LIMIT_REACHED'> = { offers: RefusalOffer.SEE_PLANS };
+
+  constructor(cap: number, championshipYear: number, used: number) {
+    super(`This league's plan allows ${cap} ${cap === 1 ? 'sports league' : 'sports leagues'} a year, and ${championshipYear} already has contests in ${used}. New contests can only be in those.`);
+    this.name = 'SportsLeagueLimitError';
+  }
 }
 
 /** Why a contest's coverage (its event and starting slot) cannot change now (#2014). */
@@ -2081,7 +2088,7 @@ function contestNotDraftError(): ContestManagementError {
 class ContestManagementError extends Error {
   constructor(
     message: string,
-    readonly code: ApiErrorCode = 'CONTEST_CONFIGURATION_INVALID',
+    readonly code: PlainErrorCode = 'CONTEST_CONFIGURATION_INVALID',
     readonly statusCode: number = 422,
   ) {
     super(message);

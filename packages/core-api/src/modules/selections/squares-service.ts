@@ -38,6 +38,7 @@ import {
   MatchStatus,
   ContestType,
   SQUARES_GRID_SIZE,
+  hasRoomForSquare,
   squaresLiveBox,
   squaresScoreLines,
   squaresScoringMoments,
@@ -122,6 +123,8 @@ export interface SquaresBoardEntry {
   /** The team the entry belongs to, which the entry's (i) peek reads on demand (#1564). */
   squadId: string;
   boxCount: number;
+  /** The code a claim for this entry is refused with now; null while it can claim an empty box. */
+  claimRefusal: 'SQUARES_CLAIMING_CLOSED' | 'SQUARES_BOX_LIMIT_REACHED' | null;
   displayPosition: string | null;
 }
 
@@ -423,14 +426,19 @@ export class SquaresService {
     const momentOf = (winner: SquaresMoment) => moments.find((moment) => moment.isFinal === winner.isFinal && moment.periodNumber === winner.periodNumber);
     const scoreLines = squaresScoreLines(game, context.periods.count);
     const positionOf = new Map(standings.map((standing) => [standing.contestEntryId, standing]));
-    const boardEntries = entries.map((entry) => ({
-      contestEntryId: entry.id,
-      entryName: entry.name,
-      squadId: entry.squadId,
-      boxCount: squares.filter((square) => square.contestEntryId === entry.id).length,
-      displayPosition: positionOf.get(entry.id)?.displayPosition ?? null,
-      position: positionOf.get(entry.id)?.position ?? Number.MAX_SAFE_INTEGER,
-    }));
+    const claimsOpen = this.areClaimsOpen(context, draw !== null);
+    const boardEntries = entries.map((entry) => {
+      const boxCount = squares.filter((square) => square.contestEntryId === entry.id).length;
+      return {
+        contestEntryId: entry.id,
+        entryName: entry.name,
+        squadId: entry.squadId,
+        boxCount,
+        claimRefusal: claimRefusalOf(claimsOpen, boxCount, context.maxSquaresPerEntry),
+        displayPosition: positionOf.get(entry.id)?.displayPosition ?? null,
+        position: positionOf.get(entry.id)?.position ?? Number.MAX_SAFE_INTEGER,
+      };
+    });
     boardEntries.sort((left, right) => left.position - right.position || left.entryName.localeCompare(right.entryName));
     return {
       contest,
@@ -442,7 +450,7 @@ export class SquaresService {
       liveBox: squaresLiveBox(draw, scoreLines),
       rowTeamName: teams.row,
       columnTeamName: teams.column,
-      claimsOpen: this.areClaimsOpen(context, draw !== null),
+      claimsOpen,
       drawOpen: draw === null && isDrawOpen(context),
       boxes: squares.map((square) => ({
         rowIndex: square.rowIndex,
@@ -525,6 +533,15 @@ export class SquaresService {
   private now(): Date {
     return this.deps.now();
   }
+}
+
+/**
+ * Why an entry holding `boxCount` boxes cannot claim another now, as the code the claim refuses with:
+ * the claim checks the same two rules in the same order. Null while it can.
+ */
+function claimRefusalOf(claimsOpen: boolean, boxCount: number, maxSquaresPerEntry: number): SquaresBoardEntry['claimRefusal'] {
+  if (!claimsOpen) return 'SQUARES_CLAIMING_CLOSED';
+  return hasRoomForSquare(boxCount, maxSquaresPerEntry) ? null : 'SQUARES_BOX_LIMIT_REACHED';
 }
 
 /** Whether a board with this many claimed boxes has every box of the grid claimed. */

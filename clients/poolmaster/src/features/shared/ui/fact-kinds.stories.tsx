@@ -1,9 +1,10 @@
 import type { StoryObj } from "@storybook/react-vite";
-import { ContestStatus } from "@poolmaster/contract";
+import { ContestStatus, PickOutcome } from "@poolmaster/contract";
 import { DataGrid } from "./data-grid";
 import { PeekCard } from "./details-peek";
 import { FactValue, type Fact } from "./fact-kinds";
 import { SimpleTable, TableBody, TableCell, TableRow } from "./simple-table";
+import { TeamLine } from "./team-line";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const FACTS: readonly Fact[] = [
@@ -16,6 +17,10 @@ const FACTS: readonly Fact[] = [
   { kind: "status", enumName: "ContestStatus", value: ContestStatus.ACTIVE },
   { kind: "figure", text: "T2" },
   { kind: "figure", text: null },
+  { kind: "team", name: "Gonzaga", outcome: PickOutcome.PENDING, seed: 3 },
+  { kind: "team", name: "Duke", outcome: PickOutcome.CORRECT, seed: 1 },
+  { kind: "team", name: "Houston", outcome: PickOutcome.BUSTED },
+  { kind: "team", name: null },
   {
     kind: "name",
     detail: "Birdie Bandits",
@@ -35,11 +40,12 @@ const meta = {
       {
         piece: { FactValue },
         kind: "primitive",
-        job: "Draws one fact by its kind (text, yes or no, date, status, figure, name): the one place a kind gets its look. A kind is added here once, never drawn by the piece that shows it.",
+        job: "Draws one fact by its kind (text, yes or no, date, status, figure, picked team, name): the one place a kind gets its look. A kind is added here once, never drawn by the piece that shows it.",
         useWhen: "A shared piece takes facts as data and has to draw them, as DataGrid's cells do.",
         notWhen: [
           { when: "it is a page, which gives its facts to the shared piece that shows them", use: { DataGrid } },
         ],
+        builtFrom: [{ TeamLine }],
       },
     ],
   },
@@ -54,7 +60,7 @@ export const EveryKind: Story = {
     <SimpleTable>
       <TableBody>
         {FACTS.map((fact) => (
-          <TableRow key={JSON.stringify([fact.kind, "text" in fact ? fact.text : "", "blank" in fact])}>
+          <TableRow key={JSON.stringify([fact.kind, "text" in fact ? fact.text : "", "name" in fact ? fact.name : "", "blank" in fact])}>
             <TableCell>{fact.kind}</TableCell>
             <TableCell><FactValue fact={fact} /></TableCell>
           </TableRow>
