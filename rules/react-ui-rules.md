@@ -415,8 +415,9 @@ no read says so with an empty list.
 
 ### Shared-Component and Helper Adoption Gate
 
-Before adding new page-local UI, data-formatting, error-parsing, or form helper
-code, check whether a shared component or helper already exists.
+A page adds no UI of its own: when no shared piece covers an element, the gap is raised
+(*A Page Is Made Of Shared Pieces; A Gap Is Raised, Never Built In Place*, below). Before
+adding a data-formatting or error-parsing helper, check whether a shared one already exists.
 
 Rules:
 
@@ -427,12 +428,11 @@ Rules:
   (`TableHead`, `TableBody`, `TableRow`, `TableHeaderCell`, `TableCell`), a table that needs
   search or sorting is a `DataGrid`, and an upload preview is an `UploadPreviewTable`. New shared primitives belong under
   `clients/poolmaster/src/features/shared/ui/`.
-- If the existing shared primitive is missing a needed variant, extend the
-  primitive rather than creating a page-local near-duplicate.
+- If the existing shared piece is missing a needed variant, raise an enhancement to it;
+  never create a page-local near-duplicate.
 - Duplicated helpers such as error-message extraction, date/number formatting,
   or action-card rendering should be extracted once and reused.
-- The `poolmaster/no-bare-ui-controls` ESLint rule records the current bare-control
-  baseline. New work should drive that count down, not add to it.
+- The `poolmaster/no-bare-ui-controls` ESLint rule fails a bare control in feature code.
 - **A new pattern replaces the old one everywhere, in the same epic** (#1615). A ticket that
   introduces a shared component or paradigm in place of an older one converts every call
   site and deletes the old component before its epic closes; "migrate as touched" is not
@@ -660,14 +660,13 @@ accumulate.
 
 ### Component Reuse Threshold
 
-- Apply the rule of two: the second time the same layout, action row, form
-  field cluster, error panel, tile, status treatment, or table shell appears,
-  extract a reusable component or shared helper.
-- The rule of two covers composites as much as primitives: a team row, a
-  leaderboard, a contest card, a page section. Before building any card, row,
-  table or section, search the web app for one with the same shape (the shared
-  UI layer first, then the feature folder that owns the concept) and reuse or
-  extend it. Where the extracted piece lives is the location rule in
+- **UI has no first hand-built copy.** A layout, action row, form field cluster, error
+  panel, tile, status treatment, table shell, card, row or section is a shared piece from
+  the start, composites as much as primitives; where none covers it the gap is raised
+  (*A Page Is Made Of Shared Pieces; A Gap Is Raised, Never Built In Place*, above). The
+  rule of two is for helpers that draw nothing (formatting, parsing): the second use
+  extracts a shared helper.
+- Where a piece lives is the location rule in
   `clients/poolmaster/src/features/shared/ui/README.md`: generic pieces in
   `features/shared/ui`, a product piece in the feature folder that owns it.
 - `npm run rules:check:duplicates` fails CI on any near-identical block in
@@ -677,7 +676,7 @@ accumulate.
   alerts.
 - Do not copy a page-local helper into another page. Move it to a shared helper
   or feature-level component and import it.
-- If a shared primitive is almost right, extend the primitive. Do not create a
+- If a shared piece is almost right, raise an enhancement to it. Do not create a
   near-duplicate just to get one extra class string.
 
 ### Component Gallery

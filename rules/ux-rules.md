@@ -101,10 +101,13 @@ Use those conventions as the starting point, but bias toward a consumer app:
     its toast.
 - **Dialogs and save feedback** (#1599). Every dialog is one of three shared
   types, never a hand-built `Modal`:
-  - **`FormDialog`** to edit something (`FormModal` is the frame before it, leaving
-    as its callers move, #4236; nothing new uses it); **`ConfirmDialog`** for yes/no, danger
-    toned when the action destroys or removes, with an optional type-to-confirm
-    box; **`ReadOnlyDetailModal`** to look only. Choosing from a list is an
+  - **`FormDialog`** for a quick edit or create started from a list or a button
+    (when a form is a dialog and when a page is `react-ui-rules.md` §5 *A Page Is Made Of
+    Shared Pieces; A Gap Is Raised, Never Built In Place*; `FormModal` is the frame before
+    it, leaving as its callers move, #4236, and nothing new uses it); **the question an
+    action asks**, which the button draws from `asks` on the write's definition, danger toned
+    when the action destroys or removes, and a page opens no confirm dialog of its own;
+    **`ReadOnlyDetailModal`** to look only. Choosing from a list is an
     approved picker pattern too: its shared template returns with its first
     caller (it left with its last one, the field's add-participants dialog,
     #3290).
