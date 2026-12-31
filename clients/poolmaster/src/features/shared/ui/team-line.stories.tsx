@@ -15,7 +15,7 @@ const meta = {
       {
         piece: { TeamLine },
         kind: "primitive",
-        job: "One team on one line of a bracket: its seed, its name, and once its game is decided a tick or a cross. A line that can still be picked is a button.",
+        job: "One team on one line of a bracket: its seed, its name, and once its game is decided a tick or a cross. It saves nothing: a line that can still be picked is what is inside a PickChoice, and a line given a chooser is a button that only opens it.",
         useWhen: "A bracket's game shows each of its two teams.",
         notWhen: [
           { when: "only the seed is shown beside a name", use: { SeedChip } },
@@ -41,7 +41,11 @@ export const Wrong: Story = { args: { name: "Michigan", seed: 5, mark: "wrong", 
 export const AlreadyOut: Story = { args: { name: "Texas A&M", seed: 4, mark: "wrong" } };
 /** Waiting for an earlier pick to fill it. */
 export const Open: Story = { args: { name: "Round of 32 winner", isOpen: true } };
-/** The entry's pick while picks can still change. */
-export const Picked: Story = { args: { isPicked: true, onPick: () => undefined } };
+/** A seat a root admin can set: a button that opens the seat's chooser. */
+export const SeatToChoose: Story = { args: { opens: () => undefined } };
+/** A seat nobody holds yet. */
+export const EmptySeat: Story = { args: { name: "Empty seat", isOpen: true, opens: () => undefined } };
+/** A long name is cut short on the line and whole on hover. */
+export const LongName: Story = { args: { name: "North Carolina Agricultural and Technical", seed: 16 } };
 /** The right half of a bracket: seed after the name. */
 export const Mirrored: Story = { args: { isMirrored: true, mark: "right" } };

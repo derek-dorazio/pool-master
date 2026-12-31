@@ -21,6 +21,13 @@ export interface BracketLine {
   isPicked: boolean;
   /** An open line's words: whose winner fills it. */
   openLabel: string;
+  /** Whether the pick sheet still takes a pick of this line: the API's `canPick` of its game, on a line that holds a team. */
+  canPick: boolean;
+  /**
+   * The seat a root admin can set on this line, as the API offers it; null where it offers none
+   * (a seat a play-in or an earlier round fills, and every line of an entry's bracket).
+   */
+  choosableSeatId: string | null;
 }
 
 export interface BracketDrawnGame {
@@ -88,6 +95,8 @@ function drawLine(
     actual: mark === 'wrong' && realTeam && realTeam.sportEventParticipantId !== team?.sportEventParticipantId ? realTeam : null,
     isPicked: team !== null && pickedHolderId(game.pick) === team.holderId,
     openLabel,
+    canPick: team !== null && game.canPick === true,
+    choosableSeatId: null,
   };
 }
 
@@ -101,7 +110,7 @@ function winnerLine(game: BracketGame): BracketLine | null {
   const realWinner = game.status === MatchStatus.COMPLETED && game.pick?.outcome === PickOutcome.BUSTED
     ? game.sides.find((side) => side.team !== null && side.team.sportEventParticipantId !== team.sportEventParticipantId)?.team ?? null
     : null;
-  return { team, mark: markOf(game.pick), actual: realWinner, isPicked: false, openLabel: '' };
+  return { team, mark: markOf(game.pick), actual: realWinner, isPicked: false, openLabel: '', canPick: false, choosableSeatId: null };
 }
 
 /** The entry's pick to win the final, and whether that team is out; null until it is picked. */

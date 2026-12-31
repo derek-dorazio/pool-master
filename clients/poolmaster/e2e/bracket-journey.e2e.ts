@@ -250,7 +250,7 @@ test('act 3: a new member joins, fills in the bracket, sees a changed pick clear
   /** Picks one team and waits for the saved bracket, which replaces the page's. */
   async function pick(match: BracketMatch, rowId: string) {
     await submitAndRead(page, `bracket-game-${match.roundNumber}-${match.matchNumber}-team-${rowId}`, 'PUT', await gamePicksPath());
-    await expect(teamButton(match, rowId)).toHaveAttribute('aria-pressed', 'true');
+    await expect(teamButton(match, rowId)).toHaveAttribute('aria-checked', 'true');
     picks.set(match.id, rowId);
   }
   /** The matches the opener's winner goes on to, in order, while the pick there is that winner. */
@@ -303,7 +303,7 @@ test('act 3: a new member joins, fills in the bracket, sees a changed pick clear
     await pick(opener, now);
     const [next] = cleared;
     await expect(teamButton(next, was)).toHaveCount(0);
-    await expect(teamButton(next, now)).toHaveAttribute('aria-pressed', 'false');
+    await expect(teamButton(next, now)).toHaveAttribute('aria-checked', 'false');
     await expect(page.getByTestId('bracket-picked-count')).toHaveText(`${matches.length - cleared.length} of ${matches.length}`);
     for (const match of cleared) await pick(match, now);
     await expect(page.getByTestId('bracket-picked-count')).toHaveText(`${matches.length} of ${matches.length}`);
