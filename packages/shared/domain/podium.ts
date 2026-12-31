@@ -1,5 +1,6 @@
 /** The one podium rule every board shares (#4392): cups, championship years and final contests. */
-import { PodiumPlace } from '@poolmaster/contract';
+import { ContestStatus, PodiumPlace } from '@poolmaster/contract';
+import { countedForContest } from './slot-status';
 
 const PODIUM_PLACE_BY_POSITION = new Map<number, PodiumPlace>([
   [1, PodiumPlace.FIRST],
@@ -15,4 +16,13 @@ const PODIUM_PLACE_BY_POSITION = new Map<number, PodiumPlace>([
  */
 export function podiumPlaceFor(position: number | null): PodiumPlace | null {
   return position === null ? null : PODIUM_PLACE_BY_POSITION.get(position) ?? null;
+}
+
+/**
+ * The podium place an entry's finishing place holds on its contest's final board (#4386): none until
+ * the contest is COMPLETED, since a live place still moves, and none in one whose every slot was
+ * called off, which ranked nobody (`countedForContest`). An entry with a total of 0 can place.
+ */
+export function contestPodiumPlace(contest: { status: ContestStatus } & Parameters<typeof countedForContest>[0], position: number | null): PodiumPlace | null {
+  return contest.status === ContestStatus.COMPLETED && countedForContest(contest) ? podiumPlaceFor(position) : null;
 }

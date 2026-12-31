@@ -114,6 +114,8 @@ import {
   areContestResultsShown,
   canDeleteContest,
   canOpenContest,
+  contestPodiumPlace,
+  countedForContest,
 } from '@poolmaster/shared/domain';
 import { type ApiErrorCode, type EventName } from '@poolmaster/contract';
 import { CONTEST_EVENT_NOT_IN_CONTEST, type ContestEntryDetailDto, type MyContestEntrySummaryDto, type OpenContestUsageDto } from '@poolmaster/shared/dto';
@@ -134,7 +136,7 @@ import { toPickEmBoard, type PickEmBoard, type PickEmLeaderboardEntryRow, type P
 import { ContestEntryOperationError, EntryGuessRefusedError, EntryNameTakenError, type EntryNameField } from './entry-operation-error';
 import type { BoardDetails, LiveBracket, LivePickEmPick, LivePickEmWeek } from './board-detail';
 import type { ShownBracketPick } from './bracket-sheet';
-import { countedForContest, requireSavedStandings, requireSettledWeeks, savedSurvivorSeasons, toSettledStanding } from './settled-contest-checks';
+import { requireSavedStandings, requireSettledWeeks, savedSurvivorSeasons, toSettledStanding } from './settled-contest-checks';
 import { BracketScoringUnavailableError, loadBracketStandings, loadSettledBracket, type BracketEntryStanding, type BracketStandings } from './bracket-standings';
 import {
   DEFAULT_BOARD,
@@ -1315,6 +1317,7 @@ export class ContestService {
         score: total.score,
         position: standsLevel ? levelPlace.position : total.position,
         displayPosition: standsLevel ? levelPlace.displayPosition : total.displayPosition,
+        podiumPlace: contestPodiumPlace(contest, total.position),
         tiebreakerValue: total.entry.tiebreakerValue,
         scoredPickCount: shownRow?.scoredPickCount ?? 0,
         picks: shownRow?.picks ?? [],
@@ -1420,6 +1423,7 @@ export class ContestService {
       squadName: entry.squadName,
       position,
       displayPosition,
+      podiumPlace: contestPodiumPlace(contest, position),
       champion,
     });
     if (contest.status === ContestStatus.COMPLETED) {
@@ -1640,6 +1644,7 @@ export class ContestService {
         // Unranked until the entry has a started week.
         position: total?.position ?? null,
         displayPosition: total?.displayPosition ?? null,
+        podiumPlace: contestPodiumPlace(contest, total?.position ?? null),
         totalPoints: total?.score ?? 0,
         correctPickCount: (settledCorrect.get(entry.id) ?? 0) + ownWeeks.filter((week) => !severalWeeks || week.live).reduce((sum, week) => sum + (week.correctPickCount ?? 0), 0),
         winningInPlayPickCount: !gameInPlay ? null : [...liveWeeks.values()].reduce((sum, { picksByEntry }) => sum + (picksByEntry.get(entry.id) ?? []).filter((pick) => pick.winningNow).length, 0),
@@ -1797,6 +1802,7 @@ export class ContestService {
         livesLeft: run.livesLeft,
         position,
         displayPosition,
+        podiumPlace: contestPodiumPlace(contest, position),
         weeks: season.weeks.map(({ contestSeasonSlotId }, index) => {
           const pick = shownPick(entry, contestSeasonSlotId, picks.get(contestSeasonSlotId));
           const team = pick === undefined ? undefined : participantById.get(pick.participantId);

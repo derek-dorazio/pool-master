@@ -186,7 +186,7 @@ describe('toGameResultDto', () => {
 describe('toPickEmBoard', () => {
   function entry(entryId: string, position: number): PickEmLeaderboardEntryRow {
     return {
-      entryId, entryName: entryId, entryNumber: 1, squadId: `squad-${entryId}`, squadName: `Team ${entryId}`, position, displayPosition: String(position), totalPoints: 10, correctPickCount: 7, winningInPlayPickCount: 2,
+      entryId, entryName: entryId, entryNumber: 1, squadId: `squad-${entryId}`, squadName: `Team ${entryId}`, position, displayPosition: String(position), podiumPlace: null, totalPoints: 10, correctPickCount: 7, winningInPlayPickCount: 2,
       weeks: [{ contestSeasonSlotId: 'week-1', points: 5, position: 1, displayPosition: '1', correctPickCount: 5 }],
     };
   }
@@ -200,7 +200,7 @@ describe('toPickEmBoard', () => {
 
     expect(board.entries.map((row) => [row.id, row.tied])).toEqual([['a', true], ['b', true], ['c', false]]);
     expect(board.entries[2]).toEqual({
-      id: 'c', name: 'c', squad: { id: 'squad-c', name: 'Team c' }, position: 3, tied: false, displayPosition: '3', totalText: '10',
+      id: 'c', name: 'c', squad: { id: 'squad-c', name: 'Team c' }, position: 3, tied: false, displayPosition: '3', podiumPlace: null, totalText: '10',
       standing: { kind: LeaderboardKind.PICK_EM, correctPickCount: 7, winningInPlayPickCount: 2 },
     });
     expect(board.weeks).toEqual([{ contestSeasonSlotId: 'week-1', name: 'Week 1', status: SportEventStatus.IN_PROGRESS, started: true }]);

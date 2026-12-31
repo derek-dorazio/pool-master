@@ -31,6 +31,7 @@ import type {
   ContestType,
   KnockoutStanding,
   LineupValue,
+  PodiumPlace,
   ScoringFamily,
   SportEventStatus } from '@poolmaster/shared/domain';
 import type { ContestEntrySummaryRow, SportEventParticipantView } from '@poolmaster/shared/db';
@@ -142,6 +143,8 @@ export interface ContestEntryEventResultRow {
  * event, and its picks in the shown event with that event's counting.
  */
 export interface ContestLeaderboardEntryRow extends ContestEntryStandingRow {
+  /** Its place on the final board's podium (`contestPodiumPlace`). */
+  podiumPlace: PodiumPlace | null;
   squadName: string;
   events: ContestEntryEventResultRow[];
   /**

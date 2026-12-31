@@ -254,12 +254,12 @@ export function pickEmLeaderboardFixture(overrides: Partial<PickEmLeaderboardRes
     entries: [
       {
         id: 'entry-2', name: 'Chalk All The Way', squad: { id: 'squad-2', name: 'Derek’s Great Golf Guys' },
-        position: 1, tied: false, displayPosition: '1', totalText: '3',
+        position: 1, tied: false, displayPosition: '1', podiumPlace: null, totalText: '3',
         standing: { kind: 'PICK_EM', correctPickCount: 3, winningInPlayPickCount: 1 },
       },
       {
         id: 'entry-1', name: 'Morgan’s Picks', squad: { id: 'squad-1', name: 'Morgan’s Madness' },
-        position: 2, tied: false, displayPosition: '2', totalText: '1',
+        position: 2, tied: false, displayPosition: '2', podiumPlace: null, totalText: '1',
         standing: { kind: 'PICK_EM', correctPickCount: 1, winningInPlayPickCount: 0 },
       },
     ],
@@ -312,12 +312,12 @@ export function survivorLeaderboardFixture(overrides: Partial<SurvivorLeaderboar
     entries: [
       {
         id: 'entry-1', name: 'Morgan’s Picks', squad: { id: 'squad-1', name: 'Morgan’s Madness' },
-        position: 1, tied: false, displayPosition: '1', totalText: '1',
+        position: 1, tied: false, displayPosition: '1', podiumPlace: null, totalText: '1',
         standing: { kind: 'SURVIVOR', alive: true, eliminatedInSlotId: null, livesLeft: 1, currentWeekPick: null },
       },
       {
         id: 'entry-2', name: 'Chalk All The Way', squad: { id: 'squad-2', name: 'Derek’s Great Golf Guys' },
-        position: 2, tied: false, displayPosition: '2', totalText: '1',
+        position: 2, tied: false, displayPosition: '2', podiumPlace: null, totalText: '1',
         standing: { kind: 'SURVIVOR', alive: false, eliminatedInSlotId: 'slot-week-2', livesLeft: 0, currentWeekPick: { team: 'Bears', teamShortName: 'CHI' } },
       },
     ],

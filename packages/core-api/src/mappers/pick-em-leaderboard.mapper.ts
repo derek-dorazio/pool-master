@@ -4,7 +4,7 @@
  * answer adds its own times (`toBoardReadResponse`).
  */
 
-import { LeaderboardKind, markSharedPlaces, type ContestStatus, type MatchStatus, type PickEmMode, type SportEventStatus } from '@poolmaster/shared/domain';
+import { LeaderboardKind, markSharedPlaces, type ContestStatus, type PodiumPlace, type MatchStatus, type PickEmMode, type SportEventStatus } from '@poolmaster/shared/domain';
 import type { PickEmLeaderboardResponse } from '@poolmaster/shared/dto';
 import type { BoardCheckTimes } from '../modules/contests/contest-status-check';
 import type { ScoredWeekGameSide } from '../modules/selections/week-games';
@@ -36,6 +36,8 @@ export interface PickEmLeaderboardEntryRow {
   squadName: string;
   position: number | null;
   displayPosition: string | null;
+  /** Its place on the final board's podium (`contestPodiumPlace`). */
+  podiumPlace: PodiumPlace | null;
   totalPoints: number;
   /** Its picks right over every week so far. */
   correctPickCount: number;
@@ -81,13 +83,14 @@ export function toPickEmBoard(model: PickEmLeaderboardModel): PickEmBoard {
     againstTheSpread: model.againstTheSpread,
     rankedTopN: model.rankedTopN,
     weeks: model.weeks.map(({ contestSeasonSlotId, name, status, started }) => ({ contestSeasonSlotId, name, status, started })),
-    entries: markSharedPlaces(model.entries).map(({ entryId, entryName, squadId, squadName, position, tied, displayPosition, totalPoints, correctPickCount, winningInPlayPickCount }) => ({
+    entries: markSharedPlaces(model.entries).map(({ entryId, entryName, squadId, squadName, position, tied, displayPosition, podiumPlace, totalPoints, correctPickCount, winningInPlayPickCount }) => ({
       id: entryId,
       name: entryName,
       squad: { id: squadId, name: squadName },
       position,
       tied,
       displayPosition,
+      podiumPlace,
       totalText: String(totalPoints),
       standing: { kind: LeaderboardKind.PICK_EM, correctPickCount, winningInPlayPickCount },
     })),
