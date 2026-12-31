@@ -3,7 +3,7 @@ import { hasErrorCode } from '@/lib/errors';
 
 /**
  * The refusals a contest leaderboard can meet, the roster and the bracket board alike: a second
- * read gives the same answer, so the board says why instead of offering Retry.
+ * read gives the same answer, so the board says why instead of offering Try again.
  */
 export const LEADERBOARD_REFUSAL_CODES: readonly ApiErrorCode[] = [
   'CONTEST_LEADERBOARD_PICKS_HIDDEN',

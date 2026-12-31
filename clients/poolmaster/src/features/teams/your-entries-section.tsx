@@ -4,16 +4,13 @@ import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import type { ContestSummaryDto, MyContestEntrySummaryDto } from '@/lib/api';
 import { describeOpenSlotPicks } from '@/features/contests/my-contest-entry';
 import { shownCurrentContests } from '@/features/contests/current-contests';
-import { myContestEntriesOf, useMyContestEntries } from '@/features/contests/use-contest-entries';
-import { useLeagueContestsQuery } from '@/features/contests/use-league-contests-query';
+import { myContestEntriesOf, myContestEntriesQueryOptions } from '@/features/contests/use-contest-entries';
+import { leagueContestsQueryOptions } from '@/features/contests/use-league-contests-query';
 import { buildLeagueContestEntryPath, buildLeagueContestPath } from '@/features/leagues/league-routing';
 import {
   DateDisplay,
-  ErrorState,
   LinkButton,
-  LoadingState,
   SectionCard,
-  SectionEmpty,
   SectionRow,
   SectionRows,
 } from '@/features/shared/ui';
@@ -26,42 +23,33 @@ import {
  * League Home, so moving between them reads nothing again.
  */
 export function YourEntriesSection({ leagueCode, leagueId }: { leagueCode: string; leagueId: string }) {
-  const contestsQuery = useLeagueContestsQuery(leagueId);
-  const myEntries = useMyContestEntries(leagueId, true);
-  const contests = shownCurrentContests(contestsQuery.data ?? [], { showDrafts: false });
-
   return (
-    <SectionCard testId="my-team-your-entries" title={displayString('page.teams.yourEntriesYourEntries')}>
-      {contestsQuery.isError || myEntries.isError ? (
-        <ErrorState body={displayString('page.teams.yourEntriesWeCouldnT')} onRetry={() => void contestsQuery.refetch()} size="inline" testId="my-team-your-entries-error" />
-      ) : contestsQuery.isLoading || myEntries.isLoading ? (
-        <LoadingState body={displayString('page.teams.yourEntriesLoadingYourEntries')} rows={2} size="inline" />
-      ) : (
-        <EntryRows
-          contests={contests}
-          leagueCode={leagueCode}
-          mine={myEntries.entries}
-        />
-      )}
+    <SectionCard
+      empty={{ when: (data) => entryRowsOf(data).length === 0, words: displayString('page.teams.yourEntriesYouHaveNo') }}
+      failed={displayString('page.teams.yourEntriesWeCouldnT')}
+      loading={displayString('page.teams.yourEntriesLoadingYourEntries')}
+      reads={{ contests: leagueContestsQueryOptions(leagueId), entries: myContestEntriesQueryOptions(leagueId) }}
+      rows={2}
+      testId="my-team-your-entries"
+      title={displayString('page.teams.yourEntriesYourEntries')}
+    >
+      {(data) => <EntryRows leagueCode={leagueCode} rows={entryRowsOf(data)} />}
     </SectionCard>
   );
 }
 
-function EntryRows({
-  contests,
-  leagueCode,
-  mine,
-}: {
-  contests: readonly ContestSummaryDto[];
-  leagueCode: string;
-  /** The team's entries, each with its status and the slot waiting for its picks, as the API answers them (#3317). */
-  mine: readonly MyContestEntrySummaryDto[];
-}) {
-  const rows = contests.flatMap((contest) => myContestEntriesOf(mine, contest.id).map((entry) => ({ contest, entry })));
-  if (!rows.length) {
-    return <SectionEmpty testId="my-team-your-entries-none">{displayString('page.teams.yourEntriesYouHaveNo')}</SectionEmpty>;
-  }
+type EntryRow = { contest: ContestSummaryDto; entry: MyContestEntrySummaryDto };
 
+/**
+ * One row per entry, under its contest and in the contests' order. Each entry carries its status
+ * and the slot waiting for its picks, as the API answers them (#3317).
+ */
+function entryRowsOf({ contests, entries }: { contests: ContestSummaryDto[]; entries: MyContestEntrySummaryDto[] }): EntryRow[] {
+  return shownCurrentContests(contests, { showDrafts: false })
+    .flatMap((contest) => myContestEntriesOf(entries, contest.id).map((entry) => ({ contest, entry })));
+}
+
+function EntryRows({ leagueCode, rows }: { leagueCode: string; rows: readonly EntryRow[] }) {
   return (
     <SectionRows>
       {rows.map(({ contest, entry }) => {
