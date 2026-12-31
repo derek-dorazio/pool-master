@@ -1060,6 +1060,9 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
     ));
     expect(screen.getByTestId('contest-entry-group-summary-tier-1')).toHaveTextContent('Rory McIlroy');
     expect(screen.getByText('2/2 saved')).toBeInTheDocument();
+    // The landed pick says so once, beside the lineup's title, with no toast.
+    expect(screen.getByTestId('contest-entry-picks-saved')).toHaveTextContent('Saved');
+    expect(getShownToasts()).toHaveLength(0);
     expect(selectContestPickMock).toHaveBeenCalledTimes(1);
     expect([getSelectionStateMock, getContestMock, getContestEntryMock].map((mock) => mock.mock.calls.length))
       .toEqual(readsBefore);

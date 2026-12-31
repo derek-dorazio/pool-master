@@ -33,6 +33,7 @@ export function RosterContestEntryLineupSection({
   onExpandGroup,
   onPick,
   pickError,
+  picksSaved,
   selectionGroups,
   tierPressOf,
   sport,
@@ -56,6 +57,8 @@ export function RosterContestEntryLineupSection({
   onPick: (change: PickChange) => Promise<unknown>;
   /** Why the last budget pick was refused. */
   pickError: string | null;
+  /** The tier picks' one quiet "Saved", a `PicksSavedLine` on their write; none on a preview, which saves nothing. */
+  picksSaved?: ReactNode;
   selectionGroups: SelectionGroup[];
   /** What a press on a tier's row does: the pick it saves, or a preview's trial. */
   tierPressOf: TierRowPress;
@@ -84,6 +87,7 @@ export function RosterContestEntryLineupSection({
       testId="contest-entry-lineup"
       title={title}
       titleTestId="contest-entry-builder-heading"
+      trailing={picksSaved}
     >
       {drawRosterSize !== null ? (
         <DrawPending noun={noun} rosterSize={drawRosterSize} />
