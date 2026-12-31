@@ -1,6 +1,6 @@
 import { Check } from "lucide-react";
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { useLatestRunOf, useSavedInPlaceOf, useSharedSaveOnPress, waitsWith, type ApiSaveOnPress, type WriteOutcome, type WriteRequest } from "@/lib/api-writes";
+import { refusalWordsOf, useLatestRunOf, useSavedInPlaceOf, useSharedSaveOnPress, waitsWith, type ApiSaveOnPress, type WriteRefused, type WriteRequest } from "@/lib/api-writes";
 import { BusySpinner } from "./button";
 import { buttonVariants } from "./button-variants";
 import { cn } from "./class-names";
@@ -12,22 +12,18 @@ import { useRefusalMessage } from "./use-refusal-message";
  * What a press on a choice sends: the write's definition, the request for the state the choice
  * is going to, and the choice's name. Shaped like `Button`'s `action`.
  */
-export type PickAction<TAnswer, TRequest, TShown = undefined> = {
+export type PickAction<TAnswer, TRequest> = {
   /** An `apiSaveOnPress` definition. Choices whose definitions wait for each other (`writesThatWait`) are one group. */
-  write: ApiSaveOnPress<TAnswer, TRequest, TShown>;
+  write: ApiSaveOnPress<TAnswer, TRequest>;
   request: TRequest;
   /** The choice's name ("Chiefs", "Scottie Scheffler", "Box B4"): in the message when the press is refused. */
   label: string;
-} & (undefined extends TShown
-  ? { shown?: undefined }
-  : {
-      /**
-       * What the definition's refusal words need that the request does not carry (the screen's
-       * sport, for its word for a game). Display values only; the definition's `refused` reads
-       * them, as `Button`'s `action.shown` (#4261).
-       */
-      shown: TShown;
-    });
+  /**
+   * The words a refusal code's own sentence needs that only the screen's sport gives (its word
+   * for a game), and the screen's wording of a code. Display values only.
+   */
+  refused?: WriteRefused;
+};
 
 /** How many of a set's choices can be chosen: `one` (each press replaces the last) or `several` (each press adds or takes away). */
 type Selects = "one" | "several";
@@ -97,8 +93,8 @@ type PickChoiceLook = {
   testId?: string;
 };
 
-export type PickChoiceProps<TAnswer = never, TRequest = never, TShown = undefined> = PickChoiceLook & (
-  | { pick: PickAction<TAnswer, TRequest, TShown>; trial?: undefined }
+export type PickChoiceProps<TAnswer = never, TRequest = never> = PickChoiceLook & (
+  | { pick: PickAction<TAnswer, TRequest>; trial?: undefined }
   /** A choice that saves nothing: the commissioner's trial of a pick screen before the contest exists. `isHeld` while the trial's own read is on its way. */
   | { pick?: undefined; trial: { choose: () => void; isHeld: boolean } }
 );
@@ -125,13 +121,13 @@ export type PickChoiceProps<TAnswer = never, TRequest = never, TShown = undefine
  * or off (`Switch`); something that happens once (`Button` given its action); what the page
  * shows (`ViewFilter`, `FilterPicker`); a choice that can no longer change (`LockedChoice`).
  */
-export function PickChoice<TAnswer = never, TRequest extends WriteRequest = never, TShown = undefined>(props: PickChoiceProps<TAnswer, TRequest, TShown>) {
+export function PickChoice<TAnswer = never, TRequest extends WriteRequest = never>(props: PickChoiceProps<TAnswer, TRequest>) {
   const { children, isChosen, pick, testId, trial, unavailable } = props;
-  if (trial === undefined) return <SavingPickChoice isChosen={isChosen} pick={pick} testId={testId} unavailable={unavailable}>{children}</SavingPickChoice>;
+  if (pick !== undefined) return <SavingPickChoice isChosen={isChosen} pick={pick} testId={testId} unavailable={unavailable}>{children}</SavingPickChoice>;
   return <PickChoiceSurface isChosen={isChosen} isHeld={trial.isHeld} onPress={trial.choose} testId={testId} unavailable={unavailable}>{children}</PickChoiceSurface>;
 }
 
-function SavingPickChoice<TAnswer, TRequest extends WriteRequest, TShown>({ children, isChosen, pick, testId, unavailable }: PickChoiceLook & { pick: PickAction<TAnswer, TRequest, TShown> }) {
+function SavingPickChoice<TAnswer, TRequest extends WriteRequest>({ children, isChosen, pick, testId, unavailable }: PickChoiceLook & { pick: PickAction<TAnswer, TRequest> }) {
   const set = useSet();
   const id = useId();
   const write = useSharedSaveOnPress(pick.write);
@@ -142,14 +138,12 @@ function SavingPickChoice<TAnswer, TRequest extends WriteRequest, TShown>({ chil
     refusalMessage.clear();
     set.setGoing({ id, toChosen: !isChosen });
     // The name is the pressed choice's own, held for the run: a refusal's re-read may have taken the row away.
-    const { label } = pick;
-    // `run` takes `shown` only for a definition that types one; the pick's own type has already held the caller to that.
-    const send: (request: TRequest, shown: TShown) => Promise<WriteOutcome<TAnswer>> = write.run;
-    const outcome = await send(pick.request, pick.shown as TShown);
+    const { label, refused } = pick;
+    const outcome = await write.run(pick.request);
     if (outcome.saved) return;
     // Back at once, though the write may still be reading again what the refusal made stale.
     set.setGoing(null);
-    refusalMessage.show(outcome.refusal, label, latestRunSeen.current);
+    refusalMessage.show(refused === undefined ? outcome.refusal : refusalWordsOf(pick.write, outcome.error, refused), label, latestRunSeen.current);
   };
 
   // The next run of any write in the group takes the last refusal away: another choice's press,
@@ -229,6 +223,6 @@ function PickChoiceSurface({ children, isBusy = false, isChosen, isHeld = false,
  * beside the choices (a section card's `trailing`). It shows after the last pick saved, from
  * whichever choice, clears when the next press starts and never follows a refusal.
  */
-export function PicksSavedLine<TAnswer, TRequest extends WriteRequest, TShown = undefined>({ testId, write }: { testId?: string; write: ApiSaveOnPress<TAnswer, TRequest, TShown> }) {
+export function PicksSavedLine<TAnswer, TRequest extends WriteRequest>({ testId, write }: { testId?: string; write: ApiSaveOnPress<TAnswer, TRequest> }) {
   return <SavedLine savedInPlace={useSavedInPlaceOf(write)} testId={testId} />;
 }

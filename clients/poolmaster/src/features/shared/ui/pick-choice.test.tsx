@@ -12,15 +12,6 @@ type Request = { path: { entryId: string }; body: { team: string; chosen: boolea
 type Answer = { chosen: string[]; returnedToDraft: boolean };
 type Send = (request: Request) => Promise<Answer>;
 
-/** A save whose refusal is worded from what each press shows: the screen's word for a game. */
-const saveWordedByThePress = (send: Send) => apiSaveOnPress(() => ({ mutationFn: send }), {
-  caches: () => [],
-  invalidates: () => [],
-  log: { feature: "pick-choice-test", action: "pick.save" },
-  refused: (_request: Request, shown: { match: string }) => ({ context: "gamePicks", fallback: "We could not save that pick.", values: { match: shown.match } }),
-  toastWhen: () => null,
-});
-
 const saveOf = (send: Send, action = "pick.save"): ApiSaveOnPress<Answer, Request> => apiSaveOnPress(() => ({ mutationFn: send }), {
   // No read is cached here: the harness itself holds what the answer says.
   caches: () => [],
@@ -277,15 +268,15 @@ describe("PickChoice saves its own press", () => {
     await waitFor(() => expect(radio("Bills")).not.toHaveAttribute("aria-busy"));
   });
 
-  it("words a refusal from what the press shows, through the definition's own refusal words", async () => {
+  it("words a refusal with the screen's own values when the pick carries them", async () => {
     const send = vi.fn(() => Promise.reject(new ApiError({ error: { code: "PREDICTION_GAME_STARTED", message: "Started." } }, 409)));
     function Page() {
-      const [write] = useState(() => saveWordedByThePress(send));
+      const [write] = useState(() => saveOf(send));
       return (
         <PickChoiceSet label="Arsenal v Chelsea" selects="one">
           <PickChoice
             isChosen={false}
-            pick={{ write, request: { path: { entryId: "entry-1" }, body: { team: "Arsenal", chosen: true } }, label: "Arsenal", shown: { match: "match" } }}
+            pick={{ write, request: { path: { entryId: "entry-1" }, body: { team: "Arsenal", chosen: true } }, label: "Arsenal", refused: { context: "gamePicks", values: { match: "match" } } }}
           >
             Arsenal
           </PickChoice>
@@ -304,15 +295,15 @@ describe("PickChoice saves its own press", () => {
   it.each([
     ["the API cannot be reached", new TypeError("Failed to fetch")],
     ["the API answers with a fault of its own", new ApiError({}, 500)],
-  ])("says the write's own sentence and Try again, never the browser's words, when %s and the definition words its refusal from the press", async (_case, failure) => {
+  ])("says the write's own sentence and Try again, never the browser's words, when %s and the pick carries the screen's values", async (_case, failure) => {
     const send = vi.fn(() => Promise.reject(failure));
     function Page() {
-      const [write] = useState(() => saveWordedByThePress(send));
+      const [write] = useState(() => saveOf(send));
       return (
         <PickChoiceSet label="Arsenal v Chelsea" selects="one">
           <PickChoice
             isChosen={false}
-            pick={{ write, request: { path: { entryId: "entry-1" }, body: { team: "Arsenal", chosen: true } }, label: "Arsenal", shown: { match: "match" } }}
+            pick={{ write, request: { path: { entryId: "entry-1" }, body: { team: "Arsenal", chosen: true } }, label: "Arsenal", refused: { context: "gamePicks", values: { match: "match" } } }}
           >
             Arsenal
           </PickChoice>

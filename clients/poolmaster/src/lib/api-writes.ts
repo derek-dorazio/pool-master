@@ -133,7 +133,7 @@ const savedByDefault = (): ToastMessage => ({ title: displayString('page.shared.
 type WriteWords<TRequest, TShown> = { refused?: WriteRefusedBy<TRequest, TShown>; asks?: WriteAsks<TRequest, TShown> };
 
 /** A save on a press, as `apiSaveOnPress` defines it. `useWrite` answers its `savedInPlace` only for this kind. */
-export type ApiSaveOnPress<TAnswer, TRequest, TShown = undefined> = ApiWrite<TAnswer, TRequest, TShown> & { readonly savesOnPress: true };
+export type ApiSaveOnPress<TAnswer, TRequest> = ApiWrite<TAnswer, TRequest> & { readonly savesOnPress: true; readonly refused: WriteRefused };
 
 /** What `apiWrite` takes: the write's effects, and its words where the shared ones are wrong. */
 type SaveDoes<TAnswer, TRequest, TShown> = WriteEffects<TAnswer, TRequest> & WriteWords<TRequest, TShown> & {
@@ -199,9 +199,9 @@ export function apiStep<TAnswer, TRequest extends WriteRequest>(
  * shared `Switch`, which takes no other kind and shows the `SavedLine` itself. A new user is a
  * screen whose every press on a choice saves; a form with a Save button is `apiWrite`.
  */
-export function apiSaveOnPress<TAnswer, TRequest extends WriteRequest, TShown = undefined>(
+export function apiSaveOnPress<TAnswer, TRequest extends WriteRequest>(
   mutationOf: GeneratedMutation<TAnswer, TRequest>,
-  does: WriteEffects<TAnswer, TRequest> & Pick<WriteWords<TRequest, TShown>, 'refused'> & {
+  does: WriteEffects<TAnswer, TRequest> & { refused?: WriteRefused } & {
     /**
      * Required for this kind: a save on a press is over when the API answers, before any
      * re-read, so the reads its choices show are filled from the answer here. A fact only a
@@ -210,7 +210,7 @@ export function apiSaveOnPress<TAnswer, TRequest extends WriteRequest, TShown = 
     caches: NonNullable<WriteEffects<TAnswer, TRequest>['caches']>;
     toastWhen: (answer: TAnswer, request: TRequest) => ToastMessage | null;
   },
-): ApiSaveOnPress<TAnswer, TRequest, TShown> {
+): ApiSaveOnPress<TAnswer, TRequest> {
   const { refused = {}, toastWhen, ...effects } = does;
   return { mutationOf, effects, saved: toastWhen, refused, savesOnPress: true };
 }
@@ -230,6 +230,16 @@ function refusalWords<TRequest, TShown>(error: Error, by: WriteRefusedBy<TReques
   const sentence = refused.fallback === undefined || refused.fallback === '' ? displayString('page.shared.writeRefused') : refused.fallback;
   const isRefusal = error instanceof ApiError && error.status !== undefined && error.status < 500;
   return isRefusal ? sentence : displayString('page.shared.writeFailedTryAgain', { sentence });
+}
+
+/**
+ * A save on a press's refusal in words, with one press's own display values laid over the
+ * definition's: the pick choice's own way to word a press, which predates `WriteRefusedBy`. It
+ * leaves when the pick choice hands its press's words over as `shown` like every other piece
+ * (#4301, after #4299); it takes no new caller.
+ */
+export function refusalWordsOf(write: { readonly refused: WriteRefused }, error: Error, ofThisPress: WriteRefused): string {
+  return refusalWords(error, { ...write.refused, ...ofThisPress }, undefined, undefined);
 }
 
 declare const madeByUseWrite: unique symbol;
@@ -286,9 +296,9 @@ type Sent<TAnswer, TRequest, TShown> = { request: TRequest; shown: TShown; settl
  * of a render reaches the request, the cache or the confirmation. Each use has its own pending
  * state and error.
  */
-export function useWrite<TAnswer, TRequest extends WriteRequest, TShown = undefined>(
-  write: ApiSaveOnPress<TAnswer, TRequest, TShown>,
-): WriteAction<TAnswer, TRequest, TShown> & { savedInPlace: SavedInPlace };
+export function useWrite<TAnswer, TRequest extends WriteRequest>(
+  write: ApiSaveOnPress<TAnswer, TRequest>,
+): WriteAction<TAnswer, TRequest> & { savedInPlace: SavedInPlace };
 export function useWrite<TAnswer, TRequest extends WriteRequest, TShown = undefined>(
   write: ApiWrite<TAnswer, TRequest, TShown>,
 ): WriteAction<TAnswer, TRequest, TShown>;
@@ -469,7 +479,7 @@ export function useWaitingGroupOf(write: WaitingWrite): {
  * refusal. Runs from before the line was put on the page do not count, so a page opened again
  * starts with no "Saved". For the shared piece that draws the group's `SavedLine`.
  */
-export function useSavedInPlaceOf<TAnswer, TRequest, TShown>(write: ApiSaveOnPress<TAnswer, TRequest, TShown>): SavedInPlace {
+export function useSavedInPlaceOf<TAnswer, TRequest>(write: ApiSaveOnPress<TAnswer, TRequest>): SavedInPlace {
   const queryClient = useQueryClient();
   const filters = useMemo(() => runsWaitedOn(write), [write]);
   const [lastRunBefore] = useState(() => queryClient.getMutationCache().getAll().at(-1)?.mutationId ?? 0);
@@ -486,14 +496,14 @@ export function useSavedInPlaceOf<TAnswer, TRequest, TShown>(write: ApiSaveOnPre
 }
 
 /** A save on a press that shares its group with others on the page, and knows about their runs. */
-export type SharedSaveOnPress<TAnswer, TRequest, TShown = undefined> = WriteAction<TAnswer, TRequest, TShown> & {
+export type SharedSaveOnPress<TAnswer, TRequest> = WriteAction<TAnswer, TRequest> & {
   savedInPlace: SavedInPlace;
   /** Another place's run of the group is on its way, so this one waits. */
   isHeld: boolean;
   /** The last run of the group to start was this place's own, so its "Saved" is the one to show. */
   isLatest: boolean;
   /** Whether a press now would run this definition: false for the instant a piece is between two definitions of its group. */
-  isFor: (write: ApiSaveOnPress<TAnswer, TRequest, TShown>) => boolean;
+  isFor: (write: ApiSaveOnPress<TAnswer, TRequest>) => boolean;
   /** Whether any run of the group is on its way at this instant, for a press that comes before the last one has rendered. */
   isAnyRunning: () => boolean;
 };
@@ -510,9 +520,9 @@ export type SharedSaveOnPress<TAnswer, TRequest, TShown = undefined> = WriteActi
  * next (a row that picks with one operation and unpicks with another); it finishes a run with the
  * definition that started it. For `shared/ui` only: a screen gives the piece its write.
  */
-export function useSharedSaveOnPress<TAnswer, TRequest extends WriteRequest, TShown = undefined>(
-  write: ApiSaveOnPress<TAnswer, TRequest, TShown>,
-): SharedSaveOnPress<TAnswer, TRequest, TShown> {
+export function useSharedSaveOnPress<TAnswer, TRequest extends WriteRequest>(
+  write: ApiSaveOnPress<TAnswer, TRequest>,
+): SharedSaveOnPress<TAnswer, TRequest> {
   const [inUse, setInUse] = useState(write);
   // A piece may move between the definitions of its own group (a row picks with one and unpicks with another), and nowhere else.
   if (inUse !== write && waitsWith(inUse) !== waitsWith(write)) {

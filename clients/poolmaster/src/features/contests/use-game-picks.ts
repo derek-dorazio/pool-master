@@ -24,9 +24,6 @@ import { gamePickErrorValues } from './contest-sport';
 import { teamPick, type PickEmGame, type PickEmTeam } from './pick-em-week';
 import { renameEntryWrite, useEntryName } from './use-entry-name';
 
-/** What a pick's refusal words need that its request does not carry: the contest's sport, for its word for a game. */
-type GamePickWords = { sport: ContestDetailDto['sport'] };
-
 /**
  * The save a press on a pick is, and the tiebreaker's from the Name and submit card (a save with
  * no picks). Its answer is the whole set of picks, which replaces the read: a changed bracket
@@ -40,8 +37,6 @@ type GamePickWords = { sport: ContestDetailDto['sport'] };
  */
 export const saveGamePicksWrite = apiSaveOnPress(saveGamePicksMutation, {
   log: { feature: 'game-picks', action: 'gamePicks.save' },
-  // A refusal code's own sentence is worded with the sport's word for a game, which each press hands over.
-  refused: (_request, shown: GamePickWords) => ({ context: ['pickEm', 'gamePicks'], values: gamePickErrorValues(shown.sport) }),
   caches: (answer, request, fill) => [fill(getGamePicksOptions({ path: request.path }), answer)],
   invalidates: (_answer, request) => contestEntryReads(request.path.contestId),
   rereadsWhenRefused: (request) => [getGamePicksQueryKey({ path: request.path })],
@@ -83,7 +78,7 @@ export function gameSidePick(
   entry: { entryId: string; contestSeasonSlotId: string; mode: GamePicksResponse['mode'] },
   game: PickEmGame,
   team: PickEmTeam,
-): PickAction<SaveGamePicksResponse, Parameters<typeof saveGamePicksWrite.effects.invalidates>[1], GamePickWords> {
+): PickAction<SaveGamePicksResponse, Parameters<typeof saveGamePicksWrite.effects.invalidates>[1]> {
   return {
     write: saveGamePicksWrite,
     request: {
@@ -91,7 +86,7 @@ export function gameSidePick(
       body: { picks: [teamPick(game, team, entry.mode)] },
     },
     label: team.name,
-    shown: { sport: contest.sport },
+    refused: { context: ['pickEm', 'gamePicks'], values: gamePickErrorValues(contest.sport) },
   };
 }
 
@@ -123,13 +118,12 @@ export function useGamePicks({
   entryId,
   contestSeasonSlotId,
 }: {
-  contest: Pick<ContestDetailDto, 'id' | 'sport' | 'status'>;
+  contest: Pick<ContestDetailDto, 'id' | 'status'>;
   entryId: string;
   /** The entry slot read and written: the contest's one, or the week's own (18.A0). */
   contestSeasonSlotId: string;
 }) {
   const path = { contestId: contest.id, entryId, contestSeasonSlotId };
-  const shown: GamePickWords = { sport: contest.sport };
   // Null until the member types: the field shows the saved tiebreaker until then, so a refetch
   // never overwrites what is being typed (rules/react-ui-rules.md §5 Server Data Form-State Hazard).
   const [tiebreakerDraft, setTiebreakerDraft] = useState<string | null>(null);
@@ -167,7 +161,7 @@ export function useGamePicks({
     reset: tiebreakerSave.reset,
     /** Saves the typed tiebreaker; answers whether it landed, and the field then shows the saved one. */
     save: async (tiebreakerValue: number) => {
-      const outcome = await tiebreakerSave.run({ path, body: { picks: [], tiebreakerValue } }, shown);
+      const outcome = await tiebreakerSave.run({ path, body: { picks: [], tiebreakerValue } });
       if (outcome.saved) setTiebreakerDraft(null);
       return outcome.saved;
     },
@@ -195,7 +189,7 @@ export function useGamePicks({
        */
       isBusy: isWaitedOn,
       /** Saves the picks a press made. A refusal shows by the games, from `error`. */
-      save: (body: SaveGamePicksRequest) => void pickSave.run({ path, body }, shown),
+      save: (body: SaveGamePicksRequest) => void pickSave.run({ path, body }),
       savedInPlace: pickSave.savedInPlace,
     },
     tiebreaker,
