@@ -20,6 +20,7 @@ export * from './current-covered-slot';
 export * from './contest-events';
 export * from './budget-pricing';
 export * from './tier-profiles';
+export * from './playoff-tiers';
 export * from './tier-sets';
 export * from './player-picks';
 export * from './member-picks';
