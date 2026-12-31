@@ -186,6 +186,12 @@ type QueryStateProps<T> = QueryStateEmpty<T> & {
  * piece in a section's body whose read needs a value from the section's.
  *
  * Do not use it for: what a section waits on (`SectionCard` with `reads`).
+ *
+ * - Props that matter: `size` (a card of its own by default, `inline` for one line inside a card,
+ *   `tile` for a body under a fixed header, `plain` inside a padded body); `rows` for faint
+ *   placeholder rows in a list.
+ * - Inside a shared piece: one that takes `reads` runs them with `useReads` and draws the answer
+ *   with `ReadStates` (`use-reads.ts`, `read-states.tsx`), so the order and the look stay one.
  */
 export function QueryState<T>({ children, empty, error, isEmpty, loading, query, rows, size = "inline", testId }: QueryStateProps<T>) {
   return (

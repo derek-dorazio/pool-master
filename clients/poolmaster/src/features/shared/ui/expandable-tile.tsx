@@ -8,6 +8,9 @@ import { Tile } from "./tile";
  * primary border and shows its details under a rule. The caller owns which tile is open.
  * `actions` sit on their own row at the closed tile's bottom right, beside the face's button
  * rather than inside it, so each is a control of its own (#1701: a commissioner's "+ Create").
+ *
+ * - Props that matter: `face`, `isOpen` and `onToggle` (the caller owns which tile is open),
+ *   `actions` on their own row so each stays a control of its own.
  */
 export function ExpandableTile({
   actions,

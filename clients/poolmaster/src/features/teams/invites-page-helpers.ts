@@ -4,12 +4,6 @@ import type { LeagueInvitationDto, SendLeagueInvitationsResponse } from '@/lib/a
 import type { ToastMessage } from '@/lib/toast-store';
 import { buildInvitePath } from '@/features/leagues/league-routing';
 
-export type InviteFilter = 'pending' | 'expired';
-
-export function isInviteFilter(value: string): value is InviteFilter {
-  return value === 'pending' || value === 'expired';
-}
-
 export type InviteRow = {
   invitation: LeagueInvitationDto;
   isEmail: boolean;

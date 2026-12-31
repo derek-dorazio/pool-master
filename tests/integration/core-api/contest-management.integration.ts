@@ -189,9 +189,13 @@ describe('Contest management integration', () => {
     // per tier has a roster of 6 (#479: the roster is the event's tier count × picksPerTier).
     const tierSet = await tierSetSlot(prisma, sportEventId);
     await defineTiersByHand(prisma, tierSet, ['A', 'B', 'C', 'D', 'E', 'F'].map((tierKey, index) => ({ tierKey, tierNumber: index + 1 })));
+    // A golfer in every tier: a contest picking by tier opens only once none is empty (#4337).
+    await addContestReadyGolfField(7);
+    const others = await prisma.sportEventParticipant.findMany({ where: { sportEventId, id: { notIn: [topEventParticipant.id, secondEventParticipant.id] } }, select: { id: true } });
     await valueByHand(prisma, tierSet, [
       { sportEventParticipantId: topEventParticipant.id, tierKey: 'A', tierOrderIndex: 1 },
       { sportEventParticipantId: secondEventParticipant.id, tierKey: 'A', tierOrderIndex: 2 },
+      ...others.map(({ id }, index) => ({ sportEventParticipantId: id, tierKey: ['B', 'C', 'D', 'E', 'F'][index], tierOrderIndex: 1 })),
     ]);
   });
 

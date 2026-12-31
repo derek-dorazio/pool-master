@@ -59,6 +59,18 @@ describe('budget lineup rules on the entry page', () => {
     expect(next.lineupSummary).toEqual(room.lineupSummary);
   });
 
+  it('leaves the room as it is for a tap on someone no group of the room lists', () => {
+    const room = budgetRoom(['a']);
+
+    expect(budget.applySelection(room, 'not-in-the-field', 'entry-1').selectionGroups).toEqual(room.selectionGroups);
+  });
+
+  it('leaves a tiered room as the server last said on a tap, since a tier\'s row shows its own press until the answer is merged', () => {
+    const room = budgetRoom(['a']);
+
+    expect(LINEUP_RULES[ContestType.TIERED].applySelection(room, 'b', 'entry-1')).toBe(room);
+  });
+
   it('removes a held golfer when tapped again, leaving the spend to the server', () => {
     const room = budgetRoom(['a', 'b']);
     const next = budget.applySelection(room, 'a', 'entry-1');
@@ -182,6 +194,12 @@ describe('merging one pick change\'s answer into the room', () => {
     expect(merged.pickHistories.filter((row) => row.entryId === 'entry-2').map((row) => row.participantId)).toEqual(['c']);
     expect(merged.pickHistories.filter((row) => row.entryId === 'entry-1').map((row) => row.participantId)).toEqual(['a', 'b']);
     expect(merged.entries.find((entry) => entry.id === 'entry-2')?.status).toBe('SUBMITTED');
+  });
+
+  it('holds no one for a pick the answer names no participant for', () => {
+    const merged = mergePickChange(viewedRoom(['a']), answer(['a'], { picks: [{ ...pick('entry-1', 'a', '2026-04-15T11:00:00.000Z'), participantId: null }] }));
+
+    expect(merged.selectionGroups?.[0]?.selectedParticipantIds).toEqual([]);
   });
 
   it('leaves the room as it is for an answer about another event than the one shown', () => {

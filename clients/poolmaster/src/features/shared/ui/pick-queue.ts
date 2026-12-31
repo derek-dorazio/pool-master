@@ -27,7 +27,9 @@ type PickQueue = {
 /**
  * The queue of each group of writes that wait for each other, by the group's own value
  * (`waitsWith`). It belongs to the writes, not to one entry: presses made on a second entry while
- * the first entry's are still on their way wait behind them.
+ * the first entry's are still on their way wait behind them. Presses still waiting when the person
+ * leaves the page inside the app are sent all the same; closing or reloading the tab loses the
+ * ones not yet sent.
  */
 const queues = new WeakMap<object, PickQueue>();
 

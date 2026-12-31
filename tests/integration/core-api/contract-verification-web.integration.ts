@@ -63,6 +63,7 @@ import { contestTemplateId, coverEvents, entrySlotIdsOfRow, placeEventForTemplat
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId, templateRulesConfigurationId } from '../../support/rules-configuration';
 import { createSlottedEvent } from '../../support/slotted-events';
+import { tierWholeField } from '../../support/event-tier-sets';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -596,6 +597,7 @@ describe('Contract verification (web)', () => {
     );
     if (!defaultTemplate) throw new Error('No default contest template is seeded');
     await placeEventForTemplate(getPrisma(), sportEvent.id, defaultTemplate.id);
+    await tierWholeField(getPrisma(), sportEvent.id, 6);
 
     const res = await getApp().inject({
       method: 'POST',

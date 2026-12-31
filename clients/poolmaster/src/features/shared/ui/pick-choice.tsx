@@ -4,11 +4,13 @@ import { useSavedInPlaceOf, type ApiSaveOnPress, type WriteRequest } from "@/lib
 import { BusySpinner } from "./button";
 import { buttonVariants } from "./button-variants";
 import { cn } from "./class-names";
+import { PickNumberSelect, SavingPickNumber, type PickNumber, type TrialPickNumber } from "./pick-number";
 import { SavedLine } from "./saved-line";
 import { Text } from "./text";
 import { usePickSave, type PickAction } from "./use-pick-save";
 
 export type { PickAction } from "./use-pick-save";
+export type { PickNumber, TrialPickNumber } from "./pick-number";
 
 /** How many of a set's choices can be chosen: `one` (each press replaces the last) or `several` (each press adds or takes away). */
 type Selects = "one" | "several";
@@ -79,6 +81,12 @@ type PickChoiceLook = {
    * fact on the choice from the API, never one worked out from what else is chosen.
    */
   unavailable?: string;
+  /**
+   * How the surface is drawn. `button`, the default: a small bordered button with a tick at its
+   * end (a game's side). `row`: one line of a list the person picks from, with a check box at its
+   * start, a tint when chosen and no edge of its own, since the list rules its rows (a player's row).
+   */
+  look?: "button" | "row";
   testId?: string;
 };
 
@@ -101,9 +109,14 @@ type PickChoiceCell = {
 };
 
 export type PickChoiceProps<TAnswer = never, TRequest = never> = PickChoiceLook & (
-  | { pick: PickAction<TAnswer, TRequest>; trial?: undefined }
+  | {
+    pick: PickAction<TAnswer, TRequest>;
+    trial?: undefined;
+    /** A number saved with the pick (a confidence pool's), drawn beside the choice while it is the one chosen. */
+    number?: PickNumber<TRequest>;
+  }
   /** A choice that saves nothing: the commissioner's trial of a pick screen before the contest exists. `isHeld` while the trial's own read is on its way. */
-  | { pick?: undefined; trial: { choose: () => void; isHeld: boolean } }
+  | { pick?: undefined; trial: { choose: () => void; isHeld: boolean }; number?: TrialPickNumber }
 );
 
 /**
@@ -127,17 +140,45 @@ export type PickChoiceProps<TAnswer = never, TRequest = never> = PickChoiceLook 
  *   presses waiting behind it go back with it, since they were made on a state that did not
  *   happen, and the one message says how many were not saved either.
  * - `unavailable`: it cannot be pressed, and says why at its end.
+ * - `number`: a value saved with the pick stands beside the choice while it shows as chosen, so it
+ *   moves with the pick. Changing it is a run of the same write, with the same refusal message,
+ *   and it is held, never queued, while anything of the group is on its way. On an `unavailable`
+ *   choice it shows and takes no change, since saving it would send the refused pick again.
  *
  * Use it for: a choice that is the person's answer in a contest and saves on the press.
  *
  * Do not use it for: a value saved with a form (a radio or checkbox field); a setting that is on
  * or off (`Switch`); something that happens once (`Button` given its action); what the page
- * shows (`ViewFilter`, `FilterPicker`); a choice that can no longer change (`LockedChoice`).
+ * shows (a list's `views`, `FilterPicker`); a choice that can no longer change (`LockedChoice`).
+ *
+ * - The request: in a set that takes `one` a press only ever chooses, so each choice's `request`
+ *   is always the one that chooses it, also while it is the saved pick (the person may press
+ *   another and come back before either lands). In a set that takes `several` it adds the choice
+ *   or takes it away.
+ * - The group: choices given the same write wait for each other. Writes that must also wait (a
+ *   pick and its unpick, the Submit, the card's save) are named once, at module level, with
+ *   `writesThatWait` in `lib/api-writes.ts`.
+ * - Props that matter: `isChosen` and `unavailable` (why it cannot be pressed, shown at its end),
+ *   both facts from the API's answer; `pick`. `trial` is for the setup preview alone, which saves
+ *   nothing.
+ * - Don't: call `useWrite` beside it, hold "which one is saving" or the chosen value on the page,
+ *   draw its refusal, work out `unavailable` from what else is chosen, or give a drawing a press
+ *   of its own. A new drawing is a review question.
  */
 export function PickChoice<TAnswer = never, TRequest extends WriteRequest = never>(props: PickChoiceProps<TAnswer, TRequest>) {
-  const { children, isChosen, pick, testId, trial, unavailable } = props;
-  if (pick !== undefined) return <SavingPickChoice isChosen={isChosen} pick={pick} testId={testId} unavailable={unavailable}>{children}</SavingPickChoice>;
-  return <PickChoiceSurface isChosen={isChosen} isHeld={trial.isHeld} onPress={trial.choose} testId={testId} unavailable={unavailable}>{children}</PickChoiceSurface>;
+  const { children, isChosen, look, testId, unavailable } = props;
+  if (props.pick !== undefined) return <SavingPickChoice isChosen={isChosen} look={look} number={props.number} pick={props.pick} testId={testId} unavailable={unavailable}>{children}</SavingPickChoice>;
+  const { number, trial } = props;
+  return (
+    <WithNumber number={number && isChosen ? <PickNumberSelect isHeld={trial.isHeld || unavailable !== undefined} number={number} onChange={number.choose} /> : null} takesNumber={number !== undefined}>
+      <PickChoiceSurface isChosen={isChosen} isHeld={trial.isHeld} look={look} onPress={trial.choose} testId={testId} unavailable={unavailable}>{children}</PickChoiceSurface>
+    </WithNumber>
+  );
+}
+
+/** The choice with its number beside it, the choice taking the rest of the row. The row is there before the number is, so the button keeps the keyboard's place when it becomes the chosen one. */
+function WithNumber({ children, number, takesNumber }: { children: ReactNode; number: ReactNode; takesNumber: boolean }) {
+  return takesNumber ? <div className="flex min-w-0 items-stretch gap-2">{children}{number}</div> : children;
 }
 
 /** A board's cell as a pick choice. For `BoardCell` alone, so it is not exported from the shared layer: a page gives `BoardCell` a `pick`. */
@@ -151,7 +192,7 @@ export function CellPickChoice<TAnswer, TRequest extends WriteRequest>({ cell, c
   return <SavingPickChoice cell={cell} isChosen={isChosen} pick={pick} testId={testId}>{children}</SavingPickChoice>;
 }
 
-function SavingPickChoice<TAnswer, TRequest extends WriteRequest>({ cell, children, isChosen, pick, testId, unavailable }: PickChoiceLook & { cell?: PickChoiceCell; pick: PickAction<TAnswer, TRequest> }) {
+function SavingPickChoice<TAnswer, TRequest extends WriteRequest>({ cell, children, isChosen, look, number, pick, testId, unavailable }: PickChoiceLook & { cell?: PickChoiceCell; number?: PickNumber<TRequest>; pick: PickAction<TAnswer, TRequest> }) {
   const set = useSet();
   const save = usePickSave(pick);
   const { piece, queued } = save;
@@ -168,42 +209,52 @@ function SavingPickChoice<TAnswer, TRequest extends WriteRequest>({ cell, childr
   const isHeld = save.isGroupBusy && queued.length === 0;
 
   return (
-    <PickChoiceSurface
-      cell={cell}
-      isBusy={own !== undefined && !givesWay}
-      isChosen={shownChosen}
-      isHeld={isHeld}
-      // In a set that takes one a press only ever chooses; in one that takes several it goes to the other state.
-      onPress={() => save.press(pick.request, { set, toChosen: set.selects === "one" ? true : !shownChosen })}
-      testId={testId}
-      unavailable={unavailable}
-    >
-      {children}
-    </PickChoiceSurface>
+    <WithNumber number={number && shownChosen ? <SavingPickNumber isHeld={unavailable !== undefined} number={number} pick={pick} /> : null} takesNumber={number !== undefined}>
+      <PickChoiceSurface
+        cell={cell}
+        isBusy={own !== undefined && !givesWay}
+        isChosen={shownChosen}
+        isHeld={isHeld}
+        look={look}
+        // In a set that takes one a press only ever chooses; in one that takes several it goes to the other state.
+        onPress={() => save.press(pick.request, { set, toChosen: set.selects === "one" ? true : !shownChosen })}
+        testId={testId}
+        unavailable={unavailable}
+      >
+        {children}
+      </PickChoiceSurface>
+    </WithNumber>
   );
 }
 
+/** What a board's cell holds: its own marks, or the spinner in their place while it is being claimed. */
+function CellMarks({ children, isBusy }: { children: ReactNode; isBusy: boolean }) {
+  return isBusy ? <BusySpinner testId="pick-choice-busy-spinner" /> : children;
+}
+
 /** The surface as drawn. Busy, held or unavailable, it ignores a press by `aria-disabled`, never the native `disabled`, so the keyboard keeps its place on it. */
-function PickChoiceSurface({ cell, children, isBusy = false, isChosen, isHeld = false, onPress, testId, unavailable }: PickChoiceLook & { cell?: PickChoiceCell; isBusy?: boolean; isHeld?: boolean; onPress: () => void }) {
+function PickChoiceSurface({ cell, children, isBusy = false, isChosen, isHeld = false, look = "button", onPress, testId, unavailable }: PickChoiceLook & { cell?: PickChoiceCell; isBusy?: boolean; isHeld?: boolean; onPress: () => void }) {
   const { selects } = useSet();
   const reasonId = useId();
   const isUnavailable = unavailable !== undefined;
-  const showsReason = isUnavailable && !isChosen;
   const ignoresPress = isBusy || isHeld || isUnavailable || (selects === "one" && isChosen);
   return (
     <button
       aria-busy={isBusy || undefined}
       aria-checked={selects === "one" ? isChosen : undefined}
-      aria-describedby={showsReason ? reasonId : undefined}
+      aria-describedby={isUnavailable ? reasonId : undefined}
       // A chosen radio is not dimmed: pressing it again simply does nothing, as on any radio.
       aria-disabled={isBusy || isHeld || isUnavailable || undefined}
       aria-pressed={selects === "several" ? isChosen : undefined}
       aria-label={cell?.name}
-      className={cell === undefined
-        // On a phone a press lands within 44px (`rules/ux-rules.md` §3).
-        ? cn(buttonVariants({ layout: "row", size: "sm", variant: isChosen ? "subtle" : "secondary" }), "max-sm:min-h-11")
-        // A board fits a phone whole, so its cells are smaller than that. A cell being claimed is shaded as the viewer's own will be.
-        : cn(buttonVariants({ size: "cell", variant: "ghost" }), isBusy && isChosen && "bg-selected/15")}
+      className={cell !== undefined
+        // A board fits a phone whole, so its cells are smaller than a 44px press. A cell being claimed is shaded as the viewer's own will be.
+        ? cn(buttonVariants({ size: "cell", variant: "ghost" }), isBusy && isChosen && "bg-selected/15")
+        : look === "row"
+          // 48px: ten rows to a phone screen, each still a full tap target.
+          ? cn(buttonVariants({ layout: "row", size: "md", variant: "ghost" }), "gap-3 rounded-none px-3 font-medium", isChosen && "bg-primary/10 hover:bg-primary/15")
+          // On a phone a press lands within 44px (`rules/ux-rules.md` §3).
+          : cn(buttonVariants({ layout: "row", size: "sm", variant: isChosen ? "subtle" : "secondary" }), "max-sm:min-h-11")}
       data-column={cell?.column}
       data-held={isHeld || undefined}
       data-linked={cell?.isLinked || undefined}
@@ -217,9 +268,20 @@ function PickChoiceSurface({ cell, children, isBusy = false, isChosen, isHeld = 
       role={selects === "one" ? "radio" : undefined}
       type="button"
     >
-      {cell === undefined ? <span className="min-w-0 flex-1">{children}</span> : isBusy ? null : children}
-      {isBusy ? <BusySpinner testId="pick-choice-busy-spinner" /> : isChosen && cell === undefined ? <Check aria-hidden="true" data-testid="pick-choice-chosen-mark" size={16} /> : null}
-      {showsReason ? <Text id={reasonId} tone="muted" variant="caption">{unavailable}</Text> : null}
+      {cell !== undefined ? <CellMarks isBusy={isBusy}>{children}</CellMarks> : (
+        <>
+          {look === "row" ? (
+            // The row's check box: a drawing of the button's own pressed state, with the spinner in its place while it saves.
+            <span aria-hidden="true" data-testid="pick-choice-box" className={cn("flex size-5 flex-none items-center justify-center rounded border", isBusy ? "border-transparent" : isChosen ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background")}>
+              {isBusy ? <BusySpinner testId="pick-choice-busy-spinner" /> : isChosen ? <Check data-testid="pick-choice-chosen-mark" size={14} /> : null}
+            </span>
+          ) : null}
+          <span className="min-w-0 flex-1">{children}</span>
+          {look === "row" ? null : isBusy ? <BusySpinner testId="pick-choice-busy-spinner" /> : isChosen ? <Check aria-hidden="true" data-testid="pick-choice-chosen-mark" size={16} /> : null}
+        </>
+      )}
+      {/* A row has no room at its end, which its facts take: the drawing shows the reason in its own line, and here it is only spoken. */}
+      {isUnavailable ? look === "row" ? <span className="sr-only" id={reasonId}>{unavailable}</span> : <Text id={reasonId} tone="muted" variant="caption">{unavailable}</Text> : null}
     </button>
   );
 }

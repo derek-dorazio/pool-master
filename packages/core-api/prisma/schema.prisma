@@ -1581,7 +1581,7 @@ model SquadMembership {
 
 /// A sport league a league plays most (#2709), its commissioners' "favorite sports". Favorites never
 /// restrict anything: they come first where the league picks a sport or an event (Create contest's
-/// sport chips and event list, #2722), the first one's sport is where Create contest opens, and the
+/// sport menu and event list, #2722), the first one's sport is where Create contest opens, and the
 /// commissioners' event emails ("Coming up soon", "Ready for contests", the weekly digest) go for
 /// favorites only while the league has any; a league with none hears about every sport league.
 /// Not the plan's sport league cap, which counts the sport leagues the league's contests use.
@@ -2799,7 +2799,7 @@ model SportLeague {
   /// Source: MIGRATION. Write: ONCE.
   noun                        PrismaSportLeagueNoun? @map("noun")
   /// Where the sport league sits among its sport's leagues wherever they are listed together
-  /// (How to Play's chips): the major professional leagues first, then the NCAA's. Lower comes
+  /// (How to Play's sport menu): the major professional leagues first, then the NCAA's. Lower comes
   /// first; null comes after every ordered league, by name. Reference data, set by the migration
   /// that seeds the league.
   /// Source: MIGRATION. Write: ONCE.

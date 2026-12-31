@@ -1,12 +1,21 @@
 import { useSearchParams } from 'react-router';
 import type { Sport } from '@poolmaster/contract';
 
+/**
+ * A mark on a sport or league: its full name, which the side column's tick gives on hover, and the
+ * same in a word or two, which a phone's closed picker has room for after the longest league name.
+ */
+export interface SportLeagueMark {
+  name: string;
+  short: string;
+}
+
 /** A sport league as the switch offers it: its name, and its URL segment, its name in the page's link. */
 export interface FilterableLeague {
   urlSegment: string;
   name: string;
-  /** A small mark's name, as the page's API answer gives it (Create contest's "used this year"); none left out. */
-  mark?: string;
+  /** A small mark, where the page's API answer says it (Create contest's leagues in use); none left out. */
+  mark?: SportLeagueMark;
 }
 
 /**
@@ -21,8 +30,8 @@ export interface FilterableSport {
   leagues: readonly FilterableLeague[];
   /** Left out where the page has no count to give before a league is chosen (Create contest's event list). */
   count?: number;
-  /** A small mark's name, as for a league. */
-  mark?: string;
+  /** A small mark, as for a league. */
+  mark?: SportLeagueMark;
 }
 
 /** A league of a short group above the column's sports (Create contest's "Your leagues"), with its sport's link segment. */
@@ -70,17 +79,12 @@ export function useSportLeagueChoice<S extends FilterableSport>(sports: readonly
   return { choose, league, sport };
 }
 
-/** A chosen league as one chip names it: "NHL". Null with no league chosen. */
-export function sportLeagueChoiceLabel(choice: Pick<SportLeagueChoice<FilterableSport>, 'league'>) {
-  return choice.league?.name ?? null;
-}
-
 /** What a heading plays: "hockey", "NHL". Null with every sport shown. */
 export function sportLeagueChoiceObject(choice: Pick<SportLeagueChoice<FilterableSport>, 'sport' | 'league'>) {
   return choice.league?.name ?? choice.sport?.name.toLowerCase() ?? null;
 }
 
-/** What the sport and league pickers take, the phone's chip row and the computer's side column alike. */
+/** What the sport and league pickers take, the phone's picker and the computer's side column alike. */
 export interface SportLeaguePickerProps {
   choice: Pick<SportLeagueChoice<FilterableSport>, 'sport' | 'league'>;
   className?: string;

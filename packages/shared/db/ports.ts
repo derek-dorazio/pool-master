@@ -1054,7 +1054,8 @@ export interface SportLeagueParticipantRepository {
   /**
    * These participants' names, by name, then id. One read; none for no ids. Called by:
    * `SeasonSlotSeatsReader`, for the Season's teams a bracket seat can take; `SportLeaguePageReader`,
-   * for the field, rosters and champions the league pages show.
+   * for the field, rosters and champions the league pages show; `OfferingParticipantsReader`, for the
+   * teams behind Create contest's Covers count (#3453).
    * Don't use for: anything else of a participant (`findByIds`).
    */
   findNamesInOrder(ids: readonly string[]): Promise<Array<{ id: string; name: string }>>;

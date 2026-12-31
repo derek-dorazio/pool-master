@@ -21,8 +21,14 @@ type IconPaletteProps<Key extends string, Option extends IconPaletteOption<Key>>
   value: Key;
 };
 
-/** A grid of icons to choose one from; the chosen one is pressed. Tiles keep a minimum width
- *  and the grid fits as many columns as its container allows, so labels never overflow. */
+/**
+ * A grid of icons to choose one from; the chosen one is pressed. Tiles keep a minimum width
+ *  and the grid fits as many columns as its container allows, so labels never overflow.
+ *
+ * - On a page, not a dialog: keep it closed behind the chosen icon and Change, in an
+ *   `ExpandableRow`, as `TeamIconField` in `features/teams` does for Create team, Edit team and
+ *   Join league.
+ */
 export function IconPalette<Key extends string, Option extends IconPaletteOption<Key>>({
   "aria-label": ariaLabel,
   className,

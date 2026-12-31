@@ -17,6 +17,8 @@ export type OnOffBadgeProps = {
  *
  * Do not use it for: a setting the person can flip here (`Switch`); a status with more than two
  * values (`EnumBadge`).
+ *
+ * - Props that matter: `on`; `words` for another pair of display strings.
  */
 export function OnOffBadge({ on, testId, words }: OnOffBadgeProps) {
   const { on: onWords, off: offWords } = words ?? {

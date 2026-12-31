@@ -1,6 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
-import { getSelectionStateOptions, getSelectionStateQueryKey } from '@/lib/api';
+import { displayString } from '@poolmaster/contract/display-strings';
+import {
+  getSelectionStateOptions,
+  getSelectionStateQueryKey,
+  selectContestPickMutation,
+  unselectContestPickMutation,
+  type SelectionPickResponse,
+} from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
+import { apiSaveOnPress, writesThatWait } from '@/lib/api-writes';
+import type { PickAction } from '@/features/shared/ui';
+import { mergePickChange } from './contest-entry-lineup';
+import { contestEntryWriteReads } from './use-contest-entries';
 
 /** Every entry's room in one contest: what a draw, a pick or a contest change makes stale. */
 export function selectionStateReads(contestId: string) {
@@ -26,4 +37,53 @@ export function useSelectionStateQuery(contestId: string, entryId: string | null
     enabled: Boolean(contestId) && entryId !== '',
     retry: false,
   });
+}
+
+export type RoomPickRequest = { path: { contestId: string; entryId: string; sportEventParticipantId: string } };
+
+/** One entry's rooms, on whichever event each was opened: what a pick on the entry is shown in. */
+function roomsOfEntry({ contestId, entryId }: { contestId: string; entryId: string }) {
+  return { path: { contestId }, query: { entryId } };
+}
+
+/**
+ * What a pick or an unpick in the selection room does, the same for both. The answer is only what
+ * changed on the entry, which the contract says the room merges (`mergePickChange`), so the room
+ * is not read again: a full tier's swap shows when the answer lands, and the web guesses nothing.
+ * The contest's entry reads change only when the pick sent a submitted entry back to draft, which
+ * the answer says. That is also the one pick the member is told about in a toast; every other
+ * says "Saved" beside the picks. A refused pick reads the entry's rooms again, since what they
+ * show may then not be the server's.
+ */
+const roomPickEffects = {
+  caches: (...[answer, request, , merge]: Parameters<Parameters<typeof apiSaveOnPress<SelectionPickResponse, RoomPickRequest>>[1]['caches']>) => [
+    merge(getSelectionStateOptions, roomsOfEntry(request.path), (room) => mergePickChange(room, answer)),
+  ],
+  invalidates: (answer: SelectionPickResponse) => (answer.returnedToDraft ? contestEntryWriteReads(answer.contestId) : []),
+  rereadsWhenRefused: (request: RoomPickRequest) => [readsOf(getSelectionStateQueryKey, roomsOfEntry(request.path))],
+  toastWhen: (answer: SelectionPickResponse) => (answer.returnedToDraft
+    ? { title: displayString('page.contests.picksBackInDraft'), description: displayString('page.contests.picksBackInDraftSubmitAgain') }
+    : null),
+};
+
+export const selectRoomPickWrite = apiSaveOnPress(selectContestPickMutation, { ...roomPickEffects, log: { feature: 'selection-room', action: 'room.pick.select' } });
+const unselectRoomPickWrite = apiSaveOnPress(unselectContestPickMutation, { ...roomPickEffects, log: { feature: 'selection-room', action: 'room.pick.unselect' } });
+
+/** A room's picks are saved one at a time in the order pressed, whichever of the two a press is. */
+writesThatWait(selectRoomPickWrite, unselectRoomPickWrite);
+
+/**
+ * The pick a press on a participant's row saves, for the row's `PickChoice`: the entry gives back
+ * a participant it holds and takes anyone else. A refusal names the participant.
+ */
+export function roomPick(
+  entry: { contestId: string; entryId: string },
+  participant: { sportEventParticipantId: string; isSelected: boolean },
+  label: string,
+): PickAction<SelectionPickResponse, RoomPickRequest> {
+  return {
+    write: participant.isSelected ? unselectRoomPickWrite : selectRoomPickWrite,
+    request: { path: { ...entry, sportEventParticipantId: participant.sportEventParticipantId } },
+    label,
+  };
 }

@@ -1,7 +1,9 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import * as Dialog from "@radix-ui/react-dialog";
+import { useQuery, type UseQueryOptions } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { consequenceParts, isTypedName, type AskedConsequence, type WriteAsks } from "@/lib/api-writes";
 import { Button } from "./button";
 import { cn } from "./class-names";
 import { CopyButton } from "./copy-button";
@@ -12,8 +14,12 @@ import { FormField, Input } from "./form-field";
 import { CloseButton } from "./frame-buttons";
 import { Heading } from "./heading";
 import { Notice } from "./notice";
+import { PlainList } from "./plain-list";
+import { ReadStates } from "./read-states";
 import { SectionRow, SectionRows } from "./section-card";
 import { ServerErrorBar, type ServerErrorDisplayProps } from "./server-error";
+import { Text } from "./text";
+import { readsState } from "./use-reads";
 
 type ModalProps = {
   children: ReactNode;
@@ -227,6 +233,14 @@ export type FormModalProps = BaseModalTemplateProps & {
   size?: "sm" | "md" | "lg" | "xl";
 };
 
+/**
+ * In transition (#4236): the dialog frame before `FormDialog`. New code uses `FormDialog`; each
+ * caller moves in its area's rebuild, and this leaves with the last one. Edit or create something
+ * of up to three simple fields, opened by a query parameter so Back and links still work. A save
+ * closes it and confirms with a toast, never a success box.
+ *
+ * - Props that matter: `saveLabel`, `onSave`, `isPending` and `pendingLabel`, `canSave`, `error`.
+ */
 export function FormModal({
   canSave = true,
   cancelLabel = "Cancel",
@@ -506,6 +520,12 @@ export type ReadOnlyDetailModalProps = BaseModalTemplateProps & {
   };
 };
 
+/**
+ * Look only: payloads and metadata, a sentence on why an action isn't available (`size="sm"`), or
+ * a whole page shown unboxed (`size="xl"`, `isFullScreenOnPhone`), such as a pick screen's
+ * preview. A look-only dialog may carry one `action` that changes nothing, such as a provider's
+ * Check now, after Close. Without `detailContent` its details stand alone, with no box under them.
+ */
 export function ReadOnlyDetailModal({
   action,
   copyLabel = displayString('page.shared.modalCopyDetails'),
@@ -609,6 +629,10 @@ export type ConfirmDialogProps = {
  * The one yes/no dialog: Cancel and one action, `danger` toned for destructive ones, with an
  * optional type-to-confirm box. A failure shows inside it and keeps it open; a success closes it
  * and the caller confirms with a toast (rules/ux-rules.md §3 *Dialogs and save feedback*).
+ *
+ * - Props that matter: `tone="danger"` when it destroys or removes; `confirmationInput` for
+ *   type-to-confirm; `error` for why the last try failed (a red `Notice` above the buttons, and
+ *   the dialog stays open).
  */
 export function ConfirmDialog({
   cancelLabel = "Cancel",
@@ -630,7 +654,7 @@ export function ConfirmDialog({
   tone = "default",
 }: ConfirmDialogProps) {
   const confirmationMatches = confirmationInput
-    ? confirmationInput.value === confirmationInput.expectedValue
+    ? isTypedName(confirmationInput.value, confirmationInput.expectedValue)
     : true;
 
   return (
@@ -675,5 +699,118 @@ export function ConfirmDialog({
         </Notice>
       ) : null}
     </Modal>
+  );
+}
+
+export type AskedQuestionProps<TRequest, TShown> = {
+  asks: WriteAsks<TRequest, TShown>;
+  isOpen: boolean;
+  isPending: boolean;
+  onClose: () => void;
+  onConfirm: (request: TRequest) => void;
+  onType: (typed: string) => void;
+  refusal: string | null;
+  request: TRequest;
+  shown: TShown;
+  testId: string | undefined;
+  typed: string;
+};
+
+/** What a consequence's read says of the question's action: whether it may be pressed, and the request it sends. */
+type Consequence<TRequest> = { body: ReactNode; isConfirmOff: boolean; request: TRequest };
+
+/**
+ * The question a write's definition asks, in either of its two shapes. Internal to shared UI:
+ * `useAskedWrite` draws it for a `Button` given an action and for a menu row that runs a write.
+ */
+export function AskedQuestion<TRequest, TShown>(props: AskedQuestionProps<TRequest, TShown>) {
+  const { asks } = props;
+  if (asks.consequence === undefined) {
+    return <QuestionDialog {...props} consequence={null} sentence={asks.sentence?.(props.request, props.shown)} />;
+  }
+  return <ConsequenceQuestion {...props} asked={asks.consequence} />;
+}
+
+/**
+ * The question that says what the action will do as the API answers it. The consequence is what
+ * will happen now, so it is read again every time the question opens and a kept answer is never
+ * shown: the action is off while it loads, while it is read again, when the read fails and when
+ * the answer says the action is not offered. Nothing is read while the question is closed.
+ */
+function ConsequenceQuestion<TRequest, TShown>({ asked, ...props }: AskedQuestionProps<TRequest, TShown> & { asked: AskedConsequence<TRequest> }) {
+  const parts = consequenceParts(asked);
+  // The read keeps its own answer type inside `askedConsequence`; here it is one query like any other.
+  const query = useQuery({ ...(parts.read(props.request) as UseQueryOptions), enabled: props.isOpen, staleTime: 0 });
+  const { data, error, errorUpdatedAt, isError, isFetching, refetch } = query;
+  // An answer being read again, or kept from before a read that failed, is not shown: what it
+  // said may no longer be what will happen.
+  const answer: unknown = isFetching || isError ? undefined : data;
+  const state = readsState([{ data: answer, error, errorUpdatedAt, isError, isFetching, refetch }], () => answer);
+  const words = state.status === "ready" ? parts.wordsOf(state.data) : null;
+  const idOf = (part: string) => (props.testId ? `${props.testId}-${part}` : undefined);
+  const consequence: Consequence<TRequest> = {
+    body: (
+      <ReadStates size="plain" state={state} testId={idOf("consequence")}>
+        {(consequenceData) => {
+          const { lead, lines = [], notOffered } = parts.wordsOf(consequenceData);
+          return (
+            <div className="space-y-3" data-testid={idOf("consequence")}>
+              <Text as="p" variant="body">{lead}</Text>
+              <PlainList dense items={lines} />
+              {notOffered === undefined ? null : <Notice data-testid={idOf("not-offered")} tone="warning">{notOffered}</Notice>}
+            </div>
+          );
+        }}
+      </ReadStates>
+    ),
+    isConfirmOff: words === null || words.notOffered !== undefined,
+    request: state.status === "ready" ? parts.requestWith(props.request, state.data) : props.request,
+  };
+  return <QuestionDialog {...props} consequence={consequence} sentence={undefined} />;
+}
+
+function QuestionDialog<TRequest, TShown>({
+  asks,
+  consequence,
+  isOpen,
+  isPending,
+  onClose,
+  onConfirm,
+  onType,
+  refusal,
+  request,
+  sentence,
+  shown,
+  testId,
+  typed,
+}: AskedQuestionProps<TRequest, TShown> & { consequence: Consequence<TRequest> | null; sentence: string | undefined }) {
+  const expected = asks.typed?.expects(request, shown);
+  const isTyped = expected === undefined || isTypedName(typed, expected);
+  return (
+    <ConfirmDialog
+      cancelLabel={asks.cancelLabel}
+      confirmLabel={asks.confirmLabel}
+      confirmTestId={testId ? `${testId}-confirm` : undefined}
+      confirmationInput={asks.typed === undefined || expected === undefined ? undefined : {
+        expectedValue: expected,
+        label: asks.typed.label(request, shown),
+        onChange: onType,
+        testId: testId ? `${testId}-typed` : undefined,
+        value: typed,
+      }}
+      description={sentence}
+      error={refusal}
+      isConfirmDisabled={!isTyped || consequence?.isConfirmOff === true}
+      isPending={isPending}
+      onCancel={onClose}
+      onConfirm={() => onConfirm(consequence === null ? request : consequence.request)}
+      onOpenChange={onClose}
+      open={isOpen}
+      testId={testId ? `${testId}-dialog` : undefined}
+      title={asks.title(request, shown)}
+      tone={asks.tone}
+    >
+      {consequence?.body}
+    </ConfirmDialog>
   );
 }

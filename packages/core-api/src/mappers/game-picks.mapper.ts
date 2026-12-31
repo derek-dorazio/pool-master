@@ -15,7 +15,7 @@ import {
   type SaveGamePicksRequest,
   type SaveGamePicksResponse,
 } from '@poolmaster/shared/dto';
-import { pickedSideOf, type GamePickGame, type GamePicksSlate, type GamePicksView, type GamePreview, type GamesPreview, type SavedGamePicksView } from '../modules/selections/prediction-service';
+import { pickedSideOf, type GamePickGame, type GamePicksSlate, type GamePicksView, type GamePickChange, type GamePreview, type GamesPreview, type SavedGamePicksView } from '../modules/selections/prediction-service';
 import { mapRoundSlotToDto } from './sport-event-matches.mapper';
 
 /** A ranked pick'em's slate (#2165), its set time as an ISO string. */
@@ -41,6 +41,7 @@ function toGamePickGameDto(game: GamePickGame, finalRounds: ReadonlySet<number>)
     sides: game.sides,
     locked: game.locked,
     inSlate: game.inSlate,
+    canPick: game.canPick,
     revealed: game.revealed,
     pick: pick === null
       ? null
@@ -95,14 +96,19 @@ export function toSaveGamePicksResponse(view: SavedGamePicksView): SaveGamePicks
   return { ...toGamePicksResponse(view), returnedToDraft: view.returnedToDraft };
 }
 
-/** The picks a save request, or a preview's trial picks (#1612), name: a team or a fed seat (10h.2f.2), with an omitted one, or confidence, as none. */
-export function toGamePickWrites(request: SaveGamePicksRequest | GamePickPreviewRequest): ContestEntryRoundMatchPredictionWrite[] {
-  return request.picks.map((pick) => ({
+/** One pick a request makes: a team or a fed seat (10h.2f.2), an omitted one as none. An omitted confidence stays left out, which keeps the pick's own. */
+export function toGamePickChange(pick: SaveGamePicksRequest['picks'][number]): GamePickChange {
+  return {
     sportEventRoundMatchId: pick.sportEventRoundMatchId,
     sportEventParticipantId: pick.sportEventParticipantId ?? null,
     fedSeasonSeatId: pick.fedSeasonSeatId ?? null,
-    confidence: pick.confidence ?? null,
-  }));
+    ...(pick.confidence === undefined ? {} : { confidence: pick.confidence }),
+  };
+}
+
+/** A preview's trial picks (#1612), with an omitted confidence as none: they are the whole of what stands. */
+export function toTrialGamePicks(request: GamePickPreviewRequest): ContestEntryRoundMatchPredictionWrite[] {
+  return request.picks.map((pick) => ({ ...toGamePickChange(pick), confidence: pick.confidence ?? null }));
 }
 
 function toGamePickPreviewGameDto(game: GamePreview, finalRounds: ReadonlySet<number>): GamePickPreviewGameDto {
@@ -123,6 +129,7 @@ function toGamePickPreviewGameDto(game: GamePreview, finalRounds: ReadonlySet<nu
     sides: game.sides,
     locked: game.locked,
     inSlate: game.inSlate,
+    canPick: game.canPick,
     pick: pick === null
       ? null
       : {

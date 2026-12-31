@@ -243,14 +243,24 @@ replaces the 2026-12-14 ruling on #3274 that mutations stay hand-written.
   key, through a named list whose comment says why it is wide; that is not a pattern for a page
   that shows several of them at once. `caches` fills a read with `fill(xOptions(...), answer)`, which compiles only when the
   answer is that read's whole data: an answer is never reshaped to fit a cache, so a write whose
-  answer is part of a read invalidates that read instead. `rereadsWhenRefused` names what to ask
+  answer is part of a read invalidates that read instead. The one exception is an answer the API's
+  contract says is merged (the selection room's pick answers "only what changed", #1259):
+  `caches` places it with `merge(xOptions, asked, next)` into every cached read of that operation
+  asked with those values. `next` is a pure, module-level function that only places what the
+  answer carries (rows by id, numbers as sent) and works nothing out; a read not yet answered is
+  left alone. One write uses it, and a second is an architecture review question, not a pattern. `rereadsWhenRefused` names what to ask
   again when the write is refused. `log` names it in the log; the helper writes the started,
   succeeded and failed lines, so a screen writes none.
 - **Every save confirms and every refusal has words** (#4236): a definition that names no
   `saved` gets the shared "Saved" toast, and one that names no `refused` sentence gets the shared
   "That did not go through."; neither can be set to nothing, and the API's own words
   for a refusal code always win. A write that destroys, removes or cannot be undone states its
-  question in `asks`, so every piece that runs it asks the same way.
+  question in `asks`, so every piece that runs it asks the same way. The question has two
+  shapes (#4261): a fixed `sentence`, which may name the thing acted on and states no other
+  fact, or a `consequence` made with `askedConsequence`, which reads what will happen from
+  the API each time the question opens and words the answer's codes. A count, a list of what
+  goes with the thing, or what still holds the action back is always the second shape, never
+  worked out from what the page holds. `typed` on either shape asks for a name typed back.
 - **`saved` is the confirmation toast** (`ux-rules.md` §3 *Save, Submit and Cancel*).
   Where its words need what neither the request nor the answer carries, the definition types a
   third parameter and the press hands it over. Display values only.
@@ -467,8 +477,8 @@ Rules:
   site and deletes the old component before its epic closes; "migrate as touched" is not
   allowed, because the untouched pages keep the old look and new work copies them. When the
   conversion is too big for one PR, the follow-up tickets are opened under the same epic when
-  the pattern lands, and the old component stays marked as retiring in the gallery and the
-  catalog until the last one merges. Each new pattern also lands with its gallery story (*Component Gallery*,
+  the pattern lands, and the old component stays marked as retiring in its gallery story and its
+  inventory entry until the last one merges. Each new pattern also lands with its gallery story (*Component Gallery*,
   below), and is held in place by the component's own API where that can hold it: the old
   component stops being exported, a prop stops accepting the free-form value
   (`architecture-principles.md` §3 *How a rule is enforced*). **No new baseline or allow list is
@@ -484,10 +494,10 @@ commissioner and root admin alike.
 
 - **Start from the composites.** A page is a page frame, sections, lists, forms and actions
   from `features/shared/ui`, given the page's reads, writes, data and words. It is not their
-  primitives arranged again. An agent finds the piece for a job in *Which piece for which job*
-  in `clients/poolmaster/src/features/shared/ui/README.md` (the generated inventory and its text
-  command replace that table under #4253); a person looks in the published gallery, whose
-  address is in `docs/CI-AND-QUALITY-GATES.md`, *The component gallery on GitHub Pages*.
+  primitives arranged again. An agent finds the piece for a job with `npm run gallery:inventory`
+  (*The Shared Layer: Where A Piece Is Described*, below); a person looks in the published
+  gallery, whose first page is the same inventory and whose address is in
+  `docs/CI-AND-QUALITY-GATES.md`, *The component gallery on GitHub Pages*.
 - **A page builds nothing of its own.** No form, dialog, button row, message, loading or failed
   state, table or layout wrapper is written for one screen, however small. A mock is never the
   spec for one.
@@ -525,7 +535,8 @@ commissioner and root admin alike.
   sit and in what order is the frame's behaviour, described in its entry.
 - **An action asks first when it cannot be undone, and every Delete or Remove asks**, whether
   or not it can be undone. The question is `asks` on the write's definition (§4 *Writes*),
-  never a dialog the page draws.
+  never a dialog the page draws. `DeleteButton` and a `danger` row of a `RowActionsMenu`
+  (`writingRow`) take only a write that asks, by type.
 - **A screen links to the place that owns a piece of information and does not show it a second
   time.**
 - **A shared piece's behaviour is tested once, in the piece.** A screen's tests assert what
@@ -662,7 +673,7 @@ accumulate.
   Raised, Never Built In Place*, above): `FormDialog` and `FormPage`. Until
   a form has moved onto its frame it stays as the bullets below describe.
   New code does not call `useForm` beside a frame that has moved. What a screen gives and
-  cannot give is in `clients/poolmaster/src/features/shared/ui/README.md`, *FormDialog*.
+  cannot give is in the comment on `FormDialog` in `features/shared/ui/form-dialog.tsx`.
 - Use React Hook Form for any form with more than two fields, multi-step forms,
   forms with conditional validation, or forms with server-returned field errors.
 - Reuse shared Zod schemas or generated request types where they match the
@@ -697,9 +708,12 @@ accumulate.
   (*A Page Is Made Of Shared Pieces; A Gap Is Raised, Never Built In Place*, above). The
   rule of two is for helpers that draw nothing (formatting, parsing): the second use
   extracts a shared helper.
-- Where a piece lives is the location rule in
-  `clients/poolmaster/src/features/shared/ui/README.md`: generic pieces in
-  `features/shared/ui`, a product piece in the feature folder that owns it.
+- Where a piece lives: a generic piece, one that knows nothing about the product (a heading,
+  a row button, a table, an inline state), goes in `features/shared/ui` with a story beside
+  it. A product piece, one that knows a product concept, stays in the feature folder that
+  owns the concept (`features/teams` for a team's name, `features/contests` for a leaderboard
+  or a contest row), and other features import it from there rather than copying it or
+  moving it into the shared layer.
 - `npm run rules:check:duplicates` fails CI on any near-identical block in
   the web app. There is no list of copies allowed to stay.
 - Prefer shared primitives from `clients/poolmaster/src/features/shared/ui/`
@@ -721,6 +735,9 @@ accumulate.
   A story shows the component as a page would use it, with no local styles beyond layout.
   `rules:check:text-styles` skips `features/shared/ui`, stories included, so review enforces
   this half (`rules/review-triggers.md` §8 *Reviewing for UI conformance*).
+- Every story file's `meta` carries an inventory entry for each piece it shows (*The Shared
+  Layer: Where A Piece Is Described*, below). A new shared component lands with its entry as
+  well as its story.
 - When a shared component's look or props change, its story changes in the same PR, and
   screenshots for review are compared with the story as well as with the page's before.
 
@@ -818,8 +835,10 @@ accumulate.
   (exported from `@/features/shared/ui`), and nowhere else (#1587). It writes
   places (`formatOrdinal` "1st", `formatPlace` "T2"), whole numbers
   (`formatNumber`), cup points in tenths (`formatCupPoints`), US-dollar prices (`formatMoneyCents`),
-  a list a form box reads back (`formatNumberList`), and re-exports the date
-  formatters. A count with its noun ("1,000 entries") is a display string with
+  a list a form box reads back (`formatNumberList`), each entry's short code on a board
+  (`formatEntryInitials`), and re-exports the date
+  formatters. A list that is not a `DataGrid` prints its row count with `rowCountText`
+  ("5 of 12 entries"), as the grid does. A count with its noun ("1,000 entries") is a display string with
   `_one`/`_other` forms, given `count` and the formatted number as `n`. Numbers follow the viewer's locale, `useDisplayPreferences().locale`
   (en-US when they have none): a German viewer sees "1.000". A view function
   that writes a number takes the `locale` as an argument rather than fixing one.
@@ -839,6 +858,74 @@ accumulate.
   Low-level transport exceptions are limited to app infrastructure such as
   generated-client setup, logger transport, and static asset loading. `npm run
   eslint.config.js`'s `no-restricted-globals` / `no-restricted-imports` enforce this.
+
+### The Shared Layer: Where A Piece Is Described
+
+There is no hand-written catalog of the shared pieces (#4253). What a piece is lives beside
+its code, in two places, and nowhere else:
+
+- **Its inventory entry**, in the `meta` of its story file (`satisfies GalleryMeta<...>`,
+  `clients/poolmaster/.storybook/inventory.ts`): whether it is a primitive or a composite,
+  its job in a sentence, when to use it, and when not to with the piece to use instead. A
+  piece is named by reference (`{ Tile }`), so an entry cannot outlive its piece, and every
+  "not when" names a piece that has an entry of its own. The gallery build refuses a
+  `features/shared/ui` story file with no entry.
+- **The comments on the component and its props**: the props that matter, what the piece does
+  for the page and what a page must not do beside it. The piece's gallery page shows them
+  with its options. When to use a piece and when not is the entry's to say, so a comment does not
+  repeat it. A component whose comment was written with a "Use it for" and "Do not use it for"
+  paragraph keeps it, as what an editor shows on hover; the entry is its short form, and a PR
+  that changes one changes the other.
+
+`npm run gallery:inventory` prints every entry as text (`-- composite` or `-- primitive` for
+one kind, `-- <word>` to search, `-- tasks` for real tasks worked out piece by piece); the
+gallery's first page is the same table. A plan's or a ticket's component table starts from
+that output. Nothing built from the entries is committed.
+
+The shared layer has three levels:
+
+1. **Primitives** own one control or visual pattern, such as `Button`, `Tile` or `Heading`.
+2. **Composites** (templates and sections) compose primitives into a repeated shape, such as
+   `PageHeader`, `SectionCard`, `FormDialog` or `DataGrid`.
+3. **Feature pages** own data fetching, writes, copy and business rules. They compose the
+   first two levels and never repeat page chrome, section frames or dialog footers.
+
+**The section is the unit.** A page is a `Page` holding a stack of sections, each section in
+a file of its own (*Page Decomposition Threshold*, above). A section reads its own data and
+draws itself from shared pieces, so it is also the unit that will port to the React Native
+app: a section rebuilt there keeps its props and its data, and only its drawing changes.
+
+Page shapes that are not a template of their own:
+
+- **An admin list** is a `PageHeader` (with the search box, or one action and the grid's own
+  search), then a `DataGrid`. Views go in the grid's `views`.
+- **A page whose header names what is read** is a `Page` with `reads`. A header that is fixed
+  text stays put, and the section that waits takes the read.
+- **League pages and administration areas** use `NavigationBar` (drawn by the app shell),
+  `ToolsArea`, `PageHeader`, settings tabs, a danger-zone `SectionCard` of `layout="action"` rows, and a form page for a
+  full-page edit (`rules/ux-rules.md` §12 *League Pages and Commissioner Tools*).
+- **Public and landing pages** use `NumberedSteps` or `StepStrip`, `FaqList`,
+  `ExpandableTile`, `Countdown`, `StickyActionBar` and the event page kit in
+  `features/event-pages/components`.
+
+The checks that hold the shared layer, each stated by the rule it enforces and listed here
+only as an index:
+
+| Check | Fails |
+|---|---|
+| `gallery:build` | a shared story file with no inventory entry, or an entry naming a piece with none |
+| `rules:check:gallery-stories` | a shared component with no story beside it |
+| `rules:check:text-styles` | hand-written font size, weight, case or text colour classes |
+| `rules:check:card-corners` | `rounded-2xl`, `rounded-3xl` or `rounded-4xl` outside the shared layer |
+| `rules:check:titled-tiles` | a `Tile` with a hand-built title instead of a `SectionCard` |
+| `rules:check:page-sections` | a page file drawing more than one section itself |
+| `rules:check:duplicates` | a new near-identical block in the web app |
+| `poolmaster/no-hand-written-query-states` | a hand-drawn loading, error or empty line |
+| `poolmaster/no-inline-display-format` | `toLocaleString`, display `toFixed` or `new Intl.*Format` |
+| `poolmaster/no-bare-ui-controls` | a bare `<button>`, `<input>`, `<textarea>` or `<table>` |
+| `poolmaster/no-ad-hoc-more-info` | `InfoPopover` or a hand-built tooltip instead of the four more-info pieces |
+| `poolmaster/no-raw-theme-colors` | a raw colour-scale class or a literal colour |
+| `poolmaster/no-arbitrary-type-sizes` | a hand-typed `tracking-[…]` or `text-[…px]` |
 
 ---
 

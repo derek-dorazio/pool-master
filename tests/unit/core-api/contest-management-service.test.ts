@@ -37,6 +37,7 @@ import { LeagueStatus,
   type SportEventParticipant,
   type SportEventRound,
   type SportEventRoundMatchResults,
+  type SportEventRoundMatchStructure,
   type SportEventSlotParticipantValuation,
   RefusalOffer,
 } from '@poolmaster/shared/domain';
@@ -70,7 +71,6 @@ import type {
   ContestSetupRepository,
   ContestConfigurationRepository,
   ContestRepository,
-  EventMatchStructures,
 } from '@poolmaster/shared/db';
 import {
   ContestManagementService,
@@ -103,6 +103,7 @@ import { mockFn } from '../../support/mock-fn';
 import { CORRECT_PICK_SCORING, DOUBLING_KNOCKOUT_SCORING, PICK_EM_ATS_SCORING, PICK_EM_SCORING, SQUARES_SCORING, knockoutScoring } from '../../support/scoring-fixtures';
 import { fakeLogger } from '../../support/fake-logger';
 import { expectDefined } from '../../support/expect-defined';
+import { unexercised } from '../../support/unexercised';
 import { EIGHT_SEEDS, bracketMatches, eightTeamBracket, withResults } from '../../support/bracket-fixtures';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { EventGamesReader } from '../../../packages/core-api/src/modules/events/event-games-reader';
@@ -135,10 +136,16 @@ function countedOver(eventGames: EventGames | undefined, coverage: { slotDefinit
 /** Events with no bracket seats, as the contest reader reads them all at once. */
 const NO_EVENT_SEATS = { ...NO_BRACKET_SEATS.seats, findForEvents: async () => new Map() };
 
-/** Games as the shape read answers them (#3953): each match less its Games, and no slot's teams. */
-function structuresOf(games: readonly SportEventRoundMatchResults[]): EventMatchStructures {
-  return { matches: games.map(({ games: _games, ...match }) => match), slotTeams: new Map() };
+/** Games as the shape read answers them (#3953): each match less its Games. */
+function shapesOf(games: readonly SportEventRoundMatchResults[]): SportEventRoundMatchStructure[] {
+  return games.map(({ games: _games, ...match }) => match);
 }
+
+/** Who a contest covers, which no test here asks. */
+const NO_OFFERING_PARTICIPANTS = {
+  counted: unexercised('OfferingParticipantsReader.counted'),
+  namesOf: unexercised('OfferingParticipantsReader.namesOf'),
+};
 
 /** The scoring profile every offering league scores its player picks by (#2027). */
 const LEAGUE_SCORING_PROFILE_ID = 'league-scoring-profile';
@@ -404,6 +411,8 @@ function createSportEventTierServiceStub(
   withParticipants = false,
   /** Each event's salary cap, its covered slot's pricing (#2050); unpriced unless named. */
   salaryCaps: Readonly<Record<string, number | null>> = {},
+  /** How many are still in the field in each tier; who `withParticipants` puts there unless given. */
+  tierSizes?: readonly number[],
 ): SportEventTierService {
   const tiers = Array.from({ length: tierCount }, (_, index) => buildSportEventTierGroup({
     id: `tier-${index + 1}`,
@@ -423,7 +432,7 @@ function createSportEventTierServiceStub(
   }));
   return stubInstance(SportEventTierService, {
     tierSizes: jest.fn(async (sportEventIds: readonly string[]) =>
-      new Map(sportEventIds.map((sportEventId) => [sportEventId, tiers.map((tier) => tier.participants.length)]))),
+      new Map(sportEventIds.map((sportEventId) => [sportEventId, [...(tierSizes ?? tiers.map((tier) => tier.participants.length))]]))),
     getEffectiveTiersForSportEvents: jest.fn(async (sportEventIds: readonly string[]) =>
       new Map(sportEventIds.map((sportEventId) => [sportEventId, tiers]))),
     salaryCaps: jest.fn(async (sportEventIds: readonly string[]) => new Map(sportEventIds.flatMap((sportEventId) => {
@@ -471,7 +480,6 @@ function createSportEventReader(overrides?: Partial<{
   findKnockoutProblems: jest.Mock;
   findCutoffTimings: jest.Mock;
   findSquaresGameSlot: jest.Mock;
-  findMatchStructures: jest.Mock;
   findEventShapes: jest.Mock;
 } {
   const reader = {
@@ -490,7 +498,6 @@ function createSportEventReader(overrides?: Partial<{
     // The event's own timing for an ordinary contest; a later round's start would read its games, of which this event has none.
     findCutoffTimings: mockFn<ContestCreateSportEventReader['findCutoffTimings']>(async (sportEvents, cutoff) => sportEvents.map((sportEvent) => cutoffTiming(testSlotsLockedAtStart(cutoff, sportEvent), sportEvent, []))),
     findSquaresGameSlot: jest.fn().mockResolvedValue(null),
-    findMatchStructures: jest.fn(async () => ({ matches: [], slotTeams: new Map() })),
     findEventShapes: jest.fn(async () => []),
     // Any event asked for is found, as the one it is asked by (#2302): a contest's events are read by their ids.
     findById: jest.fn(async (id: string) => ({
@@ -534,6 +541,7 @@ describe('ContestManagementService', () => {
     const cupsAsked: string[] = [];
 
     const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -598,6 +606,7 @@ describe('ContestManagementService', () => {
   it('refuses to create a tiered contest whose countedScores exceeds the event\'s tier count times picksPerTier, writing nothing', async () => {
     const contestCoreRepo = createContestRepo();
     const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -606,7 +615,7 @@ describe('ContestManagementService', () => {
       contests: contestCoreRepo,
       contestSetups: createContestConfigTemplateRepo(),
       configurations: createContestConfigurationRepo(),
-      tiers: createSportEventTierServiceStub(2),
+      tiers: createSportEventTierServiceStub(2, false, {}, [8, 8]),
       seasons: coverableSeasons(),
       sportEventReader: createSportEventReader({
         participantCount: 80,
@@ -641,9 +650,41 @@ describe('ContestManagementService', () => {
     expect(contestCoreRepo.create).not.toHaveBeenCalled();
   });
 
+  it('sets up and edits a tiered contest while one of its tiers is empty, checking its counted scores against nothing, as the rules form is given no choices to check them by (#4337)', async () => {
+    const contestCoreRepo = createContestRepo();
+    const configurations = createContestConfigurationRepo();
+    const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
+      now: () => new Date(),
+      domainEvents: testDomainEvents(),
+      clutchCardOffering: offeringLeagues(),
+      squadsYetToEnter: noneYetToEnter(),
+      pollSizes: pollRankCounts(),
+      contests: contestCoreRepo,
+      contestSetups: createContestConfigTemplateRepo(),
+      configurations,
+      tiers: createSportEventTierServiceStub(3, false, {}, [8, 0, 8]),
+      seasons: coverableSeasons(),
+      sportEventReader: createSportEventReader({ participantCount: 80 }),
+      cups: createCupKeeper(),
+      planEntitlements: platinumEntitlements(),
+      closedYears: noClosedYears,
+      leagues: leaguesOf(),
+      eventLists: eventLists(),
+    }), COMMISSIONER_ROUTES);
+    const rules = { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: 1 };
+
+    await expect(service.createContest({ leagueId: 'league-1' }, {
+      templateId: templateIdFor('TIERED'), name: 'Before the field is placed', sportEventIds: ['11111111-1111-1111-1111-111111111111'], contestType: ContestType.TIERED, configuration: rules,
+    })).resolves.toBe('contest-1');
+    await expect(service.updateContestConfiguration('league-1', 'contest-1', rules)).resolves.toMatchObject({ configuration: { countedScores: 4 } });
+    expect(configurations.editSettings).toHaveBeenCalledTimes(1);
+  });
+
   it('refuses to create a tiered contest whose picksPerTier exceeds the event\'s smallest tier with 422 CONTEST_TIER_FIELD_OUT_OF_RANGE, writing nothing, since no entry could fill that tier', async () => {
     const contestCoreRepo = createContestRepo();
     const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -692,6 +733,7 @@ describe('ContestManagementService', () => {
     const contestCoreRepo = createContestRepo();
     const tiers = createSportEventTierServiceStub(0);
     const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -730,6 +772,7 @@ describe('ContestManagementService', () => {
     const contestCoreRepo = createContestRepo();
     const contestConfigurationRepo = createContestConfigurationRepo();
     const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -790,6 +833,7 @@ describe('ContestManagementService', () => {
     const contestCoreRepo = createContestRepo();
     const contestConfigurationRepo = createContestConfigurationRepo();
     const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -824,6 +868,7 @@ describe('ContestManagementService', () => {
       if (!template) throw new Error('The template fake holds one template');
       jest.mocked(templateRepo.findSetupById).mockResolvedValue({ ...template, sportLeagueId: templateLeagueId });
       const service = calledVia(new ContestManagementService({
+        offeringParticipants: NO_OFFERING_PARTICIPANTS,
         now: () => new Date(),
         domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -867,10 +912,15 @@ describe('ContestManagementService', () => {
   });
 
   describe('openContest', () => {
+    /** The one slot a contest covers unless a test says otherwise: its event's. */
+    const TOURNAMENT_SLOT = { seasonSlotId: 'tournament-2026', slotDefinitionId: 'tournament', sportEventId: '11111111-1111-1111-1111-111111111111', status: SeasonSlotStatus.SCHEDULED, startsAt: new Date('2026-05-01T12:00:00.000Z'), isTestData: false };
+
     function buildService(options?: {
       status?: ContestStatus;
       leagueId?: string;
       tierCount?: number;
+      /** How many each of the event's tiers holds: eight in each unless given. */
+      tierSizes?: readonly number[];
       reader?: ReturnType<typeof createSportEventReader>;
       transitioned?: boolean;
       contestOpened?: ContestOpenedNotice;
@@ -883,6 +933,7 @@ describe('ContestManagementService', () => {
       configuration?: { rules: ContestRules; scoring: ContestScoring };
     }) {
       const contestCoreRepo = createContestRepo();
+      const coveredSlots = options?.coveredSlots ?? [TOURNAMENT_SLOT];
       const draft = {
         templateId: templateIdFor('TIERED'),
         id: 'contest-1',
@@ -892,8 +943,8 @@ describe('ContestManagementService', () => {
         name: 'Contest 1',
         status: options?.status ?? ContestStatus.DRAFT,
         contestType: options?.contestType ?? 'TIERED',
-        coveredSlots: options?.coveredSlots ?? [],
-        coveredSlotDefinitionIds: (options?.coveredSlots ?? []).map((slot) => slot.slotDefinitionId),
+        coveredSlots,
+        coveredSlotDefinitionIds: coveredSlots.map((slot) => slot.slotDefinitionId),
         createdAt: new Date('2026-04-07T12:00:00.000Z'),
         updatedAt: new Date('2026-04-07T12:00:00.000Z'),
       };
@@ -905,11 +956,13 @@ describe('ContestManagementService', () => {
         draft.status = ContestStatus.OPEN;
         return [draft.id];
       });
-      const tiers = createSportEventTierServiceStub(options?.tierCount ?? 0);
+      const tierCount = options?.tierCount ?? 6;
+      const tiers = createSportEventTierServiceStub(tierCount, false, {}, options?.tierSizes ?? Array.from({ length: tierCount }, () => 8));
       const configurations = options?.configuration === undefined ? createContestConfigurationRepo() : createContestConfigurationRepo(options.configuration.scoring, options.configuration.rules);
       const polls = seasonPollSizeOf(options?.seasonPollRankCount ?? null);
       const squadsYetToEnter = noneYetToEnter();
       const service = calledVia(new ContestManagementService({
+        offeringParticipants: NO_OFFERING_PARTICIPANTS,
         domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
       squadsYetToEnter,
@@ -1054,9 +1107,9 @@ describe('ContestManagementService', () => {
         openedAt: CONTEST_MANAGEMENT_TEST_NOW,
         nextReminderAt: CONTEST_MANAGEMENT_TEST_NOW,
       }));
-      // The move carries no job (#1973, #3114): the new contest email is told apart, and a read computes its board.
+      // The move carries only its event's go-live job (#2927): the new contest email is told apart, and a read computes its board (#1973, #3114).
       const jobsOf = expectDefined(jest.mocked(contestCoreRepo.moveStatus).mock.calls[0]?.[1].jobs);
-      expect(jobsOf(['contest-1'])).toEqual([]);
+      expect(jobsOf(['contest-1'])).toEqual([expect.objectContaining({ type: 'ACTIVATE_EVENT_CONTESTS', sportEventId: TOURNAMENT_SLOT.sportEventId })]);
       expect(opened.status).toBe(ContestStatus.OPEN);
     });
 
@@ -1066,7 +1119,7 @@ describe('ContestManagementService', () => {
       await opening.service.openContest('league-1', 'contest-1');
       // Handed what the opening read to judge the contest: its configuration and its event's tiers.
       const { rules, scoring, maxEntriesPerSquad = null } = expectDefined(await opening.configurations.findForEditByContest('contest-1'));
-      expect(contestOpened.contestOpened.mock.calls).toEqual([['contest-1', { settings: { rules, scoring, maxEntriesPerSquad }, tierSizes: new Map([['11111111-1111-1111-1111-111111111111', []]]) }]]);
+      expect(contestOpened.contestOpened.mock.calls).toEqual([['contest-1', { settings: { rules, scoring, maxEntriesPerSquad }, tierSizes: new Map([['11111111-1111-1111-1111-111111111111', [8, 8, 8, 8, 8, 8]]]) }]]);
 
       const raced = { contestOpened: jest.fn().mockResolvedValue(undefined) };
       await expect(buildService({ transitioned: false, contestOpened: raced }).service.openContest('league-1', 'contest-1'))
@@ -1212,16 +1265,18 @@ describe('ContestManagementService', () => {
     });
 
     it('tells the manage page a Clutch Card draft waits for its first slot\'s player tiers, with openBlockedBy PICKS_NOT_TIERED, and Open refuses it with 409 CONTEST_PICKS_NOT_TIERED (#2030)', async () => {
-      const reader = createSportEventReader({ playerSetBuilt: false, slotDefinitionIds: PLAYOFF_SLOT_DEFINITIONS });
-      const { service, contestCoreRepo } = buildService({
+      const reader = createSportEventReader({ slotDefinitionIds: PLAYOFF_SLOT_DEFINITIONS });
+      const { service, contestCoreRepo, tiers } = buildService({
         contestType: ContestType.CLUTCH_CARD,
+        configuration: { rules: { contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 3 }, scoring: GOLF_TEMPLATE_SCORING },
+        tierCount: 0,
         reader,
         coveredSlots: [{ seasonSlotId: 'wild-card-2027', slotDefinitionId: 'wild-card', sportEventId: '11111111-1111-1111-1111-111111111111', status: SeasonSlotStatus.SCHEDULED, startsAt: new Date('2027-01-10T18:00:00.000Z'), isTestData: false }],
       });
 
       await expect(service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ openBlockedBy: 'PICKS_NOT_TIERED' });
       await expect(service.openContest('league-1', 'contest-1')).rejects.toMatchObject({ code: 'CONTEST_PICKS_NOT_TIERED', statusCode: 409 });
-      expect(reader.isPlayerSetBuilt).toHaveBeenCalledWith('11111111-1111-1111-1111-111111111111', 'wild-card-2027');
+      expect(tiers.tierSizes).toHaveBeenCalledWith(['11111111-1111-1111-1111-111111111111'], { coveredSlotDefinitionIds: ['wild-card'], setKind: TierSetKind.PLAYER });
       expect(contestCoreRepo.moveStatus).not.toHaveBeenCalled();
     });
 
@@ -1229,6 +1284,7 @@ describe('ContestManagementService', () => {
       const reader = createSportEventReader({ playerSetBuilt: true, slotDefinitionIds: PLAYOFF_SLOT_DEFINITIONS });
       const { service } = buildService({
         contestType: ContestType.CLUTCH_CARD,
+        configuration: { rules: { contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 3 }, scoring: GOLF_TEMPLATE_SCORING },
         reader,
         coveredSlots: [{ seasonSlotId: 'wild-card-2027', slotDefinitionId: 'wild-card', sportEventId: null, status: SeasonSlotStatus.SCHEDULED, startsAt: null, isTestData: false }],
       });
@@ -1237,15 +1293,34 @@ describe('ContestManagementService', () => {
       expect(reader.isPlayerSetBuilt).not.toHaveBeenCalled();
     });
 
-    it('never asks whether a player set is built for a contest picking teams, which picks from the field set (#2030)', async () => {
-      const reader = createSportEventReader({ playerSetBuilt: false, slotDefinitionIds: PLAYOFF_SLOT_DEFINITIONS });
-      const { service } = buildService({
-        reader,
-        coveredSlots: [{ seasonSlotId: 'wild-card-2027', slotDefinitionId: 'wild-card', sportEventId: '11111111-1111-1111-1111-111111111111', status: SeasonSlotStatus.SCHEDULED, startsAt: new Date('2027-01-10T18:00:00.000Z'), isTestData: false }],
-      });
+    it('judges a contest picking teams by its field set\'s tiers, never a player set (#2030)', async () => {
+      const { service, tiers } = buildService();
 
       await expect(service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ openBlockedBy: null });
-      expect(reader.isPlayerSetBuilt).not.toHaveBeenCalled();
+      expect(tiers.tierSizes).toHaveBeenCalledWith(['11111111-1111-1111-1111-111111111111'], { coveredSlotDefinitionIds: ['tournament'], setKind: TierSetKind.FIELD });
+    });
+
+    it.each([
+      ['one of its tiers has nobody left in it', [8, 8, 0, 8, 8, 8]],
+      ['every tier is empty', [0, 0, 0, 0, 0, 0]],
+      ['its event has no tiers', []],
+    ])('refuses to open a tiered contest with 409 CONTEST_PICKS_NOT_TIERED when %s, since nobody could complete an entry, and the manage page says so first (#4337)', async (_case, tierSizes) => {
+      const { service, contestCoreRepo } = buildService({ tierSizes });
+
+      await expect(service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ openBlockedBy: 'PICKS_NOT_TIERED', sportEvents: [{ tieredRosterChoices: [] }] });
+      await expect(service.openContest('league-1', 'contest-1')).rejects.toMatchObject({ code: 'CONTEST_PICKS_NOT_TIERED', statusCode: 409 });
+      expect(contestCoreRepo.moveStatus).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['counted scores', { picksPerTier: 1, countedScores: 4 }, [8, 8, 8]],
+      ['picks per tier', { picksPerTier: 3, countedScores: 4 }, [8, 2, 8]],
+    ])('refuses to open a draft whose %s stopped fitting once its tiers were filled, with 409 CONTEST_TIER_FIELD_OUT_OF_RANGE, and the manage page says RULES_DO_NOT_FIT_TIERS first (#4337)', async (_case, rules, tierSizes) => {
+      const { service, contestCoreRepo } = buildService({ tierSizes, configuration: { rules: { contestType: ContestType.TIERED, ...rules }, scoring: GOLF_TEMPLATE_SCORING } });
+
+      await expect(service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ openBlockedBy: 'RULES_DO_NOT_FIT_TIERS' });
+      await expect(service.openContest('league-1', 'contest-1')).rejects.toMatchObject({ code: 'CONTEST_TIER_FIELD_OUT_OF_RANGE', statusCode: 409 });
+      expect(contestCoreRepo.moveStatus).not.toHaveBeenCalled();
     });
 
     it('reads nothing for openBlockedBy once a contest is open, which has nothing left to open', async () => {
@@ -1272,20 +1347,10 @@ describe('ContestManagementService', () => {
       SportEventStatus.COMPLETED,
       SportEventStatus.CANCELLED,
     ])('refuses with 409 CONTEST_EVENT_ALREADY_STARTED when the event is %s, even before its start time', async (status) => {
-      const { service, contestCoreRepo } = buildService({ reader: createSportEventReader({ status }) });
+      const { service, contestCoreRepo } = buildService({ reader: createSportEventReader({ status }), coveredSlots: [] });
 
       await expect(service.openContest('league-1', 'contest-1'))
         .rejects.toMatchObject({ code: CONTEST_EVENT_ALREADY_STARTED, statusCode: 409 });
-      expect(contestCoreRepo.moveStatus).not.toHaveBeenCalled();
-    });
-
-    it('refuses with 422 CONTEST_TIER_FIELD_OUT_OF_RANGE when the event\'s tiers no longer hold the stored countedScores', async () => {
-      // The stored configuration counts 4 scores at 1 pick per tier; an event with 3 tiers
-      // gives a roster of 3, too few to count 4.
-      const { service, contestCoreRepo } = buildService({ tierCount: 3 });
-
-      await expect(service.openContest('league-1', 'contest-1'))
-        .rejects.toMatchObject({ code: 'CONTEST_TIER_FIELD_OUT_OF_RANGE', statusCode: 422 });
       expect(contestCoreRepo.moveStatus).not.toHaveBeenCalled();
     });
   });
@@ -1293,6 +1358,7 @@ describe('ContestManagementService', () => {
   it('updates the persisted typed contest configuration shape, keeping its scoring when the change sends none', async () => {
     const contestConfigurationRepo = createContestConfigurationRepo();
     const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -1340,6 +1406,7 @@ describe('ContestManagementService', () => {
   it('renames the contest in the same write as its rules and unlimited entries when the edit sends a name (#2626)', async () => {
     const contestConfigurationRepo = createContestConfigurationRepo();
     const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -1378,6 +1445,7 @@ describe('ContestManagementService', () => {
   it('refuses a tiered contest update whose countedScores exceeds the event\'s tier count times picksPerTier, writing nothing', async () => {
     const contestConfigurationRepo = createContestConfigurationRepo();
     const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -1386,7 +1454,7 @@ describe('ContestManagementService', () => {
       contests: createContestRepo(),
       contestSetups: createContestConfigTemplateRepo(),
       configurations: contestConfigurationRepo,
-      tiers: createSportEventTierServiceStub(2),
+      tiers: createSportEventTierServiceStub(2, false, {}, [8, 8]),
       seasons: coverableSeasons(),
       sportEventReader: createSportEventReader({
         participantCount: 80,
@@ -1415,6 +1483,7 @@ describe('ContestManagementService', () => {
   it('accepts a tiered contest update whose countedScores equals the event\'s tier count times picksPerTier', async () => {
     const contestConfigurationRepo = createContestConfigurationRepo();
     const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -1451,6 +1520,7 @@ describe('ContestManagementService', () => {
 
   it('returns contest management detail by contest id', async () => {
     const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -1485,6 +1555,7 @@ describe('ContestManagementService', () => {
   it('pool-master-41t echoes the linked event\'s effective tiers read-only on the management detail, with the contest\'s tier count and roster size, and no budget salary on a tier assignment', async () => {
     const golfTierService = createSportEventTierServiceStub(2, true);
     const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -1549,6 +1620,7 @@ describe('ContestManagementService', () => {
     });
     const tiers = createSportEventTierServiceStub(2, true);
     const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -1585,6 +1657,7 @@ describe('ContestManagementService', () => {
     const contestConfigurationRepo = createContestConfigurationRepo();
 
     const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -1637,6 +1710,7 @@ describe('ContestManagementService', () => {
     const contestCoreRepo = createContestRepo();
     const contestConfigurationRepo = createContestConfigurationRepo();
     const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -1671,6 +1745,7 @@ describe('ContestManagementService', () => {
     const contestConfigTemplateRepo = createContestConfigTemplateRepo();
     const contestConfigurationRepo = createContestConfigurationRepo();
     const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -1717,6 +1792,7 @@ describe('ContestManagementService', () => {
   it('refuses a create naming no template, even with a configuration, with 400 CONTEST_CONFIGURATION_REQUIRED: every contest is made from one (#2014)', async () => {
     const contestCoreRepo = createContestRepo();
     const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -1760,6 +1836,7 @@ describe('ContestManagementService', () => {
     });
     const contestCoreRepo = createContestRepo();
     const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -1800,6 +1877,7 @@ describe('ContestManagementService', () => {
     (contestConfigTemplateRepo.findSetupById as jest.Mock).mockResolvedValueOnce(null);
 
     const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -1842,6 +1920,7 @@ describe('ContestManagementService', () => {
     (contestConfigurationRepo.findForEditByContest as jest.Mock).mockResolvedValueOnce(null);
 
     const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -1875,6 +1954,7 @@ describe('ContestManagementService', () => {
   it('rejects contest creation when the sporting event field has not loaded yet', async () => {
     const contestCoreRepo = createContestRepo();
     const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -1932,6 +2012,7 @@ describe('ContestManagementService', () => {
   ])('createContest $name, creating nothing', async ({ event, code, message }) => {
     const contestCoreRepo = createContestRepo();
     const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -1971,6 +2052,7 @@ describe('ContestManagementService', () => {
   it('creates a contest on an event the feed already calls in progress while its covered slot\'s lock is still ahead, as the feed\'s status never locks (#3078)', async () => {
     const contestCoreRepo = createContestRepo();
     const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
       squadsYetToEnter: noneYetToEnter(),
@@ -2036,6 +2118,7 @@ describe('ContestManagementService', () => {
       );
       const contestCoreRepo = createContestRepo();
       const service = calledVia(new ContestManagementService({
+        offeringParticipants: NO_OFFERING_PARTICIPANTS,
         domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
       squadsYetToEnter: noneYetToEnter(),
@@ -2082,6 +2165,7 @@ describe('ContestManagementService', () => {
       );
       const contestCoreRepo = createContestRepo();
       const service = calledVia(new ContestManagementService({
+        offeringParticipants: NO_OFFERING_PARTICIPANTS,
         domainEvents: testDomainEvents(),
         clutchCardOffering: offeringLeagues(),
         squadsYetToEnter: noneYetToEnter(),
@@ -2132,6 +2216,7 @@ describe('ContestManagementService', () => {
       const contestRepo = options.contestRepo ?? createContestRepo();
       const configurationRepo = options.configurationRepo ?? createContestConfigurationRepo();
       const service = calledVia(new ContestManagementService({
+        offeringParticipants: NO_OFFERING_PARTICIPANTS,
         domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
       squadsYetToEnter: noneYetToEnter(),
@@ -2288,6 +2373,7 @@ describe('ContestManagementService whole-Season tiered and budget pools (#3075)'
     Object.assign(tiers, { seasonPoolValues });
     const logger = fakeLogger();
     const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -2369,6 +2455,7 @@ describe('ContestManagementService budget rules (#93)', () => {
     const contestCoreRepo = createContestRepo();
     const contestConfigurationRepo = createContestConfigurationRepo();
     const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -2550,6 +2637,7 @@ describe('ContestManagementService random-draw rules (#601)', () => {
     const contestCoreRepo = createContestRepo();
     const contestConfigurationRepo = createContestConfigurationRepo();
     const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -2641,6 +2729,7 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
     });
     const configurations = createContestConfigurationRepo(storedScoring);
     const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -2710,6 +2799,7 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
     const contestCoreRepo = createContestRepo();
     const configurations = createContestConfigurationRepo();
     const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -2855,7 +2945,6 @@ describe('ContestManagementService — a contest of several events', () => {
       countCoveredRounds: jest.fn().mockResolvedValue(4),
       findCutoffTimings: mockFn<ContestCreateSportEventReader['findCutoffTimings']>(async (sportEvents, cutoff) => sportEvents.map((sportEvent) => cutoffTiming(testSlotsLockedAtStart(cutoff, sportEvent), sportEvent, []))),
       findSquaresGameSlot: jest.fn().mockResolvedValue(null),
-      findMatchStructures: jest.fn(async () => ({ matches: [], slotTeams: new Map() })),
       findEventShapes: jest.fn(async () => []),
     };
   }
@@ -2944,6 +3033,7 @@ describe('ContestManagementService — a contest of several events', () => {
       });
     }
     const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
       domainEvents: testDomainEvents(),
       clutchCardOffering: options.clutchCardOffering ?? offeringLeagues(),
       squadsYetToEnter: noneYetToEnter(),
@@ -3284,6 +3374,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
     });
     const templateRepo = createContestConfigTemplateRepo();
     const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -3590,6 +3681,7 @@ describe('ContestManagementService bracket rules (#721)', () => {
       bracketProblem: options.bracketProblem ?? null,
     });
     const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -3681,6 +3773,7 @@ describe('ContestManagementService — a bracket on a knockout already under way
     const configurationRepo = createContestConfigurationRepo();
     let now = NOW;
     const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
       squadsYetToEnter: noneYetToEnter(),
@@ -3783,6 +3876,7 @@ describe('ContestManagementService squares rules (#711)', () => {
     reader.findSquaresGameSlot.mockImplementation(async (sportEventIds: readonly string[], gameId: string, now: Date) =>
       gameReadersOver(inMemoryMatchReads(async () => [{ ...withGame, sportEventId: EVENT_ID }])).eventGames.squaresGameSlot(sportEventIds, gameId, now));
     const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -4004,6 +4098,7 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
     const cupsAsked: string[] = [];
     contests.create = jest.fn().mockResolvedValue({ status: 'sportsLeagueLimitReached', sportLeaguesPerYear: 5, sportLeagueCount: 5 });
     const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -4098,6 +4193,7 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
     const contests = createContestRepo();
     const defaults = PLAN_SETTINGS.defaults({});
     const service = calledVia(new ContestManagementService({
+      offeringParticipants: NO_OFFERING_PARTICIPANTS,
       now: () => new Date(),
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
@@ -4174,7 +4270,6 @@ describe('createContestSportEventReader field, game and price reads', () => {
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids.filter((id) => ports.builtPlayerSetSlotIds?.includes(id) ?? true)) },
       eventGames: gameReadersOver({
         ...inMemoryMatchReads(async () => (ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT, games: game.games.map((played) => ({ ...played, sportEventId: EVENT })) }))),
-        findStructuresBySportEvents: async () => structuresOf((ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT }))),
       }).eventGames,
       rounds: { findBySportEvents: async () => [] },
       seats: NO_EVENT_SEATS,
@@ -4282,7 +4377,7 @@ describe('createContestSportEventReader knockout reads over a tournament with gr
       setSlots: { findContestSetSlots: async () => new Map() },
       valuations: { findBySlots: async () => [] },
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
-      eventGames: new EventGamesReader({ matches: { ...store.matchRepo(), findStructuresBySportEvents: async () => structuresOf(games), findShapesBySportEvents: async () => structuresOf(games).matches, countWeekGamesBySportEvents: async (ids) => countWeekGames(games, ids) }, games: store.gameRepo() }),
+      eventGames: new EventGamesReader({ matches: { ...store.matchRepo(), findShapesBySportEvents: async () => shapesOf(games), countWeekGamesBySportEvents: async (ids) => countWeekGames(games, ids) }, games: store.gameRepo() }),
       rounds: { findBySportEvents: findRounds },
       seats: NO_EVENT_SEATS,
     });
@@ -4350,7 +4445,7 @@ describe('createContestSportEventReader bracket check after a play-in', () => {
       setSlots: { findContestSetSlots: async () => new Map() },
       valuations: { findBySlots: async () => [] },
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
-      eventGames: new EventGamesReader({ matches: { ...store.matchRepo(), findStructuresBySportEvents: async () => structuresOf([PLAY_IN_GAME, ...OPENING]), findShapesBySportEvents: async () => structuresOf([PLAY_IN_GAME, ...OPENING]).matches }, games: store.gameRepo() }),
+      eventGames: new EventGamesReader({ matches: { ...store.matchRepo(), findShapesBySportEvents: async () => shapesOf([PLAY_IN_GAME, ...OPENING]) }, games: store.gameRepo() }),
       rounds: { findBySportEvents: async () => [] },
       seats: { findForEvents },
     });
@@ -4379,7 +4474,7 @@ describe('createContestSportEventReader bracket check after a play-in', () => {
       setSlots: { findContestSetSlots: async () => new Map() },
       valuations: { findBySlots: async () => [] },
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
-      eventGames: new EventGamesReader({ matches: { ...store.matchRepo(), findStructuresBySportEvents: async () => structuresOf(plain), findShapesBySportEvents: async () => structuresOf(plain).matches }, games: store.gameRepo() }),
+      eventGames: new EventGamesReader({ matches: { ...store.matchRepo(), findShapesBySportEvents: async () => shapesOf(plain) }, games: store.gameRepo() }),
       rounds: { findBySportEvents: async () => [] },
       seats: { findForEvents },
     });
@@ -4500,7 +4595,7 @@ describe('createBatchedContestOpeningReader', () => {
     const [first, second] = [store.addEvent({}), store.addEvent({})];
     addGame(store, first.id, 'first-final', 1, new Date('2026-09-12T00:00:00Z'));
     const matches = store.matchRepo();
-    const findStructuresBySportEvents = jest.fn(matches.findStructuresBySportEvents.bind(matches));
+    const findParticipantsInSeasonSlots = jest.fn(matches.findParticipantsInSeasonSlots.bind(matches));
     const findShapesBySportEvents = jest.fn(matches.findShapesBySportEvents.bind(matches));
     const reader = createBatchedContestOpeningReader({
       sportEvents: store.sportEventRepo(),
@@ -4508,7 +4603,7 @@ describe('createBatchedContestOpeningReader', () => {
       tiers: store.tierRepo(), setSlots: store.setSlots(),
       valuations: store.valuationRepo(),
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
-      eventGames: new EventGamesReader({ matches: { ...matches, findStructuresBySportEvents, findShapesBySportEvents }, games: store.gameRepo() }),
+      eventGames: new EventGamesReader({ matches: { ...matches, findParticipantsInSeasonSlots, findShapesBySportEvents }, games: store.gameRepo() }),
       rounds: store.roundRepo(),
       seats: NO_EVENT_SEATS,
     });
@@ -4522,8 +4617,8 @@ describe('createBatchedContestOpeningReader', () => {
     expect(firstKnockout.get(first.id)).toBeNull();
     expect(secondKnockout.get(second.id)).toBe('it plays no knockout round');
     expect(findShapesBySportEvents).toHaveBeenCalledTimes(1);
-    // No check reads the slots' teams (#3955).
-    expect(findStructuresBySportEvents).not.toHaveBeenCalled();
+    // No check reads who is in the slots (#3955).
+    expect(findParticipantsInSeasonSlots).not.toHaveBeenCalled();
   });
 
   it('answers the bracket and knockout checks from the match shapes a caller already read, and the game counts from the database\'s count, reading no games itself (#3953, #3956)', async () => {

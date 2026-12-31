@@ -22,7 +22,7 @@ export type InMemoryMatchReads = Pick<SportEventRoundMatchRepository,
   | 'findShapesBySportEvents' | 'findShapesInSeasonSlots'
   | 'findSchedulesBySportEvents' | 'findSchedulesInSeasonSlots' | 'findSchedulesByMatchIds' | 'findScheduledGames' | 'findShapeAtPlace'
   | 'findResultsBySportEvent' | 'findResultsInSeasonSlot' | 'findResultsByGameIds' | 'findGameInEvent'
-  | 'findStructuresBySportEvents' | 'countWeekGamesBySportEvents' | 'findMovedToSlots'
+  | 'findParticipantsInSeasonSlots' | 'countWeekGamesBySportEvents' | 'findMovedToSlots'
   | 'findMatchResults' | 'findResultsInRound' | 'roundHoldsPeriodScore'>
   & SlotResultsBatchRepository;
 
@@ -90,8 +90,8 @@ export function inMemoryMatchReads(stored: StoredMatches): InMemoryMatchReads {
       return [...new Set(gameIds)].sort().flatMap((gameId) => games.filter(({ game }) => game.id === gameId)
         .map(({ match, game }) => ({ id: game.id, sportEventId: game.sportEventId, locksAt: game.locksAt, startsAt: gameKickoffOf(game, match) })));
     },
-    // Needs the teams' names, which only a store with a field has.
-    findStructuresBySportEvents: unexercised('SportEventRoundMatchRepository.findStructuresBySportEvents'),
+    // Needs the field rows' participants, which only a store with a field has.
+    findParticipantsInSeasonSlots: unexercised('SportEventRoundMatchRepository.findParticipantsInSeasonSlots'),
     countWeekGamesBySportEvents: async (sportEventIds) => countWeekGames(await ofEvents(sportEventIds), sportEventIds),
     findMovedToSlots: async (ids) => movedToSlotsOf(await stored(), ids),
     findShapesBySportEvents: async (sportEventIds) => (await ofEvents(sportEventIds)).map(shapeOf),

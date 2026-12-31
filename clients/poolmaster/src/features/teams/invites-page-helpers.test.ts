@@ -7,7 +7,6 @@ import {
   emailStatusLabel,
   isEmailProblem,
   isExpiredInvitation,
-  isInviteFilter,
   joinedCount,
   splitEmailList,
 } from './invites-page-helpers';
@@ -21,12 +20,6 @@ function sent(overrides: Partial<LeagueInvitationDto> = {}) {
 }
 
 describe('invite page helpers', () => {
-  it('accepts only Pending and Expired as the list\'s filter', () => {
-    expect(isInviteFilter('pending')).toBe(true);
-    expect(isInviteFilter('expired')).toBe(true);
-    expect(isInviteFilter('accepted')).toBe(false);
-  });
-
   it('builds an invite\'s link on this site from its code', () => {
     expect(buildInviteUrl('abc123')).toBe(`${window.location.origin}/invite/abc123`);
   });

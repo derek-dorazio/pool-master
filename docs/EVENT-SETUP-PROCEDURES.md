@@ -144,7 +144,7 @@ As a commissioner of a test league (root admin is not needed):
 
 1. In *Commissioner tools* › *Contests*, press *Create contest*
    (`/league/:leagueCode/admin/contests/new`). Choose the sport and its sport league in the
-   side menu (on a phone, the sport chips and league tabs). The list shows *Ready for contests*
+   side menu (on a phone, the *Sport* drop-down). The list shows *Ready for contests*
    (released and still open for setup) and *Coming soon* (not released yet, starting within
    four weeks), soonest first, each with its contest types as small pictures. Pick an event to
    open its *Set up* page (`/league/:leagueCode/admin/contests/new/:sportEventId`), or a picture

@@ -77,6 +77,7 @@ export function bracketGame(overrides: Partial<Game> & Pick<Game, 'matchNumber' 
     sides: neutralSides(null, null),
     locked: false,
     inSlate: true,
+    canPick: !(overrides.locked ?? false),
     revealed: false,
     pick: null,
     ...overrides,

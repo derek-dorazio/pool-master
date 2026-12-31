@@ -24,7 +24,6 @@ import {
   firstAndLastBy,
   compareSeasonSlots,
 } from '@poolmaster/shared/domain';
-import type { SeasonSlotTeam } from '@poolmaster/shared/db';
 import { displayString, testSlotName } from '@poolmaster/shared/display-strings';
 import { picksWeekByWeek, weeklyGamesWait, type EventGames } from './event-games';
 import { eventOpening, picksWholeBracket, scoresKnockoutRounds, slotsWindow, withBracketProblem, type EventOpeningState } from './contest-opening';
@@ -67,12 +66,17 @@ export interface ContestOffering {
   /** Whether a contest of it can start now (`eventOpening`, then the checks Create contest makes of its event), and why not. */
   opening: typeof ContestOpening.OPEN | typeof ContestOpening.NOT_YET;
   openingReason: ContestOpeningReason | null;
-  /** The teams seated in its covered slots' games, each once, in play order; empty until one is seated. */
-  teams: SeasonSlotTeam[];
 }
 
-/** An offering by the event-level step alone: everything but the teams, which need the games read. */
-export type EventLevelOffering = Omit<ContestOffering, 'teams'>;
+/** An offering with how many a contest of it would cover (#3453), as Create contest's Set up shows it. */
+export interface CountedOffering extends ContestOffering {
+  /**
+   * The teams, golfers or drivers a contest of it would cover (`OfferingParticipantsReader`): those
+   * still in at its starting slot, which is fewer than the event's field for a contest starting at a
+   * later round. Null until every one of them is known.
+   */
+  participantCount: number | null;
+}
 
 /** A league's contest of an offering's format from another preset, on the same slots (#3468). */
 export interface SameFormatRunningContest {
@@ -91,7 +95,7 @@ export interface OfferingRunning {
 }
 
 /** An offering as one league sees it: with what the league already runs on its slots. */
-export interface LeagueContestOffering extends ContestOffering, OfferingRunning {}
+export interface LeagueContestOffering extends CountedOffering, OfferingRunning {}
 
 /** An event an offering is made on, as its card reads it (#2020). */
 export interface OfferingEvent {
@@ -190,11 +194,6 @@ function coverableSlots(template: OfferedTemplate, seasonSlots: readonly Offerab
   });
 }
 
-/** The offerings with the teams seated in their covered slots' games. */
-export function withTeams(offerings: readonly EventLevelOffering[], teamsBySlot: ReadonlyMap<string, readonly SeasonSlotTeam[]>): ContestOffering[] {
-  return offerings.map((offering) => ({ ...offering, teams: teamsOf(offering.seasonSlotIds, teamsBySlot) }));
-}
-
 /**
  * Every offering of the templates on the slots, leaving out any that can no longer open: under
  * ONE_SLOT one per listed slot not finished, under ALL_LISTED one per event holding a listed slot
@@ -204,14 +203,14 @@ export function withTeams(offerings: readonly EventLevelOffering[], teamsBySlot:
  *
  * The event-level step alone (#3960), from the templates, the Season slots and the events' rows,
  * reading no game: Create contest's event list lists each event's contest types from it; the
- * offerings reader adds the teams (`withTeams`) and the event checks.
+ * offerings reader adds the event checks, and the count of who is covered.
  */
 export function eventLevelOfferingsOf(
   templates: readonly OfferedTemplate[],
   seasonSlots: readonly OfferableSeasonSlot[],
   events: ReadonlyMap<string, OfferableEvent>,
   now: Date,
-): EventLevelOffering[] {
+): ContestOffering[] {
   const slotsById = new Map(seasonSlots.map((row) => [row.slot.id, row]));
   const offerings = templates.filter((template) => template.active).flatMap((template, templateIndex) => {
     const coverable = coverableSlots(template, seasonSlots);
@@ -242,7 +241,7 @@ export function eventLevelOfferingsOf(
       const startRow = slotsById.get(start.id);
       if (startRow === undefined) return [];
       const label = offeringLabel(covered.map((row) => row.slot));
-      const offering: EventLevelOffering = {
+      const offering: ContestOffering = {
         templateId: template.id,
         contestType: template.contestType,
         sportLeagueId: template.sportLeagueId,
@@ -338,15 +337,6 @@ export function offeringAtSlot(offerings: readonly ContestOffering[], templateId
   return templates.find((offering) => offering.startingSlotId === seasonSlotId)
     ?? templates.find((offering) => offering.seasonSlotIds.includes(seasonSlotId))
     ?? null;
-}
-
-/** The teams of the slots, each once, in the slots' order. */
-function teamsOf(seasonSlotIds: readonly string[], teamsBySlot: ReadonlyMap<string, readonly SeasonSlotTeam[]>): SeasonSlotTeam[] {
-  const teams = new Map<string, SeasonSlotTeam>();
-  for (const team of seasonSlotIds.flatMap((id) => teamsBySlot.get(id) ?? [])) {
-    if (!teams.has(team.participantId)) teams.set(team.participantId, { ...team });
-  }
-  return [...teams.values()];
 }
 
 /**

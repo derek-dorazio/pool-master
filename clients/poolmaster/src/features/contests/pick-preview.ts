@@ -1,5 +1,5 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { PickEmMode, ContestType, type SportNoun } from '@poolmaster/contract';
+import { ContestType, type SportNoun } from '@poolmaster/contract';
 import type { ContestScoringDto,
   ContestTiebreakerDto,
   GamePickPreviewRequest,
@@ -11,8 +11,7 @@ import type { ContestRulesDraft } from './contest-rules-form';
 import { isPickEmScoring } from './contest-scoring-settings';
 import type { SelectionGroup } from './contest-entry-selection';
 import { getNextBudgetSelectedParticipantIds, getNextSelectedParticipantIds } from './contest-entry-lineup';
-import { confidencePicks, teamPick, type PickEmGame, type PickEmTeam, type PickEmWeek } from './pick-em-week';
-import type { BracketTeam } from './bracket-layout';
+import type { PickEmGame, PickEmWeek } from './pick-em-week';
 
 /**
  * "Preview picks page" (#1612): the member pick screen for a setup that is not saved yet, from the
@@ -147,49 +146,28 @@ export function toPreviewWeek(preview: GamePickPreviewResponse, tiebreakerValue:
   };
 }
 
-/** The trial picks that still stand on the screen: what the next tap builds on. */
-function standingPicks(week: PickEmWeek): GamePickWrite[] {
-  return week.games.flatMap((game) => (game.pick ? [{
-    sportEventRoundMatchId: game.sportEventRoundMatchId,
-    sportEventParticipantId: game.pick.sportEventParticipantId,
-    // A bracket line a play-in feeds holds its seat (10h.2f.2).
-    ...(game.pick.fedSeasonSeatId === null ? {} : { fedSeasonSeatId: game.pick.fedSeasonSeatId }),
-    ...(week.mode === PickEmMode.CONFIDENCE ? { confidence: game.pick.confidence } : {}),
-  }] : []));
-}
+/** The trial as its next read asks for it: the picks that stand, and the one just tapped, which the server takes on them as a save would. */
+export type GamePickTrial = Pick<GamePickPreviewRequest, 'picks' | 'change'>;
 
-/**
- * The trial picks after a tap, as an entry's save would leave them: the tapped games' picks
- * replace theirs, and a survivor week keeps only its one pick.
- */
-function withWrites(week: PickEmWeek, writes: GamePickWrite[]): GamePickWrite[] {
-  if (week.contestType === ContestType.SURVIVOR) {
-    return writes;
-  }
-  const written = new Set(writes.map((write) => write.sportEventRoundMatchId));
-  return [...standingPicks(week).filter((pick) => !written.has(pick.sportEventRoundMatchId)), ...writes];
-}
-
-/** The trial picks after a tap on a team. */
-export function previewTeamPick(week: PickEmWeek, game: PickEmGame, team: PickEmTeam): GamePickWrite[] {
-  return withWrites(week, [teamPick(game, team, week.mode)]);
-}
-
-/** The trial picks after a tap on a bracket line: its team, or the play-in-fed seat it holds (10h.2f.2). */
-export function previewBracketPick(week: PickEmWeek, game: Pick<PickEmGame, 'sportEventRoundMatchId'>, line: BracketTeam): GamePickWrite[] {
-  return withWrites(week, [{ sportEventRoundMatchId: game.sportEventRoundMatchId, ...line.write }]);
-}
-
-/** The trial picks after a confidence value is given, swapped with the game holding it. */
-export function previewConfidence(week: PickEmWeek, game: PickEmGame, value: number | null): GamePickWrite[] {
-  return withWrites(week, confidencePicks(week.games, game, value));
+/** The trial after a tap: the picks the screen shows stand, so one the server dropped stays dropped. */
+export function trialAfter(week: Pick<PickEmWeek, 'games'>, change: GamePickWrite): GamePickTrial {
+  return {
+    picks: week.games.flatMap((game) => (game.pick ? [{
+      sportEventRoundMatchId: game.sportEventRoundMatchId,
+      sportEventParticipantId: game.pick.sportEventParticipantId,
+      // A bracket line a play-in feeds holds its seat (10h.2f.2).
+      fedSeasonSeatId: game.pick.fedSeasonSeatId,
+      confidence: game.pick.confidence,
+    }] : [])),
+    change,
+  };
 }
 
 /**
  * When each trial pick was made, by field row: its place in tap order, so a full tier's swap
  * drops the newest as an entry's does.
  */
-export function trialPickedAtById(trialIds: readonly string[]): Map<string, string> {
+function trialPickedAtById(trialIds: readonly string[]): Map<string, string> {
   return new Map(trialIds.map((participantId, index) => [participantId, String(index).padStart(4, '0')]));
 }
 

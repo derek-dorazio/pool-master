@@ -20,7 +20,7 @@ const meta = {
       {
         piece: { QueryState },
         kind: "composite",
-        job: "One query's loading, failed and empty states, with Try again from the query itself, then its body once the data is there.",
+        job: "One query's loading, failed and empty states, with Try again from the query itself, then its body once the data is there. A refresh that goes wrong keeps the body under a notice.",
         useWhen: "One query is read outside a section: in a dialog, a peek, or a piece of a section whose read needs a value from the section's.",
         notWhen: [
           { when: "a section waits on the read: give the card `reads`", use: { SectionCard } },

@@ -30,7 +30,10 @@ something the design shows is raised with the plan, not filled in by a second ca
 ## Before you build any UI
 
 Take the ticket's **Pieces** table and find each element's shared piece in
-`features/shared/ui` (then the feature folder that owns a product concept). The page gives each
+`features/shared/ui` (then the feature folder that owns a product concept). `npm run
+gallery:inventory` prints every shared piece with its job, when to use it and when not
+(`-- <word>` searches, `-- tasks` shows real tasks worked out piece by piece); the comment on
+a component says what its props are and what it does for the page. The page gives each
 piece its reads, writes, data and words, and writes no form, dialog, button row, message,
 state, table or layout of its own (`rules/react-ui-rules.md` §5 *A Page Is Made Of Shared
 Pieces; A Gap Is Raised, Never Built In Place*).
