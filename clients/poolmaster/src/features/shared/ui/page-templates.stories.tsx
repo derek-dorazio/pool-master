@@ -1,12 +1,29 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { LinkButton } from "./button";
 import { PublicInviteJoinPage } from "./page-templates";
 import { Text } from "./text";
+import { StatusPage } from "./status-page";
+import { StickyActionBar } from "./sticky-action-bar";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
   title: "Page/PublicInviteJoinPage",
   component: PublicInviteJoinPage,
-} satisfies Meta<typeof PublicInviteJoinPage>;
+  parameters: {
+    inventory: [
+      {
+        piece: { PublicInviteJoinPage },
+        kind: "composite",
+        job: "The frame of a public invitation or join page, with its one action kept in reach on a phone and its refusal shown above it.",
+        useWhen: "Someone arrives from an invite link and is asked to join.",
+        notWhen: [
+          { when: "the page is only a status, such as an expired link", use: { StatusPage } },
+        ],
+        builtFrom: [{ StickyActionBar }],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof PublicInviteJoinPage>;
 
 export default meta;
 

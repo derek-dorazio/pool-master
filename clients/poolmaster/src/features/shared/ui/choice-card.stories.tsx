@@ -1,12 +1,31 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { ChoiceCard, ChoiceCardText } from "./choice-card";
+import { ChoiceChips } from "./choice-chips";
+import { LinkTile } from "./link-tile";
+import { SegmentedControl } from "./tabs";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
   title: "Forms/ChoiceCard",
   component: ChoiceCard,
   args: { children: "Golf", isSelected: true, onSelect: () => undefined, testId: "story-choice" },
-} satisfies Meta<typeof ChoiceCard>;
+  parameters: {
+    inventory: [
+      {
+        piece: { ChoiceCard },
+        kind: "primitive",
+        job: "A radio choice drawn as a card, for options that need more than a label.",
+        useWhen: "Choosing one of a few options whose content explains them, in a form.",
+        notWhen: [
+          { when: "the card opens a page", use: { LinkTile } },
+          { when: "the choices are short and kept in the page's link", use: { ChoiceChips } },
+          { when: "it chooses one short value inside a form or panel", use: { SegmentedControl } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof ChoiceCard>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

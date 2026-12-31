@@ -1,10 +1,16 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import type { ApiSaveOnPress } from "@/lib/api-writes";
 import { ApiError } from "@/lib/errors";
 import { answerAfter, gallerySaveOnPress } from "@/test/gallery-sends";
 import { PickChoice, PickChoiceSet, PicksSavedLine } from "./pick-choice";
 import { SectionCard } from "./section-card";
+import { Button as ActionButton } from "./action-button";
+import { FormField } from "./form-field";
+import { LockedChoice } from "./locked-choice";
+import { Switch } from "./switch";
+import { ViewFilter } from "./view-filter";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 type Request = { path: { entryId: string }; body: { game: string; team: string; chosen: boolean } };
 type Answer = { game: string; team: string; chosen: boolean };
@@ -75,7 +81,24 @@ function Week({ games = WEEK, picked = {}, selects = "one", write }: {
 const meta = {
   title: "Forms/PickChoice",
   component: Week,
-} satisfies Meta<typeof Week>;
+  parameters: {
+    inventory: [
+      {
+        piece: { PickChoice },
+        kind: "composite",
+        job: "One choice among an entry's picks that saves the moment it is pressed: the one pressable surface of every pick screen. It shows where it is going at once, holds the choices and the Submit that wait on its write, and goes back and says why when refused. It stands in a PickChoiceSet, which says whether one or several can be chosen, with one PicksSavedLine for the group's quiet \"Saved\".",
+        useWhen: "A choice is the person's answer in a contest and saves on the press: a game's side, a player's row, a board's box, a bracket game's team.",
+        notWhen: [
+          { when: "the value is saved with a form (a radio or checkbox field)", use: { FormField } },
+          { when: "it is a setting that is on or off", use: { Switch } },
+          { when: "it is something that happens once", use: { Button: ActionButton } },
+          { when: "it changes what the page shows", use: { ViewFilter } },
+          { when: "the choice can no longer change", use: { LockedChoice } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof Week>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
