@@ -743,7 +743,6 @@ describe('Contract verification (web)', () => {
       payload: {
         currentPassword: 'TestPass123',
         newPassword: 'UpdatedPassword123!',
-        confirmNewPassword: 'UpdatedPassword123!',
       },
     });
 
