@@ -13,6 +13,7 @@ import { zClutchCardsRunningDetails, zEntryNameRefusalDetails, zEntryTiebreakerR
 /** Each listed code's schema; the type keeps it to the codes `ApiErrorDetailsByCode` lists, every one. */
 const API_ERROR_DETAILS: { [C in DetailedErrorCode]: ZodType<ApiErrorDetailsByCode[C]> } = {
   CONTEST_ENTRY_NAME_DUPLICATE: zEntryNameRefusalDetails,
+  CONTEST_TIEBREAKER_MISSING: zEntryTiebreakerRefusalDetails,
   CONTEST_TIEBREAKER_NOT_TAKEN: zEntryTiebreakerRefusalDetails,
   CONTEST_TIEBREAKER_OUT_OF_RANGE: zEntryTiebreakerRefusalDetails,
   LEAGUE_CODE_CONFLICT: zLeagueCodeRefusalDetails,
@@ -20,7 +21,6 @@ const API_ERROR_DETAILS: { [C in DetailedErrorCode]: ZodType<ApiErrorDetailsByCo
   LEAGUE_FEATURE_SWITCHED_OFF: zPlanFeatureRefusalDetails,
   PLAN_FEATURE_NOT_INCLUDED: zPlanFeatureRefusalDetails,
   PLAN_SPORTS_LEAGUE_LIMIT_REACHED: zPlanLimitRefusalDetails,
-  PREDICTION_TIEBREAKER_MISSING: zEntryTiebreakerRefusalDetails,
   PROVIDER_CLUTCH_CARD_RUNNING: zClutchCardsRunningDetails,
   PROVIDER_SWITCH_NOT_READY: zProviderSwitchNotReadyDetails,
   SPORT_LEAGUE_CLUTCH_CARD_RUNNING: zClutchCardsRunningDetails,

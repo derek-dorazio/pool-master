@@ -1894,10 +1894,10 @@ export interface ContestEntryCreate extends Pick<ContestEntry, 'contestId' | 'sq
   tiebreakerValue?: number | null;
 }
 
-/** An entry edit; undefined leaves a field alone. A roster contest's tiebreaker is kept on the entry's one slot row (#2016). */
+/** An entry edit; undefined leaves a field alone. A roster contest's tiebreaker is kept on the entry's one slot row (#2016), and changed, never cleared (#4323). */
 export interface ContestEntryEdit {
   name?: string;
-  tiebreakerValue?: number | null;
+  tiebreakerValue?: number;
 }
 
 // --- Entries & Picks ---

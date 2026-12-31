@@ -222,7 +222,7 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
     })).data);
     expect(caraWeek1).toMatchObject({ pickedCount: 4, tiebreakerMatchId: week1.gameId(4), tiebreakerValue: null, canSubmit: true });
     // Submit carries the tiebreaker, so its picks alone let it be pressed; sent without one it is refused.
-    expectFunctionalError(await submitGamePicks({ body: {}, throwOnError: false, client: cara.client, path: path(week1, entries.cara) }), { status: 409, code: 'PREDICTION_TIEBREAKER_MISSING' });
+    expectFunctionalError(await submitGamePicks({ body: {}, throwOnError: false, client: cara.client, path: path(week1, entries.cara) }), { status: 409, code: 'CONTEST_TIEBREAKER_MISSING' });
     await saveGamePicks({ client: cara.client, path: path(week1, entries.cara), body: { picks: [], tiebreakerValue: 150 } });
     expect((await submitGamePicks({ body: {}, client: cara.client, path: path(week1, entries.cara) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
 

@@ -188,7 +188,7 @@ describe('SDK Functional: a pick\'em week (#716)', () => {
 
     // Each value once, but no tiebreaker yet: the submit may carry it, and one sent without it is refused.
     expect((await saveGamePicks({ client: commissioner.client, path: week, body: { picks: [pick(game2, 'away', 1)] } })).data.canSubmit).toBe(true);
-    expectFunctionalError(await submitGamePicks({ body: {}, throwOnError: false, client: commissioner.client, path: week }), { status: 409, code: 'PREDICTION_TIEBREAKER_MISSING' });
+    expectFunctionalError(await submitGamePicks({ body: {}, throwOnError: false, client: commissioner.client, path: week }), { status: 409, code: 'CONTEST_TIEBREAKER_MISSING' });
     // The tiebreaker is the week's last game by kickoff, the second game: its total points.
     const withTiebreaker = expectDefined((await saveGamePicks({ client: commissioner.client, path: week, body: { picks: [], tiebreakerValue: 141 } })).data);
     expect([withTiebreaker.tiebreakerMatchId, withTiebreaker.tiebreakerValue, withTiebreaker.canSubmit]).toEqual([game2.id, 141, true]);

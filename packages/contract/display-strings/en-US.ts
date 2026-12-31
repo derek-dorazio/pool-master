@@ -1612,6 +1612,7 @@ export const enUS = {
     CONTEST_RULES_CONTEST_TYPE_MISMATCH: 'These rules do not match the contest\'s pick type.',
     CONTEST_SAME_FORMAT_RUNNING: 'This league already runs a contest of this format on these games with another setup. Confirm to run both.',
     CONTEST_SCORING_DEFINITION_NOT_ALLOWED: 'That scoring is not offered for this contest.',
+    CONTEST_TIEBREAKER_MISSING: 'Enter a tiebreaker before you submit.',
     CONTEST_TIEBREAKER_NOT_TAKEN: 'This contest has no tiebreaker to guess.',
     CONTEST_TIEBREAKER_OUT_OF_RANGE: 'That tiebreaker guess is outside the range this contest takes.',
     CONTEST_SPREAD_NOT_OFFERED: 'This contest cannot be scored against the spread.',
@@ -1741,7 +1742,6 @@ export const enUS = {
     PICK_FED_SIDE_BY_SEAT: 'A play-in feeds that spot, so pick the seed, not a team.',
     PICK_SEAT_NOT_FED: 'No play-in feeds that seed, so pick its team.',
     PREDICTION_SLATE_NOT_SET: 'This week’s games are set when the week’s poll comes out. Check back then to make your picks.',
-    PREDICTION_TIEBREAKER_MISSING: 'Enter a tiebreaker before you submit.',
     PREDICTION_WEEK_INCOMPLETE: 'Pick every game before you submit.',
     PRICE_MISSING: 'This pick has no price yet, so it can’t be chosen.',
     PRICING_CONFIG_INVALID: 'These prices don’t fit together: the worst participant’s share can’t be above the best’s, and the rounding unit can’t be above the worst participant’s price.',
@@ -1966,6 +1966,10 @@ export const enUS = {
     CONTEST_SQUARES_SINGLE_EVENT: {
       contestSetup: 'A squares contest is played on one game, so it can’t take another event.',
     },
+    CONTEST_TIEBREAKER_MISSING: {
+      bracketEntry: 'Enter your tiebreaker, the total {{scoreUnit}} of the final, before you submit.',
+      pickEm: 'Enter your tiebreaker, the total {{scoreUnit}} of the tiebreaker {{match}}, before you submit.',
+    },
     INTERNAL_ERROR: {
       eventTiers: 'The tiers may have saved, but placing the field in them failed. Save again to finish.',
     },
@@ -1983,10 +1987,6 @@ export const enUS = {
     },
     PREDICTION_TEAM_NOT_IN_GAME: {
       bracketEntry: 'That {{participant}} can’t reach this {{match}} in your bracket any more. Your bracket has been refreshed.',
-    },
-    PREDICTION_TIEBREAKER_MISSING: {
-      bracketEntry: 'Enter your tiebreaker, the total {{scoreUnit}} of the final, before you submit.',
-      pickEm: 'Enter your tiebreaker, the total {{scoreUnit}} of the tiebreaker {{match}}, before you submit.',
     },
     PREDICTION_WEEK_INCOMPLETE: {
       bracketEntry: 'Every {{match}} needs a pick before your bracket can be submitted.',

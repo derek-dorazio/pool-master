@@ -309,11 +309,11 @@ describe('PredictionService on a bracket — the tiebreaker and submitting', () 
     expect(context.tiebreaker()).toBeNull();
   });
 
-  it('refuses to submit a fully picked bracket without a tiebreaker with 409 PREDICTION_TIEBREAKER_MISSING, leaving it in draft', async () => {
+  it('refuses to submit a fully picked bracket without a tiebreaker with 409 CONTEST_TIEBREAKER_MISSING, leaving it in draft', async () => {
     const context = setup();
     await context.service.saveGamePicks({ ...context.input, picks: CHALK });
 
-    await expectRefused(context.service.submitGamePicks(context.input), 'PREDICTION_TIEBREAKER_MISSING', 409);
+    await expectRefused(context.service.submitGamePicks(context.input), 'CONTEST_TIEBREAKER_MISSING', 409);
     expect(context.status()).toBe(ContestEntryStatus.DRAFT);
   });
 
