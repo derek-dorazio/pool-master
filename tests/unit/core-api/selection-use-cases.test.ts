@@ -718,6 +718,7 @@ describe('Selection room response — the published shape', () => {
       entryId: ENTRY_A,
       sportEventId: world.sportEvent.id,
       entryStatus: 'DRAFT',
+      returnedToDraft: false,
       picks: [
         expect.objectContaining({ entryId: ENTRY_A, participantId: 'sep-a', participantName: 'Golfer A', tierId: 'tier-1' }),
         expect.objectContaining({ entryId: ENTRY_A, participantId: 'sep-d', participantName: 'Golfer D', tierId: 'tier-2' }),

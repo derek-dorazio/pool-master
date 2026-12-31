@@ -351,7 +351,7 @@ describe('selection handlers', () => {
     isComplete: false,
     lineupSummary: null,
   };
-  const pickResult: SelectionPickResult = { contestId: 'c1', entryId: 'e1', sportEventId: 'ev1', entryStatus: ContestEntryStatus.DRAFT, picks: [], lineupSummary: null };
+  const pickResult: SelectionPickResult = { contestId: 'c1', entryId: 'e1', sportEventId: 'ev1', entryStatus: ContestEntryStatus.DRAFT, returnedToDraft: false, picks: [], lineupSummary: null };
   const gamePicks: GamePicksView = {
     contestId: 'c1',
     entryId: 'e1',
@@ -418,7 +418,7 @@ describe('selection handlers', () => {
     const picked = await callHandler(handlers.selectContestPick, stubRequest({ params, authUser: authUser() }));
     await callHandler(handlers.unselectContestPick, stubRequest({ params }));
 
-    expect(picked.body).toEqual({ contestId: 'c1', entryId: 'e1', sportEventId: 'ev1', entryStatus: 'DRAFT', picks: [], lineupSummary: null });
+    expect(picked.body).toEqual({ contestId: 'c1', entryId: 'e1', sportEventId: 'ev1', entryStatus: 'DRAFT', returnedToDraft: false, picks: [], lineupSummary: null });
     expect(pickChanges.selectPick).toHaveBeenCalledWith({ ...params, actorUserId: 'user-1' });
     expect(pickChanges.unselectPick).toHaveBeenCalledWith({ ...params, actorUserId: undefined });
   });
