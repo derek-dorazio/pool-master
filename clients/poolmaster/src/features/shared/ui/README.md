@@ -570,8 +570,8 @@ The dialog frame they share is private to `modal-templates.tsx`, so feature code
 raw one.
 
 ### `FormDialog` (the one form, in a dialog)
-The form is one piece with frames around it; `FormDialog` is the first frame on it, and the page,
-card and see-then-edit frames move onto it next. Every frame checks, saves, refuses and closes
+The form is one piece with frames around it; `FormDialog` is the first frame on it, and the form
+page (a whole page or one section of a page) is the second and last. Every frame checks, saves, refuses and closes
 the same way, so a screen writes none of that.
 - **Use when:** an edit of up to three simple fields, opened from an Edit button. It has no
   create mode yet (button on from the start, the create word); that arrives with its first
