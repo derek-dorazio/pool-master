@@ -12,16 +12,13 @@ import {
 import { sendError } from '../../core/error-handler';
 import type { UserRepository } from '@poolmaster/shared/db';
 import type { AcceptInvitationRequest } from '@poolmaster/shared/dto';
-import { SquadOperationError } from '../squads/errors';
+import { SquadNameTakenError, SquadOperationError } from '../squads/errors';
 import type { LeagueInvitation } from '@poolmaster/shared/domain';
 import {
   mapLeagueInvitationListToDto,
   mapLeagueInvitationToDto,
   mapLeagueMembershipToDto,
 } from '../../mappers/leagues-extra.mapper';
-
-/** The refusals of the team name a joiner chose, which the join answers with 400 (#3131). */
-const TEAM_CHOICE_REFUSALS: ReadonlySet<string> = new Set(['SQUAD_NAME_TAKEN', 'SQUAD_NAME_REQUIRED']);
 
 /** The league invitation route handlers; each calls `InvitationService`. */
 export function createInvitationHandlers(
@@ -274,9 +271,16 @@ export function createInvitationHandlers(
         }, 'Rejected league invitation acceptance');
         return sendError(reply, 400, err.code, err.message);
       }
-      if (err instanceof SquadOperationError && TEAM_CHOICE_REFUSALS.has(err.code)) {
-        // The chosen team name is blank or taken: nothing was written, the join included (#3131).
-        // Any other team refusal is not the joiner's choice and goes on to its own answer.
+      if (err instanceof SquadNameTakenError) {
+        // Another team holds the chosen name: nothing was written, the join included (#3131).
+        logger.warn({
+          action: 'leagueInvitationRoute.accept.teamRefused',
+          data: { userId, errorCode: err.code },
+        }, 'Rejected league invitation acceptance for its team choice');
+        return sendError(reply, err.statusCode, err.code, err.message, err.details);
+      }
+      if (err instanceof SquadOperationError && err.code === 'SQUAD_NAME_REQUIRED') {
+        // The chosen team name is blank: nothing was written, the join included (#3131). Any other team refusal is not the joiner's choice and goes on to its own answer.
         logger.warn({
           action: 'leagueInvitationRoute.accept.teamRefused',
           data: { userId, errorCode: err.code },

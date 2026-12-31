@@ -63,12 +63,12 @@ export function createErrorEnvelope(
 }
 
 /**
- * What a refusal's `details` carry: a 400's validation issues, or the typed details of a code that
- * has them (`ApiErrorDetailsByCode`, #3557) on a 4xx. Any other error's details stay in the log.
+ * What a refusal's `details` carry: the typed details of a code that has them
+ * (`ApiErrorDetailsByCode`, #3557) on a 4xx, or a 400's validation issues. Any other error's details stay in the log.
  */
 function inferErrorDetails(error: ErrorLike, statusCode: number, code: string): unknown {
-  if (statusCode === 400) return error.validation;
-  return statusCode < 500 && isDetailedErrorCode(code) ? error.details : undefined;
+  if (statusCode < 500 && isDetailedErrorCode(code)) return error.details;
+  return statusCode === 400 ? error.validation : undefined;
 }
 
 export function createErrorEnvelopeFromError(error: ErrorLike): ErrorEnvelope {
