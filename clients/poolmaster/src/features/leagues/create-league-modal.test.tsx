@@ -331,7 +331,7 @@ describe('pool-master-rop.23: CreateLeagueModal generated DTO fixtures', () => {
 
   it('shows a taken web address as an error under the field, not as a save error, and clears it once the address changes', async () => {
     createLeagueMock.mockResolvedValue({
-      error: { error: { code: 'LEAGUE_CODE_CONFLICT', message: 'League code already exists' } },
+      error: { error: { code: 'LEAGUE_CODE_CONFLICT', message: 'League code already exists', details: { field: 'leagueCode' } } },
     });
     renderModal();
 

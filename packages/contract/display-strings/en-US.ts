@@ -1078,6 +1078,9 @@ export const enUS = {
       ALL_TIME_SUMMARY: 'All years',
       RECORD_BOOK: 'Record book',
     },
+    RefusalOffer: {
+      SEE_PLANS: 'See plans',
+    },
     PlanFeatureGroup: {
       EMAILS: 'Emails',
       CHAMPIONSHIPS: 'Championships',
@@ -2675,6 +2678,9 @@ export const enUS = {
       filterPopupApply: 'Apply',
       filterSummaryFiltered: 'Filtered:',
       filterSummaryClearAllFilters: 'Clear all filters',
+      mineYours: 'Yours',
+      factYes: 'Yes',
+      factNo: 'No',
       dataGridActions: 'Actions',
       dataGridOpen: 'Open',
       dataGridOpenDetails: 'Open details',
@@ -4558,7 +4564,6 @@ export const enUS = {
       gridCaption: '{{away}} rows, {{home}} columns',
       boardPendingTitle: 'Squares board',
       boardPendingNote: 'The board appears when the contest opens.',
-      mineYours: 'Yours',
       lifecycleHelp: 'How this stage works',
       championYours: 'Your champion',
       champion: 'Champion',
@@ -4566,7 +4571,7 @@ export const enUS = {
       rowFinished: 'Finished',
       rowStarts: 'Starts',
       // Leaderboards.
-      boardViewBracketFor: 'View bracket: {{entry}}',
+      boardActionsFor: 'Actions for {{entry}}',
       boardViewBracket: 'View bracket',
       boardOpenEntryPageFor: 'Open entry page: {{entry}}',
       boardOpenEntryPage: 'Open entry page',
