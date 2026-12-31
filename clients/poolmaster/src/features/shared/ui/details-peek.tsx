@@ -19,10 +19,11 @@ export type DetailsPeekProps = {
   /**
    * `icon` is the (i) after a thing's name; `text` makes a value itself the way in, dotted
    * underneath, such as a team's wins on a leaderboard opening the games it played.
+   * `count` is that look for a value on its own rather than in a table line (`CountPeek`).
    * `cell` makes a whole board cell the way in, such as a squares box opening its holder: the
    * `icon` is the cell's content, which draws its own look.
    */
-  trigger?: "cell" | "icon" | "text";
+  trigger?: "cell" | "count" | "icon" | "text";
 };
 
 /**
@@ -58,6 +59,11 @@ export function DetailsPeek({
   );
 }
 
+/** What an open peek is about, at the top of its card. */
+export function PeekTitle({ children }: { children: ReactNode }) {
+  return <span className="font-display text-base font-bold text-foreground">{children}</span>;
+}
+
 export type PeekFact = { label: string; testId?: string; value: ReactNode };
 
 /**
@@ -80,7 +86,7 @@ export function PeekCard({
   return (
     <div className="text-sm" data-testid={testId}>
       <div className={cn("grid gap-0.5 px-4 py-3", (facts.length > 0 || link) && "border-b border-border")}>
-        <span className="font-display text-base font-bold text-foreground">{title}</span>
+        <PeekTitle>{title}</PeekTitle>
         {subtitle ? <span className="text-muted-foreground">{subtitle}</span> : null}
       </div>
       {/* No facts yet, such as a squares box before the draw, is a card of its name alone. */}

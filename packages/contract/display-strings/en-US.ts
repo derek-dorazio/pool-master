@@ -2644,6 +2644,8 @@ export const enUS = {
       badgeDetail: '{{words}} · {{detail}}',
       badgeOff: 'Off',
       badgeOn: 'On',
+      countPeekFailed: 'The names did not load.',
+      countPeekLoading: 'Loading names…',
       answerUnexpected: 'The server sent an answer we did not expect. Please try again.',
       cupPoints_one: '{{n}} point',
       cupPoints_other: '{{n}} points',
@@ -4472,6 +4474,8 @@ export const enUS = {
       changeEventChoose: 'Choose an event',
       // Create contest: the format step.
       createCovers: 'Covers',
+      /** How many a contest covers and what: "32 teams in Weeks 1–18". `count` already says of whom. */
+      createCoversPeek: '{{count}} in {{covers}}',
       createFormatHelp: 'The format is how members pick. A preset fills in its usual rules; you can change any of them in the next step.',
       createFormat: 'Format',
       createNoPrices: 'This event’s {{participants}} have no prices yet.',

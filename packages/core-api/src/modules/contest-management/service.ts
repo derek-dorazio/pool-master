@@ -6,7 +6,6 @@ import type {
   ContestConfigurationRepository,
   ContestRepository,
   CoverableSeasonSlotRow,
-  EventMatchStructures,
   ContestYearLimits,
   LeagueRepository,
   ClosedYearReader,
@@ -19,6 +18,7 @@ import type { DomainEvents } from '../domain-events';
 import type { ContestTurnout, SquadsYetToEnterReader } from './squads-yet-to-enter';
 import { offeringAtSlot, offeringLabel, startDateOf, startSlotsOf, type ContestOffering, type LeagueContestOffering, type OfferingEvent, type OfferingRunning } from './offerings';
 import { ContestOfferingsReader } from './offerings-reader';
+import type { OfferingParticipant, OfferingParticipantsReader } from './offering-participants-reader';
 import { batchedCoverageReads, type CoverageCheckReads } from './coverage-check-reads';
 import { contestEventListOf, type ContestEventList, type ListedEvent } from './event-list';
 import type { ReadCache } from '../../core/read-cache';
@@ -238,18 +238,11 @@ export interface ContestCreateSportEventReader {
    */
   findKnockoutProblems(sportEventIds: readonly string[], shapes?: readonly SportEventRoundMatchStructure[]): Promise<Map<string, string | null>>;
   /**
-   * The events' matches as their shape and their Season slots' teams, in one read with no Game and
-   * no score (#3953): what Create contest's offerings read once, for the slots' teams they show
-   * and the matches they hand to the checks above. Don't use for: the checks alone, which read the
-   * events' shapes (`findEventShapes`; the commissioner notices, Change event's list, #3955).
-   */
-  findMatchStructures(sportEventIds: readonly string[]): Promise<EventMatchStructures>;
-  /**
    * The events' head-to-head matches as their shape, with no Game, no score and no slot team, in
    * one read (the event games reader's `eventShapes`, #3955): what a caller asking both the bracket
-   * and the knockout check of the same events reads once and hands to each (Change event's list).
-   * Don't use for: Create contest's offerings, which also show the slots' teams
-   * (`findMatchStructures`); a check asked alone, which reads them itself.
+   * and the knockout check of the same events reads once and hands to each (Change event's list,
+   * Create contest's offerings). Don't use for: a check asked alone, which reads them itself; who
+   * a contest covers (`OfferingParticipantsReader`).
    */
   findEventShapes(sportEventIds: readonly string[]): Promise<SportEventRoundMatchStructure[]>;
   /** The Season slot of the Game a squares contest names, or null when none can be played on it at `now` (the event games reader's `squaresGameSlot`, #2050, #4064). */
@@ -333,6 +326,8 @@ export interface ContestManagementServiceDeps {
   configurations: Pick<ContestConfigurationRepository, 'editSettings' | 'findForEditByContest'>;
   tiers: SportEventTierService;
   sportEventReader: ContestCreateSportEventReader;
+  /** How many a contest of an offering covers, and who (#3453). */
+  offeringParticipants: Pick<OfferingParticipantsReader, 'counted' | 'namesOf'>;
   /** The Season slots a new contest's coverage is resolved from (#2014), and a league's offerings (#2020). */
   seasons: Pick<SeasonSlotEventsReads, 'findCoverableSlots' | 'findCurrentSeasonSlots'>;
   /** Create contest's event list per sport league (#3960), the same for every office league: kept for the public reads' lifetime. */
@@ -492,6 +487,7 @@ export class ContestManagementService {
   /** The one read of a league's offerings (#2020), which the commissioner notices also make. */
   private readonly offeringsReader: ContestOfferingsReader;
   private readonly eventLists: ReadCache<ContestEventList>;
+  private readonly offeringParticipants: ContestManagementServiceDeps['offeringParticipants'];
   private readonly now: Clock;
   /** The reads a coverage change's checks make, each made as asked (`coverageChangeChecked`). */
   private readonly coverageReads: CoverageCheckReads;
@@ -516,7 +512,8 @@ export class ContestManagementService {
     this.contestLifecycle = new ContestLifecycle(deps.contests, deps.domainEvents);
     this.now = deps.now;
     this.eventLists = deps.eventLists;
-    this.offeringsReader = new ContestOfferingsReader({ templates: deps.contestSetups, seasons: deps.seasons, sportEvents: deps.sportEventReader, clutchCardOffering: deps.clutchCardOffering, seasonPools: deps.tiers, now: this.now });
+    this.offeringParticipants = deps.offeringParticipants;
+    this.offeringsReader = new ContestOfferingsReader({ templates: deps.contestSetups, seasons: deps.seasons, sportEvents: deps.sportEventReader, clutchCardOffering: deps.clutchCardOffering, seasonPools: deps.tiers, participants: deps.offeringParticipants, now: this.now });
   }
 
   /**
@@ -556,18 +553,14 @@ export class ContestManagementService {
 
   /**
    * What a league's commissioner can make a contest of on one event (#2020, #3960), for Create
-   * contest's Set up page: the offerings of the event's sport league that start on it, with the
-   * teams seated in their slots, as Create contest would take them (`ContestOfferingsReader`, the
+   * contest's Set up page: the offerings of the event's sport league that start on it, with how many
+   * a contest of each covers, as Create contest would take them (`ContestOfferingsReader`, the
    * event checks asked of this event alone), and its next slot to start. Each offering names what
    * the league already runs on its slots (`offeringRunning`, #3460, #3468). 404 for an event that
    * does not exist.
    */
   async listOfferingsOn(leagueId: string, sportEventId: string): Promise<{ offerings: LeagueContestOffering[]; event: OfferingsEvent }> {
-    const event = await this.sportEventReader.findById(sportEventId);
-    if (event === null) {
-      this.logger.warn({ leagueId, sportEventId }, 'contest management offerings read for a missing event');
-      throw new ContestManagementError('That event does not exist.', 'SPORT_EVENT_NOT_FOUND', 404);
-    }
+    const event = await this.offeredEvent(leagueId, sportEventId);
     const now = this.now();
     const [{ offerings, events, templates }, contests] = await Promise.all([
       this.offeringsReader.ofEvent(event, now),
@@ -588,6 +581,28 @@ export class ContestManagementService {
         nextSlotName: events.find((each) => each.sportEventId === sportEventId)?.nextSlotName ?? null,
       },
     };
+  }
+
+  /**
+   * Who a contest of an offering covers, by name (#3453): the names behind the offering's
+   * `participantCount`, read once a commissioner opens them. The offering is named by its event and
+   * the Season slots it covers, as `listOfferingsOn` gave them. 404 for an event that does not exist.
+   * Don't use for: how many (`listOfferingsOn` counts them by the same rule).
+   */
+  async listOfferingParticipants(leagueId: string, input: { sportEventId: string; seasonSlotIds: readonly string[] }): Promise<OfferingParticipant[]> {
+    const participants = await this.offeringParticipants.namesOf(await this.offeredEvent(leagueId, input.sportEventId), input.seasonSlotIds);
+    this.logger.debug({ leagueId, sportEventId: input.sportEventId, slotCount: input.seasonSlotIds.length, participantCount: participants.length }, 'contest management offering participants listed');
+    return participants;
+  }
+
+  /** The event a league's offerings are asked of; 404 for one that does not exist. */
+  private async offeredEvent(leagueId: string, sportEventId: string): Promise<ContestCreateSportEventState> {
+    const event = await this.sportEventReader.findById(sportEventId);
+    if (event === null) {
+      this.logger.warn({ leagueId, sportEventId }, 'contest management offerings read for a missing event');
+      throw new ContestManagementError('That event does not exist.', 'SPORT_EVENT_NOT_FOUND', 404);
+    }
+    return event;
   }
 
   /**

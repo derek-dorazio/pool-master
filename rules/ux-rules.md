@@ -904,7 +904,9 @@ administration area (root admin included), reusing the same shared components.
     Create contest, and one fact line (date, how soon or "Under way · <slot>
     next", the year it counts toward). Format comes first; a format the event
     cannot open yet shows disabled with the API's reason, and the presets, rules,
-    name, Preview and Create wait for a format. A create the plan refuses
+    name, Preview and Create wait for a format. What the contest covers names its
+    slots and says how many it covers ("32 teams"), the API's count; the names
+    are behind it in a `CountPeek`, read when it is opened. A create the plan refuses
     (`PLAN_SPORTS_LEAGUE_LIMIT_REACHED`) is answered with the upgrade prompt,
     "I'm sorry, you've used your [n] sports leagues with your Pro tier, you can
     create this contest by upgrading to Premium", linking the Plan page, and on

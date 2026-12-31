@@ -6,14 +6,14 @@
  * refuse (#3836 rule A). What differs is only what is loaded, and when. A read answers the default
  * setups starting within the next two weeks, or on one slot set, built on their starting slots'
  * events alone; the checks Create contest makes of an event's games come after, asked only of the
- * sets someone is still to be told of (`NoticeSetupsRead.checked`). No teams and no events' next
- * slots: no notice shows them.
+ * sets someone is still to be told of (`NoticeSetupsRead.checked`). No count of who is
+ * covered and no events' next slots: no notice shows them.
  */
 import { SlotKind, type OfferedTemplate, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
-import type { ContestSetupRepository, SeasonSlotTeam, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { ContestSetupRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import type { CurrentSeasonSlot, SeasonSlotEventsReads } from '../events/season-slot-events-reader';
 import type { EventGamesReads } from '../events/event-games-reader';
-import { eventLevelOfferingsOf, offeringEventChecks, withTeams, type ContestOffering } from './offerings';
+import { eventLevelOfferingsOf, offeringEventChecks, type ContestOffering } from './offerings';
 import { checkedAgainstEvents, offeredOf, type OfferingStepDeps } from './offerings-reader';
 import type { ContestCreateSportEventReader } from './service';
 import { slotSetKey } from './slot-set';
@@ -27,9 +27,6 @@ export interface NoticeOfferingsReaderDeps extends OfferingStepDeps {
   /** The checked events' matches as their shape, read once for the bracket and knockout checks: no Game and no slot team. */
   eventGames: Pick<EventGamesReads, 'eventShapes'>;
 }
-
-/** A default setup's offering as the commissioner notices tell of it: checked against its event as Create contest would take it, with no teams, which no notice shows. */
-export type NoticeOffering = Omit<ContestOffering, 'teams'>;
 
 /**
  * A default setup's offering before Create contest's checks of its event's games: the set it
@@ -60,17 +57,11 @@ export interface NoticeSetupsRead {
    * games of those a week-by-week check is made of. Use for: the sets someone is still to be told
    * of, and nothing else, since it reads games.
    */
-  checked(setups: readonly OfferedNoticeSetup[]): Promise<NoticeOffering[]>;
+  checked(setups: readonly OfferedNoticeSetup[]): Promise<ContestOffering[]>;
 }
 
-/** No teams: the offerings are built without them. */
-const NO_TEAMS: ReadonlyMap<string, readonly SeasonSlotTeam[]> = new Map();
 /** No events' matches: what the checks are given when no offering needs one. */
 const NO_SHAPES: readonly SportEventRoundMatchStructure[] = [];
-
-function withoutTeams({ teams: _teams, ...offering }: ContestOffering): NoticeOffering {
-  return offering;
-}
 
 export class NoticeOfferingsReader {
   constructor(private readonly deps: NoticeOfferingsReaderDeps) {}
@@ -150,7 +141,7 @@ export class NoticeOfferingsReader {
     const builtSlots = seasonSlots.filter(({ slot }) => listed.has(slot.slotDefinitionId));
     const sportEventIds = [...new Set(starts.flatMap((row) => (row.sportEventId === null ? [] : [row.sportEventId])))];
     const events = sportEventIds.length === 0 ? [] : await this.deps.sportEvents.findByIds(sportEventIds);
-    const unchecked = withTeams(eventLevelOfferingsOf(built, builtSlots, new Map(events.map((event) => [event.id, event])), now), NO_TEAMS).filter(kept);
+    const unchecked = eventLevelOfferingsOf(built, builtSlots, new Map(events.map((event) => [event.id, event])), now).filter(kept);
     // Each setup offered stands for its offering, which `checked` takes on its event.
     const offeringOf = new Map<OfferedNoticeSetup, ContestOffering>(unchecked.map((offering) => [offeredSetupOf(offering), offering]));
     return {
@@ -166,13 +157,13 @@ export class NoticeOfferingsReader {
   }
 
   /** The offerings as Create contest would take them, from one read of the matches of the events a bracket or knockout check is made of. */
-  private async checked(templates: readonly OfferedTemplate[], offerings: ContestOffering[]): Promise<NoticeOffering[]> {
+  private async checked(templates: readonly OfferedTemplate[], offerings: ContestOffering[]): Promise<ContestOffering[]> {
     if (offerings.length === 0) return [];
     // The week-by-week games are counted by the database (`countEventGames`), so only the bracket and knockout checks read matches.
     const { bracketEventIds, knockoutEventIds } = offeringEventChecks(offerings, templates);
     const checkedEventIds = [...new Set([...bracketEventIds, ...knockoutEventIds])];
     const shapes = checkedEventIds.length === 0 ? NO_SHAPES : await this.deps.eventGames.eventShapes(checkedEventIds);
-    return (await checkedAgainstEvents(this.deps, offerings, templates, shapes)).map(withoutTeams);
+    return checkedAgainstEvents(this.deps, offerings, templates, shapes);
   }
 
   /** Each first week an active setup lists in the competitions an offering of only week slots is in; none read when there is no such offering. */
