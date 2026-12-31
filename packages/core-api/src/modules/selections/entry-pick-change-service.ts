@@ -367,7 +367,9 @@ export class EntryPickChangeService {
     const openField = showsPrice(change.contestType) && openPlaces > 0
       ? (await this.deps.tiers.getCheapestOpenRows(change.sheet, picks.map((pick) => pick.sportEventParticipantId), openPlaces)).map(toPickSheetParticipant)
       : [];
-    return pickResult({ ...change, entry }, values, picks, openField);
+    // The one status a pick change moves an entry to is DRAFT (`statusAfterPickChange`), so the answer says so here.
+    const returnedToDraft = result.statusChanged && result.status === ContestEntryStatus.DRAFT;
+    return { ...pickResult({ ...change, entry }, values, picks, openField), returnedToDraft };
   }
 
   /**
@@ -423,7 +425,7 @@ function pickResult(
   values: LockedValues,
   picks: readonly ContestEntryPickWithParticipant[],
   openField: readonly PickSheetParticipant[],
-): SelectionPickResult {
+): Omit<SelectionPickResult, 'returnedToDraft'> {
   const { engine, rosterSize, entry } = change;
   const priceBySportEventParticipantId = buildPriceLookup(values);
   return {
