@@ -110,6 +110,23 @@ describe("ListPage", () => {
       }
     });
 
+    it("keeps them when a refresh goes wrong, under the notice that says so with its Try again", async () => {
+      const send = vi.fn<typeof none>(none);
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <QueryClientProvider client={client}>
+          <MemoryRouter>{viewed({ shows: () => true }, readOf(send))}</MemoryRouter>
+        </QueryClientProvider>,
+      );
+      await screen.findByRole("heading", { name: "No pools yet" });
+      send.mockImplementation(failing);
+      void client.refetchQueries();
+
+      expect(await screen.findByTestId("pools-not-refreshed")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "No pools yet" })).toBeInTheDocument();
+    });
+
     it("keeps the switch and the view's own words when only the chosen view has no rows", async () => {
       inApp(viewed({ shows: (_row: Pool, view: string) => view === "closed" }, readOf(there)));
 

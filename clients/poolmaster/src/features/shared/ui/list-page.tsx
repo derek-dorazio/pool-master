@@ -11,6 +11,7 @@ import type { RowAction } from "./row-action";
 import { RowActionsMenu } from "./row-actions-menu";
 import type { RowNoun } from "./row-count-text";
 import { SectionCard } from "./section-card";
+import { ReadStates } from "./read-states";
 import { EmptyState } from "./state";
 import { useReads, type ReadsState } from "./use-reads";
 
@@ -179,7 +180,11 @@ function List<TRow extends { id: string }>(props: ListProps<TRow>) {
   const noMatch = displayString("page.shared.gridNoMatch", { rows: displayString(rowNoun, { count: 0 }) });
   return (
     <>
-      {firstUse && noneInAnyView ? <EmptyState body={firstUse.body} testId={`${testId}-empty`} title={firstUse.title} /> : <DataGrid
+      {firstUse && noneInAnyView ? (
+        <ReadStates size="tile" state={state} testId={testId}>
+          {() => <EmptyState body={firstUse.body} testId={`${testId}-empty`} title={firstUse.title} />}
+        </ReadStates>
+      ) : <DataGrid
         {...(row?.dialog ? { openRowDialog: ({ id }: TRow) => opened.open(id) } : { getRowLink: row?.to })}
         columns={columns}
         data={rows}
