@@ -1,5 +1,5 @@
 import type { StoryObj } from "@storybook/react-vite";
-import { apiWrite } from "@/lib/api-writes";
+import { apiWrite, writesThatWait } from "@/lib/api-writes";
 import { ApiError } from "@/lib/errors";
 import { Button } from "./action-button";
 import { LinkButton } from "./button";
@@ -36,6 +36,11 @@ const asksFirst = apiWrite<Answer, Request>(after(1500, true), {
   log,
 });
 
+// Two writes of one screen that wait for each other, as a pick screen names its saves and its submit.
+const savesAPick = apiWrite<Answer, Request>(after(2500, true), { invalidates: () => [], log });
+const submits = apiWrite<Answer, Request>(after(800, true), { invalidates: () => [], saved: () => ({ title: "Picks submitted", tone: "success" }), log });
+writesThatWait(savesAPick, submits);
+
 /**
  * `Button` as a page uses it. Give it `onClick` for something on the page, or `action` for a
  * write: the button then holds itself busy, asks first if the write asks, confirms, and shows a
@@ -49,7 +54,7 @@ const meta = {
       {
         piece: { Button },
         kind: "primitive",
-        job: "Every button. Given a write it runs it itself: holds busy, asks first when the write asks, and says how it went.",
+        job: "Every button. Given a write it runs it itself: holds busy, is held off while another write of its group is on its way (a Submit never passes a pick still being saved), asks first when the write asks, and says how it went. A refusal is worded by the write's definition, which may word it from the press.",
         useWhen: "One action saves at once (Start entry, Send reminder, Activate league), or the button does something on the page.",
         notWhen: [
           { when: "it goes to another page", use: { LinkButton } },
@@ -93,4 +98,18 @@ export const AsksFirst: Story = {
 /** Cannot be pressed now, and says why in a line the person reads. */
 export const Unavailable: Story = {
   render: () => <Button unavailable="Entries closed at 1:00 PM.">Start entry</Button>,
+};
+
+/**
+ * Press "Save a pick", then Submit while it works: Submit is held (off, with no busy mark of its
+ * own) and the press sends nothing. The two writes are named together once, with
+ * `writesThatWait`, beside their definitions; neither button is told about the other.
+ */
+export const HeldWhileItsGroupSaves: Story = {
+  render: () => (
+    <div className="flex flex-wrap items-start gap-3">
+      <Button action={{ write: savesAPick, request }} variant="secondary">Save a pick</Button>
+      <Button action={{ write: submits, request }}>Submit</Button>
+    </div>
+  ),
 };

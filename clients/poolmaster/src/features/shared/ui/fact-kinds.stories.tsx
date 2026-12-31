@@ -1,0 +1,65 @@
+import type { StoryObj } from "@storybook/react-vite";
+import { ContestStatus } from "@poolmaster/contract";
+import { DataGrid } from "./data-grid";
+import { PeekCard } from "./details-peek";
+import { FactValue, type Fact } from "./fact-kinds";
+import { SimpleTable, TableBody, TableCell, TableRow } from "./simple-table";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
+
+const FACTS: readonly Fact[] = [
+  { kind: "text", text: "Sam Rivera" },
+  { kind: "boolean", value: true },
+  { kind: "date", value: "2027-03-05" },
+  { kind: "datetime", value: "2027-03-05T20:04:00.000Z" },
+  { kind: "date", blank: "Never", value: null },
+  { kind: "dateRange", value: { start: "2027-03-05", end: null } },
+  { kind: "status", enumName: "ContestStatus", value: ContestStatus.ACTIVE },
+  { kind: "figure", text: "T2" },
+  { kind: "figure", text: null },
+  {
+    kind: "name",
+    detail: "Birdie Bandits",
+    isMine: true,
+    name: "Chalk All The Way",
+    peek: { children: <PeekCard facts={[{ label: "Owner", value: "Sam Rivera" }]} title="Birdie Bandits" />, label: "About Chalk All The Way", testId: "peek" },
+    to: "/entries/1",
+  },
+];
+
+const meta = {
+  title: "Content/FactValue",
+  component: FactValue,
+  args: { fact: FACTS[0] },
+  parameters: {
+    inventory: [
+      {
+        piece: { FactValue },
+        kind: "primitive",
+        job: "Draws one fact by its kind (text, yes or no, date, status, figure, name): the one place a kind gets its look. A kind is added here once, never drawn by the piece that shows it.",
+        useWhen: "A shared piece takes facts as data and has to draw them, as DataGrid's cells do.",
+        notWhen: [
+          { when: "it is a page, which gives its facts to the shared piece that shows them", use: { DataGrid } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof FactValue>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** Every kind a fact can be, by name. */
+export const EveryKind: Story = {
+  render: () => (
+    <SimpleTable>
+      <TableBody>
+        {FACTS.map((fact) => (
+          <TableRow key={JSON.stringify([fact.kind, "text" in fact ? fact.text : "", "blank" in fact])}>
+            <TableCell>{fact.kind}</TableCell>
+            <TableCell><FactValue fact={fact} /></TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </SimpleTable>
+  ),
+};

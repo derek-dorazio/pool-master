@@ -27,9 +27,9 @@ declare module "@tanstack/react-table" {
     info?: string;
     /**
      * What the column holds (`DataGridColumnType`): text, a value from a fixed set, yes/no, a
-     * number, a date or a date range. The grid supplies its filter, its sort and, for numbers
-     * and dates, the cell's look. A column with no type neither sorts nor filters.
+     * number, a date or a date range, or the row's name, a status or a figure. The grid supplies
+     * its filter, its sort and its cell. A column with no type neither sorts nor filters.
      */
-    type?: DataGridColumnType;
+    type?: DataGridColumnType<TData>;
   }
 }
