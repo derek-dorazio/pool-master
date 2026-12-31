@@ -181,23 +181,23 @@ describe('SDK Functional: a pick\'em week (#716)', () => {
       { status: 409, code: 'PREDICTION_CONFIDENCE_INVALID' },
     );
     expect((await saveGamePicks({ client: commissioner.client, path: week, body: { picks: [pick(game1, 'home', 2)] } })).data.pickedCount).toBe(1);
-    expectFunctionalError(await submitGamePicks({ throwOnError: false, client: commissioner.client, path: week }), { status: 409, code: 'PREDICTION_WEEK_INCOMPLETE' });
+    expectFunctionalError(await submitGamePicks({ body: {}, throwOnError: false, client: commissioner.client, path: week }), { status: 409, code: 'PREDICTION_WEEK_INCOMPLETE' });
 
     // The second game takes the value the first one held, which gives it up in the same save and is left with none.
     const valuesOf = (view: { games: { matchNumber: number; pick: { confidence: number | null } | null }[] }) => view.games.map((game) => [game.matchNumber, game.pick?.confidence]);
     const taken = expectDefined((await saveGamePicks({ client: commissioner.client, path: week, body: { picks: [pick(game2, 'away', 2)] } })).data);
     expect([valuesOf(taken), taken.canSubmit]).toEqual([[[1, null], [2, 2]], false]);
-    expectFunctionalError(await submitGamePicks({ throwOnError: false, client: commissioner.client, path: week }), { status: 409, code: 'PREDICTION_CONFIDENCE_INVALID' });
+    expectFunctionalError(await submitGamePicks({ body: {}, throwOnError: false, client: commissioner.client, path: week }), { status: 409, code: 'PREDICTION_CONFIDENCE_INVALID' });
 
-    // Each value once, but no tiebreaker yet: still not submittable.
-    expect((await saveGamePicks({ client: commissioner.client, path: week, body: { picks: [pick(game1, 'home', 1)] } })).data.canSubmit).toBe(false);
+    // Each value once, but no tiebreaker yet: the submit may carry it, and one sent without it is refused.
+    expect((await saveGamePicks({ client: commissioner.client, path: week, body: { picks: [pick(game1, 'home', 1)] } })).data.canSubmit).toBe(true);
     // Both hold a value now, so the next save exchanges them.
     expect(valuesOf(expectDefined((await saveGamePicks({ client: commissioner.client, path: week, body: { picks: [pick(game1, 'home', 2)] } })).data))).toEqual([[1, 2], [2, 1]]);
-    expectFunctionalError(await submitGamePicks({ throwOnError: false, client: commissioner.client, path: week }), { status: 409, code: 'PREDICTION_TIEBREAKER_MISSING' });
+    expectFunctionalError(await submitGamePicks({ body: {}, throwOnError: false, client: commissioner.client, path: week }), { status: 409, code: 'PREDICTION_TIEBREAKER_MISSING' });
     // The tiebreaker is the week's last game by kickoff, the second game: its total points.
     const withTiebreaker = expectDefined((await saveGamePicks({ client: commissioner.client, path: week, body: { picks: [], tiebreakerValue: 141 } })).data);
     expect([withTiebreaker.tiebreakerMatchId, withTiebreaker.tiebreakerValue, withTiebreaker.canSubmit]).toEqual([game2.id, 141, true]);
-    const submitted = expectDefined((await submitGamePicks({ client: commissioner.client, path: week })).data);
+    const submitted = expectDefined((await submitGamePicks({ body: {}, client: commissioner.client, path: week })).data);
     expect(submitted.status).toBe(ContestEntryStatus.SUBMITTED);
 
     // Before any kickoff the member sees none of the commissioner's picks.

@@ -6,8 +6,11 @@
  */
 import { z } from 'zod';
 import { PlanFeature, RefusalOffer, SyncProviderChangeBlocker, SyncProviderChangeState } from '@poolmaster/contract';
+import type { UpdateContestEntryRequest } from './contests.dto';
 import type { AcceptInvitationRequest, CreateLeagueRequest } from './leagues.dto';
+import type { SaveGamePicksRequest } from './predictions.dto';
 import { registerSchema } from './schema-registry';
+import type { SubmitContestEntryRequest } from './selections.dto';
 import { StrandedClutchCardsShape } from './sport-catalog.dto';
 import type { CreateSquadRequest, UpdateSquadRequest } from './squads.dto';
 
@@ -52,6 +55,16 @@ const SquadNameRefusalDetailsSchema = z.object({
   ...refusedFieldShape('name' satisfies keyof (CreateSquadRequest | UpdateSquadRequest), 'teamName' satisfies keyof AcceptInvitationRequest),
 }).describe('The details of 400 SQUAD_NAME_TAKEN.');
 
+/** 400 or 409 CONTEST_ENTRY_NAME_DUPLICATE, on editing an entry (`name`), and on a submit and a save of game picks that carry one (`entryName`, #4313). */
+const EntryNameRefusalDetailsSchema = z.object({
+  ...refusedFieldShape('name' satisfies keyof UpdateContestEntryRequest, 'entryName' satisfies keyof (SubmitContestEntryRequest | SaveGamePicksRequest)),
+}).describe('The details of CONTEST_ENTRY_NAME_DUPLICATE.');
+
+/** CONTEST_TIEBREAKER_NOT_TAKEN, CONTEST_TIEBREAKER_OUT_OF_RANGE and PREDICTION_TIEBREAKER_MISSING, on an entry's edit, submit and save of game picks (#4313). */
+const EntryTiebreakerRefusalDetailsSchema = z.object({
+  ...refusedFieldShape('tiebreakerValue' satisfies keyof (UpdateContestEntryRequest | SubmitContestEntryRequest | SaveGamePicksRequest)),
+}).describe('The details of CONTEST_TIEBREAKER_NOT_TAKEN, CONTEST_TIEBREAKER_OUT_OF_RANGE and PREDICTION_TIEBREAKER_MISSING.');
+
 /** 409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING and PROVIDER_CLUTCH_CARD_RUNNING: the Clutch Cards the change would strand. */
 const ClutchCardsRunningDetailsSchema = z.object({
   ...StrandedClutchCardsShape,
@@ -68,6 +81,8 @@ registerSchema('PlanFeatureRefusalDetails', PlanFeatureRefusalDetailsSchema);
 registerSchema('PlanLimitRefusalDetails', PlanLimitRefusalDetailsSchema);
 registerSchema('LeagueCodeRefusalDetails', LeagueCodeRefusalDetailsSchema);
 registerSchema('SquadNameRefusalDetails', SquadNameRefusalDetailsSchema);
+registerSchema('EntryNameRefusalDetails', EntryNameRefusalDetailsSchema);
+registerSchema('EntryTiebreakerRefusalDetails', EntryTiebreakerRefusalDetailsSchema);
 registerSchema('ClutchCardsRunningDetails', ClutchCardsRunningDetailsSchema);
 registerSchema('ProviderSwitchNotReadyDetails', ProviderSwitchNotReadyDetailsSchema);
 
@@ -75,5 +90,7 @@ export type PlanFeatureRefusalDetails = z.infer<typeof PlanFeatureRefusalDetails
 export type PlanLimitRefusalDetails = z.infer<typeof PlanLimitRefusalDetailsSchema>;
 export type LeagueCodeRefusalDetails = z.infer<typeof LeagueCodeRefusalDetailsSchema>;
 export type SquadNameRefusalDetails = z.infer<typeof SquadNameRefusalDetailsSchema>;
+export type EntryNameRefusalDetails = z.infer<typeof EntryNameRefusalDetailsSchema>;
+export type EntryTiebreakerRefusalDetails = z.infer<typeof EntryTiebreakerRefusalDetailsSchema>;
 export type ClutchCardsRunningDetails = z.infer<typeof ClutchCardsRunningDetailsSchema>;
 export type ProviderSwitchNotReadyDetails = z.infer<typeof ProviderSwitchNotReadyDetailsSchema>;

@@ -128,6 +128,7 @@ import {
 import { toLineupBoard, toLiveLineups, type LineupBoard } from '../../mappers/lineup-leaderboard.mapper';
 import { toBracketBoard, type BracketBoard, type BracketLeaderboardEntryRow, type BracketLeaderboardModel } from '../../mappers/bracket-leaderboard.mapper';
 import { toPickEmBoard, type PickEmBoard, type PickEmLeaderboardEntryRow, type PickEmLeaderboardModel } from '../../mappers/pick-em-leaderboard.mapper';
+import { ContestEntryOperationError, EntryGuessRefusedError, EntryNameTakenError, type EntryNameField } from './entry-operation-error';
 import type { BoardDetails, LiveBracket, LivePickEmPick, LivePickEmWeek } from './board-detail';
 import type { ShownBracketPick } from './bracket-sheet';
 import { countedForContest, requireSavedStandings, requireSettledWeeks, savedSurvivorSeasons, toSettledStanding } from './settled-contest-checks';
@@ -254,6 +255,9 @@ export interface EntrySubmittedReceiptInput {
   /** The entries' picks in the event, as the submission already read them (#1254). */
   picks: readonly ContestEntryPickWithParticipant[];
 }
+
+/** What a member changes of an entry beside its picks: its name, and a roster entry's tiebreaker guess. A member left out stays as it is. */
+export type EntryDetailsChange = Pick<ContestEntryEdit, 'name' | 'tiebreakerValue'>;
 
 type LifecycleLogger = Pick<FastifyBaseLogger, 'debug' | 'info' | 'warn' | 'error' | 'fatal'>;
 
@@ -1870,7 +1874,7 @@ export class ContestService {
       this.logger.warn({ contestId, userId, squadId: squad.id }, 'contest entry create default name taken');
       throw new ContestEntryOperationError(
         'Another of your entries already has the name a new entry would take. Rename it, then add the entry.',
-        'CONTEST_ENTRY_NAME_DUPLICATE',
+        'CONTEST_ENTRY_DEFAULT_NAME_TAKEN',
       );
     });
     // A root admin deleted the team after the checks above, while this entry waited on it (#3532).
@@ -1950,7 +1954,7 @@ export class ContestService {
     contestId: string,
     entryId: string,
     userId: string,
-    updates: { name?: string; tiebreakerValue?: number | null },
+    updates: EntryDetailsChange,
   ): Promise<ContestEntryDetailDto> {
     this.logger.debug({
       contestId,
@@ -1959,10 +1963,6 @@ export class ContestService {
       updateKeys: Object.keys(updates),
     }, 'contest entry update start');
     const context = await this.getEntryContext(contestId, userId, 'act');
-    if (!(await this.areEntriesOpen(context.contest))) {
-      this.logger.warn({ contestId, entryId, userId, status: context.contest.status }, 'contest entry update locked contest');
-      throw entriesLockedError();
-    }
     const squadMembership = activeSquadMembershipOf(context, userId);
 
     if (!(await this.deps.entries.isEntryOfSquad(entryId, contestId, squadMembership.squadId))) {
@@ -1970,53 +1970,69 @@ export class ContestService {
       throw new ContestEntryNotFoundError(contestId, squadMembership.squadId);
     }
 
-    const pendingUpdates: ContestEntryEdit = {};
-
-    if (updates.name !== undefined) {
-      // The request's shape refuses a blank name (`UpdateContestEntryRequestSchema`: trimmed, at least one character).
-      // Unique among the team's entries in the contest, case ignored: the database's key decides
-      // it at the write below, so two renames at once cannot both take one name (#3151).
-      pendingUpdates.name = updates.name.trim();
-    }
-
-    if (updates.tiebreakerValue !== undefined) {
-      // A bracket's tiebreaker rides with its picks, where its status is kept (#721).
-      const contestFormat = contestFormatForContestType(context.contest.contestType);
-      if (contestFormat !== ContestFormat.ROSTER) {
-        this.logger.warn({ contestId, entryId, userId }, 'contest entry update refused a tiebreaker outside a roster contest');
-        throw new ContestEntryOperationError(
-          contestFormat === ContestFormat.SQUARES
-            ? 'A squares contest has no tiebreaker: its boxes win by the game\'s score.'
-            : 'A prediction contest\'s tiebreaker is saved with its game picks.',
-          'CONTEST_FORMAT_MISMATCH',
-        );
-      }
-      // The guess is the contest's tiebreaker's, within its range (#2018).
-      const tiebreaker = await this.deps.configurations.findTiebreakerByContest(contestId);
-      const issue = tiebreakerGuessIssue(tiebreaker, updates.tiebreakerValue);
-      if (issue !== null) {
-        this.logger.warn({ contestId, entryId, userId, issue }, 'contest entry update refused a tiebreaker guess');
-        throw issue === 'NOT_TAKEN'
-          ? new ContestEntryOperationError('This contest has no tiebreaker to guess.', 'CONTEST_TIEBREAKER_NOT_TAKEN')
-          : new ContestEntryOperationError(
-            `A tiebreaker guess must be from ${String(tiebreaker?.min)} to ${String(tiebreaker?.max)}.`,
-            'CONTEST_TIEBREAKER_OUT_OF_RANGE',
-          );
-      }
-      pendingUpdates.tiebreakerValue = updates.tiebreakerValue;
-    }
-
-    await this.deps.entries.edit(entryId, pendingUpdates).catch((error: unknown) => {
-      if (takenKeyOf(error) !== UniqueKey.CONTEST_ENTRY_NAME) throw error;
-      this.logger.warn({ contestId, entryId, userId }, 'contest entry update duplicate name');
-      throw new ContestEntryOperationError(
-        'You already have another entry with that name in this contest',
-        'CONTEST_ENTRY_NAME_DUPLICATE',
-      );
-    });
+    await this.changeEntryDetails(context.contest, entryId, updates, 'name');
     const dto = await this.loadOwnEntryDetail(entryId, context.contest);
     this.logger.info({ contestId, entryId, userId }, 'contest entry update completed');
     return dto;
+  }
+
+  /**
+   * The one judging and write of an entry's name and a roster entry's tiebreaker guess (#4313), in
+   * the caller's unit of work, so what the caller writes beside it is saved with it or not at all.
+   * Refused once the contest's entries have closed, for a name another of the team's entries has,
+   * and for a guess the contest's tiebreaker does not take. The caller has checked that the entry
+   * is the contest's and the member's own team's, and says which property its request spells the name
+   * as, which the refusal of a taken name states (#4312).
+   * Use it for: `updateEntry`, and the submits and the picks save that carry a name or a guess.
+   * Don't use for: a prediction contest's tiebreaker, which `PredictionService` keeps per event.
+   * Returns: the entry as written, its slot rows with it.
+   */
+  async changeEntryDetails(contest: ContestWithDraw, entryId: string, change: EntryDetailsChange, nameField: EntryNameField): Promise<ContestEntry> {
+    const contestId = contest.id;
+    if (!(await this.areEntriesOpen(contest))) {
+      this.logger.warn({ contestId, entryId, status: contest.status }, 'contest entry details refused on a locked contest');
+      throw entriesLockedError();
+    }
+    if (change.tiebreakerValue !== undefined) await this.assertRosterTiebreakerTaken(contest, entryId, change.tiebreakerValue);
+
+    // The request's shape refuses a blank name (`ContestEntryNameSchema`: trimmed, at least one character).
+    // Unique among the team's entries in the contest, case ignored: the database's key decides
+    // it at this write, so two renames at once cannot both take one name (#3151).
+    const edit: ContestEntryEdit = {
+      ...(change.name !== undefined && { name: change.name.trim() }),
+      ...(change.tiebreakerValue !== undefined && { tiebreakerValue: change.tiebreakerValue }),
+    };
+    return this.deps.entries.edit(entryId, edit).catch((error: unknown) => {
+      if (takenKeyOf(error) !== UniqueKey.CONTEST_ENTRY_NAME) throw error;
+      this.logger.warn({ contestId, entryId }, 'contest entry details refused a duplicate name');
+      throw new EntryNameTakenError(nameField);
+    });
+  }
+
+  /** Refuses a guess on an entry the contest's own tiebreaker does not take: another format's, none, or one outside its range (#2018). */
+  private async assertRosterTiebreakerTaken(contest: ContestWithDraw, entryId: string, guess: number | null): Promise<void> {
+    const contestId = contest.id;
+    // A bracket's tiebreaker rides with its picks, where its status is kept (#721).
+    const contestFormat = contestFormatForContestType(contest.contestType);
+    if (contestFormat !== ContestFormat.ROSTER) {
+      this.logger.warn({ contestId, entryId }, 'contest entry details refused a tiebreaker outside a roster contest');
+      throw new ContestEntryOperationError(
+        contestFormat === ContestFormat.SQUARES
+          ? 'A squares contest has no tiebreaker: its boxes win by the game\'s score.'
+          : 'A prediction contest\'s tiebreaker is saved with its game picks.',
+        'CONTEST_FORMAT_MISMATCH',
+      );
+    }
+    const tiebreaker = await this.deps.configurations.findTiebreakerByContest(contestId);
+    const issue = tiebreakerGuessIssue(tiebreaker, guess);
+    if (issue === null) return;
+    this.logger.warn({ contestId, entryId, issue }, 'contest entry details refused a tiebreaker guess');
+    throw issue === 'NOT_TAKEN'
+      ? new EntryGuessRefusedError('This contest has no tiebreaker to guess.', 'CONTEST_TIEBREAKER_NOT_TAKEN')
+      : new EntryGuessRefusedError(
+        `A tiebreaker guess must be from ${String(tiebreaker?.min)} to ${String(tiebreaker?.max)}.`,
+        'CONTEST_TIEBREAKER_OUT_OF_RANGE',
+      );
   }
 
   /**
@@ -2495,16 +2511,6 @@ export class ContestOperationError extends Error {
   constructor(reason: string, code: ApiErrorCode) {
     super(reason);
     this.name = 'ContestOperationError';
-    this.code = code;
-  }
-}
-
-export class ContestEntryOperationError extends Error {
-  code: ApiErrorCode;
-
-  constructor(reason: string, code: ApiErrorCode) {
-    super(reason);
-    this.name = 'ContestEntryOperationError';
     this.code = code;
   }
 }

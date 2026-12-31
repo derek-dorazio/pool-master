@@ -85,7 +85,6 @@ describe('SDK Functional: Account Lifecycle', () => {
       body: {
         currentPassword: user.password,
         newPassword: 'UpdatedPassword123!',
-        confirmNewPassword: 'UpdatedPassword123!',
       },
     });
 

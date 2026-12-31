@@ -285,6 +285,7 @@ export function survivorWeekFixture(overrides: Partial<GamePicksResponse> = {}):
       ],
     },
     tiebreakerMatchId: null,
+    tiebreaker: null,
     points: null,
     maxPossiblePoints: null,
     ...overrides,

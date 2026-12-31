@@ -523,7 +523,7 @@ test.describe('the member journey, acts 1-3', () => {
       }
       // Any offered value: the tiebreaker is required, its value is not under test.
       await page.getByTestId('contest-entry-tiebreaker-select').selectOption({ index: 1 });
-      // The button saves the tiebreaker, then submits the entry (#481); only a submitted entry
+      // The button submits the entry with the tiebreaker, in one request (#481, #4313); only a submitted entry
       // counts on the leaderboard and at settlement, so wait for the submit itself.
       await submitAndRead(
         page,

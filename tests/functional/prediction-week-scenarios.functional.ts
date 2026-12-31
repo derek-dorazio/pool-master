@@ -187,7 +187,7 @@ async function pickWeek(contest: Awaited<ReturnType<typeof openWeekContest>>, ev
   expect(games).toHaveLength(gameCount);
   const picks = games.map((game) => ({ sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: choose(game), confidence: null }));
   expect((await saveGamePicks({ throwOnError: false, client, path, body: { picks, tiebreakerValue } })).error).toBeUndefined();
-  expect((await submitGamePicks({ client, path })).data.status).toBe(ContestEntryStatus.SUBMITTED);
+  expect((await submitGamePicks({ body: {}, client, path })).data.status).toBe(ContestEntryStatus.SUBMITTED);
   return entryId;
 }
 
@@ -285,7 +285,7 @@ describe('SDK Functional: soccer week pools, where a draw earns no pick a point,
       const entryId = expectDefined((await enterContest({ client, path: { contestId } })).data).entry.id;
       const path = { contestId, entryId, contestSeasonSlotId: entrySlotIdOf(contest, week.eventId) };
       expect((await saveGamePicks({ throwOnError: false, client, path, body: { picks: [{ sportEventRoundMatchId: gameId, sportEventParticipantId: team }] } })).error).toBeUndefined();
-      expect((await submitGamePicks({ client, path })).data.status).toBe(ContestEntryStatus.SUBMITTED);
+      expect((await submitGamePicks({ body: {}, client, path })).data.status).toBe(ContestEntryStatus.SUBMITTED);
       return entryId;
     };
     const survivor = await pick(week.commissioner.client, won.id, winner);

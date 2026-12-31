@@ -136,7 +136,6 @@ const UserPasswordChangeRequestSchema = z.object({
     .max(128)
     .describe('Existing password, which must match before the password can be changed.'),
   newPassword: NewPasswordInputSchema.describe('New password to persist for future sign-in attempts.'),
-  confirmNewPassword: NewPasswordInputSchema.describe('Repeat of the new password to guard against confirmation mistakes.'),
 }).describe('Password-change payload. Self only, because it requires the current password (A6).');
 export type UserPasswordChangeRequest = z.infer<typeof UserPasswordChangeRequestSchema>;
 

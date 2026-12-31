@@ -172,7 +172,7 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
   // The season reads a test counts (#1201).
   const seasonReads = { sportEvents: world.sportEventRepo(), matches: games.matchRepo() };
   const seasonReaders = gameReadersOver(seasonReads.matches);
-  const predictions = calledVia(new PredictionService({ eventResults: testEventResults(), ...UNCONTENDED_EVENT_ROWS,
+  const predictions = calledVia(new PredictionService({ entryDetails: new ContestService(deps), eventResults: testEventResults(), ...UNCONTENDED_EVENT_ROWS,
     seats: NO_BRACKET_SEATS,
     polls: NO_POLLS,
     domainEvents: testDomainEvents(),

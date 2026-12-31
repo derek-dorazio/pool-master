@@ -53,8 +53,11 @@ export const CreateContestRequestSchema = z.object({
 ).describe('Request payload for creating a contest.');
 export type CreateContestRequest = z.infer<typeof CreateContestRequestSchema>;
 
+/** An entry's name as every request that changes it takes it. */
+export const ContestEntryNameSchema = z.string().trim().min(1).max(100);
+
 export const UpdateContestEntryRequestSchema = z.object({
-  name: z.string().trim().min(1).max(100).optional().describe('Unique entry name shown anywhere the team entry is listed.'),
+  name: ContestEntryNameSchema.optional().describe('Unique entry name shown anywhere the team entry is listed.'),
   tiebreakerValue: z.number().int().nullable().optional().describe('Optional tiebreaker prediction saved on the contest entry. Refused with 400 CONTEST_FORMAT_MISMATCH on a prediction contest, whose tiebreaker is saved with its game picks (#721).'),
 }).refine((value) => value.name !== undefined || value.tiebreakerValue !== undefined, {
   error: 'At least one contest entry field must be provided.',

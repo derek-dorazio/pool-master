@@ -241,18 +241,10 @@ describe('readPerMinuteLimit', () => {
 });
 
 describe('PasswordResetService.confirmReset', () => {
-  it('refuses mismatched passwords before it touches any link', async () => {
-    const { service, ports } = buildService();
-
-    await expect(service.confirmReset('token', 'NewPass-1234', 'NewPass-5678'))
-      .rejects.toMatchObject({ code: 'PASSWORD_CONFIRMATION_MISMATCH', statusCode: 400 });
-    expect(ports.claim).not.toHaveBeenCalled();
-  });
-
   it('refuses a dead link with PASSWORD_RESET_LINK_INVALID before hashing or claiming it', async () => {
     const { service, ports } = buildService();
 
-    await expect(service.confirmReset('dead-token', 'NewPass-1234', 'NewPass-1234'))
+    await expect(service.confirmReset('dead-token', 'NewPass-1234'))
       .rejects.toMatchObject({ code: 'PASSWORD_RESET_LINK_INVALID', statusCode: 400 });
     expect(ports.claim).not.toHaveBeenCalled();
   });
@@ -260,7 +252,7 @@ describe('PasswordResetService.confirmReset', () => {
   it('sets the new password, cancels the open links, signs the account out and emails that the password changed', async () => {
     const { service, ports, outbox, logger } = buildService({ liveLink: true, claimed: 1 });
 
-    await service.confirmReset('live-token', 'NewPass-1234', 'NewPass-1234');
+    await service.confirmReset('live-token', 'NewPass-1234');
 
     expect(ports.setPasswordHash).toHaveBeenCalledWith(USER.id, expect.any(String));
     expect(ports.cancelOpen).toHaveBeenCalledWith(USER.id, expect.any(Date));
@@ -272,7 +264,7 @@ describe('PasswordResetService.confirmReset', () => {
   it('refuses a live link another click claimed first with PASSWORD_RESET_LINK_INVALID, changing no password', async () => {
     const { service, ports } = buildService({ liveLink: true, claimed: 0 });
 
-    await expect(service.confirmReset('live-token', 'NewPass-1234', 'NewPass-1234'))
+    await expect(service.confirmReset('live-token', 'NewPass-1234'))
       .rejects.toMatchObject({ code: 'PASSWORD_RESET_LINK_INVALID', statusCode: 400 });
     expect(ports.setPasswordHash).not.toHaveBeenCalled();
   });

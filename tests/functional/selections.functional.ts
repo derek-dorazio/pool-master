@@ -395,6 +395,7 @@ describe('SDK Functional: Roster Selection', () => {
     });
 
     const submitted = await submitContestEntry({
+      body: {},
       throwOnError: false,
       client: fixture.commissioner.client,
       path: await entrySlotPath(fixture.commissioner.client, fixture.contestId, fixture.commissionerEntryId, fixture.sportEventId),
@@ -426,6 +427,7 @@ describe('SDK Functional: Roster Selection', () => {
       path: { contestId: fixture.contestId, entryId: fixture.commissionerEntryId, sportEventParticipantId },
     });
     const submit = async () => submitContestEntry({
+      body: {},
       throwOnError: false,
       client: fixture.commissioner.client,
       path: await entrySlotPath(fixture.commissioner.client, fixture.contestId, fixture.commissionerEntryId, fixture.sportEventId),
