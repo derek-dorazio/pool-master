@@ -1,8 +1,8 @@
 import { displayString } from "@poolmaster/contract/display-strings";
 import { Check, ChevronDown, Minus } from "lucide-react";
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from "react";
-import { cn } from "./class-names";
-import { Icon } from "./icon";
+import { cn, type Unstyled } from "./class-names";
+import { IconFrame } from "./icon";
 
 /**
  * A small table that needs no search, sort or paging (those are `DataGrid`): a top five, a
@@ -17,9 +17,9 @@ type Surface = "default" | "inverse";
 /** Whether the first column scrolls away with the rest or stays at the left edge. */
 type FirstColumn = "scrolls" | "stays";
 
-type TableStyle = { density: Density; firstColumn: FirstColumn; surface: Surface };
+type TableStyle = { density: Density; firstColumn: FirstColumn; isBoard: boolean; surface: Surface };
 
-const TableContext = createContext<TableStyle>({ density: "default", firstColumn: "scrolls", surface: "default" });
+const TableContext = createContext<TableStyle>({ density: "default", firstColumn: "scrolls", isBoard: false, surface: "default" });
 
 const TEXT_SIZE: Record<Density, string> = {
   default: "text-xs sm:text-sm",
@@ -74,17 +74,28 @@ const FIRST_CELL_HIGHLIGHTED: Record<Surface, string> = {
   inverse: "[--first-cell:color-mix(in_srgb,var(--primary)_10%,var(--surface-inverse))]",
 };
 
+// On a phone a column still grows to its heading, such as "Total", so none is cut at the edge.
+const LABEL_THEN_EVEN = "sm:table-fixed [&_tr>*]:w-[12%] [&_tr>*:first-child]:w-2/5 [&_tr>*:first-child]:wrap-anywhere";
+
 const ALIGN: Record<Align, string> = {
   left: "text-left",
   center: "text-center",
   right: "text-right",
 };
 
-export type SimpleTableProps = ComponentProps<"table"> & {
+type TableFrameProps = ComponentProps<"table"> & {
+  /** Small pressable cells that must all fit a phone, so its rows keep their own height there. Only `Board` sets it. */
+  isBoard?: boolean;
   /** The table's name for a screen reader, which its scroll box takes too when it is a Tab stop. */
   "aria-label"?: string;
   /** The table's; its scroll box's is the same with `-scroll`. */
   "data-testid"?: string;
+  /**
+   * `fit` sizes each column to its content. `labelThenEven` gives the first column two fifths and
+   * shares the rest evenly, a long name wrapping in its own cell: for a few short figures beside a
+   * name, such as a score by period.
+   */
+  columns?: "fit" | "labelThenEven";
   /** `default` in a card with no padding, `compact` inside a padded one. It sets the text size too. */
   density?: Density;
   /**
@@ -115,29 +126,11 @@ function useOverflows() {
   return { boxRef, overflows, tableRef };
 }
 
-/**
- * A table wider than its place scrolls sideways inside its own box, so a page never wraps it.
- * While it is wider, the box is a named Tab stop the arrow keys scroll: a browser makes a scroll
- * box one by itself only when nothing inside it takes focus, and a cell may hold a button.
- *
- * - Props that matter: built from `TableHead`, `TableBody`, `TableRow`, `TableHeaderCell` and
- *   `TableCell`; `density="compact"` inside a padded card, which sets the text size too;
- *   `surface="inverse"` on navy; `numeric` for figures; `aria-label` names the table, and its
- *   scroll box while it scrolls.
- *   - `firstColumn="stays"` holds every row's first cell at the left edge while the rest scroll.
- *   - `isHighlighted` on a `TableRow` marks the viewer's row; on a column's header cell and each
- *     of its body cells it tints the one column that is the reader's own or recommended, matched
- *     by its code, never its place.
- *   - `TableCheckCell` with `included` is a tick or a dash with its words for a screen reader.
- *     More than two values is a `StatusBadge` in a `TableCell`.
- *   - `note` is one short line under a cell's value ("You use 34"), shown when the API says so.
- *   - `TableGroupRow` heads a group and folds it with the `ExpandableRow` chevron; `summary` is a
- *     folded group's figure per column, a fact from the API.
- */
-export function SimpleTable({ "aria-label": label, className, density = "default", firstColumn = "scrolls", surface = "default", "data-testid": testId, ...props }: SimpleTableProps) {
+/** A table that still takes classes, only for the shared pieces drawn on one. `index.ts` does not export it. */
+export function TableFrame({ "aria-label": label, className, columns = "fit", density = "default", firstColumn = "scrolls", isBoard = false, surface = "default", "data-testid": testId, ...props }: TableFrameProps) {
   const [isScrolled, setIsScrolled] = useState(false);
   const { boxRef, overflows, tableRef } = useOverflows();
-  const style = useMemo(() => ({ density, firstColumn, surface }), [density, firstColumn, surface]);
+  const style = useMemo(() => ({ density, firstColumn, isBoard, surface }), [density, firstColumn, isBoard, surface]);
   const stays = firstColumn === "stays";
   return (
     <TableContext.Provider value={style}>
@@ -154,6 +147,7 @@ export function SimpleTable({ "aria-label": label, className, density = "default
           className={cn(
             "w-full text-left",
             TEXT_SIZE[density],
+            columns === "labelThenEven" ? LABEL_THEN_EVEN : null,
             stays ? [STAYING_COLUMN, FIRST_CELL_ON[surface]] : null,
             stays && isScrolled ? STAYING_COLUMN_EDGE : null,
             className,
@@ -167,27 +161,66 @@ export function SimpleTable({ "aria-label": label, className, density = "default
   );
 }
 
-export type TableHeadProps = ComponentProps<"thead"> & {
+export type SimpleTableProps = Unstyled<Omit<TableFrameProps, "isBoard">>;
+
+/**
+ * A table wider than its place scrolls sideways inside its own box, so a page never wraps it.
+ * While it is wider, the box is a named Tab stop the arrow keys scroll: a browser makes a scroll
+ * box one by itself only when nothing inside it takes focus, and a cell may hold a button.
+ *
+ * - Props that matter: built from `TableHead`, `TableBody`, `TableRow`, `TableHeaderCell` and
+ *   `TableCell`; `density="compact"` inside a padded card, which sets the text size too;
+ *   `surface="inverse"` on navy; `numeric` for figures; `aria-label` names the table, and its
+ *   scroll box while it scrolls. On a phone a row is at least 44px tall; a compact table's only
+ *   where it holds a link or a button.
+ *   - `columns="labelThenEven"` is a name beside a few short, evenly spaced figures; a long name wraps.
+ *   - `isLive` on a column's header cell and each of its body cells tints the one happening now.
+ *   - `firstColumn="stays"` holds every row's first cell at the left edge while the rest scroll.
+ *   - `isHighlighted` on a `TableRow` marks the viewer's row; on a column's header cell and each
+ *     of its body cells it tints the one column that is the reader's own or recommended, matched
+ *     by its code, never its place.
+ *   - `TableCheckCell` with `included` is a tick or a dash with its words for a screen reader.
+ *     More than two values is a `StatusBadge` in a `TableCell`.
+ *   - `note` is one short line under a cell's value ("You use 34"), shown when the API says so.
+ *   - `TableGroupRow` heads a group and folds it with the `ExpandableRow` chevron; `summary` is a
+ *     folded group's figure per column, a fact from the API.
+ */
+export function SimpleTable(props: SimpleTableProps) {
+  return <TableFrame {...props} />;
+}
+
+export type TableHeadProps = Unstyled<ComponentProps<"thead">> & {
   tone?: HeaderTone;
 };
 
-export function TableHead({ className, tone, ...props }: TableHeadProps) {
+export function TableHead({ tone, ...props }: TableHeadProps) {
   const { firstColumn, surface } = useContext(TableContext);
   const headerTone = tone ?? (surface === "inverse" ? "inverse" : "default");
-  return <thead className={cn(HEADER_TONE[headerTone], firstColumn === "stays" ? FIRST_CELL_IN_HEADER[headerTone] : null, className)} {...props} />;
+  return <thead className={cn(HEADER_TONE[headerTone], firstColumn === "stays" ? FIRST_CELL_IN_HEADER[headerTone] : null)} {...props} />;
 }
 
-export function TableBody(props: ComponentProps<"tbody">) {
-  return <tbody {...props} />;
+/**
+ * A phone's row height, so a (?), an (i) or a link in one row is never under the thumb with the
+ * next row's: 44px for every row, or in a compact table for a row that holds a link or a button.
+ */
+const PHONE_ROW: Record<Density, string> = {
+  compact: "max-sm:[&>tr:has(:is(a,button))]:h-11",
+  default: "max-sm:[&>tr]:h-11",
+};
+
+/** The rows. On a phone a row is at least 44px tall, except a compact table's row with nothing to press in it. */
+export function TableBody(props: Unstyled<ComponentProps<"tbody">>) {
+  const { density, isBoard } = useContext(TableContext);
+  return <tbody className={isBoard ? undefined : PHONE_ROW[density]} {...props} />;
 }
 
-export type TableRowProps = ComponentProps<"tr"> & {
+export type TableRowProps = Unstyled<ComponentProps<"tr">> & {
   /** The viewer's own row, or the one the page is about. */
   isHighlighted?: boolean;
 };
 
 /** A body row, ruled off from the one above. */
-export function TableRow({ className, isHighlighted = false, ...props }: TableRowProps) {
+export function TableRow({ isHighlighted = false, ...props }: TableRowProps) {
   const { firstColumn, surface } = useContext(TableContext);
   return (
     <tr
@@ -196,7 +229,6 @@ export function TableRow({ className, isHighlighted = false, ...props }: TableRo
         surface === "inverse" ? "border-inverse-border" : "border-border",
         isHighlighted ? "bg-primary/10" : null,
         isHighlighted && firstColumn === "stays" ? FIRST_CELL_HIGHLIGHTED[surface] : null,
-        className,
       )}
       {...props}
     />
@@ -212,33 +244,47 @@ type CellLayout = {
    * place. To mark a row, use `TableRow`'s `isHighlighted`.
    */
   isHighlighted?: boolean;
+  /** Tints the cell green as part of the column happening now, such as the period being played: set it on that column's header cell, which also says it to a screen reader, and on its body cells. */
+  isLive?: boolean;
   /** Figures that line up: even-width digits, set right. */
   numeric?: boolean;
 };
 
-function cellClassName(density: Density, { align, isHighlighted, numeric }: CellLayout, className?: string) {
+function cellClassName(density: Density, { align, isHighlighted, isLive, numeric }: CellLayout, className?: string) {
   return cn(
     CELL_PADDING[density],
     ALIGN[align ?? (numeric ? "right" : "left")],
     numeric ? "tabular-nums" : null,
     isHighlighted ? "bg-primary/10" : null,
+    isLive ? "bg-done/10" : null,
     className,
   );
 }
 
-export type TableHeaderCellProps = ComponentProps<"th"> & CellLayout;
+type HeaderCellFrameProps = ComponentProps<"th"> & CellLayout;
 
-/** A column heading, or a row heading with `scope="row"`. */
-export function TableHeaderCell({ align, className, isHighlighted, numeric, scope = "col", ...props }: TableHeaderCellProps) {
+/** A heading cell that still takes classes, only for the shared pieces drawn on one. `index.ts` does not export it. */
+export function HeaderCellFrame({ align, children, className, isHighlighted, isLive, numeric, scope = "col", ...props }: HeaderCellFrameProps) {
   const { density } = useContext(TableContext);
   return (
     <th
-      className={cellClassName(density, { align, isHighlighted, numeric }, cn("font-medium", className))}
+      className={cellClassName(density, { align, isHighlighted, isLive, numeric }, cn("font-medium", className))}
       data-highlighted={isHighlighted || undefined}
+      data-live={isLive || undefined}
       scope={scope}
       {...props}
-    />
+    >
+      {children}
+      {isLive ? <>{" "}<span className="sr-only">{displayString("page.shared.tableLiveColumn")}</span></> : null}
+    </th>
   );
+}
+
+export type TableHeaderCellProps = Unstyled<HeaderCellFrameProps>;
+
+/** A column heading, or a row heading with `scope="row"`. */
+export function TableHeaderCell(props: TableHeaderCellProps) {
+  return <HeaderCellFrame {...props} />;
 }
 
 /** One short line under a cell's value, such as "You use 12" under a limit. */
@@ -257,19 +303,26 @@ function CellNoteLine({ text, testId, tone }: CellNote) {
   );
 }
 
-export type TableCellProps = ComponentProps<"td"> & CellLayout & {
+type CellFrameProps = ComponentProps<"td"> & CellLayout & {
   /** One short line under the value, shown when the API says there is something to say. */
   note?: CellNote | null;
 };
 
-export function TableCell({ align, children, className, isHighlighted, note, numeric, ...props }: TableCellProps) {
+/** A body cell that still takes classes, only for the shared pieces drawn on one. `index.ts` does not export it. */
+export function CellFrame({ align, children, className, isHighlighted, isLive, note, numeric, ...props }: CellFrameProps) {
   const { density } = useContext(TableContext);
   return (
-    <td className={cellClassName(density, { align, isHighlighted, numeric }, className)} data-highlighted={isHighlighted || undefined} {...props}>
+    <td className={cellClassName(density, { align, isHighlighted, isLive, numeric }, className)} data-highlighted={isHighlighted || undefined} data-live={isLive || undefined} {...props}>
       {children}
       {note ? <CellNoteLine {...note} /> : null}
     </td>
   );
+}
+
+export type TableCellProps = Unstyled<CellFrameProps>;
+
+export function TableCell(props: TableCellProps) {
+  return <CellFrame {...props} />;
 }
 
 /**
@@ -284,7 +337,7 @@ export function TableCheckCell({ included, isHighlighted, note }: {
 }) {
   return (
     <TableCell align="center" isHighlighted={isHighlighted} note={note}>
-      <Icon className="mx-auto" icon={included ? Check : Minus} size={16} tone={included ? "primary" : "muted"} />
+      <IconFrame className="mx-auto" icon={included ? Check : Minus} size={16} tone={included ? "primary" : "muted"} />
       <span className="sr-only">{included ? displayString("page.shared.tableCheckIncluded") : displayString("page.shared.tableCheckNotIncluded")}</span>
     </TableCell>
   );
@@ -339,7 +392,7 @@ export function TableGroupRow({
         ) : <div className={labelClassName}>{label}</div>}
       </th>
       {summary?.map((figure, index) => (
-        <TableCell align="center" className="text-xs font-semibold text-muted-foreground" key={index} numeric>{figure}</TableCell>
+        <CellFrame align="center" className="text-xs font-semibold text-muted-foreground" key={index} numeric>{figure}</CellFrame>
       ))}
     </tr>
   );

@@ -1,6 +1,6 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { Text } from "./text";
-import { Tile } from "./tile";
+import { TileFrame } from "./tile";
 import { TrophyMark, type TrophyMetal } from "./trophy-mark";
 
 /** One place of a final contest or championship: its words over the names, the entries there and their score. */
@@ -35,7 +35,7 @@ export function WinnersBanner({
   yourFinish: string | null;
 }) {
   return (
-    <Tile as="section" aria-label={displayString('page.shared.winnersBannerWinners')} className="space-y-3" data-testid={testId} edge="open">
+    <TileFrame as="section" aria-label={displayString('page.shared.winnersBannerWinners')} className="space-y-3" data-testid={testId} edge="open">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
         <div className="flex items-center gap-3" data-testid={`${testId}-winner`}>
           <TrophyMark className="h-12 w-12 shrink-0" metal={winner.metal} />
@@ -48,7 +48,7 @@ export function WinnersBanner({
           </div>
         </div>
         {runnersUp.map((place) => (
-          <Tile className="flex gap-2" data-testid={`${testId}-${place.metal}`} key={place.metal} padding="sm" variant="subtle">
+          <TileFrame className="flex gap-2" data-testid={`${testId}-${place.metal}`} key={place.metal} padding="sm" variant="subtle">
             <TrophyMark className="h-6 w-6 shrink-0 self-center" metal={place.metal} />
             <div className="flex min-w-0 flex-col">
               <Text variant="label">{place.label}</Text>
@@ -59,7 +59,7 @@ export function WinnersBanner({
                 <Text as="p" data-testid={`${testId}-${place.metal}-score`} tone="muted" variant="value">{place.score}</Text>
               </div>
             </div>
-          </Tile>
+          </TileFrame>
         ))}
       </div>
       {yourFinish ? (
@@ -70,6 +70,6 @@ export function WinnersBanner({
           {yourFinish}
         </p>
       ) : null}
-    </Tile>
+    </TileFrame>
   );
 }

@@ -7,6 +7,7 @@ import { GALLERY_GLYPHS as GLYPHS, GALLERY_ICONS as ICONS, galleryIsRefused as i
 import { Button } from "./action-button";
 import { FormDialog } from "./form-dialog";
 import { FormPage } from "./form-page";
+import { Page } from "./page";
 import { PageHeader } from "./page-header";
 import { PickChoice, PickChoiceSet, PicksSavedLine } from "./pick-choice";
 import { SectionCard } from "./section-card";
@@ -55,8 +56,7 @@ const SCORINGS = [{ value: "STANDARD", label: "Standard" }, { value: "CONFIDENCE
 /** The form as one section of a page that has its own header, with a help line and a field that follow what is typed. */
 function EntrySection() {
   return (
-    <div className="space-y-5">
-      <PageHeader title="Week 4 picks" />
+    <Page header={{ title: "Week 4 picks" }} testId="gallery-picks">
       <FormPage
         fields={(field) => [
           field.text("entryName", { label: "Entry name", helperText: (values) => (values.entryName === "" ? undefined : `Shown as "${values.entryName}" on the leaderboard.`) }),
@@ -71,7 +71,7 @@ function EntrySection() {
         values={{ entryName: "Big Dawgs", scoring: "STANDARD", topPoints: "" }}
         write={saves}
       />
-    </div>
+    </Page>
   );
 }
 
@@ -140,7 +140,7 @@ function NameAndSubmitCard({ isSubmitted = false, unavailable }: { isSubmitted?:
  * button, checks on the press, shows a refusal at the top and asks before changes are discarded.
  */
 const meta = {
-  title: "Forms/FormPage",
+  title: "Page templates/FormPage",
   component: TeamPage,
   parameters: {
     inventory: [
@@ -155,7 +155,7 @@ const meta = {
           { when: "it is a one-way action with nothing to fill in", use: { Button } },
           { when: "it is a pick", use: { PickChoice } },
         ],
-        builtFrom: [{ PageHeader }, { Tile }, { StickyActionBar }],
+        builtFrom: [{ Page }, { Tile }, { StickyActionBar }],
       },
     ],
   },

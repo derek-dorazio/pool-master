@@ -1,13 +1,6 @@
 import { Link, type LinkProps } from "react-router";
-import { cn } from "./class-names";
+import { cn, PHONE_REACH } from "./class-names";
 import { Text, type TextProps } from "./text";
-
-/**
- * A phone's tap target that takes none of the page: the link reaches at least 44px tall, and the
- * margin gives back exactly what the padding added, so its neighbours stay where plain words would
- * leave them, on one line or wrapped over several. The two values must stay equal.
- */
-const PHONE_REACH = "max-sm:-my-3.5 max-sm:py-3.5";
 
 type TextLinkProps = Pick<TextProps, "size" | "tone" | "truncate" | "variant" | "weight"> & {
   /** The words of the link: a record's name, or what the page it opens is. */

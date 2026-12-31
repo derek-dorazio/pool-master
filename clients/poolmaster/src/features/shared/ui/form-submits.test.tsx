@@ -114,7 +114,7 @@ describe("a form that submits", () => {
     expect(button()).toHaveAttribute("data-held");
     expect(button()).not.toHaveAttribute("aria-busy");
     fireEvent.click(button());
-    fireEvent.submit(screen.getByTestId("finish-page"));
+    fireEvent.submit(screen.getByTestId("finish-form"));
     expect(sendSubmit).not.toHaveBeenCalled();
 
     land();
@@ -159,7 +159,7 @@ describe("a form that submits", () => {
     expect(button()).toHaveAccessibleDescription("Pick every game before you submit.");
     expect(screen.getByLabelText(/^Entry name/)).toBeEnabled();
     fireEvent.change(screen.getByLabelText(/^Entry name/), { target: { value: "Mad Dawgs" } });
-    fireEvent.submit(screen.getByTestId("finish-page"));
+    fireEvent.submit(screen.getByTestId("finish-form"));
     expect(sendSubmit).not.toHaveBeenCalled();
 
     rerender({ sendSubmit });

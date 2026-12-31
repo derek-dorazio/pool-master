@@ -157,9 +157,9 @@ export function AppShell() {
             {/* The brand goes home (#1395): `/` lands a signed-out visitor on the welcome page and
                 a member on their league's home, so every page has a way back there. */}
             <Link aria-label={displayString('page.appShell.appShellHome')} className="group block min-w-0 space-y-1" data-testid="app-shell-home" to="/">
-              <StatusBadge className="hidden sm:inline-flex" tone="brandTagline">
-                {PRODUCT_TAGLINE}
-              </StatusBadge>
+              <span className="hidden sm:inline">
+                <StatusBadge tone="brandTagline">{PRODUCT_TAGLINE}</StatusBadge>
+              </span>
               <Text as="div" hoverTone="primary" variant="wordmark">
                 {PRODUCT_NAME}
               </Text>

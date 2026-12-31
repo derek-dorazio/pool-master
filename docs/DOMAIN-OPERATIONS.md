@@ -1317,7 +1317,9 @@ covered games (never a cancelled one), those postponed or moved away included, a
 entry a game cancelled after it gave that game a value. A voided or cancelled pick keeps its
 value and scores 0, no other pick may take that value, and so a void never leaves an entry's
 values out of range; the API answers the week's `confidenceCount` and the values a pick may
-take (`confidenceValues`), and the pick screen offers those. The rules are in
+take (`confidenceValues`), and the pick screen offers those. A game's first pick saved with no
+value takes the highest of them no other pick holds, and a value another pick holds is exchanged
+with it. The rules are in
 `scoring-families/head-to-head/game-picks.ts`, and `contests/pick-em-standings.ts` is the one
 read of a week's standings for the leaderboard and settlement. When a week's slot completes,
 settlement freezes each submitted entry's points and place for it as a
