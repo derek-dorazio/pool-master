@@ -1550,17 +1550,22 @@ instead of a database table.
   same object, and the web holds none of its facts (*The web app holds no domain values*,
   above). A set nothing reads over HTTP gets no route.
 - **In the model, in another form.** These are part of the domain model and are not entries
-  in a definition list. Each lives in `packages/shared/domain` under its own rule:
+  in a definition list. Each has its own rule and its own home, and none is read through a
+  port:
   - A lifecycle status's transition table (`X_STATUS_MOVES`) and the predicates beside the
     status enum. The table is the state machine: the move type is derived from it and one move
     method reads it (`architecture-rules.md` §5; *One computation per fact*, above). This
     covers the status owner's move table and predicates in the owner's file only: a list keyed
     by a status that holds any other fact about it, anywhere else, is a fact and goes to its
     owner.
-  - An enum's declared order (§2 *Every enum declares its order*). It is the order of the
+  - An enum and its declared order (§2 *Every enum declares its order*), kept in the contract
+    package so the web can import them. The order is the order of the
     set, not a fact on one member, and `allDefinitions()` answers in it.
   - A registry that picks code (**Data or code**, above). It is behaviour, owned by the
     module whose behaviour it picks.
+  - A runtime setting's default value. It is part of its settings group's definition
+    (`architecture-rules.md` §6 *Runtime settings live in the database, not in env*), used
+    until a root admin saves the group.
   - A domain rule's own number, keyed by nothing (a time window). It is named in the one
     domain file that computes with it, or is a platform setting if it changes without a
     deployment. A number that differs by member of a set is a field on that set's definition.
@@ -1580,7 +1585,8 @@ instead of a database table.
     turns it into the model's values at the edge, and nothing past the adapter sees it (*What
     stays in code*, below).
   - The web app's own structure and look: pure layout (a column width, a breakpoint), the
-    page registry, menus and theme tokens.
+    page registry, menus and theme tokens. Whether an item is offered to this viewer is a fact
+    the API sends.
   - Pictures and email layout. The files and the HTML are presentation, keyed by code as
     display strings are; which email is sent, to whom and when is in the model.
   - What a route requires. The route states the permission it needs; the permission rule
@@ -1589,8 +1595,8 @@ instead of a database table.
   - Deployment configuration: values that differ by environment (an address, a secret, a pool
     size, a cache lifetime). A number that is the same in every environment and changes what
     the product does is a domain rule's number or a platform setting, never an environment
-    variable; a job's schedule is on its job type's definition unless it differs by
-    environment.
+    variable. A schedule a root admin can change is a runtime setting; one that is fixed is
+    on its job type's definition.
   - Test code: fixtures, builders and fakes.
 - **Smell:** a `Record`, `Map`, `switch` or helper keyed by a product enum that returns a yes or
   no, a number or another enum; a second list keyed by an enum that already has a definition; a

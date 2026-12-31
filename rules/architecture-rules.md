@@ -885,7 +885,7 @@ layer is forbidden to know.
     `./sdk/*` needs an architecture review.
   - It holds nothing that decides, limits, filters, sorts or derives: no status group, no
     default, no bound, no rule over an enum. Such a fact lives with its owner in
-    `packages/shared/domain` or a service, and reaches a screen as an API field. A formatter
+    `packages/shared/domain`, and reaches a screen as an API field. A formatter
     here takes resolved values, typed by what it words (`ContestRulesWords`), and has no
     default, fallback or derivation. The one exception is `englishLocaleFor` (#3347), which
     works out the locale dates are worded in from a reader's locale, with an `en-US` default and
@@ -927,7 +927,7 @@ can see. The suites themselves are governed by `testing-rules.md` §2 *Test Laye
 
 | Layer | Owns | Must not hold | Proved by |
 |---|---|---|---|
-| `shared/domain` | The fields an entity has; the values its enums may take | Storage (`passwordHash` is deliberately absent from `User`), transport, authorization. **No imports** | Unit tests over the vocabulary itself — that the enum a DTO validates against and the enum an adapter maps to are the same enum. Prisma surfaces enum *member names* (`TWELVE_HOUR`) while the domain holds *values* (`12H`), so this is a real check, not a tautology |
+| `shared/domain` | The fields an entity has; the values its enums may take; the rules, as pure functions over loaded values; the static definitions | Storage (`passwordHash` is deliberately absent from `User`), transport, authorization. **No imports** | Unit tests over the vocabulary itself — that the enum a DTO validates against and the enum an adapter maps to are the same enum. Prisma surfaces enum *member names* (`TWELVE_HOUR`) while the domain holds *values* (`12H`), so this is a real check, not a tautology |
 | `shared/db/ports.ts` | One interface per aggregate, written entirely in domain terms; queries named for the question they answer | Paging (`domain-model-conventions-rules.md` §16 *No Paging In The API*), Prisma types, secrets | Nothing of their own. They are interfaces; their tests are their adapters' |
 | `core-api/src/adapters` | `where`, `select`, `orderBy`, row→domain mapping, the null/undefined boundary. The only place that knows a Prisma row, and the only place enum mapping happens | Business rules, authorization, anything spanning aggregates | Integration tests against **real Postgres, no mocks**. This is the one layer where a mock proves nothing |
 | `core-api/src/modules/<object>` | The operations: guards and their order, idempotence, what shares a transaction, which side effects follow a write, which typed error each failure raises | HTTP — a service never sees a `request`, never sets a cookie, never picks a status code. A Prisma client, a Prisma call or a job queue. There are no exceptions: a multi-table operation is one repository method, and credentials have their own small port | Unit tests per service, with port fakes |

@@ -12,25 +12,28 @@ suite, a browser journey, a person) outranks a finding from a code scan.
 
 ## 2. The principles
 
-**The rule, stated once (owner, 2026-12-31).** Everything the product knows and decides is in
-the domain model.
+**The rule, stated once (owner, 2026-12-31).** No business logic in the front end or the API
+layer. No data, metadata, enum, list or other static content outside the domain model, except
+display strings. If it cannot change while the app runs, a Static adapter loads it; otherwise
+nothing is different.
 
-- **No business logic in the web app or in the API layer.** The API layer is the routes, their
-  handlers and the DTO mappers: they check access, call one service method and shape the
-  answer. A mapper shapes and renames and never derives. What the web may do with an answer
-  is in `domain-model-conventions-rules.md` §17 *The web app holds no domain values*.
+- **The API layer** is the routes, their handlers and the DTO mappers: they check access, call
+  one service method and shape the answer. A mapper shapes and renames and never derives. What
+  the web may do with an answer is in `domain-model-conventions-rules.md` §17 *The web app
+  holds no domain values*.
 - **A rule is a domain function; a service applies it.** A rule that can be stated on values
   already loaded (a check, a refusal, a derived fact, a status move, a limit) is a pure
   function in the shared domain. A service owns only what to load and through which port, in
   what order, in which unit of work, and what follows (events, jobs, audit); it decides
-  nothing a domain function could decide. This binds new and touched code: a rule already
-  inline in a service moves when its file is next changed.
-- **No data, metadata, enum, list or other static content outside the domain model,** except
-  display strings. Each is a named type with relationships, read through a port.
-- **Where it is stored makes no difference.** What can change while the app runs is a table.
-  What cannot is loaded by a Static adapter from a code package. Both are first-class parts of
-  the model (`domain-model-conventions-rules.md` §17 *A fixed set of facts is a definition, read
-  through a port*).
+  nothing a domain function could decide. This binds new code. A rule already inline in a
+  service moves in the slice that touches that rule, and is a ticket otherwise
+  (`domain-model-conventions-rules.md` §17 *Finding one is a ticket, not a footnote*).
+- **Facts are named types with relationships, read through a port.** A table when the fact can
+  change while the app runs; a definition loaded by a Static adapter from a code package when
+  it cannot. Both are first-class parts of the model (`domain-model-conventions-rules.md` §17
+  *A fixed set of facts is a definition, read through a port*).
+- **Enums and their orders are part of the domain model.** They are kept in the contract
+  package only so that the web can import them, and are imported, not read through a port.
 - **A feature is designed from the model outward.** A plan says what it adds to or changes in
   the domain model before it names a route or a screen (`workflow-rules.md` §1 *What a plan
   contains*). Once the model and the API are settled, no layer keeps its own copy of a rule or
