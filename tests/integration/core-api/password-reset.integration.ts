@@ -91,8 +91,8 @@ class DeliveringPasswordResetService extends PasswordResetService {
     return outcome;
   }
 
-  override async confirmReset(token: string, newPassword: string, confirmNewPassword: string): Promise<void> {
-    await asWriteRoute(() => super.confirmReset(token, newPassword, confirmNewPassword));
+  override async confirmReset(token: string, newPassword: string): Promise<void> {
+    await asWriteRoute(() => super.confirmReset(token, newPassword));
     await this.sender.drain();
   }
 }
@@ -213,9 +213,9 @@ describe('password reset request (#847)', () => {
     await service.requestReset(user.email);
 
     const [first, second] = mail.to(user.email).map(tokenFrom);
-    await expect(service.confirmReset(expectDefined(first), 'NewPass-1234', 'NewPass-1234'))
+    await expect(service.confirmReset(expectDefined(first), 'NewPass-1234'))
       .rejects.toMatchObject({ code: 'PASSWORD_RESET_LINK_INVALID', statusCode: 400 });
-    await expect(service.confirmReset(expectDefined(second), 'NewPass-1234', 'NewPass-1234')).resolves.toBeUndefined();
+    await expect(service.confirmReset(expectDefined(second), 'NewPass-1234')).resolves.toBeUndefined();
   });
 
   it('sends at most three reset emails per account per hour, then answers without sending', async () => {
@@ -264,7 +264,7 @@ describe('password reset confirm (#847)', () => {
     const token = tokenFrom(expectDefined(mail.to(user.email)[0]));
     const bystanderLinks = await getPrisma().passwordResetToken.findMany({ where: { userId: bystander.id } });
 
-    await service.confirmReset(token, 'NewPass-1234', 'NewPass-1234');
+    await service.confirmReset(token, 'NewPass-1234');
 
     const stored = await getPrisma().user.findUniqueOrThrow({ where: { id: user.id } });
     await expect(bcrypt.compare('NewPass-1234', expectDefined(stored.passwordHash))).resolves.toBe(true);
@@ -285,9 +285,9 @@ describe('password reset confirm (#847)', () => {
     const { user } = await createTestUser();
     await service.requestReset(user.email);
     const token = tokenFrom(expectDefined(mail.to(user.email)[0]));
-    await service.confirmReset(token, 'NewPass-1234', 'NewPass-1234');
+    await service.confirmReset(token, 'NewPass-1234');
 
-    await expect(service.confirmReset(token, 'Other-Pass-99', 'Other-Pass-99'))
+    await expect(service.confirmReset(token, 'Other-Pass-99'))
       .rejects.toMatchObject({ code: 'PASSWORD_RESET_LINK_INVALID', statusCode: 400 });
   });
 
@@ -298,8 +298,8 @@ describe('password reset confirm (#847)', () => {
     const token = tokenFrom(expectDefined(mail.to(user.email)[0]));
 
     const outcomes = await Promise.allSettled([
-      service.confirmReset(token, 'First-Pass-11', 'First-Pass-11'),
-      service.confirmReset(token, 'Second-Pass-22', 'Second-Pass-22'),
+      service.confirmReset(token, 'First-Pass-11'),
+      service.confirmReset(token, 'Second-Pass-22'),
     ]);
 
     expect(outcomes.filter((outcome) => outcome.status === 'fulfilled')).toHaveLength(1);
@@ -317,26 +317,15 @@ describe('password reset confirm (#847)', () => {
 
     now = new Date(now.getTime() + PASSWORD_RESET_LINK_MINUTES * MINUTE_MS);
 
-    await expect(service.confirmReset(token, 'NewPass-1234', 'NewPass-1234'))
+    await expect(service.confirmReset(token, 'NewPass-1234'))
       .rejects.toMatchObject({ code: 'PASSWORD_RESET_LINK_INVALID' });
   });
 
   it('refuses a token that was never issued with the same code as a used one', async () => {
     const { service } = buildService();
 
-    await expect(service.confirmReset('not-a-real-token', 'NewPass-1234', 'NewPass-1234'))
+    await expect(service.confirmReset('not-a-real-token', 'NewPass-1234'))
       .rejects.toMatchObject({ code: 'PASSWORD_RESET_LINK_INVALID', statusCode: 400 });
-  });
-
-  it('refuses mismatched passwords without using up the link', async () => {
-    const { service, mail } = buildService();
-    const { user } = await createTestUser();
-    await service.requestReset(user.email);
-    const token = tokenFrom(expectDefined(mail.to(user.email)[0]));
-
-    await expect(service.confirmReset(token, 'NewPass-1234', 'NewPass-5678'))
-      .rejects.toMatchObject({ code: 'PASSWORD_CONFIRMATION_MISMATCH', statusCode: 400 });
-    await expect(service.confirmReset(token, 'NewPass-1234', 'NewPass-1234')).resolves.toBeUndefined();
   });
 });
 
@@ -352,7 +341,6 @@ describe('changing your own password', () => {
       {
         currentPassword: 'OldPass-1234',
         newPassword: 'Changed-1234',
-        confirmNewPassword: 'Changed-1234',
         currentRefreshToken: current,
       },
     );
@@ -376,10 +364,10 @@ describe('password changes cancel open reset links (#847)', () => {
     await users.changeOwnPassword(
       { userId: user.id, isRootAdmin: false },
       user.id,
-      { currentPassword: 'OldPass-1234', newPassword: 'Changed-1234', confirmNewPassword: 'Changed-1234' },
+      { currentPassword: 'OldPass-1234', newPassword: 'Changed-1234' },
     );
 
-    await expect(service.confirmReset(token, 'NewPass-1234', 'NewPass-1234'))
+    await expect(service.confirmReset(token, 'NewPass-1234'))
       .rejects.toMatchObject({ code: 'PASSWORD_RESET_LINK_INVALID' });
   });
 
@@ -393,7 +381,7 @@ describe('password changes cancel open reset links (#847)', () => {
 
     await users.resetPassword({ userId: admin.id, isRootAdmin: true }, user.id);
 
-    await expect(service.confirmReset(token, 'NewPass-1234', 'NewPass-1234'))
+    await expect(service.confirmReset(token, 'NewPass-1234'))
       .rejects.toMatchObject({ code: 'PASSWORD_RESET_LINK_INVALID' });
   });
 });
@@ -404,7 +392,7 @@ describe('password changed email (#848)', () => {
     const { user } = await createTestUser({ firstName: 'Riley' });
     await service.requestReset(user.email);
 
-    await service.confirmReset(tokenFrom(expectDefined(mail.to(user.email)[0])), 'NewPass-1234', 'NewPass-1234');
+    await service.confirmReset(tokenFrom(expectDefined(mail.to(user.email)[0])), 'NewPass-1234');
 
     const [changed] = mail.withSubject(user.email, CHANGED_SUBJECT);
     expect(expectDefined(changed).text).toContain('Hi Riley,');
@@ -418,7 +406,7 @@ describe('password changed email (#848)', () => {
     await buildUserService(mail).changeOwnPassword(
       { userId: user.id, isRootAdmin: false },
       user.id,
-      { currentPassword: 'OldPass-1234', newPassword: 'Changed-1234', confirmNewPassword: 'Changed-1234' },
+      { currentPassword: 'OldPass-1234', newPassword: 'Changed-1234' },
     );
     await deliverQueuedEmail();
 
@@ -438,7 +426,7 @@ describe('password changed email (#848)', () => {
     const stored = await getAppPrisma().user.findUniqueOrThrow({ where: { id: user.id }, select: { passwordHash: true } });
     expect(await bcrypt.compare('OldPass-1234', expectDefined(stored.passwordHash))).toBe(true);
     expect(mail.withSubject(user.email, CHANGED_SUBJECT)).toHaveLength(0);
-    await service.confirmReset(tokenFrom(expectDefined(mail.to(user.email)[0])), 'NewPass-1234', 'NewPass-1234');
+    await service.confirmReset(tokenFrom(expectDefined(mail.to(user.email)[0])), 'NewPass-1234');
     await deliverQueuedEmail();
     expect(mail.withSubject(user.email, CHANGED_SUBJECT)).toHaveLength(1);
   });
@@ -465,7 +453,7 @@ describe('password changed email (#848)', () => {
     await expect(buildUserService(failing).changeOwnPassword(
       { userId: user.id, isRootAdmin: false },
       user.id,
-      { currentPassword: 'OldPass-1234', newPassword: 'Changed-1234', confirmNewPassword: 'Changed-1234' },
+      { currentPassword: 'OldPass-1234', newPassword: 'Changed-1234' },
     )).resolves.toBeUndefined();
 
     const stored = await getPrisma().user.findUniqueOrThrow({ where: { id: user.id } });

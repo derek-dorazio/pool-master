@@ -535,7 +535,7 @@ describe('passwords', () => {
       method: 'POST',
       url: '/api/v1/users/me/password',
       headers: { ...session.cookieSession, 'content-type': 'application/json' },
-      payload: { currentPassword: PASSWORD, newPassword: 'BatteryStaple7', confirmNewPassword: 'BatteryStaple7' },
+      payload: { currentPassword: PASSWORD, newPassword: 'BatteryStaple7' },
     });
 
     expect(response.statusCode).toBe(200);
@@ -545,24 +545,17 @@ describe('passwords', () => {
     expect((await login(session.identity.email, 'BatteryStaple7')).statusCode).toBe(200);
   });
 
-  it('refuses a wrong current password with 400 INVALID_CURRENT_PASSWORD and a mismatched confirmation with 400', async () => {
+  it('refuses a wrong current password with 400 INVALID_CURRENT_PASSWORD and leaves the password as it was', async () => {
     const session = await signedIn();
 
     const wrongCurrent = await getApp().inject({
       method: 'POST',
       url: '/api/v1/users/me/password',
       headers: session.bearer,
-      payload: { currentPassword: 'NotIt12345', newPassword: 'BatteryStaple7', confirmNewPassword: 'BatteryStaple7' },
-    });
-    const mismatch = await getApp().inject({
-      method: 'POST',
-      url: '/api/v1/users/me/password',
-      headers: session.bearer,
-      payload: { currentPassword: PASSWORD, newPassword: 'BatteryStaple7', confirmNewPassword: 'BatteryStaple8' },
+      payload: { currentPassword: 'NotIt12345', newPassword: 'BatteryStaple7' },
     });
 
     expect(errorCode(wrongCurrent)).toBe('INVALID_CURRENT_PASSWORD');
-    expect(errorCode(mismatch)).toBe('PASSWORD_CONFIRMATION_MISMATCH');
     expect((await login(session.identity.email)).statusCode).toBe(200);
   });
 

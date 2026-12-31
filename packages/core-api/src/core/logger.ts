@@ -30,7 +30,6 @@ const REDACT_PATHS = [
   // #847 — the password reset and change bodies. A reset token is as good as the password.
   '*.currentPassword',
   '*.newPassword',
-  '*.confirmNewPassword',
   '*.token',
 ];
 
