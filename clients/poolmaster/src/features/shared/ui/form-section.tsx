@@ -49,7 +49,7 @@ export function FormSection({
           {title}
         </Heading>
         {help ? (
-          <HelpTip className="-my-2 shrink-0" label={displayString('page.shared.aboutLabel', { label: title })} testId={testId ? `${testId}-help` : "form-section-help"}>
+          <HelpTip label={displayString('page.shared.aboutLabel', { label: title })} testId={testId ? `${testId}-help` : "form-section-help"}>
             {help}
           </HelpTip>
         ) : null}

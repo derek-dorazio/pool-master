@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "./class-names";
 import { Heading } from "./heading";
-import { Tile } from "./tile";
+import { TileFrame } from "./tile";
 
 export type StripStep = {
   title: string;
@@ -19,11 +19,11 @@ export function StepStrip({ className, steps, testId }: { className?: string; st
     <ol className={cn("grid gap-2 sm:grid-cols-3", className)} data-testid={testId}>
       {steps.map((step, index) => (
         <li className="list-none" key={step.title}>
-          <Tile className="flex h-full items-center gap-3 overflow-hidden p-1.5 pr-3" padding="none">
+          <TileFrame className="flex h-full items-center gap-3 overflow-hidden p-1.5 pr-3" padding="none">
             {step.picture ? <span className="w-14 shrink-0 overflow-hidden rounded-md">{step.picture}</span> : null}
             <span className="font-display text-lg font-bold text-primary">{index + 1}</span>
             <Heading className="min-w-0" level={3} size="sm" variant="card">{step.title}</Heading>
-          </Tile>
+          </TileFrame>
         </li>
       ))}
     </ol>

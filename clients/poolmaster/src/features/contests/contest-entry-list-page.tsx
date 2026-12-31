@@ -26,7 +26,6 @@ import {
   SectionCard,
   Text,
   Tile,
-  cn,
   formatNumber,
   useDisplayPreferences,
   useMinuteClock,
@@ -204,10 +203,10 @@ function EntryRow({
 
   return (
     <Tile
-      className={cn('overflow-clip', isMine ? 'border-primary/40' : undefined)}
       data-entry-id={entry.id}
       data-mine={isMine || undefined}
       data-testid={`contest-board-entry-${entry.id}`}
+      emphasis={isMine ? 'mine' : 'none'}
       padding="none"
       variant="subtle"
     >
@@ -375,7 +374,6 @@ export function ContestEntryListPage() {
           <span className="inline-flex items-center" data-testid="contest-page-summary">
             {formatContestTypeName(contest.contestType)}
             <HelpTip
-              className="-my-2"
               label={displayString('page.contests.listHowFormatWorks', { format: formatContestTypeName(contest.contestType) })}
               learnMore={{ label: displayString('page.contests.listHowToPlay'), to: buildHowToPlayFormatPath(contest.sportUrlSegment, contest.contestType) }}
               testId="contest-how-to-play"

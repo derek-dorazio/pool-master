@@ -2,7 +2,8 @@ import type { StoryObj } from "@storybook/react-vite";
 import footballPhoto from "../../../../public/email/sports/football.jpg";
 import { Eyebrow } from "./eyebrow";
 import { Heading } from "./heading";
-import { Stack } from "./layout";
+import { Row, Stack } from "./layout";
+import { MineMarker } from "./mine-marker";
 import { Text } from "./text";
 import { PanelCard, Tile } from "./tile";
 import { ExpandableTile } from "./expandable-tile";
@@ -19,7 +20,7 @@ const meta = {
       {
         piece: { Tile },
         kind: "primitive",
-        job: "A bordered box with the one 8px content corner.",
+        job: "A bordered box with the one 8px content corner. `emphasis` colours its whole edge: `featured` gold for the one of a set to look at first, `mine` for the viewer's own, `danger` for something to put right before going on. The red fill, `variant=\"danger\"`, is an area whose action destroys something. `padding=\"none\"` is for content that reaches the edges, such as a list of rows, and clips it to the corners.",
         useWhen: "A card that is not a page section: a landing tile, a panel, a frame for a list.",
         notWhen: [
           { when: "the box has a title", use: { SectionCard } },
@@ -49,7 +50,15 @@ export const Default: Story = {};
 export const Subtle: Story = { args: { variant: "subtle" } };
 export const Inverse: Story = { args: { variant: "inverse" } };
 export const InverseDeep: Story = { args: { variant: "inverseDeep" } };
+/** The one of a set to look at first. At most one in a set. */
+export const Featured: Story = { args: { emphasis: "featured" } };
+/** The viewer's own, always beside its "Yours" mark. */
+export const Mine: Story = { args: { children: <Row><Text variant="strong">Weekend Warriors</Text><MineMarker /></Row>, emphasis: "mine", variant: "subtle" } };
+/** Something to put right before going on, with the words that say what. */
+export const Danger: Story = { args: { children: <Text as="p" tone="danger">$300 over the cap. Drop a golfer to save.</Text>, emphasis: "danger" } };
 export const SmallPadding: Story = { args: { padding: "sm" } };
+/** Content that reaches the edges is clipped to the corners. */
+export const NoPadding: Story = { args: { children: <div className="bg-surface-inverse p-2"><Text tone="onInverse">A strip across the top</Text></div>, padding: "none" } };
 /** `PanelCard`: the panel corner, for a panel that stands apart from the content. */
 export const Panel: Story = { render: (args) => <PanelCard {...args} />, args: { variant: "inverse" } };
 export const LiveEdge: Story = { render: (args) => <PanelCard {...args} />, args: { edge: "live", variant: "inverse" } };

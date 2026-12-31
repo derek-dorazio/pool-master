@@ -19,7 +19,7 @@ const meta = {
       {
         piece: { HelpTip },
         kind: "primitive",
-        job: "A (?) after a page title, section title or form label opening one to three plain sentences on how it works, with at most one link.",
+        job: "A (?) after a page title, section title or form label opening one to three plain sentences on how it works, with at most one link. It places itself after its words, never makes their line taller, and is 44px to tap on a phone.",
         useWhen: "How something works: what used to be a grey sentence under a title.",
         notWhen: [
           { when: "it is about one thing on screen", use: { DetailsPeek } },
