@@ -10,7 +10,6 @@ import { FormSection } from '../src/features/shared/ui/form-section';
 import { Grid } from '../src/features/shared/ui/layout';
 import { LinkTile } from '../src/features/shared/ui/link-tile';
 import { LockedChoice } from '../src/features/shared/ui/locked-choice';
-import { ToolsArea } from '../src/features/shared/ui/nav-menus';
 import { Notice } from '../src/features/shared/ui/notice';
 import { PageHeader } from '../src/features/shared/ui/page-header';
 import { PickChoice } from '../src/features/shared/ui/pick-choice';
@@ -82,7 +81,6 @@ export const COMPOSITIONS: readonly Composition[] = [
   {
     task: 'Change a league\'s settings',
     pieces: [
-      { element: 'The commissioner area, its tools and the open tool\'s own tabs', use: { ToolsArea } },
       { element: 'One tab: a form page with its one Save', use: { FormPage } },
       { element: 'A setting that applies the moment it is flipped', use: { Switch } },
       { element: 'The danger zone', use: { SectionCard } },

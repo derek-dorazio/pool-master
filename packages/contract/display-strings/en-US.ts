@@ -3383,7 +3383,6 @@ export const enUS = {
       leaveLeagueLoseAccess: "You'll lose access to {{name}} and your contest history in it.",
       leaveLeagueCouldNot: 'We could not complete that leave request right now.',
       leaveLeagueTitle: 'Leave {{name}}?',
-      toolsBackToLeague: 'Back to league',
       toolsSettings: 'Settings',
       toolsMembers: 'Members',
       toolsInvites: 'Invites',
