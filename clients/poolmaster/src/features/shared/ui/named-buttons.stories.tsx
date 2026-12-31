@@ -1,11 +1,29 @@
 import type { StoryObj } from "@storybook/react-vite";
-import { BackButton, CreateButton, EditButton } from "./named-buttons";
+import { apiWrite } from "@/lib/api-writes";
+import { BackButton, CreateButton, DeleteButton, EditButton } from "./named-buttons";
 import { Button as ActionButton } from "./action-button";
 import { LinkButton } from "./button";
 import { FormPage } from "./form-page";
 import { PageHeader } from "./page-header";
+import { RowActionsMenu } from "./row-actions-menu";
 import { Switch } from "./switch";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
+
+// The gallery has no API: this stands in for a feature's delete, and answers by a timer.
+const deletesContest = apiWrite<{ success: true }, { path: { contestId: string } }, { contestName: string }>(
+  () => ({ mutationFn: () => new Promise((resolve) => { setTimeout(() => resolve({ success: true }), 1200); }) }),
+  {
+    invalidates: () => [],
+    saved: (_answer, _request, shown) => ({ title: `${shown.contestName} deleted`, tone: "success" }),
+    asks: {
+      title: () => "Delete this contest?",
+      sentence: (_request, shown) => `${shown.contestName} will be removed for good. Members never saw it.`,
+      confirmLabel: "Delete contest",
+      tone: "danger",
+    },
+    log: { feature: "gallery", action: "gallery.delete" },
+  },
+);
 
 /**
  * The named buttons a page places itself: Edit, Back and Create. Each has its own word and look,
@@ -52,6 +70,16 @@ const meta = {
         notWhen: [
           { when: "it sends the filled-in form, which the form's frame places", use: { FormPage } },
           { when: "the press makes the thing at once with nothing to fill in, such as New join link", use: { Button: ActionButton } },
+        ],
+      },
+      {
+        piece: { DeleteButton },
+        kind: "primitive",
+        job: "Destroys the thing a page is about, for good. It takes a write, and only one whose definition asks first: the button draws that question (a sentence, a name typed back, or what the API says will go with it) and shows a refusal inside it.",
+        useWhen: "A page's danger section offers deleting the thing the page is about, such as a league, a contest or a team.",
+        notWhen: [
+          { when: "the delete is one of a list row's quick actions, which asks the same question", use: { RowActionsMenu } },
+          { when: "the thing only leaves a list, or is ended and can be started again", use: { Button: ActionButton } },
         ],
       },
     ],
@@ -107,4 +135,27 @@ export const OpensOnThePage: Story = {
 export const Unavailable: Story = {
   args: { to: "." },
   render: () => <EditButton to="." unavailable="This league is inactive, so it takes no changes." />,
+};
+
+/**
+ * `DeleteButton` destroys the thing a page is about. It takes a write, and only one whose
+ * definition asks first: press it to see the question, which the button owns. With
+ * `unavailable` it says why it cannot be pressed and opens nothing.
+ */
+export const Delete: Story = {
+  args: { to: "." },
+  render: () => (
+    <div className="flex flex-wrap items-start gap-3">
+      <DeleteButton
+        action={{ write: deletesContest, request: { path: { contestId: "contest-1" } }, shown: { contestName: "Masters Pool" } }}
+        data-testid="gallery-delete"
+        label="Delete contest"
+      />
+      <DeleteButton
+        action={{ write: deletesContest, request: { path: { contestId: "contest-1" } }, shown: { contestName: "Masters Pool" } }}
+        label="Delete contest"
+        unavailable="The league is inactive, so this contest can't be deleted."
+      />
+    </div>
+  ),
 };

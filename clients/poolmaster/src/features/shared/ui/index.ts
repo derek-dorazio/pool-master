@@ -8,7 +8,7 @@ export { BoardBand, BoardCellContent } from "./board-cell";
 export { boardAxisClassName, boardCellClassName, type BoardCellState } from "./board-cell-styles";
 export { Button, type ButtonAction } from "./action-button";
 export { LinkButton, type LinkButtonProps } from "./button";
-export { BackButton, CreateButton, EditButton } from "./named-buttons";
+export { BackButton, CreateButton, DeleteButton, EditButton } from "./named-buttons";
 export { copyToClipboard } from "./clipboard";
 export { CopyButton } from "./copy-button";
 export { SavedLine } from "./saved-line";
@@ -126,7 +126,8 @@ export {
   DropdownMenuTrigger,
   DropdownMenuTriggerSlot,
 } from "./dropdown-menu";
-export { RowActionsMenu, type RowAction } from "./row-actions-menu";
+export { RowActionsMenu } from "./row-actions-menu";
+export { writingRow, type RowAction } from "./row-action";
 export { Toaster } from "./toaster";
 export { dismissAllToasts, dismissToast, showToast, type ToastMessage } from "@/lib/toast-store";
 export { useMutationActionWorkflow, type MutationActionWorkflowResult } from "./mutation-action-workflow";

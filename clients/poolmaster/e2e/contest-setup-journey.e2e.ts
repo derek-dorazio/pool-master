@@ -230,7 +230,7 @@ test('act 2: a new commissioner creates a contest of every served type through C
       await page.getByTestId('contest-open-to-league').click();
       const opened = await submitAndRead<{ contest: { status: string } }>(
         page,
-        'contest-open-confirm',
+        'contest-open-to-league-confirm',
         'POST',
         `/api/v1/leagues/${state.leagueId}/contest-management/contests/${row.contestId}/open`,
       );

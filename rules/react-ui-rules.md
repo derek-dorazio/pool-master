@@ -249,7 +249,12 @@ replaces the 2026-12-14 ruling on #3274 that mutations stay hand-written.
   `saved` gets the shared "Saved" toast, and one that names no `refused` sentence gets the shared
   "That did not go through."; neither can be set to nothing, and the API's own words
   for a refusal code always win. A write that destroys, removes or cannot be undone states its
-  question in `asks`, so every piece that runs it asks the same way.
+  question in `asks`, so every piece that runs it asks the same way. The question has two
+  shapes (#4261): a fixed `sentence`, which may name the thing acted on and states no other
+  fact, or a `consequence` made with `askedConsequence`, which reads what will happen from
+  the API each time the question opens and words the answer's codes. A count, a list of what
+  goes with the thing, or what still holds the action back is always the second shape, never
+  worked out from what the page holds. `typed` on either shape asks for a name typed back.
 - **`saved` is the confirmation toast** (`ux-rules.md` §3 *Save, Submit and Cancel*).
   Where its words need what neither the request nor the answer carries, the definition types a
   third parameter and the press hands it over. Display values only.
@@ -523,7 +528,8 @@ commissioner and root admin alike.
   sit and in what order is the frame's behaviour, described in its entry.
 - **An action asks first when it cannot be undone, and every Delete or Remove asks**, whether
   or not it can be undone. The question is `asks` on the write's definition (§4 *Writes*),
-  never a dialog the page draws.
+  never a dialog the page draws. `DeleteButton` and a `danger` row of a `RowActionsMenu`
+  (`writingRow`) take only a write that asks, by type.
 - **A screen links to the place that owns a piece of information and does not show it a second
   time.**
 - **A shared piece's behaviour is tested once, in the piece.** A screen's tests assert what

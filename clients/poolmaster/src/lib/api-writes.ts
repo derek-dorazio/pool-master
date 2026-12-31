@@ -101,25 +101,123 @@ export type WriteRefused = Pick<ExtractErrorMessageOptions, 'context' | 'fallbac
 export type WriteRefusedBy<TRequest, TShown> = WriteRefused | ((request: TRequest, shown: TShown) => WriteRefused);
 
 /**
- * The question a write asks before it runs, for one that destroys, removes or cannot be undone.
- * It sits on the definition, so every piece that runs the write (a button, a menu row, a card's
- * dismiss) asks the same way and none can forget to.
- *
- * This is the fixed-sentence shape: a title, and a display string that may name the thing acted
- * on and states no other fact. A question that names a number, or anything besides the thing
- * acted on (how many entries go, who loses access), is the second shape, which reads the
- * action's consequence from the API and words its codes (#3300, #4261); it is added beside
- * `sentence` with its first user. Never count or word such a fact from what the page holds.
+ * A name the person types back before a write that cannot be taken back will run. It is a guard
+ * for the person, not a check the API relies on.
  */
-export type WriteAsks<TRequest, TShown> = {
+export type TypedName<TRequest, TShown> = {
+  /** The field's label ("Type MASTERS"). */
+  label: (request: TRequest, shown: TShown) => string;
+  /** What must be typed: a name of the thing acted on that the screen already shows, never a fact about anything else. */
+  expects: (request: TRequest, shown: TShown) => string;
+};
+
+/** Whether what was typed is the name asked for: spaces around it and letter case do not count. */
+export function isTypedName(typed: string, expected: string): boolean {
+  return typed.trim().toLowerCase() === expected.trim().toLowerCase();
+}
+
+type AsksCommon<TRequest, TShown> = {
   title: (request: TRequest, shown: TShown) => string;
-  /** What will happen, as a fixed sentence. Only when it says more than the title, and never a fact beyond the thing's name. */
-  sentence?: (request: TRequest, shown: TShown) => string;
   /** The word on the dialog's action: the verb itself ("Withdraw"), never "OK" or "Yes". */
   confirmLabel: string;
   /** `danger` for a write that destroys or removes. */
   tone?: 'default' | 'danger';
+  /** The word on the way out, only where "Cancel" would read as the action itself ("Keep it" beside "Cancel invite"). */
+  cancelLabel?: string;
+  /** The action stays off until this name is typed back. For a delete that takes a whole league or account with it. */
+  typed?: TypedName<TRequest, TShown>;
 };
+
+/** The fixed-sentence question. */
+type AsksWithSentence<TRequest, TShown> = AsksCommon<TRequest, TShown> & {
+  /** What will happen, as a fixed sentence. Only when it says more than the title, and never a fact beyond the thing's name. */
+  sentence?: (request: TRequest, shown: TShown) => string;
+  consequence?: undefined;
+};
+
+/** The question that reads what will happen from the API. */
+type AsksWithConsequence<TRequest, TShown> = AsksCommon<TRequest, TShown> & {
+  sentence?: undefined;
+  /** Made with `askedConsequence`. */
+  consequence: AskedConsequence<TRequest>;
+};
+
+/**
+ * The question a write asks before it runs, for one that destroys, removes or cannot be undone.
+ * It sits on the definition, so every piece that runs the write (a button, a menu row, a card's
+ * dismiss) asks the same way and none can forget to.
+ *
+ * It has two shapes, and a definition picks one. The fixed sentence: a title, and a display
+ * string that may name the thing acted on and states no other fact. The consequence: a question
+ * that names a number, or anything besides the thing acted on (how many entries go, who loses
+ * access, what still holds the action back), reads it from the API each time it opens and words
+ * the answer's codes (#3300, #4261). Never count or word such a fact from what the page holds.
+ */
+export type WriteAsks<TRequest, TShown> = AsksWithSentence<TRequest, TShown> | AsksWithConsequence<TRequest, TShown>;
+
+/** What a consequence says in the question. */
+export type ConsequenceWords = {
+  /** What will happen, as a sentence. */
+  lead: string;
+  /** Each thing the action takes with it or changes, one line each. */
+  lines?: readonly string[];
+  /** Why the action is not offered now, in the words of the read's own code. The question's action is then off, with this as its reason. */
+  notOffered?: string;
+};
+
+/** A consequence's read: generated query options, with a `select` where the answer comes in an envelope. */
+type ConsequenceRead<TConsequence> = { queryKey: QueryKey; queryFn?: unknown; select?: (answer: never) => TConsequence };
+
+/** What the question does with a consequence. */
+type ConsequenceParts<TRequest> = {
+  read: (request: TRequest) => ConsequenceRead<unknown>;
+  wordsOf: (consequence: unknown) => ConsequenceWords;
+  requestWith: (request: TRequest, consequence: unknown) => TRequest;
+};
+
+/**
+ * A consequence as a question holds it. Opaque: `askedConsequence` makes one and nothing else
+ * can, and only the shared question reads its parts (`consequenceParts`).
+ */
+class Consequence<TRequest> {
+  readonly #parts: ConsequenceParts<TRequest>;
+
+  constructor(parts: ConsequenceParts<TRequest>) {
+    this.#parts = parts;
+  }
+
+  static partsOf<TRequest>(consequence: Consequence<TRequest>): ConsequenceParts<TRequest> {
+    return consequence.#parts;
+  }
+}
+
+export type AskedConsequence<TRequest> = Consequence<TRequest>;
+
+/**
+ * Pairs an action's consequence read with its words, for `asks.consequence`. Called once, at
+ * module level, beside the write's definition. `read` answers the generated query options of the
+ * read that says what the action will do; `words` is pure and words every code the read can
+ * answer. `confirms` is only for a route that needs the shown value sent back with the request
+ * (a removal the API confirms by its count).
+ */
+export function askedConsequence<TRequest, TConsequence>(parts: {
+  read: (request: TRequest) => ConsequenceRead<TConsequence>;
+  words: (consequence: TConsequence) => ConsequenceWords;
+  confirms?: (request: TRequest, consequence: TConsequence) => TRequest;
+}): AskedConsequence<TRequest> {
+  const { confirms, read, words } = parts;
+  // The read and its two readers were typed together just above; the question hands the read's data straight back.
+  return new Consequence<TRequest>({
+    read,
+    wordsOf: (consequence) => words(consequence as TConsequence),
+    requestWith: (request, consequence) => (confirms === undefined ? request : confirms(request, consequence as TConsequence)),
+  });
+}
+
+/** The parts of a consequence, for the shared question alone. */
+export function consequenceParts<TRequest>(consequence: AskedConsequence<TRequest>): ConsequenceParts<TRequest> {
+  return Consequence.partsOf(consequence);
+}
 
 /** A write that asks first. `DeleteButton` and `RemoveButton` take only these. */
 export type ApiWriteThatAsks<TAnswer, TRequest, TShown = undefined> = ApiWrite<TAnswer, TRequest, TShown> & {

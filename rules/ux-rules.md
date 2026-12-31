@@ -477,9 +477,9 @@ administration area (root admin included), reusing the same shared components.
    shows behind an (i) after the name, never as text on the page; root admin grids explain
    every column. Quick actions that need no page of their own sit in a `RowActionsMenu`
    ("⋯") in `DataGrid`'s `rowActions` column, pinned to the right edge so a phone
-   reaches it without scrolling sideways; a destructive one asks first (`asks` on its
-   write's definition; until the menu row takes a write, #4255, through `ConfirmDialog`) and
-   ends with a toast. A row with no quick actions shows no "⋯". A manage list's
+   reaches it without scrolling sideways; one that saves is a `writingRow`, which takes
+   the write a `Button` takes and asks, runs and reports the same way; a destructive one asks
+   first (`asks` on its write's definition) and ends with a toast. A row with no quick actions shows no "⋯". A manage list's
    views (Active / History, Pending / Expired) sit with its
    search in one header inside the grid's card (`DataGrid`'s `views`), with no counts of
    their own, since the grid prints how many rows the chosen view holds; a filter of

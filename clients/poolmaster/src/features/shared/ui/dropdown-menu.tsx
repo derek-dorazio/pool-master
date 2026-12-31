@@ -6,6 +6,13 @@ import { cn } from "./class-names";
 
 type DropdownMenuProps = {
   children: ReactNode;
+  /**
+   * For a menu that also closes itself, once a row's own work is done (`RowActionsMenu`): `false`
+   * closes it, and `onOpenChange` says when the person opens or closes it. Left out, the menu
+   * opens and closes on its own.
+   */
+  onOpenChange?: (isOpen: boolean) => void;
+  open?: boolean;
 };
 
 /**
@@ -18,7 +25,7 @@ type DropdownMenuProps = {
  * Not modal, so a click outside both closes this menu and reaches what was clicked: the page
  * stays usable, and opening a second menu closes the first.
  */
-export function DropdownMenu({ children }: DropdownMenuProps) {
+export function DropdownMenu({ children, onOpenChange, open }: DropdownMenuProps) {
   const { pathname } = useLocation();
   // The page the menu was opened on. A page change (the browser's back button, a link
   // elsewhere) closes the menu, because it is only open on that page.
@@ -26,13 +33,21 @@ export function DropdownMenu({ children }: DropdownMenuProps) {
   if (openOnPath !== null && openOnPath !== pathname) {
     // Forget the old page too, so coming back to it does not reopen the menu.
     setOpenOnPath(null);
+    onOpenChange?.(false);
+  }
+  if (openOnPath !== null && open === false) {
+    // Its owner closed it.
+    setOpenOnPath(null);
   }
 
   return (
     <RadixMenu.Root
       modal={false}
-      onOpenChange={(open) => setOpenOnPath(open ? pathname : null)}
-      open={openOnPath === pathname}
+      onOpenChange={(isOpen) => {
+        setOpenOnPath(isOpen ? pathname : null);
+        onOpenChange?.(isOpen);
+      }}
+      open={openOnPath === pathname && open !== false}
     >
       {children}
     </RadixMenu.Root>
