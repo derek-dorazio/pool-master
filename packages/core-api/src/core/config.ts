@@ -169,8 +169,8 @@ function readTuningGroup(group: TuningGroup, path: readonly string[], env: NodeJ
 // ---------------------------------------------------------------------------
 
 /**
- * A secret this process was given. It prints as redacted wherever it is logged, joined into a
- * string or turned into JSON; only `reveal`, called where the secret is used, answers it.
+ * A secret this process was given. It prints as redacted wherever it is inspected or joined into a
+ * string, and is an empty object in JSON, since the secret is a private field; only `reveal`, called where the secret is used, answers it.
  */
 export class Credential {
   readonly #secret: string;
@@ -186,10 +186,6 @@ export class Credential {
 
   toString(): string {
     return '[REDACTED]';
-  }
-
-  toJSON(): string {
-    return this.toString();
   }
 
   [inspect.custom](): string {

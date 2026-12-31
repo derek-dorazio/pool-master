@@ -77,13 +77,14 @@ describe('readSystemConfig', () => {
 });
 
 describe('Credential', () => {
-  it('answers its secret only when asked to reveal it, and prints as redacted in a string, in JSON and when inspected', () => {
+  it('answers its secret only when asked to reveal it, prints as redacted in a string and when inspected, and is empty in JSON, as the start-up log writes it', () => {
     const { credentials } = read();
 
     expect(credentials.jwtSecret.reveal()).toBe(SECRET);
-    for (const printed of [String(credentials.jwtSecret), JSON.stringify(credentials), inspect(credentials, { depth: null, showHidden: true })]) {
+    for (const printed of [String(credentials.jwtSecret), inspect(credentials, { depth: null, showHidden: true })]) {
       expect(printed).toContain('[REDACTED]');
       expect(printed).not.toContain(SECRET);
     }
+    expect(JSON.stringify(credentials)).toBe('{"jwtSecret":{}}');
   });
 });
