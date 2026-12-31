@@ -1,6 +1,6 @@
 import type { FastifyBaseLogger, FastifyReply, FastifyRequest } from 'fastify';
 import type { TeamIconKey } from '@poolmaster/shared/domain';
-import { SquadNotFoundError, SquadOperationError } from './errors';
+import { SquadNameTakenError, SquadNotFoundError, SquadOperationError } from './errors';
 import type { SquadService } from './service';
 import { sendError } from '../../core/error-handler';
 import { requireAuthUser } from '../../plugins/auth-guard';
@@ -276,7 +276,7 @@ function logHandledSquadError(
     return;
   }
 
-  if (error instanceof SquadOperationError) {
+  if (error instanceof SquadOperationError || error instanceof SquadNameTakenError) {
     logger.warn({
       action,
       data: { leagueId, ...data, errorCode: error.code },
@@ -288,6 +288,9 @@ function logHandledSquadError(
 function handleSquadError(reply: FastifyReply, error: unknown) {
   if (error instanceof SquadNotFoundError) {
     return sendError(reply, 404, 'SQUAD_NOT_FOUND', error.message);
+  }
+  if (error instanceof SquadNameTakenError) {
+    return sendError(reply, error.statusCode, error.code, error.message, error.details);
   }
   if (error instanceof SquadOperationError) {
     return sendError(reply, 400, error.code, error.message);

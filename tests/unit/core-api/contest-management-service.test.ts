@@ -39,6 +39,7 @@ import { LeagueStatus,
   type SportEventRoundMatchResults,
   type SportEventRoundMatchStructure,
   type SportEventSlotParticipantValuation,
+  RefusalOffer,
 } from '@poolmaster/shared/domain';
 import {
   CONTEST_BUDGET_FIELD_OUT_OF_RANGE,
@@ -4078,7 +4079,7 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
     const { service, contests, cupsAsked } = serviceForFullFreeLeague();
 
     await expect(service.createContest({ leagueId: 'league-1' }, MASTERS_CONTEST))
-      .rejects.toMatchObject({ code: 'PLAN_SPORTS_LEAGUE_LIMIT_REACHED', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'PLAN_SPORTS_LEAGUE_LIMIT_REACHED', statusCode: 409, details: { offers: RefusalOffer.SEE_PLANS } });
     expect(contests.create).toHaveBeenCalledWith(
       expect.objectContaining({ leagueId: 'league-1', championshipYear: 2026 }),
       { sportLeaguesPerYear: 5, sportLeagueId: PGA_TOUR_LEAGUE_ID }, expect.any(Date), [],

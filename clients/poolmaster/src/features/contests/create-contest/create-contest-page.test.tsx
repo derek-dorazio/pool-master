@@ -1,5 +1,5 @@
 import { enumLabel } from '@poolmaster/contract/display-strings';
-import { Sport, ContestType, SlotKind } from '@poolmaster/contract';
+import { Sport, ContestType, SlotKind, type RefusalOffer } from '@poolmaster/contract';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -2064,9 +2064,9 @@ describe('Commissioner tools › Contests › Create contest › templates by na
 // this year refuses create, and the page sells the next plan up.
 describe('Commissioner tools › Contests › Create contest › the plan\'s sports leagues a year', () => {
   // The plan the API names to upgrade to; the plan changes list nothing, so the page has nothing to pick from.
-  function primeRefusal(upgradeTo: string | null) {
+  function primeRefusal(upgradeTo: string | null, offers: RefusalOffer | null = 'SEE_PLANS') {
     primeCommonMocks({ plan: 'PRO', sportLeaguesPerYear: 2 });
-    createContestMock.mockResolvedValue({ error: { error: { code: 'PLAN_SPORTS_LEAGUE_LIMIT_REACHED', message: 'Plan limit reached.' } }, status: 409 });
+    createContestMock.mockResolvedValue({ error: { error: { code: 'PLAN_SPORTS_LEAGUE_LIMIT_REACHED', message: 'Plan limit reached.', details: { offers } } }, status: 409 });
     getLeaguePlanUsageMock.mockResolvedValue({ data: {
       years: [], openContests: [], fullestOpenContest: null,
       capUsage: { ENTRIES_PER_CONTEST: 0, SPORTS_LEAGUES_PER_YEAR: 2 },
@@ -2108,6 +2108,18 @@ describe('Commissioner tools › Contests › Create contest › the plan\'s spo
     expect(screen.getByTestId('create-contest-plan-link')).toHaveTextContent('Upgrade to Premium');
     expect(screen.getByTestId('create-contest-plan-link')).toHaveAttribute('href', '/league/BIGDAWGS/admin/plan');
     expect(screen.queryByText('Plan limit reached.')).not.toBeInTheDocument();
+  });
+
+  it('says the plan is full with no link when the refusal offers this viewer no next step', async () => {
+    primeRefusal('PREMIUM', null);
+
+    renderCreateContestPage();
+
+    await waitForStartingChoices();
+    await submitOnceReady();
+
+    expect(await screen.findByTestId('create-contest-plan-refused')).toHaveTextContent('used your 2 sports leagues');
+    expect(screen.queryByTestId('create-contest-plan-link')).not.toBeInTheDocument();
   });
 
   it('brings the plan refusal into view and focuses it once it can be read, since Create contest can be pressed far from it on a phone', async () => {

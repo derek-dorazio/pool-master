@@ -605,7 +605,7 @@ export class InvitationService {
       squadRepo: this.deps.squads,
       squadMembershipRepo: this.deps.squadMemberships,
       owner: joiner,
-      chosen: { name: chosenName, iconKey: team.iconKey },
+      chosen: { name: chosenName, iconKey: team.iconKey, field: 'teamName' },
       logger: this.logger,
     });
     // A team made just now already carries the choice; one reused or reactivated is edited here.
@@ -616,7 +616,7 @@ export class InvitationService {
       await editSquadDetails(this.deps.squads, squad.id, {
         ...(renames ? { name: chosenName } : {}),
         ...(changesIcon ? { iconKey: team.iconKey } : {}),
-      });
+      }, 'teamName');
     }
     // The joiner's welcome email is its own job, queued with the membership (#3646).
     followUps.queued();
