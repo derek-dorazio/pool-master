@@ -8,6 +8,7 @@ import { Sport } from '@poolmaster/contract';
 import { sportPlay } from '@/test/sport-play';
 import { ContestEntryPage } from './contest-entry-page';
 import { ContestEntryLeagueRedirect } from './contest-entry-league-redirect';
+import { getShownToasts } from '@/lib/toast-store';
 import { getSelectionStateQueryKey } from '@/lib/api';
 
 type SelectionGroup = {
@@ -466,15 +467,15 @@ describe('ContestEntryPage', () => {
     expect(screen.queryByText('Rory McIlroy')).not.toBeInTheDocument();
 
     const scottieButton = await screen.findByTestId('contest-entry-participant-sep-1');
-    expect(within(scottieButton).getByRole('checkbox')).toBeInTheDocument();
+    expect(scottieButton).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(scottieButton);
 
     await waitFor(() =>
-      expect(selectContestPickMock).toHaveBeenCalledWith(pickPath('sep-1')),
+      expect(selectContestPickMock).toHaveBeenCalledWith(expect.objectContaining(pickPath('sep-1'))),
     );
     expect(await screen.findByText('Rory McIlroy')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId('contest-entry-group-toggle-tier-2')).toHaveFocus());
-    expect(screen.getByText('Ranking #2')).toBeInTheDocument();
+    expect(screen.getByTestId('contest-entry-participant-sep-2')).toHaveTextContent('Rank 2');
 
     fireEvent.click(screen.getByTestId('contest-entry-participant-sep-2'));
     expect(await screen.findByTestId('contest-entry-tiebreaker-select')).toBeInTheDocument();
@@ -506,7 +507,7 @@ describe('ContestEntryPage', () => {
     expect(await screen.findByTestId('contest-page')).toBeInTheDocument();
     expect(mockLogger.info).toHaveBeenCalledWith(
       expect.objectContaining({
-        action: 'contestEntry.pickChange.succeeded',
+        action: 'room.pick.select.succeeded',
       }),
       expect.any(String),
     );
@@ -802,36 +803,33 @@ describe('ContestEntryPage', () => {
 
     fireEvent.click(await screen.findByTestId('contest-entry-group-toggle-tier-1'));
     const jordanButton = await screen.findByTestId('contest-entry-participant-sep-3');
-    expect(jordanButton).toBeEnabled();
-    expect(jordanButton).toHaveTextContent('Replace selection');
+    expect(jordanButton).not.toHaveAttribute('aria-disabled');
 
     fireEvent.click(jordanButton);
 
     await waitFor(() =>
-      expect(selectContestPickMock).toHaveBeenCalledWith(pickPath('sep-3')),
+      expect(selectContestPickMock).toHaveBeenCalledWith(expect.objectContaining(pickPath('sep-3'))),
     );
     await waitFor(() =>
       expect(screen.getByTestId('contest-entry-group-summary-tier-1')).toHaveTextContent('Jordan Spieth'),
     );
     expect(screen.getByTestId('contest-entry-group-summary-tier-1')).not.toHaveTextContent('Rory McIlroy');
 
-    fireEvent.click(screen.getByTestId('contest-entry-group-toggle-tier-1'));
     const scottieButton = screen.getByTestId('contest-entry-participant-sep-1');
-    expect(scottieButton).toBeEnabled();
-    expect(scottieButton).toHaveTextContent('Selected');
+    expect(scottieButton).toHaveAttribute('aria-pressed', 'true');
 
     fireEvent.click(scottieButton);
 
     await waitFor(() =>
-      expect(unselectContestPickMock).toHaveBeenCalledWith(pickPath('sep-1')),
+      expect(unselectContestPickMock).toHaveBeenCalledWith(expect.objectContaining(pickPath('sep-1'))),
     );
-    expect(selectContestPickMock).not.toHaveBeenCalledWith(pickPath('sep-1'));
+    expect(selectContestPickMock).not.toHaveBeenCalledWith(expect.objectContaining(pickPath('sep-1')));
     expect(await screen.findByText('1/2 saved')).toBeInTheDocument();
-    expect(screen.getByTestId('contest-entry-participant-sep-1')).toHaveTextContent('Select golfer');
+    expect(screen.getByTestId('contest-entry-participant-sep-1')).toHaveAttribute('aria-pressed', 'false');
   });
 
   // pool-master-nt3 — entry selection must give immediate visual feedback while the save is in flight.
-  it('updates the selected participant state before the selection request completes', async () => {
+  it('shows a pressed golfer as picked at once, and closes the filled tier when the API has answered', async () => {
     primeCommonMocks();
     let selectedParticipantIds: string[] = [];
     const buildSelectionGroups = () => [
@@ -857,17 +855,22 @@ describe('ContestEntryPage', () => {
 
     fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-1'));
 
-    // The pick fills the tier, so it closes at once, naming Scottie, before the server answers.
-    await waitFor(() =>
-      expect(screen.getByTestId('contest-entry-group-summary-tier-1')).toHaveTextContent('Scottie Scheffler'));
-    expect(screen.queryByTestId('contest-entry-participant-sep-1')).not.toBeInTheDocument();
-    expect(screen.getByText('1/1 saved')).toBeInTheDocument();
+    // The row shows where it is going before the server answers; the tier's count is still the server's.
+    await waitFor(() => expect(screen.getByTestId('contest-entry-participant-sep-1')).toHaveAttribute('aria-pressed', 'true'));
+    expect(screen.getByTestId('contest-entry-participant-sep-1')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByText('0/1 saved')).toBeInTheDocument();
+    expect(screen.getByTestId('contest-entry-submit')).toBeDisabled();
 
     selectedParticipantIds = ['sep-1'];
     await act(async () => {
       deferredSelection.resolve(pickAnswer(['sep-1']));
       await deferredSelection.promise;
     });
+
+    // The answer fills the tier, so it closes, naming Scottie.
+    expect(await screen.findByText('1/1 saved')).toBeInTheDocument();
+    expect(screen.getByTestId('contest-entry-group-summary-tier-1')).toHaveTextContent('Scottie Scheffler');
+    await waitFor(() => expect(screen.queryByTestId('contest-entry-participant-sep-1')).not.toBeInTheDocument());
   });
 
   it('keeps the member on the entry page with the refusal shown when saving the finished entry is refused', async () => {
@@ -905,7 +908,7 @@ describe('ContestEntryPage', () => {
     expect(mockLogger.error).not.toHaveBeenCalled();
   });
 
-  it('puts a refused pick back and shows the refusal, logged as a rejection rather than a crash', async () => {
+  it('puts a refused pick back and names the golfer and the reason in the page\'s message, logged as a rejection rather than a crash', async () => {
     primeCommonMocks();
     getSelectionStateMock.mockResolvedValue({
       data: buildSelectionState([
@@ -929,10 +932,12 @@ describe('ContestEntryPage', () => {
     const scottie = await screen.findByTestId('contest-entry-participant-sep-1');
     fireEvent.click(scottie);
 
-    expect(await screen.findByText('Contest entries can only be changed before the contest starts.')).toBeInTheDocument();
-    expect(within(screen.getByTestId('contest-entry-participant-sep-1')).getByRole('checkbox')).not.toBeChecked();
+    await waitFor(() => expect(getShownToasts()).toEqual([
+      expect.objectContaining({ title: 'Scottie Scheffler', description: 'Contest entries can only be changed before the contest starts.' }),
+    ]));
+    expect(screen.getByTestId('contest-entry-participant-sep-1')).toHaveAttribute('aria-pressed', 'false');
     expect(mockLogger.warn).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'contestEntry.pickChange.failed' }),
+      expect.objectContaining({ action: 'room.pick.select.failed' }),
       expect.any(String),
     );
     expect(mockLogger.error).not.toHaveBeenCalled();
@@ -980,8 +985,8 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
     };
   }
 
-  // The server swaps out the tier's most recently picked golfer, not the one listed last.
-  it('while a swap in a full tier is saving, drops the golfer picked most recently, as the server will', async () => {
+  // The server swaps out the tier's most recently picked golfer; the page guesses nothing meanwhile.
+  it('while a swap in a full tier is saving, shows the pressed golfer as picked and keeps the others as the server last said', async () => {
     primeCommonMocks();
     // Listed in tier order Scottie then Rory, but Rory was picked first and Scottie second.
     const selectionState = {
@@ -1000,16 +1005,21 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
     fireEvent.click(await screen.findByTestId('contest-entry-group-toggle-tier-1'));
     fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-3'));
 
-    // The tier is still full, so it closes at once, naming the lineup the server will keep.
-    const tierSummary = screen.getByTestId('contest-entry-group-summary-tier-1');
-    await waitFor(() => expect(tierSummary).toHaveTextContent('Jordan Spieth'));
-    expect(tierSummary).toHaveTextContent('Rory McIlroy');
-    expect(tierSummary).not.toHaveTextContent('Scottie Scheffler');
+    await waitFor(() => expect(screen.getByTestId('contest-entry-participant-sep-3')).toHaveAttribute('aria-pressed', 'true'));
+    expect(screen.getByTestId('contest-entry-participant-sep-1')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('contest-entry-participant-sep-2')).toHaveAttribute('aria-pressed', 'true');
 
     await act(async () => {
       deferred.resolve(pickAnswer(['sep-2', 'sep-3']));
       await deferred.promise;
     });
+
+    // The answer names the lineup the server kept: Scottie, picked last, went out.
+    await waitFor(() => expect(screen.getByTestId('contest-entry-participant-sep-1')).toHaveAttribute('aria-pressed', 'false'));
+    const tierSummary = screen.getByTestId('contest-entry-group-summary-tier-1');
+    expect(tierSummary).toHaveTextContent('Jordan Spieth');
+    expect(tierSummary).toHaveTextContent('Rory McIlroy');
+    expect(tierSummary).not.toHaveTextContent('Scottie Scheffler');
   });
 
   it('puts the selection back and says why when the server refuses a pick', async () => {
@@ -1025,9 +1035,11 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
     // An unfinished tier opens on its own.
     fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-2'));
 
-    expect(await screen.findByText('Contest entries can only be changed before the contest starts.')).toBeInTheDocument();
-    expect(screen.getByTestId('contest-entry-participant-sep-2')).not.toHaveTextContent('Selected');
-    expect(screen.getByTestId('contest-entry-participant-sep-1')).toHaveTextContent('Selected');
+    await waitFor(() => expect(getShownToasts()).toEqual([
+      expect.objectContaining({ title: 'Rory McIlroy', description: 'Contest entries can only be changed before the contest starts.' }),
+    ]));
+    expect(screen.getByTestId('contest-entry-participant-sep-2')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('contest-entry-participant-sep-1')).toHaveAttribute('aria-pressed', 'true');
   });
 
   // #1259: a pick is one small call, and the page takes its answer without reading anything again.
@@ -1043,7 +1055,7 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
     fireEvent.click(rory);
 
     await waitFor(() => expect(mockLogger.info).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'contestEntry.pickChange.succeeded' }),
+      expect.objectContaining({ action: 'room.pick.select.succeeded' }),
       expect.any(String),
     ));
     expect(screen.getByTestId('contest-entry-group-summary-tier-1')).toHaveTextContent('Rory McIlroy');
@@ -1053,10 +1065,10 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
       .toEqual(readsBefore);
   });
 
-  it('settles on the golfers the server kept when its swap in a full tier differs from the page\'s guess', async () => {
+  it('settles on the golfers the server kept after a swap in a full tier', async () => {
     primeCommonMocks();
     getSelectionStateMock.mockResolvedValue({ data: buildSelectionState([twoPickTier(['sep-1', 'sep-2'])]) });
-    // With no pick times the page guesses Scottie stays; the server kept Scottie and dropped Rory.
+    // The server kept Scottie and dropped Rory.
     selectContestPickMock.mockResolvedValue(pickAnswer(['sep-1', 'sep-3']));
 
     renderContestEntryPage();
@@ -1070,7 +1082,7 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
     expect(tierSummary).not.toHaveTextContent('Rory McIlroy');
   });
 
-  it('opens the tier again, with the pick put back, when the server refuses the pick that filled it', async () => {
+  it('keeps the tier open, with the pick put back, when the server refuses the pick that would have filled it', async () => {
     primeCommonMocks();
     getSelectionStateMock.mockResolvedValue({ data: buildSelectionState([twoPickTier(['sep-1'])]) });
     selectContestPickMock.mockResolvedValue({
@@ -1082,8 +1094,10 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
 
     fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-2'));
 
-    expect(await screen.findByText('They are no longer available to pick.')).toBeInTheDocument();
-    expect(await screen.findByTestId('contest-entry-participant-sep-2')).not.toHaveTextContent('Selected');
+    await waitFor(() => expect(getShownToasts()).toEqual([
+      expect.objectContaining({ title: 'Rory McIlroy', description: 'They are no longer available to pick.' }),
+    ]));
+    expect(await screen.findByTestId('contest-entry-participant-sep-2')).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByText('1/2 saved')).toBeInTheDocument();
   });
 
@@ -1141,7 +1155,7 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
     fireEvent.click(screen.getByTestId('contest-entry-group-toggle-tier-2'));
     fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-2'));
 
-    await waitFor(() => expect(selectContestPickMock).toHaveBeenCalledWith(pickPath('sep-2')));
+    await waitFor(() => expect(selectContestPickMock).toHaveBeenCalledWith(expect.objectContaining(pickPath('sep-2'))));
     expect(await screen.findByText('Scottie Scheffler')).toBeInTheDocument();
     expect(screen.queryByTestId('contest-entry-participant-sep-2')).not.toBeInTheDocument();
   });
@@ -1450,7 +1464,7 @@ describe('ContestEntryPage — a budget entry (#93)', () => {
     fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-1'));
 
     // Before the server answers, the spend is still the server's last summary: the web does not re-count it.
-    await waitFor(() => expect(selectContestPickMock).toHaveBeenCalledWith(pickPath('sep-1')));
+    await waitFor(() => expect(selectContestPickMock).toHaveBeenCalledWith(expect.objectContaining(pickPath('sep-1'))));
     expect(screen.queryByTestId('contest-entry-over-budget')).not.toBeInTheDocument();
 
     await act(async () => {
@@ -1512,7 +1526,7 @@ describe('ContestEntryPage — a budget entry (#93)', () => {
 
     fireEvent.click(await screen.findByTestId('contest-entry-selected-sep-2'));
 
-    await waitFor(() => expect(unselectContestPickMock).toHaveBeenCalledWith(pickPath('sep-2')));
+    await waitFor(() => expect(unselectContestPickMock).toHaveBeenCalledWith(expect.objectContaining(pickPath('sep-2'))));
     await waitFor(() => expect(screen.queryByTestId('contest-entry-selected-sep-2')).not.toBeInTheDocument());
   });
 

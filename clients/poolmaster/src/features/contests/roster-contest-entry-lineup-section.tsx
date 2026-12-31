@@ -1,5 +1,5 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import type { ReactNode, RefObject } from 'react';
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import type { SelectionStateResponse } from '@/lib/api';
 import type { Sport, SportNoun } from '@poolmaster/contract';
 import { Notice, SectionCard } from '@/features/shared/ui';
@@ -7,10 +7,10 @@ import {
   EditableSelectionGroup,
   LockedSelectionGroup,
   type SelectionGroup,
+  type TierRowPress,
 } from './contest-entry-selection';
 import { BudgetLineupBuilder, LockedBudgetLineup } from './contest-entry-budget';
 import { DrawPending } from './contest-entry-draw';
-import { getNextSelectedParticipantIds } from './contest-entry-lineup';
 
 /** One tap on a field row: `isSelected` is whether the entry held it before the tap. */
 export type PickChange = { participantId: string; isSelected: boolean };
@@ -33,8 +33,8 @@ export function RosterContestEntryLineupSection({
   onExpandGroup,
   onPick,
   pickError,
-  pickedAtById,
   selectionGroups,
+  tierPressOf,
   sport,
 }: {
   /** How many a random draw will deal the entry, in place of picking; null for every other format. */
@@ -52,15 +52,24 @@ export function RosterContestEntryLineupSection({
   noun: SportNoun;
   /** Opens a tier, closes every tier (null), or hands on to the next short tier (undefined). */
   onExpandGroup: (groupId: string | null | undefined) => void;
-  /** Saves one tap; a refusal rejects, once the page has rolled it back. */
+  /** Saves one tap on a budget row, which is not on the shared pick row yet; a refusal rejects, once the page has rolled it back. */
   onPick: (change: PickChange) => Promise<unknown>;
-  /** Why the last pick was refused. */
+  /** Why the last budget pick was refused. */
   pickError: string | null;
-  /** When each picked participant was picked, so a full tier's swap drops the newest. */
-  pickedAtById: ReadonlyMap<string, string>;
   selectionGroups: SelectionGroup[];
+  /** What a press on a tier's row does: the pick it saves, or a preview's trial. */
+  tierPressOf: TierRowPress;
   sport: Sport | null;
 }) {
+  // When the API's answer fills a tier, the next one still short opens: the page's own choice of
+  // an open tier gives way, so picking runs down the tiers without a tap on each heading.
+  const filledTiers = selectionGroups.filter((group) => group.selectedParticipantIds.length >= group.picksFromGroup).length;
+  const filledTiersSeen = useRef(filledTiers);
+  useEffect(() => {
+    if (!isBudget && filledTiers > filledTiersSeen.current) onExpandGroup(undefined);
+    filledTiersSeen.current = filledTiers;
+  }, [filledTiers, isBudget, onExpandGroup]);
+
   const many = noun.many;
   const title = drawRosterSize !== null
     ? many.charAt(0).toUpperCase() + many.slice(1)
@@ -109,34 +118,12 @@ export function RosterContestEntryLineupSection({
               <EditableSelectionGroup
                   sport={sport}
                 group={group}
-                isBusy={isBusy}
                 isExpanded={isExpanded}
                 isPreview={isPreview}
                 key={group.groupId}
                 noun={noun}
-                onParticipantSelect={(nextParticipant) => {
-                  const participantId = nextParticipant.sportEventParticipantId;
-                  // The tier closes, and the next short one opens, as soon as the tap fills it:
-                  // the lineup after the tap decides, not the server's answer.
-                  const nextSelectedIds = getNextSelectedParticipantIds(
-                    group,
-                    participantId,
-                    pickedAtById,
-                  );
-                  if (nextSelectedIds.length >= group.picksFromGroup) {
-                    const currentIndex = selectionGroups.findIndex((candidate) => candidate.groupId === group.groupId);
-                    const nextGroup = selectionGroups
-                      .slice(currentIndex + 1)
-                      .find((candidate) => candidate.selectedParticipantIds.length < candidate.picksFromGroup);
-                    // With no short group after this one, the first short group opens instead.
-                    onExpandGroup(nextGroup?.groupId);
-                  }
-                  void onPick({ participantId, isSelected: group.selectedParticipantIds.includes(participantId) })
-                    // A refused pick is shown by the page's pick error and rolled back there; the
-                    // refused tier is opened again so the fix is in view.
-                    .catch(() => onExpandGroup(group.groupId));
-                }}
                 onToggle={() => onExpandGroup(isExpanded ? null : group.groupId)}
+                pressOf={tierPressOf}
                 setToggleRef={(element) => {
                   groupToggleRefs.current[group.groupId] = element;
                 }}

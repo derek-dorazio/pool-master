@@ -216,7 +216,8 @@ export function apiStep<TAnswer, TRequest extends WriteRequest>(
  * states (a picks save's `returnedToDraft`), never one a screen works out from before and after.
  *
  * It is used by: a game pick on a bracket, a pick'em week or a survivor week, with the tiebreaker
- * saved through the same operation (`contests/use-game-picks.ts`); and a setting flipped by the
+ * saved through the same operation (`contests/use-game-picks.ts`); a pick or an unpick on a
+ * tier's row in the selection room (`contests/use-selection-state.ts`); and a setting flipped by the
  * shared `Switch`, which takes no other kind and shows the `SavedLine` itself. A new user is a
  * screen whose every press on a choice saves; a form with a Save button is `apiWrite`.
  */

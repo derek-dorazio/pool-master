@@ -76,6 +76,12 @@ type PickChoiceLook = {
    * fact on the choice from the API, never one worked out from what else is chosen.
    */
   unavailable?: string;
+  /**
+   * How the surface is drawn. `button`, the default: a small bordered button with a tick at its
+   * end (a game's side). `row`: one line of a list the person picks from, with a check box at its
+   * start, a tint when chosen and no edge of its own, since the list rules its rows (a player's row).
+   */
+  look?: "button" | "row";
   testId?: string;
 };
 
@@ -114,12 +120,12 @@ export type PickChoiceProps<TAnswer = never, TRequest = never> = PickChoiceLook 
  * shows (`ViewFilter`, `FilterPicker`); a choice that can no longer change (`LockedChoice`).
  */
 export function PickChoice<TAnswer = never, TRequest extends WriteRequest = never>(props: PickChoiceProps<TAnswer, TRequest>) {
-  const { children, isChosen, pick, testId, trial, unavailable } = props;
-  if (pick !== undefined) return <SavingPickChoice isChosen={isChosen} pick={pick} testId={testId} unavailable={unavailable}>{children}</SavingPickChoice>;
-  return <PickChoiceSurface isChosen={isChosen} isHeld={trial.isHeld} onPress={trial.choose} testId={testId} unavailable={unavailable}>{children}</PickChoiceSurface>;
+  const { children, isChosen, look, pick, testId, trial, unavailable } = props;
+  if (pick !== undefined) return <SavingPickChoice isChosen={isChosen} look={look} pick={pick} testId={testId} unavailable={unavailable}>{children}</SavingPickChoice>;
+  return <PickChoiceSurface isChosen={isChosen} isHeld={trial.isHeld} look={look} onPress={trial.choose} testId={testId} unavailable={unavailable}>{children}</PickChoiceSurface>;
 }
 
-function SavingPickChoice<TAnswer, TRequest extends WriteRequest>({ children, isChosen, pick, testId, unavailable }: PickChoiceLook & { pick: PickAction<TAnswer, TRequest> }) {
+function SavingPickChoice<TAnswer, TRequest extends WriteRequest>({ children, isChosen, look, pick, testId, unavailable }: PickChoiceLook & { pick: PickAction<TAnswer, TRequest> }) {
   const set = useSet();
   const save = usePickSave(pick);
   const { piece, queued } = save;
@@ -140,6 +146,7 @@ function SavingPickChoice<TAnswer, TRequest extends WriteRequest>({ children, is
       isBusy={own !== undefined && !givesWay}
       isChosen={shownChosen}
       isHeld={isHeld}
+      look={look}
       // In a set that takes one a press only ever chooses; in one that takes several it goes to the other state.
       onPress={() => save.press(pick.request, { set, toChosen: set.selects === "one" ? true : !shownChosen })}
       testId={testId}
@@ -151,7 +158,7 @@ function SavingPickChoice<TAnswer, TRequest extends WriteRequest>({ children, is
 }
 
 /** The surface as drawn. Busy, held or unavailable, it ignores a press by `aria-disabled`, never the native `disabled`, so the keyboard keeps its place on it. */
-function PickChoiceSurface({ children, isBusy = false, isChosen, isHeld = false, onPress, testId, unavailable }: PickChoiceLook & { isBusy?: boolean; isHeld?: boolean; onPress: () => void }) {
+function PickChoiceSurface({ children, isBusy = false, isChosen, isHeld = false, look = "button", onPress, testId, unavailable }: PickChoiceLook & { isBusy?: boolean; isHeld?: boolean; onPress: () => void }) {
   const { selects } = useSet();
   const reasonId = useId();
   const isUnavailable = unavailable !== undefined;
@@ -165,11 +172,11 @@ function PickChoiceSurface({ children, isBusy = false, isChosen, isHeld = false,
       // A chosen radio is not dimmed: pressing it again simply does nothing, as on any radio.
       aria-disabled={isBusy || isHeld || isUnavailable || undefined}
       aria-pressed={selects === "several" ? isChosen : undefined}
-      className={cn(
-        buttonVariants({ layout: "row", size: "sm", variant: isChosen ? "subtle" : "secondary" }),
+      className={look === "row"
+        // 48px: ten rows to a phone screen, each still a full tap target.
+        ? cn(buttonVariants({ layout: "row", size: "md", variant: "ghost" }), "gap-3 rounded-none px-3 font-medium", isChosen && "bg-primary/10 hover:bg-primary/15")
         // On a phone a press lands within 44px (`rules/ux-rules.md` §3).
-        "max-sm:min-h-11",
-      )}
+        : cn(buttonVariants({ layout: "row", size: "sm", variant: isChosen ? "subtle" : "secondary" }), "max-sm:min-h-11")}
       data-held={isHeld || undefined}
       data-pick-choice=""
       data-testid={testId}
@@ -178,9 +185,16 @@ function PickChoiceSurface({ children, isBusy = false, isChosen, isHeld = false,
       role={selects === "one" ? "radio" : undefined}
       type="button"
     >
+      {look === "row" ? (
+        // The row's check box: a drawing of the button's own pressed state, with the spinner in its place while it saves.
+        <span aria-hidden="true" data-testid="pick-choice-box" className={cn("flex size-5 flex-none items-center justify-center rounded border", isBusy ? "border-transparent" : isChosen ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background")}>
+          {isBusy ? <BusySpinner testId="pick-choice-busy-spinner" /> : isChosen ? <Check data-testid="pick-choice-chosen-mark" size={14} /> : null}
+        </span>
+      ) : null}
       <span className="min-w-0 flex-1">{children}</span>
-      {isBusy ? <BusySpinner testId="pick-choice-busy-spinner" /> : isChosen ? <Check aria-hidden="true" data-testid="pick-choice-chosen-mark" size={16} /> : null}
-      {showsReason ? <Text id={reasonId} tone="muted" variant="caption">{unavailable}</Text> : null}
+      {look === "row" ? null : isBusy ? <BusySpinner testId="pick-choice-busy-spinner" /> : isChosen ? <Check aria-hidden="true" data-testid="pick-choice-chosen-mark" size={16} /> : null}
+      {/* A row has no room at its end, which its facts take: the drawing shows the reason in its own line, and here it is only spoken. */}
+      {showsReason ? look === "row" ? <span className="sr-only" id={reasonId}>{unavailable}</span> : <Text id={reasonId} tone="muted" variant="caption">{unavailable}</Text> : null}
     </button>
   );
 }

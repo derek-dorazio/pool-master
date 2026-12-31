@@ -1,0 +1,141 @@
+import { displayString, type SharedEnums } from '@poolmaster/contract/display-strings';
+import { Lock } from 'lucide-react';
+import { Fragment, type ReactNode } from 'react';
+import type { WriteRequest } from '@/lib/api-writes';
+import { cn, EnumBadge, PickChoice, PickChoiceSet, Text, type PickAction } from '@/features/shared/ui';
+
+/**
+ * One fact the API sent for a row of the list, in the list's own order (world rank, odds, price).
+ * `label` heads its column and is spoken before the value; `value` is already formatted.
+ */
+export type PickRowFact = { label: string; value: string };
+
+type PickRowLine = {
+  /** The participant's name. A long one is cut with an ellipsis on screen and still spoken whole. */
+  name: string;
+  /** Their team, country or club, after the name in quieter text. */
+  affiliation?: string;
+  /** Up to three facts, in the API's order. On a phone the third is not shown. */
+  facts?: readonly PickRowFact[];
+  /** The participant's status in the event, where the API says the row shows one (a withdrawn golfer). */
+  status?: SharedEnums['SportEventParticipantStatus'];
+  testId: string;
+};
+
+type DrawnLine = PickRowLine & {
+  /** Why the row cannot be picked, or is out of the event, drawn after the name where no status badge already says it. */
+  reason?: string;
+  /** The pick choice already speaks the reason as the row's description, so the drawing of it is not read twice. */
+  reasonIsSpokenElsewhere?: boolean;
+};
+
+/** What a press on a row does: the pick it saves, or a setup preview's trial, which saves nothing. */
+export type PickRowPress<TAnswer, TRequest> = { pick: PickAction<TAnswer, TRequest>; trial?: undefined } | { pick?: undefined; trial: { choose: () => void; isHeld: boolean } };
+
+/** A fact column is the same width in the heading and in every row, so the values line up down the list. */
+const FACT_COLUMN = 'w-14 flex-none text-right sm:w-16';
+/** Only two fact columns fit beside a name on a phone, so the third is left off there. */
+const factColumn = (at: number) => cn(FACT_COLUMN, at === 2 && 'max-sm:hidden');
+
+/** The line itself: name and affiliation, the status, then the facts in their columns. */
+function Line({ affiliation, facts = [], name, reason, reasonIsSpokenElsewhere = false, status, testId }: DrawnLine) {
+  return (
+    // The single spaces between the parts are for the row's spoken name; a flex line draws none of them.
+    <span className="flex min-w-0 items-center gap-3">
+      <span className="min-w-0 flex-1 truncate">
+        <Text as="span" size="sm" variant="strong" weight="semibold">{name}</Text>
+        {affiliation === undefined ? null : <>{' '}<Text as="span" size="sm" tone="muted">{affiliation}</Text></>}
+      </span>
+      {status === undefined ? null : <>{' '}<EnumBadge enum="SportEventParticipantStatus" testId={`${testId}-status`} value={status} /></>}
+      {status !== undefined || reason === undefined ? null : <>{' '}<Text aria-hidden={reasonIsSpokenElsewhere || undefined} as="span" className="flex-none" data-testid={`${testId}-reason`} tone="muted" variant="caption">{reason}</Text></>}
+      {facts.slice(0, 3).map((fact, at) => (
+        <Fragment key={fact.label}>
+          {' '}
+          {/* On a phone a status badge and the fact columns do not both fit beside a name, so the status, or the reason the row cannot be picked, stands in their place. */}
+          <Text as="span" className={cn(factColumn(at), (status !== undefined || reason !== undefined) && 'max-sm:hidden')} size="sm" tone="muted" variant="value">
+            <span className="sr-only">{fact.label}</span>
+            {' '}
+            {fact.value}
+          </Text>
+        </Fragment>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * One participant in a list a member picks from, as one compact line: ten to a phone screen
+ * (#3451). It draws what is inside the shared `PickChoice`, which owns the press, the save and the
+ * refusal; the caller gives the row's facts as data from the API's answer and no markup. One row
+ * for every sport and every contest type that picks from a list, by which facts the row has.
+ *
+ * Use it for: a tier's golfers, a budget's field, a Clutch Card's players. It stands in a `PickList`.
+ *
+ * Do not use it for: a side of a game (`PickOption`); a pick that can no longer change
+ * (`LockedPickRow`); a list nobody picks from (`SectionRow`); one of a few explained options
+ * (`ChoiceCard`).
+ */
+export function PickRow<TAnswer, TRequest extends WriteRequest>({ isPicked, press, unavailable, ...line }: PickRowLine & {
+  /** Whether the entry holds this participant, as the API last said. */
+  isPicked: boolean;
+  press: PickRowPress<TAnswer, TRequest>;
+  /** Why it cannot be picked now, in the API's words for it; a row the entry holds can still be given back. */
+  unavailable?: string;
+}) {
+  return (
+    <PickChoice isChosen={isPicked} look="row" testId={line.testId} unavailable={unavailable} {...press}>
+      <Line {...line} reason={isPicked ? undefined : unavailable} reasonIsSpokenElsewhere />
+    </PickChoice>
+  );
+}
+
+/**
+ * A pick once it can no longer change: the same line as `PickRow`, not a button, with a padlock
+ * where the check box was. It stands in a `PickList` that is `locked`.
+ */
+export function LockedPickRow(line: PickRowLine & {
+  /** Why the pick is out of the event, in the API's words for it (a withdrawn golfer), where no status badge says it. */
+  reason?: string;
+}) {
+  return (
+    <li className="flex min-h-12 items-center gap-3 px-3" data-testid={line.testId}>
+      <Text as="span" className="flex-none" tone="muted"><Lock aria-label={displayString('page.contests.pickRowLocked')} role="img" size={16} /></Text>
+      <span className="min-w-0 flex-1"><Line {...line} /></span>
+    </li>
+  );
+}
+
+/**
+ * The list a member picks from: a heading line that names the list and its fact columns, then
+ * its rows, each ruled off from the next. Open, it is the set its `PickRow`s stand in, where
+ * several can be picked; `locked`, it is a plain list of `LockedPickRow`s.
+ */
+export function PickList({ children, columns = [], locked = false, progress, testId, title }: {
+  children: ReactNode;
+  /** The fact columns' headings, in the rows' own order: each row's `facts[n].label`. */
+  columns?: readonly string[];
+  locked?: boolean;
+  /** How far along the list is, from the API's answer: "2 of 3 picked". */
+  progress?: string;
+  testId: string;
+  /** What the list is: "Tier 1", "Your picks". */
+  title: string;
+}) {
+  const heading = (
+    <Text aria-hidden="true" as="div" className="flex items-center gap-3 border-b border-border px-3 py-2" data-testid={`${testId}-heading`} variant="label">
+      {/* Stands where a row's check box or padlock is, so the title starts above the names. */}
+      <span className={locked ? 'w-4 flex-none' : 'w-5 flex-none'} />
+      <span className="min-w-0 flex-1 truncate">{progress === undefined ? title : displayString('page.contests.pickListTitleProgress', { title, progress })}</span>
+      {columns.slice(0, 3).map((column, at) => <span className={factColumn(at)} key={column}>{column}</span>)}
+    </Text>
+  );
+  const rows = 'divide-y divide-border';
+  return (
+    <div className="overflow-hidden rounded-lg border border-border bg-background" data-testid={testId}>
+      {heading}
+      {locked
+        ? <ul aria-label={title} className={rows}>{children}</ul>
+        : <PickChoiceSet label={title} selects="several"><div className={rows}>{children}</div></PickChoiceSet>}
+    </div>
+  );
+}
