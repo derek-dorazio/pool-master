@@ -13,6 +13,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  Icon,
   Text,
 } from "@/features/shared/ui";
 import {
@@ -71,12 +72,14 @@ export function LeagueSelector({
         <span className="flex h-7 w-7 flex-none items-center justify-center rounded-md bg-primary text-primary-foreground">
           <LeagueIcon iconKey={activeLeague?.iconKey} size="sm" />
         </span>
-        <Text className="flex-none" variant="displayLabel">
+        <Text variant="displayLabel">
           {displayString('page.appShell.leagueSelectorLeague')}
         </Text>
-        <Text className="min-w-0 flex-1" size="base" truncate variant="display">
-          {activeLeague?.name ?? displayString('page.appShell.leagueSelectorSelectLeague')}
-        </Text>
+        <span className="flex min-w-0 flex-1">
+          <Text size="base" truncate variant="display">
+            {activeLeague?.name ?? displayString('page.appShell.leagueSelectorSelectLeague')}
+          </Text>
+        </span>
         <ChevronDown aria-hidden="true" className="h-4 w-4 flex-none opacity-70" strokeWidth={2.5} />
       </DropdownMenuTrigger>
 
@@ -135,12 +138,9 @@ export function LeagueSelector({
             onJoinLeague();
           }}
         >
-          <Text
-            className="flex h-8 w-8 flex-none items-center justify-center rounded-md border border-dashed border-muted-foreground"
-            tone="muted"
-          >
-            <LogIn aria-hidden="true" className="h-4 w-4" />
-          </Text>
+          <span className="flex h-8 w-8 flex-none items-center justify-center rounded-md border border-dashed border-muted-foreground">
+            <Icon icon={LogIn} size={16} tone="muted" />
+          </span>
           <DropdownMenuItemText name={displayString('page.appShell.leagueSelectorJoinLeague')} />
         </DropdownMenuItem>
         <DropdownMenuItem
@@ -155,13 +155,9 @@ export function LeagueSelector({
             onCreateLeague();
           }}
         >
-          <Text
-            className="flex h-8 w-8 flex-none items-center justify-center rounded-md border border-dashed border-muted-foreground"
-            size="lg"
-            tone="muted"
-          >
-            +
-          </Text>
+          <span className="flex h-8 w-8 flex-none items-center justify-center rounded-md border border-dashed border-muted-foreground">
+            <Text size="lg" tone="muted">+</Text>
+          </span>
           <DropdownMenuItemText name="Create league" />
         </DropdownMenuItem>
       </DropdownMenuContent>

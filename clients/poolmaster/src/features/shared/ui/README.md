@@ -57,6 +57,7 @@ lives in its feature folder (*Product pieces*, near the end).
 | A card that opens a page | `LinkTile` |
 | A few plain lines: rules, findings, consequences | `PlainList` |
 | Any text that is not a title | `Text` |
+| Words that open a page: a name in a list, a link in a sentence | `TextLink` |
 | Any number, date or count on screen | the `format.ts` formatters |
 
 ## Page
@@ -170,13 +171,26 @@ A section the league's plan doesn't include.
 Every piece of text that is not a title (`Heading`) or the line over one (`Eyebrow`).
 - **Props that matter:** `variant` (`body`, `meta`, `caption`, `label`, `value`, `strong`,
   `numeral` for a big place figure in the display face); `tone`, `weight`, `size`
-  (`size="inherit"` for a name inside a larger line); `truncate`; `as` (`span` by default, `p`,
-  `div`); `asChild` styles a `Link` in place. The header's brand type is a `Text` too:
+  (`size="inherit"` for a name inside a larger line); `truncate`, with the whole text on hover;
+  `align`; `numeric` for figures that line up; `measure="reading"` for an intro paragraph; `as`
+  (`span` by default, `p`, `div`); `asChild` styles a `dt` in place. The header's brand type is a `Text` too:
   `wordmark`, `nav`, `displayLabel`, `display`, with the dark band's tones `onInverse` and
   `onInverseLabel`; `hoverTone` sets a link's hover colour.
 - **Don't:** type font size, weight, case or text colour classes on a page
-  (`rules:check:text-styles`).
+  (`rules:check:text-styles`). It takes no `className` or `style`, and it is words only: the
+  space around it is a `Stack`'s, a `Row`'s or an `InlinePair`'s. Words that open a page are a
+  `TextLink`.
 - **Story:** [text.stories.tsx](./text.stories.tsx)
+
+### `TextLink`
+Words that open a page: an entry's or a team's name in a list, a link inside a sentence.
+- **Props that matter:** `to`; `underline` (`hover` for a name where names open, `always` inside a
+  sentence or on a line of its own); `truncate`; and `Text`'s `variant`, `tone`, `size`, `weight`.
+  It takes the size and colour of the text around it unless told otherwise, and owns its focus
+  ring and phone tap target, which reaches 44px without taking room from its neighbours.
+- **Don't:** use it for a step the page offers beside its content, such as "See plans" under a
+  setting (a `LinkButton`), or for a card or picture that opens a page as a whole (a `LinkTile`).
+- **Story:** [text-link.stories.tsx](./text-link.stories.tsx)
 
 ### `Heading`
 The type scale for titles.

@@ -35,9 +35,11 @@ export function OpenedLeaderboardRow({ contest, entryId, isMine, slot }: {
   return (
     <>
       {slotResult === null ? null : (
-        <Text as="p" className="px-4 py-2" data-testid={`leaderboard-row-slot-${entryId}`} tone="muted" variant="caption">
-          {displayString('page.contests.standingSlotResult', slotResult)}
-        </Text>
+        <div className="px-4 py-2">
+          <Text as="p" data-testid={`leaderboard-row-slot-${entryId}`} variant="caption">
+            {displayString('page.contests.standingSlotResult', slotResult)}
+          </Text>
+        </div>
       )}
       <EntryStandingBody contest={contest} entry={data} isMine={isMine} />
     </>

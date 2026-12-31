@@ -4,6 +4,7 @@ import { Button as ActionButton } from "./action-button";
 import { LinkTile } from "./link-tile";
 import { PageTabs } from "./page-tabs";
 import { SectionCard } from "./section-card";
+import { TextLink } from "./text-link";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
@@ -20,6 +21,7 @@ const meta = {
         notWhen: [
           { when: "it saves or acts instead of opening a page", use: { Button: ActionButton } },
           { when: "a whole card is the link", use: { LinkTile } },
+          { when: "the link is a name in a list or words inside a sentence", use: { TextLink } },
           { when: "a line in a list is the link (a row with `to`)", use: { SectionCard } },
           { when: "it moves between a page's views", use: { PageTabs } },
         ],

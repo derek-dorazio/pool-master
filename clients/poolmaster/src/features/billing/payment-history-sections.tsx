@@ -1,11 +1,10 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router';
 import { PRODUCT_NAME } from '@poolmaster/contract';
 import type { LeaguePayment, UserPayment } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
 import { buildLeagueContestPath, buildLeaguePath } from '@/features/leagues/league-routing';
-import { DateDisplay, QueryState, SectionCard, SectionRow, SectionRows, formatMoneyCents, useDisplayPreferences } from '@/features/shared/ui';
+import { DateDisplay, formatMoneyCents, QueryState, SectionCard, SectionRow, SectionRows, TextLink, useDisplayPreferences } from '@/features/shared/ui';
 import { useLeaguePaymentsQuery, useMyPaymentsQuery } from './use-payments-queries';
 
 /** One payment row: what it was for (linking to its contest or league), when and who, and how much. */
@@ -90,7 +89,7 @@ export function LeaguePaymentsSection({ leagueId, leagueCode }: { leagueId: stri
           paidAt={payment.paidAt}
           testId={`league-payment-${payment.id}`}
           what={payment.contest
-            ? <Link className="hover:underline" to={buildLeagueContestPath(leagueCode, payment.contest.id)}>{leaguePaymentLine(payment)}</Link>
+            ? <TextLink to={buildLeagueContestPath(leagueCode, payment.contest.id)}>{leaguePaymentLine(payment)}</TextLink>
             : leaguePaymentLine(payment)}
           who={payment.payer?.name ?? null}
         />
@@ -113,7 +112,7 @@ export function MyPaymentsSection() {
           key={payment.id}
           paidAt={payment.paidAt}
           testId={`my-payment-${payment.id}`}
-          what={<Link className="hover:underline" to={buildLeaguePath(payment.league.leagueCode)}>{payment.description}</Link>}
+          what={<TextLink to={buildLeaguePath(payment.league.leagueCode)}>{payment.description}</TextLink>}
           who={payment.league.name}
         />
       )}

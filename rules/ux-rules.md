@@ -187,8 +187,9 @@ Use those conventions as the starting point, but bias toward a consumer app:
   links (the `link` button, breadcrumbs, section footer links, the footer,
   sortable column headers) are 44px tall below `sm` and checkboxes 24px; a
   `Switch` is drawn 24px tall and takes a press within 44px; a board's cells (`BoardCell`)
-  are smaller, so the whole board fits a phone; a text
-  link a feature draws itself takes `PHONE_TAP_TARGET` (#930). A checkbox sits
+  are smaller, so the whole board fits a phone; words that
+  open a page are a `TextLink`, which takes a press within 44px without
+  spreading the rows around it (#930, #4251). A checkbox sits
   inside its `<label>` with its text, so the whole label carries the tap (a
   checkbox input can draw no larger hit area of its own).
   `phone-layout.e2e.ts` checks the main commissioner path at 390px, and the

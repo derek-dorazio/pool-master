@@ -7,8 +7,8 @@ import { Text } from '@/features/shared/ui';
  */
 export function EmptyPickSlot({ children, testId }: { children: ReactNode; testId?: string }) {
   return (
-    <Text as="div" className="flex h-9 items-center rounded-lg border border-dashed border-border px-3" data-testid={testId} variant="meta">
-      {children}
-    </Text>
+    <div className="flex h-9 items-center rounded-lg border border-dashed border-border px-3" data-testid={testId}>
+      <Text variant="meta">{children}</Text>
+    </div>
   );
 }

@@ -155,6 +155,7 @@ export { StickyActionBar } from "./sticky-action-bar";
 export { SectionBody, SectionCard, SectionEmpty, SectionFooterLink, SectionNote, SectionRow, SectionRows, SectionStack, SectionTitle } from "./section-card";
 export { LockedSection } from "./locked-section";
 export { Text, type TextProps } from "./text";
+export { TextLink } from "./text-link";
 export { Icon, type IconProps } from "./icon";
 export { SeedChip } from "./seed-chip";
 export { TeamLine, type TeamLineMark, type TeamLineProps } from "./team-line";
