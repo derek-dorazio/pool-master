@@ -1,7 +1,10 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { z } from "zod";
 import { apiWrite } from "@/lib/api-writes";
 import { FormDialog } from "./form-dialog";
+import { useFormEngine } from "./form";
+import { FormPage } from "./form-page";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 // The gallery has no API: this stands in for a generated request schema.
 const zCreateTeamRequest = z.object({
@@ -47,7 +50,21 @@ function FieldKinds({ motto, name }: { motto: string; name: string }) {
 const meta = {
   title: "Forms/Field kinds and messages",
   component: FieldKinds,
-} satisfies Meta<typeof FieldKinds>;
+  parameters: {
+    inventory: [
+      {
+        piece: { useFormEngine },
+        kind: "composite",
+        job: "The form engine behind every form frame: field kinds as data, checks from the API's schema, the words of each message. Not exported to pages.",
+        useWhen: "Building a form frame in shared/ui, or adding a field kind every frame then offers.",
+        notWhen: [
+          { when: "a page needs a form in a dialog", use: { FormDialog } },
+          { when: "a page needs a form on a page", use: { FormPage } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof FieldKinds>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

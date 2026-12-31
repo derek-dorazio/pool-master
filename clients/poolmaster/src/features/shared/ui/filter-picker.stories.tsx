@@ -1,5 +1,9 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { FilterPicker } from "./filter-picker";
+import { FormField } from "./form-field";
+import { ViewFilter } from "./view-filter";
+import { YearPicker } from "./year-picker";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
   title: "Forms/FilterPicker",
@@ -14,7 +18,22 @@ const meta = {
     ],
     value: "",
   },
-} satisfies Meta<typeof FilterPicker>;
+  parameters: {
+    inventory: [
+      {
+        piece: { FilterPicker },
+        kind: "primitive",
+        job: "A labelled drop-down filter.",
+        useWhen: "A filter changes every tab or the whole page (the header's `tabsEnd`), or the chosen view of a grid (`views.end`); otherwise it sits at the end of its section's title row.",
+        notWhen: [
+          { when: "the filter is the season", use: { YearPicker } },
+          { when: "it narrows one list by a few named views", use: { ViewFilter } },
+          { when: "the choice is saved with a form", use: { FormField } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof FilterPicker>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

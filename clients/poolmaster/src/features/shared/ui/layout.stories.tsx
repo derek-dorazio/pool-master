@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { StoryObj } from "@storybook/react-vite";
 import { Trophy } from "lucide-react";
 import { Button } from "./button";
 import { Icon } from "./icon";
@@ -6,12 +6,71 @@ import { Grid, InlinePair, Row, Stack } from "./layout";
 import { Chip } from "./status-badge";
 import { Text } from "./text";
 import { Tile } from "./tile";
+import { DataGrid } from "./data-grid";
+import { FactList } from "./fact-list";
+import { FormDialog } from "./form-dialog";
+import { FormPage } from "./form-page";
+import { MetricGrid } from "./metric-grid";
+import { PageHeader } from "./page-header";
+import { SectionCard } from "./section-card";
+import { SimpleTable } from "./simple-table";
+import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
   title: "Layout/Stack, Row, Grid, InlinePair",
   component: Stack,
   args: { children: null },
-} satisfies Meta<typeof Stack>;
+  parameters: {
+    inventory: [
+      {
+        piece: { Stack },
+        kind: "primitive",
+        job: "Things one under another with an even gap.",
+        useWhen: "Spacing a page's sections, or the blocks inside a dialog or a tile.",
+        notWhen: [
+          { when: "the blocks are inside a section, which divides them itself", use: { SectionCard } },
+          { when: "they are a dialog form's fields, which the form lays out", use: { FormDialog } },
+          { when: "they are a page form's fields", use: { FormPage } },
+          { when: "they sit side by side", use: { Row } },
+        ],
+      },
+      {
+        piece: { Row },
+        kind: "primitive",
+        job: "Things side by side that wrap when they run out of room.",
+        useWhen: "A line of chips, or a card's actions.",
+        notWhen: [
+          { when: "it is a label beside its value", use: { FactList } },
+          { when: "it is a dialog's Save and Cancel, which the frame places", use: { FormDialog } },
+          { when: "the two must never part", use: { InlinePair } },
+          { when: "they are equal columns", use: { Grid } },
+        ],
+      },
+      {
+        piece: { Grid },
+        kind: "primitive",
+        job: "Equal columns that collapse on a phone.",
+        useWhen: "Tiles or cards of equal weight.",
+        notWhen: [
+          { when: "they are headline numbers", use: { MetricGrid } },
+          { when: "it is a small table of data", use: { SimpleTable } },
+          { when: "it is a table that searches or sorts", use: { DataGrid } },
+        ],
+      },
+      {
+        piece: { InlinePair },
+        kind: "primitive",
+        job: "A small thing beside the words it belongs to, never parted by a line break.",
+        useWhen: "An icon and its words, a value and its marker, or a name and its (?), inside a line, a cell or a title.",
+        notWhen: [
+          { when: "the things may wrap apart", use: { Row } },
+          { when: "the badge belongs to a section's title or row, which have a place for it", use: { SectionCard } },
+          { when: "the badge belongs to the page's header (`status`)", use: { PageHeader } },
+        ],
+      },
+    ],
+  },
+} satisfies GalleryMeta<typeof Stack>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
