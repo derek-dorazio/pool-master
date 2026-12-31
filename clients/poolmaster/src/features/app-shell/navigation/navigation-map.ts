@@ -1,6 +1,16 @@
 import { matchPath, type Params } from 'react-router';
 import type { NavigationItem, NavigationRow, NavigationWayBack } from '@/features/shared/ui';
 
+/**
+ * A param of the address, read by a map's `to` or `read`. The pattern that matched names it, so a
+ * map that asks for one no pattern of its page names is a mistake in the map, said out loud here.
+ */
+export function routeParam(params: Params, name: string): string {
+  const value = params[name];
+  if (value === undefined) throw new Error(`The navigation map read the route param "${name}", which the matched pattern does not name.`);
+  return value;
+}
+
 /** A route pattern as the router writes it. `end` holds it to that page alone; without it the pages under it match too. */
 export type RoutePattern = { path: string; end?: boolean };
 

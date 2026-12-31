@@ -1,7 +1,7 @@
 import type { RouteObject } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { router } from '@/routes';
-import { resolveNavigation, type RecordReadState } from './navigation-map';
+import { resolveNavigation, routeParam, type RecordReadState } from './navigation-map';
 import { TOOLS_MAP, toolsExit } from './tools-map';
 
 const NO_READ: RecordReadState = { answer: undefined, failed: false };
@@ -93,5 +93,10 @@ describe('the Commissioner tools navigation map', () => {
 
   it('leaves Commissioner tools for the league in the address', () => {
     expect(toolsExit('BIGDAWGS')).toEqual({ label: 'League', testId: 'commissioner-tools-back', to: '/league/BIGDAWGS' });
+  });
+
+  it('reads a route param the matched pattern names, and refuses one it does not name as a mistake in the map', () => {
+    expect(routeParam({ leagueCode: 'BIGDAWGS' }, 'leagueCode')).toBe('BIGDAWGS');
+    expect(() => routeParam({ leagueCode: 'BIGDAWGS' }, 'contestId')).toThrow('"contestId"');
   });
 });

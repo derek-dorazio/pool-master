@@ -11,7 +11,7 @@ import {
   buildLeaguePath,
 } from '@/features/leagues/league-routing';
 import type { NavigationWayBack } from '@/features/shared/ui';
-import type { MapItem, NavigationMap } from './navigation-map';
+import { routeParam, type MapItem, type NavigationMap } from './navigation-map';
 
 /*
  * Commissioner tools' navigation: what a league's commissioner sees on every tools page. Declared
@@ -28,7 +28,7 @@ export type ToolsFacts = {
 };
 
 const TOOLS = '/league/:leagueCode/admin';
-const code = (params: Params) => params['leagueCode'] ?? '';
+const code = (params: Params) => routeParam(params, 'leagueCode');
 
 // Settings' own pages. Championships, Event emails and Plan are the pages Settings opens today, at
 // today's addresses; the settings page group re-shapes them, and this row with them.
