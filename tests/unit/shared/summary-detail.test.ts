@@ -197,6 +197,14 @@ describe('listResponse', () => {
     );
   });
 
+  it('says in both descriptions that noneInAnyView counts rows some viewers are not shown, for a list that has them', () => {
+    const Viewed = listResponse('UnseenProbeListResponse', 'probes', ProbeSummary, LIST_DOC, { noneInAnyView: { from: 'Squad', of: 'the bench\'s probes', countsUnseen: 'a hidden probe' } });
+    const warning = 'It counts a hidden probe for every viewer, also one whose list leaves it out, so never use it to tell such a viewer that there is nothing here yet.';
+
+    expect(listResponseRef(Viewed)[LIST_ROUTE_DESCRIPTION]).toContain(warning);
+    expect(Viewed.shape.noneInAnyView.description).toContain(warning);
+  });
+
   it('throws when a list declares its own noneInAnyView among the values it words itself', () => {
     expect(() => listResponse('OwnViewListResponse', 'probes', ProbeSummary, LIST_DOC, { fromRows: { noneInAnyView: { why: 'shown', schema: z.boolean() } }, loadedFromElsewhere: {} }))
       .toThrow('OwnViewListResponse: "noneInAnyView" is a member of its own, never one of fromRows or loadedFromElsewhere.');

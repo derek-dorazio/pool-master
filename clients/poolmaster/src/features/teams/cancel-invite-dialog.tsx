@@ -19,7 +19,7 @@ const cancelInviteWrite = apiWrite(revokeInviteLinkMutation, {
 
 /**
  * "Cancel this invite?". A refusal's reason goes in a toast, not in the question: the list is read
- * again after one, which can take the invite's row away, and the reason outlives it there.
+ * again after one, which can take the invite's row away, and the reason outlives it there. #4268 makes the menu row ask and save by itself, and this goes.
  */
 export function CancelInviteDialog({ leagueId, onClose, row }: { leagueId: string; onClose: () => void; row: InviteRow }) {
   const { invitation, isEmail, label } = row;

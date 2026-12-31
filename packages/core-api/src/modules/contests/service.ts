@@ -551,7 +551,8 @@ export class ContestService {
    * Loads: the starting event's own row of every listed contest and every event's of an OPEN one (which
    * `areContestEntriesOpen` judges), a squares contest's rules and its Game's times: three reads
    * however many contests, and none of them is added by `entriesOpen`. With no contest to list, whether
-   * the league has any at all, in one exists read; with one listed that is known, and not asked.
+   * the league has any at all, in one exists read; with one listed that is known, and not asked. That
+   * counts a contest still being set up for every viewer, also a member whose list leaves it out.
    * Don't use for: one contest whole (`getContestDetail`), or the viewer's entries (`listMyLeagueEntries`).
    */
   async listCurrentContests(leagueId: string, viewer: ContestViewer): Promise<CurrentContestListView> {
@@ -2668,7 +2669,7 @@ function positionsOn(board: StoredBoards[LeaderboardKind]): RankedContestEntry[]
 /** One of the viewer's entries as `listMyLeagueEntries` answers it: `MyContestEntrySummaryDto`'s row. */
 export type MyLeagueEntry = MyContestEntrySummaryDto;
 
-/** The league's current contests in their one order, and whether the league has no contest at all, current or finished. */
+/** The league's current contests in their one order, and whether the league has no contest at all: current, finished, or a draft this viewer is not shown. */
 export interface CurrentContestListView {
   contests: readonly CurrentContest[];
   noneInAnyView: boolean;

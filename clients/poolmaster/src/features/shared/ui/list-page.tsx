@@ -10,7 +10,6 @@ import { Page, type PageFacts } from "./page";
 import type { RowAction } from "./row-action";
 import { RowActionsMenu } from "./row-actions-menu";
 import type { RowNoun } from "./row-count-text";
-import { SectionCard } from "./section-card";
 import { ReadStates } from "./read-states";
 import { EmptyState } from "./state";
 import { useReads, type ReadsState } from "./use-reads";
@@ -62,7 +61,7 @@ type RowMenu<TRow> =
       rowName: (row: TRow) => string;
     };
 
-type ListProps<TRow extends { id: string }> = {
+export type ListProps<TRow extends { id: string }> = {
   columns: DataGridColumns<TRow>;
   /** What did not load, when the shared sentence is too little. */
   failed?: string;
@@ -88,7 +87,7 @@ type ListProps<TRow extends { id: string }> = {
 } & EmptyWords<TRow> & RowMenu<TRow>;
 
 /** The list's one Create button: to a page, or opening a form dialog. */
-type ListCreate = { label: string; unavailable?: string } & (
+export type ListCreate = { label: string; unavailable?: string } & (
   | { to: string; dialog?: never }
   | { dialog: (close: () => void) => ReactNode; to?: never }
 );
@@ -101,14 +100,6 @@ type ListPageProps<TRow extends { id: string }> = ListProps<TRow> & {
   create?: ListCreate;
   /** The page's header as data, as `Page` takes it. The list has its own search. */
   header: EachWithout<PageFacts, "search">;
-};
-
-type ListSectionProps<TRow extends { id: string }> = ListProps<TRow> & {
-  /** What the list is for making: its one Create button, in the title bar. */
-  create?: ListCreate;
-  /** The title's (i), for what is not on the list or why. */
-  help?: ReactNode;
-  title: string;
 };
 
 /**
@@ -130,49 +121,29 @@ type ListSectionProps<TRow extends { id: string }> = ListProps<TRow> & {
  * headings (`DataGrid`).
  */
 export function ListPage<TRow extends { id: string }>({ create, header, ...list }: ListPageProps<TRow>) {
-  const making = useCreate(create, list.testId);
   return (
-    <Page header={{ ...header, actions: making.button ? <>{header.actions}{making.button}</> : header.actions }} testId={list.testId}>
+    <Page header={{ ...header, actions: create ? <>{header.actions}<ListCreateButton create={create} testId={list.testId} /></> : header.actions }} testId={list.testId}>
       <List {...list} />
-      {making.dialog}
     </Page>
   );
 }
 
-/**
- * The same list as `ListPage`, as one section of a page: its title and Create in the title bar,
- * the grid under it. Two on one page take different `urlKey`s.
- *
- * Use it for: a list that can grow and stands beside other sections (a league's invites under its
- * join link).
- *
- * Do not use it for: a page that is the list (`ListPage`); a short list that is not searched or
- * sorted (`SectionCard` rows, or `SimpleTable`).
- */
-export function ListSection<TRow extends { id: string }>({ create, help, title, ...list }: ListSectionProps<TRow>) {
-  const making = useCreate(create, list.testId);
+/** The Create button of a list, with the form dialog it opens. For `ListPage` and `ListSection` only. */
+export function ListCreateButton({ create, testId }: { create: ListCreate; testId: string }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const { dialog, label, to, unavailable } = create;
+  const look = { "data-testid": `${testId}-create`, label, size: "sm", unavailable } as const;
+  if (to !== undefined) return <CreateButton {...look} to={to} />;
   return (
-    <SectionCard bare help={help} testId={list.testId} title={title} trailing={making.button}>
-      <List {...list} />
-      {making.dialog}
-    </SectionCard>
+    <>
+      <CreateButton {...look} onClick={() => setIsOpen(true)} />
+      {isOpen ? dialog(() => setIsOpen(false)) : null}
+    </>
   );
 }
 
-function useCreate(create: ListCreate | undefined, testId: string): { button: ReactNode; dialog: ReactNode } {
-  const [isOpen, setIsOpen] = useState(false);
-  if (create === undefined) return { button: null, dialog: null };
-  const { dialog, label, to, unavailable } = create;
-  const look = { "data-testid": `${testId}-create`, label, size: "sm", unavailable } as const;
-  if (to !== undefined) return { button: <CreateButton {...look} to={to} />, dialog: null };
-  return {
-    button: <CreateButton {...look} onClick={() => setIsOpen(true)} />,
-    dialog: isOpen ? dialog(() => setIsOpen(false)) : null,
-  };
-}
-
-/** The one list behind both: a `DataGrid` given everything a list in this app always has. */
-function List<TRow extends { id: string }>(props: ListProps<TRow>) {
+/** The one list behind `ListPage` and `ListSection`: a `DataGrid` given everything a list in this app always has. */
+export function List<TRow extends { id: string }>(props: ListProps<TRow>) {
   const { columns, empty, failed, firstUse, loading, read, row, rowActions, rowName, rowNoun, search, testId, urlKey = "grid", viewFilter, views } = props;
   const state = useReads(read);
   const opened = useRowInLink(`${urlKey}-row`);

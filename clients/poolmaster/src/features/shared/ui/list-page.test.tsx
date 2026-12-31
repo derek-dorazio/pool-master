@@ -8,7 +8,8 @@ import { getContestOptions, listCurrentContestsOptions } from "@/lib/api";
 import { ApiError } from "@/lib/errors";
 import { bindApiMocks } from "@/test/msw-api";
 import type { DataGridColumns } from "./data-grid-filters";
-import { ListPage, ListSection } from "./list-page";
+import { ListPage } from "./list-page";
+import { ListSection } from "./list-section";
 import { Modal } from "./modal-templates";
 import { QueryState } from "./read-states";
 

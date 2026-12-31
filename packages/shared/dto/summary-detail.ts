@@ -311,12 +311,18 @@ interface NoneInAnyViewMember {
   readonly from: ModelName;
   /** What the views show rows of, in words: "the league's contests". */
   readonly of: string;
+  /** What it counts for every viewer though some are never shown it, when there is such a row: "a contest still being set up". */
+  readonly countsUnseen?: string;
+}
+/** What the answer must not be used to say, for a list that counts rows some viewers are not shown. */
+function unseenSentence({ countsUnseen }: NoneInAnyViewMember): string {
+  return countsUnseen === undefined ? '' : ` It counts ${countsUnseen} for every viewer, also one whose list leaves it out, so never use it to tell such a viewer that there is nothing here yet.`;
 }
 /** The name every such list gives it. */
 const NONE_IN_ANY_VIEW = 'noneInAnyView';
 
 function noneInAnyViewSentence(member: NoneInAnyViewMember | undefined): string {
-  return member === undefined ? '' : ` \`${NONE_IN_ANY_VIEW}\` says whether there are none of ${member.of} in any view: one exists read of ${member.from}, made only when this view has no rows.`;
+  return member === undefined ? '' : ` \`${NONE_IN_ANY_VIEW}\` says whether there are none of ${member.of} in any view: one exists read of ${member.from}, made only when this view has no rows.${unseenSentence(member)}`;
 }
 
 function besideRows(fromRows: FromRowsFields): string {
@@ -388,7 +394,7 @@ export function listResponse(
     throw new Error(`${name}: "${key}" is both the list and a value beside it.`);
   }
   const viewMember: z.ZodRawShape = members?.noneInAnyView === undefined ? {} : {
-    [NONE_IN_ANY_VIEW]: z.boolean().describe(`True when there are none of ${members.noneInAnyView.of} in any view of this list, so it is new and not just empty here. Always false when this view has rows.`),
+    [NONE_IN_ANY_VIEW]: z.boolean().describe(`True when there are none of ${members.noneInAnyView.of} in any view of this list, so it is new and not just empty here. Always false when this view has rows.${unseenSentence(members.noneInAnyView)}`),
   };
   const shape = { ...rowShape(name, list, loaded), ...viewMember };
   const beside = Object.keys(shape).filter((field) => field !== key).map((field) => `\`${field}\``);
