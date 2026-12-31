@@ -891,6 +891,15 @@ one kind, `-- <word>` to search, `-- tasks` for real tasks worked out piece by p
 gallery's first page is the same table. A plan's or a ticket's component table starts from
 that output. Nothing built from the entries is committed.
 
+`npm run pages:inventory` is the same for pages (`-- <word>` to search): one entry per row of
+the page registry (§3 *Route Constants Clarification*), with the page's key, address, who may
+open it, title, description and purpose from its row, then the template, the shared components
+and the generated reads and writes it imports, and the menus that name it. Those last lines are
+found by following imports from the page's module through the page's own feature folder, so
+nothing in them is typed by hand, and a read is listed when a file the page reaches imports it.
+It is a printer: nothing it prints is committed and no check reads it. A page's plan states the
+same lines for the page as it should be, and this output is what it is compared against.
+
 The shared layer has three levels:
 
 1. **Primitives** own one control or visual pattern, such as `Button`, `Tile` or `Heading`.

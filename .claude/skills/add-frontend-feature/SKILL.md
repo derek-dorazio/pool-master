@@ -35,7 +35,9 @@ under *Built first* not merged, the ticket is not ready: stop and say so. Then f
 element's piece in `features/shared/ui` (or the feature folder that owns a product concept). `npm run
 gallery:inventory` prints every shared piece with its job, when to use it and when not
 (`-- <word>` searches, `-- tasks` shows real tasks worked out piece by piece); the comment on
-a component says what its props are and what it does for the page. The page gives each
+a component says what its props are and what it does for the page. For a page that exists,
+`npm run pages:inventory -- <word>` prints what it is made of today: its registry row, then the
+template, shared components, reads and writes it imports and the menus that name it. The page gives each
 piece its reads, writes, data and words, and writes no form, dialog, button row, message,
 state, table or layout of its own (`rules/react-ui-rules.md` §5 *A Page Is Made Of Shared
 Pieces; A Gap Is Raised, Never Built In Place*).
