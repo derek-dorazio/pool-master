@@ -78,7 +78,7 @@ describe('the lineups kept beside a lineup leaderboard', () => {
     const lineup = lineupOf(golfBoard({ entries: [entryOf(1, {
       picks: [golfPick('scottie', 0), golfPick('rory', null, true)],
       events: [{ sportEventId: 'event-0', score: 5, position: 3, displayPosition: '3' }, { sportEventId: 'event-1', score: -2, position: 1, displayPosition: 'T1' }],
-      picksOutsideField: [{ pickId: 'pick-9', participantId: 'team-9', participantName: 'Erie', pickedAt: PICKED_AT, isAlive: false }],
+      picksOutsideField: [{ pickId: 'pick-9', participantId: 'team-9', participantName: 'Erie', pickedAt: PICKED_AT, standing: 'OUT' }],
     })] }));
 
     expect(lineup).toEqual({
@@ -87,7 +87,7 @@ describe('the lineups kept beside a lineup leaderboard', () => {
         { pickId: 'pick-scottie', sportEventParticipantId: 'scottie', isDropped: false, totalText: 'E', detail: { scoringFamily: ScoringFamily.STROKE_PLAY, unplayedRoundNumbers: [4] } },
         { pickId: 'pick-rory', sportEventParticipantId: 'rory', isDropped: true, totalText: null, detail: { scoringFamily: ScoringFamily.STROKE_PLAY, unplayedRoundNumbers: [4] } },
       ],
-      picksOutsideField: [{ pickId: 'pick-9', participantId: 'team-9', participantName: 'Erie', isAlive: false }],
+      picksOutsideField: [{ pickId: 'pick-9', participantId: 'team-9', participantName: 'Erie', standing: 'OUT' }],
     });
   });
 
