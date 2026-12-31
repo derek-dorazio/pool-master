@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { ContestEntryStatus } from '@poolmaster/contract';
+import { ContestEntryStatus, PickEmMode } from '@poolmaster/contract';
 import { displayString } from '@poolmaster/contract/display-strings';
 import {
   getGamePicksOptions,
@@ -14,14 +14,14 @@ import {
   type SaveGamePicksResponse,
 } from '@/lib/api';
 import { apiSaveOnPress, apiWrite, useIsWaitedOn, useLatestRunOf, useWrite, writesThatWait } from '@/lib/api-writes';
-import type { PickAction } from '@/features/shared/ui';
 import { CONTEST_POLL_INTERVAL_MS, shouldPollContestEntries } from './contest-status';
 import { leaderboardReads } from './use-contest-leaderboard';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { contestEntryReads, contestEntryWriteReads } from './use-contest-entries';
 import { useContestLeagueCode } from './use-contest-league';
 import { gamePickErrorValues } from './contest-sport';
-import { teamPick, type PickEmGame, type PickEmTeam } from './pick-em-week';
+import type { GameSidePress } from './game-card';
+import { confidenceOptions, teamPick, type PickEmGame, type PickEmTeam } from './pick-em-week';
 import { renameEntryWrite, useEntryName } from './use-entry-name';
 
 /**
@@ -63,32 +63,48 @@ const submitGamePicksWrite = apiWrite(submitGamePicksMutation, {
 });
 
 /**
- * A game pick screen's writes wait for each other: a pick takes no press while another pick, the
- * card's save or the submit is on its way, and the submit never passes a pick still being saved.
+ * A game pick screen's writes wait for each other: picks are saved one at a time in the order
+ * pressed, a pick takes no press while the card's save or the submit is on its way, and the
+ * submit never passes a pick still being saved or waiting its turn.
  */
 writesThatWait(saveGamePicksWrite, submitGamePicksWrite, renameEntryWrite);
 
 /**
- * The pick a press on a team saves in a pick'em or survivor week, for the game side's
- * `PickChoice`: the team for its game, keeping the game's confidence value. A refusal names the
+ * What a press on a team does in a pick'em or survivor week, for its side of the `GameCard`: it
+ * saves the team as its game's pick. In a confidence pool the pick's number saves by the same
+ * write, and the API exchanges it with the pick that holds the value chosen. A refusal names the
  * team, in the sport's own words for a game.
  */
 export function gameSidePick(
   contest: Pick<ContestDetailDto, 'id' | 'sport'>,
-  entry: { entryId: string; contestSeasonSlotId: string; mode: GamePicksResponse['mode'] },
+  entry: { entryId: string; contestSeasonSlotId: string },
+  gamePicks: GamePicksResponse,
   game: PickEmGame,
   team: PickEmTeam,
-): PickAction<SaveGamePicksResponse, Parameters<typeof saveGamePicksWrite.effects.invalidates>[1]> {
+): GameSidePress<SaveGamePicksResponse, SaveGamePicksRun> {
+  const pick = teamPick(game, team);
+  const requestOf = (body: SaveGamePicksRequest): SaveGamePicksRun => ({
+    path: { contestId: contest.id, entryId: entry.entryId, contestSeasonSlotId: entry.contestSeasonSlotId },
+    body,
+  });
   return {
-    write: saveGamePicksWrite,
-    request: {
-      path: { contestId: contest.id, entryId: entry.entryId, contestSeasonSlotId: entry.contestSeasonSlotId },
-      body: { picks: [teamPick(game, team, entry.mode)] },
+    pick: {
+      write: saveGamePicksWrite,
+      request: requestOf({ picks: [pick] }),
+      label: team.name,
+      refused: { context: ['pickEm', 'gamePicks'], values: gamePickErrorValues(contest.sport) },
     },
-    label: team.name,
-    refused: { context: ['pickEm', 'gamePicks'], values: gamePickErrorValues(contest.sport) },
+    number: gamePicks.mode === PickEmMode.CONFIDENCE ? {
+      label: displayString('page.contests.gamesConfidence'),
+      value: game.pick?.confidence ?? null,
+      options: confidenceOptions(gamePicks, game),
+      requestFor: (confidence) => requestOf({ picks: [{ ...pick, confidence }] }),
+    } : undefined,
   };
 }
+
+/** One run of the pick save: the entry's slot, and the picks. */
+type SaveGamePicksRun = Parameters<typeof saveGamePicksWrite.effects.invalidates>[1];
 
 /**
  * One entry's picks on one entry slot's games (#2016): a bracket, or a pick'em or survivor week,
@@ -140,7 +156,7 @@ export function useGamePicks({
   const isWaitedOn = useIsWaitedOn(saveGamePicksWrite);
 
   // The next run of any write of the screen takes this hook's last pick refusal away, as it does
-  // a choice's: a refused rank's notice does not stand beside the "Saved" of a team picked after
+  // a choice's: a refused pick's notice does not stand beside the "Saved" of one made after
   // it. The refusal is kept with the run it came from and shows while that run is the last one.
   const latestRun = useLatestRunOf(saveGamePicksWrite);
   const [pickRefusal, setPickRefusal] = useState<{ error: Error; run: number } | null>(null);
@@ -183,7 +199,7 @@ export function useGamePicks({
     picks: {
       error: pickError,
       /**
-       * The picks this hook saves (a bracket's, a confidence value) take no press: one is being
+       * The picks this hook saves (a bracket's) take no press: one is being
        * saved, or one of the card's steps is running (the tiebreaker's save, the name's save, the
        * submit). A pick pressed during a step could still be on its way when the submit goes.
        */

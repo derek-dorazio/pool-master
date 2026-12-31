@@ -2642,6 +2642,8 @@ export const enUS = {
       startBody: 'You\'ll be the commissioner. Next we\'ll help you invite members, check your settings and set up your first contest.',
     },
     shared: {
+      pickNumberNone: '–',
+      pickNumberOption: '{{value}} · {{note}}',
       badgeDetail: '{{words}} · {{detail}}',
       badgeOff: 'Off',
       badgeOn: 'On',
@@ -4427,9 +4429,9 @@ export const enUS = {
       editLoading: 'Loading contest...',
       // A pick'em week's games.
       gamesNotRanked: 'Not ranked',
+      gamesSwapsWith: 'swaps with {{team}}',
       gamesConfidenceValue: 'Confidence {{n}}',
       gamesConfidence: 'Confidence',
-      gamesChooseValue: 'Choose a value',
       gamesTiebreakerGame: 'Tiebreaker game',
       gamesLocked: 'Locked',
       gamesLocksAt: 'Locks {{when}}',

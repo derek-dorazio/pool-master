@@ -1,5 +1,5 @@
 import { eventNameLabel, displayString } from '@poolmaster/contract/display-strings';
-import { ContestType, type Sport, type SportNoun } from '@poolmaster/contract';
+import { ContestType, PickEmMode, type Sport, type SportNoun } from '@poolmaster/contract';
 import type { ContestScoringDto,
   ContestTiebreakerDto,
   GamePickPreviewRequest,
@@ -20,14 +20,13 @@ import { PickEmGames } from './pick-em-games';
 import {
   nextTrialIds,
   pickPreviewUnavailableReason,
-  previewConfidence,
   previewRulesFor,
-  previewBracketPick,
-  previewTeamPick,
   toPreviewWeek,
+  trialAfter,
   trialPickedAtById,
+  type GamePickTrial,
 } from './pick-preview';
-import { tiebreakerLabel } from './pick-em-week';
+import { confidenceOptions, teamPick, tiebreakerLabel } from './pick-em-week';
 import { RosterContestEntryLineupSection } from './roster-contest-entry-lineup-section';
 
 /** The event a preview draws: its field, tiers, prices and games are the ones members pick from. */
@@ -123,10 +122,10 @@ function GamePickPreview({
   rules: GamePickPreviewRequest['rules'];
   tiebreaker: ContestTiebreakerDto | null;
 }) {
-  const [picks, setPicks] = useState<GamePickPreviewRequest['picks']>([]);
+  const [trial, setTrial] = useState<GamePickTrial>({ picks: [] });
   const [tiebreakerText, setTiebreakerText] = useState('');
   const [tiebreakerValue, setTiebreakerValue] = useState<number | null>(null);
-  const request: GamePickPreviewRequest = { sportEventId: event.id, rules, picks, ...(pickBasis === undefined ? {} : { pickBasis }) };
+  const request: GamePickPreviewRequest = { sportEventId: event.id, rules, ...trial, ...(pickBasis === undefined ? {} : { pickBasis }) };
   const previewQuery = useGamePickPreviewQuery(leagueId, request);
   const preview = previewQuery.data;
   if (!preview) {
@@ -145,7 +144,7 @@ function GamePickPreview({
         <BracketView
           drawing={drawBracket(week.games)}
           isOwnEntry
-          picking={{ isBusy, onPick: (game, line) => setPicks(previewBracketPick(week, game, line)) }}
+          picking={{ isBusy, onPick: (game, line) => setTrial(trialAfter(week, { sportEventRoundMatchId: game.sportEventRoundMatchId, ...line.write })) }}
         />
       </div>
     );
@@ -154,11 +153,16 @@ function GamePickPreview({
     <div className="space-y-4">
       {error}
       <PickEmGames
-        canChange
         gamePicks={week}
-        isRankHeld={isBusy}
-        onConfidence={(game, value) => setPicks(previewConfidence(week, game, value))}
-        pressOf={(game, team) => ({ trial: { choose: () => setPicks(previewTeamPick(week, game, team)), isHeld: isBusy } })}
+        pressOf={(game, team) => ({
+          trial: { choose: () => setTrial(trialAfter(week, teamPick(game, team))), isHeld: isBusy },
+          number: week.mode === PickEmMode.CONFIDENCE ? {
+            label: displayString('page.contests.gamesConfidence'),
+            value: game.pick?.confidence ?? null,
+            options: confidenceOptions(week, game),
+            choose: (confidence) => setTrial(trialAfter(week, { ...teamPick(game, team), confidence })),
+          } : undefined,
+        })}
       />
       {tiebreaker && week.tiebreaker ? (
         <TiebreakerNumberField

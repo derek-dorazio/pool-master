@@ -258,7 +258,8 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
     const aliceOutcome = (matchNumber: number) => expectDefined(aliceLive.games.find((game) => isAtPlace(game, { roundNumber: 1, matchNumber }))).pick;
     expect(aliceOutcome(1)).toMatchObject({ outcome: PickOutcome.CORRECT, points: 4 });
     expect(aliceOutcome(3)).toMatchObject({ outcome: PickOutcome.BUSTED, points: 0 });
-    expect(aliceOutcome(4)).toMatchObject({ outcome: PickOutcome.PENDING, points: null });
+    // Game 4's pick can still change, so it has no outcome yet.
+    expect(aliceOutcome(4)).toMatchObject({ outcome: null, points: null });
 
     // Game 4, the tiebreaker game: Baylor beats Colgate 70 to 66, a total of 136. Its tiebreaker is now locked.
     await week1.result(4, 'home', 70, 66);

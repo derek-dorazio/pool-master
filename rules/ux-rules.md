@@ -573,10 +573,13 @@ administration area (root admin included), reusing the same shared components.
    `EntryStatusPeek`, a `DetailsPeek` whose card holds the status, the contest's
    phase and the entry's dates, §15 *Showing More*), not badges and a details panel above
    the picks, and the entry's name, its tiebreaker and the one Submit for the
-   whole entry come after the picks. A team to pick in a pick'em or survivor
-   game is a `PickOption`, which draws the inside of the shared `PickChoice` (checked with a
-   check mark once picked, "Used · Week 11" for a spent survivor team, naming the week it was
-   used; while one pick saves it spins and the other choices are dimmed and take no press), and a `PickedLine` once picks lock. An
+   whole entry come after the picks. A game to pick in a pick'em or survivor
+   week is a `GameCard`, given what the API says of the game: whether it takes a
+   pick, why a side cannot be picked ("Used · Week 11" for a spent survivor team),
+   and the outcome once its pick has locked. Each side is the shared `PickChoice`,
+   and a read-only line once picks lock. A confidence pool's number stands at the
+   end of the picked team's row and saves with the pick; the API exchanges it with
+   the pick that holds the number chosen. An
    event's page in Manage is one `EventPageLayout` whatever its sport, laid out as
    a league's: its header (trail to its league, status, sync health, issues, a
    Release chip while it is a draft, ⚙) over the tabs Field, Rounds and matches,

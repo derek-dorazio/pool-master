@@ -259,7 +259,9 @@ replaces the 2026-12-14 ruling on #3274 that mutations stay hand-written.
   inside the question while that is open. A `Switch` given `action` saves its own flip the same
   way, with an `apiSaveOnPress` write, and says a quiet "Saved" beside itself (#4254). A
   `PickChoice` given `pick={{ write, request, label }}` saves its own press the same way: it
-  shows where it is going, holds the other choices of its group, and names itself in the refusal;
+  shows where it is going, sends the presses of its group one at a time in the order pressed
+  (a press made while one saves waits its turn; a refusal drops those behind it, #4299), and
+  names itself in the refusal;
   the group's one "Saved" is `PicksSavedLine` (#4252). A drawing of a pick (a game's side, a
   player's row) supplies only what is inside a `PickChoice`. A screen there calls no `useWrite`, keeps no open
   state and draws no refusal. The two bullets below are for the shared pieces themselves and for

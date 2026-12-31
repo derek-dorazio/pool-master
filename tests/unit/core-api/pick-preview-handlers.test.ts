@@ -64,7 +64,7 @@ function gamesPreview(withPick: boolean): GamesPreview {
       locked: false,
       inSlate: true,
       canPick: true,
-            pick: withPick ? { sportEventRoundMatchId: GAME, sportEventParticipantId: AWAY, fedSeasonSeatId: null, confidence: null } : null,
+      pick: withPick ? { sportEventRoundMatchId: GAME, sportEventParticipantId: AWAY, fedSeasonSeatId: null, confidence: null } : null,
     }],
   };
 }
@@ -107,6 +107,25 @@ describe('pick preview handlers', () => {
     }]]);
     const body = GamePickPreviewResponseSchema.parse(reply.body);
     expect(body.games[0]).toMatchObject({ kickoff: KICKOFF.toISOString(), locksAt: new Date(KICKOFF.getTime() - 5 * 60_000).toISOString(), locked: false, pick: { sportEventParticipantId: AWAY, fedSeasonSeatId: null, confidence: null } });
+  });
+
+  it('hands on the one tapped pick beside the picks that stand, its omitted confidence left out so the pick keeps its own', async () => {
+    const { predictions, handlers } = setup(gamesPreview(true));
+
+    await callHandler(handlers.previewGamePicks, stubRequest({
+      params: { id: 'league-1' },
+      body: {
+        sportEventId: EVENT,
+        rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE },
+        picks: [{ sportEventRoundMatchId: GAME, sportEventParticipantId: AWAY, confidence: 1 }],
+        change: { sportEventRoundMatchId: GAME, sportEventParticipantId: HOME },
+      },
+    }));
+
+    expect(predictions.previewGames).toHaveBeenCalledWith(expect.objectContaining({
+      picks: [{ sportEventRoundMatchId: GAME, sportEventParticipantId: AWAY, fedSeasonSeatId: null, confidence: 1 }],
+      change: { sportEventRoundMatchId: GAME, sportEventParticipantId: HOME, fedSeasonSeatId: null },
+    }));
   });
 
   it('answers a game with no trial pick with none', async () => {
