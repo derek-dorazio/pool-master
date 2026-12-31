@@ -28,7 +28,7 @@ function readOverflow(row: HTMLElement): Overflow {
 }
 
 /**
- * Brings the row's selected item fully into view, clear of the faded edges. Only the row's own
+ * Brings the row's selected item fully into view, clear of the faded edges where the row has the room. Only the row's own
  * `scrollLeft` moves, so the page never scrolls vertically, and it jumps rather than animates.
  */
 function revealSelected(row: HTMLElement) {
@@ -36,10 +36,13 @@ function revealSelected(row: HTMLElement) {
   if (!selected) return;
   const left = selected.offsetLeft;
   const right = left + selected.offsetWidth;
-  if (right > row.scrollLeft + row.clientWidth - FADE_PX) {
-    row.scrollLeft = right - row.clientWidth + FADE_PX;
-  } else if (left < row.scrollLeft + FADE_PX) {
-    row.scrollLeft = left - FADE_PX;
+  // A row too narrow to keep the item clear of both fades gives it what room there is, evenly, so
+  // an item that fits the row is always whole.
+  const clear = Math.max(0, Math.min(FADE_PX, Math.floor((row.clientWidth - selected.offsetWidth) / 2)));
+  if (right > row.scrollLeft + row.clientWidth - clear) {
+    row.scrollLeft = right - row.clientWidth + clear;
+  } else if (left < row.scrollLeft + clear) {
+    row.scrollLeft = left - clear;
   }
 }
 
