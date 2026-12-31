@@ -838,7 +838,7 @@ export class InMemoryContestWorld {
           .filter((entry) => entry.squadId === squadId && contestIds.includes(entry.contestId))
           .sort((left, right) => left.contestId.localeCompare(right.contestId) || left.entryNumber - right.entryNumber),
       countAllOfContest: async (contestId) => [...this.entries.values()].filter((entry) => entry.contestId === contestId).length,
-      countByContests: unexercised('ContestEntryRepository.countByContests'),
+      countByContests: async (contestIds) => new Map(contestIds.map((contestId) => [contestId, [...this.entries.values()].filter((entry) => entry.contestId === contestId).length])),
       // A lock: one process has no other writer to wait for.
       lockLeagueAndEnteredTeams: async () => true,
       create: async (input, limits) => {
@@ -849,14 +849,14 @@ export class InMemoryContestWorld {
         // The cap comes from the contest's highest expansion, read under the contest's lock (#980).
         const bands = this.contestExpansions.get(input.contestId) ?? [];
         const entriesPerContest = limits.entriesPerContest(bands.length > 0 ? Math.max(...bands) : null);
-        if (entriesPerContest !== null
-          && [...this.entries.values()].filter((entry) => entry.contestId === input.contestId).length >= entriesPerContest) {
-          return { status: 'contestFull', entriesPerContest };
-        }
         // The team's own entries, as the adapter reads them under the contest's lock.
         const own = [...this.entries.values()].filter((entry) => entry.contestId === input.contestId && entry.squadId === input.squadId);
         if (limits.entriesPerSquad !== null && own.length >= limits.entriesPerSquad) {
           return { status: 'squadLimitReached', entriesPerSquad: limits.entriesPerSquad };
+        }
+        if (entriesPerContest !== null
+          && [...this.entries.values()].filter((entry) => entry.contestId === input.contestId).length >= entriesPerContest) {
+          return { status: 'contestFull', entriesPerContest };
         }
         const entryNumber = own.reduce((highest, entry) => Math.max(highest, entry.entryNumber), 0) + 1;
         // The adapter's unique key: one name per team's entries in a contest, case ignored (#3151).

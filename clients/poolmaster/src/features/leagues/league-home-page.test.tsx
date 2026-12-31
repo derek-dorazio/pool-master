@@ -182,7 +182,7 @@ function primeMocks({
   contests?: ReturnType<typeof contest>[];
   cups?: CupDto[];
   /** The team's entries by contest, each with what the API's my-entries row adds for it. */
-  entriesByContest?: Record<string, (ReturnType<typeof entry> & Partial<Pick<MyContestEntrySummaryDto, 'canAddEntry' | 'openPickSlot'>>)[]>;
+  entriesByContest?: Record<string, (ReturnType<typeof entry> & Partial<Pick<MyContestEntrySummaryDto, 'addEntryRefusal' | 'openPickSlot'>>)[]>;
   eventStarts?: Record<string, string>;
   /** Each contest's lock, by contest id, as the API sends it (#3079); its event's start unless given. */
   locks?: Record<string, string>;
@@ -319,7 +319,7 @@ describe('League Home', () => {
     primeMocks({
       contests: [contest('open-1', 'RBC Heritage Tiers', 'OPEN')],
       // The API's answer that the team may add another entry rides on its entry's row.
-      entriesByContest: { 'open-1': [{ ...entry('open-1', 'team-1'), canAddEntry: true }] },
+      entriesByContest: { 'open-1': [{ ...entry('open-1', 'team-1'), addEntryRefusal: null }] },
     });
 
     renderLeagueHome();

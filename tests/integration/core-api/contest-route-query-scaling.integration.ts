@@ -954,6 +954,27 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     expect([...among.rowContests].sort()).toEqual([...among.entered].sort());
   });
 
+  it("GET my entries in a league's current contests: works out whether my team can add an entry to 1 open contest with a cap in the same statements as to 20, counting their entries once, and the first request stays inside the request's query budget (#4445)", async () => {
+    const read = async (contests: number) => {
+      const { league, viewer } = await seedMyEntries({ contests, events: 1 });
+      const url = `/api/v1/leagues/${league.id}/contests/my-entries`;
+      const { result: first, queries } = await requestQueryCount(() => get(url, viewer));
+      const { result, statements } = await recordStatements(() => get(url, viewer));
+      // Only a contest whose league's plan caps its entries has them counted (`COUNT` grouped by contest).
+      const counted = statementsOn(statements, StatementVerb.SELECT, 'contest_entries').filter(({ sql }) => /COUNT\(/i.test(sql));
+      const refusals = [first, result].map((response) => okBody(response, MyContestEntryListResponseSchema).entries.map((entry) => entry.addEntryRefusal));
+      return { cold: queries, counts: statementCounts(statements), entryCounts: counted.length, refusals };
+    };
+
+    const [one, many] = [await read(1), await read(20)];
+
+    expect(many.refusals).toEqual([1, 2].map(() => Array.from({ length: 20 }, () => null)));
+    expect(many.counts).toEqual(one.counts);
+    expect([one.entryCounts, many.entryCounts]).toEqual([1, 1]);
+    expect(many.cold).toBe(one.cold);
+    expect(many.cold).toBeLessThanOrEqual(REQUEST_QUERY_BUDGET);
+  });
+
   it("GET my entries in a league's current contests: reads no entry limit for a team in no open contest (#3980)", async () => {
     const { league, viewer } = await seedMyEntries({ contests: 0, events: 1, notEntered: 2 });
 

@@ -20,7 +20,8 @@ export type EntryEditStep = { label: string; to: string };
 /**
  * The viewer's next step in one current contest (#1763), as League Home's row offers it:
  * - `start`: not entered and open, Make your picks starts an entry on its pick screen (#1739)
- * - `entered`: in it and open, Edit picks (or Finish your picks), and Add entry while the team has entries left
+ * - `entered`: in it, Edit picks (or Finish your picks) while its entries are open, and Add entry while
+ *   the API would take another (`addEntryRefusal`, #4445)
  * - `live`: under way; in a contest picked week by week, the pick screen of the week taking picks
  *   now (`openPickSlot`, #2641). Its places are on its own leaderboard (#4166)
  * - `none`: set up, or closed and not yet live, so nothing to do here
@@ -28,7 +29,7 @@ export type EntryEditStep = { label: string; to: string };
  */
 export type ContestNextStep =
   | { kind: 'start' }
-  | { kind: 'entered'; canAddEntry: boolean; edit: EntryEditStep }
+  | { kind: 'entered'; canAddEntry: boolean; edit: EntryEditStep | null }
   | { kind: 'live'; picks: EntryEditStep | null }
   | { kind: 'none' }
   | { kind: 'note'; note: string };
@@ -93,6 +94,12 @@ export function describeContestNextStep({
     const picks = hasTeam && entriesState === 'ready' ? describeOpenSlotPicks(leagueCode, contest.id, mine) : null;
     return { kind: 'live', picks };
   }
+  if (entriesState === 'ready' && mine.length) {
+    // Each button by its own answer from the API: Edit picks by the contest's row, Add entry by the team's.
+    const edit = contest.entriesOpen ? describeEditStep(leagueCode, contest.id, mine) : null;
+    const canAddEntry = mine.some((entry) => entry.addEntryRefusal === null);
+    return edit === null && !canAddEntry ? { kind: 'none' } : { kind: 'entered', canAddEntry, edit };
+  }
   // Whether the contest takes entries now is the API's answer (#2881).
   if (!contest.entriesOpen) {
     return { kind: 'none' };
@@ -103,10 +110,6 @@ export function describeContestNextStep({
   // Until the entries are known, offering to make picks could start a second entry.
   if (entriesState !== 'ready') {
     return { kind: 'note', note: ENTRY_STATE_NOTE[entriesState]() };
-  }
-  if (mine.length) {
-    // Whether the team has entries left is the API's answer (#2633): it knows the team's entry limit.
-    return { kind: 'entered', canAddEntry: mine.some((entry) => entry.canAddEntry), edit: describeEditStep(leagueCode, contest.id, mine) };
   }
   // Whether the contest is full is not a list's to say (#3980): the page the entry starts on says so.
   return { kind: 'start' };

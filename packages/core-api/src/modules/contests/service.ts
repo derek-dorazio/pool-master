@@ -104,12 +104,12 @@ import {
   formatTiebreakerGuess,
   GamePickBasis,
   scoreRankOf,
+  contestEntryRefusal,
   contestHasEntryRoom,
   doesBoardStandLevel,
   hasContestBegun,
   isContestVisibleToMembers,
   entrySlotOfCoveredSlot,
-  squadHasEntryRoom,
   soleItem,
   startingSlotOf,
   PickWindowScope,
@@ -913,7 +913,8 @@ export class ContestService {
    * contests newest first, then entry-number order. No picks, no place, and nothing else of the
    * contest.
    * Loads: for the live contests among them picked slot by slot, their events and what
-   * `openPickSlots` reads of the slots still taking picks; for the open ones, their entry limits.
+   * `openPickSlots` reads of the slots still taking picks; for the open ones, what
+   * `findAddEntryRefusals` reads.
    * No leaderboard, kept or not (#4166). Each is bounded by the contests the viewer's team is in,
    * never the league's whole list (#3980).
    * Don't use for: a contest's rows on a list (`listCurrentContests`), one entry's picks
@@ -927,10 +928,10 @@ export class ContestService {
     const contests = await this.deps.contests.findCurrentEnteredBySquad(squadId);
     const rows = await this.deps.entries.findBySquadAndContests(squadId, contests.map((contest) => contest.id));
     const weekly = contests.filter((contest) => contest.status === ContestStatus.ACTIVE && picksSlotBySlot(contest));
-    const enteredOpen = contests.filter((contest) => contest.status === ContestStatus.OPEN).map((contest) => contest.id);
-    const [eventsById, limitOf] = await Promise.all([
+    const entryCountOf = (contestId: string) => rows.filter((row) => row.contestId === contestId).length;
+    const [eventsById, addEntryRefusalOf] = await Promise.all([
       weekly.length === 0 ? new Map<string, SportEvent>() : this.findEventsForContests(weekly),
-      enteredOpen.length === 0 ? new Map<string, never>() : this.deps.configurations.findEntryLimitsByContests(enteredOpen),
+      this.findAddEntryRefusals(contests, entryCountOf),
     ]);
     const now = this.now();
     const openSlotOf = await openPickSlots(
@@ -951,29 +952,58 @@ export class ContestService {
           contestId: contest.id,
           status: statusOn(row, current?.contestSeasonSlotId),
           openPickSlot: open === undefined ? null : { contestSeasonSlotId: open.contestSeasonSlotId, weekNumber: open.weekNumber, status: statusOn(row, open.contestSeasonSlotId) },
-          canAddEntry: contest.status === ContestStatus.OPEN && squadHasEntryRoom(mine.length, limitOf.get(contest.id)?.maxEntriesPerSquad ?? null),
+          addEntryRefusal: addEntryRefusalOf(contest.id),
         };
       });
     });
   }
 
   /**
-   * Why the viewer cannot start an entry in the contest now (#2633, #3980), by the rule
-   * `createEntry` applies, the first that holds: its entries are closed, the viewer has no active
-   * team in its league, the team holds as many entries as the contest gives one team, or the
-   * contest holds as many as its cap. Null when they can. Reads the contest's entry limit, and
-   * only for an open contest and a viewer with a team.
+   * Why the viewer's team cannot add another entry to each of the contests it has entered (#4445),
+   * by contest id: `contestEntryRefusal`, the rule `createEntry` refuses by, so a contest that is
+   * closed, drawn, full or in a read-only league offers no entry the create would refuse. Reads only
+   * for the contests taking entries, in the same few statements however many: their events, a squares
+   * grid's rules and Game, their entry limits, their caps, and, for those with a cap, one grouped
+   * count of the entries they hold.
+   * Don't use for: a contest's own page, or a viewer with no team (`findEntryRefusal`).
+   */
+  private async findAddEntryRefusals(contests: readonly ContestWithDraw[], entryCountOf: (contestId: string) => number): Promise<(contestId: string) => ContestEntryRefusal | null> {
+    const entriesOpen = await this.filterEntriesOpen(contests, await this.findEventTimings(contests));
+    if (entriesOpen.length === 0) return () => ContestEntryRefusal.ENTRIES_CLOSED;
+    const [limits, caps] = await Promise.all([
+      this.deps.configurations.findEntryLimitsByContests(entriesOpen.map((contest) => contest.id)),
+      this.findEntryCaps(entriesOpen),
+    ]);
+    const capped = entriesOpen.filter((contest) => (caps.get(contest.id) ?? null) !== null).map((contest) => contest.id);
+    const allCounts = capped.length === 0 ? new Map<string, number>() : await this.deps.entries.countByContests(capped);
+    const openIds = new Set(entriesOpen.map((contest) => contest.id));
+    return (contestId) => contestEntryRefusal({
+      entriesOpen: openIds.has(contestId),
+      hasTeam: true,
+      teamEntryCount: entryCountOf(contestId),
+      maxEntriesPerSquad: limits.get(contestId)?.maxEntriesPerSquad ?? null,
+      allEntryCount: allCounts.get(contestId) ?? 0,
+      entriesPerContest: caps.get(contestId) ?? null,
+    });
+  }
+
+  /**
+   * Why the viewer cannot start an entry in the contest now (#2633, #3980): `contestEntryRefusal`,
+   * the rule `createEntry` refuses by. Null when they can. Reads the contest's entry limit, and only
+   * for an open contest and a viewer with a team.
    */
   private async findEntryRefusal(
     contest: ContestRow,
     squadId: string | null,
     facts: { entriesOpen: boolean; allEntryCount: number; entriesPerContest: number | null; myEntryCount: number },
   ): Promise<ContestEntryRefusal | null> {
-    if (!facts.entriesOpen) return ContestEntryRefusal.ENTRIES_CLOSED;
-    if (squadId === null) return ContestEntryRefusal.NO_TEAM;
-    const limit = (await this.deps.configurations.findEntryLimitsByContests([contest.id])).get(contest.id)?.maxEntriesPerSquad ?? null;
-    if (!squadHasEntryRoom(facts.myEntryCount, limit)) return ContestEntryRefusal.TEAM_ENTRIES_USED;
-    return contestHasEntryRoom(facts.allEntryCount, facts.entriesPerContest) ? null : ContestEntryRefusal.CONTEST_FULL;
+    const hasTeam = squadId !== null;
+    const maxEntriesPerSquad = facts.entriesOpen && hasTeam
+      ? (await this.deps.configurations.findEntryLimitsByContests([contest.id])).get(contest.id)?.maxEntriesPerSquad ?? null
+      : null;
+    return contestEntryRefusal({
+      entriesOpen: facts.entriesOpen, hasTeam, teamEntryCount: facts.myEntryCount, maxEntriesPerSquad, allEntryCount: facts.allEntryCount, entriesPerContest: facts.entriesPerContest,
+    });
   }
 
   /**

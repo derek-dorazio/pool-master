@@ -18,7 +18,7 @@ import type {
   StandingsEmailPosition,
   StandingsEmailPositionRepository,
 } from '@poolmaster/shared/db';
-import { contestHasEntryRoom, squadHasEntryRoom, type ContestEntry, ContestEntryStatus, type ContestEntrySlotStatus } from '@poolmaster/shared/domain';
+import { contestEntryRefusal, ContestEntryRefusal, type ContestEntry, ContestEntryStatus, type ContestEntrySlotStatus } from '@poolmaster/shared/domain';
 import type { ContestClient } from '../composition/model-owners';
 import { createEntrySlotsAndReturn, ENTERED_ENTRY_WHERE, SUBMITTED_ENTRY_WHERE, writeEntryTiebreaker } from './contest-entry-slot-status';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
@@ -246,11 +246,8 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
       // takes the same lock, so it is either here or lands after this entry.
       const expandedTo = (await this.expansions.findHighestBands([entry.contestId])).get(entry.contestId) ?? null;
       const entriesPerContest = limits.entriesPerContest(expandedTo);
-      // Counted under the lock: every entry, drafts included (#947).
-      if (entriesPerContest !== null
-        && !contestHasEntryRoom(await tx.contestEntry.count({ where: { contestId: entry.contestId } }), entriesPerContest)) {
-        return { status: 'contestFull', entriesPerContest };
-      }
+      // Counted under the lock, and only against a cap: every entry, drafts included (#947).
+      const allEntryCount = entriesPerContest === null ? 0 : await tx.contestEntry.count({ where: { contestId: entry.contestId } });
       // The team's own entries, read under the lock: its limit, and its next number past the
       // highest it holds (leaving deletes an entry and keeps the later ones, so a count would
       // reuse a number still taken).
@@ -259,9 +256,13 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
         _count: { _all: true },
         _max: { entryNumber: true },
       });
-      if (limits.entriesPerSquad !== null && !squadHasEntryRoom(own._count._all, limits.entriesPerSquad)) {
-        return { status: 'squadLimitReached', entriesPerSquad: limits.entriesPerSquad };
-      }
+      // The rule the reads answer (`contestEntryRefusal`), judged on the counts as they stand under
+      // the lock. The caller found entries open, and the draw and the team are checked above.
+      const refusal = contestEntryRefusal({
+        entriesOpen: true, hasTeam: true, teamEntryCount: own._count._all, maxEntriesPerSquad: limits.entriesPerSquad, allEntryCount, entriesPerContest,
+      });
+      if (refusal === ContestEntryRefusal.TEAM_ENTRIES_USED && limits.entriesPerSquad !== null) return { status: 'squadLimitReached', entriesPerSquad: limits.entriesPerSquad };
+      if (refusal === ContestEntryRefusal.CONTEST_FULL && entriesPerContest !== null) return { status: 'contestFull', entriesPerContest };
       const entryNumber = (own._max.entryNumber ?? 0) + 1;
       const row = await tx.contestEntry.create({
         data: { contestId: entry.contestId, squadId: entry.squadId, entryNumber, name: entry.nameOf(entryNumber) },

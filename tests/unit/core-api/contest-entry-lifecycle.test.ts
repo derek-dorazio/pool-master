@@ -834,19 +834,50 @@ describe('ContestService entries — the viewer\'s own entries, and who has ente
 });
 
 describe('ContestService.listMyLeagueEntries — what each of the viewer\'s entry rows answers (#3980)', () => {
-  it('says an open contest\'s entry may add another while the team holds fewer than the contest gives one team, always where it sets no limit, and never once at the limit', async () => {
+  // Each reason both ways (#4445): what the row says, and what the create does with the same facts.
+  const rowsAndCreate = async (service: ContestService, leagueId: string, contestId: string, userId: string) => ({
+    rows: (await service.listMyLeagueEntries(leagueId, userId)).map((entry) => entry.addEntryRefusal),
+    create: await service.createEntry(contestId, userId).then(() => 'created', (error: unknown) => (error instanceof ContestEntryOperationError ? error.code : error)),
+  });
+
+  it('gives no reason while the team can start another entry, and the create takes it', async () => {
+    const { league, owner, contest, service } = setup();
+    await service.createEntry(contest.id, owner.id);
+
+    expect(await rowsAndCreate(service, league.id, contest.id, owner.id)).toEqual({ rows: [null], create: 'created' });
+  });
+
+  it('says TEAM_ENTRIES_USED on every entry of a team at the contest\'s limit for one team, not before, and the create refuses it there', async () => {
     const { world, league, owner, contest, service } = setup();
     const configuration = expectDefined([...world.configurations.values()][0], 'configuration');
-    const canAdd = async () => (await service.listMyLeagueEntries(league.id, owner.id)).map((entry) => entry.canAddEntry);
-
-    await service.createEntry(contest.id, owner.id);
-    const noLimit = await canAdd();
     world.configurations.set(configuration.id, { ...configuration, maxEntriesPerSquad: 2 });
-    const underLimit = await canAdd();
     await service.createEntry(contest.id, owner.id);
-    const atLimit = await canAdd();
 
-    expect([noLimit, underLimit, atLimit]).toEqual([[true], [true], [false, false]]);
+    const underLimit = await rowsAndCreate(service, league.id, contest.id, owner.id);
+    const atLimit = await rowsAndCreate(service, league.id, contest.id, owner.id);
+
+    expect(underLimit).toEqual({ rows: [null], create: 'created' });
+    expect(atLimit).toEqual({ rows: ['TEAM_ENTRIES_USED', 'TEAM_ENTRIES_USED'], create: 'CONTEST_ENTRY_LIMIT_REACHED' });
+  });
+
+  it('says CONTEST_FULL once every team\'s entries together reach the contest\'s cap, though the team has entries left, and the create refuses it there', async () => {
+    const { world, league, owner, rival, contest, service } = setup();
+    const defaults = world.planConfig;
+    world.planConfig = { ...defaults, caps: { ...defaults.caps, [PlanCap.ENTRIES_PER_CONTEST]: { ...defaults.caps[PlanCap.ENTRIES_PER_CONTEST], [league.plan]: 2 } } };
+    await service.createEntry(contest.id, owner.id);
+    const withRoom = (await service.listMyLeagueEntries(league.id, owner.id)).map((entry) => entry.addEntryRefusal);
+    await service.createEntry(contest.id, rival.id);
+
+    expect(withRoom).toEqual([null]);
+    expect(await rowsAndCreate(service, league.id, contest.id, owner.id)).toEqual({ rows: ['CONTEST_FULL'], create: 'CONTEST_FULL' });
+  });
+
+  it('says ENTRIES_CLOSED once the contest\'s event has started, though the contest still reads Open and the team has entries left, and the create refuses it', async () => {
+    const { world, league, owner, contest, service } = setup();
+    await service.createEntry(contest.id, owner.id);
+    world.setEventStatus(contest.sportEventIds[0], SportEventStatus.IN_PROGRESS, new Date(Date.now() - 60_000));
+
+    expect(await rowsAndCreate(service, league.id, contest.id, owner.id)).toEqual({ rows: ['ENTRIES_CLOSED'], create: 'CONTEST_ENTRY_LOCKED' });
   });
 
   it('says whether each entry\'s picks are in on the slot its contest\'s pages open on, and names no open pick slot on an open contest\'s entry', async () => {
