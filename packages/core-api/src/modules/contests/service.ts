@@ -57,6 +57,7 @@ import type {
   SportEventRoundMatchStructure,
   SquadMembership,
   ContestCoveredSlot,
+  CheckTimes,
 } from '@poolmaster/shared/domain';
 import {
   SlotPicksRefusal,
@@ -116,6 +117,8 @@ import {
   canOpenContest,
   contestPodiumPlace,
   countedForContest,
+  boardCheckTimesOf,
+  soonestAfter,
 } from '@poolmaster/shared/domain';
 import { type ApiErrorCode, type EventName } from '@poolmaster/contract';
 import { CONTEST_EVENT_NOT_IN_CONTEST, type ContestEntryDetailDto, type MyContestEntrySummaryDto, type OpenContestUsageDto } from '@poolmaster/shared/dto';
@@ -141,12 +144,11 @@ import { BracketScoringUnavailableError, loadBracketStandings, loadSettledBracke
 import {
   DEFAULT_BOARD,
   leaderboardKindOf,
-  nextStartAfter,
 } from './leaderboard-kinds';
 import { LeaderboardCache, narrowedEtag, type BoardSubject, type LeaderboardStore } from './leaderboard-cache';
 import { leaderboardKeysOf, type ContestBoardKey } from './leaderboard-keys';
 import type { SettledBoardParts } from './settled-board-parts';
-import { boardCheckTimesOf, contestStatusCheckOf, contestStatusFactsOf, type BoardCheckTimes, type ContestStatusCache, type ContestStatusCheck, type ContestStatusFacts } from './contest-status-check';
+import { contestStatusCheckOf, contestStatusFactsOf, type ContestStatusCache, type ContestStatusCheck, type ContestStatusFacts } from './contest-status-check';
 import { boardWeekGames, gamePickTeamOf, scoredWeekGameSidesOf, teamByFieldRow, weekGameFieldRowIds } from '../selections/week-games';
 import { loadPickEmPolls, loadPickEmScoring, loadPickEmWeekStandings, type PickEmWeekStandings } from './pick-em-standings';
 import { narrowedEntries, type LeaderboardRow } from './leaderboard-narrowing';
@@ -1052,7 +1054,7 @@ export class ContestService {
     requesterUserId: string,
     requestedSportEventId?: string,
     narrowing: { mine?: boolean; search?: string } = {},
-  ): Promise<LeaderboardRead<LineupBoard> & { times: BoardCheckTimes }> {
+  ): Promise<LeaderboardRead<LineupBoard> & { times: CheckTimes }> {
     const head = await this.leaderboardContest(contestId, requesterUserId);
     const read = await this.narrowedRead(head, requesterUserId, await this.rosterBoardOf(head, requestedSportEventId), narrowing);
     return { ...read, times: boardCheckTimesOf(read.board.contestStatus, this.now()) };
@@ -1374,7 +1376,7 @@ export class ContestService {
    * answers from what its settle saved (`loadSettledBracket`), so a later result correction
    * changes nothing on it.
    */
-  async getBracketLeaderboard(contestId: string, requesterUserId: string, narrowing: { mine?: boolean } = {}): Promise<LeaderboardRead<BracketBoard> & { times: BoardCheckTimes }> {
+  async getBracketLeaderboard(contestId: string, requesterUserId: string, narrowing: { mine?: boolean } = {}): Promise<LeaderboardRead<BracketBoard> & { times: CheckTimes }> {
     const head = await this.leaderboardContest(contestId, requesterUserId);
     const read = await this.narrowedRead(head, requesterUserId, await this.cachedLeaderboardOf(head, LeaderboardKind.BRACKET, DEFAULT_BOARD), narrowing);
     return { ...read, times: boardCheckTimesOf(read.board.contestStatus, this.now()) };
@@ -1488,7 +1490,7 @@ export class ContestService {
    * (#4097). A settled week counts as its settle saved it, with no score read; a week under way is
    * scored live, from its own games. A COMPLETED contest's totals and places are the frozen ones.
    */
-  async getPickEmLeaderboard(contestId: string, requesterUserId: string, narrowing: { mine?: boolean; search?: string } = {}): Promise<LeaderboardRead<PickEmBoard> & { times: BoardCheckTimes }> {
+  async getPickEmLeaderboard(contestId: string, requesterUserId: string, narrowing: { mine?: boolean; search?: string } = {}): Promise<LeaderboardRead<PickEmBoard> & { times: CheckTimes }> {
     const head = await this.leaderboardContest(contestId, requesterUserId);
     const read = await this.narrowedRead(head, requesterUserId, await this.cachedLeaderboardOf(head, LeaderboardKind.PICK_EM, DEFAULT_BOARD), narrowing);
     return { ...read, times: boardCheckTimesOf(read.board.contestStatus, this.now()) };
@@ -1590,7 +1592,7 @@ export class ContestService {
       const tiebreakerGame = slotTiebreakerGame(live.weekMatches);
       return [weekId, {
         games: new Map(games.map(({ match, kickoff, kickoffScheduled }) => [match.id, {
-          sportEventRoundMatchId: match.id, kickoff, kickoffScheduled, status: match.status, sides: scoredWeekGameSidesOf(match)(teamOf),
+          sportEventRoundMatchId: match.id, kickoff, kickoffScheduled, status: match.status, ...scoredWeekGameSidesOf(match)(teamOf),
         }])),
         picksByEntry: livePickEmPicksOf(live, scoring, isRevealed),
         resultByEntry: new Map(live.entries.map(({ entry, displayPosition, score }) => [entry.id, { displayPosition, totalText: String(score.points) }])),
@@ -1668,7 +1670,7 @@ export class ContestService {
       entries: rows,
     };
     const liveGames = playedWeeks.flatMap(({ live }) => live.weekMatches);
-    return { leaderboard, liveWeeks, validUntil: nextStartAfter(now, [...events.map((event) => event.startDate), ...contestWeeks.map((week) => week.slot.locksAt), ...liveGames.map((game) => game.scheduledDate)]) };
+    return { leaderboard, liveWeeks, validUntil: soonestAfter(now, [...events.map((event) => event.startDate), ...contestWeeks.map((week) => week.slot.locksAt), ...liveGames.map((game) => game.scheduledDate)]) };
   }
 
   /**
@@ -1678,7 +1680,7 @@ export class ContestService {
    * game read; an open week is read live from its own games. A
    * COMPLETED contest's places, weeks survived and weeks out are the ones frozen at settlement.
    */
-  async getSurvivorLeaderboard(contestId: string, requesterUserId: string, narrowing: { mine?: boolean; search?: string } = {}): Promise<LeaderboardRead<SurvivorBoard> & { times: BoardCheckTimes }> {
+  async getSurvivorLeaderboard(contestId: string, requesterUserId: string, narrowing: { mine?: boolean; search?: string } = {}): Promise<LeaderboardRead<SurvivorBoard> & { times: CheckTimes }> {
     const head = await this.leaderboardContest(contestId, requesterUserId);
     const read = await this.narrowedRead(head, requesterUserId, await this.cachedLeaderboardOf(head, LeaderboardKind.SURVIVOR, DEFAULT_BOARD), narrowing);
     return { ...read, times: boardCheckTimesOf(read.board.contestStatus, this.now()) };
@@ -1847,7 +1849,7 @@ export class ContestService {
       })),
       entries,
     };
-    const validUntil = nextStartAfter(now, season.weeks.flatMap((week) => [week.event.startDate, week.startDate, week.locksAt, ...week.games.map((game) => game.scheduledDate)]));
+    const validUntil = soonestAfter(now, season.weeks.flatMap((week) => [week.event.startDate, week.startDate, week.locksAt, ...week.games.map((game) => game.scheduledDate)]));
     // #4097 — a week that has not settled keeps how it is going, and its shown pick, beside the board
     // for an entry's opened row; a settled one is saved rows.
     const liveWeeks = new Map(season.weeks.flatMap(({ contestSeasonSlotId, settled }, index) => (settled ? [] : [[

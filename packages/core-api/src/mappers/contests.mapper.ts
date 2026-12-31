@@ -49,6 +49,7 @@ import {
   type ContestLeaderboardCountingRule,
   type ParticipantScore,
 } from '../modules/contests/contest-leaderboard-calculator';
+import { toCheckTimes } from './contest-board.mapper';
 import type { EntryReminderOffer } from '../modules/notifications/entry-reminder-sends';
 import type { ContestStatusCheck } from '../modules/contests/contest-status-check';
 import type { ContestDetail, CurrentContest, CurrentContestListView, MyLeagueEntry } from '../modules/contests/service';
@@ -331,8 +332,7 @@ export function toContestStatusResponse(check: ContestStatusCheck): ContestStatu
       startsAt: check.startsAt?.toISOString() ?? null,
       drawnAt: check.drawnAt?.toISOString() ?? null,
       updatedAt: check.updatedAt.toISOString(),
-      answeredAt: check.answeredAt.toISOString(),
-      checkAgainAt: check.checkAgainAt?.toISOString() ?? null,
+      ...toCheckTimes(check),
     },
   };
 }

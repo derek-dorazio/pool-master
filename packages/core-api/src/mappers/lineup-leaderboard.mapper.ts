@@ -10,15 +10,15 @@ import {
   formatParticipantScore,
   markSharedPlaces,
   type ParticipantScoringDefinitionId,
+  type CheckTimes,
 } from '@poolmaster/shared/domain';
 import type { ContestLeaderboardResponse } from '@poolmaster/shared/dto';
 import type { LineupPickScore, LiveLineups } from '../modules/contests/board-detail';
-import type { BoardCheckTimes } from '../modules/contests/contest-status-check';
 import { pickedParticipantOfField } from './contest-entry-standing.mapper';
 import { scoreText, toContestLeaderboardEvent, type ContestLeaderboardModel, type ScoredContestEntryPickRow } from './contests.mapper';
 
 /** The board as the cache keeps it: no time worked out from now. */
-export type LineupBoard = Omit<ContestLeaderboardResponse, keyof BoardCheckTimes>;
+export type LineupBoard = Omit<ContestLeaderboardResponse, keyof CheckTimes>;
 
 export function toLineupBoard(model: ContestLeaderboardModel): LineupBoard {
   return {

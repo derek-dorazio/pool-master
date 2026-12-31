@@ -431,7 +431,55 @@ describe('SquaresService claiming boxes', () => {
   });
 });
 
+describe('SquaresService: when the board is read again (#4400)', () => {
+  const halfAMinuteAfter = (when: Date) => new Date(when.getTime() + 30_000);
+
+  it('is 30 seconds on while boxes can be claimed, on the read, a claim and a clear alike, and the lock when that comes sooner', async () => {
+    const context = setup();
+    const alice = context.actor('Alice');
+    const now = later(KICKOFF, -24);
+
+    const answers = [
+      await context.service.getBoard(context.contest.id, alice),
+      await context.service.claim(context.contest.id, 0, 0, context.alice.id, alice),
+      await context.service.clear(context.contest.id, 0, 0, alice),
+    ];
+    expect(answers.map((board) => board.times)).toEqual(answers.map(() => ({ answeredAt: now, checkAgainAt: halfAMinuteAfter(now) })));
+
+    context.setNow(new Date(KICKOFF.getTime() - 10_000));
+    expect((await context.service.getBoard(context.contest.id, alice)).times.checkAgainAt).toEqual(KICKOFF);
+  });
+
+  it('waits for the lock once the numbers are drawn, then is 30 seconds on until the contest is live and while the game is played', async () => {
+    const context = setup();
+    const againAt = async () => (await context.service.getBoard(context.contest.id, context.actor('Alice'))).times.checkAgainAt;
+    context.drawInOrder();
+    expect(await againAt()).toEqual(KICKOFF);
+
+    context.setNow(KICKOFF);
+    expect(await againAt()).toEqual(halfAMinuteAfter(KICKOFF));
+
+    context.world.contests.set(context.contest.id, { ...expectDefined(context.world.contests.get(context.contest.id)), status: ContestStatus.ACTIVE });
+    context.setNow(later(KICKOFF, 1));
+    expect(await againAt()).toEqual(halfAMinuteAfter(later(KICKOFF, 1)));
+  });
+
+  it('is null once the contest is final, whose board no longer changes', async () => {
+    const context = setup({ status: ContestStatus.COMPLETED });
+
+    expect((await context.service.getBoard(context.contest.id, context.actor('Alice'))).times.checkAgainAt).toBeNull();
+  });
+});
+
 describe('SquaresService reading the board', () => {
+  it('names every scoring moment of the game before any is played, only the last of them the final one', async () => {
+    const context = setup();
+
+    expect((await context.service.getBoard(context.contest.id, context.actor('Alice'))).scoringMoments).toEqual([
+      { periodNumber: 1, isFinal: false }, { periodNumber: 2, isFinal: false }, { periodNumber: 3, isFinal: false }, { periodNumber: 4, isFinal: true },
+    ]);
+  });
+
   it('reads the grid\'s one Game by its id and only its two teams\' field rows, naming the teams, however many games the event has', async () => {
     const context = setup();
     context.games.addGame(context.superBowl.id, 2, KICKOFF);

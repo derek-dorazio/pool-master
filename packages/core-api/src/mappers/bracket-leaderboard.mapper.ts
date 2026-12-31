@@ -4,10 +4,9 @@
  * answer adds its own times (`toBoardReadResponse`).
  */
 
-import { LeaderboardKind, markSharedPlaces, type ContestStatus, type PodiumPlace } from '@poolmaster/shared/domain';
+import { LeaderboardKind, markSharedPlaces, type ContestStatus, type PodiumPlace, type CheckTimes } from '@poolmaster/shared/domain';
 import type { BracketLeaderboardResponse } from '@poolmaster/shared/dto';
 import type { BracketChampionPick } from '../modules/contests/bracket-standings';
-import type { BoardCheckTimes } from '../modules/contests/contest-status-check';
 import { toContestLeaderboardEvent, type ContestLeaderboardEventRow } from './contests.mapper';
 
 export interface BracketLeaderboardEntryRow {
@@ -37,7 +36,7 @@ export interface BracketLeaderboardModel {
 }
 
 /** The board as the cache keeps it: no time worked out from now. */
-export type BracketBoard = Omit<BracketLeaderboardResponse, keyof BoardCheckTimes>;
+export type BracketBoard = Omit<BracketLeaderboardResponse, keyof CheckTimes>;
 
 export function toBracketBoard(model: BracketLeaderboardModel): BracketBoard {
   return {

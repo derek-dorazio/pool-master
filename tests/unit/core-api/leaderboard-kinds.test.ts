@@ -1,21 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { ContestType } from '@poolmaster/shared/domain';
 import { LeaderboardKind } from '@poolmaster/contract';
-import { leaderboardKindOf, nextStartAfter } from '../../../packages/core-api/src/modules/contests/leaderboard-kinds';
-
-describe('nextStartAfter', () => {
-  const now = new Date('2026-11-08T18:00:00.000Z');
-  const at = (hours: number) => new Date(now.getTime() + hours * 3_600_000);
-
-  it('is the soonest start still to come, skipping those already past and those with no date', () => {
-    expect(nextStartAfter(now, [at(-48), at(72), at(-1), null, at(5)]))
-      .toEqual(at(5));
-  });
-
-  it('is null once everything has started, so only a write changes the board', () => {
-    expect(nextStartAfter(now, [at(-48), now])).toBeNull();
-  });
-});
+import { leaderboardKindOf } from '../../../packages/core-api/src/modules/contests/leaderboard-kinds';
 
 describe('leaderboardKindOf', () => {
   it('stores lineup contests as the roster board, each prediction format as its own, and squares as none', () => {

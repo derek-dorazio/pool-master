@@ -216,7 +216,7 @@ const BracketStandingGameDtoSchema = z.object({
       seedNumber: z.number().int().nullable(),
       candidates: z.array(z.object({ name: z.string() })).describe('The teams that may come through the play-in: "Howard / Wagner".'),
     }).nullable().describe('The play-in-fed seat the entry\'s picks put on this side; null on every other side.'),
-  })).describe('The game\'s two sides, side 1 then side 2.'),
+  })).describe('The game\'s two sides, side 1 then side 2: a bracket\'s drawing order, not the order a schedule names them in.'),
   pick: z.object({
     sportEventParticipantId: z.uuid().nullable().describe('The team picked to win; null when the pick names a play-in-fed seat.'),
     fedSeasonSeatId: z.uuid().nullable().describe('The play-in-fed seat picked to win; null when the pick names a team.'),
