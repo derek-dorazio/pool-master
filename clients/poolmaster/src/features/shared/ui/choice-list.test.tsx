@@ -48,7 +48,7 @@ describe("ChoiceList", () => {
     expect(column).toHaveClass("sticky");
     expect(screen.getByRole("link", { name: "Hockey 8" })).toHaveClass("pl-2", "font-display");
     expect(screen.getByRole("link", { name: "NHL" })).toHaveClass("pl-4");
-    expect(screen.getByRole("link", { name: "Stanley Cup Final" })).toHaveClass("pl-7", "border-selected");
+    expect(screen.getByRole("link", { name: "Stanley Cup Final" })).toHaveClass("pl-7", "border-primary");
     expect(screen.getByRole("link", { name: "Stanley Cup Final" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "+ 3 more" })).toHaveClass("text-muted-foreground");
     expect(screen.getByRole("link", { name: "NHL" })).not.toHaveAttribute("aria-current");
@@ -56,5 +56,16 @@ describe("ChoiceList", () => {
     fireEvent.click(screen.getByRole("link", { name: "NHL" }));
     expect(screen.getByTestId("location")).toHaveTextContent("/how-to-play?sport=hockey&league=nhl");
     expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it("writes a chosen line's count in the line's own dark words, so it reads on the tint, and any other line's in quiet grey", () => {
+    render(
+      <MemoryRouter>
+        <ChoiceList aria-label="Sports" items={[{ count: 8, isChosen: true, label: "Hockey", to: "?sport=hockey" }, { count: 5, isChosen: false, label: "Golf", to: "?sport=golf" }]} />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("8")).toHaveClass("text-foreground");
+    expect(screen.getByText("5")).toHaveClass("text-muted-foreground");
   });
 });

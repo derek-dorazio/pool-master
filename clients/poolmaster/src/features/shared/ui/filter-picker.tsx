@@ -1,5 +1,7 @@
+import { ChevronDown } from "lucide-react";
 import { useId } from "react";
 import { Select } from "./form-field";
+import { Icon } from "./icon";
 
 /** One choice a filter picker offers. */
 export type FilterPickerOption = {
@@ -22,8 +24,9 @@ export type FilterPickerProps = {
 };
 
 /**
- * The one filter picker: a compact select with a visible label, for a filter that changes what a
- * whole page or section shows, such as a season or a sport. On a page it goes in the header's
+ * The one filter picker: one box holding a quiet label, the chosen value in bold and a down
+ * arrow, gold-edged while it has the focus. It is for a filter that changes what a whole page or
+ * section shows, such as a season or a sport. On a page it goes in the header's
  * `tabsEnd`; inside a section, at the end of the section's title row. Choices may come in named
  * groups. The page keeps its own value and address handling; the picker only offers the choices
  * and hands the chosen value back.
@@ -37,10 +40,10 @@ export function FilterPicker({
 }: FilterPickerProps) {
   const id = useId();
   return (
-    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-      <label htmlFor={id}>{label}</label>
+    <div className="relative inline-flex max-w-full items-center rounded-md border border-border bg-card text-sm text-muted-foreground transition focus-within:border-primary focus-within:ring-2 focus-within:ring-ring hover:border-foreground/50 focus-within:hover:border-primary">
+      <label className="shrink-0 pl-3" htmlFor={id}>{label}</label>
       <Select
-        className="h-9 w-auto max-w-[16rem] rounded-md py-1 pl-3 pr-8"
+        className="h-9 w-auto min-w-0 max-w-[16rem] cursor-pointer appearance-none truncate rounded-md border-0 bg-transparent py-0 pl-2 pr-9 font-semibold max-sm:h-11"
         data-testid={testId}
         id={id}
         onChange={(event) => onChange(event.target.value)}
@@ -54,6 +57,7 @@ export function FilterPicker({
           <option hidden={option.hidden} key={option.value} value={option.value}>{option.label}</option>
         )))}
       </Select>
+      <Icon className="pointer-events-none absolute right-3 h-4 w-4" icon={ChevronDown} tone="default" />
     </div>
   );
 }
