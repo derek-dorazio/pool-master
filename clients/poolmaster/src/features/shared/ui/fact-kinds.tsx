@@ -1,0 +1,129 @@
+import { displayString, type SharedEnums } from "@poolmaster/contract/display-strings";
+import type { AnchorHTMLAttributes, ReactNode } from "react";
+import { Link } from "react-router";
+import { cn } from "./class-names";
+import { formatGridDate, type DateDisplayFormat } from "./date-time-format";
+import { DetailsPeek, type DetailsPeekProps } from "./details-peek";
+import { useDisplayPreferences } from "./display-preferences";
+import { EnumBadge } from "./enum-badge";
+import type { TonedEnum } from "./enum-tones";
+import { MineMarker } from "./mine-marker";
+import { Text } from "./text";
+
+/** A range of dates: either end may be blank, leaving that side open. */
+export type DateRangeValue = { start: string | null; end: string | null };
+
+/**
+ * The (i) after a name: what `DetailsPeek` takes. The card reads what it shows by id when it opens,
+ * so it is given the thing's id and never the data.
+ */
+export type FactPeek = Pick<DetailsPeekProps, "children" | "label" | "onHoverStart" | "testId">;
+
+/** How a date is written: its month as a word (the default) or a number, and the words for no date. */
+type DateWriting = { format?: DateDisplayFormat; blank?: string };
+
+/** The thing the facts are about: an entry, a member, a contest, a team. */
+export type NameFact = {
+  kind: "name";
+  name: string;
+  /** The page the name links to. */
+  to?: string;
+  /** One supporting fact that belongs to the name, in a muted line under it. */
+  detail?: string | null;
+  /** Whether it is the viewer's own, marked "Yours". */
+  isMine?: boolean;
+  /** The (i) after the name. */
+  peek?: FactPeek | null;
+};
+
+/** One fact as data: its kind says how it is drawn, wherever it stands. */
+export type Fact =
+  | { kind: "text"; text: string }
+  /** Yes or No, and nothing while unknown. */
+  | { kind: "boolean"; value: boolean | null }
+  | ({ kind: "date" | "datetime"; value: Date | string | null } & DateWriting)
+  | ({ kind: "dateRange"; value: DateRangeValue | null } & DateWriting)
+  /** An enum the API sent, as its `EnumBadge`; nothing while it has none. */
+  | { kind: "status"; enumName: TonedEnum; value: SharedEnums[TonedEnum] | null }
+  /** A place, points or total in the API's own text ("T2", "+3"); a dash while there is none. */
+  | { kind: "figure"; text: string | null }
+  | NameFact;
+
+/** A figure the API has not sent yet, such as an entry's place before anything is scored. */
+const NO_FIGURE = "—";
+
+type FactValueProps = {
+  fact: Fact;
+  /** A name in a place of fixed width: cut short to one line, whole on hover and to a screen reader. */
+  isOneLine?: boolean;
+  /** What the place adds to a name's link, such as the mark that it is its whole row's link. */
+  linkProps?: Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & { "data-row-link"?: string };
+  /** On the name, badge or figure; the name's line under it adds `-detail`. */
+  testId?: string;
+};
+
+/**
+ * Draws one fact by its kind: the one place a kind gets its look, read by every piece that takes
+ * facts as data. A kind is added here once, never drawn by the piece that shows it.
+ *
+ * Use it for: a shared piece that takes facts as data, such as `DataGrid`'s cells.
+ *
+ * Do not use it for: a page, which gives its facts to the shared piece that shows them.
+ */
+export function FactValue({ fact, isOneLine = false, linkProps, testId }: FactValueProps): ReactNode {
+  const preferences = useDisplayPreferences();
+  switch (fact.kind) {
+    case "text":
+      return fact.text;
+    case "boolean":
+      return fact.value === null ? null : displayString(fact.value ? "page.shared.factYes" : "page.shared.factNo");
+    case "date":
+    case "datetime":
+      return formatGridDate(fact.value, { format: fact.format ?? "words", withTime: fact.kind === "datetime" }, preferences) || fact.blank;
+    case "dateRange": {
+      const { blank, format = "words", value } = fact;
+      if (!value?.start && !value?.end) return blank;
+      const end = (date: string | null) => formatGridDate(date, { format, withTime: false }, preferences) || "…";
+      return `${end(value.start)} – ${end(value.end)}`;
+    }
+    case "status":
+      return fact.value === null ? null : <EnumBadge enum={fact.enumName} testId={testId} value={fact.value} />;
+    case "figure":
+      return <Text data-testid={testId} size="inherit" weight="semibold">{fact.text ?? NO_FIGURE}</Text>;
+    case "name":
+      return <Name fact={fact} isOneLine={isOneLine} linkProps={linkProps} testId={testId} />;
+  }
+}
+
+/** The name, its (i) and "Yours", with the line under them. On one line, "Yours" drops under the name on a phone. */
+function Name({ fact, isOneLine, linkProps, testId }: Omit<FactValueProps, "fact" | "isOneLine"> & { fact: NameFact; isOneLine: boolean }) {
+  const { detail, isMine, name, peek, to } = fact;
+  const title = isOneLine ? name : undefined;
+  return (
+    <span className="flex min-w-0 flex-col items-start gap-0.5">
+      <span
+        className={cn(
+          "flex min-w-0 max-w-full gap-1",
+          isOneLine ? "flex-col items-start sm:flex-row sm:items-center" : "flex-wrap items-center",
+        )}
+      >
+        <span className="flex min-w-0 max-w-full items-center gap-x-1">
+          <Text asChild size="inherit" truncate={isOneLine} variant="strong">
+            {to === undefined ? (
+              <span data-testid={testId} title={title}>{name}</span>
+            ) : (
+              <Link title={title} {...linkProps} className={cn("text-left hover:underline", linkProps?.className)} data-testid={testId} to={to}>{name}</Link>
+            )}
+          </Text>
+          {peek ? <DetailsPeek {...peek} className="-my-2" /> : null}
+        </span>
+        {isMine ? <span className="flex-none"><MineMarker /></span> : null}
+      </span>
+      {detail ? (
+        <Text className="max-w-full" data-testid={testId && `${testId}-detail`} title={isOneLine ? detail : undefined} tone="muted" truncate={isOneLine} variant="caption">
+          {detail}
+        </Text>
+      ) : null}
+    </span>
+  );
+}
