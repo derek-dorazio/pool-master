@@ -356,6 +356,7 @@ async function openBracketFromItsRow(member: Viewer, row: Row, entryId: string) 
   const entryPath = `/league/${row.leagueCode}/contests/${row.contestId}/entries/${entryId}`;
   const { page } = member;
   await page.goto(`/league/${row.leagueCode}/contests/${row.contestId}`);
+  await page.getByTestId(`bracket-leaderboard-actions-${entryId}`).click();
   await page.getByTestId(`bracket-leaderboard-open-${entryId}`).click();
   await expect(page).toHaveURL(new RegExp(`${entryPath}$`));
   await expect(page.getByTestId('entry-result-place')).toHaveText(/^T?\d/);

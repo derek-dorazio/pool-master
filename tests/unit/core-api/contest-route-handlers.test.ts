@@ -464,6 +464,7 @@ describe('league plan usage handlers', () => {
       openContests: [{ contestId: 'contest-1', name: 'Masters Pool', entryCount: 3 }],
       fullestOpenContest: { contestId: 'contest-1', name: 'Masters Pool', entryCount: 3 },
       capUsage: { ENTRIES_PER_CONTEST: 3, SPORTS_LEAGUES_PER_YEAR: 1 },
+      plansBelowUse: { ENTRIES_PER_CONTEST: [], SPORTS_LEAGUES_PER_YEAR: [] },
     });
   });
 

@@ -1,0 +1,21 @@
+import { apiWrite } from '@/lib/api-writes';
+import { ApiError } from '@/lib/errors';
+
+/** For the form's gallery stories. The gallery has no API, so these writes answer by a timer. */
+export type GalleryTeamAnswer = { team: { id: string } };
+type Request = { path: { id: string }; body: unknown };
+
+const log = { feature: 'gallery', action: 'gallery.save' };
+const after = (milliseconds: number, lands: boolean) => () => ({
+  mutationFn: () => new Promise<GalleryTeamAnswer>((resolve, reject) => {
+    setTimeout(() => (lands ? resolve({ team: { id: 'team-1' } }) : reject(new ApiError({}, 409))), milliseconds);
+  }),
+});
+
+/** Lands after a moment and confirms. */
+export const gallerySaves = apiWrite<GalleryTeamAnswer, Request>(after(1500, true), { invalidates: () => [], saved: () => ({ title: 'Team saved', tone: 'success' }), log });
+/** Is refused after a moment. */
+export const galleryIsRefused = apiWrite<GalleryTeamAnswer, Request>(after(600, false), { invalidates: () => [], refused: { fallback: 'Another team in this league has that name.' }, log });
+
+export const GALLERY_ICONS = [{ key: 'STAR', label: 'Star' }, { key: 'FLAG', label: 'Flag' }, { key: 'BOLT', label: 'Bolt' }] as const;
+export const GALLERY_GLYPHS = { STAR: '★', FLAG: '⚑', BOLT: '⚡' } as const;

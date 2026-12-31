@@ -1,0 +1,199 @@
+import { ContestStatus, ContestStatusOrder } from "@poolmaster/contract";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ColumnDef } from "@tanstack/react-table";
+import { MemoryRouter, useLocation } from "react-router";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DataGrid } from "./data-grid";
+import { EnumBadge } from "./enum-badge";
+
+type Row = { id: string; name: string; team: string | null; status: ContestStatus | null; place: number | null; placeText: string | null };
+
+const ROWS: Row[] = [
+  { id: "a", name: "Birdie Machine", team: "Casey Crushers", status: ContestStatus.COMPLETED, place: 10, placeText: "T10" },
+  { id: "b", name: "Bogey Train", team: null, status: ContestStatus.OPEN, place: 2, placeText: "2" },
+  { id: "c", name: "Chip Shots", team: "Bandits", status: null, place: null, placeText: null },
+];
+
+type Named = Extract<NonNullable<NonNullable<ColumnDef<Row>["meta"]>["type"]>, { kind: "name" }>;
+
+function nameColumn(options: Omit<Named, "kind"> = {}, pinned?: "start"): ColumnDef<Row> {
+  return { accessorKey: "name", header: "Entry", meta: { pinned, type: { kind: "name", ...options } } };
+}
+const STATUS: ColumnDef<Row> = { accessorKey: "status", header: "Status", meta: { type: { kind: "status", enumName: "ContestStatus", order: ContestStatusOrder } } };
+const PLACE: ColumnDef<Row> = { accessorKey: "place", header: "Place", meta: { type: { kind: "figure", text: (row) => row.placeText } } };
+
+function Address() {
+  return <span data-testid="address">{useLocation().pathname}</span>;
+}
+
+function renderGrid(columns: ColumnDef<Row>[], getRowLink?: (row: Row) => string | null) {
+  render(
+    <MemoryRouter>
+      <DataGrid
+        columns={columns}
+        data={ROWS}
+        emptyMessage="No rows."
+        getRowId={(row) => row.id}
+        getRowLink={getRowLink}
+        rowNoun="page.shared.gridRowEntry"
+        rowTestId={(row) => `row-${row.id}`}
+        search={{ label: "Find an entry" }}
+        tableTestId="board"
+      />
+      <Address />
+    </MemoryRouter>,
+  );
+}
+
+function shownRows() {
+  return screen.queryAllByTestId(/^row-/).map((row) => row.getAttribute("data-testid")?.slice(4));
+}
+
+describe("name column", () => {
+  it("links the name to its page and draws its supporting fact under it, and no line for a row with none", () => {
+    renderGrid([nameColumn({ detail: (row) => row.team, to: (row) => `/entries/${row.id}` })]);
+
+    expect(screen.getByRole("link", { name: "Birdie Machine" })).toHaveAttribute("href", "/entries/a");
+    expect(screen.getByTestId("board-name-a-detail")).toHaveTextContent("Casey Crushers");
+    expect(screen.queryByTestId("board-name-b-detail")).not.toBeInTheDocument();
+  });
+
+  it("draws a plain name when the column gives it nowhere to go", () => {
+    renderGrid([nameColumn()]);
+
+    expect(screen.getByTestId("board-name-a")).toHaveTextContent("Birdie Machine");
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("marks only the viewer's own row Yours", () => {
+    renderGrid([nameColumn({ isMine: (row) => row.id === "b" })]);
+
+    expect(within(screen.getByTestId("row-b")).getByText("Yours")).toBeInTheDocument();
+    expect(screen.getAllByText("Yours")).toHaveLength(1);
+  });
+
+  it("opens the (i)'s card about its row, drawing no card before then and no (i) for a row that has none", async () => {
+    const Card = vi.fn(({ id }: { id: string }) => <p>{`Team of ${id}`}</p>);
+    renderGrid([nameColumn({ peek: (row) => (row.team ? { children: <Card id={row.id} />, label: `About ${row.name}`, testId: `peek-${row.id}` } : null) })]);
+
+    expect(Card).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "About Bogey Train" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "About Birdie Machine" }));
+
+    expect(await screen.findByText("Team of a")).toBeInTheDocument();
+  });
+
+  it("cuts a long name to one line, whole on hover, in a pinned column only", () => {
+    renderGrid([nameColumn({ detail: (row) => row.team }, "start"), { ...nameColumn(), id: "loose" }]);
+
+    expect(screen.getByTestId("board-name-a")).toHaveClass("truncate");
+    expect(screen.getByTestId("board-name-a")).toHaveAttribute("title", "Birdie Machine");
+    expect(screen.getByTestId("board-name-a-detail")).toHaveClass("truncate");
+    expect(screen.getByTestId("board-loose-a")).not.toHaveClass("truncate");
+    expect(screen.getByTestId("board-loose-a")).not.toHaveAttribute("title");
+  });
+
+  it("finds a row in the search by its name, the line under it or the words the column adds", async () => {
+    renderGrid([nameColumn({ alsoFoundBy: (row) => (row.id === "b" ? "Hidden Owner" : null), detail: (row) => row.team })]);
+    const search = screen.getByRole("searchbox", { name: "Find an entry" });
+
+    await userEvent.type(search, "crush");
+    expect(shownRows()).toEqual(["a"]);
+    await userEvent.clear(search);
+    await userEvent.type(search, "hidden");
+    expect(shownRows()).toEqual(["b"]);
+    await userEvent.clear(search);
+    await userEvent.type(search, "chip");
+    expect(shownRows()).toEqual(["c"]);
+  });
+
+  it("finds a row by the words the column adds when the column's text header is its id", async () => {
+    renderGrid([{ accessorFn: (row) => row.name, header: "Entry", meta: { type: { kind: "name", alsoFoundBy: (row) => (row.id === "b" ? "Hidden Owner" : null) } } }]);
+
+    await userEvent.type(screen.getByRole("searchbox", { name: "Find an entry" }), "hidden");
+
+    expect(shownRows()).toEqual(["b"]);
+  });
+
+  it("filters Contains through all its words, and Starts with by the name alone", async () => {
+    renderGrid([nameColumn({ detail: (row) => row.team })]);
+
+    await userEvent.click(screen.getByTestId("data-grid-filter-name"));
+    await userEvent.type(screen.getByTestId("data-grid-filter-name-term"), "b");
+    fireEvent.click(screen.getByTestId("data-grid-filter-name-apply"));
+    expect(shownRows()).toEqual(["a", "b", "c"]);
+
+    await userEvent.click(screen.getByTestId("data-grid-filter-name"));
+    await userEvent.selectOptions(screen.getByTestId("data-grid-filter-name-match"), "startsWith");
+    fireEvent.click(screen.getByTestId("data-grid-filter-name-apply"));
+    expect(shownRows()).toEqual(["a", "b"]);
+  });
+
+  it("carries the row's own link when the rows open a page, with its (i) outside the link", async () => {
+    renderGrid([nameColumn({ peek: (row) => ({ children: null, label: `About ${row.name}`, testId: `peek-${row.id}` }) }), PLACE], (row) => `/entries/${row.id}`);
+
+    const link = screen.getByRole("link", { name: "Birdie Machine" });
+    expect(link).toHaveAttribute("href", "/entries/a");
+    expect(within(link).queryByRole("button")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByTestId("board-place-a"));
+
+    expect(screen.getByTestId("address")).toHaveTextContent("/entries/a");
+  });
+});
+
+describe("status column", () => {
+  it("draws the API's status as its badge in the enum's words and colour, and nothing for a row with none", () => {
+    renderGrid([STATUS]);
+    render(<EnumBadge enum="ContestStatus" testId="badge" value={ContestStatus.COMPLETED} />);
+
+    expect(screen.getByTestId("board-status-a")).toHaveTextContent("Final");
+    expect(screen.getByTestId("board-status-a")).toHaveClass(screen.getByTestId("badge").getAttribute("class") ?? "", { exact: true });
+    expect(screen.queryByTestId("board-status-c")).not.toBeInTheDocument();
+  });
+
+  it("filters by ticking the enum's values in its own words, and sorts in its order with blanks last", () => {
+    renderGrid([STATUS]);
+
+    fireEvent.click(screen.getByTestId("data-grid-sort-status"));
+    expect(shownRows()).toEqual(["b", "a", "c"]);
+
+    fireEvent.click(screen.getByTestId("data-grid-filter-status"));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Final" }));
+    fireEvent.click(screen.getByTestId("data-grid-filter-status-apply"));
+    expect(shownRows()).toEqual(["b"]);
+  });
+});
+
+describe("figure column", () => {
+  it("shows the API's text at the right in even-width figures, and a dash while there is none", () => {
+    renderGrid([PLACE]);
+
+    expect(screen.getByTestId("board-place-a")).toHaveTextContent("T10");
+    expect(screen.getByTestId("board-place-c")).toHaveTextContent("—");
+    expect(screen.getByRole("cell", { name: "T10" })).toHaveClass("text-right", "tabular-nums");
+  });
+
+  it("sorts by the number behind the text, 2 before T10, with blanks last", () => {
+    renderGrid([PLACE]);
+
+    fireEvent.click(screen.getByTestId("data-grid-sort-place"));
+
+    expect(shownRows()).toEqual(["b", "a", "c"]);
+  });
+});
+
+describe("a column list that asks for two things at once", () => {
+  const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  afterEach(() => {
+    consoleError.mockClear();
+  });
+
+  it("is refused when a kind the grid draws brings a cell of its own", () => {
+    expect(() => renderGrid([{ ...PLACE, cell: () => "1st" }])).toThrow('The grid draws a "figure" column, so "place" gives no cell of its own.');
+  });
+
+  it("is refused when the name links in a grid whose rows already link", () => {
+    expect(() => renderGrid([nameColumn({ to: () => "/a" })], () => "/b")).toThrow('The rows already link (getRowLink), so the name column "name" gives no `to`.');
+  });
+});

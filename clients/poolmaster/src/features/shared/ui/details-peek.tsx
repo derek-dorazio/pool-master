@@ -6,23 +6,7 @@ import { FactList } from "./fact-list";
 import { InfoPopover } from "./info-popover";
 import { SectionFooterLink } from "./section-card";
 
-/**
- * Details (#1585 pattern 2): "who or what is this?" answered in place. An (i) after the name of
- * one thing on screen (an entry, an event, a golfer, a team) opens a light peek card about it.
- * A mouse resting on the icon opens it after a short delay, so scanning down a list does not
- * flash every row; keyboard and tap open it too. Its content mounts only when it opens, so a
- * peek that reads data reads it then; `onHoverStart` lets it start that read as the mouse
- * arrives, before the delay ends.
- */
-export function DetailsPeek({
-  children,
-  className,
-  icon,
-  label,
-  onHoverStart,
-  testId,
-  trigger = "icon",
-}: {
+export type DetailsPeekProps = {
   /** The peek card, usually a `PeekCard`, or a component that reads its data and draws one. */
   children: ReactNode;
   className?: string;
@@ -40,7 +24,25 @@ export function DetailsPeek({
    * `icon` is the cell's content, which draws its own look.
    */
   trigger?: "cell" | "count" | "icon" | "text";
-}) {
+};
+
+/**
+ * Details (#1585 pattern 2): "who or what is this?" answered in place. An (i) after the name of
+ * one thing on screen (an entry, an event, a golfer, a team) opens a light peek card about it.
+ * A mouse resting on the icon opens it after a short delay, so scanning down a list does not
+ * flash every row; keyboard and tap open it too. Its content mounts only when it opens, so a
+ * peek that reads data reads it then; `onHoverStart` lets it start that read as the mouse
+ * arrives, before the delay ends.
+ */
+export function DetailsPeek({
+  children,
+  className,
+  icon,
+  label,
+  onHoverStart,
+  testId,
+  trigger = "icon",
+}: DetailsPeekProps) {
   return (
     <InfoPopover
       className={className}

@@ -6,20 +6,24 @@ import { useWrite, type ApiWrite, type WriteRequest } from "@/lib/api-writes";
 import { getLogger } from "@/lib/logger";
 import { FormField, Input, Textarea } from "./form-field";
 import { IconPalette, type IconPaletteOption } from "./icon-palette";
+import { ExpandableRow } from "./expandable-row";
 import { ConfirmDialog } from "./modal-templates";
 import { Notice } from "./notice";
 import { Text } from "./text";
+import { Tile } from "./tile";
 
 /**
- * The one form. A frame (`FormDialog`, and the form page when it moves onto it; there are two
- * frames and no third) is this plus its chrome, so every form checks, saves, refuses and closes the same way.
+ * The one form. A frame (`FormDialog` or `FormPage`; there are two and no third) is this plus
+ * its chrome, so every form checks, saves, refuses and closes the same way.
  * Nothing here is exported from the shared UI index: a screen uses a frame.
  *
  * A screen gives a frame five things and nothing else:
  *
  * - `schema`: the API's own request schema for the write (the generated one, or a `pick` of it).
  *   Every limit, length, range and option list is read from it. A form's schema may reshape, by
- *   picking the fields the form edits; it never adds or changes a limit.
+ *   picking the fields the form edits, or by requiring one the form always sends where the API
+ *   reads its absence as "leave it as it is" (`.required({ name: true })`); it never adds or
+ *   changes a limit.
  * - `fields`: the fields as data, each named by a key of that schema, so a field for a value the
  *   write does not take does not compile.
  * - `values`: what the form starts from.
@@ -35,8 +39,7 @@ import { Text } from "./text";
  * - On a form that edits, Save is off until something has changed (owner's decision, 2026-12-30),
  *   so the button itself says whether there is anything to save. Any change turns it on, right or
  *   wrong: the check is on the press. Cancel, the X and Escape are never off: they are the way
- *   out. A form that creates has its button on from the start (same decision); this engine does
- *   not have that mode yet, and it arrives with the first create frame (#4290).
+ *   out. A form that creates (`creates`) has its button on from the start (same decision).
  * - Two presses in one instant send once.
  * - A check that fails on a value the form draws no field for (the schema is the whole request)
  *   says so at the top of the form and is logged as an error: it is a fault in the screen.
@@ -75,6 +78,8 @@ type IconField = {
   options: readonly (IconPaletteOption<string> & { icon: ReactNode })[];
   /** `primary` for line icons that take the text colour. */
   iconTone?: "primary";
+  /** The accessible name of the row that opens the set, when the field shows only the chosen icon until opened. */
+  opensWith?: string;
 };
 
 /** One field of a form, as data. Made only by the builder a frame hands to `fields`. */
@@ -86,7 +91,8 @@ export type FormFieldEntry = TextField | LongTextField | IconField;
  *
  * - `text`: a name, an email, a code. One line.
  * - `longText`: a description or a message.
- * - `icon`: one icon out of a set, each drawn by `drawIcon`.
+ * - `icon`: one icon out of a set, each drawn by `drawIcon`. A large set gives `opensWith`: the
+ *   field then shows the chosen icon and its name, and opens the set beneath when pressed.
  */
 export type FormFieldBuilder<Values> = {
   text: (key: TextKey<Values>, field: FieldWords & { autoComplete?: string }) => FormFieldEntry;
@@ -96,6 +102,7 @@ export type FormFieldBuilder<Values> = {
     options: readonly IconPaletteOption<Values[Key] & string>[];
     drawIcon: (key: Values[Key] & string) => ReactNode;
     iconTone?: "primary";
+    opensWith?: string;
   }) => FormFieldEntry;
 };
 
@@ -123,6 +130,11 @@ export type FormOf<Schema extends FormSchema, TAnswer, TRequest> = {
   write: ApiWrite<TAnswer, TRequest> & { savesOnPress?: never };
   /** The checked values as the write's request. */
   request: (values: z.output<Schema>) => TRequest;
+  /**
+   * The form makes a new thing, and this is its button's word ("Create team"): the button is on
+   * from the start. Left out, the form edits, and Save waits for a change.
+   */
+  creates?: string;
   /** What the screen does once saved, beyond what the frame does by itself. */
   then?: (answer: TAnswer) => void;
   /** Names the form and everything in it for tests: `-save`, `-message`, and each field by its key. */
@@ -212,29 +224,36 @@ export type FormEngine<Schema extends FormSchema> = {
   /** The question asked before changes are discarded. A frame places this once. */
   discardQuestion: ReactNode;
   isBusy: boolean;
-  /** Whether anything has changed. Save is off until it has. */
+  /** Whether anything has changed. Leaving asks when it has. */
   hasChanges: boolean;
+  /** Whether the button is on: always on a form that creates, after a change on one that edits. */
+  canSave: boolean;
   /** Checks and saves; for the frame's form element and its Save. */
   submit: () => void;
   /** Leaves without saving, asking first when something was changed. For Cancel, the X and Escape. */
   leave: () => void;
+  /** Puts the keyboard on the place the form's message shows, without scrolling. */
+  holdKeyboard: () => void;
   /** For a frame that needs a value as it is typed. */
   form: UseFormReturn<FormValues<Schema>, unknown, z.output<Schema>>;
 };
 
 /**
  * Runs a form for a frame. `onSaved` and `onLeft` are the frame's own: what a dialog, a page or a
- * card does when the save has landed, and when the person leaves without saving.
+ * card does when the save has landed, and when the person leaves without saving. `onStayed` is for
+ * a frame that asked on the person's way out by another road (a link, Back) and must let go of it
+ * when they choose to keep editing.
  */
 export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>(
-  { fields: fieldsOf, request, schema, testId, then, values, write }: FormOf<Schema, TAnswer, TRequest>,
-  { onLeft, onSaved }: { onLeft: FormEnd; onSaved: FormEnd },
+  { creates, fields: fieldsOf, request, schema, testId, then, values, write }: FormOf<Schema, TAnswer, TRequest>,
+  { onLeft, onSaved, onStayed }: { onLeft: FormEnd; onSaved: FormEnd; onStayed?: FormEnd },
 ): FormEngine<Schema> {
   const fields = fieldsOf(fieldBuilderOf<FormValues<Schema>>());
   const form = useForm<FormValues<Schema>, unknown, z.output<Schema>>({
     defaultValues: values as DefaultValues<FormValues<Schema>>,
     resolver: resolverOf(schema, fields),
   });
+  const [openIcons, setOpenIcons] = useState<string | null>(null);
   const save = useWrite(write);
   const [isAskingToDiscard, setIsAskingToDiscard] = useState(false);
   // A check failed on a value no field shows: said at the top, since no field can say it.
@@ -242,6 +261,7 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
   // Set on the press, so a second press in the same instant finds the first before any render.
   const isSending = useRef(false);
   const message = useRef<HTMLDivElement>(null);
+  const iconRows = useRef<Record<string, HTMLButtonElement | null>>({});
   const { errors, isDirty } = form.formState;
 
   // Closing the tab with changes asks too. The browser words that question itself.
@@ -262,8 +282,8 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
   };
 
   const submit = () => {
-    // Enter in a field saves as the button does, so it too waits for a change.
-    if (!form.formState.isDirty || isSending.current) return;
+    // Enter in a field saves as the button does, so on a form that edits it too waits for a change.
+    if ((creates === undefined && !form.formState.isDirty) || isSending.current) return;
     isSending.current = true;
     void checkAndSave().finally(() => {
       isSending.current = false;
@@ -275,8 +295,11 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
       showMessage();
       return;
     }
-    then?.(outcome.answer);
+    // What was saved is what the form now starts from, so a form that stays on its page waits for
+    // the next change and asks about it. The frame next, so it stops asking before the screen moves on.
+    form.reset(form.getValues());
     onSaved();
+    then?.(outcome.answer);
   }, (failed) => {
     const unshown = Object.keys(failed).filter((key) => !showsItsOwnCheck(fields, key));
     if (unshown.length === 0) return;
@@ -300,8 +323,10 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
   return {
     form,
     hasChanges: isDirty,
+    canSave: creates !== undefined || isDirty,
     isBusy: save.isPending,
     leave,
+    holdKeyboard: () => message.current?.focus({ preventScroll: true }),
     submit,
     message: (
       // Always there, so it can take the keyboard the moment a refusal fills it.
@@ -318,22 +343,55 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
           const name = field.key as Path<FormValues<Schema>>;
           const error = (errors as Record<string, { message?: string } | undefined>)[field.key]?.message;
           if (field.kind === "icon") {
+            const chosen = String(form.watch(name));
+            const palette = (
+              <IconPalette
+                aria-label={field.label}
+                iconTone={field.iconTone}
+                onSelect={(key) => {
+                  clearRefusal();
+                  form.setValue(name, key as PathValue<FormValues<Schema>, typeof name>, { shouldDirty: true });
+                  if (field.opensWith === undefined) return;
+                  // The chosen button is gone once the set closes, so the row that opened it takes the keyboard.
+                  setOpenIcons(null);
+                  iconRows.current[field.key]?.focus();
+                }}
+                optionTestIdPrefix={id}
+                options={field.options}
+                renderOptionIcon={(option) => option.icon}
+                testId={id}
+                value={chosen}
+              />
+            );
+            const chosenOption = field.options.find((option) => option.key === chosen);
             return (
               <fieldset className="space-y-2" key={field.key}>
                 <legend><Text variant="strong">{field.label}</Text></legend>
-                <IconPalette
-                  aria-label={field.label}
-                  iconTone={field.iconTone}
-                  onSelect={(key) => {
-                    clearRefusal();
-                    form.setValue(name, key as PathValue<FormValues<Schema>, typeof name>, { shouldDirty: true });
-                  }}
-                  optionTestIdPrefix={id}
-                  options={field.options}
-                  renderOptionIcon={(option) => option.icon}
-                  testId={id}
-                  value={String(form.watch(name))}
-                />
+                {field.opensWith === undefined ? palette : (
+                  <Tile padding="none">
+                    <ExpandableRow
+                      isOpen={openIcons === field.key}
+                      label={field.opensWith}
+                      onToggle={() => setOpenIcons((open) => (open === field.key ? null : field.key))}
+                      summary={(
+                        <div className="flex items-center gap-3">
+                          {chosenOption?.icon}
+                          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3">
+                            <Text data-testid={`${id}-chosen`} variant="strong">{chosenOption?.label}</Text>
+                            <Text size="xs" tone="default" variant="label">{displayString('page.shared.formChange')}</Text>
+                          </div>
+                        </div>
+                      )}
+                      testId={`${id}-row`}
+                      toggleRef={(row) => {
+                        iconRows.current[field.key] = row;
+                      }}
+                      toggleTestId={`${id}-toggle`}
+                    >
+                      <div className="p-4">{palette}</div>
+                    </ExpandableRow>
+                  </Tile>
+                )}
               </fieldset>
             );
           }
@@ -350,13 +408,18 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
         cancelLabel={displayString('page.shared.formKeepEditing')}
         confirmLabel={displayString('page.shared.formDiscard')}
         description={displayString('page.shared.formDiscardBody')}
-        onCancel={() => setIsAskingToDiscard(false)}
+        onCancel={() => {
+          setIsAskingToDiscard(false);
+          onStayed?.();
+        }}
         onConfirm={() => {
           setIsAskingToDiscard(false);
           onLeft();
         }}
         onOpenChange={(open) => {
-          if (!open) setIsAskingToDiscard(false);
+          if (open) return;
+          setIsAskingToDiscard(false);
+          onStayed?.();
         }}
         open={isAskingToDiscard}
         testId={`${testId}-discard`}
