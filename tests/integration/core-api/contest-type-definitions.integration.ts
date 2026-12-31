@@ -43,7 +43,7 @@ describe('GET /api/v1/contest-type-definitions', () => {
     const { headers } = user;
 
     await expectFixedQueries({
-      route: 'GET /api/v1/contest-type-definitions',
+      route: 'GET /api/v1/contest-type-definitions/',
       fixedBy: 'the contest types, each a member of the contest type enum',
       call: () => getApp().inject({ method: 'GET', url: URL, headers }),
       rowsShown: (response) => ContestTypeDefinitionListResponseSchema.parse(response.json()).contestTypeDefinitions.length,

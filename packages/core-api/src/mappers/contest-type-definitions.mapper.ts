@@ -9,7 +9,7 @@ import type { ContestTypeDefinitionDto, ContestTypeDefinitionListResponse } from
 export type EveryDefinitionFactIsReturned = AssertTrue<keyof ContestTypeDefinition extends keyof ContestTypeDefinitionDto ? true : false>;
 
 /** One contest type's definition as the API sends it: each field picked by name, never spread. */
-export function toContestTypeDefinitionDto(definition: ContestTypeDefinition): ContestTypeDefinitionDto {
+function toContestTypeDefinitionDto(definition: ContestTypeDefinition): ContestTypeDefinitionDto {
   return {
     code: definition.code,
     description: definition.description,

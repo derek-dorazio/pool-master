@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { ContestBoard, ContestEntryMethod, ContestFormat, ContestType } from '@poolmaster/contract';
 import { listResponse, oneShapeSchema } from './summary-detail';
 
-export const ContestTypeDefinitionDtoSchema = oneShapeSchema('ContestTypeDefinitionDto', {
+const ContestTypeDefinitionDtoSchema = oneShapeSchema('ContestTypeDefinitionDto', {
   code: z.enum(ContestType).describe('Which contest type this is: the value a contest\'s and a setup\'s `contestType` holds.'),
   description: z.string().describe('What the type is, in English, for agents and root admins. Not shown to members: their words are display strings keyed by `code`.'),
   contestFormat: z.enum(ContestFormat).describe('The contest format the type plays: a roster type picks field members, a prediction type picks the winners of games, squares claims boxes on one game. The same value a contest of the type sends as `contestFormat`.'),
