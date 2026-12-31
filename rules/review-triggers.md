@@ -570,9 +570,11 @@ Read every added or changed line for these, and report each one found:
     a route, a handler or a mapper decide something (a check, a refusal, a status move, a
     derived fact, a limit), or does a service decide what a pure domain function could? Does
     the diff add a `Record`, `Map`, list or constant of facts that is neither a table nor a
-    definition read through a port, and is not on the list of what is outside the model
+    definition read through a port, and is neither in the model in another form (a
+    status move table, an enum's order) nor on the list of what is outside the model
     (`domain-model-conventions-rules.md` §17 *A fixed set of facts is a definition, read
-    through a port*, **What is outside the domain model**)? Either is blocking in new code. A
+    through a port*, **In the model, in another form** and **What is outside the domain
+    model**)? Either is blocking in new code. A
     rule already inline that the slice touches moves in that slice; one it does not touch is a
     ticket.
 
