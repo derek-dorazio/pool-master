@@ -1,8 +1,8 @@
 /**
  * #1615 — one file per section (rules/react-ui-rules.md *Where Page Code Lives*). A page
  * with more than one titled section is a folder: `<page>-page.tsx` does loading and layout, and
- * each section is its own `<page>-<section>-section.tsx`, owning its data call, actions, Edit
- * dialog and tests. The section is the unit that ports to React Native.
+ * each section is its own `<page>-<section>-section.tsx`, owning its reads, actions and
+ * tests. The section is the unit that ports to React Native.
  *
  * This check counts the `SectionCard`s each page file (`*-page.tsx` in web app source outside
  * `features/shared/ui`) renders itself and lists those with more than one, against

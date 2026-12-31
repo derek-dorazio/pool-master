@@ -425,7 +425,8 @@ Apply when the diff adds or changes web app UI. Skip it for a diff with no scree
 
 - **Read the PR's file list first. A page PR that touches the shared layer is changes requested**,
   whatever the diff does: a file under `features/shared/ui/` or a feature's `components/` folder,
-  other than a forced import line in a story or test. The fix is to split it
+  or one holding a page template (`ContestPageFrame` and `ContestEntryFrame` are in
+  `features/contests/contest-header.tsx`), other than a forced import line in a story or test. The fix is to split it
   (`react-ui-rules.md` §5 *A Page Is Made Of Shared Pieces; A Gap Is Raised, Never Built In
   Place*).
 - **For a component PR, look for a look it did not declare.** Open the gallery build of the branch

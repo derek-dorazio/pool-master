@@ -499,8 +499,8 @@ alike (owner 2026-12-30, #4236 and 2026-12-31, #4368; decisions log #3260).
   a drawn slot filled with a hand-made control, a primitive used where a composite exists, a
   second copy of a piece's behaviour.
 - **A page PR changes no shared component** (owner 2026-12-31). A PR for a page ticket has no file
-  under `features/shared/ui/` or a feature's `components/` folder, except the import line of a
-  story or test that the page's own rename forces. A component change has its own ticket, its own
+  under `features/shared/ui/` or a feature's `components/` folder, and changes no page template
+  wherever it lives, except the import line of a story or test that the page's own rename forces. A component change has its own ticket, its own
   PR, its own review and approval, and merges first; the page PR is opened after it. Moving a
   product piece into a `components/` folder is a component PR too.
 - **A component PR declares its looks** (owner 2026-12-31). Its description lists every look that
