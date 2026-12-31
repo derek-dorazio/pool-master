@@ -85,7 +85,40 @@ type FieldWords = {
    * whole form that cannot be saved is the frame's `unavailable`.
    */
   locked?: string;
+  /** Set by the builder from `shownWhen`: not drawn, not checked and not sent. */
+  hidden?: boolean;
+  /** Set by the builder: the field reads the form's values as they change. */
+  live?: boolean;
 };
+
+/**
+ * A field that is there only for some values of another: `{ field: "scoring", is: ["CONFIDENCE"] }`.
+ * Data, never a function, so it can read nothing but the form. A fact from an API read decides a
+ * field by the screen leaving the field out of `fields`. While hidden, the field is not checked
+ * and its value is not sent.
+ */
+type ShownWhen<Values> = { [Key in keyof Values & string]: { field: Key; is: readonly Values[Key][] } }[keyof Values & string];
+
+/** What a screen says about a field: its words, and what of it follows the form's values. */
+type Asked<Values> = Omit<FieldWords, "helperText" | "hidden" | "live"> & {
+  /**
+   * One short line about format or result only. As a function of the form's values it restates
+   * or chooses words as they are typed; it never works out a domain fact, which is the API's.
+   */
+  helperText?: string | ((values: Values) => string | undefined);
+  shownWhen?: ShownWhen<Values>;
+};
+
+/** A field's words as they stand for these values. */
+function settled<Values, Field extends Asked<Values>>({ helperText, shownWhen, ...field }: Field, values: Values) {
+  const shownFor: readonly unknown[] | undefined = shownWhen?.is;
+  return {
+    ...field,
+    helperText: typeof helperText === "function" ? helperText(values) : helperText,
+    hidden: shownWhen !== undefined && shownFor?.includes(values[shownWhen.field]) !== true,
+    live: typeof helperText === "function" || shownWhen !== undefined,
+  };
+}
 
 /** `email` and `code` are looks of a text: the keyboard and the lettering. The API still owns what is valid. */
 type TextLook = "email" | "code";
@@ -148,25 +181,30 @@ export type FormFieldEntry = TextField | LongTextField | IconField | PasswordFie
  *   check on each item, and nothing else.
  * - `timeZone`: a time zone, US zones first.
  * - `longText`: a description or a message.
+ *
+ * Any kind but the icon also takes `helperText` as a function of the form's values, for a line
+ * that restates what is being typed, and `shownWhen`, for a field that is there only for some
+ * values of another field.
+ *
  * - `icon`: one icon out of a set, each drawn by `drawIcon`. A large set gives `opensWith`: the
  *   field then shows the chosen icon and its name, and opens the set beneath when pressed.
  */
 export type FormFieldBuilder<Values> = {
-  text: (key: TextKey<Values>, field: FieldWords & { autoComplete?: string; as?: TextLook }) => FormFieldEntry;
-  password: (key: TextKey<Values>, field: FieldWords & { autoComplete: "current-password" | "new-password"; confirm?: { label: string } }) => FormFieldEntry;
-  select: <Key extends StringKey<Values>>(key: Key, field: FieldWords & { options: readonly FormOption<Values[Key] & string>[] }) => FormFieldEntry;
-  number: (key: NumberKey<Values>, field: FieldWords & { min?: number; max?: number }) => FormFieldEntry;
-  yesNo: (key: YesNoKey<Values>, field: FieldWords) => FormFieldEntry;
-  longText: (key: TextKey<Values>, field: FieldWords) => FormFieldEntry;
-  choice: <Key extends StringKey<Values>>(key: Key, field: FieldWords & {
+  text: (key: TextKey<Values>, field: Asked<Values> & { autoComplete?: string; as?: TextLook }) => FormFieldEntry;
+  password: (key: TextKey<Values>, field: Asked<Values> & { autoComplete: "current-password" | "new-password"; confirm?: { label: string } }) => FormFieldEntry;
+  select: <Key extends StringKey<Values>>(key: Key, field: Asked<Values> & { options: readonly FormOption<Values[Key] & string>[] }) => FormFieldEntry;
+  number: (key: NumberKey<Values>, field: Asked<Values> & { min?: number; max?: number }) => FormFieldEntry;
+  yesNo: (key: YesNoKey<Values>, field: Asked<Values>) => FormFieldEntry;
+  longText: (key: TextKey<Values>, field: Asked<Values>) => FormFieldEntry;
+  choice: <Key extends StringKey<Values>>(key: Key, field: Asked<Values> & {
     options: readonly (FormOption<Values[Key] & string> & { description?: string; unavailable?: string })[];
     look?: "compact" | "cards";
     /** A picture for each card, on the cards look. */
     drawPicture?: (value: Values[Key] & string) => ReactNode;
   }) => FormFieldEntry;
-  checks: <Key extends ListKey<Values>>(key: Key, field: FieldWords & { options: readonly (FormOption<Values[Key] extends readonly (infer Item)[] ? Item & string : never> & { locked?: string })[] }) => FormFieldEntry;
-  emails: (key: ListKey<Values>, field: FieldWords) => FormFieldEntry;
-  timeZone: (key: TextKey<Values>, field: FieldWords) => FormFieldEntry;
+  checks: <Key extends ListKey<Values>>(key: Key, field: Asked<Values> & { options: readonly (FormOption<Values[Key] extends readonly (infer Item)[] ? Item & string : never> & { locked?: string })[] }) => FormFieldEntry;
+  emails: (key: ListKey<Values>, field: Asked<Values>) => FormFieldEntry;
+  timeZone: (key: TextKey<Values>, field: Asked<Values>) => FormFieldEntry;
   icon: <Key extends ChoiceKey<Values>>(key: Key, field: {
     label: string;
     options: readonly IconPaletteOption<Values[Key] & string>[];
@@ -176,25 +214,25 @@ export type FormFieldBuilder<Values> = {
   }) => FormFieldEntry;
 };
 
-/** The builder holds no state; only its types differ by form. */
-function fieldBuilderOf<Values>(): FormFieldBuilder<Values> {
+/** The builder for a form's values as they stand: a field that follows them is settled against these. */
+function fieldBuilderOf<Values>(values: Values): FormFieldBuilder<Values> {
   return {
-    text: (key, field) => ({ kind: "text", key, ...field }),
-    password: (key, field) => ({ kind: "password", key, ...field }),
-    select: (key, field) => ({ kind: "select", key, ...field }),
-    number: (key, field) => ({ kind: "number", key, ...field }),
-    yesNo: (key, field) => ({ kind: "yesNo", key, ...field }),
-    longText: (key, field) => ({ kind: "longText", key, ...field }),
+    text: (key, field) => ({ kind: "text", key, ...settled(field, values) }),
+    password: (key, field) => ({ kind: "password", key, ...settled(field, values) }),
+    select: (key, field) => ({ kind: "select", key, ...settled(field, values) }),
+    number: (key, field) => ({ kind: "number", key, ...settled(field, values) }),
+    yesNo: (key, field) => ({ kind: "yesNo", key, ...settled(field, values) }),
+    longText: (key, field) => ({ kind: "longText", key, ...settled(field, values) }),
     choice: (key, { drawPicture, look = "compact", options, ...field }) => ({
       kind: "choice",
       key,
       look,
-      ...field,
+      ...settled(field, values),
       options: options.map((option) => ({ ...option, picture: drawPicture?.(option.value) })),
     }),
-    checks: (key, field) => ({ kind: "checks", key, ...field }),
-    emails: (key, field) => ({ kind: "emails", key, ...field }),
-    timeZone: (key, field) => ({ kind: "timeZone", key, ...field }),
+    checks: (key, field) => ({ kind: "checks", key, ...settled(field, values) }),
+    emails: (key, field) => ({ kind: "emails", key, ...settled(field, values) }),
+    timeZone: (key, field) => ({ kind: "timeZone", key, ...settled(field, values) }),
     icon: (key, { drawIcon, options, ...field }) => ({
       kind: "icon",
       key,
@@ -245,6 +283,11 @@ function isOptional(schema: FormSchema, key: string): boolean {
 function asSent(values: FieldValues, fields: readonly FormFieldEntry[], schema: FormSchema): Record<string, unknown> {
   const sent: Record<string, unknown> = { ...values };
   for (const field of fields) {
+    if (field.kind !== "icon" && field.hidden === true) {
+      // Not on show for these values: not sent.
+      sent[field.key] = undefined;
+      continue;
+    }
     if (field.kind === "icon" || field.kind === "yesNo" || field.kind === "checks" || field.kind === "emails") continue;
     if (field.kind === "number") {
       const typed: unknown = values[field.key];
@@ -267,7 +310,7 @@ function asSent(values: FieldValues, fields: readonly FormFieldEntry[], schema: 
 
 /** Whether a failed check has a field that can show it: a text field. Anything else is said at the top of the form. */
 function showsItsOwnCheck(fields: readonly FormFieldEntry[], key: string): boolean {
-  return fields.some((field) => field.key === key && field.kind !== "icon");
+  return fields.some((field) => field.key === key && field.kind !== "icon" && field.hidden !== true);
 }
 
 /**
@@ -312,6 +355,7 @@ function ownChecks(sent: Record<string, unknown>, fields: readonly FormFieldEntr
   const errors: Record<string, FieldError> = {};
   for (const field of fields) {
     const value = sent[field.key];
+    if (field.kind !== "icon" && field.hidden === true) continue;
     if (field.kind === "number" && typeof value === "number") {
       if (field.min !== undefined && value < field.min) errors[field.key] = { type: "too_small", message: displayString('page.shared.formTooSmall', { label: field.label, min: field.min }) };
       if (field.max !== undefined && value > field.max) errors[field.key] = { type: "too_big", message: displayString('page.shared.formTooBig', { label: field.label, max: field.max }) };
@@ -417,11 +461,15 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
   { creates, fields: fieldsOf, request, schema, testId, then, values, write }: FormOf<Schema, TAnswer, TRequest>,
   { onLeft, onSaved, onStayed }: { onLeft: FormEnd; onSaved: FormEnd; onStayed?: FormEnd },
 ): FormEngine<Schema> {
-  const fields = fieldsOf(fieldBuilderOf<FormValues<Schema>>());
+  const fieldsFor = (held: FormValues<Schema>) => fieldsOf(fieldBuilderOf(held));
   const form = useForm<FormValues<Schema>, unknown, z.output<Schema>>({
     defaultValues: values as DefaultValues<FormValues<Schema>>,
-    resolver: resolverOf(schema, fields, () => typedAgain.current),
+    // Checked against the fields as they stand for the values being checked.
+    resolver: (held, context, options) => resolverOf(schema, fieldsFor(held), () => typedAgain.current)(held, context, options),
   });
+  const asHeld = fieldsFor(form.getValues());
+  // Only a form with a field that follows its values is drawn again as they change.
+  const fields = asHeld.some((field) => field.kind !== "icon" && field.live === true) ? fieldsFor(form.watch()) : asHeld;
   const [openIcons, setOpenIcons] = useState<string | null>(null);
   // What was typed into each password's second box. Never a form value, so it is never sent.
   const typedAgain = useRef<Record<string, string>>({});
@@ -565,6 +613,7 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
               </fieldset>
             );
           }
+          if (field.hidden === true) return null;
           const shared = { error, help: field.help, helperText: field.helperText, id, label: field.label, optional: isOptional(schema, field.key) };
           // Read as it changes only where the field draws from the value itself.
           const drawsFromValue = field.locked !== undefined || field.kind === "choice" || field.kind === "checks" || field.kind === "emails" || field.kind === "timeZone";

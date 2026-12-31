@@ -497,6 +497,9 @@ one Cancel and one Save or Create at the bottom right. A page holds one of these
   fields, holds the fields and turns the button off, so the page draws no notice of its own.
   `then` runs after a save, for the page to go where the new or changed thing lives; a form
   with no `then` stays on its page.
+  `inSection` makes it one section of a page that has its own header (sign in, a join page, the
+  entry box on a pick screen): no page header or trail, `title` is the section's heading, and
+  Cancel is drawn only when `cancelTo` is given. Still one form per page.
 - **A screen cannot give:** a busy flag, a refusal or where it shows, its own Save, Cancel or
   sticky bar, a "leave without saving?" question, a reset.
 - **What it does:** everything `FormDialog` does, and: on an edit, Save is off until something
@@ -716,7 +719,9 @@ the same way, so a screen writes none of that.
   `as: "code"`), `field.longText`, `field.icon`, `field.password` (with `confirm` for the box it
   is typed into again), `field.select`, `field.number`, `field.yesNo`, `field.choice` (segments, or `look: "cards"`),
   `field.checks`, `field.emails`, `field.timeZone`; any of them but the icon takes `locked`,
-  the API's reason the value cannot change), `values` (what it starts from), `write` and `request`, `title`, `open`,
+  the API's reason the value cannot change); a field's `helperText` may be a function of the form's
+  values (words only, never a worked-out fact), and `shownWhen: { field, is }` shows a field only
+  for the named values of another, unsent and unchecked while hidden, `values` (what it starts from), `write` and `request`, `title`, `open`,
   `onClose`, and one `testId` (the dialog is `-dialog`, Save is `-save`, the message is
   `-message`, each field is `-<key>`).
 - **A screen cannot give:** a busy flag or busy words, a refusal or where it shows, its own Save
