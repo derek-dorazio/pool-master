@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { SportEventDto } from '@/lib/api';
 import { ErrorState, FormField, LoadingState, Notice, Select, formatDateTimeDisplay, useDisplayPreferences } from '@/features/shared/ui';
-import { formatSquaresGameTeams } from './squares-board';
+import { formatSquaresGameTeams } from './squares-board-data';
 import { useEventRoundNames } from './use-bracket-round-label';
 import type { useSquaresGameChoices } from './use-squares-game-choices';
 

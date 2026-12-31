@@ -116,8 +116,8 @@ describe('Bracket contest leaderboard', () => {
     expect(leader).not.toHaveTextContent('Derek’s Great Golf Guys');
     expect(within(leader).getByRole('button', { name: 'About Chalk All The Way' })).toBeInTheDocument();
     expect(within(leader).getByRole('button', { name: 'Actions for Chalk All The Way' })).toBeInTheDocument();
-    expect(within(leader).getByTestId('bracket-leaderboard-champion-entry-2')).toHaveTextContent('1Duke');
-    expect(within(leader).getByTestId('bracket-leaderboard-champion-entry-2')).toHaveAttribute('data-mark', 'none');
+    expect(within(leader).getByTestId('bracket-leaderboard-table-champion-entry-2')).toHaveTextContent('1Duke');
+    expect(within(leader).getByTestId('bracket-leaderboard-table-champion-entry-2')).toHaveAttribute('data-mark', 'none');
     expect(within(leader).getByTestId('bracket-leaderboard-table-total-entry-2')).toHaveTextContent('12');
     expect(within(leader).getByRole('cell', { name: '20' })).toBeInTheDocument();
     expect(screen.getAllByRole('columnheader').map((header) => header.textContent.replace(/[^A-Za-z]/g, ''))).toEqual(['Place', 'Entry', 'Champion', 'Pts', 'Max', 'Actions']);
@@ -135,10 +135,25 @@ describe('Bracket contest leaderboard', () => {
 
     // Once the viewer's league has loaded the board stops re-rendering its rows.
     await screen.findByText('Yours');
-    const champion = screen.getByTestId('bracket-leaderboard-champion-entry-1');
+    const champion = screen.getByTestId('bracket-leaderboard-table-champion-entry-1');
     expect(champion).toHaveAttribute('data-mark', 'wrong');
     expect(within(champion).getByText('Houston')).toHaveClass('line-through');
     expect(within(champion).getByLabelText('Wrong')).toBeInTheDocument();
+  });
+
+  it('marks an entry\'s champion in green with a tick once that team has won it all', async () => {
+    primeMocks();
+    const board = bracketLeaderboardFixture();
+    const [leader] = board.entries;
+    if (leader.standing.kind !== 'BRACKET' || !leader.standing.champion) throw new Error('the fixture names no champion');
+    leader.standing.champion.outcome = 'CORRECT';
+    getBracketLeaderboardMock.mockResolvedValue({ data: board });
+    renderLeaderboard();
+
+    await screen.findByText('Yours');
+    const champion = screen.getByTestId('bracket-leaderboard-table-champion-entry-2');
+    expect(champion).toHaveAttribute('data-mark', 'right');
+    expect(within(champion).getByLabelText('Right')).toBeInTheDocument();
   });
 
   it('keeps the Entry column pinned while the board scrolls sideways, a long name cut short (whole on hover) so its (i) stays beside it', async () => {
@@ -221,7 +236,7 @@ describe('Bracket contest leaderboard', () => {
 
     await screen.findByText('Yours');
     const mine = screen.getByTestId('bracket-leaderboard-row-entry-1');
-    expect(within(mine).getByTestId('bracket-leaderboard-champion-entry-1')).toHaveTextContent('—');
+    expect(within(mine).getByTestId('bracket-leaderboard-table-champion-entry-1')).toHaveTextContent('—');
   });
 
   it('says what the final scored once it is played, since tiebreakers are measured against it', async () => {
