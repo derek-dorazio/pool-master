@@ -1,6 +1,6 @@
 import type { StoryObj } from "@storybook/react-vite";
 import { LockedChoice } from "./locked-choice";
-import { Button } from "./action-button";
+import { PickChoice } from "./pick-choice";
 import { LockedSection } from "./locked-section";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
@@ -16,7 +16,7 @@ const meta = {
         job: "A choice that can no longer be changed, such as a pick'em side once picks lock: the line of a small choice button, not a button, with a check on the chosen one.",
         useWhen: "A choice is shown after it locked.",
         notWhen: [
-          { when: "the choice can still be made", use: { Button } },
+          { when: "the choice can still be made", use: { PickChoice } },
           { when: "the plan leaves a whole section out", use: { LockedSection } },
         ],
       },

@@ -13,9 +13,9 @@ import { LockedChoice } from '../src/features/shared/ui/locked-choice';
 import { ToolsArea } from '../src/features/shared/ui/nav-menus';
 import { Notice } from '../src/features/shared/ui/notice';
 import { PageHeader } from '../src/features/shared/ui/page-header';
+import { PickChoice } from '../src/features/shared/ui/pick-choice';
 import { PublicInviteJoinPage } from '../src/features/shared/ui/page-templates';
 import { RowActionsMenu } from '../src/features/shared/ui/row-actions-menu';
-import { SavedLine } from '../src/features/shared/ui/saved-line';
 import { SectionCard } from '../src/features/shared/ui/section-card';
 import { QueryState } from '../src/features/shared/ui/read-states';
 import { StatStrip } from '../src/features/shared/ui/stat-strip';
@@ -45,12 +45,12 @@ export const COMPOSITIONS: readonly Composition[] = [
     pieces: [
       { element: 'Progress: picked, points, most possible', use: { StatStrip } },
       { element: 'Each group of games', use: { SectionCard } },
-      { element: 'The quiet "Saved" after a pick', use: { SavedLine } },
+      { element: 'Each choice a member can still make, with its save, its refusal and the quiet "Saved"', use: { PickChoice } },
       { element: 'A side once picks have locked', use: { LockedChoice } },
       { element: 'A deadline or a lock the member must know', use: { Notice } },
       { element: 'Submit kept in reach on a phone', use: { StickyActionBar } },
     ],
-    stillOwed: 'the pick itself and its refusal, and the entry name and tiebreaker beside Submit',
+    stillOwed: 'what is drawn inside a choice (a game\'s side, a player\'s row), and the entry name and tiebreaker beside Submit',
   },
   {
     task: 'Create a contest',
