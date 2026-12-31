@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { refetchFailed } from '@/features/shared/ui';
 import { listEventSquaresGamesOptions, type SportEventDto } from '@/lib/api';
 import { readWhenKnown } from '@/lib/api-reads';
-import { teamNamesById } from './squares-board';
+import { teamNamesById } from './squares-board-data';
 import { eventFieldTeamsQueryOptions } from './use-event-games';
 
 

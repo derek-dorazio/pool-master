@@ -1,10 +1,10 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { ColumnDef } from '@tanstack/react-table';
-import { LeaderboardKind, PickOutcome } from '@poolmaster/contract';
+import { LeaderboardKind } from '@poolmaster/contract';
 import { Navigate } from 'react-router';
 import type { ContestDetailDto, ContestEntryStandingSummaryDto } from '@/lib/api';
 import { buildLeagueContestEntryPath } from '@/features/leagues/league-routing';
-import { RowActionsMenu, TeamLine } from '@/features/shared/ui';
+import { RowActionsMenu } from '@/features/shared/ui';
 import { contestScoreUnit } from './contest-sport';
 import { settledNote, entryColumn, isMySquadsEntry, placeColumn, toBoardRow, totalColumn } from './leaderboard-columns';
 import { LeaderboardFrame, ScoreboardGrid, YourBestNote } from './leaderboard-kit';
@@ -20,8 +20,6 @@ type BracketBoardRow = ReturnType<typeof toBracketRows>[number];
 /** The prefix of the board's test ids. */
 const TEST_ID = 'bracket-leaderboard';
 
-const NOTHING_YET = '—';
-
 /** The board's rows, each with what a bracket's shows beside its total: the API answers a bracket contest's rows with the bracket arm alone. */
 function toBracketRows(entries: readonly ContestEntryStandingSummaryDto[]) {
   return entries.flatMap((entry) => (entry.standing.kind === LeaderboardKind.BRACKET
@@ -30,8 +28,8 @@ function toBracketRows(entries: readonly ContestEntryStandingSummaryDto[]) {
 }
 
 /**
- * The bracket board's columns (#1753): place, the entry, its champion, struck through once out,
- * points and the most it can still reach.
+ * The bracket board's columns (#1753): place, the entry, its champion, ticked once it
+ * has won and struck through once out, points and the most it can still reach.
  */
 function bracketColumns({
   contestId,
@@ -51,19 +49,8 @@ function bracketColumns({
       id: 'champion',
       header: displayString('page.contests.boardChampion'),
       accessorFn: (row) => row.champion?.name,
-      cell: ({ row }) => {
-        const { champion, entryId } = row.original;
-        return champion ? (
-          <span className="block w-36">
-            <TeamLine
-              mark={champion.outcome === PickOutcome.BUSTED ? 'wrong' : 'none'}
-              name={champion.name}
-              seed={champion.seedNumber}
-              testId={`${TEST_ID}-champion-${entryId}`}
-            />
-          </span>
-        ) : <span data-testid={`${TEST_ID}-champion-${entryId}`}>{NOTHING_YET}</span>;
-      },
+      enableSorting: false,
+      meta: { type: { kind: 'team', outcome: (row) => row.champion?.outcome ?? null, seed: (row) => row.champion?.seedNumber ?? null } },
     },
     totalColumn(displayString('page.contests.boardPts')),
     {

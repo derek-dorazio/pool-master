@@ -1,3 +1,4 @@
+import { PickOutcome } from "@poolmaster/contract";
 import { displayString, type SharedEnums } from "@poolmaster/contract/display-strings";
 import type { AnchorHTMLAttributes, ReactNode } from "react";
 import { Link } from "react-router";
@@ -8,6 +9,7 @@ import { useDisplayPreferences } from "./display-preferences";
 import { EnumBadge } from "./enum-badge";
 import type { TonedEnum } from "./enum-tones";
 import { MineMarker } from "./mine-marker";
+import { TeamLine, type TeamLineMark } from "./team-line";
 import { Text } from "./text";
 
 /** A range of dates: either end may be blank, leaving that side open. */
@@ -36,6 +38,15 @@ export type NameFact = {
   peek?: FactPeek | null;
 };
 
+/** A team picked or held in a bracket, with how that pick stands; no name while there is no team. */
+export type TeamFact = {
+  kind: "team";
+  name: string | null;
+  seed?: number | null;
+  /** The pick's outcome as the API sent it; no mark without one. */
+  outcome?: PickOutcome | null;
+};
+
 /** One fact as data: its kind says how it is drawn, wherever it stands. */
 export type Fact =
   | { kind: "text"; text: string }
@@ -47,10 +58,19 @@ export type Fact =
   | { kind: "status"; enumName: TonedEnum; value: SharedEnums[TonedEnum] | null }
   /** A place, points or total in the API's own text ("T2", "+3"); a dash while there is none. */
   | { kind: "figure"; text: string | null }
+  | TeamFact
   | NameFact;
 
-/** A figure the API has not sent yet, such as an entry's place before anything is scored. */
-const NO_FIGURE = "—";
+/** Stands for a figure the API has not sent yet, such as an entry's place before anything is scored, or a team not picked. */
+const NOTHING_YET = "—";
+
+/** The mark each outcome of a picked team draws; a push counts for neither side, so it has none. */
+const OUTCOME_MARK: Record<PickOutcome, TeamLineMark> = {
+  [PickOutcome.PENDING]: "none",
+  [PickOutcome.CORRECT]: "right",
+  [PickOutcome.PUSH]: "none",
+  [PickOutcome.BUSTED]: "wrong",
+};
 
 type FactValueProps = {
   fact: Fact;
@@ -58,7 +78,7 @@ type FactValueProps = {
   isOneLine?: boolean;
   /** What the place adds to a name's link, such as the mark that it is its whole row's link. */
   linkProps?: Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & { "data-row-link"?: string };
-  /** On the name, badge or figure; the name's line under it adds `-detail`. */
+  /** On the name, badge, figure or team; the name's line under it adds `-detail`. */
   testId?: string;
 };
 
@@ -89,7 +109,14 @@ export function FactValue({ fact, isOneLine = false, linkProps, testId }: FactVa
     case "status":
       return fact.value === null ? null : <EnumBadge enum={fact.enumName} testId={testId} value={fact.value} />;
     case "figure":
-      return <Text data-testid={testId} size="inherit" weight="semibold">{fact.text ?? NO_FIGURE}</Text>;
+      return <Text data-testid={testId} size="inherit" weight="semibold">{fact.text ?? NOTHING_YET}</Text>;
+    case "team":
+      return fact.name === null ? <span data-testid={testId}>{NOTHING_YET}</span> : (
+        // One width, so every row's line ends at the same place and a long name is cut short.
+        <span className="block w-36">
+          <TeamLine mark={fact.outcome ? OUTCOME_MARK[fact.outcome] : "none"} name={fact.name} seed={fact.seed} testId={testId} />
+        </span>
+      );
     case "name":
       return <Name fact={fact} isOneLine={isOneLine} linkProps={linkProps} testId={testId} />;
   }

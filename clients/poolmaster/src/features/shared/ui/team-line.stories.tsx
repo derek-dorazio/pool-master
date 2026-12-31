@@ -1,6 +1,7 @@
 import type { StoryObj } from "@storybook/react-vite";
 import { TeamLine } from "./team-line";
 import { LockedChoice } from "./locked-choice";
+import { DataGrid } from "./data-grid";
 import { SeedChip } from "./seed-chip";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
@@ -19,6 +20,7 @@ const meta = {
         notWhen: [
           { when: "only the seed is shown beside a name", use: { SeedChip } },
           { when: "a locked choice is shown outside a bracket", use: { LockedChoice } },
+          { when: "a table's row shows the team it picked, which is a column of the team kind", use: { DataGrid } },
         ],
         builtFrom: [{ SeedChip }],
       },
