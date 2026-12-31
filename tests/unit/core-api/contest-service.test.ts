@@ -1359,11 +1359,11 @@ describe('ContestService', () => {
 
       expect(released.board.entries.map((entry) => [entry.id, released.lineupOf(entry.id).picksOutsideField])).toEqual([
         ['entry-1', []],
-        ['entry-2', [{ pickId: 'pick-9', participantId: 'team-9', participantName: 'Erie', isAlive: false }]],
+        ['entry-2', [{ pickId: 'pick-9', participantId: 'team-9', participantName: 'Erie', standing: 'OUT' }]],
       ]);
       expect(totals(released)).toEqual(totals(without));
       // While the event's field is not known whole, nobody reads out.
-      expect(draft.board.entries.flatMap((entry) => draft.lineupOf(entry.id).picksOutsideField.map((pick) => pick.isAlive))).toEqual([true]);
+      expect(draft.board.entries.flatMap((entry) => draft.lineupOf(entry.id).picksOutsideField.map((pick) => pick.standing))).toEqual(['IN']);
     });
 
     it('narrows one kept board to the viewer\'s team for My entries and to matching entries for a search, each under its own tag (#3173, #3114)', async () => {
