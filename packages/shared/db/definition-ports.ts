@@ -58,7 +58,7 @@ export interface DefinitionReader<Code extends string, Definition extends { read
 /**
  * What each contest type is (#4419): its format, its board and how an entry is made. The contests
  * and contest setup adapters ask it to attach `typeDefinition` to a contest and a template; a
- * service asks it when it holds only a contest type (creating a contest, the definitions read).
+ * service asks it when it holds only a contest type (a cup's contests, the definitions read).
  * Don't use for: a sport league's setups of a type (`ContestSetupRepository`), or a contest's own
  * settings (`ContestConfigurationRepository`).
  */

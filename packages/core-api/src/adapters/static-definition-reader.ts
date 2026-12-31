@@ -19,7 +19,9 @@ import type { DefinitionOf, DefinitionReader } from '@poolmaster/shared/db';
  * enum's declared order, which `allDefinitions()` answers in.
  */
 export function staticDefinitionReader<Code extends string, Definition extends { readonly code: Code }>(
-  definitions: { readonly [Member in Code]: DefinitionOf<Definition, Member> },
+  // `& { code: Member }`: an entry filed under another member's code does not compile, also where
+  // every member has one shape and `DefinitionOf` is the definition type itself.
+  definitions: { readonly [Member in Code]: DefinitionOf<Definition, Member> & { readonly code: Member } },
   order: EnumOrder<Code>,
 ): DefinitionReader<Code, Definition> {
   const inOrder = compareByEnumOrder(order);

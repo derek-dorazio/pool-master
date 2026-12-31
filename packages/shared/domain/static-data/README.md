@@ -28,8 +28,9 @@ with a deployment, by PR:
   A definition's `description` is English for agents and root admins.
 - **Behaviour.** An engine, a handler or a module chosen by an enum is code, and lives in one
   registry per behaviour beside that code.
-- A status's move table, an enum's order, an error code's HTTP status, or a lone constant. See
-  **What is not a definition** in the rule.
+- A status's move table, an enum's declared order, or a single number that belongs to one thing
+  (a named value on that thing's domain object, beside the rule that uses it). They are part of
+  the domain model in another form: see **In the model, in another form** in the rule.
 
 ## The shape of a set
 
