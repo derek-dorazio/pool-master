@@ -1,6 +1,6 @@
 import type { StoryObj } from "@storybook/react-vite";
 import type { ColumnDef } from "@tanstack/react-table";
-import { ContestStatus, ContestStatusOrder } from "@poolmaster/contract";
+import { ContestStatus, ContestStatusOrder, PickOutcome } from "@poolmaster/contract";
 import { DataGrid } from "./data-grid";
 import { DataGridCell } from "./data-grid-cell";
 import { FactValue, type FactPeek } from "./fact-kinds";
@@ -16,13 +16,13 @@ const POOLS: Pool[] = [
   { id: "3", name: "Fairway Five", event: "Spring classic", status: ContestStatus.COMPLETED },
 ];
 
-type Entry = { id: string; name: string; team: string; place: number | null; placeText: string | null; totalText: string | null; max: number };
+type Entry = { id: string; name: string; team: string; place: number | null; placeText: string | null; totalText: string | null; max: number; champion: { name: string; seed: number | null; outcome: PickOutcome } | null };
 
 const ENTRIES: Entry[] = [
-  { id: "1", name: "Chalk All The Way", team: "Casey Crushers", place: 1, placeText: "1", totalText: "1,240.5", max: 1920 },
-  { id: "2", name: "The Longest Entry Name Anyone Has Typed", team: "Birdie Bandits", place: 2, placeText: "T2", totalText: "1,180", max: 1760 },
-  { id: "3", name: "Upset City", team: "Rough Riders", place: 2, placeText: "T2", totalText: "1,180", max: 1640 },
-  { id: "4", name: "Late Starter", team: "Casey Crushers", place: null, placeText: null, totalText: null, max: 1920 },
+  { id: "1", name: "Chalk All The Way", team: "Casey Crushers", place: 1, placeText: "1", totalText: "1,240.5", max: 1920, champion: { name: "Duke", outcome: PickOutcome.CORRECT, seed: 1 } },
+  { id: "2", name: "The Longest Entry Name Anyone Has Typed", team: "Birdie Bandits", place: 2, placeText: "T2", totalText: "1,180", max: 1760, champion: { name: "Gonzaga", outcome: PickOutcome.PENDING, seed: 3 } },
+  { id: "3", name: "Upset City", team: "Rough Riders", place: 2, placeText: "T2", totalText: "1,180", max: 1640, champion: { name: "Houston", outcome: PickOutcome.BUSTED, seed: null } },
+  { id: "4", name: "Late Starter", team: "Casey Crushers", place: null, placeText: null, totalText: null, max: 1920, champion: null },
 ];
 
 /** The team the story's viewer owns. */
@@ -39,6 +39,13 @@ const LEADERBOARD: ColumnDef<Entry>[] = [
     header: "Entry",
     enableSorting: false,
     meta: { pinned: "start", type: { kind: "name", isMine: (entry) => entry.team === MY_TEAM, peek: teamPeek, to: (entry) => `/entries/${entry.id}` } },
+  },
+  {
+    id: "champion",
+    header: "Champion",
+    accessorFn: (entry) => entry.champion?.name,
+    enableSorting: false,
+    meta: { type: { kind: "team", outcome: (entry) => entry.champion?.outcome ?? null, seed: (entry) => entry.champion?.seed ?? null } },
   },
   { id: "total", header: "Pts", enableSorting: false, meta: { type: { kind: "figure", text: (entry) => entry.totalText } } },
   { accessorKey: "max", header: "Max", enableSorting: false, meta: { type: { kind: "number" } } },
@@ -111,7 +118,7 @@ export const NameInARowThatOpens: Story = {
   ),
 };
 
-/** A leaderboard: `figure` for the place and total the API writes, and the viewer's own entry marked. */
+/** A leaderboard: `figure` for the place and total the API writes, `team` for each entry's champion (won, undecided, out with no seed, not picked), and the viewer's own entry marked. */
 export const LeaderboardColumns: Story = {};
 
 /** Leaderboard at phone width: the pinned name keeps to one line while the rest scroll under it. */
