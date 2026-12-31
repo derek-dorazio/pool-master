@@ -2,7 +2,7 @@ import { ContestEntryStatus, ContestType, LeaderboardKind, PickOutcome } from '@
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { ContestDetailDto, ContestEntryDetailDto, ContestEntryStandingDetailDto } from '@/lib/api';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
-import { ErrorState, LinkButton, LoadingState, Notice, SectionCard, StatStrip, TeamLine, formatPlace, type StatStripItem } from '@/features/shared/ui';
+import { BackButton, ErrorState, LoadingState, Notice, SectionCard, StatStrip, TeamLine, formatPlace, type StatStripItem } from '@/features/shared/ui';
 import { errorCodeMessage, extractErrorMessage, hasErrorCode } from '@/lib/errors';
 import { entrySlotStatus, type ContestCoveredSlot } from './contest-events';
 import { LEADERBOARD_REFUSAL_CODES } from './contest-leaderboard';
@@ -84,7 +84,7 @@ function StandingPending({ contestId, error, onRetry }: { contestId: string; err
   const refusal = LEADERBOARD_REFUSAL_CODES.find((code) => hasErrorCode(error, code));
   return (
     <ErrorState
-      action={refusal ? <LinkButton to={buildLeagueContestPath(leagueCode, contestId)} variant="subtle">{displayString('page.contests.standingBackToBoard')}</LinkButton> : undefined}
+      action={refusal ? <BackButton label={displayString('page.contests.standingBackToBoard')} to={buildLeagueContestPath(leagueCode, contestId)} /> : undefined}
       body={refusal ? errorCodeMessage(refusal) : extractErrorMessage(error, { fallback: displayString('page.contests.standingLoadFailed') })}
       onRetry={refusal ? null : onRetry}
       testId="entry-result-error"
