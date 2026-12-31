@@ -28,8 +28,12 @@ import type { GameSidePress } from './game-card';
 import { confidenceOptions, teamPick, type PickEmGame, type PickEmTeam } from './pick-em-week';
 import { useEntryName } from './use-entry-name';
 
-/** What a pick's refusal words need that its request does not carry: the contest's sport, for its word for a game. */
-type GamePickWords = { sport: ContestDetailDto['sport'] };
+/**
+ * What a pick's refusal words need that its request does not carry: the contest's sport, for its
+ * word for a game, and the screen the press is on, since a bracket words some refusals its own way
+ * (a team that can no longer reach a game, where a week's list says the team is not playing in it).
+ */
+type GamePickWords = { sport: ContestDetailDto['sport']; screen: 'pickEm' | 'bracketEntry' };
 
 /** The toast for a save that sent a submitted entry back to draft, as the API says it did; null for any other. */
 function backInDraft(answer: SaveGamePicksResponse): ToastMessage | null {
@@ -49,8 +53,8 @@ function backInDraft(answer: SaveGamePicksResponse): ToastMessage | null {
  */
 export const saveGamePicksWrite = apiSaveOnPress(saveGamePicksMutation, {
   log: { feature: 'game-picks', action: 'gamePicks.save' },
-  // A refusal code's own sentence is worded with the sport's word for a game, which each press hands over.
-  refused: (_request, shown: GamePickWords) => ({ context: ['pickEm', 'gamePicks'], values: gamePickErrorValues(shown.sport) }),
+  // A refusal code's own sentence is worded for the screen pressed on, with the sport's word for a game; each press hands both over.
+  refused: (_request, shown: GamePickWords) => ({ context: [shown.screen, 'gamePicks'], values: gamePickErrorValues(shown.sport) }),
   caches: (answer, request, fill) => [fill(getGamePicksOptions({ path: request.path }), answer)],
   invalidates: (_answer, request) => contestEntryReads(request.path.contestId),
   rereadsWhenRefused: (request) => [getGamePicksQueryKey({ path: request.path })],
@@ -113,7 +117,7 @@ export function bracketLinePick(
       body: { picks: [{ sportEventRoundMatchId: game.sportEventRoundMatchId, ...team.write }] },
     },
     label: team.name,
-    shown: { sport: contest.sport },
+    shown: { sport: contest.sport, screen: 'bracketEntry' },
   };
 }
 
@@ -140,7 +144,7 @@ export function gameSidePick(
       write: saveGamePicksWrite,
       request: requestOf({ picks: [pick] }),
       label: team.name,
-      shown: { sport: contest.sport },
+      shown: { sport: contest.sport, screen: 'pickEm' },
     },
     number: gamePicks.mode === PickEmMode.CONFIDENCE ? {
       label: displayString('page.contests.gamesConfidence', { team: team.name }),

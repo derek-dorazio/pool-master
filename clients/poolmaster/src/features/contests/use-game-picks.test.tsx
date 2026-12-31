@@ -41,7 +41,7 @@ function renderGamePicks(contestStatus: ContestStatus = ContestStatus.OPEN) {
     return {
       ...useGamePicks({ contest, entryId: ENTRY_ID, contestSeasonSlotId: ENTRY_SLOT_ID }),
       pick,
-      savePick: (body: Parameters<typeof pick.run>[0]['body']) => void pick.run({ path, body }, { sport: contest.sport }),
+      savePick: (body: Parameters<typeof pick.run>[0]['body']) => void pick.run({ path, body }, { sport: contest.sport, screen: 'pickEm' }),
     };
   }, { wrapper });
   const picksKey = getGamePicksQueryKey({ path: { contestId: contest.id, entryId: ENTRY_ID, contestSeasonSlotId: ENTRY_SLOT_ID } });

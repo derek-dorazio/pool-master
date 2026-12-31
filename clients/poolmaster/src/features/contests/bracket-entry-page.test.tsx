@@ -253,6 +253,25 @@ describe('Bracket contest entry page', () => {
     await waitFor(() => expect(getShownToasts().map((toast) => toast.title)).toEqual(['Your entry is a draft again']));
   });
 
+  it('words a refused pick for the bracket: a team that can no longer reach the game reads as the bracket\'s own sentence', async () => {
+    primeMocks();
+    saveGamePicksMock.mockResolvedValue({
+      error: { error: { code: 'PREDICTION_TEAM_NOT_IN_GAME', message: 'Team is not in the game.' } },
+      status: 409,
+    });
+    renderBracketEntry();
+
+    await screen.findByTestId('bracket-board');
+    fireEvent.click(team(1, 1, TEAMS.duke.sportEventParticipantId));
+
+    await waitFor(() => expect(getShownToasts()).toEqual([
+      expect.objectContaining({
+        title: 'Duke',
+        description: 'That team can’t reach this game in your bracket any more. Your bracket has been refreshed.',
+      }),
+    ]));
+  });
+
   it('shows the server\'s reason and reads the bracket again when a pick is refused', async () => {
     primeMocks();
     saveGamePicksMock.mockResolvedValue({
