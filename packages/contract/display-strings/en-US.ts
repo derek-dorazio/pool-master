@@ -1101,6 +1101,7 @@ export const enUS = {
       RECORD_BOOK: 'Record book',
     },
     RefusalOffer: {
+      GO_TO_LEAGUE: 'Go to league',
       SEE_PLANS: 'See plans',
     },
     PlanFeatureGroup: {

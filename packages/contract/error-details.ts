@@ -8,7 +8,7 @@
 import type { ZodType } from 'zod';
 import { isDetailedErrorCode, type ApiErrorDetails, type ApiErrorDetailsByCode, type DetailedErrorCode, type RefusedField } from './api-error-details';
 import type { RefusalOffer } from './enums';
-import { zClutchCardsRunningDetails, zEntryNameRefusalDetails, zEntryTiebreakerRefusalDetails, zLeagueCodeRefusalDetails, zPlanFeatureRefusalDetails, zPlanLimitRefusalDetails, zProviderSwitchNotReadyDetails, zSquadNameRefusalDetails } from './generated/hey-api/zod.gen';
+import { zClutchCardsRunningDetails, zEntryNameRefusalDetails, zEntryTiebreakerRefusalDetails, zLeagueCodeRefusalDetails, zLeagueMemberRefusalDetails, zPlanFeatureRefusalDetails, zPlanLimitRefusalDetails, zProviderSwitchNotReadyDetails, zSquadNameRefusalDetails } from './generated/hey-api/zod.gen';
 
 /** Each listed code's schema; the type keeps it to the codes `ApiErrorDetailsByCode` lists, every one. */
 const API_ERROR_DETAILS: { [C in DetailedErrorCode]: ZodType<ApiErrorDetailsByCode[C]> } = {
@@ -16,6 +16,7 @@ const API_ERROR_DETAILS: { [C in DetailedErrorCode]: ZodType<ApiErrorDetailsByCo
   CONTEST_TIEBREAKER_MISSING: zEntryTiebreakerRefusalDetails,
   CONTEST_TIEBREAKER_NOT_TAKEN: zEntryTiebreakerRefusalDetails,
   CONTEST_TIEBREAKER_OUT_OF_RANGE: zEntryTiebreakerRefusalDetails,
+  LEAGUE_ALREADY_MEMBER: zLeagueMemberRefusalDetails,
   LEAGUE_CODE_CONFLICT: zLeagueCodeRefusalDetails,
   LEAGUE_CODE_RESERVED: zLeagueCodeRefusalDetails,
   LEAGUE_FEATURE_SWITCHED_OFF: zPlanFeatureRefusalDetails,

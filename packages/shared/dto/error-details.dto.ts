@@ -32,7 +32,7 @@ const refusedFieldShape = <const F extends string>(...spellings: [F, ...F[]]) =>
  * through `refusalOfferOf`, never by code.
  */
 const RefusalOfferShape = {
-  offers: z.enum(RefusalOffer).nullable().describe('The next step offered to this viewer, sent only when they may take it: SEE_PLANS opens the league\'s Plan page. Null when they may take none.'),
+  offers: z.enum(RefusalOffer).nullable().describe('The next step offered to this viewer, sent only when they may take it: SEE_PLANS opens the league\'s Plan page; GO_TO_LEAGUE opens the league they are already in. Null when they may take none.'),
 };
 
 /** 403 PLAN_FEATURE_NOT_INCLUDED and LEAGUE_FEATURE_SWITCHED_OFF: the feature refused, never a plan (#948). */
@@ -44,6 +44,11 @@ const PlanFeatureRefusalDetailsSchema = z.object({
 const PlanLimitRefusalDetailsSchema = z.object({
   ...RefusalOfferShape,
 }).describe('The details of 409 PLAN_SPORTS_LEAGUE_LIMIT_REACHED.');
+
+/** 400 LEAGUE_ALREADY_MEMBER, on joining a league: the way to the league they are in. */
+const LeagueMemberRefusalDetailsSchema = z.object({
+  ...RefusalOfferShape,
+}).describe('The details of 400 LEAGUE_ALREADY_MEMBER.');
 
 /** 409 LEAGUE_CODE_CONFLICT and 400 LEAGUE_CODE_RESERVED, on creating a league. */
 const LeagueCodeRefusalDetailsSchema = z.object({
@@ -79,6 +84,7 @@ const ProviderSwitchNotReadyDetailsSchema = z.object({
 
 registerSchema('PlanFeatureRefusalDetails', PlanFeatureRefusalDetailsSchema);
 registerSchema('PlanLimitRefusalDetails', PlanLimitRefusalDetailsSchema);
+registerSchema('LeagueMemberRefusalDetails', LeagueMemberRefusalDetailsSchema);
 registerSchema('LeagueCodeRefusalDetails', LeagueCodeRefusalDetailsSchema);
 registerSchema('SquadNameRefusalDetails', SquadNameRefusalDetailsSchema);
 registerSchema('EntryNameRefusalDetails', EntryNameRefusalDetailsSchema);
@@ -88,6 +94,7 @@ registerSchema('ProviderSwitchNotReadyDetails', ProviderSwitchNotReadyDetailsSch
 
 export type PlanFeatureRefusalDetails = z.infer<typeof PlanFeatureRefusalDetailsSchema>;
 export type PlanLimitRefusalDetails = z.infer<typeof PlanLimitRefusalDetailsSchema>;
+export type LeagueMemberRefusalDetails = z.infer<typeof LeagueMemberRefusalDetailsSchema>;
 export type LeagueCodeRefusalDetails = z.infer<typeof LeagueCodeRefusalDetailsSchema>;
 export type SquadNameRefusalDetails = z.infer<typeof SquadNameRefusalDetailsSchema>;
 export type EntryNameRefusalDetails = z.infer<typeof EntryNameRefusalDetailsSchema>;
