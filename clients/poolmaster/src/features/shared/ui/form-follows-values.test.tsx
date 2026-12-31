@@ -100,6 +100,65 @@ describe("a field that follows the form's values", () => {
   });
 });
 
+/** Stands in for a request schema and for rows an API read hands the page. */
+const zRosterRequest = z.object({ picksPerTier: z.number().int().min(1).max(3), countedScores: z.number().int().min(1).max(9) });
+const ROSTER_ROWS = [{ picksPerTier: 1, rosterSize: 3, defaultCountedScores: 2 }, { picksPerTier: 2, rosterSize: 6, defaultCountedScores: 4 }, { picksPerTier: 3, rosterSize: 9, defaultCountedScores: 6 }];
+
+function RosterSection() {
+  const [write] = useState(() => apiWrite(() => ({ mutationFn: (_request: { path: { id: string }; body: z.output<typeof zRosterRequest> }) => Promise.resolve<Answer>({ id: "contest-1" }) }), { invalidates: () => [], log }));
+  return (
+    <FormPage
+      fields={(field) => [
+        field.number("picksPerTier", {
+          label: "Picks per tier",
+          helperText: (values) => {
+            const row = ROSTER_ROWS.find((each) => each.picksPerTier === values.picksPerTier);
+            return row === undefined ? undefined : `A roster of ${row.rosterSize}.`;
+          },
+          proposes: { field: "countedScores", from: ROSTER_ROWS.map((row) => ({ when: row.picksPerTier, value: row.defaultCountedScores })) },
+        }),
+        field.number("countedScores", { label: "Counted scores" }),
+      ]}
+      inSection
+      request={(values) => ({ path: { id: "contest-1" }, body: values })}
+      schema={zRosterRequest}
+      testId="roster"
+      title="Roster"
+      values={{ picksPerTier: 1, countedScores: 2 }}
+      write={write}
+    />
+  );
+}
+
+describe("a field that proposes another's value", () => {
+  const showRoster = () => {
+    const client = new QueryClient();
+    return render(<QueryClientProvider client={client}><DataMemoryRouter initialEntries={["/"]}><Routes><Route element={<RosterSection />} path="/" /></Routes></DataMemoryRouter></QueryClientProvider>);
+  };
+
+  it("fills the other field from the API's row for the value typed, and restates the row in its help line", () => {
+    showRoster();
+    type("roster-picksPerTier", "2");
+    expect(screen.getByTestId("roster-countedScores")).toHaveValue(4);
+    expect(screen.getByText("A roster of 6.")).toBeInTheDocument();
+    type("roster-picksPerTier", "3");
+    expect(screen.getByTestId("roster-countedScores")).toHaveValue(6);
+  });
+
+  it("leaves the other field alone once the person has set it themselves", () => {
+    showRoster();
+    type("roster-countedScores", "5");
+    type("roster-picksPerTier", "3");
+    expect(screen.getByTestId("roster-countedScores")).toHaveValue(5);
+  });
+
+  it("proposes nothing for a value the API gave no row for", () => {
+    showRoster();
+    type("roster-picksPerTier", "7");
+    expect(screen.getByTestId("roster-countedScores")).toHaveValue(2);
+  });
+});
+
 describe("FormPage as one section of a page", () => {
   it("draws the title as the section's heading under the page's own, with no page header and no Cancel", () => {
     show({ send: lands() });

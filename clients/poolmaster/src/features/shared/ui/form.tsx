@@ -89,7 +89,17 @@ type FieldWords = {
   hidden?: boolean;
   /** Set by the builder: the field reads the form's values as they change. */
   live?: boolean;
+  /** The builder's `proposes`, as data. */
+  proposes?: { field: string; from: readonly { when: unknown; value: unknown }[] };
 };
+
+/**
+ * A field whose change proposes another field's value, from rows the page was handed by an API
+ * read: `{ field: "countedScores", from: rows.map((row) => ({ when: row.picksPerTier, value: row.defaultCountedScores })) }`.
+ * The other field is filled only while the person has not set it themselves, and they can
+ * change what was proposed. The rows are the API's; nothing is worked out here.
+ */
+type Proposes<Values, Key extends keyof Values> = { [Other in keyof Values & string]: { field: Other; from: readonly { when: Values[Key]; value: Values[Other] }[] } }[keyof Values & string];
 
 /**
  * A field that is there only for some values of another: `{ field: "scoring", is: ["CONFIDENCE"] }`.
@@ -100,7 +110,8 @@ type FieldWords = {
 type ShownWhen<Values> = { [Key in keyof Values & string]: { field: Key; is: readonly Values[Key][] } }[keyof Values & string];
 
 /** What a screen says about a field: its words, and what of it follows the form's values. */
-type Asked<Values> = Omit<FieldWords, "helperText" | "hidden" | "live"> & {
+type Asked<Values, Key extends keyof Values = keyof Values> = Omit<FieldWords, "helperText" | "hidden" | "live" | "proposes"> & {
+  proposes?: Proposes<Values, Key>;
   /**
    * One short line about format or result only. As a function of the form's values it restates
    * or chooses words as they are typed; it never works out a domain fact, which is the API's.
@@ -110,7 +121,7 @@ type Asked<Values> = Omit<FieldWords, "helperText" | "hidden" | "live"> & {
 };
 
 /** A field's words as they stand for these values. */
-function settled<Values, Field extends Asked<Values>>({ helperText, shownWhen, ...field }: Field, values: Values) {
+function settled<Values, Key extends keyof Values, Field extends Asked<Values, Key>>({ helperText, shownWhen, ...field }: Field, values: Values) {
   const shownFor: readonly unknown[] | undefined = shownWhen?.is;
   return {
     ...field,
@@ -184,7 +195,8 @@ export type FormFieldEntry = TextField | LongTextField | IconField | PasswordFie
  *
  * Any kind but the icon also takes `helperText` as a function of the form's values, for a line
  * that restates what is being typed, and `shownWhen`, for a field that is there only for some
- * values of another field.
+ * values of another field. `select`, `number` and `choice` take `proposes`: rows from an API
+ * read that give another field its value for each value of this one, until the person sets it.
  *
  * - `icon`: one icon out of a set, each drawn by `drawIcon`. A large set gives `opensWith`: the
  *   field then shows the chosen icon and its name, and opens the set beneath when pressed.
@@ -192,11 +204,11 @@ export type FormFieldEntry = TextField | LongTextField | IconField | PasswordFie
 export type FormFieldBuilder<Values> = {
   text: (key: TextKey<Values>, field: Asked<Values> & { autoComplete?: string; as?: TextLook }) => FormFieldEntry;
   password: (key: TextKey<Values>, field: Asked<Values> & { autoComplete: "current-password" | "new-password"; confirm?: { label: string } }) => FormFieldEntry;
-  select: <Key extends StringKey<Values>>(key: Key, field: Asked<Values> & { options: readonly FormOption<Values[Key] & string>[] }) => FormFieldEntry;
-  number: (key: NumberKey<Values>, field: Asked<Values> & { min?: number; max?: number }) => FormFieldEntry;
+  select: <Key extends StringKey<Values>>(key: Key, field: Asked<Values, Key> & { options: readonly FormOption<Values[Key] & string>[] }) => FormFieldEntry;
+  number: <Key extends NumberKey<Values>>(key: Key, field: Asked<Values, Key> & { min?: number; max?: number }) => FormFieldEntry;
   yesNo: (key: YesNoKey<Values>, field: Asked<Values>) => FormFieldEntry;
   longText: (key: TextKey<Values>, field: Asked<Values>) => FormFieldEntry;
-  choice: <Key extends StringKey<Values>>(key: Key, field: Asked<Values> & {
+  choice: <Key extends StringKey<Values>>(key: Key, field: Asked<Values, Key> & {
     options: readonly (FormOption<Values[Key] & string> & { description?: string; unavailable?: string })[];
     look?: "compact" | "cards";
     /** A picture for each card, on the cards look. */
@@ -470,6 +482,27 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
   const asHeld = fieldsFor(form.getValues());
   // Only a form with a field that follows its values is drawn again as they change.
   const fields = asHeld.some((field) => field.kind !== "icon" && field.live === true) ? fieldsFor(form.watch()) : asHeld;
+  // What each field was last proposed, so a proposal the person left alone can be replaced by the next.
+  const proposed = useRef<Record<string, unknown>>({});
+  const fieldsNow = useRef(fields);
+  useEffect(() => {
+    fieldsNow.current = fields;
+  });
+  useEffect(() => {
+    const watching = form.watch((held, { name }) => {
+      if (name === undefined) return;
+      for (const field of fieldsNow.current) {
+        if (field.kind === "icon" || field.key !== name || field.proposes === undefined) continue;
+        const other = field.proposes.field;
+        const row = field.proposes.from.find((each) => each.when === held[name]);
+        const theirs = form.getFieldState(other as Path<FormValues<Schema>>).isDirty && held[other] !== proposed.current[other];
+        if (row === undefined || theirs) continue;
+        proposed.current[other] = row.value;
+        form.setValue(other as Path<FormValues<Schema>>, row.value as PathValue<FormValues<Schema>, Path<FormValues<Schema>>>, { shouldDirty: true });
+      }
+    });
+    return () => watching.unsubscribe();
+  }, [form]);
   const [openIcons, setOpenIcons] = useState<string | null>(null);
   // What was typed into each password's second box. Never a form value, so it is never sent.
   const typedAgain = useRef<Record<string, string>>({});

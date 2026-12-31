@@ -721,7 +721,8 @@ the same way, so a screen writes none of that.
   `field.checks`, `field.emails`, `field.timeZone`; any of them but the icon takes `locked`,
   the API's reason the value cannot change); a field's `helperText` may be a function of the form's
   values (words only, never a worked-out fact), and `shownWhen: { field, is }` shows a field only
-  for the named values of another, unsent and unchecked while hidden, `values` (what it starts from), `write` and `request`, `title`, `open`,
+  for the named values of another, unsent and unchecked while hidden; `proposes` on a select, number or choice fills another
+  field from rows an API read gave, until the person sets that field themselves, `values` (what it starts from), `write` and `request`, `title`, `open`,
   `onClose`, and one `testId` (the dialog is `-dialog`, Save is `-save`, the message is
   `-message`, each field is `-<key>`).
 - **A screen cannot give:** a busy flag or busy words, a refusal or where it shows, its own Save
