@@ -587,7 +587,7 @@ numbers: two leagues that play alike name the same definition, and changing a de
 every league naming it from then on. What a sport is (its scoring, its words) stays in the
 registry; what a league chooses does not. A definition any league names can't be deleted, and a
 record made with it (a slot's tiers and prices) keeps the values it was made with. Rules that are
-not choices (the small-field even split) stay in code, not in a definition.
+not choices (the small-field even split) are a domain function, not a definition.
 
 | Model | On screen | What it is | Not to be confused with |
 |---|---|---|---|

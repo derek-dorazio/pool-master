@@ -3,19 +3,23 @@
  * worked out from, with the service's own now deciding only which drafts can never open, and
  * answers the calendar the shared rule builds from it.
  */
-import { ContestStatus, LeaguePhase, SlotKind } from '@poolmaster/shared/domain';
+import { ContestStatus, LeaguePhase, type LeagueMembership, LeagueRole, SlotKind } from '@poolmaster/shared/domain';
 import { toChampionshipCalendarResponse } from '../../../packages/core-api/src/mappers/championship.mapper';
 import { ChampionshipCalendarService, type ChampionshipCalendarServiceDeps } from '../../../packages/core-api/src/modules/championship/calendar-service';
 import type { ChampionshipYearUnfinishedContest, ContestYearSeason, ContestYearStatus } from '@poolmaster/shared/db';
+import { buildMembership } from '../../factories';
 import { expectDefined } from '../../support/expect-defined';
 
+const MEMBER = { userId: 'user-1', isRootAdmin: false };
+
 /** What the owners answer of a league's years, nothing unless told, each read a spy. */
-function yearReads({ closedYears = [], seasons = [], unfinished = [], statuses = [], currentYears = [] }: {
+function yearReads({ closedYears = [], seasons = [], unfinished = [], statuses = [], currentYears = [], membership = null }: {
   closedYears?: number[];
   seasons?: ContestYearSeason[];
   unfinished?: Array<Pick<ChampionshipYearUnfinishedContest, 'id' | 'name' | 'championshipYear' | 'status'>>;
   statuses?: ContestYearStatus[];
   currentYears?: number[];
+  membership?: LeagueMembership | null;
 } = {}) {
   return {
     closedYears: { findYearNumbers: jest.fn(async (_leagueId: string) => closedYears) },
@@ -25,6 +29,7 @@ function yearReads({ closedYears = [], seasons = [], unfinished = [], statuses =
       findOpenYearStatuses: jest.fn(async (_leagueId: string, _closedYears: readonly number[], _now: Date) => statuses),
     },
     seasons: { findLastUnfinishedSlots: jest.fn(async () => []), findCurrentYears: jest.fn(async () => currentYears) },
+    memberships: { findByLeagueAndUser: jest.fn(async () => membership) },
   } satisfies Partial<ChampionshipCalendarServiceDeps>;
 }
 
@@ -43,7 +48,7 @@ describe('championship calendar service', () => {
     ]));
     const service = new ChampionshipCalendarService({ ...reads, settleSeasons: { readSettleSeasons }, now: () => now });
 
-    const calendar = await service.getCalendar('league-1');
+    const calendar = await service.getCalendar('league-1', MEMBER);
 
     expect(reads.contestYears.findOpenYearSeasons).toHaveBeenCalledWith('league-1', [2025], now);
     expect(reads.contestYears.findUnfinished).toHaveBeenCalledWith('league-1', [2025], now);
@@ -57,6 +62,29 @@ describe('championship calendar service', () => {
     // One read for every open year, so the calendar's cost does not grow with the years.
     expect(readSettleSeasons).toHaveBeenCalledTimes(1);
     expect(readSettleSeasons).toHaveBeenCalledWith([2026]);
+  });
+});
+
+describe('a contest in Set up on the championship calendar (#4387)', () => {
+  it.each([
+    { viewer: 'a member', isRootAdmin: false, role: LeagueRole.MEMBER, named: ['open'] },
+    { viewer: 'a commissioner', isRootAdmin: false, role: LeagueRole.COMMISSIONER, named: ['draft', 'open'] },
+    { viewer: 'a root admin with no membership', isRootAdmin: true, role: null, named: ['draft', 'open'] },
+  ])('names $named among what holds the year open for $viewer, the year itself listed whoever asks', async ({ isRootAdmin, role, named }) => {
+    const reads = yearReads({
+      seasons: [{ championshipYear: 2026, sportLeagueSeasonId: 'nba-2026' }],
+      unfinished: [
+        { id: 'draft', name: 'Still in Set up', championshipYear: 2026, status: ContestStatus.DRAFT },
+        { id: 'open', name: 'Open pool', championshipYear: 2026, status: ContestStatus.OPEN },
+      ],
+      membership: role === null ? null : buildMembership({ role }),
+    });
+    const service = new ChampionshipCalendarService({ ...reads, settleSeasons: { readSettleSeasons: jest.fn().mockResolvedValue(new Map()) }, now: () => new Date('2027-01-01T05:00:00.000Z') });
+
+    const { currentYear, years } = await service.getCalendar('league-1', { userId: 'user-1', isRootAdmin });
+
+    expect(currentYear).toBe(2026);
+    expect(years.map((year) => [year.championshipYear, year.unfinishedContests.map((contest) => contest.id)])).toEqual([[2026, named]]);
   });
 });
 
@@ -122,7 +150,7 @@ describe('championship calendar service defaults', () => {
     const reads = yearReads();
     const debug = jest.fn();
 
-    await expect(new ChampionshipCalendarService({ now: () => new Date(), ...reads, settleSeasons: { readSettleSeasons: jest.fn().mockResolvedValue(new Map()) }, logger: { debug } }).getCalendar('league-1')).resolves.toEqual({ currentYear: null, years: [] });
+    await expect(new ChampionshipCalendarService({ now: () => new Date(), ...reads, settleSeasons: { readSettleSeasons: jest.fn().mockResolvedValue(new Map()) }, logger: { debug } }).getCalendar('league-1', MEMBER)).resolves.toEqual({ currentYear: null, years: [] });
     const [, , at] = expectDefined(reads.contestYears.findUnfinished.mock.calls[0]);
     expect(at.getTime()).toBeGreaterThanOrEqual(before);
     expect(debug).toHaveBeenCalledWith(expect.objectContaining({ action: 'championship.calendar', data: { leagueId: 'league-1', currentYear: null, yearCount: 0 } }), expect.any(String));
