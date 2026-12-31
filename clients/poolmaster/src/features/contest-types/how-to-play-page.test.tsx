@@ -590,7 +590,7 @@ describe('How to Play', () => {
     renderPage();
 
     expect(await screen.findByText("We couldn't load the contest types.")).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
 

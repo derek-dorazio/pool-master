@@ -77,7 +77,7 @@ describe('My account › Email notifications', () => {
     expect(results).toBeChecked();
   });
 
-  it('says the email settings could not load, in red with Retry, and shows the switches once Retry succeeds', async () => {
+  it('says the email settings could not load, in red with Try again, and shows the switches once Try again succeeds', async () => {
     primeMyAccount();
     mockApi.getUserEmailPreferences
       .mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', message: 'Email settings are unavailable.' } } })
@@ -87,7 +87,7 @@ describe('My account › Email notifications', () => {
 
     const error = await screen.findByTestId('my-account-notifications-error');
     expect(error).toHaveTextContent('Something went wrong. Please try again.');
-    fireEvent.click(within(error).getByRole('button', { name: 'Retry' }));
+    fireEvent.click(within(error).getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByRole('switch', { name: 'Results' })).toBeVisible();
   });

@@ -8,8 +8,3 @@ export function loadingText(): string {
 export function queryErrorText(): string {
   return displayString('page.shared.stateQueryError');
 }
-
-/** The button on every failed read that runs it again. */
-export function defaultRetryLabel(): string {
-  return displayString('page.shared.stateRetry');
-}

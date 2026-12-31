@@ -1,12 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Button } from "./button";
-import { EmptyState, ErrorState, InlineError, LoadingState, QueryState } from "./state";
-import { Text } from "./text";
-
-const refetch = () => undefined;
+import { EmptyState, ErrorState, InlineError, LoadingState } from "./state";
 
 const meta = {
-  title: "Feedback/QueryState",
+  title: "Feedback/States",
   component: LoadingState,
 } satisfies Meta<typeof LoadingState>;
 
@@ -30,23 +27,12 @@ export const InlineErrorLine: StoryObj = {
   render: () => <InlineError>That name is already taken.</InlineError>,
 };
 
-/** A failure reading again cannot fix (no access, not found) draws no Retry. */
+/** A failure reading again cannot fix (no access, not found) draws no Try again. */
 export const ErrorPermanent: StoryObj = {
   render: () => <ErrorState body="Only members of this league can see it." onRetry={null} title="You do not have access to this league." />,
 };
 
-/** One component for a query's loading, error, empty and data branches. */
-export const QueryBranches: StoryObj = {
-  render: () => (
-    <div className="grid gap-6">
-      <QueryState query={{ data: undefined, isError: false, refetch }}>{() => null}</QueryState>
-      <QueryState query={{ data: undefined, isError: true, refetch }}>{() => null}</QueryState>
-      <QueryState empty={<Text>No entries yet.</Text>} isEmpty={(rows: string[]) => rows.length === 0} query={{ data: [], isError: false, refetch }}>
-        {() => null}
-      </QueryState>
-      <QueryState query={{ data: ["Scheffler", "McIlroy"], isError: false, refetch }}>
-        {(rows) => <Text>{rows.join(", ")}</Text>}
-      </QueryState>
-    </div>
-  ),
+/** Try again was pressed and the read is running: the button is busy. */
+export const ErrorTryingAgain: StoryObj = {
+  render: () => <ErrorState isRetrying onRetry={() => undefined} />,
 };

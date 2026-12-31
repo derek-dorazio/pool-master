@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import {
   getContestEntryOptions,
   getContestEntryQueryKey,
@@ -78,17 +78,26 @@ export type MyContestEntries = {
 
 /**
  * The viewer's team's entries across the league's open and live contests, each with the slot
- * waiting for its picks, in one read however many there are (#1197, #3317). The server answers for the viewer's own team, never another's: `enabled` only
- * says whether to read, false for a viewer without a team, who has nothing to read.
+ * waiting for its picks, in one read however many there are (#1197, #3317). The server answers
+ * for the viewer's own team, never another's.
  */
-export function useMyContestEntries(leagueId: string, enabled: boolean): MyContestEntries {
-  const query = useQuery({
+export function myContestEntriesQueryOptions(leagueId: string) {
+  return queryOptions({
     ...listMyContestEntriesOptions({ path: { id: leagueId } }),
-    enabled: enabled && Boolean(leagueId),
+    select: (answer) => answer.entries,
+    enabled: Boolean(leagueId),
     retry: false,
   });
+}
+
+/**
+ * `myContestEntriesQueryOptions` for a page whose rows say they are still being read. `enabled`
+ * only says whether to read, false for a viewer without a team, who has nothing to read.
+ */
+export function useMyContestEntries(leagueId: string, enabled: boolean): MyContestEntries {
+  const query = useQuery({ ...myContestEntriesQueryOptions(leagueId), enabled: enabled && Boolean(leagueId) });
   return {
-    entries: query.data?.entries ?? [],
+    entries: query.data ?? [],
     isError: query.isError,
     isLoading: query.isLoading,
     state: query.isError ? 'failed' : query.isLoading ? 'loading' : 'ready',

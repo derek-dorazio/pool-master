@@ -43,7 +43,8 @@ lives in its feature folder (*Product pieces*, near the end).
 | A row's breakdown | `ExpandableRow` |
 | What the reader must know now | `Notice` |
 | A save went through | the toast its write's `saved` answers (`apiWrite` in `@/lib/api-writes`) |
-| A read is loading, failed or empty | `QueryState` |
+| A section's read is loading, failed or empty | Nothing: `SectionCard` given `reads` draws it |
+| A read in a dialog, a peek or a piece of a section is loading, failed or empty | `QueryState` |
 | A page that is only a status | `StatusPage` |
 | A table with search, sort or filters | `DataGrid` |
 | A small table | `SimpleTable` |
@@ -114,7 +115,17 @@ The one section look: a title bar with a rule, a body, and an optional footer li
 - **Props that matter:**
   - `SectionTitle` in the ruled bar: house uppercase italic, `help` for a `HelpTip` holding how
     the section works, `trailing` for one badge, count or filter.
-  - `edit` puts one Edit in the title, the settings card's way into its `FormDialog`.
+  - `reads` for a section that reads its own data: one read's query options, or several by name
+    (`{ entries, contests }`). The card runs them and draws loading, failed (with one Try again
+    for whatever failed) and `empty` itself, under a title that stays; `children` is a function
+    of the data and runs only once it is all there. The section holds no `isLoading` or `isError`.
+    `loading` and `failed` name what it is; `rows` sets the placeholder rows. As a
+    function of the data, `trailing` answers a `FilterPicker`'s props (`yearPickerProps(...)` for a
+    season picker) and
+    `footer` a link, or nothing: data, never a drawn element. A read that needs a value from another's data is its own piece inside the body,
+    with a `QueryState`; so is one the body can draw without.
+  - `edit` puts one Edit in the title, the settings card's way into its `FormDialog`. With `reads`
+    it is held until the data is there.
   - `padded` gives forms, charts or metric grids the card's padding; `bare` keeps the title and
     rule without the box (a section whose body is a `DataGrid`); `tone="danger"` is a danger zone,
     whose rows are `SectionRow`s with `layout="action"`.
@@ -656,15 +667,20 @@ add a template only when a dialog shape repeats across features.
 ### `QueryState`, `LoadingState`, `EmptyState`, `ErrorState`, `InlineError`
 A read's loading, error and empty states, one look everywhere (`rules/ux-rules.md` §6
 *Page-Level State Communication*).
-- **Use when:** `QueryState` for a query's loading, error, empty and data branches, with Retry
-  from the query's own `refetch`. `ErrorState` hand-drawn takes `onRetry`
+- **Use when:** `QueryState` for one query outside a section's `reads`: in a dialog, a peek, or a
+  piece of a section whose read needs a value from the section's. Its Try again is the query's own
+  `refetch`. `ErrorState` hand-drawn takes `onRetry`
   (`refetchFailed(...)` when it waits on several reads, `null` when reading again cannot help).
   `InlineError` for a one-line failure beside what failed, such as a refused save.
 - **Props that matter:** `size` (a card of its own by default, `inline` for one line inside a
   card, `tile` for a body under a fixed header, `plain` inside a padded body); `rows` for faint
   placeholder rows in a list.
-- **Don't:** hand-type a `text-destructive` or "Loading..." paragraph.
-- **Story:** [state.stories.tsx](./state.stories.tsx)
+- **Don't use when:** a section waits on the read; that is `SectionCard` with `reads`. Never
+  hand-type a `text-destructive` or "Loading..." paragraph, and never branch on `isLoading` or
+  `isError` in new code.
+- **Inside a shared piece:** one that takes `reads` runs them with `useReads` and draws the answer
+  with `ReadStates` (`use-reads.ts`, `read-states.tsx`), so the order and the look stay one.
+- **Story:** [state.stories.tsx](./state.stories.tsx), [read-states.stories.tsx](./read-states.stories.tsx)
 
 ### `ServerErrorBar`
 A failure bar with an optional Retry, for a form's blocking server error.
