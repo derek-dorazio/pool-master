@@ -163,6 +163,8 @@ export const GamePicksResponseSchema = z.object({
   maxPossiblePoints: z.number().int().nullable().describe('Points so far plus what every pick still pending is worth: the most the entry can still reach, which in a settled week is `points`. Null where points is.'),
   games: z.array(GamePickGameDtoSchema).describe('The entry slot\'s games in the order its pick screen lists them (#3140), which a client keeps: a bracket by round then match, a pick\'em or survivor week by kickoff, then round and match. They are a pick\'em or survivor week\'s own slot\'s, a bracket\'s covered rounds\'. Cancelled games are left out: they are not picked. In a pick\'em or survivor pool so are games postponed or moved to another week (#2016).'),
   voidedPicks: z.array(VoidedGamePickDtoSchema).describe('The entry\'s picks voided because their games were postponed or moved to another week (#2016), in game order. Empty on another team\'s entry.'),
+  answeredAt: z.iso.datetime().describe('The server\'s time when it answered. A client waits `checkAgainAt` less this from when the answer arrived, so a wrong clock on its device changes nothing.'),
+  checkAgainAt: z.iso.datetime().nullable().describe('When to read the picks again, always after `answeredAt`: the soonest lock or start shown here that is still ahead, and no later than 30 seconds on while the contest is live or an open one is past its lock. Null once the week has settled or the contest is final, and while nothing is ahead: read no more on a timer.'),
 }).describe('A prediction contest entry\'s picks on one event\'s games.');
 export type GamePicksResponse = z.infer<typeof GamePicksResponseSchema>;
 

@@ -13,6 +13,7 @@ import type {
   PickEmBoardGameDto,
   SportEventParticipantDto,
 } from '@poolmaster/shared/dto';
+import { toCheckTimes } from './contest-board.mapper';
 import type { BoardCheckTimes } from '../modules/contests/contest-status-check';
 import type { BracketSheetGame } from '../modules/contests/bracket-sheet';
 import type { LineupPickScore } from '../modules/contests/board-detail';
@@ -27,7 +28,7 @@ export type EntryStandingRow = Pick<ContestEntryStandingDetailDto, 'position' | 
 /** The entry in the slot shown. */
 export type EntrySlotDetail = Pick<ContestEntryStandingDetailDto, 'slotResult' | 'picks'>;
 
-export function toContestEntryStandingDetail(entry: Pick<ContestEntryWithSquad, 'id' | 'name' | 'squadId' | 'squadName'>, contestSeasonSlotId: string, row: EntryStandingRow, shown: EntrySlotDetail, { answeredAt, checkAgainAt }: BoardCheckTimes): ContestEntryStandingDetailDto {
+export function toContestEntryStandingDetail(entry: Pick<ContestEntryWithSquad, 'id' | 'name' | 'squadId' | 'squadName'>, contestSeasonSlotId: string, row: EntryStandingRow, shown: EntrySlotDetail, times: BoardCheckTimes): ContestEntryStandingDetailDto {
   return {
     id: entry.id,
     name: entry.name,
@@ -35,8 +36,7 @@ export function toContestEntryStandingDetail(entry: Pick<ContestEntryWithSquad, 
     ...row,
     contestSeasonSlotId,
     ...shown,
-    answeredAt: answeredAt.toISOString(),
-    checkAgainAt: checkAgainAt?.toISOString() ?? null,
+    ...toCheckTimes(times),
   };
 }
 

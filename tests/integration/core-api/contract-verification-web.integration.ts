@@ -994,7 +994,10 @@ describe('Contract verification (web)', () => {
 
     const readRes = await getApp().inject({ method: 'GET', url, headers: owner.headers });
     expect(readRes.statusCode).toBe(200);
-    expect(GamePicksResponseSchema.safeParse(readRes.json()).success).toBe(true);
+    const read = GamePicksResponseSchema.parse(readRes.json());
+    // Asked for again at the week's lock, the soonest time it shows (#4400).
+    expect(Date.parse(read.checkAgainAt ?? '')).toBeGreaterThan(Date.parse(read.answeredAt));
+    expect(read.checkAgainAt).toBe(read.games[0]?.locksAt);
 
     const submitRes = await getApp().inject({ method: 'POST', url: `${url}/submit`, headers: withoutJsonBodyHeaders(owner.headers) });
     expect(submitRes.statusCode).toBe(200);

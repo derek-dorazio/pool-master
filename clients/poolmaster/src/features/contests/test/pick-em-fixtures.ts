@@ -153,6 +153,8 @@ export function pickEmWeekFixture(overrides: Partial<GamePicksResponse> = {}): G
     tiebreakerValue: null,
     points: 0,
     maxPossiblePoints: games.length,
+    answeredAt: '2026-04-11T18:00:00.000Z',
+    checkAgainAt: null,
     ...overrides,
     games,
     canEdit,

@@ -224,6 +224,12 @@ describe('toSquaresBoardResponse', () => {
     digits,
     winners: [],
     entries: [],
+    times: { answeredAt: AT, checkAgainAt: null },
+  });
+
+  it('sends when it answered and when to ask again, null when there is nothing left to watch for', () => {
+    expect(toSquaresBoardResponse(board(null))).toMatchObject({ answeredAt: ISO, checkAgainAt: null });
+    expect(toSquaresBoardResponse({ ...board(null), times: { answeredAt: AT, checkAgainAt: AT } })).toMatchObject({ answeredAt: ISO, checkAgainAt: ISO });
   });
 
   it('sends an undrawn board\'s digits as null', () => {
@@ -528,6 +534,7 @@ describe('toGamePicksResponse', () => {
     confidenceCount: null,
     confidenceValues: [],
     voidedPicks: [],
+    times: { answeredAt: AT, checkAgainAt: AT },
   });
   const pick: GamePickGame['pick'] = { id: 'pick-h', contestEntryId: 'en1', sportEventRoundMatchId: 'm1', sportEventParticipantId: 'h', fedSeasonSeatId: null, confidence: 2, pickedAt: AT, void: null, settled: null, createdAt: AT, updatedAt: AT };
 

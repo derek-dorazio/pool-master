@@ -10,6 +10,7 @@
 import { ContestStatus, startingSlotOf, type ContestRow, type ContestStatusSource } from '@poolmaster/shared/domain';
 import type { GameTimes } from '@poolmaster/shared/db';
 import { readCacheTtlMs, type ReadCache } from '../../core/read-cache';
+import { nextStartAfter } from './leaderboard-kinds';
 import { contestCutoff, cutoffFirstStart, cutoffLock } from './entry-window';
 
 /** How long before its lock a contest is watched (Derek 2026-12-28): until then nothing moves its status on its own. */
@@ -36,12 +37,40 @@ export interface ContestStatusCheck extends ContestStatusFacts {
   checkAgainAt: Date | null;
 }
 
-/** When a leaderboard was answered and when to read it again, worked out for one request and never kept with the board (#4097). */
+/** When an answer was given and when to read it again, worked out for one request and never kept with a board (#4097). */
 export type BoardCheckTimes = Pick<ContestStatusCheck, 'answeredAt' | 'checkAgainAt'>;
 
 /** A leaderboard is read again every half minute while its contest is live, and not on a timer otherwise: a final one no longer changes. */
 export function boardCheckTimesOf(contestStatus: ContestStatus, now: Date): BoardCheckTimes {
   return { answeredAt: now, checkAgainAt: contestStatus === ContestStatus.ACTIVE ? new Date(now.getTime() + WATCH_EVERY_MS) : null };
+}
+
+/** What a pick screen's or a squares board's answer is asked for again by (#4400). */
+export interface PicksCheckFacts {
+  contestStatus: ContestStatus;
+  /** When its picks or claims close as a whole; null while it has no lock. */
+  closesAt: Date | null;
+  /** Whether its results are saved, so nothing on it moves again. */
+  settled: boolean;
+  /** Whether other members change what it shows now, at no known moment (boxes being claimed). */
+  othersChangeIt: boolean;
+  /** Every other time it shows: its games' locks and starts. */
+  shownTimes: readonly (Date | null)[];
+}
+
+/**
+ * When an answer about picks is read again (#4400): at the soonest time it shows that is still
+ * ahead, and every half minute while it changes at no known moment: its contest is live, others
+ * change it, or an open contest is past its lock and has still to go live. Null once it is settled
+ * or its contest is final, and while no time it shows is ahead and nothing else changes it. So
+ * `checkAgainAt` is never after a time the answer shows as still to come.
+ */
+export function picksCheckTimesOf({ contestStatus, closesAt, settled, othersChangeIt, shownTimes }: PicksCheckFacts, now: Date): BoardCheckTimes {
+  if (settled || contestStatus === ContestStatus.COMPLETED) return { answeredAt: now, checkAgainAt: null };
+  const goingLive = contestStatus === ContestStatus.OPEN && closesAt !== null && closesAt <= now;
+  const watched = contestStatus === ContestStatus.ACTIVE || goingLive || othersChangeIt;
+  const nextWatch = watched ? new Date(now.getTime() + WATCH_EVERY_MS) : null;
+  return { answeredAt: now, checkAgainAt: nextStartAfter(now, [closesAt, ...shownTimes, nextWatch]) };
 }
 
 export type ContestStatusCache = ReadCache<ContestStatusFacts | null>;

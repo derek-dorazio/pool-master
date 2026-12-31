@@ -55,6 +55,7 @@ import {
   type SquaresLiveBox,
   type SquaresScoreLines,
   type SquaresMoment,
+  gameKickoffOf,
   matchParticipantIds,
   sideParticipantId,
   startingSlotOf,
@@ -64,6 +65,7 @@ import { seededShuffle } from './selection-engines/random-draw';
 import type { GameResultsReads } from '../events/game-results-reader';
 import { SelectionError, selectionErrors } from './selection-errors';
 import type { SquaresDrawnNotice } from '../notifications/entry-receipts';
+import { picksCheckTimesOf, type BoardCheckTimes } from '../contests/contest-status-check';
 import { isLeagueReadOnly } from '../leagues/league-read-only';
 
 const SQUARES_BOX_COUNT = SQUARES_GRID_SIZE * SQUARES_GRID_SIZE;
@@ -152,6 +154,8 @@ export interface SquaresBoard {
   digits: ContestSquaresDraw | null;
   winners: SquaresBoardWinner[];
   entries: SquaresBoardEntry[];
+  /** When the board was read, and when to read it again (#4400). */
+  times: BoardCheckTimes;
 }
 
 /** A squares contest and the one Game it is played on: what the draw reads (`drawContextOf`), and what every board is drawn from. */
@@ -426,7 +430,8 @@ export class SquaresService {
     const momentOf = (winner: SquaresMoment) => moments.find((moment) => moment.isFinal === winner.isFinal && moment.periodNumber === winner.periodNumber);
     const scoreLines = squaresScoreLines(game, context.periods.count);
     const positionOf = new Map(standings.map((standing) => [standing.contestEntryId, standing]));
-    const claimsOpen = this.areClaimsOpen(context, draw !== null);
+    const now = this.now();
+    const claimsOpen = this.areClaimsOpen(context, draw !== null, now);
     const boardEntries = entries.map((entry) => {
       const boxCount = squares.filter((square) => square.contestEntryId === entry.id).length;
       return {
@@ -470,6 +475,14 @@ export class SquaresService {
         entryName: winner.contestEntryId === null ? null : nameOf.get(winner.contestEntryId) ?? null,
       })),
       entries: boardEntries.map(({ position: _position, ...entry }) => entry),
+      times: picksCheckTimesOf({
+        contestStatus: contest.status,
+        closesAt: game.locksAt,
+        settled,
+        // Until its numbers are drawn, an open board changes with every box claimed or cleared, and with the draw.
+        othersChangeIt: contest.status === ContestStatus.OPEN && draw === null,
+        shownTimes: [gameKickoffOf(game, match)],
+      }, now),
     };
   }
 
@@ -494,8 +507,7 @@ export class SquaresService {
     return { squares, entries };
   }
 
-  private areClaimsOpen(context: Pick<SquaresGameContext, 'contest' | 'game'>, isDrawn: boolean): boolean {
-    const now = this.now();
+  private areClaimsOpen(context: Pick<SquaresGameContext, 'contest' | 'game'>, isDrawn: boolean, now: Date): boolean {
     // An inactive league's board takes no claims (#2692).
     return context.contest.status === ContestStatus.OPEN
       && !isLeagueReadOnly({ status: context.contest.leagueStatus })
@@ -507,7 +519,7 @@ export class SquaresService {
 
   private assertClaimsOpen(context: SquaresClaimContext): void {
     const isDrawn = context.contest.drawnAt !== undefined;
-    if (!this.areClaimsOpen(context, isDrawn)) {
+    if (!this.areClaimsOpen(context, isDrawn, this.now())) {
       this.deps.logger?.warn({ action: 'squares.claims.closed', data: { contestId: context.contest.id, status: context.contest.status, drawn: isDrawn } }, 'Refused a box change once claiming closed');
       throw squaresErrors.claimingClosed();
     }

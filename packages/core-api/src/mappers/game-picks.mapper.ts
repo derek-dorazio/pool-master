@@ -16,6 +16,7 @@ import {
   type SaveGamePicksResponse,
 } from '@poolmaster/shared/dto';
 import { pickedSideOf, type GamePickGame, type GamePicksSlate, type GamePicksView, type GamePickChange, type GamePreview, type GamesPreview, type SavedGamePicksView } from '../modules/selections/prediction-service';
+import { toCheckTimes } from './contest-board.mapper';
 import { mapRoundSlotToDto } from './sport-event-matches.mapper';
 
 /** A ranked pick'em's slate (#2165), its set time as an ISO string. */
@@ -88,6 +89,7 @@ export function toGamePicksResponse(view: GamePicksView): GamePicksResponse {
     maxPossiblePoints: view.maxPossiblePoints,
     games: view.games.map((game) => toGamePickGameDto(game, finalRounds)),
     voidedPicks: view.voidedPicks,
+    ...toCheckTimes(view.times),
   };
 }
 

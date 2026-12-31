@@ -196,6 +196,8 @@ export function gamePicksFixture(overrides: Partial<GamePicksResponse> = {}): Ga
     points: 0,
     maxPossiblePoints: 0,
     games,
+    answeredAt: '2026-04-11T18:00:00.000Z',
+    checkAgainAt: null,
     ...overrides,
   };
 }

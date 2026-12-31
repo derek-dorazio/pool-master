@@ -296,6 +296,7 @@ describe('squares handlers', () => {
     periods: { unit: PeriodUnit.QUARTER, count: 4 },
     winners: [],
     entries: [],
+    times: { answeredAt: new Date('2027-01-20T00:00:00.000Z'), checkAgainAt: null },
   };
   const service = {
     getBoard: jest.fn((..._args: unknown[]) => Promise.resolve(board)),
@@ -381,6 +382,7 @@ describe('selection handlers', () => {
     maxPossiblePoints: null,
     games: [],
     voidedPicks: [],
+    times: { answeredAt: new Date('2027-01-20T00:00:00.000Z'), checkAgainAt: null },
   };
   const service = {
     getSelectionState: jest.fn((..._args: unknown[]) => Promise.resolve(view)),

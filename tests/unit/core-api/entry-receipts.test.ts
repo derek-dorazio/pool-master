@@ -212,6 +212,7 @@ describe('EntryReceipts', () => {
       maxPossiblePoints: null,
       games: [],
       voidedPicks: [],
+      times: { answeredAt: SUBMITTED_AT, checkAgainAt: null },
       ...overrides,
     };
   }

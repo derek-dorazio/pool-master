@@ -5,6 +5,7 @@
 import { SQUARES_GRID_SIZE } from '@poolmaster/shared/domain';
 import type { SquaresBoardResponse } from '@poolmaster/shared/dto/squares.dto';
 import type { SquaresBoard } from '../modules/selections/squares-service';
+import { toCheckTimes } from './contest-board.mapper';
 import { mapMatchGameToDto } from './sport-event-matches.mapper';
 
 export function toSquaresBoardResponse(board: SquaresBoard): SquaresBoardResponse {
@@ -29,5 +30,6 @@ export function toSquaresBoardResponse(board: SquaresBoard): SquaresBoardRespons
     },
     winners: board.winners,
     entries: board.entries,
+    ...toCheckTimes(board.times),
   };
 }
