@@ -17,6 +17,7 @@ import {
   isActiveSquad,
   isSeasonScheduleComplete,
   isSlotStatusSettled,
+  nextContestToCount,
   type League,
   PodiumPlace,
   pointsOf,
@@ -33,7 +34,7 @@ import {
 import type { Clock } from '../../core/clock';
 import type { OpenYears } from '../championship/open-championship-reader';
 import type { CupContests } from './cup-contests';
-import { byName, type CupChampionsView, type CupContestView, type CupExpectedCrowning, type CupIdentityView, type CupNextContestView, CupNotFoundError, type CupPlaceView, type CupProjectionView, type CupSquadContestView, type CupSquadPointsView, type CupView, type SquadCupView } from './cup-views';
+import { byName, type CupChampionsView, type CupContestView, type CupExpectedCrowning, type CupIdentityView, CupNotFoundError, type CupPlaceView, type CupProjectionView, type CupSquadContestView, type CupSquadPointsView, type CupView, type SquadCupView } from './cup-views';
 
 /**
  * What crowning a due cup writes: its frozen standings, the points profile they were scored on,
@@ -434,13 +435,6 @@ function lastSlotOf(covered: CoveredSlots): EndedCupSeasonSlot | null {
 function expectedCrowningOf(covered: CoveredSlots, eventNames: ReadonlyMap<string, SlotEventName>): CupExpectedCrowning | null {
   const last = lastSlotOf(covered);
   return last === null ? null : { at: last.endsAt, lastDay: last.lastDay, event: eventNames.get(last.id)?.name ?? null };
-}
-
-/** The contest that will count next, of an open cup's by first event start: the first one live, else the first one still open. */
-function nextContestToCount(contests: readonly CupContestView[]): CupNextContestView | null {
-  return contests.find((contest) => contest.count === CupContestCount.LIVE)
-    ?? contests.find((contest) => contest.count === CupContestCount.OPEN)
-    ?? null;
 }
 
 /** The live contests of those an open cup counts: what a projection scores, and what offers one. */

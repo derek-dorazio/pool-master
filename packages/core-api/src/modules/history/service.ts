@@ -9,7 +9,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { HistoryContest, LeagueRepository, SquadRepository, SquadTrophyRun, TrophyRun } from '@poolmaster/shared/db';
-import { CupStatus, isActiveSquad, medalsOf, PlanFeature, type Squad, SummaryTile, TrophyKind, trophyForPlace } from '@poolmaster/shared/domain';
+import { CupStatus, hasYearToShow, isActiveSquad, medalsOf, PlanFeature, type Squad, SummaryTile, TrophyKind, trophyForPlace } from '@poolmaster/shared/domain';
 
 import { type SquadChampionshipYearView, squadChampionshipYearOf } from '../championship/championship-views';
 import type { OpenYears } from '../championship/open-championship-reader';
@@ -93,7 +93,7 @@ export class HistoryService {
           .filter((row) => row.isShown && row.cup.championshipYear === year)
           .map(({ cup, contestsCounted, winners }) => ({ cup, contestsCounted, winners })),
       }))
-      .filter((row) => row.champions.length > 0 || row.cups.length > 0);
+      .filter((row) => hasYearToShow({ champions: row.champions, shownCups: row.cups }));
 
     const championships = years.filter((row) => row.isOver).flatMap((row) => row.champions);
     const cupWins = years.flatMap((row) => row.cups.filter((cup) => cup.cup.status === CupStatus.CROWNED).flatMap((cup) => cup.winners));
