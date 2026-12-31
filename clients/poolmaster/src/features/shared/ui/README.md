@@ -725,6 +725,9 @@ the same way, so a screen writes none of that.
   field from rows an API read gave, until the person sets that field themselves, `values` (what it starts from), `write` and `request`, `title`, `open`,
   `onClose`, and one `testId` (the dialog is `-dialog`, Save is `-save`, the message is
   `-message`, each field is `-<key>`).
+- **A refusal's details:** a refusal the API says is about one field the form draws is said
+  under that field (the form reads `refusedFieldOf`, never a code); a step the refusal offers
+  is the message's one link when the screen gives `offerTo`, its route for the step.
 - **A screen cannot give:** a busy flag or busy words, a refusal or where it shows, its own Save
   or Cancel, a reset, a length typed by hand, a field's "required" sentence.
 - **What it does:** checks on Save and says what is wrong under the field, in the field's name

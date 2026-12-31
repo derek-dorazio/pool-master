@@ -1,9 +1,13 @@
-import { displayString } from '@poolmaster/contract/display-strings';
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
+import type { RefusalOffer } from '@poolmaster/contract';
+import { refusalOfferOf, refusedFieldOf } from '@poolmaster/contract/error-details';
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useForm, type DefaultValues, type FieldError, type FieldErrors, type FieldValues, type Path, type PathValue, type Resolver, type UseFormReturn } from "react-hook-form";
 import { safeParse, type z } from "zod";
 import { useWrite, type ApiWrite, type WriteRequest } from "@/lib/api-writes";
+import { ApiError } from "@/lib/errors";
 import { getLogger } from "@/lib/logger";
+import { LinkButton } from "./button";
 import { Checkbox, FormField, Input, PasswordInput, Select, Textarea } from "./form-field";
 import { FormChecks, FormChoice, FormEmails, LockedValue, type CheckOption, type ChoiceOption } from "./form-field-kinds";
 import { IconPalette, type IconPaletteOption } from "./icon-palette";
@@ -48,7 +52,10 @@ import { Tile } from "./tile";
  *   says so at the top of the form and is logged as an error: it is a fault in the screen.
  * - While it saves, the button spins and every field, Cancel, the X and Escape are held.
  * - Refused, it stays open with what was typed and says why at the top of the form, which takes
- *   the keyboard and comes into view. Typing again clears it.
+ *   the keyboard and comes into view. Typing again clears it. A refusal the API says is about
+ *   one field the form draws (a name already taken) is said under that field instead, which takes
+ *   the keyboard; the form reads that from the refusal's details and never compares a code. A
+ *   step the refusal offers ("See plans") is the one link of the message, to the screen's `offerTo`.
  * - Leaving with changes asks first.
  */
 export type FormSchema = z.ZodObject;
@@ -269,6 +276,12 @@ export type FormOf<Schema extends FormSchema, TAnswer, TRequest> = {
    * from the start. Left out, the form edits, and Save waits for a change.
    */
   creates?: string;
+  /**
+   * Where a step the API's refusal offers leads from this screen ("See plans"): the screen's
+   * route for it. The API decides which refusal offers which step, and the step's words are the
+   * contract's; given this, the refusal at the top of the form carries the step as its one link.
+   */
+  offerTo?: (offer: RefusalOffer) => string;
   /** What the screen does once saved, beyond what the frame does by itself. */
   then?: (answer: TAnswer) => void;
   /** Names the form and everything in it for tests: `-save`, `-message`, and each field by its key. */
@@ -417,6 +430,11 @@ function resolverOf<Schema extends FormSchema>(schema: Schema, fields: readonly 
   };
 }
 
+/** The request field the API says an error is about, if it names one. */
+function refusedKey(error: Error | null): string | undefined {
+  return error instanceof ApiError ? refusedFieldOf(error) : undefined;
+}
+
 /** A held value as text: what was typed or chosen, a number as its digits, nothing as empty. */
 function textOf(held: unknown): string {
   return typeof held === "string" ? held : typeof held === "number" ? String(held) : "";
@@ -470,7 +488,7 @@ export type FormEngine<Schema extends FormSchema> = {
  * when they choose to keep editing.
  */
 export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>(
-  { creates, fields: fieldsOf, request, schema, testId, then, values, write }: FormOf<Schema, TAnswer, TRequest>,
+  { creates, fields: fieldsOf, offerTo, request, schema, testId, then, values, write }: FormOf<Schema, TAnswer, TRequest>,
   { onLeft, onSaved, onStayed }: { onLeft: FormEnd; onSaved: FormEnd; onStayed?: FormEnd },
 ): FormEngine<Schema> {
   const fieldsFor = (held: FormValues<Schema>) => fieldsOf(fieldBuilderOf(held));
@@ -541,10 +559,17 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
       isSending.current = false;
     });
   };
+  /** The field the API says a refusal is about, when the form draws it: the refusal is said there. */
+  const fieldRefused = (error: Error | null): string | undefined => {
+    const about = refusedKey(error);
+    return about !== undefined && showsItsOwnCheck(fieldsNow.current, about) ? about : undefined;
+  };
   const checkAndSave = form.handleSubmit(async (checked) => {
     const outcome = await save.run(request(checked));
     if (!outcome.saved) {
-      showMessage();
+      const about = fieldRefused(outcome.error);
+      if (about === undefined) showMessage();
+      else form.setFocus(about as Path<FormValues<Schema>>);
       return;
     }
     // What was saved is what the form now starts from, so a form that stays on its page waits for
@@ -572,6 +597,8 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     onLeft();
   };
 
+  const refusedField = showsItsOwnCheck(fields, refusedKey(save.error) ?? "") ? refusedKey(save.error) : undefined;
+  const offer = save.error instanceof ApiError ? refusalOfferOf(save.error) : undefined;
   return {
     form,
     canSave: creates !== undefined || isDirty,
@@ -582,7 +609,17 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     message: (
       // Always there, so it can take the keyboard the moment a refusal fills it.
       <div className="rounded-lg outline-none" data-testid={`${testId}-message`} ref={message} tabIndex={-1}>
-        {save.refusal === null ? null : <Notice className="mb-4" tone="danger">{save.refusal}</Notice>}
+        {save.refusal === null || refusedField !== undefined ? null : (
+          <Notice
+            action={offer === undefined || offerTo === undefined ? undefined : (
+              <LinkButton data-testid={`${testId}-offer`} size="sm" to={offerTo(offer)} variant="secondary">{enumLabel('RefusalOffer', offer)}</LinkButton>
+            )}
+            className="mb-4"
+            tone="danger"
+          >
+            {save.refusal}
+          </Notice>
+        )}
         {hasUnshownCheck ? <Notice className="mb-4" tone="danger">{displayString('page.shared.formCannotCheck')}</Notice> : null}
       </div>
     ),
@@ -592,7 +629,7 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
         {fields.map((field) => {
           const id = `${testId}-${field.key}`;
           const name = field.key as Path<FormValues<Schema>>;
-          const error = (errors as Record<string, { message?: string } | undefined>)[field.key]?.message;
+          const error = (errors as Record<string, { message?: string } | undefined>)[field.key]?.message ?? (refusedField === field.key ? save.refusal ?? undefined : undefined);
           if (field.kind === "icon") {
             const chosen = String(form.watch(name));
             const palette = (
