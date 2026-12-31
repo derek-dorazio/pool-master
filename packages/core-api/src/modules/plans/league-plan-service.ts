@@ -18,11 +18,10 @@ import type { Clock } from '../../core/clock';
 import { addCalendarMonths } from '../../core/calendar';
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueRepository } from '@poolmaster/shared/db';
-import { giftEndsAt, LeaguePlan, type League } from '@poolmaster/shared/domain';
+import { giftEndsAt, LeaguePlan, type League, isLeagueReadOnly } from '@poolmaster/shared/domain';
 import { LeagueNotFoundError, LeagueOperationError } from '../leagues/service';
 import type { PlanEntitlementsService } from './plan-entitlements-service';
 import { mayPickPlan } from './plan-change-preview';
-import { isLeagueReadOnly } from '../leagues/league-read-only';
 
 /**
  * How long the Premium gift every new league starts with runs (the #931 plan §3). The

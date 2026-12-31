@@ -55,6 +55,7 @@ import {
   TierSetKind,
   hasSportEventStarted,
   isEventVisibleTo,
+  isLeagueReadOnly,
 } from '@poolmaster/shared/domain';
 import { RosterPickPool, rosterPickPoolOf } from '@poolmaster/shared/db';
 import type { EntryWithSquadReads } from '../contest-entries';
@@ -120,7 +121,6 @@ import {
 import { errorMessage } from '../../core/error-message';
 import type { JobsForWrite } from '../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents } from '../domain-events';
-import { isLeagueReadOnly } from '../leagues/league-read-only';
 import type { RoomFieldRow, RosterPicks } from '../contest-entry-picks/roster-picks';
 
 export interface SelectionServiceDeps {

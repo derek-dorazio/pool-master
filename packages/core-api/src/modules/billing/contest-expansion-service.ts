@@ -8,10 +8,9 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { ContestEntryRepository, ContestExpansionRepository, ContestRepository, LeagueRepository } from '@poolmaster/shared/db';
-import { ContestStatus, LeaguePaymentKind, LeagueStatus, type ContestRow, type ContestWithDraw } from '@poolmaster/shared/domain';
+import { ContestStatus, LeaguePaymentKind, LeagueStatus, type ContestRow, type ContestWithDraw, isLeagueReadOnly } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { BillingConfig, ContestExpansionResponse } from '@poolmaster/shared/dto';
-import { isLeagueReadOnly } from '../leagues/league-read-only';
 import { ContestNotFoundError, type ContestService } from '../contests/service';
 import { contestEntriesCap, type PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import type { ContestExpandedNotices } from '../notifications/contest-expanded-notices';

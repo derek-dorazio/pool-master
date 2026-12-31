@@ -27,7 +27,7 @@
  */
 
 import type { FastifyReply, FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
-import { isLeagueReadOnly, LEAGUE_READ_ONLY } from './league-read-only';
+import { LEAGUE_READ_ONLY } from './league-read-only';
 import { managesLeague } from './league-manager';
 import type {
   ContestRepository,
@@ -43,6 +43,7 @@ import {
   JobTrigger,
   type LeagueMembershipStatus,
   LeagueRole,
+  isLeagueReadOnly,
 } from '@poolmaster/shared/domain';
 import { sendError } from '../../core/error-handler';
 import { requireAuthUser } from '../../plugins/auth-guard';

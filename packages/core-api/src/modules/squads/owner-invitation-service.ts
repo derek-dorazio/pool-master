@@ -28,6 +28,7 @@ import {
   isActiveSquad,
   LeagueRole,
   SquadOwnerInvitationStatus as SharedSquadOwnerInvitationStatus,
+  isLeagueReadOnly,
 } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { TeamOwnerInvitationDto, TeamOwnerInvitationPreviewResponse } from '@poolmaster/shared/dto';
@@ -54,7 +55,6 @@ import {
   InvitationRefusal,
   normalizeInviteEmail,
 } from '../invitations/invitation-lifecycle';
-import { isLeagueReadOnly } from '../leagues/league-read-only';
 
 /** A pending, unexpired co-owner invitation with its active team, as `requirePendingInvitation` checked it. */
 export interface PendingOwnerInvitation {

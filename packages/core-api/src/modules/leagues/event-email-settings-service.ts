@@ -8,12 +8,11 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueFavoriteSportLeagueRepository, LeagueRepository, SportLeagueRepository } from '@poolmaster/shared/db';
-import { EventEmailDelivery, PlanFeature, type League } from '@poolmaster/shared/domain';
+import { EventEmailDelivery, PlanFeature, type League, isLeagueReadOnly } from '@poolmaster/shared/domain';
 import type { UpdateLeagueEventEmailSettingsRequest } from '@poolmaster/shared/dto';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { PlanFeatureNotIncludedError } from '../plans/plan-feature-error';
 import { LeagueNotFoundError, LeagueOperationError } from './service';
-import { isLeagueReadOnly } from './league-read-only';
 
 export interface LeagueEventEmailSettingsServiceDeps {
   leagues: Pick<LeagueRepository, 'findById'>;

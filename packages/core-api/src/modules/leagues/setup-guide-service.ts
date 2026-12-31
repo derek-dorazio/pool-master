@@ -15,9 +15,8 @@
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { ContestRepository, LeagueSetupFacts, LeagueSetupGuideRepository } from '@poolmaster/shared/db';
-import { isActiveLeague, LeagueSetupStep, LeagueSetupStepDoneBy } from '@poolmaster/shared/domain';
+import { isActiveLeague, LeagueSetupStep, LeagueSetupStepDoneBy, isLeagueReadOnly } from '@poolmaster/shared/domain';
 import { LeagueNotFoundError, LeagueOperationError } from './service';
-import { isLeagueReadOnly } from './league-read-only';
 
 export interface LeagueSetupGuideStep {
   step: LeagueSetupStep;

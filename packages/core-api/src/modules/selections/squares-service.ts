@@ -58,13 +58,13 @@ import {
   matchParticipantIds,
   sideParticipantId,
   startingSlotOf,
+  isLeagueReadOnly,
 } from '@poolmaster/shared/domain';
 import { errorMessage } from '../../core/error-message';
 import { seededShuffle } from './selection-engines/random-draw';
 import type { GameResultsReads } from '../events/game-results-reader';
 import { SelectionError, selectionErrors } from './selection-errors';
 import type { SquaresDrawnNotice } from '../notifications/entry-receipts';
-import { isLeagueReadOnly } from '../leagues/league-read-only';
 
 const SQUARES_BOX_COUNT = SQUARES_GRID_SIZE * SQUARES_GRID_SIZE;
 

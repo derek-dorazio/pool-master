@@ -18,10 +18,9 @@ import type {
   LeagueMembership,
   PointsProfilePlace,
 } from '@poolmaster/shared/domain';
-import { isActiveLeague, customPointsProblem, LeagueIconKey, LeagueRole, PlanFeature } from '@poolmaster/shared/domain';
+import { isActiveLeague, customPointsProblem, LeagueIconKey, LeagueRole, PlanFeature, isLeagueReadOnly } from '@poolmaster/shared/domain';
 import type { LeagueDelete } from './league-delete';
 import { takesActivation, takesPermanentDelete } from './league-manager';
-import { isLeagueReadOnly } from './league-read-only';
 import { PlanFeatureNotIncludedError } from '../plans/plan-feature-error';
 import { ensureDefaultSquadForLeagueMember } from '../squads/default-squad';
 import { RESERVED_LEAGUE_CODES } from '../email';

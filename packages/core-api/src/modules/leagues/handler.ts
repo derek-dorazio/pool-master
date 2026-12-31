@@ -2,6 +2,7 @@
  * League route handlers — league CRUD and lifecycle management.
  */
 
+import { leagueChangeRefusal } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type {
@@ -20,7 +21,6 @@ import { sendError } from '../../core/error-handler';
 import type { CreateLeagueInput, LeagueForViewer, LeagueService, UpdateLeagueDetailsInput } from './service';
 import type { League, LeagueMembership } from '@poolmaster/shared/domain';
 import { isActiveCommissioner, leagueListSets, leagueViewerActions, managesLeague } from './league-manager';
-import { leagueChangeRefusal } from './league-read-only';
 import type {
   SquadMembershipRepository,
   UserRepository,

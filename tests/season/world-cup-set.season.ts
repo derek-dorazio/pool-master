@@ -302,7 +302,7 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
       if (pick === undefined) {
         expect(isKnockout).toBe(true);
         expect(eventScore).toBeNull();
-        expect(entry.lineup.picksOutsideField.map((outside) => [sofar.teams.has(outside.participantId), outside.isAlive])).toEqual([[true, false]]);
+        expect(entry.lineup.picksOutsideField.map((outside) => [sofar.teams.has(outside.participantId), outside.standing])).toEqual([[true, 'OUT']]);
         continue;
       }
       expect(entry.lineup.picks).toHaveLength(1);
@@ -409,7 +409,7 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
           eventTotal += expected;
         }
         for (const outside of entry.lineup.picksOutsideField) {
-          expect([teams.has(outside.participantId), outside.isAlive]).toEqual([true, false]);
+          expect([teams.has(outside.participantId), outside.standing]).toEqual([true, 'OUT']);
         }
         // Every pick counts in each event (the best 4 of 4), and the event's score is their sum.
         expect(scoreOfText(entry.slotResult?.totalText) ?? 0).toBe(eventTotal);

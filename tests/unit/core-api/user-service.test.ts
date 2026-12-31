@@ -15,10 +15,11 @@
  */
 import { expect } from '@jest/globals';
 import bcrypt from 'bcryptjs';
+import { toUserDto } from '../../../packages/core-api/src/mappers/users.mapper';
 import { UserService } from '../../../packages/core-api/src/modules/users/user-service';
 import type { UserRepository } from '@poolmaster/shared/db';
 import { fakePasswordResetTokenRepo, fakeRefreshTokenRepo, fakeUserCredentialsRepo, fakeUserDependents, fakeUserRepo } from '../../support/repo-fakes';
-import { ColorScheme, PasswordResetLinkOutcome, TimeFormat, type User, type UserStatusMove } from '../../../packages/shared/domain';
+import { ColorScheme, PasswordResetLinkOutcome, TimeFormat, type User, UserStatus, type UserStatusMove } from '../../../packages/shared/domain';
 import { stubInstance } from '../../support/stub-instance';
 import { PasswordChangedNotifier } from '../../../packages/core-api/src/modules/auth/password-changed-notifier';
 import type { EmailChange } from '../../../packages/core-api/src/modules/auth/email-change-undo-service';
@@ -501,6 +502,22 @@ describe('leaving and coming back — the member\'s own account only', () => {
     await expect(service.disableUser(self, 'user-1')).rejects.toMatchObject({ code: 'ACCOUNT_STATUS_CHANGED', statusCode: 409 });
     expect(users.moveStatus).toHaveBeenCalledWith('user-1', { from: ['ACTIVE'], to: 'INACTIVE' });
     expect(ports.revokeAllOfUser).not.toHaveBeenCalled();
+  });
+});
+
+describe('what the account answer offers agrees with what the writes accept', () => {
+  it.each(Object.values(UserStatus))('offers a member with an %s account Reactivate and Delete exactly when the service carries them out', async (status) => {
+    const user = buildUser({ status });
+    const offered = toUserDto(user);
+    const coming = serviceFor(user);
+    const going = serviceFor(user);
+
+    // Coming back succeeds unchanged for an account that never left, so what counts is whether it moved one.
+    await coming.service.enableUser(self, user.id).catch(() => undefined);
+    expect(jest.mocked(coming.users.moveStatus).mock.calls.length > 0).toBe(offered.canReactivate);
+
+    const deleted = await going.service.deleteUser(self, user.id, user.email).then(() => true, () => false);
+    expect(deleted).toBe(offered.canDelete);
   });
 });
 

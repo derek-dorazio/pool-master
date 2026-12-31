@@ -5,8 +5,7 @@
  * `canManage` (#2873), and acting for any team on a squares board. Every caller asks this
  * function rather than comparing the role itself.
  */
-import { isActiveMembership, isActiveLeague, LeagueRole, type League, type LeagueMembership } from '@poolmaster/shared/domain';
-import { isLeagueReadOnly } from './league-read-only';
+import { isActiveMembership, isActiveLeague, LeagueRole, type League, type LeagueMembership, isLeagueReadOnly } from '@poolmaster/shared/domain';
 
 /** Whether the viewer manages the league: a root admin, or holds an active commissioner membership in it. */
 export function managesLeague(

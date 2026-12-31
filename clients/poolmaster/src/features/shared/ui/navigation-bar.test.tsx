@@ -270,4 +270,19 @@ describe("NavigationBar", () => {
       layout.restore();
     }
   });
+
+  it("shows the whole chosen item on a narrow phone when it fits the row, even where the faded edges would not leave it room", () => {
+    // The row is barely wider than one item, as beside the held start of the tools bar at 320px.
+    const layout = installScrollRowLayout({ rowWidth: 106, tabWidth: 91 });
+    try {
+      showBar({ mode: "league", label: "League", items: leagueItems, current: "team" });
+
+      const row = within(screen.getByTestId("navigation-bar-first")).getByRole("list");
+      const chosenLeft = 2 * 91;
+      expect(row.scrollLeft).toBeLessThanOrEqual(chosenLeft);
+      expect(row.scrollLeft + 106).toBeGreaterThanOrEqual(chosenLeft + 91);
+    } finally {
+      layout.restore();
+    }
+  });
 });

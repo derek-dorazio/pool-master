@@ -8,10 +8,9 @@
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueFeatureSwitches, LeagueFeatureSwitchRepository, LeagueRepository } from '@poolmaster/shared/db';
-import { PlanFeature, type League } from '@poolmaster/shared/domain';
+import { PlanFeature, type League, isLeagueReadOnly } from '@poolmaster/shared/domain';
 import { PlanFeatureNotIncludedError } from '../plans/plan-feature-error';
 import { LeagueNotFoundError, LeagueOperationError } from './service';
-import { isLeagueReadOnly } from './league-read-only';
 
 export interface LeagueFeatureSwitchServiceDeps {
   leagues: Pick<LeagueRepository, 'findById'>;

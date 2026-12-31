@@ -29,12 +29,15 @@ import type {
   ContestStatus,
   ParticipantScoringDefinitionId,
   ContestType,
+  KnockoutStanding,
   LineupValue,
   ScoringFamily,
   SportEventStatus } from '@poolmaster/shared/domain';
 import type { ContestEntrySummaryRow, SportEventParticipantView } from '@poolmaster/shared/db';
 import {
+  contestBoardForContestType,
   contestFormatForContestType,
+  entryMethodForContestType,
   entrySlotOfCoveredSlot,
   formatParticipantScore,
   membersPick,
@@ -142,9 +145,9 @@ export interface ContestLeaderboardEntryRow extends ContestEntryStandingRow {
   events: ContestEntryEventResultRow[];
   /**
    * The Season teams the entry holds that have no row in the shown event's field (#2971): they
-   * score nothing there, and are out once that field is known to be whole (`isOutWithNoFieldRow`).
+   * score nothing there, and are out once that field is known to be whole (`knockoutStandingWithNoFieldRow`).
    */
-  picksOutsideField: Array<{ pickId: string; participantId: string; participantName: string; pickedAt: Date; isAlive: boolean }>;
+  picksOutsideField: Array<{ pickId: string; participantId: string; participantName: string; pickedAt: Date; standing: KnockoutStanding }>;
 }
 
 export type ContestLeaderboardEventRow = Pick<ContestSportEventRow, 'id' | 'name' | 'weekName' | 'startDate' | 'status'> & { isRevealed: boolean };
@@ -254,6 +257,7 @@ function toContestSummary({ contest, locksAt, startsAt, eventName, entriesOpen }
     status: contest.status,
     contestFormat: contestFormatForContestType(contest.contestType),
     contestType: contest.contestType,
+    board: contestBoardForContestType(contest.contestType),
     leagueId: contest.leagueId,
     championshipYear: contest.championshipYear,
     membersPick: membersPick(contest.contestType),
@@ -288,6 +292,7 @@ function toContestDetail(detail: ContestDetail, entryReminder: EntryReminderOffe
       return toContestCoveredSlotDto(contest, slot, pickWindow);
     }),
     currentSlotId: detail.currentSlotId,
+    entryMethod: entryMethodForContestType(contest.contestType),
     picksPlayers: picksPlayers(contest.contestType),
     entriesPerContest: detail.entriesPerContest,
     isFull: detail.isFull,

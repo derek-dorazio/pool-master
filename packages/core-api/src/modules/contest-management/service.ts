@@ -1,6 +1,6 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
-import { isLeagueReadOnly, LEAGUE_READ_ONLY } from '../leagues/league-read-only';
+import { LEAGUE_READ_ONLY } from '../leagues/league-read-only';
 import type {
   ContestSetupRepository,
   ContestConfigurationRepository,
@@ -138,6 +138,7 @@ import {
   formatContestTypeName,
   itemAt,
   RefusalOffer,
+  isLeagueReadOnly,
 } from '@poolmaster/shared/domain';
 import { toEffectiveTierDtoList, withScoringOfType } from '../../mappers/contest-management.mapper';
 import { eventOpening, scoresKnockoutRounds, type EventOpeningReason } from './contest-opening';

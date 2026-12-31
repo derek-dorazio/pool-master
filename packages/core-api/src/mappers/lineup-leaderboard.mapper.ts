@@ -54,7 +54,7 @@ export function toLiveLineups(model: ContestLeaderboardModel): LiveLineups {
       return [entry.entryId, {
         slotResult: shown === undefined ? null : { displayPosition: shown.displayPosition, totalText: scoreText(model.scoringDefinitionId, shown.score) },
         picks: entry.picks.map((pick) => toLineupPickScore(pick, model.scoringDefinitionId)),
-        picksOutsideField: entry.picksOutsideField.map(({ pickId, participantId, participantName, isAlive }) => ({ pickId, participantId, participantName, isAlive })),
+        picksOutsideField: entry.picksOutsideField.map(({ pickId, participantId, participantName, standing }) => ({ pickId, participantId, participantName, standing })),
       }];
     })),
   };
