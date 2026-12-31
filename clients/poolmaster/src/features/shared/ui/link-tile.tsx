@@ -37,11 +37,6 @@ type LinkTileProps = {
  * opens in place is an `ExpandableTile`; one option to pick is a `ChoiceCard`; a tile with a
  * button or link inside is a `Tile`.
  *
- * - Use when: a whole card goes to one place: a coming-up event, a contest format, a calendar
- *   entry.
- * - Don't use when: it is a line in a list (`SectionRow` with `to`), the screen's call to action
- *   (`LinkButton`), a tile that opens in place (`ExpandableTile`), one of several options to pick
- *   (`ChoiceCard`), or it holds a button or a second link (a `Tile` with a `LinkButton` in it).
  * - Props that matter: `to`; `emphasis="featured"`, the gold edge on the one tile to look at
  *   first; `label`, the spoken name when its own words do not make a good one; `padding`.
  * - Don't: wrap a `Tile` in a `Link`, or put a class on a `Link`.

@@ -4,9 +4,6 @@ import { radioGroupKeyboard } from "./radio-group-keys";
 
 /**
  * The tab root `PageTabs` `variant="state"` sits in, and a segmented choice of one value.
- *
- * - Use when: `SegmentedControl` only for choosing a value inside a form or panel.
- * - Don't use when: switching a page's views; that is `PageTabs`.
  */
 export const Tabs = TabsPrimitive.Root;
 

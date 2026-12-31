@@ -28,9 +28,9 @@ export type FilterPickerProps = {
  * groups. The page keeps its own value and address handling; the picker only offers the choices
  * and hands the chosen value back.
  *
- * - Use when: a filter that changes every tab or the whole page, in the header's `tabsEnd`; beside
- *   the view it narrows when a `DataGrid`'s `views` hold it (`views.end`); else at the end of its
- *   section's title row.
+ * - Where it goes: a filter that changes every tab or the whole page goes in the header's
+ *   `tabsEnd`; beside the view it narrows when a `DataGrid`'s `views` hold it (`views.end`); else
+ *   at the end of its section's title row.
  */
 export function FilterPicker({
   label,

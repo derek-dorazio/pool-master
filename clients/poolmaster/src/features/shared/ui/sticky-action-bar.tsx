@@ -7,7 +7,8 @@ import { useScrolledPast } from './use-scrolled-past';
  * until it scrolls into view. Wider screens never show it. A page whose watched block is above
  * the end of the page leaves room under it for the bar (`pb-20 md:pb-0`).
  *
- * - Don't use when: the page is on `FormPage` or `PublicInviteJoinPage`; the template brings it.
+ * - Don't: add one on a page built on `FormPage` or `PublicInviteJoinPage`; the template brings
+ *   it.
  */
 export function StickyActionBar({ children, testId, watch }: {
   children: ReactNode;

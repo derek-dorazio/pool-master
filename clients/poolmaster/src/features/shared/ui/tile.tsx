@@ -67,8 +67,6 @@ export type TileProps = Omit<TileFrameProps, "radius">;
 /**
  * A content tile, with the one 8px content corner (the same as `SectionCard` and `Notice`).
  *
- * - Use when: a card that is not a page section: a landing tile, a panel, a frame for a list.
- * - Don't use when: the box has a title; that is a `SectionCard`.
  * - Props that matter: `variant` (`subtle`; `inverse` or `inverseDeep` for a navy panel);
  *   `padding` (`sm`, or `none` plus your own). A `Tile` always has the one 8px content corner; the
  *   larger corner is `PanelCard` (the same props), only for the panels `rules/ux-rules.md` §12

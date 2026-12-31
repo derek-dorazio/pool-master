@@ -43,7 +43,6 @@ const LABEL_TONE: Record<CheckListSurface, { met: string; unmet: string }> = {
  * cross, then what is done, dimmed behind a filled check. A contest's readiness to open, a
  * setup's checks, a plan's limits. Each item keeps its order within its group.
  *
- * - Use when: a readiness check, such as a contest's setup.
  * - Props that matter: `items` (`label`, `isMet`); `surface="inverse"` on a navy panel.
  */
 export function CheckList({ className, items, surface = "default", testId }: CheckListProps) {

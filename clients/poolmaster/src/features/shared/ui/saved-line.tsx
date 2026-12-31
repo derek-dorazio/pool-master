@@ -8,8 +8,8 @@ import { Text } from "./text";
  * write, so it shows after a saved press, clears when the next one starts and never follows a
  * refusal. The element stays mounted while empty, so a screen reader hears the word arrive.
  *
- * - Use when: the write is an `apiSaveOnPress` (`rules/react-ui-rules.md` §4 *Writes*); put it in
- *   the section's `trailing` slot.
+ * - Where it goes: the write is an `apiSaveOnPress` (`rules/react-ui-rules.md` §4 *Writes*); put
+ *   it in the section's `trailing` slot.
  * - Props that matter: `savedInPlace`, which only `useWrite` gives, for that kind of write alone.
  * - Don't: show a toast for each press, or build the value from a page's own state.
  */

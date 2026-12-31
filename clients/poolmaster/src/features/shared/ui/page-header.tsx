@@ -62,8 +62,6 @@ export type PageHeaderProps = {
  * as tabs on a ruled bottom line. Title, facts and tabs stay within about 100px on a desktop and
  * 120px on a phone.
  *
- * - Use when: always, once per page; a `FormPage` brings its own.
- * - Don't use when: you want a title inside a card or a section; that is a `SectionCard` title.
  * - Props that matter: `title` (straight on the page, never in a card); `titleAside` for a
  *   `HelpTip`; `breadcrumbs`; `icon` or `avatar`; `meta`, one fact line ("12 members · 2 active
  *   contests"); `actions`, at most two small buttons, or `search`, the page's search box (a

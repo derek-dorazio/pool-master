@@ -22,7 +22,7 @@ export type ViewFilterProps = {
  * `DataGrid`'s header through `views`. On a phone the row scrolls sideways and keeps the chosen
  * view in sight (`useScrollRow`).
  *
- * - Use when: it narrows one list. It is a radio group with one Tab stop.
+ * - Keyboard: it is a radio group with one Tab stop.
  * - Props that matter: `options` (`label`, `value`). It sits in a `DataGrid`'s header through
  *   `views`; never a second row of `PageTabs` above a grid.
  */

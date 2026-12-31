@@ -8,8 +8,8 @@ export type FaqItem = { question: string; answer: string };
  * no frame of its own: it sits in a `SectionCard` titled "Questions", or in a `Tile` on a
  * landing page.
  *
- * - Use when: a Questions section, inside a `SectionCard` titled "Questions" or a `Tile` on a
- *   landing page. It draws no frame of its own.
+ * - Where it goes: inside a `SectionCard` titled "Questions" or a `Tile` on a landing page. It
+ *   draws no frame of its own.
  */
 export function FaqList({ items, testId }: { items: readonly FaqItem[]; testId?: string }) {
   return (

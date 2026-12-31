@@ -24,9 +24,6 @@ const SPACING_CLASSES: Record<PendingPageSpacing, string> = {
  * with its rule, so the frame stays put and only the body below swaps from the shared loading
  * or error state to the page. A page whose header is fixed draws its real header instead.
  *
- * - Use when: the `PageHeader` shows the team, contest or league being read.
- * - Don't use when: the header is fixed text; draw the real header and put `QueryState`
- *   (`size="tile"`) in the body.
  * - Props that matter: `hasTabs` draws a placeholder tab row too, for a header with tabs;
  *   `spacing` matches the loaded page's gap between header and body, so the body does not shift.
  */

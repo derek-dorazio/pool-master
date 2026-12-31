@@ -14,7 +14,6 @@ import { SectionFooterLink } from "./section-card";
  * peek that reads data reads it then; `onHoverStart` lets it start that read as the mouse
  * arrives, before the delay ends.
  *
- * - Use when: facts about one thing in a list.
  * - Props that matter: `label`; `onHoverStart` to start a read as the mouse arrives. It opens
  *   after a short hover delay, so scanning a list does not flash every row, and mounts its card
  *   only when it opens. `trigger="text"` makes a value itself the way in instead of the (i),

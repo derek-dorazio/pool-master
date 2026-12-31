@@ -13,10 +13,6 @@ import { cn } from "./class-names";
 /**
  * A navy band naming a team: across the top of the board, or down its side.
  *
- * - Use when: every cell must show at once on a phone, so a cell holds a code (an entry's initials
- *   from `formatEntryInitials`), never a full name.
- * - Don't use when: the rows are things with names and figures; that is a `SimpleTable` or a
- *   `DataGrid`.
  * - Props that matter: the page builds its own `SimpleTable` and draws each cell with
  *   `boardCellClassName({ isEmpty, isMine, isWon, isNow, isOnLiveLine })` (the viewer's own are
  *   shaded blue, winners gold, the live one outlined green) and `BoardCellContent` (`code`, and a

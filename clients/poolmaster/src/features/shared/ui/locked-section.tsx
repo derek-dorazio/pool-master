@@ -22,10 +22,8 @@ type LockedSectionProps = {
  * place, so a commissioner sees what the plan leaves out, with a lock, one line saying which plan
  * includes it, and a "See plans" footer link. Never a dead section or a missing one.
  *
- * - Use when: a commissioner should see what the plan leaves out: same title, same place, a lock,
- *   one line naming the plan that includes it, and a "See plans" footer link.
- * - Don't use when: never hide the section or show it dead instead. For one setting, row or picker
- *   choice the plan leaves out, keep the usual control or row, disabled, with the plan note
+ * - Don't: hide the section or show it dead instead. For one setting, row or picker choice the
+ *   plan leaves out, keep the usual control or row, disabled, with the plan note
  *   (`rules/ux-rules.md` §12 item 13).
  */
 export function LockedSection({ children, plansLabel = displayString('page.shared.lockedSeePlans'), plansTo, testId, title }: LockedSectionProps) {

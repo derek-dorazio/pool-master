@@ -854,7 +854,10 @@ its code, in two places, and nowhere else:
   `features/shared/ui` story file with no entry.
 - **The comments on the component and its props**: the props that matter, what the piece does
   for the page and what a page must not do beside it. The piece's gallery page shows them
-  with its options.
+  with its options. When to use a piece and when not is the entry's to say, so a comment does not
+  repeat it. A component whose comment was written with a "Use it for" and "Do not use it for"
+  paragraph keeps it, as what an editor shows on hover; the entry is its short form, and a PR
+  that changes one changes the other.
 
 `npm run gallery:inventory` prints every entry as text (`-- composite` or `-- primitive` for
 one kind, `-- <word>` to search, `-- tasks` for real tasks worked out piece by piece); the

@@ -64,9 +64,7 @@ function FactValue({ fact, align }: { fact: Fact; align: "left" | "right" }) {
  * own are a `SimpleTable`. The list owns its type: labels are muted (small caps in `columns`),
  * values semibold with lined-up figures.
  *
- * - Use when: a few facts about one thing.
- * - Don't use when: headline numbers (`MetricGrid`) or rows with columns (`SimpleTable`). Never a
- *   hand-built `<dl>`.
+ * - Don't: hand-build a `<dl>`.
  * - Props that matter: `layout` (`inline` by default, `inset` under a row that opened it,
  *   `columns` for a few facts side by side, stacking on a phone); `density="compact"` in a popover
  *   or peek card.

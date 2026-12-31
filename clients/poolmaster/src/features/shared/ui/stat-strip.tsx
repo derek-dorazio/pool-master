@@ -13,8 +13,6 @@ export type StatStripItem = {
  * small label before its value, with no helper text. It wraps between items on a narrow phone,
  * never inside one.
  *
- * - Use when: how far an entry is on its pick screen ("Picked 9 of 14 · Points 0 · Max 14").
- * - Don't use when: a page's headline numbers that stand alone (`MetricGrid`).
  * - Props that matter: `items` (`label`, `value`, optional `testId` for the value).
  */
 export function StatStrip({ items, testId }: { items: readonly StatStripItem[]; testId?: string }) {

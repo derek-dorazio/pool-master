@@ -32,7 +32,6 @@ type NoticeProps = HTMLAttributes<HTMLDivElement> &
  * one action if there is one. It goes away when it no longer applies; it is never a page's
  * explanation of itself (that is a `HelpTip`).
  *
- * - Don't use when: a page explaining itself (`HelpTip`), or a save that went through (a toast).
  * - Props that matter: `tone` (`info` by default, `warning`, `danger`, `success`), `title`,
  *   `action`.
  */

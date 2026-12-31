@@ -21,7 +21,6 @@ type DropdownMenuProps = {
  * - Props that matter: built from its parts: `DropdownMenuTrigger`, `DropdownMenuContent`,
  *   `DropdownMenuItem` rows (`isSelected` for the current one), `DropdownMenuLabel`,
  *   `DropdownMenuSeparator`.
- * - Don't use when: a row's quick actions (`RowActionsMenu`).
  */
 export function DropdownMenu({ children }: DropdownMenuProps) {
   const { pathname } = useLocation();

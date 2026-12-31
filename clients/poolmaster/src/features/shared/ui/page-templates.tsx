@@ -52,7 +52,6 @@ function JoinActionButton({ action, placement, testId }: { action: JoinAction; p
  * its actions. On a phone, while the action row is out of view, a bar at the bottom of the screen
  * keeps the primary action in reach.
  *
- * - Use when: someone arrives from an invite link and is asked to join.
  * - Props that matter: `primaryAction` is data, a `PrimaryAction` or a link (`label`, `to`,
  *   `testId`), because the template draws it twice: in its row, and in the phone's
  *   `StickyActionBar` while that row is out of view (the row's test id with `-sticky`). `refusal`
