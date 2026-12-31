@@ -122,19 +122,29 @@ An environment changes `domain_name` in two applies with a deploy between, so th
 throughout.
 
 1. **Both hosts serve.** Set `domain_name` to the new domain and `previous_domain_name` to the one
-   it leaves, list both in `redirect_domains`, and apply. The certificate covers both, the site
-   answers on both hosts, redirects point at the new one, and the old email identity stays, because
-   the running core-api still sends from it. The new domain's hosted zone must be the one its
-   registrar's name servers point at, or the certificate never validates and the apply times out
-   with the site untouched. The admin host (`<environment>-admin.`) has no overlap: its old name
-   goes in this apply.
+   it leaves. Keep the old domain in `redirect_domains` and take the new one off it if it is there:
+   its redirect holds the new host, and CloudFront refuses one name on two distributions. Its bare
+   name and `www.` don't answer until step 3 lists it again. Before planning, move the old host's
+   record to where it stays, or the apply deletes it and creates it again only at the end:
+
+   ```bash
+   terraform state mv 'aws_route53_record.app_host[0]' 'aws_route53_record.redirect["<old host> A"]'
+   ```
+
+   The plan must not create, replace or destroy that record. Normally it doesn't list it at all.
+   Then apply. The certificate covers both, the site answers on both hosts, redirects point at
+   the new one, and the old email identity stays, because the running core-api still sends from
+   it. The new domain's hosted zone must be the one its registrar's name servers point at, or the
+   certificate never validates and the apply times out with the site untouched. The admin host
+   (`<environment>-admin.`) has no overlap: its old name goes in this apply.
 2. **Deploy.** The running core-api takes its new `APP_BASE_URL` and `SES_FROM_EMAIL` only then.
    Wait for the new SES identity to show DKIM *Successful* first, or its email is refused.
-3. **The old host redirects.** Move whatever posts to the old host (the BALLDONTLIE webhook):
-   a redirect answers GET and HEAD only. Check that the running task has the new settings, and wait
+3. **The old host redirects.** Move whatever posts to the old host (the BALLDONTLIE webhook): a
+   redirect answers GET and HEAD only. Check that the running task has the new settings, and wait
    an hour after the deploy: an email keeps the sender it was queued with, and one from the old
-   domain can't be sent or retried after this apply. Then remove `previous_domain_name` and apply. The old host
-   shows errors for the few minutes between the site letting go of it and its redirect taking it.
+   domain can't be sent or retried after this apply. Then remove `previous_domain_name`, list the
+   new domain in `redirect_domains` and apply. The old host shows errors for the few minutes
+   between the site letting go of it and its redirect taking it.
 
 Everyone signs in again on the new host, because a session cookie belongs to one host.
 
@@ -147,8 +157,8 @@ certificate that has to come first, so neither host answers.
   and core-api keeps its old settings until a deploy. Fix the cause and apply again, or stop there
   and hold the deploy.
 - **Really going back, before the second apply.** Move the two hosts' records in the state, then
-  swap the settings and plan. Both A records must show as updated in place. After a deploy, going
-  back needs another deploy too.
+  swap the settings and plan. The plan must not create, replace or destroy either A record.
+  Normally it lists neither. After a deploy, going back needs another deploy too.
 
   ```bash
   terraform state mv 'aws_route53_record.app_host[0]' 'aws_route53_record.redirect["<new host> A"]'
