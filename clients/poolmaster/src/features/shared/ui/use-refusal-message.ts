@@ -12,7 +12,8 @@ const shownBy = new WeakMap<object, number>();
  * shows away from it; a button's refusal already names its action.
  *
  * `sharedBy` makes the message one for every piece given the same value (the pick choices of one
- * group of writes, by `waitsWith`): the next press on any of them takes the last refusal away.
+ * group of writes, by `waitsWith`): the next press on any of them takes the last refusal away, and so does the
+ * next run of any other write of the group, which the piece itself watches for.
  */
 export function useRefusalMessage(sharedBy?: object) {
   const ownShown = useRef<number | null>(null);

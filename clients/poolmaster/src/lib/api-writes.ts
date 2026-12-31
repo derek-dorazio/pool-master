@@ -222,6 +222,15 @@ function refusalWords(error: Error, refused: WriteRefused): string {
   return isRefusal ? sentence : displayString('page.shared.writeFailedTryAgain', { sentence });
 }
 
+/**
+ * A run's refusal in words, with one press's own display values laid over the definition's: for
+ * a shared piece whose press carries values only its screen knows (a pick's word for a game).
+ * The same wording as every other refusal, so the browser's own words are never shown.
+ */
+export function refusalWordsOf(write: { readonly refused: WriteRefused }, error: Error, ofThisPress: WriteRefused): string {
+  return refusalWords(error, { ...write.refused, ...ofThisPress });
+}
+
 declare const madeByUseWrite: unique symbol;
 
 /**
@@ -411,6 +420,21 @@ function runsWaitedOn(write: WaitingWrite) {
 export function useIsWaitedOn(write: WaitingWrite): boolean {
   const filters = useMemo(() => runsWaitedOn(write), [write]);
   return useMutationState({ filters, select: ({ state }) => state.status === 'pending' }).some(Boolean);
+}
+
+/**
+ * The last run the group started, from any place on the page: which one it is, and whether it
+ * was refused. For what must give way when the group's next run starts: the next run of any
+ * write in a group takes the last refusal away, wherever that refusal shows. `id` is 0 before
+ * the first run.
+ */
+export function useLatestRunOf(write: WaitingWrite): { id: number; isRefused: boolean } {
+  const filters = useMemo(() => runsWaitedOn(write), [write]);
+  // Oldest first.
+  const latest = useMutationState({ filters, select: ({ mutationId, state }) => ({ id: mutationId, isRefused: state.status === 'error' }) }).at(-1);
+  const id = latest?.id ?? 0;
+  const isRefused = latest?.isRefused ?? false;
+  return useMemo(() => ({ id, isRefused }), [id, isRefused]);
 }
 
 /**

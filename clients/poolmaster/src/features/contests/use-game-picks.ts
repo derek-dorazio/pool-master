@@ -13,7 +13,7 @@ import {
   type SaveGamePicksRequest,
   type SaveGamePicksResponse,
 } from '@/lib/api';
-import { apiSaveOnPress, apiWrite, useIsWaitedOn, useWrite, writesThatWait } from '@/lib/api-writes';
+import { apiSaveOnPress, apiWrite, useIsWaitedOn, useLatestRunOf, useWrite, writesThatWait } from '@/lib/api-writes';
 import type { PickAction } from '@/features/shared/ui';
 import { CONTEST_POLL_INTERVAL_MS, shouldPollContestEntries } from './contest-status';
 import { leaderboardReads } from './use-contest-leaderboard';
@@ -139,6 +139,14 @@ export function useGamePicks({
   // Any write of the screen on its way: a pick from a choice, the hook's own saves, the name, the submit.
   const isWaitedOn = useIsWaitedOn(saveGamePicksWrite);
 
+  // The next run of any write of the screen takes this hook's last pick refusal away, as it does
+  // a choice's: a refused rank's notice does not stand beside the "Saved" of a team picked after
+  // it. The refusal is kept with the run it came from and shows while that run is the last one.
+  const latestRun = useLatestRunOf(saveGamePicksWrite);
+  const [pickRefusal, setPickRefusal] = useState<{ error: Error; run: number } | null>(null);
+  if (pickSave.error !== null && pickRefusal?.error !== pickSave.error) setPickRefusal({ error: pickSave.error, run: latestRun.id });
+  const pickError = pickSave.error !== null && pickRefusal?.error === pickSave.error && pickRefusal.run === latestRun.id ? pickSave.error : null;
+
   const submit = {
     error: submitWrite.error,
     isPending: submitWrite.isPending,
@@ -173,7 +181,7 @@ export function useGamePicks({
     gamePicksQuery,
     name,
     picks: {
-      error: pickSave.error,
+      error: pickError,
       /**
        * The picks this hook saves (a bracket's, a confidence value) take no press: one is being
        * saved, or one of the card's steps is running (the tiebreaker's save, the name's save, the

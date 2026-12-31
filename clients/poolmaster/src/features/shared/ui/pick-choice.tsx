@@ -1,7 +1,6 @@
 import { Check } from "lucide-react";
-import { createContext, useContext, useId, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
-import { useSavedInPlaceOf, useSharedSaveOnPress, waitsWith, type ApiSaveOnPress, type WriteRefused, type WriteRequest } from "@/lib/api-writes";
-import { extractErrorMessage } from "@/lib/errors";
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { refusalWordsOf, useLatestRunOf, useSavedInPlaceOf, useSharedSaveOnPress, waitsWith, type ApiSaveOnPress, type WriteRefused, type WriteRequest } from "@/lib/api-writes";
 import { BusySpinner } from "./button";
 import { buttonVariants } from "./button-variants";
 import { cn } from "./class-names";
@@ -31,7 +30,7 @@ type Selects = "one" | "several";
 
 type PickChoiceSetState = {
   selects: Selects;
-  /** The choice of this set whose press is on its way, and whether it is going to chosen. Left as it was once saved; cleared when refused. */
+  /** The choice of this set whose press is on its way, and whether it is going to chosen. Null once that run is over, saved or refused: what the choices then show is what the API says. */
   going: { id: string; toChosen: boolean } | null;
   setGoing: (going: { id: string; toChosen: boolean } | null) => void;
 };
@@ -113,7 +112,7 @@ export type PickChoiceProps<TAnswer = never, TRequest = never> = PickChoiceLook 
  * - Saved, the group's one `PicksSavedLine` says "Saved" until the next press. No toast, unless
  *   the write's `toastWhen` answers one.
  * - Refused, it goes back and says its name and why in the app-level message, which stays until
- *   dismissed or until the next press in the group.
+ *   dismissed or until the next run of any write in the group (another press, the Submit).
  * - `unavailable`: it cannot be pressed, and says why at its end.
  *
  * Use it for: a choice that is the person's answer in a contest and saves on the press.
@@ -144,8 +143,25 @@ function SavingPickChoice<TAnswer, TRequest extends WriteRequest>({ children, is
     if (outcome.saved) return;
     // Back at once, though the write may still be reading again what the refusal made stale.
     set.setGoing(null);
-    refusalMessage.show(refused === undefined ? outcome.refusal : extractErrorMessage(outcome.error, { ...refused, fallback: outcome.refusal }), label);
+    refusalMessage.show(refused === undefined ? outcome.refusal : refusalWordsOf(pick.write, outcome.error, refused), label);
   };
+
+  // The next run of any write in the group takes the last refusal away: another choice's press,
+  // the Submit, a save from elsewhere on the page. A run that was itself refused shows its own.
+  const latestRun = useLatestRunOf(pick.write);
+  useEffect(() => {
+    if (latestRun.id !== 0 && !latestRun.isRefused) refusalMessage.clear();
+  }, [latestRun, refusalMessage]);
+
+  // The set shows where a press is going only while that press's own run is on its way. Once it
+  // has landed the set forgets it, so a pick a later read changes is never hidden by an old press
+  // while something else in the group saves.
+  const { going, setGoing } = set;
+  const wasPending = useRef(false);
+  useEffect(() => {
+    if (wasPending.current && !write.isPending && going?.id === id) setGoing(null);
+    wasPending.current = write.isPending;
+  }, [going, id, setGoing, write.isPending]);
 
   const isGoing = write.isPending && set.going?.id === id;
   // In a set that takes one, the choice made before gives way as soon as another is pressed.

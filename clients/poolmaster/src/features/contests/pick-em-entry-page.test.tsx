@@ -439,6 +439,42 @@ describe('Pick\'em contest entry page', () => {
     });
   });
 
+  it('takes a refused rank\'s notice away when a team pick is then saved, so no refusal stands beside Saved', async () => {
+    const ranked = week1Games({ 2: { pick: weekPick(NFL_TEAMS.chiefs, { confidence: 2 }) } });
+    const week = pickEmWeekFixture({ mode: 'CONFIDENCE', games: ranked });
+    primeMocks({ week });
+    saveGamePicksMock.mockResolvedValueOnce({ error: { error: { code: 'PREDICTION_GAME_STARTED', message: 'Game started.' } } });
+    saveGamePicksMock.mockResolvedValue({ data: { ...week, returnedToDraft: false } });
+    renderPickEmEntry();
+    fireEvent.change(await screen.findByTestId('pick-em-game-1-2-confidence'), { target: { value: '3' } });
+    expect(await screen.findByTestId('pick-em-pick-error')).toHaveTextContent('That game has started, so its pick is locked.');
+    await waitFor(() => expect(team(1, 1, NFL_TEAMS.packers.sportEventParticipantId)).not.toHaveAttribute('aria-disabled'));
+    // The notice stays once the refused save is over, until something else runs.
+    expect(screen.getByTestId('pick-em-pick-error')).toBeInTheDocument();
+
+    fireEvent.click(team(1, 1, NFL_TEAMS.packers.sportEventParticipantId));
+
+    await waitFor(() => expect(screen.getByTestId('pick-em-picks-saved')).toHaveTextContent('Saved'));
+    expect(screen.queryByTestId('pick-em-pick-error')).not.toBeInTheDocument();
+  });
+
+  it('takes a refused team pick\'s message away when a rank is then saved, so no refusal stands beside Saved', async () => {
+    const ranked = week1Games({ 2: { pick: weekPick(NFL_TEAMS.chiefs, { confidence: 2 }) } });
+    const week = pickEmWeekFixture({ mode: 'CONFIDENCE', games: ranked });
+    primeMocks({ week });
+    saveGamePicksMock.mockResolvedValueOnce({ error: { error: { code: 'PREDICTION_GAME_STARTED', message: 'Game started.' } } });
+    saveGamePicksMock.mockResolvedValue({ data: { ...week, returnedToDraft: false } });
+    renderPickEmEntry();
+    fireEvent.click(await screen.findByTestId(`pick-em-game-1-1-team-${NFL_TEAMS.packers.sportEventParticipantId}`));
+    await waitFor(() => expect(getShownToasts()).toEqual([expect.objectContaining({ title: NFL_TEAMS.packers.name })]));
+    await waitFor(() => expect(screen.getByTestId('pick-em-game-1-2-confidence')).toBeEnabled());
+
+    fireEvent.change(screen.getByTestId('pick-em-game-1-2-confidence'), { target: { value: '3' } });
+
+    await waitFor(() => expect(screen.getByTestId('pick-em-picks-saved')).toHaveTextContent('Saved'));
+    expect(getShownToasts()).toHaveLength(0);
+  });
+
   it('keeps a pick\'s confidence value when its team is changed in a confidence pool', async () => {
     const ranked = week1Games({ 2: { pick: weekPick(NFL_TEAMS.chiefs, { confidence: 2 }) } });
     primeMocks({ week: pickEmWeekFixture({ mode: 'CONFIDENCE', games: ranked }) });
