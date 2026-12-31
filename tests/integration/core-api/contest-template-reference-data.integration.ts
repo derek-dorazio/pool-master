@@ -33,9 +33,10 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
+import { contestTypeDefinitions } from '../../support/contest-type-definitions';
 
 /** The contest types a roster contest is picked by, read from the one rule that says so. */
-const ROSTER_CONTEST_TYPES = Object.values(ContestType).filter(isRosterContestType);
+const ROSTER_CONTEST_TYPES = contestTypeDefinitions.allDefinitions().filter(isRosterContestType).map((definition) => definition.code);
 /** The roster types that pick teams; a league's Clutch Cards pick players and are checked on their own. */
 const TEAM_ROSTER_CONTEST_TYPES = ROSTER_CONTEST_TYPES.filter((contestType) => !PLAYER_PICK_CONTEST_TYPES.includes(contestType));
 import { enumLabel } from '@poolmaster/shared/display-strings';

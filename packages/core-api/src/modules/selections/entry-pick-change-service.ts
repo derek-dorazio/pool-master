@@ -30,7 +30,7 @@ import {
   contestSetChoice,
   entryOnlySlotOf,
   isInField,
-  isPredictionContestType,
+  isRosterContestType,
   type Contest,
   type ContestWithDraw,
   type ContestRosterRules,
@@ -267,9 +267,10 @@ export class EntryPickChangeService {
     const rowEventId = await this.deps.field.findSportEventIdOf(sportEventParticipantId);
     const contest = await this.deps.contests.findWithDrawById(contestId);
     if (!contest) throw selectionErrors.contestNotFound(contestId);
-    const { contestType } = contest;
-    if (contestType === ContestType.SQUARES) throw selectionErrors.contestTakesSquares(contestId);
-    if (isPredictionContestType(contestType)) throw selectionErrors.contestTakesGamePicks(contestId);
+    const { typeDefinition } = contest;
+    if (typeDefinition.code === ContestType.SQUARES) throw selectionErrors.contestTakesSquares(contestId);
+    if (!isRosterContestType(typeDefinition)) throw selectionErrors.contestTakesGamePicks(contestId);
+    const contestType = typeDefinition.code;
 
     const now = this.deps.now();
     // The pick is in the event its field row belongs to (#713); a row from outside the contest

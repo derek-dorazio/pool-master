@@ -56,6 +56,7 @@ import { buildCoveredSlot, buildSportEventParticipantView } from '../../factorie
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { endOfAnswer } from '../../support/job-answers';
 import type { WholeSportEvent } from '../../support/sport-event-reads';
+import { contestTypeDefinitions } from '../../support/contest-type-definitions';
 
 /** The covered slot an event's standings are kept on in the contest (#2016): the event's first. */
 function slotOf(world: InMemoryContestWorld, contestId: string, sportEventId: string): string {
@@ -289,6 +290,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     // Each job's handler runs in the job's own scope, as the runner runs it (#3414).
     return calledVia(new LiveStandings({
       contests: world.contestRepo(),
+      contestTypeDefinitions,
       sportEvents: world.sportEventRepo(),
       eventField: { roundProgress: async (sportEventId) => fields.get(sportEventId) ?? [] },
       slotStandings: world.slotStandingRepo(),

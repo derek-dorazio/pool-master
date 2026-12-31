@@ -125,6 +125,7 @@ import { PrismaContestEntryReminderSendRepository } from '../adapters/prisma-con
 import { PrismaContestEntryRepository, PrismaStandingsEmailPositionRepository, type ContestEntryRepositoryDeps } from '../adapters/prisma-contest-entry-repository';
 import { PrismaContestEntrySlotStandingRepository, PrismaContestEntryStandingRepository } from '../adapters/prisma-contest-entry-standing-repository';
 import { PrismaContestExpansionRepository } from '../adapters/prisma-contest-expansion-repository';
+import { contestTypeDefinitions } from './definitions';
 import { PrismaContestFinishRepository } from '../adapters/prisma-contest-finish-repository';
 import { PrismaContestResettleRepository } from '../adapters/prisma-contest-resettle-repository';
 import { PrismaContestYearReader } from '../adapters/prisma-contest-year-reader';
@@ -517,9 +518,9 @@ export interface ContestsOwnerDeps {
 function buildContestsOwner({ contest: client, template, configurationRow }: ContestsClients, { locks, jobQueue, expansions, seasons }: ContestsOwnerDeps) {
   // A contest's writer of rules and scoring rows and a template's are never handed to the same adapter (#4044).
   const configurationRows = new ContestConfigurationRows(configurationRow);
-  const contestSetups: ContestSetupRepository = new PrismaContestSetupRepository(template, new TemplateConfigurationRows(configurationRow));
+  const contestSetups: ContestSetupRepository = new PrismaContestSetupRepository(template, new TemplateConfigurationRows(configurationRow), contestTypeDefinitions);
   const contestConfigurations: ContestConfigurationRepository = new PrismaContestConfigurationRepository(client, configurationRows);
-  const contests: ContestRepository = new PrismaContestRepository(client, { configurationRows, locks, jobQueue, seasons });
+  const contests: ContestRepository = new PrismaContestRepository(client, { configurationRows, locks, jobQueue, seasons, typeDefinitions: contestTypeDefinitions });
   const finalContests: FinalContestReader = new PrismaFinalContestReader(client);
   const contestYears: ContestYearReader = new PrismaContestYearReader(client);
   const cupContestRows: CupContestReader = new PrismaCupContestReader(client);
@@ -538,7 +539,7 @@ function buildContestsOwner({ contest: client, template, configurationRow }: Con
   const contestEntryPicks: ContestEntryPickRepository = new PrismaContestEntryPickRepository(client);
   const contestEntryPickWriter: ContestEntryPickWriter = new PrismaContestEntryPickWriter(client, locks, jobQueue);
   const contestEntryRoundMatchPredictions: ContestEntryRoundMatchPredictionRepository = new PrismaContestEntryRoundMatchPredictionRepository(client, jobQueue);
-  return { contests, contestConfigurations, contestSetups, setTemplates, contestEntries, contestEntryPicks, contestEntryPickWriter, contestEntryRoundMatchPredictions, finalContests, contestYears, cupContestRows, playerPickContests, seatPickVoids, contestDeletes, contestEntryStandings, contestEntrySlotStandings, standingsEmailPositions, contestResettles, squares, sportEventContests, contestEntryReminderSends };
+  return { contests, contestTypeDefinitions, contestConfigurations, contestSetups, setTemplates, contestEntries, contestEntryPicks, contestEntryPickWriter, contestEntryRoundMatchPredictions, finalContests, contestYears, cupContestRows, playerPickContests, seatPickVoids, contestDeletes, contestEntryStandings, contestEntrySlotStandings, standingsEmailPositions, contestResettles, squares, sportEventContests, contestEntryReminderSends };
 }
 
 /** What the sport catalog owner is handed besides its client. */

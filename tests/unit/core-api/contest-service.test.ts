@@ -86,6 +86,7 @@ import { EmailService } from '../../../packages/core-api/src/modules/email';
 import { z } from 'zod';
 import { sportEventRowOf } from '../../support/sport-event-reads';
 import { scoreOfText } from '../../support/score-text';
+import { contestTypeDefinitions } from '../../support/contest-type-definitions';
 
 function createMockContestRepo(overrides: Partial<ContestRepository> = {}): ContestRepository {
   return fakeContestRepo({
@@ -259,6 +260,7 @@ function tierReads(overrides: Partial<ContestServiceDeps['tiers']> = {}): Contes
 function buildService({ entries = createMockEntryRepo(), ...deps }: ServiceDeps = {}): ContestService {
   return new ContestService({
     now: () => new Date(),
+    contestTypeDefinitions,
     seats: NO_BRACKET_SEATS,
     polls: NO_POLLS,
     compositeTotals: { findCompositeTotals: async () => [] },

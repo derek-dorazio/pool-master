@@ -3,11 +3,11 @@
  * it does not show yet starts. The boards themselves are computed on read and kept by
  * `LeaderboardCache` (#3114), keyed by the versions of what they are computed from.
  */
-import { ContestBoard, contestBoardForContestType, type Contest, type LeaderboardKind } from '@poolmaster/shared/domain';
+import { ContestBoard, type Contest, type LeaderboardKind } from '@poolmaster/shared/domain';
 
-/** The contest's leaderboard, which its board is (`contestBoardForContestType`); none for squares, whose grid is its board. */
-export function leaderboardKindOf(contest: Pick<Contest, 'contestType'>): LeaderboardKind | null {
-  const board = contestBoardForContestType(contest.contestType);
+/** The contest's leaderboard, which its board is (its type definition's `board`); none for squares, whose grid is its board. */
+export function leaderboardKindOf(contest: Pick<Contest, 'typeDefinition'>): LeaderboardKind | null {
+  const { board } = contest.typeDefinition;
   return board === ContestBoard.SQUARES ? null : board;
 }
 

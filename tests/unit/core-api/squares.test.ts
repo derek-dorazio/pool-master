@@ -56,6 +56,7 @@ import { runnableSweep } from '../../support/runnable-sweep';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
+import { withTypeDefinition } from '../../support/contest-type-definitions';
 
 const HOUR = 60 * 60 * 1000;
 const T0 = new Date('2027-01-20T00:00:00.000Z');
@@ -1087,7 +1088,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     const job = { contestId: context.contest.id, sportEventRoundMatchGameId: context.gameId, completedAt: later(KICKOFF, 4) };
 
     await expect(context.settlement.settleGameContest({ ...job, sportEventRoundMatchGameId: 'no-such-game' })).resolves.toBe(false);
-    context.world.contests.set(context.contest.id, { ...expectDefined(context.world.contests.get(context.contest.id)), contestType: ContestType.PICK_EM });
+    context.world.contests.set(context.contest.id, withTypeDefinition({ ...expectDefined(context.world.contests.get(context.contest.id)), contestType: ContestType.PICK_EM }));
     await expect(context.settlement.settleGameContest(job)).resolves.toBe(false);
     expect(context.contestStatus()).toBe(ContestStatus.ACTIVE);
     expect(context.squares.winners.has(context.contest.id)).toBe(false);

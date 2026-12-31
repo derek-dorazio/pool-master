@@ -37,6 +37,7 @@ import type {
   ContestExpansionRepository,
   FieldGameRepository,
   WeekPollReader,
+  ContestTypeDefinitionReader,
 } from '@poolmaster/shared/db';
 import type { EntryWithSquadReads } from '../contest-entries';
 import type {
@@ -78,7 +79,6 @@ import {
   contestSetChoice,
   tierSetKindOf,
   ContestFormat,
-  contestFormatForContestType,
   ContestStatus,
   ContestType,
   TemplateCoverageMode,
@@ -278,6 +278,8 @@ function createNoopLogger(): LifecycleLogger {
  * checked at run time; every repository here is required.
  */
 export interface ContestServiceDeps {
+  /** What a contest type is, for a caller's contests that come with their type alone (`livePositionsOfMany`, #4419). */
+  contestTypeDefinitions: Pick<ContestTypeDefinitionReader, 'definitionOf'>;
   contests: Pick<ContestRepository, 'delete' | 'findCurrentByLeague' | 'findCurrentEnteredBySquad' | 'findLeaderboardInputVersions' | 'findOpenWindowsByLeague' | 'findRowById' | 'findStatusSourceById' | 'findWithCoverageById' | 'findWithDrawById' | 'findWithDrawByIds' | 'findWithSportById'>;
   configurations: Pick<ContestConfigurationRepository, 'findBracketScoringByContest' | 'findBracketScoringByContests' | 'findEntryLimitByContest' | 'findEntryLimitsByContests' | 'findRosterScoringByContest' | 'findRosterScoringByContests' | 'findRulesByContest' | 'findRulesByContests' | 'findScoringSetupByContest' | 'findScoringSetupByContests' | 'findTiebreakerByContest' | 'findTiebreakersByContests'>;
   entries: Pick<ContestEntryRepository, 'countAllOfContest' | 'countByContests' | 'create' | 'delete' | 'edit' | 'holdsABox' | 'isEntryOfSquad' | 'findBySquadAndContests' | 'findIdsByContestAndSquad'>;
@@ -775,7 +777,7 @@ export class ContestService {
     eventsById: ReadonlyMap<string, SportEvent>,
     now: Date,
   ): Promise<{ allLocked: boolean }[]> {
-    const gameByGame = isPredictionContestType(contest.contestType) && getPredictionEngine(contest.contestType).pickWindow === PickWindow.UNTIL_MATCH_START;
+    const gameByGame = isPredictionContestType(contest.typeDefinition) && getPredictionEngine(contest.typeDefinition.code).pickWindow === PickWindow.UNTIL_MATCH_START;
     const slots = contest.coveredSlots.map((slot) => ({
       slot,
       sportEvent: slot.sportEventId === null ? undefined : eventsById.get(slot.sportEventId),
@@ -998,7 +1000,7 @@ export class ContestService {
     const entered = isOwner || await this.hasEntryEntered(context.contest, row);
     const nothingToHide = isOwner || (entered && picks.length === 0 && ordered.tiebreakerValue === null);
     const revealedEventIds = nothingToHide ? null : await this.findRevealedEventIds(context.contest, events);
-    const isRevealedLineup = isRosterContestType(context.contest.contestType) && revealedEventIds !== null && revealedEventIds.size > 0;
+    const isRevealedLineup = isRosterContestType(context.contest.typeDefinition) && revealedEventIds !== null && revealedEventIds.size > 0;
     if (!entered && !isRevealedLineup) {
       throw new ContestEntryNotFoundError(contestId, entryId);
     }
@@ -1174,7 +1176,7 @@ export class ContestService {
       );
     }
 
-    const contestFormat = contestFormatForContestType(contest.contestType);
+    const contestFormat = contest.typeDefinition.contestFormat;
     if (contestFormat !== ContestFormat.ROSTER) {
       throw new ContestOperationError(
         contestFormat === ContestFormat.SQUARES
@@ -1442,7 +1444,8 @@ export class ContestService {
    */
   async livePositionsOfMany(contests: readonly Pick<Contest, 'id' | 'contestType'>[]): Promise<Map<string, RankedContestEntry[]>> {
     const subjects = contests.flatMap((contest): BoardSubject[] => {
-      const kind = leaderboardKindOf(contest);
+      // A cup's contests come with their type alone, so what the type is is asked here.
+      const kind = leaderboardKindOf({ typeDefinition: this.deps.contestTypeDefinitions.definitionOf(contest.contestType) });
       return kind === null ? [] : [{ contestId: contest.id, kind, shownSlot: DEFAULT_BOARD }];
     });
     const outcomes = await this.leaderboards.getMany(subjects);
@@ -2017,7 +2020,7 @@ export class ContestService {
   private async rosterGuessTaken(contest: ContestWithDraw, entryId: string, guess: number | null): Promise<number | null> {
     const contestId = contest.id;
     // A bracket's tiebreaker rides with its picks, where its status is kept (#721).
-    const contestFormat = contestFormatForContestType(contest.contestType);
+    const contestFormat = contest.typeDefinition.contestFormat;
     if (contestFormat !== ContestFormat.ROSTER) {
       this.logger.warn({ contestId, entryId }, 'contest entry details refused a tiebreaker outside a roster contest');
       throw new ContestEntryOperationError(
@@ -2336,7 +2339,7 @@ export class ContestService {
    * Don't use for: an entry's game picks, which its pick screen reads.
    */
   private async rosterPicksOf(entryId: string, contest: ContestWithDraw): Promise<ContestEntryPickWithParticipant[]> {
-    return isRosterContestType(contest.contestType) ? this.deps.picks.findByEntriesWithParticipant([entryId], contest.sportEventIds) : [];
+    return isRosterContestType(contest.typeDefinition) ? this.deps.picks.findByEntriesWithParticipant([entryId], contest.sportEventIds) : [];
   }
 
   /**
@@ -2580,7 +2583,7 @@ function buildEntryTierSelections(
  */
 function withContestSlotOrder<Entry extends ContestEntry>(
   entry: Entry,
-  contest: Pick<Contest, 'contestType'> & { coveredSlots: Pick<ContestCoveredSlot, 'contestSeasonSlotId' | 'playOrder'>[] },
+  contest: Pick<Contest, 'contestType' | 'typeDefinition'> & { coveredSlots: Pick<ContestCoveredSlot, 'contestSeasonSlotId' | 'playOrder'>[] },
 ): Entry & { tiebreakerValue: number | null } {
   const slotIds = contest.coveredSlots.map((slot) => slot.contestSeasonSlotId);
   const order = (contestSeasonSlotId: string) => {
@@ -2590,7 +2593,7 @@ function withContestSlotOrder<Entry extends ContestEntry>(
   return {
     ...entry,
     slots: [...entry.slots].sort((left, right) => order(left.contestSeasonSlotId) - order(right.contestSeasonSlotId)),
-    tiebreakerValue: contestFormatForContestType(contest.contestType) === ContestFormat.ROSTER
+    tiebreakerValue: contest.typeDefinition.contestFormat === ContestFormat.ROSTER
       ? contestEntrySlotTiebreaker(entry, entryOnlySlotOf(contest))
       : null,
   };

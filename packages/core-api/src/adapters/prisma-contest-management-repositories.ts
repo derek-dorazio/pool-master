@@ -12,6 +12,7 @@ import type {
   ContestConfigurationEdit,
   ContestConfigurationRepository,
   ContestEntryLimit,
+  ContestTypeDefinitionReader,
   EventSetupCounts,
 } from '@poolmaster/shared/db';
 import type {
@@ -236,7 +237,12 @@ export class PrismaContestConfigurationRepository
 export class PrismaContestSetupRepository
   implements ContestSetupRepository
 {
-  constructor(private readonly prisma: TemplateClient, private readonly configurationRows: TemplateConfigurationRows) {}
+  constructor(
+    private readonly prisma: TemplateClient,
+    private readonly configurationRows: TemplateConfigurationRows,
+    /** What each contest type is, attached to every template read as its `typeDefinition` (#4419). */
+    private readonly typeDefinitions: ContestTypeDefinitionReader,
+  ) {}
 
   async countSetupsOfSportLeague(sportLeagueId: string): Promise<number> {
     return this.prisma.contestConfigTemplate.count({ where: { sportLeagueId } });
@@ -258,7 +264,7 @@ export class PrismaContestSetupRepository
       include: TEMPLATE_INCLUDE,
       relationLoadStrategy: 'join',
     });
-    return row ? mapContestConfigTemplate(row) : null;
+    return row ? mapContestConfigTemplate(row, this.typeDefinitions) : null;
   }
 
   async findSetupsByIds(ids: readonly string[]): Promise<ContestConfigTemplate[]> {
@@ -361,7 +367,7 @@ export class PrismaContestSetupRepository
       relationLoadStrategy: 'join',
       orderBy: TEMPLATE_ORDER,
     });
-    return rows.map(mapOfferedTemplate);
+    return rows.map((row) => mapOfferedTemplate(row, this.typeDefinitions));
   }
 
   async findSetupChoicesCovering(sportLeagueId: string, slotDefinitionIds: readonly string[]): Promise<TemplateChoice[]> {
@@ -378,7 +384,7 @@ export class PrismaContestSetupRepository
       relationLoadStrategy: 'join',
       orderBy: TEMPLATE_ORDER,
     });
-    return rows.map(mapTemplateChoice);
+    return rows.map((row) => mapTemplateChoice(row, this.typeDefinitions));
   }
 
   /** The templates a fixed where picks, in the one order every template read lists them. */
@@ -391,7 +397,7 @@ export class PrismaContestSetupRepository
       // then each league's defaults first, then by sort order, so a client lists them as sent.
       orderBy: TEMPLATE_ORDER,
     });
-    return rows.map(mapContestConfigTemplate);
+    return rows.map((row) => mapContestConfigTemplate(row, this.typeDefinitions));
   }
 
   async editSetup(id: string, updates: ContestSetupEdit): Promise<ContestConfigTemplate> {
@@ -434,7 +440,7 @@ export class PrismaContestSetupRepository
         include: TEMPLATE_INCLUDE,
         relationLoadStrategy: 'join',
       });
-      return mapContestConfigTemplate(row);
+      return mapContestConfigTemplate(row, this.typeDefinitions);
     });
   }
 
@@ -561,12 +567,13 @@ type TemplateColumnsRow = {
 };
 
 /** A template's own columns and scoring: what every template read maps, slots and rules apart. */
-function mapTemplateColumns(row: TemplateColumnsRow): Omit<ContestConfigTemplate, 'slots' | 'rules'> {
+function mapTemplateColumns(row: TemplateColumnsRow, typeDefinitions: ContestTypeDefinitionReader): Omit<ContestConfigTemplate, 'slots' | 'rules'> {
   return {
     id: row.id,
     sportLeagueId: row.sportLeagueId,
     coverageMode: row.coverageMode,
     contestType: row.contestType,
+    typeDefinition: typeDefinitions.definitionOf(row.contestType),
     templateKey: row.templateKey,
     name: row.name,
     description: row.description,
@@ -582,16 +589,16 @@ function mapTemplateColumns(row: TemplateColumnsRow): Omit<ContestConfigTemplate
 }
 
 /** A template row as the offerings read it (#3955): every column but its rules. */
-function mapOfferedTemplate(row: TemplateColumnsRow & { slots: readonly { definition: TemplateSlotDefinitionRow }[] }): OfferedTemplate {
-  return { ...mapTemplateColumns(row), slots: row.slots.map(({ definition }) => mapTemplateSlot(definition)).sort(compareCoveredSlots) };
+function mapOfferedTemplate(row: TemplateColumnsRow & { slots: readonly { definition: TemplateSlotDefinitionRow }[] }, typeDefinitions: ContestTypeDefinitionReader): OfferedTemplate {
+  return { ...mapTemplateColumns(row, typeDefinitions), slots: row.slots.map(({ definition }) => mapTemplateSlot(definition)).sort(compareCoveredSlots) };
 }
 
 /** A template row as Create contest's choices read it (#3977): every column and its rules, no slots. */
-function mapTemplateChoice(row: TemplateColumnsRow & { rulesConfiguration: RulesConfigurationRow }): TemplateChoice {
-  return { ...mapTemplateColumns(row), rules: toContestRules(row.rulesConfiguration) };
+function mapTemplateChoice(row: TemplateColumnsRow & { rulesConfiguration: RulesConfigurationRow }, typeDefinitions: ContestTypeDefinitionReader): TemplateChoice {
+  return { ...mapTemplateColumns(row, typeDefinitions), rules: toContestRules(row.rulesConfiguration) };
 }
 
 /** A template row as the domain reads it: the offered template's columns and its rules. */
-function mapContestConfigTemplate(row: Parameters<typeof mapOfferedTemplate>[0] & { rulesConfiguration: RulesConfigurationRow }): ContestConfigTemplate {
-  return { ...mapOfferedTemplate(row), rules: toContestRules(row.rulesConfiguration) };
+function mapContestConfigTemplate(row: Parameters<typeof mapOfferedTemplate>[0] & { rulesConfiguration: RulesConfigurationRow }, typeDefinitions: ContestTypeDefinitionReader): ContestConfigTemplate {
+  return { ...mapOfferedTemplate(row, typeDefinitions), rules: toContestRules(row.rulesConfiguration) };
 }

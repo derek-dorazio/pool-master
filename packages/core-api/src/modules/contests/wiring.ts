@@ -49,6 +49,7 @@ import type {
   SquadMembershipRepository,
   SquadRepository,
   UserRepository,
+  ContestTypeDefinitionReader,
 } from '@poolmaster/shared/db';
 import type { CompositeTotalsReads } from '../player-scores/composite-totals-reader';
 import type { EntryWithSquadReads } from '../contest-entries';
@@ -57,6 +58,8 @@ import type { RosterPickReads } from '../contest-entry-picks/roster-picks';
 
 /** The ports this module's factories read, named as the composition root names them (#3004). */
 export interface ContestPorts {
+  /** What each contest type is (#4419). */
+  readonly contestTypeDefinitions: ContestTypeDefinitionReader;
   readonly eventSetSlots: EventSetSlotReads;
   readonly eventBracketSeats: EventBracketSeatsReads;
   /** Whether a contest's championship year takes no change any more (#4017): asked by its Re-settle. */
@@ -128,7 +131,7 @@ const leaderboardCacheMaxBoards = readLeaderboardCacheMaxBoards(process.env);
 const contestStatusCacheTtlMs = readContestStatusCacheTtlMs(process.env);
 
 export function createContestService(
-  ports: Pick<ContestPorts, 'eventSetSlots' | 'eventBracketSeats' | 'contestConfigurations' | 'contestEntries' | 'entriesWithSquads' | 'rosterPicks' | 'contestEntryRoundMatchPredictions' | 'gamePicks' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contestExpansions' | 'contests' | 'fieldGames' | 'compositeTotals' | 'leagueMemberships' | 'leagues' | 'participants' | 'weekPolls' | 'slotResultsBatch' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'squadMemberships' | 'squads' | 'users'>,
+  ports: Pick<ContestPorts, 'eventSetSlots' | 'eventBracketSeats' | 'contestTypeDefinitions' | 'contestConfigurations' | 'contestEntries' | 'entriesWithSquads' | 'rosterPicks' | 'contestEntryRoundMatchPredictions' | 'gamePicks' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contestExpansions' | 'contests' | 'fieldGames' | 'compositeTotals' | 'leagueMemberships' | 'leagues' | 'participants' | 'weekPolls' | 'slotResultsBatch' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'squadMemberships' | 'squads' | 'users'>,
   logger: FastifyBaseLogger,
   options: {
     planEntitlements: PlanEntitlementsService;
@@ -142,6 +145,7 @@ export function createContestService(
 ): ContestService {
   return new ContestService({
     now: systemClock,
+    contestTypeDefinitions: ports.contestTypeDefinitions,
     ...createContestLeaderboardReadDeps(ports),
     entries: ports.contestEntries,
     entriesWithSquads: ports.entriesWithSquads,

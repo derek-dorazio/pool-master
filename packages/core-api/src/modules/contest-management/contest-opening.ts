@@ -17,6 +17,7 @@ import {
   nonKnockoutWinPoints,
   type ContestRoundCoverage,
   type ContestScoring,
+  type ContestTypeDefinition,
   SportEventStatus,
   TierSetKind,
   tierSetKindOf,
@@ -32,6 +33,8 @@ import { picksWeekByWeek, weeklyGamesWait } from './event-games';
 /** The setup asked about: how its entries pick, and the Season slot it would start at, when known. */
 export interface ContestOpeningSetup {
   contestType: ContestType;
+  /** What that contest type is: its template's `typeDefinition`. */
+  typeDefinition: ContestTypeDefinition;
   /** How a contest of the setup scores (its template's): knockout round points alone ask for a knockout round (`scoresKnockoutRounds`). */
   scoring: ContestScoring;
   /** What a contest of the setup covers (its template's slots, #2014): a pick'em counts the games of these rounds (`weeklyGamesWait`). */
@@ -196,7 +199,7 @@ export async function contestOpening(
   }
   // A contest picking from the field waits for every team of the slot it starts at (#2015);
   // brackets and pick'em pick sides, which can be "winner of", so they open earlier.
-  if (isRosterContestType(setup.contestType) && setup.startSlot !== undefined
+  if (isRosterContestType(setup.typeDefinition) && setup.startSlot !== undefined
     && slotWaitsForFeedingGames(sportEvent, setup.startSlot.slotDefinitionId)
     && !await reader.isSlotFieldDecided(sportEvent.id, setup.startSlot.seasonSlotId)) {
     return { opening: ContestOpening.NOT_YET, reason: ContestOpeningReason.FIELD_NOT_DECIDED, closesAt };

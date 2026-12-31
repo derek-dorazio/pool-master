@@ -107,13 +107,13 @@ export async function openPickSlots(
 /** The live contests picked slot by slot, each with the slots worth asking for, from one read of which matchups are known. */
 async function askedContests(deps: OpenPickSlotsDeps, asked: readonly OpenPickSlotsAsked[], eventsById: ReadonlyMap<string, SportEvent>, now: Date): Promise<AskedContest[]> {
   const weekly = asked.flatMap(({ contest, entries }) => {
-    if (contest.status !== ContestStatus.ACTIVE || !picksSlotBySlot(contest) || !isPredictionContestType(contest.contestType)) return [];
+    if (contest.status !== ContestStatus.ACTIVE || !picksSlotBySlot(contest) || !isPredictionContestType(contest.typeDefinition)) return [];
     // A contest picked slot by slot is never squares, so its cutoff needs no rules and no Game's lock.
     const slots = contest.coveredSlots.flatMap((slot) => {
       const sportEvent = slot.sportEventId === null ? undefined : eventsById.get(slot.sportEventId);
       return sportEvent === undefined || isSportEventStatusFinished(sportEvent.status) ? [] : [{ slot, sportEvent }];
     });
-    return [{ contest, entries, engine: getPredictionEngine(contest.contestType), cutoff: contestCutoff(undefined, contest), slots }];
+    return [{ contest, entries, engine: getPredictionEngine(contest.typeDefinition.code), cutoff: contestCutoff(undefined, contest), slots }];
   });
   const waiting = weekly.flatMap(({ contest, cutoff, slots }) => slots
     .filter(({ slot, sportEvent }) => slotWindowNeedsMatchups(contest, cutoff, slot, sportEvent, [], now, PickWindowScope.SLOT)));

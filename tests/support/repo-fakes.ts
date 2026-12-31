@@ -724,8 +724,8 @@ export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): Con
 /** The contest as `findRowById` reads it: its own columns, nothing joined. */
 export function rowOf(contest: ContestRow | null): ContestRow | null {
   if (contest === null) return null;
-  const { id, leagueId, name, status, contestType, openedAt, endsAt, sportLeagueSeasonId, championshipYear, createdAt, updatedAt } = contest;
-  return { id, leagueId, name, status, contestType, openedAt, endsAt, sportLeagueSeasonId, championshipYear, createdAt, updatedAt };
+  const { id, leagueId, name, status, contestType, typeDefinition, openedAt, endsAt, sportLeagueSeasonId, championshipYear, createdAt, updatedAt } = contest;
+  return { id, leagueId, name, status, contestType, typeDefinition, openedAt, endsAt, sportLeagueSeasonId, championshipYear, createdAt, updatedAt };
 }
 
 /** The contest as `findWithCoverageById` reads it: its own row and its covered slots. */
@@ -754,9 +754,9 @@ export function statusSourceOf(contest: ContestWithDraw | null): ContestStatusSo
 
 /** The contest as `findCurrentByLeague` reads it for the league's list: what a row shows, and its slots' own facts. */
 export function listedOf(contest: ContestWithSport): ListedContest {
-  const { leagueId, championshipYear, sport, sportUrlSegment, seasonName, sportLeagueName, coverageMode } = contest;
+  const { leagueId, championshipYear, typeDefinition, sport, sportUrlSegment, seasonName, sportLeagueName, coverageMode } = contest;
   return {
-    ...openWindowOf(contest), leagueId, championshipYear, sport, sportUrlSegment, seasonName, sportLeagueName, coverageMode,
+    ...openWindowOf(contest), leagueId, championshipYear, typeDefinition, sport, sportUrlSegment, seasonName, sportLeagueName, coverageMode,
     coveredSlots: contest.coveredSlots.map(({ seasonSlotId, sportEventId, status: slotStatus, startsAt, locksAt, slotKind, weekNumber, playOrder }) => ({ seasonSlotId, sportEventId, status: slotStatus, startsAt, locksAt, slotKind, weekNumber, playOrder })),
   };
 }

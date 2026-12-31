@@ -53,6 +53,7 @@ import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
 import { routeUnitOfWorkOverADouble } from '../../support/unit-of-work';
 import type { ContestEventList } from '../../../packages/core-api/src/modules/contest-management/event-list';
 import { NO_POLL_SIZES } from '../../support/week-polls';
+import { withTypeDefinition } from '../../support/contest-type-definitions';
 
 const NOW = new Date('2027-01-05T12:00:00.000Z');
 const NFL = 'sport-league-nfl';
@@ -81,7 +82,7 @@ const SUPER_BOWL = definition('super-bowl', 'Super Bowl', SlotKind.FINAL, 2);
 const CLUTCH_SCORING: ContestConfigTemplate['scoring'] = { scoringDefinition: ScoringDefinition.COMPOSITE_TOTAL, settings: {} };
 
 function template(id: string, contestType: ContestType, coverageMode: TemplateCoverageMode, slots: ContestTemplateSlot[]): ContestConfigTemplate {
-  return {
+  return withTypeDefinition({
     id,
     createdAt: NOW,
     updatedAt: NOW,
@@ -99,7 +100,7 @@ function template(id: string, contestType: ContestType, coverageMode: TemplateCo
     maxEntriesPerSquad: 1,
     scoring: CLUTCH_SCORING,
     tiebreaker: null,
-  };
+  });
 }
 
 /** The whole-playoff Clutch Card, and the Super Bowl's alone: two setups on one event. */

@@ -13,6 +13,7 @@
  */
 import { RosterPickPool } from '@poolmaster/shared/db';
 import { noGames } from './in-memory-match-reads';
+import { contestTypeDefinitions, withTypeDefinition } from './contest-type-definitions';
 import { unexercised } from './unexercised';
 import { NO_BRACKET_SEATS } from './no-bracket-seats';
 import { NO_POLLS } from './week-polls';
@@ -328,7 +329,7 @@ export class InMemoryContestWorld {
     const coverage = overrides.coveredSeasonSlotIds !== undefined
       ? this.coverageOf(overrides.coveredSeasonSlotIds)
       : this.coverageOf(this.slotsOfEvents(overrides.sportEventIds ?? []));
-    const contest: Contest = {
+    const contest: Contest = withTypeDefinition({
       id: this.nextId('contest'),
       leagueId,
       leagueStatus: this.leagues.get(leagueId)?.status ?? LeagueStatus.ACTIVE,
@@ -350,7 +351,7 @@ export class InMemoryContestWorld {
       ...coverage,
       // An override's events stand where its events have no slot in the world.
       sportEventIds: coverage.sportEventIds.length > 0 ? coverage.sportEventIds : (overrides.sportEventIds ?? []),
-    };
+    });
     this.contests.set(contest.id, contest);
     if (contest.status === ContestStatus.OPEN || contest.status === ContestStatus.ACTIVE) {
       this.reminderChecks.set(contest.id, new Date(0));
@@ -1250,6 +1251,7 @@ export class InMemoryContestWorld {
   contestServiceDeps(overrides: Partial<ContestServiceDeps & SettlementStandings> = {}): ContestServiceDeps & SettlementStandings {
     return {
       now: () => new Date(),
+      contestTypeDefinitions,
       contests: this.contestRepo(),
       // The world keeps no Game player scores (#2030).
       compositeTotals: { findCompositeTotals: async () => [] },

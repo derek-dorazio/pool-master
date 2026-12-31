@@ -61,6 +61,7 @@ import { entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { testEventResults } from '../../support/event-results';
 import { UNCONTENDED_EVENT_ROWS } from '../../support/in-memory-sport-events';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
+import { withTypeDefinition } from '../../support/contest-type-definitions';
 
 const HOUR = 60 * 60 * 1000;
 const T0 = new Date('2026-09-01T00:00:00.000Z');
@@ -994,7 +995,7 @@ describe('ContestService.getSurvivorLeaderboard', () => {
 
   it('refuses a contest that is not a survivor contest', async () => {
     const context = setup();
-    context.world.contests.set(context.contest.id, { ...context.contest, contestType: ContestType.PICK_EM });
+    context.world.contests.set(context.contest.id, withTypeDefinition({ ...context.contest, contestType: ContestType.PICK_EM }));
     await expect(context.standings()).rejects.toBeInstanceOf(ContestOperationError);
   });
 

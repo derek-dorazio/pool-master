@@ -44,6 +44,7 @@ import type { ContestCreateSportEventState } from '../../../packages/core-api/sr
 import type { SeasonPoolRequest } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { gamesOnEverySlot } from '../../support/event-games';
 import { expectDefined } from '../../support/expect-defined';
+import { withTypeDefinition } from '../../support/contest-type-definitions';
 
 const NOW = new Date('2026-12-01T12:00:00.000Z');
 const LEAGUE = 'league-nfl';
@@ -75,7 +76,7 @@ const SUPER_BOWL = definition('super-bowl', {
 const PICK_EM_SCORING = { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: { pointsPerWin: 1, pickBasis: 'STRAIGHT_UP' } } as const;
 
 function template(id: string, contestType: ContestType, coverageMode: TemplateCoverageMode, slots: ContestTemplateSlot[], overrides: Partial<ContestConfigTemplate> = {}): ContestConfigTemplate {
-  return {
+  return withTypeDefinition({
     id,
     createdAt: NOW,
     updatedAt: NOW,
@@ -94,7 +95,7 @@ function template(id: string, contestType: ContestType, coverageMode: TemplateCo
     scoring: PICK_EM_SCORING,
     tiebreaker: null,
     ...overrides,
-  };
+  });
 }
 
 function seasonSlot(slotDefinition: ContestTemplateSlot, sportEventId: string | null, overrides: Partial<OfferableSeasonSlot['slot']> = {}): OfferableSeasonSlot {
@@ -317,7 +318,7 @@ describe('offeringEventsOf', () => {
     const bracket = template('bracket', ContestType.BRACKET, TemplateCoverageMode.ONE_SLOT, [SUPER_BOWL]);
     const slot = seasonSlot(SUPER_BOWL, 'event-sb', { status: SeasonSlotStatus.IN_PROGRESS, startsAt: new Date('2026-11-30T23:30:00.000Z') });
     const underWay = event('event-sb', -1, { status: SportEventStatus.IN_PROGRESS });
-    const offerings = eventLevelOfferingsOf([{ ...bracket, contestType: ContestType.SQUARES }], [slot], eventsOf(underWay), NOW);
+    const offerings = eventLevelOfferingsOf([withTypeDefinition({ ...bracket, contestType: ContestType.SQUARES })], [slot], eventsOf(underWay), NOW);
 
     expect(offeringEventsOf(offerings, new Map([['event-sb', [slot.slot]]]), new Map([['event-sb', { ...underWay, championshipYear: 2026 }]]), NOW)).toEqual([
       { sportEventId: 'event-sb', championshipYear: 2026, nextSlotName: null },

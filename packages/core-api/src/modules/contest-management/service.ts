@@ -68,6 +68,7 @@ import type {
   ContestWithDraw,
   ContestConfigTemplate,
   ContestConfiguration,
+  ContestTypeDefinition,
   ContestRoundCoverage,
   ContestScoring,
   ContestScoringSettings,
@@ -109,7 +110,6 @@ import {
   coversOneEvent,
   tieredRosterChoices,
   tieredRulesProblem,
-  contestFormatForContestType,
   isContestFormatValidForEvent,
   ScoringDefinition,
   contestScoringBounds,
@@ -771,7 +771,7 @@ export class ContestManagementService {
     }
     // A tiebreaker the contest's ranking cannot read would leave every tie shared without a word
     // (#2018). Templates are seeded by migration, so one is a data defect: refused, never copied.
-    if (template.tiebreaker !== null && !tiebreakerKindIsRead(template.tiebreaker.kind, input.contestType, sportEvent.scoringFamily)) {
+    if (template.tiebreaker !== null && !tiebreakerKindIsRead(template.tiebreaker.kind, template.typeDefinition, sportEvent.scoringFamily)) {
       this.logger.error({
         templateId: template.id,
         contestType: input.contestType,
@@ -780,8 +780,9 @@ export class ContestManagementService {
       }, 'contest management create contest refused a template whose tiebreaker its ranking cannot read');
       throw new Error(`Template ${template.id}'s ${template.tiebreaker.kind} tiebreaker is not read by a ${input.contestType} contest's ranking.`);
     }
-    // A contest type plays one contest format (#716, #2051): pick'em is a prediction contest.
-    const contestFormat = contestFormatForContestType(input.contestType);
+    // A contest type plays one contest format (#716, #2051): pick'em is a prediction contest. The
+    // template is of the requested type (`resolveCreateConfiguration`), so its definition is the type's.
+    const { contestFormat } = template.typeDefinition;
     if (!isContestFormatValidForEvent(sportEvent.playsMatches, contestFormat)) {
       this.logger.warn({
         sportEventId: sportEvent.id,
@@ -1330,7 +1331,7 @@ export class ContestManagementService {
    * of one of its events, as a draft set up before its tiers were filled may not.
    */
   private async openingRefusal(
-    contest: Pick<Contest, 'id' | 'contestType' | 'coveredSlots'>,
+    contest: Pick<Contest, 'id' | 'contestType' | 'typeDefinition' | 'coveredSlots'>,
     sportEvents: readonly ContestCreateSportEventState[],
     rules: ContestRules,
     cutoff: ContestCutoff,
@@ -1351,7 +1352,7 @@ export class ContestManagementService {
     const sportEvent = sportEvents.find((each) => each.id === firstSlot?.sportEventId);
     // A contest picking by tier whose first slot is on no event yet has no set to pick from.
     if (isPicksByTierRules(rules) && sportEvent === undefined) return ContestOpeningReason.PICKS_NOT_TIERED;
-    if (!isRosterContestType(contest.contestType) || firstSlot === undefined || sportEvent === undefined) return null;
+    if (!isRosterContestType(contest.typeDefinition) || firstSlot === undefined || sportEvent === undefined) return null;
     if (slotWaitsForFeedingGames(sportEvent, firstSlot.slotDefinitionId)
       && !await this.sportEventReader.isSlotFieldDecided(sportEvent.id, firstSlot.seasonSlotId)) return ContestOpeningReason.FIELD_NOT_DECIDED;
     if (!isPicksByTierRules(rules)) return null;
@@ -2157,6 +2158,7 @@ function buildContestManagementDetail(
     leagueId: string;
     name: string;
     contestType: ContestType;
+    typeDefinition: ContestTypeDefinition;
     status: ContestManagementDetailDto['status'];
     drawnAt?: Date;
     createdAt: Date;
@@ -2191,7 +2193,7 @@ function buildContestManagementDetail(
     rulesLimits: contestRulesLimits(pollRankCount),
     fixedEntryLimit: fixedEntryLimitOf(contest.contestType),
     scoringBounds: contestScoringBounds(),
-    byeCountsAsWin: byeCountsAsWin(contest.contestType),
+    byeCountsAsWin: byeCountsAsWin(contest.typeDefinition),
     salaryCap,
     openBlockedBy,
     squadsYetToEnter: squadsYetToEnter.map(({ squadId, name, hasUnsubmittedEntry }) => ({ squadId, name, hasUnsubmittedEntry })),
