@@ -26,10 +26,12 @@ export function GameCard({
       className={cn('rounded-lg border border-border bg-background', density === 'compact' ? 'space-y-2 p-3' : 'space-y-3 p-4')}
       data-testid={testId}
     >
-      <Row justify="between">
-        <Text variant="caption">{label}</Text>
-        {aside ? <Row>{aside}</Row> : null}
-      </Row>
+      <Text as="div" variant="caption">
+        <Row justify="between">
+          {label}
+          {aside ? <Row>{aside}</Row> : null}
+        </Row>
+      </Text>
       {children}
     </li>
   );

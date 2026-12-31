@@ -155,7 +155,7 @@ function EntryRow({
               </Button>
             ) : null}
             <Text variant="strong">{entry.name}</Text>
-            <span className="ml-2"><Text data-testid={`contest-board-entry-team-${entry.id}`} tone="muted" variant="caption">{entry.squad.name}</Text></span>
+            <div className="ml-2"><Text as="div" data-testid={`contest-board-entry-team-${entry.id}`} variant="caption">{entry.squad.name}</Text></div>
             <EntryDetailsPeek
               className="-my-2"
               entryName={entry.name}

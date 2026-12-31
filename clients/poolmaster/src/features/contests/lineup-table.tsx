@@ -88,7 +88,7 @@ export function LineupPickRow({
 }) {
   // #1740 — a pick outside the best N: listed, struck through and in italics, out of the total.
   const droppedLook = { setApart: pick.isDropped, tone: pick.isDropped ? 'muted' : 'default' } as const;
-  const droppedClass = pick.isDropped ? 'line-through' : undefined;
+  const droppedClass = pick.isDropped ? 'line-through decoration-muted-foreground' : undefined;
   const testId = `contest-leaderboard-pick-${entryId}-${pick.pickId}`;
   return (
     <div className="group/pick px-4 py-2 transition hover:bg-row-hover" data-testid={testId}>
