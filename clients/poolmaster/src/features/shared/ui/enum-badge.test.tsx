@@ -86,7 +86,8 @@ describe("EnumBadge", () => {
     );
 
     expect(screen.getByTestId("with")).toHaveTextContent(/^Correct · 4 pts$/);
-    expect(screen.getByTestId("with")).toHaveClass([...screen.getByTestId("without").classList].join(" "), { exact: true });
+    expect(screen.getByTestId("with")).toHaveClass("bg-[var(--status-active-surface)]");
+    expect(screen.getByTestId("without")).toHaveClass("bg-[var(--status-active-surface)]");
   });
 
   it.each([
@@ -127,5 +128,20 @@ describe("EnumBadge", () => {
     const wrongValue = <EnumBadge enum="ContestStatus" value="SUSPENDED" />;
 
     expect([withoutTable, wrongValue]).toHaveLength(2);
+  });
+
+  it("never splits the status's own words, while a detail too long for its column may go to a second line", () => {
+    render(
+      <>
+        <EnumBadge enum="CupContestCount" testId="alone" value="NO_RESULT" />
+        <EnumBadge detail="Conference Championship" enum="CupContestCount" testId="detailed" value="NO_RESULT" />
+      </>,
+    );
+
+    expect(screen.getByTestId("alone")).toHaveClass("whitespace-nowrap");
+    expect(screen.getByTestId("detailed")).toHaveClass("whitespace-normal");
+    expect(screen.getByTestId("detailed")).not.toHaveClass("whitespace-nowrap");
+    // A no-break space holds the two words together; the detail keeps ordinary spaces.
+    expect(screen.getByText("No\u00a0result · Conference Championship", { normalizer: (text) => text })).toBe(screen.getByTestId("detailed"));
   });
 });

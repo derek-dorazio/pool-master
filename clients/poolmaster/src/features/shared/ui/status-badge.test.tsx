@@ -11,6 +11,18 @@ describe("pool-master-3lo.5: shared StatusBadge and Chip primitives", () => {
     );
   });
 
+  it("keeps a status on one line, so a two-word one is never split across its pill in a narrow phone column", () => {
+    render(<StatusBadge>Set up</StatusBadge>);
+
+    expect(screen.getByText("Set up")).toHaveClass("whitespace-nowrap");
+  });
+
+  it("lets a chip wrap, because a chip may hold a longer line than a status", () => {
+    render(<Chip>Opens once the game time is set</Chip>);
+
+    expect(screen.getByText("Opens once the game time is set")).not.toHaveClass("whitespace-nowrap");
+  });
+
   it("rule: renders compact chips without uppercase transformation", () => {
     render(<Chip tone="warning">Needs review</Chip>);
 

@@ -1,7 +1,7 @@
 import type { Sport } from "@poolmaster/contract";
-import { displayString, enumLabel, type SharedEnums } from "@poolmaster/contract/display-strings";
+import { enumLabel, type SharedEnums } from "@poolmaster/contract/display-strings";
 import { ENUM_TONES, type TonedEnum } from "./enum-tones";
-import { StatusBadge, type StatusBadgeProps } from "./status-badge";
+import { BadgeWithDetail, type StatusBadgeProps } from "./status-badge";
 
 /** The table as one lookup by enum name and value, which its own exact type cannot be for a name still open. */
 const tones: { readonly [E in TonedEnum]: Readonly<Record<SharedEnums[E], StatusBadgeProps["tone"]>> } = ENUM_TONES;
@@ -47,9 +47,5 @@ export type EnumBadgeProps<E extends TonedEnum> = {
  */
 export function EnumBadge<E extends TonedEnum>({ detail, enum: enumName, short = false, sport, testId, value }: EnumBadgeProps<E>) {
   const words = enumLabel(enumName, value, { form: short ? "short" : "name", sport });
-  return (
-    <StatusBadge data-testid={testId} tone={tones[enumName][value]}>
-      {detail === undefined ? words : displayString("page.shared.badgeDetail", { words, detail })}
-    </StatusBadge>
-  );
+  return <BadgeWithDetail detail={detail} testId={testId} tone={tones[enumName][value]} words={words} />;
 }

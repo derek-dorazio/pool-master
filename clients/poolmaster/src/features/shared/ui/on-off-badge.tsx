@@ -1,5 +1,5 @@
 import { displayString } from "@poolmaster/contract/display-strings";
-import { StatusBadge } from "./status-badge";
+import { BadgeWithDetail } from "./status-badge";
 
 export type OnOffBadgeProps = {
   /** The yes or no, as the API sent it. */
@@ -30,10 +30,5 @@ export function OnOffBadge({ detail, on, testId, words }: OnOffBadgeProps) {
     on: displayString("page.shared.badgeOn"),
     off: displayString("page.shared.badgeOff"),
   };
-  const answer = on ? onWords : offWords;
-  return (
-    <StatusBadge data-testid={testId} tone={on ? "active" : "neutral"}>
-      {detail === undefined ? answer : displayString("page.shared.badgeDetail", { words: answer, detail })}
-    </StatusBadge>
-  );
+  return <BadgeWithDetail detail={detail} testId={testId} tone={on ? "active" : "neutral"} words={on ? onWords : offWords} />;
 }
