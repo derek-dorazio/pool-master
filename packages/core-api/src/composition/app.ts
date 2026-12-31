@@ -48,6 +48,7 @@ import { MemberService } from '../modules/leagues/member-service';
 import { MemberDirectoryService } from '../modules/leagues/member-directory-service';
 import { CreateContestMenuReader } from '../modules/contest-management/create-contest-menu';
 import { LeagueEventEmailSettingsService } from '../modules/leagues/event-email-settings-service';
+import { LeagueSettingsService } from '../modules/leagues/league-settings-service';
 import { LeagueChampionshipSettingsService } from '../modules/leagues/championship-settings-service';
 import { LeagueFeatureSwitchService } from '../modules/leagues/feature-switch-service';
 import { LeagueSetupGuideService } from '../modules/leagues/setup-guide-service';
@@ -692,6 +693,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   });
   const memberDirectoryService = new MemberDirectoryService(ports.leagueMemberships, ports.users);
   const leaguePlanService = new LeaguePlanService({ now: now, leagues: ports.leagues, planEntitlements, logger: app.log });
+  const leagueSettingsService = new LeagueSettingsService({ memberships: ports.leagueMemberships, favorites: ports.leagueFavoriteSportLeagues });
   const leagueEventEmailSettingsService = new LeagueEventEmailSettingsService({
     leagues: ports.leagues,
     favorites: ports.leagueFavoriteSportLeagues,
@@ -1123,6 +1125,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     memberService,
     memberDirectoryService,
     leaguePlanService,
+    leagueSettingsService,
     leagueEventEmailSettingsService,
     leagueChampionshipSettingsService,
     leagueSetupGuideService,

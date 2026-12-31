@@ -37,7 +37,7 @@ import type {
   SquadMembershipDto,
   TeamOwnerInvitationDto,
 } from '@poolmaster/shared/dto';
-import { LeagueStatus, contestRulesLimits, contestScoringBounds, ProviderSyncKind, SquadStatus } from '@poolmaster/shared/domain';
+import { LeagueStatus, contestRulesLimits, contestScoringBounds, ProviderSyncKind, SquadChangeRefusal, SquadStatus } from '@poolmaster/shared/domain';
 import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../support/points-profiles';
 import { sportPlay, sportEventSlots } from '../support/sport-play';
 import type { WholeSportEvent } from '../support/sport-event-reads';
@@ -687,6 +687,8 @@ export function buildSquadDto(overrides: Partial<SquadDto> = {}): SquadDto {
     name: 'The Squad',
     iconKey: TeamIconKey.CAPTAIN_SMILE_SUNSET,
     status: SquadStatus.ACTIVE,
+    changeRefusal: overrides.status === SquadStatus.INACTIVE ? SquadChangeRefusal.SQUAD_INACTIVE : null,
+    hasCommissioner: false,
     memberCount: 0,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',

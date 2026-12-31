@@ -618,6 +618,14 @@ export const MatchStatusOrder = explicitOrder<MatchStatus>({
   [MatchStatus.CANCELLED]: 4,
 });
 
+/** Why a team takes no changes now (#4384), as every read of a team answers it and the team's own writes refuse by. The league's own reason is on the league. */
+export const SquadChangeRefusal = {
+  /** Its last owner left, or a commissioner inactivated it. */
+  SQUAD_INACTIVE: 'SQUAD_INACTIVE',
+} as const;
+export type SquadChangeRefusal = (typeof SquadChangeRefusal)[keyof typeof SquadChangeRefusal];
+export const SquadChangeRefusalOrder = alphabeticalOrder('SquadChangeRefusal');
+
 /** Why an entry's picks on a slot cannot change now (#4110), as the API's `slotPicksRefusal` answers it and the pick saves refuse by. */
 export const SlotPicksRefusal = {
   /** The entry is another team's. */

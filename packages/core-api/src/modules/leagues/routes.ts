@@ -26,6 +26,7 @@ import {
 import { createLeagueHandlers } from './handler';
 import { createLeagueEventEmailSettingsHandlers } from './event-email-settings-handler';
 import type { LeagueEventEmailSettingsService } from './event-email-settings-service';
+import type { LeagueSettingsService } from './league-settings-service';
 import { createInvitationHandlers } from './invitation-handler';
 import { createMemberHandlers } from './member-handler';
 import { createLeagueChampionshipSettingsHandler } from './championship-settings-handler';
@@ -42,6 +43,7 @@ export interface LeaguesModuleOptions extends PlanModuleOptions, LeagueScopedMod
   memberService: MemberService;
   memberDirectoryService: MemberDirectoryService;
   leaguePlanService: LeaguePlanService;
+  leagueSettingsService: LeagueSettingsService;
   leagueEventEmailSettingsService: LeagueEventEmailSettingsService;
   leagueChampionshipSettingsService: LeagueChampionshipSettingsService;
   leagueSetupGuideService: LeagueSetupGuideService;
@@ -62,7 +64,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
   const league = createLeagueHandlers(
     leagueService, opts.squadMemberships, userRepo, opts.planEntitlements, opts.leaguePlanService, systemClock,
   );
-  const eventEmailSettings = createLeagueEventEmailSettingsHandlers(opts.leagueEventEmailSettingsService, opts.planEntitlements, systemClock);
+  const eventEmailSettings = createLeagueEventEmailSettingsHandlers(opts.leagueSettingsService, opts.leagueEventEmailSettingsService, opts.planEntitlements, systemClock);
   const updateLeagueChampionshipSettings = createLeagueChampionshipSettingsHandler(opts.leagueChampionshipSettingsService, opts.planEntitlements, systemClock);
   const invitation = createInvitationHandlers(opts.invitationService, userRepo, systemClock);
   const setupGuide = createLeagueSetupGuideHandlers(opts.leagueSetupGuideService);
@@ -270,22 +272,22 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
     handler: league.updateCustomerLeaguePlan,
   });
 
-  fastify.get('/:id/favorite-sport-leagues', {
+  fastify.get('/:id/settings', {
     schema: {
       tags: ['Leagues'],
-      summary: 'Read a league\'s favorite sport leagues',
+      summary: 'Read what the League settings pages show',
       description:
-        'The league\'s favorite sport leagues (#2709), in the platform\'s sport league order, for its settings page and the favorites form. Favorites never restrict anything: they come first in Create contest\'s menu and aim the commissioners\' event emails. Set with updateLeagueEventEmailSettings. Commissioners only. One read: the league\'s favorites. Don\'t use for Create contest\'s menu (getCreateContestMenu), which gives the favorites with the sport leagues the league uses.',
-      operationId: 'getLeagueFavoriteSportLeagues',
+        'What the League settings pages show a commissioner beyond the league itself (#4390): the active commissioners by name, in the order they joined, and the favorite sport leagues (#2709), in the platform\'s sport league order, which the favorites form starts from. Favorites never restrict anything: they come first in Create contest\'s menu and aim the commissioners\' event emails. Set with updateLeagueEventEmailSettings. Commissioners only. A field is added here only with the settings screen that shows it. Three statements. Don\'t use for: a fact another page wants about a league (getLeagueByCode), the members (listLeagueMembers), or Create contest\'s menu (getCreateContestMenu).',
+      operationId: 'getLeagueSettings',
       response: {
-        200: schemaRef('LeagueFavoriteSportLeaguesResponse'),
+        200: schemaRef('LeagueSettingsResponse'),
         401: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
       },
     },
     access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
-    handler: eventEmailSettings.getLeagueFavoriteSportLeagues,
+    handler: eventEmailSettings.getLeagueSettings,
   });
 
   fastify.put('/:id/event-email-settings', {
@@ -297,7 +299,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
       operationId: 'updateLeagueEventEmailSettings',
       body: schemaRef('UpdateLeagueEventEmailSettingsRequest'),
       response: {
-        200: schemaRef('LeagueResponse'),
+        200: schemaRef('LeagueEventEmailSettingsResponse'),
         400: schemaRef('ErrorEnvelope'),
         401: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),

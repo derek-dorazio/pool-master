@@ -28,6 +28,7 @@ import {
   requireCommissionerLeft,
 } from '../leagues/member-lifecycle';
 import { revokePendingOwnerInvitations, seatOwner } from './owner-membership';
+import { squadChangeRefusal } from './squad-change-refusal';
 import { squadDetailsOf, type SquadDetailsReads } from './squad-details';
 import type { SquadActor } from './squad-actor';
 
@@ -99,7 +100,7 @@ export class SquadService {
   }
 
   /**
-   * Every squad of a league, active or not, each with its owners, for the Teams page and Manage
+   * Every squad of a league, active or not, each with its active owners, for the Teams page and Manage
    * teams.
    * Don't use for: a page about one squad (`getSquad`), or a list to pick a squad from
    * (`listSquadNames`).
@@ -128,7 +129,7 @@ export class SquadService {
   }
 
   /**
-   * One squad with its owners, for that team's page. 404 when it is not in the league.
+   * One squad with its active owners, for that team's page. 404 when it is not in the league.
    * Don't use for: a league's squads together. Use `listSquads`.
    */
   async getSquad(leagueId: string, squadId: string, userId: string): Promise<SquadDto> {
@@ -200,7 +201,7 @@ export class SquadService {
     return squadDto;
   }
 
-  /** Changes a team's name or icon, for one of its owners, a commissioner or a root admin. */
+  /** Changes an active team's name or icon, for one of its owners, a commissioner or a root admin. */
   async updateSquad(
     leagueId: string,
     squadId: string,
@@ -220,7 +221,15 @@ export class SquadService {
         },
       },
     }, 'Updating squad');
-    await this.requireLeagueScopedSquad(leagueId, squadId);
+    const team = await this.requireLeagueScopedSquad(leagueId, squadId);
+    const refusal = squadChangeRefusal(team);
+    if (refusal !== null) {
+      this.logger?.warn({
+        action: 'squad.update.refused',
+        data: { leagueId, squadId, userId, refusal },
+      }, 'Rejected squad update because the team takes no changes');
+      throw new SquadOperationError(`${team.name} is inactive, so its name and icon cannot change.`, refusal);
+    }
     await editSquadDetails(this.squadRepo, squadId, { name: chosenSquadName(input.name), iconKey: input.iconKey }, 'name');
     const squad = await this.getSquadDetails(leagueId, squadId);
     this.logger?.info({

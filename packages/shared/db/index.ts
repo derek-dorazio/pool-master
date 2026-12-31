@@ -129,6 +129,7 @@ export type {
   SquadNameWithOwners,
   SquadWithSeats,
   LeagueUser,
+  NamedPerson,
   SquadMembershipWithSquadName,
   SquadMembershipRepository,
   SeatMove,

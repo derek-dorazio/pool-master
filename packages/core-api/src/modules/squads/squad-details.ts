@@ -2,7 +2,7 @@ import type { LeagueMembershipRepository, SquadWithSeats, UserRepository } from 
 import type { LeagueMembershipStatus, LeagueRole, Squad, SquadMembership, User } from '@poolmaster/shared/domain';
 
 /**
- * One owner of a squad: the membership, any status, with the member's user and their role in the
+ * One owner of a squad: the active membership with the member's user and their role in the
  * squad's league (#1202), null only if they hold no membership there.
  */
 export interface SquadMemberDetails {
@@ -13,7 +13,7 @@ export interface SquadMemberDetails {
   leagueMembershipStatus: LeagueMembershipStatus | null;
 }
 
-/** A squad with its owners (#1165): what a team page and the team list show. */
+/** A squad with its active owners (#1165): what a team page and the team list show. */
 export interface SquadDetails extends Squad {
   members: SquadMemberDetails[];
 }

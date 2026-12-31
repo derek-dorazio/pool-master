@@ -8,11 +8,13 @@
  * With the viewer context gone the options bag went with it, and so did the member and contest
  * counts (#4106): a league carries no count of a list.
  */
-import type { LeagueDto, LeagueFavoriteSportLeaguesResponse, LeagueSetupGuideDto } from '@poolmaster/shared/dto';
+import type { LeagueDto, LeagueSettingsResponse, LeagueSetupGuideDto } from '@poolmaster/shared/dto';
 import type { League } from '@poolmaster/shared/domain';
 import type { PlanEntitlements } from '../modules/plans/plan-entitlements-service';
+import type { LeagueSettings } from '../modules/leagues/league-settings-service';
 import type { LeagueSetupGuide } from '../modules/leagues/setup-guide-service';
 import { toPlanEntitlementsDto } from './plans.mapper';
+import { toMemberUserDto } from './users.mapper';
 
 /** `entitlements` is what the league's plan allows now, from the plan entitlements service (#945). */
 export function toLeagueDto(
@@ -50,7 +52,7 @@ export function toLeagueSetupGuideDto(guide: LeagueSetupGuide): LeagueSetupGuide
   };
 }
 
-/** A league's favorite sport leagues (#2709), in order, as the service reads them. Create contest's menu is `toCreateContestMenuResponse`. */
-export function toLeagueFavoriteSportLeaguesDto(favoriteSportLeagueIds: readonly string[]): LeagueFavoriteSportLeaguesResponse {
-  return { favoriteSportLeagueIds: [...favoriteSportLeagueIds] };
+/** What the League settings pages show (#4390): the commissioners by name and the favorite sport leagues, each in the order the service reads them. */
+export function toLeagueSettingsResponse({ commissioners, favoriteSportLeagueIds }: LeagueSettings): LeagueSettingsResponse {
+  return { commissioners: commissioners.map(toMemberUserDto), favoriteSportLeagueIds: [...favoriteSportLeagueIds] };
 }

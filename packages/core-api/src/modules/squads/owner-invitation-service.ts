@@ -26,7 +26,6 @@ import {
   canRevokeInvitation,
   invitationStateOf,
   InviteType,
-  isActiveSquad,
   LeagueRole,
   SquadOwnerInvitationStatus as SharedSquadOwnerInvitationStatus,
 } from '@poolmaster/shared/domain';
@@ -47,6 +46,7 @@ import { answeringAsRepeat } from '../../core/pending-invitation-race';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
 import { SquadActorRole, type SquadActor } from './squad-actor';
 import { seatOwner } from './owner-membership';
+import { squadChangeRefusal } from './squad-change-refusal';
 import {
   acceptRefusalOf,
   type GuardedInvitation,
@@ -546,12 +546,8 @@ export class SquadOwnerInvitationService {
     if (!squad || squad.leagueId !== leagueId) {
       throw new SquadOwnerInvitationNotFoundError(`Squad not found: ${squadId}`);
     }
-    if (!isActiveSquad(squad)) {
-      throw new SquadOwnerInvitationOperationError(
-        inactiveMessage,
-        'SQUAD_INACTIVE',
-      );
-    }
+    const refusal = squadChangeRefusal(squad);
+    if (refusal !== null) throw new SquadOwnerInvitationOperationError(inactiveMessage, refusal);
     return squad;
   }
 
