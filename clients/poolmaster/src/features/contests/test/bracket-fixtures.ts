@@ -183,7 +183,7 @@ export function gamePicksFixture(overrides: Partial<GamePicksResponse> = {}): Ga
     voidedPicks: [],
     status: 'DRAFT',
     ownEntry: true,
-    canSubmit: false,
+    submitRefusal: 'PICKS_INCOMPLETE',
     missedWeek: false,
     canEdit: overrides.ownEntry ?? true,
     pickedCount: games.filter((game) => game.pick !== null).length,

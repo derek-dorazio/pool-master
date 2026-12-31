@@ -382,7 +382,7 @@ describe('selection handlers', () => {
     submittedAt: null,
     picksCloseAt: null,
     ownEntry: true,
-    canSubmit: false,
+    submitRefusal: 'PICKS_CLOSED',
     missedWeek: false,
     canEdit: true,
     pickedCount: 0,

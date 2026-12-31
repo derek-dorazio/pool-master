@@ -141,7 +141,7 @@ describe('Bracket contest entry page', () => {
 
   it('sends a changed name in the submit itself, in one request', async () => {
     const filled = filledBracketGames();
-    primeMocks({ gamePicks: gamePicksFixture({ games: filled, tiebreakerValue: 141, canSubmit: true }) });
+    primeMocks({ gamePicks: gamePicksFixture({ games: filled, tiebreakerValue: 141, submitRefusal: null }) });
     submitGamePicksMock.mockResolvedValue({ data: gamePicksFixture({ games: filled, tiebreakerValue: 141, status: 'SUBMITTED' }) });
     renderBracketEntry();
 
@@ -302,7 +302,7 @@ describe('Bracket contest entry page', () => {
 
   it('sends a typed tiebreaker and name in the one submit, and returns to the contest\'s page', async () => {
     const filled = filledBracketGames();
-    primeMocks({ gamePicks: gamePicksFixture({ games: filled, canSubmit: true }) });
+    primeMocks({ gamePicks: gamePicksFixture({ games: filled, submitRefusal: null }) });
     submitGamePicksMock.mockResolvedValue({
       data: gamePicksFixture({ games: filled, tiebreakerValue: 141, status: 'SUBMITTED' }),
     });
@@ -328,7 +328,7 @@ describe('Bracket contest entry page', () => {
   });
 
   it('shows a refused submit once, keeps the typed name and tiebreaker, and stays on the bracket', async () => {
-    primeMocks({ gamePicks: gamePicksFixture({ games: filledBracketGames(), canSubmit: true }) });
+    primeMocks({ gamePicks: gamePicksFixture({ games: filledBracketGames(), submitRefusal: null }) });
     submitGamePicksMock.mockResolvedValue({ error: { error: { code: 'CONTEST_ENTRY_NAME_DUPLICATE', message: 'Taken.' } }, status: 409 });
     renderBracketEntry();
 
@@ -345,7 +345,7 @@ describe('Bracket contest entry page', () => {
 
   it('keeps Submit bracket off while a pick is still being saved, and takes no press on a pick while the submit is running', async () => {
     const filled = filledBracketGames();
-    const complete = gamePicksFixture({ games: filled, tiebreakerValue: 141, canSubmit: true });
+    const complete = gamePicksFixture({ games: filled, tiebreakerValue: 141, submitRefusal: null });
     primeMocks({ gamePicks: complete });
     let answerTheSave: () => void = () => undefined;
     saveGamePicksMock.mockReturnValue(new Promise((resolve) => {
@@ -379,7 +379,7 @@ describe('Bracket contest entry page', () => {
     ['CONTEST_TIEBREAKER_MISSING', 'Enter your tiebreaker, the total points of the final, before you submit.'],
   ])('explains a submit refused with 409 %s in plain words', async (code, message) => {
     const filled = filledBracketGames();
-    primeMocks({ gamePicks: gamePicksFixture({ games: filled, tiebreakerValue: 141, canSubmit: true }) });
+    primeMocks({ gamePicks: gamePicksFixture({ games: filled, tiebreakerValue: 141, submitRefusal: null }) });
     submitGamePicksMock.mockResolvedValue({ error: { error: { code, message: 'Refused.' } }, status: 409 });
     renderBracketEntry();
 

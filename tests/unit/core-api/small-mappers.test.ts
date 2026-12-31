@@ -547,7 +547,7 @@ describe('toGamePicksResponse', () => {
     submittedAt,
     picksCloseAt: AT,
     ownEntry: true,
-    canSubmit: true,
+    submitRefusal: null,
     pickedCount: 1,
     gameCount: 3,
     tiebreakerMatchId: null,

@@ -17,6 +17,7 @@ import {
 } from '@poolmaster/contract/sdk';
 import {
   LeaderboardKind,
+  PicksSubmitRefusal,
   ContestEntryStatus,
   ContestFormat,
   ContestStatus,
@@ -184,7 +185,7 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     const CARA = [1, 9, 12, 4, 11, 3, 10, 2, 1, 12, 3, 2, 12, 2, 2];
 
     const fresh = expectMatchesSchema(GamePicksResponseSchema, (await getGamePicks({ client: alice.client, path: path(entries.alice) })).data);
-    expect(fresh).toMatchObject({ contestType: ContestType.BRACKET, mode: null, gameCount: 15, pickedCount: 0, tiebreakerValue: null, canSubmit: false });
+    expect(fresh).toMatchObject({ contestType: ContestType.BRACKET, mode: null, gameCount: 15, pickedCount: 0, tiebreakerValue: null, submitRefusal: PicksSubmitRefusal.PICKS_INCOMPLETE });
     expect(predictedSeeds(fresh, at(1, 1))).toEqual([row(1), row(16)]);
     // Each team carries its seed, which the bracket shows beside its name.
     expect(pickSideOf(expectDefined(fresh.games.find((game) => isAtPlace(game, at(1, 1)))), HOME_SIDE).predictedTeam?.seedNumber).toBe(1);
@@ -200,7 +201,7 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     const aliceSaved = expectMatchesSchema(GamePicksResponseSchema, (await saveGamePicks({
       client: alice.client, path: path(entries.alice), body: { picks: picksOf(CHALK), tiebreakerValue: 140 },
     })).data);
-    expect(aliceSaved).toMatchObject({ pickedCount: 15, tiebreakerValue: 140, canSubmit: true });
+    expect(aliceSaved).toMatchObject({ pickedCount: 15, tiebreakerValue: 140, submitRefusal: null });
     expect(predictedSeeds(aliceSaved, at(4, 1))).toEqual([row(2), row(1)]);
     expect(expectMatchesSchema(GamePicksResponseSchema, (await submitGamePicks({ body: {}, client: alice.client, path: path(entries.alice) })).data).status)
       .toBe(ContestEntryStatus.SUBMITTED);
@@ -585,7 +586,7 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     const saved = expectMatchesSchema(GamePicksResponseSchema, (await saveGamePicks({
       client: commissioner.client, path, body: { picks: [pick(at(2, 1), 1), pick(at(2, 2), 2), pick(at(3, 1), 1)], tiebreakerValue: 130 },
     })).data);
-    expect(saved).toMatchObject({ pickedCount: 3, gameCount: 3, canSubmit: true });
+    expect(saved).toMatchObject({ pickedCount: 3, gameCount: 3, submitRefusal: null });
     expect((await submitGamePicks({ body: {}, client: commissioner.client, path })).data.status).toBe(ContestEntryStatus.SUBMITTED);
 
     expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
