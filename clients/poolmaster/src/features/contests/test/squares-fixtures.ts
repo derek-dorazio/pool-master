@@ -46,8 +46,9 @@ export function squaresBoardGameFixture(overrides: HomeAwayMatchFixture = {}): S
   return { id, gameNumber, status, isFinal, scheduledDate, sideResults: homeAwaySideResults(described) };
 }
 
-/** The board of an open contest: two entries, the viewer's entry-1 holding one box. */
+/** The board of an open contest: two entries, the viewer's entry-1 holding one box. Claims closed, no entry can claim, as the API answers. */
 export function squaresBoardFixture(overrides: Partial<SquaresBoardResponse> = {}): SquaresBoardResponse {
+  const claimRefusal = overrides.claimsOpen === false ? 'SQUARES_CLAIMING_CLOSED' : null;
   return {
     contestId: 'contest-1',
     contestStatus: 'OPEN',
@@ -72,8 +73,8 @@ export function squaresBoardFixture(overrides: Partial<SquaresBoardResponse> = {
     digits: null,
     winners: [],
     entries: [
-      { contestEntryId: 'entry-2', entryName: 'Derek’s Great Golf Guys', squadId: 'squad-2', boxCount: 1, displayPosition: null },
-      { contestEntryId: 'entry-1', entryName: 'Morgan’s Madness', squadId: 'squad-1', boxCount: 1, displayPosition: null },
+      { contestEntryId: 'entry-2', entryName: 'Derek’s Great Golf Guys', squadId: 'squad-2', boxCount: 1, claimRefusal, displayPosition: null },
+      { contestEntryId: 'entry-1', entryName: 'Morgan’s Madness', squadId: 'squad-1', boxCount: 1, claimRefusal, displayPosition: null },
     ],
     ...overrides,
   };

@@ -11,7 +11,7 @@ import type {
   ContestSquaresDrawWrite,
   ContestSquaresRepository,
 } from '@poolmaster/shared/db';
-import { ContestEntryStatus, contestEntryStatusMoveTo, ContestType, PeriodKind, SQUARES_GRID_SIZE, type ContestEntrySquare, type ContestSquaresDraw, type ContestSquaresWinner, ACTIVE_LEAGUE_CONTEST_STATUSES, DECIDED_MATCH_STATUSES } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, contestEntryStatusMoveTo, ContestType, PeriodKind, SQUARES_GRID_SIZE, hasRoomForSquare, type ContestEntrySquare, type ContestSquaresDraw, type ContestSquaresWinner, ACTIVE_LEAGUE_CONTEST_STATUSES, DECIDED_MATCH_STATUSES } from '@poolmaster/shared/domain';
 import { moveEntrySlotStatus } from './contest-entry-slot-status';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 import { lockedWhere } from './prisma-lock';
@@ -41,7 +41,7 @@ export class PrismaSquaresRepository implements ContestSquaresRepository {
         await this.locks.contest(claim.contestId);
         if (await tx.contestSquaresDraw.count({ where: { contestId: claim.contestId } }) > 0) return 'drawn';
         const held = await tx.contestEntrySquare.count({ where: { contestEntryId: claim.contestEntryId } });
-        if (held >= claim.maxSquaresPerEntry) return 'limitReached';
+        if (!hasRoomForSquare(held, claim.maxSquaresPerEntry)) return 'limitReached';
         await tx.contestEntrySquare.create({
           data: {
             contestId: claim.contestId,
