@@ -1714,7 +1714,7 @@ describe('Seeded knockout templates follow the template review (#2164)', () => {
 
   it('leaves every tier of a team playoff with a tiered template at least four teams when its field is full, an entry picking 2 to 4, in every sport league, on or off', async () => {
     const owners = integrationAdapters();
-    const leagues = await getPrisma().sportLeague.findMany({ where: { platformTierProfile: { type: 'RANGES' } }, select: { id: true, urlSegment: true } });
+    const leagues = await getPrisma().sportLeague.findMany({ select: { id: true, urlSegment: true } });
 
     const checked: string[] = [];
     const problems: string[] = [];
@@ -1726,6 +1726,8 @@ describe('Seeded knockout templates follow the template review (#2164)', () => {
         const thin = findThinPlayoffTier(profile, seats);
         if (thin !== null) problems.push(`${league.urlSegment}: tier ${String(thin.tierNumber)} holds ${String(thin.teamCount)} teams`);
       }
+      // An individual sport's field, and one its draw alone states, has no seats and is not under the rule.
+      if (fields.size === 0) continue;
       for (const setup of await owners.contestSetups.findSetupsOfSportLeague(league.id)) {
         if (setup.rules.contestType !== ContestType.TIERED) continue;
         const picks = getTieredRosterSize(tierCountOf(profile), setup.rules.picksPerTier);
@@ -1734,7 +1736,7 @@ describe('Seeded knockout templates follow the template review (#2164)', () => {
     }
 
     expect(problems).toEqual([]);
-    expect(checked.sort()).toEqual(['mlb', 'mls', 'nba', 'ncaamb', 'ncaamf', 'ncaamh', 'ncaawb', 'nfl', 'nhl']);
+    expect(checked.sort()).toEqual(['euro', 'mlb', 'mls', 'nba', 'ncaamb', 'ncaamf', 'ncaamh', 'ncaawb', 'nfl', 'nhl', 'world-cup']);
   });
 
   it.each([
