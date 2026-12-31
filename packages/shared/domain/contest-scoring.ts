@@ -493,7 +493,8 @@ export type TiebreakerGuessIssue = 'NOT_TAKEN' | 'OUT_OF_RANGE';
 
 /**
  * Whether a contest takes this tiebreaker guess: within its tiebreaker's range, inclusive. Null
- * (clearing the guess) is always taken. The one check every save of a guess makes, the same for
+ * (no guess) breaks neither rule here; whether a guess may be cleared is its writer's to say, and a
+ * roster entry's edit refuses it before asking this (#4323). The one check every save of a guess makes, the same for
  * every sport and league; the range is the contest's, copied from its league's template.
  */
 export function tiebreakerGuessIssue(tiebreaker: ContestTiebreaker | null, guess: number | null): TiebreakerGuessIssue | null {

@@ -27,11 +27,14 @@ export class EntryNameTakenError extends Error {
   }
 }
 
-/** The refusal of a tiebreaker guess the contest does not take: it has no tiebreaker, or the guess is outside its range (#2018). */
-export class EntryGuessRefusedError extends Error {
-  readonly details: ApiErrorDetails<'CONTEST_TIEBREAKER_NOT_TAKEN' | 'CONTEST_TIEBREAKER_OUT_OF_RANGE'> = { field: 'tiebreakerValue' };
+/** Why an entry's guess is refused: the contest has no tiebreaker, the guess is outside its range (#2018), or it would be cleared (#4323). */
+type EntryGuessRefusalCode = 'CONTEST_TIEBREAKER_MISSING' | 'CONTEST_TIEBREAKER_NOT_TAKEN' | 'CONTEST_TIEBREAKER_OUT_OF_RANGE';
 
-  constructor(reason: string, readonly code: 'CONTEST_TIEBREAKER_NOT_TAKEN' | 'CONTEST_TIEBREAKER_OUT_OF_RANGE') {
+/** The refusal of a tiebreaker guess the contest does not take. */
+export class EntryGuessRefusedError extends Error {
+  readonly details: ApiErrorDetails<EntryGuessRefusalCode> = { field: 'tiebreakerValue' };
+
+  constructor(reason: string, readonly code: EntryGuessRefusalCode) {
     super(reason);
     this.name = 'EntryGuessRefusedError';
   }

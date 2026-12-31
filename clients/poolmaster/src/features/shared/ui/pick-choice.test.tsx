@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { apiSaveOnPress, apiWrite, useIsWaitedOn, useWrite, writesThatWait, type ApiSaveOnPress, type ApiWrite, type WriteRefused } from "@/lib/api-writes";
+import { apiSaveOnPress, apiWrite, useIsWaitedOn, useWrite, writesThatWait, type ApiSaveOnPress, type ApiWrite } from "@/lib/api-writes";
 import { ApiError } from "@/lib/errors";
 import { dismissAllToasts, getShownToasts } from "@/lib/toast-store";
 import { PickChoice, PickChoiceSet, PicksSavedLine } from "./pick-choice";
@@ -21,6 +21,18 @@ const saveOf = (send: Send, action = "pick.save"): ApiSaveOnPress<Answer, Reques
   log: { feature: "pick-choice-test", action },
   refused: { fallback: "We could not save that pick." },
   toastWhen: (answer) => (answer.returnedToDraft ? { title: "Your entry is a draft again" } : null),
+});
+
+/** What a press hands over for the refusal's words: the sport's word for a game. */
+type Words = { match: string };
+
+/** A save whose refusal is worded with what the press shows, as a game pick's is with its sport's word for a game. */
+const wordedSaveOf = (send: Send): ApiSaveOnPress<Answer, Request, Words> => apiSaveOnPress(() => ({ mutationFn: send }), {
+  caches: () => [],
+  invalidates: () => [],
+  log: { feature: "pick-choice-test", action: "pick.wordedSave" },
+  refused: (_request, shown: Words) => ({ context: "gamePicks", fallback: "We could not save that pick.", values: { match: shown.match } }),
+  toastWhen: () => null,
 });
 
 /** A send the test settles itself, one press at a time. */
@@ -278,15 +290,15 @@ describe("PickChoice saves its own press", () => {
     await waitFor(() => expect(radio("Bills")).not.toHaveAttribute("aria-busy"));
   });
 
-  it("words a refusal with the screen's own values when the pick carries them", async () => {
+  it("words a refusal with what the press shows when the write's words take it", async () => {
     const send = vi.fn(() => Promise.reject(new ApiError({ error: { code: "PREDICTION_GAME_STARTED", message: "Started." } }, 409)));
     function Page() {
-      const [write] = useState(() => saveOf(send));
+      const [write] = useState(() => wordedSaveOf(send));
       return (
         <PickChoiceSet label="Arsenal v Chelsea" selects="one">
           <PickChoice
             isChosen={false}
-            pick={{ write, request: { path: { entryId: "entry-1" }, body: { team: "Arsenal", chosen: true } }, label: "Arsenal", refused: { context: "gamePicks", values: { match: "match" } } }}
+            pick={{ write, request: { path: { entryId: "entry-1" }, body: { team: "Arsenal", chosen: true } }, label: "Arsenal", shown: { match: "match" } }}
           >
             Arsenal
           </PickChoice>
@@ -305,15 +317,15 @@ describe("PickChoice saves its own press", () => {
   it.each([
     ["the API cannot be reached", new TypeError("Failed to fetch")],
     ["the API answers with a fault of its own", new ApiError({}, 500)],
-  ])("says the write's own sentence and Try again, never the browser's words, when %s and the pick carries the screen's values", async (_case, failure) => {
+  ])("says the write's own sentence and Try again, never the browser's words, when %s and the write's words take what the press shows", async (_case, failure) => {
     const send = vi.fn(() => Promise.reject(failure));
     function Page() {
-      const [write] = useState(() => saveOf(send));
+      const [write] = useState(() => wordedSaveOf(send));
       return (
         <PickChoiceSet label="Arsenal v Chelsea" selects="one">
           <PickChoice
             isChosen={false}
-            pick={{ write, request: { path: { entryId: "entry-1" }, body: { team: "Arsenal", chosen: true } }, label: "Arsenal", refused: { context: "gamePicks", values: { match: "match" } } }}
+            pick={{ write, request: { path: { entryId: "entry-1" }, body: { team: "Arsenal", chosen: true } }, label: "Arsenal", shown: { match: "match" } }}
           >
             Arsenal
           </PickChoice>
@@ -745,8 +757,10 @@ describe("the refusal of a pick with others waiting behind it", () => {
 
 describe("a value saved with a pick (usePickSave's sendWhenIdle)", () => {
   /** A stand-in for a value saved with a pick, such as a number beside it: held, never queued. */
-  function Value({ write, refused }: { write: ApiSaveOnPress<Answer, Request>; refused?: WriteRefused }) {
-    const save = usePickSave({ write, label: "Chiefs", refused });
+  function Value({ write }: { write: ApiSaveOnPress<Answer, Request> }) {
+    return <ValueButton save={usePickSave({ write, label: "Chiefs" })} />;
+  }
+  function ValueButton({ save }: { save: Pick<ReturnType<typeof usePickSave<Answer, Request>>, "isSending" | "isGroupBusy" | "sendWhenIdle"> }) {
     return (
       <button
         aria-busy={save.isSending || undefined}
@@ -792,9 +806,13 @@ describe("a value saved with a pick (usePickSave's sendWhenIdle)", () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
-  it("names its pick and words the refusal with the pick's own values when it is refused", async () => {
+  it("names its pick and words the refusal with what the press shows when it is refused", async () => {
     const send = vi.fn(() => Promise.reject(new ApiError({ error: { code: "PREDICTION_GAME_STARTED", message: "Started." } }, 409)));
-    inApp(<Choices teams={BILLS_CHIEFS} write={keeping(send)}>{(pick) => <Value refused={{ context: "gamePicks", values: { match: "match" } }} write={pick} />}</Choices>);
+    function WordedValue() {
+      const [write] = useState(() => wordedSaveOf(send));
+      return <ValueButton save={usePickSave({ write, label: "Chiefs", shown: { match: "match" } })} />;
+    }
+    inApp(<WordedValue />);
 
     fireEvent.click(value());
 
