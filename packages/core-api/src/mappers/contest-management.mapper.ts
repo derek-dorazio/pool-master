@@ -1,4 +1,4 @@
-import type { ContestConfigTemplateDto, ContestEventListResponse, CreateContestMenuResponse, ContestOfferingDto, ContestOfferingListResponse, ContestStartDto, ContestTemplateConfigurationDto, ContestConfigTemplateChoiceDto, ContestTypesCatalogResponse, EffectiveTierDto, HowToPlayCatalogResponse } from '@poolmaster/shared/dto';
+import type { ContestConfigTemplateDto, ContestEventListResponse, CreateContestMenuResponse, ContestOfferingDto, ContestOfferingListResponse, ContestOfferingParticipantListResponse, ContestStartDto, ContestTemplateConfigurationDto, ContestConfigTemplateChoiceDto, ContestTypesCatalogResponse, EffectiveTierDto, HowToPlayCatalogResponse } from '@poolmaster/shared/dto';
 import {
   byeCountsAsWin,
   contestRulesLimits,
@@ -19,6 +19,7 @@ import {
 } from '@poolmaster/shared/domain';
 import type { SportEventTierGroup } from '../modules/events/sport-event-tier-service';
 import type { LeagueContestOffering } from '../modules/contest-management/offerings';
+import type { OfferingParticipant } from '../modules/contest-management/offering-participants-reader';
 import type { ContestStart, LeagueContestEventList, OfferingsEvent } from '../modules/contest-management/service';
 import type { CreateContestMenu } from '../modules/contest-management/create-contest-menu';
 import type { ContestTypeCatalogSport, ContestTypeCatalogTile } from '../modules/contest-config-templates/service';
@@ -105,7 +106,7 @@ export function mapContestTemplateChoiceDto(
 }
 
 /**
- * An offering as Create contest reads it (#2020): the facts `eventLevelOfferingsOf` and `withTeams` computed that a screen
+ * An offering as Create contest reads it (#2020): the facts `eventLevelOfferingsOf` and `OfferingParticipantsReader` computed that a screen
  * shows, and the league's contest already running it (#3460).
  */
 function toContestOfferingDto(offering: LeagueContestOffering): ContestOfferingDto {
@@ -123,7 +124,7 @@ function toContestOfferingDto(offering: LeagueContestOffering): ContestOfferingD
     endsAt: offering.endsAt?.toISOString() ?? null,
     opening: offering.opening,
     openingReason: offering.openingReason,
-    teams: offering.teams.map((team) => ({ ...team })),
+    participantCount: offering.participantCount,
     existingContestId: offering.existingContestId,
     sameFormatRunning: offering.sameFormatRunning.map((running) => ({ contestId: running.contestId, templateId: running.templateId })),
   };
@@ -144,6 +145,11 @@ export function toContestOfferingListResponse(offerings: readonly LeagueContestO
       nextSlotName: event.nextSlotName,
     },
   };
+}
+
+/** The names behind an offering's participant count (#3453), in the order the reader gives them. */
+export function toContestOfferingParticipantListResponse(participants: readonly OfferingParticipant[]): ContestOfferingParticipantListResponse {
+  return { participants: participants.map(({ participantId, name }) => ({ participantId, name })) };
 }
 
 /** Create contest's event list (#3960): the listings in their groups, each group once, READY first, with what its empty message names (#3977). */

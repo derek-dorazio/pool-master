@@ -29,6 +29,13 @@ type FormFieldProps = {
   optional?: boolean;
 };
 
+/**
+ * A label, its input and its error. `Input`, `Select`, `Textarea`, `Checkbox` and `PasswordInput`
+ * come from the same file.
+ *
+ * - Don't: use a bare `<input>`, or `type="password"` on an `Input`; `PasswordInput` carries its
+ *   own Show password button.
+ */
 export function FormField({
   children,
   className,

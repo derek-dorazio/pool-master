@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { instanceOf } from '@/test/narrow';
+import { chooseOption } from '@/test/choose-option';
 import { LeagueRole, LeagueStatus } from '@poolmaster/contract';
 import { buildLeague, buildLeagueMembership, listLeaguesData } from '@/features/leagues/test/fixtures';
 import { sportLeagueFixture } from '@/features/root-admin/sport-test-fixtures';
@@ -157,6 +157,9 @@ function columnLines() {
 }
 
 /** The line or chip the page shows as chosen. */
+/** A phone's picker of every sport and league, in place of the column. */
+const leaguePicker = () => screen.getByTestId('how-to-play-league-picker');
+
 function chosenIn(container: HTMLElement) {
   return within(container).getAllByRole('link').filter((link) => link.getAttribute('aria-current') === 'page').map((link) => link.textContent);
 }
@@ -190,7 +193,7 @@ describe('How to Play', () => {
     expect(screen.getByTestId('how-to-play-format-SQUARES')).toHaveTextContent('Claim squares on a 10 × 10 grid.');
     expect(screen.queryByTestId('how-to-play-format-BRACKET')).not.toBeInTheDocument();
     expect(chosenIn(leaguesColumn())).toEqual(['All sports']);
-    expect(chosenIn(screen.getByTestId('how-to-play-sport-chips'))).toEqual(['All sports']);
+    expect(leaguePicker()).toHaveDisplayValue('All sports');
     for (const register of screen.getAllByTestId('how-to-play-register')) {
       expect(register).toHaveAttribute('href', '/');
     }
@@ -325,19 +328,16 @@ describe('How to Play', () => {
     expect(screen.getByTestId('how-to-play-format-TIERED-details')).toHaveTextContent('cfp-tiered name. cfp-tiered description.');
   });
 
-  it('opens on the league its link names, shown on a phone as one chip in its sport\'s place whose × goes back to the sport', async () => {
+  it('opens on the league its link names, which a phone\'s picker shows chosen, with a line that goes back to its whole sport', async () => {
     listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: GOLF_AND_FOOTBALL } });
     renderPage('/how-to-play?sport=football&league=nfl');
 
     expect(await waysToPlayHeading()).toHaveTextContent('2 ways to play NFL');
-    const chips = screen.getByTestId('how-to-play-sport-chips');
-    expect(within(chips).queryByTestId('how-to-play-sport-chips-football')).not.toBeInTheDocument();
-    const clear = within(chips).getByRole('link', { name: 'Clear NFL' });
-    expect(clear).toHaveTextContent('NFL');
+    expect(leaguePicker()).toHaveDisplayValue('NFL');
 
-    fireEvent.click(clear);
+    chooseOption(leaguePicker(), 'All football');
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/how-to-play\?sport=football$/);
-    expect(chosenIn(screen.getByTestId('how-to-play-sport-chips'))).toEqual(['Football']);
+    expect(leaguePicker()).toHaveDisplayValue('All football');
     expect(await waysToPlayHeading()).toHaveTextContent('2 ways to play football');
   });
 
@@ -358,22 +358,16 @@ describe('How to Play', () => {
     expect(await waysToPlayHeading()).toHaveTextContent('2 ways to play');
   });
 
-  it('lists every sport\'s leagues as chips in the "Every league you can run" card, each linking to that league and scrolling back up to the ways to play', async () => {
-    const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView');
+  it('lists every sport\'s leagues under its name in a phone\'s picker, and goes to a league\'s own address when it is chosen', async () => {
     listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: GOLF_AND_FOOTBALL } });
     renderPage();
 
-    const card = await screen.findByTestId('how-to-play-every-league');
-    expect(within(card).getByRole('heading', { name: 'Every league you can run' })).toBeInTheDocument();
-    expect(within(card).getByRole('navigation', { name: 'Golf leagues' })).toHaveTextContent('PGA TOURLPGA Tour');
-    const lpga = within(card).getByRole('link', { name: 'LPGA Tour' });
-    expect(lpga).toHaveAttribute('href', '/how-to-play?sport=golf&league=lpga-tour');
+    const golf = within(await screen.findByTestId('how-to-play-league-picker')).getByRole('group', { name: 'Golf' });
+    expect(within(golf).getAllByRole('option').map((option) => option.textContent)).toEqual(['All golf', 'PGA TOUR', 'LPGA Tour']);
 
-    fireEvent.click(lpga);
+    chooseOption(leaguePicker(), 'LPGA Tour');
     expect(screen.getByTestId('location')).toHaveTextContent('/how-to-play?sport=golf&league=lpga-tour');
-    expect(scrollIntoView.mock.contexts.map((element) => instanceOf(element, HTMLElement).id)).toContain('ways-to-play');
-    expect(within(screen.getByTestId('how-to-play-sport-chips')).getByRole('link', { name: 'Clear LPGA Tour' })).toBeInTheDocument();
-    scrollIntoView.mockRestore();
+    expect(leaguePicker()).toHaveDisplayValue('LPGA Tour');
   });
 
   it('sends a signed-in member to their leagues instead of to registration', async () => {
@@ -468,10 +462,10 @@ describe('How to Play', () => {
       expect(await waysToPlayHeading()).toHaveTextContent('2 ways to play hockey');
       expect(columnLines()).toEqual(['All sports', 'Hockey 2', 'NHL', 'PWHL']);
       expect(within(leaguesColumn()).getByRole('link', { name: 'PWHL' })).toHaveAttribute('href', '/how-to-play?sport=hockey&league=pwhl');
-      expect(within(screen.getByTestId('how-to-play-every-league')).getByRole('navigation', { name: 'Hockey leagues' })).toHaveTextContent('NHLPWHL');
+      expect(within(within(leaguePicker()).getByRole('group', { name: 'Hockey' })).getAllByRole('option').map((option) => option.textContent)).toEqual(['All hockey', 'NHL', 'PWHL']);
     });
 
-    it('narrows to one league, named in the heading and as one clearable chip on a phone', async () => {
+    it('narrows to one league, named in the heading and chosen in a phone\'s picker', async () => {
       renderPage('/how-to-play?sport=hockey&league=pwhl');
 
       expect(await waysToPlayHeading()).toHaveTextContent('1 way to play PWHL');
@@ -479,7 +473,8 @@ describe('How to Play', () => {
       expect(screen.queryByTestId('how-to-play-format-TIERED')).not.toBeInTheDocument();
       expect(screen.getByTestId('how-to-play-format-SURVIVOR')).toBeInTheDocument();
 
-      fireEvent.click(within(screen.getByTestId('how-to-play-sport-chips')).getByRole('link', { name: 'Clear PWHL' }));
+      expect(leaguePicker()).toHaveDisplayValue('PWHL');
+      chooseOption(leaguePicker(), 'All hockey');
       expect(screen.getByTestId('location')).toHaveTextContent(/^\/how-to-play\?sport=hockey$/);
     });
 

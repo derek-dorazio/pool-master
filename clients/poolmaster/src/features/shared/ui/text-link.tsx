@@ -28,6 +28,15 @@ type TextLinkProps = Pick<TextProps, "size" | "tone" | "truncate" | "variant" | 
  *
  * Not for a step the page offers beside its content, such as "See plans" under a setting: that is
  * a `LinkButton`. Not for a card or a picture that opens a page as a whole: that is a `LinkTile`.
+ *
+ * - Props that matter: `to`; `underline` (`hover` for a name where names open, `always` inside a
+ *   sentence or on a line of its own); `truncate`; and `Text`'s `variant`, `tone`, `size`,
+ *   `weight`. It takes the size and colour of the text around it unless told otherwise, and owns
+ *   its focus ring and phone tap target, which reaches 44px without taking room from its
+ *   neighbours.
+ * - Don't: use it for a step the page offers beside its content, such as "See plans" under a
+ *   setting (a `LinkButton`), or for a card or picture that opens a page as a whole (a
+ *   `LinkTile`).
  */
 export function TextLink({ children, size = "inherit", testId, to, truncate = false, underline = "hover", ...look }: TextLinkProps) {
   return (

@@ -185,7 +185,7 @@ test('act 2: a new commissioner creates a Pick\'em contest on week 1, opens it, 
     await page.getByTestId('contest-open-to-league').click();
     const opened = await submitAndRead<{ contest: { status: string } }>(
       page,
-      'contest-open-confirm',
+      'contest-open-to-league-confirm',
       'POST',
       `/api/v1/leagues/${state.leagueId}/contest-management/contests/${state.contestId}/open`,
     );

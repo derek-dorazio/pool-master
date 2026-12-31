@@ -14,6 +14,7 @@ import type { PlanEntitlementsService } from '../plans/plan-entitlements-service
 import type { ContestOpeningReader } from './contest-opening';
 import { createBatchedContestOpeningReader, createContestSportEventReader } from './contest-sport-event-reader';
 import { NoticeOfferingsReader } from './notice-offerings-reader';
+import { OfferingParticipantsReader } from './offering-participants-reader';
 import type { LeaguePollSizes } from '../sport-catalog/league-poll-sizes';
 import { seasonPoolValues } from '../events/sport-event-tier-service';
 import { createEventGamesReader } from '../events/wiring';
@@ -33,6 +34,7 @@ import type {
   SportEventRoundRepository,
   SportEventSlotParticipantValuationRepository,
   SportEventSlotTierRepository,
+  SportLeagueParticipantRepository,
   SportLeagueSeasonRepository,
   SquadRepository,
 } from '@poolmaster/shared/db';
@@ -43,8 +45,8 @@ import type { ClutchCardOfferingReader } from '../sport-catalog/clutch-card-offe
 export interface ContestManagementPorts {
   readonly eventBracketSeats: EventBracketSeatsReads;
   readonly eventSetSlots: EventSetSlotReads;
-  /** The Seasons' teams (#3075), which a whole-Season pool must hold exactly. */
-  readonly bracketSeats: Pick<BracketSeatRepository, 'findSeasonTeamParticipantIds'>;
+  /** The Seasons' teams (#3075), which a whole-Season pool must hold exactly, and the slots' seats (#3453), for the teams a contest covers from a bye. */
+  readonly bracketSeats: Pick<BracketSeatRepository, 'findSeasonTeamParticipantIds' | 'findSlotSeats'>;
   readonly clutchCardOfferings: ClutchCardOfferingReader;
   readonly contestSetups: Pick<ContestSetupRepository, 'findActiveSetupsOfLeagues' | 'findDefaultSetupsListing' | 'findSetupById'>;
   readonly contestConfigurations: Pick<ContestConfigurationRepository, 'editSettings' | 'findForEditByContest'>;
@@ -56,8 +58,10 @@ export interface ContestManagementPorts {
   readonly playerTierSets: Pick<PlayerTierSetRepository, 'findBuiltSlotIds'>;
   /** How many teams a league's weekly poll ranks (#3975): a ranked pick'em's top N bound. */
   readonly leaguePollSizes: LeaguePollSizes;
-  readonly sportEventParticipants: Pick<SportEventParticipantRepository, 'findBySportEvents'>;
-  readonly sportEventRoundMatches: Pick<SportEventRoundMatchRepository, 'countBySportEvents' | 'countWeekGamesBySportEvents' | 'findGameLocks' | 'findGameTimes' | 'findMovedToSlots' | 'findNextSquaresLocks' | 'findPostponedOrMoved' | 'findRoundCompletedAt' | 'findScheduledGames' | 'findSchedulesByMatchIds' | 'findSchedulesBySportEvents' | 'findSchedulesInSeasonSlots' | 'findSeatedFieldRowIds' | 'findShapeAtPlace' | 'findShapesBySportEvents' | 'findShapesInSeasonSlots' | 'findSlotsStillToLock' | 'findSlotsWithMatchupsKnown' | 'findSquaresGameSlot' | 'findSquaresGames' | 'findStructuresBySportEvents'>;
+  readonly sportEventParticipants: Pick<SportEventParticipantRepository, 'findBySportEvents' | 'findFieldTeams'>;
+  /** The names behind Create contest's Covers count (#3453). */
+  readonly participants: Pick<SportLeagueParticipantRepository, 'findNamesInOrder'>;
+  readonly sportEventRoundMatches: Pick<SportEventRoundMatchRepository, 'countBySportEvents' | 'countWeekGamesBySportEvents' | 'findGameLocks' | 'findGameTimes' | 'findMovedToSlots' | 'findNextSquaresLocks' | 'findPostponedOrMoved' | 'findRoundCompletedAt' | 'findScheduledGames' | 'findSchedulesByMatchIds' | 'findSchedulesBySportEvents' | 'findSchedulesInSeasonSlots' | 'findSeatedFieldRowIds' | 'findShapeAtPlace' | 'findShapesBySportEvents' | 'findShapesInSeasonSlots' | 'findSlotsStillToLock' | 'findSlotsWithMatchupsKnown' | 'findSquaresGameSlot' | 'findSquaresGames' | 'findParticipantsInSeasonSlots'>;
   readonly sportEventRoundMatchGames: Pick<SportEventRoundMatchGameRepository, 'findProviderIdsBySportEvent' | 'findProviderIdsHeldElsewhere'>;
   readonly sportEventRounds: Pick<SportEventRoundRepository, 'findBySportEvents'>;
   readonly sportEventSlotParticipantValuations: Pick<SportEventSlotParticipantValuationRepository, 'findBySlots' | 'findSeasonPoolRows'>;
@@ -69,7 +73,7 @@ export interface ContestManagementPorts {
 }
 
 export function createContestManagementService(
-  ports: Pick<ContestManagementPorts, 'eventBracketSeats' | 'eventSetSlots' | 'clutchCardOfferings' | 'contestSetups' | 'contestConfigurations' | 'contests' | 'closedYears' | 'leagues' | 'squads' | 'playerTierSets' | 'leaguePollSizes' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'seasonSlotEvents'>,
+  ports: Pick<ContestManagementPorts, 'bracketSeats' | 'participants' | 'eventBracketSeats' | 'eventSetSlots' | 'clutchCardOfferings' | 'contestSetups' | 'contestConfigurations' | 'contests' | 'closedYears' | 'leagues' | 'squads' | 'playerTierSets' | 'leaguePollSizes' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'seasonSlotEvents'>,
   logger: FastifyBaseLogger,
   planEntitlements: PlanEntitlementsService,
   options: {
@@ -85,8 +89,10 @@ export function createContestManagementService(
     eventLists: ContestManagementServiceDeps['eventLists'];
   },
 ): ContestManagementService {
+  const eventGames = createEventGamesReader(ports);
   return new ContestManagementService({
     now: systemClock,
+    offeringParticipants: new OfferingParticipantsReader({ games: eventGames, seats: ports.bracketSeats, participants: ports.participants, field: ports.sportEventParticipants }),
     contests: ports.contests,
     leagues: ports.leagues,
     squadsYetToEnter: new SquadsYetToEnterReader({ contests: ports.contests, squads: ports.squads }),
@@ -105,7 +111,7 @@ export function createContestManagementService(
       playerSets: ports.playerTierSets,
       rounds: ports.sportEventRounds,
       seats: ports.eventBracketSeats,
-      eventGames: createEventGamesReader(ports),
+      eventGames,
     }),
     cups: options.cups,
     planEntitlements,

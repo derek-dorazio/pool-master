@@ -1,6 +1,6 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { UpdateContestConfigurationRequestSchema, type UpdateContestConfigurationRequest, type GetContestOfferingAtSlotQuery, type ListContestOfferingsQuery, type SendContestEntryReminderResponse, type SetContestCoverageRequest } from '@poolmaster/shared/dto';
-import { toContestEventListResponse, toContestOfferingListResponse, toContestStartDto, toCreateContestMenuResponse } from '../../mappers/contest-management.mapper';
+import { UpdateContestConfigurationRequestSchema, type UpdateContestConfigurationRequest, type GetContestOfferingAtSlotQuery, type ListContestOfferingParticipantsQuery, type ListContestOfferingsQuery, type SendContestEntryReminderResponse, type SetContestCoverageRequest } from '@poolmaster/shared/dto';
+import { toContestEventListResponse, toContestOfferingListResponse, toContestOfferingParticipantListResponse, toContestStartDto, toCreateContestMenuResponse } from '../../mappers/contest-management.mapper';
 import { createRequestContextLogger } from '../../core/logger';
 import { sendValidationIssues } from '../../core/error-handler';
 import {
@@ -19,6 +19,7 @@ export function createContestManagementHandlers(
     getCreateContestMenu,
     listContestEvents,
     listOfferings,
+    listOfferingParticipants,
     getOfferingAtSlot,
     listContestStarts,
     getContest,
@@ -62,6 +63,18 @@ export function createContestManagementHandlers(
     const { offerings, event } = await contestManagementService.listOfferingsOn(request.params.id, sportEventId);
     logger.info({ leagueId: request.params.id, sportEventId, offeringCount: offerings.length }, 'contest management offerings route completed');
     return reply.send(toContestOfferingListResponse(offerings, event));
+  }
+
+  async function listOfferingParticipants(
+    request: FastifyRequest<{ Params: { id: string }; Querystring: ListContestOfferingParticipantsQuery }>,
+    reply: FastifyReply,
+  ): Promise<void> {
+    const logger = createRequestContextLogger(request);
+    const { sportEventId, seasonSlotIds } = request.query;
+    logger.debug({ leagueId: request.params.id, sportEventId, slotCount: seasonSlotIds.length }, 'contest management offering participants route start');
+    const participants = await contestManagementService.listOfferingParticipants(request.params.id, { sportEventId, seasonSlotIds });
+    logger.info({ leagueId: request.params.id, sportEventId, participantCount: participants.length }, 'contest management offering participants route completed');
+    return reply.send(toContestOfferingParticipantListResponse(participants));
   }
 
   async function getOfferingAtSlot(

@@ -21,12 +21,11 @@ import {
 import { getLogger } from '@/lib/logger';
 import { useHowToPlayCatalogQuery, type HowToPlayCatalogLeague, type HowToPlayCatalogSport, type HowToPlayTile } from './contest-catalog';
 import { CreateContestAction } from './create-contest-action';
-import { EveryLeagueCard } from './every-league-card';
 import { FORMAT_GUIDES } from './format-guides';
 import { HowItWorksStrip } from './how-it-works';
 import { FormatIllustration, SportIllustration } from './illustrations';
 import { howToPlayClosingTitle } from './public-headlines';
-import { SportChipRow } from './sport-chip-row';
+import { SportLeaguePicker } from './sport-league-picker';
 import { sportLeagueChoiceObject, sportLeagueChoiceSearch, useSportLeagueChoice, type FilterableSport } from './sport-league-choice';
 import { SportLeagueColumn } from './sport-league-column';
 import { useLeaguesQuery } from '@/features/leagues/use-leagues-query';
@@ -36,9 +35,6 @@ import { howToPlayFormatAnchor } from '@/features/event-pages/event-page-paths';
 
 /** The ways to play in the order the page lists them. */
 const FORMAT_ORDER = Object.values(ContestType);
-
-/** The ways to play's anchor, which a league picked further down the page scrolls back to. */
-const FORMATS_ANCHOR = 'ways-to-play';
 
 /** One sport icon's width and the gap after it, for capping a tile's icons at one line. */
 const SPORT_ICON_PX = 24;
@@ -172,10 +168,10 @@ function FormatCard({ contestType, sports, chosen, isOpen, onToggle, createLeagu
 
 /**
  * How to Play (#803, #878, #1701): open to every visitor. The ways to play first, each offered by
- * some sport's contest templates, beside every sport and league on a computer (a sport chip row
- * on a phone); choosing a sport narrows them to what any of its leagues offers, and a league to
+ * some sport's contest templates, beside every sport and league on a computer (one
+ * picker on a phone); choosing a sport narrows them to what any of its leagues offers, and a league to
  * what it offers, and the choice is kept in the link. Then how a
- * pool runs as one slim strip, what's coming up and, on a phone, every league as chips.
+ * pool runs as one slim strip, and what's coming up.
  */
 export function HowToPlayPage() {
   const logger = useMemo(() => getLogger().child({ feature: 'how-to-play-page' }), []);
@@ -216,12 +212,8 @@ export function HowToPlayPage() {
     }
   }, [isError, logger, catalogQuery.error]);
 
-  // A new choice closes the open tile; one made below the tiles also scrolls back up to them.
+  // A new choice closes the open tile.
   const closeOpen = () => setOpenFormat(null);
-  const pickBelow = () => {
-    setOpenFormat(null);
-    document.getElementById(FORMATS_ANCHOR)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  };
 
   const sportsOffering = (contestType: ContestType) => catalog.filter((sport) => sport.tiles.some((tile) => tile.contestType === contestType));
   const formats = FORMAT_ORDER.filter((contestType) => chosen
@@ -257,32 +249,29 @@ export function HowToPlayPage() {
           <div className="md:grid md:grid-cols-[200px_minmax(0,1fr)] md:items-start md:gap-6">
             <SportLeagueColumn choice={choice} className="sticky top-4 max-md:hidden" onPick={closeOpen} sports={sports} testId="how-to-play-leagues-column" />
             <div className="min-w-0 space-y-6">
-              <SportChipRow choice={choice} className="md:hidden" onPick={closeOpen} sports={sports} testId="how-to-play-sport-chips" />
-              <div className="scroll-mt-4" id={FORMATS_ANCHOR}>
-                <SectionCard
-                  bare
-                  help={chosenSport ? sportWord(chosenSport.sport, 'blurb') : displayString('page.contestTypes.howToTapOneTo')}
-                  testId="how-to-play-formats"
-                  title={heading}
-                >
-                  <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-                    {formats.map((contestType) => (
-                      <FormatCard
-                        chosen={chosen}
-                        createLeagues={createLeagues}
-                        isOpen={openFormat === contestType}
-                        key={contestType}
-                        onToggle={() => toggle(contestType)}
-                        contestType={contestType}
-                        sports={chosenSport ? [chosenSport] : sportsOffering(contestType)}
-                      />
-                    ))}
-                  </div>
-                </SectionCard>
-              </div>
+              <SportLeaguePicker choice={choice} className="md:hidden" onPick={closeOpen} sports={sports} testId="how-to-play-league-picker" />
+              <SectionCard
+                bare
+                help={chosenSport ? sportWord(chosenSport.sport, 'blurb') : displayString('page.contestTypes.howToTapOneTo')}
+                testId="how-to-play-formats"
+                title={heading}
+              >
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+                  {formats.map((contestType) => (
+                    <FormatCard
+                      chosen={chosen}
+                      createLeagues={createLeagues}
+                      isOpen={openFormat === contestType}
+                      key={contestType}
+                      onToggle={() => toggle(contestType)}
+                      contestType={contestType}
+                      sports={chosenSport ? [chosenSport] : sportsOffering(contestType)}
+                    />
+                  ))}
+                </div>
+              </SectionCard>
               <HowItWorksStrip className="md:hidden" testId="how-to-play-steps-phone" />
               <ComingUpRow key={chosenSport?.sport ?? 'all'} sport={chosenSport?.sport} testId="how-to-play-coming-up" />
-              <EveryLeagueCard className="md:hidden" onPick={pickBelow} sports={sports} testId="how-to-play-every-league" />
             </div>
           </div>
         )}

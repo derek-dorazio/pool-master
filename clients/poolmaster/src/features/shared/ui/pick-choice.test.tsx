@@ -918,6 +918,26 @@ describe("PickChoice that saves nothing (a setup preview's trial)", () => {
   });
 });
 
+describe("PickChoice drawn as a row of a list", () => {
+  it("draws its tick in a check box at its start when chosen, an empty box when not, and no tick at its end", () => {
+    render(
+      <PickChoiceSet label="Tier 1" selects="several">
+        <PickChoice isChosen look="row" testId="picked" trial={{ choose: () => undefined, isHeld: false }}>Scheffler</PickChoice>
+        <PickChoice isChosen={false} look="row" testId="open" trial={{ choose: () => undefined, isHeld: false }}>McIlroy</PickChoice>
+      </PickChoiceSet>,
+    );
+
+    const picked = screen.getByTestId("picked");
+    const box = within(picked).getByTestId("pick-choice-box");
+    expect(box).toHaveAttribute("aria-hidden", "true");
+    expect(within(box).getByTestId("pick-choice-chosen-mark")).toBeInTheDocument();
+    expect(within(picked).getAllByTestId("pick-choice-chosen-mark")).toHaveLength(1);
+    expect(picked).toHaveAttribute("aria-pressed", "true");
+    expect(within(screen.getByTestId("open")).getByTestId("pick-choice-box")).toBeEmptyDOMElement();
+    expect(screen.getByTestId("open")).toHaveAttribute("aria-pressed", "false");
+  });
+});
+
 describe("the group's Saved line and the group itself", () => {
   it("starts with no Saved on a page opened again after a pick was saved on it", async () => {
     const send = vi.fn(() => Promise.resolve(answer("Chiefs")));
@@ -947,5 +967,100 @@ describe("the group's Saved line and the group itself", () => {
     writesThatWait(first, second);
 
     expect(() => writesThatWait(second, third)).toThrow("pick.second already waits with a group of writes");
+  });
+});
+
+describe("PickChoice's number", () => {
+  type Ranked = { team: string; value: number | null };
+  type RankRequest = { path: { entryId: string }; body: Ranked };
+
+  /** Two teams of one game, the Bills picked with 2: each press or number is one save the test settles itself. */
+  function renderRanked({ unavailable }: { unavailable?: string } = {}) {
+    const waiting: { request: RankRequest; land: () => void; refuse: () => void }[] = [];
+    const hold = vi.fn((_request: RankRequest) => undefined);
+    function Game() {
+      const [saved, setSaved] = useState<Ranked>({ team: "Bills", value: 2 });
+      const [write] = useState(() => apiSaveOnPress<Ranked, RankRequest>(() => ({
+        mutationFn: (request: RankRequest) => new Promise<Ranked>((resolve, reject) => {
+          hold(request);
+          waiting.push({
+            request,
+            land: () => { setSaved(request.body); resolve(request.body); },
+            refuse: () => reject(new ApiError({}, 409)),
+          });
+        }),
+      }), { caches: () => [], invalidates: () => [], log: { feature: "pick-choice-test", action: "rank.save" }, refused: { fallback: "We could not save that pick." }, toastWhen: () => null }));
+      const requestFor = (team: string, value: number | null): RankRequest => ({ path: { entryId: "entry-1" }, body: { team, value } });
+      return (
+        <PickChoiceSet label="Bills at Chiefs" selects="one">
+          {["Bills", "Chiefs"].map((team) => (
+            <PickChoice
+              isChosen={saved.team === team}
+              key={team}
+              number={{ label: "Confidence", value: saved.value, options: [{ value: 3, note: "swaps with GB" }, { value: 2 }, { value: 1 }], requestFor: (value) => requestFor(team, value) }}
+              pick={{ write, request: requestFor(team, saved.value), label: team }}
+              unavailable={saved.team === team ? unavailable : undefined}
+            >
+              {team}
+            </PickChoice>
+          ))}
+        </PickChoiceSet>
+      );
+    }
+    render(<QueryClientProvider client={new QueryClient()}><Game /></QueryClientProvider>);
+    const first = () => {
+      const save = waiting.shift();
+      if (save === undefined) throw new Error("No save is waiting");
+      return save;
+    };
+    return { first, hold };
+  }
+
+  afterEach(() => dismissAllToasts());
+
+  it("stands beside the choice that shows as chosen, outside its button, and moves with the pick while the press is on its way", async () => {
+    const { hold } = renderRanked();
+    const number = screen.getByRole("combobox", { name: "Confidence" });
+    expect(screen.getByRole("radio", { name: "Bills" }).compareDocumentPosition(number)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(screen.getByRole("radio", { name: "Chiefs" }).compareDocumentPosition(number)).toBe(Node.DOCUMENT_POSITION_PRECEDING);
+    fireEvent.click(screen.getByRole("radio", { name: "Chiefs" }));
+    await waitFor(() => expect(hold).toHaveBeenCalledTimes(1));
+    const moved = screen.getByRole("combobox", { name: "Confidence" });
+    expect(screen.getByRole("radio", { name: "Chiefs" }).compareDocumentPosition(moved)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    // Held, not queued: nothing is changed until the press has landed.
+    expect(moved).toBeDisabled();
+  });
+
+  it("saves a change with the pick's own write, shows the value on its way and holds the choices until it lands", async () => {
+    const { first, hold } = renderRanked();
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "3" } });
+    await waitFor(() => expect(hold).toHaveBeenCalledWith({ path: { entryId: "entry-1" }, body: { team: "Bills", value: 3 } }));
+    const number = screen.getByRole("combobox");
+    expect(number).toHaveValue("3");
+    expect(number).toHaveAttribute("aria-busy", "true");
+    // The value shown says no more what choosing it did.
+    expect(within(number).getByRole("option", { selected: true })).toHaveTextContent(/^3$/);
+    expect(screen.getByRole("radio", { name: "Chiefs" })).toHaveAttribute("aria-disabled", "true");
+    fireEvent.change(number, { target: { value: "1" } });
+    act(() => first().land());
+    await waitFor(() => expect(screen.getByRole("combobox")).not.toHaveAttribute("aria-busy"));
+    expect(screen.getByRole("combobox")).toHaveValue("3");
+    expect(hold).toHaveBeenCalledTimes(1);
+  });
+
+  it("goes back to the saved value and names the pick when a change is refused", async () => {
+    const { first, hold } = renderRanked();
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "" } });
+    await waitFor(() => expect(hold).toHaveBeenCalledWith({ path: { entryId: "entry-1" }, body: { team: "Bills", value: null } }));
+    act(() => first().refuse());
+    await waitFor(() => expect(getShownToasts()).toEqual([expect.objectContaining({ title: "Bills" })]));
+    await waitFor(() => expect(screen.getByRole("combobox")).toHaveValue("2"));
+  });
+
+  it("shows the number of a chosen team that can no longer be picked without letting it change, and says why on the team", () => {
+    renderRanked({ unavailable: "Withdrawn" });
+    expect(screen.getByRole("combobox")).toHaveValue("2");
+    expect(screen.getByRole("combobox")).toBeDisabled();
+    expect(screen.getByRole("radio", { name: /Bills/ })).toHaveAccessibleDescription("Withdrawn");
   });
 });

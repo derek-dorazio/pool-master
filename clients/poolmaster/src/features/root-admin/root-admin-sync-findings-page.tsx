@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router';
-import { DataGrid, QueryState, SectionCard } from '@/features/shared/ui';
+import { DataGrid, QueryState, SectionCard, type DataGridViews } from '@/features/shared/ui';
+import type { ProviderSyncFindingDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
 import { FindingsPageTabs } from './findings-page-tabs';
 import { syncFindingColumns, syncFindingLeagueOptions } from './sync-finding-columns';
@@ -10,7 +10,16 @@ import { FINDINGS_SHOW_ALL, FINDINGS_SHOW_PARAM, SYNC_FINDINGS_GRID_KEY } from '
 import { useSyncFindingsQuery } from './use-sync-findings';
 import { ManagePageHeader } from './manage-page-header';
 
-const NEEDS_ACTION_VIEW = 'needs-action';
+/** What needs an action, as the API marks it, or everything, the information-only findings too. */
+const FINDING_VIEWS: DataGridViews<ProviderSyncFindingDto> = {
+  label: 'Findings to show',
+  param: FINDINGS_SHOW_PARAM,
+  choices: [
+    { value: 'needs-action', label: 'Needs action', testId: 'root-admin-sync-findings-view-needs-action', empty: 'Nothing needs an action now.' },
+    { value: FINDINGS_SHOW_ALL, label: 'Show everything', testId: 'root-admin-sync-findings-view-all', empty: 'The sync has found nothing that needs a look.' },
+  ],
+  shows: (finding, view) => view === FINDINGS_SHOW_ALL || finding.needsAction,
+};
 
 /**
  * /manage/findings (#1999, #3308): Findings' Open tab, the root admin's start page. Every sync
@@ -21,20 +30,10 @@ const NEEDS_ACTION_VIEW = 'needs-action';
  */
 export function RootAdminSyncFindingsPage() {
   const findingsQuery = useSyncFindingsQuery();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const showAll = searchParams.get(FINDINGS_SHOW_PARAM) === FINDINGS_SHOW_ALL;
   const [openFindingId, setOpenFindingId] = useState<string | null>(null);
   // poolmaster-allow-list-lookup: the findings list is read whole and held in the cache
   const openFinding = findingsQuery.data?.find((finding) => finding.id === openFindingId);
   const columns = useMemo(() => syncFindingColumns(syncFindingLeagueOptions(findingsQuery.data ?? [])), [findingsQuery.data]);
-
-  /** Shows everything, or only what needs an action, keeping the grid's own filters in the link. */
-  const chooseView = (view: string) => setSearchParams((current) => {
-    const params = new URLSearchParams(current);
-    if (view === FINDINGS_SHOW_ALL) params.set(FINDINGS_SHOW_PARAM, FINDINGS_SHOW_ALL);
-    else params.delete(FINDINGS_SHOW_PARAM);
-    return params;
-  });
 
   return (
     <section className="space-y-6" data-testid="root-admin-sync-findings-page">
@@ -63,8 +62,8 @@ export function RootAdminSyncFindingsPage() {
           {(findings) => (
             <DataGrid
               columns={columns}
-              data={showAll ? findings : findings.filter((finding) => finding.needsAction)}
-              emptyMessage={showAll ? 'The sync has found nothing that needs a look.' : 'Nothing needs an action now.'}
+              data={findings}
+              emptyMessage="No findings match these filters."
               rowNoun="page.shared.gridRowFinding"
               filterTestIdPrefix="root-admin-sync-findings-filter"
               getRowId={(finding) => finding.id}
@@ -73,19 +72,7 @@ export function RootAdminSyncFindingsPage() {
               rowTestId={(finding) => `root-admin-sync-finding-${finding.id}`}
               tableTestId="root-admin-sync-findings-table"
               urlKey={SYNC_FINDINGS_GRID_KEY}
-              views={{
-                label: 'Findings to show',
-                onChange: chooseView,
-                options: [
-                  {
-                    value: NEEDS_ACTION_VIEW,
-                    label: 'Needs action',
-                    testId: 'root-admin-sync-findings-view-needs-action',
-                  },
-                  { value: FINDINGS_SHOW_ALL, label: 'Show everything', testId: 'root-admin-sync-findings-view-all' },
-                ],
-                value: showAll ? FINDINGS_SHOW_ALL : NEEDS_ACTION_VIEW,
-              }}
+              views={FINDING_VIEWS}
             />
           )}
         </QueryState>

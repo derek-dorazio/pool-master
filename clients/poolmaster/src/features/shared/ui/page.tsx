@@ -79,6 +79,13 @@ type PageProps<TReads extends Reads> = PlainPageProps | ReadingPageProps<TReads>
  * Do not use it for: a page that is one form (`FormPage`); a page that is only a status
  * (`StatusPage`); a public invite or join page (`PublicInviteJoinPage`). A layout it has no
  * option for is raised, never wrapped in a `div` on the page.
+ *
+ * - Props that matter: `header`, `PageHeader`'s props as data, its fact line as `facts` (each by
+ *   kind); `reads`, what the header needs, one read's query options or several by name, which the
+ *   page runs, and then `header` and `children` are functions of the data; `wayBack`, where the
+ *   page leads when a read answers that its thing is not there or not this viewer's to see, with
+ *   `notFound` words where the shared ones are too little. A read only one section needs is that
+ *   section's own `reads`. A notice about the whole page is its first section.
  */
 export function Page<TReads extends Reads = never>(props: PageProps<TReads>) {
   if (waitsOnReads(props)) return <ReadingPage {...props} />;

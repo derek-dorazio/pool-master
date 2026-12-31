@@ -38,6 +38,14 @@ describe('contest readiness', () => {
     expect(getContestReadinessChecks(event, { openBlockedBy: null, locksAt: '2026-04-02T12:00:00.000Z' }, NOW).find((check) => check.id === 'can-open')?.isMet).toBe(true);
   });
 
+  it.each([
+    ['PICKS_NOT_TIERED', 'Waiting for every tier to be filled'],
+    ['RULES_DO_NOT_FIT_TIERS', 'Picks per tier or scores that count are too high for the tiers. Edit the contest first.'],
+  ] as const)('fails the can-open check and says why while the API answers %s, naming neither players nor teams', (openBlockedBy, label) => {
+    expect(getContestReadinessChecks(buildSportEvent(), { openBlockedBy, locksAt: '2026-04-09T12:00:00.000Z' }, NOW).find((check) => check.id === 'can-open'))
+      .toEqual({ id: 'can-open', isMet: false, label });
+  });
+
   it('says the contest opens once the game time is set when the API gives it no lock yet', () => {
     expect(getContestReadinessChecks(buildSportEvent(), { openBlockedBy: null, locksAt: null }, NOW).find((check) => check.id === 'can-open'))
       .toEqual({ id: 'can-open', isMet: true, label: 'Opens once the game time is set' });

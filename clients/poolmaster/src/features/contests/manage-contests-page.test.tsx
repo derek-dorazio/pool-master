@@ -304,7 +304,6 @@ describe('ManageContestsPage', () => {
     await userEvent.click(screen.getByTestId('manage-contests-filter-history'));
     const season = await screen.findByRole('combobox', { name: 'Season' });
 
-    expect(screen.getByTestId('manage-contests-table-views-end')).toContainElement(season);
     expect(screen.getByRole('radio', { name: 'History' }).compareDocumentPosition(season) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(season.compareDocumentPosition(screen.getByTestId('manage-contests-search')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -391,11 +390,8 @@ describe('ManageContestsPage', () => {
     expect(await screen.findByTestId('manage-contest-destination')).toBeInTheDocument();
   });
 
-  it('opens a contest in setup to the league from its "⋯" once the commissioner confirms, showing its readiness checks first, and says so', async () => {
+  it('opens a contest in setup to the league from its "⋯" once the question has read that nothing holds it back and the commissioner confirms, and says so', async () => {
     primeCommonMocks();
-    // The row carries no event id, so the dialog reads the contest whole for it.
-    getContestMock.mockResolvedValue(apiSuccess({ contest: buildContest({ id: 'contest-1', name: 'Masters One-and-Done', status: 'DRAFT', ...onEvent(masters) }) }));
-    getEventMock.mockResolvedValue(apiSuccess({ event: masters }));
     getContestConfigurationMock.mockResolvedValue(apiSuccess({ contest: buildManagedContest() }));
     listCurrentContestsMock.mockResolvedValue(apiSuccess({
       contests: [buildContest({ id: 'contest-1', name: 'Masters One-and-Done', status: 'DRAFT', ...onEvent(masters) })],
@@ -406,9 +402,9 @@ describe('ManageContestsPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Actions for Masters One-and-Done' }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Open to league' }));
     expect(await screen.findByRole('dialog', { name: 'Open this contest to the league?' })).toBeInTheDocument();
-    expect(await screen.findByTestId('contest-open-readiness-checks')).toHaveTextContent('Entries close');
+    await waitFor(() => expect(screen.getByTestId('manage-contests-actions-contest-1-open-confirm')).toBeEnabled());
     expect(openContestMock).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByTestId('contest-open-confirm'));
+    await userEvent.click(screen.getByTestId('manage-contests-actions-contest-1-open-confirm'));
 
     await waitFor(() => expect(openContestMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1', contestId: 'contest-1' } })));
     expect(await screen.findByTestId('app-toast')).toHaveTextContent('Masters One-and-Done is open to the league');

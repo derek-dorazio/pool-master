@@ -21,7 +21,12 @@ const eyebrowVariants = cva(EYEBROW_TYPE_CLASS_NAME, {
 
 export type EyebrowProps = HTMLAttributes<HTMLDivElement> & VariantProps<typeof eyebrowVariants>;
 
-/** The small uppercase line over a title: a card's kind, an admin area's name, a menu group. */
+/**
+ * The small uppercase line over a title: a card's kind, an admin area's name, a menu group.
+ *
+ * - Don't: hand-type `tracking-[…]`; letter spacing is the theme's `tracking-eyebrow` and
+ *   `tracking-label`.
+ */
 export function Eyebrow({ className, tone, ...props }: EyebrowProps) {
   return <div className={cn(eyebrowVariants({ className, tone }))} {...props} />;
 }

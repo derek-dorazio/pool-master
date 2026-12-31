@@ -2,10 +2,11 @@ import { PickEmMode, ContestType, formatSpread } from '@poolmaster/contract';
 import type { GamePicksResponse, SaveGamePicksRequest } from '@/lib/api';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { billedPickSides } from '@/lib/match-sides';
+import { teamLabel } from './pick-em-board';
 
 /**
  * A pick'em week as its screen reads it (#718): which games the entry can still pick, what is
- * left before it can submit, and the picks a confidence change saves. A survivor week (#719) is
+ * left before it can submit, and the values a confidence pick may take. A survivor week (#719) is
  * read on the same screen: one pick, of a team the entry has not used. The server decides every
  * rule; these only shape its answer for the screen.
  */
@@ -35,7 +36,7 @@ type GamePickWrite = SaveGamePicksRequest['picks'][number];
  * The game's two teams the entry picks between, as a schedule lists them: the side playing away
  * first ("Bills at Chiefs"), or side 1 first at a neutral site.
  */
-export function gameTeams(game: Pick<PickEmGame, 'sides'>): [PickEmTeam | null, PickEmTeam | null] {
+function gameTeams(game: Pick<PickEmGame, 'sides'>): [PickEmTeam | null, PickEmTeam | null] {
   const { first, second } = billedPickSides(game);
   return [first?.predictedTeam ?? null, second?.predictedTeam ?? null];
 }
@@ -96,22 +97,10 @@ export function isSurvivorWeek(gamePicks: Pick<GamePicksResponse, 'contestType'>
   return gamePicks.contestType === ContestType.SURVIVOR;
 }
 
-/** The week, named as the API names it, the survivor entry picked the team in, in another week it submitted (#1757, #2634); null for a team it has not used. */
-export function teamUsedInWeek(gamePicks: Pick<GamePicksResponse, 'survivor'>, team: PickEmTeam): SlotWeek | null {
-  const used = gamePicks.survivor?.usedTeams?.find((each) => each.participantId === team.participantId);
-  return used === undefined ? null : seasonWeekOf(gamePicks, used.contestSeasonSlotId);
-}
-
-/** One of the season's weeks, by its covered slot, as the API names it (#2634); null for a slot it does not list. */
-function seasonWeekOf(gamePicks: Pick<GamePicksResponse, 'survivor'>, contestSeasonSlotId: string | null): SlotWeek | null {
-  return gamePicks.survivor?.slotWeeks.find((week) => week.contestSeasonSlotId === contestSeasonSlotId) ?? null;
-}
-
 /** The team a survivor week's pick names, or null with none shown. */
 export function survivorPickTeam(gamePicks: Pick<GamePicksResponse, 'games'>): PickEmTeam | null {
   for (const game of gamePicks.games) {
-    const pickedId = game.pick?.sportEventParticipantId;
-    const team = gameTeams(game).find((candidate) => candidate !== null && candidate.sportEventParticipantId === pickedId);
+    const team = pickedTeam(game);
     if (team) {
       return team;
     }
@@ -119,54 +108,29 @@ export function survivorPickTeam(gamePicks: Pick<GamePicksResponse, 'games'>): P
   return null;
 }
 
-/** A pick of the team, keeping the game's confidence value in a confidence pool. */
-export function teamPick(game: PickEmGame, team: PickEmTeam, mode: GamePicksResponse['mode']): GamePickWrite {
-  return {
-    sportEventRoundMatchId: game.sportEventRoundMatchId,
-    sportEventParticipantId: team.sportEventParticipantId,
-    ...(mode === PickEmMode.CONFIDENCE ? { confidence: game.pick?.confidence ?? null } : {}),
-  };
+/** The team the game's pick names, or null with none shown. */
+function pickedTeam(game: Pick<PickEmGame, 'pick' | 'sides'>): PickEmTeam | null {
+  return gameTeams(game).find((team) => team !== null && team.sportEventParticipantId === game.pick?.sportEventParticipantId) ?? null;
+}
+
+/** The pick a press on a team saves. It names no confidence value: the API keeps the one the game's pick holds. */
+export function teamPick(game: Pick<PickEmGame, 'sportEventRoundMatchId'>, team: Pick<PickEmTeam, 'sportEventParticipantId'>): GamePickWrite {
+  return { sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: team.sportEventParticipantId };
 }
 
 /**
- * The picks that give a game a confidence value. A value is used once, so when another game the
- * entry can still change holds it, the two swap in one save: that game takes this one's old value,
- * or none. A game that has kicked off keeps its value, and the repeat is the entry's to fix.
+ * The values a confidence pick may take, as the API gives them (#2629), each held by another pick
+ * noted with that pick's team: the save exchanges the two.
  */
-export function confidencePicks(games: readonly PickEmGame[], game: PickEmGame, value: number | null): GamePickWrite[] {
-  if (!game.pick) {
-    return [];
-  }
-  const picks: GamePickWrite[] = [{
-    sportEventRoundMatchId: game.sportEventRoundMatchId,
-    sportEventParticipantId: game.pick.sportEventParticipantId,
-    confidence: value,
-  }];
-  const holder = value === null
-    ? undefined
-    : games.find((other) => other.sportEventRoundMatchId !== game.sportEventRoundMatchId && !other.locked && other.pick?.confidence === value);
-  if (holder?.pick) {
-    picks.push({
-      sportEventRoundMatchId: holder.sportEventRoundMatchId,
-      sportEventParticipantId: holder.pick.sportEventParticipantId,
-      confidence: game.pick.confidence,
-    });
-  }
-  return picks;
-}
-
-/**
- * The confidence values a game's pick may take: the API's (#2629), leaving out the values held by
- * games that have kicked off, since those picks can no longer give their value up.
- */
-export function confidenceOptions(gamePicks: Pick<PickEmWeek, 'confidenceValues' | 'games'>, game: PickEmGame): number[] {
-  const { confidenceValues, games } = gamePicks;
-  const held = new Set(games.flatMap((other) => (
-    other.sportEventRoundMatchId !== game.sportEventRoundMatchId && other.locked && other.pick?.confidence != null
-      ? [other.pick.confidence]
-      : []
-  )));
-  return confidenceValues.filter((value) => !held.has(value));
+export function confidenceOptions(gamePicks: Pick<PickEmWeek, 'confidenceValues' | 'games'>, game: Pick<PickEmGame, 'sportEventRoundMatchId'>): { value: number; note?: string }[] {
+  const holders = new Map(gamePicks.games.flatMap((other) => {
+    const team = other.sportEventRoundMatchId === game.sportEventRoundMatchId ? null : pickedTeam(other);
+    return team !== null && other.pick?.confidence != null ? [[other.pick.confidence, team] as const] : [];
+  }));
+  return gamePicks.confidenceValues.map((value) => {
+    const holder = holders.get(value);
+    return holder === undefined ? { value } : { value, note: displayString('page.contests.gamesSwapsWith', { team: teamLabel(holder) }) };
+  });
 }
 
 /** What still keeps a confidence week from submitting: picks with no value, and values used twice. */

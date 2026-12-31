@@ -63,6 +63,11 @@ function FactValue({ fact, align }: { fact: Fact; align: "left" | "right" }) {
  * stat line's parts. Big-number tiles are a `MetricGrid`; rows with several columns of their
  * own are a `SimpleTable`. The list owns its type: labels are muted (small caps in `columns`),
  * values semibold with lined-up figures.
+ *
+ * - Don't: hand-build a `<dl>`.
+ * - Props that matter: `layout` (`inline` by default, `inset` under a row that opened it,
+ *   `columns` for a few facts side by side, stacking on a phone); `density="compact"` in a popover
+ *   or peek card.
  */
 export function FactList({
   className,

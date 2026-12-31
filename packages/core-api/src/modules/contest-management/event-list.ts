@@ -6,7 +6,7 @@
  * request, never kept with it.
  */
 import { contestEventGroup, isLaterContestEvent, type ContestEventGroup, type ContestType, type EventWeekName } from '@poolmaster/shared/domain';
-import type { EventLevelOffering, OfferableEvent } from './offerings';
+import type { ContestOffering, OfferableEvent } from './offerings';
 
 /** An event as the list names it. */
 export interface ListedEvent extends OfferableEvent {
@@ -17,7 +17,7 @@ export interface ListedEvent extends OfferableEvent {
 /** A contest type on a listed event, with the event-level offerings of it there: what the league's running contests are matched against. */
 export interface ListedContestType {
   contestType: ContestType;
-  offerings: EventLevelOffering[];
+  offerings: ContestOffering[];
 }
 
 /** One event of the list: its group, the event, and its contest types in the offerings' order. */
@@ -38,8 +38,8 @@ export interface ContestEventList {
  * The list (`contestEventListingsOf`) and the soonest later event's start, from the same
  * event-level offerings and events: nothing more is read for the date.
  */
-export function contestEventListOf(offerings: readonly EventLevelOffering[], events: ReadonlyMap<string, ListedEvent>, now: Date): ContestEventList {
-  const openingsByEvent = new Map<string, EventLevelOffering['opening'][]>();
+export function contestEventListOf(offerings: readonly ContestOffering[], events: ReadonlyMap<string, ListedEvent>, now: Date): ContestEventList {
+  const openingsByEvent = new Map<string, ContestOffering['opening'][]>();
   for (const offering of offerings) openingsByEvent.set(offering.sportEventId, [...(openingsByEvent.get(offering.sportEventId) ?? []), offering.opening]);
   const laterStarts = [...openingsByEvent.entries()].flatMap(([sportEventId, openings]) => {
     const event = events.get(sportEventId);
@@ -54,15 +54,15 @@ export function contestEventListOf(offerings: readonly EventLevelOffering[], eve
  * group `contestEventGroup` puts it in from its offerings' openings; an event it puts in none is
  * left out. Each event's contest types come in the order its offerings first name them.
  */
-function contestEventListingsOf(offerings: readonly EventLevelOffering[], events: ReadonlyMap<string, ListedEvent>, now: Date): ContestEventListing[] {
-  const byEvent = new Map<string, EventLevelOffering[]>();
+function contestEventListingsOf(offerings: readonly ContestOffering[], events: ReadonlyMap<string, ListedEvent>, now: Date): ContestEventListing[] {
+  const byEvent = new Map<string, ContestOffering[]>();
   for (const offering of offerings) byEvent.set(offering.sportEventId, [...(byEvent.get(offering.sportEventId) ?? []), offering]);
   return [...byEvent.entries()].flatMap(([sportEventId, eventOfferings]) => {
     const event = events.get(sportEventId);
     if (event === undefined) return [];
     const group = contestEventGroup(eventOfferings.map((offering) => offering.opening), event.startDate, now);
     if (group === null) return [];
-    const byType = new Map<ContestType, EventLevelOffering[]>();
+    const byType = new Map<ContestType, ContestOffering[]>();
     for (const offering of eventOfferings) byType.set(offering.contestType, [...(byType.get(offering.contestType) ?? []), offering]);
     return [{ group, event, contestTypes: [...byType.entries()].map(([contestType, typeOfferings]) => ({ contestType, offerings: typeOfferings })) }];
   });

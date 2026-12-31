@@ -425,7 +425,7 @@ Apply when the diff adds or changes web app UI. Skip it for a diff with no scree
 
 - **Patterns, not look-alikes** — every section, row, header, dialog, notice and state on the
   changed screens is a shared component from `features/shared/ui` (or the feature folder that
-  owns the concept), used as its `README.md` says. A hand-built card, row or dialog that
+  owns the concept), used as its inventory entry and the comments on it say. A hand-built card, row or dialog that
   matches one is a finding; name the component. See `react-ui-rules.md` §5 *Shared-Component
   and Helper Adoption Gate*.
 - **No local styles** — space, rows and columns come from `Stack`, `Row`, `Grid` and

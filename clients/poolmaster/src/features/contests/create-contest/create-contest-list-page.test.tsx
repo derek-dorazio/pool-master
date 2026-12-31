@@ -1,9 +1,10 @@
 import { ContestType } from '@poolmaster/contract';
 import { enumLabel } from '@poolmaster/contract/display-strings';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { chooseOption } from '@/test/choose-option';
 import { bindApiMocks } from '@/test/msw-api';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 import type { ContestEventDto, ContestEventListResponse, CreateContestMenuResponse } from '@/lib/api';
@@ -106,6 +107,9 @@ function Destination() {
   const location = useLocation();
   return <div data-testid="destination">{`${location.pathname}${location.search}`}</div>;
 }
+
+/** A phone's picker of every league, in place of the column. */
+const leaguePicker = () => screen.getByTestId('create-contest-league-picker');
 
 function renderListPage(path = '/league/BIGDAWGS/admin/contests/new') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -211,30 +215,30 @@ describe('Commissioner tools › Contests › Create contest › the event list'
     expect(nfl.compareDocumentPosition(lpga) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(nfl).getByTestId('create-contest-leagues-column-pinned-football-nfl-mark')).toHaveAttribute('title', 'Has a contest counted by your plan');
     expect(within(lpga).queryByTestId('create-contest-leagues-column-pinned-golf-lpga-tour-mark')).not.toBeInTheDocument();
-    // On a phone the group is the first chips of the row.
-    const chips = screen.getByTestId('create-contest-sport-chips');
-    expect(within(chips).getAllByRole('link').map((chip) => chip.getAttribute('data-testid')).slice(0, 2)).toEqual(['create-contest-sport-chips-pinned-football-nfl', 'create-contest-sport-chips-pinned-golf-lpga-tour']);
+    // On a phone the group is the first of the picker, each used league saying so in words.
+    const [first] = within(leaguePicker()).getAllByRole('group');
+    expect(first).toHaveAccessibleName('Your leagues');
+    expect(within(first).getAllByRole('option').map((option) => option.textContent)).toEqual(['NFL, in use', 'LPGA Tour']);
   });
 
-  it('marks the league it opens on as the chosen chip of "Your leagues" on a phone, not its sport\'s chip, so the row opens at the group', async () => {
+  it('shows the league it opens on as chosen in "Your leagues" on a phone', async () => {
     primeMocks({ menu: menuFixture({ yourLeagues: [LPGA, NFL] }) });
     renderListPage();
 
-    const chips = await screen.findByTestId('create-contest-sport-chips');
-    expect(within(chips).getByTestId('create-contest-sport-chips-pinned-golf-lpga-tour')).toHaveAttribute('aria-current', 'page');
-    expect(within(chips).getByTestId('create-contest-sport-chips-golf')).not.toHaveAttribute('aria-current');
-    expect(within(chips).getByTestId('create-contest-sport-chips-pinned-football-nfl')).not.toHaveAttribute('aria-current');
-    // The page shows leagues as tabs, so the row draws no league chip with a clear button.
-    expect(within(chips).queryByTestId('create-contest-sport-chips-clear')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('create-contest-league-picker')).toHaveDisplayValue('LPGA Tour');
+    expect(within(within(leaguePicker()).getByRole('group', { name: 'Your leagues' })).getByRole<HTMLOptionElement>('option', { name: 'LPGA Tour' }).selected).toBe(true);
   });
 
-  it('keeps its sport\'s chip chosen when the league shown is not in "Your leagues"', async () => {
+  it('opens another league on a phone when it is chosen in the picker, with no line for a whole sport since the page shows one league at a time', async () => {
     primeMocks({ menu: menuFixture({ yourLeagues: [LPGA] }) });
-    renderListPage('/league/BIGDAWGS/admin/contests/new?sport=football&league=nfl');
+    renderListPage();
 
-    const chips = await screen.findByTestId('create-contest-sport-chips');
-    expect(within(chips).getByTestId('create-contest-sport-chips-football')).toHaveAttribute('aria-current', 'page');
-    expect(within(chips).getByTestId('create-contest-sport-chips-pinned-golf-lpga-tour')).not.toHaveAttribute('aria-current');
+    await screen.findByTestId('create-contest-league-picker');
+    expect(within(leaguePicker()).queryByRole('option', { name: /^All / })).not.toBeInTheDocument();
+    chooseOption(leaguePicker(), 'NFL');
+
+    expect(leaguePicker()).toHaveDisplayValue('NFL');
+    await waitFor(() => expect(leaguesRead()).toContain(NFL));
   });
 
   it('shows no "Your leagues" group when the API names none', async () => {
@@ -253,8 +257,7 @@ describe('Commissioner tools › Contests › Create contest › the event list'
     expect(within(column).getByTestId('create-contest-leagues-column-golf-lpga-tour-mark')).toBeInTheDocument();
     expect(within(column).queryByTestId('create-contest-leagues-column-golf-pga-tour-mark')).not.toBeInTheDocument();
     expect(within(column).queryByTestId('create-contest-leagues-column-football-mark')).not.toBeInTheDocument();
-    expect(screen.getByTestId('create-contest-sport-chips-golf-mark')).toBeInTheDocument();
-    expect(screen.getByTestId('create-contest-league-tab-lpga-tour-mark')).toBeInTheDocument();
+    expect(leaguePicker()).toHaveDisplayValue('LPGA Tour, in use');
   });
 
   it('says each open year\'s sports leagues used against the plan\'s cap, as the API counts them', async () => {

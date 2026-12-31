@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { ContestEventGroup, ContestOpening, ContestOpeningReason, ContestType, SportEventStatus } from '@poolmaster/shared/domain';
 import { contestEventListOf, type ListedEvent } from '../../../packages/core-api/src/modules/contest-management/event-list';
-import type { EventLevelOffering } from '../../../packages/core-api/src/modules/contest-management/offerings';
+import type { ContestOffering } from '../../../packages/core-api/src/modules/contest-management/offerings';
 import { buildContestOffering } from '../../factories';
 
 const NOW = new Date('2026-12-26T12:00:00.000Z');
@@ -12,7 +12,7 @@ function listedEvent(id: string, daysAhead: number): ListedEvent {
 }
 
 /** An event-level offering of `contestType` on `sportEventId`, open unless `opening` says otherwise. */
-function offering(sportEventId: string, contestType: ContestType, templateId: string, opening: EventLevelOffering['opening'] = ContestOpening.OPEN): EventLevelOffering {
+function offering(sportEventId: string, contestType: ContestType, templateId: string, opening: ContestOffering['opening'] = ContestOpening.OPEN): ContestOffering {
   return buildContestOffering({ sportEventId, contestType, templateId, opening, openingReason: opening === ContestOpening.OPEN ? null : ContestOpeningReason.EVENT_NOT_RELEASED });
 }
 

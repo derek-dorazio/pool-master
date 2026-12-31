@@ -1,6 +1,6 @@
 import type { StoryObj } from "@storybook/react-vite";
 import { ChoiceList } from "./choice-list";
-import { ChoiceChips } from "./choice-chips";
+import { FilterPicker } from "./filter-picker";
 import { PageTabs } from "./page-tabs";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
@@ -28,10 +28,10 @@ const meta = {
         piece: { ChoiceList },
         kind: "primitive",
         job: "A column of indented links in a card that filters one page by a long nested list, such as every sport and league.",
-        useWhen: "One page is filtered by a nested list too long for a row of chips.",
+        useWhen: "One page is filtered by a nested list too long to show at once.",
         notWhen: [
           { when: "it moves between the pages of an area", use: { PageTabs } },
-          { when: "the choices are few and flat", use: { ChoiceChips } },
+          { when: "the screen is a phone, or the choices are flat", use: { FilterPicker } },
         ],
       },
     ],

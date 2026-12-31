@@ -291,7 +291,7 @@ describe('Commissioner tools › Contests › one contest', () => {
     expect(await screen.findByTestId('contest-delete-dialog')).toBeInTheDocument();
     expect(deleteContestMock).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByTestId('contest-delete-dialog-confirm'));
+    fireEvent.click(screen.getByTestId('contest-delete-confirm'));
 
     await waitFor(() => expect(deleteContestMock).toHaveBeenCalledWith(
       expect.objectContaining({ path: { contestId: 'contest-1' } }),
@@ -306,7 +306,7 @@ describe('Commissioner tools › Contests › one contest', () => {
     renderAt('/league/BIGDAWGS/admin/contests/contest-1');
 
     fireEvent.click(await screen.findByTestId('contest-delete'));
-    fireEvent.click(await screen.findByTestId('contest-delete-dialog-confirm'));
+    fireEvent.click(await screen.findByTestId('contest-delete-confirm'));
 
     expect(await screen.findByTestId('contest-delete-dialog-error')).toHaveTextContent('We could not delete that contest. Please try again.');
     expect(screen.queryByTestId('contests-list-destination')).not.toBeInTheDocument();
@@ -319,12 +319,13 @@ describe('Commissioner tools › Contests › one contest', () => {
     renderAt('/league/BIGDAWGS/admin/contests/contest-1');
 
     fireEvent.click(await screen.findByTestId('contest-open-to-league'));
-    expect(await screen.findByTestId('contest-open-dialog')).toBeInTheDocument();
+    expect(await screen.findByTestId('contest-open-to-league-dialog')).toBeInTheDocument();
     expect(openContestMock).not.toHaveBeenCalled();
 
     getContestMock.mockResolvedValue(apiSuccess({ contest: buildContest({ status: 'OPEN' }) }));
     getContestConfigurationMock.mockResolvedValue(apiSuccess({ contest: buildManagedContest({ status: 'OPEN' }) }));
-    fireEvent.click(screen.getByTestId('contest-open-confirm'));
+    await waitFor(() => expect(screen.getByTestId('contest-open-to-league-confirm')).toBeEnabled());
+    fireEvent.click(screen.getByTestId('contest-open-to-league-confirm'));
 
     await waitFor(() => expect(openContestMock).toHaveBeenCalledWith(
       expect.objectContaining({ path: { id: 'league-1', contestId: 'contest-1' } }),
@@ -345,9 +346,10 @@ describe('Commissioner tools › Contests › one contest', () => {
     renderAt('/league/BIGDAWGS/admin/contests/contest-1');
 
     fireEvent.click(await screen.findByTestId('contest-open-to-league'));
-    fireEvent.click(await screen.findByTestId('contest-open-confirm'));
+    await waitFor(() => expect(screen.getByTestId('contest-open-to-league-confirm')).toBeEnabled());
+    fireEvent.click(screen.getByTestId('contest-open-to-league-confirm'));
 
-    expect(await screen.findByTestId('contest-open-dialog-error')).toHaveTextContent(/already started/);
+    expect(await screen.findByTestId('contest-open-to-league-dialog-error')).toHaveTextContent(/already started/);
   });
 
   it('says in the same words as Create contest when opening is refused because the budget roster cannot be filled', async () => {
@@ -360,9 +362,10 @@ describe('Commissioner tools › Contests › one contest', () => {
     renderAt('/league/BIGDAWGS/admin/contests/contest-1');
 
     fireEvent.click(await screen.findByTestId('contest-open-to-league'));
-    fireEvent.click(await screen.findByTestId('contest-open-confirm'));
+    await waitFor(() => expect(screen.getByTestId('contest-open-to-league-confirm')).toBeEnabled());
+    fireEvent.click(screen.getByTestId('contest-open-to-league-confirm'));
 
-    expect(await screen.findByTestId('contest-open-dialog-error')).toHaveTextContent(
+    expect(await screen.findByTestId('contest-open-to-league-dialog-error')).toHaveTextContent(
       'Even the cheapest picks for every place cost more than the salary cap, so nobody could enter. Pick fewer per entry.',
     );
   });

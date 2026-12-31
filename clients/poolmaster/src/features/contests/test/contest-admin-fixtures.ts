@@ -371,7 +371,8 @@ export function offeringFixture(
     opening,
     // A not-yet offering waits for its event's release unless a test says otherwise.
     openingReason: opening === ContestOpening.OPEN ? null : ContestOpeningReason.EVENT_NOT_RELEASED,
-    teams: [],
+    // Nobody counted unless a test says so.
+    participantCount: null,
     // The league runs no contest of it unless a test says so.
     existingContestId: null,
     sameFormatRunning: [],

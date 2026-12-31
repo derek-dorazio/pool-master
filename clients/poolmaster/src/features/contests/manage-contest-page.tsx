@@ -13,6 +13,7 @@ import {
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import {
   Button,
+  DeleteButton,
   Chip,
   DateDisplay,
   EmptyState,
@@ -34,7 +35,7 @@ import { eventOfFirstSlot, eventOfSlot } from './contest-events';
 import { ContestStatusCard } from './contest-status-card';
 import { ChangeContestEventDialog } from './change-contest-event-dialog';
 import { SquaresBoxLimitDialog } from './squares-box-limit-dialog';
-import { DeleteContestDialog } from './delete-contest-dialog';
+import { deleteContestWrite } from './contest-lifecycle-writes';
 import { useContestEventQuery } from './use-contest-schedule';
 import { useContestQuery } from './use-contest-query';
 import { useManagedContestQuery } from './use-managed-contest-query';
@@ -105,7 +106,6 @@ export function ManageContestPage() {
   const firstEventId = (contest ? eventOfFirstSlot(contest)?.sportEventId : undefined)
     ?? managedContestQuery.data?.sportEvents.at(0)?.sportEventId;
   const eventQuery = useContestEventQuery(firstEventId ?? '');
-  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [isChangeEventOpen, setIsChangeEventOpen] = useState(false);
   const [isBoxLimitOpen, setIsBoxLimitOpen] = useState(false);
   const contestsPath = buildLeagueAdminContestsPath(leagueCode);
@@ -324,14 +324,17 @@ export function ManageContestPage() {
             <SectionRow
               layout="action"
               aside={(
-                <Button
+                <DeleteButton
+                  action={{
+                    write: deleteContestWrite,
+                    request: { path: { contestId } },
+                    shown: { contestName: contest.name },
+                    then: () => void navigate(contestsPath),
+                  }}
                   data-testid="contest-delete"
-                  disabled={league.status !== LeagueStatus.ACTIVE}
-                  onClick={() => setIsDeleteOpen(true)}
-                  variant="danger"
-                >
-                  {displayString('page.contests.manageDeleteContest')}
-                </Button>
+                  label={displayString('page.contests.manageDeleteContest')}
+                  unavailable={league.status === LeagueStatus.ACTIVE ? undefined : displayString('page.contests.manageDeleteInactiveLeague')}
+                />
               )}
               facts={displayString('page.contests.manageDeleteFacts')}
               name={displayString('page.contests.manageDeleteContest')}
@@ -364,16 +367,6 @@ export function ManageContestPage() {
           rules={{ contestType: ContestType.SQUARES, maxSquaresPerEntry: configuration.maxSquaresPerEntry }}
         />
       ) : null}
-
-      <DeleteContestDialog
-        contestId={contestId}
-        contestName={contest.name}
-        leagueCode={leagueCode}
-        leagueId={leagueId}
-        onDeleted={() => void navigate(contestsPath)}
-        onOpenChange={setIsDeleteOpen}
-        open={isDeleteOpen}
-      />
     </section>
   );
 }

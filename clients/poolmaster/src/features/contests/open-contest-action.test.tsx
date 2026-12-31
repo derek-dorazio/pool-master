@@ -1,12 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import { Toaster } from '@/features/shared/ui';
 import { OpenContestAction } from './open-contest-action';
 
-const { mockLogger, openContestMock } = vi.hoisted(() => {
+const { configurationMock, mockLogger, openContestMock } = vi.hoisted(() => {
   const logger = {
     debug: vi.fn(),
     info: vi.fn(),
@@ -16,10 +16,15 @@ const { mockLogger, openContestMock } = vi.hoisted(() => {
     child: vi.fn(),
   };
   logger.child.mockImplementation(() => logger);
-  return { mockLogger: logger, openContestMock: vi.fn() };
+  return { configurationMock: vi.fn(), mockLogger: logger, openContestMock: vi.fn() };
 });
 
-bindApiMocks({ openContest: openContestMock });
+bindApiMocks({ getContestConfiguration: configurationMock, openContest: openContestMock });
+
+/** The read the question asks before it offers Open: what, if anything, holds the release back. */
+function answerReadiness(openBlockedBy: string | null) {
+  configurationMock.mockResolvedValue({ data: { contest: { id: 'contest-1', openBlockedBy } } });
+}
 
 vi.mock('@/lib/logger', () => ({
   getOrCreateClientTraceId: () => 'test-trace-id',
@@ -39,11 +44,17 @@ function renderAction() {
 
 async function confirmOpen() {
   fireEvent.click(screen.getByTestId('contest-open-to-league'));
-  fireEvent.click(await screen.findByTestId('contest-open-confirm'));
+  await waitFor(() => expect(screen.getByTestId('contest-open-to-league-confirm')).toBeEnabled());
+  fireEvent.click(screen.getByTestId('contest-open-to-league-confirm'));
 }
 
 describe('OpenContestAction', () => {
+  beforeEach(() => {
+    answerReadiness(null);
+  });
+
   afterEach(() => {
+    configurationMock.mockReset();
     openContestMock.mockReset();
     mockLogger.info.mockReset();
     mockLogger.warn.mockReset();
@@ -61,7 +72,7 @@ describe('OpenContestAction', () => {
         expect.objectContaining({ path: { id: 'league-1', contestId: 'contest-1' } }),
       );
     });
-    await waitFor(() => expect(screen.queryByTestId('contest-open-dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByTestId('contest-open-to-league-dialog')).not.toBeInTheDocument());
     expect(await screen.findByTestId('app-toast')).toHaveTextContent('Masters Pool is open to the league');
     expect(mockLogger.info).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'contest.open.succeeded' }),
@@ -78,7 +89,7 @@ describe('OpenContestAction', () => {
     renderAction();
     await confirmOpen();
 
-    expect(await screen.findByTestId('contest-open-dialog-error')).toHaveTextContent(
+    expect(await screen.findByTestId('contest-open-to-league-dialog-error')).toHaveTextContent(
       /event has already started, so it can no longer be opened/i,
     );
     expect(mockLogger.warn).toHaveBeenCalledWith(
@@ -87,11 +98,11 @@ describe('OpenContestAction', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByTestId('contest-open-dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByTestId('contest-open-to-league-dialog')).not.toBeInTheDocument());
 
     fireEvent.click(screen.getByTestId('contest-open-to-league'));
-    await screen.findByTestId('contest-open-confirm');
-    expect(screen.queryByTestId('contest-open-dialog-error')).not.toBeInTheDocument();
+    await screen.findByTestId('contest-open-to-league-confirm');
+    expect(screen.queryByTestId('contest-open-to-league-dialog-error')).not.toBeInTheDocument();
   });
 
   it('keeps the dialog open and logs an error, not a refusal, when the request never reaches the server', async () => {
@@ -100,7 +111,7 @@ describe('OpenContestAction', () => {
     renderAction();
     await confirmOpen();
 
-    expect(await screen.findByTestId('contest-open-dialog-error')).toBeInTheDocument();
+    expect(await screen.findByTestId('contest-open-to-league-dialog-error')).toBeInTheDocument();
     expect(mockLogger.error).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'contest.open.failed' }),
       expect.any(String),
@@ -112,9 +123,36 @@ describe('OpenContestAction', () => {
 
     renderAction();
     await confirmOpen();
-    await screen.findByText('Opening...');
+    await waitFor(() => expect(screen.getByTestId('contest-open-to-league-confirm')).toHaveAttribute('aria-busy', 'true'));
     await userEvent.keyboard('{Escape}');
 
-    expect(screen.getByTestId('contest-open-dialog')).toBeInTheDocument();
+    expect(screen.getByTestId('contest-open-to-league-dialog')).toBeInTheDocument();
+  });
+
+  it('says what holds the release back, in the API\'s own reason, and does not offer Open until nothing does', async () => {
+    answerReadiness('FIELD_NOT_LOADED');
+
+    renderAction();
+    fireEvent.click(screen.getByTestId('contest-open-to-league'));
+
+    expect(await screen.findByTestId('contest-open-to-league-not-offered')).not.toBeEmptyDOMElement();
+    expect(screen.getByTestId('contest-open-to-league-confirm')).toBeDisabled();
+    expect(openContestMock).not.toHaveBeenCalled();
+  });
+
+  it('asks the API again each time the question opens, so a contest that became ready can be opened', async () => {
+    answerReadiness('FIELD_NOT_LOADED');
+    renderAction();
+    fireEvent.click(screen.getByTestId('contest-open-to-league'));
+    await screen.findByTestId('contest-open-to-league-not-offered');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByTestId('contest-open-to-league-dialog')).not.toBeInTheDocument());
+
+    answerReadiness(null);
+    fireEvent.click(screen.getByTestId('contest-open-to-league'));
+
+    await waitFor(() => expect(screen.getByTestId('contest-open-to-league-confirm')).toBeEnabled());
+    expect(screen.queryByTestId('contest-open-to-league-not-offered')).not.toBeInTheDocument();
+    expect(configurationMock).toHaveBeenCalledTimes(2);
   });
 });

@@ -23,6 +23,9 @@ const SPACING_CLASSES: Record<PendingPageSpacing, string> = {
  * read loads or fails, a faint placeholder stands in for the `PageHeader`, at its height and
  * with its rule, so the frame stays put and only the body below swaps from the shared loading
  * or error state to the page. A page whose header is fixed draws its real header instead.
+ *
+ * - Props that matter: `hasTabs` draws a placeholder tab row too, for a header with tabs;
+ *   `spacing` matches the loaded page's gap between header and body, so the body does not shift.
  */
 export function PendingPage({ children, hasTabs = false, spacing = 6, testId }: PendingPageProps) {
   return (
