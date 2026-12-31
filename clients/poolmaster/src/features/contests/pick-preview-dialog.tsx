@@ -157,7 +157,7 @@ function GamePickPreview({
         pressOf={(game, team) => ({
           trial: { choose: () => setTrial(trialAfter(week, teamPick(game, team))), isHeld: isBusy },
           number: week.mode === PickEmMode.CONFIDENCE ? {
-            label: displayString('page.contests.gamesConfidence'),
+            label: displayString('page.contests.gamesConfidence', { team: team.name }),
             value: game.pick?.confidence ?? null,
             options: confidenceOptions(week, game),
             choose: (confidence) => setTrial(trialAfter(week, { ...teamPick(game, team), confidence })),

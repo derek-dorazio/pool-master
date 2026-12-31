@@ -4437,7 +4437,7 @@ export const enUS = {
       gamesNotRanked: 'Not ranked',
       gamesSwapsWith: 'swaps with {{team}}',
       gamesConfidenceValue: 'Confidence {{n}}',
-      gamesConfidence: 'Confidence',
+      gamesConfidence: 'Confidence, {{team}}',
       gamesTiebreakerGame: 'Tiebreaker game',
       gamesLocked: 'Locked',
       gamesLocksAt: 'Locks {{when}}',

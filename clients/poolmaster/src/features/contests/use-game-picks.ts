@@ -95,7 +95,7 @@ export function gameSidePick(
       refused: { context: ['pickEm', 'gamePicks'], values: gamePickErrorValues(contest.sport) },
     },
     number: gamePicks.mode === PickEmMode.CONFIDENCE ? {
-      label: displayString('page.contests.gamesConfidence'),
+      label: displayString('page.contests.gamesConfidence', { team: team.name }),
       value: game.pick?.confidence ?? null,
       options: confidenceOptions(gamePicks, game),
       requestFor: (confidence) => requestOf({ picks: [{ ...pick, confidence }] }),

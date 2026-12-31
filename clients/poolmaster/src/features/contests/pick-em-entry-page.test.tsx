@@ -429,7 +429,8 @@ describe('Pick\'em contest entry page', () => {
 
     expect(await screen.findByTestId('pick-em-finish-status')).toHaveTextContent('Rank every pick from 1 to 3: 1 still to rank.');
     const rank = screen.getByTestId('pick-em-game-1-2-confidence');
-    expect(rank).toHaveAccessibleName('Confidence');
+    // Named by its team, so a screen reader tells the week's numbers apart.
+    expect(rank).toHaveAccessibleName('Confidence, Chiefs');
     expect(within(rank).getAllByRole('option').map((option) => option.textContent)).toEqual(['–', '3 · swaps with GB', '2', '1']);
     getGamePicksMock.mockResolvedValue({ data: ranked(1, 3) });
     fireEvent.change(rank, { target: { value: '3' } });

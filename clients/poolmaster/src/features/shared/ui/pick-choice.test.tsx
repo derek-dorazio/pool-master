@@ -918,7 +918,7 @@ describe("PickChoice's number", () => {
   type RankRequest = { path: { entryId: string }; body: Ranked };
 
   /** Two teams of one game, the Bills picked with 2: each press or number is one save the test settles itself. */
-  function renderRanked() {
+  function renderRanked({ unavailable }: { unavailable?: string } = {}) {
     const waiting: { request: RankRequest; land: () => void; refuse: () => void }[] = [];
     const hold = vi.fn((_request: RankRequest) => undefined);
     function Game() {
@@ -942,6 +942,7 @@ describe("PickChoice's number", () => {
               key={team}
               number={{ label: "Confidence", value: saved.value, options: [{ value: 3, note: "swaps with GB" }, { value: 2 }, { value: 1 }], requestFor: (value) => requestFor(team, value) }}
               pick={{ write, request: requestFor(team, saved.value), label: team }}
+              unavailable={saved.team === team ? unavailable : undefined}
             >
               {team}
             </PickChoice>
@@ -997,5 +998,12 @@ describe("PickChoice's number", () => {
     act(() => first().refuse());
     await waitFor(() => expect(getShownToasts()).toEqual([expect.objectContaining({ title: "Bills" })]));
     await waitFor(() => expect(screen.getByRole("combobox")).toHaveValue("2"));
+  });
+
+  it("shows the number of a chosen team that can no longer be picked without letting it change, and says why on the team", () => {
+    renderRanked({ unavailable: "Withdrawn" });
+    expect(screen.getByRole("combobox")).toHaveValue("2");
+    expect(screen.getByRole("combobox")).toBeDisabled();
+    expect(screen.getByRole("radio", { name: /Bills/ })).toHaveAccessibleDescription("Withdrawn");
   });
 });

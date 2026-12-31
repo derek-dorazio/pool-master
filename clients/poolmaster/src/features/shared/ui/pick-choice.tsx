@@ -115,7 +115,8 @@ export type PickChoiceProps<TAnswer = never, TRequest = never> = PickChoiceLook 
  * - `unavailable`: it cannot be pressed, and says why at its end.
  * - `number`: a value saved with the pick stands beside the choice while it shows as chosen, so it
  *   moves with the pick. Changing it is a run of the same write, with the same refusal message,
- *   and it is held, never queued, while anything of the group is on its way.
+ *   and it is held, never queued, while anything of the group is on its way. On an `unavailable`
+ *   choice it shows and takes no change, since saving it would send the refused pick again.
  *
  * Use it for: a choice that is the person's answer in a contest and saves on the press.
  *
@@ -128,7 +129,7 @@ export function PickChoice<TAnswer = never, TRequest extends WriteRequest = neve
   if (props.pick !== undefined) return <SavingPickChoice isChosen={isChosen} number={props.number} pick={props.pick} testId={testId} unavailable={unavailable}>{children}</SavingPickChoice>;
   const { number, trial } = props;
   return (
-    <WithNumber number={number && isChosen ? <PickNumberSelect isHeld={trial.isHeld} number={number} onChange={number.choose} /> : null} takesNumber={number !== undefined}>
+    <WithNumber number={number && isChosen ? <PickNumberSelect isHeld={trial.isHeld || unavailable !== undefined} number={number} onChange={number.choose} /> : null} takesNumber={number !== undefined}>
       <PickChoiceSurface isChosen={isChosen} isHeld={trial.isHeld} onPress={trial.choose} testId={testId} unavailable={unavailable}>{children}</PickChoiceSurface>
     </WithNumber>
   );
@@ -156,7 +157,7 @@ function SavingPickChoice<TAnswer, TRequest extends WriteRequest>({ children, is
   const isHeld = save.isGroupBusy && queued.length === 0;
 
   return (
-    <WithNumber number={number && shownChosen ? <SavingPickNumber number={number} pick={pick} /> : null} takesNumber={number !== undefined}>
+    <WithNumber number={number && shownChosen ? <SavingPickNumber isHeld={unavailable !== undefined} number={number} pick={pick} /> : null} takesNumber={number !== undefined}>
       <PickChoiceSurface
         isBusy={own !== undefined && !givesWay}
         isChosen={shownChosen}
@@ -177,13 +178,12 @@ function PickChoiceSurface({ children, isBusy = false, isChosen, isHeld = false,
   const { selects } = useSet();
   const reasonId = useId();
   const isUnavailable = unavailable !== undefined;
-  const showsReason = isUnavailable && !isChosen;
   const ignoresPress = isBusy || isHeld || isUnavailable || (selects === "one" && isChosen);
   return (
     <button
       aria-busy={isBusy || undefined}
       aria-checked={selects === "one" ? isChosen : undefined}
-      aria-describedby={showsReason ? reasonId : undefined}
+      aria-describedby={isUnavailable ? reasonId : undefined}
       // A chosen radio is not dimmed: pressing it again simply does nothing, as on any radio.
       aria-disabled={isBusy || isHeld || isUnavailable || undefined}
       aria-pressed={selects === "several" ? isChosen : undefined}
@@ -202,7 +202,7 @@ function PickChoiceSurface({ children, isBusy = false, isChosen, isHeld = false,
     >
       <span className="min-w-0 flex-1">{children}</span>
       {isBusy ? <BusySpinner testId="pick-choice-busy-spinner" /> : isChosen ? <Check aria-hidden="true" data-testid="pick-choice-chosen-mark" size={16} /> : null}
-      {showsReason ? <Text id={reasonId} tone="muted" variant="caption">{unavailable}</Text> : null}
+      {isUnavailable ? <Text id={reasonId} tone="muted" variant="caption">{unavailable}</Text> : null}
     </button>
   );
 }
