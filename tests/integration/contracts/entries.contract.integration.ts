@@ -65,7 +65,7 @@ interface EntriesWorld {
   squad(leagueId: string, name?: string, status?: SquadStatus): Promise<string>;
   seat(squadId: string, leagueId: string, userId: string, options?: { status?: SquadMembershipStatus; joinedAt?: Date }): Promise<string>;
   /** A contest on two events of its own, each its own slot. */
-  contest(leagueId: string): Promise<{ contest: ContestWithDraw; eventIds: [string, string] }>;
+  contest(leagueId: string, options?: { status?: ContestStatus }): Promise<{ contest: ContestWithDraw; eventIds: [string, string] }>;
   submit(entryId: string, contestSeasonSlotId: string): Promise<void>;
   /** A pick of a new field row of the event. */
   pick(entryId: string, sportEventId: string): Promise<string>;
@@ -124,10 +124,10 @@ async function postgresWorld(): Promise<EntriesWorld> {
     },
     seat: async (squadId, leagueId, userId, { status = SquadMembershipStatus.ACTIVE, joinedAt = JOINED } = {}) =>
       (await prisma.squadMembership.create({ data: { squadId, leagueId, userId, status, joinedAt } })).id,
-    contest: async (leagueId) => {
+    contest: async (leagueId, { status = ContestStatus.OPEN } = {}) => {
       const first = await seedEvent({ startDate: day(400) });
       const second = await seedEvent({ startDate: day(407) });
-      const contestId = await seedContest(leagueId, [first, second], { contestType: ContestType.PICK_EM, status: ContestStatus.OPEN });
+      const contestId = await seedContest(leagueId, [first, second], { contestType: ContestType.PICK_EM, status });
       return { contest: expectDefined(await contests.findWithDrawById(contestId) ?? undefined), eventIds: [first, second] };
     },
     submit: async (entryId, contestSeasonSlotId) => {
@@ -170,12 +170,12 @@ function inMemoryWorld(): EntriesWorld {
     squad: async (leagueId, name = `Squad ${tag()}`, status = SquadStatus.ACTIVE) => world.addSquad(leagueId, name, { status }).id,
     seat: async (squadId, leagueId, userId, { status = SquadMembershipStatus.ACTIVE, joinedAt = JOINED } = {}) =>
       world.addSquadMember(squadId, userId, { leagueId, status, joinedAt }).id,
-    contest: async (leagueId) => {
+    contest: async (leagueId, { status = ContestStatus.OPEN } = {}) => {
       const first = world.addSportEvent({ startDate: day(400) });
       const second = world.addSportEvent({ startDate: day(407) });
       // Each made later than the last, as the database stamps each row's createdAt.
       await tick();
-      return { contest: world.addContest(leagueId, { sportEventIds: [first.id, second.id], contestType: ContestType.PICK_EM, createdAt: new Date() }), eventIds: [first.id, second.id] };
+      return { contest: world.addContest(leagueId, { sportEventIds: [first.id, second.id], contestType: ContestType.PICK_EM, status, createdAt: new Date() }), eventIds: [first.id, second.id] };
     },
     submit: async (entryId, contestSeasonSlotId) => {
       world.setEntrySlotStatus(entryId, contestSeasonSlotId, ContestEntryStatus.SUBMITTED, JOINED);
@@ -608,6 +608,18 @@ describeRepositoryContract<EntriesWorld>(
         expect(answered.map(entered)).toEqual([newer, older].map(entered));
         expect(answered.map((contest) => contest.status)).toEqual([ContestStatus.OPEN, ContestStatus.OPEN]);
         expect(expectDefined(answered[0]).coveredSlots).toHaveLength(2);
+      });
+
+      it('leaves out a contest still in Set up, so a member\'s own entries never name one', async () => {
+        const w = world();
+        const league = await w.league();
+        const { contest: open } = await w.contest(league);
+        const { contest: inSetUp } = await w.contest(league, { status: ContestStatus.DRAFT });
+        const squad = await w.squad(league);
+        await enter(w, open, squad);
+        await enter(w, inSetUp, squad);
+
+        expect((await w.contests.findCurrentEnteredBySquad(squad)).map((contest) => contest.id)).toEqual([open.id]);
       });
     });
 
