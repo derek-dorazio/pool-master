@@ -222,11 +222,6 @@ export function ManageContestsPage() {
         <ErrorState body={displayString('page.contests.contestsLoadFailed')} onRetry={refetchFailed(contestsQuery, yearsQuery)} />
       ) : !hasContests ? (
         <EmptyState
-          action={
-            league.status === LeagueStatus.ACTIVE ? (
-              <CreateButton label={displayString('page.contests.contestsCreateContest')} to={buildLeagueAdminContestCreatePath(league.leagueCode)} />
-            ) : null
-          }
           body={displayString('page.contests.contestsCreateFirst')}
           testId="manage-contests-empty"
           title={displayString('page.contests.contestsNoneYet')}

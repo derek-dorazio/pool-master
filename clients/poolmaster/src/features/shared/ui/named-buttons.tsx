@@ -60,7 +60,7 @@ export function EditButton(props: NamedButtonProps) {
 }
 
 /**
- * Takes the person back to the place they came from when the page in front of them has nothing
+ * Takes the person back to a place the page names when the page in front of them has nothing
  * to do: a thing that was not found, a flow's earlier step. `label` names the place ("Back to
  * the league").
  *
