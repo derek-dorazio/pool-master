@@ -42,8 +42,8 @@ export type EnumBadgeProps<E extends TonedEnum> = {
  *
  * - Props that matter: `enum` and `value`; `short` for the value's short words; `detail` for one
  *   figure the API sent, formatted, after them ("Correct · 4 pts"), never one the page worked out,
- *   a second status or a sentence. An enum it refuses has no colours yet: add its table to
- *   `enum-tones.ts`, never a colour on a page.
+ *   a second status or a sentence; `sport` for the sport's own word ("Cut" in golf). An enum it
+ *   refuses has no colours yet: add its table to `enum-tones.ts`, never a colour on a page.
  */
 export function EnumBadge<E extends TonedEnum>({ detail, enum: enumName, short = false, sport, testId, value }: EnumBadgeProps<E>) {
   const words = enumLabel(enumName, value, { form: short ? "short" : "name", sport });
