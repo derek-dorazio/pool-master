@@ -201,6 +201,7 @@ export type SharedEnums = {
   CupCoverage: Enums.CupCoverage;
   CupName: Enums.CupName;
   CupTrophy: Enums.CupTrophy;
+  PodiumPlace: Enums.PodiumPlace;
   DigestEventState: Enums.DigestEventState;
   SummaryTile: Enums.SummaryTile;
   RecordType: Enums.RecordType;

@@ -6,7 +6,7 @@
  */
 import { z } from 'zod';
 import { CHAMPIONSHIP_MATRIX_PLACES, ContestResultCount, CupStatus, CupTrophy, PlanFeature, RecordType, ContestType, SummaryTile, TrophyKind } from '@poolmaster/shared/domain';
-import { ChampionshipSquadDtoSchema, ChampionshipStandingRowDtoSchema } from './championship.dto';
+import { ChampionshipPlaceDtoSchema, ChampionshipSquadDtoSchema } from './championship.dto';
 import { CupPlaceDtoSchema } from './cups.dto';
 import { DateTimeSchema } from './common.dto';
 import { registerSchema } from './schema-registry';
@@ -109,7 +109,7 @@ export type HistoryYearDto = z.infer<typeof HistoryYearDtoSchema>;
 
 export const HistorySummaryDtoSchema = z.object({
   tiles: z.array(HistorySummaryTileDtoSchema).describe('In display order: most championships, most cups.'),
-  years: z.array(HistoryYearDtoSchema).describe('Every year with a counted championship contest or a cup, newest first.'),
+  years: z.array(HistoryYearDtoSchema).describe('The years with something to show, newest first: a championship champion (a leader while the year runs) or a cup that has counted a contest. Show every one; none is sent empty.'),
 }).describe('The league\'s All years summary.');
 export type HistorySummaryDto = z.infer<typeof HistorySummaryDtoSchema>;
 
@@ -130,7 +130,7 @@ export const SquadChampionshipDtoSchema = z.object({
   pointsBehindLeader: z.number().int().describe('Tenths of a point behind 1st; 0 for a squad in 1st.'),
   contestsCounted: z.number().int().describe('Counted contests that went final in the year, league-wide.'),
   contestsToGo: z.number().int().describe('For the current year, the league\'s open and live contests that will count once final; 0 for any other year.'),
-  standing: ChampionshipStandingRowDtoSchema.describe('The squad\'s row of the championship standings, as the Championship tab shows it.'),
+  standing: ChampionshipPlaceDtoSchema.describe('The squad\'s row of the championship standings, as the Championship tab shows it.'),
 }).describe('One squad\'s place in a championship year.');
 export type SquadChampionshipDto = z.infer<typeof SquadChampionshipDtoSchema>;
 

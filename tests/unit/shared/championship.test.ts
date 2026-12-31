@@ -5,6 +5,7 @@ import {
   championshipTallyOf,
   ChampionshipTile,
   championshipTiles,
+  hasYearToShow,
   medalsOf,
   rankChampionshipTallies,
   rankChampionshipYear,
@@ -109,5 +110,13 @@ describe('rankChampionshipYear (#3971)', () => {
       ['bo', 'T2', 0, 0],
       ['cy', 'T2', 0, 0],
     ]);
+  });
+});
+
+describe('a year the All years summary shows (#4392)', () => {
+  it('has a champion or a shown cup, and a year with neither is not shown', () => {
+    expect(hasYearToShow({ champions: ['eagles'], shownCups: [] })).toBe(true);
+    expect(hasYearToShow({ champions: [], shownCups: ['pga'] })).toBe(true);
+    expect(hasYearToShow({ champions: [], shownCups: [] })).toBe(false);
   });
 });
