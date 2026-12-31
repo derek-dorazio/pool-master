@@ -20,6 +20,7 @@ import { buildLeagueAdminPath } from "@/features/leagues/league-routing";
 import { LeagueMenuBar } from "@/features/leagues/league-menu-bar";
 import { useLeaguesQuery } from "@/features/leagues/use-leagues-query";
 import { LeagueSelector } from "./league-selector";
+import { useOpenAtTop } from "./use-open-at-top";
 import { PRODUCT_NAME, PRODUCT_TAGLINE } from "@poolmaster/contract";
 import { PHONE_TAP_TARGET, StatusBadge, Text } from "@/features/shared/ui";
 import { isAtOrUnder } from '@/lib/route-paths';
@@ -31,6 +32,7 @@ const HOW_TO_PLAY_PATH = "/how-to-play";
 const PLANS_PATH = "/plans";
 
 export function AppShell() {
+  useOpenAtTop();
   const location = useLocation();
   const navigate = useNavigate();
   const { leagueCode } = useParams();
