@@ -33,7 +33,7 @@ const ContestLeaderboardResponseSchema = z.object({
     roundNumber: z.number().int().min(1).describe('The round the shown event\'s field is on: the highest round any participant is still playing, else the highest any has finished.'),
     isComplete: z.boolean().describe('Whether that round has finished: no participant is still playing it.'),
   }).nullable().describe('The round the shown event\'s field is on, for the leaderboard header. Null before a single round is scored, once the event has settled, and for an event scored by match or by finish, which has no rounds.'),
-  entries: z.array(ContestEntryStandingSummaryDtoSchema).describe('The entries that submitted at least one revealed event, best total first. A board that stands level shows each at the level score ("E" to par, "0" points). Every entry is sent, never a page of them, so every row on the podium is here however many share a place.'),
+  entries: z.array(ContestEntryStandingSummaryDtoSchema).describe('The entries that submitted at least one revealed event, best total first. A board that stands level shows each at the level score ("E" to par, "0" points). Never a page of them: without `mine` or `search` every entry is sent, so every row on the podium is here however many share a place. A narrowed read may leave podium rows out; read the winners from the whole board.'),
 }).describe('The leaderboard of a contest that picks a lineup (tiered, budget, random draw, Clutch Card). While the contest is live its totals are worked out from its events\' standings; a finished event counts as its settlement saved it, and a COMPLETED contest\'s totals are the ones saved at its own.');
 export type ContestLeaderboardResponse = z.infer<typeof ContestLeaderboardResponseSchema>;
 
@@ -42,7 +42,7 @@ const BracketLeaderboardResponseSchema = z.object({
   ...EVENTS_FIELD,
   eventCancelled: z.boolean().describe('The event was cancelled: it counts for nothing, so every entry stands unscored.'),
   finalTotalPoints: z.number().int().nullable().describe('The final\'s combined score, both teams together, once it is played: what the tiebreakers are measured against.'),
-  entries: z.array(ContestEntryStandingSummaryDtoSchema).describe('The entries that submitted their bracket, best first: by points, then, once the final is played, by how close the tiebreaker was to the final\'s total points. An entry still in draft when the event started is left out. Every entry is sent, never a page of them, so every row on the podium is here however many share a place.'),
+  entries: z.array(ContestEntryStandingSummaryDtoSchema).describe('The entries that submitted their bracket, best first: by points, then, once the final is played, by how close the tiebreaker was to the final\'s total points. An entry still in draft when the event started is left out. Never a page of them: without `mine` every entry is sent, so every row on the podium is here however many share a place. A narrowed read may leave podium rows out; read the winners from the whole board.'),
 }).describe('A bracket contest\'s leaderboard.');
 export type BracketLeaderboardResponse = z.infer<typeof BracketLeaderboardResponseSchema>;
 
@@ -65,7 +65,7 @@ const PickEmLeaderboardResponseSchema = z.object({
   againstTheSpread: z.boolean().describe('Whether picks are scored against each game\'s spread.'),
   rankedTopN: z.number().int().min(1).nullable().describe('A ranked pick\'em\'s top N (#2165): each week counts only the games with a team ranked this or better in its poll. Null: every game counts.'),
   ...WEEKS_FIELDS,
-  entries: z.array(ContestEntryStandingSummaryDtoSchema).describe('The entries that submitted at least one week, best season total first. An entry has no place until a week it submitted has started. Every entry is sent, never a page of them, so every row on the podium is here however many share a place.'),
+  entries: z.array(ContestEntryStandingSummaryDtoSchema).describe('The entries that submitted at least one week, best season total first. An entry has no place until a week it submitted has started. Never a page of them: without `mine` or `search` every entry is sent, so every row on the podium is here however many share a place. A narrowed read may leave podium rows out; read the winners from the whole board.'),
 }).describe('A pick\'em contest\'s season leaderboard. A settled week counts as its settlement saved it and a week being played is scored live; a COMPLETED contest\'s totals and places are the ones saved at its own.');
 export type PickEmLeaderboardResponse = z.infer<typeof PickEmLeaderboardResponseSchema>;
 
@@ -73,7 +73,7 @@ const SurvivorLeaderboardResponseSchema = z.object({
   ...BOARD_FIELDS,
   rules: SurvivorContestRulesSchema.describe('The contest\'s survivor rules, the ones its standings are worked out by (#3162): its lives and whether teams can be picked again. The board words its rules from these and assumes neither.'),
   ...WEEKS_FIELDS,
-  entries: z.array(ContestEntryStandingSummaryDtoSchema).describe('The entries that submitted at least one week, each with the weeks it survived as its total: entries still in first, then by lives left, then by weeks survived. Entries out in the same week share a place, as do entries still in at the end with the same lives left. Every entry is sent, never a page of them, so every row on the podium is here however many share a place.'),
+  entries: z.array(ContestEntryStandingSummaryDtoSchema).describe('The entries that submitted at least one week, each with the weeks it survived as its total: entries still in first, then by lives left, then by weeks survived. Entries out in the same week share a place, as do entries still in at the end with the same lives left. Never a page of them: without `mine` or `search` every entry is sent, so every row on the podium is here however many share a place. A narrowed read may leave podium rows out; read the winners from the whole board.'),
 }).describe('A survivor contest\'s leaderboard: who is still in, and when each entry went out. A settled week counts as its settlement saved it; a COMPLETED contest\'s places are the ones saved at its own.');
 export type SurvivorLeaderboardResponse = z.infer<typeof SurvivorLeaderboardResponseSchema>;
 

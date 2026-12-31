@@ -2390,7 +2390,7 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
     ]);
   });
 
-  it('sends every entry tied on a final board\'s podium, however many, and lets a total of 0 win (#4386)', async () => {
+  it('sends every entry tied on a final board\'s podium, however many, and lets a total of 0 win; a narrowed board keeps only the rows asked for, each with its place (#4386)', async () => {
     const tied = Array.from({ length: 60 }, (_, index) => `entry-${String(index + 1)}`);
     const settledAt = new Date('2026-05-31T22:00:00.000Z');
     const saved = [...tied.map((id) => ({ id, position: 1, displayPosition: 'T1', totalScore: 0 })), { id: 'entry-last', position: 61, displayPosition: '61', totalScore: 5 }]
@@ -2408,6 +2408,10 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
 
     expect(entries.filter((entry) => entry.podiumPlace === PodiumPlace.FIRST).map((entry) => entry.id).sort()).toEqual([...tied].sort());
     expect(entries.find((entry) => entry.id === 'entry-last')?.podiumPlace).toBeNull();
+
+    // A narrowed board leaves the other winners out, and the row it keeps still says its place.
+    const searched = (await service.getLeaderboard('contest-1', 'user-1', undefined, { search: 'entry-7' })).board.entries;
+    expect(searched.map((entry) => [entry.id, entry.podiumPlace])).toEqual([['entry-7', PodiumPlace.FIRST]]);
   });
 
   it('reads no field, pick or game of a settled event for its lineup board, and says how many picks a full entry holds from its tier set (#4159)', async () => {
