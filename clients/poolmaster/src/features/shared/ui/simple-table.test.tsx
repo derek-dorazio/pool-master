@@ -95,6 +95,16 @@ describe("SimpleTable", () => {
     expect(screen.getByRole("cell", { name: "Mine" })).toHaveClass("px-1", "py-2", "sm:px-2");
   });
 
+  it("keeps a row at least 44px tall on a phone, so presses in two rows never overlap, and in a compact table only a row with something to press", () => {
+    const { unmount } = renderTable({});
+    expect(screen.getAllByRole("rowgroup")[1]).toHaveClass("max-sm:[&>tr]:h-11");
+    unmount();
+
+    renderTable({ density: "compact" });
+    expect(screen.getAllByRole("rowgroup")[1]).toHaveClass("max-sm:[&>tr:has(:is(a,button))]:h-11");
+    expect(screen.getAllByRole("rowgroup")[1]).not.toHaveClass("max-sm:[&>tr]:h-11");
+  });
+
   it("heads a group with its label spanning the columns, as a row group heading with no toggle", () => {
     render(
       <SimpleTable>
@@ -231,6 +241,65 @@ describe("SimpleTable", () => {
     for (const name of ["Free", "20"]) {
       expect(screen.getByText(name)).not.toHaveAttribute("data-highlighted");
     }
+  });
+
+  it("shades the live column and says it is being played to a screen reader, once, on its heading", () => {
+    render(
+      <SimpleTable>
+        <TableHead>
+          <tr>
+            <TableHeaderCell>1</TableHeaderCell>
+            <TableHeaderCell isLive>2</TableHeaderCell>
+          </tr>
+        </TableHead>
+        <TableBody>
+          <TableRow>
+            <TableCell>7</TableCell>
+            <TableCell isLive>3</TableCell>
+          </TableRow>
+        </TableBody>
+      </SimpleTable>,
+    );
+
+    const live = screen.getByRole("columnheader", { name: "2 being played" });
+    expect(live).toHaveClass("bg-done/10");
+    expect(live).toHaveAttribute("data-live", "true");
+    expect(screen.getByRole("cell", { name: "3" })).toHaveClass("bg-done/10");
+    expect(screen.getByRole("columnheader", { name: "1" })).not.toHaveAttribute("data-live");
+    expect(screen.getByRole("cell", { name: "7" })).not.toHaveClass("bg-done/10");
+  });
+
+  it("gives a label column a wider fixed share and lets a long name wrap, never cutting it short", () => {
+    render(
+      <SimpleTable columns="labelThenEven" data-testid="score">
+        <TableBody>
+          <TableRow><TableHeaderCell scope="row">Kansas City Chiefs</TableHeaderCell><TableCell numeric>7</TableCell></TableRow>
+        </TableBody>
+      </SimpleTable>,
+    );
+
+    expect(screen.getByTestId("score")).toHaveClass("sm:table-fixed", "[&_tr>*:first-child]:w-2/5", "[&_tr>*:first-child]:wrap-anywhere");
+    expect(screen.getByTestId("score")).not.toHaveClass("[&_tr>*:first-child]:truncate");
+  });
+
+  it("lets a page set no class or style on a table or any part of it", () => {
+    // @ts-expect-error a table's look is its options
+    const table = <SimpleTable className="table-fixed" />;
+    // @ts-expect-error a table's look is its options, inline styles included
+    const styledTable = <SimpleTable style={{ width: 3 }} />;
+    // @ts-expect-error a header's look is its tone
+    const head = <TableHead className="p-9" />;
+    // @ts-expect-error a table's body has no look of its own
+    const body = <TableBody className="p-9" />;
+    // @ts-expect-error a row's look is its options
+    const row = <TableRow className="p-9" />;
+    // @ts-expect-error a heading cell's look is its options
+    const headerCell = <TableHeaderCell className="p-9" />;
+    // @ts-expect-error a cell's look is its options
+    const cell = <TableCell className="p-9" />;
+    // @ts-expect-error a cell's look is its options, inline styles included
+    const styledCell = <TableCell style={{ width: 3 }} />;
+    expect([table, styledTable, head, body, row, headerCell, cell, styledCell]).toHaveLength(8);
   });
 
   it("says Included or Not included to a screen reader where it draws a tick or a dash", () => {

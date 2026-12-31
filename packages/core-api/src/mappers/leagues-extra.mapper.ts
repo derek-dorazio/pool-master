@@ -1,6 +1,6 @@
 import type { EmailMessageState } from '@poolmaster/shared/db';
 import type { LeagueInvitation, LeagueMembership, User } from '@poolmaster/shared/domain';
-import { invitationStateOf } from '@poolmaster/shared/domain';
+import { canAcceptInvitation, canResendInvitation, canRevokeInvitation, invitationStateOf } from '@poolmaster/shared/domain';
 import type { LeagueInvitationDto, LeagueMembershipDto, ListLeagueInvitationsResponse } from '@poolmaster/shared/dto';
 import { toMemberUserDto } from './users.mapper';
 
@@ -41,14 +41,18 @@ export function mapLeagueInvitationToDto(
   emailState: EmailMessageState | null,
   now: Date,
 ): LeagueInvitationDto {
+  // Where it stands as it is read, expiry included (#2411): the web app shows this, never the clock.
+  const status = invitationStateOf(invitation, now);
   return {
     id: invitation.id,
     leagueId: invitation.leagueId,
     email: invitation.email ?? null,
     inviteCode: invitation.inviteCode,
     inviteType: invitation.inviteType,
-    // Where it stands as it is read, expiry included (#2411): the web app shows this, never the clock.
-    status: invitationStateOf(invitation, now),
+    status,
+    canAccept: canAcceptInvitation(status),
+    canResend: canResendInvitation(status, invitation.inviteType),
+    canRevoke: canRevokeInvitation(status),
     currentUses: invitation.currentUses,
     invitedBy: invitation.invitedBy,
     expiresAt: invitation.expiresAt?.toISOString() ?? null,

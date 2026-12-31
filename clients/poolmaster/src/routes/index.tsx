@@ -332,16 +332,10 @@ export const router = createBrowserRouter([
             children: [
               {
                 path: 'manage',
-                lazy: () => import('@/features/root-admin/root-admin-manage-layout').then((module) => ({ Component: module.RootAdminManageLayout })),
                 children: [
-                  {
-                    index: true,
-                    lazy: () => import('@/features/root-admin/root-admin-manage-layout').then((module) => ({ Component: module.ManageLandingRedirect })),
-                  },
-                  {
-                    path: 'legacy',
-                    lazy: () => import('@/features/root-admin/root-admin-manage-layout').then((module) => ({ Component: module.ManageLandingRedirect })),
-                  },
+                  // `/manage` itself, and the old Manage links, open Findings, the root admin's start page (#3308).
+                  { index: true, element: <Navigate replace to={FINDINGS_PATH} /> },
+                  { path: 'legacy', element: <Navigate replace to={FINDINGS_PATH} /> },
                   {
                     // The old contest template pages; each league's templates are on its League
                     // page's Contest templates dialog, the one place to edit them (#1866, #2010).

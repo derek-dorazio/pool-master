@@ -10,7 +10,7 @@ import {
   ErrorState,
   LoadingState,
   SectionCard,
-  StatusBadge,
+  EnumBadge,
   Text,
 } from '@/features/shared/ui';
 import {
@@ -109,11 +109,11 @@ export function InvitesPageWaitingInvitesSection({
       enableSorting: false,
       enableGlobalFilter: false,
       cell: ({ row }) => (
-        <StatusBadge data-testid={`league-invitation-status-${row.original.invitation.id}`} tone={row.original.isExpired ? 'neutral' : 'active'}>
-          {row.original.isExpired
-            ? displayString('page.teams.waitingInvitesExpired')
-            : row.original.isEmail ? displayString('page.teams.waitingInvitesPending') : displayString('page.teams.waitingInvitesLinkActive')}
-        </StatusBadge>
+        <EnumBadge
+          enum="InvitationState"
+          testId={`league-invitation-status-${row.original.invitation.id}`}
+          value={row.original.invitation.status}
+        />
       ),
     },
     {

@@ -21,6 +21,42 @@ const KINDS: { label: string; value: Kind }[] = [
 
 const KIND_WORD: Record<InventoryRow['kind'], string> = { primitive: 'Primitive', composite: 'Composite' };
 
+/** The inventory's table: one row a piece, its name opening the piece's own page. */
+function PieceTable({ rows }: { rows: InventoryRow[] }) {
+  return (
+    <SimpleTable>
+      <TableHead>
+        <TableRow>
+          <TableHeaderCell>Piece</TableHeaderCell>
+          <TableHeaderCell>Kind</TableHeaderCell>
+          <TableHeaderCell>Its job</TableHeaderCell>
+          <TableHeaderCell>Use it when</TableHeaderCell>
+          <TableHeaderCell>Not when, and what instead</TableHeaderCell>
+        </TableRow>
+      </TableHead>
+      <TableBody>
+        {rows.map((row) => (
+          <TableRow key={row.name}>
+            <TableCell>
+              {/* The story draws inside the gallery's frame: the link opens the piece's page in the gallery itself. */}
+              <a className="font-semibold text-primary hover:underline" href={`./?path=${row.galleryPath}`} target="_top">
+                {row.name}
+              </a>
+              <Text as="div" variant="meta">{row.group}</Text>
+            </TableCell>
+            <TableCell>{KIND_WORD[row.kind]}</TableCell>
+            <TableCell>{row.job}</TableCell>
+            <TableCell>{row.useWhen}</TableCell>
+            <TableCell>
+              <PlainList dense items={row.notWhen.map(notWhenLine)} marker="none" />
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </SimpleTable>
+  );
+}
+
 /**
  * The gallery's first page: every shared piece, what it is for, when to use it, and what to use
  * when it is the wrong one. Built from the entries beside each piece's stories
@@ -37,43 +73,31 @@ function Inventory() {
       <PageHeader
         meta={`${shown.length} of ${rows.length} shared pieces`}
         search={<Input aria-label="Search the inventory" onChange={(event) => setSearch(event.target.value)} placeholder="Search by name or job" value={search} />}
-        tabs={<ViewFilter aria-label="Kind of piece" onChange={(value) => setKind(value as Kind)} options={KINDS} value={kind} />}
+        tabsEnd={<ViewFilter aria-label="Kind of piece" onChange={(value) => setKind(value as Kind)} options={KINDS} value={kind} />}
         title="Component inventory"
       />
       {shown.length === 0 ? (
         <SectionEmpty>No piece matches. A screen element with no piece is raised as a gap, not built in the page.</SectionEmpty>
       ) : (
-        <SimpleTable>
-          <TableHead>
-            <TableRow>
-              <TableHeaderCell>Piece</TableHeaderCell>
-              <TableHeaderCell>Kind</TableHeaderCell>
-              <TableHeaderCell>Its job</TableHeaderCell>
-              <TableHeaderCell>Use it when</TableHeaderCell>
-              <TableHeaderCell>Not when, and what instead</TableHeaderCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {shown.map((row) => (
-              <TableRow key={row.name}>
-                <TableCell>
-                  {/* The story draws inside the gallery's frame: the link opens the piece's page in the gallery itself. */}
-                  <a className="font-semibold text-primary hover:underline" href={`./?path=${row.galleryPath}`} target="_top">
-                    {row.name}
-                  </a>
-                  <Text as="div" variant="meta">{row.group}</Text>
-                </TableCell>
-                <TableCell>{KIND_WORD[row.kind]}</TableCell>
-                <TableCell>{row.job}</TableCell>
-                <TableCell>{row.useWhen}</TableCell>
-                <TableCell>
-                  <PlainList dense items={row.notWhen.map(notWhenLine)} marker="none" />
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </SimpleTable>
+        <PieceTable rows={shown} />
       )}
+    </Stack>
+  );
+}
+
+/** The group a whole-page template's stories are filed under, in every story file's `title`. */
+const PAGE_TEMPLATES_GROUP = 'Page templates';
+
+/**
+ * Where a new screen starts: the whole-page templates together, with when to use each. The rows
+ * are the inventory's own, those whose stories are filed under "Page templates".
+ */
+function PageTemplates() {
+  const [rows] = useState(() => inventory().filter((row) => row.group === PAGE_TEMPLATES_GROUP));
+  return (
+    <Stack gap="section">
+      <PageHeader meta="A screen starts from one of these, and fills it with sections" title="Page templates" />
+      <PieceTable rows={rows} />
     </Stack>
   );
 }
@@ -124,5 +148,7 @@ const meta = {
 export default meta;
 
 export const AllPieces: StoryObj<typeof meta> = { name: 'All pieces' };
+
+export const Templates: StoryObj<typeof meta> = { name: 'Page templates', render: () => <PageTemplates /> };
 
 export const Tasks: StoryObj<typeof meta> = { name: 'Worked tasks', render: () => <WorkedTasks /> };

@@ -294,9 +294,11 @@ filter picker (`FilterPicker`).
   again cannot fix, which the shared parts tell by the API's answer: a thing that is not there, is
   not this viewer's to see, or was refused for a reason of its own. The line then says why. A rate
   limit is "not now", so it keeps Try again (`isRefusal`, the same rule a save's "Try again."
-  follows). A page about a thing that is not there is a `StatusPage` with one way on. A
-  button's pending label ("Saving...") is not a page state. The shared parts are `QueryState` and the states beside it in
-  `features/shared/ui/read-states.tsx` and `state.tsx`, and
+  follows). A page about a thing that is not there is a `StatusPage` with one way on. A refresh
+  that goes wrong keeps what is on screen, and anything typed in it, under a notice with Try
+  again; a refusal takes it away (#4338). A
+  button's pending label ("Saving...") is not a page state. The shared parts are `QueryState` and
+  the states beside it in `features/shared/ui/read-states.tsx` and `state.tsx`, and
   `poolmaster/no-hand-written-query-states` fails a hand-drawn state in feature code, root
   admin included.
 
@@ -433,28 +435,32 @@ administration area (root admin included), reusing the same shared components.
    Commissioner tools button at its right end. The league selector stays in the
    app bar. An administration area replaces the league menu with its own frame.
    How the areas and their levels are drawn is §5 *Moving around: one bar, three levels*;
-   the league and Commissioner tools are drawn that way, and until Manage is, the
-   rest of this item describes what stands for it.
+   all three are drawn that way, by the app shell from one navigation map per mode.
    Commissioner tools is the bar in its navy mode: the way back to the league
    first, then Settings, Members, Invites and Contests; Settings opens its own
    pages (General, Championships, Event emails, Plan) as the second row, and a
    managed team or contest has its way back to its list there. Manage, the
-   root admin area, still uses the old frame (`ToolsArea`: a slim navy band
-   naming the area, then its tools as one row of `PageTabs`): its menu is Sports · Findings ·
-   Activity · Notifications · Providers · Customers · Plans · Pricing, with
-   Findings its landing page, the root admin's start (#3308). The Findings item
+   root admin area, is the bar in its black mode, with no way out: Findings ·
+   Sports · Customers · Settings, with Findings its landing page, the root
+   admin's start (#3308). Sports opens Sport leagues, Profiles and Championship
+   years as its second row; Customers opens Leagues and Users; Settings opens
+   Providers, Notifications, Plans, Pricing and Activity, each at its own
+   address. A Manage page draws no breadcrumb trail: the lit items say where
+   it is, and a record page's way back is first in the second row. The Findings item
    carries the API's count of findings that need an action
-   (`countProviderSyncFindings`), never a count the web works out. Findings has
-   its own tabs: Open, the findings that need an action as the API marks them,
+   (`countProviderSyncFindings`), never a count the web works out. Findings'
+   second row is Open, the findings that need an action as the API marks them,
    errors first in the API's order, Severity and Kind as two columns, the
    information-only ones shown only once asked, and each row closed in the row
    with the actions the API offers, opening the same confirm its dialog does;
    and Starting soon, the start watch (`listUpcomingStarts`) for the next 2 or
    7 days as the API reads them. Its overrides tab joins them with the
    override work.
-   A sport league's page under Sports carries its own tabs (Events,
-   Participants, Activity, Contest templates, and Tools where no provider
-   syncs it) in its `PageHeader`, so Sports has no second row (#1866).
+   A sport league's page under Sports is a record page: its second row is the
+   way back to Sports, then its views (Events, Participants, Activity, Contest
+   templates, Structure). An event's page is the same, with its way back to
+   its sport league's Events (#1866, #1890). A view carries no count of failed
+   jobs: the Activity grid under it shows them.
    Each page in an area opens with one `PageHeader`
    (a `FormPage` brings its own); an entity's landing page shows the entity's
    icon in it. A page never adds a second header or "Back to" link of its own;
@@ -643,8 +649,9 @@ administration area (root admin included), reusing the same shared components.
    pick, why a side cannot be picked ("Used · Week 11" for a spent survivor team),
    and the outcome once its pick has locked. Each side is the shared `PickChoice`,
    and a read-only line once picks lock. A confidence pool's number stands at the
-   end of the picked team's row and saves with the pick; the API exchanges it with
-   the pick that holds the number chosen. An
+   end of the picked team's row and saves with the pick; the API gives a game's first
+   pick the highest number still free, and exchanges a number chosen with the pick
+   that holds it. An
    event's page in Manage is one `EventPageLayout` whatever its sport, laid out as
    a league's: its header (trail to its league, status, sync health, issues, a
    Release chip while it is a draft, ⚙) over the tabs Field, Rounds and matches,

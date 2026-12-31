@@ -12,6 +12,19 @@ const twMerge = extendTailwindMerge({
  */
 export const PHONE_TAP_TARGET = "max-sm:inline-flex max-sm:min-h-11 max-sm:items-center";
 
+/**
+ * A phone's tap target that takes none of the page: the link reaches at least 44px tall, and the
+ * margin gives back exactly what the padding added, so its neighbours stay where plain words would
+ * leave them, on one line or wrapped over several. The two values must stay equal.
+ */
+export const PHONE_REACH = "max-sm:-my-3.5 max-sm:py-3.5";
+
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
+
+/**
+ * A shared piece's props without the two that would let a page restyle it (#4251). Every piece
+ * `index.ts` exports has props like these; a look the piece lacks is a named option on the piece.
+ */
+export type Unstyled<TProps> = Omit<TProps, "className" | "style">;

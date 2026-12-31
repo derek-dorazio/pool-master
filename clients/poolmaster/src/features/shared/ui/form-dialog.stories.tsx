@@ -48,7 +48,7 @@ function EditTeam({ write }: { write: typeof saves }) {
  * and press Cancel, the X or Escape (it asks first).
  */
 const meta = {
-  title: "Forms/FormDialog",
+  title: "Dialogs/FormDialog",
   component: EditTeam,
   parameters: {
     inventory: [

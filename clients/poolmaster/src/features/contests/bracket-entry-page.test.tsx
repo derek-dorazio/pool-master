@@ -215,7 +215,7 @@ describe('Bracket contest entry page', () => {
     renderBracketEntry();
 
     await screen.findByTestId('bracket-board');
-    expect(team(2, 1, TEAMS.duke.sportEventParticipantId)).toHaveAttribute('aria-pressed', 'true');
+    expect(team(2, 1, TEAMS.duke.sportEventParticipantId)).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(team(1, 1, TEAMS.vermont.sportEventParticipantId));
 
     await waitFor(() => expect(saveGamePicksMock).toHaveBeenCalledTimes(1));
@@ -223,8 +223,8 @@ describe('Bracket contest entry page', () => {
       path: { contestId: 'contest-1', entryId: 'entry-1', contestSeasonSlotId: 'contest-slot-event-1' },
       body: { picks: [{ sportEventRoundMatchId: 'match-1-1', sportEventParticipantId: TEAMS.vermont.sportEventParticipantId }] },
     });
-    await waitFor(() => expect(team(1, 1, TEAMS.vermont.sportEventParticipantId)).toHaveAttribute('aria-pressed', 'true'));
-    expect(team(2, 1, TEAMS.vermont.sportEventParticipantId)).toHaveAttribute('aria-pressed', 'false');
+    await waitFor(() => expect(team(1, 1, TEAMS.vermont.sportEventParticipantId)).toHaveAttribute('aria-checked', 'true'));
+    expect(team(2, 1, TEAMS.vermont.sportEventParticipantId)).toHaveAttribute('aria-checked', 'false');
     expect(screen.queryByTestId(`bracket-game-2-1-team-${TEAMS.duke.sportEventParticipantId}`)).not.toBeInTheDocument();
     expect(screen.getByTestId('bracket-picked-count')).toHaveTextContent('2 of 7');
   });
@@ -253,6 +253,25 @@ describe('Bracket contest entry page', () => {
     await waitFor(() => expect(getShownToasts().map((toast) => toast.title)).toEqual(['Your entry is a draft again']));
   });
 
+  it('words a refused pick for the bracket: a team that can no longer reach the game reads as the bracket\'s own sentence', async () => {
+    primeMocks();
+    saveGamePicksMock.mockResolvedValue({
+      error: { error: { code: 'PREDICTION_TEAM_NOT_IN_GAME', message: 'Team is not in the game.' } },
+      status: 409,
+    });
+    renderBracketEntry();
+
+    await screen.findByTestId('bracket-board');
+    fireEvent.click(team(1, 1, TEAMS.duke.sportEventParticipantId));
+
+    await waitFor(() => expect(getShownToasts()).toEqual([
+      expect.objectContaining({
+        title: 'Duke',
+        description: 'That team can’t reach this game in your bracket any more. Your bracket has been refreshed.',
+      }),
+    ]));
+  });
+
   it('shows the server\'s reason and reads the bracket again when a pick is refused', async () => {
     primeMocks();
     saveGamePicksMock.mockResolvedValue({
@@ -264,7 +283,10 @@ describe('Bracket contest entry page', () => {
     await screen.findByTestId('bracket-board');
     fireEvent.click(team(1, 1, TEAMS.duke.sportEventParticipantId));
 
-    expect(await screen.findByTestId('bracket-pick-error')).toHaveTextContent('That game has started, so its pick is locked.');
+    // The refusal names the team pressed, in the app-level message.
+    await waitFor(() => expect(getShownToasts()).toEqual([
+      expect.objectContaining({ title: 'Duke', description: 'That game has started, so its pick is locked.' }),
+    ]));
     expect(screen.getByTestId('bracket-picks-saved')).toHaveTextContent('');
     await waitFor(() => expect(getGamePicksMock).toHaveBeenCalledTimes(2));
   });
@@ -346,7 +368,7 @@ describe('Bracket contest entry page', () => {
     // A pick pressed while the submit is on its way could pass it.
     fireEvent.click(screen.getByTestId('bracket-submit'));
     await waitFor(() => expect(submitGamePicksMock).toHaveBeenCalledTimes(1));
-    expect(team(1, 1, TEAMS.vermont.sportEventParticipantId)).toBeDisabled();
+    expect(team(1, 1, TEAMS.vermont.sportEventParticipantId)).toHaveAttribute('aria-disabled', 'true');
 
     answerTheSubmit();
     expect(await screen.findByTestId('contest-page')).toBeInTheDocument();
@@ -392,7 +414,7 @@ describe('Bracket contest entry page', () => {
 
   it('shows a started bracket read-only, each line marked by the pick that put its team there: right, wrong, or not played yet, with the tiebreaker under the middle', async () => {
     setDeviceWidth(1280);
-    const started = filledBracketGames().map((game) => ({ ...game, locked: true, revealed: true }));
+    const started = filledBracketGames().map((game) => ({ ...game, locked: true, canPick: false, revealed: true }));
     const marked = started.map((game) => {
       if ((game.roundNumber === 1 && game.matchNumber === 1)) {
         return { ...game, status: 'COMPLETED' as const, pick: gamePick(TEAMS.duke, { outcome: 'CORRECT', points: 1 }) };
@@ -457,8 +479,8 @@ describe('Bracket contest entry page › a second-chance bracket', () => {
     renderBracketEntry();
 
     await screen.findByTestId('bracket-board');
-    expect(team(4, 1, TEAMS.duke.sportEventParticipantId)).toHaveRole('button');
-    expect(team(4, 1, TEAMS.vermont.sportEventParticipantId)).toHaveRole('button');
+    expect(team(4, 1, TEAMS.duke.sportEventParticipantId)).toHaveRole('radio');
+    expect(team(4, 1, TEAMS.vermont.sportEventParticipantId)).toHaveRole('radio');
     expect(screen.getByTestId('bracket-game-5-1-open-home')).toHaveTextContent('Elite Eight winner');
     expect(screen.getByTestId('bracket-game-6-1-open-home')).toHaveTextContent('Final Four winner');
   });

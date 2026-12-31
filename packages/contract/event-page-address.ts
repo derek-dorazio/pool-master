@@ -18,14 +18,3 @@ export interface EventPageAddress {
 export function buildEventPagePath(address: Pick<EventPageAddress, 'sportUrlSegment' | 'sportLeagueUrlSegment' | 'urlSegment'>): string {
   return `/play/${address.sportUrlSegment}/${address.sportLeagueUrlSegment}/${address.urlSegment}`;
 }
-
-/**
- * Whether an offer's edition takes contests now. OPEN: Create contest would accept it (released,
- * field loaded, cutoff ahead; for a later-round bracket, that round's teams set). NOT_YET: the
- * edition is still to open. An edition past its cutoff is no state: the offer is left out.
- */
-export const EventPageOfferState = {
-  OPEN: 'OPEN',
-  NOT_YET: 'NOT_YET',
-} as const;
-export type EventPageOfferState = (typeof EventPageOfferState)[keyof typeof EventPageOfferState];

@@ -87,10 +87,11 @@ function OpenFormDialog<Schema extends FormSchema, TAnswer, TRequest extends Wri
         description={description}
         footer={(
           <DialogActions
-            actionLabel={formOf.creates ?? displayString('page.shared.buttonSave')}
+            actionLabel={engine.actionLabel ?? displayString('page.shared.buttonSave')}
             actionTestId={`${formOf.testId}-save`}
             cancelLabel={displayString('page.shared.buttonCancel')}
             isActionDisabled={!engine.canSave}
+            isActionHeld={engine.isHeld}
             offBecause={engine.canSave ? undefined : displayString('page.shared.formNothingChanged')}
             isPending={engine.isBusy}
             onAction={engine.submit}

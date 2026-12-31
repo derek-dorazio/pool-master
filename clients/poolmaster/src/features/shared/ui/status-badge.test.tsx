@@ -11,6 +11,18 @@ describe("pool-master-3lo.5: shared StatusBadge and Chip primitives", () => {
     );
   });
 
+  it("keeps a status on one line, so a two-word one is never split across its pill in a narrow phone column", () => {
+    render(<StatusBadge>Set up</StatusBadge>);
+
+    expect(screen.getByText("Set up")).toHaveClass("whitespace-nowrap");
+  });
+
+  it("lets a chip wrap, because a chip may hold a longer line than a status", () => {
+    render(<Chip>Opens once the game time is set</Chip>);
+
+    expect(screen.getByText("Opens once the game time is set")).not.toHaveClass("whitespace-nowrap");
+  });
+
   it("rule: renders compact chips without uppercase transformation", () => {
     render(<Chip tone="warning">Needs review</Chip>);
 
@@ -24,10 +36,11 @@ describe("pool-master-3lo.5: shared StatusBadge and Chip primitives", () => {
   });
 
   it("outlines the brand pill in the colour of its text, so it reads on navy and on white alike", () => {
-    render(<StatusBadge className="text-primary" tone="brandOutline">The ultimate pool</StatusBadge>);
+    render(<StatusBadge tone="brandOutline">The ultimate pool</StatusBadge>);
 
     const pill = screen.getByText("The ultimate pool");
-    expect(pill).toHaveClass("border-current", "bg-transparent", "font-display", "uppercase", "text-primary");
+    expect(pill).toHaveClass("border-current", "bg-transparent", "font-display", "uppercase");
+    expect(pill.className).not.toMatch(/\btext-(foreground|muted|primary)/);
   });
 
   it("draws the header tagline as a gold outlined pill in the display face with normal letter spacing", () => {
@@ -48,6 +61,18 @@ describe("pool-master-3lo.5: shared StatusBadge and Chip primitives", () => {
 
     expect(screen.getByText("NBA")).toHaveClass("border-primary", "bg-primary/10");
     expect(screen.getByText("WNBA")).toHaveClass("border-dashed", "text-muted-foreground");
+  });
+
+  it("lets a page set no class or style on a badge or a chip", () => {
+    // @ts-expect-error a badge's look is its tone
+    const classedBadge = <StatusBadge className="p-9">Draft</StatusBadge>;
+    // @ts-expect-error a badge's look is its tone, inline styles included
+    const styledBadge = <StatusBadge style={{ padding: 3 }}>Draft</StatusBadge>;
+    // @ts-expect-error a chip's look is its tone and size
+    const classedChip = <Chip className="p-9">New</Chip>;
+    // @ts-expect-error a chip's look is its tone and size, inline styles included
+    const styledChip = <Chip style={{ padding: 3 }}>New</Chip>;
+    expect([classedBadge, styledBadge, classedChip, styledChip]).toHaveLength(4);
   });
 
   it("draws the pill on its child when asked, so a pill that goes somewhere stays one link", () => {

@@ -5,7 +5,6 @@ import type { ProviderSyncFindingDto } from '@/lib/api';
 import { ErrorState, FormField, HandWiredFormPage, Input, loadingText, QueryState, Select } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
-import { useManageBreadcrumbOverride } from './manage-breadcrumb-context';
 import { FINDINGS_PATH } from './manage-navigation';
 import { syncFindingSubject } from './sync-finding-labels';
 import { useLeagueRosterQuery } from './use-sport-catalog';
@@ -109,7 +108,6 @@ function MapParticipantForm({ finding }: { finding: ProviderSyncFindingDto }) {
 export function RootAdminMapFindingParticipantPage() {
   const { findingId = '' } = useParams<{ findingId: string }>();
   const findingQuery = useSyncFindingQuery(findingId);
-  useManageBreadcrumbOverride(findingId || undefined, findingQuery.data ? syncFindingSubject(findingQuery.data) : undefined);
 
   return (
     <QueryState

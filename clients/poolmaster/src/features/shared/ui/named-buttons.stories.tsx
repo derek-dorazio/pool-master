@@ -35,7 +35,7 @@ const deletesContest = apiWrite<{ success: true }, { path: { contestId: string }
  * form's Save and Cancel are placed by the form; any other link is `LinkButton`.
  */
 const meta = {
-  title: "Primitives/Named buttons",
+  title: "Buttons/Named buttons",
   component: EditButton,
   parameters: {
     inventory: [

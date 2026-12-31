@@ -96,7 +96,7 @@ export function toSaveGamePicksResponse(view: SavedGamePicksView): SaveGamePicks
   return { ...toGamePicksResponse(view), returnedToDraft: view.returnedToDraft };
 }
 
-/** One pick a request makes: a team or a fed seat (10h.2f.2), an omitted one as none. An omitted confidence stays left out, which keeps the pick's own. */
+/** One pick a request makes: a team or a fed seat (10h.2f.2), an omitted one as none. An omitted confidence stays left out, which keeps the pick's own, or gives a first pick the highest value free. */
 export function toGamePickChange(pick: SaveGamePicksRequest['picks'][number]): GamePickChange {
   return {
     sportEventRoundMatchId: pick.sportEventRoundMatchId,

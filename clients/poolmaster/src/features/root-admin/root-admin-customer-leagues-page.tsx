@@ -2,7 +2,6 @@ import { DataGrid, QueryState, SectionCard } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { CustomerLeagueDialog } from './customer-league-dialog';
 import { customerLeagueColumns } from './customer-league-columns';
-import { CustomersPageTabs } from './customers-page-tabs';
 import { CUSTOMER_LEAGUE_PARAM } from './manage-navigation';
 import { useDialogSearchParam } from './use-dialog-search-param';
 import { ExtendPreviewsButton } from './extend-previews-dialog';
@@ -25,7 +24,6 @@ export function RootAdminCustomerLeaguesPage() {
         help="Every user account and every customer league. A row's dialog shows its facts and what can be done to it, such as resetting a user's password."
         helpLabel="About customers"
         actions={<ExtendPreviewsButton />}
-        tabs={<CustomersPageTabs active="leagues" />}
         testId="root-admin-customers-header"
         title="Customers"
       />

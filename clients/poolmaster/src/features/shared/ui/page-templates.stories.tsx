@@ -7,7 +7,7 @@ import { StickyActionBar } from "./sticky-action-bar";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
-  title: "Page/PublicInviteJoinPage",
+  title: "Page templates/PublicInviteJoinPage",
   component: PublicInviteJoinPage,
   parameters: {
     inventory: [

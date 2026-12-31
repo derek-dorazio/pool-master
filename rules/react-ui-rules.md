@@ -532,7 +532,11 @@ commissioner and root admin alike.
   a form that needs sections or room is a page. Root admin
   uses the same two frames.
 - **The frame places a form's and a dialog's buttons; a page places none of them.** Where they
-  sit and in what order is the frame's behaviour, described in its entry.
+  sit and in what order is the frame's behaviour, described in its entry. Save, Create and
+  Submit are the form's one button under three words: a form says `creates` or `submits` with
+  its word, never both, and there is no Submit a page imports (#4301). A Submit's fields travel
+  in its one request, and its button is held while a write that waits with the form's write is
+  on its way (§4 *Writes*, `writesThatWait`).
 - **An action asks first when it cannot be undone, and every Delete or Remove asks**, whether
   or not it can be undone. The question is `asks` on the write's definition (§4 *Writes*),
   never a dialog the page draws. `DeleteButton` and a `danger` row of a `RowActionsMenu`
@@ -804,7 +808,9 @@ accumulate.
   hover colour. It takes
   no `className` and no `style` (#4251): the space around words is a `Stack`'s, a `Row`'s or an
   `InlinePair`'s. Words that open a page are a `TextLink`, never a router `Link` with a class. An icon is an `Icon`, whose `tone` colours
-  it. Where a pattern repeats inside
+  it and whose `size` sets it. `Icon`, `Tile`, `PanelCard`, `StatusBadge`, `Chip`, `HelpTip`, `SimpleTable` and its
+  parts take no `className` and no `style` either (#4251): their looks are their named options (`emphasis`
+  colours a tile's edge), and what a tile holds is laid out inside it. Where a pattern repeats inside
   a composite (`SectionRow`, `PageHeader`'s fact line) the composite owns it, and the page
   passes plain content. Space, rows and columns are `Stack`, `Row`, `Grid` and `InlinePair`, never
   a new hand-typed flex, grid, gap or `space-y-` class; pages keep the rest of the layout classes
@@ -902,7 +908,7 @@ Page shapes that are not a template of their own:
 - **A page whose header names what is read** is a `Page` with `reads`. A header that is fixed
   text stays put, and the section that waits takes the read.
 - **League pages and administration areas** use `NavigationBar` (drawn by the app shell),
-  `ToolsArea`, `PageHeader`, settings tabs, a danger-zone `SectionCard` of `layout="action"` rows, and a form page for a
+  `PageHeader`, settings tabs, a danger-zone `SectionCard` of `layout="action"` rows, and a form page for a
   full-page edit (`rules/ux-rules.md` §12 *League Pages and Commissioner Tools*).
 - **Public and landing pages** use `NumberedSteps` or `StepStrip`, `FaqList`,
   `ExpandableTile`, `Countdown`, `StickyActionBar` and the event page kit in

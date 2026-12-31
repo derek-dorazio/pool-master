@@ -47,21 +47,28 @@ function failureOf(queries: readonly QueryLike<unknown>[]): ReadFailure {
   return { kind: "wentWrong", code: queries.filter(({ isError }) => isError).map(({ error }) => notNowCodeOf(error)).find((code) => code !== undefined) };
 }
 
+/** What failed, and how to run it again. */
+type FailedReads = {
+  /** Runs again only the reads that failed. */
+  retry: () => void;
+  /** A failed read is being run again. */
+  isRetrying: boolean;
+  /** Tells these reads' last failures from another read's: the same while they run again. */
+  lastFailure: string;
+  /** Why, for the first read reading again cannot help, else that it went wrong. */
+  failure: ReadFailure;
+};
+
 /** Where the reads stand. Data exists only when every one of them is there. */
 export type ReadsState<TData> =
-  | {
-      status: "failed";
-      /** Runs again only the reads that failed. */
-      retry: () => void;
-      /** A failed read is being run again. */
-      isRetrying: boolean;
-      /** Tells these reads' last failures from another read's: the same while they run again. */
-      lastFailure: string;
-      /** Why, for the first read reading again cannot help, else that it went wrong. */
-      failure: ReadFailure;
-    }
+  | ({ status: "failed" } & FailedReads)
   | { status: "loading"; lastFailure: string }
-  | { status: "ready"; data: TData };
+  | {
+      status: "ready";
+      data: TData;
+      /** Set when a read behind this data was run again and that went wrong: the data is the API's last answer. */
+      notRefreshed?: FailedReads;
+    };
 
 /** The parts of a query's result that say where it stands. */
 export type QueryLike<TData> = {
@@ -81,17 +88,20 @@ export type QueryLike<TData> = {
 
 /**
  * The one order every waiting piece uses: failed if any read failed, else loading while any has
- * no data yet, else ready. A read running again over data already shown is still ready. A read
- * that is switched off has no data, so it counts as loading.
+ * no data yet, else ready. A read running again over data already shown is still ready, and so is
+ * one that then went wrong: its last answer stays, with `notRefreshed` to say so. A refusal is
+ * always failed, since the thing is gone or no longer this viewer's to see. A read that is
+ * switched off has no data, so it counts as loading.
  */
 export function readsState<TData>(queries: readonly QueryLike<unknown>[], data: () => TData): ReadsState<TData> {
   const failed = queries.filter((query) => query.isError);
   const lastFailure = queries.map((query) => query.errorUpdatedAt).join();
+  const hasAllData = queries.every((query) => query.data !== undefined);
   if (failed.length > 0) {
-    return { status: "failed", retry: refetchFailed(...failed), isRetrying: failed.some((query) => query.isFetching), lastFailure, failure: failureOf(queries) };
+    const reads: FailedReads = { retry: refetchFailed(...failed), isRetrying: failed.some((query) => query.isFetching), lastFailure, failure: failureOf(queries) };
+    return hasAllData && reads.failure.kind === "wentWrong" ? { status: "ready", data: data(), notRefreshed: reads } : { status: "failed", ...reads };
   }
-  if (queries.some((query) => query.data === undefined)) return { status: "loading", lastFailure };
-  return { status: "ready", data: data() };
+  return hasAllData ? { status: "ready", data: data() } : { status: "loading", lastFailure };
 }
 
 export function isOneRead(reads: Reads): reads is Read {

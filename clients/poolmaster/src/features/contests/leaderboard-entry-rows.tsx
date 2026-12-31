@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { buildLeagueContestEntryPath } from '@/features/leagues/league-routing';
 import type { ContestDetailDto, ContestEntryStandingSummaryDto } from '@/lib/api';
-import { EmptyState, ExpandableRow, Input, LinkButton, MineMarker, Text, Tile, cn, rowCountText, useDisplayPreferences } from '@/features/shared/ui';
+import { EmptyState, ExpandableRow, Input, LinkButton, MineMarker, Text, Tile, rowCountText, useDisplayPreferences } from '@/features/shared/ui';
 import type { ContestCoveredSlot } from './contest-events';
 import { EntryDetailsPeek } from './entry-details-peek';
 import { isMySquadsEntry, toBoardRow } from './leaderboard-columns';
@@ -40,10 +40,10 @@ function EntryBlock({
 }) {
   return (
     <Tile
-      className={cn('overflow-clip', isMine ? 'border-primary/40' : undefined)}
       data-entry-id={entry.id}
       data-mine={isMine || undefined}
       data-testid={`contest-leaderboard-entry-${entry.id}`}
+      emphasis={isMine ? 'mine' : 'none'}
       padding="none"
       variant="subtle"
     >

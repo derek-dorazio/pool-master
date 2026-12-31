@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { formatContestTypeName } from '@poolmaster/contract';
 import { CONTEST_TYPE_ICONS } from '@/features/contests/contest-type-icons';
-import { Eyebrow, Heading, HelpTip, LinkButton, Text, Tile } from '@/features/shared/ui';
+import { Eyebrow, Heading, HelpTip, Icon, LinkButton, Text, Tile } from '@/features/shared/ui';
 import type { ContestCatalogSetup, ContestTypeTile } from './contest-catalog';
 
 interface ContestTypeTileCardProps {
@@ -17,49 +17,50 @@ interface ContestTypeTileCardProps {
 
 /** A contest type: its format, its default template by name and description, and its variations. */
 export function ContestTypeTileCard({ tile, createPathFor, testId }: ContestTypeTileCardProps) {
-  const Icon = CONTEST_TYPE_ICONS[tile.contestType];
   const { featured, variations } = tile;
   return (
-    <Tile className="flex h-full flex-col gap-3" data-testid={`${testId}-${featured.templateKey}`} padding="sm">
-      <Eyebrow className="flex items-center gap-2" tone="muted">
-        <Icon aria-hidden="true" className="h-4 w-4" />
-        {formatContestTypeName(tile.contestType)}
-      </Eyebrow>
-      <div className="space-y-1">
-        <Heading level={4} variant="subtitle">{featured.name}</Heading>
-        <Text as="p" variant="meta">{featured.description}</Text>
-      </div>
-      {variations.length ? (
-        <div className="space-y-2 border-t border-border pt-3" data-testid={`${testId}-${featured.templateKey}-variations`}>
-          <Eyebrow tone="muted">{displayString('page.contestTypes.tileAlsoTry')}</Eyebrow>
-          <ul className="space-y-2">
-            {variations.map((variation) => {
-              return (
-                <li className="flex flex-wrap items-center justify-between gap-2" key={variation.id}>
-                  <span className="flex items-center">
-                    <Text>{variation.name}</Text>
-                    <HelpTip className="-my-2" label={displayString('page.contestTypes.tileHowItWorks', { name: variation.name })} testId={`${testId}-${variation.templateKey}-help`}>
-                      {variation.description}
-                    </HelpTip>
-                  </span>
-                  <LinkButton
-                    data-testid={`${testId}-create-${variation.templateKey}`}
-                    size="sm"
-                    to={createPathFor(variation)}
-                    variant="subtle"
-                  >
-                    {displayString('page.contestTypes.tileCreate')}
-                  </LinkButton>
-                </li>
-              );
-            })}
-          </ul>
+    <Tile data-testid={`${testId}-${featured.templateKey}`} padding="sm">
+      <div className="flex h-full flex-col gap-3">
+        <Eyebrow className="flex items-center gap-2" tone="muted">
+          <Icon icon={CONTEST_TYPE_ICONS[tile.contestType]} size={16} />
+          {formatContestTypeName(tile.contestType)}
+        </Eyebrow>
+        <div className="space-y-1">
+          <Heading level={4} variant="subtitle">{featured.name}</Heading>
+          <Text as="p" variant="meta">{featured.description}</Text>
         </div>
-      ) : null}
-      <div className="mt-auto pt-1">
-        <LinkButton data-testid={`${testId}-create-${featured.templateKey}`} size="sm" to={createPathFor(featured)}>
-          {displayString('page.contestTypes.tileCreateThisContest')}
-        </LinkButton>
+        {variations.length ? (
+          <div className="space-y-2 border-t border-border pt-3" data-testid={`${testId}-${featured.templateKey}-variations`}>
+            <Eyebrow tone="muted">{displayString('page.contestTypes.tileAlsoTry')}</Eyebrow>
+            <ul className="space-y-2">
+              {variations.map((variation) => {
+                return (
+                  <li className="flex flex-wrap items-center justify-between gap-2" key={variation.id}>
+                    <span className="flex items-center">
+                      <Text>{variation.name}</Text>
+                      <HelpTip label={displayString('page.contestTypes.tileHowItWorks', { name: variation.name })} testId={`${testId}-${variation.templateKey}-help`}>
+                        {variation.description}
+                      </HelpTip>
+                    </span>
+                    <LinkButton
+                      data-testid={`${testId}-create-${variation.templateKey}`}
+                      size="sm"
+                      to={createPathFor(variation)}
+                      variant="subtle"
+                    >
+                      {displayString('page.contestTypes.tileCreate')}
+                    </LinkButton>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ) : null}
+        <div className="mt-auto pt-1">
+          <LinkButton data-testid={`${testId}-create-${featured.templateKey}`} size="sm" to={createPathFor(featured)}>
+            {displayString('page.contestTypes.tileCreateThisContest')}
+          </LinkButton>
+        </div>
       </div>
     </Tile>
   );

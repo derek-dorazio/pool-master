@@ -144,10 +144,15 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
     fedSeasonSeatId: null,
     confidence,
   });
+  /** The pick a tap on a side sends: the team alone, no confidence named. */
+  const tap = (game: SportEventRoundMatchResults, side: 'home' | 'away' = 'home') => {
+    const { sportEventRoundMatchId, sportEventParticipantId, fedSeasonSeatId } = pick(game, null, side);
+    return { sportEventRoundMatchId, sportEventParticipantId, fedSeasonSeatId };
+  };
 
   return {
     eventResults,
-    world, week, service, contest, sportEvent, entrySlotId, otherEvent, alice, bob, input, pick, receipts, receiptWeeks, logger, wakes,
+    world, week, service, contest, sportEvent, entrySlotId, otherEvent, alice, bob, input, pick, tap, receipts, receiptWeeks, logger, wakes,
     failNextWrite: () => { failNextWrite = true; },
     games: { thursday, sunday, monday, cancelled, otherWeekGame },
     weekStatus: () => contestEntrySlotStatus(expectDefined(world.entries.get(aliceEntry.id)), entrySlotId),
@@ -351,6 +356,39 @@ describe('PredictionService.saveGamePicks — what a save is refused for', () =>
 
     await context.service.saveGamePicks({ ...context.input, picks: [context.pick(sunday, null)] });
     expect(context.storedPicks()).toEqual([[sunday.id, context.pick(sunday, null).sportEventParticipantId, null]]);
+  });
+
+  it('gives the first pick on a game the highest confidence value no other pick holds, and leaves a value cleared by the member cleared', async () => {
+    const context = setup();
+    const { thursday, sunday, monday } = context.games;
+    const values = () => Object.fromEntries(context.storedPicks().map(([game, , confidence]) => [game, confidence]));
+
+    await context.service.saveGamePicks({ ...context.input, picks: [context.tap(sunday)] });
+    expect(values()).toEqual({ [sunday.id]: 3 });
+    // A value the same save asks for is taken before the first picks are given theirs.
+    await context.service.saveGamePicks({ ...context.input, picks: [context.tap(thursday), context.pick(monday, 2)] });
+    expect(values()).toEqual({ [sunday.id]: 3, [monday.id]: 2, [thursday.id]: 1 });
+    // Cleared by the member, it stays cleared through a change of team: only a first pick is given one.
+    await context.service.saveGamePicks({ ...context.input, picks: [context.pick(sunday, null)] });
+    await context.service.saveGamePicks({ ...context.input, picks: [context.tap(sunday, 'away')] });
+    expect(values()).toEqual({ [sunday.id]: null, [monday.id]: 2, [thursday.id]: 1 });
+  });
+
+  it('gives every first pick of one save its own confidence value, so a week tapped once per game can be submitted', async () => {
+    const context = setup();
+    const { thursday, sunday, monday } = context.games;
+    const view = await context.service.saveGamePicks({
+      ...context.input,
+      picks: [thursday, sunday, monday].map((game) => context.tap(game)),
+    });
+    expect(context.storedPicks().map(([game, , confidence]) => [game, confidence])).toEqual([[thursday.id, 3], [sunday.id, 2], [monday.id, 1]]);
+    expect(view.submitRefusal).toBeNull();
+  });
+
+  it('gives a first pick in a straight-up pool no confidence value', async () => {
+    const context = setup({ mode: PickEmMode.STRAIGHT_UP });
+    await context.service.saveGamePicks({ ...context.input, picks: [context.tap(context.games.sunday)] });
+    expect(context.storedPicks().map(([, , confidence]) => confidence)).toEqual([null]);
   });
 
   it('exchanges two picks\' confidence values when a save gives one the value the other holds, in the one save', async () => {
@@ -632,6 +670,19 @@ describe('PredictionService.voidUnplayedGamePicks — a game postponed or moved 
     };
     context.week.putMatches([{ ...stored, games: stored.games.map((each) => ({ ...each, movedToGameId: 'game-in-week-2' })) }, target]);
   }
+
+  it('never gives a first pick the confidence value a voided pick keeps, so the rest of the week can still be submitted', async () => {
+    const context = setup();
+    const { service, input, games, sportEvent, tap } = context;
+    // Sunday's pick takes 3 and keeps it once its game has moved away.
+    await service.saveGamePicks({ ...input, picks: [tap(games.sunday)] });
+    moveAway(context, games.sunday);
+    await service.voidUnplayedGamePicks(sportEvent.id);
+
+    const view = await service.saveGamePicks({ ...input, picks: [tap(games.thursday), tap(games.monday)] });
+    expect(view.games.map((game) => game.pick?.confidence)).toEqual([2, 1]);
+    expect(view.submitRefusal).toBeNull();
+  });
 
   it('voids the picks on a game moved to another week and leaves it out of the week, keeping the week submitted: the voided pick keeps its confidence value', async () => {
     const context = setup();
@@ -1176,14 +1227,14 @@ describe('PredictionService.previewGames on a pick\'em setup, before it is saved
     expect(context.storedPicks()).toEqual([]);
   });
 
-  it('takes the pick just tapped on the trial picks as a save would: a change of team keeps its confidence value, and a value another pick holds is exchanged', async () => {
+  it('takes the pick just tapped on the trial picks as a save would: a change of team keeps its confidence value, a first pick takes the highest value free, and a value another pick holds is exchanged', async () => {
     const context = setup();
-    const { thursday, sunday } = context.games;
+    const { thursday, sunday, monday } = context.games;
     const after = async (change: Omit<ReturnType<typeof context.pick>, 'confidence'> & { confidence?: number | null }) => {
       const preview = await context.service.previewGames({
         viewer: { isRootAdmin: false }, sportEventId: context.sportEvent.id, rules: CONFIDENCE, picks: [context.pick(thursday, 3), context.pick(sunday, 1)], change,
       });
-      return [thursday, sunday].map((game) => {
+      return [thursday, sunday, monday].map((game) => {
         const pick = preview.games.find((row) => row.match.id === game.id)?.pick;
         return [pick?.sportEventParticipantId, pick?.confidence];
       });
@@ -1191,8 +1242,10 @@ describe('PredictionService.previewGames on a pick\'em setup, before it is saved
     const team = (game: typeof thursday, side: 'home' | 'away' = 'home') => context.pick(game, null, side).sportEventParticipantId;
     const sundayAway = { sportEventRoundMatchId: sunday.id, sportEventParticipantId: team(sunday, 'away'), fedSeasonSeatId: null };
 
-    expect(await after(sundayAway)).toEqual([[team(thursday), 3], [team(sunday, 'away'), 1]]);
-    expect(await after(context.pick(sunday, 3))).toEqual([[team(thursday), 1], [team(sunday), 3]]);
+    const none = [undefined, undefined];
+    expect(await after(sundayAway)).toEqual([[team(thursday), 3], [team(sunday, 'away'), 1], none]);
+    expect(await after(context.tap(monday))).toEqual([[team(thursday), 3], [team(sunday), 1], [team(monday), 2]]);
+    expect(await after(context.pick(sunday, 3))).toEqual([[team(thursday), 1], [team(sunday), 3], none]);
     expect(context.storedPicks()).toEqual([]);
   });
 

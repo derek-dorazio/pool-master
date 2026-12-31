@@ -248,7 +248,7 @@ describe('Commissioner tools guard', () => {
     renderCommissionerTools('/league/BIGDAWGS/admin/contest-types');
 
     expect(await screen.findByTestId('contest-types-destination')).toBeInTheDocument();
-    expect(screen.getByTestId('commissioner-tools-menu-contests')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('commissioner-tools-menu-contests')).toHaveAttribute('aria-current', 'true');
   });
 
   it('lets a root admin who is not a commissioner into League settings', async () => {

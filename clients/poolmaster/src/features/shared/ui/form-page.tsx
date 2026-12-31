@@ -1,15 +1,15 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef } from "react";
 import { useBlocker, useNavigate, type Blocker } from "react-router";
 import type { WriteRequest } from "@/lib/api-writes";
 import { useFormEngine, type FormOf, type FormSchema } from "./form";
 import { CancelButton, SaveButton } from "./frame-buttons";
 import { HelpTip } from "./help-tip";
 import { Notice } from "./notice";
-import { PageHeader, type PageHeaderProps } from "./page-header";
+import { Page, type PageFacts } from "./page";
 import { SectionCard } from "./section-card";
 import { StickyActionBar } from "./sticky-action-bar";
-import { Tile } from "./tile";
+import { TileFrame } from "./tile";
 
 type FormPageFrame = {
   title: string;
@@ -20,10 +20,10 @@ type FormPageFrame = {
 } & (
   | {
       inSection?: false;
-      /** The trail up to this page, on the header's first line (`PageHeader`'s). */
-      breadcrumbs?: PageHeaderProps['breadcrumbs'];
-      /** One fact line under the title: the facts the form acts on, never how it works. */
-      meta?: ReactNode;
+      /** The trail up to this page, on the header's first line. */
+      breadcrumbs?: PageFacts["breadcrumbs"];
+      /** The line under the title: the facts the form acts on, never how it works. */
+      facts?: PageFacts["facts"];
       /** Where Cancel goes, and where the person lands if they discard their changes. */
       cancelTo: string;
     }
@@ -34,7 +34,7 @@ type FormPageFrame = {
        */
       inSection: true;
       breadcrumbs?: never;
-      meta?: never;
+      facts?: never;
       /** Where Cancel goes. Left out, the section has no Cancel: the person leaves by the page's own navigation, and is still asked. */
       cancelTo?: string;
     }
@@ -43,13 +43,14 @@ type FormPageFrame = {
 export type FormPageProps<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest> = FormPageFrame & FormOf<Schema, TAnswer, TRequest>;
 
 /**
- * The form as a page: the page's header, the fields in one card, and one row with Cancel and the
+ * The form as a page: a `Page` whose body is the fields in one card and one row with Cancel and the
  * one button that keeps the change. For a form the person came to the page to fill in. On a phone,
  * while that row is out of view, a bar at the bottom of the screen keeps the button in reach.
  *
  * Give it the page's title and where Cancel goes, and the form's five things (`schema`, `fields`,
  * `values`, `write`, `request`; see `form.tsx`). `creates`, the button's word, makes it a form for a
- * new thing, with its button on from the start. It needs no busy flag, no refusal and no submit
+ * new thing, with its button on from the start; `submits` does the same for a form that hands in
+ * what the person has made (the Name and submit card of a pick screen). It needs no busy flag, no refusal and no submit
  * handler. Leaving with changes asks first, by Cancel, a link, the browser's Back or closing the
  * tab; where the page goes once saved is the screen's `then`.
  *
@@ -67,9 +68,16 @@ export type FormPageProps<Schema extends FormSchema, TAnswer, TRequest extends W
  *
  * - A screen gives: the form's five things as for `FormDialog` (`schema`, `fields`, `values`,
  *   `write`, `request`), `title`, `cancelTo` (where Cancel and a finished discard go),
- *   `breadcrumbs`, `meta` and `help` for the header, and one `testId` (the page is `-page`, Save
- *   is `-save`, the message is `-message`, each field is `-<key>`). A create form gives `creates`,
- *   its button's word ("Create team"): the button is on from the start. `unavailable` is the
+ *   `breadcrumbs`, `facts` and `help` for the header, and one `testId` (the page is `-page`, the
+ *   form in it `-form`, Save is `-save`, the message is `-message`, each field is `-<key>`). A
+ *   create form gives `creates`, its button's word ("Create team"): the button is on from the
+ *   start. A form that submits gives `submits` instead ("Submit"), never both; its fields travel
+ *   in the submit's one request. Once the thing is submitted the page passes the write that saves
+ *   the fields and no `submits`, so the button is Save and waits for a change: the page chooses by
+ *   the API's status, and the form knows nothing of entries. A form that cannot be submitted yet
+ *   passes the API's reason in words as `unavailable`: its button is off with the reason shown,
+ *   and its fields stay live, since "pick every game first" is a pick screen's ordinary state and
+ *   the name is typed meanwhile. On any other form `unavailable` is the
  *   sentence for a form that cannot be saved at all (an inactive league): the frame says it above
  *   the fields, holds the fields and turns the button off, so the page draws no notice of its own.
  *   `then` runs after a save, for the page to go where the new or changed thing lives; a form with
@@ -80,7 +88,8 @@ export type FormPageProps<Schema extends FormSchema, TAnswer, TRequest extends W
  * - A screen cannot give: a busy flag, a refusal or where it shows, its own Save, Cancel or sticky
  *   bar, a "leave without saving?" question, a reset.
  * - What it does: everything `FormDialog` does, and: on an edit, Save is off until something has
- *   changed; Cancel is never off; leaving with changes by Cancel, a link, or Back asks "Discard
+ *   changed; the button is held, off without the busy mark, while another write that waits with
+ *   the form's write (`writesThatWait`) is on its way, and a press or Enter then sends nothing; Cancel is never off; leaving with changes by Cancel, a link, or Back asks "Discard
  *   your changes?", and Keep editing stays put; a link pressed while the save is running is held
  *   like every other control; a form that stays on its page after a save starts again from what
  *   was saved, so Save waits for the next change and leaving with it asks; at phone width Save
@@ -93,9 +102,9 @@ export type FormPageProps<Schema extends FormSchema, TAnswer, TRequest extends W
 export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>({
   breadcrumbs,
   cancelTo,
+  facts,
   help,
   inSection = false,
-  meta,
   title,
   unavailable,
   ...formOf
@@ -154,19 +163,24 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
   }, [isBlocked, isBusy]);
 
   const reasonId = `${formOf.testId}-save-reason`;
+  // A form that cannot be saved at all holds its fields, so nothing is typed to lose. One that
+  // cannot be submitted yet keeps them live: its reason is the ordinary state of a pick screen
+  // until the last pick is in, and the name and tiebreaker are filled in meanwhile.
+  const holdsFields = unavailable !== undefined && formOf.submits === undefined;
   const off = unavailable ?? (engine.canSave ? undefined : displayString('page.shared.formNothingChanged'));
   const save = {
     "aria-describedby": off === undefined ? undefined : reasonId,
     busy: engine.isBusy,
     disabled: off !== undefined,
-    label: formOf.creates,
+    held: engine.isHeld,
+    label: engine.actionLabel,
     type: "submit",
   } as const;
   const body = (
     <>
       {unavailable === undefined ? null : <Notice className="mb-4" data-testid={`${formOf.testId}-unavailable`} id={reasonId} tone="warning">{unavailable}</Notice>}
       {engine.message}
-      <fieldset className="m-0 min-w-0 border-0 p-0" disabled={unavailable !== undefined}>{engine.fields}</fieldset>
+      <fieldset className="m-0 min-w-0 border-0 p-0" disabled={holdsFields}>{engine.fields}</fieldset>
     </>
   );
   const actions = (
@@ -181,10 +195,10 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
       </StickyActionBar>
     </div>
   );
-  return (
+  const formElement = (
     <form
-      className="space-y-5 pb-20 md:pb-0"
-      data-testid={`${formOf.testId}-page`}
+      className="space-y-6 pb-20 md:pb-0"
+      data-testid={`${formOf.testId}-form`}
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
@@ -200,21 +214,18 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
         </SectionCard>
       ) : (
         <>
-          <PageHeader
-            breadcrumbs={breadcrumbs}
-            meta={meta}
-            title={title}
-            titleAside={help === undefined ? null : (
-              <HelpTip className="-my-2" label={displayString('page.shared.formHowThisForm')} testId={`${formOf.testId}-help`}>
-                {help}
-              </HelpTip>
-            )}
-          />
-          <Tile className="p-5" padding="none">{body}</Tile>
+          <TileFrame className="p-5" padding="none">{body}</TileFrame>
           {actions}
         </>
       )}
       {engine.discardQuestion}
     </form>
   );
+  if (inSection) return formElement;
+  const titleAside = help === undefined ? null : (
+    <HelpTip label={displayString('page.shared.formHowThisForm')} testId={`${formOf.testId}-help`}>
+      {help}
+    </HelpTip>
+  );
+  return <Page header={{ breadcrumbs, facts, title, titleAside }} testId={`${formOf.testId}-page`}>{formElement}</Page>;
 }

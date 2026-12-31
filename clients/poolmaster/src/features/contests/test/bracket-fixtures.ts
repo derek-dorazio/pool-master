@@ -118,6 +118,20 @@ export function emptyBracketGames(): Game[] {
 }
 
 /**
+ * A bracket with byes: each region's top seed sits out the first round, so the second round's
+ * games each hold one decided team and one line waiting on a first-round winner.
+ */
+export function byeBracketGames(): Game[] {
+  return [
+    openingGame(1, 'East', TEAMS.houston, TEAMS.texas),
+    openingGame(2, 'West', TEAMS.gonzaga, TEAMS.yale),
+    bracketGame({ matchNumber: 1, roundNumber: 2, ...inRegion('East'), sides: neutralSides(TEAMS.duke, null) }),
+    bracketGame({ matchNumber: 2, roundNumber: 2, ...inRegion('West'), sides: neutralSides(TEAMS.kansas, null) }),
+    bracketGame({ matchNumber: 1, roundNumber: 3 }),
+  ];
+}
+
+/**
  * A second-chance bracket's games (#721): only those from its starting round on, here the Elite
  * Eight, Final Four and final of a six-round bracket, each numbered within its round.
  * The Elite Eight's teams are decided, so they are offered as the first round's are.

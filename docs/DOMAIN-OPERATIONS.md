@@ -842,7 +842,7 @@ or `DISQUALIFIED` once it is out (#2184).
 | Refresh from the provider | `rootAdmin` | `refreshEventParticipants` queues a provider sync (202), which writes each golfer's ranking from the provider's field onto the event participant (#384) |
 
 **Golf surfaces render `ELIMINATED` as "Cut"** (decision 1). That is a display mapping, not
-a stored value: `formatParticipantStatusLabel` in the contract package, used by every surface
+a stored value: `enumLabel` in the contract package, given the sport, used by every surface
 that shows the status.
 
 ### SportEventRoundMatch — a bracket event's games, or a week's
@@ -1317,7 +1317,9 @@ covered games (never a cancelled one), those postponed or moved away included, a
 entry a game cancelled after it gave that game a value. A voided or cancelled pick keeps its
 value and scores 0, no other pick may take that value, and so a void never leaves an entry's
 values out of range; the API answers the week's `confidenceCount` and the values a pick may
-take (`confidenceValues`), and the pick screen offers those. The rules are in
+take (`confidenceValues`), and the pick screen offers those. A game's first pick saved with no
+value takes the highest of them no other pick holds, and a value another pick holds is exchanged
+with it. The rules are in
 `scoring-families/head-to-head/game-picks.ts`, and `contests/pick-em-standings.ts` is the one
 read of a week's standings for the leaderboard and settlement. When a week's slot completes,
 settlement freezes each submitted entry's points and place for it as a
@@ -1477,7 +1479,7 @@ which resolves when the cup crowns. A finding about a cup names it by `cupId`, a
 
 | Operation | Role | Notes |
 |---|---|---|
-| List a season's cups | `member` | `listCups`, `GET /leagues/:id/cups?seasonYear=`: each cup with its standings (every active squad, at 0 until it places; an inactive squad once it has placed; `movement`, places gained since before the latest counted contest went final, null until two have; `pointsAfter`, the running total after each counted contest, which the race chart draws) and its contests (drafts left out, each `COUNTED`, `NO_RESULT` or `NOT_FINAL`, with its winners); a crowned cup's frozen standings carry their `trophy`, and its contests are the ones its crowning saved. No viewer context (A8): the client finds its own squad's row |
+| List a season's cups | `member` | `listCups`, `GET /leagues/:id/cups?seasonYear=`: each cup with its standings (every active squad, at 0 until it places; an inactive squad once it has placed; `movement`, places gained since before the latest counted contest went final, null until two have; `pointsAfter`, the running total after each counted contest, which the race chart draws) and its contests (drafts left out, each `OPEN`, `LIVE`, `COUNTED` or `NO_RESULT`, with its winners); a crowned cup's frozen standings carry their `trophy`, and its contests are the ones its crowning saved. No viewer context (A8): the client finds its own squad's row |
 | Read a squad's cup points | `member` | `getCupSquadPoints`, `GET /leagues/:id/cups/:cupId/squads/:squadId` (#1202, #2036): the cup's id and name, and the squad's place and points in each counted contest, in the order they went final; PAST_YEARS for a crowned cup of a championship year the league has closed, read from the year its crowning saved (#961); an open cup's year is never closed; 404 `CUP_NOT_FOUND` for a cup the league does not have, `SQUAD_NOT_FOUND` for another league's squad |
 | Project a cup from its live contests | `member` | `getCupProjection`, `GET /leagues/:id/cups/:cupId/projection` (#841 slice 5): an open cup's standings if every live (`ACTIVE`) contest it counts ended now, each scored from its leaderboard's places as they stand (`ContestService.livePositionsOfMany`: every live contest's board built side by side on reads batched across them, in the same statements however many are live (#1315), reading each contest's board of every kind as the leaderboard cache keeps it, #3114, the same read as my entries' places, #1575; so a projection can trail a fresh result by the stored board's freshness window, exactly as the contest's own leaderboard does), on top of the counted contests; each squad's projected place, points and `movement` against the standings as they are. Nothing is stored. A live contest whose picks are not revealed yet ranks nobody. It answers `asOf`, the moment it was worked out. The Points race asks for it when a viewer presses "Show if it ended now", offered while the cup's `isProjectionOffered` says a contest it counts is live, never on load or on a timer. PAST_YEARS as `getCupSquadPoints`; 409 `CUP_CROWNED` for a crowned cup |
 

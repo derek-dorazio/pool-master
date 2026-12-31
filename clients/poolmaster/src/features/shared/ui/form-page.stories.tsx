@@ -1,11 +1,16 @@
 import type { StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
 import { z } from "zod";
+import { apiWrite, writesThatWait } from "@/lib/api-writes";
+import { answerAfter, gallerySaveOnPress } from "@/test/gallery-sends";
 import { GALLERY_GLYPHS as GLYPHS, GALLERY_ICONS as ICONS, galleryIsRefused as isRefused, gallerySaves as saves } from "@/test/form-gallery-sample";
 import { Button } from "./action-button";
 import { FormDialog } from "./form-dialog";
 import { FormPage } from "./form-page";
+import { Page } from "./page";
 import { PageHeader } from "./page-header";
-import { PickChoice } from "./pick-choice";
+import { PickChoice, PickChoiceSet, PicksSavedLine } from "./pick-choice";
+import { SectionCard } from "./section-card";
 import { StickyActionBar } from "./sticky-action-bar";
 import { Switch } from "./switch";
 import { Tile } from "./tile";
@@ -51,8 +56,7 @@ const SCORINGS = [{ value: "STANDARD", label: "Standard" }, { value: "CONFIDENCE
 /** The form as one section of a page that has its own header, with a help line and a field that follow what is typed. */
 function EntrySection() {
   return (
-    <div className="space-y-5">
-      <PageHeader title="Week 4 picks" />
+    <Page header={{ title: "Week 4 picks" }} testId="gallery-picks">
       <FormPage
         fields={(field) => [
           field.text("entryName", { label: "Entry name", helperText: (values) => (values.entryName === "" ? undefined : `Shown as "${values.entryName}" on the leaderboard.`) }),
@@ -67,6 +71,65 @@ function EntrySection() {
         values={{ entryName: "Big Dawgs", scoring: "STANDARD", topPoints: "" }}
         write={saves}
       />
+    </Page>
+  );
+}
+
+const zSubmitEntryRequest = z.object({
+  entryName: z.string().min(1).max(20),
+  tiebreakerValue: z.number().int().min(0).max(120).optional(),
+});
+type SubmitEntryRequest = { path: { entryId: string }; body: z.output<typeof zSubmitEntryRequest> };
+type PickRequest = { path: { entryId: string }; body: { team: string } };
+const GAME = ["Buffalo Bills", "Kansas City Chiefs"] as const;
+
+/**
+ * A pick screen's last card, with a game beside it. The page chooses the form's write from the
+ * entry's status as the API says it: the submit on a draft, the save of the name and tiebreaker
+ * once submitted. The pick and both writes wait for each other, so the button is held while a
+ * pick is saving.
+ */
+function NameAndSubmitCard({ isSubmitted = false, unavailable }: { isSubmitted?: boolean; unavailable?: string }) {
+  const [picked, setPicked] = useState<string>(GAME[1]);
+  // The gallery has no API: these stand in for a feature's module-level write definitions.
+  const [writes] = useState(() => {
+    const pick = gallerySaveOnPress(answerAfter(2500, ({ body }: PickRequest) => {
+      setPicked(body.team);
+      return body;
+    }), { action: "gallery.finishPick", refused: "That game has started, so its pick is locked." });
+    const log = { feature: "gallery", action: "gallery.submitEntry" };
+    const submit = apiWrite<{ entryId: string }, SubmitEntryRequest>(() => ({ mutationFn: answerAfter(1500, () => ({ entryId: "entry-1" })) }), { invalidates: () => [], saved: () => ({ title: "Picks submitted", tone: "success" }), log });
+    const save = apiWrite<{ entryId: string }, SubmitEntryRequest>(() => ({ mutationFn: answerAfter(1500, () => ({ entryId: "entry-1" })) }), { invalidates: () => [], log: { ...log, action: "gallery.saveEntryDetails" } });
+    writesThatWait(pick, submit, save);
+    return { pick, submit, save };
+  });
+  return (
+    <div className="space-y-5">
+      <PageHeader title="Week 4 picks" />
+      <SectionCard padded title="Bills at Chiefs" trailing={<PicksSavedLine write={writes.pick} />}>
+        <PickChoiceSet label="Bills at Chiefs" selects="one">
+          <div className="grid gap-2 sm:grid-cols-2">
+            {GAME.map((team) => (
+              <PickChoice isChosen={picked === team} key={team} pick={{ write: writes.pick, request: { path: { entryId: "entry-1" }, body: { team } }, label: team }}>{team}</PickChoice>
+            ))}
+          </div>
+        </PickChoiceSet>
+      </SectionCard>
+      <FormPage
+        fields={(field) => [
+          field.text("entryName", { label: "Entry name" }),
+          field.number("tiebreakerValue", { label: "Tiebreaker", helperText: "Total points in Monday's game." }),
+        ]}
+        inSection
+        request={(values) => ({ path: { entryId: "entry-1" }, body: values })}
+        schema={zSubmitEntryRequest}
+        submits={isSubmitted ? undefined : "Submit"}
+        testId="gallery-finish"
+        title="Name and submit"
+        unavailable={unavailable}
+        values={{ entryName: "Big Dawgs", tiebreakerValue: isSubmitted ? 41 : "" }}
+        write={isSubmitted ? writes.save : writes.submit}
+      />
     </div>
   );
 }
@@ -77,22 +140,22 @@ function EntrySection() {
  * button, checks on the press, shows a refusal at the top and asks before changes are discarded.
  */
 const meta = {
-  title: "Forms/FormPage",
+  title: "Page templates/FormPage",
   component: TeamPage,
   parameters: {
     inventory: [
       {
         piece: { FormPage },
         kind: "composite",
-        job: "The one form, as a page. It checks from the API's request schema, saves, says a refusal at its top, places one Cancel and one Save or Create, keeps Save in reach on a phone, and asks before changes are discarded by Cancel, a link or Back.",
-        useWhen: "A form the person came to the page to fill in: creating a thing on its own page, an edit that needs room, or one tab of settings. One per page.",
+        job: "The one form, as a page. It checks from the API's request schema, saves, says a refusal at its top, places one Cancel and one Save, Create or Submit, keeps that button in reach on a phone, and asks before changes are discarded by Cancel, a link or Back. Submit is this form's button too (`submits`): on from the start, it sends the fields beside it in the one request, and it is held while a write that waits with the form's write is on its way, so a Submit never passes a pick still saving. A form that cannot be submitted yet takes the API's reason in words as `unavailable`: its button is off with the reason shown and its fields stay live.",
+        useWhen: "A form the person came to the page to fill in: creating a thing on its own page, an edit that needs room, one tab of settings, or the Name and submit card at the end of a pick screen (`inSection`, with `submits` on a draft and the save of its fields once submitted). One per page.",
         notWhen: [
           { when: "it is a quick edit or create started from a list or a button", use: { FormDialog } },
           { when: "it is one setting that applies the moment it is flipped", use: { Switch } },
           { when: "it is a one-way action with nothing to fill in", use: { Button } },
           { when: "it is a pick", use: { PickChoice } },
         ],
-        builtFrom: [{ PageHeader }, { Tile }, { StickyActionBar }],
+        builtFrom: [{ Page }, { Tile }, { StickyActionBar }],
       },
     ],
   },
@@ -120,3 +183,13 @@ export const OnAPhone: Story = { args: { write: saves }, globals: { viewport: { 
  * Top points appears.
  */
 export const InSection: Story = { render: () => <EntrySection />, args: { write: saves } };
+/**
+ * The last card of a pick screen, on a draft: Submit is on from the start and sends the name and
+ * the tiebreaker with it. Press a team, then Submit while the pick is still saving: the button is
+ * held, without the busy mark, and takes the press once the pick has landed.
+ */
+export const NameAndSubmit: Story = { render: () => <NameAndSubmitCard />, args: { write: saves } };
+/** The API says the entry cannot be submitted yet: the page passes its reason in words, the frame says it above the fields and the button is off. */
+export const SubmitUnavailable: Story = { render: () => <NameAndSubmitCard unavailable="Pick every game before you submit." />, args: { write: saves } };
+/** The same card once the entry is submitted: the page gives it the save of the name and tiebreaker, so the button says Save and waits for a change. */
+export const SubmittedEntrySaves: Story = { render: () => <NameAndSubmitCard isSubmitted />, args: { write: saves } };

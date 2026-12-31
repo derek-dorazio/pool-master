@@ -202,7 +202,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     expect(cup.contests.map((row) => [row.contestId, row.count, row.winners.length])).toEqual([
       [harbourContest, CupContestCount.COUNTED, 1],
       [valleyContest, CupContestCount.COUNTED, 1],
-      [coastContest, CupContestCount.NOT_FINAL, 0],
+      [coastContest, CupContestCount.OPEN, 0],
     ]);
 
     const breakdown = CupSquadPointsResponseSchema.parse(expectDefined((await getCupSquadPoints({
@@ -304,7 +304,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     expect((await commissioner.client.put({ throwOnError: false, url: `/api/v1/leagues/${league.id}/championship/profiles/${STANDARD_PROFILE.id}`, body: {} })).response?.status).toBe(404);
     const rescored = await seasonCup(member.client, league.id, cupId);
     expect(rescored.standings.map((row) => [row.displayPosition, row.points])).toEqual([['T1', 150], ['T1', 150]]);
-    expect(rescored.contests.find((row) => row.contestId === coastContest)).toMatchObject({ count: CupContestCount.NOT_FINAL });
+    expect(rescored.contests.find((row) => row.contestId === coastContest)).toMatchObject({ count: CupContestCount.OPEN });
     // The open year rescores on the new profile at once, as the cup does.
     const rescoredChampionship = ChampionshipResponseSchema.parse(expectDefined((await getChampionship({
       client: member.client,

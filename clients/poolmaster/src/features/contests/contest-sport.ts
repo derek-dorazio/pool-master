@@ -1,5 +1,5 @@
-import { type DisplayStringValues, displayString, sportWord } from '@poolmaster/contract/display-strings';
-import { formatParticipantStatusLabel, type Sport, type SportNoun, sportNoun } from '@poolmaster/contract';
+import { type DisplayStringValues, displayString, enumLabel, sportWord } from '@poolmaster/contract/display-strings';
+import { type Sport, type SportNoun, sportNoun } from '@poolmaster/contract';
 import type { ContestDetailDto } from '@/lib/api';
 import type { SelectionParticipant } from './contest-entry-selection';
 
@@ -40,7 +40,7 @@ export function contestScoreUnit(sport: Sport | null | undefined): string {
  * "Scratched" for a horse.
  */
 export function unavailableParticipantLabel(participant: SelectionParticipant, sport: Sport | null): string {
-  return formatParticipantStatusLabel(participant.status, sport);
+  return enumLabel('SportEventParticipantStatus', participant.status, { sport });
 }
 
 /** A participant as the room names it: "(1) Duke" when the event seeds its field (#701), else the name. */

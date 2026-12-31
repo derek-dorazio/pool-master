@@ -144,7 +144,7 @@ function GamePickPreview({
         <BracketView
           drawing={drawBracket(week.games)}
           isOwnEntry
-          picking={{ isBusy, onPick: (game, line) => setTrial(trialAfter(week, { sportEventRoundMatchId: game.sportEventRoundMatchId, ...line.write })) }}
+          mode={{ kind: 'pick', pressOf: (game, line) => ({ trial: { choose: () => setTrial(trialAfter(week, { sportEventRoundMatchId: game.sportEventRoundMatchId, ...line.write })), isHeld: isBusy } }) }}
         />
       </div>
     );
