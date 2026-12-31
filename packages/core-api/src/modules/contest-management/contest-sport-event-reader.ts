@@ -11,7 +11,7 @@ import type {
   PlayerTierSetRepository,
   SportEventRepository,
 } from '@poolmaster/shared/db';
-import { TierSetKind, type SportLeagueSeasonSlot, MatchStatus, SportEventParticipantStatus, eventPlaysMatches, isSportEventStatusFinished, coversMatchRound, type ContestRoundCoverage, type SportEventRound, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
+import { setSalaryCap, TierSetKind, type SportLeagueSeasonSlot, MatchStatus, SportEventParticipantStatus, eventPlaysMatches, isSportEventStatusFinished, coversMatchRound, type ContestRoundCoverage, type SportEventRound, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
 import type { EventBracketSeats, EventBracketSeatsReads } from '../events/event-bracket-seats-reader';
 import { OWN_TEAM_SET, type EventSetSlotReads } from '../events/event-set-slot-reader';
 import { reseededRounds } from '../events/bracket-reseed';
@@ -24,7 +24,7 @@ import { BatchedRead, batchedByIds, withReads } from '../../core/batched-read';
 import type { ContestOpeningReader } from './contest-opening';
 import type { EventGamesReads } from '../events/event-games-reader';
 import type { EventGames } from './event-games';
-import type { ContestCreateSportEventReader, ContestCreateSportEventState } from './service';
+import type { ContestCreateSportEventReader, ContestCreateSportEventState, SetPricedAsk } from './service';
 
 /**
  * What contest creation and opening need to know about the event: its status and start time,
@@ -38,7 +38,7 @@ export function createContestSportEventReader({ sportEvents, field, tiers, setSl
   field: Pick<SportEventParticipantRepository, 'findBySportEvents'>;
   tiers: Pick<SportEventSlotTierRepository, 'findSlotId'>;
   /** Which of an event's slots hold a set, and whose set a contest picks from (#3993). */
-  setSlots: Pick<EventSetSlotReads, 'findContestSetSlots'>;
+  setSlots: Pick<EventSetSlotReads, 'findContestSetSlots' | 'findSetSlotOfEach'>;
   valuations: Pick<SportEventSlotParticipantValuationRepository, 'findBySlots'>;
   /** Which slots hold a player tier set (#2030). */
   playerSets: Pick<PlayerTierSetRepository, 'findBuiltSlotIds'>;
@@ -148,6 +148,11 @@ export function createContestSportEventReader({ sportEvents, field, tiers, setSl
       const slotId = await tiers.findSlotId(sportEventId, seasonSlotId);
       return slotId !== null && (await playerSets.findBuiltSlotIds([slotId])).has(slotId);
     },
+    areSetsPriced: async (asks) => {
+      if (asks.length === 0) return [];
+      const slots = await setSlots.findSetSlotOfEach(asks.map((ask) => ({ ...ask, setKind: TierSetKind.FIELD })));
+      return asks.map((_ask, index) => setSalaryCap(slots.at(index)) !== null);
+    },
     findKnockoutProblems: async (sportEventIds, shapes) => {
       // Knockout round points read each win's round, never a link between games (#3722). An event
       // with a knockout game plays a knockout round, so only one without reads its rounds (#2241):
@@ -175,7 +180,7 @@ export function createBatchedContestOpeningReader({ sportEvents, field, tiers, s
   field: Pick<SportEventParticipantRepository, 'findBySportEvents'>;
   tiers: Pick<SportEventSlotTierRepository, 'findSlotId'>;
   /** Which of an event's slots hold a set, and whose set a contest picks from (#3993). */
-  setSlots: Pick<EventSetSlotReads, 'findContestSetSlots'>;
+  setSlots: Pick<EventSetSlotReads, 'findContestSetSlots' | 'findSetSlotOfEach'>;
   valuations: Pick<SportEventSlotParticipantValuationRepository, 'findBySlots'>;
   playerSets: Pick<PlayerTierSetRepository, 'findBuiltSlotIds'>;
   rounds: Pick<SportEventRoundRepository, 'findBySportEvents'>;
@@ -226,6 +231,8 @@ export function createBatchedContestOpeningReader({ sportEvents, field, tiers, s
     const shapes = await eventGames.slotShapes([...new Set(asks.map((ask) => ask.sportEventId))], [...new Set(asks.map((ask) => ask.seasonSlotId))]);
     return asks.map(({ sportEventId, seasonSlotId }) => isSlotFieldDecided(shapes.filter((match) => match.sportEventId === sportEventId), seasonSlotId));
   });
+  // Whether each budget setup's set is priced, asked one setup at a time and read together (#4378).
+  const pricedSets = new BatchedRead<SetPricedAsk, boolean>((asks) => reader.areSetsPriced(asks));
   // Every setup on a page is asked at the page's one `now`, so each `now` is one read.
   const squaresLocks = new BatchedRead<{ sportEventId: string; now: Date }, Date | null>(async (asks) => {
     const locksAt = new Map(await Promise.all([...new Set(asks.map((ask) => ask.now.getTime()))].map(async (time) => (
@@ -235,6 +242,7 @@ export function createBatchedContestOpeningReader({ sportEvents, field, tiers, s
   });
   return {
     ...reader,
+    areSetsPriced: (asks) => Promise.all(asks.map((ask) => pricedSets.load(ask))),
     isSlotFieldDecided: (sportEventId, seasonSlotId) => slotFields.load({ sportEventId, seasonSlotId }),
     // Shapes already read are answered from as they are; only a check asked one event at a time is batched.
     // The games counts are the database's, batched likewise.

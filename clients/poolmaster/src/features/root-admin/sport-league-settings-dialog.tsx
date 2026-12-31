@@ -14,8 +14,9 @@ import {
   showToast,
   type Fact,
 } from '@/features/shared/ui';
+import { errorDetailsOf } from '@poolmaster/contract/error-details';
 import { displayString, profileWords } from '@poolmaster/contract/display-strings';
-import { extractErrorMessage, hasErrorCode } from '@/lib/errors';
+import { extractErrorMessage, hasErrorCode, refusalOf } from '@/lib/errors';
 import { ratingProfileWords } from './rating-profile-format';
 import { scoringProfileWords } from './scoring-profile-format';
 import { usePlatformPricingProfilesQuery, usePlatformRatingProfilesQuery, usePlatformScoringProfilesQuery, usePlatformTierProfilesQuery } from './use-profiles';
@@ -160,6 +161,8 @@ function LoadedSettingsDialog({ onClose, sportLeague }: { onClose: () => void; s
   // The league's two profiles must start with the same source (#2160): the refusal shows under the
   // pricing profile, the second of the pair, rather than above the form.
   const profilesDisagree = hasErrorCode(updateMutation.error, 'PROFILE_FIRST_SOURCES_DIFFER');
+  // A tier profile that leaves a playoff tier short (#4367) is refused under the tier profile, by the tier the API names.
+  const smallTier = errorDetailsOf('PLATFORM_TIER_PROFILE_TIER_TOO_SMALL', refusalOf(updateMutation.error));
 
   const cancelEdit = () => {
     form.reset(current);
@@ -171,7 +174,7 @@ function LoadedSettingsDialog({ onClose, sportLeague }: { onClose: () => void; s
     <DetailEditModal
       editLabel="Change status and profiles"
       canSave={form.formState.isValid && form.formState.isDirty}
-      error={profilesDisagree ? null : updateMutation.error}
+      error={profilesDisagree || smallTier !== undefined ? null : updateMutation.error}
       errorFallback="We could not save these settings."
       facts={facts}
       isPending={updateMutation.isPending}
@@ -202,7 +205,10 @@ function LoadedSettingsDialog({ onClose, sportLeague }: { onClose: () => void; s
             {...form.register('autoReleaseDays')}
           />
         </FormField>
-        <FormField label="Tier profile">
+        <FormField
+          error={smallTier && displayString('word.playoffTierTooSmall', { tierNumber: smallTier.tierNumber, count: smallTier.teamCount, minTeamCount: smallTier.minTeamCount })}
+          label="Tier profile"
+        >
           <Select data-testid="root-admin-sport-league-settings-tier-profile-input" {...form.register('platformTierProfileId')}>
             {(platformTierProfilesQuery.data ?? []).length === 0
               ? <option value={current.platformTierProfileId}>{platformTierProfileName}</option>

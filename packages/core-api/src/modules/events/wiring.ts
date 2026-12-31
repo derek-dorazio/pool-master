@@ -128,7 +128,7 @@ export interface EventPorts {
   /** What a list of standing overrides names each one's place by (#3975), joined from the owners of those rows. */
   readonly adminOverridePlaces: AdminOverridePlaces;
   readonly backgroundJobs: Pick<BackgroundJobRepository, 'hasActiveJob'>;
-  readonly bracketSeats: Pick<BracketSeatRepository, 'findSlotSeats' | 'isEventSeatsFed' | 'linkTestPlayInSlots' | 'setPlayInLinks' | 'setSeasonSeedGroupNames' | 'setTeams'>;
+  readonly bracketSeats: Pick<BracketSeatRepository, 'findPublishedSeatsOfCompetitions' | 'findSlotSeats' | 'isEventSeatsFed' | 'linkTestPlayInSlots' | 'setPlayInLinks' | 'setSeasonSeedGroupNames' | 'setTeams'>;
   readonly eventBracketSeats: EventBracketSeatsReads;
   readonly eventSetSlots: EventSetSlotReads;
   /** What an event asks of its Season and sport league (#3993). */
@@ -152,7 +152,7 @@ export interface EventPorts {
   readonly championshipYears: ChampionshipYearFrozenRead;
   /** A league's unfinished player-pick contests, which a profile edit may not strand (#3520). */
   readonly clutchCardOfferings: ClutchCardOfferingReader;
-  readonly contestSetups: Pick<ContestSetupRepository, 'countSetups' | 'countSetupsOfSportLeague' | 'findContestTypesOfSetups' | 'hasSetupPickingPlayers'>;
+  readonly contestSetups: Pick<ContestSetupRepository, 'countSetups' | 'countSetupsOfSportLeague' | 'findContestTypesOfSetups' | 'findSlotDefinitionIdsOfTieredSetups' | 'hasSetupPickingPlayers'>;
   readonly contestConfigurations: Pick<ContestConfigurationRepository, 'findRulesByContests'>;
   readonly contestEntryRoundMatchPredictions: Pick<ContestEntryRoundMatchPredictionRepository, 'hasAnyOnMatch'>;
   readonly contests: Pick<ContestRepository, 'countCancellationReach' | 'countOnEvent' | 'findBySportEvent' | 'findIdsCoveringSeasonSlot' | 'findRankedWeeksPastRemoval' | 'findSquaresOnGames' | 'findUnfinishedRankedContests' | 'lockRankedContestsOfWeek' | 'moveStatus' | 'recheckRemindersOnEvent'>;
@@ -790,7 +790,7 @@ export function createSportEventServices(
 
 /** The sport league admin's service: its settings, its sync switch and its rankings. */
 function buildSportLeagueService(
-  ports: Pick<EventPorts, 'eventPages' | 'cups' | 'adminOverridePlaces' | 'adminOverrides' | 'championshipYears' | 'clutchCardOfferings' | 'contestSetups' | 'participants' | 'platformLockProfiles' | 'platformPricingProfiles' | 'platformRatingProfiles' | 'platformScoringProfiles' | 'contests' | 'platformTierProfiles' | 'providerDefinitionMappings' | 'providerRemap' | 'providerSettings' | 'providerSyncFindings' | 'slotPlays' | 'sportEventContests' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sportLeagueSyncs' | 'sports'>,
+  ports: Pick<EventPorts, 'eventPages' | 'cups' | 'adminOverridePlaces' | 'adminOverrides' | 'bracketSeats' | 'championshipYears' | 'clutchCardOfferings' | 'contestSetups' | 'participants' | 'platformLockProfiles' | 'platformPricingProfiles' | 'platformRatingProfiles' | 'platformScoringProfiles' | 'contests' | 'platformTierProfiles' | 'providerDefinitionMappings' | 'providerRemap' | 'providerSettings' | 'providerSyncFindings' | 'slotPlays' | 'sportEventContests' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sportLeagueSyncs' | 'sports'>,
   logger: FastifyBaseLogger | undefined,
   /** The provider leagues a sport league's event sync may name (domain-model-concepts §1 *The sync owns events*, #1997). */
   providers: SportDataProviderLookup,
@@ -810,6 +810,7 @@ function buildSportLeagueService(
     sportEventContests: ports.sportEventContests,
     participants: ports.participants,
     templates: ports.contestSetups,
+    bracketSeats: ports.bracketSeats,
     eventPages: ports.eventPages,
     cups: ports.cups,
     definitionMappings: ports.providerDefinitionMappings,

@@ -17,7 +17,9 @@ import {
   type ContestOpeningReason,
   type ContestType,
   type CoverableSeasonSlot,
+  type PickPreviewRefusal,
   type SportLeagueSeasonSlot,
+  type TieredRosterChoice,
   slotToLockNext,
   NOT_OVER_SEASON_SLOT_STATUSES,
   isLocked,
@@ -78,6 +80,25 @@ export interface CountedOffering extends ContestOffering {
   participantCount: number | null;
 }
 
+/** The tiers an offering's entry picks from (#4378): the set of the slots the offering covers. */
+export interface OfferingTierSet {
+  tierCount: number;
+  /** The picks per tier a contest of it may take (`tieredRosterChoices`); empty while a tier is empty or there are none. */
+  tieredRosterChoices: TieredRosterChoice[];
+}
+
+/** An offering with what Create contest's Set up shows of it (#4378), so the page works none of it out (`setUpOfferingsOf`). */
+export interface SetUpOffering extends CountedOffering {
+  /** Whether Set up starts from it when its contest type is chosen: one open offering per contest type. */
+  isDefault: boolean;
+  /** Whether a contest of it is created on a game the commissioner chooses (`needsGameChosen`). */
+  needsGame: boolean;
+  /** Why its picks cannot be previewed (`pickPreviewRefusal`); null when they can. */
+  previewRefusal: PickPreviewRefusal | null;
+  /** The tiers its entry picks from; null for a contest type that does not pick by tier (`picksByTier`). */
+  tierSet: OfferingTierSet | null;
+}
+
 /** A league's contest of an offering's format from another preset, on the same slots (#3468). */
 export interface SameFormatRunningContest {
   contestId: string;
@@ -95,7 +116,7 @@ export interface OfferingRunning {
 }
 
 /** An offering as one league sees it: with what the league already runs on its slots. */
-export interface LeagueContestOffering extends CountedOffering, OfferingRunning {}
+export interface LeagueContestOffering extends SetUpOffering, OfferingRunning {}
 
 /** An event an offering is made on, as its card reads it (#2020). */
 export interface OfferingEvent {
