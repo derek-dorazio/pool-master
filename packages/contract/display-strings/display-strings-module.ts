@@ -138,6 +138,7 @@ export type SharedEnums = {
   LeagueIconKey: Enums.LeagueIconKey;
   AuthProvider: Enums.AuthProvider;
   UserStatus: Enums.UserStatus;
+  AccountLimit: Enums.AccountLimit;
   TimeFormat: Enums.TimeFormat;
   ColorScheme: Enums.ColorScheme;
   ValuationSource: Enums.ValuationSource;

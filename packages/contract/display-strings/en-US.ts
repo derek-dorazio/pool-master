@@ -842,6 +842,9 @@ export const enUS = {
       INACTIVE: 'Inactive',
       SUSPENDED: 'Suspended',
     },
+    AccountLimit: {
+      HIDDEN_FROM_LEAGUES: 'Hidden from leagues',
+    },
     PasswordResetLinkOutcome: {
       SENT: 'Reset link sent',
       EMAIL_SKIPPED: 'Held back by the email settings',

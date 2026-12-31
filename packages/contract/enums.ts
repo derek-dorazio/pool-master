@@ -3067,6 +3067,21 @@ export const UserStatusOrder = explicitOrder<UserStatus>({
 });
 
 /**
+ * What an account that is not active is limited to (#4385); an active one has none. It never means
+ * the account is read-only: inactive filters reads, it does not lock writes (access rule A9).
+ * HIDDEN_FROM_LEAGUES: its leagues do not see it, so the site has nothing to show it but its own
+ * account, until it comes back.
+ */
+export const AccountLimit = {
+  HIDDEN_FROM_LEAGUES: 'HIDDEN_FROM_LEAGUES',
+} as const;
+export type AccountLimit = (typeof AccountLimit)[keyof typeof AccountLimit];
+/** The order the values are declared in. */
+export const AccountLimitOrder = explicitOrder<AccountLimit>({
+  [AccountLimit.HIDDEN_FROM_LEAGUES]: 0,
+});
+
+/**
  * What came of a root admin sending a person a password reset link (#849). The link is the same
  * one a person asks for on sign in, under the same per-account limit; anything but SENT tells the
  * admin why no link went.
