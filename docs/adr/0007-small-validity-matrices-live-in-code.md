@@ -2,6 +2,10 @@
 
 - **Status:** Accepted
 - **Date:** 2026-09-23
+- **Amended:** 2026-12-31. "In code, not a table" stands. The bare const map is replaced: a
+  matrix is a field on the definition of the enum it is keyed by, read through a port
+  (`rules/domain-model-conventions-rules.md` §17 *A fixed set of facts is a definition, read
+  through a port*). The `Record<Enum, …>` typing below is how that definition list is typed.
 
 ## Context
 

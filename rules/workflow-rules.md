@@ -120,6 +120,7 @@ Give an epic a plan when:
 ### What a plan contains
 
 - **Purpose** — why this effort exists
+- **The domain model first** — what the effort adds to or changes in the domain model (objects, relationships, facts, each with its owner), written before any route or screen is named. The API and the screens follow from it; a plan that starts from a screen or an endpoint is not ready for review (`architecture-principles.md` §2, the rule stated once)
 - **Governing principles** — link to relevant rules/ADRs
 - **Site map / structural references** (where applicable)
 - **Architecture or pattern narrative** (authority models, URL structures, etc.)
