@@ -488,7 +488,9 @@ commissioner and root admin alike.
   form the person came to the page to fill in. The *form dialog* is for a quick edit or create
   started from a list or a button, where leaving the page would lose the person's place (Create
   league, Join league, Invite people). There is no third frame: a group of settings is a set
-  of tabs with one form page and one Save each, not cards whose Edit opens a dialog. Root admin
+  of tabs with one form page and one Save each, not cards whose Edit opens a dialog (owner
+  2026-12-30 for League settings; My account follows it). A dialog holds a few simple fields;
+  a form that needs sections or room is a page. Root admin
   uses the same two frames.
 - **The frame places a form's and a dialog's buttons; a page places none of them.** Where they
   sit and in what order is the frame's behaviour, described in its entry.
@@ -741,8 +743,8 @@ accumulate.
   `variant`), and a dropdown menu entry is a `MenuItem`. A `Button`, `LinkButton` or `MenuItem`
   takes no `className` at all (#1615, #3163): its look is `variant`, `size` and `layout`, and
   where it sits is the typed `placement` prop (width, space above or after, row end, no shrink,
-  sitting in a line of text). A look the props don't offer is a new variant in
-  `shared/ui/button.tsx`; a placement they don't offer is a new `placement` field there.
+  sitting in a line of text). A look or a placement the props don't offer is a gap, raised as an enhancement
+  (*A Page Is Made Of Shared Pieces; A Gap Is Raised, Never Built In Place*, above).
 - **Text styles live in the shared parts; pages pick a part.** A title is a `Heading`, the small
   uppercase line over one is an `Eyebrow`, and every other piece of text is a `Text`: `body`
   (running text), `meta` (the muted line under a name: counts, dates, a team line), `caption`
@@ -762,7 +764,7 @@ accumulate.
   `rules:check:text-styles` counts those classes in each web source file outside
   `features/shared/ui` against `scripts/text-style-baseline.json`: a file over its entry fails,
   and a file under it fails until its entry is lowered (`node scripts/check-text-styles.mjs
-  --update`, which only ever lowers entries), so the baseline only shrinks. A look no variant covers gets a variant in `shared/ui`, never a class on the page.
+  --update`, which only ever lowers entries), so the baseline only shrinks. A look no variant covers is a gap, raised as an enhancement, never a class on the page.
 
 ### Frontend Logging Discipline
 
