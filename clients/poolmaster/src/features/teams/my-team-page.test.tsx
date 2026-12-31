@@ -2,7 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ContestStatus, ContestType, InvitationState, TeamIconKey, LeagueStatus } from '@poolmaster/contract';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Toaster } from '@/features/shared/ui';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { Route, Routes } from 'react-router';
+import { DataMemoryRouter } from '@/test/data-memory-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import { AuthProvider } from '@/features/auth/auth-provider';
@@ -89,7 +90,7 @@ function renderTeamRoutes(path = '/league/BIGDAWGS/team') {
   const view = render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <MemoryRouter initialEntries={[path]}>
+        <DataMemoryRouter initialEntries={[path]}>
           <Routes>
             {/* As in the app: league pages render once the signed-in user has loaded. */}
             <Route element={<MemberRouteGuard />}>
@@ -100,7 +101,7 @@ function renderTeamRoutes(path = '/league/BIGDAWGS/team') {
             </Route>
           </Routes>
           <Toaster />
-        </MemoryRouter>
+        </DataMemoryRouter>
       </AuthProvider>
     </QueryClientProvider>,
   );
@@ -626,9 +627,9 @@ describe('My team › Create team', () => {
     const name = screen.getByRole('textbox', { name: /^Your team name/ });
     expect(name).toHaveValue('');
     fireEvent.change(name, { target: { value: 'Ocean Winkers' } });
-    fireEvent.click(screen.getByTestId('team-icon-field-toggle'));
-    fireEvent.click(screen.getByTestId(`team-icon-${TeamIconKey.CAPTAIN_WINK_OCEAN}`));
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByTestId('create-team-iconKey-toggle'));
+    fireEvent.click(screen.getByTestId(`create-team-iconKey-${TeamIconKey.CAPTAIN_WINK_OCEAN}`));
+    fireEvent.click(screen.getByRole('button', { name: 'Create team' }));
 
     await waitFor(() => expect(createLeagueSquadMock).toHaveBeenCalledWith(expect.objectContaining({
       path: { id: 'league-1' },
@@ -644,7 +645,7 @@ describe('My team › Create team', () => {
     renderTeamRoutes();
 
     expect(await screen.findByRole('heading', { name: 'Create your team' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create team' }));
 
     await waitFor(() => expect(createLeagueSquadMock).toHaveBeenCalledWith(expect.objectContaining({
       path: { id: 'league-1' },
@@ -670,7 +671,7 @@ describe('My team › Create team', () => {
     renderTeamRoutes();
 
     fireEvent.change(await screen.findByTestId('create-team-name'), { target: { value: 'Derek Squad' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create team' }));
 
     expect(await screen.findByText('Someone in this league already uses that name.')).toBeInTheDocument();
     expect(screen.getByTestId('create-team-name')).toHaveValue('Derek Squad');
@@ -681,7 +682,7 @@ describe('My team › Create team', () => {
 
     renderTeamRoutes();
 
-    expect(await screen.findByTestId('my-team-league-inactive')).toHaveTextContent('you can\'t create a team in it');
+    expect(await screen.findByTestId('create-team-unavailable')).toHaveTextContent('you can\'t create a team in it');
     expect(screen.getByTestId('create-team-save')).toBeDisabled();
   });
 
@@ -858,8 +859,8 @@ describe('My team › Edit team', () => {
 
     expect(await screen.findByTestId('edit-team-name')).toHaveValue('Casey Crushers');
     fireEvent.change(screen.getByTestId('edit-team-name'), { target: { value: 'Renamed' } });
-    fireEvent.click(screen.getByTestId('team-icon-field-toggle'));
-    fireEvent.click(screen.getByTestId(`team-icon-${TeamIconKey.HELMET_BOLT_MIDNIGHT}`));
+    fireEvent.click(screen.getByTestId('edit-team-iconKey-toggle'));
+    fireEvent.click(screen.getByTestId(`edit-team-iconKey-${TeamIconKey.HELMET_BOLT_MIDNIGHT}`));
     fireEvent.click(screen.getByTestId('edit-team-save'));
 
     expect(await screen.findByTestId('my-team-page')).toBeInTheDocument();
@@ -897,13 +898,13 @@ describe('My team › Edit team', () => {
     renderTeamRoutes('/league/BIGDAWGS/team/edit');
 
     fireEvent.change(await screen.findByTestId('edit-team-name'), { target: { value: 'Rival Squad' } });
-    fireEvent.click(screen.getByTestId('team-icon-field-toggle'));
-    fireEvent.click(screen.getByTestId(`team-icon-${TeamIconKey.HELMET_BOLT_MIDNIGHT}`));
+    fireEvent.click(screen.getByTestId('edit-team-iconKey-toggle'));
+    fireEvent.click(screen.getByTestId(`edit-team-iconKey-${TeamIconKey.HELMET_BOLT_MIDNIGHT}`));
     fireEvent.click(screen.getByTestId('edit-team-save'));
 
     expect(await screen.findByText('Someone in this league already uses that name.')).toBeInTheDocument();
     expect(screen.getByTestId('edit-team-name')).toHaveValue('Rival Squad');
-    expect(screen.getByTestId('team-icon-chosen')).toHaveTextContent(getTeamIconOption(TeamIconKey.HELMET_BOLT_MIDNIGHT).label);
+    expect(screen.getByTestId('edit-team-iconKey-chosen')).toHaveTextContent(getTeamIconOption(TeamIconKey.HELMET_BOLT_MIDNIGHT).label);
   });
 
   it('keeps an unsaved name when the team refetches with new server data', async () => {

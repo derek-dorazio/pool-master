@@ -11,7 +11,7 @@ import {
   Button,
   ChoiceCard,
   ChoiceCardText,
-  FormPage,
+  HandWiredFormPage,
   FormSection,
   Icon,
   QueryState,
@@ -130,7 +130,7 @@ function FavoriteSportsForm({ favoriteSportLeagueIds, league, sports }: { favori
   const isPending = save.isPending;
 
   return (
-    <FormPage
+    <HandWiredFormPage
       cancelTo={settingsPath}
       help={describeFavoriteSportsPage(league)}
       errorMessage={save.error !== null
@@ -223,6 +223,6 @@ function FavoriteSportsForm({ favoriteSportLeagueIds, league, sports }: { favori
           ))}
         </div>
       </FormSection>
-    </FormPage>
+    </HandWiredFormPage>
   );
 }

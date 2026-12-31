@@ -51,9 +51,10 @@ export function plansModule(fastify: FastifyInstance, opts: PlansModuleOptions):
       const logger = request.contextLogger;
       logger.debug({ action: 'plansRoute.list.enter' }, 'Listing league plans');
       const billing = opts.readBillingConfig();
+      const plans = LEAGUE_PLANS.map((plan) => opts.planEntitlements.forPlan(plan));
       return {
-        plans: LEAGUE_PLANS.map((plan) => toPlanEntitlementsDto(opts.planEntitlements.forPlan(plan))),
-        featureGroups: toPlanFeatureGroupDtos(),
+        plans: plans.map(toPlanEntitlementsDto),
+        featureGroups: toPlanFeatureGroupDtos(plans),
         previewPeriodMonths: PREMIUM_PREVIEW_PERIOD_MONTHS,
         previewPlan: PREVIEW_PLAN,
         paymentsEnabled: billing.paymentsEnabled,

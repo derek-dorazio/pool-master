@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { PlanFeature, PlanFeatureGroup } from '@poolmaster/contract';
+import { LeaguePlan, PlanFeature, PlanFeatureGroup } from '@poolmaster/contract';
 import { buildPlanComparison } from './plan-comparison';
-import { buildPlanEntitlements, buildPlanFeatureGroups } from './test/fixtures';
+import { buildPlanEntitlements, buildPlanFeatureGroup, buildPlanFeatureGroups } from './test/fixtures';
 
 describe('buildPlanComparison', () => {
   it('lists the limits first, then what every plan includes, then emails, championships and history, each feature once with its description', () => {
@@ -15,9 +15,21 @@ describe('buildPlanComparison', () => {
   });
 
   it('groups the features as the plans API groups them, never by a list of its own', () => {
-    const sections = buildPlanComparison([buildPlanEntitlements()], [{ group: PlanFeatureGroup.HISTORY, features: [PlanFeature.RECORD_BOOK] }], 'en-US');
+    const sections = buildPlanComparison([buildPlanEntitlements()], [buildPlanFeatureGroup(PlanFeatureGroup.HISTORY, [PlanFeature.RECORD_BOOK])], 'en-US');
 
     expect(sections.slice(2).map((section) => [section.group, section.rows.map((row) => row.key)])).toEqual([[PlanFeatureGroup.HISTORY, [PlanFeature.RECORD_BOOK]]]);
+  });
+
+  it('folds a group to the API\'s own count for each plan, matched by the plan\'s code, and never counts the rows itself', () => {
+    const history = {
+      group: PlanFeatureGroup.HISTORY,
+      features: [PlanFeature.RECORD_BOOK],
+      featureCount: 9,
+      planCounts: [{ plan: LeaguePlan.PLATINUM, includedCount: 7 }, { plan: LeaguePlan.FREE, includedCount: 2 }],
+    };
+    const sections = buildPlanComparison([buildPlanEntitlements({ plan: 'FREE' }), buildPlanEntitlements({ plan: 'PRO' }), buildPlanEntitlements()], [history], 'en-US');
+
+    expect(sections.map((section) => section.summary)).toEqual([null, null, ['2 of 9', null, '7 of 9']]);
   });
 
   it('shows what every plan includes the same on every plan, whatever the plan settings say', () => {

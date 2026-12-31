@@ -4,7 +4,7 @@ import type { WriteAction } from './api-writes';
 import { extractErrorMessage } from './errors';
 
 /**
- * What a `FormPage` takes from its form and the write that saves it: a submit that checks the
+ * What a `HandWiredFormPage` takes from its form and the write that saves it: a submit that checks the
  * form, builds the request from its values and saves, whether the save is running, and its
  * failure in words.
  *

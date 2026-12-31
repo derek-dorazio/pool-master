@@ -429,7 +429,7 @@ administration area (root admin included), reusing the same shared components.
    A form page's parts are `FormSection`s, numbered in a filled circle only when
    the form is a sequence (Create contest), each with its how-it-works behind
    the title's (?). A setup form whose result members see shows it as they will,
-   in `FormPage`'s `preview` slot under the fields (`MemberPreview` for a
+   in `HandWiredFormPage`'s `preview` slot under the fields (`MemberPreview` for a
    contest); a pick from a list is selectable `SectionRow`s with "N chosen" in
    the `SectionCard` title's trailing slot, never a raw checkbox list.
 5. **One edit for all properties.** An entity's editable properties are edited
@@ -490,8 +490,11 @@ administration area (root admin included), reusing the same shared components.
    never from boxes under them: the name sorts (ascending, descending, off; one column at a
    time; blanks last), and a funnel opens the column's filter in a popup over the rows with
    Clear, Cancel and Apply. Every column declares what it holds (`meta.type`: text, enum,
-   yes/no, number, date, date and time, or date range), and the grid supplies the filter, the
-   sort and the cell's look for that type; a column with no type neither sorts nor filters.
+   yes/no, number, date, date and time, date range, or the row's name, a status or a figure),
+   and the grid supplies the filter, the sort and the cell for that type; a column with no type
+   neither sorts nor filters. A column list names kinds and draws nothing: a `cell` of its own on
+   a member or commissioner grid is a review finding, and a cell no kind draws is raised as a
+   new kind.
    The value is the real one (a number, a stored date), never a string the page formatted. An
    enum column takes its shared enum's order (`meta.type.order`, `domain-model-conventions-rules.md`
    §2): its filter ticks values, matching exactly, and it sorts in that order. Numbers sit
@@ -846,7 +849,7 @@ administration area (root admin included), reusing the same shared components.
     names one, "The next <league> event is scheduled for <date>.", both from
     the list's own answer, never a second read. Set up
     (`contests/new/<event>`, taking `?format`, `?template` and `?slot`) is a
-    `FormPage` titled with the event's name, a breadcrumb back to Contests and
+    `HandWiredFormPage` titled with the event's name, a breadcrumb back to Contests and
     Create contest, and one fact line (date, how soon or "Under way · <slot>
     next", the year it counts toward). Format comes first; a format the event
     cannot open yet shows disabled with the API's reason, and the presets, rules,

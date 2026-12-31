@@ -19,7 +19,7 @@ import { PlanNote } from '@/features/plans/plan-note';
 import { championshipReads, useCurrentChampionshipYear, useChampionshipProfilesQuery } from './use-championship-query';
 import { cupReads } from './use-cups-query';
 import { requestMaxLength } from '@/features/shared/ui/request-bounds';
-import { Checkbox, ChoiceCard, ChoiceCardText, FormField, FormPage, FormSection, Input, Notice, QueryState, Text, formatNumberList } from '@/features/shared/ui';
+import { Checkbox, ChoiceCard, ChoiceCardText, FormField, HandWiredFormPage, FormSection, Input, Notice, QueryState, Text, formatNumberList } from '@/features/shared/ui';
 import {
   championshipProfileWords,
   customPlaces,
@@ -205,7 +205,7 @@ function ChampionshipSettingsForm({ currentYear, league, profiles }: { currentYe
   };
 
   return (
-    <FormPage
+    <HandWiredFormPage
       cancelTo={returnPath}
       {...formPageSave(form, save, {
         errorFallback: displayString('page.championships.championshipSettingsWeCouldNot2'),
@@ -373,6 +373,6 @@ function ChampionshipSettingsForm({ currentYear, league, profiles }: { currentYe
           testId="edit-championships-hall-of-lame"
         />
       </FormSection>
-    </FormPage>
+    </HandWiredFormPage>
   );
 }

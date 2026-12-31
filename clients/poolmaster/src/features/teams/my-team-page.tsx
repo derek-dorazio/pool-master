@@ -83,11 +83,6 @@ export function MyTeamPage() {
   if (!myTeam) {
     return (
       <section className="space-y-6" data-testid="my-team-page">
-        {viewer.isMember && isInactiveLeague ? (
-          <Notice data-testid="my-team-league-inactive" tone="warning">
-            {displayString('page.teams.myTeamThisLeagueIs')}
-          </Notice>
-        ) : null}
         {viewer.isMember ? (
           <CreateTeamForm isInactiveLeague={isInactiveLeague} leagueCode={leagueCode} leagueId={leagueId} />
         ) : (

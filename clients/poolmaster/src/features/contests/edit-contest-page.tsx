@@ -22,7 +22,7 @@ import { useLeagueContext } from '@/features/leagues/use-league-context';
 import {
   formatDateDisplay,
   FormField,
-  FormPage,
+  HandWiredFormPage,
   FormSection,
   InlinePair,
   Input,
@@ -204,7 +204,7 @@ function EditContestForm({
       : null);
 
   return (
-    <FormPage
+    <HandWiredFormPage
       cancelTo={contestPath}
       errorMessage={errorMessage}
       extraAction={(
@@ -291,7 +291,7 @@ function EditContestForm({
           />
         ) : null}
       </FormSection>
-    </FormPage>
+    </HandWiredFormPage>
   );
 }
 
