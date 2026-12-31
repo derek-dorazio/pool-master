@@ -1,0 +1,104 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { ColumnDef } from "@tanstack/react-table";
+import { ContestStatus, ContestStatusOrder } from "@poolmaster/contract";
+import { DataGrid } from "./data-grid";
+import type { DataGridPeek } from "./data-grid-filters";
+import { PeekCard } from "./details-peek";
+import { RowActionsMenu } from "./row-actions-menu";
+
+type Pool = { id: string; name: string; event: string; status: ContestStatus };
+
+const POOLS: Pool[] = [
+  { id: "1", name: "Bracket Busters", event: "March bracket", status: ContestStatus.ACTIVE },
+  { id: "2", name: "Sunday Pick'em", event: "Week 4", status: ContestStatus.OPEN },
+  { id: "3", name: "Fairway Five", event: "Spring classic", status: ContestStatus.COMPLETED },
+];
+
+type Entry = { id: string; name: string; team: string; place: number | null; placeText: string | null; totalText: string | null; max: number };
+
+const ENTRIES: Entry[] = [
+  { id: "1", name: "Chalk All The Way", team: "Casey Crushers", place: 1, placeText: "1", totalText: "1,240.5", max: 1920 },
+  { id: "2", name: "The Longest Entry Name Anyone Has Typed", team: "Birdie Bandits", place: 2, placeText: "T2", totalText: "1,180", max: 1760 },
+  { id: "3", name: "Upset City", team: "Rough Riders", place: 2, placeText: "T2", totalText: "1,180", max: 1640 },
+  { id: "4", name: "Late Starter", team: "Casey Crushers", place: null, placeText: null, totalText: null, max: 1920 },
+];
+
+/** The team the story's viewer owns. */
+const MY_TEAM = "Birdie Bandits";
+
+function teamPeek({ id, name, team }: Entry): DataGridPeek {
+  return { children: <PeekCard facts={[{ label: "Owner", value: "Sam Rivera" }]} title={team} />, label: `About ${name}`, testId: `peek-${id}` };
+}
+
+const LEADERBOARD: ColumnDef<Entry>[] = [
+  { accessorKey: "place", header: "Place", enableSorting: false, meta: { type: { kind: "figure", text: (entry) => entry.placeText } } },
+  {
+    accessorKey: "name",
+    header: "Entry",
+    enableSorting: false,
+    meta: { pinned: "start", type: { kind: "name", isMine: (entry) => entry.team === MY_TEAM, peek: teamPeek, to: (entry) => `/entries/${entry.id}` } },
+  },
+  { id: "total", header: "Pts", enableSorting: false, meta: { type: { kind: "figure", text: (entry) => entry.totalText } } },
+  { accessorKey: "max", header: "Max", enableSorting: false, meta: { type: { kind: "number" } } },
+];
+
+function Leaderboard() {
+  return (
+    <DataGrid
+      columns={LEADERBOARD}
+      data={ENTRIES}
+      emptyMessage="No entries."
+      getRowId={(entry) => entry.id}
+      headerTone="scoreboard"
+      rowActions={(entry) => <RowActionsMenu actions={[{ label: "View bracket", to: `/entries/${entry.id}` }]} label={`Actions for ${entry.name}`} />}
+      rowNoun="page.shared.gridRowEntry"
+      showColumnFilters={false}
+    />
+  );
+}
+
+const meta = {
+  title: "Tables/DataGrid column kinds",
+  component: Leaderboard,
+} satisfies Meta<typeof Leaderboard>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** `name` with the line under it, and `status`: each named by its column, which draws nothing. */
+export const NameWithDetailAndStatus: Story = {
+  render: () => (
+    <DataGrid
+      columns={[
+        { accessorKey: "name", header: "Contest", meta: { type: { kind: "name", detail: (pool) => pool.event, to: (pool) => `/contests/${pool.id}` } } },
+        { accessorKey: "status", header: "Status", meta: { type: { kind: "status", enumName: "ContestStatus", order: ContestStatusOrder } } },
+      ] satisfies ColumnDef<Pool>[]}
+      data={POOLS}
+      emptyMessage="No contests."
+      getRowId={(pool) => pool.id}
+      rowNoun="page.shared.gridRowContest"
+    />
+  ),
+};
+
+/** A `name` that carries its row's link: the grid's `getRowLink` opens the page, so the column gives no `to`. */
+export const NameInARowThatOpens: Story = {
+  render: () => (
+    <DataGrid
+      columns={[{ accessorKey: "name", header: "Contest", meta: { type: { kind: "name", detail: (pool) => pool.event } } }] satisfies ColumnDef<Pool>[]}
+      data={POOLS}
+      emptyMessage="No contests."
+      getRowId={(pool) => pool.id}
+      getRowLink={(pool) => `/contests/${pool.id}`}
+      rowNoun="page.shared.gridRowContest"
+    />
+  ),
+};
+
+/** A leaderboard: `figure` for the place and total the API writes, and the viewer's own entry marked. */
+export const LeaderboardColumns: Story = {};
+
+/** Leaderboard at phone width: the pinned name keeps to one line while the rest scroll under it. */
+export const LeaderboardAtPhoneWidth: Story = {
+  parameters: { viewport: { defaultViewport: "mobile1" } },
+};

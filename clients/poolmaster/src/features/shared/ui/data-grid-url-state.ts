@@ -2,7 +2,7 @@ import type { Column, ColumnFiltersState, SortingState } from "@tanstack/react-t
 import { CALENDAR_PERIOD_WORDS, resolveSpan, type CalendarPeriod, type DateSpan, type SpanUnit } from "./data-grid-date-spans";
 import {
   columnTypeOf,
-  type DataGridColumnType,
+  type DataGridValueType,
   type DataGridFilter,
   type DateRangeMatch,
   type EnumMatch,
@@ -55,7 +55,7 @@ function storedFilter(filter: DataGridFilter): StoredFilter {
 }
 
 /** The kind of column a parameter's entry may name: its type, and whether it still sorts or filters. */
-export type GridUrlColumn = { id: string; type: DataGridColumnType | undefined; canSort: boolean; canFilter: boolean };
+export type GridUrlColumn = { id: string; type: DataGridValueType | undefined; canSort: boolean; canFilter: boolean };
 
 /** The grid's columns as the link may name them; a grid that shows no filters takes none from it. */
 export function gridUrlColumns<TData>(columns: Column<TData>[], showsFilters: boolean): GridUrlColumn[] {
@@ -105,7 +105,7 @@ export function decodeGridState(
   return { sorting, filters };
 }
 
-function readFilter(value: unknown, type: DataGridColumnType, preferences: DisplayPreferences, now: number): DataGridFilter | null {
+function readFilter(value: unknown, type: DataGridValueType, preferences: DisplayPreferences, now: number): DataGridFilter | null {
   if (!isRecord(value)) return null;
   switch (type.kind) {
     case "text":

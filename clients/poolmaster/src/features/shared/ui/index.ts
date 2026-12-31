@@ -29,6 +29,7 @@ export {
   type DataGridColumnOptions,
   type DataGridColumns,
   type DataGridColumnType,
+  type DataGridPeek,
   type DataGridFilter,
   type DataGridOption,
   type DateRangeValue,
@@ -72,6 +73,7 @@ export { rowCountText } from "./row-count-text";
 export { browserLocale, browserTimeZone, timeZoneLabel } from "./time-zone-options";
 export { TimeZoneSelect } from "./time-zone-select";
 export { EnumBadge } from "./enum-badge";
+export { MineMarker } from "./mine-marker";
 export { OnOffBadge } from "./on-off-badge";
 export { Chip, StatusBadge, type ChipProps, type StatusBadgeProps } from "./status-badge";
 export { encodeGridState } from "./data-grid-url-state";

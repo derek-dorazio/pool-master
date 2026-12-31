@@ -1,14 +1,17 @@
-import { displayString } from '@poolmaster/contract/display-strings';
+import { displayString, enumLabel, type SharedEnums } from '@poolmaster/contract/display-strings';
 import {
   filterFns,
   getSortedRowModel,
   type Column,
+  type FilterFn,
   type Row,
   type RowModel,
   type SortingFn,
   type Table,
   type TableOptions,
 } from "@tanstack/react-table";
+import type { DetailsPeekProps } from "./details-peek";
+import type { TonedEnum } from "./enum-tones";
 import { compareByEnumOrder, explicitOrderValues, type EnumOrder } from "@poolmaster/contract";
 import {
   describeSpan,
@@ -75,8 +78,7 @@ export type DataGridDates = {
 };
 
 /**
- * What a column holds. A column with no type (row actions, an editable input) neither sorts
- * nor filters.
+ * What a column's value is, which decides how it filters and sorts.
  * - `text`: Contains or Starts with, ignoring case; sorts A to Z.
  * - `enum`: a checkbox per value (`DataGridColumnOptions`); sorts in the declared order.
  * - `boolean`: Yes and No, and (Blank) when `nullable`; sorts Yes first.
@@ -86,14 +88,71 @@ export type DataGridDates = {
  * - `dateRange`: `{ start, end }`, matched by Overlaps, Starts within or Ends within; sorts by
  *   start, then end.
  */
-export type DataGridColumnType =
+export type DataGridValueType =
   | { kind: "text" }
   | ({ kind: "enum" } & DataGridColumnOptions)
   | { kind: "boolean"; nullable?: boolean }
   | { kind: "number" }
   | ({ kind: "date" | "datetime" | "dateRange" } & DataGridDates);
 
-export type DataGridColumnKind = DataGridColumnType["kind"];
+/**
+ * The (i) after a row's name: what `DetailsPeek` takes. The card reads what it shows by id when it
+ * opens, so the column gives it the row's id and never the data.
+ */
+export type DataGridPeek = Pick<DetailsPeekProps, "children" | "label" | "onHoverStart" | "testId">;
+
+/**
+ * The thing the row is about: an entry, a member, a contest, a team. The column's value is its
+ * name, which the grid draws in strong text and sorts and filters as `text`. In a column pinned at
+ * the start the name keeps to one line, whole on hover; elsewhere it wraps.
+ *
+ * Do not use it for: a second link in the row (`rowActions`); two or more facts under the name
+ * (columns of their own with `screen`, or `detailRows`).
+ */
+type DataGridNameType<Row> = {
+  kind: "name";
+  /** The page the name links to: the row's one link. A grid with `getRowLink` links the name itself, so its name column gives none. */
+  to?: (row: Row) => string;
+  /**
+   * One supporting fact that belongs to the name, in a muted line under it, such as a team under
+   * its entry, or what a phone shows of a column its `screen` hides. The search finds the row by it.
+   */
+  detail?: (row: Row) => string | null;
+  /** Whether the row is the viewer's own, marked "Yours": an id compared with one the page read, never a name. */
+  isMine?: (row: Row) => boolean;
+  /** The (i) after the name, or null for a row with nothing to say. */
+  peek?: (row: Row) => DataGridPeek | null;
+  /** Words the search also finds the row by, though the name cell does not show them, such as the team behind an entry's (i). */
+  alsoFoundBy?: (row: Row) => string | null;
+};
+
+/**
+ * A status the API sent. The column's value is the enum's value; the grid draws its `EnumBadge`,
+ * and filters and sorts it as an `enum` in the enum's own words.
+ *
+ * Do not use it for: a yes or no (`boolean`).
+ */
+type DataGridStatusType = { kind: "status"; enumName: TonedEnum } & Pick<DataGridColumnOptions, "initial" | "order">;
+
+/**
+ * A place, points or total whose shown text the API sends ("T2", "+3"). The column's value stays
+ * the number behind it, so it sorts and filters as a `number`; the grid draws the text,
+ * right-aligned in even-width figures, and a dash while there is none.
+ *
+ * Do not use it for: a count or an amount the API sends as a number alone (`number`).
+ */
+type DataGridFigureType<Row> = { kind: "figure"; text: (row: Row) => string | null };
+
+/**
+ * What a column holds, by name: the grid draws, sorts and filters it, so a column list draws
+ * nothing. A column with no type (row actions, an editable input) neither sorts nor filters. A
+ * cell none of these can draw is a new kind here, never a `cell` on a page.
+ */
+export type DataGridColumnType<Row = never> =
+  | DataGridValueType
+  | DataGridNameType<Row>
+  | DataGridStatusType
+  | DataGridFigureType<Row>;
 
 /** A dateRange column's value: either end may be blank, leaving that side open. */
 export type DateRangeValue = { start: string | null; end: string | null };
@@ -130,8 +189,31 @@ export type DateFilter = {
 };
 export type DataGridFilter = EnumFilter | TextFilter | NumberFilter | DateFilter;
 
-export function columnTypeOf<TData>(column: Column<TData>): DataGridColumnType | undefined {
-  return column.columnDef.meta?.type;
+/** What a column filters and sorts as: a name as text, a status as its enum, a figure as its number. */
+export function valueTypeOf<Row>(type: DataGridColumnType<Row>): DataGridValueType {
+  switch (type.kind) {
+    case "name":
+      return { kind: "text" };
+    case "status": {
+      const { enumName, initial, order } = type;
+      return { kind: "enum", initial, label: (value) => enumLabel(enumName, value as SharedEnums[TonedEnum]), order };
+    }
+    case "figure":
+      return { kind: "number" };
+    case "text":
+    case "enum":
+    case "boolean":
+    case "number":
+    case "date":
+    case "datetime":
+    case "dateRange":
+      return type;
+  }
+}
+
+export function columnTypeOf<TData>(column: Column<TData>): DataGridValueType | undefined {
+  const type = column.columnDef.meta?.type;
+  return type && valueTypeOf(type);
 }
 
 function asText(value: unknown): string {
@@ -280,7 +362,7 @@ function foundOptions<TData>(table: Table<TData>, column: Column<TData>, label =
 // (inverted, so Yes comes first), `datetime` for stored dates, which compare as written. A date
 // or datetime accessor must return the API's ISO UTC string (ending in Z), or a date-only
 // YYYY-MM-DD: those sort correctly as text, while another offset or a Date object would not.
-const BUILT_IN_SORT: Partial<Record<DataGridColumnKind, "text" | "basic" | "datetime">> = {
+const BUILT_IN_SORT: Partial<Record<DataGridValueType["kind"], "text" | "basic" | "datetime">> = {
   text: "text",
   number: "basic",
   boolean: "basic",
@@ -303,26 +385,76 @@ export function withGridFilters<TData>(
   preferences: DisplayPreferences,
 ): DataGridColumns<TData> {
   return columns.map((column) => {
-    const type = column.meta?.type;
-    if (type === undefined) {
+    const declared = column.meta?.type;
+    if (declared === undefined) {
       return { enableSorting: false, enableColumnFilter: false, ...column };
     }
+    const type = valueTypeOf(declared);
     const write = cellWriter(type, preferences);
     return {
       ...column,
       ...(write && column.cell === undefined ? { cell: ({ getValue }: { getValue: () => unknown }) => write(getValue()) } : {}),
-      filterFn: column.filterFn ?? matchesFilter,
+      filterFn: column.filterFn ?? (declared.kind === "name" ? nameFilter(declared) : matchesFilter),
       sortingFn: column.sortingFn ?? sortingFnFor<TData>(type),
       ...(type.kind === "boolean" && column.invertSorting === undefined ? { invertSorting: true } : {}),
     };
   });
 }
 
+/** Everything a search finds a named row by: its name, the line under it and any words the column adds. */
+function nameWords<TData>(type: DataGridNameType<TData>, name: unknown, row: TData): string {
+  return [asText(name ?? ""), type.detail?.(row), type.alsoFoundBy?.(row)].filter(Boolean).join(" ");
+}
+
+function hasTerm(words: string, term: string): boolean {
+  return words.toLowerCase().includes(term.toLowerCase());
+}
+
+/** A name column's filter: Contains looks through all its words, Starts with at the name alone. */
+function nameFilter<TData>(type: DataGridNameType<TData>) {
+  return (row: Row<TData>, columnId: string, filter: DataGridFilter) =>
+    filter.kind === "text" && filter.match === "contains"
+      ? hasTerm(nameWords(type, row.getValue(columnId), row.original), filter.term)
+      : matchesFilter(row, columnId, filter);
+}
+
+/** A column's id as the table gives it: its own, or its accessor key's. */
+function columnIdOf<TData>(column: DataGridColumns<TData>[number]): string | undefined {
+  return column.id ?? ("accessorKey" in column ? String(column.accessorKey).replaceAll(".", "_") : undefined);
+}
+
+/**
+ * Refuses, while developing, a column list that asks the grid for two things at once: a drawing of
+ * its own on a kind the grid draws, or a name that links in a grid whose rows already do.
+ */
+export function refuseColumns<TData>(columns: DataGridColumns<TData>, { rowsHaveLinks }: { rowsHaveLinks: boolean }): void {
+  if (!import.meta.env.DEV) return;
+  for (const column of columns) {
+    const type = column.meta?.type;
+    if (type?.kind !== "name" && type?.kind !== "status" && type?.kind !== "figure") continue;
+    if (column.cell !== undefined) {
+      throw new Error(`The grid draws a "${type.kind}" column, so "${columnIdOf(column) ?? ""}" gives no cell of its own.`);
+    }
+    if (type.kind === "name" && type.to && rowsHaveLinks) {
+      throw new Error(`The rows already link (getRowLink), so the name column "${columnIdOf(column) ?? ""}" gives no \`to\`.`);
+    }
+  }
+}
+
+/** The search box's match, one column at a time: a name by all its words, any other column by its value. */
+export function searchFn<TData>(columns: DataGridColumns<TData>): FilterFn<TData> {
+  const names = new Map(columns.flatMap((column) => (column.meta?.type?.kind === "name" ? [[columnIdOf(column), column.meta.type] as const] : [])));
+  return (row, columnId, term: string, addMeta) => {
+    const name = names.get(columnId);
+    return name ? hasTerm(nameWords(name, row.getValue(columnId), row.original), term) : filterFns.includesString(row, columnId, term, addMeta);
+  };
+}
+
 /**
  * How the grid writes a typed cell the column leaves to it: dates in the member's locale, zone
  * and clock, padded (`formatGridDate`); a range as both ends in full; yes/no as Yes or No.
  */
-function cellWriter(type: DataGridColumnType, preferences: DisplayPreferences): ((value: unknown) => string) | null {
+function cellWriter(type: DataGridValueType, preferences: DisplayPreferences): ((value: unknown) => string) | null {
   if (type.kind === "boolean") {
     return (value) => (value === true ? "Yes" : value === false ? "No" : "");
   }
@@ -343,13 +475,13 @@ function cellWriter(type: DataGridColumnType, preferences: DisplayPreferences): 
 }
 
 /** The cell look a column type sets: numbers right-aligned, numbers and dates in even-width figures on one line. */
-export function columnTypeClassName(type: DataGridColumnType | undefined): string | undefined {
+export function columnTypeClassName(type: DataGridValueType | undefined): string | undefined {
   if (type?.kind === "number") return "text-right tabular-nums";
   if (type?.kind === "date" || type?.kind === "datetime" || type?.kind === "dateRange") return "whitespace-nowrap tabular-nums";
   return undefined;
 }
 
-function sortingFnFor<TData>(type: DataGridColumnType): SortingFn<TData> | "text" | "basic" | "datetime" | "auto" {
+function sortingFnFor<TData>(type: DataGridValueType): SortingFn<TData> | "text" | "basic" | "datetime" | "auto" {
   if (type.kind === "enum") {
     if (type.values) return byDeclaredOrder<TData>(type.values);
     return type.order ? byEnumOrder<TData>(type.order, labelOf(type)) : "text";
@@ -509,7 +641,7 @@ export function describeFilter(
   filter: DataGridFilter,
   options: readonly DataGridOption[],
   preferences: DisplayPreferences,
-  type: DataGridColumnType | undefined,
+  type: DataGridValueType | undefined,
 ): string {
   switch (filter.kind) {
     case "text":

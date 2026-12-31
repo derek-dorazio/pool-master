@@ -1,8 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { TeamIconKey } from '@poolmaster/contract';
 import { Link } from 'react-router';
-import { MineMarker } from '@/features/contests/mine-marker';
-import { Chip, Text } from '@/features/shared/ui';
+import { Chip, MineMarker, Text } from '@/features/shared/ui';
 import { TeamAvatar } from './team-avatar';
 
 /**
