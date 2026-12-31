@@ -7,6 +7,10 @@ import { Heading } from "./heading";
  * One part of a setup form inside its card: a title, with its step number in a filled circle when
  * the form is a sequence (1 Event, 2 Format…), and how it works behind a (?) rather than a
  * sentence under the title. Sections after the first are ruled off from the one above.
+ *
+ * - Props that matter: `title`; `step` for the number in a filled circle when the form is a
+ *   sequence (1 Event, 2 Format); how it works goes behind a (?), never a sentence under the
+ *   title.
  */
 export function FormSection({
   children,

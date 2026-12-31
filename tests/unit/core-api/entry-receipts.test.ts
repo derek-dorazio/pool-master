@@ -85,6 +85,8 @@ function game(options: {
         predictedFedSeat: options.seatPick === undefined ? null : { seasonSeatId: options.seatPick.seasonSeatId, seedNumber: 16, candidates: options.seatPick.candidates.map(team) },
         spread: options.homeSpread === undefined ? null : 0 - options.homeSpread,
         pollRank: null,
+        pickRefusal: null,
+        usedInSlot: null,
       },
       {
         sideNumber: HOME_SIDE,
@@ -95,10 +97,13 @@ function game(options: {
         predictedFedSeat: null,
         spread: null,
         pollRank: null,
+        pickRefusal: null,
+        usedInSlot: null,
       },
     ],
     locked: false,
     inSlate: options.inSlate ?? true,
+    canPick: true,
         revealed: true,
     pick: options.seatPick !== undefined
       ? {

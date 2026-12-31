@@ -48,7 +48,8 @@ loader, the browser journeys and docs.
 Use the sections in `rules/workflow-rules.md` §1 *A slice ticket is a checklist*: Scope (with
 the model home for each fact), Retires and Readers (the hits from step 2, pasted, not
 summarised, web and server), Facts on a one-sided ticket, Pieces on a ticket that adds or changes a
-screen (every element mapped to the shared piece that draws it, and each element with no piece
+screen (every element mapped to the shared piece that draws it, starting from what `npm run
+gallery:inventory` prints, and each element with no piece
 raised as a gap and approved before the ticket is ready), Tests (the test types each scope line needs, from the table in `rules/testing-rules.md` §2
 *Which tests a change needs*, plus query-count cases and failing tests first for defects), Blocked
 by and Done when. A ticket that says only "see the plan, section N" is not written yet.

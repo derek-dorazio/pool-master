@@ -29,6 +29,7 @@ import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
 import { templateForEvent } from '../../support/contest-rows';
 import { createSlottedEvent } from '../../support/slotted-events';
+import { tierWholeField } from '../../support/event-tier-sets';
 import { adaptersOver, seedUnit } from '../../support/adapters-over';
 
 beforeAll(() => setupIntegrationTests());
@@ -84,6 +85,7 @@ describe('RosterPick CRUD integration', () => {
     });
     sportEventParticipantId = sportEventParticipant.id;
     const templateId = await templateForEvent(prisma, sportEvent.id, ContestType.TIERED);
+    await tierWholeField(prisma, sportEvent.id, 1);
 
     const contestRes = await getApp().inject({
       method: 'POST',

@@ -10,25 +10,16 @@ import { Heading, PageHeader, QueryState, SectionCard, Text } from '@/features/s
 import { getLogger } from '@/lib/logger';
 import { contestTypeCount, useContestTypesCatalogQuery, type ContestCatalogSetup } from './contest-catalog';
 import { ContestTypeTileCard } from './contest-type-tile';
-import { EveryLeagueCard } from './every-league-card';
-import { SportChipRow } from './sport-chip-row';
+import { SportLeaguePicker } from './sport-league-picker';
 import { useSportLeagueChoice } from './sport-league-choice';
 import { SportLeagueColumn } from './sport-league-column';
-
-/** The contest types' anchor, which a league picked further down the page scrolls back to. */
-const CONTEST_TYPES_ANCHOR = 'contest-types';
-
-/** Back up to the contest types, from a league picked below them on a phone. */
-function scrollToTypes() {
-  document.getElementById(CONTEST_TYPES_ANCHOR)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-}
 
 /**
  * Contest types (#803, #3977): every contest the league could run all year, by sport and sport
  * league, as the contest types catalog sends it. Each setup links to Create contest on it in its
  * sport league, all year: the page does not hide a type whose events are further off, and Create
  * contest says when the next one is. The sport switch, a column of every sport and league on a
- * computer and chips on a phone as on How to Play (#1701), narrows it to one sport or league, and
+ * computer and one picker on a phone as on How to Play (#1701), narrows it to one sport or league, and
  * the choice is kept in the link.
  */
 export function LeagueContestTypesPage() {
@@ -83,8 +74,8 @@ export function LeagueContestTypesPage() {
           <SportLeagueColumn choice={choice} className="sticky top-4 max-md:hidden" sports={filterable} testId="contest-types-leagues-column" />
           <div className="min-w-0 space-y-6">
             <Text as="p" data-testid="contest-types-full-set" variant="meta">{displayString('page.contestTypes.contestTypesFullSet')}</Text>
-            <SportChipRow choice={choice} className="md:hidden" sports={filterable} testId="contest-types-sport-chips" />
-            <div className="scroll-mt-4 space-y-10" id={CONTEST_TYPES_ANCHOR}>
+            <SportLeaguePicker choice={choice} className="md:hidden" sports={filterable} testId="contest-types-league-picker" />
+            <div className="space-y-10">
               {shownSports.map((sport) => (
                 <SectionCard bare help={sportWord(sport.sport, 'blurb')} key={sport.sport} testId={`contest-types-sport-${sport.sport}`} title={sport.name}>
                   {sport.sections.map((section) => (
@@ -100,7 +91,6 @@ export function LeagueContestTypesPage() {
                 </SectionCard>
               ))}
             </div>
-            <EveryLeagueCard className="md:hidden" onPick={scrollToTypes} sports={filterable} testId="contest-types-every-league" />
           </div>
         </div>
         )}

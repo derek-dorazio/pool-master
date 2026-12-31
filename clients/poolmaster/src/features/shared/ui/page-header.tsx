@@ -61,6 +61,17 @@ export type PageHeaderProps = {
  * page (no card), an optional icon, fact line, right slot and status chip, then the page's views
  * as tabs on a ruled bottom line. Title, facts and tabs stay within about 100px on a desktop and
  * 120px on a phone.
+ *
+ * - Props that matter: `title` (straight on the page, never in a card); `titleAside` for a
+ *   `HelpTip`; `breadcrumbs`; `icon` or `avatar`; `meta`, one fact line ("12 members · 2 active
+ *   contests"); `actions`, at most two small buttons, or `search`, the page's search box (a
+ *   full-width line on a phone, feeding a `DataGrid` through its `searchTerm`); `status`, one
+ *   compact chip (Live, Final, "12 entries") at the far right of the first line, which stays there
+ *   on a phone; `tabs`, the page's `PageTabs`; `tabsEnd`, a filter that changes every tab, such as
+ *   a `FilterPicker` or `YearPicker`. `description` is only for a rule the reader needs or the
+ *   entity's own words, never a sentence saying what the page is. Title, facts and tabs fit in
+ *   about 100px on a desktop and 120px on a phone. `Breadcrumbs` is exported for a header-like
+ *   line elsewhere.
  */
 export function PageHeader({
   actions,

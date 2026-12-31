@@ -28,7 +28,7 @@ import {
   ContestListResponseSchema,
   ContestEventListResponseSchema,
   ContestOfferingAtSlotResponseSchema,
-  ContestOfferingListResponseSchema,
+  ContestOfferingListResponseSchema, ContestOfferingParticipantListResponseSchema,
   ContestStartListResponseSchema,
   ContestManagementResponseSchema,
   ContestResponseSchema,
@@ -1255,6 +1255,19 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     });
   });
 
+  it('GET who a contest of an offering covers: the same statements for 2 games\' teams as for 20 (#3453)', async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/leagues/{id}/contest-management/offerings/participants',
+      seed: async (games) => {
+        const { event } = await seedFootballWeek({ games, startDate: new Date(Date.now() + 30 * DAY), status: SportEventStatus.SCHEDULED });
+        const slots = await getPrisma().sportEventSlot.findMany({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+        return { ...(await seedLeagueWithTeams(0)), event, slotQuery: slots.map((slot) => `seasonSlotIds=${slot.sportLeagueSeasonCompetitionSlotId}`).join('&') };
+      },
+      call: ({ league, commissioner, event, slotQuery }) => get(`/api/v1/leagues/${league.id}/contest-management/offerings/participants?sportEventId=${event.id}&${slotQuery}`, commissioner),
+      rowsShown: (response) => okBody(response, ContestOfferingParticipantListResponseSchema).participants.length,
+    });
+  });
+
   it("GET Create contest's events of a sport league: the same statements for 2 events as for 20 (#3960)", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/leagues/{id}/contest-management/sport-leagues/{sportLeagueId}/events',
@@ -1920,14 +1933,14 @@ describe('A league\'s offerings are one event\'s, and its favorites read lists t
 
 /**
  * An event's games are read once for every offering checked on it (#3953), as their shape: the
- * bracket check, the knockout check, the week-by-week game count and the slots' teams all read the
+ * bracket check, the knockout check, the week-by-week game count and whether a start's teams are known all read the
  * same matches, and none of them reads a score.
  */
 describe("A league's offerings read their events' games once, without results (#3953)", () => {
   it('answers an open bracket, a knockout-scored and an open pick\'em offering on one event with one read of its match rows, three database counts of its games and no read of game results or period scores', async () => {
     const prisma = getPrisma();
     // Two semifinals advancing into a final, a month ahead: every setup on it opens.
-    const { event } = await seedFootballWeek({ games: 2, startDate: new Date(Date.now() + 30 * DAY), status: SportEventStatus.SCHEDULED, rounds: 2, final: true });
+    const { event, final } = await seedFootballWeek({ games: 2, startDate: new Date(Date.now() + 30 * DAY), status: SportEventStatus.SCHEDULED, rounds: 2, final: true });
     await makeSeasonCurrent(prisma, event.sportLeagueId, event.sportLeagueSeasonId);
     const definitionIds = (await prisma.sportEventSlot.findMany({ where: { sportEventId: event.id }, select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } } }))
       .map((slot) => slot.seasonSlot.sportLeagueCompetitionSlotId);
@@ -1960,7 +1973,19 @@ describe("A league's offerings read their events' games once, without results (#
     // Each check is asked: the bracket and the pick'em are open, and the knockout-scored setup is offered.
     expect([...new Set(offered.filter((offering) => offering.opening === 'OPEN').map((offering) => offering.contestType))].sort()).toEqual([ContestType.BRACKET, ContestType.PICK_EM, ContestType.TIERED]);
     const counts = new Map(statementCounts(statements));
-    // One read of the match rows, for the slots' teams and the bracket and knockout checks; the pick'em's games are counted by the database (#3956), three grouped counts.
+    // The bracket counts the teams its games seat (#3453), and the names behind the count are theirs.
+    const bracket = expectDefined(offered.find((offering) => offering.contestType === ContestType.BRACKET));
+    const named = okBody(await get(`/api/v1/leagues/${league.id}/contest-management/offerings/participants?sportEventId=${event.id}&${bracket.seasonSlotIds.map((id) => `seasonSlotIds=${id}`).join('&')}`, commissioner), ContestOfferingParticipantListResponseSchema);
+    const seated = await prisma.sportEventParticipant.findMany({ where: { sportEventId: event.id, matchSides: { some: {} } }, select: { id: true, participantId: true } });
+    expect(named.participants.map((participant) => participant.participantId).sort()).toEqual(seated.map((row) => row.participantId).sort());
+    // Its one slot also holds the final, whose teams are still to come, so no count yet; the names say who is seated so far.
+    expect([bracket.participantCount, named.participants.length]).toEqual([null, 4]);
+    const finalId = expectDefined(final).id;
+    await Promise.all(seated.slice(0, 2).map((row, index) => prisma.sportEventRoundMatchSide.updateMany({ where: { sportEventRoundMatchId: finalId, sideNumber: index + 1 }, data: { sportEventParticipantId: row.id } })));
+    const decided = okBody(await get(`/api/v1/leagues/${league.id}/contest-management/offerings?sportEventId=${event.id}`, commissioner), ContestOfferingListResponseSchema).offerings;
+    // The final's two are counted once, with the semifinals' four.
+    expect(decided.find((offering) => offering.templateId === bracket.templateId)?.participantCount).toBe(4);
+    // One read of the match rows, for the bracket and knockout checks and whether the starts' teams are known; the pick'em's games are counted by the database (#3956), three grouped counts.
     const matchReads = statementsOn(statements, StatementVerb.SELECT, 'sport_event_round_matches');
     expect({
       rows: matchReads.filter((statement) => !statement.sql.startsWith('SELECT COUNT(*)')).length,

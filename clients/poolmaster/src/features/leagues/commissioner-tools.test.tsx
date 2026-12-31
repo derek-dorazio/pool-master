@@ -352,12 +352,12 @@ describe('League settings', () => {
     expect(screen.queryByTestId('league-inactive-banner')).not.toBeInTheDocument();
   });
 
-  it('keeps Delete league disabled while the league is active', async () => {
+  it('keeps Delete league unavailable while the league is active', async () => {
     primeMocks();
 
     renderCommissionerTools();
 
-    expect(await screen.findByRole('button', { name: 'Delete league' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'Delete league' })).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('makes an inactive league read-only: Edit is unavailable and Activate replaces Inactivate', async () => {

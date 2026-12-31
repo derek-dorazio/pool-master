@@ -14,6 +14,9 @@ type ExpandableRowLook = "bar" | "card" | "row";
  *
  * Uncontrolled by default (`defaultOpen`); a page that must keep rows open across reloads of its
  * data passes `isOpen` and `onToggle`.
+ *
+ * - Props that matter: `summary`, `label`, `defaultOpen`, or `isOpen` with `onToggle` when the
+ *   caller owns it. The summary can hold its own button or link, such as a peek.
  */
 export function ExpandableRow({
   children,

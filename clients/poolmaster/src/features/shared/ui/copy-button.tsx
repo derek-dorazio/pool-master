@@ -28,6 +28,9 @@ export type CopyButtonProps = Pick<ButtonProps, "disabled" | "placement" | "size
  * words to `copiedLabel`, for a moment. A labelled one has no icon, so a long label such as
  * "Share with your commissioner" still fits a phone on one line. When the clipboard is refused
  * (an insecure origin, a denied permission) it says that instead, in place, and logs it.
+ *
+ * - Props that matter: `text`, `label`, `iconOnly` in a tight spot.
+ * - Don't: call `navigator.clipboard` in feature code.
  */
 export function CopyButton({
   placement,

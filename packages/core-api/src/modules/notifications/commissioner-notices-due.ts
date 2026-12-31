@@ -34,7 +34,8 @@ import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { EmailService } from '../email';
 import { easternDayOf } from './overnight-day';
 import { slotSetKey } from '../contest-management/slot-set';
-import type { NoticeOffering, NoticeOfferingsReader, NoticeSetupsRead, OfferedNoticeSetup } from '../contest-management/notice-offerings-reader';
+import type { ContestOffering } from '../contest-management/offerings';
+import type { NoticeOfferingsReader, NoticeSetupsRead, OfferedNoticeSetup } from '../contest-management/notice-offerings-reader';
 import { readCutoffLocks } from '../contests/cutoff-locks';
 import { contestCutoff, cutoffTiming } from '../contests/entry-window';
 import type { EventGamesReads } from '../events/event-games-reader';
@@ -124,7 +125,7 @@ export interface SlotSet extends SlotSetFacts {
 /** A default setup and its offering on a slot set. */
 export interface SlotSetSetup {
   template: OfferedTemplate;
-  offering: NoticeOffering;
+  offering: ContestOffering;
 }
 
 /** The contest types page's order, as the template list gives it: sort order, then name, then key. */
@@ -169,7 +170,7 @@ function offeredSlotSetsOf(read: NoticeSetupsRead): OfferedSlotSet[] {
 }
 
 /** The set with the setups `checked` keeps of those offered on it, or null when it keeps none. */
-function checkedSetOf({ offered, ...facts }: OfferedSlotSet, checked: readonly NoticeOffering[]): SlotSet | null {
+function checkedSetOf({ offered, ...facts }: OfferedSlotSet, checked: readonly ContestOffering[]): SlotSet | null {
   const setups = offered.flatMap(({ template }) => {
     const offering = checked.find((each) => each.templateId === template.id && slotSetKey(each.seasonSlotIds) === facts.key);
     return offering === undefined ? [] : [{ template, offering }];

@@ -1,6 +1,7 @@
 import { formText } from '@/features/shared/ui/form-text';
 import { useQueryClient } from '@tanstack/react-query';
-import { selectionStateAsked, useSelectionStateQuery } from './use-selection-state';
+import { roomPick, selectionStateAsked, selectRoomPickWrite, useSelectionStateQuery } from './use-selection-state';
+import { useIsWaitedOn } from '@/lib/api-writes';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { getSelectionStateQueryKey, selectContestPick, submitContestEntry, unselectContestPick, updateContestEntry, type ContestDetailDto, type ContestEntryDetailDto, type SelectionStateResponse } from '@/lib/api';
@@ -8,10 +9,9 @@ import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { ContestEntryStatus, ContestType } from '@poolmaster/contract';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import { getLogger } from '@/lib/logger';
-import { ErrorState, formatDateTimeDisplay, LoadingState, StatStrip, Text, useDisplayPreferences } from '@/features/shared/ui';
+import { ErrorState, formatDateTimeDisplay, LoadingState, PicksSavedLine, StatStrip, Text, useDisplayPreferences } from '@/features/shared/ui';
 import { buildHowToPlayFormatPath } from '@/features/event-pages/event-page-paths';
 import {
-  buildPickedAtById,
   lineupRulesFor,
   mergePickChange,
 } from './contest-entry-lineup';
@@ -25,7 +25,7 @@ import {
 import { TiebreakerField } from './contest-entry-selection';
 import { ContestEntryFrame } from './contest-header';
 import { useContestLeagueCode } from './use-contest-league';
-import { contestRosterParticipantNoun } from './contest-sport';
+import { contestRosterParticipantNoun, selectionParticipantLabel } from './contest-sport';
 import { entryTiebreakerUi } from './contest-tiebreaker';
 import { entryWriteReads } from './use-contest-entries';
 import { ContestEventSwitcher } from './contest-event-switcher';
@@ -62,6 +62,8 @@ export function RosterContestEntryPage({ contest, entry: savedEntry }: { contest
 
   const entryReads = entryWriteReads(contest);
 
+  // The Submit never passes a tier pick still being saved or waiting its turn.
+  const isRoomPickOnItsWay = useIsWaitedOn(selectRoomPickWrite);
   const selectionStateQuery = useSelectionStateQuery(contestId, entryId, requestedEventId ?? undefined);
 
   // The league is the URL's: every contest page lives under its league (#1393).
@@ -381,7 +383,8 @@ export function RosterContestEntryPage({ contest, entry: savedEntry }: { contest
     || (tiebreaker !== null && detailsEditable && !hasSelectedTiebreaker)
     || saveEntryDetailsMutation.isPending
     || submitEntryMutation.isPending
-    || pickChangeMutation.isPending;
+    || pickChangeMutation.isPending
+    || isRoomPickOnItsWay;
 
   // A refusal stays on the page: the mutation's own error state shows the reason.
   async function submitEntry() {
@@ -493,10 +496,13 @@ export function RosterContestEntryPage({ contest, entry: savedEntry }: { contest
         noun={participantNoun}
         onExpandGroup={setExpandedGroupId}
         onPick={(change) => pickChangeMutation.mutateAsync(change)}
+        picksSaved={isEditable && !isBudget && !isRandomDraw ? <PicksSavedLine testId="contest-entry-picks-saved" write={selectRoomPickWrite} /> : undefined}
         pickError={pickChangeMutation.isError ? errorText(pickChangeMutation.error, displayString('page.contests.rosterSaveFailed')) : null}
-        pickedAtById={buildPickedAtById(selectionState, entryId)}
         selectionGroups={selectionGroups}
         sport={contest.sport}
+        tierPressOf={(participant, isSelected) => ({
+          pick: roomPick({ contestId, entryId }, { sportEventParticipantId: participant.sportEventParticipantId, isSelected }, selectionParticipantLabel(participant)),
+        })}
       />
 
       {showFinish ? (

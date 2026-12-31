@@ -13,7 +13,7 @@ const meta = {
         piece: { YearPicker },
         kind: "primitive",
         job: "The one season picker: the FilterPicker labelled \"Season\".",
-        useWhen: "A page or view is filtered by season.",
+        useWhen: "A page or view is filtered by season. Give it `param` and it keeps the year in the address itself; `value` with `onChange` leaves that to the page.",
         notWhen: [
           { when: "the filter is anything but the season", use: { FilterPicker } },
         ],

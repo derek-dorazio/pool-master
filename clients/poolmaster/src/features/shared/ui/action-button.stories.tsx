@@ -1,5 +1,5 @@
 import type { StoryObj } from "@storybook/react-vite";
-import { apiWrite, writesThatWait } from "@/lib/api-writes";
+import { apiWrite, askedConsequence, writesThatWait } from "@/lib/api-writes";
 import { ApiError } from "@/lib/errors";
 import { Button } from "./action-button";
 import { LinkButton } from "./button";
@@ -36,6 +36,45 @@ const asksFirst = apiWrite<Answer, Request>(after(1500, true), {
   log,
 });
 
+// A question that reads what will happen: the gallery's stand-in for a consequence read answers by a timer.
+const readsConsequence = (blockedBy: string | null) => apiWrite<Answer, Request>(after(1500, true), {
+  invalidates: () => [],
+  saved: () => ({ title: "Masters Pool is open to the league", tone: "success" }),
+  asks: {
+    title: () => "Open this contest to the league?",
+    confirmLabel: "Open to league",
+    consequence: askedConsequence({
+      read: (asked: Request) => ({
+        queryKey: ["gallery-consequence", asked.path.entryId, blockedBy],
+        queryFn: () => new Promise<{ entries: number; blockedBy: string | null }>((resolve) => {
+          setTimeout(() => resolve({ entries: 12, blockedBy }), 1200);
+        }),
+      }),
+      words: (consequence: { entries: number; blockedBy: string | null }) => ({
+        lead: "League members will be able to see this contest and enter it. Its settings can't change afterwards.",
+        lines: [`${String(consequence.entries)} members will be told by email.`],
+        notOffered: consequence.blockedBy ?? undefined,
+      }),
+    }),
+  },
+  log,
+});
+const opensContest = readsConsequence(null);
+const cannotOpenYet = readsConsequence("The event's field has not been loaded yet.");
+
+const asksForATypedName = apiWrite<Answer, Request, { leagueCode: string }>(after(1500, true), {
+  invalidates: () => [],
+  saved: () => ({ title: "Big Dawgs deleted", tone: "success" }),
+  asks: {
+    title: () => "Delete league",
+    sentence: () => "Type the end of the league web address to permanently delete this league.",
+    typed: { label: (_request, shown) => `Type ${shown.leagueCode}`, expects: (_request, shown) => shown.leagueCode },
+    confirmLabel: "Delete league",
+    tone: "danger",
+  },
+  log,
+});
+
 // Two writes of one screen that wait for each other, as a pick screen names its saves and its submit.
 const savesAPick = apiWrite<Answer, Request>(after(2500, true), { invalidates: () => [], log });
 const submits = apiWrite<Answer, Request>(after(800, true), { invalidates: () => [], saved: () => ({ title: "Picks submitted", tone: "success" }), log });
@@ -54,7 +93,7 @@ const meta = {
       {
         piece: { Button },
         kind: "primitive",
-        job: "Every button. Given a write it runs it itself: holds busy, is held off while another write of its group is on its way (a Submit never passes a pick still being saved), asks first when the write asks, and says how it went. A refusal is worded by the write's definition, which may word it from the press.",
+        job: "Every button. Given a write it runs it itself: holds busy, is held off while another write of its group is on its way (a Submit never passes a pick still being saved), asks first when the write asks (a fixed sentence, a name typed back, or what the API says will happen, read each time the question opens), and says how it went. A refusal is worded by the write's definition, which may word it from the press.",
         useWhen: "One action saves at once (Start entry, Send reminder, Activate league), or the button does something on the page.",
         notWhen: [
           { when: "it goes to another page", use: { LinkButton } },
@@ -91,6 +130,29 @@ export const AsksFirst: Story = {
   render: () => (
     <Button action={{ write: asksFirst, request }} data-testid="gallery-withdraw" size="sm" variant="secondary">
       Withdraw
+    </Button>
+  ),
+};
+
+/**
+ * A question that states a fact beyond the thing's name reads it from the API each time it
+ * opens (`asks.consequence`). Its action is off while the read is on its way, and each press of
+ * the button reads again.
+ */
+export const AsksWithAConsequence: Story = {
+  render: () => <Button action={{ write: opensContest, request }} data-testid="gallery-open">Open to league</Button>,
+};
+
+/** The read says the action is not offered: the question gives the reason and its action stays off. */
+export const AsksButIsNotOffered: Story = {
+  render: () => <Button action={{ write: cannotOpenYet, request }} data-testid="gallery-open-blocked">Open to league</Button>,
+};
+
+/** A delete that takes a whole league with it asks for a name typed back (`asks.typed`). Type BIGDAWGS, in any letter case. */
+export const AsksForATypedName: Story = {
+  render: () => (
+    <Button action={{ write: asksForATypedName, request, shown: { leagueCode: "BIGDAWGS" } }} data-testid="gallery-delete-league" variant="danger">
+      Delete league
     </Button>
   ),
 };

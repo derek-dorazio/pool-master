@@ -1,15 +1,23 @@
-import { displayString } from '@poolmaster/contract/display-strings';
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
+import type { RefusalOffer } from '@poolmaster/contract';
+import { refusalOfferOf, refusedFieldOf } from '@poolmaster/contract/error-details';
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useForm, type DefaultValues, type FieldError, type FieldErrors, type FieldValues, type Path, type PathValue, type Resolver, type UseFormReturn } from "react-hook-form";
 import { safeParse, type z } from "zod";
 import { useWrite, type ApiWrite, type WriteRequest } from "@/lib/api-writes";
+import { ApiError } from "@/lib/errors";
 import { getLogger } from "@/lib/logger";
-import { FormField, Input, Textarea } from "./form-field";
+import { LinkButton } from "./button";
+import { Checkbox, FormField, Input, PasswordInput, Select, Textarea } from "./form-field";
+import { addressesIn } from "./email-addresses";
+import { FormChecks, FormChoice, FormEmails, LockedValue, type CheckOption, type ChoiceOption } from "./form-field-kinds";
 import { IconPalette, type IconPaletteOption } from "./icon-palette";
 import { ExpandableRow } from "./expandable-row";
 import { ConfirmDialog } from "./modal-templates";
 import { Notice } from "./notice";
 import { Text } from "./text";
+import { timeZoneOptions } from "./time-zone-options";
+import { TimeZoneSelect } from "./time-zone-select";
 import { Tile } from "./tile";
 
 /**
@@ -45,18 +53,34 @@ import { Tile } from "./tile";
  *   says so at the top of the form and is logged as an error: it is a fault in the screen.
  * - While it saves, the button spins and every field, Cancel, the X and Escape are held.
  * - Refused, it stays open with what was typed and says why at the top of the form, which takes
- *   the keyboard and comes into view. Typing again clears it.
+ *   the keyboard and comes into view. Typing again clears it. A refusal the API says is about
+ *   one field the form draws (a name already taken) is said under that field instead, which takes
+ *   the keyboard; the form reads that from the refusal's details and never compares a code. A
+ *   step the refusal offers ("See plans") is the one link of the message, to the screen's `offerTo`.
  * - Leaving with changes asks first.
  */
 export type FormSchema = z.ZodObject;
 
 /** What a form holds for a schema: every key, with an optional one held as its empty value. */
 export type FormValues<Schema extends FormSchema> = { [Key in keyof z.input<Schema>]-?: Exclude<z.input<Schema>[Key], null | undefined> };
+/** What a form starts from: its values, where a number not typed yet or a choice not made yet is the empty text, as an empty text is. */
+export type FormStart<Schema extends FormSchema> = Held<FormValues<Schema>>;
+/** Values as the form holds them while they are filled in: a number or a choice may still be the empty text, and a yes the API requires may still be a no. */
+type Held<Values> = { [Key in keyof Values]: Values[Key] | (Values[Key] extends number | string ? "" : never) | (Values[Key] extends boolean ? boolean : never) };
 
 /** The keys of a form's values that hold free text, not one of a list. */
 type TextKey<Values> = { [Key in keyof Values & string]: string extends Values[Key] ? Key : never }[keyof Values & string];
+/** The keys that hold a number. */
+type NumberKey<Values> = { [Key in keyof Values & string]: Values[Key] extends number ? Key : never }[keyof Values & string];
+/** The keys that hold a yes or no. */
+type YesNoKey<Values> = { [Key in keyof Values & string]: Values[Key] extends boolean ? Key : never }[keyof Values & string];
+/** The keys that hold text of any kind: free, or one of a known list. */
+type StringKey<Values> = { [Key in keyof Values & string]: Values[Key] extends string ? Key : never }[keyof Values & string];
 /** The keys that hold one of a known list. */
 type ChoiceKey<Values> = { [Key in keyof Values & string]: Values[Key] extends string ? (string extends Values[Key] ? never : Key) : never }[keyof Values & string];
+
+/** The keys that hold a list of texts. */
+type ListKey<Values> = { [Key in keyof Values & string]: Values[Key] extends readonly string[] ? Key : never }[keyof Values & string];
 
 type FieldWords = {
   /** The field's name, in sentence case. Its messages are built from it. */
@@ -65,10 +89,78 @@ type FieldWords = {
   help?: string;
   /** One short line about format or result only. */
   helperText?: string;
+  /**
+   * The API read says this value cannot change, and this is why, in a display string's words. The
+   * field then shows its value as fixed text behind a lock with the reason under it. One field; a
+   * whole form that cannot be saved is the frame's `unavailable`.
+   */
+  locked?: string;
+  /** Set by the builder from `shownWhen`: not drawn, not checked and not sent. */
+  hidden?: boolean;
+  /** Set by the builder: the field reads the form's values as they change. */
+  live?: boolean;
+  /** The builder's `proposes`, as data. */
+  proposes?: { field: string; from: readonly { when: unknown; value: unknown }[] };
 };
 
-type TextField = FieldWords & { kind: "text"; key: string; autoComplete?: string };
+/**
+ * A field whose change proposes another field's value, from rows the page was handed by an API
+ * read: `{ field: "countedScores", from: rows.map((row) => ({ when: row.picksPerTier, value: row.defaultCountedScores })) }`.
+ * The other field is filled only while the person has not set it themselves, and they can
+ * change what was proposed. The rows are the API's; nothing is worked out here.
+ */
+type Proposes<Values, Of extends keyof Values> = { [Other in keyof Values & string]: { field: Other; from: readonly { when: Values[Of]; value: Values[Other] }[] } }[keyof Values & string];
+
+/**
+ * A field that is there only for some values of another: `{ field: "scoring", is: ["CONFIDENCE"] }`.
+ * Data, never a function, so it can read nothing but the form. A fact from an API read decides a
+ * field by the screen leaving the field out of `fields`. While hidden, the field is not checked
+ * and its value is not sent.
+ */
+type ShownWhen<Values> = { [Key in keyof Values & string]: { field: Key; is: readonly Held<Values>[Key][] } }[keyof Values & string];
+
+/** What a screen says about a field: its words, and what of it follows the form's values. */
+type Asked<Values, Key extends keyof Values = keyof Values> = Omit<FieldWords, "helperText" | "hidden" | "live" | "proposes"> & {
+  proposes?: Proposes<Values, Key>;
+  /**
+   * One short line about format or result only. As a function of the form's values it restates
+   * or chooses words as they are typed; it never works out a domain fact, which is the API's.
+   */
+  helperText?: string | ((values: Held<Values>) => string | undefined);
+  shownWhen?: ShownWhen<Values>;
+};
+
+/** A field's words as they stand for these values. */
+function settled<Values, Key extends keyof Values, Field extends Asked<Values, Key>>({ helperText, shownWhen, ...field }: Field, values: Values) {
+  const shownFor: readonly unknown[] | undefined = shownWhen?.is;
+  return {
+    ...field,
+    helperText: typeof helperText === "function" ? helperText(values) : helperText,
+    hidden: shownWhen !== undefined && shownFor?.includes(values[shownWhen.field]) !== true,
+    live: typeof helperText === "function" || shownWhen !== undefined,
+  };
+}
+
+/** `email` and `code` are looks of a text: the keyboard and the lettering. The API still owns what is valid. */
+type TextLook = "email" | "code";
+type TextField = FieldWords & { kind: "text"; key: string; autoComplete?: string; as?: TextLook };
+type PasswordField = FieldWords & {
+  kind: "password";
+  key: string;
+  autoComplete: "current-password" | "new-password";
+  /** A second box the same password is typed into again. It guards a typing slip and is never sent. */
+  confirm?: { label: string };
+};
+/** One option of a list, as data: an enum's values with their display strings, or rows from an API read. */
+export type FormOption<Value extends string = string> = { value: Value; label: string };
+type SelectField = FieldWords & { kind: "select"; key: string; options: readonly FormOption[] };
+type NumberField = FieldWords & { kind: "number"; key: string; min?: number; max?: number };
+type YesNoField = FieldWords & { kind: "yesNo"; key: string };
 type LongTextField = FieldWords & { kind: "longText"; key: string };
+type ChoiceField = FieldWords & { kind: "choice"; key: string; options: readonly ChoiceOption[]; look: "compact" | "cards" };
+type ChecksField = FieldWords & { kind: "checks"; key: string; options: readonly CheckOption[] };
+type EmailsField = FieldWords & { kind: "emails"; key: string };
+type TimeZoneField = FieldWords & { kind: "timeZone"; key: string };
 /** An icon is always chosen and every option is valid, so it has a label and no help, hint or message of its own. */
 type IconField = {
   kind: "icon";
@@ -83,20 +175,58 @@ type IconField = {
 };
 
 /** One field of a form, as data. Made only by the builder a frame hands to `fields`. */
-export type FormFieldEntry = TextField | LongTextField | IconField;
+export type FormFieldEntry = TextField | LongTextField | IconField | PasswordField | SelectField | NumberField | YesNoField | ChoiceField | ChecksField | EmailsField | TimeZoneField;
 
 /**
  * Makes a form's fields. Each kind takes the key it edits and its words. A kind that is not here
  * is raised and built here first, never drawn on a screen.
  *
- * - `text`: a name, an email, a code. One line.
+ * - `text`: a name, an email, a code. One line. `as: "email"` and `as: "code"` set the keyboard
+ *   and the lettering only.
+ * - `password`: a password, with its show and hide button. `confirm` adds the box it is typed
+ *   into again; that the two match is the one check the form itself owns, because the second
+ *   value is never sent. It is not a precedent: every other check is the API's schema.
+ * - `select`: one of a list, as a drop-down. `options` are every value of a contract enum with
+ *   its display string, or rows from an API read. A subset or an order that means something is
+ *   a fact from the API, never a filter written on the screen.
+ * - `number`: a whole or decimal number. Its bounds are the schema's; `min` and `max` are given
+ *   only where the bound comes from an API read, never as a literal.
+ * - `yesNo`: one yes or no, as a checkbox whose label is a positive statement. Saved with the
+ *   form; a setting that applies the moment it is flipped is a `Switch`, not this.
+ * - `choice`: one of a few, all on show, where `select` hides them: a row of segments, or with
+ *   `look: "cards"` a card each, for options that need a line of description or a picture. An
+ *   option the API read says cannot be chosen carries `unavailable`, the reason, and stays visible.
+ * - `checks`: any number of a list, a tick each; the value is the list of ticked values, in the
+ *   options' order. An option may carry `locked`, the API's reason its tick cannot change.
+ * - `emails`: many email addresses in one box, an item each. Which are valid is the schema's
+ *   check on each item, and nothing else.
+ * - `timeZone`: a time zone, US zones first.
  * - `longText`: a description or a message.
+ *
+ * Any kind but the icon also takes `helperText` as a function of the form's values, for a line
+ * that restates what is being typed, and `shownWhen`, for a field that is there only for some
+ * values of another field. `select`, `number` and `choice` take `proposes`: rows from an API
+ * read that give another field its value for each value of this one, until the person sets it.
+ *
  * - `icon`: one icon out of a set, each drawn by `drawIcon`. A large set gives `opensWith`: the
  *   field then shows the chosen icon and its name, and opens the set beneath when pressed.
  */
 export type FormFieldBuilder<Values> = {
-  text: (key: TextKey<Values>, field: FieldWords & { autoComplete?: string }) => FormFieldEntry;
-  longText: (key: TextKey<Values>, field: FieldWords) => FormFieldEntry;
+  text: (key: TextKey<Values>, field: Asked<Values> & { autoComplete?: string; as?: TextLook }) => FormFieldEntry;
+  password: (key: TextKey<Values>, field: Asked<Values> & { autoComplete: "current-password" | "new-password"; confirm?: { label: string } }) => FormFieldEntry;
+  select: <Key extends StringKey<Values>>(key: Key, field: Asked<Values, Key> & { options: readonly FormOption<Values[Key] & string>[] }) => FormFieldEntry;
+  number: <Key extends NumberKey<Values>>(key: Key, field: Asked<Values, Key> & { min?: number; max?: number }) => FormFieldEntry;
+  yesNo: (key: YesNoKey<Values>, field: Asked<Values>) => FormFieldEntry;
+  longText: (key: TextKey<Values>, field: Asked<Values>) => FormFieldEntry;
+  choice: <Key extends StringKey<Values>>(key: Key, field: Asked<Values, Key> & {
+    options: readonly (FormOption<Values[Key] & string> & { description?: string; unavailable?: string })[];
+    look?: "compact" | "cards";
+    /** A picture for each card, on the cards look. */
+    drawPicture?: (value: Values[Key] & string) => ReactNode;
+  }) => FormFieldEntry;
+  checks: <Key extends ListKey<Values>>(key: Key, field: Asked<Values> & { options: readonly (FormOption<Values[Key] extends readonly (infer Item)[] ? Item & string : never> & { locked?: string })[] }) => FormFieldEntry;
+  emails: (key: ListKey<Values>, field: Asked<Values>) => FormFieldEntry;
+  timeZone: (key: TextKey<Values>, field: Asked<Values>) => FormFieldEntry;
   icon: <Key extends ChoiceKey<Values>>(key: Key, field: {
     label: string;
     options: readonly IconPaletteOption<Values[Key] & string>[];
@@ -106,11 +236,25 @@ export type FormFieldBuilder<Values> = {
   }) => FormFieldEntry;
 };
 
-/** The builder holds no state; only its types differ by form. */
-function fieldBuilderOf<Values>(): FormFieldBuilder<Values> {
+/** The builder for a form's values as they stand: a field that follows them is settled against these. */
+function fieldBuilderOf<Values>(values: Values): FormFieldBuilder<Values> {
   return {
-    text: (key, field) => ({ kind: "text", key, ...field }),
-    longText: (key, field) => ({ kind: "longText", key, ...field }),
+    text: (key, field) => ({ kind: "text", key, ...settled(field, values) }),
+    password: (key, field) => ({ kind: "password", key, ...settled(field, values) }),
+    select: (key, field) => ({ kind: "select", key, ...settled(field, values) }),
+    number: (key, field) => ({ kind: "number", key, ...settled(field, values) }),
+    yesNo: (key, field) => ({ kind: "yesNo", key, ...settled(field, values) }),
+    longText: (key, field) => ({ kind: "longText", key, ...settled(field, values) }),
+    choice: (key, { drawPicture, look = "compact", options, ...field }) => ({
+      kind: "choice",
+      key,
+      look,
+      ...settled(field, values),
+      options: options.map((option) => ({ ...option, picture: drawPicture?.(option.value) })),
+    }),
+    checks: (key, field) => ({ kind: "checks", key, ...settled(field, values) }),
+    emails: (key, field) => ({ kind: "emails", key, ...settled(field, values) }),
+    timeZone: (key, field) => ({ kind: "timeZone", key, ...settled(field, values) }),
     icon: (key, { drawIcon, options, ...field }) => ({
       kind: "icon",
       key,
@@ -125,7 +269,7 @@ export type FormOf<Schema extends FormSchema, TAnswer, TRequest> = {
   schema: Schema;
   fields: (field: FormFieldBuilder<FormValues<Schema>>) => readonly FormFieldEntry[];
   /** What the form starts from. Read once, when the form opens: a background refresh never overwrites what is being typed. */
-  values: FormValues<Schema>;
+  values: FormStart<Schema>;
   /** The write's definition. One form, one write. */
   write: ApiWrite<TAnswer, TRequest> & { savesOnPress?: never };
   /** The checked values as the write's request. */
@@ -135,6 +279,12 @@ export type FormOf<Schema extends FormSchema, TAnswer, TRequest> = {
    * from the start. Left out, the form edits, and Save waits for a change.
    */
   creates?: string;
+  /**
+   * Where a step the API's refusal offers leads from this screen ("See plans"): the screen's
+   * route for it. The API decides which refusal offers which step, and the step's words are the
+   * contract's; given this, the refusal at the top of the form carries the step as its one link.
+   */
+  offerTo?: (offer: RefusalOffer) => string;
   /** What the screen does once saved, beyond what the frame does by itself. */
   then?: (answer: TAnswer) => void;
   /** Names the form and everything in it for tests: `-save`, `-message`, and each field by its key. */
@@ -142,7 +292,7 @@ export type FormOf<Schema extends FormSchema, TAnswer, TRequest> = {
 };
 
 /** Whether the API's schema takes this value for the key. */
-function takes(schema: FormSchema, key: string, value: null | undefined): boolean {
+function takes(schema: FormSchema, key: string, value: unknown): boolean {
   const shape: Readonly<Record<string, z.core.$ZodType | undefined>> = schema.shape;
   const field = shape[key];
   return field !== undefined && safeParse(field, value).success;
@@ -161,8 +311,36 @@ function isOptional(schema: FormSchema, key: string): boolean {
 function asSent(values: FieldValues, fields: readonly FormFieldEntry[], schema: FormSchema): Record<string, unknown> {
   const sent: Record<string, unknown> = { ...values };
   for (const field of fields) {
-    if (field.kind !== "text" && field.kind !== "longText") continue;
-    const text = String(values[field.key] ?? "").trim();
+    if (field.kind !== "icon" && field.hidden === true) {
+      // Not on show for these values: not sent.
+      sent[field.key] = undefined;
+      continue;
+    }
+    if (field.kind === "icon" || field.kind === "yesNo" || field.kind === "checks") continue;
+    if (field.kind === "emails") {
+      // Each address once. What is still in the box is the list's last item, and goes with the rest.
+      const seen = new Set<string>();
+      sent[field.key] = listOf(values[field.key]).flatMap(addressesIn).filter((address) => !seen.has(address.toLowerCase()) && seen.add(address.toLowerCase()));
+      continue;
+    }
+    if (field.kind === "number") {
+      const typed: unknown = values[field.key];
+      // A number, or text that is not one: the schema says which.
+      if (typed !== "" && typed !== null && typed !== undefined) continue;
+      // Left blank: no value, as for a text.
+      if (takes(schema, field.key, null)) sent[field.key] = null;
+      else sent[field.key] = undefined;
+      continue;
+    }
+    if ((field.kind === "select" || field.kind === "choice" || field.kind === "timeZone") && textOf(values[field.key]) === "") {
+      // A choice not made: no value, as for a text. Null where the schema takes it, since absent
+      // there means "leave it as it is"; the schema of a required choice reports it as missing.
+      sent[field.key] = takes(schema, field.key, null) ? null : undefined;
+      continue;
+    }
+    // A password is sent as typed: a space at its end is part of it.
+    const typed = String(values[field.key] ?? "");
+    const text = field.kind === "password" ? typed : typed.trim();
     if (text !== "") sent[field.key] = text;
     else if (takes(schema, field.key, null)) sent[field.key] = null;
     else if (takes(schema, field.key, undefined)) sent[field.key] = undefined;
@@ -173,7 +351,8 @@ function asSent(values: FieldValues, fields: readonly FormFieldEntry[], schema: 
 
 /** Whether a failed check has a field that can show it: a text field. Anything else is said at the top of the form. */
 function showsItsOwnCheck(fields: readonly FormFieldEntry[], key: string): boolean {
-  return fields.some((field) => field.key === key && field.kind !== "icon");
+  // A locked value is not the person's to put right, so its failed check is the screen's fault too.
+  return fields.some((field) => field.key === key && field.kind !== "icon" && field.hidden !== true && field.locked === undefined);
 }
 
 /**
@@ -188,17 +367,65 @@ function issueWords(issue: z.core.$ZodIssue, label: string, isMissing: boolean):
   if (issue.code === "too_big" && issue.origin === "string") {
     return displayString('page.shared.formTooLong', { label, max: Number(issue.maximum) });
   }
+  if (issue.code === "too_small" && issue.origin === "string") {
+    return displayString('page.shared.formTooShort', { label, min: Number(issue.minimum) });
+  }
+  if (issue.code === "too_small" && issue.origin === "number") {
+    return displayString('page.shared.formTooSmall', { label, min: Number(issue.minimum) });
+  }
+  if (issue.code === "too_big" && issue.origin === "number") {
+    return displayString('page.shared.formTooBig', { label, max: Number(issue.maximum) });
+  }
+  if (issue.code === "too_small" && (issue.origin === "array" || issue.origin === "set")) {
+    return issue.minimum === 1 ? displayString('page.shared.formRequired', { label }) : displayString('page.shared.formTooFew', { label, min: Number(issue.minimum) });
+  }
+  if (issue.code === "too_big" && (issue.origin === "array" || issue.origin === "set")) {
+    return displayString('page.shared.formTooMany', { label, max: Number(issue.maximum) });
+  }
+  if (issue.code === "invalid_format" && issue.format === "email") {
+    return displayString('page.shared.formNotEmail');
+  }
+  if (issue.code === "invalid_type" && issue.expected === "number") {
+    return displayString('page.shared.formNotNumber', { label });
+  }
+  if (issue.code === "invalid_type" && issue.expected === "int") {
+    return displayString('page.shared.formNotWhole', { label });
+  }
   if (import.meta.env.DEV) throw new Error(`The form has no words for a "${issue.code}" check on "${label}". Add them to issueWords.`);
   return displayString('page.shared.formCheckField', { label });
 }
 
-function resolverOf<Schema extends FormSchema>(schema: Schema, fields: readonly FormFieldEntry[]): Resolver<FormValues<Schema>, unknown, z.output<Schema>> {
+/** The form's own checks, which no request schema can hold: a bound an API read gave, and a password typed twice. */
+function ownChecks(sent: Record<string, unknown>, fields: readonly FormFieldEntry[], typedAgain: Readonly<Record<string, string>>): Record<string, FieldError> {
+  const errors: Record<string, FieldError> = {};
+  for (const field of fields) {
+    const value = sent[field.key];
+    if (field.kind !== "icon" && field.hidden === true) continue;
+    if (field.kind === "number" && typeof value === "number") {
+      if (field.min !== undefined && value < field.min) errors[field.key] = { type: "too_small", message: displayString('page.shared.formTooSmall', { label: field.label, min: field.min }) };
+      if (field.max !== undefined && value > field.max) errors[field.key] = { type: "too_big", message: displayString('page.shared.formTooBig', { label: field.label, max: field.max }) };
+    }
+    if (field.kind === "password" && field.confirm !== undefined && (value ?? "") !== (typedAgain[field.key] ?? "")) {
+      errors[field.key] = { type: TYPED_AGAIN_DIFFERS, message: displayString('page.shared.formPasswordsDiffer') };
+    }
+  }
+  return errors;
+}
+
+/** The error type of a list of emails with addresses the API's check refused; its `types` holds them. */
+const EMAILS_NOT_VALID = "emailsNotValid";
+/** The error type of a password whose second box differs, shown under the second box. */
+const TYPED_AGAIN_DIFFERS = "typedAgainDiffers";
+
+function resolverOf<Schema extends FormSchema>(schema: Schema, fields: readonly FormFieldEntry[], typedAgain: () => Readonly<Record<string, string>>): Resolver<FormValues<Schema>, unknown, z.output<Schema>> {
   return (values) => {
     const sent = asSent(values, fields, schema);
     const checked = schema.safeParse(sent);
-    if (checked.success) return { values: checked.data, errors: {} };
+    const own = ownChecks(sent, fields, typedAgain());
+    if (checked.success && Object.keys(own).length === 0) return { values: checked.data, errors: {} };
     const errors: Record<string, FieldError> = {};
-    for (const issue of checked.error.issues) {
+    const issues = checked.success ? [] : checked.error.issues;
+    for (const issue of issues) {
       // A check on the whole request has no path; it is kept under the empty key.
       const key = issue.path.length === 0 ? "" : String(issue.path[0]);
       if (key in errors) continue;
@@ -206,11 +433,59 @@ function resolverOf<Schema extends FormSchema>(schema: Schema, fields: readonly 
         errors[key] = { type: issue.code };
         continue;
       }
-      const label = fields.find((field) => field.key === key)?.label ?? key;
-      errors[key] = { type: issue.code, message: issueWords(issue, label, sent[key] === undefined || sent[key] === null) };
+      const field = fields.find((each) => each.key === key);
+      const label = field?.label ?? key;
+      const list: unknown = sent[key];
+      if (field?.kind === "emails" && issue.path.length > 1 && Array.isArray(list)) {
+        // Every address the API's item check refused, named together and marked in the box.
+        const refused = issues.filter((each) => each.path[0] === key && typeof each.path[1] === "number").map((each) => String(list[Number(each.path[1])]));
+        const notValid = [...new Set(refused)];
+        errors[key] = { type: EMAILS_NOT_VALID, message: displayString('page.shared.formEmailsNotValid', { addresses: notValid.join(", ") }), types: { [EMAILS_NOT_VALID]: notValid } };
+        continue;
+      }
+      // A yes the API requires and has not got is missing, as an empty text is.
+      const isMissing = sent[key] === undefined || sent[key] === null || (field?.kind === "yesNo" && sent[key] === false);
+      errors[key] = { type: issue.code, message: issueWords(issue, label, isMissing) };
     }
-    return { values: {}, errors: errors as FieldErrors<FormValues<Schema>> };
+    // The API's check on a field is said first; the form's own only where the API had none.
+    return { values: {}, errors: { ...own, ...errors } as FieldErrors<FormValues<Schema>> };
   };
+}
+
+/** What was typed in a number's box as the form holds it: empty, the number, or the text itself where it is not a number, for the schema to refuse. */
+function numberTyped(typed: unknown): unknown {
+  if (typeof typed === "number") return typed;
+  const text = typeof typed === "string" ? typed.trim() : "";
+  if (text === "") return "";
+  return Number.isFinite(Number(text)) ? Number(text) : text;
+}
+
+/** The request field the API says an error is about, if it names one. */
+function refusedKey(error: Error | null): string | undefined {
+  return error instanceof ApiError ? refusedFieldOf(error) : undefined;
+}
+
+/** A held value as text: what was typed or chosen, a number as its digits, nothing as empty. */
+function textOf(held: unknown): string {
+  return typeof held === "string" ? held : typeof held === "number" ? String(held) : "";
+}
+
+/** A held value as a list of texts: a ticked set, the addresses typed. */
+function listOf(held: unknown): string[] {
+  return Array.isArray(held) ? held.map(String) : [];
+}
+
+/** A locked field's value in words: an option by its label, a list joined, anything else as typed. */
+function shownValue(field: Exclude<FormFieldEntry, { kind: "icon" }>, held: unknown): string {
+  if (field.kind === "select" || field.kind === "choice") return field.options.find((option) => option.value === held)?.label ?? "";
+  if (field.kind === "checks") return field.options.filter((option) => listOf(held).includes(option.value)).map((option) => option.label).join(", ");
+  if (field.kind === "emails") return listOf(held).join(", ");
+  if (field.kind === "timeZone") {
+    const zones = timeZoneOptions(textOf(held));
+    return [...zones.us, ...zones.other].find((zone) => zone.value === held)?.label ?? "";
+  }
+  if (field.kind === "password") return "";
+  return textOf(held);
 }
 
 /** How a frame's form ended: saved, or left without saving. */
@@ -224,8 +499,6 @@ export type FormEngine<Schema extends FormSchema> = {
   /** The question asked before changes are discarded. A frame places this once. */
   discardQuestion: ReactNode;
   isBusy: boolean;
-  /** Whether anything has changed. Leaving asks when it has. */
-  hasChanges: boolean;
   /** Whether the button is on: always on a form that creates, after a change on one that edits. */
   canSave: boolean;
   /** Checks and saves; for the frame's form element and its Save. */
@@ -245,15 +518,50 @@ export type FormEngine<Schema extends FormSchema> = {
  * when they choose to keep editing.
  */
 export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>(
-  { creates, fields: fieldsOf, request, schema, testId, then, values, write }: FormOf<Schema, TAnswer, TRequest>,
+  { creates, fields: fieldsOf, offerTo, request, schema, testId, then, values, write }: FormOf<Schema, TAnswer, TRequest>,
   { onLeft, onSaved, onStayed }: { onLeft: FormEnd; onSaved: FormEnd; onStayed?: FormEnd },
 ): FormEngine<Schema> {
-  const fields = fieldsOf(fieldBuilderOf<FormValues<Schema>>());
+  const fieldsFor = (held: FormValues<Schema>) => fieldsOf(fieldBuilderOf(held));
   const form = useForm<FormValues<Schema>, unknown, z.output<Schema>>({
     defaultValues: values as DefaultValues<FormValues<Schema>>,
-    resolver: resolverOf(schema, fields),
+    // Checked against the fields as they stand for the values being checked.
+    // The form puts the keyboard on the first wrong field itself, in the fields' order.
+    shouldFocusError: false,
+    resolver: (held, context, options) => resolverOf(schema, fieldsFor(held), () => typedAgain.current)(held, context, options),
   });
+  const asHeld = fieldsFor(form.getValues());
+  // Only a form with a field that follows its values is drawn again as they change.
+  const fields = asHeld.some((field) => field.kind !== "icon" && field.live === true) ? fieldsFor(form.watch()) : asHeld;
+  // The fields the person has set themselves; a proposal never replaces what they chose, even the starting value chosen again.
+  const setByPerson = useRef(new Set<string>());
+  const proposing = useRef<string | null>(null);
+  const fieldsNow = useRef(fields);
+  useEffect(() => {
+    fieldsNow.current = fields;
+  });
+  useEffect(() => {
+    const watching = form.watch((held, { name, type }) => {
+      if (name === undefined) return;
+      // A change the person made, not one the form made for them.
+      if (type === "change" || proposing.current !== name) setByPerson.current.add(name);
+      for (const field of fieldsNow.current) {
+        if (field.kind === "icon" || field.key !== name || field.proposes === undefined) continue;
+        const other = field.proposes.field;
+        const row = field.proposes.from.find((each) => each.when === held[name]);
+        if (row === undefined || setByPerson.current.has(other)) continue;
+        proposing.current = other;
+        // A message the old value earned is checked again against the new one.
+        form.setValue(other as Path<FormValues<Schema>>, row.value as PathValue<FormValues<Schema>, Path<FormValues<Schema>>>, { shouldDirty: true, shouldValidate: form.getFieldState(other as Path<FormValues<Schema>>).invalid });
+        proposing.current = null;
+      }
+    });
+    return () => watching.unsubscribe();
+  }, [form]);
+  // Counts saves, so a password's second box starts again after each.
+  const [saves, setSaves] = useState(0);
   const [openIcons, setOpenIcons] = useState<string | null>(null);
+  // What was typed into each password's second box. Never a form value, so it is never sent.
+  const typedAgain = useRef<Record<string, string>>({});
   const save = useWrite(write);
   const [isAskingToDiscard, setIsAskingToDiscard] = useState(false);
   // A check failed on a value no field shows: said at the top, since no field can say it.
@@ -289,19 +597,52 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
       isSending.current = false;
     });
   };
+  /** Puts the keyboard on a field: on its box, or on the first control of its group. */
+  const focusField = (key: string, part = "") => {
+    const drawn = document.getElementById(`${testId}-${key}${part}`);
+    const control = drawn?.matches("input, select, textarea, button") === true ? drawn : drawn?.querySelector<HTMLElement>("input:not(:disabled), button:not(:disabled)");
+    // Let go of the button first: a row of segments reads focus arriving from below as Shift+Tab and would send it to its last one.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    control?.focus();
+  };
+  // A field to take the keyboard once the fields are live again: a browser will not focus a box held for the save.
+  const focusWhenLive = useRef<string | null>(null);
+  const isHeld = save.isPending;
+  useEffect(() => {
+    if (isHeld || focusWhenLive.current === null) return;
+    focusField(focusWhenLive.current);
+    focusWhenLive.current = null;
+  });
+  /** The field the API says a refusal is about, when the form draws it: the refusal is said there. */
+  const fieldRefused = (error: Error | null): string | undefined => {
+    const about = refusedKey(error);
+    return about !== undefined && showsItsOwnCheck(fieldsNow.current, about) ? about : undefined;
+  };
   const checkAndSave = form.handleSubmit(async (checked) => {
     const outcome = await save.run(request(checked));
     if (!outcome.saved) {
-      showMessage();
+      const about = fieldRefused(outcome.error);
+      if (about === undefined) showMessage();
+      else focusWhenLive.current = about;
       return;
     }
     // What was saved is what the form now starts from, so a form that stays on its page waits for
     // the next change and asks about it. The frame next, so it stops asking before the screen moves on.
-    form.reset(form.getValues());
+    // A password is never kept: its boxes are empty again, so it is typed afresh for the next save.
+    const kept: Record<string, unknown> = { ...form.getValues() };
+    for (const field of fieldsNow.current) if (field.kind === "password") kept[field.key] = "";
+    typedAgain.current = {};
+    setSaves((count) => count + 1);
+    form.reset(kept as FormValues<Schema>);
     onSaved();
     then?.(outcome.answer);
   }, (failed) => {
     const unshown = Object.keys(failed).filter((key) => !showsItsOwnCheck(fields, key));
+    const firstWrong = fields.find((field) => field.key in failed && showsItsOwnCheck(fields, field.key));
+    if (unshown.length === 0 && firstWrong !== undefined) {
+      const differs = (failed as Record<string, FieldError | undefined>)[firstWrong.key]?.type === TYPED_AGAIN_DIFFERS;
+      focusField(firstWrong.key, differs ? "-again" : "");
+    }
     if (unshown.length === 0) return;
     getLogger().child({ feature: write.effects.log.feature }).error(
       { action: `${write.effects.log.action}.uncheckable`, data: { values: unshown.map((key) => (key === "" ? "(whole request)" : key)) } },
@@ -320,9 +661,10 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     onLeft();
   };
 
+  const refusedField = showsItsOwnCheck(fields, refusedKey(save.error) ?? "") ? refusedKey(save.error) : undefined;
+  const offer = save.error instanceof ApiError ? refusalOfferOf(save.error) : undefined;
   return {
     form,
-    hasChanges: isDirty,
     canSave: creates !== undefined || isDirty,
     isBusy: save.isPending,
     leave,
@@ -331,7 +673,17 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     message: (
       // Always there, so it can take the keyboard the moment a refusal fills it.
       <div className="rounded-lg outline-none" data-testid={`${testId}-message`} ref={message} tabIndex={-1}>
-        {save.refusal === null ? null : <Notice className="mb-4" tone="danger">{save.refusal}</Notice>}
+        {save.refusal === null || refusedField !== undefined ? null : (
+          <Notice
+            action={offer === undefined || offerTo === undefined ? undefined : (
+              <LinkButton data-testid={`${testId}-offer`} size="sm" to={offerTo(offer)} variant="secondary">{enumLabel('RefusalOffer', offer)}</LinkButton>
+            )}
+            className="mb-4"
+            tone="danger"
+          >
+            {save.refusal}
+          </Notice>
+        )}
         {hasUnshownCheck ? <Notice className="mb-4" tone="danger">{displayString('page.shared.formCannotCheck')}</Notice> : null}
       </div>
     ),
@@ -341,7 +693,7 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
         {fields.map((field) => {
           const id = `${testId}-${field.key}`;
           const name = field.key as Path<FormValues<Schema>>;
-          const error = (errors as Record<string, { message?: string } | undefined>)[field.key]?.message;
+          const error = (errors as Record<string, { message?: string } | undefined>)[field.key]?.message ?? (refusedField === field.key ? save.refusal ?? undefined : undefined);
           if (field.kind === "icon") {
             const chosen = String(form.watch(name));
             const palette = (
@@ -395,9 +747,94 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
               </fieldset>
             );
           }
+          if (field.hidden === true) return null;
           const shared = { error, help: field.help, helperText: field.helperText, id, label: field.label, optional: isOptional(schema, field.key) };
+          // Read as it changes only where the field draws from the value itself.
+          const drawsFromValue = field.locked !== undefined || field.kind === "choice" || field.kind === "checks" || field.kind === "emails" || field.kind === "timeZone";
+          const held: unknown = drawsFromValue ? form.watch(name) : undefined;
+          const set = (value: string | string[]) => {
+            clearRefusal();
+            form.setValue(name, value as PathValue<FormValues<Schema>, typeof name>, { shouldDirty: true, shouldValidate: error !== undefined });
+          };
+          if (field.locked !== undefined && field.kind !== "yesNo") {
+            return <FormField key={field.key} {...shared} error={undefined} helperText={field.locked} optional={false}><LockedValue testId={id} value={shownValue(field, held)} /></FormField>;
+          }
+          if (field.kind === "choice") {
+            return <FormField key={field.key} {...shared}><FormChoice label={field.label} look={field.look} onChange={set} options={field.options} testId={id} value={textOf(held)} /></FormField>;
+          }
+          if (field.kind === "checks") {
+            return <FormField key={field.key} {...shared}><FormChecks label={field.label} onChange={set} options={field.options} testId={id} value={listOf(held)} /></FormField>;
+          }
+          if (field.kind === "emails") {
+            const refused = (errors as Record<string, FieldError | undefined>)[field.key]?.types?.[EMAILS_NOT_VALID];
+            return <FormField key={field.key} {...shared}><FormEmails label={field.label} notValid={listOf(refused)} onChange={set} testId={id} value={listOf(held)} /></FormField>;
+          }
+          if (field.kind === "timeZone") {
+            return <FormField key={field.key} {...shared}><TimeZoneSelect data-testid={id} {...form.register(name)} value={textOf(held)} /></FormField>;
+          }
           if (field.kind === "text") {
-            return <FormField key={field.key} {...shared}><Input autoComplete={field.autoComplete} data-testid={id} type="text" {...form.register(name)} /></FormField>;
+            const look = field.as === "email"
+              ? { autoCapitalize: "none", autoCorrect: "off", inputMode: "email", spellCheck: false } as const
+              : field.as === "code" ? { autoCapitalize: "characters", autoCorrect: "off", className: "font-mono uppercase tracking-widest", spellCheck: false } as const : {};
+            return <FormField key={field.key} {...shared}><Input autoComplete={field.autoComplete ?? (field.as === "email" ? "email" : undefined)} data-testid={id} type="text" {...look} {...form.register(name)} /></FormField>;
+          }
+          if (field.kind === "password") {
+            const differs = (errors as Record<string, FieldError | undefined>)[field.key]?.type === TYPED_AGAIN_DIFFERS;
+            return (
+              <div className="space-y-4" key={field.key}>
+                <FormField {...shared} error={differs ? undefined : error}><PasswordInput autoComplete={field.autoComplete} data-testid={id} {...form.register(name)} /></FormField>
+                {field.confirm === undefined ? null : (
+                  <FormField error={differs ? error : undefined} id={`${id}-again`} label={field.confirm.label}>
+                    <PasswordInput
+                      autoComplete={field.autoComplete}
+                      data-testid={`${id}-again`}
+                      key={saves}
+                      onChange={(event) => {
+                        typedAgain.current[field.key] = event.target.value;
+                        if (differs) form.clearErrors(name);
+                      }}
+                    />
+                  </FormField>
+                )}
+              </div>
+            );
+          }
+          if (field.kind === "select") {
+            return (
+              <FormField key={field.key} {...shared}>
+                <Select data-testid={id} {...form.register(name)}>
+                  {shared.optional ? <option value="">{displayString('page.shared.formNoChoice')}</option> : null}
+                  {field.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                </Select>
+              </FormField>
+            );
+          }
+          if (field.kind === "number") {
+            return (
+              <FormField key={field.key} {...shared}>
+                {/* A text box the form reads as a number: a number box changes its value under a scroll. The numeric keyboard has no minus key, so it is asked for only where the API takes nothing below zero. */}
+                <Input autoComplete="off" data-testid={id} inputMode={takes(schema, field.key, -1) || (field.min !== undefined && field.min < 0) ? "text" : "decimal"} type="text" {...form.register(name, { setValueAs: numberTyped })} />
+              </FormField>
+            );
+          }
+          if (field.kind === "yesNo") {
+            return (
+              <div className="space-y-1" key={field.key}>
+                <label className="flex min-h-11 items-center gap-3 sm:min-h-0" htmlFor={id}>
+                  <Checkbox
+                    aria-describedby={[(field.locked ?? field.helperText) === undefined ? null : `${id}-helper`, error === undefined ? null : `${id}-error`].filter(Boolean).join(" ") || undefined}
+                    aria-invalid={error !== undefined || undefined}
+                    data-testid={id}
+                    disabled={field.locked !== undefined}
+                    id={id}
+                    {...form.register(name)}
+                  />
+                  <Text variant="strong">{field.label}</Text>
+                </label>
+                {(field.locked ?? field.helperText) === undefined ? null : <Text id={`${id}-helper`} tone="muted" variant="caption">{field.locked ?? field.helperText}</Text>}
+                {error === undefined ? null : <Text id={`${id}-error`} tone="danger" variant="caption">{error}</Text>}
+              </div>
+            );
           }
           return <FormField key={field.key} {...shared}><Textarea data-testid={id} {...form.register(name)} /></FormField>;
         })}

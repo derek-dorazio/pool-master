@@ -470,29 +470,41 @@ describe('Pick\'em contest entry page', () => {
     expect(screen.queryByTestId('contest-page')).not.toBeInTheDocument();
   });
 
-  it('ranks a confidence pool\'s picks, swapping the two values in one save when the value chosen is already on another pick', async () => {
-    const ranked = week1Games({
-      1: { pick: weekPick(NFL_TEAMS.packers, { confidence: 3 }) },
-      2: { pick: weekPick(NFL_TEAMS.chiefs, { confidence: 1 }) },
+  it('ranks a confidence pool\'s picks on the team picked, sending only the pick and its new value, and shows both picks as the server swapped them', async () => {
+    const ranked = (packers: number, chiefs: number) => pickEmWeekFixture({ mode: 'CONFIDENCE', games: week1Games({
+      1: { pick: weekPick(NFL_TEAMS.packers, { confidence: packers }) },
+      2: { pick: weekPick(NFL_TEAMS.chiefs, { confidence: chiefs }) },
       3: { pick: weekPick(NFL_TEAMS.eagles, { confidence: null }) },
-    });
-    primeMocks({ week: pickEmWeekFixture({ mode: 'CONFIDENCE', games: ranked }) });
-    saveGamePicksMock.mockResolvedValue({ data: pickEmWeekFixture({ mode: 'CONFIDENCE', games: ranked }) });
+    }) });
+    primeMocks({ week: ranked(3, 1) });
+    saveGamePicksMock.mockResolvedValue({ data: ranked(1, 3) });
     renderPickEmEntry();
 
     expect(await screen.findByTestId('pick-em-finish-status')).toHaveTextContent('Rank every pick from 1 to 3: 1 still to rank.');
-    fireEvent.change(screen.getByTestId('pick-em-game-1-2-confidence'), { target: { value: '3' } });
+    const rank = screen.getByTestId('pick-em-game-1-2-confidence');
+    // Named by its team, so a screen reader tells the week's numbers apart.
+    expect(rank).toHaveAccessibleName('Confidence, Chiefs');
+    expect(within(rank).getAllByRole('option').map((option) => option.textContent)).toEqual(['–', '3 · swaps with GB', '2', '1']);
+    getGamePicksMock.mockResolvedValue({ data: ranked(1, 3) });
+    fireEvent.change(rank, { target: { value: '3' } });
 
     await waitFor(() => expect(saveGamePicksMock).toHaveBeenCalledTimes(1));
     expect(savedBody()).toEqual({
-      picks: [
-        { sportEventRoundMatchId: 'match-2', sportEventParticipantId: NFL_TEAMS.chiefs.sportEventParticipantId, confidence: 3 },
-        { sportEventRoundMatchId: 'match-1', sportEventParticipantId: NFL_TEAMS.packers.sportEventParticipantId, confidence: 1 },
-      ],
+      picks: [{ sportEventRoundMatchId: 'match-2', sportEventParticipantId: NFL_TEAMS.chiefs.sportEventParticipantId, confidence: 3 }],
     });
+    await waitFor(() => expect(screen.getByTestId('pick-em-game-1-1-confidence')).toHaveValue('1'));
+    expect(screen.getByTestId('pick-em-game-1-2-confidence')).toHaveValue('3');
   });
 
-  it('takes a refused rank\'s notice away when a team pick is then saved, so no refusal stands beside Saved', async () => {
+  it('shows no number on a game with nothing picked, and an empty one on a pick not ranked yet', async () => {
+    primeMocks({ week: pickEmWeekFixture({ mode: 'CONFIDENCE', games: week1Games({ 3: { pick: weekPick(NFL_TEAMS.eagles) } }) }) });
+    renderPickEmEntry();
+
+    expect(await screen.findByTestId('pick-em-game-1-3-confidence')).toHaveValue('');
+    expect(screen.queryByTestId('pick-em-game-1-1-confidence')).not.toBeInTheDocument();
+  });
+
+  it('names the picked team when its new rank is refused, puts the rank back, and takes the message away when a team pick is then saved', async () => {
     const ranked = week1Games({ 2: { pick: weekPick(NFL_TEAMS.chiefs, { confidence: 2 }) } });
     const week = pickEmWeekFixture({ mode: 'CONFIDENCE', games: ranked });
     primeMocks({ week });
@@ -500,15 +512,14 @@ describe('Pick\'em contest entry page', () => {
     saveGamePicksMock.mockResolvedValue({ data: { ...week, returnedToDraft: false } });
     renderPickEmEntry();
     fireEvent.change(await screen.findByTestId('pick-em-game-1-2-confidence'), { target: { value: '3' } });
-    expect(await screen.findByTestId('pick-em-pick-error')).toHaveTextContent('That game has started, so its pick is locked.');
+    await waitFor(() => expect(getShownToasts()).toEqual([expect.objectContaining({ title: NFL_TEAMS.chiefs.name, description: 'That game has started, so its pick is locked.' })]));
     await waitFor(() => expect(team(1, 1, NFL_TEAMS.packers.sportEventParticipantId)).not.toHaveAttribute('aria-disabled'));
-    // The notice stays once the refused save is over, until something else runs.
-    expect(screen.getByTestId('pick-em-pick-error')).toBeInTheDocument();
+    expect(screen.getByTestId('pick-em-game-1-2-confidence')).toHaveValue('2');
 
     fireEvent.click(team(1, 1, NFL_TEAMS.packers.sportEventParticipantId));
 
     await waitFor(() => expect(screen.getByTestId('pick-em-picks-saved')).toHaveTextContent('Saved'));
-    expect(screen.queryByTestId('pick-em-pick-error')).not.toBeInTheDocument();
+    expect(getShownToasts()).toHaveLength(0);
   });
 
   it('takes a refused team pick\'s message away when a rank is then saved, so no refusal stands beside Saved', async () => {
@@ -528,7 +539,7 @@ describe('Pick\'em contest entry page', () => {
     expect(getShownToasts()).toHaveLength(0);
   });
 
-  it('keeps a pick\'s confidence value when its team is changed in a confidence pool', async () => {
+  it('sends no confidence value when a ranked pick\'s team is changed, leaving it to the server to keep', async () => {
     const ranked = week1Games({ 2: { pick: weekPick(NFL_TEAMS.chiefs, { confidence: 2 }) } });
     primeMocks({ week: pickEmWeekFixture({ mode: 'CONFIDENCE', games: ranked }) });
     saveGamePicksMock.mockResolvedValue({ data: pickEmWeekFixture({ mode: 'CONFIDENCE', games: ranked }) });
@@ -538,7 +549,7 @@ describe('Pick\'em contest entry page', () => {
 
     await waitFor(() => expect(saveGamePicksMock).toHaveBeenCalledTimes(1));
     expect(savedBody()).toEqual({
-      picks: [{ sportEventRoundMatchId: 'match-2', sportEventParticipantId: NFL_TEAMS.bills.sportEventParticipantId, confidence: 2 }],
+      picks: [{ sportEventRoundMatchId: 'match-2', sportEventParticipantId: NFL_TEAMS.bills.sportEventParticipantId }],
     });
   });
 

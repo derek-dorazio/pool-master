@@ -1,11 +1,12 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { ColumnDef } from '@tanstack/react-table';
 import { InviteType } from '@poolmaster/contract';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import type { LeagueInvitationDto, LeagueMembershipDto } from '@/lib/api';
 import {
   DataGrid,
   DateDisplay,
+  type DataGridViews,
   ErrorState,
   LoadingState,
   SectionCard,
@@ -17,8 +18,6 @@ import {
   emailStatusLabel,
   isEmailProblem,
   isExpiredInvitation,
-  isInviteFilter,
-  type InviteFilter,
   type InviteRow,
 } from './invites-page-helpers';
 import { InvitesPageRowActions } from './invites-page-row-actions';
@@ -31,6 +30,17 @@ type InvitesPageWaitingInvitesSectionProps = {
   leagueId: string;
   membersByUserId: Map<string, LeagueMembershipDto>;
   onRetry: () => void;
+};
+
+/** Which invites the list shows: those still to be answered, or those that ran out. */
+const INVITE_VIEWS: DataGridViews<InviteRow> = {
+  label: displayString('page.teams.waitingInvitesInvitesToShow'),
+  param: 'show',
+  choices: [
+    { label: displayString('page.teams.waitingInvitesPending'), testId: 'league-invites-pending', value: 'pending', empty: displayString('page.teams.waitingInvitesNoPendingInvites') },
+    { label: displayString('page.teams.waitingInvitesExpired'), testId: 'league-invites-expired', value: 'expired', empty: displayString('page.teams.waitingInvitesNoExpiredInvites') },
+  ],
+  shows: (row, view) => row.isExpired === (view === 'expired'),
 };
 
 /**
@@ -46,8 +56,6 @@ export function InvitesPageWaitingInvitesSection({
   membersByUserId,
   onRetry,
 }: InvitesPageWaitingInvitesSectionProps) {
-  const [filter, setFilter] = useState<InviteFilter>('pending');
-
   const rows = useMemo<InviteRow[]>(
     // Newest first, as the API lists them.
     () => (invitations ?? [])
@@ -65,10 +73,6 @@ export function InvitesPageWaitingInvitesSection({
         };
       }),
     [invitations, membersByUserId],
-  );
-  const visibleRows = useMemo(
-    () => rows.filter((row) => (filter === 'expired' ? row.isExpired : !row.isExpired)),
-    [filter, rows],
   );
 
   const columns = useMemo<ColumnDef<InviteRow, string>[]>(() => [
@@ -151,10 +155,8 @@ export function InvitesPageWaitingInvitesSection({
         <DataGrid
           urlKey="invites"
           columns={columns}
-          data={visibleRows}
-          emptyMessage={rows.length
-            ? (filter === 'expired' ? displayString('page.teams.waitingInvitesNoExpiredInvites') : displayString('page.teams.waitingInvitesNoPendingInvites'))
-            : displayString('page.teams.waitingInvitesNoInvitesAre')}
+          data={rows}
+          emptyMessage={displayString('page.teams.waitingInvitesNoMatch')}
           rowNoun="page.shared.gridRowInvite"
           getRowId={(row) => row.invitation.id}
           rowActions={(row) => (
@@ -168,19 +170,7 @@ export function InvitesPageWaitingInvitesSection({
           search={{ label: displayString('page.teams.waitingInvitesFindAnEmail'), testId: 'league-invites-search' }}
           showColumnFilters={false}
           tableTestId="league-invitations-table"
-          views={{
-            label: displayString('page.teams.waitingInvitesInvitesToShow'),
-            onChange: (value) => {
-              if (isInviteFilter(value)) {
-                setFilter(value);
-              }
-            },
-            options: [
-              { label: displayString('page.teams.waitingInvitesPending'), testId: 'league-invites-pending', value: 'pending' },
-              { label: displayString('page.teams.waitingInvitesExpired'), testId: 'league-invites-expired', value: 'expired' },
-            ],
-            value: filter,
-          }}
+          views={INVITE_VIEWS}
         />
       )}
     </SectionCard>

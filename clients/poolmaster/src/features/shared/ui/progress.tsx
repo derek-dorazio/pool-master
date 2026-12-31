@@ -9,6 +9,11 @@ type ProgressIndicatorProps = {
   value: number;
 };
 
+/**
+ * A bar for a value against a limit.
+ *
+ * - Props that matter: `value`, `max`, `label`, `tone="danger"` past a limit.
+ */
 export function ProgressIndicator({
   className,
   label,

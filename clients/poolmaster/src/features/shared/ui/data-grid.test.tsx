@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { applyTextFilter } from "@/test/data-grid-filters";
-import { DataGrid } from "./data-grid";
+import { DataGrid, type DataGridViews } from "./data-grid";
 
 type TestRow = {
   id: string;
@@ -571,145 +571,118 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
     expect(count).toHaveTextContent(/^0 entries$/);
   });
 
-  it("puts the views and the search in one header inside the grid's card, above the table", () => {
-    const onChange = vi.fn();
-    render(
-      <DataGrid
-        columns={columns}
-        data={[{ id: "row-1", lifecycle: "Active", name: "Alpha" }]}
-        emptyMessage="No rows matched."
-        rowNoun="page.shared.gridRowUser"
-        search={{ label: "Find a row", testId: "grid-search" }}
-        showColumnFilters={false}
-        tableTestId="grid-table"
-        views={{
-          label: "Rows to show",
-          onChange,
-          options: [
-            { label: "Active", value: "active" },
-            { label: "History", value: "history" },
-          ],
-          value: "active",
-        }}
-      />,
-    );
-
-    // The views come first, then the search, then the table, all in the one card.
-    const views = screen.getByRole("radiogroup", { name: "Rows to show" });
-    const search = screen.getByTestId("grid-search");
-    const grid = screen.getByTestId("grid-table");
-    expect(views.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(search.compareDocumentPosition(grid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByRole("radio", { name: "Active" })).toBeChecked();
-
-    fireEvent.click(screen.getByRole("radio", { name: "History" }));
-    expect(onChange).toHaveBeenCalledWith("history");
-  });
-
-  it("draws the caller's toolbar control after the search, with or without views", () => {
-    const grid = (views?: { label: string; onChange: () => void; options: { label: string; value: string }[]; value: string }) => (
-      <DataGrid
-        columns={columns}
-        data={[{ id: "row-1", lifecycle: "Active", name: "Alpha" }]}
-        emptyMessage="No rows matched."
-        rowNoun="page.shared.gridRowUser"
-        search={{ label: "Find a row", testId: "grid-search" }}
-        showColumnFilters={false}
-        toolbarEnd={<button data-testid="grid-toolbar-end" type="button">Mine</button>}
-        views={views}
-      />
-    );
-    const { rerender } = render(grid());
-
-    expect(screen.getByTestId("grid-search").compareDocumentPosition(screen.getByTestId("grid-toolbar-end")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-
-    rerender(grid({ label: "Rows to show", onChange: vi.fn(), options: [{ label: "Active", value: "active" }], value: "active" }));
-
-    expect(screen.getByTestId("grid-search").compareDocumentPosition(screen.getByTestId("grid-toolbar-end")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it("draws a view's loading or error state in the card in place of the table, keeping the views", () => {
-    render(
-      <DataGrid
-        columns={columns}
-        data={[
-          { id: "row-1", lifecycle: "Active", name: "Alpha" },
-          { id: "row-2", lifecycle: "Active", name: "Beta" },
-        ]}
-        emptyMessage="No rows matched."
-        rowNoun="page.shared.gridRowUser"
-        tableTestId="grid-table"
-        views={{
-          label: "Rows to show",
-          onChange: () => undefined,
-          options: [{ label: "History", value: "history" }],
-          status: <p data-testid="grid-status">Loading history...</p>,
-          value: "history",
-        }}
-      />,
-    );
-
-    expect(screen.getByTestId("grid-status")).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "History" })).toBeChecked();
-    expect(screen.queryByTestId("grid-table")).not.toBeInTheDocument();
-  });
-
-  it("keeps what was typed in the search when the view changes", () => {
-    const rows = (prefix: string) => Array.from({ length: 5 }, (_, index) => ({ id: `${prefix}-${index + 1}`, lifecycle: "Active", name: `${prefix} ${index + 1}` }));
-    function Grid({ view }: { view: string }) {
-      return (
+  describe("with views", () => {
+    type Row = { id: string; lifecycle: string; name: string };
+    const LIFECYCLES: DataGridViews<Row> = {
+      choices: [
+        { label: "Active", value: "active" },
+        { empty: "Nothing has finished yet.", label: "History", value: "history" },
+      ],
+      label: "Rows to show",
+      param: "show",
+      shows: (row, view) => (row.lifecycle === "Final") === (view === "history"),
+    };
+    const ROWS: Row[] = [
+      { id: "row-1", lifecycle: "Active", name: "Alpha" },
+      { id: "row-2", lifecycle: "Active", name: "Beta" },
+      { id: "row-3", lifecycle: "Final", name: "Gamma" },
+    ];
+    function Address() {
+      return <p data-testid="address">{useLocation().search}</p>;
+    }
+    const show = (grid: Partial<Parameters<typeof DataGrid<Row>>[0]> = {}, address = "/rows") => render(
+      <MemoryRouter initialEntries={[address]}>
         <DataGrid
           columns={columns}
-          data={rows(view)}
+          data={ROWS}
           emptyMessage="No rows matched."
-          rowNoun="page.shared.gridRowUser"
           getRowId={(row) => row.id}
-          search={{ label: "Find a row" }}
-          views={{
-            label: "Rows to show",
-            onChange: () => undefined,
-            options: [{ label: "Current", value: "Current" }, { label: "History", value: "History" }],
-            value: view,
-          }}
+          rowNoun="page.shared.gridRowUser"
+          search={{ label: "Find a row", testId: "grid-search" }}
+          showColumnFilters={false}
+          tableTestId="grid-table"
+          views={LIFECYCLES}
+          {...grid as object}
         />
-      );
-    }
-    const { rerender } = render(<Grid view="Current" />);
-    // Every row's lifecycle reads "Active", so the term keeps all five in either view.
-    fireEvent.change(screen.getByRole("searchbox", { name: "Find a row" }), { target: { value: "Active" } });
-
-    rerender(<Grid view="History" />);
-
-    expect(screen.getByRole("searchbox", { name: "Find a row" })).toHaveValue("Active");
-    expect(screen.getAllByRole("row")).toHaveLength(6);
-  });
-
-  it("draws a filter for the chosen view just after the views, before the search", () => {
-    render(
-      <DataGrid
-        columns={columns}
-        data={[{ id: "row-1", lifecycle: "Final", name: "Alpha" }]}
-        emptyMessage="No rows matched."
-        rowNoun="page.shared.gridRowUser"
-        search={{ label: "Find a row", testId: "grid-search" }}
-        showColumnFilters={false}
-        tableTestId="grid-table"
-        views={{
-          end: <label>Season <select aria-label="Season"><option>2099</option></select></label>,
-          label: "Rows to show",
-          onChange: () => undefined,
-          options: [{ label: "Active", value: "active" }, { label: "History", value: "history" }],
-          value: "history",
-        }}
-      />,
+        <Address />
+      </MemoryRouter>,
     );
+    const names = () => screen.getAllByRole("row").slice(1).map((row) => row.textContent);
 
-    const history = screen.getByRole("radio", { name: "History" });
-    const season = screen.getByRole("combobox", { name: "Season" });
-    expect(history.compareDocumentPosition(season) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(season.compareDocumentPosition(screen.getByTestId("grid-search")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByTestId("grid-table-views-end")).toContainElement(season);
+    it("puts the views, then the search, in one header inside the grid's card, above the table", () => {
+      show();
+
+      const views = screen.getByRole("radiogroup", { name: "Rows to show" });
+      const search = screen.getByTestId("grid-search");
+      expect(views.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(search.compareDocumentPosition(screen.getByTestId("grid-table")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it("opens on the first view's rows, counts every view in words, and shows the other view's rows when it is chosen", () => {
+      show();
+      expect(names()).toEqual([expect.stringContaining("Alpha"), expect.stringContaining("Beta")]);
+      expect(screen.getByRole("radio", { name: "Active, 2 users" })).toBeChecked();
+
+      fireEvent.click(screen.getByRole("radio", { name: "History, 1 user" }));
+
+      expect(names()).toEqual([expect.stringContaining("Gamma")]);
+      expect(screen.getByTestId("address")).toHaveTextContent("?show=history");
+    });
+
+    it("opens on the view a link names, and says that view's own line when it holds no rows", () => {
+      show({ data: ROWS.slice(0, 2) }, "/rows?show=history");
+
+      expect(screen.getByRole("radio", { name: "History, 0 users" })).toBeChecked();
+      expect(screen.getByText("Nothing has finished yet.")).toBeInTheDocument();
+    });
+
+    it("says no row matched, not that the view is empty, when a search leaves none of its rows", () => {
+      show({}, "/rows?show=history");
+
+      fireEvent.change(screen.getByTestId("grid-search"), { target: { value: "zzz" } });
+
+      expect(screen.getByText("No rows matched.")).toBeInTheDocument();
+    });
+
+    it("draws the rows as given, with no counts, when each view is a read of its own", () => {
+      show({ views: { choices: LIFECYCLES.choices, label: LIFECYCLES.label, param: LIFECYCLES.param } }, "/rows?show=history");
+
+      expect(names()).toHaveLength(3);
+      expect(screen.getByRole("radio", { name: "History" })).toHaveTextContent(/^History$/);
+    });
+
+    it("draws a filter for the chosen view just after the views, before the search", () => {
+      show({ viewFilter: { label: "Season", options: [{ label: "2099", value: "2099" }], param: "year" } });
+
+      const season = screen.getByRole("combobox", { name: "Season" });
+      expect(screen.getByRole("radiogroup").compareDocumentPosition(season) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(season.compareDocumentPosition(screen.getByTestId("grid-search")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it("draws a view's loading or error state in the card in place of the table, keeping the views", () => {
+      show({ viewStatus: <p data-testid="grid-status">Loading history...</p> });
+
+      expect(screen.getByTestId("grid-status")).toBeInTheDocument();
+      expect(screen.getByRole("radiogroup", { name: "Rows to show" })).toBeInTheDocument();
+      expect(screen.queryByTestId("grid-table")).not.toBeInTheDocument();
+    });
+
+    it("keeps what was typed in the search when the view changes", () => {
+      show();
+      fireEvent.change(screen.getByTestId("grid-search"), { target: { value: "mm" } });
+      fireEvent.click(screen.getByRole("radio", { name: "History, 1 user" }));
+
+      expect(screen.getByTestId("grid-search")).toHaveValue("mm");
+      expect(names()).toEqual([expect.stringContaining("Gamma")]);
+    });
+
+    it.each([["with views", LIFECYCLES], ["without views", undefined]])("draws the caller's toolbar control after the search, %s", (_name, views) => {
+      show({ toolbarEnd: <button data-testid="grid-toolbar-end" type="button">Mine</button>, views });
+
+      expect(screen.getByTestId("grid-search").compareDocumentPosition(screen.getByTestId("grid-toolbar-end")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
   });
+
   it("keeps a column marked pinned at the start stuck to the grid's left edge, header and cells, and leaves the others to scroll", () => {
     const pinnedColumns = [
       columnHelper.accessor("name", { header: "Name", cell: ({ getValue }) => getValue(), meta: { type: { kind: "text" }, pinned: "start" } }),

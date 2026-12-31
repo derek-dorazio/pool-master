@@ -8,21 +8,22 @@ export type { NavigationBarProps, NavigationItem, NavigationRow, NavigationWayBa
 export { Board, BoardCell, type BoardCellState, type BoardLine } from "./board-cell";
 export { Button, type ButtonAction } from "./action-button";
 export { LinkButton, type LinkButtonProps } from "./button";
-export { BackButton, CreateButton, EditButton } from "./named-buttons";
+export { BackButton, CreateButton, DeleteButton, EditButton } from "./named-buttons";
 export { copyToClipboard } from "./clipboard";
 export { CopyButton } from "./copy-button";
 export { SavedLine } from "./saved-line";
-export { PickChoice, PickChoiceSet, PicksSavedLine, type PickAction } from "./pick-choice";
+export { PickChoice, PickChoiceSet, PicksSavedLine, type PickAction, type PickNumber, type TrialPickNumber } from "./pick-choice";
 export { Breadcrumbs, PageHeader, type PageHeaderProps } from "./page-header";
 export { Page } from "./page";
 export { PendingPage } from "./pending-page";
 export { PageTabs, type PageLinkTab, type PageStateTab } from "./page-tabs";
 export { PanelTabbedCard, TabbedCard, type TabbedCardTab } from "./tabbed-card";
-export { FilterPicker, type FilterPickerGroup, type FilterPickerOption } from "./filter-picker";
+export { FilterPicker, type FilterPickerGroup, type FilterPickerLink, type FilterPickerOption } from "./filter-picker";
+export { useListView, type ListView, type ListViews } from "./list-views";
+export { useAddressChoice } from "./use-address-choice";
 export { YearPicker } from "./year-picker";
 export { yearPickerProps } from "./year-picker-props";
 export { ChoiceCard, ChoiceCardText } from "./choice-card";
-export { ChoiceChips, type ChoiceChip, type ClearableChoiceChip } from "./choice-chips";
 export { ChoiceList, type ChoiceListItem } from "./choice-list";
 export { LockedChoice } from "./locked-choice";
 export { cn, PHONE_TAP_TARGET } from "./class-names";
@@ -36,7 +37,6 @@ export {
   type DataGridFilter,
   type DataGridOption,
 } from "./data-grid-filters";
-export { ViewFilter, type ViewFilterOption } from "./view-filter";
 export { Eyebrow } from "./eyebrow";
 export { FormSection } from "./form-section";
 export { Heading } from "./heading";
@@ -75,7 +75,9 @@ export { rowCountText } from "./row-count-text";
 export { browserLocale, browserTimeZone, timeZoneLabel } from "./time-zone-options";
 export { TimeZoneSelect } from "./time-zone-select";
 export { EnumBadge } from "./enum-badge";
-export type { DateRangeValue, FactPeek } from "./fact-kinds";
+export { FactValue } from "./fact-kinds";
+// `Fact` here is the fact list's row; a fact by its kind is exported under its own name.
+export type { DateRangeValue, Fact as FactByKind, FactPeek } from "./fact-kinds";
 export { MineMarker } from "./mine-marker";
 export { OnOffBadge } from "./on-off-badge";
 export { Chip, StatusBadge, type ChipProps, type StatusBadgeProps } from "./status-badge";
@@ -87,6 +89,7 @@ export type { FormFieldBuilder } from "./form";
 export { HandWiredFormPage, FormPageRefusal } from "./hand-wired-form-page";
 export { IconAvatar } from "./icon-avatar";
 export { IconPalette } from "./icon-palette";
+export { CountPeek } from "./count-peek";
 export { DetailsPeek, PeekCard, type PeekFact } from "./details-peek";
 export { DETAILS_PEEK_HOVER_DELAY_MS } from "./popover-timing";
 export { HelpTip } from "./help-tip";
@@ -128,7 +131,8 @@ export {
   DropdownMenuTrigger,
   DropdownMenuTriggerSlot,
 } from "./dropdown-menu";
-export { RowActionsMenu, type RowAction } from "./row-actions-menu";
+export { RowActionsMenu } from "./row-actions-menu";
+export { writingRow, type RowAction } from "./row-action";
 export { Toaster } from "./toaster";
 export { dismissAllToasts, dismissToast, showToast, type ToastMessage } from "@/lib/toast-store";
 export { useMutationActionWorkflow, type MutationActionWorkflowResult } from "./mutation-action-workflow";

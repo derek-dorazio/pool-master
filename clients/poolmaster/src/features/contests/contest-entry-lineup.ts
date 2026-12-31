@@ -20,21 +20,7 @@ type LineupRules = {
   submitBlockedReason: (selectionState: SelectionState) => string | null;
 };
 
-/**
- * When each of the entry's golfers was picked, by sport-event participant id. A full tier's swap
- * displaces the tier's most recently picked golfer on the server, and the tier's list is in tier
- * order, not pick order, so the optimistic swap needs this to drop the same one.
- */
-export function buildPickedAtById(selectionState: SelectionState, entryId: string): Map<string, string> {
-  return new Map(
-    selectionState.pickHistories
-      .flatMap((pick) => (pick.entryId === entryId && pick.participantId
-        ? [[pick.participantId, pick.pickedAt] as const]
-        : [])),
-  );
-}
-
-/** A tiered group's picks after a tap: unselect a held golfer, swap the newest on a full tier. */
+/** A tiered group's picks after a tap, for a setup preview's trial picks: unselect a held golfer, swap the newest on a full tier. */
 export function getNextSelectedParticipantIds(
   group: SelectionGroup,
   participantId: string,
@@ -131,13 +117,13 @@ export function mergePickChange(selectionState: SelectionState, change: Selectio
   };
 }
 
-/** A tiered lineup: picks from each tier, as the tiered room makes them. */
+/**
+ * A tiered lineup: picks from each tier. A press on a tier's row is the shared pick row's own
+ * save, which shows where it is going itself, so the room is left as the server last said until
+ * the pick's answer is merged in.
+ */
 const TIERED_LINEUP_RULES: LineupRules = {
-  applySelection: (selectionState, participantId, entryId) => {
-    const pickedAtById = buildPickedAtById(selectionState, entryId);
-    return withGroupSelection(selectionState, participantId, (group) =>
-      getNextSelectedParticipantIds(group, participantId, pickedAtById));
-  },
+  applySelection: (selectionState) => selectionState,
   submitBlockedReason: () => null,
 };
 

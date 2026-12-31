@@ -29,6 +29,9 @@ type StackProps = {
  * Things one under another with an even gap: a page's sections, or the blocks inside a dialog or
  * a tile. Inside a `SectionCard` use `SectionRows` or `SectionStack`, whose blocks are divided by
  * a line; a form lays out its own fields.
+ *
+ * - Props that matter: `gap` (`tight` 8px, `normal` 16px and the default, `section` 24px); `as`
+ *   (`section`, or `ul` / `ol` when the children are list items).
  */
 export function Stack({ as: Tag = "div", children, gap = "normal", testId }: StackProps) {
   return <Tag className={stackVariants({ gap })} data-testid={testId}>{children}</Tag>;
@@ -75,6 +78,12 @@ type RowProps = {
  * Things side by side that wrap when they run out of room: chips, or a card's actions. A dialog's
  * or form's Save and Cancel are placed by its frame, a field's button by the form, and a label
  * beside its value is a `FactList` or a `SectionRow`.
+ *
+ * - Don't: put a field beside its button with it. A field is full width, so the button drops under
+ *   it: inside a form the form lays them out, and anywhere else raise it as a piece of its own.
+ * - Props that matter: `gap` (`tight` 8px and the default, `normal` 12px); `align`; `justify`
+ *   (`between` pushes the two ends apart); `onPhone="stack"` puts each child on its own full-width
+ *   line on a phone.
  */
 export function Row({ align = "center", children, gap = "tight", justify = "start", onPhone = "wrap", testId }: RowProps) {
   return <div className={rowVariants({ align, gap, justify, onPhone })} data-testid={testId}>{children}</div>;
@@ -105,6 +114,10 @@ type GridProps = {
 /**
  * Tiles or cards of equal weight in equal columns that collapse on a phone. A page's headline
  * numbers are a `MetricGrid`, and a table of data is a `SimpleTable` or a `DataGrid`.
+ *
+ * - Don't: build unequal columns with it. A side panel is the page frame's: raise it.
+ * - Props that matter: `columns` (`2`, or `3`, which passes through two); `gap` (`tight` 8px,
+ *   `normal` 16px and the default).
  */
 export function Grid({ children, columns = 2, gap = "normal", testId }: GridProps) {
   return <div className={gridVariants({ columns, gap })} data-testid={testId}>{children}</div>;
@@ -119,6 +132,9 @@ type InlinePairProps = {
  * A small thing beside the words it belongs to, never parted by a line break: an icon and its
  * words, a value and its marker, a name and its (?). It sits inside a line, a cell or a title. A
  * run of things that may wrap is a `Row`. Its 6px is the pair's own space, not a fourth gap.
+ *
+ * - Don't: use it for a badge that belongs to a row, a header or a section title: each has a place
+ *   for it (`nameAddon`, `status`, `trailing`).
  */
 export function InlinePair({ children, testId }: InlinePairProps) {
   return <span className="inline-flex items-center gap-1.5" data-testid={testId}>{children}</span>;

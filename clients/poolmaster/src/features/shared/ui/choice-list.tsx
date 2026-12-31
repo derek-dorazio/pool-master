@@ -35,6 +35,9 @@ const TONE_CLASS_NAMES = {
  * Play's ways to play (#1701). The chosen line is bold on a navy tint with a gold edge, as a
  * navigation row marks where you are. Pass `className` for the column's place, such as
  * `sticky top-4`.
+ *
+ * - Props that matter: each item's `depth` and `tone` (`heading`, `muted`), and `mark`, a small
+ *   tick named on hover (`ChoiceMark`), such as Create contest's sports leagues used this year.
  */
 export function ChoiceList({
   "aria-label": ariaLabel,

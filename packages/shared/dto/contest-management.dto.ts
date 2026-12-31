@@ -441,7 +441,7 @@ export type ContestConfigTemplateListResponse = z.infer<
   typeof ContestConfigTemplateListResponseSchema
 >;
 
-export const UpdateContestConfigTemplateRequestSchema = z.object({
+const UpdateContestConfigTemplateRequestSchema = z.object({
   name: z.string().min(1).max(120).optional().describe('Updated template display name.'),
   description: z.string().min(1).max(500).optional().describe('Updated template description.'),
   sortOrder: z.number().int().min(0).max(1000).optional().describe('Updated sort order for the template within its create-flow group.'),
@@ -521,7 +521,7 @@ const ContestManagementDetailDtoSchema = z.object({
   scoringBounds: ContestScoringBoundsDtoSchema.describe('The bounds of each scoring setting the commissioner may set on the contest (#2018).'),
   byeCountsAsWin: z.boolean().describe('Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick.'),
   salaryCap: z.number().int().nullable().describe("A budget contest's salary cap in whole dollars: the pricing of the first slot it covers holding a set (#2050), read there and never copied into the rules. Null for any other contest type, and for a budget contest whose slot is not priced yet."),
-  openBlockedBy: z.enum([ContestOpeningReason.EVENT_STARTED, ContestOpeningReason.EVENT_NOT_RELEASED, ContestOpeningReason.FIELD_NOT_LOADED, ContestOpeningReason.FIELD_NOT_DECIDED, ContestOpeningReason.PICKS_NOT_TIERED]).nullable().describe('Why "Open to league" would be refused now (#2015, #2672), by the rule the Open action applies, and the only reason a client shows: EVENT_STARTED when the contest\'s cutoff on one of its events has passed, EVENT_NOT_RELEASED when one of its events is still a draft, FIELD_NOT_LOADED when one has no field loaded yet, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide, PICKS_NOT_TIERED when it picks players and its first slot\'s player tier set is not built yet (#2030). Null when Open would succeed, and for a contest that is no longer a draft.'),
+  openBlockedBy: z.enum([ContestOpeningReason.EVENT_STARTED, ContestOpeningReason.EVENT_NOT_RELEASED, ContestOpeningReason.FIELD_NOT_LOADED, ContestOpeningReason.FIELD_NOT_DECIDED, ContestOpeningReason.PICKS_NOT_TIERED, ContestOpeningReason.RULES_DO_NOT_FIT_TIERS]).nullable().describe('Why "Open to league" would be refused now (#2015, #2672), by the rule the Open action applies, and the only reason a client shows: EVENT_STARTED when the contest\'s cutoff on one of its events has passed, EVENT_NOT_RELEASED when one of its events is still a draft, FIELD_NOT_LOADED when one has no field loaded yet, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide, PICKS_NOT_TIERED when it picks by tier and its first slot\'s set, of teams or of players, is not built yet or has a tier with nobody in it (#2030, #4337), RULES_DO_NOT_FIT_TIERS when its picks per tier or counted scores are more than those tiers allow, so its rules must be edited first (#4337). Null when Open would succeed, and for a contest that is no longer a draft.'),
   squadsYetToEnter: z.array(ContestSquadYetToEnterDtoSchema).describe('For an Open contest, the league\'s active teams that have not entered (#3437), by name: the teams the commissioner may chase. Entered is the rule the entry list\'s `enteredTeamCount` counts by: an entry submitted for one of the contest\'s slots, a box held in a squares contest, or any entry in a random draw. A client shows these names and their number and works out neither. Empty for a contest in any other status, where nobody can enter.'),
   nobodyHasEntered: z.boolean().describe('Whether an Open contest has no entered entry from any team (#3455), by the same rule of entered as `squadsYetToEnter`: an entry started but not submitted does not count, one submitted by a team no longer active does. The commissioner is told so while entries are still open. A client never works it out from the teams yet to enter. False for a contest in any other status, where nobody can enter.'),
   canEditRules: z.boolean().describe('Whether the contest\'s rules and name may change now (#2873): true in Set up only, by the rule updateContestConfiguration applies; once the contest is open to the league its rules are locked for good. A client offers "Edit" on the rules only when this is true. An Open squares contest\'s box limit alone is `canChangeBoxLimit`.'),
@@ -543,10 +543,21 @@ export type ContestManagementResponse = z.infer<
   typeof ContestManagementResponseSchema
 >;
 
-const ContestOfferingTeamDtoSchema = z.object({
-  participantId: z.uuid().describe('The team (SportLeagueParticipantDto.id).'),
+const ContestOfferingParticipantDtoSchema = z.object({
+  participantId: z.uuid().describe('The team, golfer or driver (SportLeagueParticipantDto.id).'),
   name: z.string().describe('Its name.'),
-}).describe('A team seated in an offering\'s games.');
+}).describe('A team, golfer or driver a contest of an offering covers (#3453).');
+
+export const ContestOfferingParticipantListResponseSchema = z.object({
+  participants: z.array(ContestOfferingParticipantDtoSchema).describe('Everyone a contest of the offering covers, each once, by name: as many as ContestOfferingDto.participantCount says. Empty while nobody is known. A client shows them in the order given.'),
+}).describe('The names behind an offering\'s participant count (#3453).');
+export type ContestOfferingParticipantListResponse = z.infer<typeof ContestOfferingParticipantListResponseSchema>;
+
+const ListContestOfferingParticipantsQuerySchema = z.object({
+  sportEventId: z.uuid().describe('The event the offering is made on (ContestOfferingDto.sportEventId).'),
+  seasonSlotIds: z.array(z.uuid()).min(1).describe('The Season slots the offering covers (ContestOfferingDto.seasonSlotIds). Repeat the parameter for several.'),
+}).describe('Names an offering by its event and the Season slots it covers, as listContestOfferings gave them.');
+export type ListContestOfferingParticipantsQuery = z.infer<typeof ListContestOfferingParticipantsQuerySchema>;
 
 const ContestOfferingEventDtoSchema = z.object({
   sportEventId: z.uuid().describe('The event (SportEventDto.id) an offering is made on.'),
@@ -577,7 +588,7 @@ const ContestOfferingDtoSchema = z.object({
   endsAt: z.iso.datetime().nullable().describe('The covered slots\' latest end; null until one has its games.'),
   opening: z.enum([ContestOpening.OPEN, ContestOpening.NOT_YET]).describe('OPEN: a contest of the offering can be created now. NOT_YET: its event is not released or its field is not loaded, or for a bracket its event\'s games do not yet fill in as one, so createContest would refuse it (422 CONTEST_EVENT_NOT_A_BRACKET, #3836). An offering that can no longer open is left out, as is one createContest never takes on its event (knockout round points on an event that plays no knockout round).'),
   openingReason: z.enum(ContestOpeningReason).nullable().describe('For a NOT_YET offering, what it waits for (#3960), which Set up shows beside it: the same reason an event page\'s Start gives, always a wait (an offering that can no longer open is left out, so never EVENT_STARTED or NO_GAME_LEFT). Null for an OPEN one, and for a NOT_YET one whose wait has no reason.'),
-  teams: z.array(ContestOfferingTeamDtoSchema).describe('The teams seated in its covered slots\' games, each once, in play order: empty until a game has a team, and for an event of individuals such as a golf round.'),
+  participantCount: z.number().int().min(1).nullable().describe('How many teams, golfers or drivers a contest of the offering covers (#3453): on an event that plays matches, those playing in its covered Season slots or entering one on a bye, so a contest starting at a later round counts the teams still in, not the event\'s field; on any other event, its field. Null until everyone it covers is known (every team of its starting slot, and every bye into a later one of the same event), so it never grows: a client then shows no count. Their names are listContestOfferingParticipants\'. Don\'t use for: the field of the event itself (SportEventDto).'),
   existingContestId: z.uuid().nullable().describe('The league\'s current contest (ContestSummaryDto.id) already running the offering (#3460, #3468): the same contest type and preset (template) covering exactly its Season slots, a squares contest on any Game of them. A league runs one contest per format and preset on the same slots, so createContest refuses a second (409 CONTEST_ALREADY_RUNNING, squares only on the same Game); Create contest marks the preset "Already running" and links here. Null when the league runs none.'),
   sameFormatRunning: z.array(SameFormatRunningContestDtoSchema).describe('The league\'s current contests of the offering\'s contest type from other presets on exactly its Season slots (#3468), oldest first: Create contest warns of them before making a second preset ("You already have a Pick’em contest for Week 3, with straight up"), and createContest takes their ids as confirmedSameFormatContestIds (409 CONTEST_SAME_FORMAT_RUNNING without). Empty when there are none.'),
 }).describe('A template plus the Season slots a contest made from it would cover now (#2020). Computed on each read, never stored.');
@@ -670,7 +681,9 @@ export type ContestStartDto = z.infer<typeof ContestStartDtoSchema>;
 
 registerSchema('ContestConfigurationRequest', ContestConfigurationRequestSchema);
 registerSchema('UpdateContestConfigurationRequest', UpdateContestConfigurationRequestSchema);
-registerSchema('ContestOfferingTeamDto', ContestOfferingTeamDtoSchema);
+registerSchema('ContestOfferingParticipantDto', ContestOfferingParticipantDtoSchema);
+registerSchema('ContestOfferingParticipantListResponse', ContestOfferingParticipantListResponseSchema);
+registerSchema('ListContestOfferingParticipantsQuery', ListContestOfferingParticipantsQuerySchema);
 registerSchema('SameFormatRunningContestDto', SameFormatRunningContestDtoSchema);
 registerSchema('ContestOfferingEventDto', ContestOfferingEventDtoSchema);
 registerSchema('ContestOfferingDto', ContestOfferingDtoSchema);

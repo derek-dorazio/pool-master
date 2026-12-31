@@ -1,23 +1,12 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { useWaitingGroupOf, useWrite, waitsWith, type ApiWrite, type WriteOutcome, type WriteRequest } from "@/lib/api-writes";
+import { useId } from "react";
+import type { WriteRequest } from "@/lib/api-writes";
 import { Button as BaseButton, type ButtonProps as BaseButtonProps } from "./button";
 import { placementClassName } from "./button-placement";
 import { cn } from "./class-names";
-import { ConfirmDialog } from "./modal-templates";
-import { useRefusalMessage } from "./use-refusal-message";
+import { AskedQuestion } from "./modal-templates";
+import { useAskedWrite, type ButtonAction } from "./use-asked-write";
 
-/**
- * What a press sends: the write's definition, and the request built from what the person sees.
- * `shown` is what the write's confirmation words need and neither the request nor the answer
- * carries; the definition's type says whether there is any. `then` is where the screen goes once
- * the API has saved it (open the new entry's page); it gets the answer and nothing else.
- */
-export type ButtonAction<TAnswer, TRequest, TShown> = {
-  /** An `apiWrite` definition. A save on a press (`apiSaveOnPress`) is refused: only `Switch` and the pick choice, with their `SavedLine`, speak for one. */
-  write: ApiWrite<TAnswer, TRequest, TShown> & { savesOnPress?: never };
-  request: TRequest;
-  then?: (answer: TAnswer) => void;
-} & (undefined extends TShown ? { shown?: undefined } : { shown: TShown });
+export type { ButtonAction };
 
 type ButtonLook = Omit<BaseButtonProps, "busy" | "aria-busy" | "aria-disabled" | "aria-describedby">;
 
@@ -63,7 +52,18 @@ export type ButtonProps<TAnswer = never, TRequest = never, TShown = undefined> =
  *
  * Do not use it for: a form's Save or Cancel (the form's frame places those); a link to another
  * page (`LinkButton`); a setting that is on or off (`Switch`); one of several choices
- * (`ChoiceChips`); a pick that saves on a press (`PickChoice`).
+ * (`FilterPicker`); a pick that saves on a press (`PickChoice`).
+ *
+ * - Props that matter: `variant` (`primary`, `secondary`, `ghost`, `inverse`, `danger`, `icon`,
+ *   `link`, `count` for a count that opens what it counts, `choice` with `isSelected` for a picked
+ *   option row), `size` (`sm`, `smIconOnPhone`, `md`, `lg`, `icon`, `iconSm`), `layout="row"` for
+ *   a button drawn as a line of content (a list row, a card toggle, a pick), and `placement` for
+ *   where it sits (`width`, `spaceAbove`, `spaceAfter`, `atRowEnd`, `noShrink`, `inLine`).
+ * - Don't: look for `className`: it has none. A new look is a variant here, a new placement a
+ *   `placement` field. A button `shared/ui` draws itself (a tile's face) uses `buttonVariants`.
+ *   Don't call `useWrite` beside a button, swap its words while it works, or draw its refusal or
+ *   its confirm dialog on the page. `isLoading` and `disabled` are in transition and take no new
+ *   caller (`rules/architecture-principles.md` §5 row J).
  */
 export function Button<TAnswer = never, TRequest extends WriteRequest = never, TShown = undefined>(
   props: ButtonProps<TAnswer, TRequest, TShown>,
@@ -102,77 +102,14 @@ function WritingButton<TAnswer, TRequest extends WriteRequest, TShown>({
   children,
   ...look
 }: WritingButtonProps<TAnswer, TRequest, TShown>) {
-  const write = useWrite(action.write);
-  const [isAsking, setIsAsking] = useState(false);
-  const testId = (look as { "data-testid"?: string })["data-testid"];
-  const shown = action.shown as TShown;
-  const asks = action.write.asks;
-
-  // React Query says "pending" a moment after the press, so two presses in one task would both
-  // get through on that alone. The press itself marks the run as sent.
-  const isSent = useRef(false);
-  // The writes that wait with this one (a Submit and its picks) share one refusal message, and hold each other's presses.
-  const group = useWaitingGroupOf(action.write);
-  const refusalMessage = useRefusalMessage(waitsWith(action.write));
-  const isHeld = group.isWaitedOn && !write.isPending;
-
-  // The next run of any write in the group takes this button's last refusal away: a Submit's
-  // refusal does not stand beside the "Saved" of a pick made after it.
-  useEffect(() => {
-    refusalMessage.clearOlderThan(group.latestRun);
-  }, [group.latestRun, refusalMessage]);
-
-  const run = async () => {
-    // Held, not queued: a press while another write of the group is on its way sends nothing, then or later.
-    if (isSent.current || group.isAnyRunning()) return;
-    isSent.current = true;
-    refusalMessage.clear();
-    // `run` takes `shown` only for a definition that types one; the action's own type has already held the caller to that.
-    const send: (request: TRequest, shown: TShown) => Promise<WriteOutcome<TAnswer>> = write.run;
-    const outcome = await send(action.request, shown);
-    isSent.current = false;
-    if (!outcome.saved) {
-      // With no question open there is nowhere in place to say it: the app-level message does, and stays.
-      if (asks === undefined) refusalMessage.show(outcome.refusal, undefined, group.latestRunNow());
-      return;
-    }
-    setIsAsking(false);
-    action.then?.(outcome.answer);
-  };
-  const press = () => {
-    if (group.isAnyRunning()) return;
-    if (asks === undefined) {
-      void run();
-      return;
-    }
-    write.reset();
-    setIsAsking(true);
-  };
-  const stopAsking = () => {
-    if (!write.isPending) setIsAsking(false);
-  };
-
-  const button = (
-    // Held is off without the busy mark: the work under way is another piece's, which shows its own.
-    <BaseButton {...look} {...(isHeld ? HELD : null)} busy={write.isPending && !isAsking} onClick={press}>
-      {children}
-    </BaseButton>
+  const asked = useAskedWrite(action, { testId: (look as { "data-testid"?: string })["data-testid"] });
+  return (
+    <>
+      {/* Held is off without the busy mark: the work under way is another piece's, which shows its own. */}
+      <BaseButton {...look} {...(asked.isHeld ? HELD : null)} busy={asked.isBusy} onClick={asked.press}>
+        {children}
+      </BaseButton>
+      {asked.question === null ? null : <AskedQuestion {...asked.question} />}
+    </>
   );
-  const question: ReactNode = asks === undefined ? null : (
-    <ConfirmDialog
-      confirmLabel={asks.confirmLabel}
-      confirmTestId={testId ? `${testId}-confirm` : undefined}
-      description={asks.sentence?.(action.request, shown)}
-      error={write.refusal}
-      isPending={write.isPending}
-      onCancel={stopAsking}
-      onConfirm={() => void run()}
-      onOpenChange={stopAsking}
-      open={isAsking}
-      testId={testId ? `${testId}-dialog` : undefined}
-      title={asks.title(action.request, shown)}
-      tone={asks.tone}
-    />
-  );
-  return <>{button}{question}</>;
 }

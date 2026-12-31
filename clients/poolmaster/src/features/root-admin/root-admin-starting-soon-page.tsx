@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router';
 import { enumLabel } from '@poolmaster/contract/display-strings';
-import { assertNever, explicitOrderValues, StartWatchAction, StartWatchHorizon, StartWatchHorizonOrder } from '@poolmaster/contract';
+import { assertNever, StartWatchAction, StartWatchHorizon } from '@poolmaster/contract';
 import {
   DataGrid,
   EnumBadge,
@@ -12,6 +11,8 @@ import {
   showToast,
   Text,
   useDisplayPreferences,
+  useListView,
+  type ListViews,
   type RowAction,
 } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
@@ -33,15 +34,18 @@ import { ManagePageHeader } from './manage-page-header';
 /** The dialog open over the grid, for one line. */
 type OpenDialog = { kind: 'kickoff' | 'waive' | 'window' | 'games'; row: UpcomingStartRow };
 
-/** Starting soon's link parameter for how far ahead it reads (#3308); absent, the next 2 days. */
-const HORIZON_PARAM = 'within';
+/**
+ * How far ahead the page reads (#3308), each a read of its own; with nothing in the link, the
+ * nearest.
+ */
+const HORIZON_VIEWS: ListViews<StartWatchHorizon> = {
+  label: 'How far ahead',
+  param: 'within',
+  choices: [horizonView(StartWatchHorizon.NEXT_2_DAYS), horizonView(StartWatchHorizon.NEXT_7_DAYS)],
+};
 
-/** The horizons the API reads, nearest first. */
-const HORIZONS = explicitOrderValues(StartWatchHorizonOrder);
-
-/** The horizon a link names, or the next 2 days for none or one the API does not know. */
-function horizonOf(value: string | null): StartWatchHorizon {
-  return HORIZONS.find((horizon) => horizon === value) ?? StartWatchHorizon.NEXT_2_DAYS;
+function horizonView(horizon: StartWatchHorizon) {
+  return { value: horizon, label: enumLabel('StartWatchHorizon', horizon), testId: `root-admin-starting-soon-horizon-${horizon}` };
 }
 
 /**
@@ -52,16 +56,8 @@ function horizonOf(value: string | null): StartWatchHorizon {
  * Every fact and action is the API's; the page reads it when it opens and when the admin comes back to it. Root admin, desktop only.
  */
 export function RootAdminStartingSoonPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const horizon = horizonOf(searchParams.get(HORIZON_PARAM));
+  const horizon = useListView(HORIZON_VIEWS);
   const startsQuery = useUpcomingStartsQuery(horizon);
-  const chooseHorizon = (value: string) => setSearchParams((current) => {
-    const params = new URLSearchParams(current);
-    const chosen = horizonOf(value);
-    if (chosen === StartWatchHorizon.NEXT_2_DAYS) params.delete(HORIZON_PARAM);
-    else params.set(HORIZON_PARAM, chosen);
-    return params;
-  });
   const preferences = useDisplayPreferences();
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const rows = useMemo(() => upcomingStartRowsOf(startsQuery.data?.slots ?? []), [startsQuery.data]);
@@ -160,16 +156,7 @@ export function RootAdminStartingSoonPage() {
                 rowTone={(row) => START_WATCH_ROW_TONES[row.watchState]}
                 tableTestId="root-admin-starting-soon-table"
                 urlKey="upcomingStarts"
-                views={{
-                  label: 'How far ahead',
-                  onChange: chooseHorizon,
-                  options: HORIZONS.map((each) => ({
-                    value: each,
-                    label: enumLabel('StartWatchHorizon', each),
-                    testId: `root-admin-starting-soon-horizon-${each}`,
-                  })),
-                  value: horizon,
-                }}
+                views={HORIZON_VIEWS}
               />
             </div>
           )}

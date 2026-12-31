@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   confidenceOptions,
-  confidencePicks,
   describeMatchup,
   isPlayoffSurvivor,
-  teamUsedInWeek,
+  teamPick,
   shownSeasonWeek,
   survivorPickTeam,
   tiebreakerGame,
@@ -50,42 +49,20 @@ describe('pick\'em week helpers', () => {
     expect(tiebreakerGame(pickEmWeekFixture({ tiebreakerMatchId: null }))).toBeNull();
   });
 
-  it('swaps a confidence value with the open game holding it, giving that game the old value or none', () => {
-    const games = week1Games({
-      1: { pick: weekPick(NFL_TEAMS.packers, { confidence: 3 }) },
-      2: { pick: weekPick(NFL_TEAMS.chiefs, { confidence: null }) },
-    });
-    expect(confidencePicks(games, games[1], 3)).toEqual([
-      { sportEventRoundMatchId: 'match-2', sportEventParticipantId: id(NFL_TEAMS.chiefs), confidence: 3 },
-      { sportEventRoundMatchId: 'match-1', sportEventParticipantId: id(NFL_TEAMS.packers), confidence: null },
-    ]);
+  it('names no confidence value in a pick of a team, so the API keeps the one the game\'s pick holds', () => {
+    const [monday] = week1Games({ 1: { pick: weekPick(NFL_TEAMS.packers, { confidence: 3 }) } });
+    expect(teamPick(monday, NFL_TEAMS.bears)).toEqual({ sportEventRoundMatchId: 'match-1', sportEventParticipantId: id(NFL_TEAMS.bears) });
   });
 
-  it('leaves a locked game\'s confidence value alone and saves the repeat, and saves nothing for a game with no pick', () => {
-    const games = week1Games({
-      2: { locked: true, pick: weekPick(NFL_TEAMS.chiefs, { confidence: 2 }) },
-      3: { pick: weekPick(NFL_TEAMS.eagles, { confidence: 1 }) },
-    });
-    expect(confidencePicks(games, games[2], 2)).toEqual([
-      { sportEventRoundMatchId: 'match-3', sportEventParticipantId: id(NFL_TEAMS.eagles), confidence: 2 },
-    ]);
-    expect(confidencePicks(games, games[0], 1)).toEqual([]);
-  });
-
-  it('offers every confidence value largest first, leaving out the values on games that have kicked off', () => {
+  it('offers the confidence values the API answers in its order, saying of one another pick holds which team it swaps with', () => {
     const games = week1Games({
       1: { pick: weekPick(NFL_TEAMS.packers, { confidence: 1 }) },
-      2: { locked: true, pick: weekPick(NFL_TEAMS.chiefs, { confidence: 3 }) },
       3: { pick: weekPick(NFL_TEAMS.eagles, { confidence: 2 }) },
     });
     const week = pickEmWeekFixture({ mode: 'CONFIDENCE', games });
-    expect(confidenceOptions(week, games[0])).toEqual([2, 1]);
-    expect(confidenceOptions(pickEmWeekFixture({ mode: 'CONFIDENCE' }), week1Games()[0])).toEqual([3, 2, 1]);
-  });
-
-  it('offers the confidence values the API answers, holding no range of its own: none in a straight-up week', () => {
-    expect(confidenceOptions(pickEmWeekFixture({ mode: 'CONFIDENCE', confidenceValues: [5, 4] }), week1Games()[0])).toEqual([5, 4]);
-    expect(confidenceOptions(pickEmWeekFixture(), week1Games()[0])).toEqual([]);
+    expect(confidenceOptions(week, games[0])).toEqual([{ value: 3 }, { value: 2, note: 'swaps with PHI' }, { value: 1 }]);
+    expect(confidenceOptions({ ...week, confidenceValues: [5, 4] }, games[0])).toEqual([{ value: 5 }, { value: 4 }]);
+    expect(confidenceOptions(pickEmWeekFixture(), games[0])).toEqual([]);
   });
 
   it('says what is left before a week can submit in the order to fix it: picks, then confidence values, then the tiebreaker', () => {
@@ -125,10 +102,8 @@ describe('pick\'em week helpers', () => {
 });
 
 describe('survivor week helpers', () => {
-  it('knows the teams used in another week and the named week each was used in, and names the week\'s one pick', () => {
+  it('names the week\'s one pick, and none while it has none', () => {
     const week = survivorWeekFixture({ games: week1Games({ 3: { pick: weekPick(NFL_TEAMS.eagles) } }) });
-    expect(teamUsedInWeek(week, NFL_TEAMS.bills)?.name).toBe('Week 5');
-    expect(teamUsedInWeek(week, NFL_TEAMS.chiefs)).toBeNull();
     expect(survivorPickTeam(week)).toEqual(NFL_TEAMS.eagles);
     expect(survivorPickTeam(survivorWeekFixture())).toBeNull();
   });
@@ -152,11 +127,8 @@ describe('playoff survivor helpers', () => {
     expect(shownSeasonWeek(pickEmWeekFixture())).toBeNull();
   });
 
-  it('reads a round as a week of its own: only its games, and a team picked in another round as used', () => {
+  it('reads a round as a week of its own: only its games', () => {
     const round2 = playoffSurvivorFixture();
     expect(round2.games.map((game) => game.sportEventRoundMatchId)).toEqual(['match-2', 'match-3']);
-    expect(teamUsedInWeek(round2, NFL_TEAMS.bills)?.name).toBe('Conference Championship');
-    expect(teamUsedInWeek(round2, NFL_TEAMS.bears)).toBeNull();
-    expect(teamUsedInWeek(playoffSurvivorFixture({}, 1), NFL_TEAMS.bills)).toBeNull();
   });
 });
