@@ -22,8 +22,8 @@ export type BracketGame = Pick<PickEmGame, 'sportEventRoundMatchId' | 'roundNumb
     predictedTeam: BracketGameTeam | null;
     predictedFedSeat: { seasonSeatId: string; seedNumber: number | null; candidates: Array<{ name: string }> } | null;
   }>;
-  /** Whether the pick sheet still takes a pick of the game; absent where nothing is picked. */
-  locked?: boolean;
+  /** Whether the caller can pick the game now, as the API says (`canPick`); absent where nothing is picked. */
+  canPick?: boolean;
 };
 type BracketSide = BracketGame['sides'][number];
 type BracketPick = NonNullable<BracketGame['pick']>;

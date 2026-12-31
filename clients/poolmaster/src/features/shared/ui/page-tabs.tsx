@@ -27,7 +27,7 @@ type PageTabsProps = { "aria-label": string } & (
 );
 
 // On a phone the tabs can run past the edge: the row scrolls, keeps the selected tab in view and
-// fades the edges with more tabs beyond them, as the league menu does (`useScrollRow`).
+// fades the edges with more tabs beyond them, as the navigation bar does (`useScrollRow`).
 const ROW_CLASS_NAME = "relative flex min-w-0 gap-6 overflow-x-auto";
 
 // The selected-tab blue underline, one level below the league menu's gold one.
@@ -50,7 +50,7 @@ function TabLabel({ count, countHint, label }: Pick<PageTabBase, "count" | "coun
 }
 
 /**
- * The views of one page as quiet underlined tabs, for `PageHeader`'s `tabs` slot. Route-backed
+ * The views of one page as quiet underlined tabs, inside a section of a page until the list switch replaces them (#4310). Route-backed
  * views are links; views held in state are Radix tabs. Never a `SegmentedControl`, which is for
  * choosing a value inside a form or panel.
  *

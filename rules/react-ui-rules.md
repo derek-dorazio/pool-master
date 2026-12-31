@@ -532,7 +532,11 @@ commissioner and root admin alike.
   a form that needs sections or room is a page. Root admin
   uses the same two frames.
 - **The frame places a form's and a dialog's buttons; a page places none of them.** Where they
-  sit and in what order is the frame's behaviour, described in its entry.
+  sit and in what order is the frame's behaviour, described in its entry. Save, Create and
+  Submit are the form's one button under three words: a form says `creates` or `submits` with
+  its word, never both, and there is no Submit a page imports (#4301). A Submit's fields travel
+  in its one request, and its button is held while a write that waits with the form's write is
+  on its way (§4 *Writes*, `writesThatWait`).
 - **An action asks first when it cannot be undone, and every Delete or Remove asks**, whether
   or not it can be undone. The question is `asks` on the write's definition (§4 *Writes*),
   never a dialog the page draws. `DeleteButton` and a `danger` row of a `RowActionsMenu`
@@ -904,7 +908,7 @@ Page shapes that are not a template of their own:
 - **A page whose header names what is read** is a `Page` with `reads`. A header that is fixed
   text stays put, and the section that waits takes the read.
 - **League pages and administration areas** use `NavigationBar` (drawn by the app shell),
-  `ToolsArea`, `PageHeader`, settings tabs, a danger-zone `SectionCard` of `layout="action"` rows, and a form page for a
+  `PageHeader`, settings tabs, a danger-zone `SectionCard` of `layout="action"` rows, and a form page for a
   full-page edit (`rules/ux-rules.md` §12 *League Pages and Commissioner Tools*).
 - **Public and landing pages** use `NumberedSteps` or `StepStrip`, `FaqList`,
   `ExpandableTile`, `Countdown`, `StickyActionBar` and the event page kit in

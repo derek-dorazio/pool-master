@@ -3,7 +3,6 @@ import { useParams } from 'react-router';
 import type { SportLeagueDto } from '@/lib/api';
 import { QueryState } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
-import { useManageBreadcrumbOverride } from './manage-breadcrumb-context';
 import { useSportLeagueNoun, useSportLeaguesOfSportQuery } from './use-sport-catalog';
 import { useManagedSport } from './use-managed-sport';
 import { upperFirst } from '@/lib/upper-first';
@@ -30,7 +29,6 @@ export function SportLeaguePage({
     [leaguesQuery.data, leagueId],
   );
 
-  useManageBreadcrumbOverride(leagueId, sportLeague?.name);
 
   return (
     <section data-testid={testId}>

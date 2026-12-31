@@ -1,12 +1,17 @@
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { NextSportLeagueSeasonProposalResponse } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
-import { FindingsPageTabs } from './findings-page-tabs';
 import { NextSeasonCreateForm } from './next-season-create-form';
+import { useSyncFindingCountsQuery } from './use-sync-findings';
+
+/** Anything on screen that shows the Findings count, as Manage's bar does: it stands in for the bar here. */
+function FindingsCount() {
+  const counts = useSyncFindingCountsQuery();
+  return <span data-testid="root-admin-findings-tab-open">{counts.data}</span>;
+}
 
 // The League page's Add next Season form (#1995): the API's proposal prefills the year and dates,
 // the latest name and provider id are shown for reference only, and the admin's confirmed values
@@ -86,7 +91,7 @@ describe('NextSeasonCreateForm', () => {
   it('reads the Findings count again once the Season is added, since that resolves its missing Season finding', async () => {
     countProviderSyncFindingsMock.mockResolvedValueOnce({ data: { needsAction: 1, sportLeagues: [], withoutSportLeague: 0 } }).mockResolvedValue({ data: { needsAction: 0, sportLeagues: [], withoutSportLeague: 0 } });
     createSportLeagueSeasonMock.mockResolvedValue({ data: { sportLeagueSeasonId: '00000000-0000-4000-8000-000000000009' } });
-    renderForm(PROPOSAL, <MemoryRouter><FindingsPageTabs active="open" /></MemoryRouter>);
+    renderForm(PROPOSAL, <FindingsCount />);
     await waitFor(() => expect(screen.getByTestId('root-admin-next-season-create-year')).toHaveValue('2029'));
     await waitFor(() => expect(screen.getByTestId('root-admin-findings-tab-open')).toHaveTextContent('1'));
 

@@ -4,11 +4,11 @@ import {
   eventPlaysField,
   eventPlaysMatches,
   eventPlaysOnlyRoundsOfGames,
-  formatParticipantStatusLabel,
   isContestFormatValidForEvent,
   MatchFormat,
   SlotKind,
 } from '@poolmaster/shared/domain';
+import { enumLabel } from '@poolmaster/shared/display-strings';
 
 describe('Contest validity by whether the event plays matches', () => {
   it.each([
@@ -83,18 +83,26 @@ describe('ContestStatus enum', () => {
   });
 });
 
-describe('formatParticipantStatusLabel', () => {
+describe('enumLabel with a sport', () => {
   it('reads ELIMINATED in the sport\'s own word (Cut for golf), the generic word with no sport, and every other status by its display-strings label', () => {
-    expect(formatParticipantStatusLabel('ELIMINATED', 'GOLF')).toBe('Cut');
-    expect(formatParticipantStatusLabel('ELIMINATED', null)).toBe('Eliminated');
-    expect(formatParticipantStatusLabel('WITHDRAWN', 'GOLF')).toBe('Withdrawn');
-    expect(formatParticipantStatusLabel('DISQUALIFIED', 'GOLF')).toBe('Disqualified');
-    expect(formatParticipantStatusLabel('ACTIVE', null)).toBe('Active');
+    expect(enumLabel('SportEventParticipantStatus', 'ELIMINATED', { sport: 'GOLF' })).toBe('Cut');
+    expect(enumLabel('SportEventParticipantStatus', 'ELIMINATED', { sport: null })).toBe('Eliminated');
+    expect(enumLabel('SportEventParticipantStatus', 'WITHDRAWN', { sport: 'GOLF' })).toBe('Withdrawn');
+    expect(enumLabel('SportEventParticipantStatus', 'DISQUALIFIED', { sport: 'GOLF' })).toBe('Disqualified');
+    expect(enumLabel('SportEventParticipantStatus', 'ACTIVE', { sport: null })).toBe('Active');
   });
 
   it('reads a withdrawn horse as Scratched, and ELIMINATED generically for horse racing, which has no word for it', () => {
-    expect(formatParticipantStatusLabel('WITHDRAWN', 'HORSE_RACING')).toBe('Scratched');
-    expect(formatParticipantStatusLabel('ELIMINATED', 'HORSE_RACING')).toBe('Eliminated');
-    expect(formatParticipantStatusLabel('WITHDRAWN', null)).toBe('Withdrawn');
+    expect(enumLabel('SportEventParticipantStatus', 'WITHDRAWN', { sport: 'HORSE_RACING' })).toBe('Scratched');
+    expect(enumLabel('SportEventParticipantStatus', 'ELIMINATED', { sport: 'HORSE_RACING' })).toBe('Eliminated');
+    expect(enumLabel('SportEventParticipantStatus', 'WITHDRAWN', { sport: null })).toBe('Withdrawn');
+  });
+
+  it('reads the sport\'s own short word when the short form is asked for', () => {
+    expect(enumLabel('SportEventParticipantStatus', 'ELIMINATED', { form: 'short', sport: 'GOLF' })).toBe('CUT');
+  });
+
+  it('ignores the sport for an enum no sport has its own words for', () => {
+    expect(enumLabel('ContestStatus', 'ACTIVE', { sport: 'GOLF' })).toBe(enumLabel('ContestStatus', 'ACTIVE'));
   });
 });

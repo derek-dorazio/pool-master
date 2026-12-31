@@ -6,7 +6,6 @@ import { sportLeagueOverviewColumns } from './sport-league-overview-columns';
 import { sportDisplayOrder } from './sport-display-order';
 import { sportsCountLine } from './sport-league-overview-text';
 import { SportLeagueSettingsDialog } from './sport-league-settings-dialog';
-import { SportsPageTabs } from './sports-page-tabs';
 import { SyncRunByIdDialog } from './sync-run-by-id-dialog';
 import { useSportLeagueOverviewsQuery } from './use-sport-league-overviews';
 import { ManagePageHeader } from './manage-page-header';
@@ -35,7 +34,6 @@ export function RootAdminSportsPage() {
         help="Every sport league, its provider, sync health and what needs a root admin. › opens a league's page; Issues says what to look at first."
         helpLabel="About sports"
         meta={overviews ? <span data-testid="root-admin-sports-counts">{sportsCountLine(overviews)}</span> : undefined}
-        tabs={<SportsPageTabs active="leagues" />}
         testId="root-admin-sports-header"
         title="Sports"
       />

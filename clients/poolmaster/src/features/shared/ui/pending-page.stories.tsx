@@ -29,7 +29,6 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Loading: Story = {};
-export const LoadingWithTabs: Story = { args: { hasTabs: true, children: <LoadingState body="Loading contest..." /> } };
 export const Failed: Story = {
   args: { children: <ErrorState body="We couldn't load this contest." onRetry={() => undefined} /> },
 };

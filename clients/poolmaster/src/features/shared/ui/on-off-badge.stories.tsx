@@ -34,6 +34,7 @@ export const BothWays: Story = {
       <OnOffBadge on={false} />
       <OnOffBadge on words={{ on: "Shown", off: "Hidden" }} />
       <OnOffBadge on={false} words={{ on: "Shown", off: "Hidden" }} />
+      <OnOffBadge on words={{ on: "In", off: "Out" }} detail="2 lives left" />
     </div>
   ),
 };

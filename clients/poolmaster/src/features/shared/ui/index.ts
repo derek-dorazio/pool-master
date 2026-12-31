@@ -2,7 +2,6 @@ export { Notice } from "./notice";
 export { StatusPage } from "./status-page";
 export { WebAddressBox } from "./web-address-box";
 export type { StatusPageKind } from "./status-page";
-export { ToolsArea } from "./nav-menus";
 export { NavigationBar } from "./navigation-bar";
 export type { NavigationBarProps, NavigationItem, NavigationRow, NavigationWayBack } from "./navigation-bar";
 export { Board, BoardCell, type BoardCellState, type BoardLine } from "./board-cell";

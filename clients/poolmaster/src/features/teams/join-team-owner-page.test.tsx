@@ -103,6 +103,7 @@ describe('JoinTeamOwnerPage', () => {
         invitation: {
           inviteCode: 'TEAM123',
           status: 'PENDING',
+          canAccept: true,
           league: {
             id: 'league-1',
             leagueCode: 'BIGDAWGS',
@@ -159,6 +160,7 @@ describe('JoinTeamOwnerPage', () => {
         invitation: {
           inviteCode: 'TEAM123',
           status: 'PENDING',
+          canAccept: true,
           league: { id: 'league-1', leagueCode: 'BIGDAWGS', name: 'Big Dawgs' },
           team: { id: 'team-1', name: 'Beer Bellies', iconKey: 'CAPTAIN_SMILE_FIELD' },
           roleAfterAccept: 'MEMBER',
@@ -241,6 +243,7 @@ describe('JoinTeamOwnerPage', () => {
         invitation: {
           inviteCode: 'TEAM123',
           status: 'PENDING',
+          canAccept: true,
           league: {
             id: 'league-1',
             leagueCode: 'BIGDAWGS',
@@ -264,6 +267,7 @@ describe('JoinTeamOwnerPage', () => {
           email: 'derek@example.com',
           inviteCode: 'TEAM123',
           status: 'ACCEPTED',
+          canRevoke: false,
           invitedBy: 'user-2',
           createdAt: '2026-04-16T00:00:00.000Z',
           updatedAt: '2026-04-16T00:00:00.000Z',
@@ -316,6 +320,7 @@ describe('JoinTeamOwnerPage', () => {
         invitation: {
           inviteCode: 'TEAM123',
           status: 'PENDING',
+          canAccept: true,
           league: {
             id: 'league-1',
             leagueCode: 'BIGDAWGS',
@@ -359,6 +364,7 @@ describe('JoinTeamOwnerPage', () => {
         invitation: {
           inviteCode: 'TEAM123',
           status: 'PENDING',
+          canAccept: true,
           league: { id: 'league-1', leagueCode: 'BIGDAWGS', name: 'Big Dawgs' },
           team: { id: 'team-1', name: 'Beer Bellies', iconKey: 'CAPTAIN_SMILE_FIELD' },
           roleAfterAccept: 'MEMBER',
@@ -496,6 +502,7 @@ describe('Joining a team as a co-owner from an invite link', () => {
         invitation: {
           inviteCode: 'TEAM123',
           status,
+          canAccept: status === 'PENDING',
           league: { id: 'league-1', leagueCode: 'BIGDAWGS', name: 'Big Dawgs' },
           team: { id: 'team-1', name: 'Beer Bellies', iconKey: 'CAPTAIN_SMILE_FIELD' },
           roleAfterAccept: 'MEMBER',

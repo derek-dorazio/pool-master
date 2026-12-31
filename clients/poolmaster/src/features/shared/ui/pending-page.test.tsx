@@ -15,17 +15,17 @@ describe("PendingPage", () => {
     expect(header).toHaveAttribute("aria-hidden", "true");
     expect(header.compareDocumentPosition(screen.getByTestId("team-loading")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole("status")).toHaveTextContent("Loading this member...");
-    expect(screen.queryByTestId("team-header-tabs")).not.toBeInTheDocument();
   });
 
-  it("adds a placeholder tab row only for a page whose header has tabs", () => {
+  it("names no test id of its own when the page gives none, and still shows the body's state", () => {
     render(
-      <PendingPage hasTabs testId="contest">
-        <LoadingState />
+      <PendingPage>
+        <LoadingState body="Loading..." />
       </PendingPage>,
     );
 
-    expect(screen.getByTestId("contest-header-tabs")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Loading...");
+    expect(screen.queryByTestId("undefined-header")).not.toBeInTheDocument();
   });
 
   it("spaces header and body with the gap the loaded page uses, so the body does not shift when the read arrives", () => {

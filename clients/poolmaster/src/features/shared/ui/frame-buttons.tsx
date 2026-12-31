@@ -1,5 +1,6 @@
 import { displayString } from "@poolmaster/contract/display-strings";
 import { Button, type ButtonProps } from "./button";
+import { HELD } from "./held-button";
 
 /**
  * The standard buttons that only a frame places (#4236): a form or dialog draws its own Save,
@@ -13,9 +14,13 @@ type FrameButtonProps = Pick<ButtonProps, "aria-describedby" | "busy" | "disable
   label?: string;
 };
 
-/** A form or dialog's one action that keeps a change. `tone="danger"` when confirming destroys or removes. */
-export function SaveButton({ label, tone = "default", ...props }: FrameButtonProps & { tone?: "default" | "danger" }) {
-  return <Button {...props} variant={tone === "danger" ? "danger" : "primary"}>{label ?? displayString('page.shared.buttonSave')}</Button>;
+/**
+ * A form or dialog's one action that keeps a change: Save, or the form's own word for a create or
+ * a submit. `tone="danger"` when confirming destroys or removes. `held` while another write that
+ * waits with the form's is on its way: off without the busy mark, since the work is another piece's.
+ */
+export function SaveButton({ held = false, label, tone = "default", ...props }: FrameButtonProps & { held?: boolean; tone?: "default" | "danger" }) {
+  return <Button {...props} {...(held ? HELD : null)} variant={tone === "danger" ? "danger" : "primary"}>{label ?? displayString('page.shared.buttonSave')}</Button>;
 }
 
 /** Leaves a form or dialog without keeping anything. */
