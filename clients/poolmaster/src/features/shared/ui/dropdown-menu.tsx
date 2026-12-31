@@ -176,6 +176,8 @@ export function DropdownMenuCheck() {
 
 type DropdownMenuItemTextProps = {
   detail?: string | null;
+  /** The second line runs on to further lines instead of ending in an ellipsis: a reason the person has to read whole. */
+  detailWraps?: boolean;
   /** A quieter name, such as a league that is not currently active. */
   isMuted?: boolean;
   name: string;
@@ -184,7 +186,7 @@ type DropdownMenuItemTextProps = {
 };
 
 /** A row's text: a name and an optional second line, each ending in an ellipsis when too long. */
-export function DropdownMenuItemText({ detail, isMuted = false, name, tone = "default" }: DropdownMenuItemTextProps) {
+export function DropdownMenuItemText({ detail, detailWraps = false, isMuted = false, name, tone = "default" }: DropdownMenuItemTextProps) {
   return (
     <span className="block min-w-0 flex-1">
       <span
@@ -196,7 +198,7 @@ export function DropdownMenuItemText({ detail, isMuted = false, name, tone = "de
       >
         {name}
       </span>
-      {detail ? <span className="block truncate text-xs text-muted-foreground">{detail}</span> : null}
+      {detail ? <span className={cn("block text-xs text-muted-foreground", detailWraps ? "whitespace-normal" : "truncate")}>{detail}</span> : null}
     </span>
   );
 }

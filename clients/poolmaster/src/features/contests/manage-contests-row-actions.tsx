@@ -2,7 +2,7 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import { ContestStatus } from '@poolmaster/contract';
 import type { ContestSummaryDto, FinishedContestDto } from '@/lib/api';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
-import { RowActionsMenu, writingRow, type RowAction } from '@/features/shared/ui';
+import { RowActionsMenu, actionOf } from '@/features/shared/ui';
 import { deleteContestWrite, openContestWrite } from './contest-lifecycle-writes';
 
 /**
@@ -23,21 +23,20 @@ export function ManageContestsRowActions({
   const isNotOpen = contest.status === ContestStatus.DRAFT;
   const testPrefix = `manage-contests-actions-${contest.id}`;
 
-  const actions: RowAction[] = isNotOpen
+  const actions = isNotOpen
     ? [
-        writingRow({
+        actionOf.runs({
           action: { write: openContestWrite, request: { path: { id: leagueId, contestId: contest.id } } },
           label: displayString('page.contests.openToLeague'),
           testId: `${testPrefix}-open`,
         }),
-        writingRow({
+        actionOf.delete({
           action: { write: deleteContestWrite, request: { path: { contestId: contest.id } }, shown: { contestName: contest.name } },
           label: displayString('page.contests.manageRowDelete'),
           testId: `${testPrefix}-delete`,
-          tone: 'danger',
         }),
       ]
-    : [{ label: displayString('page.contests.manageRowView'), testId: `${testPrefix}-view`, to: buildLeagueContestPath(leagueCode, contest.id) }];
+    : [actionOf.goes({ label: displayString('page.contests.manageRowView'), testId: `${testPrefix}-view`, to: buildLeagueContestPath(leagueCode, contest.id) })];
 
   return <RowActionsMenu actions={actions} label={displayString('page.contests.manageRowActions', { contest: contest.name })} testId={testPrefix} />;
 }
@@ -48,7 +47,7 @@ export function FinishedContestRowActions({ leagueCode, result }: { leagueCode: 
   const testPrefix = `manage-contests-actions-${result.id}`;
   return (
     <RowActionsMenu
-      actions={[{ label: displayString('page.contests.manageRowView'), testId: `${testPrefix}-view`, to: buildLeagueContestPath(leagueCode, result.contestId) }]}
+      actions={[actionOf.goes({ label: displayString('page.contests.manageRowView'), testId: `${testPrefix}-view`, to: buildLeagueContestPath(leagueCode, result.contestId) })]}
       label={displayString('page.contests.manageRowActions', { contest: result.name })}
       testId={testPrefix}
     />
