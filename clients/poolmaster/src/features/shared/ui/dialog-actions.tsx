@@ -12,6 +12,7 @@ export function DialogActions({
   actionTestId,
   cancelLabel,
   isActionDisabled = false,
+  isActionHeld = false,
   isPending,
   offBecause,
   onAction,
@@ -24,6 +25,8 @@ export function DialogActions({
   actionTestId?: string;
   cancelLabel: string;
   isActionDisabled?: boolean;
+  /** Another write that waits with the action's is on its way: the action is held, off without the busy mark. A form frame's alone. */
+  isActionHeld?: boolean;
   /**
    * Why the action is off, for a screen reader only. A form frame's alone, for "nothing has
    * changed yet": everywhere else an off button states its reason in view (`unavailable`).
@@ -46,6 +49,7 @@ export function DialogActions({
         aria-describedby={offBecause === undefined ? undefined : offReasonId}
         data-testid={actionTestId}
         disabled={isActionDisabled}
+        held={isActionHeld}
         // In transition (#4236): a caller's own busy word. It leaves with its last caller; the spinner is the busy look.
         label={isPending && pendingLabel ? pendingLabel : actionLabel}
         onClick={submitsForm ? undefined : onAction}

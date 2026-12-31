@@ -49,7 +49,8 @@ export type FormPageProps<Schema extends FormSchema, TAnswer, TRequest extends W
  *
  * Give it the page's title and where Cancel goes, and the form's five things (`schema`, `fields`,
  * `values`, `write`, `request`; see `form.tsx`). `creates`, the button's word, makes it a form for a
- * new thing, with its button on from the start. It needs no busy flag, no refusal and no submit
+ * new thing, with its button on from the start; `submits` does the same for a form that hands in
+ * what the person has made (the Name and submit card of a pick screen). It needs no busy flag, no refusal and no submit
  * handler. Leaving with changes asks first, by Cancel, a link, the browser's Back or closing the
  * tab; where the page goes once saved is the screen's `then`.
  *
@@ -70,7 +71,13 @@ export type FormPageProps<Schema extends FormSchema, TAnswer, TRequest extends W
  *   `breadcrumbs`, `facts` and `help` for the header, and one `testId` (the page is `-page`, the
  *   form in it `-form`, Save is `-save`, the message is `-message`, each field is `-<key>`). A
  *   create form gives `creates`, its button's word ("Create team"): the button is on from the
- *   start. `unavailable` is the
+ *   start. A form that submits gives `submits` instead ("Submit"), never both; its fields travel
+ *   in the submit's one request. Once the thing is submitted the page passes the write that saves
+ *   the fields and no `submits`, so the button is Save and waits for a change: the page chooses by
+ *   the API's status, and the form knows nothing of entries. A form that cannot be submitted yet
+ *   passes the API's reason in words as `unavailable`: its button is off with the reason shown,
+ *   and its fields stay live, since "pick every game first" is a pick screen's ordinary state and
+ *   the name is typed meanwhile. On any other form `unavailable` is the
  *   sentence for a form that cannot be saved at all (an inactive league): the frame says it above
  *   the fields, holds the fields and turns the button off, so the page draws no notice of its own.
  *   `then` runs after a save, for the page to go where the new or changed thing lives; a form with
@@ -81,7 +88,8 @@ export type FormPageProps<Schema extends FormSchema, TAnswer, TRequest extends W
  * - A screen cannot give: a busy flag, a refusal or where it shows, its own Save, Cancel or sticky
  *   bar, a "leave without saving?" question, a reset.
  * - What it does: everything `FormDialog` does, and: on an edit, Save is off until something has
- *   changed; Cancel is never off; leaving with changes by Cancel, a link, or Back asks "Discard
+ *   changed; the button is held, off without the busy mark, while another write that waits with
+ *   the form's write (`writesThatWait`) is on its way, and a press or Enter then sends nothing; Cancel is never off; leaving with changes by Cancel, a link, or Back asks "Discard
  *   your changes?", and Keep editing stays put; a link pressed while the save is running is held
  *   like every other control; a form that stays on its page after a save starts again from what
  *   was saved, so Save waits for the next change and leaving with it asks; at phone width Save
@@ -155,19 +163,24 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
   }, [isBlocked, isBusy]);
 
   const reasonId = `${formOf.testId}-save-reason`;
+  // A form that cannot be saved at all holds its fields, so nothing is typed to lose. One that
+  // cannot be submitted yet keeps them live: its reason is the ordinary state of a pick screen
+  // until the last pick is in, and the name and tiebreaker are filled in meanwhile.
+  const holdsFields = unavailable !== undefined && formOf.submits === undefined;
   const off = unavailable ?? (engine.canSave ? undefined : displayString('page.shared.formNothingChanged'));
   const save = {
     "aria-describedby": off === undefined ? undefined : reasonId,
     busy: engine.isBusy,
     disabled: off !== undefined,
-    label: formOf.creates,
+    held: engine.isHeld,
+    label: engine.actionLabel,
     type: "submit",
   } as const;
   const body = (
     <>
       {unavailable === undefined ? null : <div className="mb-4"><Notice data-testid={`${formOf.testId}-unavailable`} id={reasonId} tone="warning">{unavailable}</Notice></div>}
       {engine.message}
-      <fieldset className="m-0 min-w-0 border-0 p-0" disabled={unavailable !== undefined}>{engine.fields}</fieldset>
+      <fieldset className="m-0 min-w-0 border-0 p-0" disabled={holdsFields}>{engine.fields}</fieldset>
     </>
   );
   const actions = (

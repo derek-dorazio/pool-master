@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import { Button, PageTabs, Tabs, TabsContent, Text, WIDE_SCREEN_QUERY, useMediaQuery } from '@/features/shared/ui';
 import { BracketMiddle } from './bracket-middle';
-import { BracketTree, type BracketPicking } from './bracket-tree';
+import { BracketTree, type BracketMode } from './bracket-tree';
 import {
   PHONE_ROUNDS_SHOWN,
   bracketHalves,
@@ -22,33 +22,38 @@ const PHONE_COLUMN = 'min-w-0 flex-1';
 
 export interface BracketViewProps {
   drawing: BracketDrawing;
-  /** Tapping a team picks it; null when the bracket is read-only. */
-  picking: BracketPicking | null;
+  /** What the lines do: nothing (`view`, the default), save a pick, or open a seat's chooser. */
+  mode?: BracketMode;
   /** Whether the bracket is the viewer's own, so its champion is "Your champion". */
   isOwnEntry: boolean;
   /** The tiebreaker line under the middle, when the bracket shows it. */
   tiebreaker?: ReactNode;
 }
 
+type DrawnBracketProps = BracketViewProps & { mode: BracketMode };
+
+const VIEW: BracketMode = { kind: 'view' };
+
 /**
  * The whole bracket on a desktop (#1753): the first and third regions on the left, the second
  * and fourth mirrored on the right, and where they meet the semifinals, the final, the champion
  * and the tiebreaker. Wider than its column, it scrolls sideways inside itself.
  */
-function DesktopBracket({ drawing, isOwnEntry, picking, tiebreaker }: BracketViewProps) {
+function DesktopBracket({ drawing, isOwnEntry, mode, tiebreaker }: DrawnBracketProps) {
   const { left, right } = bracketHalves(drawing);
   const half = (groups: BracketGroup[], isMirrored: boolean) => (groups.length > 0 ? (
     <div className="flex flex-col gap-6">
       {groups.map((group) => (
         <section aria-label={group.label} className="flex flex-col gap-2" data-testid={`bracket-region-${group.label}`} key={group.seedGroupId ?? group.label}>
           <Text align={isMirrored ? 'right' : 'left'} size="sm" variant="label">{group.label}</Text>
-          <BracketTree columnClassName={DESKTOP_COLUMN} isMirrored={isMirrored} picking={picking} rounds={group.rounds} showHeaders />
+          <BracketTree columnClassName={DESKTOP_COLUMN} isMirrored={isMirrored} mode={mode} rounds={group.rounds} showHeaders />
         </section>
       ))}
     </div>
   ) : null);
   return (
-    <div className="relative overflow-x-auto pb-2" data-layout="desktop" data-testid="bracket-board">
+    // A box that scrolls cuts whatever is drawn outside its lines, so it keeps room at its edges for a line's focus ring.
+    <div className="relative overflow-x-auto p-1 pb-2" data-layout="desktop" data-testid="bracket-board">
       <div className="mx-auto flex w-max items-center gap-6">
         {half(left, false)}
         {drawing.middle ? (
@@ -57,7 +62,7 @@ function DesktopBracket({ drawing, isOwnEntry, picking, tiebreaker }: BracketVie
             columnClassName={DESKTOP_COLUMN}
             isOwnEntry={isOwnEntry}
             middle={drawing.middle}
-            picking={picking}
+            mode={mode}
             tiebreaker={tiebreaker}
           />
         ) : null}
@@ -73,7 +78,7 @@ function DesktopBracket({ drawing, isOwnEntry, picking, tiebreaker }: BracketVie
  * off screen on either side is a link that moves to it, as a swipe does. A link names its round
  * in full; where the row is tight, the names on screen wrap onto a second line instead.
  */
-function PhoneRegion({ group, picking }: { group: BracketGroup; picking: BracketPicking | null }) {
+function PhoneRegion({ group, mode }: { group: BracketGroup; mode: BracketMode }) {
   const [start, setStart] = useState(() => openingRoundIndex(group));
   const touchStartX = useRef<number | null>(null);
   const lastStart = Math.max(group.rounds.length - PHONE_ROUNDS_SHOWN, 0);
@@ -118,7 +123,7 @@ function PhoneRegion({ group, picking }: { group: BracketGroup; picking: Bracket
       >
         <BracketTree
           columnClassName={PHONE_COLUMN}
-          picking={picking}
+          mode={mode}
           rounds={shown}
           showHeaders={false}
           winner={showsWinner ? { line: group.winner, testId: 'bracket-region-winner' } : undefined}
@@ -133,15 +138,15 @@ function PhoneRegion({ group, picking }: { group: BracketGroup; picking: Bracket
  * underlined tabs as the app's other pages, and a last tab for where the regions meet. A bracket
  * with no regions is that middle alone.
  */
-function PhoneBracket({ drawing, isOwnEntry, picking, tiebreaker }: BracketViewProps) {
+function PhoneBracket({ drawing, isOwnEntry, mode, tiebreaker }: DrawnBracketProps) {
   const middle = drawing.middle ? (
-    <div className="relative overflow-x-auto">
+    <div className="relative overflow-x-auto p-1">
       <BracketMiddle
         champion={drawing.champion}
         columnClassName={PHONE_COLUMN}
         isOwnEntry={isOwnEntry}
         middle={drawing.middle}
-        picking={picking}
+        mode={mode}
         tiebreaker={tiebreaker}
       />
     </div>
@@ -159,7 +164,7 @@ function PhoneBracket({ drawing, isOwnEntry, picking, tiebreaker }: BracketViewP
         <PageTabs aria-label={displayString('page.contests.viewRegions')} items={tabs} variant="state" />
         {drawing.regions.map((group, index) => (
           <TabsContent key={group.label} value={`region-${index}`}>
-            <PhoneRegion group={group} picking={picking} />
+            <PhoneRegion group={group} mode={mode} />
           </TabsContent>
         ))}
         {middle ? <TabsContent value="middle">{middle}</TabsContent> : null}
@@ -173,7 +178,7 @@ function PhoneBracket({ drawing, isOwnEntry, picking, tiebreaker }: BracketViewP
  * picks it, and the read-only bracket dialog the leaderboard opens. The whole bracket on a
  * desktop; one region at a time on a phone.
  */
-export function BracketView(props: BracketViewProps) {
+export function BracketView({ mode = VIEW, ...bracket }: BracketViewProps) {
   const isWide = useMediaQuery(WIDE_SCREEN_QUERY);
-  return isWide ? <DesktopBracket {...props} /> : <PhoneBracket {...props} />;
+  return isWide ? <DesktopBracket {...bracket} mode={mode} /> : <PhoneBracket {...bracket} mode={mode} />;
 }

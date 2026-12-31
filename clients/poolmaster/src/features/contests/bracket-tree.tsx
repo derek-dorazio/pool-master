@@ -1,47 +1,72 @@
-import { TeamLine, Text } from '@/features/shared/ui';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { PickChoice, PickChoiceSet, TeamLine, Text } from '@/features/shared/ui';
 import type { BracketTeam } from './bracket-layout';
 import type { BracketDrawnGame, BracketDrawnRound, BracketLine } from './bracket-view-model';
+import type { GamePickAction } from './use-game-picks';
 
-/** What a bracket does when a team is tapped: the entry's pick, while it can still pick. */
-export interface BracketPicking {
-  isBusy: boolean;
-  onPick: (game: BracketDrawnGame['game'], team: BracketTeam) => void;
+/** What a press on a line the entry can pick does: the pick it saves, or a setup preview's trial, which saves nothing. */
+export type BracketPress = { pick: GamePickAction; trial?: undefined } | { pick?: undefined; trial: { choose: () => void; isHeld: boolean } };
+
+/**
+ * What a bracket's lines do.
+ * - `view`: nothing; no line is a button (a leaderboard's bracket, an entry's result).
+ * - `pick`: a line the API still takes a pick of is a pick choice, which saves on the press.
+ * - `seat`: a line whose seat the API offers is a button that opens the page's chooser for it.
+ */
+export type BracketMode =
+  | { kind: 'view' }
+  | { kind: 'pick'; pressOf: (game: BracketDrawnGame['game'], team: BracketTeam) => BracketPress }
+  | { kind: 'seat'; onChooseSeat: (seasonSeatId: string) => void };
+
+/** A game's lines by name, for a screen reader's name of the choice between them: "Duke vs Vermont". */
+function matchupOf(lines: readonly BracketLine[]): string {
+  return lines.map((line) => line.team?.name ?? line.openLabel).join(` ${displayString('word.matchupVs')} `);
 }
 
-function GameLines({ drawn, isMirrored, picking }: { drawn: BracketDrawnGame; isMirrored: boolean; picking: BracketPicking | null }) {
+function GameLines({ drawn, isMirrored, mode }: { drawn: BracketDrawnGame; isMirrored: boolean; mode: BracketMode }) {
   const { game } = drawn;
-  const choosable = picking !== null && game.locked === false;
+  const lineTestId = (kind: 'open' | 'team', id: string) => `bracket-game-${game.roundNumber}-${game.matchNumber}-${kind}-${id}`;
+  const lines = drawn.lines.map((line, index) => {
+    const side = index === 0 ? 'home' : 'away';
+    const seatId = line.choosableSeatId;
+    const opens = mode.kind === 'seat' && seatId !== null ? () => mode.onChooseSeat(seatId) : undefined;
+    if (!line.team) {
+      return (
+        <TeamLine
+          isMirrored={isMirrored}
+          isOpen
+          key={side}
+          // A seat nobody holds yet says so; any other open line says whose winner fills it.
+          name={opens ? displayString('page.contests.bracketEmptySeat') : line.openLabel}
+          opens={opens}
+          testId={lineTestId('open', side)}
+        />
+      );
+    }
+    const team = line.team;
+    const testId = lineTestId('team', team.holderId);
+    const drawnLine = (
+      <TeamLine
+        actualName={line.actual?.name}
+        isMirrored={isMirrored}
+        mark={line.mark}
+        name={team.name}
+        opens={opens}
+        seed={team.seedNumber}
+        testId={mode.kind === 'pick' && line.canPick ? undefined : testId}
+      />
+    );
+    return mode.kind === 'pick' && line.canPick
+      ? <PickChoice isChosen={line.isPicked} key={side} look="line" testId={testId} {...mode.pressOf(game, team)}>{drawnLine}</PickChoice>
+      : <div key={side}>{drawnLine}</div>;
+  });
+  const isChoice = mode.kind === 'pick' && drawn.lines.some((line) => line.canPick);
   return (
-    <div className="flex flex-1 flex-col justify-center gap-0.5 py-1" data-testid={`bracket-game-${game.roundNumber}-${game.matchNumber}`}>
-      {drawn.lines.map((line, index) => {
-        const side = index === 0 ? 'home' : 'away';
-        if (!line.team) {
-          return (
-            <TeamLine
-              isMirrored={isMirrored}
-              isOpen
-              key={side}
-              name={line.openLabel}
-              testId={`bracket-game-${game.roundNumber}-${game.matchNumber}-open-${side}`}
-            />
-          );
-        }
-        const team = line.team;
-        return (
-          <TeamLine
-            actualName={line.actual?.name}
-            disabled={picking?.isBusy}
-            isMirrored={isMirrored}
-            isPicked={choosable && line.isPicked}
-            key={side}
-            mark={line.mark}
-            name={team.name}
-            onPick={choosable ? () => picking.onPick(game, team) : undefined}
-            seed={team.seedNumber}
-            testId={`bracket-game-${game.roundNumber}-${game.matchNumber}-team-${team.holderId}`}
-          />
-        );
-      })}
+    <div className="flex flex-1 flex-col justify-center py-1" data-testid={`bracket-game-${game.roundNumber}-${game.matchNumber}`}>
+      {/* A game is one answer: picking a line takes the other's place, and pressing the pick again does nothing. */}
+      {isChoice
+        ? <PickChoiceSet label={matchupOf(drawn.lines)} selects="one"><div className="flex flex-col gap-0.5">{lines}</div></PickChoiceSet>
+        : <div className="flex flex-col gap-0.5">{lines}</div>}
     </div>
   );
 }
@@ -53,7 +78,7 @@ function WinnerColumn({ isMirrored, line, testId }: { isMirrored: boolean; line:
       {line?.team ? (
         <TeamLine actualName={line.actual?.name} isMirrored={isMirrored} mark={line.mark} name={line.team.name} seed={line.team.seedNumber} />
       ) : (
-        <TeamLine isMirrored={isMirrored} isOpen name="Winner" />
+        <TeamLine isMirrored={isMirrored} isOpen name={displayString('page.contests.viewWinner')} />
       )}
     </div>
   );
@@ -66,7 +91,7 @@ function WinnerColumn({ isMirrored, line, testId }: { isMirrored: boolean; line:
 export function BracketTree({
   columnClassName,
   isMirrored = false,
-  picking,
+  mode,
   rounds,
   showHeaders,
   winner,
@@ -74,7 +99,7 @@ export function BracketTree({
   /** A column's width: fixed on a desktop, an even share of the screen on a phone. */
   columnClassName: string;
   isMirrored?: boolean;
-  picking: BracketPicking | null;
+  mode: BracketMode;
   rounds: readonly BracketDrawnRound[];
   /** Each column's round name above it; a phone names them in its round row instead. */
   showHeaders: boolean;
@@ -90,7 +115,7 @@ export function BracketTree({
           ) : null}
           <div className="flex flex-1 flex-col">
             {round.games.map((drawn) => (
-              <GameLines drawn={drawn} isMirrored={isMirrored} key={drawn.game.sportEventRoundMatchId} picking={picking} />
+              <GameLines drawn={drawn} isMirrored={isMirrored} key={drawn.game.sportEventRoundMatchId} mode={mode} />
             ))}
           </div>
         </div>
