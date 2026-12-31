@@ -17,6 +17,7 @@ import {
   isActiveMembership,
   isActiveSquad,
   TeamIconKey,
+  squadChangeRefusal,
 } from '@poolmaster/shared/domain';
 import type { SquadDto, SquadMembershipDto, SquadSummaryDto } from '@poolmaster/shared/dto';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
@@ -28,7 +29,6 @@ import {
   requireCommissionerLeft,
 } from '../leagues/member-lifecycle';
 import { revokePendingOwnerInvitations, seatOwner } from './owner-membership';
-import { squadChangeRefusal } from './squad-change-refusal';
 import { squadDetailsOf, type SquadDetailsReads } from './squad-details';
 import type { SquadActor } from './squad-actor';
 

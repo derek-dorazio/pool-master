@@ -126,6 +126,7 @@ export const LeagueSettingsResponseSchema = z.object({
   favoriteSportLeagueIds: z.array(z.uuid()).describe('The league\'s favorite sport leagues (#2709), in the platform\'s sport league order (its sport\'s place, then name). Empty: no favorites, and the commissioners hear about every sport league.'),
 }).describe('What the League settings pages show a commissioner beyond the league itself: who the commissioners are and the league\'s favorite sport leagues (#2709), which never restrict anything.');
 export type LeagueSettingsResponse = z.infer<typeof LeagueSettingsResponseSchema>;
+export type LeagueEventEmailSettingsResponse = z.infer<typeof LeagueEventEmailSettingsResponseSchema>;
 
 export const SendLeagueInvitationsRequestSchema = z.object({
   emails: z.array(EmailInputSchema).min(1).max(50).describe('Email recipients to invite into the league.'),
@@ -146,7 +147,7 @@ export const ChangeLeagueMemberRoleRequestSchema = z.object({
 }).describe('Commissioner-managed membership role update payload.');
 export type ChangeLeagueMemberRoleRequest = z.infer<typeof ChangeLeagueMemberRoleRequestSchema>;
 
-export const AcceptInvitationRequestSchema = z.object({
+const AcceptInvitationRequestSchema = z.object({
   inviteCode: z.string().min(1).describe('Invite code from the invite URL or invitation email.'),
   teamName: UpdateSquadRequestSchema.shape.name.describe('Name for the joiner\'s team, unique in the league. Left out, the team keeps the name the league gives it on joining (after the member, made unique).'),
   teamIconKey: UpdateSquadRequestSchema.shape.iconKey.describe('Built-in team icon for the joiner\'s team, from the curated PoolMaster team icon catalog. Left out, the team keeps its icon.'),
@@ -364,6 +365,13 @@ export const LeagueMembershipResponseSchema = z.object({
   membership: LeagueMembershipDtoSchema,
 }).describe('Single league-membership response.');
 
+export const AcceptInvitationResponseSchema = z.object({
+  membership: LeagueMembershipDtoSchema.describe('The joiner\'s membership, new or active again.'),
+  league: z.object({
+    name: z.string().describe('The league\'s name, for the join\'s confirmation.'),
+  }).describe('The league they joined.'),
+}).describe('A join by invite code: the membership, and the league it is in.');
+
 export const SendLeagueInvitationsResponseSchema = z.object({
   sent: z.array(LeagueInvitationDtoSchema).describe('Invitations created, each with its email queued or skipped.'),
   skippedMembers: z.array(z.string()).describe('Emails skipped because they already belong to the league.'),
@@ -434,6 +442,7 @@ registerSchema('LeagueContextResponse', LeagueContextResponseSchema);
 registerSchema('LeagueListResponse', LeagueListResponseSchema);
 registerSchema('LeagueMembersResponse', LeagueMembersResponseSchema);
 registerSchema('LeagueMembershipResponse', LeagueMembershipResponseSchema);
+registerSchema('AcceptInvitationResponse', AcceptInvitationResponseSchema);
 registerSchema('SendLeagueInvitationsResponse', SendLeagueInvitationsResponseSchema);
 registerSchema('LeagueSetupGuideStepDto', LeagueSetupGuideStepDtoSchema);
 registerSchema('LeagueSetupGuideDto', LeagueSetupGuideDtoSchema);

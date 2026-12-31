@@ -1,4 +1,4 @@
-import { ContestFormat, ContestType } from '@poolmaster/contract';
+import { ContestBoard, ContestEntryMethod, ContestFormat, ContestType } from '@poolmaster/contract';
 
 /**
  * The contest formats an event's games allow, by whether it plays matches (#2008): a field is
@@ -29,6 +29,43 @@ export const CONTEST_FORMAT_BY_CONTEST_TYPE = {
   [ContestType.SQUARES]: ContestFormat.SQUARES,
   [ContestType.CLUTCH_CARD]: ContestFormat.ROSTER,
 } as const satisfies Record<ContestType, ContestFormat>;
+
+/**
+ * What each contest type's board is (#4377), and with it which leaderboard it has: a type whose
+ * board is not the squares grid has the leaderboard of that kind (`leaderboardKindOf`).
+ */
+const BOARD_BY_CONTEST_TYPE = {
+  [ContestType.TIERED]: ContestBoard.ROSTER,
+  [ContestType.BUDGET_PICK]: ContestBoard.ROSTER,
+  [ContestType.RANDOM_DRAW]: ContestBoard.ROSTER,
+  [ContestType.PICK_EM]: ContestBoard.PICK_EM,
+  [ContestType.BRACKET]: ContestBoard.BRACKET,
+  [ContestType.SURVIVOR]: ContestBoard.SURVIVOR,
+  [ContestType.SQUARES]: ContestBoard.SQUARES,
+  [ContestType.CLUTCH_CARD]: ContestBoard.ROSTER,
+} as const satisfies Record<ContestType, ContestBoard>;
+
+/** What a contest type's board is; the one mapping. The contest reads send it as `board`. */
+export function contestBoardForContestType(contestType: ContestType): ContestBoard {
+  return BOARD_BY_CONTEST_TYPE[contestType];
+}
+
+/** How an entry of each contest type is made (#4377). */
+const ENTRY_METHOD_BY_CONTEST_TYPE = {
+  [ContestType.TIERED]: ContestEntryMethod.LINEUP,
+  [ContestType.BUDGET_PICK]: ContestEntryMethod.LINEUP,
+  [ContestType.RANDOM_DRAW]: ContestEntryMethod.LINEUP,
+  [ContestType.PICK_EM]: ContestEntryMethod.GAME_PICKS,
+  [ContestType.BRACKET]: ContestEntryMethod.BRACKET,
+  [ContestType.SURVIVOR]: ContestEntryMethod.GAME_PICKS,
+  [ContestType.SQUARES]: ContestEntryMethod.BOXES,
+  [ContestType.CLUTCH_CARD]: ContestEntryMethod.LINEUP,
+} as const satisfies Record<ContestType, ContestEntryMethod>;
+
+/** How an entry of a contest type is made; the one mapping. The one-contest read sends it as `entryMethod`. */
+export function entryMethodForContestType(contestType: ContestType): ContestEntryMethod {
+  return ENTRY_METHOD_BY_CONTEST_TYPE[contestType];
+}
 
 /** The contest types that pick field members. */
 export type RosterContestType = {

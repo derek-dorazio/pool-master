@@ -158,7 +158,7 @@ const RosterPicksDtoSchema = z.object({
     pickId: z.string().describe('The pick\'s identifier, the same in every event of the contest.'),
     participantId: z.string(),
     participantName: z.string(),
-    isAlive: z.boolean().describe('False once the event\'s field is known to be whole, so the team is out of it; true while that is not known yet.'),
+    standing: z.enum(KnockoutStanding).describe('Where the team stands in the shown event: OUT once the event\'s field is known to be whole, so the team is out of it; IN while that is not known yet.'),
   })).describe('In a contest covering a whole Season, the entry\'s teams that are not in the shown event\'s field. They score nothing there. Empty for every other contest.'),
 }).describe('A lineup\'s picks in the shown slot\'s event.');
 

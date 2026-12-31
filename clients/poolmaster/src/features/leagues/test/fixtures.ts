@@ -1,5 +1,5 @@
 import { LeagueIconKey, LeagueMembershipStatus, LeagueRole, SquadChangeRefusal, SquadStatus, TeamIconKey, LeagueStatus } from '@poolmaster/contract';
-import type { UserDto, MemberUserDto, GenerateInviteLinkResponse, InvitationPreviewResponse, LeagueContextResponse, LeagueDto, LeagueInvitationDto, LeagueListResponse, LeagueMembershipDto, LeagueMembershipResponse, LeagueResponse, SquadDto, SquadListResponse, SquadResponse, SuccessResponse } from '@/lib/api';
+import type { AcceptInvitationResponse, UserDto, MemberUserDto, GenerateInviteLinkResponse, InvitationPreviewResponse, LeagueContextResponse, LeagueDto, LeagueInvitationDto, LeagueListResponse, LeagueMembershipDto, LeagueResponse, SquadDto, SquadListResponse, SquadResponse, SuccessResponse } from '@/lib/api';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 
 export type CurrentUser = UserDto;
@@ -43,6 +43,9 @@ type CurrentUserFixture = Pick<
   | 'status'
   | 'name'
   | 'isRootAdmin'
+  | 'accountLimit'
+  | 'canReactivate'
+  | 'canDelete'
   | 'displayTimeZone'
   | 'displayLocale'
   | 'createdAt'
@@ -122,6 +125,9 @@ const baseCurrentUser: CurrentUserFixture = {
   status: 'ACTIVE',
   name: 'Casey Commissioner',
   isRootAdmin: false,
+  accountLimit: null,
+  canReactivate: false,
+  canDelete: false,
   displayTimeZone: 'America/New_York',
   displayLocale: 'en-US',
   createdAt: '2026-04-15T00:00:00.000Z',
@@ -433,6 +439,6 @@ export function getInvitationPreviewData(
 
 export function acceptInvitationData(
   membership: AcceptedLeagueMembership,
-): LeagueMembershipResponse {
-  return { membership };
+): AcceptInvitationResponse {
+  return { membership, league: { name: 'Big Dawgs' } };
 }

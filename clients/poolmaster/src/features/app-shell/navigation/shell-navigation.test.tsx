@@ -279,14 +279,14 @@ describe('ShellNavigation in Manage', () => {
 
   it('goes back from an event to its sport league\'s Events once the event is read, and to Sports when it cannot be read', async () => {
     countFindingsMock.mockResolvedValue(apiSuccess({ needsAction: 0, sportLeagues: [], withoutSportLeague: 0 }));
-    getEventMock.mockResolvedValue(apiSuccess({ event: { id: 'e1', sportLeagueId: 'pga' } }));
+    getEventMock.mockResolvedValue(apiSuccess({ event: { id: 'e1', sportLeagueId: 'pga', sportLeagueName: 'PGA Tour' } }));
 
     showManageAt('/manage/sports/golf/events/e1/field');
 
     expect(screen.queryByTestId('navigation-way-back')).not.toBeInTheDocument();
     expect(screen.getByTestId('root-admin-event-tab-field')).toHaveAttribute('aria-current', 'page');
     const wayBack = await screen.findByTestId('navigation-way-back');
-    expect(wayBack).toHaveAccessibleName('Events');
+    expect(wayBack).toHaveAccessibleName('PGA Tour events');
     expect(wayBack).toHaveAttribute('href', '/manage/sports/golf/leagues/pga/events');
   });
 

@@ -28,6 +28,7 @@ import {
   InviteType,
   LeagueRole,
   SquadOwnerInvitationStatus as SharedSquadOwnerInvitationStatus,
+  squadChangeRefusal,
 } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { TeamOwnerInvitationDto, TeamOwnerInvitationPreviewResponse } from '@poolmaster/shared/dto';
@@ -46,7 +47,6 @@ import { answeringAsRepeat } from '../../core/pending-invitation-race';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
 import { SquadActorRole, type SquadActor } from './squad-actor';
 import { seatOwner } from './owner-membership';
-import { squadChangeRefusal } from './squad-change-refusal';
 import {
   acceptRefusalOf,
   type GuardedInvitation,

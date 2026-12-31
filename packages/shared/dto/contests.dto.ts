@@ -6,6 +6,8 @@ import { z } from 'zod';
 import { registerSchema } from './schema-registry';
 import { detailSchema, listResponse, LoadedKind, namedRef, summarySchema } from './summary-detail';
 import {
+  ContestBoard,
+  ContestEntryMethod,
   ContestEntryStatus,
   EntryReminderBlock,
   ContestStatus,
@@ -128,6 +130,7 @@ export const ContestSummaryDtoSchema = summarySchema('ContestSummaryDto', {
   ]).describe('The contest\'s own status.'),
   contestFormat: z.enum(Object.values(ContestFormat) as [string, ...string[]]).describe('ROSTER, PREDICTION or SQUARES: follows from the contest type (#2051), never stored.'),
   contestType: z.enum(ContestType).describe('The contest type.'),
+  board: z.enum(ContestBoard).describe('What the contest\'s board is (#4377), which follows from its contest type: which read ranks its entries. ROSTER, the leaderboard of a contest that picks a lineup (`getContestLeaderboard`); BRACKET (`getBracketLeaderboard`); PICK_EM (`getPickEmLeaderboard`); SURVIVOR (`getSurvivorLeaderboard`); SQUARES, the squares grid (`getSquaresBoard`), which ranks no entries. The first four are the `kind` each of those leaderboards\' rows says. A client chooses the board it reads and draws from this, never from the contest type. Don\'t use for: whether the board can be read yet, which the board\'s own read refuses.'),
   leagueId: z.string().describe('The league that runs it.'),
   championshipYear: z.number().int().describe('The championship year the contest counts toward (#2021): its Season\'s year, copied at creation and never changed, however late it goes final. "Counts toward the 2025 championship" for an NFL 2025 contest settled in February 2026.'),
   membersPick: z.boolean().describe('Whether the contest\'s members choose their own picks (#2698): false for a random draw, whose draw deals each entry its picks, so a member only enters. A client words its way in from this ("Make your picks" or "Join the draw"), never from the contest type.'),
@@ -175,6 +178,7 @@ export const ContestDetailDtoSchema = detailSchema('ContestDetailDto', ContestSu
   sportEvents: z.array(ContestSportEventDtoSchema).describe('The events that play the contest\'s covered slots, each once, in the order their slots are played (#713). One for a golf or race contest.'),
   coveredSlots: z.array(ContestCoveredSlotDtoSchema).describe('The Season slots the contest covers, in play order (#2014), fixed at creation.'),
   currentSlotId: z.uuid().nullable().describe('The covered slot the contest\'s pages open on when none is named (#2014): its first covered slot, not cancelled, whose lock has not passed (the one being picked), else its last. A slot has locked by the one rule, isLocked (#3078): its lock time has passed, whatever the feed\'s start or status says; a slot with no lock yet has not. Null only for a contest that covers no slot.'),
+  entryMethod: z.enum(ContestEntryMethod).describe('How an entry in the contest is made (#4377), which follows from its contest type: which screen an entry\'s picks are made on. LINEUP, participants picked in the selection room, or dealt by the draw where `membersPick` is false; GAME_PICKS, the winners of a covered slot\'s games, picked and submitted slot by slot; BRACKET, a whole bracket\'s winners, submitted once; BOXES, boxes claimed on the contest\'s own squares grid, so an entry has no page of its own. A client chooses the entry\'s screen from this, never from the contest type. Don\'t use for: whether an entry can be started (`entryRefusal`) or its picks changed (`editRefusal` on the entry\'s slots).'),
   picksPlayers: z.boolean().describe('Whether the contest\'s entries pick players rather than the event\'s own competitors (#4105): true for a Clutch Card, whose picks are players of the teams playing. A client words a pick from this ("player", else the sport\'s word for a competitor: "team", "golfer"), never from the contest type.'),
   entriesPerContest: z.number().int().min(1).nullable().describe('The most entries the contest takes, every squad\'s drafts included: its league plan\'s cap or its expansion (#987), whichever is higher. Null for no limit.'),
   isFull: z.boolean().describe('Whether the contest holds as many entries as it takes (#3133): every entry it holds, every team\'s drafts included, has reached `entriesPerContest`, by the one rule the entry create applies. Never true for a contest with no limit. Apart from the viewer: `entryRefusal` also weighs their team.'),
@@ -188,7 +192,7 @@ export const ContestDetailDtoSchema = detailSchema('ContestDetailDto', ContestSu
   createdAt: z.iso.datetime().describe('When the contest was created.'),
   updatedAt: z.iso.datetime().describe('When the contest\'s own row last changed.'),
 }, {
-  adds: 'its events and covered slots with each slot\'s pick window, the slot its pages open on, its entry cap and whether it is full, whether its entries pick players, and what this viewer may do in it: enter (and why not), withdraw, manage, send its entry reminder',
+  adds: 'its events and covered slots with each slot\'s pick window, the slot its pages open on, its entry cap and whether it is full, how an entry is made, whether its entries pick players, and what this viewer may do in it: enter (and why not), withdraw, manage, send its entry reminder',
   returnedBy: ['getContest', 'createContest'],
 });
 export type ContestDetailDto = z.infer<typeof ContestDetailDtoSchema>;

@@ -5,7 +5,7 @@
  * `canManage` (#2873), and acting for any team on a squares board. Every caller asks this
  * function rather than comparing the role itself.
  */
-import { isActiveMembership, isActiveLeague, LeagueRole, type League, type LeagueMembership } from '@poolmaster/shared/domain';
+import { isActiveCommissioner, isActiveMembership, isActiveLeague, LeagueRole, type League, type LeagueMembership } from '@poolmaster/shared/domain';
 
 /** Whether the viewer manages the league: a root admin, or holds an active commissioner membership in it. */
 export function managesLeague(
@@ -13,17 +13,6 @@ export function managesLeague(
   membership: Pick<LeagueMembership, 'status' | 'role'> | null | undefined,
 ): boolean {
   return viewer.isRootAdmin || isActiveCommissioner(membership);
-}
-
-/**
- * Whether the membership is an active commissioner's (#2962): the viewer's own seat, with no
- * root-admin bypass. It answers what is a commissioner's own rather than what they may do: the
- * setup guide (#2705) and the league selector's Commissioner label.
- */
-export function isActiveCommissioner(
-  membership: Pick<LeagueMembership, 'status' | 'role'> | null | undefined,
-): boolean {
-  return isActiveMembership(membership) && membership.role === LeagueRole.COMMISSIONER;
 }
 
 /**

@@ -1,5 +1,5 @@
 import { LeagueMembershipStatus, LeagueRole, LeagueStatus } from '@poolmaster/shared/domain';
-import { isActiveCommissioner, leagueListSets, leagueRoleChanges, managesLeague, takesRoleChange } from '../../../packages/core-api/src/modules/leagues/league-manager';
+import { leagueListSets, leagueRoleChanges, managesLeague, takesRoleChange } from '../../../packages/core-api/src/modules/leagues/league-manager';
 
 describe('managesLeague', () => {
   const member = { isRootAdmin: false };
@@ -17,15 +17,6 @@ describe('managesLeague', () => {
     expect(managesLeague(member, { status: LeagueMembershipStatus.INACTIVE, role: LeagueRole.COMMISSIONER })).toBe(false);
     expect(managesLeague(member, { status: LeagueMembershipStatus.ACTIVE, role: LeagueRole.MEMBER })).toBe(false);
     expect(managesLeague(member, null)).toBe(false);
-  });
-});
-
-describe('isActiveCommissioner', () => {
-  it('holds only for an active commissioner membership, with no root-admin bypass to give', () => {
-    expect(isActiveCommissioner({ status: LeagueMembershipStatus.ACTIVE, role: LeagueRole.COMMISSIONER })).toBe(true);
-    expect(isActiveCommissioner({ status: LeagueMembershipStatus.INACTIVE, role: LeagueRole.COMMISSIONER })).toBe(false);
-    expect(isActiveCommissioner({ status: LeagueMembershipStatus.ACTIVE, role: LeagueRole.MEMBER })).toBe(false);
-    expect(isActiveCommissioner(null)).toBe(false);
   });
 });
 

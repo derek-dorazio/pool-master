@@ -71,7 +71,7 @@ export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions
       tags: ['Squads'],
       summary: 'List squads in a league',
       description:
-        'Returns every squad in the league, active and inactive, each with its active owners: the Teams page and Manage teams. A page about one squad reads getLeagueSquad instead. Don\'t use for: one squad\'s page (getLeagueSquad), or a list to pick a squad from (listLeagueSquadNames).',
+        'Returns every squad in the league, active and inactive, each with its active owners: the Teams page and Manage teams. Whether a squad has a commissioner is worked out from the owners already on its row, so it loads nothing more. A page about one squad reads getLeagueSquad instead. Don\'t use for: one squad\'s page (getLeagueSquad), or a list to pick a squad from (listLeagueSquadNames).',
       operationId: 'listLeagueSquads',
       response: {
         200: schemaRef('SquadListResponse'),

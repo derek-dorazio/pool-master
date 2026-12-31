@@ -5,7 +5,7 @@
  * row lock, which every write to the team's seats takes too: so an active seat is only ever on an
  * active team. An active team with no owner is legal while it is handed on to a new one.
  */
-import { SquadStatus } from '@poolmaster/contract';
+import { SquadChangeRefusal, SquadStatus } from '@poolmaster/contract';
 import type { AnyStatusMove, StatusMove, StatusMoves } from './status-moves';
 
 export const SQUAD_STATUS_MOVES = {
@@ -24,4 +24,13 @@ export type SquadStatusMove<To extends SquadStatus = SquadStatus> = To extends S
 /** Whether the team is active: the one question every reader asks, never a comparison of its own. */
 export function isActiveSquad(squad: { status: SquadStatus }): boolean {
   return squad.status === SquadStatus.ACTIVE;
+}
+
+/**
+ * Why a team takes no changes now (#4384), or null while it takes them: what every read of a team
+ * answers, and what an edit of the team, a co-owner invitation and an owner's replacement refuse by.
+ * It is the team's own reason. An inactive league's is `leagueChangeRefusal`, answered on the league.
+ */
+export function squadChangeRefusal(squad: { status: SquadStatus }): SquadChangeRefusal | null {
+  return isActiveSquad(squad) ? null : SquadChangeRefusal.SQUAD_INACTIVE;
 }

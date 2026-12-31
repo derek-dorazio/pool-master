@@ -248,6 +248,11 @@ admins removing each other at once leave one (#2474). Who may make which move is
 `userStatusMoveAllowed` in `packages/shared/domain/user-status.ts`; which accounts count as active
 is `isActiveAccount` beside it.
 
+The signed-in user's answer says what this means for them, so no page works it out from the status
+(#4385): `accountLimit` is what the account is limited to (`HIDDEN_FROM_LEAGUES`, or null for an
+active one), and `canReactivate` and `canDelete` say which of the two actions its status allows, from
+the functions the writes check. None of them is a write lock.
+
 ---
 
 ## A10. Root-admin authority is read from the access-token claim

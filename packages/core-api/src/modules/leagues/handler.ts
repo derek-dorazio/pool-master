@@ -19,8 +19,8 @@ import { toSquadMembershipDto } from '../../mappers/squads.mapper';
 import { sendError } from '../../core/error-handler';
 import type { CreateLeagueInput, LeagueForViewer, LeagueService, UpdateLeagueDetailsInput } from './service';
 import { isActiveMembership } from '@poolmaster/shared/domain';
-import type { League, LeagueMembership } from '@poolmaster/shared/domain';
-import { isActiveCommissioner, leagueListSets, managesLeague } from './league-manager';
+import { isActiveCommissioner, type League, type LeagueMembership } from '@poolmaster/shared/domain';
+import { leagueListSets, managesLeague } from './league-manager';
 import type {
   SquadMembershipRepository,
   UserRepository,

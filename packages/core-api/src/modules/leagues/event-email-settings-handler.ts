@@ -3,7 +3,7 @@
 import type { Clock } from '../../core/clock';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { UpdateLeagueEventEmailSettingsRequest } from '@poolmaster/shared/dto';
-import { toLeagueDto, toLeagueSettingsResponse } from '../../mappers/leagues.mapper';
+import { toLeagueDto, toLeagueEventEmailSettingsResponse, toLeagueSettingsResponse } from '../../mappers/leagues.mapper';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { leagueGiftEndsAt } from '../plans/league-plan-service';
 import type { LeagueEventEmailSettingsService } from './event-email-settings-service';
@@ -31,7 +31,8 @@ export function createLeagueEventEmailSettingsHandlers(
     reply: FastifyReply,
   ): Promise<void> {
     const { league, favoriteSportLeagueIds } = await settings.update(request.params.id, request.body);
-    return reply.send({ league: toLeagueDto(league, planEntitlements.forLeagueRow(league), leagueGiftEndsAt(league, now())), favoriteSportLeagueIds });
+    const leagueDto = toLeagueDto(league, planEntitlements.forLeagueRow(league), leagueGiftEndsAt(league, now()));
+    return reply.send(toLeagueEventEmailSettingsResponse(leagueDto, favoriteSportLeagueIds));
   }
 
   return { getLeagueSettings, updateLeagueEventEmailSettings };
