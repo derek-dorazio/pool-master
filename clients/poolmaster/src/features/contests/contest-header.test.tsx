@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { ContestEntryStatus, ContestStatus } from '@poolmaster/contract';
@@ -59,13 +59,11 @@ afterEach(() => {
 
 function renderFrame({
   contestOverrides = {},
-  entryName,
   leagueCode = 'BIGDAWGS',
   title,
   url,
 }: {
   contestOverrides?: Partial<ContestDetailDto>;
-  entryName?: string;
   leagueCode?: string;
   title?: string;
   url?: string;
@@ -73,7 +71,6 @@ function renderFrame({
   renderAt(
     <ContestPageFrame
       contest={{ ...contest, ...contestOverrides }}
-      entryName={entryName}
       leagueCode={leagueCode}
       testId="frame"
       title={title}
@@ -83,10 +80,6 @@ function renderFrame({
     </ContestPageFrame>,
     url,
   );
-}
-
-function breadcrumbs() {
-  return within(screen.getByRole('navigation', { name: 'Contest breadcrumbs' }));
 }
 
 describe('ContestPageFrame', () => {
@@ -99,12 +92,12 @@ describe('ContestPageFrame', () => {
     expect(screen.getByTestId('frame')).toHaveTextContent('Page body');
   });
 
-  it('shows the contest\'s status badge in the header\'s status slot, on the breadcrumb line', () => {
+  it('shows the contest\'s status badge in the header\'s status slot, on the title\'s line', () => {
     renderFrame();
 
     const status = screen.getByTestId('frame-header-status-slot');
     expect(status).toHaveTextContent('Live');
-    expect(screen.getByTestId('frame-header-trail-row')).toContainElement(status);
+    expect(screen.getByTestId('frame-header-title-row')).toContainElement(status);
   });
 
   it('heads the page with its own title when it is about one entry', () => {
@@ -121,40 +114,19 @@ describe('ContestPageFrame', () => {
   });
 });
 
-describe('The contest breadcrumb', () => {
-  it('trails Home then the contest\'s name on a live contest\'s page, Home focused on the contest', () => {
-    renderFrame();
+describe('The way back from a contest page', () => {
+  it('draws no trail or back link of its own, the way back being the navigation\'s second row', () => {
+    renderFrame({ title: 'Birdie Hunters 2', url: '/league/BIGDAWGS/contests/contest-1/entries/entry-9' });
 
-    expect(breadcrumbs().getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/league/BIGDAWGS?focus=contest-1');
-    expect(breadcrumbs().getByText('Masters Pool')).toHaveAttribute('aria-current', 'page');
-  });
-
-  it('trails My team from a final contest, opening its Past contests at its championship year, not the year it ended, focused on it', () => {
-    renderFrame({ contestOverrides: { status: ContestStatus.COMPLETED } });
-
-    expect(breadcrumbs().getByRole('link', { name: 'My team' })).toHaveAttribute(
-      'href',
-      '/league/BIGDAWGS/team?past=all&pastYear=2025&focus=contest-1',
-    );
+    expect(screen.queryByRole('navigation', { name: 'Contest breadcrumbs' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Home' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Masters Pool' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Back to league' })).not.toBeInTheDocument();
   });
 
   it('says nothing in the header about the championship the contest counts toward, which only Set up names', () => {
     renderFrame();
     expect(screen.getByTestId('frame-header')).not.toHaveTextContent(/championship/i);
-  });
-
-  it('trails Home, the contest and the entry on an entry page, the contest opening its one page', () => {
-    renderFrame({ entryName: 'Birdie Hunters 2', url: '/league/BIGDAWGS/contests/contest-1/entries/entry-9' });
-
-    expect(breadcrumbs().getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/league/BIGDAWGS?focus=contest-1');
-    expect(breadcrumbs().getByRole('link', { name: 'Masters Pool' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-1');
-    expect(breadcrumbs().getByText('Birdie Hunters 2')).toHaveAttribute('aria-current', 'page');
-  });
-
-  it('shows no Back to league button, the breadcrumb being the way back', () => {
-    renderFrame({ entryName: 'Birdie Hunters 2' });
-
-    expect(screen.queryByRole('link', { name: 'Back to league' })).not.toBeInTheDocument();
   });
 });
 

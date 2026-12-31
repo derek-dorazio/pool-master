@@ -445,12 +445,12 @@ Which rows a list shows (Active / History, Pending / Expired). The grid prints h
   through `views`; never a second row of `PageTabs` above a grid.
 - **Story:** [view-filter.stories.tsx](./view-filter.stories.tsx)
 
-### `LeagueMenu` and `ToolsArea`
-`LeagueMenu` is the one row of links every member page in a league shares, under the app bar.
-`ToolsArea` frames commissioner tools and Manage: a slim navy band naming the area, what it acts
-on and the way back, then the tools as link `PageTabs`, with an optional `subTabs` row for the
-open tool's own choices.
-- **Story:** [nav-menus.stories.tsx](./nav-menus.stories.tsx)
+### `NavigationBar` and `ToolsArea`
+`NavigationBar` is the bar under the app bar and its attached rows, in the league, Commissioner
+tools and Manage. The app shell draws it from the navigation map; a page never renders it.
+`ToolsArea` is the old frame of commissioner tools and Manage, which leaves when the shell draws
+their navigation (#4309).
+- **Story:** [navigation-bar.stories.tsx](./navigation-bar.stories.tsx), [nav-menus.stories.tsx](./nav-menus.stories.tsx)
 
 ### `ChoiceChips`
 Choices kept in the page's link, as a row of pill links that scrolls on a phone.
@@ -920,7 +920,7 @@ import them from there.
   `views`.
 - **A page that waits on a read** keeps its `PageHeader` and puts `QueryState` (`size="tile"`) in
   the body, or wraps both in `PendingPage` when the header names what is read.
-- **League pages and administration areas** use `LeagueMenu`, `ToolsArea`, `PageHeader`,
+- **League pages and administration areas** use `NavigationBar` (drawn by the app shell), `ToolsArea`, `PageHeader`,
   settings tabs, a danger-zone `SectionCard` of `layout="action"` rows, and `FormPage` for a full-page edit
   (`rules/ux-rules.md` §12 *League Pages and Commissioner Tools*).
 - **Public and landing pages** use `NumberedSteps` or `StepStrip`, `FaqList`, `ExpandableTile`,

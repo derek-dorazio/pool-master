@@ -1,58 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { cn } from "./class-names";
 import { Eyebrow } from "./eyebrow";
 import { type PageLinkTab, PageTabs } from "./page-tabs";
-import { useScrollRow } from "./scroll-row";
-
-export type NavMenuItem = {
-  isActive: boolean;
-  label: ReactNode;
-  testId: string;
-  to: string;
-};
-
-type LeagueMenuProps = {
-  /** Trailing control at the menu's right end, such as the Commissioner tools button. */
-  action?: ReactNode;
-  "aria-label": string;
-  items: NavMenuItem[];
-};
-
-/**
- * The menu every member page in a league shares, under the app bar. One row of links; the
- * current page is marked with `aria-current` and an accent underline.
- */
-export function LeagueMenu({ action, "aria-label": ariaLabel, items }: LeagueMenuProps) {
-  const { fadeClassName, ref } = useScrollRow<HTMLDivElement>();
-  return (
-    <nav aria-label={ariaLabel} className="border-b border-border bg-card">
-      <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 sm:px-6">
-        {/* On a phone the links can run past the edge: the row keeps the current page in view and
-            fades the edges with more links beyond them. */}
-        <div className={cn("relative flex min-w-0 flex-1 gap-1 overflow-x-auto", fadeClassName)} data-testid="league-menu-links" ref={ref}>
-          {items.map((item) => (
-            <Link
-              aria-current={item.isActive ? "page" : undefined}
-              className={cn(
-                "whitespace-nowrap border-b-2 px-3 py-3 text-sm font-semibold uppercase tracking-button transition",
-                item.isActive
-                  ? "border-primary text-foreground"
-                  : "border-transparent text-muted-foreground hover:text-foreground",
-              )}
-              data-testid={item.testId}
-              key={item.testId}
-              to={item.to}
-            >
-              {item.label}
-            </Link>
-          ))}
-        </div>
-        {action ? <div className="flex-none">{action}</div> : null}
-      </div>
-    </nav>
-  );
-}
 
 type ToolsAreaProps = {
   back: { label: string; testId: string; to: string };

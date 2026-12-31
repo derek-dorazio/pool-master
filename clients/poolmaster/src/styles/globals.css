@@ -84,6 +84,11 @@
     --surface-overlay: var(--surface-raised);
     --surface-inverse: var(--color-navy-600);
     --surface-inverse-deep: var(--color-navy-800);
+    /* The navigation's second row, attached under the bar in a lighter shade of the mode's colour
+       (#4309): the league's white bar, Commissioner tools' deep navy and Manage's black. */
+    --nav-row-league: color-mix(in srgb, var(--tint-base) 8%, var(--surface-raised));
+    --nav-row-tools: var(--color-navy-500);
+    --nav-row-manage: var(--color-ink-soft);
     --surface-quiet: var(--color-neutral-150);
     --surface-quiet-strong: var(--color-neutral-200);
     --surface-quiet-hover: var(--color-paper-warm);

@@ -407,15 +407,14 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
     expect(screen.queryByText('My entries only')).not.toBeInTheDocument();
   });
 
-  it('has no Back to league button, the Home breadcrumb being the way back', async () => {
+  it('has no Back to league button and no trail of its own, the navigation\'s second row being the way back', async () => {
     primeMocks();
 
     renderContestBoard();
 
     await screen.findByRole('heading', { name: 'Masters Pick 6' });
     expect(screen.queryByRole('link', { name: 'Back to league' })).not.toBeInTheDocument();
-    expect(within(screen.getByRole('navigation', { name: 'Contest breadcrumbs' })).getByRole('link', { name: 'Home' }))
-      .toHaveAttribute('href', '/league/BIGDAWGS?focus=contest-1');
+    expect(screen.queryByRole('navigation', { name: 'Contest breadcrumbs' })).not.toBeInTheDocument();
   });
 
   it('shows when the contest starts and ends from the events the contest read carries, reading no event', async () => {
