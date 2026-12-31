@@ -69,6 +69,7 @@ import {
   type SportEventSlotParticipantValuation,
   type SportEventSlotTier,
   type ContestSetSlot,
+  setSalaryCap,
   slotTierLayoutOf,
   type SportEventShownTierSlot,
   type SportEventTierSlot,
@@ -363,8 +364,10 @@ export class SportEventTierService {
    */
   async salaryCaps(sportEventIds: readonly string[], choice: ContestSetChoice | null): Promise<Map<string, number>> {
     const slots = await this.tierSetSlots(sportEventIds, choice);
-    return new Map([...slots].flatMap(([sportEventId, slot]): Array<[string, number]> =>
-      slot.pricing === null ? [] : [[sportEventId, slot.pricing.salaryCap]]));
+    return new Map([...slots].flatMap(([sportEventId, slot]): Array<[string, number]> => {
+      const salaryCap = setSalaryCap(slot);
+      return salaryCap === null ? [] : [[sportEventId, salaryCap]];
+    }));
   }
 
   /** The one event's slot whose set a contest picks from (`tierSetSlots`), or undefined when it covers none. */
@@ -443,7 +446,7 @@ export class SportEventTierService {
     return chosen.map(({ ask, setKind, slot }) => ({
       ask,
       tierSizes: slot === undefined ? [] : sizes.get(setKind)?.get(slot.id) ?? [],
-      isPriced: (slot?.pricing ?? null) !== null,
+      isPriced: setSalaryCap(slot) !== null,
     }));
   }
 

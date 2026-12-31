@@ -468,9 +468,9 @@ describe('ContestOfferingsReader', () => {
         // Every event asked about has the same bracket and knockout answers: none, unless the test gives one.
         findBracketProblems: jest.fn(async (ids: readonly string[], _shapes?: readonly SportEventRoundMatchStructure[]) => new Map(ids.map((id) => [id, options.bracketProblem ?? null]))),
         findKnockoutProblems: jest.fn(async (ids: readonly string[], _shapes?: readonly SportEventRoundMatchStructure[]) => new Map(ids.map((id) => [id, options.knockoutProblem ?? null]))),
-        // Every event asked about has games with their spreads, unless the test says otherwise.
         // Every set asked about is priced, unless the test says otherwise.
         areSetsPriced: jest.fn(async (asks: readonly unknown[]) => asks.map(() => options.unpriced !== true)),
+        // Every event asked about has games with their spreads, unless the test says otherwise.
         countEventGames: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, gamesOnEverySlot(options.games ?? { games: 1 })]))),
       },
       eventGames: { eventShapes: jest.fn(async (_sportEventIds: readonly string[]) => shapes) },

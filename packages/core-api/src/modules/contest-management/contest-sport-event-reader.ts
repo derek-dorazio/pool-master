@@ -11,7 +11,7 @@ import type {
   PlayerTierSetRepository,
   SportEventRepository,
 } from '@poolmaster/shared/db';
-import { TierSetKind, type SportLeagueSeasonSlot, MatchStatus, SportEventParticipantStatus, eventPlaysMatches, isSportEventStatusFinished, coversMatchRound, type ContestRoundCoverage, type SportEventRound, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
+import { setSalaryCap, TierSetKind, type SportLeagueSeasonSlot, MatchStatus, SportEventParticipantStatus, eventPlaysMatches, isSportEventStatusFinished, coversMatchRound, type ContestRoundCoverage, type SportEventRound, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
 import type { EventBracketSeats, EventBracketSeatsReads } from '../events/event-bracket-seats-reader';
 import { OWN_TEAM_SET, type EventSetSlotReads } from '../events/event-set-slot-reader';
 import { reseededRounds } from '../events/bracket-reseed';
@@ -151,7 +151,7 @@ export function createContestSportEventReader({ sportEvents, field, tiers, setSl
     areSetsPriced: async (asks) => {
       if (asks.length === 0) return [];
       const slots = await setSlots.findSetSlotOfEach(asks.map((ask) => ({ ...ask, setKind: TierSetKind.FIELD })));
-      return asks.map((_ask, index) => (slots.at(index)?.pricing ?? null) !== null);
+      return asks.map((_ask, index) => setSalaryCap(slots.at(index)) !== null);
     },
     findKnockoutProblems: async (sportEventIds, shapes) => {
       // Knockout round points read each win's round, never a link between games (#3722). An event

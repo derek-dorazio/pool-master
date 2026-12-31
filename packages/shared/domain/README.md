@@ -92,7 +92,7 @@ are covered by the `sports/` row, not one row each.
 | Tier profiles and placing a field in tiers | `tier-profiles.ts` | `placeByLayout` (the one choice of `placeInTiers` or `placeInRanges`), for team and player sets alike |
 | Which contest types read tiers and which slot's tier set | `tier-sets.ts` | `eventSlotSets` (which of an event's slots hold a set, asked by `EventSetSlotReader`, `events/event-set-slot-reader.ts`), `contestTierSetSlot`, `isTierSetEditable`, `tierSetContestTypes` (which kind of set, FIELD or PLAYER, a contest type picks from) |
 | Which slots hold a player tier set and when each falls due | `tier-sets.ts` | `choosePlayerSetSlots`, `duePlayerSetSlots` |
-| Which set a contest picks from (FIELD or PLAYER) and the slot of it a contest reads | `tier-sets.ts` | `tierSetKindOf`, `contestSetChoice`, `contestPlayerSetSlot` |
+| Which set a contest picks from (FIELD or PLAYER) and the slot of it a contest reads | `tier-sets.ts` | `tierSetKindOf`, `contestSetChoice`, `contestPlayerSetSlot`, `setSalaryCap` (whether that set is priced, and its cap) |
 | Whether a sport league offers the Clutch Card, and which templates a league offers | `clutch-card.ts` | `offersClutchCard`, `playerPickLeagueIds`, `offeredTemplates` |
 | Budget prices on the curve | `budget-pricing.ts` | `priceFieldOnBudgetCurve` |
 | A tiered contest's roster size | `tiered-roster.ts` | `getTieredRosterSize` |
