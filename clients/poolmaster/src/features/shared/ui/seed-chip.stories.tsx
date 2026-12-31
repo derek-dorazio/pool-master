@@ -1,6 +1,6 @@
 import type { StoryObj } from "@storybook/react-vite";
 import { SeedChip } from "./seed-chip";
-import { StatusBadge } from "./status-badge";
+import { Chip } from "./status-badge";
 import { TeamLine } from "./team-line";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
@@ -16,7 +16,7 @@ const meta = {
         job: "A team's seed in a knockout: the number in a small navy square beside its name.",
         useWhen: "A seed beside a team on a bracket, a champion card or a leaderboard's champion column.",
         notWhen: [
-          { when: "it is a status or any other pill", use: { StatusBadge } },
+          { when: "it is any other pill", use: { Chip } },
           { when: "it is a whole bracket line", use: { TeamLine } },
         ],
       },

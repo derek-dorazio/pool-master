@@ -1,7 +1,7 @@
 import type { StoryObj } from "@storybook/react-vite";
 import { ChoiceMark } from "./choice-mark";
 import { CheckList } from "./check-list";
-import { StatusBadge } from "./status-badge";
+import { EnumBadge } from "./enum-badge";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
@@ -16,7 +16,7 @@ const meta = {
         job: "A small tick on a choice, named on hover.",
         useWhen: "A choice in a ChoiceList, ChoiceChips or PageTabs is marked, such as a league already used this year; pass it as the item's `mark`.",
         notWhen: [
-          { when: "the mark is a status in words", use: { StatusBadge } },
+          { when: "the mark is a status in words", use: { EnumBadge } },
           { when: "it shows a requirement met or not", use: { CheckList } },
         ],
       },

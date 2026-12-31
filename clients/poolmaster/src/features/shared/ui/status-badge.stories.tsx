@@ -1,5 +1,7 @@
 import type { StoryObj } from "@storybook/react-vite";
 import { Chip, StatusBadge } from "./status-badge";
+import { EnumBadge } from "./enum-badge";
+import { OnOffBadge } from "./on-off-badge";
 import { ChoiceChips } from "./choice-chips";
 import { Notice } from "./notice";
 import { SeedChip } from "./seed-chip";
@@ -14,10 +16,11 @@ const meta = {
       {
         piece: { StatusBadge },
         kind: "primitive",
-        job: "A small pill for a status.",
-        useWhen: "A status beside the thing it describes.",
+        job: "A small-caps pill for words that are not an enum's, and the outlined uppercase tagline pill.",
+        useWhen: "A short marker in small caps that the API does not send as an enum status.",
         notWhen: [
-          { when: "it is a sentence-case pill that is not a status", use: { Chip } },
+          { when: "it is an enum status from the API", use: { EnumBadge } },
+          { when: "it is a sentence-case pill", use: { Chip } },
           { when: "the reader must act on it", use: { Notice } },
         ],
       },
@@ -25,9 +28,10 @@ const meta = {
         piece: { Chip },
         kind: "primitive",
         job: "A sentence-case pill: gold, something open or on offer, or something not here yet.",
-        useWhen: "A short label on a card or row that is not a status.",
+        useWhen: "A short label on a card or row whose words are free text or a name, such as a plan or \"New\".",
         notWhen: [
-          { when: "it is a status", use: { StatusBadge } },
+          { when: "it is an enum status from the API", use: { EnumBadge } },
+          { when: "it is a yes or no", use: { OnOffBadge } },
           { when: "the pills are choices kept in the link", use: { ChoiceChips } },
           { when: "it is a knockout seed", use: { SeedChip } },
         ],
