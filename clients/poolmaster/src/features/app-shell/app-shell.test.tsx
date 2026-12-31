@@ -375,12 +375,12 @@ describe('AppShell', () => {
     expect(screen.getByTestId('app-shell-footer-plans')).toHaveAttribute('href', '/plans');
   });
 
-  it('draws no navigation for a signed-out visitor, even at a league address', () => {
+  it('hands a signed-out visitor\'s page to the shell navigation too, which writes its tab title and draws them no bar', () => {
     authState.isAuthenticated = false;
 
-    renderAppShell(['/league/LEAGUE1']);
+    renderAppShell(['/plans']);
 
-    expect(screen.queryByTestId('mock-shell-navigation')).not.toBeInTheDocument();
+    expect(screen.getByTestId('mock-shell-navigation')).toHaveTextContent('/plans');
   });
 
   it('makes the footer links at least 44px tall on a phone, so a thumb can hit How to Play', () => {

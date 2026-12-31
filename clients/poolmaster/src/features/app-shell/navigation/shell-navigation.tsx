@@ -117,14 +117,16 @@ function PageHead({ page }: { page: PageKey | null }) {
  * The app's navigation, drawn under the app bar, and the page's tab title. The page is the address
  * matched against the registry; the mode is the section its row is in; the bar, its rows and the
  * chosen item of each come from that mode's menu. No page renders navigation, sets a title or
- * passes either anything.
+ * passes either anything. The title is written for every visitor; a bar only for someone signed in.
  */
 export function ShellNavigation() {
   const { pathname } = useLocation();
-  const { isRootAdmin } = useAuth();
+  const { isAuthenticated, isRootAdmin } = useAuth();
   const on = pageAt(pathname);
   const leagueCode = on?.params['leagueCode'];
   // Manage is the root admin's; the route's guard sends anyone else away, and no bar is drawn for them meanwhile.
+  // A signed-out visitor gets no bar and none of a bar's reads, and still gets the page's tab title.
+  if (!isAuthenticated) return <PageHead page={on?.page ?? null} />;
   if (on !== null && on.page in MANAGE_PAGES && isRootAdmin) return <ManageNavigation on={on} pathname={pathname} />;
   // Commissioner tools sits under the league's address and has its own bar.
   if (on !== null && on.page in TOOLS_PAGES && leagueCode !== undefined) return <ToolsNavigation leagueCode={leagueCode} on={on} />;

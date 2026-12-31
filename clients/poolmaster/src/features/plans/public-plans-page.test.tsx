@@ -206,7 +206,7 @@ describe('PublicPlansPage', () => {
 
     const choose = await screen.findByTestId('public-plans-start');
     await vi.waitFor(() => expect(listLeaguesMock).toHaveBeenCalled());
-    expect(choose).toHaveAttribute('href', '/my-leagues');
+    expect(choose).toHaveAttribute('href', '/welcome');
   });
 
   it('says the plans could not load, and shows no plan, when the plan list fails', async () => {

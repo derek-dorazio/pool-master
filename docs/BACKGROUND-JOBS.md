@@ -257,8 +257,8 @@ for the window its Started filter covers, so widening the filter reads further b
 filter cleared it reads all 30 days. It reads when the grid opens, after the admin's own action and
 when they come back to the browser tab; nothing repeats on a timer. Each code (kind, type, status, trigger, error type) reads as
 words mapped in `activity-labels.ts`, never derived from the enum's name. The old sync run history
-page at `/manage/sync` is gone; its links redirect to Activity. Run event sync is gone too (#3282):
-an event's own Syncs rows run its syncs, and its old addresses open Providers. The old Unmapped
+page at `/manage/sync` is gone, and Activity shows its runs. Run event sync is gone too (#3282):
+an event's own Syncs rows run its syncs. The old Unmapped
 participants page is now the Findings list (#1999).
 
 ## Queueing
