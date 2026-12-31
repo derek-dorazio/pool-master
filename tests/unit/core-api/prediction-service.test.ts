@@ -484,7 +484,7 @@ describe('PredictionService.submitGamePicks — submitting the week', () => {
     expect(view.status).toBe(ContestEntryStatus.SUBMITTED);
   });
 
-  it('refuses a week with every game picked but no tiebreaker with 409 PREDICTION_TIEBREAKER_MISSING, leaving it in draft', async () => {
+  it('refuses a week with every game picked but no tiebreaker with 409 CONTEST_TIEBREAKER_MISSING, leaving it in draft', async () => {
     const context = setup();
     await context.service.saveGamePicks({
       ...context.input,
@@ -493,7 +493,7 @@ describe('PredictionService.submitGamePicks — submitting the week', () => {
 
     // The picks are complete, which is all `canSubmit` says: the submit itself can carry the tiebreaker (#4313).
     expect((await context.service.getGamePicks(context.input)).canSubmit).toBe(true);
-    await expectRefused(context.service.submitGamePicks(context.input), 'PREDICTION_TIEBREAKER_MISSING', 409);
+    await expectRefused(context.service.submitGamePicks(context.input), 'CONTEST_TIEBREAKER_MISSING', 409);
     expect(context.weekStatus()).toBe(ContestEntryStatus.DRAFT);
   });
 
@@ -927,9 +927,9 @@ describe('PredictionService — after the week\'s first kickoff', () => {
     await expectRefused(context.service.saveGamePicks({ ...context.input, picks: [], tiebreakerValue: 35 }), 'CONTEST_ENTRY_LOCKED', 409);
   });
 
-  it('refuses taking the tiebreaker away from a submitted week after the first kickoff with 409 PREDICTION_TIEBREAKER_MISSING', async () => {
+  it('refuses taking the tiebreaker away from a submitted week after the first kickoff with 409 CONTEST_TIEBREAKER_MISSING', async () => {
     const context = await kickedOff();
-    await expectRefused(context.service.saveGamePicks({ ...context.input, picks: [], tiebreakerValue: null }), 'PREDICTION_TIEBREAKER_MISSING', 409);
+    await expectRefused(context.service.saveGamePicks({ ...context.input, picks: [], tiebreakerValue: null }), 'CONTEST_TIEBREAKER_MISSING', 409);
     expect(context.weekStatus()).toBe(ContestEntryStatus.SUBMITTED);
   });
 

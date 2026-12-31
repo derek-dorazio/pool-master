@@ -44,7 +44,7 @@ describe('contestEntrySlotStatus', () => {
 describe('UpdateContestEntryRequestSchema', () => {
   it('accepts a name alone or a tiebreaker alone, and refuses a body that changes neither', () => {
     expect(UpdateContestEntryRequestSchema.safeParse({ name: 'Eagles' }).success).toBe(true);
-    expect(UpdateContestEntryRequestSchema.safeParse({ tiebreakerValue: null }).success).toBe(true);
+    expect(UpdateContestEntryRequestSchema.safeParse({ tiebreakerValue: -8 }).success).toBe(true);
 
     const neither = UpdateContestEntryRequestSchema.safeParse({});
     expect(neither.success).toBe(false);

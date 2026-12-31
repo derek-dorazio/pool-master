@@ -60,10 +60,10 @@ const EntryNameRefusalDetailsSchema = z.object({
   ...refusedFieldShape('name' satisfies keyof UpdateContestEntryRequest, 'entryName' satisfies keyof (SubmitContestEntryRequest | SaveGamePicksRequest)),
 }).describe('The details of CONTEST_ENTRY_NAME_DUPLICATE.');
 
-/** CONTEST_TIEBREAKER_NOT_TAKEN, CONTEST_TIEBREAKER_OUT_OF_RANGE and PREDICTION_TIEBREAKER_MISSING, on an entry's edit, submit and save of game picks (#4313). */
+/** CONTEST_TIEBREAKER_MISSING, CONTEST_TIEBREAKER_NOT_TAKEN and CONTEST_TIEBREAKER_OUT_OF_RANGE, on an entry's edit, submit and save of game picks (#4313). */
 const EntryTiebreakerRefusalDetailsSchema = z.object({
   ...refusedFieldShape('tiebreakerValue' satisfies keyof (UpdateContestEntryRequest | SubmitContestEntryRequest | SaveGamePicksRequest)),
-}).describe('The details of CONTEST_TIEBREAKER_NOT_TAKEN, CONTEST_TIEBREAKER_OUT_OF_RANGE and PREDICTION_TIEBREAKER_MISSING.');
+}).describe('The details of CONTEST_TIEBREAKER_MISSING, CONTEST_TIEBREAKER_NOT_TAKEN and CONTEST_TIEBREAKER_OUT_OF_RANGE.');
 
 /** 409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING and PROVIDER_CLUTCH_CARD_RUNNING: the Clutch Cards the change would strand. */
 const ClutchCardsRunningDetailsSchema = z.object({

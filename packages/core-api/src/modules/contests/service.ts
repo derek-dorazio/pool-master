@@ -257,7 +257,7 @@ export interface EntrySubmittedReceiptInput {
 }
 
 /** What a member changes of an entry beside its picks: its name, and a roster entry's tiebreaker guess. A member left out stays as it is. */
-export type EntryDetailsChange = Pick<ContestEntryEdit, 'name' | 'tiebreakerValue'>;
+export type EntryDetailsChange = Pick<ContestEntryEdit, 'name'> & { tiebreakerValue?: number | null };
 
 type LifecycleLogger = Pick<FastifyBaseLogger, 'debug' | 'info' | 'warn' | 'error' | 'fatal'>;
 
@@ -2000,14 +2000,14 @@ export class ContestService {
       this.logger.warn({ contestId, entryId, status: contest.status }, 'contest entry details refused on a locked contest');
       throw entriesLockedError();
     }
-    if (change.tiebreakerValue !== undefined) await this.assertRosterTiebreakerTaken(contest, entryId, change.tiebreakerValue);
+    const guess = change.tiebreakerValue === undefined ? null : await this.rosterGuessTaken(contest, entryId, change.tiebreakerValue);
 
     // The request's shape refuses a blank name (`ContestEntryNameSchema`: trimmed, at least one character).
     // Unique among the team's entries in the contest, case ignored: the database's key decides
     // it at this write, so two renames at once cannot both take one name (#3151).
     const edit: ContestEntryEdit = {
       ...(change.name !== undefined && { name: change.name.trim() }),
-      ...(change.tiebreakerValue !== undefined && { tiebreakerValue: change.tiebreakerValue }),
+      ...(guess !== null && { tiebreakerValue: guess }),
     };
     return this.deps.entries.edit(entryId, edit).catch((error: unknown) => {
       if (takenKeyOf(error) !== UniqueKey.CONTEST_ENTRY_NAME) throw error;
@@ -2016,8 +2016,12 @@ export class ContestService {
     });
   }
 
-  /** Refuses a guess on an entry the contest's own tiebreaker does not take: another format's, none, or one outside its range (#2018). */
-  private async assertRosterTiebreakerTaken(contest: ContestWithDraw, entryId: string, guess: number | null): Promise<void> {
+  /**
+   * Refuses a guess on an entry the contest's own tiebreaker does not take: another format's, none, or
+   * one outside its range (#2018); and a clear, since an entry is submitted with its guess (#4323).
+   * Returns: the guess to save; null when there is nothing to clear, on a contest with no tiebreaker.
+   */
+  private async rosterGuessTaken(contest: ContestWithDraw, entryId: string, guess: number | null): Promise<number | null> {
     const contestId = contest.id;
     // A bracket's tiebreaker rides with its picks, where its status is kept (#721).
     const contestFormat = contestFormatForContestType(contest.contestType);
@@ -2031,9 +2035,10 @@ export class ContestService {
       );
     }
     const tiebreaker = await this.deps.configurations.findTiebreakerByContest(contestId);
-    const issue = tiebreakerGuessIssue(tiebreaker, guess);
-    if (issue === null) return;
+    const issue = guess === null && tiebreaker !== null ? 'CLEARED' : tiebreakerGuessIssue(tiebreaker, guess);
+    if (issue === null) return guess;
     this.logger.warn({ contestId, entryId, issue }, 'contest entry details refused a tiebreaker guess');
+    if (issue === 'CLEARED') throw new EntryGuessRefusedError('A tiebreaker guess can be changed, not cleared.', 'CONTEST_TIEBREAKER_MISSING');
     throw issue === 'NOT_TAKEN'
       ? new EntryGuessRefusedError('This contest has no tiebreaker to guess.', 'CONTEST_TIEBREAKER_NOT_TAKEN')
       : new EntryGuessRefusedError(

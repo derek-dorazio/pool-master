@@ -328,15 +328,16 @@ describe('ContestService entries — renaming and tiebreakers', () => {
     expect(dto).toMatchObject({ name: 'Sunday Charge', tiebreakerValue: -12 });
   });
 
-  it('clears the tiebreaker when it is set to null and leaves the name alone', async () => {
+  it('refuses to clear the tiebreaker with CONTEST_TIEBREAKER_MISSING, keeping the saved guess and the name sent beside it unsaved', async () => {
     const { world, owner, contest, service } = setup();
     const created = await service.createEntry(contest.id, owner.id);
     await service.updateEntry(contest.id, created.id, owner.id, { tiebreakerValue: -8 });
 
-    await service.updateEntry(contest.id, created.id, owner.id, { tiebreakerValue: null });
+    await expect(service.updateEntry(contest.id, created.id, owner.id, { name: 'Sunday Charge', tiebreakerValue: null }))
+      .rejects.toMatchObject({ code: 'CONTEST_TIEBREAKER_MISSING', details: { field: 'tiebreakerValue' } });
 
     expect(world.entries.get(created.id)).toMatchObject({ name: 'Birdie Brigade 1' });
-    expect(world.entries.get(created.id)?.slots.map((slot) => slot.tiebreakerValue ?? null)).toEqual([null]);
+    expect(world.entries.get(created.id)?.slots.map((slot) => slot.tiebreakerValue)).toEqual([-8]);
   });
 
   it('refuses a name another of the squad\'s entries already has, ignoring case and spaces, with CONTEST_ENTRY_NAME_DUPLICATE', async () => {

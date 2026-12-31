@@ -1,7 +1,7 @@
 import { fakePickSheet, type FakePickSheet, type PickSheetFixtureTier } from '../../support/fake-pick-sheet';
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { sportEventSlots } from '../../support/sport-play';
-import { LeagueStatus, ContestEntryStatus, ContestStatus, ContestType, LeagueMembershipStatus, LeagueRole, SeasonSlotStatus, Sport, SportEventStatus, SportEventParticipantStatus, TierSetKind, TemplateCoverageMode } from '@poolmaster/shared/domain';
+import { LeagueStatus, ContestEntryStatus, ContestStatus, ContestType, LeagueMembershipStatus, LeagueRole, SeasonSlotStatus, Sport, SportEventStatus, SportEventParticipantStatus, TierSetKind, TemplateCoverageMode, TiebreakerKind } from '@poolmaster/shared/domain';
 import type {
   Contest,
   ContestConfiguration,
@@ -1321,6 +1321,40 @@ describe('SelectionService.submitEntry — an entry counts only once its owner s
 
     expect(writeStatus).toHaveBeenCalledWith(ENTRY_ID, ENTRY_SLOT_ID, 'SUBMITTED', expect.any(Date));
     expect(view.entries.find((row) => row.id === ENTRY_ID)?.status).toBe('SUBMITTED');
+  });
+
+  describe('on a contest with a tiebreaker (#4323)', () => {
+    const WITH_TIEBREAKER = { ...ONE_PER_TIER, tiebreaker: { kind: TiebreakerKind.WINNING_SCORE_TO_PAR, min: -40, max: 10 } };
+
+    it('refuses 409 CONTEST_TIEBREAKER_MISSING naming tiebreakerValue when the entry has no guess and sends none, and leaves it a draft', async () => {
+      const { service, writeStatus } = setup({ configuration: WITH_TIEBREAKER, picks: COMPLETE });
+
+      await expect(service.submitEntry(submitEntryInput())).rejects.toMatchObject({
+        code: 'CONTEST_TIEBREAKER_MISSING',
+        statusCode: 409,
+        details: { field: 'tiebreakerValue' },
+      });
+      expect(writeStatus).not.toHaveBeenCalled();
+    });
+
+    it('submits an entry whose saved guess is 0, level par, since 0 is a guess', async () => {
+      const saved = entry(ENTRY_ID, SQUAD_ID);
+      const { service, writeStatus } = setup({
+        configuration: WITH_TIEBREAKER,
+        picks: COMPLETE,
+        entries: [{ ...saved, slots: saved.slots.map((slot) => ({ ...slot, tiebreakerValue: 0 })) }],
+      });
+
+      await service.submitEntry(submitEntryInput());
+
+      expect(writeStatus).toHaveBeenCalledWith(ENTRY_ID, ENTRY_SLOT_ID, 'SUBMITTED', expect.any(Date));
+    });
+
+    it('reports a short lineup ahead of the missing guess', async () => {
+      const { service } = setup({ configuration: WITH_TIEBREAKER, picks: [] });
+
+      await expect(service.submitEntry(submitEntryInput())).rejects.toMatchObject({ code: 'ENTRY_LINEUP_INCOMPLETE' });
+    });
   });
 
   it('refuses 409 CONTEST_ENTRY_LOCKED once the contest is COMPLETED', async () => {

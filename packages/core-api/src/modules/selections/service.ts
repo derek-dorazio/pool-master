@@ -328,7 +328,8 @@ export class SelectionService {
 
   /**
    * Submit an entry (#481): its owner declares the lineup final, and from then on it counts on
-   * the leaderboard, in standings and at settlement. Refused unless the lineup is complete.
+   * the leaderboard, in standings and at settlement. Refused unless the lineup is complete
+   * and, where the contest has a tiebreaker, the entry has a guess for it or the submit carries one (#4323).
    *
    * The guards are a pick change's, in the same order, because they protect the same thing:
    * an unknown entry answers 404 before an unauthenticated caller 401, then ownership, the
@@ -399,6 +400,15 @@ export class SelectionService {
             'Refused to submit an entry whose picks cost more than the salary cap',
           );
           throw selectionErrors.overBudget(entryId, overBudget.spent, overBudget.salaryCap);
+        }
+        // A saved guess is changed, never cleared, so the one read before the lock still stands (#4323).
+        const guess = input.tiebreakerValue ?? contestEntrySlotTiebreaker(entry, context.entrySlotId);
+        if (context.configuration?.tiebreaker != null && guess === null) {
+          this.deps.logger?.warn(
+            { action: 'selection.submitEntry.tiebreakerMissing', data: { contestId, entryId } },
+            'Refused to submit an entry with no guess for its contest\'s tiebreaker',
+          );
+          throw selectionErrors.tiebreakerMissing(entryId);
         }
         return status === ContestEntryStatus.SUBMITTED ? null : ContestEntryStatus.SUBMITTED;
       },
