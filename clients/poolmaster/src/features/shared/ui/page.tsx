@@ -16,7 +16,7 @@ type EachWithout<TProps, TKey extends PropertyKey> = TProps extends unknown ? Om
  * A page's header as data: `PageHeader`'s props, with its fact line as `facts`. It takes no tabs:
  * moving between pages is navigation, which the app shell draws, never a page (#4309).
  */
-export type PageFacts = EachWithout<PageHeaderProps, "meta" | "tabs" | "tabsEnd" | "testId"> & {
+export type PageFacts = EachWithout<PageHeaderProps, "meta" | "tabsEnd" | "testId"> & {
   /** The line under the title: what the thing is, in two or three facts. */
   facts?: readonly Fact[];
 };
@@ -121,7 +121,7 @@ function ReadingPage<TReads extends Reads>({ children, failed, header, loading, 
     <Stack as="section" gap="section" testId={testId}>
       {state.status === "ready"
         ? <HeaderOf header={header(state.data)} testId={testId} />
-        : <PageHeaderPlaceholder hasTabs={false} testId={`${testId}-header`} />}
+        : <PageHeaderPlaceholder testId={`${testId}-header`} />}
       <ReadStates failed={failed} loading={loading} rows={3} size="tile" state={state} testId={testId}>{children}</ReadStates>
     </Stack>
   );

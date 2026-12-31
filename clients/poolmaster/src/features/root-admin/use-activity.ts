@@ -53,14 +53,9 @@ export function useActivity(scope: ActivityScope, { open = true }: { open?: bool
 
 export type ActivityState = ReturnType<typeof useActivity>;
 
-/** How many of the jobs read failed. */
-export function failedJobCount(jobs: readonly Pick<ActivityJobDto, 'status'>[]): number {
-  return jobs.filter((job) => job.status === BackgroundJobStatus.FAILED).length;
-}
-
 /** The header's line, such as "2 failed · 1 running", over the jobs read; the grid counts the jobs. */
 export function activityCountLine(jobs: readonly ActivityJobDto[]): string {
-  const failed = failedJobCount(jobs);
+  const failed = jobs.filter((job) => job.status === BackgroundJobStatus.FAILED).length;
   const running = jobs.filter((job) => job.status === BackgroundJobStatus.RUNNING).length;
   return [failed > 0 ? `${String(failed)} failed` : null, running > 0 ? `${String(running)} running` : null]
     .filter(Boolean)

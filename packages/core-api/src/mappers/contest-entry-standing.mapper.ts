@@ -107,11 +107,11 @@ function pickDetailOf(detail: LineupPickScore['detail'], participant: PickedPart
         isOfficial: participant.race?.isOfficial ?? false,
       } };
     case ScoringFamily.HEAD_TO_HEAD: {
-      const { wins, upsetBonusPoints, isAlive, outInRoundNumber, games, nextGame } = detail;
+      const { wins, upsetBonusPoints, standing, outInRoundNumber, games, nextGame } = detail;
       return { ...NO_DETAIL, knockout: {
         wins,
         upsetBonusPoints,
-        isAlive,
+        standing,
         outInRoundNumber,
         games: games.map(({ roundNumber, opponentId, outcome }) => ({ roundNumber, opponent: opponentOf(opponentId), outcome })),
         nextGame: nextGame === null ? null : {

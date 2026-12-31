@@ -3,6 +3,7 @@
  * new or resent invitation, and the accept guard (status, expiry, uses, the invited address).
  */
 import { expect } from '@jest/globals';
+import { InviteType } from '@poolmaster/shared/domain';
 import {
   acceptRefusalOf,
   freshInviteTerms,
@@ -25,19 +26,19 @@ describe('freshInviteTerms', () => {
 
 describe('acceptRefusalOf', () => {
   it('lets a pending invitation before its expiry with uses left be accepted', () => {
-    expect(acceptRefusalOf({ status: 'PENDING', expiresAt: new Date(NOW.getTime() + 1), uses: { max: 2, current: 1 } }, NOW)).toBeNull();
-    expect(acceptRefusalOf({ status: 'PENDING', expiresAt: null, uses: { max: 0, current: 50 } }, NOW)).toBeNull();
-    expect(acceptRefusalOf({ status: 'PENDING', expiresAt: null }, NOW)).toBeNull();
+    expect(acceptRefusalOf({ inviteType: InviteType.EMAIL, status: 'PENDING', expiresAt: new Date(NOW.getTime() + 1), uses: { max: 2, current: 1 } }, NOW)).toBeNull();
+    expect(acceptRefusalOf({ inviteType: InviteType.LINK, status: 'PENDING', expiresAt: null, uses: { max: 0, current: 50 } }, NOW)).toBeNull();
+    expect(acceptRefusalOf({ inviteType: InviteType.EMAIL, status: 'PENDING', expiresAt: null }, NOW)).toBeNull();
   });
 
   it('refuses an accepted, revoked or past-expiry invitation with the matching reason', () => {
-    expect(acceptRefusalOf({ status: 'ACCEPTED' }, NOW)).toBe(InvitationRefusal.ACCEPTED);
-    expect(acceptRefusalOf({ status: 'REVOKED' }, NOW)).toBe(InvitationRefusal.REVOKED);
-    expect(acceptRefusalOf({ status: 'PENDING', expiresAt: new Date(NOW.getTime() - 1) }, NOW)).toBe(InvitationRefusal.EXPIRED);
+    expect(acceptRefusalOf({ inviteType: InviteType.EMAIL, status: 'ACCEPTED' }, NOW)).toBe(InvitationRefusal.ACCEPTED);
+    expect(acceptRefusalOf({ inviteType: InviteType.EMAIL, status: 'REVOKED' }, NOW)).toBe(InvitationRefusal.REVOKED);
+    expect(acceptRefusalOf({ inviteType: InviteType.EMAIL, status: 'PENDING', expiresAt: new Date(NOW.getTime() - 1) }, NOW)).toBe(InvitationRefusal.EXPIRED);
   });
 
-  it('refuses a pending invitation whose limited uses are all taken as EXHAUSTED', () => {
-    expect(acceptRefusalOf({ status: 'PENDING', uses: { max: 3, current: 3 } }, NOW)).toBe(InvitationRefusal.EXHAUSTED);
+  it('refuses a join link whose limited uses are all taken as EXHAUSTED', () => {
+    expect(acceptRefusalOf({ inviteType: InviteType.LINK, status: 'PENDING', uses: { max: 3, current: 3 } }, NOW)).toBe(InvitationRefusal.EXHAUSTED);
   });
 });
 

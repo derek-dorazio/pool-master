@@ -4,8 +4,8 @@
  * it, so nothing is joined here; which family's columns show follows from the block its picks
  * carry, and there are none before a pick is scored.
  */
-import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
-import { formatDollars, type LeaderboardKind, type Sport } from '@poolmaster/contract';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import { formatDollars, KnockoutStanding, type LeaderboardKind, type Sport } from '@poolmaster/contract';
 import type { ContestEntryStandingDetailDto } from '@/lib/api';
 import { compositeColumns, compositePickDetail } from './composite-total';
 import { finishColumns, finishPickDetail, finishText, provisionalFootnote } from './finish-position';
@@ -76,11 +76,9 @@ const SCORE_BLOCKS: Record<ScoreBlockName, ScoreBlockView> = {
   },
   knockout: {
     columnsOf: ({ picks, upsetBonus }) => (picks.some(({ knockout }) => knockout !== null) ? { columns: knockoutColumns(upsetBonus), footnote: null } : null),
-    detailOf: ({ fieldStatus, knockout, participantName, pickId, standingStatus, totalText }, { context, entryId, lineup, sport }) => knockout && knockoutPickDetail(entryId, pickId, {
+    detailOf: ({ knockout, participantName, pickId, totalText }, { context, entryId, lineup, sport }) => knockout && knockoutPickDetail(entryId, pickId, {
       name: participantName,
       total: totalText,
-      fieldStatus,
-      standingStatus,
       knockout: {
         ...knockout,
         games: knockout.games.map((game) => ({ ...game, opponent: opponentLabel(game.opponent) })),
@@ -127,7 +125,7 @@ export function buildEntryLineupView(entryId: string, lineup: EntryLineup, sport
     isDropped: false,
     total: null,
     detailCells: fillCells(entryId, pick.pickId, columns, []),
-    statLine: pick.isAlive ? undefined : displayString('page.contests.h2hOut'),
+    statLine: pick.isAlive ? undefined : enumLabel('KnockoutStanding', KnockoutStanding.OUT),
   }));
   return { columns, footnote, rows: [...picked, ...outside] };
 }

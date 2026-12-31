@@ -14,7 +14,6 @@ import {
   useDisplayPreferences,
 } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
-import { SportsPageTabs } from './sports-page-tabs';
 import { usePlatformChampionshipYearsQuery } from './use-championship-years';
 import { ManagePageHeader } from './manage-page-header';
 
@@ -69,7 +68,6 @@ export function RootAdminChampionshipYearsPage() {
       <ManagePageHeader
         help="The years every league's championship and cups count in. The hourly year check settles each year once its contests are final; nothing here changes one."
         helpLabel="About championship years"
-        tabs={<SportsPageTabs active="championship-years" />}
         testId="root-admin-championship-years-header"
         title="Championship years"
       />

@@ -5,6 +5,7 @@
  */
 import type { ChampionshipEventReader, ChampionshipSeasonReader, ContestFinishRepository, CountableCupContest, CrownedCupContestRecord, CupCrowningRecord, CupRepository, CupSeason, CupSeasonSlot, LeagueRepository, OpenCupContest, PointsProfileRepository, SeasonIdentity, SlotEventName } from '@poolmaster/shared/db';
 import {
+  assertNever,
   ContestStatus,
   contestCountsInCup,
   type ContestSquadFinish,
@@ -134,11 +135,10 @@ export class OpenCupReader {
             id: contest.id,
             contestId: contest.id,
             name: contest.name,
-            status: contest.status,
             contestType: contest.contestType,
             firstEventStartsAt: contest.firstEventStartsAt,
             completedAt: contest.completedAt,
-            count: contestCount(settledRow),
+            count: contestCount(contest, settledRow?.finishes ?? []),
             winners: (settledRow?.finishes ?? []).filter((finish) => finish.place === 1).flatMap((finish) => squadById.get(finish.squadId) ?? []),
           };
         }),
@@ -453,7 +453,7 @@ function seasonOf<Contest extends CountableCupContest>(profile: PointsProfile, c
     .filter((contest) => contest.status === ContestStatus.COMPLETED)
     .map((contest): [string, SettledContest<Contest>] => [contest.id, { contest, finishes: finishesByContest.get(contest.id) ?? [] }]));
   const counted = [...settled.values()]
-    .filter((row) => contestCount(row) === CupContestCount.COUNTED)
+    .filter((row) => contestCount(row.contest, row.finishes) === CupContestCount.COUNTED)
     .sort(inFinalOrder);
   return { profile, contests: [...contests], settled, counted };
 }
@@ -502,12 +502,24 @@ function groupByContest(finishes: readonly ContestSquadFinish[]): Map<string, Co
   return grouped;
 }
 
-/** Whether a contest counts toward an open cup: once it is final and somebody placed in it. */
-function contestCount(settled: SettledContest | undefined): CupContestCount {
-  if (settled === undefined) {
-    return CupContestCount.NOT_FINAL;
+/**
+ * Where a contest stands in an open cup, by its status alone: once COMPLETED it counts if somebody
+ * placed in it. No contest status is "cancelled": one whose events were all cancelled completes with
+ * nobody placed. A draft is never read into a cup (`CupContests`), so one here is a broken read.
+ */
+function contestCount({ id, status }: Pick<CountableCupContest, 'id' | 'status'>, finishes: readonly SquadContestFinish[]): CupContestCount {
+  switch (status) {
+    case ContestStatus.DRAFT:
+      throw new Error(`Contest ${id} is a draft, which no cup lists.`);
+    case ContestStatus.OPEN:
+      return CupContestCount.OPEN;
+    case ContestStatus.ACTIVE:
+      return CupContestCount.LIVE;
+    case ContestStatus.COMPLETED:
+      return finishes.length > 0 ? CupContestCount.COUNTED : CupContestCount.NO_RESULT;
+    default:
+      return assertNever(status, 'contest status');
   }
-  return settled.finishes.length > 0 ? CupContestCount.COUNTED : CupContestCount.NO_RESULT;
 }
 
 /** Each squad's running total after each counted contest, in the order they went final. */

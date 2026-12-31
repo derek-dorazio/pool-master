@@ -1,3 +1,4 @@
+import { ManageShellNavigation } from '@/test/manage-shell';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -104,6 +105,7 @@ function renderPage(entry = '/manage/findings/starting-soon') {
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[entry]}>
+        <ManageShellNavigation />
         <Routes>
           <Route element={<RootAdminStartingSoonPage />} path="/manage/findings/starting-soon" />
           <Route element={<LocationProbe />} path="/manage/sports/:sport/events/:eventId" />

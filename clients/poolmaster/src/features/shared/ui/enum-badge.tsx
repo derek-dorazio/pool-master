@@ -1,6 +1,7 @@
-import { displayString, enumLabel, type SharedEnums } from "@poolmaster/contract/display-strings";
+import type { Sport } from "@poolmaster/contract";
+import { enumLabel, type SharedEnums } from "@poolmaster/contract/display-strings";
 import { ENUM_TONES, type TonedEnum } from "./enum-tones";
-import { StatusBadge, type StatusBadgeProps } from "./status-badge";
+import { BadgeWithDetail, type StatusBadgeProps } from "./status-badge";
 
 /** The table as one lookup by enum name and value, which its own exact type cannot be for a name still open. */
 const tones: { readonly [E in TonedEnum]: Readonly<Record<SharedEnums[E], StatusBadgeProps["tone"]>> } = ENUM_TONES;
@@ -18,6 +19,11 @@ export type EnumBadgeProps<E extends TonedEnum> = {
    * colour, and is never something the page worked out, a second status or a sentence.
    */
   detail?: string;
+  /**
+   * The sport the row or page belongs to, as the API sent it: a value the sport has its own word for
+   * reads in it ("Cut" in golf). A list across sports passes each row's own. It never changes the colour.
+   */
+  sport?: Sport | null;
   testId?: string;
 };
 
@@ -36,14 +42,10 @@ export type EnumBadgeProps<E extends TonedEnum> = {
  *
  * - Props that matter: `enum` and `value`; `short` for the value's short words; `detail` for one
  *   figure the API sent, formatted, after them ("Correct · 4 pts"), never one the page worked out,
- *   a second status or a sentence. An enum it refuses has no colours yet: add its table to
- *   `enum-tones.ts`, never a colour on a page.
+ *   a second status or a sentence; `sport` for the sport's own word ("Cut" in golf). An enum it
+ *   refuses has no colours yet: add its table to `enum-tones.ts`, never a colour on a page.
  */
-export function EnumBadge<E extends TonedEnum>({ detail, enum: enumName, short = false, testId, value }: EnumBadgeProps<E>) {
-  const words = enumLabel(enumName, value, { form: short ? "short" : "name" });
-  return (
-    <StatusBadge data-testid={testId} tone={tones[enumName][value]}>
-      {detail === undefined ? words : displayString("page.shared.badgeDetail", { words, detail })}
-    </StatusBadge>
-  );
+export function EnumBadge<E extends TonedEnum>({ detail, enum: enumName, short = false, sport, testId, value }: EnumBadgeProps<E>) {
+  const words = enumLabel(enumName, value, { form: short ? "short" : "name", sport });
+  return <BadgeWithDetail detail={detail} testId={testId} tone={tones[enumName][value]} words={words} />;
 }

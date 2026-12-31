@@ -29,12 +29,10 @@ export type PageHeaderProps = {
    * stays on the first line on a phone, so it adds no height.
    */
   status?: ReactNode;
-  /** The page's views, as `PageTabs`, on the header's bottom line. */
-  tabs?: ReactNode;
   /**
-   * A filter that changes every tab, or the whole page, such as a season or sport picker
-   * (`FilterPicker`), alone at the tab row's right end (on a phone, its own line under the tabs).
-   * Without `tabs` it gets the bottom line to itself, still at the right end.
+   * A filter that changes the whole page, such as a season or sport picker (`FilterPicker`), on
+   * the header's bottom line at its right end. A page's views are navigation, which the app
+   * shell draws; the header holds none.
    */
   tabsEnd?: ReactNode;
   testId?: string;
@@ -58,8 +56,8 @@ export type PageHeaderProps = {
 
 /**
  * The one header at the top of a page: an optional breadcrumb line, the title straight on the
- * page (no card), an optional icon, fact line, right slot and status chip, then the page's views
- * as tabs on a ruled bottom line. Title, facts and tabs stay within about 100px on a desktop and
+ * page (no card), an optional icon, fact line, right slot and status chip, then a page filter
+ * on a ruled bottom line. Title, facts and filter stay within about 100px on a desktop and
  * 120px on a phone.
  *
  * - Props that matter: `title` (straight on the page, never in a card); `titleAside` for a
@@ -67,9 +65,9 @@ export type PageHeaderProps = {
  *   contests"); `actions`, at most two small buttons, or `search`, the page's search box (a
  *   full-width line on a phone, feeding a `DataGrid` through its `searchTerm`); `status`, one
  *   compact chip (Live, Final, "12 entries") at the far right of the first line, which stays there
- *   on a phone; `tabs`, the page's `PageTabs`; `tabsEnd`, a filter that changes every tab, such as
+ *   on a phone; `tabsEnd`, a filter that changes the whole page, such as
  *   a `FilterPicker` or `YearPicker`. `description` is only for a rule the reader needs or the
- *   entity's own words, never a sentence saying what the page is. Title, facts and tabs fit in
+ *   entity's own words, never a sentence saying what the page is. Title, facts and filter fit in
  *   about 100px on a desktop and 120px on a phone. `Breadcrumbs` is exported for a header-like
  *   line elsewhere.
  */
@@ -83,7 +81,6 @@ export function PageHeader({
   meta,
   search,
   status,
-  tabs,
   tabsEnd,
   testId,
   title,
@@ -117,7 +114,7 @@ export function PageHeader({
         </div>
       ) : null}
       <div
-        className={cn("flex flex-wrap items-center gap-x-4 gap-y-3", tabs || tabsEnd ? "pb-2" : "border-b border-border pb-3.5")}
+        className={cn("flex flex-wrap items-center gap-x-4 gap-y-3", tabsEnd ? "pb-2" : "border-b border-border pb-3.5")}
         data-testid={testId ? `${testId}-title-row` : undefined}
       >
         {picture}
@@ -157,18 +154,8 @@ export function PageHeader({
           </div>
         ) : null}
       </div>
-      {tabs ? (
-        // The rule runs under the whole tab row; on a phone it runs under the tabs alone, and the
-        // filter drops below it.
-        <div
-          className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 sm:border-b sm:border-border"
-          data-testid={testId ? `${testId}-tab-row` : undefined}
-        >
-          <div className="min-w-0 max-sm:basis-full max-sm:border-b max-sm:border-border">{tabs}</div>
-          {tabsEnd ? <div className="flex items-center gap-2 text-sm text-muted-foreground sm:pb-2">{tabsEnd}</div> : null}
-        </div>
-      ) : tabsEnd ? (
-        // With no tabs the filter has the bottom line to itself, over the rule.
+      {tabsEnd ? (
+        // The filter has the bottom line to itself, over the rule.
         <div className="flex justify-end border-b border-border pb-2" data-testid={testId ? `${testId}-tab-row` : undefined}>
           <div className="flex items-center gap-2 text-sm text-muted-foreground">{tabsEnd}</div>
         </div>
