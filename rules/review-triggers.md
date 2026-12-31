@@ -406,7 +406,7 @@ active plan. Skip it otherwise — most slices sit inside one module and need no
   function per question*).
 - **Second copies** — does this diff build a second copy of an existing component (a card,
   row, table, leaderboard or section with the same shape)? Name the original. See
-  `react-ui-rules.md` §5 *Component Reuse Threshold*.
+  `react-ui-rules.md` §5 *Where Page Code Lives*.
 - **One sport or league only** — does the plan or diff add a path, flag, column, screen or
   ticket that serves one sport or league, or a check on a sport or league by name? Reject
   it and ask for the global version. See `workflow-rules.md` §1 *One global solution, never
@@ -423,11 +423,19 @@ altitude at all.
 
 Apply when the diff adds or changes web app UI. Skip it for a diff with no screen in it.
 
+- **Read the PR's file list first. A page PR that touches the shared layer is changes requested**,
+  whatever the diff does: a file under `features/shared/ui/` or a feature's `components/` folder,
+  other than a forced import line in a story or test. The fix is to split it
+  (`react-ui-rules.md` §5 *A Page Is Made Of Shared Pieces; A Gap Is Raised, Never Built In
+  Place*).
+- **For a component PR, look for a look it did not declare.** Open the gallery build of the branch
+  and compare the stories of the changed piece, and of every piece that imports it, against the
+  published gallery. A look that changed and is not on the PR's list, or a listed one with no
+  before and after pictures, is **changes requested**.
 - **Patterns, not look-alikes** — every section, row, header, dialog, notice and state on the
   changed screens is a shared component from `features/shared/ui` (or the feature folder that
   owns the concept), used as its inventory entry and the comments on it say. A hand-built card, row or dialog that
-  matches one is a finding; name the component. See `react-ui-rules.md` §5 *Shared-Component
-  and Helper Adoption Gate*.
+  matches one is a finding; name the component.
 - **No local styles** — space, rows and columns come from `Stack`, `Row`, `Grid` and
   `InlinePair`, so a hand-typed layout wrapper (`<div className="space-y-4">`, a flex or grid
   `div`) that a diff adds to a feature file is a finding: name the piece, or the gap in it. A
@@ -438,7 +446,8 @@ Apply when the diff adds or changes web app UI. Skip it for a diff with no scree
   Gap Is Raised, Never Built In Place*. For every PR that adds or changes a screen, answer
   these of what the diff adds or changes, and of the whole page when the ticket rebuilds it;
   a "no" blocks the merge:
-  1. Is every element drawn by a shared piece, as the ticket's **Pieces** table says?
+  1. Does the page stand on the template the ticket's **Pieces** table names, and is every
+     element drawn by a piece in that table, with nothing outside it?
   2. Does the diff add no form, dialog, button row, message, read state, table or layout of
      the page's own, and no `className` or drawn slot used to get around a piece?
   3. Was every gap in the diff raised and approved before it was built, with the link?
@@ -449,6 +458,9 @@ Apply when the diff adds or changes web app UI. Skip it for a diff with no scree
   gallery story, not only against the page's own before, so a page cannot drift by staying
   close to how it already looked. A changed shared component changes its story in the same
   diff. See `react-ui-rules.md` §5 *Component Gallery*.
+- **Tests of behaviour, not pixels** — a new assertion on a class name, a computed style or a
+  picture is refused, and so is a screen test that repeats a shared piece's own behaviour. See
+  `react-ui-rules.md` §7 *Banned Test Patterns*.
 - **Old patterns retire** — a diff that brings in a new pattern either converts every call
   site of the one it replaces or names the follow-up tickets that do. A diff that adds a new
   use of a component marked retiring is a finding.
@@ -552,7 +564,7 @@ Read every added or changed line for these, and report each one found:
     (`domain-model-conventions-rules.md` §17 *An admin entry draws its choices from data that
     exists before it*).
 13. **The web reworking an API answer** — in `clients/poolmaster/src`, a `sort`, `toSorted`,
-    `filter`, `reduce`, grouping, count or derived value applied to data a query returned,
+    `filter`, `reduce`, or a grouping, count or derived value that states a fact, applied to data a query returned,
     or a request that sends the API a status list or other choice so the browser picks the
     question. Blocking whenever the diff adds one. The one exception is rows handed, in the
     API's order, to `DataGrid` for the user to sort and filter (`react-ui-rules.md` §3 *The

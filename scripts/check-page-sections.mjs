@@ -1,5 +1,5 @@
 /**
- * #1615 — one file per section (rules/react-ui-rules.md *Page Decomposition Threshold*). A page
+ * #1615 — one file per section (rules/react-ui-rules.md *Where Page Code Lives*). A page
  * with more than one titled section is a folder: `<page>-page.tsx` does loading and layout, and
  * each section is its own `<page>-<section>-section.tsx`, owning its data call, actions, Edit
  * dialog and tests. The section is the unit that ports to React Native.
@@ -70,7 +70,7 @@ function main() {
   }
   const { over, under } = compareWithBaseline(counts, update ? ratchetBaseline(counts, baseline) : baseline);
   for (const { path, count, allowed } of over) {
-    console.error(`${path} renders ${count} SectionCards (baseline ${allowed}). Each section is its own <page>-<section>-section.tsx (rules/react-ui-rules.md, Page Decomposition Threshold).`);
+    console.error(`${path} renders ${count} SectionCards (baseline ${allowed}). Each section is its own <page>-<section>-section.tsx (rules/react-ui-rules.md, Where Page Code Lives).`);
   }
   for (const { path, count, allowed } of under) {
     console.error(`${path} now renders ${count > 1 ? count : 'one or no'} SectionCard(s) itself (baseline ${allowed}). Lower its entry: run node scripts/check-page-sections.mjs --update.`);
