@@ -1,136 +1,141 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { useEffect, useRef, type ReactNode, type SubmitEventHandler } from "react";
-import { Notice } from "./notice";
-import { Button, LinkButton } from "./button";
-import { Tile } from "./tile";
+import { useEffect, useRef, type ReactNode } from "react";
+import { useBlocker, useNavigate, type Blocker } from "react-router";
+import type { WriteRequest } from "@/lib/api-writes";
+import { useFormEngine, type FormOf, type FormSchema } from "./form";
+import { CancelButton, SaveButton } from "./frame-buttons";
 import { HelpTip } from "./help-tip";
 import { PageHeader, type PageHeaderProps } from "./page-header";
 import { StickyActionBar } from "./sticky-action-bar";
+import { Tile } from "./tile";
 
-type FormPageProps = {
+type FormPageFrame = {
+  title: string;
   /** The trail up to this page, on the header's first line (`PageHeader`'s). */
   breadcrumbs?: PageHeaderProps['breadcrumbs'];
-  /** Shown above the footer when the save fails. */
-  errorMessage?: string | null;
-  cancelTo: string;
-  children: ReactNode;
-  /** One more action beside Cancel and Save, first in the row: a check, never a second save. */
-  extraAction?: ReactNode;
-  /** How the form works, behind a (?) after the title, never a sentence on the page. */
-  help?: ReactNode;
-  isPending: boolean;
   /** One fact line under the title: the facts the form acts on, never how it works. */
   meta?: ReactNode;
-  /**
-   * What the form will make, drawn as the reader will meet it (a contest's "Members will see"):
-   * outside the form's card, just above its buttons, as the last check before saving.
-   */
-  preview?: ReactNode;
-  isSubmitDisabled?: boolean;
-  onSubmit: SubmitEventHandler<HTMLFormElement>;
-  pendingLabel: string;
-  submitLabel: string;
-  submitTestId?: string;
-  testId?: string;
-  title: string;
+  /** How the form works, behind a (?) after the title, never a sentence on the page. */
+  help?: string;
+  /** Where Cancel goes, and where the person lands if they discard their changes. */
+  cancelTo: string;
+  /** The button's word on a form that creates ("Create team"). A form that edits says Save. */
+  createLabel?: string;
+  /** The form cannot be saved now, and why. The button is off and says so. */
+  unavailable?: string;
 };
 
-/** Centred, so it is clear of the phone's bar; focused, so a screen reader reads it. */
-function bringIntoView(refusal: HTMLElement | null) {
-  refusal?.focus({ preventScroll: true });
-  refusal?.scrollIntoView({ block: "center", behavior: "smooth" });
-}
+export type FormPageProps<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest> = FormPageFrame & FormOf<Schema, TAnswer, TRequest>;
 
 /**
- * Holds a refused save's own notice, one that is more than `errorMessage`'s sentence (a full plan's
- * upgrade): it comes into view and takes focus when it appears, as `errorMessage` does. Draw it in
- * `preview` only as a save's answer, and only once its words are ready.
+ * The form as a page: the page's header, the fields in one card, and one row with Cancel and the
+ * one button that keeps the change. For a form the person came to the page to fill in. On a phone,
+ * while that row is out of view, a bar at the bottom of the screen keeps the button in reach.
+ *
+ * Give it the page's title and where Cancel goes, and the form's five things (`schema`, `fields`,
+ * `values`, `write`, `request`; see `form.tsx`). `creates` with `createLabel` makes it a form for a
+ * new thing, with its button on from the start. It needs no busy flag, no refusal and no submit
+ * handler. Leaving with changes asks first, by Cancel, a link, the browser's Back or closing the
+ * tab; where the page goes once saved is the screen's `then`.
+ *
+ * Mount it with a `key` of the thing it edits, so it starts again for another thing. It must be
+ * under the app's router, which is where it learns that the person is leaving.
+ *
+ * Do not use it for: a quick edit or create started from a list or a button, where leaving the
+ * page would lose the person's place (`FormDialog`); a second form on a page that has one (a tab
+ * or a page of its own); one switch (`Switch` saves its own flip); an action with nothing to fill
+ * in (a `Button` given its write).
  */
-export function FormPageRefusal({ children }: { children: ReactNode }) {
-  const refusal = useRef<HTMLDivElement>(null);
-  useEffect(() => bringIntoView(refusal.current), []);
-  return <div className="rounded-lg" ref={refusal} tabIndex={-1}>{children}</div>;
-}
-
-/**
- * A full-page edit: the page's `PageHeader`, the fields, and one Cancel/Save footer. Every
- * property the entity lets you edit sits on the one form with one Save. A root admin page that
- * uses it claims the heading, so the Manage header shows only its breadcrumbs. On a phone, while
- * the footer is out of view, a bar at the bottom of the screen keeps Save in reach.
- * A refused save scrolls its message into view and focuses it.
- */
-export function FormPage({
+export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>({
   breadcrumbs,
   cancelTo,
-  children,
-  errorMessage,
-  extraAction,
+  createLabel,
   help,
-  isPending,
-  isSubmitDisabled = false,
   meta,
-  onSubmit,
-  pendingLabel,
-  preview,
-  submitLabel,
-  submitTestId,
-  testId,
   title,
-}: FormPageProps) {
+  unavailable,
+  ...formOf
+}: FormPageProps<Schema, TAnswer, TRequest>) {
+  const navigate = useNavigate();
   const footer = useRef<HTMLDivElement>(null);
-  const refusal = useRef<HTMLDivElement>(null);
-  // Save can be pressed far from the message above the footer, in the phone's bar, so a refused
-  // save brings its message into view and focuses it. One that comes up while typing moves nothing,
-  // so an edit ends the wait.
-  const isAwaitingAnswer = useRef(false);
+  // Set when the form is done with its changes (saved, or discarded), so leaving then asks nothing.
+  const isDone = useRef(false);
+  const stopped = useRef<Blocker | null>(null);
+  const engine = useFormEngine(formOf, {
+    onSaved: () => {
+      isDone.current = true;
+    },
+    onLeft: () => {
+      isDone.current = true;
+      // Discarded on the way out by a link or Back: carry on there. By Cancel: go where Cancel goes.
+      if (stopped.current?.state === "blocked") stopped.current.proceed();
+      else void navigate(cancelTo);
+    },
+    onStayed: () => {
+      if (stopped.current?.state === "blocked") stopped.current.reset();
+    },
+  });
+  const { form } = engine;
+  // Asked at the moment of leaving, so it sees a change made since the last draw.
+  const blocker = useBlocker(() => form.formState.isDirty && !isDone.current);
   useEffect(() => {
-    if (errorMessage && isAwaitingAnswer.current) {
-      isAwaitingAnswer.current = false;
-      bringIntoView(refusal.current);
-    }
-  }, [errorMessage]);
-  const submitButton = { disabled: isSubmitDisabled, isLoading: isPending, type: "submit" } as const;
-  const submitText = isPending ? pendingLabel : submitLabel;
+    stopped.current = blocker;
+  }, [blocker]);
+  const { leave } = engine;
+  const ask = useRef(leave);
+  useEffect(() => {
+    ask.current = leave;
+  });
+  const isBlocked = blocker.state === "blocked";
+  // A link or Back with changes: stopped by the router, then asked once, as Cancel asks.
+  useEffect(() => {
+    if (isBlocked) ask.current();
+  }, [isBlocked]);
+
+  const reasonId = `${formOf.testId}-save-reason`;
+  const off = unavailable ?? (engine.canSave ? undefined : displayString('page.shared.formNothingChanged'));
+  const save = {
+    "aria-describedby": off === undefined ? undefined : reasonId,
+    busy: engine.isBusy,
+    disabled: off !== undefined,
+    label: createLabel,
+    type: "submit",
+  } as const;
   return (
     <form
       className="space-y-5 pb-20 md:pb-0"
-      data-testid={testId}
+      data-testid={`${formOf.testId}-page`}
       noValidate
-      onChange={() => {
-        isAwaitingAnswer.current = false;
-      }}
       onSubmit={(event) => {
-        isAwaitingAnswer.current = true;
-        onSubmit(event);
+        event.preventDefault();
+        if (unavailable === undefined) engine.submit();
       }}
     >
       <PageHeader
         breadcrumbs={breadcrumbs}
         meta={meta}
         title={title}
-        titleAside={help ? (
-          <HelpTip className="-my-2" label={displayString('page.shared.formHowThisForm')} testId={testId ? `${testId}-help` : "form-page-help"}>
+        titleAside={help === undefined ? null : (
+          <HelpTip className="-my-2" label={displayString('page.shared.formHowThisForm')} testId={`${formOf.testId}-help`}>
             {help}
           </HelpTip>
-        ) : null}
+        )}
       />
-      <Tile className="space-y-5 p-5" data-testid={testId ? `${testId}-fields` : undefined} padding="none">{children}</Tile>
-      {preview}
-      {errorMessage ? <div className="rounded-lg" ref={refusal} tabIndex={-1}><Notice tone="danger">{errorMessage}</Notice></div> : null}
+      <Tile className="p-5" padding="none">
+        {engine.message}
+        {engine.fields}
+      </Tile>
       <div ref={footer}>
         <div className="flex flex-wrap items-center justify-end gap-3">
-          {extraAction}
-          <LinkButton isDisabled={isPending} to={cancelTo} variant="secondary">
-            {displayString('page.shared.filterPopupCancel')}
-          </LinkButton>
-          <Button data-testid={submitTestId} {...submitButton}>{submitText}</Button>
+          <CancelButton disabled={engine.isBusy} onClick={leave} type="button" />
+          <SaveButton data-testid={`${formOf.testId}-save`} {...save} />
         </div>
-        <StickyActionBar testId={`${testId ?? "form-page"}-sticky`} watch={footer}>
-          <Button data-testid={submitTestId ? `${submitTestId}-sticky` : undefined} placement={{ width: "full" }} {...submitButton}>
-            {submitText}
-          </Button>
+        {off === undefined ? null : <span className="sr-only" id={reasonId}>{off}</span>}
+        <StickyActionBar testId={`${formOf.testId}-sticky`} watch={footer}>
+          <SaveButton data-testid={`${formOf.testId}-save-sticky`} placement={{ width: "full" }} {...save} />
         </StickyActionBar>
       </div>
+      {engine.discardQuestion}
     </form>
   );
 }

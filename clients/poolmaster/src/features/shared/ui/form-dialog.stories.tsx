@@ -1,8 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { z } from "zod";
-import { apiWrite } from "@/lib/api-writes";
-import { ApiError } from "@/lib/errors";
+import { GALLERY_GLYPHS as GLYPHS, GALLERY_ICONS as ICONS, galleryIsRefused as isRefused, gallerySaves as saves } from "@/test/form-gallery-sample";
 import { Button } from "./action-button";
 import { FormDialog } from "./form-dialog";
 
@@ -12,20 +11,6 @@ const zUpdateTeamRequest = z.object({
   motto: z.string().max(80).optional(),
   iconKey: z.enum(["STAR", "FLAG", "BOLT"]),
 });
-type Request = { path: { id: string }; body: z.output<typeof zUpdateTeamRequest> };
-type Answer = { team: { id: string } };
-
-const log = { feature: "gallery", action: "gallery.save" };
-const after = (milliseconds: number, lands: boolean) => () => ({
-  mutationFn: () => new Promise<Answer>((resolve, reject) => {
-    setTimeout(() => (lands ? resolve({ team: { id: "team-1" } }) : reject(new ApiError({}, 409))), milliseconds);
-  }),
-});
-const saves = apiWrite<Answer, Request>(after(1500, true), { invalidates: () => [], saved: () => ({ title: "Team saved", tone: "success" }), log });
-const isRefused = apiWrite<Answer, Request>(after(600, false), { invalidates: () => [], refused: { fallback: "Another team in this league has that name." }, log });
-
-const ICONS = [{ key: "STAR", label: "Star" }, { key: "FLAG", label: "Flag" }, { key: "BOLT", label: "Bolt" }] as const;
-const GLYPHS = { STAR: "★", FLAG: "⚑", BOLT: "⚡" } as const;
 
 function EditTeam({ write }: { write: typeof saves }) {
   const [open, setOpen] = useState(true);

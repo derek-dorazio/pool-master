@@ -1,201 +1,194 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import type { ComponentProps } from "react";
-import { MemoryRouter } from "react-router";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
+import { Link, Route, Routes, useNavigate } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { stubIntersectionObserver } from "@/test/intersection-observer";
+import { z } from "zod";
+import { apiWrite } from "@/lib/api-writes";
+import { ApiError } from "@/lib/errors";
+import { dismissAllToasts } from "@/lib/toast-store";
+import { DataMemoryRouter } from "@/test/data-memory-router";
 import { FormPage } from "./form-page";
+import { Toaster } from "./toaster";
 
-type FormPageProps = ComponentProps<typeof FormPage>;
+/** Stands in for a generated request schema: the API chooses the name when a new team has none. */
+const zCreateTeamRequest = z.object({ name: z.string().min(1).max(12).optional(), iconKey: z.enum(["STAR", "FLAG"]) });
+/** The form that edits always sends a name. */
+const zUpdateTeamRequest = zCreateTeamRequest.required({ name: true });
+type Body = z.output<typeof zCreateTeamRequest>;
+type Request = { path: { id: string }; body: Body };
+type Answer = { team: { id: string } };
 
-function renderFormPage(overrides: Partial<FormPageProps> = {}) {
-  const onSubmit = overrides.onSubmit ?? vi.fn((event: { preventDefault: () => void }) => {
-    event.preventDefault();
-  });
-  const formPage = (changes: Partial<FormPageProps> = {}) => (
-    <MemoryRouter>
+const log = { feature: "form-page-test", action: "team.save" };
+const ICONS = [{ key: "STAR", label: "Star" }, { key: "FLAG", label: "Flag" }] as const;
+const lands = () => vi.fn((_request: Request) => Promise.resolve<Answer>({ team: { id: "team-1" } }));
+
+function TeamForm({ creates = false, send, unavailable }: { creates?: boolean; send: (request: Request) => Promise<Answer>; unavailable?: string }) {
+  const navigate = useNavigate();
+  const [write] = useState(() => apiWrite(() => ({ mutationFn: send }), { invalidates: () => [], refused: { fallback: "That name is taken." }, log }));
+  return (
+    <>
+      <Link to="/elsewhere">Standings</Link>
       <FormPage
-        cancelTo="/leagues/l1/admin/settings"
-        isPending={false}
-        onSubmit={onSubmit}
-        pendingLabel="Saving…"
-        submitLabel="Save"
-        title="Edit league"
-        {...overrides}
-        {...changes}
-      >
-        <label>
-          League name
-          <input defaultValue="Saturday Golf League" />
-        </label>
-      </FormPage>
-    </MemoryRouter>
+        cancelTo="/team"
+        createLabel={creates ? "Create team" : undefined}
+        creates={creates}
+        fields={(field) => [
+          field.text("name", { label: "Team name" }),
+          field.icon("iconKey", { label: "Team icon", options: ICONS, drawIcon: (key) => <span>{key}</span>, opensWith: "Change team icon" }),
+        ]}
+        request={(values) => ({ path: { id: "team-1" }, body: values })}
+        schema={creates ? zCreateTeamRequest : zUpdateTeamRequest}
+        testId="team"
+        then={() => void navigate("/team")}
+        title={creates ? "Create your team" : "Edit team"}
+        unavailable={unavailable}
+        values={{ name: creates ? "" : "Big Dawgs", iconKey: "STAR" }}
+        write={write}
+      />
+    </>
   );
-  const { rerender } = render(formPage());
-  return { onSubmit, update: (changes: Partial<FormPageProps>) => rerender(formPage(changes)) };
 }
 
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
+function show(form: Parameters<typeof TeamForm>[0]) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <DataMemoryRouter initialEntries={["/team/edit"]}>
+        <Routes>
+          <Route element={<TeamForm {...form} />} path="/team/edit" />
+          <Route element={<p>My team</p>} path="/team" />
+          <Route element={<p>The standings</p>} path="/elsewhere" />
+        </Routes>
+      </DataMemoryRouter>
+      <Toaster />
+    </QueryClientProvider>,
+  );
+}
+
+const typeName = (value: string) => fireEvent.change(screen.getByLabelText(/^Team name/), { target: { value } });
+const save = () => screen.getByTestId("team-save");
+
+afterEach(() => dismissAllToasts());
 
 describe("FormPage", () => {
-  it("draws the preview outside the form's card, after the fields and before the buttons", () => {
-    renderFormPage({ preview: <p data-testid="form-preview">Members will see</p>, testId: "edit-league" });
+  it("keeps Save off on a form that edits until something changes, then sends the change and goes where the screen says", async () => {
+    const send = lands();
+    show({ send });
 
-    const preview = screen.getByTestId("form-preview");
-    const field = screen.getByLabelText("League name");
-    const save = screen.getByRole("button", { name: "Save" });
-    expect(field.compareDocumentPosition(preview) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(preview.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByTestId("edit-league-fields")).toContainElement(field);
-    expect(screen.getByTestId("edit-league-fields")).not.toContainElement(preview);
+    expect(save()).toBeDisabled();
+    expect(save()).toHaveAccessibleDescription("Nothing has changed yet.");
+    typeName("Mad Dawgs");
+    expect(save()).toBeEnabled();
+    fireEvent.click(save());
+
+    expect(await screen.findByText("My team")).toBeInTheDocument();
+    expect(send.mock.calls[0]?.[0]).toEqual({ path: { id: "team-1" }, body: { name: "Mad Dawgs", iconKey: "STAR" } });
   });
 
-  it("puts an extra action first in the button row, before Cancel and Save", () => {
-    renderFormPage({ extraAction: <button type="button">Preview contest entry</button> });
+  it("has its button on from the start on a form that creates, under the create word, and leaves a blank optional name out of the request", async () => {
+    const send = lands();
+    show({ creates: true, send });
 
-    const extra = screen.getByRole("button", { name: "Preview contest entry" });
-    const cancel = screen.getByRole("link", { name: "Cancel" });
-    expect(extra.compareDocumentPosition(cancel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const create = screen.getByRole("button", { name: "Create team" });
+    expect(create).toBeEnabled();
+    fireEvent.click(create);
+
+    expect(await screen.findByText("My team")).toBeInTheDocument();
+    expect(send.mock.calls[0]?.[0].body).toEqual({ iconKey: "STAR" });
   });
 
-  it("opens with the page header, its title the page heading, and renders its fields", () => {
-    renderFormPage();
+  it("says a name is required, and sends nothing, when an edit empties a text its schema requires", async () => {
+    const send = lands();
+    show({ send });
 
-    expect(screen.getByRole("heading", { level: 1, name: "Edit league" })).toBeInTheDocument();
-    expect(screen.getByLabelText("League name")).toHaveValue("Saturday Golf League");
+    typeName("   ");
+    fireEvent.click(save());
+
+    expect(await screen.findByText("Team name is required.")).toBeInTheDocument();
+    expect(send).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Team name")).toBeInTheDocument();
   });
 
-  it("shows the facts the form acts on as a line under the title", () => {
-    renderFormPage({ meta: "ESPN reports Tiger Woods (1234) · GOLF" });
+  it("asks before Cancel discards changes: Keep editing stays with what was typed, Discard goes where Cancel goes", async () => {
+    show({ send: lands() });
 
-    expect(screen.getByText("ESPN reports Tiger Woods (1234) · GOLF")).toBeInTheDocument();
+    typeName("Mad Dawgs");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Keep editing" }));
+    await waitFor(() => expect(screen.queryByTestId("team-discard")).not.toBeInTheDocument());
+    expect(screen.getByLabelText(/^Team name/)).toHaveValue("Mad Dawgs");
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
+    expect(await screen.findByText("My team")).toBeInTheDocument();
   });
 
-  it("keeps how the form works behind a (?) after the title, not on the page", () => {
-    renderFormPage({ help: "Change how the league appears." });
+  it("leaves by Cancel without asking when nothing was changed", async () => {
+    show({ send: lands() });
 
-    expect(screen.queryByText("Change how the league appears.")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "How this form works" }));
-    expect(screen.getByText("Change how the league appears.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(await screen.findByText("My team")).toBeInTheDocument();
   });
 
-  it("submits the form through onSubmit when Save is clicked", () => {
-    const { onSubmit } = renderFormPage();
+  it("stops a link away from a changed form and asks: Keep editing stays on the page, Discard carries on to the link's page", async () => {
+    show({ send: lands() });
 
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    typeName("Mad Dawgs");
+    fireEvent.click(screen.getByRole("link", { name: "Standings" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Keep editing" }));
+    await waitFor(() => expect(screen.queryByTestId("team-discard")).not.toBeInTheDocument());
+    expect(screen.getByLabelText(/^Team name/)).toHaveValue("Mad Dawgs");
 
-    expect(onSubmit).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("link", { name: "Standings" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
+    expect(await screen.findByText("The standings")).toBeInTheDocument();
   });
 
-  it("shows the pending label and disables submit while the save is pending", () => {
-    renderFormPage({ isPending: true });
+  it("follows a link away from an unchanged form without asking", async () => {
+    show({ send: lands() });
 
-    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Saving…" })).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(screen.getByRole("link", { name: "Standings" }));
+
+    expect(await screen.findByText("The standings")).toBeInTheDocument();
   });
 
-  it("renders Cancel as a link back to cancelTo", () => {
-    renderFormPage();
+  it("shows a refusal at the top of the form with the keyboard on it, keeps what was typed, and clears it on the next keystroke", async () => {
+    show({ send: () => Promise.reject(new ApiError({}, 409)) });
 
-    expect(screen.getByRole("link", { name: "Cancel" })).toHaveAttribute(
-      "href",
-      "/leagues/l1/admin/settings",
-    );
+    typeName("Mad Dawgs");
+    fireEvent.click(save());
+
+    await waitFor(() => expect(screen.getByTestId("team-message")).toHaveTextContent("That name is taken."));
+    expect(screen.getByTestId("team-message")).toHaveFocus();
+    expect(screen.getByLabelText(/^Team name/)).toHaveValue("Mad Dawgs");
+    typeName("Mad Dawgz");
+    await waitFor(() => expect(screen.getByTestId("team-message")).toBeEmptyDOMElement());
   });
 
-  it("marks Cancel as disabled while the save is pending", () => {
-    renderFormPage({ isPending: true });
+  it("shows only the chosen icon until its row is opened, and choosing one closes the set, returns the keyboard to the row and turns Save on", () => {
+    show({ send: lands() });
 
-    expect(screen.getByRole("link", { name: "Cancel" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByTestId("team-iconKey-chosen")).toHaveTextContent("Star");
+    expect(screen.queryByTestId("team-iconKey-FLAG")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Change team icon" }));
+    fireEvent.click(screen.getByTestId("team-iconKey-FLAG"));
+
+    expect(screen.getByTestId("team-iconKey-chosen")).toHaveTextContent("Flag");
+    expect(screen.queryByTestId("team-iconKey-FLAG")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Change team icon" })).toHaveFocus();
+    expect(save()).toBeEnabled();
   });
 
-  it("shows the error message as an alert when the save fails", () => {
-    renderFormPage({ errorMessage: "That name is already taken." });
+  it("keeps the button off with its reason, and sends nothing on Enter, while the form cannot be saved", () => {
+    const send = lands();
+    show({ creates: true, send, unavailable: "This league is inactive." });
 
-    expect(screen.getByRole("alert")).toHaveTextContent("That name is already taken.");
-  });
+    expect(save()).toBeDisabled();
+    expect(save()).toHaveAccessibleDescription("This league is inactive.");
+    fireEvent.submit(screen.getByTestId("team-page"));
 
-  it("shows no alert when there is no error message", () => {
-    renderFormPage({ errorMessage: null });
-
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-  });
-
-  it("disables submit and does not submit when isSubmitDisabled is set", () => {
-    const { onSubmit } = renderFormPage({ isSubmitDisabled: true });
-
-    const save = screen.getByRole("button", { name: "Save" });
-    expect(save).toBeDisabled();
-    fireEvent.click(save);
-    expect(onSubmit).not.toHaveBeenCalled();
-  });
-
-  it("keeps Save alone in a bar at the bottom of a phone while the footer is out of view, and drops the bar once the footer scrolls in", () => {
-    const { scroll } = stubIntersectionObserver();
-    const { onSubmit } = renderFormPage({ extraAction: <button type="button">Preview contest entry</button>, submitTestId: "save", testId: "edit-league" });
-
-    scroll(false);
-    const bar = screen.getByTestId("edit-league-sticky");
-    expect(bar).toHaveTextContent(/^Save$/);
-    fireEvent.click(within(bar).getByTestId("save-sticky"));
-    expect(onSubmit).toHaveBeenCalledTimes(1);
-
-    scroll(true);
-    expect(screen.queryByTestId("edit-league-sticky")).not.toBeInTheDocument();
-  });
-
-  it("closes the phone bar's Save while the footer's is disabled", () => {
-    const { scroll } = stubIntersectionObserver();
-    renderFormPage({ isSubmitDisabled: true, submitTestId: "save" });
-    scroll(false);
-    expect(screen.getByTestId("save-sticky")).toBeDisabled();
-    expect(screen.getByTestId("save-sticky")).toHaveTextContent("Save");
-  });
-
-  it("shows the pending label in the footer and in the phone bar, both closed, while the save runs", () => {
-    const { scroll } = stubIntersectionObserver();
-    renderFormPage({ isPending: true, submitTestId: "save" });
-    scroll(false);
-    for (const button of [screen.getByTestId("save"), screen.getByTestId("save-sticky")]) {
-      expect(button).toHaveAttribute("aria-disabled", "true");
-      expect(button).toHaveTextContent("Saving…");
-    }
-  });
-
-  it("scrolls the reason a save was refused into view and focuses it each time a save is refused, and not again while that message stays", () => {
-    const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => undefined);
-    const { update } = renderFormPage();
-
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(scroll).not.toHaveBeenCalled();
-    update({ errorMessage: "That name is already taken." });
-    expect(scroll).toHaveBeenCalledTimes(1);
-    expect(scroll.mock.contexts[0]).toContainElement(screen.getByRole("alert"));
-    expect(scroll.mock.contexts[0]).toHaveFocus();
-
-    update({ errorMessage: "That name is already taken.", title: "Edit your league" });
-    expect(scroll).toHaveBeenCalledTimes(1);
-
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    update({ errorMessage: null });
-    update({ errorMessage: "That name is already taken." });
-    expect(scroll).toHaveBeenCalledTimes(2);
-  });
-
-  it("leaves the page and the field alone when a message appears while the person is typing, even after a save that showed no message", () => {
-    const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => undefined);
-    const { update } = renderFormPage();
-    const field = screen.getByLabelText("League name");
-
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    field.focus();
-    fireEvent.change(field, { target: { value: "" } });
-    update({ errorMessage: "Enter a contest name." });
-
-    expect(screen.getByRole("alert")).toBeInTheDocument();
-    expect(field).toHaveFocus();
-    expect(scroll).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
   });
 });

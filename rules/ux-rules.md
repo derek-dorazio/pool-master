@@ -425,7 +425,7 @@ administration area (root admin included), reusing the same shared components.
    A form page's parts are `FormSection`s, numbered in a filled circle only when
    the form is a sequence (Create contest), each with its how-it-works behind
    the title's (?). A setup form whose result members see shows it as they will,
-   in `FormPage`'s `preview` slot under the fields (`MemberPreview` for a
+   in `HandWiredFormPage`'s `preview` slot under the fields (`MemberPreview` for a
    contest); a pick from a list is selectable `SectionRow`s with "N chosen" in
    the `SectionCard` title's trailing slot, never a raw checkbox list.
 5. **One edit for all properties.** An entity's editable properties are edited
@@ -839,7 +839,7 @@ administration area (root admin included), reusing the same shared components.
     names one, "The next <league> event is scheduled for <date>.", both from
     the list's own answer, never a second read. Set up
     (`contests/new/<event>`, taking `?format`, `?template` and `?slot`) is a
-    `FormPage` titled with the event's name, a breadcrumb back to Contests and
+    `HandWiredFormPage` titled with the event's name, a breadcrumb back to Contests and
     Create contest, and one fact line (date, how soon or "Under way · <slot>
     next", the year it counts toward). Format comes first; a format the event
     cannot open yet shows disabled with the API's reason, and the presets, rules,
