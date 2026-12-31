@@ -8,7 +8,7 @@ import { apiWrite, useWrite } from '@/lib/api-writes';
 import { useSportLeaguesQuery } from '@/features/contest-types/use-sport-leagues-query';
 import { leagueReads } from '@/features/leagues/league-cache';
 import { ActiveLeaguePage } from '@/features/leagues/active-league-page';
-import { Notice, Button, Chip, ErrorState, FactList, formatDateDisplay, formatNumber, HelpTip, LoadingState, PageHeader, SectionBody, SectionCard, SectionNote, SectionRow, SectionRows, useDisplayPreferences } from '@/features/shared/ui';
+import { Notice, Button, Chip, ErrorState, FactList, formatDateDisplay, formatNumber, HelpTip, LoadingState, PageHeader, SectionBody, SectionCard, SectionNote, SectionRow, SectionRows, useDisplayPreferences, Row } from '@/features/shared/ui';
 import { FeatureList } from './feature-list';
 import { PlanCards } from './plan-cards';
 import { PlanComparisonTable } from './plan-comparison-table';
@@ -139,7 +139,7 @@ function LeaguePlanView({ league }: { league: LeagueDto }) {
             plans={plans}
             renderAction={(plan) => {
               if (plan === current.plan) {
-                return <Chip className="self-start" data-testid={`league-plan-card-${plan}-current`} tone="active">{displayString('page.plans.leaguePlanYourPlan')}</Chip>;
+                return <Row><Chip data-testid={`league-plan-card-${plan}-current`} tone="active">{displayString('page.plans.leaguePlanYourPlan')}</Chip></Row>;
               }
               const change = planChanges.find((each) => each.plan === plan);
               // Until the league's usage loads, no move is offered: what it would do is not known yet.
@@ -148,7 +148,7 @@ function LeaguePlanView({ league }: { league: LeagueDto }) {
               }
               // A plan not offered yet (Platinum) only a root admin may set; the API says which.
               if (!change.selectable) {
-                return <Chip className="self-start" data-testid={`league-plan-card-${plan}-coming-soon`}>{displayString('page.plans.leaguePlanComingSoon')}</Chip>;
+                return <Row><Chip data-testid={`league-plan-card-${plan}-coming-soon`}>{displayString('page.plans.leaguePlanComingSoon')}</Chip></Row>;
               }
               const isHigher = change.isUpgrade;
               return (
@@ -309,7 +309,7 @@ function PlanChangeWarnings({
           features={buildFeatureLines(effects.hiddenFeatures, featureGroups, false)}
           label={displayString('page.plans.leaguePlanLockedOn', { plan: label })}
           labelAside={(
-            <HelpTip className="-my-2" label={displayString('page.plans.leaguePlanAboutLockedOn', { plan: label })} testId="league-plan-confirm-locked-help">
+            <HelpTip label={displayString('page.plans.leaguePlanAboutLockedOn', { plan: label })} testId="league-plan-confirm-locked-help">
               {displayString('page.plans.leaguePlanTheyComeBack')}
             </HelpTip>
           )}

@@ -1,5 +1,5 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { cn, SimpleTable, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, Text } from '@/features/shared/ui';
+import { SimpleTable, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, Text } from '@/features/shared/ui';
 import type { SquaresScoreLineDto, SquaresScoreLinesDto } from '@/lib/api';
 
 /** A point count, or a dash for a period not started. */
@@ -25,12 +25,11 @@ export function SquaresScoreTable({
   score: SquaresScoreLinesDto;
 }) {
   const liveIndex = score.livePeriodNumber === null ? null : score.livePeriodNumber - 1;
-  const tint = (index: number) => (index === liveIndex ? 'bg-done/10' : null);
   const line = (name: string, side: SquaresScoreLineDto, testId: string) => (
     <TableRow data-testid={testId}>
-      <TableHeaderCell className="truncate" scope="row"><Text variant="strong" weight="semibold">{name}</Text></TableHeaderCell>
+      <TableHeaderCell scope="row"><Text variant="strong" weight="semibold">{name}</Text></TableHeaderCell>
       {side.periods.map((value, index) => (
-        <TableCell className={cn(tint(index))} data-testid={`${testId}-period-${index + 1}`} key={periodNames[index]} numeric>
+        <TableCell data-testid={`${testId}-period-${index + 1}`} isLive={index === liveIndex} key={periodNames[index]} numeric>
           {points(value)}
         </TableCell>
       ))}
@@ -39,13 +38,13 @@ export function SquaresScoreTable({
   );
 
   return (
-    <SimpleTable className="table-fixed" data-testid="squares-score-table" density="compact">
+    <SimpleTable columns="labelThenEven" data-testid="squares-score-table" density="compact">
       <caption className="sr-only">{displayString('page.contests.scoreCaption')}</caption>
       <TableHead>
         <tr>
-          <TableHeaderCell className="w-2/5"><span className="sr-only">{displayString('page.contests.scoreTeam')}</span></TableHeaderCell>
+          <TableHeaderCell><span className="sr-only">{displayString('page.contests.scoreTeam')}</span></TableHeaderCell>
           {periodNames.map((name, index) => (
-            <TableHeaderCell className={cn(tint(index))} data-live={index === liveIndex || undefined} data-testid={`squares-score-head-${index + 1}`} key={name} numeric>
+            <TableHeaderCell data-testid={`squares-score-head-${index + 1}`} isLive={index === liveIndex} key={name} numeric>
               {name}
             </TableHeaderCell>
           ))}

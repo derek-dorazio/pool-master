@@ -71,7 +71,6 @@ export function SectionTitle({
         </Heading>
         {help ? (
           <HelpTip
-            className="-my-2 shrink-0"
             label={displayString('page.shared.sectionCardHowThisSection')}
             learnMore={helpLink}
             testId={helpTestId ?? (testId ? `${testId}-help` : "section-help")}

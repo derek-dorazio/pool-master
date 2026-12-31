@@ -12,23 +12,24 @@ import type { BracketChampion } from './bracket-view-model';
 export function BracketChampionCard({ champion, isOwnEntry }: { champion: BracketChampion; isOwnEntry: boolean }) {
   return (
     <Tile
-      className="flex flex-col items-center gap-1 text-center"
       data-out={champion.isOut || undefined}
       data-testid="bracket-champion"
       padding="sm"
     >
-      <TrophyMark isOut={champion.isOut} />
-      <Text variant="label">{isOwnEntry ? displayString('page.contests.championYours') : displayString('page.contests.champion')}</Text>
-      <Text
-        size="lg"
-        tone={champion.isOut ? 'danger' : 'default'}
-        variant="display"
-      >
-        <span className={champion.isOut ? 'inline-flex items-center gap-1 align-top line-through' : undefined} data-testid="bracket-champion-name">
-          {champion.isOut ? <X aria-label={displayString('page.contests.championOut')} size={16} strokeWidth={3} /> : null}
-          {champion.team.name}
-        </span>
-      </Text>
+      <div className="flex flex-col items-center gap-1 text-center">
+        <TrophyMark isOut={champion.isOut} />
+        <Text variant="label">{isOwnEntry ? displayString('page.contests.championYours') : displayString('page.contests.champion')}</Text>
+        <Text
+          size="lg"
+          tone={champion.isOut ? 'danger' : 'default'}
+          variant="display"
+        >
+          <span className={champion.isOut ? 'inline-flex items-center gap-1 align-top line-through' : undefined} data-testid="bracket-champion-name">
+            {champion.isOut ? <X aria-label={displayString('page.contests.championOut')} size={16} strokeWidth={3} /> : null}
+            {champion.team.name}
+          </span>
+        </Text>
+      </div>
     </Tile>
   );
 }

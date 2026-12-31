@@ -34,38 +34,40 @@ export function ContestEventTile({ event, isComingSoon, leagueCode, templateId }
   const name = eventNameLabel(event);
   const testId = `create-contest-event-${event.sportEventId}`;
   return (
-    <Tile className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2" data-testid={testId} padding="sm" variant={isComingSoon ? 'subtle' : 'default'}>
-      <div className="min-w-48 flex-1">
-        <div className="flex">
-          <TextLink size="sm" testId={`${testId}-set-up`} to={buildLeagueAdminContestSetupPath(leagueCode, event.sportEventId, { templateId })} truncate weight="semibold">{name}</TextLink>
+    <Tile data-testid={testId} padding="sm" variant={isComingSoon ? 'subtle' : 'default'}>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="min-w-48 flex-1">
+          <div className="flex">
+            <TextLink size="sm" testId={`${testId}-set-up`} to={buildLeagueAdminContestSetupPath(leagueCode, event.sportEventId, { templateId })} truncate weight="semibold">{name}</TextLink>
+          </div>
+          <Text as="p" variant="caption">
+            {displayString('page.contests.createListStarts', { date: formatDateDisplay(event.startDate, displayPreferences), startsIn: formatEventStartsIn(event.startDate) })}
+          </Text>
         </div>
-        <Text as="p" variant="caption">
-          {displayString('page.contests.createListStarts', { date: formatDateDisplay(event.startDate, displayPreferences), startsIn: formatEventStartsIn(event.startDate) })}
-        </Text>
+        <ul className="flex flex-wrap items-center gap-1.5">
+          {event.contestTypes.map((type) => {
+            const contestType = formatContestTypeName(type.contestType);
+            const running = type.runningContestIds.length;
+            const label = running === 0
+              ? displayString('page.contests.createListSetUpType', { contestType, event: name })
+              : displayString(running === 1 ? 'page.contests.createListRunningType' : 'page.contests.createListRunningTypes', { contestType, event: name });
+            return (
+              <li key={type.contestType}>
+                <LinkTile label={label} padding="none" testId={`${testId}-${type.contestType}`} to={contestTypeTarget(leagueCode, event, type, templateId)}>
+                  <span className="relative block overflow-hidden rounded-lg">
+                    <FormatIllustration className="h-8 w-12" contestType={type.contestType} />
+                    {running === 0 ? null : (
+                      <span className="absolute right-0.5 top-0.5 rounded-full bg-background" data-testid={`${testId}-${type.contestType}-running`}>
+                        <Icon icon={CircleCheck} size={12} tone="primary" />
+                      </span>
+                    )}
+                  </span>
+                </LinkTile>
+              </li>
+            );
+          })}
+        </ul>
       </div>
-      <ul className="flex flex-wrap items-center gap-1.5">
-        {event.contestTypes.map((type) => {
-          const contestType = formatContestTypeName(type.contestType);
-          const running = type.runningContestIds.length;
-          const label = running === 0
-            ? displayString('page.contests.createListSetUpType', { contestType, event: name })
-            : displayString(running === 1 ? 'page.contests.createListRunningType' : 'page.contests.createListRunningTypes', { contestType, event: name });
-          return (
-            <li key={type.contestType}>
-              <LinkTile label={label} padding="none" testId={`${testId}-${type.contestType}`} to={contestTypeTarget(leagueCode, event, type, templateId)}>
-                <span className="relative block overflow-hidden rounded-lg">
-                  <FormatIllustration className="h-8 w-12" contestType={type.contestType} />
-                  {running === 0 ? null : (
-                    <span className="absolute right-0.5 top-0.5 rounded-full bg-background" data-testid={`${testId}-${type.contestType}-running`}>
-                      <Icon icon={CircleCheck} size={12} tone="primary" />
-                    </span>
-                  )}
-                </span>
-              </LinkTile>
-            </li>
-          );
-        })}
-      </ul>
     </Tile>
   );
 }
