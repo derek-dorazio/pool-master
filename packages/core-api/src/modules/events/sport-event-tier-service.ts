@@ -356,8 +356,8 @@ export class SportEventTierService {
 
   /**
    * Each event's salary cap (#2050) in the set a contest picks from: the pricing of the slot
-   * `choice` names, the one place a budget contest's cap is read, for its rules sentence, its
-   * settings and its coverage check. It is never copied into a contest's rules, so a cap set again
+   * `choice` names, where a made budget contest's cap is read, for its rules sentence and its
+   * settings. It is never copied into a contest's rules, so a cap set again
    * before the set locks is the one every reader sees. An event whose slot is not priced, or that
    * covers none, is left out. A fixed number of reads however many events.
    * Don't use for: contests that choose differently (`salaryCapOfEach`), or a room or a pick change, whose set already carries its cap (`roomPickSet`, `getPickSheet`).

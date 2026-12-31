@@ -363,6 +363,10 @@ describe('coveredSlotDefinitionsFrom: the slots a contest would cover, before it
   it.each([TemplateCoverageMode.ALL_LISTED, TemplateCoverageMode.SEASON])('is every listed slot under %s, whichever is asked about', (coverageMode) => {
     expect(coveredSlotDefinitionsFrom({ coverageMode, slots }, semis.id).sort()).toEqual([final.id, quarters.id, semis.id].sort());
   });
+
+  it.each(Object.values(TemplateCoverageMode))('is no slot under %s when the template does not list the start, never another slot in its place', (coverageMode) => {
+    expect(coveredSlotDefinitionsFrom({ coverageMode, slots }, 'definition-round-of-16')).toEqual([]);
+  });
 });
 
 describe('seasonSlotsRoundCoverage: the rounds of the Season slots a contest covers (#4416)', () => {

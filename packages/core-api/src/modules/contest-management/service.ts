@@ -239,10 +239,10 @@ export interface ContestCreateSportEventReader {
   isPlayerSetBuilt(sportEventId: string, seasonSlotId: string): Promise<boolean>;
   /**
    * Whether the team set each contest asked about picks from is priced (#4378), in the order asked:
-   * what Create contest refuses a budget contest without (`salaryCaps`, 409
+   * what Create contest refuses a budget contest without (`salaryCapOfEach`, 409
    * CONTEST_EVENT_NOT_PRICED), asked by the slots a contest of it would cover.
    * The slots' read alone (`EventSetSlotReader.findSetSlotOfEach`), however many asks.
-   * Don't use for: the cap itself (`SportEventTierService.salaryCaps`), or the tiers and pricing of
+   * Don't use for: the cap itself (`SportEventTierService.salaryCapOfEach`), or the tiers and pricing of
    * the set a setup would pick from (`SportEventTierService.contestSets`).
    */
   areSetsPriced(asks: readonly SetPricedAsk[]): Promise<boolean[]>;

@@ -217,12 +217,15 @@ export function seasonSlotsRoundCoverage(slots: readonly { id: string; slotDefin
  * for a caller holding no Season slots, such as an event page's offer: that one under ONE_SLOT, it
  * and the listed slots after it under FROM_SLOT, every listed one otherwise. A template's slots
  * have no dates, so tournaments, each an event of its own, follow in `compareSlotDefinitions`' order.
+ * None when the template does not list the start: no contest of it starts there, which
+ * `resolveCoveredSeasonSlots` refuses too.
  * Don't use for: a contest being made, whose Season slots decide it (`resolveCoveredSeasonSlots`).
  */
 export function coveredSlotDefinitionsFrom(
   template: { coverageMode: TemplateCoverageMode; slots: readonly Pick<ContestTemplateSlot, 'id' | 'slotKind' | 'weekNumber' | 'key'>[] },
   startSlotDefinitionId: string,
 ): string[] {
+  if (!template.slots.some((slot) => slot.id === startSlotDefinitionId)) return [];
   switch (template.coverageMode) {
     case TemplateCoverageMode.ONE_SLOT:
       return [startSlotDefinitionId];

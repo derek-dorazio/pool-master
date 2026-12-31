@@ -245,19 +245,24 @@ export class EventPageService {
   }
 }
 
-/** The offer with its slot definition's first Season slot not past the contest's cutoff, or null when none is left. */
+/**
+ * The offer with its slot definition's first Season slot not past the contest's cutoff, or null when
+ * none is left, or when its setup does not list the page's slot, so Create contest would refuse it.
+ */
 async function placeOffer(
   offer: EventPageOffer,
   slotDefinitionId: string,
   slots: readonly EventPageNextSlot[],
   askOpening: ContestOpeningAsk,
 ): Promise<PlacedOffer | null> {
+  // Create contest checks a new contest against the slots it covers from its start (#4416).
+  const coverage = { slotDefinitionIds: coveredSlotDefinitionsFrom(offer.template, slotDefinitionId) };
+  if (coverage.slotDefinitionIds.length === 0) return null;
   for (const nextSlot of slots) {
     const setup: ContestOpeningSetup = {
       contestType: offer.template.contestType,
       scoring: offer.template.scoring,
-      // Create contest checks a new contest against the slots it covers from its start (#4416).
-      coverage: { slotDefinitionIds: coveredSlotDefinitionsFrom(offer.template, slotDefinitionId) },
+      coverage,
       startSlot: { seasonSlotId: nextSlot.seasonSlotId, slotDefinitionId },
     };
     const { opening, closesAt } = await askOpening(nextSlot.sportEventId, setup);
