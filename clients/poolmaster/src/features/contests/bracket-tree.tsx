@@ -86,7 +86,7 @@ export function BracketTree({
       {rounds.map((round) => (
         <div className={cn('flex flex-col', columnClassName)} data-testid={`bracket-round-${round.roundNumber}`} key={round.roundNumber}>
           {showHeaders ? (
-            <Text className={cn('pb-1', isMirrored && 'text-right')} variant="label">{round.label}</Text>
+            <div className="pb-1"><Text align={isMirrored ? 'right' : 'left'} as="div" variant="label">{round.label}</Text></div>
           ) : null}
           <div className="flex flex-1 flex-col">
             {round.games.map((drawn) => (

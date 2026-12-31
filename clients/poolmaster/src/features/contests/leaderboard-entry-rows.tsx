@@ -72,12 +72,12 @@ function EntryBlock({
                 />
               </span>
               {isMine ? <MineMarker /> : null}
-              {note === null ? null : <Text className="basis-full" data-testid={`contest-leaderboard-note-${entry.id}`} tone="muted" variant="caption">{note}</Text>}
+              {note === null ? null : <div className="basis-full"><Text as="p" data-testid={`contest-leaderboard-note-${entry.id}`} variant="caption">{note}</Text></div>}
             </span>
-            <Text as="span" className="flex-none text-right" size="inherit">
+            <div className="flex-none text-right">
               <span className="score-total" data-testid={`contest-leaderboard-total-${entry.id}`}>{entry.totalText ?? NO_SCORE}</span>
-              {totalCaption === undefined ? null : <Text as="span" className="block" tone="muted" variant="caption">{totalCaption}</Text>}
-            </Text>
+              {totalCaption === undefined ? null : <Text as="p" variant="caption">{totalCaption}</Text>}
+            </div>
           </div>
         }
         toggleTestId={`contest-leaderboard-entry-toggle-${entry.id}`}

@@ -22,7 +22,7 @@ type LinkTileProps = {
   children: ReactNode;
   /** `featured` is the gold edge on the one tile of a set to look at first, such as the next event. */
   emphasis?: "featured" | "normal";
-  /** The link's spoken name, when the tile's own words do not make a good one. */
+  /** The link's name, when the tile's own words do not make a good one, such as a tile that is only a picture: spoken, and shown on hover. */
   label?: string;
   padding?: TilePadding;
   testId?: string;
@@ -39,7 +39,7 @@ type LinkTileProps = {
  */
 export function LinkTile({ children, emphasis = "normal", label, padding = "md", testId, to }: LinkTileProps) {
   return (
-    <Link aria-label={label} className={cn(linkTileVariants({ emphasis, padding }))} data-testid={testId} to={to}>
+    <Link aria-label={label} className={cn(linkTileVariants({ emphasis, padding }))} data-testid={testId} title={label} to={to}>
       {children}
     </Link>
   );

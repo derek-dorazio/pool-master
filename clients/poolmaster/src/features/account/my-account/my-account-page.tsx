@@ -30,7 +30,7 @@ export function EmailSuppressionNotice({ reason }: { reason: EmailSuppressionRea
   }
   return (
     <Notice data-testid="email-suppression-notice" title={displayString('page.account.pageWeCanT')} tone="warning">
-      <Text as="p" className="mt-1">{enumLine('EmailSuppressionReason', reason)}</Text>
+      <Text as="p">{enumLine('EmailSuppressionReason', reason)}</Text>
     </Notice>
   );
 }

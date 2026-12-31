@@ -1,12 +1,11 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router';
 import type { ContestEntryStandingSummaryDto } from '@/lib/api';
 import { buildLeagueContestEntryPath } from '@/features/leagues/league-routing';
 import { EntryDetailsPeek } from './entry-details-peek';
 import { MineMarker } from './mine-marker';
-import { Text, cn } from '@/features/shared/ui';
+import { cn, Text, TextLink } from '@/features/shared/ui';
 
 /** The columns every contest leaderboard shares (#1277), each test id under the board's prefix. */
 
@@ -86,16 +85,14 @@ export function entryColumn<Row extends BoardRow>(
     cell: ({ row }) => {
       const name = (
         <>
-          <Text asChild size="inherit" variant="strong">
-            <Link
-              className={cn('hover:underline', truncateName && 'min-w-0 truncate')}
-              data-testid={`${testIdPrefix}-entry-link-${row.original.entryId}`}
-              title={truncateName ? row.original.entryName : undefined}
-              to={buildLeagueContestEntryPath(leagueCode, contestId, row.original.entryId)}
-            >
-              {row.original.entryName}
-            </Link>
-          </Text>
+          <TextLink
+            testId={`${testIdPrefix}-entry-link-${row.original.entryId}`}
+            to={buildLeagueContestEntryPath(leagueCode, contestId, row.original.entryId)}
+            truncate={truncateName}
+            variant="strong"
+          >
+            {row.original.entryName}
+          </TextLink>
           {row.original.squadId ? (
             <EntryDetailsPeek
               className="-my-2"

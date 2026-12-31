@@ -169,9 +169,9 @@ function FavoriteSportsForm({ favoriteSportLeagueIds, league, sports }: { favori
               key={sport.sport}
               role="group"
             >
-              <div className="flex items-center gap-3 border-b border-border px-4 py-2">
+              <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-2">
                 <Text variant="label">{sport.name}</Text>
-                <Text className="ml-auto" data-testid={`edit-event-emails-sport-${sport.sport}-count`} variant="caption">
+                <Text data-testid={`edit-event-emails-sport-${sport.sport}-count`} variant="caption">
                   {displayString('page.leagues.favoriteSportsCount', { n: formatNumber(favoriteCount, locale), count: favoriteCount })}
                 </Text>
               </div>

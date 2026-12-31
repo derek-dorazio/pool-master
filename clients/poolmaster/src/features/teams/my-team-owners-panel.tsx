@@ -2,7 +2,7 @@ import { formText } from '@/features/shared/ui/form-text';
 import { InvitationState, LeagueRole } from '@poolmaster/contract';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import type { SquadDto, TeamOwnerInvitationDto } from '@/lib/api';
-import { Notice, Button, Heading, Input, StatusBadge, Text, Tile } from '@/features/shared/ui';
+import { Button, Heading, Input, Notice, Stack, StatusBadge, Text, Tile } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { TeamOwnerActionMenu } from './team-owner-action-menu';
 import { type TeamMember, teamPageFallbackError } from './my-team-shared';
@@ -52,10 +52,12 @@ export function MyTeamOwnersPanel({
   return (
     <div className="space-y-5" data-testid="my-team-owners-panel">
       <Tile>
-        <Heading level={4} variant="label">{displayString('page.teams.ownersAddCoOwner')}</Heading>
-        <Text as="p" className="mt-2" variant="meta">
-          {displayString('page.teams.ownersAddIntro', { team: selectedTeam.name })}
-        </Text>
+        <Stack gap="tight">
+          <Heading level={4} variant="label">{displayString('page.teams.ownersAddCoOwner')}</Heading>
+          <Text as="p" variant="meta">
+            {displayString('page.teams.ownersAddIntro', { team: selectedTeam.name })}
+          </Text>
+        </Stack>
         <div className="mt-4 flex gap-3">
           <Input
             aria-label={displayString('page.teams.ownersCoOwnerEmail')}
@@ -169,10 +171,12 @@ export function MyTeamOwnersPanel({
 
       {replaceTargetUserId ? (
         <Tile>
-          <Heading level={4} variant="label">{displayString('page.teams.ownersReplaceOwner')}</Heading>
-          <Text as="p" className="mt-2" variant="meta">
-            {displayString('page.teams.ownersReplaceIntro', { team: selectedTeam.name })}
-          </Text>
+          <Stack gap="tight">
+            <Heading level={4} variant="label">{displayString('page.teams.ownersReplaceOwner')}</Heading>
+            <Text as="p" variant="meta">
+              {displayString('page.teams.ownersReplaceIntro', { team: selectedTeam.name })}
+            </Text>
+          </Stack>
           <div className="mt-4 flex gap-3">
             <Input
               aria-label={displayString('page.teams.ownersReplacementOwnerEmail')}

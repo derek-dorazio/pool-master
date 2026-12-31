@@ -1,10 +1,9 @@
-import { Link } from 'react-router';
 import { PlanCap } from '@poolmaster/contract';
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import type { LeagueDto } from '@/lib/api';
 import { buildLeagueAdminPlanPath } from '@/features/leagues/league-routing';
 import { useLeaguePlanUsageQuery } from '@/features/plans/use-league-plan-usage-query';
-import { FormPageRefusal, Notice } from '@/features/shared/ui';
+import { FormPageRefusal, Notice, TextLink } from '@/features/shared/ui';
 
 /**
  * Create refused because the league's plan has no room for another sports league this year
@@ -32,11 +31,11 @@ export function PlanRefusalNotice({ league }: { league: Pick<LeagueDto, 'id' | '
       <Notice data-testid="create-contest-plan-refused" tone="warning">
         {sentence}
         {' '}
-        <Link className="underline" data-testid="create-contest-plan-link" to={buildLeagueAdminPlanPath(league.leagueCode)}>
+        <TextLink testId="create-contest-plan-link" to={buildLeagueAdminPlanPath(league.leagueCode)} underline="always">
           {upgrade === null || usageQuery.isError
             ? displayString('page.contests.createPlanSee')
             : displayString('page.contests.createPlanUpgrade', { plan: enumLabel('LeaguePlan', upgrade) })}
-        </Link>
+        </TextLink>
       </Notice>
     </FormPageRefusal>
   );

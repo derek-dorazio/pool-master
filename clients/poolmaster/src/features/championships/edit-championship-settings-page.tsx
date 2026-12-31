@@ -113,7 +113,7 @@ function PointsPreview({ places }: { places: readonly { place: number; points: n
       <ol className="grid grid-cols-5 gap-2 text-center text-sm">
         {previewRows(places).map((row) => (
           <li className="rounded-xl bg-muted/40 px-2 py-2" data-testid={`championship-points-preview-${row.place}`} key={row.place}>
-            <Text className="block" variant="caption">{row.place}</Text>
+            <Text as="div" variant="caption">{row.place}</Text>
             <Text size="inherit" variant="value" weight="semibold">{row.points}</Text>
           </li>
         ))}
@@ -138,10 +138,10 @@ function OnOffSetting({ description, feature, isChecked, isPending, league, name
     <div className="space-y-1">
       <label className="flex items-start gap-3">
         <Checkbox checked={isChecked} data-testid={testId} disabled={isPending || isLocked} onChange={(event) => onChange(event.target.checked)} />
-        <span>
-          <Text as="span" className="block" tone={isLocked ? 'muted' : undefined} variant="strong">{name}</Text>
-          {description ? <Text as="span" className="block" variant="meta">{description}</Text> : null}
-        </span>
+        <div>
+          <Text as="div" tone={isLocked ? 'muted' : undefined} variant="strong">{name}</Text>
+          {description ? <Text as="div" variant="meta">{description}</Text> : null}
+        </div>
       </label>
       {isLocked ? <PlanNote features={[feature]} leagueCode={league.leagueCode} testId={`${testId}-plan`} /> : null}
     </div>

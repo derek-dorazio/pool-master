@@ -168,7 +168,7 @@ export function AppShell() {
               <StatusBadge className="hidden sm:inline-flex" tone="brandTagline">
                 {PRODUCT_TAGLINE}
               </StatusBadge>
-              <Text as="span" className="block" hoverTone="primary" variant="wordmark">
+              <Text as="div" hoverTone="primary" variant="wordmark">
                 {PRODUCT_NAME}
               </Text>
             </Link>
@@ -259,7 +259,7 @@ export function AppShell() {
       </div>
 
       <footer className="border-t border-border">
-        <Text as="div" className="mx-auto flex max-w-6xl flex-wrap gap-4 px-4 py-6 sm:px-6" variant="meta">
+        <Text as="div" variant="meta"><div className="mx-auto flex max-w-6xl flex-wrap gap-4 px-4 py-6 sm:px-6">
           <Text asChild hoverTone="default" size="inherit" tone="inherit">
             <Link className={PHONE_TAP_TARGET} data-testid="app-shell-footer-how-to-play" to={HOW_TO_PLAY_PATH}>
               {displayString('page.appShell.appShellHowToPlay')}
@@ -270,7 +270,7 @@ export function AppShell() {
               {displayString('page.appShell.appShellPlans')}
             </Link>
           </Text>
-        </Text>
+        </div></Text>
       </footer>
 
       {shouldLoadLeagueShell ? (

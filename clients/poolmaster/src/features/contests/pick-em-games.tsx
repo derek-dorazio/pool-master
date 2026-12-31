@@ -42,13 +42,13 @@ function TeamName({ game, spread, team }: { game: PickEmGame; spread: string | n
   return (
     <span className="flex min-w-0 items-baseline gap-2">
       {pollRank === null ? null : (
-        <Text className="shrink-0" data-testid={`pick-em-game-${game.roundNumber}-${game.matchNumber}-rank-${team.sportEventParticipantId}`} variant="caption">
+        <Text data-testid={`pick-em-game-${game.roundNumber}-${game.matchNumber}-rank-${team.sportEventParticipantId}`} variant="caption">
           {displayString('page.contests.pollRank', { rank: pollRank })}
         </Text>
       )}
       <span className="truncate">{team.name}</span>
       {spread === null ? null : (
-        <Text className="shrink-0 tabular-nums" data-testid={`pick-em-game-${game.roundNumber}-${game.matchNumber}-spread-${team.sportEventParticipantId}`} variant="caption">
+        <Text numeric data-testid={`pick-em-game-${game.roundNumber}-${game.matchNumber}-spread-${team.sportEventParticipantId}`} variant="caption">
           {spread}
         </Text>
       )}
@@ -228,9 +228,11 @@ export function PickEmGames({
       </Notice>
     ) : null}
     {slate !== null && slate.setAt !== null ? (
-      <Text as="p" className="mb-3" data-testid="pick-em-slate-set" variant="meta">
-        {displayString('page.contests.slateSet', { count: gamePicks.gameCount, topN: slate.rankedTopN })}
-      </Text>
+      <div className="mb-3">
+        <Text as="p" data-testid="pick-em-slate-set" variant="meta">
+          {displayString('page.contests.slateSet', { count: gamePicks.gameCount, topN: slate.rankedTopN })}
+        </Text>
+      </div>
     ) : null}
     <ul className="grid gap-3 lg:grid-cols-2" data-testid="pick-em-games">
       {games.map((game) => (

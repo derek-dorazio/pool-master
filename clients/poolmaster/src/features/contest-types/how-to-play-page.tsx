@@ -135,8 +135,8 @@ function FormatCard({ contestType, sports, chosen, isOpen, onToggle, createLeagu
       face={(
         <>
           <FormatIllustration className={cn('aspect-[16/10] w-full rounded-xl', isOpen ? 'max-h-48' : null)} contestType={contestType} />
-          <Text className="px-1" size="base" tone="default" variant="display">{typeName}</Text>
-          <Text className="px-1" size="xsToSm" variant="meta">{guide.summary}</Text>
+          <div className="px-1"><Text as="div" size="base" tone="default" variant="display">{typeName}</Text></div>
+          <div className="px-1"><Text as="div" size="xsToSm" variant="meta">{guide.summary}</Text></div>
           {isOpen || chosen ? null : <SportIcons sports={sports} testId={`${testId}-sports-icons`} />}
         </>
       )}
