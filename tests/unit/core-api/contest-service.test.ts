@@ -167,7 +167,7 @@ function createMockEntryRepo(overrides: Partial<MockEntries> = {}): MockEntries 
       entryNumber: 1,
       name: 'Ace Squad Entry 1',
       // The adapter keeps a roster entry's tiebreaker on its one slot row (#2016).
-      slots: [{ contestSeasonSlotId: 'slot-of-event-1', status: 'SUBMITTED', ...(tiebreakerValue !== undefined && tiebreakerValue !== null && { tiebreakerValue }) }],
+      slots: [{ contestSeasonSlotId: 'slot-of-event-1', status: 'SUBMITTED', ...(tiebreakerValue !== undefined && { tiebreakerValue }) }],
       createdAt: new Date('2026-01-01'),
       updatedAt: new Date('2026-01-01'),
       ...updates,
