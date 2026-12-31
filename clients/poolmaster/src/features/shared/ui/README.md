@@ -547,7 +547,8 @@ side, a player's row, a board's box, a bracket game's team) supplies only what i
   save from the card) every choice is held (dimmed, no press). Saved, the group's one
   `PicksSavedLine` says "Saved" once the last press has landed, until the next press. Refused, it
   goes back and the app-level message names the pick and why, until dismissed or the next run in
-  the group; the presses waiting behind it go back with it and say nothing. Presses still
+  the group; the presses waiting behind it go back with it, and the one message adds how many
+  ("The 2 picks after it were not saved either."). Presses still
   waiting when the person leaves the page inside the app are sent all the same; closing or
   reloading the tab loses the ones not yet sent.
 - **The request:** in a set that takes `one` a press only ever chooses, so each choice's

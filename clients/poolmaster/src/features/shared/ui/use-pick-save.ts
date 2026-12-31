@@ -1,3 +1,4 @@
+import { displayString } from "@poolmaster/contract/display-strings";
 import { useEffect, useId, useRef, useState } from "react";
 import { refusalWordsOf, useIsWaitedOn, useLatestRunOf, useSharedSaveOnPress, waitsWith, type ApiSaveOnPress, type WriteRefused, type WriteRequest } from "@/lib/api-writes";
 import { hasQueuedPresses, queuePress, useQueuedPresses, waitingPresses } from "./pick-queue";
@@ -65,12 +66,18 @@ export function usePickSave<TAnswer, TRequest extends WriteRequest>(pick: Omit<P
   }, [latestRun, refusalMessage]);
 
   const { run } = write;
-  /** Sends one request and answers whether it landed. Refused, it says why with the pick's name as it was when asked: a refusal's re-read may have taken the row away. */
-  const send = async (request: TRequest) => {
+  /**
+   * Sends one request and answers whether it landed. Refused, it says why with the pick's name as
+   * it was when asked (a refusal's re-read may have taken the row away), and adds that the picks
+   * pressed after it were not saved either, when any were waiting: one message for the refusal.
+   */
+  const send = async (request: TRequest, waitingBehind: () => number = () => 0) => {
     const { label, refused, write: definition } = pick;
     const outcome = await run(request);
     if (outcome.saved) return true;
-    refusalMessage.show(refused === undefined ? outcome.refusal : refusalWordsOf(definition, outcome.error, refused), label, latestRunSeen.current);
+    const refusal = refused === undefined ? outcome.refusal : refusalWordsOf(definition, outcome.error, refused);
+    const droppedWithIt = waitingBehind();
+    refusalMessage.show(droppedWithIt === 0 ? refusal : `${refusal} ${displayString("page.shared.picksAfterNotSaved", { count: droppedWithIt })}`, label, latestRunSeen.current);
     return false;
   };
 
@@ -101,7 +108,7 @@ export function usePickSave<TAnswer, TRequest extends WriteRequest>(pick: Omit<P
       if (waiting.length === 0 && write.isAnyRunning()) return;
       refusalMessage.clear();
       if (!hasOwnWaiting) setPressedWith(pick.write);
-      queuePress(group, { choice: piece, set: set.id, toChosen, send: () => send(request) });
+      queuePress(group, { choice: piece, set: set.id, toChosen, send: (waitingBehind) => send(request, waitingBehind) });
     },
     /**
      * Sends a request now if nothing of the group is on its way or waiting, and does nothing

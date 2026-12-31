@@ -87,7 +87,7 @@ const meta = {
       {
         piece: { PickChoice },
         kind: "composite",
-        job: "One choice among an entry's picks that saves the moment it is pressed: the one pressable surface of every pick screen. It shows where it is going at once, holds the choices and the Submit that wait on its write, and goes back and says why when refused. It stands in a PickChoiceSet, which says whether one or several can be chosen, with one PicksSavedLine for the group's quiet \"Saved\". A `number` stands at its end while it is chosen and saves with the pick, such as a confidence value.",
+        job: "One choice among an entry's picks that saves the moment it is pressed: the one pressable surface of every pick screen. It shows where it is going at once, sends the presses of its group one at a time in the order pressed while the Submit waits for them, and goes back and says why when refused, with the presses waiting behind it. It stands in a PickChoiceSet, which says whether one or several can be chosen, with one PicksSavedLine for the group's quiet \"Saved\". A `number` stands at its end while it is chosen and saves with the pick, such as a confidence value.",
         useWhen: "A choice is the person's answer in a contest and saves on the press: a game's side, a player's row, a board's box, a bracket game's team.",
         notWhen: [
           { when: "the value is saved with a form (a radio or checkbox field)", use: { FormField } },

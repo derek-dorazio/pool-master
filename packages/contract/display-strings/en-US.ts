@@ -2790,6 +2790,8 @@ export const enUS = {
       writeSaved: 'Saved',
       writeRefused: 'That did not go through.',
       writeFailedTryAgain: '{{sentence}} Try again.',
+      picksAfterNotSaved_one: 'The pick after it was not saved either.',
+      picksAfterNotSaved_other: 'The {{count}} picks after it were not saved either.',
       toastDismiss: 'Dismiss',
       formRequired: '{{label}} is required.',
       formTooLong: '{{label}} must be {{max}} characters or fewer.',
