@@ -98,8 +98,15 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
       body: schemaRef('CreateLeagueRequest'),
       response: {
         201: schemaRef('LeagueContextResponse'),
+        400: {
+          ...schemaRef('ErrorEnvelope'),
+          description: 'LEAGUE_CODE_RESERVED: the code is an email role address (#844), its `details` a `LeagueCodeRefusalDetails` naming the field `leagueCode`; otherwise a request that does not match the schema.',
+        },
         401: schemaRef('ErrorEnvelope'),
-        409: schemaRef('ErrorEnvelope'),
+        409: {
+          ...schemaRef('ErrorEnvelope'),
+          description: 'LEAGUE_CODE_CONFLICT: another league has the code, its `details` a `LeagueCodeRefusalDetails` naming the field `leagueCode`.',
+        },
       },
     },
     handler: league.createLeague,
