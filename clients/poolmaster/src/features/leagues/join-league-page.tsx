@@ -37,8 +37,7 @@ const acceptInviteWrite = apiWrite(acceptInvitationMutation, {
     ...leagueListReads(),
     ...teamReads(answer.membership.leagueId),
   ],
-  // The answer is the membership, which names its league by id alone.
-  saved: (_answer, _request, shown: { leagueName: string }) => ({ title: displayString('page.leagues.joinLeagueJoined', { name: shown.leagueName }), tone: 'success' }),
+  saved: (answer) => ({ title: displayString('page.leagues.joinLeagueJoined', { name: answer.league.name }), tone: 'success' }),
   log: { feature: 'join-league-page', action: 'leagueInvite.accept' },
 });
 
@@ -131,7 +130,7 @@ function JoinLeagueByInvite({ inviteCode }: { inviteCode: string }) {
         ...(nextTeamName !== '' ? { teamName: nextTeamName } : {}),
         teamIconKey: selectedIconKey,
       },
-    }, { leagueName: league.name });
+    });
     if (!outcome.saved) return;
     rememberRecentLeagueCode(league.leagueCode);
     void navigate(buildLeaguePath(league.leagueCode));

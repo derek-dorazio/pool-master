@@ -443,8 +443,6 @@ describe("two rows of one list given the same write hold each other, as two Butt
 
     landFirst();
     await waitFor(() => expect(screen.queryByTestId("a-run-dialog")).not.toBeInTheDocument());
-    // The closed question hands the keyboard back to its row's "⋯" first.
-    await waitFor(() => expect(screen.getByTestId("a-menu")).toHaveFocus());
     await user.click(screen.getByTestId("b-menu"));
     await waitFor(() => expect(screen.getByTestId("b-run")).not.toHaveAttribute("aria-disabled"));
     await user.click(screen.getByTestId("b-run"));

@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import type { EmailPreferencesResponse } from '@/lib/api';
-import { OptionalEmailCategory } from '@poolmaster/contract';
+import { AccountLimit, OptionalEmailCategory, UserStatus } from '@poolmaster/contract';
 import type { AuthSessionUser } from '@/features/auth/auth-session-cache';
 import { AuthProvider } from '@/features/auth/auth-provider';
 import { MyAccountPage } from '@/features/account/my-account/my-account-page';
@@ -13,6 +13,7 @@ import { mockApi } from './msw-api';
 /** The My account tests' shared setup: the signed-in member, their reads, and the page in its routes. */
 
 export function buildCurrentUser(overrides: Partial<AuthSessionUser> = {}): AuthSessionUser {
+  const inactive = overrides.status === UserStatus.INACTIVE;
   return {
     id: 'user-1',
     email: 'derek@example.com',
@@ -27,6 +28,10 @@ export function buildCurrentUser(overrides: Partial<AuthSessionUser> = {}): Auth
     locale: 'en-US',
     timeFormat: '12H',
     createdAt: '2026-04-13T12:00:00.000Z',
+    // As the API answers each for the status given.
+    accountLimit: inactive ? AccountLimit.HIDDEN_FROM_LEAGUES : null,
+    canReactivate: inactive,
+    canDelete: inactive,
     ...overrides,
     // As the API would name the user from the first and last name given.
     name: overrides.name ?? `${overrides.firstName ?? 'Derek'} ${overrides.lastName ?? 'Dorazio'}`.trim(),

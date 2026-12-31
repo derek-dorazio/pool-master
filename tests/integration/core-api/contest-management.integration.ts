@@ -16,6 +16,7 @@ import { API_ROUTES } from '@poolmaster/shared/api-routes';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { ContestManagementResponseSchema, ContestOfferingListResponseSchema } from '@poolmaster/shared/dto';
 import type {
+  ChampionshipCalendarResponse,
   ContestConfigTemplateListResponse,
   ContestConfigTemplateChoiceListResponse,
   ContestTypesCatalogResponse,
@@ -688,6 +689,18 @@ describe('Contest management integration', () => {
         headers: ownerHeaders,
       });
       expect(ownerDetail.statusCode).toBe(200);
+    });
+
+    it('leaves a draft out of what holds a championship year open for a member, while the commissioner still sees it named there', async () => {
+      const draftId = await createDraft('Hidden From The Calendar');
+      const heldOpenBy = async (headers: Record<string, string>) => {
+        const response = await getApp().inject({ method: 'GET', url: `/api/v1/leagues/${leagueId}/championship/calendar`, headers });
+        expect(response.statusCode).toBe(200);
+        return response.json<ChampionshipCalendarResponse>().years.flatMap((year) => year.unfinishedContests);
+      };
+
+      expect(await heldOpenBy(ownerHeaders)).toEqual([{ contestId: draftId, name: 'Hidden From The Calendar' }]);
+      expect(await heldOpenBy(memberHeaders)).toEqual([]);
     });
 
     it('refuses a member opening a draft with 403 and leaves it a draft; once the commissioner opens it, the member sees it', async () => {

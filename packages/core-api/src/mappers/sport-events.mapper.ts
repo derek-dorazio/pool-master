@@ -104,6 +104,7 @@ function eventFieldsOf({
     sportLeagueSeasonId: event.sportLeagueSeasonId,
     championshipYear: event.championshipYear,
     sportLeagueId: event.sportLeagueId,
+    sportLeagueName: event.sportLeagueName,
     participantType: event.participantType,
     scoringFamily: event.scoringFamily,
     playsMatches: eventPlaysMatches(event),

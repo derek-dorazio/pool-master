@@ -94,6 +94,12 @@ export function Modal({
     }
 
     window.requestAnimationFrame(() => {
+      // A frame has passed since the close. A person who has already moved on, to another control
+      // say, keeps the keyboard there: taking it back would also close a popover they just opened.
+      const active = document.activeElement;
+      if (active && active !== document.body && active !== target) {
+        return;
+      }
       target.focus();
     });
   }

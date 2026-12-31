@@ -19,7 +19,7 @@ import {
   listLeagueSquads,
   updateLeagueDetails,
 } from '@poolmaster/contract/sdk';
-import { InvitationPreviewResponseSchema } from '@poolmaster/shared/dto';
+import { InvitationPreviewResponseSchema, LeagueMembershipResponseSchema } from '@poolmaster/shared/dto';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { LeagueStatus, TeamIconKey, SquadStatus } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
@@ -378,6 +378,8 @@ describe('SDK Functional: Leagues', () => {
     });
 
     expect(joined.response?.status).toBe(201);
+    const league = await prisma.league.findUniqueOrThrow({ where: { id: leagueId } });
+    expect(joined.data?.league).toEqual({ name: league.name });
     const team = await prisma.squad.findFirstOrThrow({ where: { leagueId, createdBy: invitee.userId, status: SquadStatus.ACTIVE } });
     expect(team).toMatchObject({ name: 'Beer Bellies', iconKey: TeamIconKey.TURBO_TURTLE_MIDNIGHT });
   });
@@ -792,7 +794,7 @@ describe('SDK Functional: Leagues', () => {
       path: { id: leagueId, userId: joiner.userId },
       body: { role: 'COMMISSIONER' },
     });
-    expect(promoted.data.membership.role).toBe('COMMISSIONER');
+    expect(expectMatchesSchema(LeagueMembershipResponseSchema, promoted.data).membership.role).toBe('COMMISSIONER');
     const asCommissioner = await generateInviteLink({ client: joiner.client, path: { id: leagueId }, body: { maxUses: 1 } });
     expect(asCommissioner.data.invitation.inviteCode).toBeTruthy();
 

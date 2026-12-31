@@ -59,19 +59,19 @@ export function AccountMenu({ initials, profilePath, userName, onLogout, isRootA
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
           <Link data-testid="account-menu-profile" to={profilePath}>
-            <DropdownMenuItemText name="Profile" />
+            <DropdownMenuItemText name={displayString('page.account.accountMenuProfile')} />
           </Link>
         </DropdownMenuItem>
         {isRootAdmin ? (
           <DropdownMenuItem asChild>
             <Link data-testid="account-menu-manage" to="/manage">
-              <DropdownMenuItemText name="Manage" />
+              <DropdownMenuItemText name={displayString('page.account.accountMenuManage')} />
             </Link>
           </DropdownMenuItem>
         ) : null}
         <DropdownMenuSeparator />
         <DropdownMenuItem data-testid="account-menu-logout" onSelect={() => void onLogout()}>
-          <DropdownMenuItemText name="Log out" />
+          <DropdownMenuItemText name={displayString('page.account.accountMenuLogOut')} />
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

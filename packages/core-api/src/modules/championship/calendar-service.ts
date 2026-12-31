@@ -4,10 +4,12 @@
  * web names a year from the API and never the clock.
  */
 
-import type { ChampionshipSeasonReader, ClosedYearReader, ContestYearReader } from '@poolmaster/shared/db';
+import type { ChampionshipSeasonReader, ClosedYearReader, ContestYearReader, LeagueMembershipRepository } from '@poolmaster/shared/db';
 import type { Clock } from '../../core/clock';
-import { type ChampionshipCalendar, type ChampionshipCalendarYear, championshipCalendar, championshipYearSettlesAt, ContestStatus, currentChampionshipYear } from '@poolmaster/shared/domain';
+import { type ChampionshipCalendar, type ChampionshipCalendarYear, championshipCalendar, championshipYearSettlesAt, ContestStatus, currentChampionshipYear, type UnfinishedContest } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
+import type { ContestViewer } from '../contests/service';
+import { managesLeague } from '../leagues/league-manager';
 import type { SettleSeasons } from './settle-seasons';
 
 export interface ChampionshipCalendarServiceDeps {
@@ -19,6 +21,8 @@ export interface ChampionshipCalendarServiceDeps {
   seasons: Pick<ChampionshipSeasonReader, 'findLastUnfinishedSlots' | 'findCurrentYears'>;
   /** Each open year's Seasons and slots, for its settle date (`championshipYearSettlesAt`). */
   settleSeasons: Pick<SettleSeasons, 'readSettleSeasons'>;
+  /** Whether the viewer manages the league, which decides if they see its contests in Set up (#117). */
+  memberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>;
   /** Only decides which drafts can never open, as the year close does. */
   now: Clock;
   logger?: Pick<FastifyBaseLogger, 'debug'>;
@@ -78,11 +82,13 @@ export class ChampionshipCalendarService {
 
   /**
    * Which championship years a league has, which is current, what holds each open one open and when
-   * it settles: for the championship screens and their year pickers.
+   * it settles: for the championship screens and their year pickers. The years are the same for
+   * every viewer; a contest in Set up is named among what holds one open only to a viewer who
+   * manages the league (#117, #4387).
    * Don't use for: a page that only names the current year (`getCurrentYear`).
    */
-  async getCalendar(leagueId: string): Promise<ChampionshipCalendarView> {
-    const calendar = await this.readCalendar(leagueId);
+  async getCalendar(leagueId: string, viewer: ContestViewer): Promise<ChampionshipCalendarView> {
+    const calendar = await this.readCalendar(leagueId, viewer);
     // One read for every open year's Seasons; a closed year has settled and needs none.
     const seasonsByYear = await this.deps.settleSeasons.readSettleSeasons(
       calendar.years.filter((year) => !year.isClosed).map((year) => year.championshipYear),
@@ -95,7 +101,7 @@ export class ChampionshipCalendarService {
     return { currentYear: calendar.currentYear, years };
   }
 
-  private async readCalendar(leagueId: string): Promise<ChampionshipCalendar> {
+  private async readCalendar(leagueId: string, viewer: ContestViewer): Promise<ChampionshipCalendar> {
     const now = this.now();
     // The closed years first: a year that closes after this read is still an open one below.
     const closedYears = await this.deps.closedYears.findYearNumbers(leagueId);
@@ -107,10 +113,16 @@ export class ChampionshipCalendarService {
     const unfinishedSlots = await this.deps.seasons.findLastUnfinishedSlots({ leagueId, sportLeagueSeasonIds: seasons.map((row) => row.sportLeagueSeasonId), closedYears }, now);
     return championshipCalendar({
       openContestYears: [...new Set(seasons.map((row) => row.championshipYear))],
-      unfinishedContests,
+      unfinishedContests: await this.contestsShownTo(viewer, leagueId, unfinishedContests),
       closedYears,
       unfinishedSlots,
       currentSeasonYears,
     });
+  }
+
+  /** The contests the viewer may see: one in Set up only when they manage its league (`managesLeague`), as the contest reads have it. */
+  private async contestsShownTo(viewer: ContestViewer, leagueId: string, contests: UnfinishedContest[]): Promise<UnfinishedContest[]> {
+    const membership = viewer.isRootAdmin ? null : await this.deps.memberships.findByLeagueAndUser(leagueId, viewer.userId);
+    return managesLeague(viewer, membership) ? contests : contests.filter((contest) => contest.status !== ContestStatus.DRAFT);
   }
 }

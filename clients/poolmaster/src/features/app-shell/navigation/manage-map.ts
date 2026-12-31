@@ -140,10 +140,10 @@ export const MANAGE_MAP: NavigationMap<ManageFacts> = {
       under: 'sports',
       page: { path: EVENT_PAGE },
       label: 'Event views',
-      // An event's list is its sport league's Events view, and the address does not name the league, so the way back reads the event.
+      // An event's list is its sport league's Events view, and the address does not name the league, so the way back reads the event, which names its league.
       read: (params) => getEventOptions({ path: { eventId: routeParam(params, 'eventId') } }),
       wayBack: (params, _facts, read) => {
-        if (read.answer !== undefined) return { label: 'Events', to: `${buildSportLeaguePath(sportOf(params), read.answer.event.sportLeagueId)}/events` };
+        if (read.answer !== undefined) return { label: `${read.answer.event.sportLeagueName} events`, to: `${buildSportLeaguePath(sportOf(params), read.answer.event.sportLeagueId)}/events` };
         // An event that cannot be read still has a way out: Sports, where every league is listed.
         return read.failed ? { label: 'Sports', to: SPORTS_PATH } : null;
       },

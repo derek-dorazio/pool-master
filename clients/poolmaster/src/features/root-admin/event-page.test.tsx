@@ -281,7 +281,7 @@ describe('Event page header and tabs', () => {
     expect(screen.getByTestId('root-admin-event-header-status-slot')).toHaveTextContent('Scheduled');
     expect(screen.getByTestId('root-admin-event-dates')).toHaveTextContent('Mock Golf Club');
     expect(await screen.findByTestId('navigation-way-back')).toHaveAttribute('href', '/manage/sports/golf/leagues/league-1/events');
-    expect(screen.getByTestId('navigation-way-back')).toHaveAccessibleName('Events');
+    expect(screen.getByTestId('navigation-way-back')).toHaveAccessibleName('PGA Tour events');
     expect(screen.getByTestId('root-admin-manage-menu-sports')).toHaveAttribute('aria-current', 'true');
     await waitFor(() => expect(screen.getByTestId('root-admin-event-tab-field')).toHaveAttribute('aria-current', 'page'));
   });

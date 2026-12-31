@@ -13,7 +13,7 @@ import {
   InvitationService,
 } from '../../../packages/core-api/src/modules/leagues/invitation-service';
 import { SquadNameTakenError, SquadOperationError } from '../../../packages/core-api/src/modules/squads/errors';
-import { buildInvitation, buildMembership, buildUser } from '../../factories';
+import { buildInvitation, buildLeague, buildMembership, buildUser } from '../../factories';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { fakeUserRepo } from '../../support/repo-fakes';
 import { stubInstance } from '../../support/stub-instance';
@@ -31,7 +31,7 @@ function service(overrides: Partial<InvitationService> = {}) {
     resendEmailInvitation: jest.fn((..._args: unknown[]) => Promise.resolve({ invitation, emailState: null })),
     generateInviteLink: jest.fn((..._args: unknown[]) => Promise.resolve(invitation)),
     revokeInviteLink: jest.fn((..._args: unknown[]) => Promise.resolve()),
-    acceptInvitation: jest.fn((..._args: unknown[]) => Promise.resolve(buildMembership({ leagueId: 'league-1', userId: 'user-2' }))),
+    acceptInvitation: jest.fn((..._args: unknown[]) => Promise.resolve({ membership: buildMembership({ leagueId: 'league-1', userId: 'user-2' }), league: buildLeague({ id: 'league-1', name: 'Office' }) })),
     getInvitationPreview: jest.fn((..._args: unknown[]) => Promise.resolve({ inviteCode: 'JOIN123', league: { id: 'league-1', leagueCode: 'OFFICE', name: 'Office' }, status: InvitationState.ACTIVE, canAccept: true })),
   } satisfies Partial<InvitationService>;
   return Object.assign(defaults, overrides);
@@ -97,10 +97,11 @@ describe('league invitation handlers: success', () => {
     expect(preview.body).toEqual({ invitation: { inviteCode: 'JOIN123', league: { id: 'league-1', leagueCode: 'OFFICE', name: 'Office' }, status: 'ACTIVE', canAccept: true } });
   });
 
-  it('accepts an invitation with 201 and the new membership with its member', async () => {
+  it('accepts an invitation with 201, the new membership with its member, and the name of the league joined', async () => {
     const reply = await callHandler(handlersOver(service()).acceptInvitation, stubRequest({ body: { inviteCode: 'JOIN123' }, authUser: authUser('user-2') }));
 
     expect(reply).toMatchObject({ statusCode: 201, body: { membership: { leagueId: 'league-1', user: { id: 'user-2' } } } });
+    expect(reply.body).toHaveProperty('league', { name: 'Office' });
   });
 
   it('passes the chosen team name and icon to the service with the invite code', async () => {
