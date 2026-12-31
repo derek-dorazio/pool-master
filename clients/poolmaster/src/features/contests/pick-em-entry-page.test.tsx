@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { getContestQueryKey, getGamePicksQueryKey } from '@/lib/api';
 import { getShownToasts } from '@/lib/toast-store';
 import { bindApiMocks } from '@/test/msw-api';
 import { ContestEntryPage } from './contest-entry-page';
@@ -96,6 +97,7 @@ function renderPickEmEntry(entryId = 'entry-1') {
       </MemoryRouter>
     </QueryClientProvider>,
   );
+  return { queryClient };
 }
 
 function primeMocks({ week = pickEmWeekFixture() } = {}) {
@@ -331,6 +333,48 @@ describe('Pick\'em contest entry page', () => {
     expect(submitGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({ body: { entryName: 'Sunday Charge', tiebreakerValue: 44 } }));
     expect(saveGamePicksMock).not.toHaveBeenCalled();
     expect(getShownToasts().map((toast) => toast.title)).toEqual(['Picks submitted']);
+  });
+
+  it('leaves a name typed before the contest\'s entries closed out of a later submit, so a week still open submits though the name field has gone', async () => {
+    const picked = week1Games({
+      1: { pick: weekPick(NFL_TEAMS.packers) },
+      2: { pick: weekPick(NFL_TEAMS.chiefs) },
+      3: { pick: weekPick(NFL_TEAMS.eagles) },
+    });
+    primeMocks({ week: pickEmWeekFixture({ games: picked, canSubmit: true, tiebreakerValue: 44 }) });
+    submitGamePicksMock.mockResolvedValue({ data: pickEmWeekFixture({ games: picked, tiebreakerValue: 44, status: 'SUBMITTED' }) });
+    const { queryClient } = renderPickEmEntry();
+    fireEvent.change(await screen.findByTestId('contest-entry-name-input'), { target: { value: 'Sunday Charge' } });
+
+    getContestMock.mockResolvedValue({ data: { contest: pickEmContestFixture({ entriesOpen: false }) } });
+    await queryClient.refetchQueries({ queryKey: getContestQueryKey({ path: { contestId: 'contest-1' } }) });
+    await waitFor(() => expect(screen.queryByTestId('contest-entry-name-input')).not.toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('pick-em-submit'));
+
+    expect(await screen.findByTestId('contest-page')).toBeInTheDocument();
+    expect(submitGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({ body: {} }));
+  });
+
+  it('offers no Save for a tiebreaker typed before its game started, as its field has gone and the server takes no change to it', async () => {
+    const week = (tiebreakerGameLocked: boolean) => pickEmWeekFixture({
+      games: week1Games({
+        1: { pick: weekPick(NFL_TEAMS.packers), locked: tiebreakerGameLocked },
+        2: { pick: weekPick(NFL_TEAMS.chiefs) },
+        3: { pick: weekPick(NFL_TEAMS.eagles) },
+      }),
+      tiebreakerValue: 44,
+      status: 'SUBMITTED',
+    });
+    primeMocks({ week: week(false) });
+    const { queryClient } = renderPickEmEntry();
+    fireEvent.change(await screen.findByTestId('pick-em-tiebreaker-input'), { target: { value: '51' } });
+    expect(screen.getByTestId('pick-em-save')).toBeEnabled();
+
+    getGamePicksMock.mockResolvedValue({ data: week(true) });
+    await queryClient.refetchQueries({ queryKey: getGamePicksQueryKey({ path: { contestId: 'contest-1', entryId: 'entry-1', contestSeasonSlotId: 'contest-slot-week-1' } }) });
+
+    await waitFor(() => expect(screen.queryByTestId('pick-em-tiebreaker-input')).not.toBeInTheDocument());
+    expect(screen.queryByTestId('pick-em-save')).not.toBeInTheDocument();
   });
 
   it('keeps Submit week off once the tiebreaker\'s game has started with no tiebreaker given, as there is no field left to give it in', async () => {

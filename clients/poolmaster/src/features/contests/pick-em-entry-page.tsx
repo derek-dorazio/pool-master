@@ -131,7 +131,7 @@ export function PickEmEntryPage({ contest, entry, slot, switcher }: {
     name,
     submitFallback: displayString('page.contests.pickEmSubmitFailed'),
     submits,
-    tiebreakerDraft: tiebreaker.draft,
+    tiebreakerDraft: tiebreakerGameOpen ? tiebreaker.draft : null,
   });
   // What still blocks Submit, counting a tiebreaker typed but not yet saved: the submit takes it with it.
   const hint = weekSubmitHint(

@@ -134,7 +134,7 @@ export function useGamePicks({
   entryId,
   contestSeasonSlotId,
 }: {
-  contest: Pick<ContestDetailDto, 'id' | 'status'>;
+  contest: Pick<ContestDetailDto, 'id' | 'status' | 'entriesOpen'>;
   entryId: string;
   /** The entry slot read and written: the contest's one, or the week's own (18.A0). */
   contestSeasonSlotId: string;
@@ -148,7 +148,7 @@ export function useGamePicks({
   const pickSave = useWrite(saveGamePicksWrite);
   const detailsSave = useWrite(saveGameEntryDetailsWrite);
   const submitWrite = useWrite(submitGamePicksWrite);
-  const name = useEntryName({ savedName: gamePicksQuery.data?.entryName ?? '' });
+  const name = useEntryName({ editable: contest.entriesOpen, savedName: gamePicksQuery.data?.entryName ?? '' });
   const leagueCode = useContestLeagueCode();
   const navigate = useNavigate();
 

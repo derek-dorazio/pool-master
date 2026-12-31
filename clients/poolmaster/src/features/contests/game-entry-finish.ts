@@ -36,7 +36,7 @@ export function gameEntryFinish({
   submitFallback: string;
   /** The button submits; otherwise it only saves the name and tiebreaker of a submitted entry. */
   submits: boolean;
-  /** The tiebreaker being typed; null until the member types. */
+  /** The tiebreaker being typed; null until the member types, and once its field no longer shows, so a guess typed before is not sent after. */
   tiebreakerDraft: string | null;
 }) {
   const typedTiebreaker = tiebreakerDraft === null || tiebreaker === null ? null : parseTiebreakerGuess(tiebreakerDraft, tiebreaker);

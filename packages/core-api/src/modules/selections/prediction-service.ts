@@ -802,11 +802,12 @@ export class PredictionService {
         tiebreakerValue: input.tiebreakerValue,
       };
     });
+    const named = await this.withEntryName(after, input.entryName);
     this.deps.logger?.info(
       { action: 'prediction.save', data: { contestId: context.contest.id, entryId: context.entry.id, sportEventId: context.sportEvent.id, pickCount: input.picks.length, clearedCount: written?.clearedMatchIds.length ?? 0 } },
       'Saved game picks for one event of a contest entry',
     );
-    return { ...(await this.buildView(await this.withEntryName(after, input.entryName))), returnedToDraft };
+    return { ...(await this.buildView(named)), returnedToDraft };
   }
 
   /**

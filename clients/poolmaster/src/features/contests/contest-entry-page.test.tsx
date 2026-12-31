@@ -8,7 +8,7 @@ import { Sport } from '@poolmaster/contract';
 import { sportPlay } from '@/test/sport-play';
 import { ContestEntryPage } from './contest-entry-page';
 import { ContestEntryLeagueRedirect } from './contest-entry-league-redirect';
-import { getSelectionStateQueryKey } from '@/lib/api';
+import { getContestQueryKey, getSelectionStateQueryKey } from '@/lib/api';
 
 type SelectionGroup = {
   groupId: string;
@@ -1769,5 +1769,26 @@ describe('ContestEntryPage — a contest of two events', () => {
       body: { tiebreakerValue: -12 },
     }));
     expect(submitContestEntryMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a name and tiebreaker typed before the first event started out of the second event\'s submit, so it submits though their fields have gone', async () => {
+    primeTwoEventMocks();
+    submitContestEntryMock.mockResolvedValue({ data: { ...eventRoom('event-2'), entries: [{ id: 'entry-1', userId: 'user-1', name: 'Birdie Hunters Entry 1', status: 'SUBMITTED' }] } });
+    const { queryClient } = renderContestEntryPage();
+    fireEvent.change(await screen.findByTestId('contest-entry-event-switcher'), { target: { value: 'event-2' } });
+    expect(await screen.findByText('Xander Schauffele')).toBeInTheDocument();
+    fireEvent.change(screen.getByTestId('contest-entry-name-input'), { target: { value: 'Sunday Charge' } });
+    fireEvent.change(screen.getByTestId('contest-entry-tiebreaker-select'), { target: { value: '-12' } });
+
+    getContestMock.mockResolvedValue({ data: { contest: contestFixture({ sportEvents: [WEEK_1, WEEK_2], entriesOpen: false }) } });
+    await queryClient.refetchQueries({ queryKey: getContestQueryKey({ path: { contestId: 'contest-1' } }) });
+    await waitFor(() => expect(screen.queryByTestId('contest-entry-name-input')).not.toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('contest-entry-submit'));
+
+    expect(await screen.findByTestId('contest-page')).toBeInTheDocument();
+    expect(submitContestEntryMock).toHaveBeenCalledWith({
+      path: { contestId: 'contest-1', entryId: 'entry-1', contestSeasonSlotId: 'contest-slot-event-2' },
+      body: {},
+    });
   });
 });

@@ -77,7 +77,7 @@ export function BracketEntryPage({ contest, entry }: { contest: ContestDetailDto
     name,
     submitFallback: displayString('page.contests.bracketSubmitFailed'),
     submits,
-    tiebreakerDraft: tiebreaker.draft,
+    tiebreakerDraft: canPick ? tiebreaker.draft : null,
   });
   const pickError = errorMessage(picks.error, displayString('page.contests.entrySaveFailed'));
   const stillToPick = gamePicks.gameCount - gamePicks.pickedCount;

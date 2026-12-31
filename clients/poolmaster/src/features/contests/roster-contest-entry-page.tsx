@@ -125,8 +125,9 @@ export function RosterContestEntryPage({ contest, entry: savedEntry }: { contest
     );
   }, [contest.status, contestId, selectionStateQuery.data, entryId, logger]);
 
-  /** The name and tiebreaker typed that differ from the saved ones: what Submit takes with it and Save saves. */
+  /** The name and tiebreaker typed that differ from the saved ones: what Submit takes with it and Save saves. None once the contest's entries close: their fields are gone, and the API takes neither. */
   const changedDetails = () => {
+    if (!contest.entriesOpen) return {};
     const name = formText().parse(entryNameDraft);
     const typedTiebreaker = Number.parseInt(formText().parse(tiebreakerDraft), 10);
     return {
