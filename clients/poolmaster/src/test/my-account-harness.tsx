@@ -30,6 +30,7 @@ export function buildCurrentUser(overrides: Partial<AuthSessionUser> = {}): Auth
     createdAt: '2026-04-13T12:00:00.000Z',
     // As the API answers each for the status given.
     accountLimit: inactive ? AccountLimit.HIDDEN_FROM_LEAGUES : null,
+    canInactivate: !inactive,
     canReactivate: inactive,
     canDelete: inactive,
     ...overrides,
