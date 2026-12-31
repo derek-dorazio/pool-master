@@ -3,7 +3,7 @@ import { DataGrid, PickChoice, TeamLine } from '@/features/shared/ui';
 import type { GalleryMeta } from '../../../.storybook/inventory';
 import { BracketView } from './bracket-view';
 import { drawBracket } from './bracket-view-model';
-import { byeBracketGames, emptyBracketGames } from './test/bracket-fixtures';
+import { byeBracketGames, emptyBracketGames, filledBracketGames } from './test/bracket-fixtures';
 import { seatBracketDrawing } from './test/bracket-seat-fixture';
 import { midTournamentGames, tournamentGames } from './test/bracket-tournament-fixture';
 
@@ -60,6 +60,15 @@ export const ChampionOut: Story = {
 export const Picking: Story = {
   args: {
     drawing: drawBracket(emptyBracketGames()),
+    mode: { kind: 'pick', pressOf: () => ({ trial: { choose: () => undefined, isHeld: false } }) },
+    tiebreaker: undefined,
+  },
+};
+
+/** Pick mode with every game picked: each pick's line has the chosen edge all the way round, in the first column too. */
+export const Picked: Story = {
+  args: {
+    drawing: drawBracket(filledBracketGames()),
     mode: { kind: 'pick', pressOf: () => ({ trial: { choose: () => undefined, isHeld: false } }) },
     tiebreaker: undefined,
   },

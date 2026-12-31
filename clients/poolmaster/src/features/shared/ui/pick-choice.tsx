@@ -86,7 +86,7 @@ type PickChoiceLook = {
    * end (a game's side). `row`: one line of a list the person picks from, with a check box at its
    * start, a tint when chosen and no edge of its own, since the list rules its rows (a player's row).
    * `line`: a bracket game's team. The drawing inside is the whole line, edge included, so the
-   * surface adds only the ring of the chosen one and, while it saves, the spinner over its end.
+   * surface adds only the edge of the chosen one and, while it saves, the spinner over its end.
    */
   look?: "button" | "row" | "line";
   testId?: string;
@@ -254,7 +254,9 @@ function PickChoiceSurface({ cell, children, isBusy = false, isChosen, isHeld = 
         ? cn(buttonVariants({ size: "cell", variant: "ghost" }), isBusy && isChosen && "bg-selected/15")
         : look === "line"
           // A bracket line is the height the bracket's own layout gives it, so a whole region fits a screen.
-          ? cn(buttonVariants({ size: "xs", variant: "ghost" }), "relative w-full p-0 text-left font-normal normal-case tracking-normal", isChosen && "font-semibold ring-1 ring-selected")
+          ? cn(buttonVariants({ size: "xs", variant: "ghost" }), "relative w-full p-0 text-left font-normal normal-case tracking-normal",
+              // The chosen edge is drawn over the line, inside its own box, so a box that scrolls its bracket never cuts it.
+              isChosen && "font-semibold after:pointer-events-none after:absolute after:inset-0 after:rounded-md after:border-2 after:border-selected after:content-['']")
         : look === "row"
           // 48px: ten rows to a phone screen, each still a full tap target.
           ? cn(buttonVariants({ layout: "row", size: "md", variant: "ghost" }), "gap-3 rounded-none px-3 font-medium", isChosen && "bg-primary/10 hover:bg-primary/15")

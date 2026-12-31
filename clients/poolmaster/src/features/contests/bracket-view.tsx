@@ -52,7 +52,8 @@ function DesktopBracket({ drawing, isOwnEntry, mode, tiebreaker }: DrawnBracketP
     </div>
   ) : null);
   return (
-    <div className="relative overflow-x-auto pb-2" data-layout="desktop" data-testid="bracket-board">
+    // A box that scrolls cuts whatever is drawn outside its lines, so it keeps room at its edges for a line's focus ring.
+    <div className="relative overflow-x-auto p-1 pb-2" data-layout="desktop" data-testid="bracket-board">
       <div className="mx-auto flex w-max items-center gap-6">
         {half(left, false)}
         {drawing.middle ? (
@@ -139,7 +140,7 @@ function PhoneRegion({ group, mode }: { group: BracketGroup; mode: BracketMode }
  */
 function PhoneBracket({ drawing, isOwnEntry, mode, tiebreaker }: DrawnBracketProps) {
   const middle = drawing.middle ? (
-    <div className="relative overflow-x-auto">
+    <div className="relative overflow-x-auto p-1">
       <BracketMiddle
         champion={drawing.champion}
         columnClassName={PHONE_COLUMN}

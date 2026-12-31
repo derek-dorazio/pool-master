@@ -28,7 +28,8 @@ function GameLines({ drawn, isMirrored, mode }: { drawn: BracketDrawnGame; isMir
   const lineTestId = (kind: 'open' | 'team', id: string) => `bracket-game-${game.roundNumber}-${game.matchNumber}-${kind}-${id}`;
   const lines = drawn.lines.map((line, index) => {
     const side = index === 0 ? 'home' : 'away';
-    const opens = mode.kind === 'seat' && line.choosableSeatId !== null ? () => mode.onChooseSeat(line.choosableSeatId ?? '') : undefined;
+    const seatId = line.choosableSeatId;
+    const opens = mode.kind === 'seat' && seatId !== null ? () => mode.onChooseSeat(seatId) : undefined;
     if (!line.team) {
       return (
         <TeamLine
