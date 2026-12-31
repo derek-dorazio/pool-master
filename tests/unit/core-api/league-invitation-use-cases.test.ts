@@ -686,6 +686,7 @@ describe('InvitationService — preview', () => {
     await expect(service.getInvitationPreview(invitation.inviteCode)).resolves.toEqual({
       inviteCode: invitation.inviteCode,
       status: InvitationStatus.REVOKED,
+      canAccept: false,
       league: { id: league.id, leagueCode: 'OFFICE', name: 'Office Pool' },
     });
   });

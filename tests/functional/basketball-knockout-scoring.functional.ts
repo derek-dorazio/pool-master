@@ -245,19 +245,19 @@ describe('SDK Functional: Basketball knockout scoring', () => {
     }));
     expect(picks).toEqual({
       Duke: {
-        totalText: '1', wins: 1, upsetBonusPoints: 0, isAlive: false, outInRoundNumber: 2, nextGame: null,
+        totalText: '1', wins: 1, upsetBonusPoints: 0, standing: 'OUT', outInRoundNumber: 2, nextGame: null,
         games: [{ round: 1, opponent: 'Texas', outcome: 'WON' }, { round: 2, opponent: 'Vermont', outcome: 'LOST' }],
       },
       Vermont: {
-        totalText: '30', wins: 2, upsetBonusPoints: 27, isAlive: true, outInRoundNumber: null, nextGame: null,
+        totalText: '30', wins: 2, upsetBonusPoints: 27, standing: 'CHAMPION', outInRoundNumber: null, nextGame: null,
         games: [{ round: 1, opponent: 'Houston', outcome: 'WON' }, { round: 2, opponent: 'Duke', outcome: 'WON' }],
       },
       Houston: {
-        totalText: '0', wins: 0, upsetBonusPoints: 0, isAlive: false, outInRoundNumber: 1, nextGame: null,
+        totalText: '0', wins: 0, upsetBonusPoints: 0, standing: 'OUT', outInRoundNumber: 1, nextGame: null,
         games: [{ round: 1, opponent: 'Vermont', outcome: 'LOST' }],
       },
       Texas: {
-        totalText: '0', wins: 0, upsetBonusPoints: 0, isAlive: false, outInRoundNumber: 1, nextGame: null,
+        totalText: '0', wins: 0, upsetBonusPoints: 0, standing: 'OUT', outInRoundNumber: 1, nextGame: null,
         games: [{ round: 1, opponent: 'Duke', outcome: 'LOST' }],
       },
     });

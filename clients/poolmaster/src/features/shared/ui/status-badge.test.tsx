@@ -11,6 +11,18 @@ describe("pool-master-3lo.5: shared StatusBadge and Chip primitives", () => {
     );
   });
 
+  it("keeps a status on one line, so a two-word one is never split across its pill in a narrow phone column", () => {
+    render(<StatusBadge>Set up</StatusBadge>);
+
+    expect(screen.getByText("Set up")).toHaveClass("whitespace-nowrap");
+  });
+
+  it("lets a chip wrap, because a chip may hold a longer line than a status", () => {
+    render(<Chip>Opens once the game time is set</Chip>);
+
+    expect(screen.getByText("Opens once the game time is set")).not.toHaveClass("whitespace-nowrap");
+  });
+
   it("rule: renders compact chips without uppercase transformation", () => {
     render(<Chip tone="warning">Needs review</Chip>);
 
@@ -49,19 +61,6 @@ describe("pool-master-3lo.5: shared StatusBadge and Chip primitives", () => {
 
     expect(screen.getByText("NBA")).toHaveClass("border-primary", "bg-primary/10");
     expect(screen.getByText("WNBA")).toHaveClass("border-dashed", "text-muted-foreground");
-  });
-
-  it("draws a compact chip tighter and never folds it, so a figure in a table's row keeps the row's height", () => {
-    render(
-      <>
-        <Chip size="compact" tone="success">3-1</Chip>
-        <Chip tone="success">Alive</Chip>
-      </>,
-    );
-
-    expect(screen.getByText("3-1")).toHaveClass("px-2", "py-0.5", "whitespace-nowrap");
-    expect(screen.getByText("3-1")).not.toHaveClass("px-3", "py-1");
-    expect(screen.getByText("Alive")).toHaveClass("px-3", "py-1");
   });
 
   it("lets a page set no class or style on a badge or a chip", () => {

@@ -48,12 +48,6 @@ export const CLUTCH_CARD_COPY = {
     get intro() {
       return displayString('page.clutchCard.copyCalendarIntro');
     },
-    get open() {
-      return displayString('page.clutchCard.copyCalendarOpen');
-    },
-    get notYet() {
-      return displayString('page.clutchCard.copyCalendarNotYet');
-    },
     get picksClose() {
       return displayString('page.clutchCard.copyCalendarPicksClose');
     },

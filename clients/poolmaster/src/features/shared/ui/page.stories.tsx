@@ -10,7 +10,7 @@ import { SectionCard, SectionRow, SectionRows } from "./section-card";
 import { StatusPage } from "./status-page";
 
 const meta = {
-  title: "Page/Page",
+  title: "Page templates/Page",
   parameters: {
     inventory: [
       {

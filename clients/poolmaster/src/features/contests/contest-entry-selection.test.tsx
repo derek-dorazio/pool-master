@@ -315,6 +315,14 @@ describe("contest entry selection: withdrawn golfers and card details", () => {
     expect(screen.queryByTestId("contest-entry-locked-participant-tier-a-sep-1-reason")).not.toBeInTheDocument();
   });
 
+  it("draws a locked golfer who missed the cut with golf's own word for it, not the common one", () => {
+    const group = buildGroup(["sep-1"]);
+    const participants = group.participants.map((participant) => ({ ...participant, isAvailable: false, status: "ELIMINATED" as const }));
+    render(<LockedSelectionGroup group={{ ...group, participants }} noun={GOLFER} sport="GOLF" />);
+
+    expect(screen.getByTestId("contest-entry-locked-participant-tier-a-sep-1-reason")).toHaveTextContent(/^Cut$/);
+  });
+
   it("says no golfer was saved for a locked tier the entry left empty", () => {
     render(<LockedSelectionGroup noun={GOLFER} sport="GOLF" group={buildGroup([])} />);
 

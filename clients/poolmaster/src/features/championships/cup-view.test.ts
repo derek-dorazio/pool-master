@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { displayString } from '@poolmaster/contract/display-strings';
 import {
   buildRaceSeries,
+  cupContestNote,
   cupLeaders,
   cupOfOldLink,
   cupsOnShow,
-  describeCupContest,
   describeCupCrowning,
   describeCupStanding,
   describeMovement,
@@ -23,13 +24,13 @@ describe('cup view', () => {
     expect(describeMovement(null)).toMatchObject({ label: '–', description: 'No movement yet' });
   });
 
-  it('says a counted contest was won by its winners, and why the others have not counted yet', () => {
-    expect(describeCupContest(buildCupContest({
+  it('says a counted contest was won by its winners, and why the others have not counted', () => {
+    expect(cupContestNote(buildCupContest({
       winners: [{ squadId: 'a', squadName: 'Eagles' }, { squadId: 'b', squadName: 'Birdies' }, { squadId: 'c', squadName: 'Bogeys' }],
-    }))).toEqual({ label: 'Final', tone: 'final', note: 'Won by Eagles, Birdies and Bogeys' });
-    expect(describeCupContest(buildCupContest({ count: 'NO_RESULT' }))).toMatchObject({ label: 'No result' });
-    expect(describeCupContest(buildCupContest({ count: 'NOT_FINAL', status: 'ACTIVE' }))).toMatchObject({ label: 'Live', tone: 'live' });
-    expect(describeCupContest(buildCupContest({ count: 'NOT_FINAL', status: 'OPEN' }))).toMatchObject({ label: 'Open', tone: 'active' });
+    }))).toBe('Won by Eagles, Birdies and Bogeys');
+    expect(cupContestNote(buildCupContest({ count: 'NO_RESULT' }))).toBe(displayString('page.championships.viewAllCancelled'));
+    expect(cupContestNote(buildCupContest({ count: 'LIVE' }))).toBe(displayString('page.championships.cupCountsOnceFinal'));
+    expect(cupContestNote(buildCupContest({ count: 'OPEN' }))).toBe(displayString('page.championships.cupCountsOnceFinal'));
   });
 
   it('shows the cups the API says are shown, and announces only the ones it says were crowned in the last few days', () => {
@@ -109,8 +110,8 @@ describe('cup view', () => {
   it('picks a live contest as the next to count before an open one that starts sooner', () => {
     const cup = buildCup({
       contests: [
-        buildCupContest({ contestId: 'open', status: 'OPEN', count: 'NOT_FINAL' }),
-        buildCupContest({ contestId: 'live', status: 'ACTIVE', count: 'NOT_FINAL' }),
+        buildCupContest({ contestId: 'open', count: 'OPEN' }),
+        buildCupContest({ contestId: 'live', count: 'LIVE' }),
       ],
     });
     expect(nextContestToCount(cup)?.contestId).toBe('live');

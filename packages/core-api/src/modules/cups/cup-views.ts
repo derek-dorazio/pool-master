@@ -3,7 +3,7 @@
  * crowned one's saved rows (`CrownedCupHistory`) or an open one's contests (`OpenCupReader`).
  */
 import type { CrownedCup, OpenCupContest } from '@poolmaster/shared/db';
-import type { ContestStatus, ContestType, Cup, CupContestCount, CupStatus, CupTrophy, EventNameFields, Squad, SquadContestFinish } from '@poolmaster/shared/domain';
+import type { ContestType, Cup, CupContestCount, CupStatus, CupTrophy, EventNameFields, Squad, SquadContestFinish } from '@poolmaster/shared/domain';
 
 export class CupNotFoundError extends Error {
   readonly code = 'CUP_NOT_FOUND';
@@ -51,7 +51,6 @@ export interface CupContestView {
   /** The contest, for the link to its page; null once a crowned cup's contest is gone. */
   contestId: string | null;
   name: string;
-  status: ContestStatus;
   contestType: ContestType;
   firstEventStartsAt: Date;
   /** When it went final; null before, and for one completed before the time was kept. */

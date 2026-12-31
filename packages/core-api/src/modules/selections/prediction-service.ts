@@ -199,7 +199,8 @@ export interface SubmitGamePicksInput extends GamePicksInput {
 
 /**
  * One game's pick as a save asks for it: with no `confidence` it keeps the value the entry's pick
- * on the game holds, null clears it, and a value another pick holds is exchanged with it.
+ * on the game holds, or on a first pick takes the highest value still free; null clears it, and a
+ * value another pick holds is exchanged with it.
  */
 export type GamePickChange = Omit<ContestEntryRoundMatchPredictionWrite, 'confidence'> & { confidence?: number | null };
 
@@ -676,25 +677,40 @@ interface ContestWeek {
 
 /**
  * The picks a change writes, given the picks that stand before it. One sent with no confidence
- * value keeps the value the entry's pick on the game holds. A value is used once, so one sent with
- * a value another pick holds exchanges the two: that pick takes the value this one held, or none,
- * and is written too. A pick that can no longer change (`canGiveUp`), and one the change itself
- * sends a value for, keeps its own.
+ * value keeps the value the entry's pick on the game holds; a first pick on a game takes the
+ * highest of `confidenceValues` no other pick holds, which the member may then change. A value is
+ * used once, so one sent with a value another pick holds exchanges the two: that pick takes the
+ * value this one held, or none, and is written too. A pick that can no longer change
+ * (`canGiveUp`), and one the change itself sends a value for, keeps its own.
  */
-function changedPicks(changes: readonly GamePickChange[], standing: readonly WeekPrediction[], canGiveUp: (sportEventRoundMatchId: string) => boolean): ContestEntryRoundMatchPredictionWrite[] {
+function changedPicks(
+  changes: readonly GamePickChange[],
+  standing: readonly WeekPrediction[],
+  week: {
+    /** The values a pick of the week may carry, largest first; none where picks carry none. */
+    confidenceValues: readonly number[];
+    canGiveUp: (sportEventRoundMatchId: string) => boolean;
+  },
+): ContestEntryRoundMatchPredictionWrite[] {
   const held = new Map(standing.map((pick) => [pick.sportEventRoundMatchId, pick.confidence]));
   const given = new Set(changes.filter((pick) => pick.confidence !== undefined).map((pick) => pick.sportEventRoundMatchId));
   const exchanged = new Set<string>();
   for (const { sportEventRoundMatchId, confidence } of changes) {
     if (confidence === undefined) continue;
     const holder = confidence === null ? undefined : standing.find((each) => (
-      !given.has(each.sportEventRoundMatchId) && held.get(each.sportEventRoundMatchId) === confidence && canGiveUp(each.sportEventRoundMatchId)
+      !given.has(each.sportEventRoundMatchId) && held.get(each.sportEventRoundMatchId) === confidence && week.canGiveUp(each.sportEventRoundMatchId)
     ));
     if (holder !== undefined) {
       held.set(holder.sportEventRoundMatchId, held.get(sportEventRoundMatchId) ?? null);
       exchanged.add(holder.sportEventRoundMatchId);
     }
     held.set(sportEventRoundMatchId, confidence);
+  }
+  // After the values asked for, so a first pick never takes one the same change names.
+  for (const { sportEventRoundMatchId } of changes) {
+    if (held.has(sportEventRoundMatchId)) continue;
+    const taken = new Set(held.values());
+    held.set(sportEventRoundMatchId, week.confidenceValues.find((value) => !taken.has(value)) ?? null);
   }
   const sent = new Set(changes.map((pick) => pick.sportEventRoundMatchId));
   return [...changes, ...standing.filter((pick) => exchanged.has(pick.sportEventRoundMatchId) && !sent.has(pick.sportEventRoundMatchId))]
@@ -853,9 +869,12 @@ export class PredictionService {
     // is checked before the pick's confidence value, as it always was (#716).
     const asked = new Set(input.picks.map((pick) => pick.sportEventRoundMatchId));
     const { after, returnedToDraft, written } = await this.writeWeek(context, (current) => {
-      const picks = changedPicks(input.picks, current.predictions, (matchId) => {
-        const game = gamesById.get(matchId);
-        return game !== undefined && areMatchPicksOpen(current.engine.pickWindow, current.contest, current.window, game, current.now);
+      const picks = changedPicks(input.picks, current.predictions, {
+        confidenceValues: this.confidenceValues(current),
+        canGiveUp: (matchId) => {
+          const game = gamesById.get(matchId);
+          return game !== undefined && areMatchPicksOpen(current.engine.pickWindow, current.contest, current.window, game, current.now);
+        },
       });
       const changed = new Set(picks.map((pick) => pick.sportEventRoundMatchId));
       const resolved = this.resolvePicks(current, [
@@ -1171,6 +1190,15 @@ export class PredictionService {
     return tiebreaker !== null && tiebreakerValue === null
       ? [...issues, { kind: PredictionIssueKind.TIEBREAKER_MISSING }]
       : issues;
+  }
+
+  /** The confidence values a pick of the week may carry, largest first: without those voided picks keep, nor those `lockedConfidences` names. */
+  private confidenceValues(context: WeekChecks, lockedConfidences: readonly number[] = []): number[] {
+    return context.engine.confidenceValues({
+      configuration: context.configuration?.rules,
+      confidenceCount: context.confidenceGames.length,
+      heldConfidences: [...heldConfidences(context), ...lockedConfidences],
+    });
   }
 
   /** What stops the week's picks being submitted, by the engine's rules: never the tiebreaker, which the submit can carry. */
@@ -1704,11 +1732,7 @@ export class PredictionService {
       pickedCount: viewGames.filter((game) => game.pick !== null).length,
       gameCount: games.length,
       confidenceCount: context.mode === PickEmMode.CONFIDENCE ? context.confidenceGames.length : null,
-      confidenceValues: engine.confidenceValues({
-        configuration: context.configuration?.rules,
-        confidenceCount: context.confidenceGames.length,
-        heldConfidences: [...heldConfidences(context), ...lockedConfidences],
-      }),
+      confidenceValues: this.confidenceValues(context, lockedConfidences),
       tiebreaker: context.configuration?.tiebreaker ?? null,
       tiebreakerMatchId: context.tiebreakerGame?.id ?? null,
       tiebreakerValue: ownEntry || this.isTiebreakerRevealed(context) ? contestEntrySlotTiebreaker(entry, context.entrySlotId) : null,
@@ -1745,9 +1769,14 @@ export class PredictionService {
     const weekGameIds = new Set(weekGames.map((game) => game.id));
     const now = this.now();
     const gamesById = new Map(games.map((game) => [game.id, game]));
-    const changed = changedPicks(input.change === undefined ? [] : [input.change], input.picks, (matchId) => {
-      const game = gamesById.get(matchId);
-      return game !== undefined && areMatchPicksOpen(engine.pickWindow, OPENED_CONTEST, setup.window, game, now);
+    // A setup has no entry yet, so no voided pick keeps a value.
+    const confidenceValues = engine.confidenceValues({ configuration: rules, confidenceCount: setup.confidenceRange.games.length, heldConfidences: [] });
+    const changed = changedPicks(input.change === undefined ? [] : [input.change], input.picks, {
+      confidenceValues,
+      canGiveUp: (matchId) => {
+        const game = gamesById.get(matchId);
+        return game !== undefined && areMatchPicksOpen(engine.pickWindow, OPENED_CONTEST, setup.window, game, now);
+      },
     });
     const changedIds = new Set(changed.map((pick) => pick.sportEventRoundMatchId));
     // The change last: a week that holds one pick keeps the latest.
@@ -1781,8 +1810,7 @@ export class PredictionService {
       pickedCount: pickByMatchId.size,
       gameCount: games.length,
       confidenceCount: setup.mode === PickEmMode.CONFIDENCE ? setup.confidenceRange.games.length : null,
-      // A setup has no entry yet, so no voided pick keeps a value.
-      confidenceValues: engine.confidenceValues({ configuration: rules, confidenceCount: setup.confidenceRange.games.length, heldConfidences: [] }),
+      confidenceValues,
       tiebreakerMatchId: setup.tiebreakerGame?.id ?? null,
       // In the order the pick screen lists them (#3140), as an entry's week is.
       games: weekGames.map((match) => ({

@@ -310,8 +310,8 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
       const expected = isKnockout ? 2 * (pointsOf.get(pick.sportEventParticipantId) ?? 0) : groupWinsOf.get(pick.sportEventParticipantId) ?? 0;
       expect(scoreOfText(pick.totalText)).toBe(expected);
       expect(eventScore).toBe(expected);
-      // After the final only the champion is still in.
-      if (isKnockout) expect(pick.knockout?.isAlive).toBe(pick.sportEventParticipantId === champion);
+      // After the final every team but the champion is out.
+      if (isKnockout) expect(pick.knockout?.standing).toBe(pick.sportEventParticipantId === champion ? 'CHAMPION' : 'OUT');
       sofar.teams.add(pick.participantId);
       sofar.expected += expected;
     }

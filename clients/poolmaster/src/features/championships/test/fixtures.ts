@@ -32,7 +32,6 @@ export function buildCupContest(overrides: Partial<CupContestRowDto> = {}): CupC
     id: overrides.contestId ?? 'contest-1',
     contestId: 'contest-1',
     name: 'Masters Tiers',
-    status: 'COMPLETED',
     contestType: 'TIERED',
     count: 'COUNTED',
     firstEventStartsAt: '2026-04-09T12:00:00.000Z',
@@ -96,7 +95,7 @@ export function buildRunningCup(): CupDto {
         winners: [{ squadId: 'team-2', squadName: 'Birdie Bandits' }],
       }),
       buildCupContest({
-        contestId: 'contest-4', name: 'Tour Championship Tiers', status: 'ACTIVE', count: 'NOT_FINAL',
+        contestId: 'contest-4', name: 'Tour Championship Tiers', count: 'LIVE',
         firstEventStartsAt: '2026-08-27T12:00:00.000Z', completedAt: null,
       }),
     ],

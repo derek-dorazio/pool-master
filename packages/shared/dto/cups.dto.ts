@@ -7,7 +7,6 @@
  */
 import { z } from 'zod';
 import {
-  ContestStatus,
   CupContestCount,
   CupName,
   CupStatus,
@@ -62,9 +61,8 @@ export const CupContestRowDtoSchema = z.object({
   id: z.uuid().describe('The row\'s own id, unique in the list: the contest\'s for an open cup, the cup\'s saved record of it for a crowned one.'),
   contestId: z.uuid().nullable().describe('The contest, for the link to its page; null once a crowned cup\'s contest no longer exists.'),
   name: z.string(),
-  status: z.enum(ContestStatus).describe('The contest\'s status; drafts are never listed.'),
   contestType: z.enum(ContestType),
-  count: z.enum(CupContestCount).describe('COUNTED: final with places, which earned points. NO_RESULT: final with nobody placed, every event cancelled. NOT_FINAL: open or live; it counts once final. A crowned cup lists only the contests final at its crowning.'),
+  count: z.enum(CupContestCount).describe('The contest\'s status in the cup. OPEN: taking picks. LIVE: under way. COUNTED: final with places, which earned points. NO_RESULT: final with nobody placed, every event cancelled. Drafts are never listed, and a crowned cup lists only the contests final at its crowning.'),
   firstEventStartsAt: DateTimeSchema.describe('When its first event starts (instant).'),
   completedAt: DateTimeSchema.nullable().describe('When it went final (instant); null before.'),
   winners: z.array(CupWinnerDtoSchema).describe('The squads that won it; empty unless it counted.'),

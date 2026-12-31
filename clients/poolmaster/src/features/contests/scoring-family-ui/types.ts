@@ -4,6 +4,8 @@
  * any footnote are the family's. A family answers in data, so one markup renders every family.
  */
 
+import type { KnockoutStanding, Sport } from '@poolmaster/contract';
+
 /** One of the family's columns after the total. */
 export interface LeaderboardDetailColumn {
   /** Unique within the board; the React key. */
@@ -33,8 +35,8 @@ export interface LeaderboardDetailCell {
    * popover when the score is hovered, tapped or pressed. Absent where the cell has none.
    */
   peek?: { title: string; facts: Array<{ label: string; value: string }> };
-  /** Set where the cell is a status: its text shows as a chip, `success` for a team still in. */
-  chip?: 'success' | 'neutral';
+  /** Set where the cell is a knockout team's standing, drawn as a badge with the round it went out in. */
+  standing?: { value: KnockoutStanding; sport: Sport; detail?: string };
 }
 
 /** A note under the board that explains something the family's cells show. */

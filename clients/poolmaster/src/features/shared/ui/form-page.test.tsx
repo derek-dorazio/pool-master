@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { Link, Route, Routes, useNavigate } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -30,12 +30,14 @@ function TeamForm({ creates = false, send, stays = false, unavailable }: { creat
     <>
       <Link to="/elsewhere">Standings</Link>
       <FormPage
+        breadcrumbs={[{ label: "All teams", href: "/teams" }, { label: "Big Dawgs" }]}
         cancelTo="/team"
         creates={creates ? "Create team" : undefined}
         fields={(field) => [
           field.text("name", { label: "Team name" }),
           field.icon("iconKey", { label: "Team icon", options: ICONS, drawIcon: (key) => <span>{key}</span>, opensWith: "Change team icon" }),
         ]}
+        facts={[{ kind: "text", text: "2 owners" }]}
         request={(values) => ({ path: { id: "team-1" }, body: values })}
         schema={creates ? zCreateTeamRequest : zUpdateTeamRequest}
         testId="team"
@@ -71,6 +73,16 @@ const save = () => screen.getByTestId("team-save");
 afterEach(() => dismissAllToasts());
 
 describe("FormPage", () => {
+  it("heads the page with the form's title, trail and facts, outside the form itself", () => {
+    show({ send: lands() });
+
+    const header = within(screen.getByTestId("team-page")).getByTestId("team-page-header");
+    expect(within(header).getByRole("heading", { level: 1, name: "Edit team" })).toBeInTheDocument();
+    expect(within(header).getByRole("link", { name: "All teams" })).toHaveAttribute("href", "/teams");
+    expect(header).toHaveTextContent("2 owners");
+    expect(screen.getByTestId("team-form")).not.toContainElement(header);
+  });
+
   it("keeps Save off on a form that edits until something changes, then sends the change and goes where the screen says", async () => {
     const send = lands();
     show({ send });
@@ -186,7 +198,7 @@ describe("FormPage", () => {
 
     expect(save()).toBeDisabled();
     expect(save()).toHaveAccessibleDescription("This league is inactive.");
-    fireEvent.submit(screen.getByTestId("team-page"));
+    fireEvent.submit(screen.getByTestId("team-form"));
 
     expect(send).not.toHaveBeenCalled();
   });
