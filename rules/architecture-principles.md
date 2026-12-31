@@ -12,12 +12,36 @@ suite, a browser journey, a person) outranks a finding from a code scan.
 
 ## 2. The principles
 
+**The rule, stated once (owner, 2026-12-31).** Everything the product knows and decides is in
+the domain model.
+
+- **No business logic in the web app or in the API layer.** The API layer is the routes, their
+  handlers and the DTO mappers: they check access, call one service method and shape the
+  answer. A rule, a check, a status move or a derived fact is a domain function or a service
+  that applies one, and nothing else works it out again.
+- **No data, metadata, enum, list or other static content outside the domain model,** except
+  display strings. Each is a named type with relationships, read through a port.
+- **Where it is stored makes no difference.** What can change while the app runs is a table.
+  What cannot is loaded by a Static adapter from a code package. Both are first-class parts of
+  the model (`domain-model-conventions-rules.md` §17 *A fixed set of facts is a definition, read
+  through a port*).
+- **A feature is designed from the model outward.** A plan says what it adds to or changes in
+  the domain model before it names a route or a screen (`workflow-rules.md` §1 *What a plan
+  contains*). Once the model and the API are settled, no layer keeps its own copy of a rule or
+  a mirror of a model object.
+- **Very few exceptions,** and the whole list is in one place
+  (`domain-model-conventions-rules.md` §17 *A fixed set of facts is a definition, read through
+  a port*, **What is outside the domain model**). Anything not on it is in the model.
+
+The numbered principles below say how that is held.
+
 1. **The model matches the business.** Every business fact has one row or column that is
    definitive for it. Rules live in the model, never in constants, names, positions or branches
    (`domain-model-conventions-rules.md` §17 *Rules Live In The Model, Not In Code*). One global
    solution, never one sport's.
 2. **The backend owns the business.** Rules, validation, state transitions and every derived
-   fact live in the API's services. Each status has one transition table and one writer. Each
+   fact live in the domain model and the services that apply it, never in a route, a handler
+   or a mapper. Each status has one transition table and one writer. Each
    derived fact has one owner, which computes it in the transaction of the write that changes it.
 3. **One computation per fact.** A fact is computed once and read everywhere. A change to a
    fact changes the API and the web in one PR and deletes the old path.
@@ -117,9 +141,9 @@ schema.prisma (model, /// docs)
 - **Code-only data is part of the domain model.** A fixed set of facts (what a contest type
   is, what a scoring family stores) is a named definition type, read through a port, whose
   adapter loads it from a code package instead of a table. No list or branch keyed by an enum
-  holds such a fact outside it; status move tables, enum order, display strings and contract
-  shapes are not definitions (`domain-model-conventions-rules.md` §17 *A fixed set of facts is
-  a definition, read through a port*, **What is not a definition**).
+  holds such a fact outside it (`domain-model-conventions-rules.md` §17 *A fixed set of facts is
+  a definition, read through a port*, **In the model, in another form** and **What is outside
+  the domain model**).
 - **Follow-up work** is a domain event in the write's transaction, then the handler map, then a job.
 - **A job starts three ways only:** a domain event's handler, a sweep or an admin or webhook route
   that the composition root handed a starter, or a running job's own return value (its next run

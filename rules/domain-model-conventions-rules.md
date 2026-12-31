@@ -1549,8 +1549,8 @@ instead of a database table.
 - **The API.** A definition a screen or an agent needs is returned by a named read from the
   same object, and the web holds none of its facts (*The web app holds no domain values*,
   above). A set nothing reads over HTTP gets no route.
-- **What is not a definition.** Each of these is keyed by an enum and stays as its own rule
-  has it, because it is not a fact about what a member of a fixed set *is*:
+- **In the model, in another form.** These are part of the domain model and are not entries
+  in a definition list. Each lives in `packages/shared/domain` under its own rule:
   - A lifecycle status's transition table (`X_STATUS_MOVES`) and the predicates beside the
     status enum. The table is the state machine: the move type is derived from it and one move
     method reads it (`architecture-rules.md` §5; *One computation per fact*, above). This
@@ -1559,16 +1559,24 @@ instead of a database table.
     owner.
   - An enum's declared order (§2 *Every enum declares its order*). It is the order of the
     set, not a fact on one member, and `allDefinitions()` answers in it.
-  - Display strings keyed by the enum (§2 *Every enum value has its words in the
-    display-string module*). Words are not facts.
-  - An error code's HTTP status and details, and a record that maps an enum to a DTO or
-    payload shape. These are the contract, a type, not product facts.
-  - A registry that picks code (**Data or code**, above).
-  - A single value keyed by nothing (a time window). It is a domain rule's own
-    number, named in the one domain file that computes with it, or a platform setting if it
-    changes without a deployment. A number that differs by member of a set is not a lone
-    constant: it is a field on that set's definition. A fact about one league or season is
-    a column (*Per-league facts*, above).
+  - A registry that picks code (**Data or code**, above). It is behaviour, owned by the
+    module whose behaviour it picks.
+  - A domain rule's own number, keyed by nothing (a time window). It is named in the one
+    domain file that computes with it, or is a platform setting if it changes without a
+    deployment. A number that differs by member of a set is a field on that set's definition.
+    A fact about one league or season is a column (*Per-league facts*, above).
+- **What is outside the domain model.** This is the whole list (`architecture-principles.md`
+  §2). Anything else is in the model.
+  - Display strings: the words a person reads, keyed by the model's enums and codes (§2
+    *Every enum value has its words in the display-string module*). Words are not facts.
+  - The contract's transport shape: an error code's HTTP status and details, and which DTO or
+    payload shape goes with an enum value. It says how an answer travels, never what is true.
+  - A provider's own vocabulary inside its adapter (a wire code, a status word). The adapter
+    turns it into the model's values at the edge, and nothing past the adapter sees it (*What
+    stays in code*, below).
+  - Pure layout in the web app (a column width, a breakpoint).
+  - Deployment configuration (an address, a secret, a pool size). It describes where the app
+    runs, not the product.
 - **Smell:** a `Record`, `Map`, `switch` or helper keyed by a product enum that returns a yes or
   no, a number or another enum; a second list keyed by an enum that already has a definition; a
   value import of a `static-data/` list outside the composition root.
