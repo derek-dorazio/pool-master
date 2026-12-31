@@ -53,12 +53,16 @@ import {
   type SquaresLiveBox,
   type SquaresScoreLines,
   type SquaresMoment,
+  gameKickoffOf,
+  squaresMomentsOf,
   matchParticipantIds,
   sideParticipantId,
   startingSlotOf,
   isLeagueReadOnly,
   managesLeague,
   isMatchDecided,
+  squaresCheckTimesOf,
+  type CheckTimes,
 } from '@poolmaster/shared/domain';
 import { errorMessage } from '../../core/error-message';
 import { seededShuffle } from './selection-engines/random-draw';
@@ -150,8 +154,12 @@ export interface SquaresBoard {
   drawOpen: boolean;
   boxes: SquaresBox[];
   digits: ContestSquaresDraw | null;
+  /** Every moment the board can pay at, in order, with which is the final one. */
+  scoringMoments: SquaresMoment[];
   winners: SquaresBoardWinner[];
   entries: SquaresBoardEntry[];
+  /** When the board was read, and when to read it again (#4400). */
+  times: CheckTimes;
 }
 
 /** A squares contest and the one Game it is played on: what the draw reads (`drawContextOf`), and what every board is drawn from. */
@@ -426,7 +434,8 @@ export class SquaresService {
     const momentOf = (winner: SquaresMoment) => moments.find((moment) => moment.isFinal === winner.isFinal && moment.periodNumber === winner.periodNumber);
     const scoreLines = squaresScoreLines(game, context.periods.count);
     const positionOf = new Map(standings.map((standing) => [standing.contestEntryId, standing]));
-    const claimsOpen = this.areClaimsOpen(context, draw !== null);
+    const now = this.now();
+    const claimsOpen = this.areClaimsOpen(context, draw !== null, now);
     const boardEntries = entries.map((entry) => {
       const boxCount = squares.filter((square) => square.contestEntryId === entry.id).length;
       return {
@@ -459,6 +468,7 @@ export class SquaresService {
         entryName: nameOf.get(square.contestEntryId) ?? '',
       })),
       digits: draw,
+      scoringMoments: squaresMomentsOf(context.periods.count),
       winners: winners.map((winner) => ({
         periodNumber: winner.periodNumber,
         isFinal: winner.isFinal,
@@ -470,6 +480,13 @@ export class SquaresService {
         entryName: winner.contestEntryId === null ? null : nameOf.get(winner.contestEntryId) ?? null,
       })),
       entries: boardEntries.map(({ position: _position, ...entry }) => entry),
+      times: squaresCheckTimesOf({
+        contestStatus: contest.status,
+        closesAt: game.locksAt,
+        settled,
+        isDrawn: draw !== null,
+        kickoff: gameKickoffOf(game, match),
+      }, now),
     };
   }
 
@@ -494,8 +511,7 @@ export class SquaresService {
     return { squares, entries };
   }
 
-  private areClaimsOpen(context: Pick<SquaresGameContext, 'contest' | 'game'>, isDrawn: boolean): boolean {
-    const now = this.now();
+  private areClaimsOpen(context: Pick<SquaresGameContext, 'contest' | 'game'>, isDrawn: boolean, now: Date): boolean {
     // An inactive league's board takes no claims (#2692).
     return context.contest.status === ContestStatus.OPEN
       && !isLeagueReadOnly({ status: context.contest.leagueStatus })
@@ -507,7 +523,7 @@ export class SquaresService {
 
   private assertClaimsOpen(context: SquaresClaimContext): void {
     const isDrawn = context.contest.drawnAt !== undefined;
-    if (!this.areClaimsOpen(context, isDrawn)) {
+    if (!this.areClaimsOpen(context, isDrawn, this.now())) {
       this.deps.logger?.warn({ action: 'squares.claims.closed', data: { contestId: context.contest.id, status: context.contest.status, drawn: isDrawn } }, 'Refused a box change once claiming closed');
       throw squaresErrors.claimingClosed();
     }
@@ -553,9 +569,9 @@ function isBoardFull(claimedCount: number): boolean {
  * Whether the digits can still be drawn: the contest is OPEN or live, and the first period's score
  * is not in (nor the Game over or cancelled). Claimed or not, the draw does not wait for kickoff.
  */
-function isDrawOpen(context: Pick<SquaresGameContext, 'contest' | 'game'>): boolean {
-  const { contest, game } = context;
+function isDrawOpen(context: Pick<SquaresGameContext, 'contest' | 'game' | 'periods'>): boolean {
+  const { contest, game, periods } = context;
   if (contest.status !== ContestStatus.OPEN && contest.status !== ContestStatus.ACTIVE) return false;
   if (isMatchDecided(game.status)) return false;
-  return !squaresScoringMoments(game, Number.MAX_SAFE_INTEGER).some((moment) => moment.periodNumber === 1);
+  return !squaresScoringMoments(game, periods.count).some((moment) => moment.periodNumber === 1);
 }

@@ -73,6 +73,7 @@ function game(options: {
     kickoff: options.kickoff ?? KICKOFF,
     kickoffScheduled: true,
     locksAt: null,
+    isNeutralSite: options.neutral ?? false,
     sides: [
       {
         sideNumber: AWAY_SIDE,
@@ -212,6 +213,7 @@ describe('EntryReceipts', () => {
       maxPossiblePoints: null,
       games: [],
       voidedPicks: [],
+      times: { answeredAt: SUBMITTED_AT, checkAgainAt: null },
       ...overrides,
     };
   }
