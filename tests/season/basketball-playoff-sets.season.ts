@@ -95,7 +95,7 @@ test('loads the played NBA playoffs with the play-in winners seeded 7 and 8, the
   for (const team of lineup) {
     expect((await selectContestPick({ throwOnError: false, client: member.client, path: { contestId, entryId, sportEventParticipantId: rowOf(team) } })).response?.status).toBe(200);
   }
-  expect((await submitContestEntry({ throwOnError: false, client: member.client, path: { contestId, entryId, contestSeasonSlotId: await entrySlotOf(member.client, contestId) } })).response?.status).toBe(200);
+  expect((await submitContestEntry({ body: {}, throwOnError: false, client: member.client, path: { contestId, entryId, contestSeasonSlotId: await entrySlotOf(member.client, contestId) } })).response?.status).toBe(200);
 
   // A tiered, a budget and a random draw contest from the NBA's setups, settled by the same play.
   nbaRosters = await rosterJourneysOn(started(), Sport.BASKETBALL, sportLeagueId, eventId, 'NBA playoffs');

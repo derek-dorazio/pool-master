@@ -13,6 +13,7 @@ import type {
   SquadMembership,
 } from '@poolmaster/shared/domain';
 import type { ContestEntryPickWithParticipant, ContestEntryWithSquad } from '@poolmaster/shared/db';
+import { ContestService } from '../../../packages/core-api/src/modules/contests/service';
 import { SelectionService } from '../../../packages/core-api/src/modules/selections/service';
 import { EntryPickChangeService } from '../../../packages/core-api/src/modules/selections/entry-pick-change-service';
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
@@ -298,6 +299,7 @@ function buildWorld(options: WorldOptions = {}) {
     tiers: stubInstance(SportEventTierService, {
       roomPickSet: async () => ({ tiers: tierGroups, valuations, salaryCap: null }),
     }),
+    entryDetails: stubInstance(ContestService, {}),
     domainEvents: testDomainEvents(),
   };
   const service = calledVia(new SelectionService(deps), viaMemberRequest);

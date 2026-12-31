@@ -19,6 +19,7 @@ import {
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
+  withoutJsonBodyHeaders,
 } from '../helpers';
 import { DAY, seedFootballWeek } from '../list-route-seeds';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
@@ -101,5 +102,21 @@ describe('two renames sent at once to one name', () => {
 
     expect(refusal(other)).toEqual([400, 'SQUAD_NAME_TAKEN']);
     await expect(prisma.squad.count({ where: { leagueId, name: 'Same Team Name' } })).resolves.toBe(1);
+  });
+});
+
+describe('a new entry whose default name is taken', () => {
+  it('enterContest refuses with 400 CONTEST_ENTRY_DEFAULT_NAME_TAKEN, naming no request field, when another entry was renamed to the name the new one would take, and adds no entry', async () => {
+    const { commissioner, leagueId, squadId } = await leagueWithCommissioner();
+    const { contestId, first } = await contestWithTwoEntries(leagueId, squadId);
+    const { name: teamName } = await getPrisma().squad.findUniqueOrThrow({ where: { id: squadId }, select: { name: true } });
+    const renamed = await getApp().inject({ method: 'PATCH', url: `/api/v1/contests/${contestId}/entries/${first.id}`, headers: commissioner.headers, payload: { name: `${teamName} 3` } });
+    expect(renamed.statusCode).toBe(200);
+
+    const refused = await getApp().inject({ method: 'POST', url: `/api/v1/contests/${contestId}/entries/me`, headers: withoutJsonBodyHeaders(commissioner.headers) });
+
+    expect(refusal(refused)).toEqual([400, 'CONTEST_ENTRY_DEFAULT_NAME_TAKEN']);
+    expect(refused.json<ErrorEnvelope>().error.details).toBeUndefined();
+    expect(await getPrisma().contestEntry.count({ where: { contestId } })).toBe(2);
   });
 });

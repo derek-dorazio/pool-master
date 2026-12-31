@@ -140,7 +140,7 @@ describe('SDK Functional: Running World Marathon Majors Top 10 points', () => {
         const pick = await selectContestPick({ throwOnError: false, client, path: { contestId, entryId, sportEventParticipantId: fieldRowOf(runner) } });
         expect(pick.response?.status).toBe(200);
       }
-      expect((await submitContestEntry({ throwOnError: false, client, path: await entrySlotPath(client, contestId, entryId, eventId) })).response?.status).toBe(200);
+      expect((await submitContestEntry({ body: {}, throwOnError: false, client, path: await entrySlotPath(client, contestId, entryId, eventId) })).response?.status).toBe(200);
       return entryId;
     };
     const commissionerEntryId = await enterWith(commissioner.client, ['Chimdessa Debele', 'Alphonce Simbu', 'Addisu Gobena', 'Tebello Ramakongoana']);

@@ -139,10 +139,9 @@ describe('Bracket contest entry page', () => {
     expect(screen.getByTestId('bracket-progress')).toHaveTextContent('Picked0 of 7Points0 ptsMax0 pts');
   });
 
-  it('saves a changed name with Submit bracket, before the submit', async () => {
+  it('sends a changed name in the submit itself, in one request', async () => {
     const filled = filledBracketGames();
     primeMocks({ gamePicks: gamePicksFixture({ games: filled, tiebreakerValue: 141, canSubmit: true }) });
-    updateContestEntryMock.mockResolvedValue({ data: { entry: { id: 'entry-1', name: 'Chalk Talk' } } });
     submitGamePicksMock.mockResolvedValue({ data: gamePicksFixture({ games: filled, tiebreakerValue: 141, status: 'SUBMITTED' }) });
     renderBracketEntry();
 
@@ -150,8 +149,20 @@ describe('Bracket contest entry page', () => {
     fireEvent.click(screen.getByTestId('bracket-submit'));
 
     await waitFor(() => expect(submitGamePicksMock).toHaveBeenCalledTimes(1));
-    expect(updateContestEntryMock).toHaveBeenCalledWith(expect.objectContaining({ body: { name: 'Chalk Talk' } }));
+    expect(submitGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({ body: { entryName: 'Chalk Talk' } }));
+    expect(updateContestEntryMock).not.toHaveBeenCalled();
     expect(saveGamePicksMock).not.toHaveBeenCalled();
+  });
+
+  it('sends no name with a tapped pick, though a new one is typed and not saved yet', async () => {
+    primeMocks({ gamePicks: gamePicksFixture({ games: filledBracketGames() }) });
+    renderBracketEntry();
+
+    fireEvent.change(await screen.findByTestId('contest-entry-name-input'), { target: { value: 'Chalk Talk' } });
+    fireEvent.click(team(1, 1, TEAMS.vermont.sportEventParticipantId));
+
+    await waitFor(() => expect(saveGamePicksMock).toHaveBeenCalledTimes(1));
+    expect(saveGamePicksMock.mock.calls[0]?.[0]).toEqual(expect.objectContaining({ body: { picks: [expect.objectContaining({ sportEventParticipantId: TEAMS.vermont.sportEventParticipantId })] } }));
   });
 
   it('draws the whole bracket on a desktop: the first region on the left, the second mirrored on the right and the final where they meet, each round named over its column, and never reads the roster selection room', async () => {
@@ -267,10 +278,9 @@ describe('Bracket contest entry page', () => {
     expect(screen.getByTestId('bracket-finish-status')).toHaveTextContent('Pick every game to submit: 7 still to pick.');
   });
 
-  it('saves a typed tiebreaker with no picks when Submit bracket is pressed, then submits the bracket and returns to the contest\'s page', async () => {
+  it('sends a typed tiebreaker and name in the one submit, and returns to the contest\'s page', async () => {
     const filled = filledBracketGames();
-    primeMocks({ gamePicks: gamePicksFixture({ games: filled }) });
-    saveGamePicksMock.mockResolvedValue({ data: gamePicksFixture({ games: filled, tiebreakerValue: 141, canSubmit: true }) });
+    primeMocks({ gamePicks: gamePicksFixture({ games: filled, canSubmit: true }) });
     submitGamePicksMock.mockResolvedValue({
       data: gamePicksFixture({ games: filled, tiebreakerValue: 141, status: 'SUBMITTED' }),
     });
@@ -280,29 +290,44 @@ describe('Bracket contest entry page', () => {
     expect(screen.getByTestId('bracket-finish-status')).toHaveTextContent('Enter your tiebreaker to submit.');
     expect(screen.getByTestId('bracket-submit')).toBeDisabled();
 
+    fireEvent.change(screen.getByTestId('contest-entry-name-input'), { target: { value: 'Chalk Talk' } });
     fireEvent.change(screen.getByTestId('bracket-tiebreaker-input'), { target: { value: '141' } });
     expect(screen.getByTestId('bracket-finish-status')).toHaveTextContent('Submit by 3/19/2099, 3:55 PM UTC');
     fireEvent.click(screen.getByTestId('bracket-submit'));
 
-    await waitFor(() => expect(saveGamePicksMock).toHaveBeenCalledTimes(1));
-    expect(saveGamePicksMock.mock.calls[0]?.[0]).toMatchObject({ body: { picks: [], tiebreakerValue: 141 } });
-
-    await waitFor(() => expect(submitGamePicksMock).toHaveBeenCalledTimes(1));
-    expect(submitGamePicksMock.mock.calls[0]?.[0]).toMatchObject({ path: { contestId: 'contest-1', entryId: 'entry-1', contestSeasonSlotId: 'contest-slot-event-1' } });
     expect(await screen.findByTestId('contest-page')).toBeInTheDocument();
+    expect(submitGamePicksMock).toHaveBeenCalledTimes(1);
+    expect(submitGamePicksMock.mock.calls[0]?.[0]).toMatchObject({
+      path: { contestId: 'contest-1', entryId: 'entry-1', contestSeasonSlotId: 'contest-slot-event-1' },
+      body: { entryName: 'Chalk Talk', tiebreakerValue: 141 },
+    });
+    expect(saveGamePicksMock).not.toHaveBeenCalled();
+    expect(updateContestEntryMock).not.toHaveBeenCalled();
   });
 
-  it('keeps Submit bracket off while a pick is still being saved, and takes no press on a pick while the name\'s save or the submit is running', async () => {
+  it('shows a refused submit once, keeps the typed name and tiebreaker, and stays on the bracket', async () => {
+    primeMocks({ gamePicks: gamePicksFixture({ games: filledBracketGames(), canSubmit: true }) });
+    submitGamePicksMock.mockResolvedValue({ error: { error: { code: 'CONTEST_ENTRY_NAME_DUPLICATE', message: 'Taken.' } }, status: 409 });
+    renderBracketEntry();
+
+    fireEvent.change(await screen.findByTestId('contest-entry-name-input'), { target: { value: 'Chalk Talk' } });
+    fireEvent.change(screen.getByTestId('bracket-tiebreaker-input'), { target: { value: '141' } });
+    fireEvent.click(screen.getByTestId('bracket-submit'));
+
+    const refusal = (await screen.findByTestId('bracket-submit-error')).textContent;
+    expect(screen.getAllByText(refusal)).toHaveLength(1);
+    expect(screen.getByTestId('contest-entry-name-input')).toHaveValue('Chalk Talk');
+    expect(screen.getByTestId('bracket-tiebreaker-input')).toHaveValue(141);
+    expect(screen.queryByTestId('contest-page')).not.toBeInTheDocument();
+  });
+
+  it('keeps Submit bracket off while a pick is still being saved, and takes no press on a pick while the submit is running', async () => {
     const filled = filledBracketGames();
     const complete = gamePicksFixture({ games: filled, tiebreakerValue: 141, canSubmit: true });
     primeMocks({ gamePicks: complete });
     let answerTheSave: () => void = () => undefined;
     saveGamePicksMock.mockReturnValue(new Promise((resolve) => {
       answerTheSave = () => resolve({ data: { ...complete, returnedToDraft: false } });
-    }));
-    let answerTheRename: () => void = () => undefined;
-    updateContestEntryMock.mockReturnValue(new Promise((resolve) => {
-      answerTheRename = () => resolve({ data: { entry: { id: 'entry-1', name: 'Chalk Talk' } } });
     }));
     let answerTheSubmit: () => void = () => undefined;
     submitGamePicksMock.mockReturnValue(new Promise((resolve) => {
@@ -318,13 +343,8 @@ describe('Bracket contest entry page', () => {
     answerTheSave();
     await waitFor(() => expect(screen.getByTestId('bracket-submit')).toBeEnabled());
 
-    // Submit with a changed name: the name is saved first, and a pick pressed then could pass the submit.
-    fireEvent.change(screen.getByTestId('contest-entry-name-input'), { target: { value: 'Chalk Talk' } });
+    // A pick pressed while the submit is on its way could pass it.
     fireEvent.click(screen.getByTestId('bracket-submit'));
-    await waitFor(() => expect(updateContestEntryMock).toHaveBeenCalledTimes(1));
-    expect(team(1, 1, TEAMS.vermont.sportEventParticipantId)).toBeDisabled();
-
-    answerTheRename();
     await waitFor(() => expect(submitGamePicksMock).toHaveBeenCalledTimes(1));
     expect(team(1, 1, TEAMS.vermont.sportEventParticipantId)).toBeDisabled();
 

@@ -5015,6 +5015,18 @@
       "key": "findSlotDefinitions",
       "now": 0,
       "reason": "retired by #3995"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "finishSteps",
+      "now": 0,
+      "reason": "retired by #4313"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "renameEntryWrite",
+      "now": 0,
+      "reason": "retired by #4313"
     }
   ]
 }

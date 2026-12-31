@@ -147,7 +147,7 @@ describe('SDK Functional: the 2026 US Open singles draws', () => {
     for (const player of lineup) {
       expect((await selectContestPick({ throwOnError: false, client: member.client, path: { contestId, entryId, sportEventParticipantId: rowOf(player) } })).response?.status).toBe(200);
     }
-    expect((await submitContestEntry({ throwOnError: false, client: member.client, path: await entrySlotPath(member.client, contestId, entryId, eventId) })).response?.status).toBe(200);
+    expect((await submitContestEntry({ body: {}, throwOnError: false, client: member.client, path: await entrySlotPath(member.client, contestId, entryId, eventId) })).response?.status).toBe(200);
 
     expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
     const board = await openedLineupBoard(member.client, contestId);
