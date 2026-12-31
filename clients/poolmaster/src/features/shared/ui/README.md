@@ -196,6 +196,11 @@ A bordered box.
   `padding` (`sm`, or `none` plus your own). A `Tile` always has the one 8px content corner; the
   larger corner is `PanelCard` (the same props), only for the panels `rules/ux-rules.md` §12
   item 13 names. A page never types `rounded-2xl`, `rounded-3xl` or `rounded-4xl`.
+- **`PanelCard` with `photo`:** a sport's photo across the top of the one panel that opens a page,
+  one to a page, with the title below it. The photo is decoration; the card owns its crop, corner
+  and padding, so it takes no `padding` or `className`. Don't use it for a card in the page's
+  content (`SectionCard`, `Tile`), a picture that carries information (its own named picture with
+  alt text), a logo or an avatar (`Icon`, `TrophyMark`), or text over a picture.
 - **Story:** [tile.stories.tsx](./tile.stories.tsx)
 
 ### `LinkTile`
@@ -730,7 +735,7 @@ import them from there.
   numbers or the setup `CheckList`, then the stage's actions.
 - **`EntryDetailsPeek`** (`features/contests`): the `DetailsPeek` for an entry.
 - **The event page kit** (`features/event-pages/components`): `StartButton`, `LandingSection`,
-  `PhotoHero`, `NextUpCard`, `LandingDisclaimer`.
+  `NextUpCard`, `LandingDisclaimer`. An event page's hero is a `PanelCard` with `photo`.
 
 ## Page shapes
 

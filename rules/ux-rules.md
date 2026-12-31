@@ -710,7 +710,8 @@ administration area (root admin included), reusing the same shared components.
 
     `npm run rules:check:titled-tiles` finds every `Tile` outside
     `features/shared/ui` that holds its own `Heading`, `Eyebrow`, `SectionTitle`
-    or `<h1>`–`<h6>`. Its baseline, `scripts/titled-tile-baseline.json`, lists
+    or `<h1>`–`<h6>`, except the photo hero, which holds its page's title. Its
+    baseline, `scripts/titled-tile-baseline.json`, lists
     the member and event pages still waiting for their cleanup and only ever
     shrinks; a new titled tile fails. Billing and site admin are not in it.
     Commissioner tools has one exception, `contests/contest-status-card.tsx`,
@@ -723,7 +724,8 @@ administration area (root admin included), reusing the same shared components.
     `PanelTabbedCard`), for a panel that stands apart from the content: a navy hero (the league home's `HeroTile`
     and the contest lifecycle panel's), the signed-out home's sign-in card,
     the invite join card (`PublicInviteJoinPage`) and the event pages' own
-    panels: the photo hero, an event page's offer cards and next-up card,
+    panels: the photo hero (a `PanelCard` with `photo`, its title below the
+    picture), an event page's offer cards and next-up card,
     and the Start page's card (#1638). The Coming up cards are content, on member pages
     too, and keep the content corner. `Tile` has no corner prop (#3163), so a
     panel is one a reviewer sees by name; a new panel is added to this list in

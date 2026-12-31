@@ -16,6 +16,11 @@ describe('check-titled-tiles (#1562)', () => {
     assert.equal(countTitledTiles('<PanelCard><Tile><Heading>Inner</Heading></Tile></PanelCard>'), 1);
   });
 
+  it('leaves alone a PanelCard with a photo, which opens its page and holds the page title, but not a titled Tile inside it', () => {
+    assert.equal(countTitledTiles('<PanelCard photo={{ src }}><Heading level={1}>Super Bowl</Heading></PanelCard>'), 0);
+    assert.equal(countTitledTiles('<PanelCard photo={{ src }}><Tile><Heading>Inner</Heading></Tile></PanelCard>'), 1);
+  });
+
   it('leaves an untitled Tile alone, and a SectionCard, whose title is its own', () => {
     assert.equal(countTitledTiles('<Tile><p>Body</p></Tile>'), 0);
     assert.equal(countTitledTiles('<SectionCard title="Caps"><Heading level={4}>x</Heading></SectionCard>'), 0);

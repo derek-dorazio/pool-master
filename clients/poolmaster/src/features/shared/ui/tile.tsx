@@ -1,5 +1,5 @@
 import { cva, type VariantProps } from "class-variance-authority";
-import type { ComponentProps } from "react";
+import { useState, type ComponentProps } from "react";
 import { cn } from "./class-names";
 import { TILE_PADDING } from "./tile-styles";
 
@@ -69,11 +69,50 @@ export function Tile(props: TileProps) {
   return <TileFrame {...props} radius="sm" />;
 }
 
+type PanelPhotoProps = {
+  /** The picture's address, 1200 by 480: for a sport's photo, `sportHeaderImagePath`. */
+  src: string;
+  testId?: string;
+};
+
+/** The photo across a panel's top. One that will not load is taken away, not left as a broken mark. */
+function PanelPhoto({ src, testId }: PanelPhotoProps) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  if (failedSrc === src) {
+    return null;
+  }
+  // The width and height hold its place while it loads, so the page does not jump.
+  return <img alt="" className="aspect-[5/2] w-full object-cover" data-testid={testId} height={480} onError={() => setFailedSrc(src)} src={src} width={1200} />;
+}
+
+type PhotoPanelProps = Omit<TileProps, "className" | "padding"> & {
+  /**
+   * A sport's photo across the top of the one panel that opens a page, cropped to 5:2 from its
+   * centre, with the content below it. It is decoration with an empty `alt`: never the only place
+   * a fact is shown, never under text, and one to a page. The card owns the crop, the corner and
+   * the padding under it. A picture that carries information is a named picture with its own alt
+   * text, and a card inside the page's content (`SectionCard`, `Tile`) has no photo.
+   */
+  photo: PanelPhotoProps;
+  className?: never;
+  padding?: never;
+};
+
+export type PanelCardProps = (TileProps & { photo?: never }) | PhotoPanelProps;
+
 /**
  * A panel that stands apart from the content, with the larger 16px corner. The only way to the
  * panel corner: rules/ux-rules.md §12 item 13 *One section look* names where a panel belongs, so
  * a new use is one a reviewer sees by name.
  */
-export function PanelCard(props: TileProps) {
-  return <TileFrame {...props} radius="panel" />;
+export function PanelCard({ children, photo, ...props }: PanelCardProps) {
+  if (photo === undefined) {
+    return <TileFrame {...props} radius="panel">{children}</TileFrame>;
+  }
+  return (
+    <TileFrame {...props} className="overflow-hidden" padding="none" radius="panel">
+      <PanelPhoto {...photo} />
+      <div className={TILE_PADDING.lg}>{children}</div>
+    </TileFrame>
+  );
 }
