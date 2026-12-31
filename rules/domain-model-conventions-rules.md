@@ -1605,6 +1605,9 @@ instead of a database table.
     limit). It is system tuning if it exists to protect capacity or security and the person is
     only ever told to try again later. So a limit on requests per minute is tuning, and a send
     limit per day that the product states is a domain rule's number.
+    A number that decides when an admin or a member is told something, or when something
+    happens to their contest, is also a rule of the product, stated or not (how long a cup
+    waits before it is reported uncrowned).
   - Logging and operations vocabulary: log event names, metric names, alarm thresholds.
   - Deployment configuration: values that differ by environment (an address, a secret, a pool
     size, a cache lifetime). A number that is the same in every environment and changes what
