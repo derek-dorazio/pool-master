@@ -118,7 +118,7 @@ export function InfoPopover({
   }, [isOpen]);
 
   // Escape closes it wherever the focus is in it, and also once a focused button in it, such as
-  // Retry, has gone and left the focus nowhere. Focus lost with the callout goes back to the icon.
+  // Try again, has gone and left the focus nowhere. Focus lost with the callout goes back to the icon.
   useEffect(() => {
     if (!isOpen) {
       return undefined;

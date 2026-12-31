@@ -2,7 +2,7 @@ import { displayString } from "@poolmaster/contract/display-strings";
 import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient, type QueryKey, type UseQueryOptions } from "@tanstack/react-query";
 import { DetailsPeek, PeekTitle } from "./details-peek";
-import { QueryState } from "./state";
+import { QueryState } from "./read-states";
 import { Text } from "./text";
 
 /**

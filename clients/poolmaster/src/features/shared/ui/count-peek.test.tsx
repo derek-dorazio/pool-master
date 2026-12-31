@@ -69,7 +69,7 @@ describe("CountPeek", () => {
     expect(await screen.findByText("The names did not load.")).toBeInTheDocument();
     expect(screen.getByTestId("teams")).toHaveTextContent("2 teams");
 
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("Miami Heat, Boston Celtics")).toBeInTheDocument();
     expect(read).toHaveBeenCalledTimes(2);
   });
@@ -98,21 +98,21 @@ describe("CountPeek", () => {
     expect(await screen.findByText("Miami Heat, Boston Celtics")).not.toHaveAttribute("tabindex");
   });
 
-  it("closes on Escape from Retry, and still does once Retry has gone and the names are there", async () => {
+  it("closes on Escape from Try again, and still does once Try again has gone and the names are there", async () => {
     read.mockRejectedValue(new Error("down"));
     const user = userEvent.setup();
     drawCount();
 
     await user.tab();
     await user.keyboard("{Enter}");
-    await screen.findByRole("button", { name: "Retry" });
+    await screen.findByRole("button", { name: "Try again" });
     await user.tab();
     await user.keyboard("{Escape}");
     expect(screen.queryByTestId("teams-card")).not.toBeInTheDocument();
     expect(screen.getByTestId("teams")).toHaveFocus();
 
     await user.keyboard("{Enter}");
-    await screen.findByRole("button", { name: "Retry" });
+    await screen.findByRole("button", { name: "Try again" });
     read.mockResolvedValue({ teams: [{ id: "1", name: "Boston Celtics" }] });
     await user.tab();
     await user.keyboard("{Enter}");
