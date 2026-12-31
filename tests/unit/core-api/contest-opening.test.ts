@@ -51,6 +51,8 @@ function reader(sportEvent: ContestCreateSportEventState | null, options: {
   slotFieldDecided?: boolean;
   /** Whether the asked slot holds its player tier set; true by default. */
   playerSetBuilt?: boolean;
+  /** Whether the set a budget contest picks from is priced; true by default. */
+  priced?: boolean;
   /** The event's Season slots; none by default. */
   slots?: readonly OpeningSlot[];
   /** The event's games, as the week-by-week checks count them; one game with its spread by default. */
@@ -64,6 +66,7 @@ function reader(sportEvent: ContestCreateSportEventState | null, options: {
     countEventGames: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, gamesOnEverySlot(options.games ?? { games: 1 })]))),
     isSlotFieldDecided: jest.fn().mockResolvedValue(options.slotFieldDecided ?? true),
     isPlayerSetBuilt: jest.fn().mockResolvedValue(options.playerSetBuilt ?? true),
+    areSetsPriced: jest.fn(async (asks: readonly unknown[]) => asks.map(() => options.priced ?? true)),
     nextSquaresLock: jest.fn().mockResolvedValue(options.squaresKickoff === undefined ? LATER : options.squaresKickoff),
   };
 }
@@ -121,6 +124,17 @@ describe('contestOpening', () => {
     const noGames = reader(event(), { games: { games: 0 } });
     expect((await contestOpening(noGames, 'event-1', TIERED, NOW)).opening).toBe(ContestOpening.OPEN);
     expect(noGames.countEventGames).not.toHaveBeenCalled();
+  });
+
+  it('is NOT_YET with FIELD_NOT_PRICED for a budget contest whose set has no prices, as Create contest refuses it, asked by the slots its template lists, and leaves a tiered contest open without asking', async () => {
+    const budget = { contestType: ContestType.BUDGET_PICK, coverage: EVERY_ROUND, scoring: NOT_BY_ROUNDS };
+    const unpriced = reader(event(), { priced: false });
+    expect(await contestOpening(unpriced, 'event-1', budget, NOW)).toEqual({ opening: ContestOpening.NOT_YET, reason: ContestOpeningReason.FIELD_NOT_PRICED, closesAt: null });
+    expect(unpriced.areSetsPriced).toHaveBeenCalledWith([{ sportEventId: 'event-1', coveredSlotDefinitionIds: ['every-round'] }]);
+    expect((await contestOpening(reader(event()), 'event-1', budget, NOW)).opening).toBe(ContestOpening.OPEN);
+    const tiered = reader(event(), { priced: false });
+    expect((await contestOpening(tiered, 'event-1', TIERED, NOW)).opening).toBe(ContestOpening.OPEN);
+    expect(tiered.areSetsPriced).not.toHaveBeenCalled();
   });
 
   it('is CLOSED for a setup scored by knockout rounds on an event that plays no knockout round, which Create contest refuses, and OPEN on one that plays one', async () => {
@@ -214,6 +228,12 @@ describe('contestOpening holds a field contest for the teams of the slot it star
       const window = await contestOpening(reader(playoffs(), { slotFieldDecided: false, slots: [DIVISIONAL_AHEAD] }), 'event-1', { contestType, coverage: EVERY_ROUND, scoring: NOT_BY_ROUNDS, ...AT_DIVISIONAL }, NOW);
       expect([contestType, window.opening, window.reason, window.closesAt]).toEqual([contestType, ContestOpening.NOT_YET, ContestOpeningReason.FIELD_NOT_DECIDED, LATER]);
     }
+  });
+
+  it('gives a budget contest waiting for its teams and its prices FIELD_NOT_PRICED, which Create contest refuses, not FIELD_NOT_DECIDED, which it takes as a draft', async () => {
+    const waitingOnBoth = reader(playoffs(), { slotFieldDecided: false, priced: false, slots: [DIVISIONAL_AHEAD] });
+    const window = await contestOpening(waitingOnBoth, 'event-1', { contestType: ContestType.BUDGET_PICK, coverage: EVERY_ROUND, scoring: NOT_BY_ROUNDS, ...AT_DIVISIONAL }, NOW);
+    expect(window).toEqual({ opening: ContestOpening.NOT_YET, reason: ContestOpeningReason.FIELD_NOT_PRICED, closesAt: LATER });
   });
 
   it('opens a bracket or pick\'em on that slot, whose picks can be "winner of", and asks nothing of its teams', async () => {

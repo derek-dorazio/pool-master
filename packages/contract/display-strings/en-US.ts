@@ -353,9 +353,19 @@ export const enUS = {
       GAMES_NOT_SET: 'Waiting for the games to be set',
       SPREADS_NOT_SET: 'Waiting for every game\'s spread',
       PICKS_NOT_TIERED: 'Waiting for every tier to be filled',
+      FIELD_NOT_PRICED: 'Waiting for the field to be priced',
       RULES_DO_NOT_FIT_TIERS: 'Picks per tier or scores that count are too high for the tiers. Edit the contest first.',
       EVENT_STARTED: 'Already started',
       NO_GAME_LEFT: 'Every game has kicked off',
+    },
+    PickPreviewRefusal: {
+      PICKS_DEALT: 'The draw deals the picks, so there are none to preview.',
+      BOXES_CLAIMED: 'Teams claim boxes on a grid, so there are no picks to preview.',
+      NO_PREVIEW_YET: 'Picks for this format can’t be previewed yet.',
+      EVENT_NOT_RELEASED: 'You can preview the picks once the event is released.',
+      FIELD_NOT_LOADED: 'You can preview the picks once the field is in.',
+      PICKS_NOT_TIERED: 'You can preview the picks once every tier is filled.',
+      FIELD_NOT_PRICED: 'You can preview the picks once the field is priced.',
     },
     ProviderSyncRunStatus: {
       SUBMITTED: 'waiting',
@@ -1409,6 +1419,11 @@ export const enUS = {
       CHAMPION: 'Champion',
       RUNNER_UP: 'Runner-up',
       THIRD: '3rd place',
+    },
+    PodiumPlace: {
+      FIRST: '1st',
+      SECOND: '2nd',
+      THIRD: '3rd',
     },
     DigestEventState: {
       CONTEST_SET_UP: 'Contest set up',

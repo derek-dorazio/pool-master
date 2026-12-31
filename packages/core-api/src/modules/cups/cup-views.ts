@@ -3,7 +3,7 @@
  * crowned one's saved rows (`CrownedCupHistory`) or an open one's contests (`OpenCupReader`).
  */
 import type { CrownedCup, OpenCupContest } from '@poolmaster/shared/db';
-import type { ContestType, Cup, CupContestCount, CupStatus, CupTrophy, EventNameFields, Squad, SquadContestFinish } from '@poolmaster/shared/domain';
+import type { ContestType, Cup, CupContestCount, CupStatus, CupTrophy, EventNameFields, PodiumStanding, Squad, SquadContestFinish } from '@poolmaster/shared/domain';
 
 export class CupNotFoundError extends Error {
   readonly code = 'CUP_NOT_FOUND';
@@ -39,7 +39,7 @@ export interface CupPlaceView {
 }
 
 /** One squad's place in a cup with the line its race chart draws: the Cups page's row. */
-export interface CupStandingView extends CupPlaceView {
+export interface CupStandingView extends CupPlaceView, PodiumStanding {
   /** Tenths of a point after each counted contest, in the order they went final. */
   pointsAfter: number[];
 }
@@ -60,6 +60,9 @@ export interface CupContestView {
   winners: Squad[];
 }
 
+/** The contest that will count next in an open cup, a live one before one still open. */
+export type CupNextContestView = Pick<CupContestView, 'id' | 'name' | 'count' | 'firstEventStartsAt'>;
+
 /** When an open cup is expected to crown: the end of the last slot it covers. */
 export interface CupExpectedCrowning {
   at: Date;
@@ -76,6 +79,8 @@ export interface CupView {
   crownedAt: Date | null;
   standings: CupStandingView[];
   contests: CupContestView[];
+  /** The contest that will count next; null when none is waiting, and once crowned. */
+  nextContestToCount: CupNextContestView | null;
   /** Whether screens show it: once a contest has counted in it (#2036). */
   isShown: boolean;
   /** Whether its season is behind it: crowned, or every slot it covers finished and every contest it counts final. */
@@ -86,6 +91,12 @@ export interface CupView {
   isRecentlyCrowned: boolean;
   /** Whether its standings can be projected now (`CupService.getProjection`): it is open and a contest it counts is live. */
   isProjectionOffered: boolean;
+}
+
+/** A cup in its season's list, which knows the sports league's other cups. */
+export interface SeasonCupView extends CupView {
+  /** Whether it is the cup to open when only its sports league is named; one of each sports league's cups is. */
+  isSportLeagueDefault: boolean;
 }
 
 /** A cup with its champions, or an open one with its leaders. */
