@@ -128,10 +128,10 @@ describe('user handlers: credentials and lifecycle', () => {
     const fake = userService();
 
     const reply = await callHandler(handlersOver(fake).changePassword, stubRequest({
-      params: { userId: 'me' }, body: { currentPassword: 'a', newPassword: 'b', confirmNewPassword: 'b' }, headers: { cookie }, authUser: me,
+      params: { userId: 'me' }, body: { currentPassword: 'a', newPassword: 'b' }, headers: { cookie }, authUser: me,
     }));
 
-    expect(fake.changeOwnPassword).toHaveBeenCalledWith(actorOf(me), 'user-1', { currentPassword: 'a', newPassword: 'b', confirmNewPassword: 'b', currentRefreshToken: 'refresh-1' });
+    expect(fake.changeOwnPassword).toHaveBeenCalledWith(actorOf(me), 'user-1', { currentPassword: 'a', newPassword: 'b', currentRefreshToken: 'refresh-1' });
     expect(reply.body).toEqual({ success: true });
   });
 

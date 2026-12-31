@@ -380,11 +380,10 @@ describe('passwords', () => {
     await expect(service.changeOwnPassword(rootAdmin, 'user-1', {
       currentPassword: 'CurrentPass123!',
       newPassword: 'NewPass456!',
-      confirmNewPassword: 'NewPass456!',
     })).rejects.toMatchObject({ code: 'USER_WRITE_FORBIDDEN', statusCode: 403 });
   });
 
-  it('rejects a wrong current password and a mismatched confirmation, and fails as a fault (a 500) on an account with no password hash', async () => {
+  it('rejects a wrong current password and fails as a fault (a 500) on an account with no password hash', async () => {
     const users = fakeUserRepo({ findById: jest.fn().mockResolvedValue(buildUser()) });
     const hashed = await bcrypt.hash('CurrentPass123!', 10);
 
@@ -392,21 +391,12 @@ describe('passwords', () => {
       .changeOwnPassword(self, 'user-1', {
         currentPassword: 'WrongPass123!',
         newPassword: 'NewPass456!',
-        confirmNewPassword: 'NewPass456!',
       })).rejects.toMatchObject({ code: 'INVALID_CURRENT_PASSWORD', statusCode: 400 });
-
-    await expect(userServiceOver(users, createPorts(hashed))
-      .changeOwnPassword(self, 'user-1', {
-        currentPassword: 'CurrentPass123!',
-        newPassword: 'NewPass456!',
-        confirmNewPassword: 'Different789!',
-      })).rejects.toMatchObject({ code: 'PASSWORD_CONFIRMATION_MISMATCH', statusCode: 400 });
 
     await expect(userServiceOver(users, createPorts(null))
       .changeOwnPassword(self, 'user-1', {
         currentPassword: 'AnyPass123!',
         newPassword: 'NewPass456!',
-        confirmNewPassword: 'NewPass456!',
       })).rejects.toThrow(/has no password hash/);
   });
 
