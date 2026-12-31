@@ -191,7 +191,7 @@ describe('RootAdminSyncFindingsPage', () => {
     renderPage();
 
     await waitFor(() => expect(screen.getByTestId('root-admin-findings-tab-open')).toHaveTextContent('2'));
-    expect(screen.getByTestId('root-admin-sync-findings-view-needs-action')).toHaveTextContent(/^Needs action$/);
+    expect(screen.getByTestId('root-admin-sync-findings-view-needs-action')).toHaveAccessibleName('Needs action, 2 findings');
     expect(await screen.findByTestId('root-admin-sync-findings-table-row-count')).toHaveTextContent(/^2 findings$/);
     expect(screen.getByTestId('root-admin-findings-tab-open')).toHaveAttribute('aria-current', 'page');
     expect(screen.getByTestId('root-admin-findings-tab-starting-soon')).toHaveAttribute('href', '/manage/findings/starting-soon');

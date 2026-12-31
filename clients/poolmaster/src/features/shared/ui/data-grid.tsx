@@ -20,7 +20,10 @@ import { InfoPopover } from "./info-popover";
 import { InlinePair, Row } from "./layout";
 import type { RowNoun } from "./row-count-text";
 import { Tile } from "./tile";
-import { ViewFilter, type ViewFilterOption } from "./view-filter";
+import { FilterPicker, type FilterPickerProps } from "./filter-picker";
+import { useListView, type ListViews } from "./list-views";
+import { useAddressChoice } from "./use-address-choice";
+import { ViewFilter } from "./view-filter";
 import { DataGridColumnFilter } from "./data-grid-column-filter";
 import { DataGridFilterSummary } from "./data-grid-filter-summary";
 import { DataGridSortButton } from "./data-grid-sort-button";
@@ -62,27 +65,16 @@ export type DataGridJumpToRow = {
 };
 
 /**
- * The list's views (Active / History, Pending / Expired) as a `ViewFilter` in the grid's own
- * header, with the search box beside it at the right (rules/ux-rules.md §12 rule 7). The page
- * picks which rows to pass for the chosen view.
+ * The list's views, which the grid draws as a switch at the start of its own header, with the
+ * search box at the end (rules/ux-rules.md §12 rule 7). Declared once, outside the component.
+ *
+ * With `shows`, a view is some of the rows the grid holds: give it every row, and it filters them
+ * and counts each view. `shows` compares a field the API sent on the row with the view's value;
+ * a view that needs working out is a fact the API adds. Without it, each view is a different
+ * read: the page asks `useListView` which one is chosen and gives the grid that view's rows.
  */
-export type DataGridViews = {
-  /** Accessible name of the choice, e.g. "Contests to show". */
-  label: string;
-  onChange: (value: string) => void;
-  options: ViewFilterOption[];
-  value: string;
-  /**
-   * A filter that belongs to the chosen view, drawn just after the views, such as History's
-   * season (a `FilterPicker`). A filter for the whole page stays in the `PageHeader`.
-   */
-  end?: ReactNode;
-  /**
-   * Drawn in the card in place of the table while the chosen view's rows load or fail to load
-   * (a `LoadingState` or `ErrorState` of `size="inline"`),
-   * so the views and search stay where they are.
-   */
-  status?: ReactNode;
+export type DataGridViews<TData> = ListViews & {
+  shows?(row: TData, view: string): boolean;
 };
 
 /**
@@ -150,7 +142,17 @@ export type DataGridProps<TData> = {
   /** `scoreboard`: a leaderboard's header row, navy with gold column names. */
   headerTone?: "plain" | "scoreboard";
   /** The list's views, which put the views and the search in a header inside the grid's card. */
-  views?: DataGridViews;
+  views?: DataGridViews<TData>;
+  /**
+   * A filter that belongs to the chosen view, drawn just after the switch, such as History's
+   * season. A filter for the whole page stays in the `PageHeader`.
+   */
+  viewFilter?: FilterPickerProps;
+  /**
+   * Drawn in the card in place of the table while the chosen view's rows load or fail to load
+   * (a `LoadingState` or `ErrorState` of `size="inline"`), so the switch and search stay put.
+   */
+  viewStatus?: ReactNode;
   /**
    * A control for the whole list drawn at the right end of the search row, such as a
    * leaderboard's "My entries" switch. The caller narrows `data` itself.
@@ -301,7 +303,42 @@ const ARIA_SORT: Record<string, "ascending" | "descending" | undefined> = { asc:
 type GridUrlBinding = { value: string | null; write: (next: string | null) => void };
 
 export function DataGrid<TData>(props: DataGridProps<TData>) {
-  return useInRouterContext() ? <RoutedDataGrid {...props} /> : <DataGridBody {...props} url={null} />;
+  // Views live in the address, so a grid that has them needs the router.
+  return useInRouterContext() || props.views ? <RoutedDataGrid {...props} /> : <DataGridBody {...props} url={null} />;
+}
+
+/** The switch over the grid's rows: which view the address has chosen, and each view's count where the grid holds them all. */
+function GridViewSwitch<TData>({ data, rowNoun, views }: { data: TData[]; rowNoun: RowNoun; views: DataGridViews<TData> }) {
+  const [, choose] = useAddressChoice(views.param, views.choices.map((view) => view.value));
+  return (
+    <ViewFilter
+      aria-label={views.label}
+      onChange={choose}
+      options={views.choices.map(({ label, testId, value }) => ({
+        count: views.shows ? { noun: rowNoun, total: data.filter((row) => views.shows?.(row, value)).length } : undefined,
+        label,
+        testId,
+        value,
+      }))}
+      value={useListView(views)}
+    />
+  );
+}
+
+/** The grid on the view the address has chosen: that view's rows, and its own line when it has none. */
+function ViewedDataGrid<TData>({ views, ...props }: DataGridProps<TData> & { url: GridUrlBinding; views: DataGridViews<TData> }) {
+  const { data, emptyMessage } = props;
+  const chosen = useListView(views);
+  const rows = useMemo(() => (views.shows ? data.filter((row) => views.shows?.(row, chosen)) : data), [chosen, data, views]);
+  const empty = views.choices.find((view) => view.value === chosen)?.empty;
+  return (
+    <DataGridBody
+      {...props}
+      data={rows}
+      emptyMessage={rows.length === 0 ? empty ?? emptyMessage : emptyMessage}
+      viewSwitch={<GridViewSwitch data={data} rowNoun={props.rowNoun} views={views} />}
+    />
+  );
 }
 
 function RoutedDataGrid<TData>(props: DataGridProps<TData>) {
@@ -318,7 +355,8 @@ function RoutedDataGrid<TData>(props: DataGridProps<TData>) {
         return params;
       }),
   };
-  return <DataGridBody {...props} url={url} />;
+  const { views } = props;
+  return views ? <ViewedDataGrid {...props} url={url} views={views} /> : <DataGridBody {...props} url={url} />;
 }
 
 function DataGridBody<TData>({
@@ -341,13 +379,15 @@ function DataGridBody<TData>({
   showColumnFilters = true,
   jumpToRow,
   headerTone = "plain",
-  views,
+  viewFilter,
+  viewStatus,
+  viewSwitch,
   toolbarEnd,
   detailRows,
   landOnRowId = null,
   onFiltersChange,
   url,
-}: DataGridProps<TData> & { url: GridUrlBinding | null }) {
+}: DataGridProps<TData> & { url: GridUrlBinding | null; viewSwitch?: ReactNode }) {
   // Null until the first render reads the link, or else which enumerated columns start on some
   // values only.
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState | null>(null);
@@ -487,7 +527,7 @@ function DataGridBody<TData>({
   const searchBox = search ? (
     <Input
       aria-label={search.label}
-      className={views ? undefined : "max-w-sm"}
+      className={viewSwitch ? undefined : "max-w-sm"}
       data-testid={search.testId}
       onChange={(event) => {
         table.setGlobalFilter(event.target.value);
@@ -511,7 +551,7 @@ function DataGridBody<TData>({
 
   return (
     <div className="grid gap-3">
-      {!views && (search || canJump || toolbarEnd) ? (
+      {!viewSwitch && (search || canJump || toolbarEnd) ? (
         <Row gap="normal" justify="between">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
             {searchBox}
@@ -520,7 +560,7 @@ function DataGridBody<TData>({
           {toolbarEnd}
         </Row>
       ) : null}
-      {views?.status ? null : (
+      {viewStatus ? null : (
         <DataGridFilterSummary
           countTestId={tableTestId ? `${tableTestId}-row-count` : "data-grid-row-count"}
           labelOf={(columnId) => filterLabel(table.getColumn(columnId)?.columnDef.header, columnId)}
@@ -530,16 +570,16 @@ function DataGridBody<TData>({
         />
       )}
       <Tile className="overflow-hidden" padding="none">
-        {views ? (
+        {viewSwitch ? (
           // The views read from the left and the search sits at the right; on a phone the search
           // takes its own line under the views.
-          <div className="flex flex-wrap items-end justify-between gap-x-4 border-b border-border px-4">
-            <div className="flex min-w-0 flex-wrap items-end gap-x-4">
-              <ViewFilter aria-label={views.label} onChange={views.onChange} options={views.options} value={views.value} />
-              {views.end ? <div className="flex items-center pb-1.5" data-testid={tableTestId ? `${tableTestId}-views-end` : undefined}>{views.end}</div> : null}
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border px-4 py-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+              {viewSwitch}
+              {viewFilter ? <FilterPicker {...viewFilter} /> : null}
             </div>
             {searchBox || jumpButton || toolbarEnd ? (
-              <div className="flex w-full items-center gap-2 pb-2 sm:w-auto sm:pt-2 max-sm:pt-1">
+              <div className="flex w-full items-center gap-2 sm:w-auto">
                 {searchBox ? <div className="min-w-0 flex-1 sm:w-64 sm:flex-none">{searchBox}</div> : null}
                 {jumpButton}
                 {toolbarEnd}
@@ -547,7 +587,7 @@ function DataGridBody<TData>({
             ) : null}
           </div>
         ) : null}
-        {views?.status ? views.status : (
+        {viewStatus ? viewStatus : (
         // `relative` makes the scroller the containing block of the sort buttons' screen-reader
         // text (absolutely placed): without it that text escapes the scroller and widens the page.
         <div className="relative overflow-x-auto">

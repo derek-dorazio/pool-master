@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { LeagueRole, SquadStatus } from '@poolmaster/contract';
 import type { ColumnDef } from '@tanstack/react-table';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useParams } from 'react-router';
 import {
   buildLeagueAdminInvitesPath,
@@ -17,32 +17,27 @@ import {
   LoadingState,
   PageHeader,
   RowActionsMenu,
+  type DataGridViews,
 } from '@/features/shared/ui';
 import { buildTeamDirectoryRows, type TeamDirectoryRow } from './team-directory';
 import { teamNameColumn } from './team-name-column';
 import { useLeagueSquadsQuery } from './use-league-squads-query';
 
-type TeamFilter = 'all' | 'commissioners' | 'inactive';
-
-const TEAM_FILTER_LABELS: Record<TeamFilter, () => string> = {
-  all: () => displayString('page.teams.teamsFilterAll'),
-  commissioners: () => displayString('page.teams.teamsFilterCommissioners'),
-  inactive: () => displayString('page.teams.teamsFilterInactive'),
-};
-
-const TEAM_FILTERS = Object.keys(TEAM_FILTER_LABELS).filter(isTeamFilter);
-
-function isTeamFilter(value: string): value is TeamFilter {
-  return Object.hasOwn(TEAM_FILTER_LABELS, value);
-}
-
 type ManagedTeamRow = TeamDirectoryRow & { hasCommissioner: boolean };
 
-function matchesTeamFilter(row: ManagedTeamRow, filter: TeamFilter) {
-  return filter === 'commissioners' ? row.hasCommissioner
-    : filter === 'inactive' ? row.team.status !== SquadStatus.ACTIVE
-      : true;
-}
+/** Which teams the list shows. */
+const TEAM_VIEWS: DataGridViews<ManagedTeamRow> = {
+  label: displayString('page.teams.manageTeamsMembersToShow'),
+  param: 'show',
+  choices: [
+    { label: displayString('page.teams.teamsFilterAll'), testId: 'admin-teams-filter-all', value: 'all', empty: displayString('page.teams.manageTeamsNoOneHas') },
+    { label: displayString('page.teams.teamsFilterCommissioners'), testId: 'admin-teams-filter-commissioners', value: 'commissioners' },
+    { label: displayString('page.teams.teamsFilterInactive'), testId: 'admin-teams-filter-inactive', value: 'inactive' },
+  ],
+  shows: (row, view) => view === 'commissioners' ? row.hasCommissioner
+    : view === 'inactive' ? row.team.status !== SquadStatus.ACTIVE
+      : true,
+};
 
 /** Commissioner tools › Teams: every team and its owners; a row opens the team's Manage page. */
 export function ManageTeamsPage() {
@@ -51,7 +46,6 @@ export function ManageTeamsPage() {
   const { league } = useLeagueContext(leagueCode);
   const leagueId = league?.id ?? '';
   const teamsQuery = useLeagueSquadsQuery(leagueId);
-  const [filter, setFilter] = useState<TeamFilter>('all');
 
   const rows = useMemo<ManagedTeamRow[]>(
     () => buildTeamDirectoryRows(teamsQuery.data ?? []).map((row) => ({
@@ -59,18 +53,6 @@ export function ManageTeamsPage() {
       hasCommissioner: row.team.members.some((member) => member.leagueRole === LeagueRole.COMMISSIONER),
     })),
     [teamsQuery.data],
-  );
-  const visibleRows = useMemo(
-    () => rows.filter((row) => matchesTeamFilter(row, filter)),
-    [filter, rows],
-  );
-  const filterOptions = useMemo(
-    () => TEAM_FILTERS.map((value) => ({
-      label: TEAM_FILTER_LABELS[value](),
-      testId: `admin-teams-filter-${value}`,
-      value,
-    })),
-    [],
   );
   const columns = useMemo<ColumnDef<ManagedTeamRow, string>[]>(
     () => [
@@ -113,8 +95,8 @@ export function ManageTeamsPage() {
       ) : (
         <DataGrid
           columns={columns}
-          data={visibleRows}
-          emptyMessage={rows.length ? displayString('page.teams.manageTeamsNoMembersMatch') : displayString('page.teams.manageTeamsNoOneHas')}
+          data={rows}
+          emptyMessage={displayString('page.teams.manageTeamsNoMembersMatch')}
           rowNoun="page.shared.gridRowTeam"
           getRowId={(row) => row.team.id}
           getRowLink={(row) => buildLeagueAdminTeamPath(leagueCode, row.team.id)}
@@ -133,16 +115,7 @@ export function ManageTeamsPage() {
           search={{ label: displayString('page.teams.manageTeamsFindAMember'), testId: 'admin-teams-search' }}
           showColumnFilters={false}
           tableTestId="admin-teams-table"
-          views={{
-            label: displayString('page.teams.manageTeamsMembersToShow'),
-            onChange: (value) => {
-              if (isTeamFilter(value)) {
-                setFilter(value);
-              }
-            },
-            options: filterOptions,
-            value: filter,
-          }}
+          views={TEAM_VIEWS}
         />
       )}
     </section>

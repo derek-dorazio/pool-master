@@ -70,17 +70,12 @@ export function useSportLeagueChoice<S extends FilterableSport>(sports: readonly
   return { choose, league, sport };
 }
 
-/** A chosen league as one chip names it: "NHL". Null with no league chosen. */
-export function sportLeagueChoiceLabel(choice: Pick<SportLeagueChoice<FilterableSport>, 'league'>) {
-  return choice.league?.name ?? null;
-}
-
 /** What a heading plays: "hockey", "NHL". Null with every sport shown. */
 export function sportLeagueChoiceObject(choice: Pick<SportLeagueChoice<FilterableSport>, 'sport' | 'league'>) {
   return choice.league?.name ?? choice.sport?.name.toLowerCase() ?? null;
 }
 
-/** What the sport and league pickers take, the phone's chip row and the computer's side column alike. */
+/** What the sport and league pickers take, the phone's picker and the computer's side column alike. */
 export interface SportLeaguePickerProps {
   choice: Pick<SportLeagueChoice<FilterableSport>, 'sport' | 'league'>;
   className?: string;

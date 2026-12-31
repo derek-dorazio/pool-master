@@ -111,7 +111,7 @@ export type PickChoiceProps<TAnswer = never, TRequest = never> = PickChoiceLook 
  *
  * Do not use it for: a value saved with a form (a radio or checkbox field); a setting that is on
  * or off (`Switch`); something that happens once (`Button` given its action); what the page
- * shows (`ViewFilter`, `FilterPicker`); a choice that can no longer change (`LockedChoice`).
+ * shows (a list's `views`, `FilterPicker`); a choice that can no longer change (`LockedChoice`).
  */
 export function PickChoice<TAnswer = never, TRequest extends WriteRequest = never>(props: PickChoiceProps<TAnswer, TRequest>) {
   const { children, isChosen, pick, testId, trial, unavailable } = props;

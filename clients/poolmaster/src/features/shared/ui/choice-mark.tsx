@@ -2,7 +2,7 @@ import { CircleCheck } from "lucide-react";
 import { Icon } from "./icon";
 
 /**
- * The small mark a choice can carry (`mark` on a `ChoiceList` line, a `ChoiceChips` chip or a
+ * The small mark a choice can carry (`mark` on a `ChoiceList` line or a
  * `PageTabs` tab), such as Create contest's "used this year" on a sport league: a tick named by
  * `label`, on hover and for screen readers. Indication only; the choice still works the same.
  */

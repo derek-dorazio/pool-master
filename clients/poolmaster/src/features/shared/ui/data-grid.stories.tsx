@@ -1,7 +1,6 @@
 import type { StoryObj } from "@storybook/react-vite";
 import type { ColumnDef } from "@tanstack/react-table";
-import { useState } from "react";
-import { DataGrid, type DataGridRowTone } from "./data-grid";
+import { DataGrid, type DataGridRowTone, type DataGridViews } from "./data-grid";
 import { optionsFromLabels } from "../../../test/data-grid-options";
 import { DataGridColumnFilter } from "./data-grid-column-filter";
 import { DataGridFilterSummary } from "./data-grid-filter-summary";
@@ -50,7 +49,7 @@ const meta = {
       {
         piece: { DataGrid },
         kind: "composite",
-        job: "A table with search, sort and filters. It never pages, prints its own row count, and keeps its filters and sort in the page link.",
+        job: "A table with search, sort and filters. It never pages, prints its own row count, and keeps its filters and sort in the page link. Given `views` it draws the list switch in its header, counts each view and narrows its rows.",
         useWhen: "A list that can grow, or one that needs search, sorting or filters.",
         notWhen: [
           { when: "it is a small fixed table, such as a top five or a plan comparison", use: { SimpleTable } },
@@ -70,27 +69,27 @@ type Story = StoryObj<typeof meta>;
 export const Search: Story = {};
 export const ColumnFilters: Story = { args: { showColumnFilters: true, withSearch: false } };
 
+const MEMBER_VIEWS: DataGridViews<(typeof MEMBERS)[number]> = {
+  label: "Members to show",
+  param: "show",
+  choices: [
+    { label: "All", value: "all" },
+    { label: "Owners", value: "owners", empty: "No owners yet." },
+  ],
+  shows: (member, view) => view === "all" || member.memberLabel === "Owner",
+};
+
 function MembersWithViews() {
-  const [view, setView] = useState("all");
-  const owners = MEMBERS.filter((member) => member.memberLabel === "Owner");
   return (
     <DataGrid
       columns={COLUMNS}
-      data={view === "owners" ? owners : MEMBERS}
+      data={MEMBERS}
       emptyMessage="No members match."
       rowNoun="page.shared.gridRowUser"
       getRowId={(member) => member.id}
       search={{ label: "Find a member" }}
       showColumnFilters={false}
-      views={{
-        label: "Members to show",
-        onChange: setView,
-        options: [
-          { label: "All", value: "all" },
-          { label: "Owners", value: "owners" },
-        ],
-        value: view,
-      }}
+      views={MEMBER_VIEWS}
     />
   );
 }

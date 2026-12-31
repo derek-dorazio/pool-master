@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { chooseOption } from '@/test/choose-option';
 import { bindApiMocks } from '@/test/msw-api';
 import { catalogLeague, catalogSetup, catalogSport, catalogTile } from '@/test/contest-catalog-fixture';
 import { LeagueContestTypesPage } from './league-contest-types-page';
@@ -165,16 +166,17 @@ describe('League › Contest types', () => {
     expect(screen.getByTestId('contest-types-sport-BASKETBALL')).toBeInTheDocument();
   });
 
-  it('switches sport on a phone with the same chip row and "Every league you can run" card as How to Play', async () => {
+  it('switches sport on a phone with the same picker of every sport and league as How to Play', async () => {
     primeMocks('MEMBER');
     renderPage('/league/BIGDAWGS/admin/contest-types?sport=football&league=nfl');
 
     expect(await screen.findByTestId('contest-types-sport-FOOTBALL')).toHaveTextContent('nfl-tiered-doubling name');
-    const chips = screen.getByRole('navigation', { name: 'Sport' });
-    fireEvent.click(within(chips).getByRole('link', { name: 'Clear NFL' }));
-    expect(within(screen.getByRole('navigation', { name: 'Sport' })).getByRole('link', { current: 'page' })).toHaveTextContent('Football');
+    const picker = screen.getByTestId('contest-types-league-picker');
+    expect(picker).toHaveDisplayValue('NFL');
+    chooseOption(picker, 'All football');
+    expect(picker).toHaveDisplayValue('All football');
 
-    fireEvent.click(within(screen.getByTestId('contest-types-every-league')).getByRole('link', { name: 'NBA' }));
+    chooseOption(picker, 'NBA');
     expect(screen.getByTestId('contest-types-sport-BASKETBALL')).toBeInTheDocument();
     expect(screen.queryByTestId('contest-types-sport-FOOTBALL')).not.toBeInTheDocument();
   });

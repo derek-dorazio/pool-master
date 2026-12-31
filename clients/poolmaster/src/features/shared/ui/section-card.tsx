@@ -8,8 +8,12 @@ import { Heading } from "./heading";
 import { HelpTip } from "./help-tip";
 import { ReadStates } from "./read-states";
 import { EmptyState, type StateSize } from "./state";
+import { useListView, type ListView, type ListViews, type TwoToFour } from "./list-views";
+import type { RowNoun } from "./row-count-text";
 import { Text } from "./text";
+import { useAddressChoice } from "./use-address-choice";
 import { useReads, type Reads, type ReadsData, type ReadsState } from "./use-reads";
+import { ViewFilter, ViewLinks, type ViewLink } from "./view-filter";
 
 /**
  * The one section look (#1561): a title bar with a rule, a body of rows, padded content or one
@@ -81,6 +85,17 @@ export function SectionTitle({
   );
 }
 
+/**
+ * The two to four views of what the card is about, drawn as a switch at the end of its title bar.
+ * Either the choice is kept in the address, the body reading it with `useListView` from the same
+ * object, or each view already has an address of its own and `links` go to them. A count is a
+ * number the API sent, and `countNoun` says what it counts.
+ */
+export type SectionCardViews =
+  | (ListViews<string, ListView & { count?: never }> & { countNoun?: never; links?: never })
+  | (ListViews<string, ListView & { count: number }> & { countNoun: RowNoun; links?: never })
+  | { label: string; links: TwoToFour<ViewLink> };
+
 type SectionCardBaseProps = {
   bare?: boolean;
   className?: string;
@@ -97,6 +112,8 @@ type SectionCardBaseProps = {
   padded?: boolean;
   testId?: string;
   titleTestId?: string;
+  /** Two to four views of the card's subject, as a switch at the end of the title bar. */
+  views?: SectionCardViews;
 };
 
 type SectionCardTitleProps =
@@ -213,6 +230,30 @@ function ReadingSectionCard<TReads extends Reads>({
   );
 }
 
+type AddressedViews = Exclude<SectionCardViews, { links: TwoToFour<ViewLink> }>;
+
+function CardViewSwitch({ views }: { views: AddressedViews }) {
+  const { choices, countNoun, label, param } = views;
+  const [, choose] = useAddressChoice(param, choices.map((view) => view.value));
+  return (
+    <ViewFilter
+      aria-label={label}
+      onChange={choose}
+      options={choices.map((view) => ({
+        count: countNoun === undefined || view.count === undefined ? undefined : { noun: countNoun, total: view.count },
+        label: view.label,
+        testId: view.testId,
+        value: view.value,
+      }))}
+      value={useListView(views)}
+    />
+  );
+}
+
+function CardViews({ views }: { views: SectionCardViews }) {
+  return views.links ? <ViewLinks aria-label={views.label} links={views.links} /> : <CardViewSwitch views={views} />;
+}
+
 function SectionCardFrame(
   props: SectionCardFrameProps & {
     children: ReactNode;
@@ -235,6 +276,7 @@ function SectionCardFrame(
     testId,
     titleTestId,
     tone = "default",
+    views,
   } = props;
   // A danger zone is always called that, and always says its actions confirm first.
   const title = props.title ?? displayString('page.shared.dangerZoneTitle');
@@ -245,7 +287,7 @@ function SectionCardFrame(
       {displayString('page.shared.sectionCardEdit')}
     </Button>
   ) : null;
-  const trailing = editButton ? <>{props.trailing}{editButton}</> : props.trailing;
+  const trailing = editButton || views ? <>{props.trailing}{views ? <CardViews views={views} /> : null}{editButton}</> : props.trailing;
   return (
     <section
       aria-labelledby={titleId}

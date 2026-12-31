@@ -480,10 +480,12 @@ administration area (root admin included), reusing the same shared components.
    reaches it without scrolling sideways; a destructive one asks first (`asks` on its
    write's definition; until the menu row takes a write, #4255, through `ConfirmDialog`) and
    ends with a toast. A row with no quick actions shows no "⋯". A manage list's
-   views (Active / History, Pending / Expired) sit with its
-   search in one header inside the grid's card (`DataGrid`'s `views`), with no counts of
-   their own, since the grid prints how many rows the chosen view holds; a filter of
-   one view (History's season) beside it (`views.end`); the page's
+   views (Active / History, Pending / Expired) are the list switch: two to four fixed
+   views of one list or one card's subject, drawn with the
+   search in one header inside the grid's card (`DataGrid`'s `views`) or in a section's title
+   bar (`SectionCard`'s `views`), each with its count where the grid holds every row or
+   the API sends one; a longer set, or one that comes from data, is a `FilterPicker`; a filter of
+   one view (History's season) sits beside it (`viewFilter`); the page's
    main action stays in its `PageHeader`, and the views are never a second row of
    `PageTabs` under the area's own. A `DataGrid` sorts and filters from its column headers,
    never from boxes under them: the name sorts (ascending, descending, off; one column at a
@@ -625,16 +627,16 @@ administration area (root admin included), reusing the same shared components.
     illustrated card, on the first screen (#1701). On a computer the cards sit
     beside a column listing every sport with its count of the contest types the
     page lists with it chosen (ways to play here; #1716), the chosen
-    sport opened to its leagues; on a phone the column is one row of sport chips
-    above the cards, and an "Every league you can run" card below them lists
-    every league as chips that pick it and scroll back up. Choosing narrows the
+    sport opened to its leagues; on a phone the column is one grouped drop-down
+    above the cards (`FilterPicker`): every sport, then each sport's leagues under
+    its name after a line for the whole sport. Choosing narrows the
     cards to a sport or a league; the heading counts them ("6 ways to play hockey"), the sport's line
     sits behind its (?), and the chosen league's default templates lead the
     cards (#878). How a pool runs is one slim strip of three steps, and Coming
     up follows the cards. A card's line fits two lines on a phone card; its
     sport icons keep to one line and end with "+N"; a commissioner of an active
     league gets "+ Create" on its own row at the card's bottom right. The
-    Contest types page switches sport with the same column and chips, and has a
+    Contest types page switches sport with the same column and drop-down, and has a
     section per active sport league listing every contest type a contest in it
     can start from: its own templates, each format led by its default, and no
     "every event" section, since a contest is always created in a sport league;
@@ -822,14 +824,14 @@ administration area (root admin included), reusing the same shared components.
 19. **Create contest is a list, then one event's Set up page.** The list
     (`contests/new`) is for browsing; most set-ups start from an event email or
     event page, which link straight to Set up. It uses How to Play's picker: the
-    sport column opened to its leagues on a computer, sport chips with a league
-    row of underlined tabs on a phone, with no "every sport" line. Above every
+    sport column opened to its leagues on a computer, the grouped drop-down on a
+    phone, with no "every sport" or whole-sport line. Above every
     sport it lists **Your leagues**: the sports leagues the league already has a
     contest in for an open championship year, then its favorites, in the API's
-    order; on a phone they are the row's first chips. It opens on the league a
-    link names, else the group's first, and on a phone that league's chip in the
-    group is the chosen one, so the row opens at the group. A sport or league in
-    use carries a small check (named "Has a contest counted by your plan"), and
+    order; on a phone they are the drop-down's first group. It opens on the league a
+    link names, else the group's first, chosen there in that group. A sport or league in
+    use carries a small check (named "Has a contest counted by your plan"; the
+    drop-down writes those words after a league's name), and
     a plan with a cap shows one line per open year, "Sports leagues in YYYY: n
     of m.", counting exactly the leagues marked. All of it comes from one API
     read (`getCreateContestMenu`); the page sorts and filters nothing. A league's
