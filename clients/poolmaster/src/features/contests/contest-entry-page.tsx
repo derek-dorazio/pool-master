@@ -30,7 +30,7 @@ import { useLiveContestQuery } from './use-contest-query';
 export function ContestEntryPage() {
   const { contestId = '', entryId = '', leagueCode = '' } = useParams<{ contestId: string; entryId: string; leagueCode: string }>();
   // At go-live and at the end both what can still be picked and the results change.
-  const contestQuery = useLiveContestQuery(contestId, () => [...contestEntryReads(contestId), ...leaderboardReads(contestId)]);
+  const { contestQuery } = useLiveContestQuery(contestId, () => [...contestEntryReads(contestId), ...leaderboardReads(contestId)]);
   const contest = contestQuery.data;
   const isSquares = contest?.contestType === ContestType.SQUARES;
   const entryQuery = useContestEntryQuery(contestId, entryId, !isSquares);

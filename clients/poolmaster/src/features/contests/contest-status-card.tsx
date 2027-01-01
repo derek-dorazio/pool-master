@@ -1,6 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { ContestStatus, ContestType, sportVocabulary } from '@poolmaster/contract';
 import type { ContestDetailDto, ContestManagementDetailDto, SportEventDto } from '@/lib/api';
+import type { AsOf } from '@/lib/timed-read';
 import {
   buildLeagueContestPath,
 } from '@/features/leagues/league-routing';
@@ -14,14 +15,15 @@ import {
   formatNumber,
   useDisplayPreferences,
 } from '@/features/shared/ui';
-import { LifecyclePanel } from './lifecycle-panel';
+import { LifecyclePanel, type LifecycleStat } from './lifecycle-panel';
 import { OpenContestAction } from './open-contest-action';
 import { PickPreviewAction } from './pick-preview-dialog';
-import { formatTimeUntil, getContestReadinessChecks } from './contest-readiness';
+import { getContestReadinessChecks } from './contest-readiness';
 import { RunDrawAction } from './run-draw-action';
 import { useContestDrawState } from './use-contest-draw';
 
 function NotOpenCard({
+  asOf,
   configuration,
   contest,
   event,
@@ -29,6 +31,7 @@ function NotOpenCard({
   tiebreaker,
   tierCount,
 }: {
+  asOf: AsOf | null;
   configuration: ContestManagementDetailDto['configuration'];
   contest: ContestDetailDto;
   event: SportEventDto;
@@ -36,7 +39,7 @@ function NotOpenCard({
   tiebreaker: ContestManagementDetailDto['tiebreaker'];
   tierCount: number;
 }) {
-  const checks = getContestReadinessChecks(event, { openBlockedBy, locksAt: contest.locksAt }, new Date());
+  const checks = getContestReadinessChecks(event, { openBlockedBy, locksAt: contest.locksAt }, asOf);
   const isReady = checks.every((check) => check.isMet);
 
   return (
@@ -69,6 +72,7 @@ function NotOpenCard({
           id: check.id,
           isMet: check.isMet,
           label: check.label,
+          until: check.until,
           testId: `contest-readiness-${check.id}`,
         }))}
         surface="inverse"
@@ -76,6 +80,13 @@ function NotOpenCard({
       />
     </LifecyclePanel>
   );
+}
+
+/** How long until entries close, "Closed" once the API says the contest takes none (`entriesOpen`). */
+function untilCloseStat({ entriesOpen, locksAt }: Pick<ContestDetailDto, 'entriesOpen' | 'locksAt'>, asOf: AsOf | null): LifecycleStat {
+  const stat = { label: displayString('page.contests.statusUntilClose'), testId: 'contest-stat-until-close' };
+  if (!locksAt) return { ...stat, value: displayString('word.notScheduled') };
+  return entriesOpen ? { ...stat, until: { at: locksAt, asOf } } : { ...stat, value: displayString('page.contests.readyClosed') };
 }
 
 /** Told while entries can still come in (#3455): no entry has entered, the API's answer, and the lock it sends. */
@@ -91,12 +102,14 @@ function NobodyHasEnteredNotice({ locksAt }: { locksAt: ContestDetailDto['locksA
 }
 
 function OpenCard({
+  asOf,
   contest,
   event,
   leagueCode,
   nobodyHasEntered,
   squadsYetToEnter,
 }: {
+  asOf: AsOf | null;
   contest: ContestDetailDto;
   event: SportEventDto;
   leagueCode: string;
@@ -114,7 +127,7 @@ function OpenCard({
         : displayString('page.contests.statusOpenHelp', { eventStart: sportVocabulary(event.sport).eventStart })}
       stats={[
         { label: displayString('page.contests.statusYetToEnter'), testId: 'contest-stat-teams-to-go', value: formatNumber(squadsYetToEnter.length, locale) },
-        { label: displayString('page.contests.statusUntilClose'), testId: 'contest-stat-until-close', value: contest.locksAt ? formatTimeUntil(contest.locksAt) : displayString('word.notScheduled') },
+        untilCloseStat(contest, asOf),
       ]}
       status={contest.status}
       title={displayString('page.contests.statusMembersCanEnter')}
@@ -147,11 +160,13 @@ function ViewInLeagueLink({ contestId, leagueCode }: { contestId: string; league
  * once it has run, when it ran and that entries are closed.
  */
 function DrawOpenCard({
+  asOf,
   contest,
   event,
   leagueCode,
   nobodyHasEntered,
 }: {
+  asOf: AsOf | null;
   contest: ContestDetailDto;
   event: SportEventDto;
   leagueCode: string;
@@ -166,7 +181,7 @@ function DrawOpenCard({
   const { participant } = sportVocabulary(event.sport);
   // The contest's lock is the API's (#3079): entries close, the draw runs and the contest goes live then; none until it is set.
   const locksAt = contest.locksAt ? formatDateTimeDisplay(contest.locksAt, displayPreferences) : displayString('word.notScheduledYet');
-  const untilClose = { label: displayString('page.contests.statusUntilClose'), testId: 'contest-stat-until-close', value: contest.locksAt ? formatTimeUntil(contest.locksAt) : displayString('word.notScheduled') };
+  const untilClose = untilCloseStat(contest, asOf);
 
   if (drawnAt) {
     return (
@@ -246,6 +261,7 @@ function PlayedCard({
  * its leaderboard.
  */
 export function ContestStatusCard({
+  asOf,
   configuration,
   contest,
   event,
@@ -256,6 +272,8 @@ export function ContestStatusCard({
   tiebreaker,
   tierCount,
 }: {
+  /** When the contest was last checked, which its closing time counts from. */
+  asOf: AsOf | null;
   /** The contest's saved rules: a set-up contest previews its entry from them. */
   configuration: ContestManagementDetailDto['configuration'];
   contest: ContestDetailDto;
@@ -276,6 +294,7 @@ export function ContestStatusCard({
     case ContestStatus.DRAFT:
       return (
         <NotOpenCard
+          asOf={asOf}
           configuration={configuration}
           contest={contest}
           event={event}
@@ -286,9 +305,10 @@ export function ContestStatusCard({
       );
     case ContestStatus.OPEN:
       return contest.contestType === ContestType.RANDOM_DRAW
-        ? <DrawOpenCard contest={contest} event={event} leagueCode={leagueCode} nobodyHasEntered={nobodyHasEntered} />
+        ? <DrawOpenCard asOf={asOf} contest={contest} event={event} leagueCode={leagueCode} nobodyHasEntered={nobodyHasEntered} />
         : (
           <OpenCard
+            asOf={asOf}
             contest={contest}
             event={event}
             leagueCode={leagueCode}

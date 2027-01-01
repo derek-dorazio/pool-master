@@ -75,7 +75,7 @@ Every event page renders through the one event page component, so a new page is 
 data only. A page that needs a layout of its own is built from
 the kit in `clients/poolmaster/src/features/event-pages/components` (start button, section,
 photo hero, sticky start bar, next-up card, disclaimer) and the shared `NumberedSteps`,
-`FaqList`, `ExpandableTile` and `Countdown`. It is never copied from another page.
+`FaqList`, `ExpandableTile` and `TimeUntil`. It is never copied from another page.
 
 ## Step 5 — the preview image
 

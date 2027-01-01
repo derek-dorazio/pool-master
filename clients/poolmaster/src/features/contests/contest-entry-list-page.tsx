@@ -13,7 +13,6 @@ import { formatPlanLimit } from '@/features/plans/plan-labels';
 import { getLogger } from '@/lib/logger';
 import {
   Button,
-  Countdown,
   DateDisplay,
   EmptyState,
   ErrorState,
@@ -26,10 +25,11 @@ import {
   SectionCard,
   Text,
   Tile,
+  TimeUntil,
   formatNumber,
   useDisplayPreferences,
-  useMinuteClock,
 } from '@/features/shared/ui';
+import type { AsOf } from '@/lib/timed-read';
 import { currentSlot, entrySlotStatus, eventOfCurrentSlot, type ContestCoveredSlot } from './contest-events';
 import { ContestPageFrame } from './contest-header';
 import { ContestEntryListSquaresPendingSection } from './contest-entry-list-squares-pending-section';
@@ -246,12 +246,15 @@ function EntryRow({
  * the draw deals the picks, #2698), so the first to arrive has a next step in the middle of the page.
  */
 function NoEntriesYet({
+  asOf,
   canCreateEntry,
   closesAt,
   contest,
   leagueCode,
   membersPick,
 }: {
+  /** When the contest was last checked, which the countdown counts from. */
+  asOf: AsOf | null;
   canCreateEntry: boolean;
   /** Whether the contest's members choose their picks, as the API says; false for a draw. */
   membersPick: boolean;
@@ -260,15 +263,11 @@ function NoEntriesYet({
   contest: Pick<ContestDetailDto, 'id' | 'leagueId'>;
   leagueCode: string;
 }) {
-  const now = useMinuteClock();
   return (
     <EmptyState
       action={closesAt ? (
         <div className="flex flex-col items-start gap-3">
-          <div className="space-y-1">
-            <Countdown label={displayString('page.contests.listEntriesCloseIn')} now={now} testId="contest-board-countdown" until={closesAt} />
-            <Text tone="muted" variant="caption">{displayString('page.contests.listUntilEntriesClose')}</Text>
-          </div>
+          <TimeUntil asOf={asOf} caption={displayString('page.contests.listUntilEntriesClose')} form="boxes" label={displayString('page.contests.listEntriesCloseIn')} testId="contest-board-countdown" until={closesAt} />
           {canCreateEntry ? (
             <StartEntryButton action={firstEntryAction(membersPick)} contest={contest} label={membersPick ? displayString('page.contests.listMakeYourPicks') : displayString('page.contests.listJoinTheDraw')} leagueCode={leagueCode} testId="contest-board-empty-make-picks" />
           ) : null}
@@ -294,7 +293,7 @@ export function ContestEntryListPage() {
   const { contestId = '' } = useParams<{ contestId: string }>();
   const { locale } = useDisplayPreferences();
 
-  const contestQuery = useLiveContestQuery(contestId, () => contestEntryReads(contestId));
+  const { contestQuery, asOf } = useLiveContestQuery(contestId, () => contestEntryReads(contestId));
   const contestEntriesQuery = useContestEntriesQuery(contestId);
   const { leagueCode, viewer } = useContestLeague(contestQuery.data?.leagueId || undefined);
   // Which entries are the viewer's is the contest answer's to say (`myEntryIds`): the list holds names alone.
@@ -478,6 +477,7 @@ export function ContestEntryListPage() {
             <ErrorState body={displayString('page.contests.listLoadEntriesFailed')} onRetry={() => void contestEntriesQuery.refetch()} />
           ) : entries.length === 0 ? (
             <NoEntriesYet
+              asOf={asOf}
               canCreateEntry={canCreateEntry}
               closesAt={entriesOpen ? contest.locksAt ?? null : null}
               contest={contest}

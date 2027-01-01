@@ -4,7 +4,6 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import {
   Button,
-  DateDisplay,
   DetailEditModal,
   EnumBadge,
   FormField,
@@ -79,15 +78,12 @@ const minutes = (value: number) => (value === 1 ? '1 minute' : `${String(value)}
  * in Secrets Manager.
  */
 export function ProviderDialog({
-  checkedAt,
   isChecking,
   onCheckNow,
   onClose,
   provider,
   ranges,
 }: {
-  /** When the list holding this provider was read, which is when it was checked. */
-  checkedAt: string;
   isChecking: boolean;
   onCheckNow: () => void;
   onClose: () => void;
@@ -117,7 +113,6 @@ export function ProviderDialog({
 
   const facts: Fact[] = [
     { id: 'status', label: 'Status', value: provider.status === null ? NO_RUNS_TEXT : <EnumBadge enum="ProviderHealthStatus" value={provider.status} /> },
-    { id: 'checked', label: 'Checked', value: <DateDisplay value={checkedAt} /> },
     { id: 'error-rate', label: 'Error rate (1 h)', value: errorRateText(provider) },
     { id: 'rate-limited', label: 'Rate limited (24 h)', value: provider.rateLimitedJobsLast24h },
     { id: 'sport-leagues', label: 'Sport leagues', value: provider.syncedSportLeagueCount },
