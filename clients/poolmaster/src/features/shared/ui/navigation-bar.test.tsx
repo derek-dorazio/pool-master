@@ -24,16 +24,16 @@ function showBar(props: NavigationBarProps) {
 
 describe("NavigationBar", () => {
   it("draws every level 1 item as a link to its page inside the named navigation landmark", () => {
-    const nav = showBar({ mode: "league", label: "League", items: leagueItems, current: "home" });
+    const nav = showBar({ mode: "light", label: "League", items: leagueItems, current: "home" });
 
-    expect(nav).toHaveAttribute("data-mode", "league");
+    expect(nav).toHaveAttribute("data-mode", "light");
     expect(within(nav).getByRole("link", { name: "Home" })).toHaveAttribute("href", "/home");
     expect(within(nav).getByRole("link", { name: "Championships" })).toHaveAttribute("href", "/championships");
     expect(within(nav).getAllByRole("link")).toHaveLength(4);
   });
 
   it("marks the chosen level 1 item as the current page when no second row is shown", () => {
-    const nav = showBar({ mode: "league", label: "League", items: leagueItems, current: "team" });
+    const nav = showBar({ mode: "light", label: "League", items: leagueItems, current: "team" });
 
     expect(within(nav).getByRole("link", { name: "My team" })).toHaveAttribute("aria-current", "page");
     expect(within(nav).getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current");
@@ -41,14 +41,14 @@ describe("NavigationBar", () => {
   });
 
   it("marks no item as current when the page sits under none of them", () => {
-    const nav = showBar({ mode: "league", label: "League", items: leagueItems, current: null });
+    const nav = showBar({ mode: "light", label: "League", items: leagueItems, current: null });
 
     expect(within(nav).getAllByRole("link").filter((link) => link.hasAttribute("aria-current"))).toHaveLength(0);
   });
 
   it("marks the chosen second row item as the page and the bar item over it as its part", () => {
     const nav = showBar({
-      mode: "league",
+      mode: "light",
       label: "League",
       items: leagueItems,
       current: "championships",
@@ -109,7 +109,7 @@ describe("NavigationBar", () => {
   });
 
   it("keeps the second row's place while a record page's way back is still out, so the page under it does not move", () => {
-    showBar({ mode: "league", label: "League", items: leagueItems, current: "home", second: { label: "Home", items: [], current: null } });
+    showBar({ mode: "light", label: "League", items: leagueItems, current: "home", second: { label: "Home", items: [], current: null } });
 
     const second = screen.getByTestId("navigation-bar-second");
     expect(within(second).queryAllByRole("link")).toHaveLength(0);
@@ -118,7 +118,7 @@ describe("NavigationBar", () => {
   it("cuts a long way back short instead of widening the page, and still gives the whole name", () => {
     const longName = "The Dorazio Family and Friends 2027 College Football Playoff Pick'em";
     showBar({
-      mode: "league", label: "League", items: leagueItems, current: "home",
+      mode: "light", label: "League", items: leagueItems, current: "home",
       second: { label: "Entry", items: [], current: null, wayBack: { label: longName, testId: "nav-way-back", to: "/contests/c1" } },
     });
 
@@ -163,14 +163,14 @@ describe("NavigationBar", () => {
   });
 
   it("marks the chosen item as the part the page sits in, not the page, when the page is beneath it", () => {
-    showBar({ mode: "league", label: "League", items: leagueItems, current: "home", beneath: true });
+    showBar({ mode: "light", label: "League", items: leagueItems, current: "home", beneath: true });
 
     expect(screen.getByTestId("nav-home")).toHaveAttribute("aria-current", "true");
   });
 
   it("marks the chosen second row item as its part when the page is beneath that item", () => {
     showBar({
-      mode: "league", label: "League", items: leagueItems, current: "home",
+      mode: "light", label: "League", items: leagueItems, current: "home",
       second: { label: "Views", items: [item("teams", "Teams")], current: "teams", beneath: true },
     });
 
@@ -194,7 +194,7 @@ describe("NavigationBar", () => {
 
   it("holds the league's Commissioner tools link at the end of the bar, named for a screen reader", () => {
     const nav = showBar({
-      mode: "league",
+      mode: "light",
       label: "League",
       items: leagueItems,
       current: "home",
@@ -232,7 +232,7 @@ describe("NavigationBar", () => {
     const layout = installScrollRowLayout({ rowWidth: 200, tabWidth: 100 });
     try {
       showBar({
-        mode: "league",
+        mode: "light",
         label: "League",
         items: leagueItems,
         current: "members",
@@ -252,7 +252,7 @@ describe("NavigationBar", () => {
     // The row is barely wider than one item, as beside the held start of the tools bar at 320px.
     const layout = installScrollRowLayout({ rowWidth: 106, tabWidth: 91 });
     try {
-      showBar({ mode: "league", label: "League", items: leagueItems, current: "team" });
+      showBar({ mode: "light", label: "League", items: leagueItems, current: "team" });
 
       const row = within(screen.getByTestId("navigation-bar-first")).getByRole("list");
       const chosenLeft = 2 * 91;

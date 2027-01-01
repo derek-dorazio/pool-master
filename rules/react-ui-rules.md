@@ -743,7 +743,8 @@ Everything else has one home, and it is never a second copy:
   gives a frame the request schema, the fields as data, the starting values and the write;
   the frame checks, saves, shows the refusal at the top of the form and asks before changes
   are discarded. There are two frames (*A Page Is Made Of Shared Pieces; A Gap Is
-  Raised, Never Built In Place*, above): `FormDialog` and `FormPage`. Until
+  Raised, Never Built In Place*, above): `FormDialog` and `FormPage`. Once saved, a page's form
+  goes somewhere (`then`) or stays and starts again from the API's answer (`savedValues`). Until
   a form has moved onto its frame it stays as the bullets below describe.
   New code does not call `useForm` beside a frame that has moved. What a screen gives and
   cannot give is in the comment on `FormDialog` in `features/shared/ui/form-dialog.tsx`.

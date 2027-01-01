@@ -2887,6 +2887,7 @@ export const enUS = {
       formTooSmall: '{{label}} must be at least {{min}}.',
       formTooBig: '{{label}} must be at most {{max}}.',
       formNotEmail: 'Enter a valid email address.',
+      formNoSpaces: "{{label}} can't contain spaces.",
       formNotNumber: '{{label}} must be a number.',
       formNotWhole: '{{label}} must be a whole number.',
       formPasswordsDiffer: 'Passwords do not match.',

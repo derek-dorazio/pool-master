@@ -1,4 +1,5 @@
 import {
+  AccountLimit,
   AdminOverrideStatus,
   BackgroundJobStatus,
   ChampionshipYearStatus,
@@ -44,6 +45,10 @@ type Tone = NonNullable<StatusBadgeProps["tone"]>;
  * its table here, never a colour on a page.
  */
 export const ENUM_TONES = {
+  /** An account hidden from its leagues is set aside by its member, as an inactive one is. */
+  AccountLimit: {
+    [AccountLimit.HIDDEN_FROM_LEAGUES]: "inactive",
+  },
   AdminOverrideStatus: {
     [AdminOverrideStatus.OPEN]: "info",
     [AdminOverrideStatus.KEPT_OVER_FEED]: "warning",
