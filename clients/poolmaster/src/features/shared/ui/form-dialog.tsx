@@ -68,6 +68,9 @@ export type FormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends
  *   message's one link when the screen gives `offerTo`, its route for the step.
  * - A screen cannot give: a busy flag or busy words, a refusal or where it shows, its own Save or
  *   Cancel, a reset, a length typed by hand, a field's "required" sentence.
+ * - A write whose definition asks is asked here too: once the fields pass their checks the question
+ *   opens with what was typed, and confirming saves. Refused, the question goes and the form says
+ *   why, with everything typed kept.
  * - What it does: checks on Save and says what is wrong under the field, in the field's name
  *   ("League name is required."), with the keyboard on the first one; trims text and sends an
  *   optional text left empty as null where the schema takes null and as absent where it does not;
@@ -126,7 +129,7 @@ function OpenFormDialog<Schema extends FormSchema, TAnswer, TRequest extends Wri
           {engine.fields}
         </RefusableFields>
       </Modal>
-      {engine.discardQuestion}
+      {engine.questions}
     </>
   );
 }
