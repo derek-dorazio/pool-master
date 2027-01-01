@@ -647,6 +647,8 @@ describe('toGamePickPreviewResponse', () => {
     const preview: GamesPreview = {
       sportEventId: 'e1',
       contestType: 'PICK_EM',
+      entryMethod: 'GAME_PICKS',
+      onePickPerRound: false,
       mode: null,
       againstTheSpread: false,
       pickedCount: 0,
@@ -661,7 +663,7 @@ describe('toGamePickPreviewResponse', () => {
 
     const dto = toGamePickPreviewResponse(preview);
 
-    expect(dto).toEqual(expect.objectContaining({ sportEventId: 'e1', pickedCount: 0, gameCount: 0, games: [] }));
+    expect(dto).toEqual(expect.objectContaining({ sportEventId: 'e1', entryMethod: 'GAME_PICKS', onePickPerRound: false, pickedCount: 0, gameCount: 0, games: [] }));
   });
 });
 

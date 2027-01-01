@@ -62,6 +62,8 @@ function preview(overrides: Partial<GamePickPreviewResponse> = {}): GamePickPrev
   return {
     sportEventId: 'event-1',
     contestType: 'PICK_EM',
+    entryMethod: 'GAME_PICKS',
+    onePickPerRound: false,
     mode: 'STRAIGHT_UP',
     againstTheSpread: false,
     slate: null,

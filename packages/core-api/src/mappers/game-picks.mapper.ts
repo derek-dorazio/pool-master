@@ -150,6 +150,8 @@ export function toGamePickPreviewResponse(preview: GamesPreview): GamePickPrevie
   return {
     sportEventId: preview.sportEventId,
     contestType: preview.contestType,
+    entryMethod: preview.entryMethod,
+    onePickPerRound: preview.onePickPerRound,
     mode: preview.mode,
     againstTheSpread: preview.againstTheSpread,
     slate: slateDto(preview.slate),

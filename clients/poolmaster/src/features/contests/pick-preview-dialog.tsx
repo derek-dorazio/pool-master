@@ -7,7 +7,6 @@ import type { ContestScoringDto,
   SportEventDto } from '@/lib/api';
 import { useRef, useState } from 'react';
 import { extractErrorMessage } from '@/lib/errors';
-import { useContestTypeDefinitionQuery } from './use-contest-type-definition-query';
 import { useGamePickPreviewQuery, useRosterPickPreviewQuery } from './use-pick-preview-query';
 import { Button, ErrorState, HelpTip, LoadingState, Notice, ReadOnlyDetailModal, StatStrip } from '@/features/shared/ui';
 import { TiebreakerNumberField } from './tiebreaker-number-field';
@@ -109,7 +108,7 @@ function RosterPickPreview({
  * A pick'em, bracket or survivor setup's pick screen: the entry pages' games or bracket board,
  * with the commissioner's trial picks on it. Each tap asks the server again, so a bracket's later
  * games follow its earlier picks and a confidence value swaps as an entry's does. Which of them it
- * is, and whether the games take one pick among them all, its contest type's definition says.
+ * is, and whether the games take one pick among them all, the preview's answer says.
  */
 function GamePickPreview({
   event,
@@ -129,11 +128,6 @@ function GamePickPreview({
   const [tiebreakerValue, setTiebreakerValue] = useState<number | null>(null);
   const request: GamePickPreviewRequest = { sportEventId: event.id, rules, ...trial, ...(pickBasis === undefined ? {} : { pickBasis }) };
   const previewQuery = useGamePickPreviewQuery(leagueId, request);
-  const typeDefinitionQuery = useContestTypeDefinitionQuery(rules.contestType);
-  const typeDefinition = typeDefinitionQuery.data;
-  if (!typeDefinition) {
-    return <PreviewPending query={typeDefinitionQuery} />;
-  }
   const preview = previewQuery.data;
   if (!preview) {
     return <PreviewPending query={previewQuery} />;
@@ -144,7 +138,7 @@ function GamePickPreview({
   const error = previewQuery.isError
     ? <Notice tone="danger">{extractErrorMessage(previewQuery.error, { fallback: previewError() })}</Notice>
     : null;
-  if (typeDefinition.entryMethod === ContestEntryMethod.BRACKET) {
+  if (preview.entryMethod === ContestEntryMethod.BRACKET) {
     return (
       <div className="space-y-4">
         {error}
@@ -161,7 +155,7 @@ function GamePickPreview({
       {error}
       <PickEmGames
         gamePicks={week}
-        isOneSet={typeDefinition.onePickPerRound}
+        isOneSet={preview.onePickPerRound}
         pressOf={(game, team) => ({
           trial: { choose: () => setTrial(trialAfter(week, teamPick(game, team))), isHeld: isBusy },
           number: week.mode === PickEmMode.CONFIDENCE ? {

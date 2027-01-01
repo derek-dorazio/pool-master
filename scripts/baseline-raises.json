@@ -5648,6 +5648,12 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "tierSetContestTypes",
+      "now": 0,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "fixedEntryLimitOf",
       "now": 0,
       "reason": "retired by #4419"
