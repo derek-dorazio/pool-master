@@ -25,6 +25,7 @@ import { readBalldontlieWebhookSecret } from './modules/ingestion/provider-webho
 import { ProviderCode } from '@poolmaster/shared/domain';
 import { buildOwners } from './composition/owners';
 import { backgroundJobRunnerTuning } from './composition/background-job-runner-tuning';
+import { unitOfWorkLimits } from './composition/unit-of-work-limits';
 
 import { ProviderRegistry } from './modules/ingestion/core';
 import { submittedSyncRunIdsOf } from './modules/ingestion/event-sync-job-requests';
@@ -59,7 +60,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   // Counts each request's queries against its budget (#1244), and loads each relation with its own
   // statement unless a read asks for one joined statement (#2544).
   // Each write route and job runs in one unit of work, and a write outside one throws (#3005).
-  const prisma = unitOfWorkClient(countingQueries(separateRelationLoads(new PrismaClient())), config.tuning.timeout.requestTransaction);
+  const prisma = unitOfWorkClient(countingQueries(separateRelationLoads(new PrismaClient())), unitOfWorkLimits(config.tuning).request);
   // This task's league membership reads, kept for a short TTL (#1355): every membership adapter reads through it.
   const leagueMembershipCache = new LeagueMembershipCache(readLeagueMembershipCacheTtlMs(process.env), systemClock);
   // Every repository, reader and transaction adapter, built once (#3004) by the one owner of its kind of data (#3975): the owner's named readers and writers, and nothing of its adapters.

@@ -23,6 +23,7 @@ import { globalErrorHandler } from '../core/error-handler';
 import { allowsTestData, readAppEnv, type SystemConfig } from '../core/config';
 import { lockedSweeps } from '../core/locked-sweep';
 import { emailOutboxTuning } from './email-outbox-tuning';
+import { unitOfWorkLimits } from './unit-of-work-limits';
 import { NightlyCleanupScheduler } from '../core/nightly-cleanup';
 import { type LeagueMembershipCache } from '../core/league-membership-cache';
 
@@ -301,10 +302,11 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   const ports = modulePorts(owners);
   // How many teams a league's weekly poll ranks: one reader, joined from two owners' answers (#3975).
   const { leaguePollSizes } = ports;
+  const limits = unitOfWorkLimits(tuning);
   // Every sweep and job runs its writes in one unit of work (#3005).
-  const jobUnitOfWork = new PrismaUnitOfWork(prisma, tuning.timeout.jobTransaction);
+  const jobUnitOfWork = new PrismaUnitOfWork(prisma, limits.job);
   // And every write route's handler runs in one (#3005).
-  const routeUnitOfWork = new PrismaUnitOfWork(prisma, tuning.timeout.requestTransaction);
+  const routeUnitOfWork = new PrismaUnitOfWork(prisma, limits.request);
 
   // The provider adapters are registered once as the task starts; each piece of work reads the provider rows it needs (#1997, #3383).
   const registry = edges.providerRegistry;

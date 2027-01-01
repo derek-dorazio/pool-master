@@ -153,6 +153,7 @@ import { OWN_TEAM_SET } from '../../packages/core-api/src/modules/events/event-s
 import type { CompetitionFormat } from '@poolmaster/shared/domain';
 import type { SystemConfig } from '../../packages/core-api/src/core/config';
 import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, TEST_JOB_RUNNER_TUNING, TEST_TUNING, TEST_JWT_CREDENTIAL, TEST_JWT_SECRET, testSystemConfig, type SystemConfigOverrides, TEST_EMAIL_TUNING } from '../support/system-config';
+import { unitOfWorkLimits } from '../../packages/core-api/src/composition/unit-of-work-limits';
 
 const JWT_SECRET = TEST_JWT_SECRET;
 const INTEGRATION_TEST_EMAIL_DOMAIN = '@integration.test';
@@ -1056,7 +1057,7 @@ export async function setupIntegrationTests(overrides: SystemConfigOverrides = {
   // unit of work open, as the API's does (#3005, #3697): a test writes as its real caller does.
   // It counts each request's queries against its route's limit, as the API's does (#4119).
   const appBase = countingQueries(separateRelationLoads(appClient));
-  appPrisma = unitOfWorkClient(appBase, systemConfig.tuning.timeout.requestTransaction);
+  appPrisma = unitOfWorkClient(appBase, unitOfWorkLimits(systemConfig.tuning).request);
   await Promise.all([prisma.$connect(), appBase.$connect()]);
   await cleanupTestData();
   await startIntegrationMailSink();

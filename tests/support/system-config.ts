@@ -1,5 +1,6 @@
 import { readSystemConfig, type SystemConfig } from '../../packages/core-api/src/core/config';
 import { backgroundJobRunnerTuning } from '../../packages/core-api/src/composition/background-job-runner-tuning';
+import { unitOfWorkLimits } from '../../packages/core-api/src/composition/unit-of-work-limits';
 import { emailOutboxTuning } from '../../packages/core-api/src/composition/email-outbox-tuning';
 
 /** The secret the suites sign their own access tokens with. */
@@ -32,5 +33,4 @@ export const TEST_JOB_RUNNER_TUNING = backgroundJobRunnerTuning(TEST_TUNING);
 export const TEST_EMAIL_TUNING = emailOutboxTuning(TEST_TUNING);
 
 /** A write route's transaction limits and a job's, as the composition root hands them. */
-export const ROUTE_UNIT_OF_WORK = TEST_TUNING.timeout.requestTransaction;
-export const JOB_UNIT_OF_WORK = TEST_TUNING.timeout.jobTransaction;
+export const { request: ROUTE_UNIT_OF_WORK, job: JOB_UNIT_OF_WORK } = unitOfWorkLimits(TEST_TUNING);

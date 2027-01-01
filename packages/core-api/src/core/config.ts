@@ -133,6 +133,11 @@ const SYSTEM_TUNING = {
     /** Rows each cleanup delete takes at most, so no single statement holds its locks for long. */
     deleteBatch: wholeNumber(1_000, { min: 1, max: 10_000 }),
   },
+  /** What only the database client can have, so no shared profile fits. */
+  database: {
+    /** A unit of work that holds its transaction this long is logged, whether a route's, a job's or a sweep's. */
+    slowTransactionMs: wholeNumber(3_000, { min: 100, max: 10 * 60_000 }),
+  },
   /** What only the background job runner can have, so no shared profile fits. */
   jobs: {
     /** Jobs a task runs at once: few, so a burst of jobs never takes the pool that serves requests. */
