@@ -125,7 +125,17 @@ import { PrismaContestEntryReminderSendRepository } from '../adapters/prisma-con
 import { PrismaContestEntryRepository, PrismaStandingsEmailPositionRepository, type ContestEntryRepositoryDeps } from '../adapters/prisma-contest-entry-repository';
 import { PrismaContestEntrySlotStandingRepository, PrismaContestEntryStandingRepository } from '../adapters/prisma-contest-entry-standing-repository';
 import { PrismaContestExpansionRepository } from '../adapters/prisma-contest-expansion-repository';
-import { backgroundJobTypeDefinitions, contestTypeDefinitions, scoringFamilyDefinitions, syncFindingActionDefinitions, syncFindingKindDefinitions } from './definitions';
+import {
+  backgroundJobTypeDefinitions,
+  contestTypeDefinitions,
+  leaguePaymentKindDefinitions,
+  leaguePlanDefinitions,
+  planFeatureDefinitions,
+  scoringFamilyDefinitions,
+  slotKindDefinitions,
+  syncFindingActionDefinitions,
+  syncFindingKindDefinitions,
+} from './definitions';
 import { PrismaContestFinishRepository } from '../adapters/prisma-contest-finish-repository';
 import { PrismaContestResettleRepository } from '../adapters/prisma-contest-resettle-repository';
 import { PrismaContestYearReader } from '../adapters/prisma-contest-year-reader';
@@ -494,7 +504,7 @@ function buildSquadsOwner(client: ClientFor<'squads'>, locks: RowLocks) {
 function buildBillingOwner(client: ClientFor<'billing'>, locks: Pick<RowLocks, 'league' | 'contest'>) {
   const contestExpansions: ContestExpansionRepository = new PrismaContestExpansionRepository(client, locks);
   const leaguePayments: LeaguePaymentRepository = new PrismaLeaguePaymentRepository(client);
-  return { contestExpansions, leaguePayments };
+  return { contestExpansions, leaguePayments, leaguePaymentKindDefinitions, leaguePlanDefinitions, planFeatureDefinitions };
 }
 
 /** What the contests owner is handed besides its client. */
@@ -570,7 +580,7 @@ function buildSportCatalogOwner(client: ClientFor<'sportCatalog'>, deps: SportCa
   const slotDefinitions: SlotDefinitionReader = new PrismaSlotDefinitionReader(client);
   const slotStatuses: SlotStatusRepository = new PrismaSlotStatusRepository(client, deps);
   const seasonCompetitionStatuses: SeasonCompetitionStatusRepository = new PrismaSeasonCompetitionStatusRepository(client, deps.locks);
-  const bracketSeats: BracketSeatRepository = new PrismaBracketSeatRepository(client, deps.jobQueue);
+  const bracketSeats: BracketSeatRepository = new PrismaBracketSeatRepository(client, deps.jobQueue, slotKindDefinitions);
   const clutchCardLeagues: ClutchCardLeagueRepository = new PrismaClutchCardLeagueRepository(client, deps.locks);
   const sportLeagues: SportLeagueRepository = new PrismaSportLeagueRepository(client, deps);
   const sportLeagueSeasons: SportLeagueSeasonRepository = new PrismaSportLeagueSeasonRepository(client, deps);
@@ -578,7 +588,7 @@ function buildSportCatalogOwner(client: ClientFor<'sportCatalog'>, deps: SportCa
   const remapCatalog: RemapCatalogRepository = new PrismaRemapCatalogRepository(client);
   const sportLeagueStructure: SportLeagueStructureReader = new PrismaSportLeagueStructureReader(client);
   const eventSeasons: EventSeasonReader = new PrismaEventSeasonReader(client);
-  return { eventSeasons, scoringFamilyDefinitions, sportLeagueStructure, championshipSeasons, sports, sportLeagues, sportLeagueSeasons, slotDefinitions, slotStatuses, seasonCompetitionStatuses, bracketSeats, clutchCardLeagues, syncDueCatalog, remapCatalog };
+  return { eventSeasons, scoringFamilyDefinitions, sportLeagueStructure, championshipSeasons, sports, sportLeagues, sportLeagueSeasons, slotDefinitions, slotKindDefinitions, slotStatuses, seasonCompetitionStatuses, bracketSeats, clutchCardLeagues, syncDueCatalog, remapCatalog };
 }
 
 /** What the caller hands every owner's builder. */

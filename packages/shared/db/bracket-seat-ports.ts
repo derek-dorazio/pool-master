@@ -3,7 +3,7 @@
  * bracket is built from, and what setting a seat's team writes. The event that plays a slot is the
  * events owner's (`SlotPlayReader`), and `EventBracketSeatsReader` joins the two.
  */
-import type { BackgroundJobRequest, BracketSeat, CompetitionFieldSource, PlayInLink, PlayoffFieldSeat, SlotKind, SlotPairing } from '../domain';
+import type { BackgroundJobRequest, BracketSeat, CompetitionFieldSource, PlayInLink, PlayoffFieldSeat, SlotKind, SlotPairing, SlotKindDefinition } from '../domain';
 
 /** A seed group of a competition, and the conference whose teams it seeds (null: the whole league). */
 export interface EventSeedGroup {
@@ -55,7 +55,8 @@ export interface SeasonTeamRow {
 /** One Season slot's seats, with how the slot is played. */
 export interface SlotSeats {
   seasonSlotId: string;
-  slotKind: SlotKind;
+  /** What the slot's kind is (#4424). */
+  kindDefinition: SlotKindDefinition;
   pairing: SlotPairing;
   /** Each seat with `slotId` this slot. */
   seats: BracketSeat[];

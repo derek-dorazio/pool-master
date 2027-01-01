@@ -30,6 +30,9 @@ export const PlanEntitlementsDtoSchema = z.object({
   commissionerSelectable: z.boolean().describe(
     'Whether a commissioner may move a league to the plan now. False for a plan not offered yet (PLATINUM), which only a root admin may set.',
   ),
+  favoriteSportEmailFeatures: z.array(z.enum(PlanFeature)).describe(
+    'Every feature that emails about the events of the league\'s favorite sports (#851), whether or not the plan has it, in `PlanFeature` order. The same on every plan.',
+  ),
 }).describe('What a league on one plan may do, from the current plan settings.');
 export type PlanEntitlementsDto = z.infer<typeof PlanEntitlementsDtoSchema>;
 

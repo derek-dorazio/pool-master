@@ -37,6 +37,7 @@ import type {
   AdminOverrideRepository,
   FieldRound,
   ScoringFieldRow,
+  SlotKindDefinitionReader,
 } from '@poolmaster/shared/db';
 
 /** What picks an event's scoring family off it: its sport, and its sport league's family when not the sport's (#934). */
@@ -77,6 +78,7 @@ export interface LiveScoreWritePorts {
   readonly contests: Pick<ContestRepository, 'findSquaresOnGames'>;
   readonly fieldGames: Pick<FieldGameRepository, 'applyResults' | 'findResults' | 'findRoundGame' | 'findRoundGameById' | 'findRoundGamesByIds' | 'findSideResults' | 'findStandings' | 'findStandingsOfRows' | 'hasFeedFinal' | 'hasUndecidedRounds'>;
   readonly participantProviderMappings: Pick<SportLeagueParticipantProviderMappingRepository, 'findByExternalIdsOnEvent'>;
+  readonly slotKindDefinitions: SlotKindDefinitionReader;
   readonly slotStatuses: Pick<SlotStatusRepository, 'findSlots'>;
   readonly sportEventParticipants: Pick<SportEventParticipantRepository, 'findById' | 'findByIds' | 'findBySportEvent'>;
   readonly sportEventRoundMatchGames: Pick<SportEventRoundMatchGameRepository, 'applySync' | 'findBySportEvent' | 'findGameIdsByProviderExternalIds' | 'findGamesHeldElsewhere'>;

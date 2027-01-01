@@ -7,13 +7,27 @@
  *
  * Test builders read the same readers from here, so no test writes a definition by hand.
  */
-import { BackgroundJobTypeOrder, ContestTypeOrder, ProviderSyncFindingActionOrder, ProviderSyncFindingKindOrder, ScoringFamilyOrder } from '@poolmaster/contract';
-import type { BackgroundJobTypeDefinitionReader, ContestTypeDefinitionReader, ProviderSyncFindingActionDefinitionReader, ProviderSyncFindingKindDefinitionReader, ScoringFamilyDefinitionReader } from '@poolmaster/shared/db';
+import { BackgroundJobTypeOrder, ContestTypeOrder, LeaguePaymentKindOrder, LeaguePlanOrder, PlanFeatureOrder, ProviderSyncFindingActionOrder, ProviderSyncFindingKindOrder, ScoringFamilyOrder, SlotKindOrder } from '@poolmaster/contract';
+import type {
+  BackgroundJobTypeDefinitionReader,
+  ContestTypeDefinitionReader,
+  LeaguePaymentKindDefinitionReader,
+  LeaguePlanDefinitionReader,
+  PlanFeatureDefinitionReader,
+  ProviderSyncFindingActionDefinitionReader,
+  ProviderSyncFindingKindDefinitionReader,
+  ScoringFamilyDefinitionReader,
+  SlotKindDefinitionReader,
+} from '@poolmaster/shared/db';
 import { BACKGROUND_JOB_TYPE_DEFINITIONS } from '@poolmaster/shared/domain/static-data/background-job-type-definition';
 import { CONTEST_TYPE_DEFINITIONS } from '@poolmaster/shared/domain/static-data/contest-type-definition';
 import { PROVIDER_SYNC_FINDING_ACTION_DEFINITIONS } from '@poolmaster/shared/domain/static-data/provider-sync-finding-action-definition';
 import { PROVIDER_SYNC_FINDING_KIND_DEFINITIONS } from '@poolmaster/shared/domain/static-data/provider-sync-finding-kind-definition';
 import { SCORING_FAMILY_DEFINITIONS } from '@poolmaster/shared/domain/static-data/scoring-family-definition';
+import { SLOT_KIND_DEFINITIONS } from '@poolmaster/shared/domain/static-data/slot-kind-definition';
+import { LEAGUE_PAYMENT_KIND_DEFINITIONS } from '@poolmaster/shared/domain/static-data/league-payment-kind-definition';
+import { LEAGUE_PLAN_DEFINITIONS } from '@poolmaster/shared/domain/static-data/league-plan-definition';
+import { PLAN_FEATURE_DEFINITIONS } from '@poolmaster/shared/domain/static-data/plan-feature-definition';
 import { staticDefinitionReader } from '../adapters/static-definition-reader';
 
 /** What each contest type is (#4419). */
@@ -30,3 +44,15 @@ export const syncFindingKindDefinitions: ProviderSyncFindingKindDefinitionReader
 
 /** What each action on a sync finding is (#4423). */
 export const syncFindingActionDefinitions: ProviderSyncFindingActionDefinitionReader = staticDefinitionReader(PROVIDER_SYNC_FINDING_ACTION_DEFINITIONS, ProviderSyncFindingActionOrder);
+
+/** What each kind of competition slot is (#4424). */
+export const slotKindDefinitions: SlotKindDefinitionReader = staticDefinitionReader(SLOT_KIND_DEFINITIONS, SlotKindOrder);
+
+/** What each plan feature is (#4421). */
+export const planFeatureDefinitions: PlanFeatureDefinitionReader = staticDefinitionReader(PLAN_FEATURE_DEFINITIONS, PlanFeatureOrder);
+
+/** What each league plan is (#4421). */
+export const leaguePlanDefinitions: LeaguePlanDefinitionReader = staticDefinitionReader(LEAGUE_PLAN_DEFINITIONS, LeaguePlanOrder);
+
+/** What each kind of league payment line is (#4421). */
+export const leaguePaymentKindDefinitions: LeaguePaymentKindDefinitionReader = staticDefinitionReader(LEAGUE_PAYMENT_KIND_DEFINITIONS, LeaguePaymentKindOrder);

@@ -23,6 +23,7 @@ import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { recordingDerivations } from '../../support/event-derivations';
 import { testEventResults } from '../../support/event-results';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
+import { slotKindDefinitions } from '../../support/slot-kind-definitions';
 
 // A bracket's rules against an in-memory store: what loading refuses, what a match edit may
 // change before and after release, what release still needs, and the First Four's play-in places.
@@ -571,7 +572,7 @@ describe('SportEventBracketService.releaseBlockers (reseeded bracket)', () => {
     const seats = {
       findSlotSeats: async (slotIds: readonly string[]) => byes.filter((seat) => slotIds.includes(seat.slotId)),
     };
-    const service = calledVia(new SportEventBracketService({ years: OPEN_CHAMPIONSHIP_YEARS, derivations: recordingDerivations(), now: () => new Date(), seats, ...UNCONTENDED_EVENT_ROWS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
+    const service = calledVia(new SportEventBracketService({ years: OPEN_CHAMPIONSHIP_YEARS, derivations: recordingDerivations(), now: () => new Date(), seats, slotKinds: slotKindDefinitions, ...UNCONTENDED_EVENT_ROWS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
       sportEvents: store.sportEventRepo(),
       rounds: store.roundRepo(),
       field: store.fieldRepo(),

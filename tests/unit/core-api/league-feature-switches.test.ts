@@ -6,9 +6,8 @@
  */
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { join } from 'path';
-import { LeagueStatus, CHAMPIONSHIP_SWITCH_FEATURES, CUPS_SWITCH_FEATURES, LeagueFeatureSwitch, LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
+import { LeagueStatus, LeagueFeatureSwitch, LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
 import type { LeagueFeatureSwitches } from '@poolmaster/shared/db';
-import { PlanEntitlementsService } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
 import { EMAIL_TEMPLATES } from '../../../packages/core-api/src/modules/email/system-email-templates';
 import { LeagueFeatureSwitchService } from '../../../packages/core-api/src/modules/leagues/feature-switch-service';
@@ -21,8 +20,10 @@ import { asFastifyReply, asFastifyRequest } from '../../support/fastify-doubles'
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { LeagueResponseSchema, type UpdateLeagueChampionshipSettingsRequest } from '@poolmaster/shared/dto';
 import { expectMatchesSchema } from '../../support/expect-matches-schema';
+import { createPlanEntitlements } from '../../../packages/core-api/src/modules/plans/wiring';
+import { PLAN_DEFINITION_PORTS, planFeatureDefinitions } from '../../support/plan-entitlements';
 
-const entitlements = new PlanEntitlementsService({ leagues: { findById: async () => null }, readConfig: () => PLAN_SETTINGS.defaults({}) });
+const entitlements = createPlanEntitlements({ leagues: { findById: async () => null }, ...PLAN_DEFINITION_PORTS }, () => PLAN_SETTINGS.defaults({}));
 
 describe('plan entitlements with the league switches (#2667)', () => {
   it('takes the championship standings away while the championship is OFF, listing it as switched off, and keeps the cups', () => {
@@ -61,13 +62,13 @@ describe('plan entitlements with the league switches (#2667)', () => {
 
   it('reads the switches when asked by league id, as every route gate does', async () => {
     const league = buildLeague({ plan: LeaguePlan.PLATINUM, cupsSwitch: LeagueFeatureSwitch.OFF });
-    const byId = new PlanEntitlementsService({ leagues: { findById: async (id) => (id === league.id ? league : null) }, readConfig: () => PLAN_SETTINGS.defaults({}) });
+    const byId = createPlanEntitlements({ leagues: { findById: async (id) => (id === league.id ? league : null) }, ...PLAN_DEFINITION_PORTS }, () => PLAN_SETTINGS.defaults({}));
 
     expect((await byId.forLeague(league.id)).features.has(PlanFeature.CUP_STANDINGS)).toBe(false);
   });
 
   it('switches no email\'s plan feature, so an email league needs only its plan', () => {
-    const switchable = new Set([...CHAMPIONSHIP_SWITCH_FEATURES, ...CUPS_SWITCH_FEATURES]);
+    const switchable = new Set(planFeatureDefinitions.allDefinitions().filter((feature) => feature.leagueSwitch !== null).map((feature) => feature.code));
     const emailFeatures = Object.values(EMAIL_TEMPLATES).flatMap((template) => (template.planFeature === null ? [] : [template.planFeature]));
 
     expect(emailFeatures.filter((feature) => switchable.has(feature))).toEqual([]);

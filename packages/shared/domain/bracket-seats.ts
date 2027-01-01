@@ -1,5 +1,6 @@
 import { compareByEnumOrder, PlayInOutcome, SlotKind, SlotKindOrder, SlotPairing } from '@poolmaster/contract';
 import { itemAt, onlyOne } from './list-picks';
+import type { SlotKindDefinition } from './slot-kind-definition';
 
 /**
  * A postseason's bracket from its seats (#2182): one generic rule over the competition's ordered
@@ -18,7 +19,8 @@ import { itemAt, onlyOne } from './list-picks';
 /** One knockout slot of a postseason, as its definition says. */
 export interface BracketSlot {
   slotId: string;
-  slotKind: SlotKind;
+  /** What the slot's kind is (#4424). */
+  kindDefinition: SlotKindDefinition;
   pairing: SlotPairing;
 }
 
@@ -143,52 +145,6 @@ const byKind = compareByEnumOrder(SlotKindOrder);
 /** The two side numbers of a bracket match. */
 const SIDES = [1, 2] as const;
 
-/** Whether a slot kind is in the chain of rounds the rule links. */
-const IS_CHAIN_ROUND: Record<SlotKind, boolean> = {
-  [SlotKind.WEEK]: false,
-  [SlotKind.PLAY_IN]: false,
-  [SlotKind.ROUND_OF_64]: true,
-  [SlotKind.ROUND_OF_32]: true,
-  [SlotKind.ROUND_OF_16]: true,
-  [SlotKind.QUARTERFINAL]: true,
-  [SlotKind.SEMIFINAL]: true,
-  [SlotKind.THIRD_PLACE]: false,
-  [SlotKind.FINAL]: true,
-  [SlotKind.TOURNAMENT]: false,
-};
-
-function isChainRound(kind: SlotKind): boolean {
-  return IS_CHAIN_ROUND[kind];
-}
-
-/** Whether a slot kind's match is played by the semifinals' losers (#2353): third place, never a further round. */
-const PLAYED_BY_LOSERS: Record<SlotKind, boolean> = {
-  [SlotKind.WEEK]: false,
-  [SlotKind.PLAY_IN]: false,
-  [SlotKind.ROUND_OF_64]: false,
-  [SlotKind.ROUND_OF_32]: false,
-  [SlotKind.ROUND_OF_16]: false,
-  [SlotKind.QUARTERFINAL]: false,
-  [SlotKind.SEMIFINAL]: false,
-  [SlotKind.THIRD_PLACE]: true,
-  [SlotKind.FINAL]: false,
-  [SlotKind.TOURNAMENT]: false,
-};
-
-/** Whether a slot kind's matches send their losers on to a third-place match (#2353). */
-const SENDS_LOSERS_ON: Record<SlotKind, boolean> = {
-  [SlotKind.WEEK]: false,
-  [SlotKind.PLAY_IN]: false,
-  [SlotKind.ROUND_OF_64]: false,
-  [SlotKind.ROUND_OF_32]: false,
-  [SlotKind.ROUND_OF_16]: false,
-  [SlotKind.QUARTERFINAL]: false,
-  [SlotKind.SEMIFINAL]: true,
-  [SlotKind.THIRD_PLACE]: false,
-  [SlotKind.FINAL]: false,
-  [SlotKind.TOURNAMENT]: false,
-};
-
 /** One match of a bracket by its slot and number, as the third-place rule reads it. */
 export interface BracketMatchPlace {
   slotId: string;
@@ -209,23 +165,15 @@ export interface ThirdPlaceLink {
  * bracket load applies: the seated load now, and the fed load in 10h.2g.2.
  */
 function thirdPlaceLinksOf(slots: readonly BracketSlot[], matches: readonly BracketMatchPlace[]): { links: ThirdPlaceLink[] } | { problem: BracketShapeProblem } | null {
-  const thirdSlotIds = new Set(slots.filter((slot) => PLAYED_BY_LOSERS[slot.slotKind]).map((slot) => slot.slotId));
+  const thirdSlotIds = new Set(slots.filter((slot) => slot.kindDefinition.playedByLosers).map((slot) => slot.slotId));
   if (thirdSlotIds.size === 0) return null;
-  const semiSlotIds = new Set(slots.filter((slot) => SENDS_LOSERS_ON[slot.slotKind]).map((slot) => slot.slotId));
+  const semiSlotIds = new Set(slots.filter((slot) => slot.kindDefinition.sendsLosersOn).map((slot) => slot.slotId));
   const semis = matches.filter((match) => semiSlotIds.has(match.slotId)).sort((left, right) => left.matchNumber - right.matchNumber);
   const thirds = matches.filter((match) => thirdSlotIds.has(match.slotId));
   const fits = thirdSlotIds.size === 1 && thirds.length === 1 && semis.map((semi) => semi.matchNumber).join() === SIDES.join();
   if (!fits) return { problem: { kind: BracketShapeProblemKind.THIRD_PLACE_SHAPE, slotId: itemAt([...thirdSlotIds].sort(), 0, 'third-place slot'), matchNumber: null } };
   const third = onlyOne(thirds, 'third-place match');
   return { links: semis.map((semi) => ({ from: { slotId: semi.slotId, matchNumber: semi.matchNumber }, to: { slotId: third.slotId, matchNumber: third.matchNumber, sideNumber: semi.matchNumber } })) };
-}
-
-/**
- * Whether a slot's match is played by the semifinals' losers (#2353): its winner is neither
- * champion nor through to a further round, so standings and "rounds reached" pass it by.
- */
-export function isPlayedByLosers(kind: SlotKind): boolean {
-  return PLAYED_BY_LOSERS[kind];
 }
 
 interface MutableMatch {
@@ -242,7 +190,7 @@ interface MutableMatch {
  * with its shape. The first problem in a slot stops the read there: the matches before it stand.
  */
 export function bracketFromSeats(slots: readonly BracketSlot[], seats: readonly BracketSeat[], links: readonly PlayInLink[] = []): { matches: SeatedBracketMatch[]; problems: BracketShapeProblem[] } {
-  const chain = slots.filter((slot) => isChainRound(slot.slotKind)).sort((left, right) => byKind(left.slotKind, right.slotKind));
+  const chain = slots.filter((slot) => slot.kindDefinition.isChainRound).sort((left, right) => byKind(left.kindDefinition.code, right.kindDefinition.code));
   const matches: MutableMatch[] = [];
   const problems: BracketShapeProblem[] = [];
   let previous: { slot: BracketSlot; matches: MutableMatch[] } | null = null;
@@ -284,7 +232,7 @@ export function bracketFromSeats(slots: readonly BracketSlot[], seats: readonly 
  * (#2353), and links each semifinal's loser to it; a problem for a shape the rule cannot read.
  */
 function linkThirdPlace(slots: readonly BracketSlot[], matches: MutableMatch[]): BracketShapeProblem | null {
-  const thirdSlots = slots.filter((slot) => PLAYED_BY_LOSERS[slot.slotKind]);
+  const thirdSlots = slots.filter((slot) => slot.kindDefinition.playedByLosers);
   const thirdPlace: MutableMatch[] = thirdSlots.map((slot) => ({
     slotId: slot.slotId,
     matchNumber: 1,
@@ -343,7 +291,7 @@ export interface ReseededBye {
  * reseed places them; every reader of who enters a reseeded round reads them here.
  */
 export function reseededByes(slots: readonly BracketSlot[], seats: readonly BracketSeat[]): ReseededBye[] {
-  const chain = new Set(slots.filter((slot) => isChainRound(slot.slotKind)).map((slot) => slot.slotId));
+  const chain = new Set(slots.filter((slot) => slot.kindDefinition.isChainRound).map((slot) => slot.slotId));
   return seats.flatMap((seat) => (chain.has(seat.slotId) && waitsOutReseed(seatStartOf(seat)) && seat.participantId !== null
     ? [{ seatId: seat.seatId, slotId: seat.slotId, participantId: seat.participantId, seedGroupId: seat.seedGroupId, seed: seat.seed }]
     : []));
@@ -436,7 +384,7 @@ function linkFrom(previous: { slot: BracketSlot; matches: MutableMatch[] }, slot
 function addPlayIns(slots: readonly BracketSlot[], seats: readonly BracketSeat[], links: readonly PlayInLink[], matches: MutableMatch[]): BracketShapeProblem | null {
   const placed = new Map(matches.map((match) => [match.slotId, match]));
   const mainMatchOf = (slotId: string, matchNumber: number) => matches.find((match) => match.slotId === slotId && match.matchNumber === matchNumber);
-  for (const slot of slots.filter((each) => each.slotKind === SlotKind.PLAY_IN)) {
+  for (const slot of slots.filter((each) => each.kindDefinition.code === SlotKind.PLAY_IN)) {
     const here = seats.filter((seat) => seat.slotId === slot.slotId);
     const slotLinks = links.filter((link) => link.slotId === slot.slotId);
     const sideTargets = slotLinks.flatMap((link) => (link.target.kind === PlayInLinkTargetKind.SIDE ? [link.target] : []));

@@ -668,7 +668,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   // The league and team services still take the client for their own Prisma calls, which #3004's
   // B4 moves behind ports.
   const { authService, passwordResetService, emailChangeUndoService, userService } = buildAccountServices(ports, { now, undoNow: now, email, appBaseUrl, jwtSecret: credentials.jwtSecret, logger: app.log });
-  const paymentHistoryService = new PaymentHistoryService({ payments: ports.leaguePayments, contests: ports.contests, users: ports.users, leagues: ports.leagues, logger: app.log });
+  const paymentHistoryService = new PaymentHistoryService({ paymentKinds: ports.leaguePaymentKindDefinitions, payments: ports.leaguePayments, contests: ports.contests, users: ports.users, leagues: ports.leagues, logger: app.log });
   const leagueService = new LeagueService({ now: now, membershipCache: leagueMembershipCache,
     leagues: ports.leagues,
     memberships: ports.leagueMemberships,
@@ -1322,7 +1322,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   app.register(activityModule, { prefix: '/api/v1/activity', activity, jobs: backgroundJobs });
   app.register(customersModule, {
     prefix: '/api/v1/customers',
-    customers: new CustomerService({ now: now, leagues: ports.leagues, memberships: ports.leagueMemberships, contests: ports.contests, users: ports.users, logger: app.log }),
+    customers: new CustomerService({ now: now, planEntitlements, leagues: ports.leagues, memberships: ports.leagueMemberships, contests: ports.contests, users: ports.users, logger: app.log }),
   });
   app.register(clientLogsModule, { prefix: '/api/v1/client-logs', clientLogService: new ClientLogService({ logger: app.log, now: now }) });
   app.register(providerWebhooksModule, {

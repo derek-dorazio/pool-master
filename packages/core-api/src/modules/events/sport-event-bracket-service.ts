@@ -36,6 +36,7 @@ import type {
   HeldBracket,
   SlotTiebreakerRepository,
   SportEventPlay,
+  SlotKindDefinitionReader,
 } from '@poolmaster/shared/db';
 import {
   eventPlaysMatches,
@@ -251,6 +252,8 @@ function gameOneOf(match: ReloadedMatch): ReloadedMatch['games'][number] {
 }
 
 export interface SportEventBracketServiceDeps {
+  /** What each slot kind is (#4424), for the rounds a reseed's byes are read from. */
+  slotKinds: Pick<SlotKindDefinitionReader, 'definitionOf'>;
   /** Whether the row's championship year takes no change any more (#4017): each root admin write here is refused then (`requireYearOpen`). */
   years: ChampionshipYearFrozenRead;
   sportEvents: Pick<SportEventRepository, 'findPlay' | 'findSport' | 'findSyncDetail'>;
@@ -748,7 +751,7 @@ export class SportEventBracketService {
 
   /** The teams entering a reseeded round on a bye, from the seats of the slots the bracket's matches are played in (#2749); none where no slot has a seat. */
   private async reseedByes(bracket: readonly SportEventRoundMatchStructure[], field: readonly Pick<SportEventParticipant, 'id' | 'participantId'>[]): Promise<ReseedBye[]> {
-    const rounds = [...new Map(bracket.map(({ roundNumber, slot }) => [roundNumber, { roundNumber, seasonSlotId: slot.seasonSlotId, slotKind: slot.slotKind, pairing: slot.pairing }])).values()];
+    const rounds = [...new Map(bracket.map(({ roundNumber, slot }) => [roundNumber, { roundNumber, seasonSlotId: slot.seasonSlotId, kindDefinition: this.deps.slotKinds.definitionOf(slot.slotKind), pairing: slot.pairing }])).values()];
     return reseedByesOf({ rounds, seats: await this.deps.seats.findSlotSeats(rounds.map((round) => round.seasonSlotId)) }, field);
   }
 

@@ -8,7 +8,8 @@ import type { CustomerAccount } from '@poolmaster/shared/db';
 import { LeagueStatus, LeaguePlan, type League } from '@poolmaster/shared/domain';
 import { buildLeague, buildUser } from '../../factories';
 import { fakeLogger } from '../../support/fake-logger';
-import { CustomerService, customerLeagues, type CustomerLeagueFacts, type CustomerServiceDeps } from '../../../packages/core-api/src/modules/customers/customer-service';
+import { CustomerService, customerLeagues as leagueRows, type CustomerLeagueFacts, type CustomerServiceDeps } from '../../../packages/core-api/src/modules/customers/customer-service';
+import { platinumEntitlements } from '../../support/plan-entitlements';
 
 const NOW = new Date('2026-11-19T12:00:00.000Z');
 
@@ -27,7 +28,14 @@ function league(overrides: Partial<League> = {}): League {
 
 const person = (id: string, firstName: string, lastName: string) => ({ id, firstName, lastName });
 
-function facts(overrides: Partial<CustomerLeagueFacts> = {}): CustomerLeagueFacts {
+const planEntitlements = platinumEntitlements();
+
+/** The rows of `facts` as the service builds them at `now`: each league's gift end asked of the entitlements. */
+function customerLeagues(rows: Omit<CustomerLeagueFacts, 'giftEndsAt'>, now: Date) {
+  return leagueRows({ ...rows, giftEndsAt: new Map(rows.leagues.map((each) => [each.id, planEntitlements.giftEndsAt(each, now)])) });
+}
+
+function facts(overrides: Partial<CustomerLeagueFacts> = {}): Omit<CustomerLeagueFacts, 'giftEndsAt'> {
   return { leagues: [league()], commissioners: [], users: [], memberCounts: new Map(), activeContestCounts: new Map(), ...overrides };
 }
 
@@ -108,6 +116,7 @@ describe('CustomerService', () => {
     id, email: `${id}@example.com`, username: id, firstName: 'Ana', lastName, isRootAdmin: false, status: 'ACTIVE', joinedAt: new Date('2026-09-02T00:00:00.000Z'), lastSignInAt: null,
   });
   const owners = () => ({
+    planEntitlements,
     leagues: { findAllForCustomers: jest.fn(async () => [league()]) },
     memberships: {
       findCommissionersOfLeagues: jest.fn(async () => [{ leagueId: 'league-1', userId: 'user-1' }]),

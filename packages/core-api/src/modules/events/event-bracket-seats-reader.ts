@@ -5,13 +5,14 @@
  */
 
 import type { BracketSeatRepository, EventSeedGroup, EventSlotRound, SlotPlayReader, SlotSeats } from '@poolmaster/shared/db';
-import { CompetitionFieldSource, type BracketSeat, type PlayInLink, type SlotKind, type SlotPairing } from '@poolmaster/shared/domain';
+import { CompetitionFieldSource, type BracketSeat, type PlayInLink, type SlotKindDefinition, type SlotPairing } from '@poolmaster/shared/domain';
 
 /** One round of the event, the Season slot it is played in, and how that slot's winners pair next. */
 export interface EventBracketRound {
   roundNumber: number;
   seasonSlotId: string;
-  slotKind: SlotKind;
+  /** What the slot's kind is (#4424). */
+  kindDefinition: SlotKindDefinition;
   pairing: SlotPairing;
 }
 
@@ -92,7 +93,7 @@ function roundsAndSeats(rounds: readonly EventSlotRound[], slotById: ReadonlyMap
   return {
     rounds: rounds.flatMap(({ roundNumber, seasonSlotId }) => {
       const slot = slotById.get(seasonSlotId);
-      return slot === undefined ? [] : [{ roundNumber, seasonSlotId, slotKind: slot.slotKind, pairing: slot.pairing }];
+      return slot === undefined ? [] : [{ roundNumber, seasonSlotId, kindDefinition: slot.kindDefinition, pairing: slot.pairing }];
     }),
     seats: held.flatMap((slot) => slot.seats),
   };

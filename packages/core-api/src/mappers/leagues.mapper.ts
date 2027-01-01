@@ -23,7 +23,7 @@ import { toMemberUserDto } from './users.mapper';
 export function toLeagueDto(
   league: League,
   entitlements: PlanEntitlements,
-  /** When its gifted plan ends while it runs, else null: `leagueGiftEndsAt`'s answer (#2417). */
+  /** When its gifted plan ends while it runs, else null: `PlanEntitlementsService.giftEndsAt`'s answer (#2417). */
   giftEndsAt: Date | null,
 ): LeagueDto {
   return {

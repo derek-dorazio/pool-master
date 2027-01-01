@@ -25,12 +25,20 @@ import type {
   BackgroundJobTypeDefinition,
   ContestType,
   ContestTypeDefinition,
+  LeaguePaymentKind,
+  LeaguePaymentKindDefinition,
+  LeaguePlan,
+  LeaguePlanDefinition,
   ListedProviderSyncFindingActionDefinition,
+  PlanFeature,
+  PlanFeatureDefinition,
   ProviderSyncFindingAction,
   ProviderSyncFindingKind,
   ProviderSyncFindingKindDefinition,
   ScoringFamily,
   ScoringFamilyDefinition,
+  SlotKind,
+  SlotKindDefinition,
 } from '../domain';
 
 /**
@@ -113,3 +121,32 @@ export type ProviderSyncFindingKindDefinitionReader = DefinitionReader<ProviderS
  * a finding or an override offers now (`AdminOverrideOffers`).
  */
 export type ProviderSyncFindingActionDefinitionReader = DefinitionReader<ProviderSyncFindingAction, ListedProviderSyncFindingActionDefinition>;
+
+/**
+ * What each kind of competition slot is (#4424): whether a bracket chains it and who plays its
+ * match. The bracket seat adapter asks it to attach `kindDefinition` to a slot's seats; a service
+ * asks it when it holds only a slot's kind.
+ * Don't use for: a league's own slot (`SlotDefinitionReader`), or a Season slot's status.
+ */
+export type SlotKindDefinitionReader = DefinitionReader<SlotKind, SlotKindDefinition>;
+
+/**
+ * What each plan feature is (#4421): its group and the league switch that takes it away. The plan
+ * entitlements service asks it.
+ * Don't use for: the plan a feature starts at, which is a setting (PLAN_CONFIG).
+ */
+export type PlanFeatureDefinitionReader = DefinitionReader<PlanFeature, PlanFeatureDefinition>;
+
+/**
+ * What each league plan is (#4421): whether it is offered yet and the signup gift. The plan
+ * entitlements service asks it.
+ * Don't use for: a plan's caps, features or prices, which are settings.
+ */
+export type LeaguePlanDefinitionReader = DefinitionReader<LeaguePlan, LeaguePlanDefinition>;
+
+/**
+ * What each kind of league payment line is (#4421): whether its payer paid it. The payment history
+ * service asks it.
+ * Don't use for: a league's or a person's payment lines (`LeaguePaymentRepository`).
+ */
+export type LeaguePaymentKindDefinitionReader = DefinitionReader<LeaguePaymentKind, LeaguePaymentKindDefinition>;

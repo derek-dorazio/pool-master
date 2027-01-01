@@ -23,6 +23,7 @@ import { recordingDerivations } from '../../support/event-derivations';
 import { SettledSlotCorrections } from '../../../packages/core-api/src/modules/scoring-families/settled-slot-corrections';
 import type { MatchResultApply } from '@poolmaster/shared/db';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
+import { slotKindDefinitions } from '../../support/slot-kind-definitions';
 
 // The admin's match results against an in-memory store (#699): what a result saves (the winner,
 // the next match's side, every team's standing), what it refuses, and the correction lock. The
@@ -59,7 +60,7 @@ const BRACKET_ENTRIES: TestEntryPoints<SportEventBracketService> = { loadBracket
  * A test's result service: the event's lock never contended, and the feed's results raised by the
  * real results step (#3113) over the test's own domain events, so what they record is what follows.
  */
-type ResultServiceDeps = Omit<MatchResultServiceDeps, 'domainEvents' | 'eventRows' | 'derivations'> & {
+type ResultServiceDeps = Omit<MatchResultServiceDeps, 'domainEvents' | 'eventRows' | 'derivations' | 'slotKinds'> & {
   domainEvents: MatchResultServiceDeps['domainEvents'] & Pick<DomainEvents, 'collectResults'>;
   /** The results step a test reads; one over the test's domain events when it reads none. */
   eventResults?: TestEventResults;
@@ -68,10 +69,10 @@ type ResultServiceDeps = Omit<MatchResultServiceDeps, 'domainEvents' | 'eventRow
 };
 const resultService = ({ eventResults, derivations, ...deps }: ResultServiceDeps) => {
   const results = eventResults ?? testEventResults(deps.domainEvents);
-  return calledVia(new MatchResultService({ ...UNCONTENDED_EVENT_ROWS, derivations: derivations ?? recordingDerivations(undefined, { results }), ...deps }), RESULT_ENTRIES);
+  return calledVia(new MatchResultService({ ...UNCONTENDED_EVENT_ROWS, derivations: derivations ?? recordingDerivations(undefined, { results }), slotKinds: slotKindDefinitions, ...deps }), RESULT_ENTRIES);
 };
 type BracketServiceDeps = ConstructorParameters<typeof SportEventBracketService>[0];
-const bracketService = (deps: Omit<BracketServiceDeps, 'derivations'> & Partial<Pick<BracketServiceDeps, 'derivations'>>) => calledVia(new SportEventBracketService({ derivations: recordingDerivations(), ...deps }), BRACKET_ENTRIES);
+const bracketService = (deps: Omit<BracketServiceDeps, 'derivations' | 'slotKinds'> & Partial<Pick<BracketServiceDeps, 'derivations'>>) => calledVia(new SportEventBracketService({ derivations: recordingDerivations(), slotKinds: slotKindDefinitions, ...deps }), BRACKET_ENTRIES);
 
 /** A Game score write no test of a match's result makes: a side's final in a decided single game goes through its result. */
 const NO_GAME_SCORE_WRITES: MatchResultServiceDeps['games'] = {
