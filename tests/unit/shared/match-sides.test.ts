@@ -133,7 +133,7 @@ describe('the side its scores name the winner', () => {
 
 describe('sideSpread', () => {
   const lines = (stored: readonly (number | null)[]) => {
-    const match = { sides: stored.map((spread, index) => ({ sideNumber: index + 1, sportEventParticipantId: null, id: `side-${String(index + 1)}`, spread, outcome: MatchSideOutcome.PENDING, teamSetAt: null })) };
+    const match = { id: 'match-1', sides: stored.map((spread, index) => ({ sideNumber: index + 1, sportEventParticipantId: null, id: `side-${String(index + 1)}`, spread, outcome: MatchSideOutcome.PENDING, teamSetAt: null })) };
     return [sideSpread(match, 1), sideSpread(match, 2)];
   };
 

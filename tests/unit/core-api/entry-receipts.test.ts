@@ -211,6 +211,7 @@ describe('EntryReceipts', () => {
       confidenceValues: [],
       tiebreakerMatchId: null,
       tiebreakerValue: null,
+      tiebreakerRefusal: 'NO_TIEBREAKER',
       points: null,
       maxPossiblePoints: null,
       games: [],
