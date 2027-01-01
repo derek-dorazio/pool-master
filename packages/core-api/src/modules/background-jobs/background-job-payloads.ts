@@ -301,7 +301,6 @@ const BACKGROUND_JOB_SUBJECTS: {
         return { kind: BackgroundJobSubjectKind.SPORT_LEAGUE_SEASON, id: payload.sportLeagueSeasonId };
     }
   } },
-  // Each flags one Re-settle's correction.
   // A re-map onto one mapping from another: no one subject.
   [BackgroundJobType.REMAP_PROVIDER]: nothing,
   [BackgroundJobType.DRAW_SQUARES_BOARD]: null,

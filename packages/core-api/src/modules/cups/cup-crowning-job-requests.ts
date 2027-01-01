@@ -98,3 +98,15 @@ export function crownCupJob(jobs: JobRequests, cup: Pick<Cup, 'id' | 'sportLeagu
     dedupeKey: `${BackgroundJobType.CROWN_DUE_CUPS}:${CrownDueCupsOf.CUP}:${cup.id}`,
   });
 }
+
+/**
+ * A held cup's next look, at the end of its hold (#4542). Under a key of its own: however many
+ * contests go final meanwhile, one look waits for the cup, and it never stands in the way of the
+ * run (`crownCupJob`) that crowns the cup at once.
+ */
+export function heldCupLookJob(jobs: JobRequests, cup: Pick<Cup, 'id' | 'sportLeagueId'>, runAt: Date): BackgroundJobRequest {
+  return jobs.request(BackgroundJobType.CROWN_DUE_CUPS, { of: CrownDueCupsOf.CUP, sportLeagueId: cup.sportLeagueId, cupId: cup.id }, {
+    dedupeKey: `${BackgroundJobType.CROWN_DUE_CUPS}:CUP_HOLD:${cup.id}`,
+    runAt,
+  });
+}

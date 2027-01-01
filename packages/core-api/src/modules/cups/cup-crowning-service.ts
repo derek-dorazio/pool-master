@@ -16,9 +16,9 @@ import type { Clock } from '../../core/clock';
 import type { CupCrownResult, CupRepository } from '@poolmaster/shared/db';
 import type { JobRequests } from '../background-jobs/background-job-queue';
 import { CUP_CROWNING_GRACE_MS, CupStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type Cup } from '@poolmaster/shared/domain';
-import { DISCARD_BACKGROUND_JOB, QueuesJobs, RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
+import { DISCARD_BACKGROUND_JOB, QueuesJobs, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
-import { CrownDueCupsOf, crownCupJob, type CrownDueCupsJobPayload } from './cup-crowning-job-requests';
+import { CrownDueCupsOf, crownCupJob, heldCupLookJob, type CrownDueCupsJobPayload } from './cup-crowning-job-requests';
 import type { CupService } from './service';
 
 
@@ -34,6 +34,9 @@ export interface CupCrowningServiceDeps {
 
 /** A held cup's CUP_WAITING_ON_CONTEST finding is raised: its run stops. */
 const RAISED = 'RAISED';
+
+/** How one pass at crowning a cup went. */
+type CrowningPass = 'notDue' | CupCrownResult['status'];
 
 export class CupCrowningService {
   private readonly now: Clock;
@@ -76,18 +79,27 @@ export class CupCrowningService {
   /**
    * The one thing a cup's state calls for (#4542). Crowned: its finding raised or resolved
    * (`checkCrownedCup`). Open and due: crowned. Open with its slots finished but a contest it
-   * counts not final: it waits until the grace period after the last slot ends, then raises
+   * counts not final: one look at the end of the grace period after the last slot waits, which raises
    * CUP_WAITING_ON_CONTEST. A run that changes nothing leaves no row (#1865).
    */
   private async runCup(cup: Cup): Promise<BackgroundJobAnswer> {
     if (cup.status === CupStatus.CROWNED) {
-      const changedCount = await this.checkCrownedCup(cup);
-      return changedCount === 0 ? DISCARD_BACKGROUND_JOB : { changedCount };
+      return this.crownedCupAnswer(cup);
     }
-    if (await this.crownIfDue(cup)) return { changedCount: 1 };
+    const crowning = await this.crownIfDue(cup);
+    if (crowning === 'crowned') return { changedCount: 1 };
+    // Another run crowned it first, maybe on results read just before a correction.
+    if (crowning === 'notCrowned') return this.crownedCupAnswer(cup);
     const held = await this.raiseAtIfHeld(cup);
     if (held === null) return DISCARD_BACKGROUND_JOB;
-    return held === RAISED ? { changedCount: 0 } : new RunAgainLater(held, 'the cup waits on a contest that is not final yet');
+    if (held === RAISED) return { changedCount: 0 };
+    return new QueuesJobs([heldCupLookJob(this.deps.jobs, cup, held)], () => DISCARD_BACKGROUND_JOB);
+  }
+
+  /** A crowned cup's run: its finding checked, and no row when that changed nothing. */
+  private async crownedCupAnswer(cup: Cup): Promise<BackgroundJobAnswer> {
+    const changedCount = await this.checkCrownedCup(cup);
+    return changedCount === 0 ? DISCARD_BACKGROUND_JOB : { changedCount };
   }
 
   /**
@@ -116,17 +128,17 @@ export class CupCrowningService {
   }
 
   /**
-   * Crowns the cup when it is due; false while it is not, or when another run crowned it first.
+   * Crowns the cup when it is due, and answers how that went: `notCrowned` when another run crowned it first.
    * Standings that name a team a delete took meanwhile (#3592) are worked out once more without it;
    * if a second delete beats that pass too, nothing is crowned and the cup's next run crowns it.
    */
-  private async crownIfDue(cup: Cup): Promise<boolean> {
+  private async crownIfDue(cup: Cup): Promise<CrowningPass> {
     const first = await this.crownOnce(cup);
-    return first === 'standingsOutOfDate' ? (await this.crownOnce(cup)) === 'crowned' : first === 'crowned';
+    return first === 'standingsOutOfDate' ? this.crownOnce(cup) : first;
   }
 
   /** One pass: the cup's standings worked out, then crowned on them. */
-  private async crownOnce(cup: Cup): Promise<'crowned' | 'notDue' | CupCrownResult['status']> {
+  private async crownOnce(cup: Cup): Promise<CrowningPass> {
     const crowning = await this.deps.standings.crowningOf(cup);
     if (crowning === null) {
       this.deps.logger?.debug({ action: 'cup.crown.notDue', data: { cupId: cup.id } }, 'Cup not due to crown');

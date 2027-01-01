@@ -1517,8 +1517,8 @@ the points profile the cup was crowned on), worked out by the crowning's own fun
 differ it raises one `CUP_CHANGED_AFTER_CROWNING` finding naming the cup; the crowned standings stay.
 A correction that changes none of those raises nothing, and a later one that puts the results back
 resolves the finding. Which contests differ is not stored. A cup whose covered slots have all finished but whose counted contest never goes
-final would hold its year open unseen: the cup's own crowning job waits until two days after the last
-covered slot ends (`CUP_CROWNING_GRACE_MS`, `cup-counting.ts`) and then raises `CUP_WAITING_ON_CONTEST` naming the cup,
+final would hold its year open unseen: the cup's own job queues one later look, two days after the last
+covered slot ends (`CUP_CROWNING_GRACE_MS`, `cup-counting.ts`), which raises `CUP_WAITING_ON_CONTEST` naming the cup,
 which resolves when the cup crowns. A finding about a cup names it by `cupId`, a typed subject column.
 
 | Operation | Role | Notes |
