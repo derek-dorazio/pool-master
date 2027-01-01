@@ -1,4 +1,5 @@
 import { queryOptions, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import type { LeagueChangeRefusal } from '@poolmaster/contract';
 import { useEffect, useMemo } from 'react';
 import {
   getLeagueByCodeOptions,
@@ -62,6 +63,8 @@ export interface LeagueViewer {
 export interface UseLeagueContextResult {
   query: UseQueryResult<LeagueContextResponse, unknown>;
   league: LeagueDto | undefined;
+  /** Why the league takes no changes now, as the read answers it; null while it takes them, and until the read has answered. */
+  changeRefusal: LeagueChangeRefusal | null;
   viewer: LeagueViewer;
 }
 
@@ -149,6 +152,7 @@ function useLeagueContextFrom(query: UseQueryResult<LeagueContextResponse, unkno
   return {
     query,
     league: context?.league,
+    changeRefusal: context?.changeRefusal ?? null,
     viewer,
   };
 }

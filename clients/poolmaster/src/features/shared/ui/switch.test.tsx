@@ -3,10 +3,11 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { useState, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { apiSaveOnPress, type ApiSaveOnPress } from "@/lib/api-writes";
-import { ApiError } from "@/lib/errors";
 import { dismissAllToasts, getShownToasts } from "@/lib/toast-store";
 import { Switch } from "./switch";
 import { Toaster } from "./toaster";
+import { refusedByTheApi } from "@/test/refused-by-the-api";
+import { refusalOf } from "./refusal";
 
 type Request = { path: { settingId: string }; body: { enabled: boolean } };
 type Answer = { enabled: boolean };
@@ -138,7 +139,7 @@ describe("Switch given an action saves its own flip", () => {
 
     fireEvent.click(theSwitch("Results"));
     await waitFor(() => expect(theSwitch("Results")).not.toBeChecked());
-    next().refuse(new ApiError({}, 409));
+    next().refuse(refusedByTheApi());
 
     expect(await screen.findByTestId("app-toast")).toHaveTextContent("We could not save that change.");
     expect(theSwitch("Results")).toBeChecked();
@@ -153,7 +154,7 @@ describe("Switch given an action saves its own flip", () => {
 
     fireEvent.click(theSwitch("Results"));
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
-    next().refuse(new ApiError({}, 409));
+    next().refuse(refusedByTheApi());
     await screen.findByTestId("app-toast");
     await waitFor(() => expect(theSwitch("Results")).not.toHaveAttribute("aria-busy"));
     fireEvent.click(theSwitch("Results"));
@@ -227,7 +228,7 @@ describe("Switches given the same write, when a save is already on its way", () 
 
     fireEvent.click(theSwitch("Results"));
     await waitFor(() => expect(theSwitch("Receipts")).toHaveAttribute("aria-disabled", "true"));
-    next().refuse(new ApiError({}, 409));
+    next().refuse(refusedByTheApi());
 
     await waitFor(() => expect(theSwitch("Receipts")).not.toHaveAttribute("aria-disabled"));
     expect(theSwitch("Results")).toBeChecked();
@@ -238,7 +239,7 @@ describe("Switches given the same write, when a save is already on its way", () 
 
   it("name the one refused in the message, so another's Saved is not read as failing", async () => {
     const send = vi.fn<Send>()
-      .mockRejectedValueOnce(new ApiError({}, 409))
+      .mockRejectedValueOnce(refusedByTheApi())
       .mockImplementation((request) => Promise.resolve({ enabled: request.body.enabled }));
     const shared = writeOf(send);
     inApp(<><Setting label="Live standings" write={() => shared} /><Setting label="Results" write={() => shared} /></>);
@@ -280,5 +281,35 @@ describe("Switches given the same write, when a save is already on its way", () 
 
     expect(() => rerender(page())).toThrow("setting.update is defined while rendering");
     errors.mockRestore();
+  });
+});
+
+describe("Switch the API refuses", () => {
+  const draw = (refusal: ReturnType<typeof refusalOf>) => {
+    const send = vi.fn<Send>((sent) => Promise.resolve({ enabled: sent.body.enabled }));
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Switch action={{ write: writeOf(send), request: (enabled) => ({ path: { settingId: "results" }, body: { enabled } }) }} checked label="Results" refusal={refusal} />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("switch", { name: "Results" }));
+    return send;
+  };
+
+  it("is held with the API's reason in view under it, stays in the tab order, and sends nothing", () => {
+    const send = draw(refusalOf("LeagueChangeRefusal", "LEAGUE_INACTIVE"));
+
+    const control = screen.getByRole("switch", { name: "Results" });
+    expect(control).toHaveAttribute("aria-disabled", "true");
+    expect(control).toBeEnabled();
+    expect(control).toHaveAccessibleDescription(/^This league is inactive/);
+    expect(screen.getByText(/^This league is inactive/)).toBeVisible();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("flips when the API refuses nothing", async () => {
+    const send = draw(refusalOf("LeagueChangeRefusal", null));
+
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
   });
 });

@@ -1,11 +1,11 @@
 import type { StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import type { SharedEnums } from '@poolmaster/contract/display-strings';
-import { ApiError } from '@/lib/errors';
 import { answerAfter, gallerySaveOnPress } from '@/test/gallery-sends';
-import { LockedChoice, PickChoice, PicksSavedLine, PlainList, SectionCard } from '@/features/shared/ui';
+import { LockedChoice, PickChoice, PicksSavedLine, PlainList, SectionCard, refusalOf, type StatedRefusal } from '@/features/shared/ui';
 import { LockedPickRow, PickList, PickRow, type PickRowFact } from './pick-row';
 import type { GalleryMeta } from '../../../.storybook/inventory';
+import { refusedByTheApi } from '@/test/refused-by-the-api';
 
 type Request = { path: { entryId: string }; body: { golfer: string; picked: boolean } };
 type Golfer = {
@@ -13,7 +13,7 @@ type Golfer = {
   country: string;
   facts: PickRowFact[];
   status?: SharedEnums['SportEventParticipantStatus'];
-  unavailable?: string;
+  refusal?: StatedRefusal | null;
 };
 
 const golfer = (name: string, country: string, rank: number, odds: string, price: string): Golfer => ({
@@ -29,16 +29,16 @@ const FIELD: Golfer[] = [
   golfer('Xander Schauffele', 'USA', 3, '+1200', '$11.0M'),
   golfer('Ludvig Åberg', 'SWE', 4, '+1400', '$10.5M'),
   golfer('Collin Morikawa', 'USA', 5, '+1600', '$10.0M'),
-  { ...golfer('Hideki Matsuyama', 'JPN', 6, '+2000', '$9.5M'), status: 'WITHDRAWN', unavailable: 'Withdrawn' },
+  { ...golfer('Hideki Matsuyama', 'JPN', 6, '+2000', '$9.5M'), status: 'WITHDRAWN', refusal: refusalOf('ParticipantPickRefusal', 'WITHDRAWN', { sport: 'GOLF' }) },
   // No status from the API for this row: the reason it cannot be picked is drawn after the name.
-  { ...golfer('Viktor Hovland', 'NOR', 7, '+2200', '$9.0M'), unavailable: 'Not playing' },
+  { ...golfer('Viktor Hovland', 'NOR', 7, '+2200', '$9.0M'), refusal: refusalOf('ParticipantPickRefusal', 'NO_PRICE', { sport: 'GOLF' }) },
   golfer('Tommy Fleetwood', 'ENG', 8, '+2500', '$8.5M'),
   golfer('Christiaan Bezuidenhout', 'RSA', 9, '+2800', '$8.0M'),
   golfer('Patrick Cantlay', 'USA', 10, '+3000', '$7.5M'),
 ];
 
 const refuses = gallerySaveOnPress<Request['body'], Request>(
-  answerAfter(800, () => { throw new ApiError({}, 409); }),
+  answerAfter(800, () => { throw refusedByTheApi(); }),
   { action: 'gallery.pickRow', refused: 'The tournament has started, so its picks are locked.' },
 );
 
@@ -86,7 +86,7 @@ function Tier({ facts = 2, field = FIELD, locked = false, picked = [], refused =
               press={{ pick: { write: saves, request: { path: { entryId: 'entry-1' }, body: { golfer: row.name, picked: !isPicked } }, label: row.name } }}
               status={row.status && { kind: 'status', enumName: 'SportEventParticipantStatus', value: row.status }}
               testId={`row-${row.name}`}
-              unavailable={isPicked ? undefined : row.unavailable}
+              refusal={isPicked ? null : row.refusal}
             />
           );
         })}

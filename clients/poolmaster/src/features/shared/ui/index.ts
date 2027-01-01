@@ -6,6 +6,7 @@ export { NavigationBar } from "./navigation-bar";
 export type { NavigationBarProps, NavigationItem, NavigationRow, NavigationWayBack } from "./navigation-bar";
 export { Board, BoardCell, type BoardCellState, type BoardLine } from "./board-cell";
 export { Button, type ButtonAction } from "./action-button";
+export { refusalOf, type StatedRefusal } from "./refusal";
 export { LinkButton, type LinkButtonProps } from "./button";
 export { BackButton, CreateButton, DeleteButton, EditButton } from "./named-buttons";
 export { copyToClipboard } from "./clipboard";

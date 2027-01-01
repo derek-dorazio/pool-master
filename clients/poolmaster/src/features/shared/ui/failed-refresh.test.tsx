@@ -2,11 +2,10 @@ import { QueryClient, QueryClientProvider, queryOptions } from "@tanstack/react-
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
-import { ApiError } from "@/lib/errors";
 import { Page } from "./page";
 import { SectionCard } from "./section-card";
+import { refusedByTheApi } from "@/test/refused-by-the-api";
 
-const refusedWith = (status: number) => new ApiError({ error: { code: "RATE_LIMITED", kind: 'RATE_LIMIT', message: "x" } }, status);
 
 /** Each answers the first read, then what the test queues, in a page or in a section. */
 function shown(place: "page" | "section") {
@@ -33,7 +32,7 @@ describe.each(["page", "section"] as const)("a %s whose read fails", (place) => 
   it("keeps what is on screen and what was typed in it when a refresh goes wrong, and says so with Try again", async () => {
     const { readAgain, send } = shown(place);
     fireEvent.change(await screen.findByLabelText("Name for Sharks"), { target: { value: "Orcas" } });
-    send.mockRejectedValueOnce(refusedWith(503));
+    send.mockRejectedValueOnce(refusedByTheApi("INTERNAL"));
 
     await readAgain();
 
@@ -53,10 +52,10 @@ describe.each(["page", "section"] as const)("a %s whose read fails", (place) => 
     expect(screen.getByText("Loaded.")).toHaveFocus();
   });
 
-  it.each([429, 408])("keeps what is on screen when a refresh is answered %s, which is not now rather than no", async (status) => {
+  it.each(["RATE_LIMIT", "BUSY"] as const)("keeps what is on screen when a refresh is answered %s, which is not now rather than no", async (kind) => {
     const { readAgain, send } = shown(place);
     await screen.findByLabelText("Name for Sharks");
-    send.mockRejectedValueOnce(refusedWith(status));
+    send.mockRejectedValueOnce(refusedByTheApi(kind));
 
     await readAgain();
 
@@ -64,14 +63,14 @@ describe.each(["page", "section"] as const)("a %s whose read fails", (place) => 
     expect(screen.getByLabelText("Name for Sharks")).toBeInTheDocument();
   });
 
-  it.each([404, 403])("takes what is on screen away when a refresh is answered %s, since it is gone or no longer theirs to see", async (status) => {
+  it.each(["NOT_FOUND", "NO_ACCESS"] as const)("takes what is on screen away when a refresh is answered %s, since it is gone or no longer theirs to see", async (kind) => {
     const { readAgain, send } = shown(place);
     await screen.findByLabelText("Name for Sharks");
-    send.mockRejectedValueOnce(refusedWith(status));
+    send.mockRejectedValueOnce(refusedByTheApi(kind));
 
     await readAgain();
 
-    expect(await screen.findByText(status === 404 ? "We can't find this." : "You don't have access to this.")).toBeInTheDocument();
+    expect(await screen.findByText(kind === "NOT_FOUND" ? "We can't find this." : "You don't have access to this.")).toBeInTheDocument();
     expect(screen.queryByLabelText("Name for Sharks")).not.toBeInTheDocument();
     expect(screen.queryByTestId("team-not-refreshed")).not.toBeInTheDocument();
   });

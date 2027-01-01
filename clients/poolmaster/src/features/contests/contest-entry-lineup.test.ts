@@ -15,6 +15,7 @@ function golfer(id: string, price: number, isSelected: boolean) {
     price,
     seedNumber: null,
     isAvailable: true,
+    pickRefusal: null,
     isSelected,
   };
 }

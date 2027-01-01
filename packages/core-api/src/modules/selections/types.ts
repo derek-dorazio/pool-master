@@ -16,6 +16,7 @@ import type {
   ContestType,
   SquadMembership,
   SportEventParticipantStatus,
+  ParticipantPickRefusal,
 } from '@poolmaster/shared/domain';
 import type { RosterPickPool, SportEventWithMatchFormats } from '@poolmaster/shared/db';
 import type { ParticipantValuationView } from '../events/sport-event-tier-service';
@@ -153,7 +154,8 @@ export interface SelectionGroup {
   groupName: string;
   groupNumber: number;
   picksFromGroup: number;
-  participants: Array<SelectionParticipant & { isSelected: boolean }>;
+  /** Each row as the viewed lineup stands to it: whether it holds the row, and why the participant cannot be picked now; null on a row it holds. */
+  participants: Array<SelectionParticipant & { isSelected: boolean; pickRefusal: ParticipantPickRefusal | null }>;
 }
 
 /**

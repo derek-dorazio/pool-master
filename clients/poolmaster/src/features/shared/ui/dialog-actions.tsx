@@ -11,6 +11,7 @@ export function DialogActions({
   actionLabel,
   actionTestId,
   cancelLabel,
+  describedBy,
   isActionDisabled = false,
   isActionHeld = false,
   isPending,
@@ -24,12 +25,14 @@ export function DialogActions({
   actionLabel: string;
   actionTestId?: string;
   cancelLabel: string;
+  /** What says, in view, why the action is refused. A form frame's alone. */
+  describedBy?: string;
   isActionDisabled?: boolean;
   /** Another write that waits with the action's is on its way: the action is held, off without the busy mark. A form frame's alone. */
   isActionHeld?: boolean;
   /**
    * Why the action is off, for a screen reader only. A form frame's alone, for "nothing has
-   * changed yet": everywhere else an off button states its reason in view (`unavailable`).
+   * changed yet": everywhere else an off button states its reason in view (`refusal`).
    */
   offBecause?: string;
   isPending: boolean;
@@ -46,7 +49,7 @@ export function DialogActions({
       <CancelButton disabled={isPending} label={cancelLabel} onClick={onCancel} type="button" />
       <SaveButton
         busy={isPending}
-        aria-describedby={offBecause === undefined ? undefined : offReasonId}
+        aria-describedby={offBecause === undefined ? describedBy : offReasonId}
         data-testid={actionTestId}
         disabled={isActionDisabled}
         held={isActionHeld}

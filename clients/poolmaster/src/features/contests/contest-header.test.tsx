@@ -5,9 +5,9 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { ContestEntryStatus, ContestStatus } from '@poolmaster/contract';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ContestDetailDto } from '@/lib/api';
-import { ApiError } from '@/lib/errors';
 import { bindApiMocks } from '@/test/msw-api';
 import { ContestEntryFrame, ContestPageFrame } from './contest-header';
+import { refusedByTheApi } from '@/test/refused-by-the-api';
 
 const { getLeagueMock } = vi.hoisted(() => ({ getLeagueMock: vi.fn() }));
 
@@ -220,10 +220,10 @@ describe('ContestEntryFrame', () => {
   });
 
   it.each([
-    ['are not there', 404, 'PREDICTION_ENTRY_NOT_FOUND', 'picks-not-found'],
-    ['are not this viewer\'s to see', 403, 'FORBIDDEN', 'picks-no-access'],
-  ])('leads back to the contest, with no Try again, when the picks %s', async (_, status, code, testId) => {
-    drawEntryFrame(() => Promise.reject(new ApiError({ error: { code, message: 'Refused' } }, status)));
+    ['are not there', 'NOT_FOUND', 'PREDICTION_ENTRY_NOT_FOUND', 'picks-not-found'],
+    ['are not this viewer\'s to see', 'NO_ACCESS', 'FORBIDDEN', 'picks-no-access'],
+  ] as const)('leads back to the contest, with no Try again, when the picks %s', async (_, kind, code, testId) => {
+    drawEntryFrame(() => Promise.reject(refusedByTheApi(kind, code)));
 
     const end = await screen.findByTestId(testId);
     expect(within(end).getByRole('link', { name: 'Back to Masters Pool' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-1');

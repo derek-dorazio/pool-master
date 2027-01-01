@@ -1,7 +1,9 @@
 import * as TabsPrimitive from "@radix-ui/react-tabs";
-import type { ComponentProps, ReactNode } from "react";
+import { useId, type ComponentProps, type ReactNode } from "react";
 import { cn, type Unstyled } from "./class-names";
 import { radioGroupKeyboard } from "./radio-group-keys";
+import type { StatedRefusal } from "./refusal";
+import { Text } from "./text";
 
 /**
  * The tab root `PageTabs` `variant="state"` sits in, and a segmented choice of one value.
@@ -16,6 +18,8 @@ export const TabsContent = TabsPrimitive.Content as (props: Unstyled<ComponentPr
 type SegmentedControlOption = {
   disabled?: boolean;
   label: string;
+  /** Why the API says it cannot be chosen now: said under the segments, and the segment is off and still in the tab order. */
+  refusal?: StatedRefusal | null;
   testId?: string;
   value: string;
 };
@@ -40,8 +44,10 @@ export function SegmentedControl({
   options,
   value,
 }: SegmentedControlProps) {
-  const keyboard = radioGroupKeyboard(options, value, onChange);
-  return (
+  const reasonId = useId();
+  const keyboard = radioGroupKeyboard(options.map((option) => ({ disabled: option.disabled || Boolean(option.refusal), value: option.value })), value, onChange);
+  const refused = options.flatMap(({ label, refusal, testId, value: of }) => (refusal ? [{ label, of, refusal, testId }] : []));
+  const segments = (
     <div
       aria-describedby={ariaDescribedBy}
       aria-invalid={ariaInvalid}
@@ -54,22 +60,35 @@ export function SegmentedControl({
       {options.map((option) => (
         <button
           aria-checked={value === option.value}
+          aria-describedby={option.refusal ? `${reasonId}-${option.value}` : undefined}
+          aria-disabled={option.refusal ? true : undefined}
           className={cn(
-            "min-h-11 rounded-xl px-4 py-2 text-sm font-medium sm:min-h-0 text-muted-foreground transition disabled:cursor-not-allowed disabled:opacity-60",
+            "min-h-11 rounded-xl px-4 py-2 text-sm font-medium sm:min-h-0 text-muted-foreground transition disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60",
             value === option.value
               ? "bg-selected text-on-inverse"
-              : "hover:bg-muted/40",
+              : !option.refusal && "hover:bg-muted/40",
           )}
           data-testid={option.testId}
           disabled={option.disabled}
           key={option.value}
-          onClick={() => onChange(option.value)}
+          onClick={option.refusal ? undefined : () => onChange(option.value)}
           role="radio"
-          tabIndex={keyboard.tabIndexFor(option.value)}
+          tabIndex={option.refusal ? 0 : keyboard.tabIndexFor(option.value)}
           type="button"
         >
           {option.label}
         </button>
+      ))}
+    </div>
+  );
+  if (refused.length === 0) return segments;
+  return (
+    <div className="space-y-1">
+      {segments}
+      {refused.map(({ label, of, refusal, testId }) => (
+        <Text data-testid={testId && `${testId}-refused`} id={`${reasonId}-${of}`} key={of} tone="muted" variant="caption">
+          <Text as="span" size="inherit" tone="inherit" weight="semibold">{label}</Text> {refusal.words}
+        </Text>
       ))}
     </div>
   );

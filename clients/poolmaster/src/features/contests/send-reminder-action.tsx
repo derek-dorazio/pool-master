@@ -5,14 +5,14 @@ import { sendContestEntryReminder, type ContestDetailDto } from '@/lib/api';
 import { PlanNote } from '@/features/plans/plan-note';
 import { extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { Button, ConfirmDialog, DateDisplay, showToast, Text } from '@/features/shared/ui';
+import { Button, ConfirmDialog, formatDateWords, refusalOf, showToast, useDisplayPreferences } from '@/features/shared/ui';
 import { contestReads } from './use-contest-query';
 
 /**
  * "Send reminder": the commissioner emails the members of teams not entered yet, once. Whether
- * they may now is the contest read's `entryReminder`: a plan without entry reminders keeps the
- * button, disabled, with the plan that has them; just after one was sent it says from when the
- * next may go. The API answers how many people it went to, and a refusal shows inside the dialog.
+ * they may now is the contest read's `entryReminder`: the button is held with its reason, which
+ * just after one was sent names when the next may go, and beside a plan without entry reminders
+ * stands the plan that has them. The API answers how many people it went to, and a refusal shows inside the dialog.
  */
 export function SendReminderAction({ contest, leagueCode, offer }: {
   contest: Pick<ContestDetailDto, 'id' | 'leagueId'>;
@@ -20,6 +20,7 @@ export function SendReminderAction({ contest, leagueCode, offer }: {
   offer: NonNullable<ContestDetailDto['entryReminder']>;
 }) {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const displayPreferences = useDisplayPreferences();
   const send = useInvalidatingMutation({
     mutationFn: async () => {
       const response = await sendContestEntryReminder({ path: { id: contest.leagueId, contestId: contest.id } });
@@ -32,21 +33,16 @@ export function SendReminderAction({ contest, leagueCode, offer }: {
     invalidates: contestReads(contest.id),
   });
 
-  // Entries that take nobody more leave nobody to remind.
-  if (offer.block === EntryReminderBlock.ENTRIES_CLOSED) {
-    return null;
-  }
-
   return (
     <>
       <Button
         data-action="send-reminder"
         data-testid="contest-board-send-reminder"
-        disabled={offer.block !== null}
         onClick={() => {
           send.reset();
           setIsDialogOpen(true);
         }}
+        refusal={refusalOf('EntryReminderBlock', offer.block, { when: offer.availableAgainAt && formatDateWords(offer.availableAgainAt, displayPreferences) })}
         size="xs"
         variant="secondary"
       >
@@ -54,11 +50,6 @@ export function SendReminderAction({ contest, leagueCode, offer }: {
       </Button>
       {offer.block === EntryReminderBlock.NOT_IN_PLAN ? (
         <PlanNote features={[PlanFeature.EMAIL_CONTEST_ENTRY_REMINDER]} leagueCode={leagueCode} testId="contest-board-send-reminder-plan" />
-      ) : null}
-      {offer.availableAgainAt ? (
-        <Text as="span" data-testid="contest-board-send-reminder-again" variant="meta">
-          {displayString('page.contests.sendReminderAgainFrom')} <DateDisplay tone="inherit" value={offer.availableAgainAt} />
-        </Text>
       ) : null}
       <ConfirmDialog
         confirmLabel={displayString('page.contests.sendReminder')}

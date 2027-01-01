@@ -631,6 +631,14 @@ export const LeagueChangeRefusal = {
 export type LeagueChangeRefusal = (typeof LeagueChangeRefusal)[keyof typeof LeagueChangeRefusal];
 export const LeagueChangeRefusalOrder = alphabeticalOrder('LeagueChangeRefusal');
 
+/** Why a league cannot be permanently deleted now (#4404), as the League settings read answers it and the delete refuses by. */
+export const LeagueDeleteRefusal = {
+  /** The league is active: a league is inactivated before it is deleted. */
+  LEAGUE_ACTIVE: 'LEAGUE_ACTIVE',
+} as const;
+export type LeagueDeleteRefusal = (typeof LeagueDeleteRefusal)[keyof typeof LeagueDeleteRefusal];
+export const LeagueDeleteRefusalOrder = alphabeticalOrder('LeagueDeleteRefusal');
+
 /** Why a team takes no changes now (#4384), as every read of a team answers it and the team's own writes refuse by. The league's own reason is on the league. */
 export const SquadChangeRefusal = {
   /** Its last owner left, or a commissioner inactivated it. */
@@ -725,6 +733,28 @@ export type GameSidePickRefusal = (typeof GameSidePickRefusal)[keyof typeof Game
 export const GameSidePickRefusalOrder = explicitOrder<GameSidePickRefusal>({
   [GameSidePickRefusal.TEAM_WITHDRAWN]: 0,
   [GameSidePickRefusal.TEAM_USED]: 1,
+});
+
+/**
+ * Why a participant of a roster contest's field cannot be picked now (#4404): every reason that is
+ * about the participant, as the selection room answers it and the pick refuses by. A reason about
+ * the entry or the slot (a full roster, picks that have closed) is not one of these.
+ */
+export const ParticipantPickRefusal = {
+  /** Out of the event, and how: the field row's own status. */
+  WITHDRAWN: 'WITHDRAWN',
+  ELIMINATED: 'ELIMINATED',
+  DISQUALIFIED: 'DISQUALIFIED',
+  /** In a contest picked under a salary cap, with no price to spend against it. */
+  NO_PRICE: 'NO_PRICE',
+} as const;
+export type ParticipantPickRefusal = (typeof ParticipantPickRefusal)[keyof typeof ParticipantPickRefusal];
+/** The order they are checked in. */
+export const ParticipantPickRefusalOrder = explicitOrder<ParticipantPickRefusal>({
+  [ParticipantPickRefusal.WITHDRAWN]: 0,
+  [ParticipantPickRefusal.ELIMINATED]: 1,
+  [ParticipantPickRefusal.DISQUALIFIED]: 2,
+  [ParticipantPickRefusal.NO_PRICE]: 3,
 });
 
 /** Why a viewer cannot start an entry in a contest now, as the API's `getContest` answers it and the entry create refuses. */

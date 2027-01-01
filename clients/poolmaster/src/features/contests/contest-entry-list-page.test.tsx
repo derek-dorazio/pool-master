@@ -1152,31 +1152,39 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
       expect(screen.getByTestId('contest-board-send-reminder-dialog')).toBeInTheDocument();
     });
 
-    it('is disabled just after one was sent, with when the next may go as the API says it', async () => {
+    it('is held just after one was sent, with when the next may go as the API says it', async () => {
       primeMocks({ entries: [THEIRS], role: 'COMMISSIONER', entryReminder: { block: 'SENT_RECENTLY', availableAgainAt: '2099-04-02T16:00:00.000Z' } });
       renderContestBoard();
 
-      expect(await screen.findByTestId('contest-board-send-reminder')).toBeDisabled();
-      expect(screen.getByTestId('contest-board-send-reminder-again')).toHaveTextContent(/^Reminder sent\. You can send another from Apr 2, 2099/);
+      const button = await screen.findByTestId('contest-board-send-reminder');
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(button).toHaveAccessibleDescription(/^Reminder sent\. You can send another from Apr 2, 2099/);
     });
 
-    it('is disabled on a plan without entry reminders, with the plan note beside it', async () => {
+    it('is held on a plan without entry reminders, with the API’s reason and the plan note beside it', async () => {
       primeMocks({ entries: [THEIRS], role: 'COMMISSIONER', entryReminder: { block: 'NOT_IN_PLAN', availableAgainAt: null } });
       listLeaguePlansMock.mockResolvedValue({ data: buildPlanListResponse([buildPlanEntitlements({ plan: 'FREE', features: [] }), buildPlanEntitlements({ plan: 'PRO', features: ['EMAIL_CONTEST_ENTRY_REMINDER'] })]) });
       renderContestBoard();
 
-      expect(await screen.findByTestId('contest-board-send-reminder')).toBeDisabled();
+      const button = await screen.findByTestId('contest-board-send-reminder');
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(button).toHaveAccessibleDescription('Your league’s plan doesn’t include entry reminders.');
       await waitFor(() => expect(screen.getByTestId('contest-board-send-reminder-plan')).toHaveTextContent(/^Included with Pro\..*See plans/));
     });
 
-    it('is not shown to a member, nor for a contest that takes no entries', async () => {
-      primeMocks({ entries: [THEIRS] });
-      const { unmount } = renderContestBoard();
-      expect(await screen.findByTestId('contest-board-members-entered')).toBeInTheDocument();
-      expect(screen.queryByTestId('contest-board-send-reminder')).not.toBeInTheDocument();
-      unmount();
-
+    it('is held with the reason, never hidden, once entries are closed, and a press opens no question', async () => {
       primeMocks({ entries: [THEIRS], role: 'COMMISSIONER', entryReminder: { block: 'ENTRIES_CLOSED', availableAgainAt: null } });
+      renderContestBoard();
+
+      const button = await screen.findByTestId('contest-board-send-reminder');
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(button).toHaveAccessibleDescription('Entries are closed, so there is nobody to remind.');
+      fireEvent.click(button);
+      expect(screen.queryByTestId('contest-board-send-reminder-dialog')).not.toBeInTheDocument();
+    });
+
+    it('is not shown to a member, whom the contest read answers no reminder', async () => {
+      primeMocks({ entries: [THEIRS] });
       renderContestBoard();
       expect(await screen.findByTestId('contest-board-members-entered')).toBeInTheDocument();
       expect(screen.queryByTestId('contest-board-send-reminder')).not.toBeInTheDocument();

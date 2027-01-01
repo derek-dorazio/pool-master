@@ -62,12 +62,12 @@ export function RowActionsMenu({ actions, label, testId }: RowActionsMenuProps) 
           {rows.map((row, index) => {
             const { menu } = row;
             // A row that cannot be chosen now says why on its second line, and stays where the keyboard can reach it.
-            const text = <DropdownMenuItemText detail={row.unavailable} detailWraps name={row.label} tone={row.unavailable === undefined ? row.tone : "default"} isMuted={row.unavailable !== undefined} />;
+            const text = <DropdownMenuItemText detail={row.refusal?.words} detailWraps name={row.label} tone={row.refusal === null ? row.tone : "default"} isMuted={row.refusal !== null} />;
             const isBusy = standing[index]?.isBusy === true;
             // Held: another piece's run of the same write (the same action on another row) is on its way.
-            const isOff = row.unavailable !== undefined || isAnyBusy || standing[index]?.isHeld === true;
+            const isOff = row.refusal !== null || isAnyBusy || standing[index]?.isHeld === true;
             const key = `${index}-${row.label}`;
-            if ("to" in menu && row.unavailable === undefined) {
+            if ("to" in menu && row.refusal === null) {
               return (
                 <DropdownMenuItem aria-disabled={isOff || undefined} asChild data-testid={row.testId} key={key} onSelect={(event) => { if (isOff) event.preventDefault(); }}>
                   <Link onClick={(event: MouseEvent) => { if (isOff) event.preventDefault(); }} state={menu.state} to={menu.to}>{text}</Link>
@@ -111,7 +111,7 @@ export function RowActionsMenu({ actions, label, testId }: RowActionsMenuProps) 
           })}
         </DropdownMenuContent>
       </DropdownMenu>
-      {rows.map((row, index) => ("useRun" in row.menu && row.unavailable === undefined ? (
+      {rows.map((row, index) => ("useRun" in row.menu && row.refusal === null ? (
         <ActionRunner
           key={`${index}-${row.label}`}
           onGone={() => setStanding((all) => {
@@ -138,7 +138,7 @@ export function RowActionsMenu({ actions, label, testId }: RowActionsMenuProps) 
 }
 
 type ActionRunnerProps = {
-  /** Told when the runner leaves: its row was replaced, taken away or became unavailable. */
+  /** Told when the runner leaves: its row was replaced, taken away or is refused now. */
   onGone: () => void;
   onRunEnd: () => void;
   /** Told whenever the row's write starts or stops being busy or held. */

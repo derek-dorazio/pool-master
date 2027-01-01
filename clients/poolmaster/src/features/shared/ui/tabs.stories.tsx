@@ -7,6 +7,7 @@ import { Switch } from "./switch";
 import { TabbedCard } from "./tabbed-card";
 import { ViewFilter } from "./view-filter";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
+import { refusalOf } from "./refusal";
 
 const meta = {
   title: "Navigation/Tabs",
@@ -56,5 +57,20 @@ function SegmentedDemo() {
     />
   );
 }
+
+/** The API rules one choice out now: its segment is held, with the reason under them. */
+export const RuledOut: StoryObj = {
+  render: () => (
+    <SegmentedControl
+      aria-label="Range"
+      onChange={() => undefined}
+      options={[
+        { label: "This week", value: "week" },
+        { label: "Season", refusal: refusalOf("ContestEntryRefusal", "ENTRIES_CLOSED"), value: "season" },
+      ]}
+      value="week"
+    />
+  ),
+};
 
 export const Segmented: StoryObj = { render: () => <SegmentedDemo /> };

@@ -1,10 +1,10 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { TeamIconKey } from '@poolmaster/contract';
+import { TeamIconKey, type LeagueChangeRefusal } from '@poolmaster/contract';
 import { zCreateSquadRequest } from '@poolmaster/contract/sdk/schemas';
 import { createLeagueSquadMutation } from '@/lib/api';
 import { apiWrite } from '@/lib/api-writes';
 import { buildLeaguePath } from '@/features/leagues/league-routing';
-import { FormPage } from '@/features/shared/ui';
+import { FormPage, refusalOf } from '@/features/shared/ui';
 import { teamFields } from './team-form';
 import { teamReads } from './use-league-squads-query';
 import { leagueContextReadsOfEveryLeague } from '@/features/leagues/league-cache';
@@ -23,11 +23,12 @@ const createTeamWrite = apiWrite(createLeagueSquadMutation, {
  * then shows it. A blank name is the API's to choose, after the member.
  */
 export function CreateTeamForm({
-  isInactiveLeague,
+  changeRefusal,
   leagueCode,
   leagueId,
 }: {
-  isInactiveLeague: boolean;
+  /** Why the league takes no changes now, as the league context answers it. */
+  changeRefusal: LeagueChangeRefusal | null;
   leagueCode: string;
   leagueId: string;
 }) {
@@ -37,11 +38,11 @@ export function CreateTeamForm({
       creates={displayString('page.teams.createTeamCreate')}
       fields={(field) => teamFields(field, { isViewerOwn: true, nameHelperText: displayString('page.teams.createTeamNameBlank') })}
       help={displayString('page.teams.createTeamEveryMemberPlays')}
+      refusal={refusalOf('LeagueChangeRefusal', changeRefusal)}
       request={(values) => ({ path: { id: leagueId }, body: values })}
       schema={zCreateSquadRequest}
       testId="create-team"
       title={displayString('page.teams.createTeamCreateYourTeam')}
-      unavailable={isInactiveLeague ? displayString('page.teams.myTeamThisLeagueIs') : undefined}
       values={{ name: '', iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD }}
       write={createTeamWrite}
     />

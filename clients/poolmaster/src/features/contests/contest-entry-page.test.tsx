@@ -26,6 +26,7 @@ type SelectionGroup = {
     ranking: number | null;
     orderIndex: number;
     isAvailable: boolean;
+    pickRefusal: null;
     isSelected: boolean;
   }>;
 };
@@ -284,6 +285,7 @@ function buildGolfParticipant(id: string, name: string, orderIndex: number, isSe
     seedNumber: null,
     orderIndex,
     isAvailable: true,
+    pickRefusal: null,
     isSelected,
   };
 }
@@ -398,6 +400,7 @@ describe('ContestEntryPage', () => {
                 seedNumber: null,
                 orderIndex: 1,
                 isAvailable: true,
+                pickRefusal: null,
                 isSelected: selectedParticipantIdsByTier.get('tier-1')?.includes('sep-1') ?? false,
               },
             ],
@@ -419,6 +422,7 @@ describe('ContestEntryPage', () => {
                 seedNumber: null,
                 orderIndex: 2,
                 isAvailable: true,
+                pickRefusal: null,
                 isSelected: selectedParticipantIdsByTier.get('tier-2')?.includes('sep-2') ?? false,
               },
             ],
@@ -688,6 +692,7 @@ describe('ContestEntryPage', () => {
                 ranking: 1,
                 orderIndex: 1,
                 isAvailable: true,
+                pickRefusal: null,
                 isSelected: true,
               },
             ],

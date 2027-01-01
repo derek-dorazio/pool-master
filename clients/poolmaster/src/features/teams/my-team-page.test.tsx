@@ -683,8 +683,8 @@ describe('My team › Create team', () => {
 
     renderTeamRoutes();
 
-    expect(await screen.findByTestId('create-team-unavailable')).toHaveTextContent('you can\'t create a team in it');
-    expect(screen.getByTestId('create-team-save')).toBeDisabled();
+    expect(await screen.findByTestId('create-team-refused')).toHaveTextContent('This league is inactive, so it takes no changes until a commissioner activates it again.');
+    expect(screen.getByTestId('create-team-save')).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('tells a root admin who is not a member that they are not playing in this league, with no name-and-icon form', async () => {

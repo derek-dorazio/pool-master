@@ -1,14 +1,16 @@
+import type { ApiErrorKind } from "@poolmaster/contract";
 import { QueryClient, QueryClientProvider, queryOptions } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { z } from "zod";
 import { apiWrite } from "@/lib/api-writes";
-import { ApiError } from "@/lib/errors";
 import { DataMemoryRouter } from "@/test/data-memory-router";
 import { stubIntersectionObserver } from "@/test/intersection-observer";
 import { actionOf } from "./action-of";
 import { joinForm } from "./join-form";
 import { PublicInviteJoinPage, type PublicInviteJoinPageProps } from "./page-templates";
+import { refusalOf } from "./refusal";
+import { refusedByTheApi } from "@/test/refused-by-the-api";
 
 type Invitation = { league: string; isUsed: boolean };
 type Send = () => Promise<{ invitation: Invitation }>;
@@ -19,7 +21,7 @@ type Work = Pick<PublicInviteJoinPageProps<ReturnType<typeof readOf>>, "actions"
 
 const pending: Send = () => Promise.resolve({ invitation: { league: "Mathworks", isUsed: false } });
 const used: Send = () => Promise.resolve({ invitation: { league: "Mathworks", isUsed: true } });
-const refused = (status: number): Send => () => Promise.reject(new ApiError({ error: { code: "NOT_FOUND", kind: 'INVALID_REQUEST', message: "x" } }, status));
+const refused = (kind: ApiErrorKind): Send => () => Promise.reject(refusedByTheApi(kind));
 
 function renderJoinPage({ send = pending, ...work }: { send?: Send } & Work = {}) {
   const client = new QueryClient();
@@ -70,14 +72,14 @@ describe("PublicInviteJoinPage", () => {
   });
 
   it("offers Try again and no action when the invitation could not be read", async () => {
-    renderJoinPage({ send: refused(500), actions: () => [signIn] });
+    renderJoinPage({ send: refused("INTERNAL"), actions: () => [signIn] });
 
     expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
   });
 
   it.each([
-    ["the API does not know", refused(404), "join-not-found", "This link doesn't work"],
+    ["the API does not know", refused("NOT_FOUND"), "join-not-found", "This link doesn't work"],
     ["that was read but is over", used, "join-ended", "Already used"],
   ])("is a status page with the one way on for an invitation %s", async (_which, send, testId, title) => {
     renderJoinPage({ send, actions: () => [signIn] });
@@ -122,11 +124,11 @@ describe("PublicInviteJoinPage", () => {
 
   it("says in both places why the main action cannot be pressed", async () => {
     const { scroll } = stubIntersectionObserver();
-    renderJoinPage({ actions: () => [actionOf.goes({ label: "Sign in", testId: "sign-in", to: "/login", unavailable: "Sign in is closed." })] });
+    renderJoinPage({ actions: () => [actionOf.goes({ label: "Sign in", testId: "sign-in", to: "/login", refusal: refusalOf("LeagueChangeRefusal", "LEAGUE_INACTIVE") })] });
 
     await screen.findByTestId("sign-in");
     scroll(false);
-    expect(screen.getAllByText("Sign in is closed.")).toHaveLength(2);
+    expect(screen.getAllByText("This league is inactive, so it takes no changes until a commissioner activates it again.")).toHaveLength(2);
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 

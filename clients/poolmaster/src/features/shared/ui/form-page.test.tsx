@@ -5,11 +5,12 @@ import { Link, Route, Routes, useNavigate } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { apiWrite } from "@/lib/api-writes";
-import { ApiError } from "@/lib/errors";
 import { dismissAllToasts } from "@/lib/toast-store";
 import { DataMemoryRouter } from "@/test/data-memory-router";
 import { FormPage } from "./form-page";
 import { Toaster } from "./toaster";
+import { refusalOf, type StatedRefusal } from "./refusal";
+import { refusedByTheApi } from "@/test/refused-by-the-api";
 
 /** Stands in for a generated request schema: the API chooses the name when a new team has none. */
 const zCreateTeamRequest = z.object({ name: z.string().min(1).max(12).optional(), iconKey: z.enum(["STAR", "FLAG"]) });
@@ -23,7 +24,7 @@ const log = { feature: "form-page-test", action: "team.save" };
 const ICONS = [{ key: "STAR", label: "Star" }, { key: "FLAG", label: "Flag" }] as const;
 const lands = () => vi.fn((_request: Request) => Promise.resolve<Answer>({ team: { id: "team-1" } }));
 
-function TeamForm({ creates = false, send, stays = false, unavailable }: { creates?: boolean; send: (request: Request) => Promise<Answer>; stays?: boolean; unavailable?: string }) {
+function TeamForm({ creates = false, send, stays = false, refusal }: { creates?: boolean; send: (request: Request) => Promise<Answer>; stays?: boolean; refusal?: StatedRefusal | null }) {
   const navigate = useNavigate();
   const [write] = useState(() => apiWrite(() => ({ mutationFn: send }), { invalidates: () => [], refused: { fallback: "That name is taken." }, log }));
   return (
@@ -43,7 +44,7 @@ function TeamForm({ creates = false, send, stays = false, unavailable }: { creat
         testId="team"
         then={stays ? undefined : () => void navigate("/team")}
         title={creates ? "Create your team" : "Edit team"}
-        unavailable={unavailable}
+        refusal={refusal}
         values={{ name: creates ? "" : "Big Dawgs", iconKey: "STAR" }}
         write={write}
       />
@@ -166,7 +167,7 @@ describe("FormPage", () => {
   });
 
   it("shows a refusal at the top of the form with the keyboard on it, keeps what was typed, and clears it on the next keystroke", async () => {
-    show({ send: () => Promise.reject(new ApiError({}, 409)) });
+    show({ send: () => Promise.reject(refusedByTheApi()) });
 
     typeName("Mad Dawgs");
     fireEvent.click(save());
@@ -194,19 +195,20 @@ describe("FormPage", () => {
 
   it("keeps the button off with its reason, and sends nothing on Enter, while the form cannot be saved", () => {
     const send = lands();
-    show({ creates: true, send, unavailable: "This league is inactive." });
+    show({ creates: true, send, refusal: refusalOf("LeagueChangeRefusal", "LEAGUE_INACTIVE") });
 
-    expect(save()).toBeDisabled();
-    expect(save()).toHaveAccessibleDescription("This league is inactive.");
+    expect(save()).toHaveAttribute("aria-disabled", "true");
+    expect(save()).toHaveAccessibleDescription("This league is inactive, so it takes no changes until a commissioner activates it again.");
+    fireEvent.click(save());
     fireEvent.submit(screen.getByTestId("team-form"));
 
     expect(send).not.toHaveBeenCalled();
   });
 
   it("says in view why the form cannot be saved, above its fields, and holds the fields so nothing can be typed to lose", () => {
-    show({ creates: true, send: lands(), unavailable: "This league is inactive." });
+    show({ creates: true, send: lands(), refusal: refusalOf("LeagueChangeRefusal", "LEAGUE_INACTIVE") });
 
-    expect(screen.getByTestId("team-unavailable")).toHaveTextContent("This league is inactive.");
+    expect(screen.getByTestId("team-refused")).toHaveTextContent("This league is inactive, so it takes no changes until a commissioner activates it again.");
     expect(screen.getByLabelText(/^Team name/)).toBeDisabled();
   });
 
@@ -218,7 +220,7 @@ describe("FormPage", () => {
     fireEvent.click(save());
     await waitFor(() => expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled());
     fireEvent.click(screen.getByRole("link", { name: "Standings" }));
-    refuse(new ApiError({}, 409));
+    refuse(refusedByTheApi());
     await waitFor(() => expect(screen.getByTestId("team-message")).toHaveTextContent("That name is taken."));
     expect(screen.queryByText("The standings")).not.toBeInTheDocument();
     expect(screen.queryByTestId("team-discard")).not.toBeInTheDocument();
