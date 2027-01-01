@@ -1,4 +1,5 @@
-import { budgetRosterSizes, contestEntryRefusal, teamEntryRefusal, contestHasEntryRoom, ContestRulesRequestSchema, fixedEntryLimitOf, ContestType, contestRulesProblem, PickEmMode, canFillBudgetRoster, contestRulesLimits, rankedTopNUnavailable, storedContestRules, survivorLivesOf } from '@poolmaster/shared/domain';
+import { budgetRosterSizes, contestEntryRefusal, teamEntryRefusal, contestHasEntryRoom, ContestRulesRequestSchema, ContestType, contestRulesProblem, PickEmMode, canFillBudgetRoster, contestRulesLimits, rankedTopNUnavailable, storedContestRules, survivorLivesOf } from '@poolmaster/shared/domain';
+import { contestTypeDefinitions, typeDefinitionOf } from '../../support/contest-type-definitions';
 
 describe('canFillBudgetRoster', () => {
   it('fits when the cheapest golfers for every place cost exactly the cap', () => {
@@ -62,19 +63,19 @@ describe('ranked pick\'em top N limits', () => {
 
     expect(accepted).toEqual([3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
     expect(budgetRosterSizes()).toEqual(accepted);
-    expect(contestRulesLimits(null)).toMatchObject({ rosterSizeMin: 3, rosterSizeMax: 12 });
+    expect(contestRulesLimits(contestTypeDefinitions.allDefinitions(), null)).toMatchObject({ rosterSizeMin: 3, rosterSizeMax: 12 });
   });
 
   it('offers a top N up to the league\'s poll size, and none for a league with no poll', () => {
-    expect(contestRulesLimits(25).rankedTopNMax).toBe(25);
-    expect(contestRulesLimits(null).rankedTopNMax).toBeNull();
+    expect(contestRulesLimits(contestTypeDefinitions.allDefinitions(), 25).rankedTopNMax).toBe(25);
+    expect(contestRulesLimits(contestTypeDefinitions.allDefinitions(), null).rankedTopNMax).toBeNull();
   });
 
   it('refuses a top N on a league with no poll, or above its poll size, and accepts one within it or none', () => {
-    expect(rankedTopNUnavailable(pickEm(10), contestRulesLimits(null))).toBe(true);
-    expect(rankedTopNUnavailable(pickEm(26), contestRulesLimits(25))).toBe(true);
-    expect(rankedTopNUnavailable(pickEm(25), contestRulesLimits(25))).toBe(false);
-    expect(rankedTopNUnavailable(pickEm(null), contestRulesLimits(null))).toBe(false);
+    expect(rankedTopNUnavailable(pickEm(10), contestRulesLimits(contestTypeDefinitions.allDefinitions(), null))).toBe(true);
+    expect(rankedTopNUnavailable(pickEm(26), contestRulesLimits(contestTypeDefinitions.allDefinitions(), 25))).toBe(true);
+    expect(rankedTopNUnavailable(pickEm(25), contestRulesLimits(contestTypeDefinitions.allDefinitions(), 25))).toBe(false);
+    expect(rankedTopNUnavailable(pickEm(null), contestRulesLimits(contestTypeDefinitions.allDefinitions(), null))).toBe(false);
   });
 
   it('stores a pick\'em with no top N as null, so an old contest reads every game', () => {
@@ -84,21 +85,21 @@ describe('ranked pick\'em top N limits', () => {
 
 describe('contestRulesProblem (#2626)', () => {
   it('finds an entry limit other than the one the contest type fixes, unlimited included, and passes the fixed one', () => {
-    expect(contestRulesProblem({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }, 2)).toEqual({ kind: 'ENTRY_LIMIT_NOT_FIXED', fixedEntryLimit: 1 });
-    expect(contestRulesProblem({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }, null)).toEqual({ kind: 'ENTRY_LIMIT_NOT_FIXED', fixedEntryLimit: 1 });
-    expect(contestRulesProblem({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }, 1)).toBeNull();
+    expect(contestRulesProblem({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }, 2, typeDefinitionOf(ContestType.SQUARES))).toEqual({ kind: 'ENTRY_LIMIT_NOT_FIXED', fixedEntryLimit: 1 });
+    expect(contestRulesProblem({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }, null, typeDefinitionOf(ContestType.SQUARES))).toEqual({ kind: 'ENTRY_LIMIT_NOT_FIXED', fixedEntryLimit: 1 });
+    expect(contestRulesProblem({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }, 1, typeDefinitionOf(ContestType.SQUARES))).toBeNull();
   });
 
   it('finds a draw that counts more scores than it deals each entry, and passes one that counts them all', () => {
-    expect(contestRulesProblem({ contestType: ContestType.RANDOM_DRAW, picksPerEntry: 1, countedScores: 3 }, null))
+    expect(contestRulesProblem({ contestType: ContestType.RANDOM_DRAW, picksPerEntry: 1, countedScores: 3 }, null, typeDefinitionOf(ContestType.RANDOM_DRAW)))
       .toEqual({ kind: 'DRAW_COUNTS_MORE_THAN_IT_DEALS', countedScores: 3, picksPerEntry: 1 });
-    expect(contestRulesProblem({ contestType: ContestType.RANDOM_DRAW, picksPerEntry: 3, countedScores: 3 }, null)).toBeNull();
+    expect(contestRulesProblem({ contestType: ContestType.RANDOM_DRAW, picksPerEntry: 3, countedScores: 3 }, null, typeDefinitionOf(ContestType.RANDOM_DRAW))).toBeNull();
   });
 
   it('finds a budget contest that counts more scores than its roster holds, and passes one that counts them all', () => {
-    expect(contestRulesProblem({ contestType: ContestType.BUDGET_PICK, rosterSize: 4, countedScores: 5 }, 2))
+    expect(contestRulesProblem({ contestType: ContestType.BUDGET_PICK, rosterSize: 4, countedScores: 5 }, 2, typeDefinitionOf(ContestType.BUDGET_PICK)))
       .toEqual({ kind: 'BUDGET_COUNTS_MORE_THAN_ITS_ROSTER', countedScores: 5, rosterSize: 4 });
-    expect(contestRulesProblem({ contestType: ContestType.BUDGET_PICK, rosterSize: 4, countedScores: 4 }, 2)).toBeNull();
+    expect(contestRulesProblem({ contestType: ContestType.BUDGET_PICK, rosterSize: 4, countedScores: 4 }, 2, typeDefinitionOf(ContestType.BUDGET_PICK))).toBeNull();
   });
 });
 
@@ -113,16 +114,6 @@ describe('the entries-per-team limit a rules request sends (#2626)', () => {
     expect(ContestRulesRequestSchema.parse({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: 3 }))
       .toMatchObject({ maxEntriesPerSquad: 3 });
   });
-});
-
-describe('fixedEntryLimitOf (#2629)', () => {
-  it('fixes one entry per team for squares, whose box limit is the team\'s, and leaves every other contest type to the commissioner', () => {
-    expect(fixedEntryLimitOf(ContestType.SQUARES)).toBe(1);
-    for (const contestType of [ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW, ContestType.CLUTCH_CARD, ContestType.PICK_EM, ContestType.BRACKET, ContestType.SURVIVOR]) {
-      expect(fixedEntryLimitOf(contestType)).toBeNull();
-    }
-  });
-
 });
 
 describe('contestHasEntryRoom', () => {

@@ -49,7 +49,6 @@ import {
   type SportEventParticipant,
   type TieredContestRules,
   contestSetChoice,
-  tierSetKindOf,
   TierSetKind,
   hasSportEventStarted,
   isEventVisibleTo,
@@ -638,7 +637,7 @@ export class SelectionService {
    * so the room never loads the other teams' picks it hides.
    */
   private async readRoomPicks(
-    context: Pick<SelectionContext, 'contestType' | 'sportEvent' | 'entries' | 'picksRevealed' | 'pool' | 'selectionParticipants'>,
+    context: Pick<SelectionContext, 'contest' | 'contestType' | 'sportEvent' | 'entries' | 'picksRevealed' | 'pool' | 'selectionParticipants'>,
     actorEntryIds: ReadonlySet<string>,
   ): Promise<RoomPicks> {
     const room = roomFieldOf(context);
@@ -821,7 +820,7 @@ export class SelectionService {
       this.deps.configurations.findPickSetupByContest(contestId),
       this.deps.entries.findByContest(contestId),
       // A contest picking players picks from the event's player rows, which the field leaves out (#2030).
-      tierSetKindOf(contestType) === TierSetKind.PLAYER ? this.deps.field.findPlayersBySportEvent(sportEvent.id) : this.deps.field.findBySportEvent(sportEvent.id),
+      contest.typeDefinition.tierSetKind === TierSetKind.PLAYER ? this.deps.field.findPlayersBySportEvent(sportEvent.id) : this.deps.field.findBySportEvent(sportEvent.id),
       // A random draw on a seated event deals only its seated teams (#2971).
       contestType === ContestType.RANDOM_DRAW ? this.deps.field.findSeatedTeams(sportEvent.id) : Promise.resolve(null),
     ]);
@@ -835,7 +834,7 @@ export class SelectionService {
     const [squadMemberships, { selectionParticipants, tierGroups, valuations, salaryCap }] = await Promise.all([
       this.deps.squadMemberships.findBySquads(squadIds),
       // The set the contest picks from: the first slot it covers holding one (#2044).
-      this.readEventField(sportEvent, field, this.deps.tiers.roomPickSet(sportEvent.id, field, contestSetChoice(contestType, contestRoundCoverage(contest).slotDefinitionIds), pricedRosterSizeOf(configuration?.rules))),
+      this.readEventField(sportEvent, field, this.deps.tiers.roomPickSet(sportEvent.id, field, contestSetChoice(contest.typeDefinition, contestRoundCoverage(contest).slotDefinitionIds), pricedRosterSizeOf(configuration?.rules))),
     ]);
 
     return {
@@ -1031,12 +1030,12 @@ function actorEntryIdsOf(context: Pick<SelectionContext, 'entries' | 'squadMembe
  * contest's entry list goes by (`hasEntered`), so a draft shows to its own team alone (#1739).
  */
 function listedEntriesOf(
-  { contestType, entries, picksRevealed }: Pick<SelectionContext, 'contestType' | 'entries' | 'picksRevealed'>,
+  { contest, entries, picksRevealed }: Pick<SelectionContext, 'contest' | 'entries' | 'picksRevealed'>,
   actorEntryIds: ReadonlySet<string>,
 ): ContestEntry[] {
   if (picksRevealed) return entries;
   // A squares contest has no room, so no entry here enters by a box.
-  return entries.filter((entry) => actorEntryIds.has(entry.id) || hasEntered(contestType, { slots: entry.slots, holdsABox: false }));
+  return entries.filter((entry) => actorEntryIds.has(entry.id) || hasEntered(contest.typeDefinition, { slots: entry.slots, holdsABox: false }));
 }
 
 /** The event's field as the room holds it, with every name: what its picks are joined with, so they ask for neither again. */

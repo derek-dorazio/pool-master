@@ -92,6 +92,7 @@ import type {
   SportEventRow,
   SquadMembershipRepository,
   SquadRepository,
+  ContestTypeDefinitionReader,
 } from '@poolmaster/shared/db';
 import type { EventResults } from '../events/event-derivations';
 import { gamesTakingChanges } from '../contests/slots-taking-picks';
@@ -174,7 +175,8 @@ import type { CodedError,
   ContestTiebreaker,
   ContestScoring,
   SeasonSlotPoll,
-  CheckTimes } from '@poolmaster/shared/domain';
+  CheckTimes,
+  ContestEntryMethod } from '@poolmaster/shared/domain';
 
 export interface PredictionServiceDeps {
   contests: Pick<ContestRepository, 'findWithCoverageById' | 'findWithDrawById'>;
@@ -200,6 +202,8 @@ export interface PredictionServiceDeps {
   field: Pick<SportEventParticipantRepository, 'findBySportEvent' | 'countDistinctParticipants'>;
   participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
   predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntryAndEvent' | 'findContestsToVoid' | 'voidOnMatches' | 'findVoidedOnMatches'>;
+  /** What a setup's contest type is, for a preview only: it has no contest to carry the definition. */
+  contestTypeDefinitions: Pick<ContestTypeDefinitionReader, 'definitionOf'>;
   /** An entry's picks across a survivor season, and the one write of its picks. */
   gamePicks: SurvivorRecordsReadDeps['gamePicks'] & Pick<GamePicks, 'save'>;
   /** A bracket's seats and play-in links, for its play-in-fed seats (10h.2f.2); read only for a bracket. */
@@ -466,6 +470,9 @@ export interface GamePreview extends Omit<GamePickGame, 'revealed' | 'pick' | 'p
 export interface GamesPreview {
   sportEventId: string;
   contestType: PredictionContestType;
+  /** The contest type definition's two facts that say how the screen is drawn. */
+  entryMethod: ContestEntryMethod;
+  onePickPerRound: boolean;
   mode: PickEmMode | null;
   againstTheSpread: boolean;
   slate: GamePicksSlate | null;
@@ -914,7 +921,7 @@ export class PredictionService {
     if (input.tiebreakerValue !== undefined) this.assertTiebreakerTaken(context, input.tiebreakerValue);
 
     const gamesById = new Map(context.games.map((game) => [game.id, game]));
-    if (context.engine.onePickPerRound) {
+    if (context.contest.typeDefinition.onePickPerRound) {
       const perRound = new Map<number, number>();
       for (const pick of input.picks) {
         const round = gamesById.get(pick.sportEventRoundMatchId)?.roundNumber ?? 0;
@@ -1385,8 +1392,8 @@ export class PredictionService {
   }
 
   /** The week's one pick once its game has locked; null while it can change, and in a pool that picks every game. */
-  private lockedOnlyPick({ engine, contest, window, weekGames, predictions, now }: PickWindowWeek): WeekPrediction | null {
-    return engine.onePickPerRound ? lockedOnlyPick(contest, window, weekGames, predictions, now) : null;
+  private lockedOnlyPick({ contest, window, weekGames, predictions, now }: PickWindowWeek): WeekPrediction | null {
+    return contest.typeDefinition.onePickPerRound ? lockedOnlyPick(contest, window, weekGames, predictions, now) : null;
   }
 
   /**
@@ -1461,7 +1468,7 @@ export class PredictionService {
     const entry = this.entryOfContest(await this.deps.entries.findById(input.entryId), input);
     const [shown, ownEntry] = await Promise.all([this.shownWeekOf(week, entry), this.ownsEntry(entry, input.actorUserId)]);
     // A squares contest has no game picks, so no entry here enters by a box.
-    if (!ownEntry && !hasEntered(week.contest.contestType, { slots: entry.slots, holdsABox: false })) throw selectionErrors.entryNotFound(entry.id, input.contestId);
+    if (!ownEntry && !hasEntered(week.contest.typeDefinition, { slots: entry.slots, holdsABox: false })) throw selectionErrors.entryNotFound(entry.id, input.contestId);
     return { ...shown, entry, ownEntry };
   }
 
@@ -1898,9 +1905,13 @@ export class PredictionService {
       pick: pickByMatchId.get(match.id) ?? null,
     })).sort(engine.compareGames);
 
+    const { entryMethod, onePickPerRound } = this.deps.contestTypeDefinitions.definitionOf(setup.contestType);
+
     return {
       sportEventId: sportEvent.id,
       contestType: setup.contestType,
+      entryMethod,
+      onePickPerRound,
       mode: setup.mode,
       againstTheSpread: setup.againstTheSpread,
       slate: slateView(setup.slate),

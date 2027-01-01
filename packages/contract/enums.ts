@@ -1105,6 +1105,25 @@ export const ContestEntryMethodOrder = explicitOrder<ContestEntryMethod>({
 });
 
 /**
+ * What makes a team entered in a contest while it takes entries (#4151), a property of its contest
+ * type. SUBMITTING: an entry submitted for one of the contest's slots; a draft has not entered.
+ * HOLDING_A_BOX: an entry holding a box, as a squares entry is submitted only at the draw. JOINING:
+ * any entry, as a random draw's members submit nothing.
+ */
+export const EnteredBy = {
+  SUBMITTING: 'SUBMITTING',
+  HOLDING_A_BOX: 'HOLDING_A_BOX',
+  JOINING: 'JOINING',
+} as const;
+export type EnteredBy = (typeof EnteredBy)[keyof typeof EnteredBy];
+/** The order the values are declared in. */
+export const EnteredByOrder = explicitOrder<EnteredBy>({
+  [EnteredBy.SUBMITTING]: 0,
+  [EnteredBy.HOLDING_A_BOX]: 1,
+  [EnteredBy.JOINING]: 2,
+});
+
+/**
  * How a pick'em contest is played (#716). STRAIGHT_UP: pick the winner of every game.
  * CONFIDENCE: also rank the week's picks, giving each game a value from 1 to the number of
  * games, each used once; the most confident pick carries the highest.
@@ -1414,7 +1433,7 @@ export const ProviderSyncKind = {
   /**
    * One event's box scores (#2026): its Games in a slot a contest that picks players covers, while
    * in play, and final until the covering contests settle and for the provider league's stat
-   * correction window after, in a league offering such a contest (`PLAYER_PICK_CONTEST_TYPES`).
+   * correction window after, in a league offering such a contest (`ContestTypeDefinition.picksPlayers`).
    */
   BOX_SCORES: 'BOX_SCORES',
 } as const;

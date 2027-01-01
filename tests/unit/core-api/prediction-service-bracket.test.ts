@@ -17,6 +17,7 @@ import {
   GameSidePickRefusal,
   SportEventParticipantStatus,
   PickOutcome,
+  ContestEntryMethod,
   ContestType,
   CompetitionFieldSource,
   PlayInLinkTargetKind,
@@ -47,6 +48,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import { entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { testEventResults } from '../../support/event-results';
 import { UNCONTENDED_EVENT_ROWS } from '../../support/in-memory-sport-events';
+import { contestTypeDefinitions } from '../../support/contest-type-definitions';
 
 const HOUR = 60 * 60 * 1000;
 /** The test's clock starts two hours before the bracket's first tip-off. */
@@ -106,6 +108,7 @@ function setup(options: {
 
   let now = NOW;
   const service = calledVia(new PredictionService({ entryDetails: new ContestService(world.contestServiceDeps()), eventResults: testEventResults(), ...UNCONTENDED_EVENT_ROWS,
+    contestTypeDefinitions,
     polls: NO_POLLS,
     seats: eventSeats === null ? NO_BRACKET_SEATS : { findForEvent: async (id: string) => (id === sportEvent.id ? eventSeats : options.otherEventSeats ?? null) },
     domainEvents: testDomainEvents(),
@@ -555,7 +558,7 @@ describe('PredictionService.previewGames on a bracket setup, before it is saved'
 
     const preview = await context.service.previewGames({ viewer: { isRootAdmin: false }, sportEventId: eventId(context), rules: BRACKET_RULES, picks: CHALK.slice(0, 2) });
 
-    expect(preview.contestType).toBe(ContestType.BRACKET);
+    expect([preview.contestType, preview.entryMethod, preview.onePickPerRound]).toEqual([ContestType.BRACKET, ContestEntryMethod.BRACKET, false]);
     expect(preview.gameCount).toBe(7);
     expect(preview.pickedCount).toBe(2);
     expect(previewed(preview.games, 5)).toEqual(['T1', 'T4']);

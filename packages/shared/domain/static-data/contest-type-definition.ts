@@ -4,7 +4,7 @@
  * `ContestTypeDefinitionReader`. Read `README.md` beside this file before changing it.
  *
  * - Belongs here: a fact that is true of a contest type itself and changes only with a
- *   deployment (its format, its board, how an entry is made).
+ *   deployment (its format, its board, how an entry is made, what it may cover, its rules' limits).
  * - Does not belong here: anything a root admin, a commissioner or a feed can change while the
  *   app runs, or a fact about one sport league, template or contest. Those are table rows
  *   (`ContestConfigTemplate`, `ContestConfiguration`). Nor words a member reads (display strings).
@@ -17,8 +17,12 @@
  * what carries it (`contest.typeDefinition`) or asks the reader, and may `import type` this
  * file to derive a compile-time type from the list with `typeof`.
  */
-import { ContestBoard, ContestEntryMethod, ContestFormat, ContestType } from '@poolmaster/contract';
-import type { ContestTypeDefinition } from '../contest-type-definition';
+import { ContestBoard, ContestEntryMethod, ContestFormat, ContestType, EnteredBy, PickPreviewRefusal, TierSetKind } from '@poolmaster/contract';
+import { BUDGET_RULES_LIMITS, RANDOM_DRAW_RULES_LIMITS, SQUARES_RULES_LIMITS, SURVIVOR_RULES_LIMITS } from '../contest-rules';
+import type { ContestTypeDefinition, ContestTypeRulesLimits } from '../contest-type-definition';
+
+/** The limits of a type whose rules have none of their own. Each number is stated once, beside the rules schema that checks it (`contest-rules.ts`). */
+const NO_RULES_LIMITS = { rosterSizeMin: null, rosterSizeMax: null, picksPerEntryMax: null, maxSquaresPerEntryMax: null, livesMax: null } as const satisfies ContestTypeRulesLimits;
 
 export const CONTEST_TYPE_DEFINITIONS = {
   [ContestType.TIERED]: {
@@ -27,6 +31,18 @@ export const CONTEST_TYPE_DEFINITIONS = {
     contestFormat: ContestFormat.ROSTER,
     board: ContestBoard.ROSTER,
     entryMethod: ContestEntryMethod.LINEUP,
+    membersPick: true,
+    enteredBy: EnteredBy.SUBMITTING,
+    picksPlayers: false,
+    tierSetKind: TierSetKind.FIELD,
+    onePickPerRound: false,
+    allowsSeasonCoverage: true,
+    coversOneEvent: false,
+    picksSlotBySlot: false,
+    needsGameChosen: false,
+    fixedEntryLimit: null,
+    neverPreviewedReason: null,
+    rulesLimits: NO_RULES_LIMITS,
   },
   [ContestType.BUDGET_PICK]: {
     code: ContestType.BUDGET_PICK,
@@ -34,6 +50,18 @@ export const CONTEST_TYPE_DEFINITIONS = {
     contestFormat: ContestFormat.ROSTER,
     board: ContestBoard.ROSTER,
     entryMethod: ContestEntryMethod.LINEUP,
+    membersPick: true,
+    enteredBy: EnteredBy.SUBMITTING,
+    picksPlayers: false,
+    tierSetKind: TierSetKind.FIELD,
+    onePickPerRound: false,
+    allowsSeasonCoverage: true,
+    coversOneEvent: false,
+    picksSlotBySlot: false,
+    needsGameChosen: false,
+    fixedEntryLimit: null,
+    neverPreviewedReason: null,
+    rulesLimits: { ...NO_RULES_LIMITS, ...BUDGET_RULES_LIMITS },
   },
   [ContestType.RANDOM_DRAW]: {
     code: ContestType.RANDOM_DRAW,
@@ -41,6 +69,18 @@ export const CONTEST_TYPE_DEFINITIONS = {
     contestFormat: ContestFormat.ROSTER,
     board: ContestBoard.ROSTER,
     entryMethod: ContestEntryMethod.LINEUP,
+    membersPick: false,
+    enteredBy: EnteredBy.JOINING,
+    picksPlayers: false,
+    tierSetKind: null,
+    onePickPerRound: false,
+    allowsSeasonCoverage: true,
+    coversOneEvent: true,
+    picksSlotBySlot: false,
+    needsGameChosen: false,
+    fixedEntryLimit: null,
+    neverPreviewedReason: PickPreviewRefusal.PICKS_DEALT,
+    rulesLimits: { ...NO_RULES_LIMITS, ...RANDOM_DRAW_RULES_LIMITS },
   },
   [ContestType.PICK_EM]: {
     code: ContestType.PICK_EM,
@@ -48,6 +88,18 @@ export const CONTEST_TYPE_DEFINITIONS = {
     contestFormat: ContestFormat.PREDICTION,
     board: ContestBoard.PICK_EM,
     entryMethod: ContestEntryMethod.GAME_PICKS,
+    membersPick: true,
+    enteredBy: EnteredBy.SUBMITTING,
+    picksPlayers: false,
+    tierSetKind: null,
+    onePickPerRound: false,
+    allowsSeasonCoverage: true,
+    coversOneEvent: false,
+    picksSlotBySlot: true,
+    needsGameChosen: false,
+    fixedEntryLimit: null,
+    neverPreviewedReason: null,
+    rulesLimits: NO_RULES_LIMITS,
   },
   [ContestType.BRACKET]: {
     code: ContestType.BRACKET,
@@ -55,6 +107,18 @@ export const CONTEST_TYPE_DEFINITIONS = {
     contestFormat: ContestFormat.PREDICTION,
     board: ContestBoard.BRACKET,
     entryMethod: ContestEntryMethod.BRACKET,
+    membersPick: true,
+    enteredBy: EnteredBy.SUBMITTING,
+    picksPlayers: false,
+    tierSetKind: null,
+    onePickPerRound: false,
+    allowsSeasonCoverage: false,
+    coversOneEvent: true,
+    picksSlotBySlot: false,
+    needsGameChosen: false,
+    fixedEntryLimit: null,
+    neverPreviewedReason: null,
+    rulesLimits: NO_RULES_LIMITS,
   },
   [ContestType.SURVIVOR]: {
     code: ContestType.SURVIVOR,
@@ -62,6 +126,18 @@ export const CONTEST_TYPE_DEFINITIONS = {
     contestFormat: ContestFormat.PREDICTION,
     board: ContestBoard.SURVIVOR,
     entryMethod: ContestEntryMethod.GAME_PICKS,
+    membersPick: true,
+    enteredBy: EnteredBy.SUBMITTING,
+    picksPlayers: false,
+    tierSetKind: null,
+    onePickPerRound: true,
+    allowsSeasonCoverage: true,
+    coversOneEvent: false,
+    picksSlotBySlot: true,
+    needsGameChosen: false,
+    fixedEntryLimit: null,
+    neverPreviewedReason: null,
+    rulesLimits: { ...NO_RULES_LIMITS, ...SURVIVOR_RULES_LIMITS },
   },
   [ContestType.SQUARES]: {
     code: ContestType.SQUARES,
@@ -69,6 +145,18 @@ export const CONTEST_TYPE_DEFINITIONS = {
     contestFormat: ContestFormat.SQUARES,
     board: ContestBoard.SQUARES,
     entryMethod: ContestEntryMethod.BOXES,
+    membersPick: true,
+    enteredBy: EnteredBy.HOLDING_A_BOX,
+    picksPlayers: false,
+    tierSetKind: null,
+    onePickPerRound: false,
+    allowsSeasonCoverage: false,
+    coversOneEvent: true,
+    picksSlotBySlot: false,
+    needsGameChosen: true,
+    fixedEntryLimit: 1,
+    neverPreviewedReason: PickPreviewRefusal.BOXES_CLAIMED,
+    rulesLimits: { ...NO_RULES_LIMITS, ...SQUARES_RULES_LIMITS },
   },
   [ContestType.CLUTCH_CARD]: {
     code: ContestType.CLUTCH_CARD,
@@ -76,5 +164,17 @@ export const CONTEST_TYPE_DEFINITIONS = {
     contestFormat: ContestFormat.ROSTER,
     board: ContestBoard.ROSTER,
     entryMethod: ContestEntryMethod.LINEUP,
+    membersPick: true,
+    enteredBy: EnteredBy.SUBMITTING,
+    picksPlayers: true,
+    tierSetKind: TierSetKind.PLAYER,
+    onePickPerRound: false,
+    allowsSeasonCoverage: false,
+    coversOneEvent: true,
+    picksSlotBySlot: false,
+    needsGameChosen: false,
+    fixedEntryLimit: null,
+    neverPreviewedReason: PickPreviewRefusal.NO_PREVIEW_YET,
+    rulesLimits: NO_RULES_LIMITS,
   },
 } as const satisfies Record<ContestType, ContestTypeDefinition>;

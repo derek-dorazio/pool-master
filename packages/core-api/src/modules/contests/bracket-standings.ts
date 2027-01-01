@@ -156,7 +156,7 @@ export interface SettledBracketReadDeps {
  *
  * Don't use for: a contest still in play, or settling one (use `loadBracketStandings`).
  */
-export async function loadSettledBracket(deps: SettledBracketReadDeps, contest: Pick<Contest, 'id' | 'contestType' | 'coveredSlots' | 'coveredSlotDefinitionIds'>): Promise<SettledBracket> {
+export async function loadSettledBracket(deps: SettledBracketReadDeps, contest: Pick<Contest, 'id' | 'typeDefinition' | 'coveredSlots' | 'coveredSlotDefinitionIds'>): Promise<SettledBracket> {
   const contestId = contest.id;
   const entrySlotId = entryOnlySlotOf(contest);
   const entries = entrySlotId === null ? [] : await deps.entriesWithSquads.findSubmittedForSlot(contestId, entrySlotId);
@@ -235,7 +235,7 @@ export async function loadBracketGames(
  */
 export async function loadBracketStandings<Entry extends ContestEntry>(
   deps: BracketStandingsReadDeps,
-  contest: Pick<Contest, 'id' | 'coveredSlotDefinitionIds' | 'contestType' | 'coveredSlots'>,
+  contest: Pick<Contest, 'id' | 'coveredSlotDefinitionIds' | 'typeDefinition' | 'coveredSlots'>,
   sportEvent: Pick<SportEvent, 'id' | 'status'>,
   readSubmitted: SubmittedEntriesRead<Entry>,
 ): Promise<BracketStandings<Entry>> {

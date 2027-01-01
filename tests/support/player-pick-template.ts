@@ -5,7 +5,7 @@ import { newTemplateScoringConfigurationId } from './scoring-configuration';
 import { newTemplateRulesConfigurationId, testRules } from './rules-configuration';
 
 /**
- * A league's own Clutch Card template, a contest type picking players (`PLAYER_PICK_CONTEST_TYPES`),
+ * A league's own Clutch Card template, a contest type picking players (`ContestTypeDefinition.picksPlayers`),
  * active unless told not to. It carries the covering key, so it goes with its league at cleanup.
  */
 export async function playerPickTemplate(prisma: PrismaClient | Prisma.TransactionClient, sportLeagueId: string, active = true): Promise<string> {

@@ -19,7 +19,7 @@ import type {
   ValuationTierKey,
   ValuedSlot,
 } from '@poolmaster/shared/db';
-import { BUDGET_ROSTER_SIZE_MIN, type CalculatedFactsWrite, type SlotTierSettings, type SportEventSlotParticipantValuation, type TierSetKind, type ValuationSource } from '@poolmaster/shared/domain';
+import { BUDGET_RULES_LIMITS, type CalculatedFactsWrite, type SlotTierSettings, type SportEventSlotParticipantValuation, type TierSetKind, type ValuationSource } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 import { FIELD_SET } from './field-tier-set';
@@ -70,7 +70,7 @@ export class PrismaSportEventSlotParticipantValuationRepository implements Sport
       select: {
         id: true,
         sportEvent: { select: { sportLeagueSeasonId: true } },
-        valuations: { where: FIELD_SET, select: { sportEventSlotTierId: true, prices: pricesForPicks(BUDGET_ROSTER_SIZE_MIN), sportEventParticipant: { select: { participantId: true } } } },
+        valuations: { where: FIELD_SET, select: { sportEventSlotTierId: true, prices: pricesForPicks(BUDGET_RULES_LIMITS.rosterSizeMin), sportEventParticipant: { select: { participantId: true } } } },
       },
       relationLoadStrategy: 'join',
     });

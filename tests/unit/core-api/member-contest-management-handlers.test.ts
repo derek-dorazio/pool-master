@@ -201,7 +201,7 @@ describe('contest management handlers', () => {
 
     expect(listOfferingsOn).toHaveBeenCalledWith('league-1', 'event-1');
     expect(coveredSlotDefinitionIds).not.toHaveLength(0);
-    expect(reply.body).toEqual({ offerings: [{ ...answered, closesAt: undefined, startsAt: '2027-04-08T12:00:00.000Z', endsAt: null }], event: { ...event, startDate: '2027-01-09T18:00:00.000Z' }, answeredAt: '2027-01-01T00:00:00.000Z', checkAgainAt: '2027-01-02T00:00:00.000Z' });
+    expect(reply.body).toEqual({ offerings: [{ ...answered, closesAt: undefined, typeDefinition: undefined, startsAt: '2027-04-08T12:00:00.000Z', endsAt: null }], event: { ...event, startDate: '2027-01-09T18:00:00.000Z' }, answeredAt: '2027-01-01T00:00:00.000Z', checkAgainAt: '2027-01-02T00:00:00.000Z' });
   });
 
   it('lists who a contest of the asked offering covers, in the order the service gives them', async () => {

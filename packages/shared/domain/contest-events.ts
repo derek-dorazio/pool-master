@@ -2,29 +2,16 @@
  * Multi-event contests (#713): the rules for reading a contest's events and an entry's status in
  * each covered slot (#2016), pure so the server and the web read them one way.
  */
-import { ContestEntryStatus, ContestType } from '@poolmaster/contract';
+import { ContestEntryStatus } from '@poolmaster/contract';
+import type { ContestTypeDefinition } from './contest-type-definition';
 import type { Contest, ContestCoveredSlot, ContestEntry } from './types';
 import { firstAndLastBy } from './list-picks';
 import type { ContestRoundCoverage } from './template-coverage';
 
-/**
- * Which of a contest's covered slots its entries have a row for (#2016): `EVERY_SLOT`, a row per
- * covered slot, picked and submitted slot by slot (pick'em weeks, survivor weeks); `FIRST_SLOT`,
- * one row, for the first covered slot, standing for the whole contest (a bracket is submitted
- * once, a field contest never spans events).
- */
-const ENTRY_SLOT_ROWS_BY_CONTEST_TYPE = {
-  [ContestType.TIERED]: 'FIRST_SLOT',
-  [ContestType.BUDGET_PICK]: 'FIRST_SLOT',
-  [ContestType.RANDOM_DRAW]: 'FIRST_SLOT',
-  [ContestType.PICK_EM]: 'EVERY_SLOT',
-  [ContestType.BRACKET]: 'FIRST_SLOT',
-  [ContestType.SURVIVOR]: 'EVERY_SLOT',
-  [ContestType.SQUARES]: 'FIRST_SLOT',
-  [ContestType.CLUTCH_CARD]: 'FIRST_SLOT',
-} as const satisfies Readonly<Record<ContestType, 'EVERY_SLOT' | 'FIRST_SLOT'>>;
+/** A contest with whether its type's entries have a row for every covered slot, or one (`ContestTypeDefinition.picksSlotBySlot`, #2016). */
+export interface ContestPickedBySlot { readonly typeDefinition: Pick<ContestTypeDefinition, 'picksSlotBySlot'> }
 
-type EntrySlotContest = Pick<Contest, 'contestType'> & { coveredSlots: readonly Pick<ContestCoveredSlot, 'contestSeasonSlotId' | 'playOrder'>[] };
+type EntrySlotContest = ContestPickedBySlot & { coveredSlots: readonly Pick<ContestCoveredSlot, 'contestSeasonSlotId' | 'playOrder'>[] };
 
 /**
  * The covered slot a contest starts on: the first by `playOrder`, whatever order the list is in.
@@ -40,25 +27,17 @@ export function startingSlotOf<Slot extends Pick<ContestCoveredSlot, 'playOrder'
 }
 
 /**
- * The one slot an entry has a row for, in a contest whose entries have one (`FIRST_SLOT`): its
+ * The one slot an entry has a row for, in a contest whose entries have one (not `picksSlotBySlot`): its
  * starting slot (`startingSlotOf`). Null in a contest with a row per slot, or one that covers none.
  */
 export function entryOnlySlotOf(contest: EntrySlotContest): string | null {
-  if (ENTRY_SLOT_ROWS_BY_CONTEST_TYPE[contest.contestType] !== 'FIRST_SLOT') return null;
+  if (contest.typeDefinition.picksSlotBySlot) return null;
   return startingSlotOf(contest)?.contestSeasonSlotId ?? null;
-}
-
-/**
- * Whether the contest's entries pick and submit slot by slot (`EVERY_SLOT`, #2016): each covered
- * slot is then its own pick window. Otherwise the contest has one window, over all its slots.
- */
-export function picksSlotBySlot(contest: Pick<Contest, 'contestType'>): boolean {
-  return ENTRY_SLOT_ROWS_BY_CONTEST_TYPE[contest.contestType] === 'EVERY_SLOT';
 }
 
 /** The covered slots (`contestSeasonSlotId`) an entry of the contest has a row for, in play order. */
 export function entrySlotIdsOf(contest: EntrySlotContest): string[] {
-  if (ENTRY_SLOT_ROWS_BY_CONTEST_TYPE[contest.contestType] === 'EVERY_SLOT') return contest.coveredSlots.map((slot) => slot.contestSeasonSlotId);
+  if (contest.typeDefinition.picksSlotBySlot) return contest.coveredSlots.map((slot) => slot.contestSeasonSlotId);
   const only = entryOnlySlotOf(contest);
   return only === null ? [] : [only];
 }
@@ -71,7 +50,7 @@ export function entrySlotIdsOf(contest: EntrySlotContest): string[] {
  */
 export function entrySlotOfCoveredSlot(contest: EntrySlotContest, contestSeasonSlotId: string): string | null {
   if (!contest.coveredSlots.some((slot) => slot.contestSeasonSlotId === contestSeasonSlotId)) return null;
-  return picksSlotBySlot(contest) ? contestSeasonSlotId : entryOnlySlotOf(contest);
+  return contest.typeDefinition.picksSlotBySlot ? contestSeasonSlotId : entryOnlySlotOf(contest);
 }
 
 /**
@@ -91,7 +70,7 @@ export function eventOfCoveredSlot(contest: Pick<Contest, 'coveredSlots'>, conte
 /**
  * What one entry slot of a contest stands for (#2016, 18.A0): the event it is played in, the
  * covered slots its window closes on, and the slot definitions whose games it picks. A contest
- * picked slot by slot (`EVERY_SLOT`) has each covered slot as an entry slot of its own, on its own
+ * picked slot by slot (`picksSlotBySlot`) has each covered slot as an entry slot of its own, on its own
  * games and its own window, whatever event plays it (a ONE_EVENT season's week 5 is week 5, not
  * the season). A contest picked once has its one entry slot stand for every covered slot. Null for
  * a slot that is no entry slot of the contest.
@@ -103,12 +82,12 @@ export interface EntrySlotScope {
 }
 
 export function entrySlotScope(
-  contest: Pick<Contest, 'contestType' | 'coveredSlots' | 'coveredSlotDefinitionIds'>,
+  contest: ContestPickedBySlot & Pick<Contest, 'coveredSlots' | 'coveredSlotDefinitionIds'>,
   contestSeasonSlotId: string,
 ): EntrySlotScope | null {
   const covered = contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === contestSeasonSlotId);
   if (covered === undefined || covered.sportEventId === null) return null;
-  if (picksSlotBySlot(contest)) {
+  if (contest.typeDefinition.picksSlotBySlot) {
     return { sportEventId: covered.sportEventId, coveredSlots: [covered], coverage: { slotDefinitionIds: [covered.slotDefinitionId] } };
   }
   if (entryOnlySlotOf(contest) !== contestSeasonSlotId) return null;
@@ -151,55 +130,6 @@ export function contestEntrySlotSubmittedAt(
   contestSeasonSlotId: string | null,
 ): Date | null {
   return entry.slots.find((slot) => slot.contestSeasonSlotId === contestSeasonSlotId)?.submittedAt ?? null;
-}
-
-/**
- * How many events a contest of each contest type may cover: 1 for a type played on one event,
- * null for a type that may cover several. A random draw deals one event's field, a bracket (#721)
- * is one knockout picked to its final, and squares (#711) is played on one game. The server
- * refuses more and the web offers no event change for these, both from this one table.
- */
-export const MAX_EVENTS_BY_CONTEST_TYPE = {
-  [ContestType.TIERED]: null,
-  [ContestType.BUDGET_PICK]: null,
-  [ContestType.RANDOM_DRAW]: 1,
-  [ContestType.PICK_EM]: null,
-  [ContestType.BRACKET]: 1,
-  [ContestType.SURVIVOR]: null,
-  [ContestType.SQUARES]: 1,
-  // A card covers slots of one event (#2030).
-  [ContestType.CLUTCH_CARD]: 1,
-} as const satisfies Readonly<Record<ContestType, 1 | null>>;
-
-/** A contest type whose contests cover exactly one event. */
-export type OneEventContestType = {
-  [Type in ContestType]: (typeof MAX_EVENTS_BY_CONTEST_TYPE)[Type] extends 1 ? Type : never;
-}[ContestType];
-
-/** Whether a contest of this contest type covers exactly one event, so its events never change. */
-export function coversOneEvent(contestType: ContestType): contestType is OneEventContestType {
-  return MAX_EVENTS_BY_CONTEST_TYPE[contestType] === 1;
-}
-
-/**
- * Whether a contest of each contest type is played on one game its commissioner chooses as they
- * create it (#711, #4378): squares, whose grid is that game's score. Any other type plays every game
- * of the slots it covers.
- */
-const NEEDS_GAME_BY_CONTEST_TYPE = {
-  [ContestType.TIERED]: false,
-  [ContestType.BUDGET_PICK]: false,
-  [ContestType.RANDOM_DRAW]: false,
-  [ContestType.PICK_EM]: false,
-  [ContestType.BRACKET]: false,
-  [ContestType.SURVIVOR]: false,
-  [ContestType.SQUARES]: true,
-  [ContestType.CLUTCH_CARD]: false,
-} as const satisfies Readonly<Record<ContestType, boolean>>;
-
-/** Whether a contest of this contest type is created on a game the commissioner chooses (`NEEDS_GAME_BY_CONTEST_TYPE`): Create contest refuses one without it, and any other type with one. */
-export function needsGameChosen(contestType: ContestType): boolean {
-  return NEEDS_GAME_BY_CONTEST_TYPE[contestType];
 }
 
 /**

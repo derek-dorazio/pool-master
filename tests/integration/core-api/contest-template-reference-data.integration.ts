@@ -24,7 +24,7 @@ import {
   type ContestScoring,
   type SportEventRoundMatchResults,
   isRosterContestType,
-  PLAYER_PICK_CONTEST_TYPES,
+  playerPickContestTypes,
   contestCountsInCup,
   type ContestConfigTemplate,
 } from '@poolmaster/shared/domain';
@@ -36,13 +36,13 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
-import { contestTypeDefinitions } from '../../support/contest-type-definitions';
+import { contestTypeDefinitions, typeDefinitionOf } from '../../support/contest-type-definitions';
 import { pricingProfileDefinitions } from '../../support/budget-pricing';
 
 /** The contest types a roster contest is picked by, read from the one rule that says so. */
 const ROSTER_CONTEST_TYPES = contestTypeDefinitions.allDefinitions().filter(isRosterContestType).map((definition) => definition.code);
 /** The roster types that pick teams; a league's Clutch Cards pick players and are checked on their own. */
-const TEAM_ROSTER_CONTEST_TYPES = ROSTER_CONTEST_TYPES.filter((contestType) => !PLAYER_PICK_CONTEST_TYPES.includes(contestType));
+const TEAM_ROSTER_CONTEST_TYPES = ROSTER_CONTEST_TYPES.filter((contestType) => !typeDefinitionOf(contestType).picksPlayers);
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import { ContestConfigTemplateDtoSchema } from '@poolmaster/shared/dto';
 import { COMMITTED_SETS, readCommittedSet, setFoldersAt } from '@poolmaster/test-data-documents';
@@ -127,7 +127,7 @@ function scoringDefinitionsFor(contestType: ContestType): readonly ScoringDefini
   if (contestType === ContestType.SQUARES) return [ScoringDefinition.SQUARES_PERIOD_WIN];
   // A contest picking players scores them by their stats in every Game they play, and only it does:
   // a team's row has no Game scores, so a team contest scored this way would never score (#2030).
-  if (PLAYER_PICK_CONTEST_TYPES.includes(contestType)) return [ScoringDefinition.COMPOSITE_TOTAL];
+  if (typeDefinitionOf(contestType).picksPlayers) return [ScoringDefinition.COMPOSITE_TOTAL];
   return [ScoringDefinition.STROKES_TO_PAR_TOTAL, ScoringDefinition.FINISH_POSITION_POINTS, ScoringDefinition.KNOCKOUT_ROUND_POINTS];
 }
 
@@ -176,7 +176,7 @@ describe('Seeded contest templates and their sport leagues', () => {
         platformScoringProfileId: true,
         platformRatingProfileId: true,
         playerPlatformTierProfileId: true,
-        contestConfigTemplates: { where: { active: true, contestType: { in: [...PLAYER_PICK_CONTEST_TYPES] } }, select: { id: true } },
+        contestConfigTemplates: { where: { active: true, contestType: { in: playerPickContestTypes(contestTypeDefinitions.allDefinitions()) } }, select: { id: true } },
       },
       orderBy: { name: 'asc' },
     });
@@ -658,7 +658,7 @@ describe('Seeded soccer competitions and their knockout templates', () => {
 
   it.each(SOCCER_COMPETITIONS)('gives %s its knockout templates (#2164): a tiered and budget pair on a playoff of more than eight teams, Straight up, Escalating and, with seeds, Full random draws and brackets, Full the default where seeded, and no squares, and where it plays a group stage a pair of whole-Season random draws ahead of them, doubling the default, and a whole-Season survivor and pick\'em straight up after them, neither a default (#2971)', async (name, prefix, roundValues, rosterPicks, seeded, oneEach, groupStage) => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
-      where: { sportLeague: { sport: { sport: Sport.SOCCER }, name }, contestType: { notIn: [...PLAYER_PICK_CONTEST_TYPES] }, slots: { some: { definition: { slotKind: { not: SlotKind.WEEK } } } } },
+      where: { sportLeague: { sport: { sport: Sport.SOCCER }, name }, contestType: { notIn: playerPickContestTypes(contestTypeDefinitions.allDefinitions()) }, slots: { some: { definition: { slotKind: { not: SlotKind.WEEK } } } } },
       orderBy: [{ sortOrder: 'asc' }],
     });
 

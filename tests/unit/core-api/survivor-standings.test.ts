@@ -22,6 +22,7 @@ import {
   type SurvivorSeasonPick,
   type SurvivorRecordsReadDeps,
 } from '../../../packages/core-api/src/modules/contests/survivor-standings';
+import { typeDefinitionOf } from '../../support/contest-type-definitions';
 
 // The survivor season read straight from its ports (#785): how events become weeks, and how
 // entries are ranked when the season holds an event with no games yet, or picks no week has.
@@ -35,7 +36,7 @@ const slotOfWeek = (sportEventId: string) => `contest-slot-season-slot-${sportEv
 function survivorContest(sportEventIds: string[]) {
   return {
     id: 'survivor',
-    contestType: ContestType.SURVIVOR,
+    typeDefinition: typeDefinitionOf(ContestType.SURVIVOR),
     sportEventIds,
     coveredSlots: sportEventIds.map((sportEventId) => buildCoveredSlot({ seasonSlotId: `season-slot-${sportEventId}`, sportEventId })),
   };

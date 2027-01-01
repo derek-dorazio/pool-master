@@ -48,6 +48,7 @@ import { backgroundJobTypeDefinitions } from '../../support/background-job-type-
 import { ofKind } from '../../support/slot-kind-definitions';
 import { emailTemplateDefinitions, emailTemplateOf } from '../../support/email-template-definitions';
 import { TEST_JOB_RUNNER_TUNING, TEST_TUNING } from '../../support/system-config';
+import { typeDefinitionOf } from '../../support/contest-type-definitions';
 
 /** How many leagues one run of the sweep takes. */
 const PAGE_SIZE = TEST_TUNING.size.workPage;
@@ -242,6 +243,7 @@ describe('CommissionerNotices', () => {
         return [{
           templateId: offered.id,
           contestType: offered.contestType,
+          typeDefinition: typeDefinitionOf(offered.contestType),
           sportLeagueId: offered.sportLeagueId,
           sportLeagueSeasonId: sportEvent.sportLeagueSeasonId,
           sportEventId: sportEvent.id,

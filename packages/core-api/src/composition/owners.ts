@@ -259,7 +259,7 @@ function buildEventsOwner(client: ClientFor<'events'>, deps: EventsOwnerDeps) {
   const championshipEvents: ChampionshipEventReader = new PrismaChampionshipEventReader(client);
   const slotPlays: SlotPlayReader = new PrismaSlotPlayReader(client);
   const startWatchGames: StartWatchGameReader = new PrismaStartWatchGameReader(client);
-  const syncDueEvents: SyncDueEventReader = new PrismaSyncDueEventReader(client);
+  const syncDueEvents: SyncDueEventReader = new PrismaSyncDueEventReader(client, contestTypeDefinitions);
   const remapEvents: RemapEventRepository = new PrismaRemapEventRepository(client);
   const sportLeagueEvents: SportLeagueEventReader = new PrismaSportLeagueEventReader(client);
   const slotPlayWriter: SlotPlayWriter = new PrismaSlotPlayWriter(client);
@@ -537,8 +537,8 @@ function buildContestsOwner({ contest: client, template, configurationRow }: Con
   const finalContests: FinalContestReader = new PrismaFinalContestReader(client);
   const contestYears: ContestYearReader = new PrismaContestYearReader(client);
   const cupContestRows: CupContestReader = new PrismaCupContestReader(client);
-  const playerPickContests: PlayerPickContestReader = new PrismaPlayerPickContestReader(client);
-  const setTemplates: SetTemplateReader = new PrismaSetTemplateReader(template);
+  const playerPickContests: PlayerPickContestReader = new PrismaPlayerPickContestReader(client, contestTypeDefinitions);
+  const setTemplates: SetTemplateReader = new PrismaSetTemplateReader(template, contestTypeDefinitions);
   const seatPickVoids: SeatPickVoidWriter = new PrismaSeatPickVoidWriter(client);
   const contestDeletes: ContestDeletes = new PrismaContestDeletes(client, configurationRows, locks);
   const contestEntryStandings: ContestEntryStandingRepository = new PrismaContestEntryStandingRepository(client);

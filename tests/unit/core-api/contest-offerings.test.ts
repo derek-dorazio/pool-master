@@ -47,7 +47,7 @@ import type { ContestSetAsk } from '../../../packages/core-api/src/modules/event
 import type { ContestSet, SeasonPoolRequest } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { gamesOnEverySlot } from '../../support/event-games';
 import { expectDefined } from '../../support/expect-defined';
-import { withTypeDefinition } from '../../support/contest-type-definitions';
+import { typeDefinitionOf, withTypeDefinition } from '../../support/contest-type-definitions';
 
 const NOW = new Date('2026-12-01T12:00:00.000Z');
 const LEAGUE = 'league-nfl';
@@ -351,6 +351,7 @@ describe('an offering on the wire', () => {
   const offering = {
     templateId: 'template-1',
     contestType: ContestType.PICK_EM,
+    typeDefinition: typeDefinitionOf(ContestType.PICK_EM),
     sportLeagueId: LEAGUE,
     sportLeagueSeasonId: SEASON,
     sportEventId: 'event-1',
@@ -387,6 +388,8 @@ describe('an offering on the wire', () => {
       ...waiting,
       // When it closes is not sent: `checkAgainAt` counts it.
       closesAt: undefined,
+      // What its type is has its own read (`listContestTypeDefinitions`).
+      typeDefinition: undefined,
       sameFormatRunning,
       startsAt: '2026-12-06T18:00:00.000Z',
       endsAt: '2026-12-14T04:00:00.000Z',

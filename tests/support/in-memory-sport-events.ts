@@ -69,7 +69,7 @@ import { EventFactEntries } from '../../packages/core-api/src/modules/events/eve
 import { AdminOverrideEntries } from '../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { factAt } from './standing-overrides';
 import { AdminOverrideStatus, type AdminOverrideFact, type AdminOverrideKey, type AdminOverrideScope, type StandingAdminOverride, isInField } from '@poolmaster/shared/domain';
-import { BUDGET_ROSTER_SIZE_MIN, type CompetitionFormat, ContestType, PricingProfile, type HandEntryState, StartPrecision, sportEventEndsBy, type StartWithPrecision, eventSlotSets, contestPlayerSetSlot, contestTierSetSlot, type ContestSetSlot, EventGrouping, eventNameOf, compareMatchPlaces, compareInPlayOrder, LeaguePhase, type PlayOrderSlot, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, type ProviderCode, ProviderSyncKind, ProviderSyncStart, syncProviderOf, isScheduledGameDueForScores, gameKickoffWithPrecisionOf, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isRoundCalledOff, isRoundOfMatchesCalledOff, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing, homeAwayOf } from '@poolmaster/shared/domain';
+import { BUDGET_RULES_LIMITS, type CompetitionFormat, ContestType, PricingProfile, type HandEntryState, StartPrecision, sportEventEndsBy, type StartWithPrecision, eventSlotSets, contestPlayerSetSlot, contestTierSetSlot, type ContestSetSlot, EventGrouping, eventNameOf, compareMatchPlaces, compareInPlayOrder, LeaguePhase, type PlayOrderSlot, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, type ProviderCode, ProviderSyncKind, ProviderSyncStart, syncProviderOf, isScheduledGameDueForScores, gameKickoffWithPrecisionOf, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isRoundCalledOff, isRoundOfMatchesCalledOff, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing, homeAwayOf } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   AutoReleaseCheck,
@@ -99,6 +99,7 @@ import { sportRowKeys } from './sport-rows';
 import { OPEN_CHAMPIONSHIP_YEARS } from './open-championship-years';
 import type { EventReleaseFactsReads } from '../../packages/core-api/src/modules/events/event-release-facts-reader';
 import { ofKind, slotKindDefinitions } from './slot-kind-definitions';
+import { typeDefinitionOf } from './contest-type-definitions';
 
 const T0 = new Date('2026-01-01T00:00:00.000Z');
 
@@ -761,7 +762,7 @@ export class InMemorySportEvents {
       seasonSlot,
       templates: this.tierSetTemplates
         .filter((template) => template.slotDefinitionIds.includes(seasonSlot.slotDefinitionId))
-        .map(({ templateId, coverageMode }) => ({ templateId, coverageMode, contestType: ContestType.TIERED })),
+        .map(({ templateId, coverageMode }) => ({ templateId, coverageMode, typeDefinition: typeDefinitionOf(ContestType.TIERED) })),
       // Built when tiered or priced from a profile (#2226), as the slot's columns record it.
       storesSet: this.slotTierSettings.has(seasonSlot.id) || this.slotSalaryCaps.has(seasonSlot.id),
     }));
@@ -1031,7 +1032,7 @@ export class InMemorySportEvents {
       countUnpricedActiveParticipants: async (slot: ValuedSlot) => this.field.filter((row) => (
         row.sportEventId === slot.sportEventId
         && row.status === SportEventParticipantStatus.ACTIVE
-        && !this.priceRows.some((price) => price.sportEventSlotId === slot.id && price.sportEventParticipantId === row.id && price.rosterSize === BUDGET_ROSTER_SIZE_MIN)
+        && !this.priceRows.some((price) => price.sportEventSlotId === slot.id && price.sportEventParticipantId === row.id && price.rosterSize === BUDGET_RULES_LIMITS.rosterSizeMin)
       )).length,
       // The fake keeps team (FIELD) sets only, as its tier reads do.
       countTiers: async (ids, setKinds) => new Map(setKinds.map((setKind) => [setKind, count(ids, (id) => (setKind === TierSetKind.FIELD ? this.tierRows.filter((row) => row.sportEventSlotId === id).length : 0))] as const)),
