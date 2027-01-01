@@ -64,7 +64,7 @@ export interface ProviderSyncFindingView {
 }
 
 /** The outcomes a sync run ends in: the ones `checkRunOutcome` reads. */
-export type SyncRunOutcome = typeof ProviderSyncRunStatus.FAILED | typeof ProviderSyncRunStatus.COMPLETED;
+export type SyncRunOutcome = typeof ProviderSyncRunStatus.FAILED | typeof ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS | typeof ProviderSyncRunStatus.COMPLETED;
 
 /** A participant id the feed sent that no participant of the league is mapped to. */
 export interface UnmappedFeedParticipant {
@@ -265,7 +265,9 @@ export class ProviderSyncFindingService {
       syncKind: run.kind,
     };
     try {
-      if (outcome === ProviderSyncRunStatus.FAILED) {
+      // A run that completed with item errors opens SYNC_FAILED as a failed one does, so its items
+      // reach Findings, until item errors have a finding kind of their own (#4476).
+      if (outcome !== ProviderSyncRunStatus.COMPLETED) {
         await this.raise([{ ...subject, providerId: run.providerId, severity: ProviderSyncFindingSeverity.ERROR, providerValue: null, providerValueName: null, syncRunId: run.id }]);
         return;
       }

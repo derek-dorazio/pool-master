@@ -321,7 +321,7 @@ export class ProviderRemapService {
     const changedCount = result.identityMappingsAdded === null
       ? result.gamesMapped + result.slotGamesConfirmed + result.playersMapped
       : Object.values(result.identityMappingsAdded).reduce((sum, count) => sum + count, 0);
-    this.deps.logger?.info({ action: 'ingestion.remap.checked', ...payload, ...result, kickoffOverrides: result.kickoffOverrides.length, failedParts: [...failedNames] }, 'Re-mapped a sport league onto another provider league');
+    this.deps.logger?.info({ action: 'ingestion.remap.checked', ...payload, ...result, kickoffOverrides: result.kickoffOverrides.length, partsFailed: [...failedNames] }, 'Re-mapped a sport league onto another provider league');
     return { changedCount, result };
   }
 

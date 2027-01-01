@@ -38,6 +38,15 @@ describe('PrismaProviderSyncRunRepository.findLatestOfLeague', () => {
     ]);
   });
 
+  it('shows the changed count of a run that completed with item errors: what it wrote is kept', async () => {
+    const { runs } = repositoryOver(
+      [{ kind: ProviderSyncKind.EVENTS, _max: { createdAt: NOW } }],
+      [runRow(ProviderSyncKind.EVENTS, { status: ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS, changedCount: 3 })],
+    );
+
+    await expect(runs.findLatestOfLeague('tour')).resolves.toEqual([expect.objectContaining({ id: 'run-EVENTS', status: ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS, changedCount: 3 })]);
+  });
+
   it('reads no run rows when no run names the league', async () => {
     const { runs, providerSyncRun } = repositoryOver([{ kind: ProviderSyncKind.FIELD, _max: { createdAt: null } }], []);
 

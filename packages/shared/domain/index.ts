@@ -55,6 +55,7 @@ export * from './sport-event-contests';
 export * from './contest-already-running';
 export * from './email-delivery';
 export * from './email-subject';
+export * from './background-job-items';
 export * from './background-job-type-definition';
 export * from './background-jobs';
 export * from './provider-remap';

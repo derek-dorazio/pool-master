@@ -9,9 +9,9 @@ import { JobTriggerSchema } from './ingestion.dto';
 import { registerSchema } from './schema-registry';
 
 export const BackgroundJobKindSchema = z.enum(BackgroundJobKind).describe('What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event\'s RELEASE, or OTHER.');
-export const BackgroundJobStatusSchema = z.enum(BackgroundJobStatus).describe('QUEUED waits for its run time, RUNNING is claimed, SUCCEEDED finished, FAILED will not run again.');
+export const BackgroundJobStatusSchema = z.enum(BackgroundJobStatus).describe('QUEUED waits for its run time, RUNNING is claimed, SUCCEEDED finished with every item done, COMPLETED_WITH_ITEM_ERRORS finished with some of its items done and some not (each on its result) and is not run again by itself, FAILED could not do its work and the job runner will not run it again.');
 export const BackgroundJobTypeSchema = z.enum(BackgroundJobType).describe('The job\'s handler. Its kind follows from it.');
-export const JobErrorTypeSchema = z.enum(JobErrorType).describe('Why a job did not do its work: the provider RATE_LIMITED it, a request hit a TIMEOUT, the provider answered with a PROVIDER_ERROR, BAD_DATA came back or was given, a CHECK_FAILED (such as an event\'s ready checks before release), or OTHER.');
+export const JobErrorTypeSchema = z.enum(JobErrorType).describe('Why a job did not do its work: the provider RATE_LIMITED it, a request hit a TIMEOUT, the provider answered with a PROVIDER_ERROR, BAD_DATA came back or was given, a CHECK_FAILED (such as an event\'s ready checks before release), NO_ITEM_DONE (the source answered and not one item it took was done), or OTHER.');
 
 export const ActivityJobDtoSchema = z.object({
   id: z.uuid(),

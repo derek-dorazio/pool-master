@@ -16,7 +16,7 @@ const NOW = new Date('2026-11-18T12:00:00.000Z');
 const HOUR = 60 * 60_000;
 
 function job(id: string, scope: Pick<BackgroundJob, 'sportLeagueId' | 'sportEventId'> = {}): BackgroundJob {
-  return { id, type: BackgroundJobType.SYNC_LEAGUE_EVENTS, payload: {}, status: BackgroundJobStatus.SUCCEEDED, runAt: NOW, attempts: 1, trigger: JobTrigger.SCHEDULE, createdAt: NOW, ...scope };
+  return { id, type: BackgroundJobType.SYNC_LEAGUE_EVENTS, payload: {}, status: BackgroundJobStatus.SUCCEEDED, runAt: NOW, attempts: 1, itemErrorCount: 0, trigger: JobTrigger.SCHEDULE, createdAt: NOW, ...scope };
 }
 
 function build(jobs: BackgroundJob[] = []) {
@@ -64,7 +64,7 @@ describe('ActivityService', () => {
       { sportLeague: { id: 'league-1', sportEventIds: ['event-a', 'event-b'] }, sportEventId: undefined, createdFrom: new Date(NOW.getTime() - 30 * 24 * HOUR), createdTo: NOW },
       attention,
     );
-    expect(attention.statuses).toEqual([BackgroundJobStatus.FAILED]);
+    expect(attention.statuses).toEqual([BackgroundJobStatus.FAILED, BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS]);
     expect(attention.types).toEqual(backgroundJobTypeDefinitions.allDefinitions().filter((definition) => definition.kind === BackgroundJobKind.SYNC).map((definition) => definition.code));
     expect(attention.triggers).toEqual([JobTrigger.ADMIN, JobTrigger.COMMISSIONER]);
     expect(listed.map((row) => row.job.id)).toEqual(['job-1']);

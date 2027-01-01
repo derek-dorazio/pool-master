@@ -69,7 +69,8 @@ export interface ProviderSyncRunRepository {
   /** One run with its detailed diagnostics, or null when there is no such run. */
   findById(id: string): Promise<ProviderSyncRunWithDetails | null>;
   /**
-   * When a completed scores sync of each of these events last changed something (#2094), by the
+   * When a scores sync of each of these events that finished its work, with item errors or none
+   * (`SYNC_RUN_FINISHED_STATUSES`), last changed something (#2094), by the
    * event's id; an event none has changed is not in the answer. One read; none for no events.
    * Called by: `SyncDueWorkReader`, for how often a live event's scores are asked for.
    * Don't use for: the runs themselves (`findManyByIds`).
@@ -124,8 +125,9 @@ export interface ProviderSyncRunRepository {
    */
   deleteBatchSubmittedBefore(before: Date, limit: number): Promise<number>;
   /**
-   * Each Provider's runs submitted since `since` that have finished, and how many of them failed
-   * (#1999), in one read. A Provider with no finished run there is left out.
+   * Each Provider's runs submitted since `since` that have ended (completed, completed with item
+   * errors, or failed), and how many of them failed (#1999), in one read. A run that completed with
+   * item errors is not a failed run. A Provider with no finished run there is left out.
    * Due: a since-window: the finished sync runs the provider health counts.
    */
   countFinishedByProvider(since: Date): Promise<ProviderSyncRunCounts[]>;

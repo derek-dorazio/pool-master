@@ -1,4 +1,5 @@
-import { BackgroundJobFinalFailure, BackgroundJobKind, type BackgroundJobSubjectKind, BackgroundJobStatus, type BackgroundJobType, JobTrigger, ProviderSyncFindingSeverity, type JobErrorType } from '@poolmaster/contract';
+import { BackgroundJobFinalFailure, BackgroundJobKind, BackgroundJobRerunBy, type BackgroundJobSubjectKind, BackgroundJobStatus, type BackgroundJobType, JobTrigger, ProviderSyncFindingSeverity, type JobErrorType } from '@poolmaster/contract';
+import type { BackgroundJobItemsAnswer } from './background-job-items';
 import type { BackgroundJobTypeDefinition } from './background-job-type-definition';
 import type { AnyStatusMove, StatusMove, StatusMoves } from './status-moves';
 
@@ -27,8 +28,10 @@ export interface BackgroundJob {
    */
   sportLeagueId?: string;
   sportEventId?: string;
-  /** What a SUCCEEDED job's handler reported it did (#1819). */
+  /** What a finished job's handler reported it did (#1819); on a job with item errors, them too (`keptItemErrors` wrote them). */
   result?: BackgroundJobResult;
+  /** How many of its items were not done on its latest try (#4476). A figure beside the status, never the deciding fact. */
+  itemErrorCount: number;
   /** What started it (#1861). */
   trigger: JobTrigger;
   /** The person whose request queued it: set only for ADMIN and COMMISSIONER, while their account exists. */
@@ -83,6 +86,17 @@ export interface BackgroundJobOutcome {
   changedCount: number;
   heldBack?: JobErrorType;
   result?: BackgroundJobResult;
+  /** Only a job type with items answers item errors (`BackgroundJobOutcomeWithItems`). */
+  itemErrors?: never;
+}
+
+/**
+ * What the handler of a job type with items reports (#4476; `BackgroundJobTypeDefinition.items`):
+ * the same, and of its items how many were done and each that was not. The handler never throws
+ * for one item; throwing means the run failed. The job runner ends the job by `endOfItems`.
+ */
+export interface BackgroundJobOutcomeWithItems extends Omit<BackgroundJobOutcome, 'itemErrors'> {
+  itemErrors?: BackgroundJobItemsAnswer;
 }
 
 /** What a job's handler may report it did, kept on the job and shown on Activity (#1819). JSON. */
@@ -149,15 +163,28 @@ export function providerSyncJobTypes(definitions: readonly BackgroundJobTypeDefi
 }
 
 /**
+ * Who runs this failed job again (#4476; architecture's answer 2 on #4468): its type's `rerunBy`,
+ * except that a person's own start of work a schedule otherwise starts (a root admin's Sync now) is
+ * theirs to press again. The job runner tries a failed job again only when this answers QUEUE.
+ */
+export function whoRerunsFailedJob(definition: Pick<BackgroundJobTypeDefinition, 'rerunBy'>, trigger: JobTrigger): BackgroundJobRerunBy {
+  const startedByPerson = trigger === JobTrigger.ADMIN || trigger === JobTrigger.COMMISSIONER;
+  return definition.rerunBy === BackgroundJobRerunBy.SCHEDULE && startedByPerson ? BackgroundJobRerunBy.STARTER : definition.rerunBy;
+}
+
+/**
  * A job's declared status moves (#3160). A runner claims a QUEUED job, or a RUNNING one whose lease
- * ran out, into RUNNING; a try ends it SUCCEEDED or FAILED, or puts it back QUEUED for a later try;
+ * ran out, into RUNNING; a try ends it SUCCEEDED, COMPLETED_WITH_ITEM_ERRORS (#4476: it finished,
+ * some of its items were done and some were not) or FAILED, or puts it back QUEUED for a later try;
  * a root admin requeues a FAILED one, or closes it without running it again (#3309). SUCCEEDED and
  * CLOSED are final. Written only in the background job repository adapter.
  */
 export const BACKGROUND_JOB_STATUS_MOVES = {
   [BackgroundJobStatus.QUEUED]: [BackgroundJobStatus.RUNNING],
-  [BackgroundJobStatus.RUNNING]: [BackgroundJobStatus.RUNNING, BackgroundJobStatus.QUEUED, BackgroundJobStatus.SUCCEEDED, BackgroundJobStatus.FAILED],
+  [BackgroundJobStatus.RUNNING]: [BackgroundJobStatus.RUNNING, BackgroundJobStatus.QUEUED, BackgroundJobStatus.SUCCEEDED, BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS, BackgroundJobStatus.FAILED],
   [BackgroundJobStatus.SUCCEEDED]: [],
+  // Final until the Findings slice gives it Retry and close (#4495): nothing runs it again by itself.
+  [BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS]: [],
   [BackgroundJobStatus.FAILED]: [BackgroundJobStatus.QUEUED, BackgroundJobStatus.CLOSED],
   [BackgroundJobStatus.CLOSED]: [],
 } as const satisfies StatusMoves<BackgroundJobStatus>;
@@ -224,7 +251,7 @@ export type PersonJobTrigger = typeof JobTrigger.ADMIN | typeof JobTrigger.COMMI
 
 /**
  * The jobs a root admin acts on, which Activity opens on (#3297, `ActivityView.ATTENTION`): any
- * job that FAILED, every sync, and every job a person started. Each list widens the read: a job
+ * job that FAILED or completed with item errors (#4476), every sync, and every job a person started. Each list widens the read: a job
  * matching any one of them is shown.
  */
 export interface BackgroundJobAttention {
@@ -236,7 +263,7 @@ export interface BackgroundJobAttention {
 /** The one rule for what needs a root admin's eye on Activity (#3297), its syncs read off the job types' definitions. */
 export function activityAttention(definitions: readonly BackgroundJobTypeDefinition[]): BackgroundJobAttention {
   return {
-    statuses: [BackgroundJobStatus.FAILED],
+    statuses: [BackgroundJobStatus.FAILED, BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS],
     types: backgroundJobTypesOfKind(definitions, BackgroundJobKind.SYNC),
     // The triggers that name a person: a root admin's or a commissioner's.
     triggers: [JobTrigger.ADMIN, JobTrigger.COMMISSIONER] satisfies readonly PersonJobTrigger[],
