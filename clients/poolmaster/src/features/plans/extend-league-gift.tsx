@@ -2,7 +2,7 @@ import { extendLeaguePlanRenewalMutation, type LeagueDto } from '@/lib/api';
 import { apiWrite, useWrite } from '@/lib/api-writes';
 import { extractErrorMessage } from '@/lib/errors';
 import { leagueReads } from '@/features/leagues/league-cache';
-import { formatDateDisplay, useDisplayPreferences, type DisplayPreferences } from '@/features/shared/ui';
+import { formatDateDisplay, SectionCard, useDisplayPreferences, type DisplayPreferences } from '@/features/shared/ui';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import { ExtendGiftForm } from './extend-gift-form';
 import { useLeaguePlansQuery } from './use-league-plans-query';
@@ -18,7 +18,7 @@ const extendGiftWrite = apiWrite(extendLeaguePlanRenewalMutation, {
   log: { feature: 'extend-league-gift', action: 'league.gift.extend' },
 });
 
-/** A root admin extends one league's gifted plan, on its settings page (#986). */
+/** League plan › Preview period, for a root admin alone: extends the league's gifted plan (#986). */
 export function ExtendLeagueGift({ league }: { league: LeagueDto }) {
   const displayPreferences = useDisplayPreferences();
   // The gifted plan is named from the API's plan list (#2417).
@@ -27,14 +27,16 @@ export function ExtendLeagueGift({ league }: { league: LeagueDto }) {
   const extend = useWrite(extendGiftWrite);
 
   return (
-    <ExtendGiftForm
-      errorMessage={extend.error !== null
-        ? extractErrorMessage(extend.error, { fallback: displayString('page.plans.extendLeagueGiftWeCouldNot') })
-        : null}
-      isPending={extend.isPending}
-      label={displayString('page.plans.extendGiftLabel', { period: previewPeriod })}
-      onExtend={(months) => void extend.run({ path: { id: league.id }, body: { months } }, { period: previewPeriod, displayPreferences })}
-      testId="league-settings-plan-extend"
-    />
+    <SectionCard padded testId="league-plan-gift" title={displayString('page.plans.leaguePlanPreviewPeriod')}>
+      <ExtendGiftForm
+        errorMessage={extend.error !== null
+          ? extractErrorMessage(extend.error, { fallback: displayString('page.plans.extendLeagueGiftWeCouldNot') })
+          : null}
+        isPending={extend.isPending}
+        label={displayString('page.plans.extendGiftLabel', { period: previewPeriod })}
+        onExtend={(months) => void extend.run({ path: { id: league.id }, body: { months } }, { period: previewPeriod, displayPreferences })}
+        testId="league-plan-extend"
+      />
+    </SectionCard>
   );
 }

@@ -5,7 +5,7 @@ import { PREVIEW_EXTEND_MONTHS } from './preview-extend-months';
 import { PreviewMonthsSelect } from './preview-months-select';
 
 /**
- * "Extend free Premium" (#986), for a root admin: one league's gift on its settings page, or every
+ * "Extend free Premium" (#986), for a root admin: one league's gift on its Plan page, or every
  * running gift on the leagues list. The gift then runs to the chosen months from today; a gift
  * that already runs later keeps its date.
  */

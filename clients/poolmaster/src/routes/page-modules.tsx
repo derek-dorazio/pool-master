@@ -59,6 +59,7 @@ export const PAGE_MODULES: Record<PageKey, () => Promise<LoadedRoute>> = {
   contest: () => import('@/features/contests/contest-page').then((module) => ({ Component: module.ContestPage })),
   contestLeaderboardLink: () => import('@/features/contests/contest-page').then((module) => ({ Component: module.ContestLeaderboardRedirect })),
   contestEntry: () => import('@/features/contests/contest-entry-page').then((module) => ({ Component: module.ContestEntryPage })),
+  leagueStatus: () => import('@/features/leagues/league-status-page').then((module) => ({ Component: module.LeagueStatusPage })),
   leagueSettings: () => import('@/features/leagues/league-settings-page').then((module) => ({ Component: module.LeagueSettingsPage })),
   championshipSettings: () => import('@/features/championships/edit-championship-settings-page').then((module) => ({ Component: module.EditChampionshipSettingsPage })),
   eventEmails: () => import('@/features/leagues/edit-event-emails-page').then((module) => ({ Component: module.EditEventEmailsPage })),

@@ -123,7 +123,7 @@ describe('the Commissioner tools menu', () => {
     ]);
     expect(resolved.bar.current).toBe('settings');
     expect(resolved.bar.beneath).toBeUndefined();
-    expect(resolved.bar.second?.items.map((item) => item.label)).toEqual(['General', 'Championships', 'Event emails', 'Plan']);
+    expect(resolved.bar.second?.items.map((item) => item.label)).toEqual(['General', 'Championships', 'Event emails', 'Plan', 'League status']);
     expect(resolved.bar.second?.current).toBe('leagueSettings');
     expect(resolved.exit).toEqual({ label: 'League', testId: 'commissioner-tools-back', to: '/league/BIGDAWGS' });
   });

@@ -5,7 +5,13 @@ const TOOLS = '/league/:leagueCode/admin';
 
 /** Commissioner tools: the pages of a league that only those the API says manage it may open. */
 export const TOOLS_PAGES = {
-  leagueSettings: { path: TOOLS, guard: 'commissioner', title: 'page.pageNames.leagueSettings', menuTitle: 'page.pageNames.leagueSettingsInMenu' },
+  leagueSettings: {
+    path: TOOLS,
+    guard: 'commissioner',
+    title: 'page.pageNames.leagueSettings',
+    menuTitle: 'page.pageNames.leagueSettingsInMenu',
+    purpose: "A commissioner changes the league's name, description and icon in one save, and sees its web address and commissioners.",
+  },
   championshipSettings: {
     path: `${TOOLS}/championships/edit`,
     guard: 'commissioner',
@@ -14,6 +20,12 @@ export const TOOLS_PAGES = {
   },
   eventEmails: { path: `${TOOLS}/event-emails/edit`, guard: 'commissioner', title: 'page.pageNames.eventEmails' },
   leaguePlan: { path: `${TOOLS}/plan`, guard: 'commissioner', title: 'page.pageNames.leaguePlan' },
+  leagueStatus: {
+    path: `${TOOLS}/status`,
+    guard: 'commissioner',
+    title: 'page.pageNames.leagueStatus',
+    purpose: 'A commissioner inactivates the league, activates it again, or deletes it.',
+  },
   // The plan's old edit address; its page moves the link on to Plan.
   leaguePlanEditLink: { path: `${TOOLS}/plan/edit`, guard: 'commissioner', title: 'page.pageNames.leaguePlan' },
   manageTeams: { path: `${TOOLS}/teams`, guard: 'commissioner', title: 'page.pageNames.manageTeams' },
