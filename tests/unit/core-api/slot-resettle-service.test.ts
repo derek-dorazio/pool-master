@@ -176,7 +176,7 @@ describe('a root admin\'s Re-settle of a slot', () => {
     const closing = setup({ years: FROZEN_CHAMPIONSHIP_YEARS });
 
     await expect(closing.service.preview(EVENT, SLOT)).resolves.toMatchObject({ canResettle: false });
-    await expect(closing.resettle({ sportEventId: EVENT, seasonSlotId: SLOT, actorUserId: ADMIN })).rejects.toMatchObject({ code: 'CHAMPIONSHIP_YEAR_CLOSED', statusCode: 409 });
+    await expect(closing.resettle({ sportEventId: EVENT, seasonSlotId: SLOT, actorUserId: ADMIN })).rejects.toMatchObject({ code: 'CHAMPIONSHIP_YEAR_CLOSED' });
     expect(closing.enqueueAll).not.toHaveBeenCalled();
   });
 

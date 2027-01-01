@@ -5,11 +5,10 @@
  */
 import { legacyMatch } from '../../support/match-sides';
 import { expect } from '@jest/globals';
-import { ContestEntryStatus, PicksSubmitRefusal, ContestStatus, ContestType, PeriodUnit, SelectionStatus, Sport } from '@poolmaster/shared/domain';
+import { CodedError, ContestEntryStatus, PicksSubmitRefusal, ContestStatus, ContestType, PeriodUnit, SelectionStatus, Sport } from '@poolmaster/shared/domain';
 import { ReadCache, type KeptRead } from '../../../packages/core-api/src/core/read-cache';
 import { ChampionshipCalendarService } from '../../../packages/core-api/src/modules/championship/calendar-service';
 import { createChampionshipHandlers } from '../../../packages/core-api/src/modules/championship/handler';
-import { ChampionshipLeagueNotFoundError } from '../../../packages/core-api/src/modules/championship/championship-views';
 import { ChampionshipService } from '../../../packages/core-api/src/modules/championship/service';
 import { createContestConfigTemplateHandlers } from '../../../packages/core-api/src/modules/contest-config-templates/handler';
 import {
@@ -79,12 +78,11 @@ describe('championship handlers', () => {
     expect(reply).toMatchObject({ statusCode: 200, body: { championship: { leagueId: 'league-1', year: 2026, contestsToGo: 1 } } });
   });
 
-  it('answers a championship year of a league that does not exist with 404 LEAGUE_NOT_FOUND', async () => {
-    const handlers = createChampionshipHandlers(service(() => Promise.reject(new ChampionshipLeagueNotFoundError('League not found'))), calendar);
+  it('passes the service\'s refusal of a league that does not exist on to the error handler when reading a championship year', async () => {
+    const refused = new CodedError('LEAGUE_NOT_FOUND', 'League not found');
+    const handlers = createChampionshipHandlers(service(() => Promise.reject(refused)), calendar);
 
-    const reply = await callHandler(handlers.getChampionship, stubRequest({ params: { id: 'league-1', year: 2026 } }));
-
-    expect(reply).toMatchObject({ statusCode: 404, body: { error: { code: 'LEAGUE_NOT_FOUND' } } });
+    await expect(callHandler(handlers.getChampionship, stubRequest({ params: { id: 'league-1', year: 2026 } }))).rejects.toBe(refused);
   });
 
   const profilesService = (listProfiles: ChampionshipService['listProfiles']) => stubInstance(ChampionshipService, { listProfiles });
@@ -107,12 +105,11 @@ describe('championship handlers', () => {
     });
   });
 
-  it('answers the championship profiles of a league that does not exist with 404 LEAGUE_NOT_FOUND', async () => {
-    const handlers = createChampionshipHandlers(profilesService(() => Promise.reject(new ChampionshipLeagueNotFoundError('League not found'))), calendar);
+  it('passes the service\'s refusal of a league that does not exist on to the error handler when reading the championship profiles', async () => {
+    const refused = new CodedError('LEAGUE_NOT_FOUND', 'League not found');
+    const handlers = createChampionshipHandlers(profilesService(() => Promise.reject(refused)), calendar);
 
-    const reply = await callHandler(handlers.listChampionshipProfiles, stubRequest({ params: { id: 'league-1' }, query: { year: 2026 } }));
-
-    expect(reply).toMatchObject({ statusCode: 404, body: { error: { code: 'LEAGUE_NOT_FOUND' } } });
+    await expect(callHandler(handlers.listChampionshipProfiles, stubRequest({ params: { id: 'league-1' }, query: { year: 2026 } }))).rejects.toBe(refused);
   });
 
   it('passes any other failure reading the championship profiles on to the global error handler', async () => {

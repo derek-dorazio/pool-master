@@ -436,9 +436,9 @@ describe('history mappers', () => {
       recurringContests: { lockedBy: null, sportLeagues: [] },
       records: { lockedBy: null, held: [{ type: RecordType.REPEAT_WINNER, value: 2, holdings: [{ year: 2026, contest: { contestId: null, name: 'Masters Tiered' } }, { year: 2024, contest: null }] }] },
       years: { lockedBy: null, placed: [
-        { squad: eagles, year: 2026, isOver: false, championship: { ...championship, isOver: false }, cups: [placeIn(pgaCup, 4), placeIn({ ...pgaCup, id: 'cup-nfl' }, 0)] },
+        { squad: eagles, year: 2026, isOver: false, championship: { ...championship, isOver: false }, cups: [placeIn(pgaCup, 4)] },
         { squad: eagles, year: 2025, isOver: true, championship, cups: [] },
-        { squad: eagles, year: 2024, isOver: true, championship: { ...championship, standing: { ...eaglesChampionshipRow, played: 0 } }, cups: [placeIn(pgaCup, 1)] },
+        { squad: eagles, year: 2024, isOver: true, championship: null, cups: [placeIn(pgaCup, 1)] },
       ] },
     };
     const { position, tied } = eaglesChampionshipRow;

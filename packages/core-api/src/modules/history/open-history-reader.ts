@@ -5,8 +5,7 @@
  * read that spans years takes the closed ones to leave out.
  */
 import type { ChampionshipSeasonReader, ContestFinishRepository, FinalContest, FinalContestReader, HistoryContest, LeagueRepository, SeasonIdentity, SquadTrophyRun, TrophyRun } from '@poolmaster/shared/db';
-import { ContestResultCount, contestResultCountOf, ContestType, countsInChampionship, pointsOf, type ContestSquadFinish, type Squad } from '@poolmaster/shared/domain';
-import { ChampionshipLeagueNotFoundError } from '../championship/championship-views';
+import { CodedError, ContestResultCount, contestResultCountOf, ContestType, countsInChampionship, pointsOf, type ContestSquadFinish, type Squad } from '@poolmaster/shared/domain';
 import type { ChampionshipScoring, OpenChampionshipReader, OpenYears } from '../championship/open-championship-reader';
 import type { TrophyContests } from '../championship/trophy-contests';
 import { type ContestResultView, finishedContestView, type FinishedContestView, namedSquads } from './history-views';
@@ -126,7 +125,7 @@ export class OpenHistoryReader {
       this.countSquaresEntries(contests),
     ]);
     // The route has checked membership, so the league is there; the championship's own error if it is gone.
-    if (league === null) throw new ChampionshipLeagueNotFoundError(`League ${leagueId} was not found.`);
+    if (league === null) throw new CodedError('LEAGUE_NOT_FOUND', `League ${leagueId} was not found.`);
     const scoring = await this.deps.championship.readScoring(league, [...new Set(contests.map((contest) => contest.championshipYear))]);
     return resultViewsOf(contests, { seasons, finishes, scoring, entryCounts }, squadId, squadById);
   }
