@@ -1,7 +1,8 @@
 import type { Meta } from '@storybook/react-vite';
 
 /**
- * The component inventory (#4253, epic #4236): each shared piece describes itself once, in an
+ * The component inventory (#4253, epic #4236): each shared piece, and each product
+ * piece in a feature's `components/` folder, describes itself once, in an
  * entry beside its gallery stories, and the inventory is built from those entries. Nobody writes
  * the inventory by hand, nothing built from it is committed, and no gate reads it.
  *
@@ -81,7 +82,42 @@ export type StoryModule = {
   default?: { title?: string; parameters?: { inventory?: readonly InventoryEntry[] } };
 };
 
+/**
+ * The product pieces: every file a feature keeps in its `components/` folder, and each such
+ * folder's index, keyed by path from the app's root and read as what each exports.
+ */
+export type ProductPieces = {
+  files: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+  indexes: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+};
+
 const SHARED_UI = '/src/features/shared/ui/';
+
+/** A component as a file exports it: a function, or what `memo` and `forwardRef` return. A hook or a helper starts lower case. */
+function isComponent(name: string, value: unknown): value is Piece {
+  if (name !== 'default' && !/^[A-Z]/.test(name)) return false;
+  return typeof value === 'function' || (typeof value === 'object' && value !== null && '$$typeof' in value);
+}
+
+/** What a product piece still lacks: an entry beside its story, or its place on its folder's index. */
+function productPieceProblems({ files, indexes }: ProductPieces, described: ReadonlySet<Piece | undefined>): string[] {
+  const problems: string[] = [];
+  for (const [path, exported] of Object.entries(files)) {
+    const file = path.replace(/^\.\.\//, '');
+    const index = path.replace(/\/components\/.*$/, '/components/index.ts');
+    const onIndex = new Set(Object.values(indexes[index] ?? {}));
+    for (const [name, value] of Object.entries(exported)) {
+      if (!isComponent(name, value)) continue;
+      if (!described.has(value)) {
+        problems.push(`${file} exports ${name}, which has no story with an inventory entry. A product piece has both, as a shared one does (rules/react-ui-rules.md §5).`);
+      }
+      if (!onIndex.has(value)) {
+        problems.push(`${file} exports ${name}, which ${index.replace(/^\.\.\//, '')} does not. Pages import a product piece from there, and only what it exports is held to take no class or style.`);
+      }
+    }
+  }
+  return problems;
+}
 
 /** Storybook's id for a title: lower case, every other character a hyphen, none doubled or at an end. */
 function galleryId(title: string): string {
@@ -100,13 +136,19 @@ function readName(named: NamedPiece, where: string, problems: string[]): { name:
 /**
  * Builds the inventory from the gallery's story files, keyed by path from the app's root, and
  * refuses with every problem at once when:
- * - a story file in `features/shared/ui` has no entry (a product piece's story in its feature
- *   folder may have one, and is listed when it does);
+ * - a story file in `features/shared/ui` has no entry (a story elsewhere in a feature folder may
+ *   have one, and is listed when it does);
+ * - a file in a feature's `components/` folder exports a component that has no entry, or that the
+ *   folder's index leaves out: raw elements are allowed there, so a page's own markup cannot hide
+ *   in it unseen;
  * - two entries name the same piece, or an entry leaves a line empty;
  * - a "not when" or a "built from" names something that has no entry of its own under that
  *   name, so every "use this instead" leads to a row a reader can open.
  */
-export function buildInventory(modules: Readonly<Record<string, StoryModule>>): InventoryRow[] {
+export function buildInventory(
+  modules: Readonly<Record<string, StoryModule>>,
+  productPieces: ProductPieces = { files: {}, indexes: {} },
+): InventoryRow[] {
   const problems: string[] = [];
   const pieces = new Map<string, Piece | undefined>();
   const pending: { row: InventoryRow; entry: InventoryEntry }[] = [];
@@ -174,6 +216,7 @@ export function buildInventory(modules: Readonly<Record<string, StoryModule>>): 
     };
   });
 
+  problems.push(...productPieceProblems(productPieces, new Set(pieces.values())));
   if (problems.length > 0) {
     throw new Error(`The component inventory cannot be built:\n- ${problems.join('\n- ')}`);
   }
@@ -208,7 +251,7 @@ export function inventoryText(rows: readonly InventoryRow[]): string {
       `  Stories: clients/poolmaster/${row.file}`,
     ].join('\n'),
   );
-  const count = `${rows.length} shared ${rows.length === 1 ? 'piece' : 'pieces'}`;
+  const count = `${rows.length} ${rows.length === 1 ? 'piece' : 'pieces'}`;
   return [count, ...blocks].join('\n\n');
 }
 

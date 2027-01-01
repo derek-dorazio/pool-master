@@ -489,6 +489,12 @@ alike (owner 2026-12-30, #4236 and 2026-12-31, #4368; decisions log #3260).
 - **A page builds nothing of its own.** No form, dialog, button row, message, loading or failed
   state, table or layout wrapper is written for one screen, however small. A mock is never the
   spec for one.
+- **A page or section file names components only**: no `<div>`, `<span>`, `<ul>` or any other
+  raw element (#4374). A product piece that needs one lives in its feature's `components/`
+  folder, with a story, an inventory entry and a line in the folder's `index.ts`, and pages
+  import it from that index. It takes no `className` and no `style`, as a shared piece takes
+  none. The last PR of a page group adds its folder to `CLOSED_PAGE_FOLDERS` in
+  `eslint.config.js` with nothing left to fix; no single file is ever listed.
 - **When the pieces do not cover something, the build stops on that point and raises exactly
   one of three things**, and carries on with what does not depend on the answer:
   1. *an enhancement* to a shared component (the default: try this first);
@@ -862,7 +868,8 @@ its code, in two places, and nowhere else:
   its job in a sentence, when to use it, and when not to with the piece to use instead. A
   piece is named by reference (`{ Tile }`), so an entry cannot outlive its piece, and every
   "not when" names a piece that has an entry of its own. The gallery build refuses a
-  `features/shared/ui` story file with no entry.
+  `features/shared/ui` story file with no entry, and a product piece in a feature's
+  `components/` folder that has no entry or is not on the folder's index.
 - **The comments on the component and its props**: the props that matter, what the piece does
   for the page and what a page must not do beside it. The piece's gallery page shows them
   with its options. When to use a piece and when not is the entry's to say, so a comment does not
@@ -913,7 +920,8 @@ only as an index:
 
 | Check | Fails |
 |---|---|
-| `gallery:build` | a shared story file with no inventory entry, or an entry naming a piece with none |
+| `gallery:build` | a shared story file with no inventory entry, a component in a feature's `components/` folder with none or left off its index, or an entry naming a piece with none |
+| `no-page-styling.test.tsx`, by type | a piece on the shared index, or on a `components/` folder's index, that takes a `className` or a `style` |
 | `rules:check:gallery-stories` | a shared component with no story beside it |
 | `rules:check:text-styles` | hand-written font size, weight, case or text colour classes |
 | `rules:check:card-corners` | `rounded-2xl`, `rounded-3xl` or `rounded-4xl` outside the shared layer |
@@ -922,7 +930,7 @@ only as an index:
 | `rules:check:duplicates` | a new near-identical block in the web app |
 | `poolmaster/no-hand-written-query-states` | a hand-drawn loading, error or empty line |
 | `poolmaster/no-inline-display-format` | `toLocaleString`, display `toFixed` or `new Intl.*Format` |
-| `poolmaster/no-bare-ui-controls` | a bare `<button>`, `<input>`, `<textarea>` or `<table>` |
+| `poolmaster/no-bare-ui-controls` | a bare `<button>`, `<input>`, `<textarea>` or `<table>`; in a folder on `CLOSED_PAGE_FOLDERS`, any raw element outside `components/` |
 | `poolmaster/no-ad-hoc-more-info` | `InfoPopover` or a hand-built tooltip instead of the four more-info pieces |
 | `poolmaster/no-raw-theme-colors` | a raw colour-scale class or a literal colour |
 | `poolmaster/no-arbitrary-type-sizes` | a hand-typed `tracking-[…]` or `text-[…px]` |

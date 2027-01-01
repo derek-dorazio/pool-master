@@ -1,5 +1,6 @@
 import { forwardRef, memo, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
 import { describe, expect, it } from "vitest";
+import * as eventPagePieces from "@/features/event-pages/components";
 import * as sharedPieces from "./index";
 
 /** The props that let a page style a piece from outside: `className`, `style`, or a class for one part of it. */
@@ -60,6 +61,15 @@ describe("shared pieces and page styling", () => {
   it("compiles only while no piece the index exports takes a class or a style, so a page cannot restyle one", () => {
     // A compile error here names the piece: give the look a named option instead.
     expect(takesNoStyling(sharedPieces)).toContain("Notice");
+  });
+
+  it("compiles only while no product piece takes a class or a style, in every feature's components folder", () => {
+    // A new folder's index is imported above and added here; the last line fails until it is.
+    const held = { "event-pages": takesNoStyling(eventPagePieces) };
+    expect(held["event-pages"]).toContain("LandingSection");
+
+    const folders = Object.keys(import.meta.glob("/src/features/*/components/index.ts")).map((path) => path.split("/")[3]);
+    expect(Object.keys(held).sort()).toEqual(folders.sort());
   });
 
   it("would refuse every shape of piece that takes one, and one whose props it cannot read", () => {
