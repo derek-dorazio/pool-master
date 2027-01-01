@@ -88,7 +88,7 @@ export function ChampionshipsLayout() {
     ? 'race'
     : pathname.startsWith(paths.teams)
       ? 'teams'
-      : pathname.startsWith(paths.trophies) ? 'trophies' : 'championship';
+      : 'trophies';
   // A team's year moves to the same team in the year picked (#4122).
   const teamId = matchPath(buildLeagueTeamYearPath(':leagueCode', year, ':teamId'), pathname)?.params['teamId'] ?? null;
   const isPastYearLocked = isClosed && !hasPastYears;

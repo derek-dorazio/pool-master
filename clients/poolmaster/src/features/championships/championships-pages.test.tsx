@@ -87,8 +87,8 @@ function renderChampionships(path: string) {
           <ShellNavigation />
           <Routes>
             <Route element={<ChampionshipsRedirect />} path="/league/:leagueCode/championships" />
+            <Route element={<ChampionshipPage />} path="/league/:leagueCode/championships/:year" />
             <Route element={<ChampionshipsLayout />} path="/league/:leagueCode/championships/:year">
-              <Route element={<ChampionshipPage />} index />
               <Route element={<TrophyCasePage />} path="trophies" />
               <Route element={<PointsRacePage />} path="race" />
               <Route element={<PointsRacePage />} path="race/cups/:cupId" />
@@ -221,7 +221,7 @@ describe('Championships', () => {
 
     expect(await screen.findByRole('heading', { name: '2026 Championship Race' })).toBeInTheDocument();
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/league\/BIGDAWGS\/championships\/2026$/);
-    expect(await screen.findByTestId('championship')).toBeInTheDocument();
+    expect(await screen.findByTestId('championship-summary')).toBeInTheDocument();
     expect(getChampionshipMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1', year: '2026' } }));
   });
 
@@ -244,6 +244,37 @@ describe('Championships', () => {
 
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/league\/BIGDAWGS\/championships\/2025\/trophies$/);
     expect(await screen.findByRole('heading', { name: '2025 Championships' })).toBeInTheDocument();
+  });
+
+  it('moves the Championship to the year chosen, leaving behind what narrowed the last year\'s contests', async () => {
+    primeViewer();
+
+    renderChampionships('/league/BIGDAWGS/championships/2026?squad=team-2&place=1');
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Season' }), { target: { value: '2025' } });
+
+    expect(await screen.findByRole('heading', { name: '2025 Championships' })).toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/league\/BIGDAWGS\/championships\/2025$/);
+    expect(await screen.findByTestId('championship-contests-heading')).toHaveTextContent(/^Contests in/);
+  });
+
+  it('sends the Championship of a year that is not a year to the current one', async () => {
+    primeViewer();
+
+    renderChampionships('/league/BIGDAWGS/championships/latest');
+
+    expect(await screen.findByRole('heading', { name: '2026 Championship Race' })).toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/league\/BIGDAWGS\/championships\/2026$/);
+  });
+
+  it('says the league\'s years could not load on the Championship, and opens it when they are asked for again', async () => {
+    primeViewer();
+    getChampionshipCalendarMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } } });
+
+    renderChampionships('/league/BIGDAWGS/championships/2026');
+
+    expect(await screen.findByTestId('championship-page-error')).toHaveTextContent("We couldn't load the league's championship years.");
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('heading', { name: '2026 Championship Race' })).toBeInTheDocument();
   });
 
   it('takes the Points race to the chosen year\'s first cup, since the same sports league may have none then', async () => {
@@ -271,48 +302,89 @@ describe('Championships', () => {
 });
 
 describe('Championships › Championship', () => {
-  it('names who leads the running year and by how much, with the contests still to count, and no podium yet', async () => {
+  it('names who leads the running year and by how much, with the contests still to count, and no winners yet', async () => {
     primeViewer();
 
     renderChampionships('/league/BIGDAWGS/championships/2026');
 
-    expect(await screen.findByTestId('championship-name')).toHaveTextContent('2026 Big Dawgs Cup');
-    expect(screen.getByTestId('championship-standing')).toHaveTextContent('Birdie Bandits leads by 15 points with 2 contests to go.');
-    expect(screen.getByTestId('championship-closes')).toHaveTextContent('2026 closes after Tour Championship (8/30/2026).');
-    expect(screen.queryByTestId('championship-podium')).not.toBeInTheDocument();
+    const summary = await screen.findByTestId('championship-summary');
+    expect(summary).toHaveTextContent('2026 Big Dawgs Cup');
+    expect(summary).toHaveTextContent('Birdie Bandits leads by 15 points with 2 contests to go.');
+    expect(summary).toHaveTextContent('2026 closes after Tour Championship (8/30/2026).');
+    expect(screen.queryByTestId('championship-winners')).not.toBeInTheDocument();
   });
 
-  it('presents the trophy to the champion once the year is over, with 2nd and 3rd on the podium', async () => {
+  it('presents the champion and their points once the year is over, with 2nd, 3rd and the viewer\'s own finish, and no line on who leads', async () => {
     primeViewer([], buildRunningChampionship({ year: 2025, name: '2025 Big Dawgs Cup', isOver: true, contestsToGo: 0 }));
 
     renderChampionships('/league/BIGDAWGS/championships/2025');
 
-    expect(await screen.findByTestId('championship-standing')).toHaveTextContent('Birdie Bandits won with 245 points.');
-    expect(screen.getByText('Champion')).toBeInTheDocument();
-    const podium = within(screen.getByTestId('championship-podium'));
-    expect(podium.getByTestId('championship-podium-1')).toHaveTextContent('Birdie Bandits');
-    expect(podium.getByTestId('championship-podium-2')).toHaveTextContent('Casey Crushers');
-    expect(podium.getByTestId('championship-podium-3')).toHaveTextContent('Fore Play');
+    const winner = await screen.findByTestId('championship-winners-winner');
+    expect(winner).toHaveTextContent('Champion');
+    expect(winner).toHaveTextContent('Birdie Bandits');
+    expect(winner).toHaveTextContent('245 points');
+    expect(screen.getByTestId('championship-winners-silver')).toHaveTextContent('Casey Crushers');
+    expect(screen.getByTestId('championship-winners-bronze')).toHaveTextContent('Fore Play');
+    expect(screen.getByTestId('championship-winners-yours')).toHaveTextContent('You finished 2nd of 3');
+    expect(screen.getByTestId('championship-summary')).toHaveTextContent('2025 Big Dawgs Cup');
+    expect(screen.getByTestId('championship-summary')).not.toHaveTextContent(/leads|closes/);
   });
 
-  it('puts squads tied for 1st on one step as champions, leaving out the 2nd step nobody holds', async () => {
+  it('reads the league\'s scoring profiles for a running year and not for a year that is over, which keeps its own points', async () => {
+    primeViewer();
+    const { unmount } = renderChampionships('/league/BIGDAWGS/championships/2026');
+    await screen.findByTestId('championship-standings');
+    await waitFor(() => expect(listChampionshipProfilesMock).toHaveBeenCalled());
+    unmount();
+    listChampionshipProfilesMock.mockClear();
+    getChampionshipMock.mockResolvedValue(apiSuccess({ championship: buildRunningChampionship({ year: 2025, isOver: true, contestsToGo: 0 }) }));
+
+    renderChampionships('/league/BIGDAWGS/championships/2025');
+
+    await screen.findByTestId('championship-standings');
+    expect(listChampionshipProfilesMock).not.toHaveBeenCalled();
+  });
+
+  it('counts each squad\'s finishes under the place they were finished in', async () => {
+    primeViewer([], buildRunningChampionship({ standings: [
+      buildChampionshipStanding({ squadId: 'team-1', squadName: 'Casey Crushers', finishes: [4, 3, 2, 0, 0, 0, 0, 0, 0, 1], played: 10 }),
+    ] }));
+
+    renderChampionships('/league/BIGDAWGS/championships/2026');
+
+    await screen.findByTestId('championship-standings');
+    const shown = [1, 2, 3, 4, 10].map((place) => screen.getByTestId(`championship-standings-finish-${place}-team-1`).textContent);
+    expect(shown).toEqual(['4', '3', '2', expect.stringContaining('None'), '1']);
+    expect(screen.getByTestId('championship-standings-played-team-1')).toHaveTextContent('10');
+  });
+
+  it('names squads tied for 1st as champions together, with no 2nd place, which nobody holds', async () => {
     primeViewer([], buildRunningChampionship({
       isOver: true,
       contestsToGo: 0,
       standings: [
-        buildChampionshipStanding({ squadId: 'team-2', squadName: 'Birdie Bandits', position: 1, tied: true, displayPosition: 'T1', points: 1800 }),
-        buildChampionshipStanding({ squadId: 'team-1', squadName: 'Casey Crushers', position: 1, tied: true, displayPosition: 'T1', points: 1800 }),
-        buildChampionshipStanding({ squadId: 'team-3', squadName: 'Fore Play', position: 3, displayPosition: '3', points: 900 }),
+        buildChampionshipStanding({ squadId: 'team-2', squadName: 'Birdie Bandits', position: 1, tied: true, displayPosition: 'T1', points: 1800, podiumPlace: 'FIRST' }),
+        buildChampionshipStanding({ squadId: 'team-1', squadName: 'Casey Crushers', position: 1, tied: true, displayPosition: 'T1', points: 1800, podiumPlace: 'FIRST' }),
+        buildChampionshipStanding({ squadId: 'team-3', squadName: 'Fore Play', position: 3, displayPosition: '3', points: 900, podiumPlace: 'THIRD' }),
       ],
     }));
 
     renderChampionships('/league/BIGDAWGS/championships/2026');
 
-    expect(await screen.findByTestId('championship-standing')).toHaveTextContent('Birdie Bandits and Casey Crushers share the championship.');
-    expect(screen.getByText('Champions')).toBeInTheDocument();
-    expect(screen.getByTestId('championship-podium-1')).toHaveTextContent('Birdie Bandits and Casey Crushers');
-    expect(screen.queryByTestId('championship-podium-2')).not.toBeInTheDocument();
-    expect(screen.getByTestId('championship-podium-3')).toHaveTextContent('Fore Play');
+    const winners = await screen.findByTestId('championship-winners-winner');
+    expect(winners).toHaveTextContent('Birdie Bandits');
+    expect(winners).toHaveTextContent('Casey Crushers');
+    expect(screen.queryByTestId('championship-winners-silver')).not.toBeInTheDocument();
+    expect(screen.getByTestId('championship-winners-bronze')).toHaveTextContent('Fore Play');
+  });
+
+  it('says a year that ended with nothing counted had no contest, and names no winner', async () => {
+    primeViewer([], buildRunningChampionship({ year: 2025, isOver: true, contestsCounted: 0, contestsToGo: 0, standings: [buildChampionshipStanding()] }));
+
+    renderChampionships('/league/BIGDAWGS/championships/2025');
+
+    expect(await screen.findByTestId('championship-summary')).toHaveTextContent('No contest counted in 2025.');
+    expect(screen.queryByTestId('championship-winners')).not.toBeInTheDocument();
   });
 
   it('shows each medal tile with its count and every squad holding it', async () => {
@@ -320,8 +392,9 @@ describe('Championships › Championship', () => {
 
     renderChampionships('/league/BIGDAWGS/championships/2026');
 
-    expect(await screen.findByTestId('championship-tile-MOST_FIRSTS')).toHaveTextContent('Most 1sts2Birdie Bandits');
-    expect(screen.getByTestId('championship-tile-MOST_PODIUMS')).toHaveTextContent('Most podiums3Birdie Bandits and Casey Crushers');
+    const tiles = await screen.findByTestId('championship-tiles');
+    expect(tiles).toHaveTextContent('Most 1sts2Birdie Bandits');
+    expect(tiles).toHaveTextContent('Most podiums3Birdie Bandits and Casey Crushers');
   });
 
   it('ranks the squads with points and their finishes 1st to 10th, the viewer marked', async () => {
@@ -372,8 +445,8 @@ describe('Championships › Championship', () => {
 
     renderChampionships('/league/BIGDAWGS/championships/2026');
 
-    expect(await screen.findByTestId('championship-standing')).toHaveTextContent('No contest has counted in 2026 yet.');
-    expect(screen.getByTestId('championship-tile-MOST_FIRSTS')).toHaveTextContent('Nobody yet');
+    expect(await screen.findByTestId('championship-summary')).toHaveTextContent('No contest has counted in 2026 yet.');
+    expect(screen.getByTestId('championship-tiles')).toHaveTextContent('Nobody yet');
   });
 
   it('lists the year\'s final contests newest first with sports league, winner and entries, marking one not counted and one without a result', async () => {
@@ -423,7 +496,7 @@ describe('Championships › Championship', () => {
   it('narrows the contests to a matrix cell\'s when its count is tapped, with the squad\'s place and points, and back to all of them', async () => {
     primeViewer();
     renderChampionships('/league/BIGDAWGS/championships/2026');
-    const cell = await screen.findByTestId('championship-cell-team-1-2');
+    const cell = await screen.findByTestId('championship-standings-finish-2-team-1');
     listSquadCountedContestsMock.mockResolvedValue(apiSuccess({ contests: [
       buildContestResult({ contestId: 'contest-5', name: 'US Open Tiers', squadFinish: { place: 2, tied: true, displayPlace: 'T2', points: 725 } }),
     ] }));
@@ -432,7 +505,7 @@ describe('Championships › Championship', () => {
 
     expect(await screen.findByTestId('championship-contest-contest-5')).toHaveTextContent('T2 · 72.5 pts');
     expect(screen.getByTestId('championship-contests-heading')).toHaveTextContent('Contests Casey Crushers finished 2nd in 2026');
-    expect(screen.getByTestId('championship-cell-team-1-2')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('championship-standings-finish-2-team-1')).toHaveAttribute('aria-current', 'true');
     expect(listSquadCountedContestsMock).toHaveBeenLastCalledWith(expect.objectContaining({ path: { id: 'league-1', squadId: 'team-1' }, query: { year: 2026, place: 2 } }));
 
     fireEvent.click(screen.getByTestId('championship-contests-clear'));
@@ -441,11 +514,25 @@ describe('Championships › Championship', () => {
     expect(screen.getByTestId('championship-contests-heading')).toHaveTextContent('Contests in 2026');
   });
 
+  it('goes back to every contest of the same year, not the current one, and offers the counts\' help only while none is chosen', async () => {
+    primeViewer([], buildRunningChampionship({ year: 2025, isOver: true, contestsToGo: 0 }));
+    listSquadCountedContestsMock.mockResolvedValue(apiSuccess({ contests: [buildContestResult()] }));
+    renderChampionships('/league/BIGDAWGS/championships/2025?squad=team-1&place=2');
+    expect(await screen.findByTestId('championship-contests-heading')).toHaveTextContent('Contests Casey Crushers finished 2nd in 2025');
+    expect(screen.queryByTestId('championship-contests-heading-help')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('championship-contests-clear'));
+
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/league\/BIGDAWGS\/championships\/2025$/);
+    fireEvent.click(await screen.findByTestId('championship-contests-heading-help'));
+    expect(screen.getByTestId('championship-contests-heading-help-callout')).toHaveTextContent('Tap a count in the table to see its contests.');
+  });
+
   it('narrows the contests to every one a squad played when its Played count is tapped', async () => {
     primeViewer();
     renderChampionships('/league/BIGDAWGS/championships/2026');
 
-    fireEvent.click(await screen.findByTestId('championship-played-team-3'));
+    fireEvent.click(await screen.findByTestId('championship-standings-played-team-3'));
 
     await waitFor(() => expect(screen.getByTestId('championship-contests-heading')).toHaveTextContent('Contests Fore Play played in 2026'));
     expect(listSquadCountedContestsMock).toHaveBeenLastCalledWith(expect.objectContaining({ path: { id: 'league-1', squadId: 'team-3' }, query: { year: 2026 } }));
@@ -471,7 +558,7 @@ describe('Championships › Championship', () => {
 
     renderChampionships('/league/BIGDAWGS/championships/2026');
 
-    expect(await screen.findByTestId('championship-contests-error')).toBeInTheDocument();
+    expect(await screen.findByTestId('championship-contests-section-error')).toBeInTheDocument();
     expect(screen.getByTestId('championship-standing-team-1')).toBeInTheDocument();
   });
 

@@ -215,7 +215,7 @@ describe('Team history › one year', () => {
     prime();
     renderHistory(MY_YEAR);
 
-    fireEvent.click(await screen.findByTestId('championship-cell-team-1-2'));
+    fireEvent.click(await screen.findByTestId('championship-standings-finish-2-team-1'));
 
     await waitFor(() => expect(location()).toBe(`${MY_YEAR}?place=2`));
     expect(screen.getByTestId('team-year-contests-heading')).toHaveTextContent('Contests Casey Crushers finished 2nd in 2026');
