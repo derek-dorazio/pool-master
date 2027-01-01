@@ -14,7 +14,7 @@
  *   - What the job does with an event is event-lifecycle-service.test.ts's, and the whole path
  *     against Postgres is lifecycle-sweep.integration.ts's.
  */
-import { BackgroundJobType, ContestStatus, type SportEvent } from '@poolmaster/shared/domain';
+import { JobSchedule, JobStartedAs, BackgroundJobType, ContestStatus, type SportEvent } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { EventLifecycleScheduler } from '../../../packages/core-api/src/modules/events/event-lifecycle-scheduler';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
@@ -25,6 +25,7 @@ import type { JobLock } from '../../../packages/core-api/src/core/job-lock';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { TEST_TUNING } from '../../support/system-config';
+import { scheduleDoorOf } from '../../support/job-schedule-doors';
 
 /** An in-memory store holding the given events, each one the cutoff read answers unless `uncovered`, in the order given. */
 function sweepOver(events: Array<Partial<SportEvent> & { uncovered?: boolean }>, options: { now: Date; jobLock?: JobLock } = { now: new Date('2026-06-02T13:00:00.000Z') }) {
@@ -38,7 +39,7 @@ function sweepOver(events: Array<Partial<SportEvent> & { uncovered?: boolean }>,
   const scheduler = runnableSweep((sweeps) => new EventLifecycleScheduler({ intervalMs: TEST_TUNING.checkEvery.regularMs, sweeps,
     unitOfWork: passThroughUnitOfWork,
     sportEvents: store.sportEventRepo(),
-    jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
+    jobs: scheduleDoorOf(new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }), JobSchedule.EVENT_LIFECYCLE),
     jobLock: options.jobLock ?? heldHere(),
     logger,
     now: () => options.now,
@@ -86,7 +87,7 @@ describe('EventLifecycleScheduler.runSweep queues one go-live job per event with
     const scheduler = runnableSweep((sweeps) => new EventLifecycleScheduler({ intervalMs: TEST_TUNING.checkEvery.regularMs, sweeps,
       unitOfWork: passThroughUnitOfWork,
       sportEvents: { findIdsWithContestsAtCutoff },
-      jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }),
+      jobs: scheduleDoorOf(new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }), JobSchedule.EVENT_LIFECYCLE),
       jobLock: heldHere(),
       logger: fakeLogger(),
       now: () => sweptAt,
@@ -127,7 +128,7 @@ describe('EventLifecycleScheduler.runSweep queues one go-live job per event with
     const scheduler = runnableSweep((sweeps) => new EventLifecycleScheduler({ intervalMs: TEST_TUNING.checkEvery.regularMs, sweeps, now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
       sportEvents: store.sportEventRepo(),
-      jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
+      jobs: scheduleDoorOf(new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }), JobSchedule.EVENT_LIFECYCLE),
       jobLock: heldHere(),
     }));
 
@@ -174,7 +175,7 @@ describe('EventLifecycleScheduler.runSweep across server tasks (#1159)', () => {
     const scheduler = runnableSweep((sweeps) => new EventLifecycleScheduler({ intervalMs: TEST_TUNING.checkEvery.regularMs, sweeps,
       unitOfWork: passThroughUnitOfWork,
       sportEvents: { findIdsWithContestsAtCutoff: jest.fn().mockRejectedValue(new Error('db down')) },
-      jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }),
+      jobs: scheduleDoorOf(new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }), JobSchedule.EVENT_LIFECYCLE),
       jobLock: heldHere(),
       logger,
       now: () => new Date('2026-06-01T13:00:00.000Z'),

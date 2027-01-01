@@ -4,7 +4,7 @@ import { createEventOnSlots } from '../../support/slotted-events';
 import { DISCARD_BACKGROUND_JOB, QueuesJobs } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, EventNameSetBy, BackgroundJobType, BackgroundJobStatus, CompetitionFormat, ContestEventChangeKind, EmailSubjectKind, ProviderCode, ProviderSyncFindingKind, ProviderSyncKind, Sport, ProviderEventIdKind, SyncWriteDisposition, SyncWriteSubject, StartPrecision, JobTrigger } from '@poolmaster/shared/domain';
+import { JobStartedAs, JobSchedule, AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, EventNameSetBy, BackgroundJobType, BackgroundJobStatus, CompetitionFormat, ContestEventChangeKind, EmailSubjectKind, ProviderCode, ProviderSyncFindingKind, ProviderSyncKind, Sport, ProviderEventIdKind, SyncWriteDisposition, SyncWriteSubject, StartPrecision, JobTrigger } from '@poolmaster/shared/domain';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
 import { SyncTick } from '../../../packages/core-api/src/modules/ingestion/sync-tick';
@@ -41,6 +41,7 @@ import { RecordingCdnInvalidator } from '../../support/recording-cdn-invalidator
 import { clearEventPagesJobHandler } from '../../../packages/core-api/src/modules/event-pages/clear-event-pages-job';
 import { PublicReadPath } from '../../../packages/core-api/src/core/public-cache';
 import { JOB_UNIT_OF_WORK, TEST_TUNING, TEST_CDN_TUNING } from '../../support/system-config';
+import { scheduleDoorOf } from '../../support/job-schedule-doors';
 
 // A synced sport league's events created by the sync tick (domain-model-concepts §1 *The sync owns events*, #1725, #2009) against real
 // Postgres: the tick queues one events sync job per synced league (#1819), the job runner runs
@@ -136,6 +137,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string
     runLedger,
     weekPolls: NO_WEEK_POLLS,
     jobs: backgroundJobs.queue,
+    syncNowJobs: backgroundJobs.queue.as(JobStartedAs.OWN_REQUEST),
     now: clock,
   });
   const runner = backgroundJobs.runWith({
@@ -154,7 +156,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string
     sportLeagues: integrationAdapters(prisma).sportLeagueSyncs,
     dueWork: integrationAdapters().syncDueWork,
     jobHistory: integrationOwners(prisma).jobQueue.backgroundJobs,
-    jobs: backgroundJobs.queue,
+    jobs: scheduleDoorOf(backgroundJobs.queue, JobSchedule.SYNC_TICK),
     registry: registryWith(fakeSportDataProvider()),
     schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults('test')) },
     notifiedProviderCadence: () => Promise.resolve(new Map()),

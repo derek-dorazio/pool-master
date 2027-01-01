@@ -57,7 +57,7 @@ import type { Clock } from '../../core/clock';
 import type { ApiErrorDefinitionReader, SportLeagueSeasonRepository, SyncableSportLeagueSeason } from '@poolmaster/shared/db';
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import { errorMessage } from '../../core/error-message';
-import type { JobRequests } from '../background-jobs/background-job-queue';
+import type { JobRequests, OwnRequestJobs } from '../background-jobs/background-job-queue';
 import { PermanentBackgroundJobError, QueuesJobs, type BackgroundJobAnswer, type BackgroundJobContext, type FailedJobPart, type JobPart, type JobParts } from '../background-jobs/background-job-runner';
 import { itemErrorOf } from '../background-jobs/job-item-errors';
 import { type ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
@@ -124,6 +124,8 @@ export interface LeagueEventsSyncOptions {
   weekPolls: Pick<WeekPollSync, 'read' | 'write'>;
   /** Builds the jobs the run answers with its outcome, and a root admin's Sync now, which its route starts (#3152). */
   jobs: JobRequests;
+  /** The door for a root admin's Sync now (#4529): a failed one is theirs to press again. */
+  syncNowJobs: OwnRequestJobs;
   logger?: FastifyBaseLogger;
   now: Clock;
 }
@@ -207,8 +209,8 @@ export class LeagueEventsSync {
         throw new CodedError('SPORT_LEAGUE_SEASON_NOT_MAPPED', `${eventsMapping.providerName} has no id for ${sportLeague.name}'s ${season.name} Season.`);
       }
     }
-    // Its start is the request's: ADMIN, with the root admin who asked.
-    return syncLeagueEventsJob(this.options.jobs, {
+    // Its start is the request's: ADMIN, with the root admin who asked, and it is their own request.
+    return syncLeagueEventsJob(this.options.syncNowJobs, {
       ...(input.sportLeagueSeasonId === undefined
         ? { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: sportLeague.id }
         : { of: SyncLeagueEventsOf.SEASON, sportLeagueId: sportLeague.id, sportLeagueSeasonId: input.sportLeagueSeasonId }),

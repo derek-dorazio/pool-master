@@ -427,8 +427,8 @@ function resolverOf<Schema extends FormSchema>(schema: Schema, fields: readonly 
         errors[key] = { type: EMAILS_NOT_VALID, message: displayString('page.shared.formEmailsNotValid', { addresses: notValid.join(", ") }), types: { [EMAILS_NOT_VALID]: notValid } };
         continue;
       }
-      // A yes the API requires and has not got is missing, as an empty text is.
-      const isMissing = sent[key] === undefined || sent[key] === null || (field?.kind === "yesNo" && sent[key] === false);
+      // An empty box the API refuses is missing whatever its shortest length, as is a yes it requires and has not got.
+      const isMissing = sent[key] === undefined || sent[key] === null || sent[key] === "" || (field?.kind === "yesNo" && sent[key] === false);
       errors[key] = { type: issue.code, message: issueWords(issue, label, isMissing) };
     }
     // The API's check on a field is said first; the form's own only where the API had none.

@@ -9,6 +9,7 @@ import { AWAY_SIDE, HOME_SIDE, pickSideOf, withHomeAway, homeAwayOf } from '../.
 import { expect } from '@jest/globals';
 import type { ContestEntryRoundMatchPredictionWrite } from '@poolmaster/shared/db';
 import {
+  JobStartedAs,
   CodedError, PicksSubmitRefusal,
   BackgroundJobType,
   ContestEntryStatus,
@@ -109,7 +110,7 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
   const receiptWeeks: SubmittedWeek[] = [];
   // The real handler map over a job queue whose wake is watched: a wake is a follow-up written
   // with a committed week (#1946).
-  const jobQueue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
+  const jobQueue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
   const wakes = jest.spyOn(jobQueue, 'queued');
   // A void's results step (#3113): the event's new results version, with its board rebuild.
   const eventResults = testEventResults(testDomainEvents({ queue: jobQueue }));
@@ -845,7 +846,7 @@ const reopenVoidedWeeksJob = (sportEventId: string, contestId: string) => ({
   dedupeKey: `${BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS}:${sportEventId}:${contestId}`,
   sportEventId,
   runAt: undefined,
-  start: SYSTEM_START,
+  start: SYSTEM_START, startedAs: JobStartedAs.FOLLOW_UP,
 });
 
 const eventLiveStandingsJob = (sportEventId: string) => ({
@@ -854,7 +855,7 @@ const eventLiveStandingsJob = (sportEventId: string) => ({
   dedupeKey: `${BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS}:${sportEventId}`,
   sportEventId,
   runAt: undefined,
-  start: SYSTEM_START,
+  start: SYSTEM_START, startedAs: JobStartedAs.FOLLOW_UP,
 });
 
 describe('PredictionService — what follows a week that moves status, from the domain event map (#1435, #1946, #3114)', () => {

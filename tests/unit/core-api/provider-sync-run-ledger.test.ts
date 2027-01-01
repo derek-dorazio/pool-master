@@ -1,7 +1,7 @@
 import { expect } from '@jest/globals';
 import { executeFeedRun } from '../../support/fetch-then-write';
 import { SCHEDULED_SCORES_RUN } from '../../support/sync-run-fixtures';
-import { BackgroundJobType, ItemsEnd, JobErrorType, JobTrigger, ProviderCode, Sport, SYNC_RUN_COMPLETE, SYNC_RUN_COMPLETE_WITH_ITEM_ERRORS, SYNC_RUN_DEFER, SYNC_RUN_FAIL, SYNC_RUN_START, SyncWriteDisposition, SyncWriteSubject, type ProviderSyncRun } from '@poolmaster/shared/domain';
+import { JobStartedAs, BackgroundJobType, ItemsEnd, JobErrorType, JobTrigger, ProviderCode, Sport, SYNC_RUN_COMPLETE, SYNC_RUN_COMPLETE_WITH_ITEM_ERRORS, SYNC_RUN_DEFER, SYNC_RUN_FAIL, SYNC_RUN_START, SyncWriteDisposition, SyncWriteSubject, type ProviderSyncRun } from '@poolmaster/shared/domain';
 import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { SyncOrchestrator } from '../../../packages/core-api/src/modules/ingestion/core/sync-orchestrator';
@@ -122,7 +122,7 @@ describe('ProviderSyncRunLedger records each run\'s event and sport league (#184
     const [withJob] = await ledger.createSubmissionsWithJob({
       ...named,
       trigger: JobTrigger.ADMIN,
-      job: () => ({ type: BackgroundJobType.SYNC_EVENT_SCORES, payload: {}, start: TEST_JOB_START }),
+      job: () => ({ type: BackgroundJobType.SYNC_EVENT_SCORES, payload: {}, start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP }),
     });
 
     expect(run).toMatchObject({ sportEventId: 'named-event', sportLeagueId: 'named-league' });
@@ -148,7 +148,7 @@ describe('ProviderSyncRunLedger', () => {
       trigger: JobTrigger.ADMIN,
       sportEventId: 'sport-event-1',
       sportLeagueId: 'pga-tour',
-      job: (written) => ({ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: { ids: written.map((run) => run.id) }, start: TEST_JOB_START }),
+      job: (written) => ({ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: { ids: written.map((run) => run.id) }, start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP }),
     });
 
     expect(syncRuns.create).not.toHaveBeenCalled();

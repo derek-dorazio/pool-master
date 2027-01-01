@@ -1,4 +1,5 @@
 import { syncRunOutcome } from '../../support/sync-run-payload';
+import { JobStartedAs } from '@poolmaster/shared/domain';
 import { SCHEDULED_SCORES_RUN } from '../../support/sync-run-fixtures';
 import { expect } from '@jest/globals';
 import {
@@ -39,7 +40,7 @@ function service(
   deps: Partial<Omit<IngestionServiceDependencies, 'syncRuns'>> & Pick<IngestionServiceDependencies, 'registry'> & { syncRuns?: InMemorySyncRuns },
 ) {
   const runs = deps.syncRuns ?? syncRuns();
-  const jobs = new BackgroundJobQueue({ now: () => new Date(), jobs: runs.jobs, currentStart: testCurrentJobStart });
+  const jobs = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: runs.jobs, currentStart: testCurrentJobStart });
   return new IngestionService({
     years: OPEN_CHAMPIONSHIP_YEARS,
     now: () => new Date(),
@@ -49,7 +50,7 @@ function service(
     webhooks: { isOn: () => false, isSecretSet: () => false },
     jobHistory: { countByScope: () => Promise.resolve([]) },
     logger: fakeLogger(),
-    jobs,
+    syncNowJobs: jobs.as(JobStartedAs.OWN_REQUEST),
     ...deps,
     syncRuns: runs,
   });

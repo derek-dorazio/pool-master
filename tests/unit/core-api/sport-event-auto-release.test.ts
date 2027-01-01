@@ -4,6 +4,8 @@ import { expect, jest } from '@jest/globals';
 import { fakeLogger } from '../../support/fake-logger';
 import { testDomainEvents } from '../../support/domain-events';
 import {
+  JobSchedule,
+  JobStartedAs,
   AutoReleaseCheckOutcome,
   BackgroundJobType,
   CompetitionFormat,
@@ -39,6 +41,7 @@ import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 import { unexercised } from '../../support/unexercised';
 import type { WholeSportEvent } from '../../support/sport-event-reads';
 import { TEST_TUNING } from '../../support/system-config';
+import { scheduleDoorOf } from '../../support/job-schedule-doors';
 
 const NOW = new Date('2026-01-15T12:00:00.000Z');
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -92,7 +95,7 @@ function setup() {
   const scheduler = runnableSweep((sweeps) => calledVia(new SportEventAutoReleaseScheduler({ intervalMs: TEST_TUNING.checkEvery.housekeepingMs, sweeps,
     unitOfWork: passThroughUnitOfWork,
     sportEvents,
-    jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
+    jobs: scheduleDoorOf(new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }), JobSchedule.SPORT_EVENT_AUTO_RELEASE),
     jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
     now: () => NOW,
   }), viaSweep));
@@ -423,7 +426,7 @@ describe('SportEventAutoReleaseScheduler: the hourly sweep (#1823)', () => {
     const logged = runnableSweep((sweeps) => calledVia(new SportEventAutoReleaseScheduler({ intervalMs: TEST_TUNING.checkEvery.housekeepingMs, sweeps, now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
       sportEvents: store.sportEventRepo(),
-      jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
+      jobs: scheduleDoorOf(new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }), JobSchedule.SPORT_EVENT_AUTO_RELEASE),
       jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
       logger,
     }), viaSweep));
