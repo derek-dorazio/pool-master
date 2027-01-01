@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto';
 import type { AppDatabase } from '../../../packages/core-api/src/core/unit-of-work';
 import type { FastifyInstance } from 'fastify';
 import { PrismaClient } from '@prisma/client';
-import { BackgroundJobStatus, EmailSuppressionReason } from '@poolmaster/shared/domain';
+import { JobStartedAs, BackgroundJobStatus, EmailSuppressionReason } from '@poolmaster/shared/domain';
 import { buildTestFastify } from '../../support/test-fastify';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
@@ -211,7 +211,7 @@ describe('unit of work lock and connection limits (#3071)', () => {
     const sportEventId = randomUUID();
     const locks = rowLocksOver(refusing);
     const jobs = integrationOwners(refusing).jobQueue.backgroundJobs;
-    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
+    const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs, currentStart: testCurrentJobStart });
     const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
       unitOfWork: new PrismaUnitOfWork(refusing, { ...JOB_UNIT_OF_WORK, lockTimeoutMs: SHORT_LOCK_MS }),
       jobs,
@@ -303,7 +303,7 @@ describe('a unit of work that holds its transaction past the slow threshold (#37
   it('warns of a job\'s slow part by the job\'s type and the part, and not of its quick part or closing write', async () => {
     const sportLeagueId = randomUUID();
     const jobs = integrationOwners(refusing).jobQueue.backgroundJobs;
-    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
+    const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs, currentStart: testCurrentJobStart });
     const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
       unitOfWork: new PrismaUnitOfWork(refusing, JOB_UNIT_OF_WORK),
       jobs,

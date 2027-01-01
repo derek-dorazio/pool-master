@@ -5,7 +5,7 @@ import { calledVia, viaJobHandler } from '../../support/in-memory-background-job
  */
 import { beforeEach, expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, SlotKind, Sport, StartPrecision, championshipCalendar, type ChampionshipCalendarInput } from '@poolmaster/shared/domain';
+import { JobSchedule, BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, SlotKind, Sport, StartPrecision, championshipCalendar, type ChampionshipCalendarInput } from '@poolmaster/shared/domain';
 import type { ChampionshipYearAdminListResponse } from '@poolmaster/shared/dto';
 import { ChampionshipYearSettleScheduler } from '../../../packages/core-api/src/modules/championship/year-settle-service';
 import { ChampionshipYearCheck } from '../../../packages/core-api/src/modules/championship/year-check-service';
@@ -31,6 +31,7 @@ import { beginClosingYearOf } from '../../support/championship-years';
 import { seedEvent } from '../contracts/postgres-rows';
 import { reopenChampionshipYears } from '../../support/teardown-writes';
 import { TEST_TUNING } from '../../support/system-config';
+import { scheduleDoorOf } from '../../support/job-schedule-doors';
 
 /** When the seeded final contests completed: settlement sets the time with the move to Final. */
 const FINAL_AT = new Date('2026-02-08T23:30:00.000Z');
@@ -256,7 +257,7 @@ describe('the hourly championship year check against Postgres (#2666)', () => {
     unitOfWork: passThroughUnitOfWork,
     years: integrationOwners().championship.championshipYears,
     settleSeasons: integrationAdapters().settleSeasons,
-    jobs: integrationBackgroundJobs(getAppPrisma()).queue,
+    jobs: scheduleDoorOf(integrationBackgroundJobs(getAppPrisma()).queue, JobSchedule.CHAMPIONSHIP_YEAR_CHECK),
     jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
     now: () => now,
   }));
