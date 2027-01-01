@@ -22,7 +22,6 @@ import { EventSlotsTab } from './event-slots-tab';
 import {
   passingReleaseChecks,
   releaseConsequenceFixture,
-  platformPricingProfilesFixture,
   sportEventFixture,
   sportEventOverviewFixture,
   sportEventRoundFixture,
@@ -43,7 +42,6 @@ const {
   listEventRoundsMock,
   listEventSlotTiersMock,
   listEventPlayerFieldMock,
-  listPlatformPricingProfilesMock,
   listSportLeagueOverviewsMock,
   listSportLeaguesMock,
   listPlatformTierProfilesMock,
@@ -65,7 +63,6 @@ const {
     listEventRoundsMock: vi.fn(),
     listEventSlotTiersMock: vi.fn(),
     listEventPlayerFieldMock: vi.fn(),
-    listPlatformPricingProfilesMock: vi.fn(),
     listSportLeagueOverviewsMock: vi.fn(),
     listSportLeaguesMock: vi.fn(),
     listPlatformTierProfilesMock: vi.fn(),
@@ -87,7 +84,6 @@ bindApiMocks({
   listEventRounds: listEventRoundsMock,
   listEventSlotTiers: listEventSlotTiersMock,
   listEventPlayerField: listEventPlayerFieldMock,
-  listPlatformPricingProfiles: listPlatformPricingProfilesMock,
   listSportLeagueOverviews: listSportLeagueOverviewsMock,
   listSportLeagues: listSportLeaguesMock,
   listPlatformTierProfiles: listPlatformTierProfilesMock,
@@ -217,7 +213,6 @@ function renderEventPage(path: string, {
   listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: [synced ? { ...PGA, syncProviders: syncProvidersFixture() } : PGA] } });
   listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: [leagueOverview(synced ? { providerCode: 'BALLDONTLIE' } : {})] } });
   listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [{ id: PGA.platformTierProfileId, name: 'Six tiers', tiers: [], sportLeagueCount: 1, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' }] } });
-  listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
   listActivityMock.mockResolvedValue({ data: { view: 'ATTENTION', jobs: [] } });
   listEventSlotParticipantsMock.mockResolvedValue({ data: { participants: [] } });
   listEventRoundsMock.mockResolvedValue({ data: { rounds: [] } });
@@ -694,15 +689,13 @@ describe('Event page ⚙ dialog', () => {
     expect(within(dialog).queryByTestId('root-admin-event-settings-dialog-open-event-page')).not.toBeInTheDocument();
   });
 
-  it('says what the event was priced with, or that it is not priced yet', async () => {
-    renderEventPage('/manage/sports/golf/events/tour-1/field', {
-      event: tournament({ pricing: { platformPricingProfileId: '00000000-0000-4000-8000-0000000000b2', salaryCap: 50000, unit: 100, topSharePercent: 30, floorSharePercent: 12, steepness: 4 } }),
-    });
+  it('shows the salary cap the event was priced under, and "Not priced yet" before it is priced', async () => {
+    const { unmount } = renderEventPage('/manage/sports/golf/events/tour-1/field', { event: tournament({ salaryCap: 60000 }) });
+    expect(within(await openSettings()).getByTestId('root-admin-event-settings-dialog-salary-cap')).toHaveTextContent('$60,000');
+    unmount();
 
-    const dialog = await openSettings();
-    expect(within(dialog).getByTestId('root-admin-event-settings-dialog-priced-with')).toHaveTextContent(
-      'Standard: $50,000 cap · $100 unit · best 30% · worst 12% · steepness 4',
-    );
+    renderEventPage('/manage/sports/golf/events/tour-1/field', { event: tournament({ salaryCap: null }) });
+    expect(within(await openSettings()).getByTestId('root-admin-event-settings-dialog-salary-cap')).toHaveTextContent('Not priced yet');
   });
 
   it('lists the event\'s tiers in tier order and opens the Tiers dialog from ⚙ while they are editable, but offers no edit once released', async () => {

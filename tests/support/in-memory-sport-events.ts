@@ -52,7 +52,6 @@ import type {
   SportEventEdit,
   SportLeagueRepository,
   SportRepository,
-  PlatformPricingProfileRepository,
   PlatformTierProfileRepository,
   EventSeasonReader,
   SportEventContestReader,
@@ -69,7 +68,7 @@ import { EventFactEntries } from '../../packages/core-api/src/modules/events/eve
 import { AdminOverrideEntries } from '../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { factAt } from './standing-overrides';
 import { AdminOverrideStatus, type AdminOverrideFact, type AdminOverrideKey, type AdminOverrideScope, type StandingAdminOverride, isInField } from '@poolmaster/shared/domain';
-import { type CompetitionFormat, ContestType, type HandEntryState, StartPrecision, sportEventEndsBy, type StartWithPrecision, eventSlotSets, contestPlayerSetSlot, contestTierSetSlot, type ContestSetSlot, EventGrouping, eventNameOf, compareMatchPlaces, compareInPlayOrder, LeaguePhase, type PlayOrderSlot, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, type ProviderCode, ProviderSyncKind, ProviderSyncStart, syncProviderOf, isScheduledGameDueForScores, gameKickoffWithPrecisionOf, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isRoundCalledOff, isRoundOfMatchesCalledOff, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing, homeAwayOf } from '@poolmaster/shared/domain';
+import { type CompetitionFormat, ContestType, PricingProfile, type HandEntryState, StartPrecision, sportEventEndsBy, type StartWithPrecision, eventSlotSets, contestPlayerSetSlot, contestTierSetSlot, type ContestSetSlot, EventGrouping, eventNameOf, compareMatchPlaces, compareInPlayOrder, LeaguePhase, type PlayOrderSlot, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, type ProviderCode, ProviderSyncKind, ProviderSyncStart, syncProviderOf, isScheduledGameDueForScores, gameKickoffWithPrecisionOf, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isRoundCalledOff, isRoundOfMatchesCalledOff, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing, homeAwayOf } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   AutoReleaseCheck,
@@ -88,10 +87,7 @@ import type {
   SportEventSlotTier,
   SportEventShownTierSlot,
   SportEventTierSlot,
-  SlotPricing,
   SlotTierSettings,
-  BudgetPricingProfile,
-  PlatformPricingProfile,
   PlatformTierProfile,
   SportLeagueSeasonSlot,
   EqualGroupsLayout,
@@ -160,9 +156,8 @@ function withSideScores(match: SportEventRoundMatchResults, game: SportEventRoun
   return { ...game, sides, sideResults: results };
 }
 
-/** The profiles every in-memory sport league names (#1844); `platformTierProfileRepo` and `platformPricingProfileRepo` serve them. */
+/** The profiles every in-memory sport league names (#1844); `platformTierProfileRepo` serves them. */
 export const IN_MEMORY_PLATFORM_TIER_PROFILE_ID = 'tier-profile-default';
-export const IN_MEMORY_PLATFORM_PRICING_PROFILE_ID = 'pricing-profile-default';
 /** The lock profile every in-memory sport league names. */
 const IN_MEMORY_PLATFORM_LOCK_PROFILE_ID = 'lock-profile-default';
 
@@ -264,9 +259,8 @@ export class InMemorySportEvents {
   private sequence = 0;
   sports: SportConfig[] = [];
   sportLeagues: WholeSportLeague[] = [];
-  /** The profiles sport leagues name (#1844): golf's six tiers of ten, and Standard pricing. */
+  /** The profiles sport leagues name (#1844): golf's six tiers of ten. */
   platformTierProfiles: PlatformTierProfile[] = [stamp({ id: IN_MEMORY_PLATFORM_TIER_PROFILE_ID, code: 'TIERS_6_OF_10', name: '6 tiers of 10', description: 'A profile for this test.', sources: [...ODDS_FIRST], type: TierProfileType.EQUAL_GROUPS, tierCount: 6, tierSize: 10, lastTier: 'ALL_REMAINING' as const, lastTierMax: null })];
-  platformPricingProfiles: PlatformPricingProfile[] = [stamp({ id: IN_MEMORY_PLATFORM_PRICING_PROFILE_ID, code: 'STANDARD', name: 'Standard', description: 'A profile for this test.', sources: [...ODDS_FIRST], salaryCap: 50_000, unit: 100, topSharePercent: 24, floorSharePercent: 12, steepness: 4 })];
   participants: SportLeagueParticipant[] = [];
   /** Participants a Season roster holds at a position no field picks (#3715): this world keeps no roster rows, so a test names them. */
   notPickable = new Set<string>();
@@ -557,7 +551,7 @@ export class InMemorySportEvents {
   valuationRows: SportEventSlotParticipantValuation[] = [];
   /** What each event slot's set was last tiered and priced with, by slot id; absent until it is. */
   slotTierSettings = new Map<string, SlotTierSettings>();
-  slotPricings = new Map<string, SlotPricing>();
+  slotSalaryCaps = new Map<string, number>();
   standingRows: SportEventParticipantStanding[] = [];
   /** When the feed called each event's play final (`FieldResultsApply.feedFinalAt`), by event id; first call kept, as the adapter keeps it. */
   feedFinalAtByEvent = new Map<string, Date>();
@@ -605,7 +599,7 @@ export class InMemorySportEvents {
 
   addSportLeague(sportId: string, name = 'PGA Tour'): WholeSportLeague {
     const play = sportPlay(this.sports.find((row) => row.id === sportId)?.sport ?? Sport.GOLF);
-    const sportLeague = stamp({ id: this.id('sport-league'), sportId, name, urlSegment: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), ...play, platformTierProfileId: IN_MEMORY_PLATFORM_TIER_PROFILE_ID, platformPricingProfileId: IN_MEMORY_PLATFORM_PRICING_PROFILE_ID, platformScoringProfileId: null, platformRatingProfileId: null, platformLockProfileId: IN_MEMORY_PLATFORM_LOCK_PROFILE_ID, playerPlatformTierProfileId: null, matchPeriodLayout: null, noun: null, displayOrder: null, currentSeasonId: IN_MEMORY_SEASON_ID, timeZone: 'UTC', isActive: true, syncProviders: [], autoReleaseDaysBeforeStart: 7 });
+    const sportLeague = stamp({ id: this.id('sport-league'), sportId, name, urlSegment: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'), ...play, platformTierProfileId: IN_MEMORY_PLATFORM_TIER_PROFILE_ID, pricingProfile: PricingProfile.STANDARD, platformScoringProfileId: null, platformRatingProfileId: null, platformLockProfileId: IN_MEMORY_PLATFORM_LOCK_PROFILE_ID, playerPlatformTierProfileId: null, matchPeriodLayout: null, noun: null, displayOrder: null, currentSeasonId: IN_MEMORY_SEASON_ID, timeZone: 'UTC', isActive: true, syncProviders: [], autoReleaseDaysBeforeStart: 7 });
     this.sportLeagues.push(sportLeague);
     return sportLeague;
   }
@@ -764,7 +758,7 @@ export class InMemorySportEvents {
         .filter((template) => template.slotDefinitionIds.includes(seasonSlot.slotDefinitionId))
         .map(({ templateId, coverageMode }) => ({ templateId, coverageMode, contestType: ContestType.TIERED })),
       // Built when tiered or priced from a profile (#2226), as the slot's columns record it.
-      storesSet: this.slotTierSettings.has(seasonSlot.id) || this.slotPricings.has(seasonSlot.id),
+      storesSet: this.slotTierSettings.has(seasonSlot.id) || this.slotSalaryCaps.has(seasonSlot.id),
     }));
     // The event's status, which the kept rule reads (#2248).
     const event = this.events.find((row) => row.id === sportEventId);
@@ -772,7 +766,6 @@ export class InMemorySportEvents {
     return eventSlotSets(slots, event).map(({ slot: { seasonSlot: slot }, holdsTierSet, isTierSetSlot, holdsPlayerSet }) => {
       const tierSettings = this.slotTierSettings.get(slot.id);
       const tierProfile = tierSettings && this.platformTierProfiles.find((profile) => profile.id === tierSettings.platformTierProfileId);
-      const pricing = this.slotPricings.get(slot.id);
       return {
         id: slot.id,
         sportEventId,
@@ -785,7 +778,7 @@ export class InMemorySportEvents {
         holdsPlayerSet,
         tierSettings: tierSettings ?? null,
         tierLayout: tierProfile ? slotTierLayoutOf(tierProfile, tierSettings.tierSize, tierSettings.spread) : null,
-        pricing: pricing ?? null,
+        salaryCap: this.slotSalaryCaps.get(slot.id) ?? null,
       };
     });
   }
@@ -847,7 +840,9 @@ export class InMemorySportEvents {
       findMappingsSyncing: unexercised('SportLeagueRepository.findMappingsSyncing'),
       findEventsProviderLeagueIds: unexercised('SportLeagueRepository.findEventsProviderLeagueIds'),
       countNamingTierProfiles: unexercised('SportLeagueRepository.countNamingTierProfiles'),
-      countNamingPricingProfiles: unexercised('SportLeagueRepository.countNamingPricingProfiles'),
+      // The placeholder league an event is on by default names the default profile; any other league does not exist.
+      findPricingProfile: async (sportLeagueId) => this.sportLeagues.find((row) => row.id === sportLeagueId)?.pricingProfile
+        ?? (sportLeagueId === UNPLACED_SPORT_LEAGUE_ID ? PricingProfile.STANDARD : null),
       countNamingScoringProfiles: unexercised('SportLeagueRepository.countNamingScoringProfiles'),
       countNamingRatingProfiles: unexercised('SportLeagueRepository.countNamingRatingProfiles'),
       countNamingLockProfiles: unexercised('SportLeagueRepository.countNamingLockProfiles'),
@@ -1318,7 +1313,7 @@ export class InMemorySportEvents {
   private contestSetSlotOf({ sportEventId, setKind, coveredSlotDefinitionIds }: ContestSetAsk): ContestSetSlot | undefined {
     const slots = this.events.some((event) => event.id === sportEventId) ? this.tierSlotsOf(sportEventId) : [];
     const slot = setKind === TierSetKind.PLAYER ? contestPlayerSetSlot(slots, coveredSlotDefinitionIds) : contestTierSetSlot(slots, coveredSlotDefinitionIds);
-    return slot === undefined ? undefined : { id: slot.id, sportEventId, seasonSlotId: slot.seasonSlotId, pricing: slot.pricing };
+    return slot === undefined ? undefined : { id: slot.id, sportEventId, seasonSlotId: slot.seasonSlotId, salaryCap: slot.salaryCap };
   }
 
   /** The store models no Season teams. */
@@ -1338,7 +1333,7 @@ export class InMemorySportEvents {
         seasonSlotId: slot.id,
         eventStatus: expectDefined(this.events.find((event) => event.id === id), 'the slot\'s event').status,
         tierSettings: this.slotTierSettings.get(slot.id) ?? null,
-        pricing: this.slotPricings.get(slot.id) ?? null,
+        salaryCap: this.slotSalaryCaps.get(slot.id) ?? null,
       }))])),
       findSlotId: async (sportEventId, seasonSlotId) => (this.events.some((event) => event.id === sportEventId) ? this.tierSlotsOf(sportEventId) : [])
         .find((slot) => slot.seasonSlotId === seasonSlotId)?.id ?? null,
@@ -1389,19 +1384,11 @@ export class InMemorySportEvents {
   /** The tier profile each sport league names, by league id: what the tier service reads. */
   platformTierProfileRepo(): Pick<PlatformTierProfileRepository, 'findBySportLeague' | 'findById'> {
     return {
-      findBySportLeague: async (sportLeagueId) => this.profileOf(this.platformTierProfiles, sportLeagueId, 'platformTierProfileId'),
+      findBySportLeague: async (sportLeagueId) => this.profileOf(this.platformTierProfiles, sportLeagueId),
       findById: async (id) => {
         const profile = this.platformTierProfiles.find((row) => row.id === id);
         return profile ? { ...profile } : null;
       },
-    };
-  }
-
-  /** The pricing profile each sport league names, by league id. */
-  platformPricingProfileRepo(): Pick<PlatformPricingProfileRepository, 'findBySportLeague' | 'exists'> {
-    return {
-      findBySportLeague: async (sportLeagueId) => this.profileOf(this.platformPricingProfiles, sportLeagueId, 'platformPricingProfileId'),
-      exists: async (id) => this.platformPricingProfiles.some((row) => row.id === id),
     };
   }
 
@@ -1417,12 +1404,12 @@ export class InMemorySportEvents {
     };
   }
 
-  /** The placeholder league an event is on by default names the default profiles. */
-  private profileOf<T extends { id: string }>(profiles: T[], sportLeagueId: string, key: 'platformTierProfileId' | 'platformPricingProfileId'): T | null {
+  /** The placeholder league an event is on by default names the default tier profile. */
+  private profileOf<T extends { id: string }>(profiles: T[], sportLeagueId: string): T | null {
     const league = this.sportLeagues.find((row) => row.id === sportLeagueId);
     // Any other league does not exist, and names none, as the adapter answers.
     if (!league && sportLeagueId !== UNPLACED_SPORT_LEAGUE_ID) return null;
-    const profileId = league ? league[key] : { platformTierProfileId: IN_MEMORY_PLATFORM_TIER_PROFILE_ID, platformPricingProfileId: IN_MEMORY_PLATFORM_PRICING_PROFILE_ID }[key];
+    const profileId = league ? league.platformTierProfileId : IN_MEMORY_PLATFORM_TIER_PROFILE_ID;
     const profile = profiles.find((row) => row.id === profileId);
     return profile ? { ...profile } : null;
   }
@@ -1438,23 +1425,13 @@ export class InMemorySportEvents {
   }
 
   /**
-   * A sport league of its own naming a new RANGES tier profile (#2160) and a pricing profile with
-   * Standard's values and the same sources, so the league's two profiles start with one source.
+   * A sport league of its own naming a new RANGES tier profile (#2160) and the pricing profile that
+   * reads seeds first, so the league's two profiles start with one source.
    */
-  addLeagueWithRangesTierProfile(ranges: TierRange[], sources: readonly FieldOrderBasis[]): WholeSportLeague {
+  addLeagueWithRangesTierProfile(ranges: TierRange[], sources: readonly [typeof FieldOrderBasis.SEED, ...FieldOrderBasis[]]): WholeSportLeague {
     const profile: PlatformTierProfile = stamp({ id: this.id('tier-profile'), code: `RANGES_${ranges.length}`, name: `${ranges.length} ranges`, description: 'A tier profile for this test.', sources: [...sources], type: TierProfileType.RANGES, ranges });
     this.platformTierProfiles.push(profile);
-    const pricingId = this.id('pricing-profile');
-    this.platformPricingProfiles.push(stamp({ id: pricingId, code: pricingId.toUpperCase().replaceAll('-', '_'), name: `Standard by ${sources[0]}`, description: 'A pricing profile for this test.', sources: [...sources], salaryCap: 50_000, unit: 100, topSharePercent: 24, floorSharePercent: 12, steepness: 4 }));
-    return Object.assign(this.addSportLeague('sport-1', `League ${profile.id}`), { platformTierProfileId: profile.id, platformPricingProfileId: pricingId });
-  }
-
-  /** A sport league of its own naming a new pricing profile with these values (#1844). */
-  addLeagueWithPlatformPricingProfile(values: BudgetPricingProfile, sources: readonly FieldOrderBasis[] = ODDS_FIRST): WholeSportLeague {
-    const id = this.id('pricing-profile');
-    const profile: PlatformPricingProfile = stamp({ id, code: id.toUpperCase().replaceAll('-', '_'), description: 'A pricing profile for this test.', sources: [...sources], ...values });
-    this.platformPricingProfiles.push(profile);
-    return Object.assign(this.addSportLeague('sport-1', `League ${profile.id}`), { platformPricingProfileId: profile.id });
+    return Object.assign(this.addSportLeague('sport-1', `League ${profile.id}`), { platformTierProfileId: profile.id, pricingProfile: PricingProfile.STANDARD_BY_SEED });
   }
 
   valuationRepo(): SportEventSlotParticipantValuationRepository {
@@ -1500,13 +1477,12 @@ export class InMemorySportEvents {
         place(slot, assignments);
         this.slotTierSettings.set(slot.id, { ...tierSettings });
       },
-      assignSlotPrices: async ({ slot, pricing, assignments }) => {
+      assignSlotPrices: async ({ slot, salaryCap, assignments }) => {
         for (const assignment of assignments) {
           Object.assign(this.valuationIn(slot, assignment.sportEventParticipantId), { price: assignment.price, priceAssignedSource: assignment.source });
         }
-        this.slotPricings.set(slot.id, { ...pricing });
+        this.slotSalaryCaps.set(slot.id, salaryCap);
       },
-      countSlotsNamingPricingProfile: unexercised('SportEventSlotParticipantValuationRepository.countSlotsNamingPricingProfile'),
       findTierKeysAndPrices: async (valuationIds) => this.valuationRows
         .filter((row) => valuationIds.includes(row.id))
         .map((row) => ({ id: row.id, tierKey: this.tierRows.find((tier) => tier.id === row.sportEventSlotTierId)?.tierKey ?? null, price: row.price })),

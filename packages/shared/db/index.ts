@@ -230,8 +230,6 @@ export type {
   ParticipantRanking,
   FieldGameResultView,
   PriceAssignment,
-  PlatformPricingProfileRepository,
-  PlatformPricingProfileWrite,
   ProfileRepository,
   ProfileDeletion,
   ProfileTaken,
@@ -408,7 +406,7 @@ export type {
   LeagueSyncMapping,
 } from './sport-catalog-ports';
 export type { ContestDeletes } from './contest-delete-ports';
-export type { ContestTypeDefinitionReader, DefinitionOf, DefinitionReader } from './definition-ports';
+export type { ContestTypeDefinitionReader, DefinitionOf, DefinitionReader, PricingProfileDefinitionReader } from './definition-ports';
 export type {
   ContestEntrySquareClaim,
   ContestEntrySquareClaimResult,

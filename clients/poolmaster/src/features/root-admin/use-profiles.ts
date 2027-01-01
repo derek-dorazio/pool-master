@@ -2,27 +2,21 @@ import { useQuery, type QueryKey } from '@tanstack/react-query';
 import {
   listPlatformChampionshipProfilesOptions,
   listPlatformPointsProfilesOptions,
-  listPlatformPricingProfilesOptions,
-  listPlatformPricingProfilesQueryKey,
   listPlatformRatingProfilesOptions,
   listPlatformScoringProfilesOptions,
   listPlatformTierProfilesOptions,
   listPlatformTierProfilesQueryKey,
+  listPricingProfilesOptions,
   type ListPlatformChampionshipProfilesResponse,
   type ListPlatformPointsProfilesResponse,
-  type ListPlatformPricingProfilesResponse,
   type ListPlatformScoringProfilesResponse,
   type ListPlatformTierProfilesResponse,
+  type ListPricingProfilesResponse,
 } from '@/lib/api';
 
 /** The tier profiles: what a tier profile's save or delete, or a sport league naming one, makes stale. */
 export function tierProfileReads(): QueryKey[] {
   return [listPlatformTierProfilesQueryKey()];
-}
-
-/** The pricing profiles: what a pricing profile's save or delete, or a sport league naming one, makes stale. */
-export function pricingProfileReads(): QueryKey[] {
-  return [listPlatformPricingProfilesQueryKey()];
 }
 
 /** The platform's tier profiles (#1844), by name: what a sport league can name. */
@@ -34,11 +28,11 @@ export function usePlatformTierProfilesQuery() {
   });
 }
 
-/** The platform's pricing profiles (#1844), by name: what a sport league can name and the price dialog offers. */
-export function usePlatformPricingProfilesQuery() {
+/** The pricing profiles (#4427), the default first: what a sport league can name. */
+export function usePricingProfilesQuery() {
   return useQuery({
-    ...listPlatformPricingProfilesOptions(),
-    select: (answer: ListPlatformPricingProfilesResponse) => answer.platformPricingProfiles,
+    ...listPricingProfilesOptions(),
+    select: (answer: ListPricingProfilesResponse) => answer.pricingProfiles,
     retry: false,
   });
 }

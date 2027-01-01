@@ -1,8 +1,8 @@
-import { SlotPricingSchema, priceFieldOnBudgetCurve, slotPricingOf } from '@poolmaster/shared/domain';
-import { inMemoryStandardPricing } from '../../support/budget-pricing';
+import { priceFieldOnBudgetCurve } from '@poolmaster/shared/domain';
+import { STANDARD_PRICING } from '../../support/budget-pricing';
 
 describe('priceFieldOnBudgetCurve — a pricing profile\'s budget curve (#93), over a field already in order', () => {
-  const standard = inMemoryStandardPricing();
+  const standard = STANDARD_PRICING;
   const field = (size: number) => Array.from({ length: size }, (_, i) => `p-${i + 1}`);
 
   it('prices a 144-participant field with the Standard profile from $12,000 at the top to $6,000 at the bottom, steepest at the top', () => {
@@ -15,12 +15,12 @@ describe('priceFieldOnBudgetCurve — a pricing profile\'s budget curve (#93), o
     const prices = priceFieldOnBudgetCurve(standard, field(144)).map((r) => r.price);
     const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
 
-    expect(sum(prices.slice(0, 6))).toBeGreaterThan(standard.salaryCap);
-    expect(sum(prices.slice(-6))).toBeLessThan(standard.salaryCap);
+    expect(sum(prices.slice(0, 6))).toBeGreaterThan(standard.budget);
+    expect(sum(prices.slice(-6))).toBeLessThan(standard.budget);
   });
 
-  it('rounds every price to the profile\'s unit: whole $10s with the Small profile', () => {
-    const small = { ...standard, salaryCap: 5000, unit: 10 };
+  it('rounds every price to the profile\'s unit: whole $10s under a $5,000 budget', () => {
+    const small = { ...standard, budget: 5000, unit: 10 };
     const prices = priceFieldOnBudgetCurve(small, field(37)).map((r) => r.price);
 
     expect(prices.every((price) => price % 10 === 0)).toBe(true);
@@ -46,21 +46,5 @@ describe('priceFieldOnBudgetCurve — a pricing profile\'s budget curve (#93), o
 
   it('returns an empty array for an empty field', () => {
     expect(priceFieldOnBudgetCurve(standard, [])).toEqual([]);
-  });
-});
-
-describe('A slot\'s recorded pricing names the profile its values started from by id', () => {
-  const PROFILE_ID = '00000000-0000-4000-8000-0000000000b1';
-  const values = { salaryCap: 50_000, unit: 100, topSharePercent: 24, floorSharePercent: 12, steepness: 4 };
-
-  it('records a profile\'s values with the profile\'s id, not its name', () => {
-    const now = new Date();
-    const profile = { id: PROFILE_ID, code: 'STANDARD', name: 'Standard', description: 'The usual curve.', sources: [], createdAt: now, updatedAt: now, ...values };
-
-    expect(slotPricingOf(profile)).toEqual({ platformPricingProfileId: PROFILE_ID, ...values });
-  });
-
-  it('refuses recorded pricing that names its profile by name rather than id', () => {
-    expect(SlotPricingSchema.safeParse({ profileName: 'Standard', ...values }).success).toBe(false);
   });
 });

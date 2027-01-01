@@ -13,7 +13,7 @@ import { eventLiveStandingsJob } from '../../support/live-standings-jobs';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { testDomainEvents } from '../../support/domain-events';
 import { eventPagesClearJob } from '../../support/event-pages-jobs';
-import { inMemoryStandardPricing } from '../../support/budget-pricing';
+import { STANDARD_PRICING } from '../../support/budget-pricing';
 import { roundSlot } from '../../support/round-slots';
 import { UNCONTENDED_EVENT_ROWS } from '../../support/in-memory-sport-events';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
@@ -81,7 +81,7 @@ describe('SportEventParticipantService.adminField', () => {
     });
     await store.valuationRepo().assignSlotPrices({ write: CALCULATED_PRICES,
       slot: store.tierSetSlotOf(event.id),
-      pricing: inMemoryStandardPricing(),
+      salaryCap: STANDARD_PRICING.budget,
       assignments: [{ sportEventParticipantId: entry.id, price: 9, source: 'AUTO_SEED' }],
     });
 
@@ -120,7 +120,7 @@ describe('SportEventParticipantService — a slot\'s field and who is on the fie
     const { store, service, sport, event } = setup();
     const entry = store.addToField(event.id, store.addParticipant(sport.id, 'Ana').id);
     const slot = store.tierSetSlotOf(event.id);
-    await store.valuationRepo().assignSlotPrices({ write: CALCULATED_PRICES, slot, pricing: inMemoryStandardPricing(), assignments: [{ sportEventParticipantId: entry.id, price: 9, source: 'AUTO_SEED' }] });
+    await store.valuationRepo().assignSlotPrices({ write: CALCULATED_PRICES, slot, salaryCap: STANDARD_PRICING.budget, assignments: [{ sportEventParticipantId: entry.id, price: 9, source: 'AUTO_SEED' }] });
 
     expect((await service.slotField(event.id, slot.seasonSlotId)).map((row) => row.valuation?.price)).toEqual([9]);
     expect((await service.slotField(event.id, 'another-season-slot')).map((row) => row.valuation)).toEqual([null]);

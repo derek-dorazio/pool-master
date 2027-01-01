@@ -49,7 +49,6 @@ import { adaptersOver, seedUnit } from '../support/adapters-over';
 import { systemJobRequests } from '../support/failed-jobs';
 import { activateEventContestsJob } from '../../packages/core-api/src/modules/events/event-contests-job-requests';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
-import { standardPricingFor } from './standard-pricing';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { sportRowKeys } from '../support/sport-rows';
 import { dtoSideTeam } from '../support/match-requests';
@@ -166,7 +165,7 @@ async function releasedWeek(a: Client, conference: TestDataLeague, season: TestH
   expect((await updateEvent({ throwOnError: false, client: a, path: { eventId }, body: { autoLifecycleEnabled: false } })).response?.status).toBe(200);
   // Release asks every event for its roster setup too: tiers and prices.
   expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 2 } })).response?.status).toBe(200);
-  expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
+  expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId) })).response?.status).toBe(200);
   const released = await releaseEvent({ throwOnError: false, client: a, path: { eventId } });
   expect([released.error, (await getEvent({ client: a, path: { eventId } })).data.event.status]).toEqual([undefined, 'SCHEDULED']);
 

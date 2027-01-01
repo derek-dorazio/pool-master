@@ -9,7 +9,7 @@ import type { SportLeagueOverviewDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { RootAdminSportsPage } from './root-admin-sports-page';
 import { sportsCountLine } from './sport-league-overview-text';
-import { platformPricingProfilesFixture, syncProvidersFixture, providerSummaryFixture, sportLeagueFixture, STANDARD_PLATFORM_PRICING_PROFILE_ID, SPORTS_FIXTURE } from './sport-test-fixtures';
+import { pricingProfilesFixture, syncProvidersFixture, providerSummaryFixture, sportLeagueFixture, SPORTS_FIXTURE } from './sport-test-fixtures';
 import { buildLeagueOpenFindingsPath } from './sync-findings-links';
 
 // /manage/sports, the root admin's landing page (#1848): every sport league in one grid.
@@ -17,7 +17,7 @@ import { buildLeagueOpenFindingsPath } from './sync-findings-links';
 const {
   getProviderSyncRunMock,
   getSportLeagueSettingsMock,
-  listPlatformPricingProfilesMock,
+  listPricingProfilesMock,
   listPlatformScoringProfilesMock,
   listPlatformRatingProfilesMock,
   listProvidersMock,
@@ -31,7 +31,7 @@ const {
   return {
     getProviderSyncRunMock: vi.fn(),
     getSportLeagueSettingsMock: vi.fn(),
-    listPlatformPricingProfilesMock: vi.fn(),
+    listPricingProfilesMock: vi.fn(),
     listPlatformScoringProfilesMock: vi.fn(),
     listPlatformRatingProfilesMock: vi.fn(),
     listProvidersMock: vi.fn(),
@@ -45,7 +45,7 @@ const {
 bindApiMocks({
   getProviderSyncRun: getProviderSyncRunMock,
   getSportLeagueSettings: getSportLeagueSettingsMock,
-  listPlatformPricingProfiles: listPlatformPricingProfilesMock,
+  listPricingProfiles: listPricingProfilesMock,
   listPlatformScoringProfiles: listPlatformScoringProfilesMock,
   listPlatformRatingProfiles: listPlatformRatingProfilesMock,
   listProviders: listProvidersMock,
@@ -311,7 +311,7 @@ describe('RootAdminSportsPage', () => {
     listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
     getSportLeagueSettingsMock.mockResolvedValue({ data: { sportLeague: sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', syncProviders: syncProvidersFixture() }) } });
     listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [{ id: PLATFORM_TIER_PROFILE_ID, code: 'SEEDS_2_4_REST', name: 'Baseball seeds' }, { id: OTHER_PLATFORM_TIER_PROFILE_ID, name: '6 tiers of 5' }] } });
-    listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
+    listPricingProfilesMock.mockResolvedValue({ data: { pricingProfiles: pricingProfilesFixture() } });
     renderPage();
 
     await userEvent.click(await screen.findByTestId('root-admin-sports-settings-mlb'));
@@ -334,7 +334,7 @@ describe('RootAdminSportsPage', () => {
     const mlb = sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', syncProviders: syncProvidersFixture() });
     getSportLeagueSettingsMock.mockResolvedValue({ data: { sportLeague: mlb } });
     listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [{ id: PLATFORM_TIER_PROFILE_ID, name: '4 tiers of 4' }, { id: OTHER_PLATFORM_TIER_PROFILE_ID, name: '6 tiers of 5' }] } });
-    listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
+    listPricingProfilesMock.mockResolvedValue({ data: { pricingProfiles: pricingProfilesFixture() } });
     updateSportLeagueMock.mockResolvedValue({ data: { sportLeague: { ...mlb, platformTierProfileId: OTHER_PLATFORM_TIER_PROFILE_ID, autoReleaseDaysBeforeStart: null } } });
     renderPage();
 
@@ -357,7 +357,7 @@ describe('RootAdminSportsPage', () => {
     const mlb = sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', platformScoringProfileId: BOX_SCORE_ID });
     getSportLeagueSettingsMock.mockResolvedValue({ data: { sportLeague: mlb } });
     listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [] } });
-    listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
+    listPricingProfilesMock.mockResolvedValue({ data: { pricingProfiles: pricingProfilesFixture() } });
     listPlatformScoringProfilesMock.mockResolvedValue({
       data: { platformScoringProfiles: [{ id: BOX_SCORE_ID, code: 'BOX_SCORE', description: 'Bases, runs, RBIs, walks and steals.', weights: [{ stat: 'RUNS', points: 1, perUnits: 1 }], sportLeagueCount: 1 }] },
     });
@@ -381,7 +381,7 @@ describe('RootAdminSportsPage', () => {
     const mlb = sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB' });
     getSportLeagueSettingsMock.mockResolvedValue({ data: { sportLeague: mlb } });
     listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [] } });
-    listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
+    listPricingProfilesMock.mockResolvedValue({ data: { pricingProfiles: pricingProfilesFixture() } });
     listPlatformRatingProfilesMock.mockResolvedValue({
       data: { platformRatingProfiles: [{ id: STANDARD_RATING_ID, code: 'STANDARD', description: 'The latest four games.', gamesCounted: 4, lowestDropped: 1, baselineFillPercent: 100, sportLeagueCount: 0 }] },
     });
@@ -405,7 +405,7 @@ describe('RootAdminSportsPage', () => {
     const mlb = sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', syncProviders: syncProvidersFixture() });
     getSportLeagueSettingsMock.mockResolvedValue({ data: { sportLeague: mlb } });
     listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [{ id: PLATFORM_TIER_PROFILE_ID, name: '4 tiers of 4' }, { id: OTHER_PLATFORM_TIER_PROFILE_ID, name: '6 tiers of 5' }] } });
-    listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
+    listPricingProfilesMock.mockResolvedValue({ data: { pricingProfiles: pricingProfilesFixture() } });
     updateSportLeagueMock.mockResolvedValue({ data: { sportLeague: { ...mlb, platformTierProfileId: OTHER_PLATFORM_TIER_PROFILE_ID } } });
     renderPage();
 
@@ -422,9 +422,9 @@ describe('RootAdminSportsPage', () => {
 
   it('keeps Save off for an auto release outside the range the API sends, and Cancel goes back to the settings unsaved', async () => {
     listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
-    getSportLeagueSettingsMock.mockResolvedValue({ data: { sportLeague: sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', platformPricingProfileId: STANDARD_PLATFORM_PRICING_PROFILE_ID, autoReleaseDaysRange: { min: 2, max: 20 } }) } });
+    getSportLeagueSettingsMock.mockResolvedValue({ data: { sportLeague: sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', pricingProfile: 'STANDARD_BY_SEED', autoReleaseDaysRange: { min: 2, max: 20 } }) } });
     listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [] } });
-    listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: [] } });
+    listPricingProfilesMock.mockResolvedValue({ data: { pricingProfiles: [] } });
     renderPage();
 
     await userEvent.click(await screen.findByTestId('root-admin-sports-settings-mlb'));
@@ -444,7 +444,7 @@ describe('RootAdminSportsPage', () => {
     listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
     getSportLeagueSettingsMock.mockResolvedValue({ data: { sportLeague: sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', isActive: false }) } });
     listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [] } });
-    listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: [] } });
+    listPricingProfilesMock.mockResolvedValue({ data: { pricingProfiles: [] } });
     updateSportLeagueMock.mockResolvedValue({
       error: { error: { code: 'SPORT_LEAGUE_NOT_SYNCED', message: 'MLB would be active with no feed.' } },
       response: { status: 422 },
@@ -466,7 +466,7 @@ describe('RootAdminSportsPage', () => {
     const mlb = sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', syncProviders: syncProvidersFixture() });
     getSportLeagueSettingsMock.mockResolvedValue({ data: { sportLeague: mlb } });
     listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [{ id: PLATFORM_TIER_PROFILE_ID, name: '4 tiers of 4' }, { id: OTHER_PLATFORM_TIER_PROFILE_ID, name: '6 tiers of 5' }] } });
-    listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
+    listPricingProfilesMock.mockResolvedValue({ data: { pricingProfiles: pricingProfilesFixture() } });
     updateSportLeagueMock.mockResolvedValue({
       error: { error: { code: 'PROFILE_FIRST_SOURCES_DIFFER', message: 'Tier profile 6 tiers of 5 starts with SEED and pricing profile Standard starts with ODDS.' } },
       response: { status: 422 },
@@ -489,7 +489,7 @@ describe('RootAdminSportsPage', () => {
     const mlb = sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', syncProviders: syncProvidersFixture() });
     getSportLeagueSettingsMock.mockResolvedValue({ data: { sportLeague: mlb } });
     listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [{ id: PLATFORM_TIER_PROFILE_ID, name: '4 tiers of 4' }, { id: OTHER_PLATFORM_TIER_PROFILE_ID, name: '6 tiers of 5' }] } });
-    listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
+    listPricingProfilesMock.mockResolvedValue({ data: { pricingProfiles: pricingProfilesFixture() } });
     updateSportLeagueMock.mockResolvedValue({
       error: { error: { code: 'PLATFORM_TIER_PROFILE_TIER_TOO_SMALL', message: 'A playoff tier holds at least 4 teams.', details: { tierNumber: 3, teamCount: 2, minTeamCount: 4 } } },
       response: { status: 422 },

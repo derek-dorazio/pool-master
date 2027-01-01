@@ -4,7 +4,6 @@ import { documentSetOf, finishPositionDocuments, sendDocumentSet, SendOutcome, s
 import { Sport } from '@poolmaster/shared/domain';
 import { buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma, getFunctionalRunId } from './setup';
-import { standardPricingFor } from './standard-pricing';
 import { tierSetSlotPath } from './tier-set-slot';
 import { unmappedSlotFor } from '../support/sync-slots';
 import { deleteTestDataLeagues, testDataLeague, testDataSetOf } from '../support/test-data-league';
@@ -198,7 +197,7 @@ describe('SDK Functional: test data sent as documents', () => {
 async function release(client: Client, eventId: string): Promise<void> {
   const slotPath = await tierSetSlotPath(client, eventId);
   expect((await autoAssignEventSlotTiers({ throwOnError: false, client, path: slotPath, body: { tierSize: 1 } })).response?.status).toBe(200);
-  expect((await autoAssignEventSlotPrices({ throwOnError: false, client, path: slotPath, body: await standardPricingFor(client) })).response?.status).toBe(200);
+  expect((await autoAssignEventSlotPrices({ throwOnError: false, client, path: slotPath })).response?.status).toBe(200);
   const released = await releaseEvent({ throwOnError: false, client, path: { eventId } });
   expect([released.response?.status, released.error]).toEqual([200, undefined]);
 }

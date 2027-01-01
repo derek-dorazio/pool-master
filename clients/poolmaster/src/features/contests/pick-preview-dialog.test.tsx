@@ -34,8 +34,8 @@ bindApiMocks({
 
 const golfer = { one: 'golfer', many: 'golfers' };
 const team = { one: 'team', many: 'teams' };
-const golfEvent = { id: 'event-golf', name: 'The Masters', weekName: null, sport: 'GOLF', sportLeagueId: 'sl-pga', participantCount: 90, pricing: null } as const;
-const nflEvent = { id: 'event-nfl', name: null, weekName: { league: 'NFL', weekNumber: 12 }, sport: 'FOOTBALL', sportLeagueId: 'sl-nfl', participantCount: 32, pricing: null } as const;
+const golfEvent = { id: 'event-golf', name: 'The Masters', weekName: null, sport: 'GOLF', sportLeagueId: 'sl-pga', participantCount: 90, salaryCap: null } as const;
+const nflEvent = { id: 'event-nfl', name: null, weekName: { league: 'NFL', weekNumber: 12 }, sport: 'FOOTBALL', sportLeagueId: 'sl-nfl', participantCount: 32, salaryCap: null } as const;
 
 function golferRow(id: string, name: string, selected: readonly string[]) {
   return { sportEventParticipantId: id, participantId: `p-${id}`, participantName: name, status: SportEventParticipantStatus.ACTIVE, seedNumber: null, isAvailable: true, isSelected: selected.includes(id) };

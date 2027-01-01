@@ -1459,8 +1459,8 @@ describe('SportEvent core repositories', () => {
       expect(tierSlots.map((slot) => [slot.id, slot.holdsTierSet, slot.isTierSetSlot])).toEqual([[playInSlotId, false, false], [roundOf64SlotId, true, true]]);
       expect(field.map((fieldRow) => fieldRow.valuation?.price)).toEqual([9000]);
     }
-    expect(await getPrisma().sportEventSlot.findUniqueOrThrow({ where: { id: playInSlotId }, select: { platformTierProfileId: true, platformPricingProfileId: true } }))
-      .toEqual({ platformTierProfileId: null, platformPricingProfileId: null });
+    expect(await getPrisma().sportEventSlot.findUniqueOrThrow({ where: { id: playInSlotId }, select: { platformTierProfileId: true, salaryCap: true } }))
+      .toEqual({ platformTierProfileId: null, salaryCap: null });
   });
 
   it('keeps a released event\'s built tier-set slot, still listed, when a template newly lists an earlier slot: the earlier slot holds no set, and the field keeps its price after the next field sync', async () => {
@@ -1503,8 +1503,8 @@ describe('SportEvent core repositories', () => {
       expect(tierSlots.map((slot) => [slot.id, slot.holdsTierSet, slot.isTierSetSlot])).toEqual([[roundOf64SlotId, false, false], [roundOf32SlotId, true, true]]);
       expect(field.map((fieldRow) => fieldRow.valuation?.price)).toEqual([9000]);
     }
-    expect(await getPrisma().sportEventSlot.findUniqueOrThrow({ where: { id: roundOf64SlotId }, select: { platformTierProfileId: true, platformPricingProfileId: true } }))
-      .toEqual({ platformTierProfileId: null, platformPricingProfileId: null });
+    expect(await getPrisma().sportEventSlot.findUniqueOrThrow({ where: { id: roundOf64SlotId }, select: { platformTierProfileId: true, salaryCap: true } }))
+      .toEqual({ platformTierProfileId: null, salaryCap: null });
   });
 
   it("reads several events' fields in one read, in the order asked, each row's tour membership checked against its own event's tour (#1315)", async () => {

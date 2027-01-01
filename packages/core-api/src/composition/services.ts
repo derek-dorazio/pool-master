@@ -88,7 +88,7 @@ import { createEventGamesReader, createGameResultsReader } from '../modules/even
 import { storedFactReads } from '../modules/admin-overrides/admin-override-actions';
 import { CompositeTotalsReader } from '../modules/player-scores/composite-totals-reader';
 
-export function buildSportEventTierService(adapters: ModulePorts, deps: Omit<SportEventTierServiceDeps, 'years' | 'sportEvents' | 'tiers' | 'setSlots' | 'valuations' | 'seasonTeams' | 'eventRows' | 'field' | 'eventGames' | 'participants' | 'ratings' | 'platformTierProfiles' | 'platformPricingProfiles' | 'overrides' | 'entries' | 'overrideFindings'>): SportEventTierService {
+export function buildSportEventTierService(adapters: ModulePorts, deps: Omit<SportEventTierServiceDeps, 'years' | 'sportEvents' | 'tiers' | 'setSlots' | 'valuations' | 'seasonTeams' | 'eventRows' | 'field' | 'eventGames' | 'participants' | 'ratings' | 'platformTierProfiles' | 'sportLeagues' | 'pricingProfileDefinitions' | 'overrides' | 'entries' | 'overrideFindings'>): SportEventTierService {
   return new SportEventTierService({
     ...deps,
     years: adapters.championshipYears,
@@ -106,7 +106,8 @@ export function buildSportEventTierService(adapters: ModulePorts, deps: Omit<Spo
     participants: adapters.participants,
     ratings: adapters.fieldRatings,
     platformTierProfiles: adapters.platformTierProfiles,
-    platformPricingProfiles: adapters.platformPricingProfiles,
+    sportLeagues: adapters.sportLeagues,
+    pricingProfileDefinitions: adapters.pricingProfileDefinitions,
   });
 }
 

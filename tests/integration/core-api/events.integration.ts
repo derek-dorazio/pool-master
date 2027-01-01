@@ -13,7 +13,7 @@ import {
   withoutJsonBodyHeaders,
 } from '../helpers';
 import { freshEventEdition, createEventOnRoundSlots } from '../../support/event-edition';
-import { standardPricingIn } from '../../support/budget-pricing';
+import { STANDARD_PRICING } from '../../support/budget-pricing';
 import { tierSetSlot, tierSetSlotRoute, defineTiersByHand, valueByHand } from '../../support/event-tier-sets';
 import { participantLeagueIdForSport } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -250,8 +250,7 @@ describe('events routes', () => {
       const pricesRes = await getApp().inject({
         method: 'POST',
         url: await tierSetSlotRoute(getPrisma(), eventId, 'prices/auto-assign'),
-        headers: admin.headers,
-        payload: await standardPricingIn(getPrisma()),
+        headers: withoutJsonBodyHeaders(admin.headers),
       });
       expect(pricesRes.statusCode).toBe(200);
       expect(SportEventParticipantListResponseSchema.safeParse(pricesRes.json()).success).toBe(true);
@@ -290,13 +289,12 @@ describe('events routes', () => {
       });
       expect(lockedTierRes.statusCode).toBe(409);
       expect(lockedTierRes.json()).toMatchObject({ error: { code: 'SPORT_EVENT_TIERS_LOCKED' } });
-      expect(released).toMatchObject({ pricing: await standardPricingIn(getPrisma()) });
+      expect(released).toMatchObject({ salaryCap: STANDARD_PRICING.budget });
 
       const lockedPricesRes = await getApp().inject({
         method: 'POST',
         url: await tierSetSlotRoute(getPrisma(), eventId, 'prices/auto-assign'),
-        headers: admin.headers,
-        payload: { ...(await standardPricingIn(getPrisma())), salaryCap: 5000, unit: 10 },
+        headers: withoutJsonBodyHeaders(admin.headers),
       });
       expect(lockedPricesRes.statusCode).toBe(409);
       expect(lockedPricesRes.json()).toMatchObject({ error: { code: 'SPORT_EVENT_TIERS_LOCKED' } });
@@ -310,59 +308,20 @@ describe('events routes', () => {
       expect(againRes.json()).toMatchObject({ error: { code: 'SPORT_EVENT_NOT_DRAFT' } });
     });
 
-    it('prices with the profile a request names by id and records that id, dropping a profile name sent with it like any unknown key (#2205)', async () => {
-      const admin = await createTestUser({ displayName: 'Price By Id Admin', isRootAdmin: true });
+    it('prices the field by the pricing profile its league names and records that profile\'s budget as the slot\'s salary cap, ignoring values sent with the request', async () => {
+      const admin = await createTestUser({ displayName: 'Price By League Admin', isRootAdmin: true });
       const eventId = await seedDraftGolfEvent({ tiered: true });
-      const standard = await standardPricingIn(getPrisma());
 
       const res = await getApp().inject({
         method: 'POST',
         url: await tierSetSlotRoute(getPrisma(), eventId, 'prices/auto-assign'),
         headers: admin.headers,
-        payload: { ...standard, profileName: 'Standard' },
+        payload: { salaryCap: 5_000, unit: 10 },
       });
 
       expect(res.statusCode).toBe(200);
-      const stored = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: eventId }, select: { platformPricingProfileId: true, salaryCap: true } });
-      expect(stored).toEqual({ platformPricingProfileId: standard.platformPricingProfileId, salaryCap: standard.salaryCap });
-    });
-
-    it('keeps a priced slot naming its pricing profile by id when the profile is renamed, so the event read still answers that profile (#2044, #2205)', async () => {
-      const admin = await createTestUser({ displayName: 'Price Rename Admin', isRootAdmin: true });
-      const eventId = await seedDraftGolfEvent({ tiered: true });
-      const standard = await standardPricingIn(getPrisma());
-      const priced = await getApp().inject({ method: 'POST', url: await tierSetSlotRoute(getPrisma(), eventId, 'prices/auto-assign'), headers: admin.headers, payload: standard });
-      expect(priced.statusCode).toBe(200);
-      const { name } = await getPrisma().platformPricingProfile.findUniqueOrThrow({ where: { id: standard.platformPricingProfileId }, select: { name: true } });
-
-      await getPrisma().platformPricingProfile.update({ where: { id: standard.platformPricingProfileId }, data: { name: `Renamed ${randomUUID()}` } });
-      try {
-        const read = await getApp().inject({ method: 'GET', url: `/api/v1/events/${eventId}`, headers: withoutJsonBodyHeaders(admin.headers) });
-        const { event } = read.json<{ event: { tierSets: Array<{ isTierSetSlot: boolean; pricing: { platformPricingProfileId: string } | null }> } }>();
-        expect(event.tierSets.find((set) => set.isTierSetSlot)?.pricing?.platformPricingProfileId).toBe(standard.platformPricingProfileId);
-        const stored = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: eventId }, select: { platformPricingProfileId: true, salaryCap: true } });
-        expect(stored).toEqual({ platformPricingProfileId: standard.platformPricingProfileId, salaryCap: standard.salaryCap });
-      } finally {
-        // The Standard profile is shared seed data: it gets its name back.
-        await getPrisma().platformPricingProfile.update({ where: { id: standard.platformPricingProfileId }, data: { name } });
-      }
-    });
-
-    it('refuses to price with a pricing profile id there is no profile for with 404 PLATFORM_PRICING_PROFILE_NOT_FOUND and records no pricing (#2205)', async () => {
-      const admin = await createTestUser({ displayName: 'Price Unknown Profile Admin', isRootAdmin: true });
-      const eventId = await seedDraftGolfEvent({ tiered: true });
-
-      const res = await getApp().inject({
-        method: 'POST',
-        url: await tierSetSlotRoute(getPrisma(), eventId, 'prices/auto-assign'),
-        headers: admin.headers,
-        payload: { ...(await standardPricingIn(getPrisma())), platformPricingProfileId: randomUUID() },
-      });
-
-      expect(res.statusCode).toBe(404);
-      expect(res.json()).toMatchObject({ error: { code: 'PLATFORM_PRICING_PROFILE_NOT_FOUND' } });
-      const stored = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: eventId }, select: { platformPricingProfileId: true, salaryCap: true } });
-      expect(stored).toEqual({ platformPricingProfileId: null, salaryCap: null });
+      const stored = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: eventId }, select: { salaryCap: true } });
+      expect(stored).toEqual({ salaryCap: STANDARD_PRICING.budget });
     });
 
     it('refuses to release a draft whose golfer has no tier with 422 SPORT_EVENT_NOT_READY and leaves it a draft', async () => {
@@ -388,8 +347,7 @@ describe('events routes', () => {
       const pricesRes = await getApp().inject({
         method: 'POST',
         url: await tierSetSlotRoute(getPrisma(), eventId, 'prices/auto-assign'),
-        headers: admin.headers,
-        payload: await standardPricingIn(getPrisma()),
+        headers: withoutJsonBodyHeaders(admin.headers),
       });
       expect(pricesRes.statusCode).toBe(200);
 
@@ -485,7 +443,7 @@ describe('each slot a tiered or budget template lists holds its own tier set (#2
       expect(replaced.statusCode).toBe(200);
       const assigned = await inject('POST', slotUrl(later, 'tiers/auto-assign'), {});
       expect(assigned.statusCode).toBe(200);
-      const priced = await inject('POST', slotUrl(later, 'prices/auto-assign'), await standardPricingIn(prisma));
+      const priced = await inject('POST', slotUrl(later, 'prices/auto-assign'));
       expect(priced.statusCode).toBe(200);
       expect(SportEventParticipantListResponseSchema.safeParse(priced.json()).success).toBe(true);
 

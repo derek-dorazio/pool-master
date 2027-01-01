@@ -5237,6 +5237,72 @@
       "key": "CONTEST_RULES_LIMITS",
       "now": 2,
       "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PlatformPricingProfile",
+      "now": 0,
+      "reason": "retired by #4427"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PlatformPricingProfileSource",
+      "now": 0,
+      "reason": "retired by #4427"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "platformPricingProfileId",
+      "now": 0,
+      "reason": "retired by #4427"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "pricingUnit",
+      "now": 0,
+      "reason": "retired by #4427"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "slotPricingOf",
+      "now": 0,
+      "reason": "retired by #4427"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findBudgetPricingProblem",
+      "now": 0,
+      "reason": "retired by #4427"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SlotPricing",
+      "now": 0,
+      "reason": "retired by #4427"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SlotPricingSchema",
+      "now": 0,
+      "reason": "retired by #4427"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "BudgetPricingProfile",
+      "now": 0,
+      "reason": "retired by #4427"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "BudgetPricingProfileSchema",
+      "now": 0,
+      "reason": "retired by #4427"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PRICING_CONFIG_INVALID",
+      "now": 0,
+      "reason": "retired by #4427"
     }
   ]
 }

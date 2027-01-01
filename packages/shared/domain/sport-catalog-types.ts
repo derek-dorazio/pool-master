@@ -6,10 +6,9 @@
  */
 
 import { ProviderSyncKind } from '@poolmaster/contract';
-import type { ScoringFamily, ProviderCode, ProviderSyncStart, HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, ParticipantType, ParticipantStandingStatus, GameSideStatus, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SportLeagueNoun, ValuationSource, StartPrecision } from '@poolmaster/contract';
+import type { ScoringFamily, ProviderCode, ProviderSyncStart, HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, ParticipantType, PricingProfile, ParticipantStandingStatus, GameSideStatus, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SportLeagueNoun, ValuationSource, StartPrecision } from '@poolmaster/contract';
 import type { DomainEntity } from './types';
 import type { ProviderLeagueWithProvider } from './provider-settings';
-import type { SlotPricing } from './budget-pricing';
 import type { SlotTierLayout, SlotTierSettings } from './tier-profiles';
 import type { SlotPeriods } from './slot-periods';
 
@@ -174,8 +173,11 @@ export interface SportLeague extends DomainEntity {
    * Every league names one.
    */
   platformTierProfileId: string;
-  /** The pricing profile its events' fields are priced with after a sync (#1844). Every league names one. */
-  platformPricingProfileId: string;
+  /**
+   * The pricing profile its events' fields are priced with after a sync (#1844). What that profile
+   * is: its `PricingProfileDefinition`. Every league names one.
+   */
+  pricingProfile: PricingProfile;
   /**
    * The scoring profile its players' Games are scored by (#2027): the composite a contest of the
    * league counts. Null for a league whose events have no player stats.
@@ -353,8 +355,8 @@ export interface SportEventTierSlot {
   holdsPlayerSet: boolean;
   /** What the slot keeps of how its set was last auto-tiered; null until it first is. The layout shown is `SportEventShownTierSlot`'s. */
   tierSettings: SlotTierSettings | null;
-  /** The values the set was last priced with, and the profile they started from; null until it is priced. */
-  pricing: SlotPricing | null;
+  /** The budget the set's prices were last worked out from, and the cap of a contest picking from it; null until it is priced. */
+  salaryCap: number | null;
 }
 
 /** An event slot as the event's summary shows its set: with the layout it was last auto-tiered with, from its tier profile; null until it first is. */
@@ -362,13 +364,13 @@ export type SportEventShownTierSlot = Omit<SportEventTierSlot, 'tierSettings'> &
 
 /**
  * An event slot as the choice of the set a contest picks from reads it (#3988): which slot it is,
- * which sets it holds, and what the set was priced with, for its salary cap. `SportEventTierSlot`
+ * which sets it holds, and the salary cap its prices were worked out from. `SportEventTierSlot`
  * adds how the set was tiered and what its lock rule reads.
  */
 export type SportEventPickSetSlot = Omit<SportEventTierSlot, 'tierSettings' | 'seasonSlotStatus' | 'locksAt'>;
 
-/** The event slot whose set a contest picks from (#2044), with what the set was priced with, for its salary cap. */
-export type ContestSetSlot = Pick<SportEventTierSlot, 'id' | 'sportEventId' | 'seasonSlotId' | 'pricing'>;
+/** The event slot whose set a contest picks from (#2044), with the salary cap its prices were worked out from. */
+export type ContestSetSlot = Pick<SportEventTierSlot, 'id' | 'sportEventId' | 'seasonSlotId' | 'salaryCap'>;
 
 // --- Matches (#698) -----------------------------------------------------------
 // Core event data, beside the round schedule: one game of one round, two sides and a result.

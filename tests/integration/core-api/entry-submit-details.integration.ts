@@ -36,7 +36,7 @@ import { homePicks, seedSeasonOfTwoWeeks } from '../season-of-two-weeks';
 import { contestOnEvents, contestTemplateId, entrySlotIdsOfRow, entrySlotsCreate } from '../../support/contest-rows';
 import { CORRECT_PICK_SCORING, DOUBLING_KNOCKOUT_SCORING, PICK_EM_SCORING, TEST_SCORING, newScoringConfigurationId, scoringConfigurationIdWithTiebreaker } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
-import { priceTierSetIn, standardPricingIn } from '../../support/budget-pricing';
+import { priceTierSetIn } from '../../support/budget-pricing';
 import { tierSetSlot, valueByHand } from '../../support/event-tier-sets';
 import { passSlotKickoffs } from '../../support/clock-passes';
 
@@ -112,7 +112,7 @@ async function rosterField(contestType: RosterType) {
     await seedTiers(event.id, field, 2);
   } else {
     const slot = await tierSetSlot(prisma, event.id);
-    await priceTierSetIn(prisma, slot.id, await standardPricingIn(prisma));
+    await priceTierSetIn(prisma, slot.id);
     await valueByHand(prisma, slot, field.map((row) => ({ sportEventParticipantId: row.id, price: 10_000 })));
   }
   return { event, field };

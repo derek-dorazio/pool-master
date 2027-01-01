@@ -69,6 +69,8 @@ import type { EventPageReadView, EventPageView } from '../modules/event-pages/se
 import { contestConfigTemplatesModule } from '../modules/contest-config-templates/routes';
 import { contestTypeDefinitionsModule } from '../modules/contest-type-definitions/routes';
 import { ContestTypeDefinitionService } from '../modules/contest-type-definitions/service';
+import { pricingProfilesModule } from '../modules/pricing-profiles/routes';
+import { PricingProfileDefinitionService } from '../modules/pricing-profiles/service';
 import { eventsModule } from '../modules/events/routes';
 import { SeasonSlotDatesService } from '../modules/events/season-slot-dates-service';
 import { SlotTiebreakerService } from '../modules/events/slot-tiebreaker-service';
@@ -82,7 +84,7 @@ import { createEventPageService } from '../modules/event-pages/wiring';
 import { ChampionshipCalendarService } from '../modules/championship/calendar-service';
 import { sportsModule } from '../modules/sports/routes';
 import { sportLeaguesModule } from '../modules/sport-leagues/routes';
-import { platformChampionshipProfilesModule, platformPointsProfilesModule, platformLockProfilesModule, platformPricingProfilesModule, platformRatingProfilesModule, platformScoringProfilesModule, platformTierProfilesModule } from '../modules/profiles/routes';
+import { platformChampionshipProfilesModule, platformPointsProfilesModule, platformLockProfilesModule, platformRatingProfilesModule, platformScoringProfilesModule, platformTierProfilesModule } from '../modules/profiles/routes';
 import { createProfileServices } from '../modules/profiles/wiring';
 import { eventPagesModule } from '../modules/event-pages/routes';
 import { participantsModule } from '../modules/participants/routes';
@@ -1271,7 +1273,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   });
   const profiles = createProfileServices(ports, app.log);
   app.register(platformTierProfilesModule, { prefix: '/api/v1/tier-profiles', platformTierProfiles: profiles.platformTierProfiles });
-  app.register(platformPricingProfilesModule, { prefix: '/api/v1/pricing-profiles', platformPricingProfiles: profiles.platformPricingProfiles });
+  app.register(pricingProfilesModule, { prefix: '/api/v1/pricing-profiles', pricingProfileDefinitionService: new PricingProfileDefinitionService(ports.pricingProfileDefinitions) });
   app.register(platformScoringProfilesModule, { prefix: '/api/v1/scoring-profiles', platformScoringProfiles: profiles.platformScoringProfiles });
   app.register(platformRatingProfilesModule, { prefix: '/api/v1/rating-profiles', platformRatingProfiles: profiles.platformRatingProfiles });
   app.register(platformLockProfilesModule, { prefix: '/api/v1/lock-profiles', platformLockProfiles: profiles.platformLockProfiles });

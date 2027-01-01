@@ -7,7 +7,6 @@ import {
   mapSportEventToDto,
 } from '../../../packages/core-api/src/mappers/sport-events.mapper';
 import type { SportEventSummary } from '../../../packages/core-api/src/modules/events/service';
-import { inMemoryStandardPricing } from '../../support/budget-pricing';
 import { roundSlot } from '../../support/round-slots';
 import type { WholeSportEvent } from '../../support/sport-event-reads';
 
@@ -39,8 +38,8 @@ function event(overrides: Partial<WholeSportEvent> = {}): WholeSportEvent {
 }
 
 /** The event's first slot (#2044), its set tiered and priced as given. */
-function firstSlot(sportEvent: WholeSportEvent, set: Partial<Pick<SportEventShownTierSlot, 'pricing' | 'tierLayout'>> = {}): SportEventShownTierSlot {
-  return { id: 'event-slot-1', sportEventId: sportEvent.id, seasonSlotId: 'season-slot-1', slotDefinitionId: 'slot-definition-1', seasonSlotStatus: SeasonSlotStatus.SCHEDULED, locksAt: null, holdsTierSet: true, isTierSetSlot: true, holdsPlayerSet: false, tierLayout: null, pricing: null, ...set };
+function firstSlot(sportEvent: WholeSportEvent, set: Partial<Pick<SportEventShownTierSlot, 'salaryCap' | 'tierLayout'>> = {}): SportEventShownTierSlot {
+  return { id: 'event-slot-1', sportEventId: sportEvent.id, seasonSlotId: 'season-slot-1', slotDefinitionId: 'slot-definition-1', seasonSlotStatus: SeasonSlotStatus.SCHEDULED, locksAt: null, holdsTierSet: true, isTierSetSlot: true, holdsPlayerSet: false, tierLayout: null, salaryCap: null, ...set };
 }
 
 /** A root admin's summary, with the admin counts; `adminCounts: null` is everyone else's. */
@@ -60,16 +59,15 @@ function summary(sportEvent: WholeSportEvent, participantCount: number, untiered
   };
 }
 
-describe('SportEvent pricing on the wire (#93)', () => {
+describe('A SportEvent\'s salary cap on the wire (#93)', () => {
   it('carries the values the event\'s first slot was priced with, whose salary cap every budget contest on the event uses', () => {
-    const pricing = inMemoryStandardPricing();
     const priced = event();
 
-    expect(mapSportEventToDto(summary(priced, 72, 0, firstSlot(priced, { pricing })), new Date()).pricing).toEqual(pricing);
+    expect(mapSportEventToDto(summary(priced, 72, 0, firstSlot(priced, { salaryCap: 50_000 })), new Date()).salaryCap).toBe(50_000);
   });
 
   it('locks the tiers of a draft that covers no slot, which has no set to edit', () => {
-    expect(mapSportEventToDto(summary(event({ status: 'DRAFT' }), 0, 0, null), new Date())).toMatchObject({ tiersLocked: true, pricing: null, tierLayout: null });
+    expect(mapSportEventToDto(summary(event({ status: 'DRAFT' }), 0, 0, null), new Date())).toMatchObject({ tiersLocked: true, salaryCap: null, tierLayout: null });
   });
 
   it('leaves a draft\'s first-slot set editable and locks it once the event is released', () => {
@@ -77,8 +75,8 @@ describe('SportEvent pricing on the wire (#93)', () => {
     expect(mapSportEventToDto(summary(event({ status: 'SCHEDULED' }), 0), new Date()).tiersLocked).toBe(true);
   });
 
-  it('carries null pricing for an event whose prices were never assigned', () => {
-    expect(mapSportEventToDto(summary(event(), 72), new Date()).pricing).toBeNull();
+  it('carries a null salary cap for an event whose prices were never assigned', () => {
+    expect(mapSportEventToDto(summary(event(), 72), new Date()).salaryCap).toBeNull();
   });
 });
 

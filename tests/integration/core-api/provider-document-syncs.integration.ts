@@ -14,7 +14,6 @@ import { expectDefined } from '../../support/expect-defined';
 import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
 import { expectCountsWithin, recordStatements, statementCounts } from '../statement-log';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
-import { standardPricingIn } from '../../support/budget-pricing';
 import { syncLeagueTo } from '../../support/league-sync';
 import { vendor } from '../../support/provider-places';
 import { syncSlotsFor, unmappedSlotFor } from '../../support/sync-slots';
@@ -873,7 +872,7 @@ describe('a race whose sessions come from a provider that names our keys (#3290)
 
     const tiers = await inject('PUT', 'tiers', { tiers: [{ tierKey: 'A', tierNumber: 1 }, { tierKey: 'B', tierNumber: 2 }] });
     const tiered = await inject('POST', 'tiers/auto-assign', {});
-    const priced = await inject('POST', 'prices/auto-assign', await standardPricingIn(prisma));
+    const priced = await inject('POST', 'prices/auto-assign', {});
 
     expect([tiers.statusCode, tiered.statusCode, priced.statusCode]).toEqual([200, 200, 200]);
     const valued = await prisma.sportEventSlotParticipantValuation.findMany({

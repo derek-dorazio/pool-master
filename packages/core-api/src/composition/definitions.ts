@@ -7,10 +7,14 @@
  *
  * Test builders read the same readers from here, so no test writes a definition by hand.
  */
-import { ContestTypeOrder } from '@poolmaster/contract';
-import type { ContestTypeDefinitionReader } from '@poolmaster/shared/db';
+import { ContestTypeOrder, PricingProfileOrder } from '@poolmaster/contract';
+import type { ContestTypeDefinitionReader, PricingProfileDefinitionReader } from '@poolmaster/shared/db';
 import { CONTEST_TYPE_DEFINITIONS } from '@poolmaster/shared/domain/static-data/contest-type-definition';
+import { PRICING_PROFILE_DEFINITIONS } from '@poolmaster/shared/domain/static-data/pricing-profile-definition';
 import { staticDefinitionReader } from '../adapters/static-definition-reader';
 
 /** What each contest type is (#4419). */
 export const contestTypeDefinitions: ContestTypeDefinitionReader = staticDefinitionReader(CONTEST_TYPE_DEFINITIONS, ContestTypeOrder);
+
+/** What each pricing profile is (#4427). */
+export const pricingProfileDefinitions: PricingProfileDefinitionReader = staticDefinitionReader(PRICING_PROFILE_DEFINITIONS, PricingProfileOrder);

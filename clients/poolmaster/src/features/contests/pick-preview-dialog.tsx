@@ -29,7 +29,7 @@ import { confidenceOptions, teamPick, tiebreakerLabel } from './pick-em-week';
 import { RosterContestEntryLineupSection } from './roster-contest-entry-lineup-section';
 
 /** The event a preview draws: its field, tiers, prices and games are the ones members pick from. */
-export type PickPreviewEvent = Pick<SportEventDto, 'id' | 'participantCount' | 'name' | 'weekName' | 'pricing' | 'sport' | 'sportLeagueId'>;
+export type PickPreviewEvent = Pick<SportEventDto, 'id' | 'participantCount' | 'name' | 'weekName' | 'salaryCap' | 'sport' | 'sportLeagueId'>;
 
 const previewError = () => displayString('page.contests.previewFailed');
 

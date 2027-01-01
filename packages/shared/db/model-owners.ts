@@ -153,8 +153,6 @@ export interface ModelOwners {
   PlatformTierProfile: 'profiles';
   PlatformTierProfileSource: 'profiles';
   PlatformTierProfileRange: 'profiles';
-  PlatformPricingProfile: 'profiles';
-  PlatformPricingProfileSource: 'profiles';
   PlatformPointsProfile: 'profiles';
   PlatformPointsProfilePlace: 'profiles';
   PlatformChampionshipProfile: 'profiles';

@@ -12,7 +12,6 @@ import type {
   FieldGameRepository,
   SportLeagueParticipantProviderMappingRepository,
   SportLeagueParticipantRepository,
-  PlatformPricingProfileRepository,
   PlatformTierProfileRepository,
   SportEventParticipantRepository,
   SportEventRepository,
@@ -111,7 +110,6 @@ export interface SportEventsWorld {
   releaseFacts(event: { id: string; sportLeagueId: string; format: CompetitionFormat | null }): Promise<SportEventReleaseFacts>;
   valuations: SportEventSlotParticipantValuationRepository;
   tierProfiles: Pick<PlatformTierProfileRepository, 'findBySportLeague' | 'findById'>;
-  pricingProfiles: Pick<PlatformPricingProfileRepository, 'findBySportLeague' | 'exists'>;
   sportLeague(seed?: LeagueSeed): Promise<SeededLeague>;
   season(sportLeagueId: string, championshipYear: number): Promise<string>;
   event(league: SeededLeague, seed: EventSeed): Promise<string>;
@@ -182,7 +180,6 @@ export async function postgresSportEvents(): Promise<SportEventsWorld> {
     releaseFacts: (event) => integrationReleaseFacts(event),
     valuations: asWriteRouteCalls(integrationAdapters(app).sportEventSlotParticipantValuations),
     tierProfiles: asWriteRouteCalls(integrationAdapters(app).platformTierProfiles),
-    pricingProfiles: asWriteRouteCalls(integrationAdapters(app).platformPricingProfiles),
     sportLeague: async ({ sport: sportCode = Sport.GOLF, isActive = true, autoReleaseDays } = {}) => {
       const sport = await prisma.sport.upsert({ where: { sport: sportCode }, create: { sport: sportCode, ...sportRowKeys(sportCode) }, update: {} });
       const league = await prisma.sportLeague.create({
@@ -268,7 +265,6 @@ export function inMemorySportEvents(store: InMemorySportEvents): SportEventsWorl
     releaseFacts: (event) => store.releaseFacts().read({ ...event, slotDefinitionIds: [] }),
     valuations: store.valuationRepo(),
     tierProfiles: store.platformTierProfileRepo(),
-    pricingProfiles: store.platformPricingProfileRepo(),
     sportLeague: async ({ sport: sportCode = Sport.GOLF, isActive = true, autoReleaseDays } = {}) => {
       const sport = store.sports.find((row) => row.sport === sportCode) ?? store.addSport(sportCode);
       const league = store.addSportLeague(sport.id, `Events Contract League ${randomUUID().slice(0, 8)}`);

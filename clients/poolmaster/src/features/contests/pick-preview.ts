@@ -36,7 +36,7 @@ export function previewRulesFor(configuration: ContestRulesDraft, scoring: Conte
 }
 
 /** The event facts that decide whether its pick screen can be shown yet. */
-export type PreviewEvent = Pick<SportEventDto, 'participantCount' | 'pricing'>;
+export type PreviewEvent = Pick<SportEventDto, 'participantCount' | 'salaryCap'>;
 
 /**
  * Why the preview is off, in the words beside its button, or null when it can open: a format with
@@ -74,7 +74,7 @@ export function pickPreviewUnavailableReason({
   if (contestType === ContestType.TIERED && tierCount === 0) {
     return displayString('page.contests.previewTiersNotSet', { participants: participant.many });
   }
-  if (contestType === ContestType.BUDGET_PICK && event.pricing === null) {
+  if (contestType === ContestType.BUDGET_PICK && event.salaryCap === null) {
     return displayString('page.contests.previewNotPriced', { participants: participant.many });
   }
   return null;

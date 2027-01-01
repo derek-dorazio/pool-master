@@ -20,7 +20,7 @@
  * definition, never this reader.
  */
 
-import type { ContestType, ContestTypeDefinition } from '../domain';
+import type { ContestType, ContestTypeDefinition, PricingProfile, PricingProfileDefinition } from '../domain';
 
 /**
  * The definition of one member, by its code. Where a set's definition is a union discriminated on
@@ -63,3 +63,13 @@ export interface DefinitionReader<Code extends string, Definition extends { read
  * settings (`ContestConfigurationRepository`).
  */
 export type ContestTypeDefinitionReader = DefinitionReader<ContestType, ContestTypeDefinition>;
+
+/**
+ * What each pricing profile is (#4427): the budget, what it orders a field by, and its curve.
+ * `definitionOf` is the pricing calculation's read of the profile a sport league names, and the
+ * check of the order it starts with when a root admin changes the league's profiles;
+ * `allDefinitions` is the choices the league's settings offer (`listPricingProfiles`).
+ * Don't use for: which profile a league names (`SportLeague.pricingProfile`), or an event's prices
+ * and the budget they were worked out from (`EventSetSlotReader`, the slot's `salaryCap`).
+ */
+export type PricingProfileDefinitionReader = DefinitionReader<PricingProfile, PricingProfileDefinition>;

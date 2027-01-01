@@ -607,7 +607,8 @@ Season's slot) never need context to tell apart.
 - **A platform setting a league picks is a `Platform…Profile` table**, and the league's
   column that picks one is `platform…ProfileId` (`PlatformTierProfile` and
   `SportLeague.platformTierProfileId`). A profile is defined once, at platform level, and
-  shared; nothing sets it per sport.
+  shared; nothing sets it per sport. Pricing is the exception in form only: its profiles are
+  fixed in code, so the league's column is the enum `SportLeague.pricingProfile` (#4427).
 - **A profile or definition row describes itself** (Derek, 2026-11-26). Every top-level
   `Platform…Profile` row and every definition row a league owns (a cup definition) has a unique,
   stable `code` and a required `description`: plain English for agents and root admins saying

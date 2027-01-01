@@ -45,7 +45,6 @@ import {
 } from './setup';
 import { expectDefined } from '../support/expect-defined';
 import { AWAY_SIDE, HOME_SIDE, pickSideOf } from '../support/match-sides';
-import { standardPricingFor } from './standard-pricing';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { pickEmLeaderboardSchema } from '../support/registered-schema';
 import { unmappedSlotFor } from '../support/sync-slots';
@@ -106,7 +105,7 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
     expect((await updateEvent({ throwOnError: false, client: a, path: { eventId }, body: { autoLifecycleEnabled: false } })).response?.status).toBe(200);
     // Release asks every event for its roster setup too: tiers and prices.
     expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 2 } })).response?.status).toBe(200);
-    expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
+    expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId) })).response?.status).toBe(200);
     const released = await releaseEvent({ throwOnError: false, client: a, path: { eventId } });
     expect([released.error, (await getEvent({ client: a, path: { eventId } })).data.event.status]).toEqual([undefined, 'SCHEDULED']);
 

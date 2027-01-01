@@ -9,7 +9,6 @@ import { EventTabOutlet } from './test/event-tab-outlet';
 import {
   fieldEntryFixture,
   participantFixture,
-  platformPricingProfilesFixture,
   sportLeagueFixture,
   sportEventFixture,
   sportEventOverviewFixture,
@@ -26,9 +25,7 @@ const {
   listEventSlotParticipantsMock,
   autoAssignEventSlotTiersMock,
   autoAssignEventSlotPricesMock,
-  previewEventSlotPricesMock,
   updateEventParticipantsMock,
-  listPlatformPricingProfilesMock,
   mockLogger,
 } = vi.hoisted(() => {
   const logger = {
@@ -47,9 +44,7 @@ const {
     listEventSlotParticipantsMock: vi.fn(),
     autoAssignEventSlotTiersMock: vi.fn(),
     autoAssignEventSlotPricesMock: vi.fn(),
-    previewEventSlotPricesMock: vi.fn(),
     updateEventParticipantsMock: vi.fn(),
-    listPlatformPricingProfilesMock: vi.fn(),
     mockLogger: logger,
   };
 });
@@ -61,9 +56,7 @@ bindApiMocks({
   listEventSlotParticipants: listEventSlotParticipantsMock,
   autoAssignEventSlotTiers: autoAssignEventSlotTiersMock,
   autoAssignEventSlotPrices: autoAssignEventSlotPricesMock,
-  previewEventSlotPrices: previewEventSlotPricesMock,
   updateEventParticipants: updateEventParticipantsMock,
-  listPlatformPricingProfiles: listPlatformPricingProfilesMock,
 });
 
 vi.mock('@/lib/logger', () => ({
@@ -137,12 +130,6 @@ function seed(overrides: { tournament?: Parameters<typeof tournament>[0] } = {})
   });
   // The API's preview (#2107): what it answers for the Standard values on a field of three, and
   // its refusal of a floor above the top, as the assignment would refuse it.
-  previewEventSlotPricesMock.mockImplementation(({ query }: { query: { topSharePercent: number; floorSharePercent: number } }) => Promise.resolve(
-    query.floorSharePercent > query.topSharePercent
-      ? { error: { error: { code: 'PRICING_CONFIG_INVALID', message: 'The worst seed\'s share can\'t be above the best seed\'s.' } } }
-      : { data: { activeParticipantCount: 3, bestPrice: 12000, worstPrice: 6000 } },
-  ));
-  listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
 }
 
 function renderPage(sportLeague = sportLeagueFixture()) {
@@ -199,51 +186,18 @@ describe('the Field section\'s automatic tiers and prices', () => {
     expect(autoAssignEventSlotTiersMock).not.toHaveBeenCalled();
   });
 
-  it('prices the field with its sport league\'s profile, previewing the best and worst price in domain words, and with a changed one', async () => {
-    seed({ tournament: { pricing: null } });
-    const [small] = platformPricingProfilesFixture();
+  it('prices the field when confirmed, sending the slot and no values, and closes the dialog', async () => {
+    seed({ tournament: { salaryCap: null } });
     autoAssignEventSlotPricesMock.mockResolvedValue({ data: { participants: [] } });
     renderPage();
 
-    await waitFor(() => expect(screen.getByTestId('root-admin-tier-auto-prices')).toBeEnabled());
-    await userEvent.click(screen.getByTestId('root-admin-tier-auto-prices'));
-    expect(screen.getByTestId('root-admin-tier-auto-prices-profile')).toHaveDisplayValue('Standard');
-    expect(screen.getByTestId('root-admin-tier-auto-prices-salaryCap')).toHaveValue('50000');
-    expect(await screen.findByTestId('root-admin-tier-auto-prices-preview')).toHaveTextContent(
-      'Best participant $12,000, worst $6,000, across 3 active participants.',
-    );
-    // The prices are the API's, for the slot and the five values (#2107).
-    expect(previewEventSlotPricesMock).toHaveBeenCalledWith(expect.objectContaining({
-      path: { eventId: 'evt-1', seasonSlotId: 'slot-1' },
-      query: { salaryCap: 50000, unit: 100, topSharePercent: 24, floorSharePercent: 12, steepness: 4 },
-    }));
-
-    await userEvent.selectOptions(screen.getByTestId('root-admin-tier-auto-prices-profile'), 'Small');
-    expect(screen.getByTestId('root-admin-tier-auto-prices-salaryCap')).toHaveValue('5000');
-    await userEvent.clear(screen.getByTestId('root-admin-tier-auto-prices-steepness'));
-    await userEvent.type(screen.getByTestId('root-admin-tier-auto-prices-steepness'), '1');
+    await userEvent.click(await screen.findByTestId('root-admin-tier-auto-prices'));
+    expect(screen.getByTestId('root-admin-tier-auto-prices-confirm')).toHaveTextContent('Assign prices');
+    expect(within(screen.getByTestId('root-admin-tier-auto-prices-modal')).queryByRole('textbox')).not.toBeInTheDocument();
     await userEvent.click(screen.getByTestId('root-admin-tier-auto-prices-confirm'));
 
-    await waitFor(() =>
-      expect(autoAssignEventSlotPricesMock).toHaveBeenCalledWith(
-        expect.objectContaining({
-          path: { eventId: 'evt-1', seasonSlotId: 'slot-1' },
-          // The profile goes by its id; its name is the picker's label only (#2044).
-          body: { platformPricingProfileId: small.id, salaryCap: 5000, unit: 10, topSharePercent: 24, floorSharePercent: 12, steepness: 1 },
-        }),
-      ),
-    );
-  });
-
-  it('starts the price dialog on the sport league\'s pricing profile, not the first profile by name', async () => {
-    seed({ tournament: { pricing: null } });
-    const [small] = platformPricingProfilesFixture();
-    renderPage(sportLeagueFixture({ platformPricingProfileId: small.id }));
-
-    await waitFor(() => expect(screen.getByTestId('root-admin-tier-auto-prices')).toBeEnabled());
-    await userEvent.click(screen.getByTestId('root-admin-tier-auto-prices'));
-    expect(screen.getByTestId('root-admin-tier-auto-prices-profile')).toHaveDisplayValue('Small');
-    expect(screen.getByTestId('root-admin-tier-auto-prices-salaryCap')).toHaveValue('5000');
+    await waitFor(() => expect(screen.queryByTestId('root-admin-tier-auto-prices-modal')).not.toBeInTheDocument());
+    expect(autoAssignEventSlotPricesMock).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ path: { eventId: 'evt-1', seasonSlotId: 'slot-1' } }));
   });
 
   it('auto-assigns tiers, and keeps the confirmation open with the reason when the server refuses', async () => {
@@ -266,59 +220,26 @@ describe('the Field section\'s automatic tiers and prices', () => {
     expect(await within(modal).findByText('This event has been released, so its tiers and prices are locked.')).toBeInTheDocument();
   });
 
-  it('shows the API\'s refusal of pricing values that contradict each other, and refuses values that are not numbers, naming the problem', async () => {
+  it('keeps the price dialog open with the reason when the server refuses to price the field', async () => {
     seed();
+    autoAssignEventSlotPricesMock.mockResolvedValue({
+      error: { error: { code: 'SPORT_EVENT_TIERS_LOCKED', message: 'Prices are locked for this tournament.' } },
+      response: { status: 409 },
+    });
     renderPage();
 
-    await waitFor(() => expect(screen.getByTestId('root-admin-tier-auto-prices')).toBeEnabled());
-    await userEvent.click(screen.getByTestId('root-admin-tier-auto-prices'));
-    const floor = screen.getByTestId('root-admin-tier-auto-prices-floorSharePercent');
-    const confirm = screen.getByTestId('root-admin-tier-auto-prices-confirm');
-
-    await userEvent.clear(floor);
-    await userEvent.type(floor, '30');
-    expect(await screen.findByText(/the worst participant’s share can’t be above the best’s/)).toBeInTheDocument();
-    expect(screen.queryByTestId('root-admin-tier-auto-prices-preview')).not.toBeInTheDocument();
-    expect(confirm).toBeDisabled();
-
-    await userEvent.clear(screen.getByTestId('root-admin-tier-auto-prices-salaryCap'));
-    await userEvent.type(screen.getByTestId('root-admin-tier-auto-prices-salaryCap'), '500.5');
-    expect(screen.getByText('Enter whole dollars for the cap and rounding, and shares and steepness above 0.')).toBeInTheDocument();
-    expect(confirm).toBeDisabled();
-    expect(autoAssignEventSlotPricesMock).not.toHaveBeenCalled();
-  });
-
-  it('opens the price dialog on the profile the event was priced from even after a root admin renamed it, lists profiles by their display names, and sends the chosen one\'s id', async () => {
-    const [small, standard] = platformPricingProfilesFixture();
-    seed({ tournament: { pricing: { platformPricingProfileId: small.id, salaryCap: 5000, unit: 10, topSharePercent: 24, floorSharePercent: 12, steepness: 4 } } });
-    listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: [
-      { ...small, name: 'Renamed small one' },
-      { ...standard, name: 'Renamed standard one' },
-    ] } });
-    autoAssignEventSlotPricesMock.mockResolvedValue({ data: { participants: [] } });
-    renderPage();
-
-    await waitFor(() => expect(screen.getByTestId('root-admin-tier-auto-prices')).toBeEnabled());
-    await userEvent.click(screen.getByTestId('root-admin-tier-auto-prices'));
-    const picker = screen.getByTestId('root-admin-tier-auto-prices-profile');
-    expect(picker).toHaveValue(small.id);
-    expect(within(picker).getAllByRole('option').map((option) => option.textContent)).toEqual(['Small', 'Standard']);
-
-    await userEvent.selectOptions(picker, 'Standard');
+    await userEvent.click(await screen.findByTestId('root-admin-tier-auto-prices'));
     await userEvent.click(screen.getByTestId('root-admin-tier-auto-prices-confirm'));
 
-    await waitFor(() => expect(autoAssignEventSlotPricesMock).toHaveBeenCalledWith(expect.objectContaining({
-      body: { platformPricingProfileId: standard.id, salaryCap: 50000, unit: 100, topSharePercent: 24, floorSharePercent: 12, steepness: 4 },
-    })));
+    const modal = screen.getByTestId('root-admin-tier-auto-prices-modal');
+    expect(await within(modal).findByText('This event has been released, so its tiers and prices are locked.')).toBeInTheDocument();
   });
 
-  it('starts the price dialog from the values the event was last priced with', async () => {
-    seed({ tournament: { pricing: { platformPricingProfileId: '00000000-0000-4000-8000-0000000000b2', salaryCap: 50000, unit: 100, topSharePercent: 30, floorSharePercent: 12, steepness: 4 } } });
+  it('offers to replace the prices of an event already priced', async () => {
+    seed({ tournament: { salaryCap: 50000 } });
     renderPage();
 
-    await waitFor(() => expect(screen.getByTestId('root-admin-tier-auto-prices')).toBeEnabled());
-    await userEvent.click(screen.getByTestId('root-admin-tier-auto-prices'));
-    expect(screen.getByTestId('root-admin-tier-auto-prices-topSharePercent')).toHaveValue('30');
+    await userEvent.click(await screen.findByTestId('root-admin-tier-auto-prices'));
     expect(screen.getByTestId('root-admin-tier-auto-prices-confirm')).toHaveTextContent('Replace prices');
   });
 });
