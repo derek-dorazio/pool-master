@@ -1,13 +1,11 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { ReactNode } from 'react';
-import { DetailsPeek, EnumBadge, PeekCard, Text } from '@/features/shared/ui';
+import { formatDollars, type Sport } from '@poolmaster/contract';
+import { DetailsPeek, EnumBadge, PeekCard, Text, formatDateTimeDisplay, useDisplayPreferences } from '@/features/shared/ui';
 import { upperFirst } from '@/lib/upper-first';
-import type { LeaderboardDetailColumn, LeaderboardPickRow } from './scoring-family-ui/types';
-
-/**
- * A lineup's picks in columns: the participant's place, name and score, then the columns its event
- * is scored by, as an opened entry lists them (`EntryStandingBody`).
- */
+import { useEventRoundNames } from '../use-bracket-round-label';
+import { buildEntryLineupView, type EntryLineup } from './scoring-families/entry-lineup';
+import type { LeaderboardDetailColumn, LeaderboardPickRow } from './scoring-families/types';
 
 /** An unscored cell. A participant with nothing posted is not a zero. */
 const NO_SCORE = '—';
@@ -47,16 +45,16 @@ const PINNED_CELL_SURFACE =
  * than the screen; the page itself never widens. It is a size container, so `100cqw` inside it is
  * its visible width.
  */
-export function LineupColumns({ children, contentTestId, testId }: { children: ReactNode; contentTestId?: string; testId?: string }) {
+function LineupColumns({ children }: { children: ReactNode }) {
   return (
-    <div className={`overflow-x-auto [container-type:inline-size] ${POS_WIDTH}`} data-testid={testId}>
-      <div className="min-w-min" data-testid={contentTestId}>{children}</div>
+    <div className={`overflow-x-auto [container-type:inline-size] ${POS_WIDTH}`} data-testid="entry-standing-lineup">
+      <div className="min-w-min">{children}</div>
     </div>
   );
 }
 
 /** The heads over the picks: place, what the sport calls a participant, total, then the event's own. */
-export function LineupColumnHeads({ columns, participant }: { columns: readonly LeaderboardDetailColumn[]; participant: string }) {
+function LineupColumnHeads({ columns, participant }: { columns: readonly LeaderboardDetailColumn[]; participant: string }) {
   return (
     <div
       className="grid gap-2 rounded-lg bg-surface-inverse px-4 py-2"
@@ -77,7 +75,7 @@ export function LineupColumnHeads({ columns, participant }: { columns: readonly 
  * One participant under an entry. A family's stat line (a team's latest result) is under the name
  * (#1747), and a cell with a peek opens it in a popover.
  */
-export function LineupPickRow({
+function LineupPickRow({
   columns,
   entryId,
   pick,
@@ -135,5 +133,59 @@ export function LineupPickRow({
         ))}
       </div>
     </div>
+  );
+}
+
+/** A muted line under the picks. */
+function LineupNote({ children, testId }: { children: string; testId: string }) {
+  return <div className="px-4 py-2"><Text as="p" data-testid={testId} size="xs" variant="meta">{children}</Text></div>;
+}
+
+/**
+ * One entry's lineup in one event, as the API scored it: each pick's place, name and score, then
+ * the columns of the scoring family its picks carry (golf's rounds, a race's finish, a team's wins,
+ * a composite's games), with the notes that explain them. The rows are drawn in the order sent.
+ */
+export function LineupTable({ entryId, eventId, lineup, participant, sport }: {
+  entryId: string;
+  /** The event the lineup is shown in, whose rounds a team's games are told by. */
+  eventId: string;
+  lineup: EntryLineup;
+  /** What the contest calls one it picks, over the names: "golfer", "team", "player". */
+  participant: string;
+  sport: Sport;
+}) {
+  const displayPreferences = useDisplayPreferences();
+  // Only a lineup of teams names a round, so no other reads them.
+  const rounds = useEventRoundNames(lineup.picks.some((pick) => pick.knockout !== null) ? eventId : '');
+  // The rounds are named before a team's games show, so none reads "Round N" first (#2200).
+  if (rounds.isLoading) {
+    return null;
+  }
+  const view = buildEntryLineupView(entryId, lineup, sport, {
+    roundName: rounds.nameOfRound,
+    formatStart: (startsAt) => formatDateTimeDisplay(startsAt, displayPreferences),
+  });
+  const { spend } = lineup;
+  return (
+    <>
+      <LineupColumns>
+        <LineupColumnHeads columns={view.columns} participant={participant} />
+        <div className="divide-y divide-border">
+          {view.rows.map((pick) => <LineupPickRow columns={view.columns} entryId={entryId} key={pick.pickId} pick={pick} />)}
+        </div>
+      </LineupColumns>
+      {spend === null ? null : (
+        <LineupNote testId="entry-standing-spend">
+          {spend.salaryCap === null
+            ? displayString('page.contests.budgetSpent', { spent: formatDollars(spend.spent) })
+            : displayString('page.contests.budgetSpentOfCap', { spent: formatDollars(spend.spent), cap: formatDollars(spend.salaryCap) })}
+        </LineupNote>
+      )}
+      {view.footnote ? <LineupNote testId={view.footnote.testId}>{view.footnote.text}</LineupNote> : null}
+      {view.rows.some((pick) => pick.isDropped) ? (
+        <LineupNote testId="contest-leaderboard-dropped-note">{displayString('page.contests.leaderboardDroppedNote')}</LineupNote>
+      ) : null}
+    </>
   );
 }

@@ -19,7 +19,7 @@ describe('MemberPreview', () => {
     expect(screen.getByText('Members will see')).toBeInTheDocument();
     expect(screen.getByText('Masters Pool')).toBeInTheDocument();
     expect(screen.getByTestId('contest-members-will-see-event')).toHaveTextContent('The Masters');
-    expect(screen.getByTestId('contest-members-will-see-rules')).toHaveTextContent('Pick 6 golfers from 6 tiers.');
+    expect(screen.getByTestId('contest-members-will-see-row-note')).toHaveTextContent('Pick 6 golfers from 6 tiers.');
   });
 
   it('calls a contest with no name yet "Untitled contest" rather than showing a blank', () => {

@@ -25,7 +25,7 @@ describe("ChoiceList", () => {
     consoleError.mockRestore();
   });
 
-  it("lists each choice as a link in a named column, indenting by depth, with a count at the line's end and the chosen line current", () => {
+  it("lists each choice as a link in a named column, with a count at the line's end and the chosen line current", () => {
     const onClick = vi.fn();
     render(
       <MemoryRouter initialEntries={["/how-to-play"]}>
@@ -44,11 +44,7 @@ describe("ChoiceList", () => {
     );
 
     expect(screen.getByRole("navigation", { name: "Sports and leagues" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Hockey 8" })).toHaveClass("pl-2", "font-display");
-    expect(screen.getByRole("link", { name: "NHL" })).toHaveClass("pl-4");
-    expect(screen.getByRole("link", { name: "Stanley Cup Final" })).toHaveClass("pl-7", "border-primary");
     expect(screen.getByRole("link", { name: "Stanley Cup Final" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "+ 3 more" })).toHaveClass("text-muted-foreground");
     expect(screen.getByRole("link", { name: "NHL" })).not.toHaveAttribute("aria-current");
 
     fireEvent.click(screen.getByRole("link", { name: "NHL" }));
@@ -56,14 +52,14 @@ describe("ChoiceList", () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it("writes a chosen line's count in the line's own dark words, so it reads on the tint, and any other line's in quiet grey", () => {
+  it("names a marked line's mark for a screen reader, and draws none on a line without one", () => {
     render(
       <MemoryRouter>
-        <ChoiceList aria-label="Sports" items={[{ count: 8, isChosen: true, label: "Hockey", to: "?sport=hockey" }, { count: 5, isChosen: false, label: "Golf", to: "?sport=golf" }]} />
+        <ChoiceList aria-label="Sports" items={[{ isChosen: false, label: "Golf", mark: "Used this year", testId: "golf", to: "?sport=golf" }, { isChosen: false, label: "Hockey", testId: "hockey", to: "?sport=hockey" }]} />
       </MemoryRouter>,
     );
 
-    expect(screen.getByText("8")).toHaveClass("text-foreground");
-    expect(screen.getByText("5")).toHaveClass("text-muted-foreground");
+    expect(screen.getByRole("link", { name: /^Golf\s*Used this year$/ })).toBeInTheDocument();
+    expect(screen.queryByTestId("hockey-mark")).not.toBeInTheDocument();
   });
 });

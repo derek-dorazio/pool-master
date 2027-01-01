@@ -156,25 +156,38 @@ describe('theme file', () => {
     const NAVY_SELECTOR = '[data-surface="inverse"] {';
     const navyTokens = tokensIn(themeCss.slice(themeCss.indexOf(NAVY_SELECTOR) + NAVY_SELECTOR.length).split('}')[0] ?? '');
 
+    /** White at a strength over a colour, as the browser blends it. */
+    function over(base: string, strength: number): string {
+      return `#${[1, 3, 5]
+        .map((at) => Math.round(Number.parseInt(base.slice(at, at + 2), 16) * (1 - strength) + 255 * strength).toString(16).padStart(2, '0'))
+        .join('')}`;
+    }
+    // The notice's faint panel, white at 10% over the navy: the lightest ground words stand on there.
+    const panel = over(lightTokens.get('--color-navy-600') ?? '', 0.1);
+
     /** A token's colour on the panel in one mode, followed through every `var(--…)` to its #rrggbb. */
     function colourOf(value: string, mode: 'light' | 'dark'): string {
       const reference = /^var\((--[\w-]+)\)$/.exec(value)?.[1];
       if (!reference) return value;
-      return colourOf((mode === 'dark' ? darkTokens.get(reference) : undefined) ?? lightTokens.get(reference) ?? '', mode);
+      const resolved = colourOf((mode === 'dark' ? darkTokens.get(reference) : undefined) ?? lightTokens.get(reference) ?? '', mode);
+      // White at part strength, as muted words are, drawn over the panel.
+      const strength = Number(/ (\d+)%, transparent\)$/.exec(resolved)?.[1] ?? 100) / 100;
+      return strength === 1 ? resolved : over(panel, strength);
     }
-    // The notice's faint panel: white at 10% over the navy.
-    const navy = colourOf('var(--surface-inverse)', 'light');
-    const panel = `#${[1, 3, 5]
-      .map((at) => Math.round(Number.parseInt(navy.slice(at, at + 2), 16) * 0.9 + 25.5).toString(16).padStart(2, '0'))
-      .join('')}`;
 
     it.each(['light', 'dark'] as const)('a notice and its button read in %s mode: words clear 4.5:1 and each tone\'s mark 3:1', (mode) => {
       const tones = ['danger', 'info', 'success', 'warning'];
       const tooFaint = (names: string[], least: number) =>
-        names.filter((name) => contrast(colourOf(navyTokens.get(name) ?? '', mode), panel) < least);
+        names.filter((name) => !(contrast(colourOf(navyTokens.get(name) ?? '', mode), panel) >= least));
 
       expect(tooFaint(['--notice-title', '--button-secondary-text', ...tones.map((tone) => `--notice-${tone}-text`)], 4.5)).toEqual([]);
       expect(tooFaint(tones.map((tone) => `--notice-${tone}-mark`), 3)).toEqual([]);
+    });
+
+    it.each(['light', 'dark'] as const)('the loading, empty and failed lines and Try again clear 4.5:1 in %s mode', (mode) => {
+      const words = ['--state-text', '--state-error-text', '--button-link-text', '--button-reason-text'];
+
+      expect(words.filter((name) => !(contrast(colourOf(navyTokens.get(name) ?? '', mode), panel) >= 4.5))).toEqual([]);
     });
 
     it('changes only what a light card inside the panel sets back, so nothing navy is left on it', () => {

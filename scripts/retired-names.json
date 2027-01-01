@@ -612,7 +612,7 @@
     "PickEmLeaderboardMissedPickDto": "epic #4097: #4097: an opened week's picks (ContestEntryStandingPicksDto)",
     "SurvivorLeaderboardEntryDto": "epic #4097: #4097: ContestEntryStandingSummaryDto, a leaderboard row",
     "SurvivorLeaderboardEntryWeekDto": "epic #4097: #4097: ContestEntryStandingDetailDto, one opened week",
-    "SeasonWeeksGrid": "epic #4097: #4097: WeeklyLeaderboard, whose rows open by their own read",
+    "SeasonWeeksGrid": "epic #4097: #4097: Leaderboard, whose rows open by their own read",
     "useGamePicksQueries": "epic #4097: #4097: no board reads the viewer's own picks",
     "rowIdentityOf": "epic #4097: #4097: a board's rows are all ContestEntryStandingSummaryDto",
     "listLeagueSeasons": "epic #3971: #4015: one named read per page (CupService.listCupChampions, listSquadCups)",

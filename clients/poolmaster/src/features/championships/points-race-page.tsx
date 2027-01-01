@@ -181,7 +181,7 @@ export function PointsRacePage() {
       <CupChips cups={cups.includes(cup) ? cups : [...cups, cup]} leagueCode={leagueCode} selectedId={cup.id} year={year} />
       <SectionCard
         // How to read the greyed projected column while contests are live; else what the cup is.
-        help={projection && projectedBySquad ? describeProjection(projection) : words.help ?? words.description}
+        help={projection && projectedBySquad ? describeProjection(projection, displayPreferences.locale) : words.help ?? words.description}
         padded
         title={cup.name}
         titleTestId="points-race-cup-title"

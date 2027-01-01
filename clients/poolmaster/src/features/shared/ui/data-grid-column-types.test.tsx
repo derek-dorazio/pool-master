@@ -3,7 +3,7 @@ import { Sport, alphabeticalOrder, explicitOrder } from "@poolmaster/contract";
 /** The sports' display order as the API gives it (SportDto.displayOrder). */
 const SPORT_DISPLAY_ORDER = explicitOrder<string>({ FOOTBALL: 0, BASKETBALL: 1, BASEBALL: 2, HOCKEY: 3, SOCCER: 4, GOLF: 5, AUTO_RACING: 6, TENNIS: 7, HORSE_RACING: 8, CYCLING: 9, RUNNING: 10 });
 import { createColumnHelper } from "@tanstack/react-table";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DataGrid } from "./data-grid";
 import { DisplayPreferencesContext } from "./display-preferences";
@@ -123,15 +123,13 @@ describe("text columns", () => {
 });
 
 describe("number columns", () => {
-  it("sort by size, not as words (9 before 10 before 120), blanks last, and sit right-aligned", () => {
+  it("sort by size, not as words (9 before 10 before 120), blanks last", () => {
     renderGrid();
 
     sortBy("members");
     expect(shownRows()).toEqual(["a", "c", "b", "d"]);
     sortBy("members");
     expect(shownRows()).toEqual(["b", "c", "a", "d"]);
-    expect(screen.getByRole("columnheader", { name: /Members/ })).toHaveClass("text-right");
-    expect(within(screen.getByTestId("row-a")).getByText("9")).toHaveClass("text-right", "tabular-nums");
   });
 
   it.each([

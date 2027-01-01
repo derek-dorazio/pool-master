@@ -227,11 +227,11 @@ describe("a question that asks for a name typed back", () => {
 });
 
 describe("DeleteButton", () => {
-  it("reads Delete in the danger look, asks the write's question and sends nothing before the confirm", async () => {
+  it("reads Delete as a danger action, asks the write's question and sends nothing before the confirm", async () => {
     const send = vi.fn(() => Promise.resolve(answer));
     inApp(<DeleteButton action={{ write: typedDeleteWrite(send), request, shown: { teamName: "Big Dawgs" } }} data-testid="delete" />);
     const button = screen.getByRole("button", { name: "Delete" });
-    expect(button).toHaveClass("text-destructive");
+    expect(button).toHaveAttribute("data-variant", "danger");
 
     fireEvent.click(button);
 
