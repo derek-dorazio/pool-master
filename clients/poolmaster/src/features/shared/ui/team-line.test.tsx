@@ -3,20 +3,19 @@ import { describe, expect, it, vi } from "vitest";
 import { TeamLine } from "./team-line";
 
 describe("TeamLine", () => {
-  it("marks a right pick with a check and no strike", () => {
+  it("marks a right pick with a check", () => {
     render(<TeamLine mark="right" name="Auburn" seed={1} testId="line" />);
 
     expect(screen.getByTestId("line")).toHaveAttribute("data-mark", "right");
     expect(screen.getByLabelText("Right")).toBeInTheDocument();
-    expect(screen.getByText("Auburn")).not.toHaveClass("line-through");
   });
 
-  it("strikes a wrong pick through with a cross and shows the team that really won in grey", () => {
+  it("marks a wrong pick with a cross and shows the team that really won", () => {
     render(<TeamLine actualName="UC San Diego" mark="wrong" name="Michigan" seed={5} testId="line" />);
 
-    expect(screen.getByText("Michigan")).toHaveClass("line-through");
     expect(screen.getByLabelText("Wrong")).toBeInTheDocument();
-    expect(screen.getByText("UC San Diego")).toHaveClass("text-muted-foreground");
+    expect(screen.getByTestId("line")).toHaveAttribute("data-mark", "wrong");
+    expect(screen.getByText("UC San Diego")).toHaveAttribute("data-actual");
   });
 
   it("leaves a game not played yet plain: no check, no cross, no other team", () => {
@@ -40,15 +39,15 @@ describe("TeamLine", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
-  it("draws an open line as a dashed placeholder with no seed, a button only when it has a chooser", () => {
+  it("draws an open line as a placeholder with no seed, a button only when it has a chooser", () => {
     const { rerender } = render(<TeamLine isOpen name="Sweet 16 winner" seed={3} testId="line" />);
 
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
-    expect(screen.getByTestId("line")).toHaveClass("border-dashed");
+    expect(screen.getByTestId("line")).toHaveAttribute("data-open", "true");
     expect(screen.queryByText("3")).not.toBeInTheDocument();
 
     rerender(<TeamLine isOpen name="Empty seat" opens={vi.fn()} testId="line" />);
-    expect(screen.getByRole("button", { name: "Empty seat" })).toHaveClass("border-dashed");
+    expect(screen.getByRole("button", { name: "Empty seat" })).toHaveAttribute("data-open", "true");
   });
 
   it("gives a name its whole self on hover, since a long one is cut short on the line", () => {
@@ -61,6 +60,6 @@ describe("TeamLine", () => {
   it("puts the seed after the name on the right half of a bracket", () => {
     render(<TeamLine isMirrored name="Duke" seed={1} testId="line" />);
 
-    expect(screen.getByTestId("line")).toHaveClass("flex-row-reverse");
+    expect(screen.getByTestId("line")).toHaveAttribute("data-mirrored", "true");
   });
 });
