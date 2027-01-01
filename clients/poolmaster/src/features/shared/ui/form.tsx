@@ -600,7 +600,7 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
 
   const submit = () => {
     // Enter in a field saves as the button does, so on a form that edits it too waits for a change.
-    if ((actionLabel === undefined && !form.formState.isDirty) || isSending.current || asked !== null) return;
+    if ((actionLabel === undefined && !form.formState.isDirty) || isSending.current) return;
     // Held, not queued: a press, or Enter in a field, while another write of the group is on its way sends nothing.
     if (group.isAnyRunning()) return;
     isSending.current = true;
@@ -629,13 +629,17 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     const about = refusedKey(error);
     return about !== undefined && showsItsOwnCheck(fieldsNow.current, about) ? about : undefined;
   };
-  // A refusal after a question: the message takes the keyboard once the question, which holds it, has gone.
-  const showsMessageOnceAnswered = useRef(false);
+  // Where the keyboard goes after a question: moved once the question, which holds it, has gone.
+  const onceAnswered = useRef<(() => void) | null>(null);
   useEffect(() => {
-    if (asked !== null || !showsMessageOnceAnswered.current) return;
-    showsMessageOnceAnswered.current = false;
-    showMessage();
+    if (asked !== null) return;
+    onceAnswered.current?.();
+    onceAnswered.current = null;
   }, [asked]);
+  const afterQuestion = (moveKeyboard: () => void) => {
+    if (write.asks === undefined) moveKeyboard();
+    else onceAnswered.current = moveKeyboard;
+  };
   const send = async (checkedRequest: TRequest) => {
     const outcome = await save.run(checkedRequest);
     // Answered either way, the question goes: a refusal is said on the form, where it can be put right.
@@ -644,8 +648,7 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
       refusedAt.current = group.latestRunNow();
       const about = fieldRefused(outcome.error);
       if (about !== undefined) focusWhenLive.current = about;
-      else if (write.asks === undefined) showMessage();
-      else showsMessageOnceAnswered.current = true;
+      else afterQuestion(showMessage);
       return;
     }
     // What was saved is what the form now starts from, so a form that stays on its page waits for
@@ -662,7 +665,7 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     then?.(outcome.answer);
   };
   const confirm = (confirmed: TRequest) => {
-    if (isSending.current || group.isAnyRunning()) return;
+    if (isSending.current) return;
     isSending.current = true;
     void send(confirmed).finally(() => {
       isSending.current = false;
@@ -710,7 +713,7 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     isBusy: save.isPending,
     isHeld: group.isWaitedOn && !save.isPending,
     leave,
-    holdKeyboard: () => message.current?.focus({ preventScroll: true }),
+    holdKeyboard: () => afterQuestion(() => message.current?.focus({ preventScroll: true })),
     submit,
     message: (
       // Always there, so it can take the keyboard the moment a refusal fills it.
@@ -890,9 +893,7 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
           asks={write.asks}
           isOpen
           isPending={save.isPending}
-          onClose={() => {
-            if (!save.isPending) setAsked(null);
-          }}
+          onClose={() => setAsked(null)}
           onConfirm={confirm}
           onType={(typed) => setAsked({ ...asked, typed })}
           refusal={null}

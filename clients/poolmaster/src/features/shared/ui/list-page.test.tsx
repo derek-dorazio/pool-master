@@ -340,7 +340,9 @@ describe("a list whose rows have no id", () => {
     <ListPage<Season>
       {...LISTED}
       row={{ dialog: (rowId, close) => <Modal onOpenChange={close} open title={`Season ${rowId}`}>Details</Modal> }}
+      rowActions={({ year }) => [actionOf.goes({ label: "Open season", to: `/seasons/${String(year)}`, testId: "open-season" })]}
       rowId={({ year }) => String(year)}
+      rowName={({ note }) => note}
       urlKey="seasons"
     />
   );
@@ -348,10 +350,17 @@ describe("a list whose rows have no id", () => {
   it("opens the row by the key it was given, and keeps that key in the link", async () => {
     inApp(seasons);
 
-    await userEvent.setup().click(within(await screen.findByTestId("seasons-row-2025")).getByRole("button"));
+    await userEvent.setup().click(within(await screen.findByTestId("seasons-row-2025")).getByRole("button", { name: "Open details" }));
 
     expect(await screen.findByRole("dialog", { name: "Season 2025" })).toBeInTheDocument();
     expect(screen.getByTestId("address")).toHaveTextContent("seasons-row=2025");
+  });
+
+  it("tells each row's menu apart by that key", async () => {
+    inApp(seasons);
+
+    expect(await screen.findByTestId("seasons-actions-2025")).toHaveAccessibleName("Actions for Last year");
+    expect(screen.getByTestId("seasons-actions-2026")).toHaveAccessibleName("Actions for This year");
   });
 
   it("opens the row its link names", async () => {

@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState, type ReactNode } from "react";
+import { useNavigate } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { apiWrite, askedConsequence } from "@/lib/api-writes";
@@ -145,6 +146,59 @@ describe("a form whose write asks first", () => {
 
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
     expect(send.mock.calls[0]?.[0]).toEqual({ body: { months: 5 }, confirmedCount: 7 });
+  });
+
+  it("takes the last refusal off the form when the next save asks its question again", async () => {
+    inApp(<ExtendAsking send={() => Promise.reject(refusedByTheApi())} />);
+
+    typeMonths("5");
+    await press("Save");
+    fireEvent.click(within(await question()).getByTestId("extend-question-confirm"));
+    await waitFor(() => expect(screen.getByTestId("extend-message")).toHaveTextContent("No preview is running."));
+    fireEvent.click(screen.getByTestId("extend-save"));
+
+    await question();
+    expect(screen.getByTestId("extend-message")).toBeEmptyDOMElement();
+  });
+
+  it("puts the keyboard at the top of a form page that stays, once a confirmed save has landed and the question has gone", async () => {
+    function ExtendInPlace(ask: Ask) {
+      return <FormPage {...form} fields={(field) => [field.number("months", { label: "Months" })]} inSection savedValues={() => ({ months: 5 })} write={useAskingWrite(ask)} />;
+    }
+    inApp(<DataMemoryRouter initialEntries={["/"]}><ExtendInPlace send={lands()} /></DataMemoryRouter>);
+
+    typeMonths("5");
+    await press("Save");
+    fireEvent.click(within(await question()).getByTestId("extend-question-confirm"));
+
+    await waitFor(() => expect(screen.queryByTestId("extend-question-dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId("extend-message")).toHaveFocus());
+    // Wait past the closing question's own hand-back of the keyboard.
+    await act(() => new Promise((resolve) => { setTimeout(resolve, 50); }));
+    expect(screen.getByTestId("extend-message")).toHaveFocus();
+  });
+
+  it("asks only whether to discard when Back is pressed with the question open", async () => {
+    const send = lands();
+    function ExtendPage(ask: Ask) {
+      const navigate = useNavigate();
+      return (
+        <>
+          <button onClick={() => void navigate(-1)} type="button">Back</button>
+          <FormPage {...form} cancelTo="/plans" fields={(field) => [field.number("months", { label: "Months" })]} then={() => undefined} write={useAskingWrite(ask)} />
+        </>
+      );
+    }
+    inApp(<DataMemoryRouter initialEntries={["/plans", "/extend"]}><ExtendPage send={send} /></DataMemoryRouter>);
+
+    typeMonths("5");
+    fireEvent.click(screen.getByTestId("extend-save"));
+    await question();
+    fireEvent.click(screen.getByText("Back"));
+
+    expect(await screen.findByText("Discard your changes?")).toBeInTheDocument();
+    expect(screen.queryByTestId("extend-question-dialog")).not.toBeInTheDocument();
+    expect(send).not.toHaveBeenCalled();
   });
 
   it("asks on a form page too, and stays on the page until the question is confirmed", async () => {
