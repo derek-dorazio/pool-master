@@ -13,7 +13,6 @@
  */
 
 import type { Clock } from '../../core/clock';
-import bcrypt from 'bcryptjs';
 import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type { PasswordResetTokenRepository, RefreshTokenRepository, UserCredentialsRepository, UserRepository } from '@poolmaster/shared/db';
@@ -22,6 +21,7 @@ import { PASSWORD_RESET_LINK_MINUTES } from '@poolmaster/shared/dto';
 import { EmailSubjectKind, EmailMessageStatus, EmailTemplateKey, PasswordResetLinkOutcome, type User } from '@poolmaster/shared/domain';
 import { emailRecipientOf, type EmailService } from '../email';
 import { readPerMinuteLimit, SlidingWindowRateLimiter } from '../../core/sliding-window-rate-limiter';
+import { hashPassword } from './password-hash';
 import { PasswordChangedNotifier } from './password-changed-notifier';
 
 /** Reset emails one account may be sent per hour. Over it the request still answers 202. */
@@ -36,7 +36,6 @@ const RESET_ROW_RETENTION_DAYS = 30;
  */
 const DEFAULT_REQUESTS_PER_MINUTE = 5;
 const DEFAULT_CONFIRMS_PER_MINUTE = 10;
-export const BCRYPT_ROUNDS = 12;
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
@@ -208,7 +207,7 @@ export class PasswordResetService {
     // A cheap look before the costly hash, so dead links do not pay for bcrypt. The conditional
     // claim below is still what guards the race.
     if (!await this.deps.passwordResetTokens.isLive(tokenHash, now)) this.rejectDeadLink();
-    const passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+    const passwordHash = await hashPassword(newPassword);
 
     // The claim and the check are one statement, so two clicks at once cannot both win.
     const userId = await this.deps.passwordResetTokens.claim(tokenHash, now);

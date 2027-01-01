@@ -6,20 +6,7 @@
  * refusal to its own error code.
  */
 import { randomUUID } from 'node:crypto';
-import { assertNever, InvitationState, invitationStateOf, type InvitationStateFacts } from '@poolmaster/shared/domain';
-
-/** How long a new or resent invitation stays usable. */
-const INVITE_EXPIRY_DAYS = 7;
-
-/** Why an invitation cannot be accepted. */
-export const InvitationRefusal = {
-  ACCEPTED: 'ACCEPTED',
-  REVOKED: 'REVOKED',
-  EXPIRED: 'EXPIRED',
-  EXHAUSTED: 'EXHAUSTED',
-  EMAIL_MISMATCH: 'EMAIL_MISMATCH',
-} as const;
-export type InvitationRefusal = (typeof InvitationRefusal)[keyof typeof InvitationRefusal];
+import { assertNever, INVITE_EXPIRY_DAYS, InvitationRefusal, InvitationState, invitationStateOf, type InvitationStateFacts } from '@poolmaster/shared/domain';
 
 /** An invitation as the accept guard reads it. Uses are absent on a kind that is single-use by design. */
 export interface GuardedInvitation extends InvitationStateFacts {

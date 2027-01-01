@@ -5,6 +5,7 @@
  * computation of the slate, which the pick screen, the pick save, scoring, standings, settlement
  * and the receipt email all read.
  */
+import { HOUR_MS } from './durations';
 
 /** A week's poll as a game reads it: the rank of each team in the week's field it ranks. */
 export interface SeasonSlotPoll {
@@ -42,7 +43,7 @@ const POLL_MISSING_LEAD_HOURS = 24;
 
 /** Whether a week whose first game starts at `firstGameStart` is within the poll-missing lead of `now`, or past it; never for a week with no start yet. */
 export function isPollOverdue(firstGameStart: Date | null, now: Date): boolean {
-  return firstGameStart !== null && firstGameStart.getTime() - now.getTime() <= POLL_MISSING_LEAD_HOURS * 60 * 60 * 1000;
+  return firstGameStart !== null && firstGameStart.getTime() - now.getTime() <= POLL_MISSING_LEAD_HOURS * HOUR_MS;
 }
 
 /** The polls by the week Season slot they are for. */

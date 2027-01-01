@@ -5,6 +5,7 @@
  * release can say what held it and the log can show it later.
  */
 import { type CompetitionFormat, ReleaseCheckHold, ReleaseCheckKey, SeasonSlotStatus } from '@poolmaster/contract';
+import { DAY_MS } from './durations';
 import { isSeasonSlotDue, seasonSlotDueAt, type SeasonSlotStartTiming, type SlotEventTiming } from './sport-event-status';
 
 /**
@@ -122,8 +123,6 @@ export type ReleaseAttemptResult =
 
 /** The automatic release windows a sport league may set, in whole days; the database checks the same bounds (#1823). */
 export const AUTO_RELEASE_DAYS_RANGE = { min: 1, max: 30 } as const;
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Whether an event whose next slot starts at `nextStart` (`nextSlotToStart`) is inside an automatic

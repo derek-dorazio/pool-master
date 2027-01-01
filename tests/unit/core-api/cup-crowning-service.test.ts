@@ -4,10 +4,10 @@
  * FLAG_CROWNED_CUP_CORRECTION job raises a finding for a Re-settle a crowned cup counts. A cup whose
  * slots have finished but whose contest has not raises CUP_WAITING_ON_CONTEST after a grace period.
  */
-import { BackgroundJobType, CupStatus, JobTrigger, ProviderSyncFindingKind, type BackgroundJobRequest, type Cup } from '@poolmaster/shared/domain';
+import { BackgroundJobType, CUP_CROWNING_GRACE_MS, CupStatus, JobTrigger, ProviderSyncFindingKind, type BackgroundJobRequest, type Cup } from '@poolmaster/shared/domain';
 import { CupCrowningService, type CupCrowningServiceDeps } from '../../../packages/core-api/src/modules/cups/cup-crowning-service';
 import { DISCARD_BACKGROUND_JOB, RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
-import { CUP_CROWNING_GRACE_MS, CrownDueCupsOf } from '../../../packages/core-api/src/modules/cups/cup-crowning-job-requests';
+import { CrownDueCupsOf } from '../../../packages/core-api/src/modules/cups/cup-crowning-job-requests';
 import type { CupCrowning, CupCrowningHold } from '../../../packages/core-api/src/modules/cups/open-cup-reader';
 import { endOfAnswer } from '../../support/job-answers';
 
