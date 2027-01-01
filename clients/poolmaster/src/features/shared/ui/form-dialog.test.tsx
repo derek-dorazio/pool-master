@@ -1,4 +1,5 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { displayString } from "@poolmaster/contract/display-strings";
+import { QueryClient, QueryClientProvider, queryOptions } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -379,5 +380,174 @@ describe("FormDialog the API refuses", () => {
 
     expect(screen.getByLabelText(/^Venue/)).toBeEnabled();
     expect(screen.queryByText(/^This league is inactive/)).not.toBeInTheDocument();
+  });
+});
+
+type Starts = { starts: { id: string; label: string; gameId: string; isCurrent: boolean }[] };
+const STARTS: Starts = {
+  starts: [
+    { id: "week-1", label: "Week 1", gameId: "game-1", isCurrent: false },
+    { id: "week-2", label: "Week 2", gameId: "game-2", isCurrent: true },
+  ],
+};
+const currentWeek = (id: string): Starts => ({ starts: STARTS.starts.map((start) => ({ ...start, isCurrent: start.id === id })) });
+const zMoveRequest = z.object({ startId: z.string().min(1) });
+type MoveRequest = { path: { id: string }; body: { startId: string; gameId?: string } };
+
+describe("FormDialog that reads what it offers when it opens", () => {
+  /** A dialog behind a button, over a read the test answers, in an app the test can read again. */
+  function renderMove({ isHeld = false, read, send = vi.fn((_request: MoveRequest) => Promise.resolve({ team: { id: "team-1" } })) }: { isHeld?: boolean; read: () => Promise<Starts>; send?: (request: MoveRequest) => Promise<Answer> }) {
+    const options = queryOptions({ queryKey: ["starts"], queryFn: read, retry: false });
+    const write = apiWrite(() => ({ mutationFn: send }), { invalidates: () => [], log });
+    const client = new QueryClient();
+    function Move() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button onClick={() => setOpen(true)} type="button">Change event</button>
+          <FormDialog
+            fields={(field, { starts }) => [field.select("startId", { label: "Starts with", options: starts.map(({ id, label }) => ({ value: id, label })) })]}
+            failed="We couldn't load the weeks."
+            loading="Loading the weeks..."
+            onClose={() => setOpen(false)}
+            open={open}
+            reads={options}
+            refusal={isHeld ? refusalOf("SquadChangeRefusal", "SQUAD_INACTIVE") : null}
+            request={({ startId }, { starts }) => ({ path: { id: "contest-1" }, body: { startId, gameId: starts.find(({ id }) => id === startId)?.gameId } })}
+            schema={zMoveRequest}
+            testId="move"
+            title="Change event"
+            values={({ starts }) => ({ startId: starts.find(({ isCurrent }) => isCurrent)?.id ?? "" })}
+            write={write}
+          />
+        </>
+      );
+    }
+    render(<QueryClientProvider client={client}><Move /><Toaster /></QueryClientProvider>);
+    return { client, send };
+  }
+  const openIt = () => {
+    const button = screen.getByRole("button", { name: "Change event" });
+    button.focus();
+    fireEvent.click(button);
+  };
+  const theSelect = () => screen.findByLabelText<HTMLSelectElement>("Starts with");
+
+  it("reads nothing until it opens, then starts from the answer with the keyboard on the first field and Save off, and hands the request the answer", async () => {
+    const read = vi.fn(() => Promise.resolve(STARTS));
+    const { send } = renderMove({ read });
+    expect(read).not.toHaveBeenCalled();
+
+    openIt();
+    const select = await theSelect();
+
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(select).toHaveValue("week-2");
+    expect(select).toHaveFocus();
+    expect(screen.getByTestId("move-save")).toBeDisabled();
+
+    fireEvent.change(select, { target: { value: "week-1" } });
+    pressSave();
+    await waitFor(() => expect(screen.queryByTestId("move-dialog")).not.toBeInTheDocument());
+    expect(send).toHaveBeenCalledWith({ path: { id: "contest-1" }, body: { startId: "week-1", gameId: "game-1" } }, expect.anything());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Change event" })).toHaveFocus());
+  });
+
+  it("stands open with its title and the loading line while it waits, its Save off and described by that line, and leaves without a question", async () => {
+    renderMove({ read: () => new Promise(() => undefined) });
+    openIt();
+
+    expect(screen.getByRole("dialog", { name: "Change event" })).toBeInTheDocument();
+    expect(screen.getByTestId("move-loading")).toHaveTextContent("Loading the weeks...");
+    expect(screen.getByTestId("move-save")).toBeDisabled();
+    expect(screen.getByTestId("move-save")).toHaveAccessibleDescription("Loading the weeks...");
+
+    for (const leave of [
+      () => fireEvent.click(screen.getByRole("button", { name: "Cancel" })),
+      () => fireEvent.click(screen.getByRole("button", { name: displayString("page.shared.modalClose") })),
+      () => fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" }),
+    ]) {
+      leave();
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      openIt();
+    }
+  });
+
+  it("says a failed read in the fields' place with Try again, and shows the form, with the keyboard in it, when the second read answers", async () => {
+    const read = vi.fn<() => Promise<Starts>>().mockRejectedValueOnce(new Error("Failed to fetch")).mockResolvedValue(STARTS);
+    renderMove({ read });
+    openIt();
+
+    expect(await screen.findByTestId("move-error")).toHaveTextContent("We couldn't load the weeks.");
+    expect(screen.getByTestId("move-save")).toBeDisabled();
+    const tryAgain = screen.getByRole("button", { name: "Try again" });
+    tryAgain.focus();
+    fireEvent.click(tryAgain);
+
+    expect(await theSelect()).toHaveFocus();
+    expect(screen.queryByTestId("move-error")).not.toBeInTheDocument();
+  });
+
+  it("keeps what was chosen when the same read answers again or is refused while the dialog is open", async () => {
+    const read = vi.fn<() => Promise<Starts>>().mockResolvedValueOnce(STARTS).mockResolvedValueOnce(currentWeek("week-1")).mockRejectedValue(refusedByTheApi());
+    const { client } = renderMove({ read });
+    openIt();
+    fireEvent.change(await theSelect(), { target: { value: "week-1" } });
+
+    for (let time = 0; time < 2; time += 1) await act(() => client.refetchQueries({ queryKey: ["starts"], type: "all" }));
+
+    expect(read).toHaveBeenCalledTimes(3);
+    expect(await theSelect()).toHaveValue("week-1");
+    expect(screen.getByTestId("move-save")).toBeEnabled();
+  });
+
+  it("opens the second time from the latest answer, never from the one it read before", async () => {
+    let answerSecond: (starts: Starts) => void = () => undefined;
+    const read = vi.fn<() => Promise<Starts>>()
+      .mockResolvedValueOnce(STARTS)
+      .mockImplementationOnce(() => new Promise((resolve) => { answerSecond = resolve; }));
+    renderMove({ read });
+    openIt();
+    expect(await theSelect()).toHaveValue("week-2");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    openIt();
+    expect(screen.getByTestId("move-loading")).toBeInTheDocument();
+    act(() => answerSecond(currentWeek("week-1")));
+
+    expect(await theSelect()).toHaveValue("week-1");
+  });
+
+  it("asks before discarding a change on Escape, as a dialog without a read does", async () => {
+    renderMove({ read: () => Promise.resolve(STARTS) });
+    openIt();
+    fireEvent.change(await theSelect(), { target: { value: "week-1" } });
+    fireEvent.keyDown(screen.getByTestId("move-dialog"), { key: "Escape" });
+
+    expect(await screen.findByText("Discard your changes?")).toBeInTheDocument();
+    expect(screen.getByTestId("move-dialog")).toBeInTheDocument();
+  });
+
+  it("keeps the keyboard in the dialog when the API's refusal holds the fields that arrived", async () => {
+    renderMove({ isHeld: true, read: () => Promise.resolve(STARTS) });
+    openIt();
+
+    expect(await theSelect()).toBeDisabled();
+    expect(screen.getByTestId("move-dialog")).toContainElement(screen.getByTestId("move-message"));
+    expect(screen.getByTestId("move-message")).toHaveFocus();
+  });
+
+  it("takes functions of the data only together with `reads`", () => {
+    const write = apiWrite(() => ({ mutationFn: () => Promise.resolve({ team: { id: "team-1" } }) }), { invalidates: () => [], log });
+    const rest = { onClose: () => undefined, open: false, request: () => ({ path: { id: "a" } }), schema: zMoveRequest, testId: "move", title: "Move", write };
+    inApp(
+      <>
+        {/* @ts-expect-error -- values from data, with no read to give it */}
+        <FormDialog {...rest} fields={(field) => [field.text("startId", { label: "Week" })]} values={() => ({ startId: "" })} />
+        {/* @ts-expect-error -- a read whose answer the values ignore */}
+        <FormDialog {...rest} fields={(field) => [field.text("startId", { label: "Week" })]} reads={queryOptions({ queryKey: ["starts"], queryFn: () => STARTS })} values={{ startId: "" }} />
+      </>,
+    );
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

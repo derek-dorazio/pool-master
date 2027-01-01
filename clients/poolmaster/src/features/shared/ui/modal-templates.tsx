@@ -200,17 +200,18 @@ export function Modal({
   );
 }
 
+/** A dialog's row of buttons, under its content. For a frame whose content draws its own (`FormDialog`). */
+export function ModalFooter({ children }: { children: ReactNode }) {
+  return <div className="mt-6 flex flex-wrap justify-end gap-3">{children}</div>;
+}
+
 /** A dialog's content, then its footer of buttons. */
 function ModalBody({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
   return (
     <>
       <div className="mt-6">{children}</div>
 
-      {footer ? (
-        <div className="mt-6 flex flex-wrap justify-end gap-3">
-          {footer}
-        </div>
-      ) : null}
+      {footer ? <ModalFooter>{footer}</ModalFooter> : null}
     </>
   );
 }

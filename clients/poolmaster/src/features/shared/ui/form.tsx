@@ -498,6 +498,8 @@ export type FormEngine<Schema extends FormSchema> = {
   leave: () => void;
   /** Puts the keyboard on the place the form's message shows, without scrolling. */
   holdKeyboard: () => void;
+  /** Puts the keyboard on the first field that takes it, for a frame whose fields arrive after it opened. */
+  focusFirstField: () => void;
   /** For a frame that needs a value as it is typed. */
   form: UseFormReturn<FormValues<Schema>, unknown, z.output<Schema>>;
 };
@@ -610,6 +612,15 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     control?.focus();
   };
+  const holdKeyboard = () => message.current?.focus({ preventScroll: true });
+  const focusFirstField = () => {
+    for (const field of fields) {
+      focusField(field.key);
+      if (document.getElementById(`${testId}-${field.key}`)?.contains(document.activeElement) === true) return;
+    }
+    // Every field is held or has no control of its own to go to.
+    holdKeyboard();
+  };
   // A field to take the keyboard once the fields are live again: a browser will not focus a box held for the save.
   const focusWhenLive = useRef<string | null>(null);
   const isHeld = save.isPending;
@@ -678,7 +689,8 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     isBusy: save.isPending,
     isHeld: group.isWaitedOn && !save.isPending,
     leave,
-    holdKeyboard: () => message.current?.focus({ preventScroll: true }),
+    holdKeyboard,
+    focusFirstField,
     submit,
     message: (
       // Always there, so it can take the keyboard the moment a refusal fills it.
