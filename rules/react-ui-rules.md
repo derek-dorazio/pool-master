@@ -313,7 +313,9 @@ replaces the 2026-12-14 ruling on #3274 that mutations stay hand-written.
 - **A shared piece runs it, not the screen, wherever one takes the write** (#4236). A `Button`
   given `action={{ write, request }}` holds itself busy, asks the definition's question, confirms
   and says a refusal in the app-level message, which stays until dismissed; a refusal shows
-  inside the question while that is open. A `Switch` given `action` saves its own flip the same
+  inside the question while that is open, unless the definition has `rereadsWhenRefused`: the
+  reread may take the row away, so the question closes and the app-level message gives the reason.
+  A `Switch` given `action` saves its own flip the same
   way, with an `apiSaveOnPress` write, and says a quiet "Saved" beside itself (#4254). A
   `PickChoice` given `pick={{ write, request, label }}` saves its own press the same way: it
   shows where it is going, sends the presses of its group one at a time in the order pressed

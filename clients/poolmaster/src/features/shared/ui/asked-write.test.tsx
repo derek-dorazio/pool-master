@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
@@ -317,6 +317,71 @@ describe("a menu row that runs a write behaves as a Button given the same write"
     // @ts-expect-error a remove whose write asks nothing is refused by type
     const removes = actionOf.remove({ action: { write: plain, request } });
     expect([deletes, removes]).toHaveLength(2);
+  });
+});
+
+describe("a menu row that asks, whose list is read again", () => {
+  const LIST = ["asked-write-test-invites"];
+
+  /** A list of invites as the API would answer it, each with a "Cancel invite" that asks. */
+  function inviteList(send: (request: Request) => Promise<Answer>, reads: string[][], listRead: { invalidates: boolean; rereadsWhenRefused: boolean }) {
+    const write = apiWrite(mutationOf(send), {
+      invalidates: () => (listRead.invalidates ? [LIST] : []),
+      ...(listRead.rereadsWhenRefused ? { rereadsWhenRefused: () => [LIST] } : {}),
+      asks: { title: () => "Cancel this invite?", confirmLabel: "Cancel invite", cancelLabel: "Keep it", tone: "danger" },
+      log,
+    });
+    function Invites() {
+      const { data = [] } = useQuery({ queryKey: LIST, queryFn: () => Promise.resolve(reads.length > 1 ? reads.shift() ?? [] : reads[0] ?? []) });
+      return (
+        <section>
+          <button type="button">Invite people</button>
+          <table><tbody>
+            {data.map((name) => (
+              <tr key={name}><td>{name}</td><td><RowActionsMenu actions={[actionOf.remove({ action: { write, request }, label: "Cancel invite", testId: "cancel" })]} label={`Actions for ${name}`} /></td></tr>
+            ))}
+          </tbody></table>
+        </section>
+      );
+    }
+    inApp(<Invites />);
+  }
+  async function cancelInvite(name: string) {
+    await userEvent.click(await screen.findByRole("button", { name: `Actions for ${name}` }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Cancel invite" }));
+    await userEvent.click(await screen.findByTestId("cancel-confirm"));
+  }
+
+  it("closes the question and keeps the reason on screen when the refusal's reread takes the row away, with the keyboard on the next row", async () => {
+    inviteList(vi.fn(() => Promise.reject(refusedByTheApi())), [["sam", "kim"], ["kim"]], { invalidates: false, rereadsWhenRefused: true });
+
+    await cancelInvite("sam");
+
+    await waitFor(() => expect(screen.queryByText("sam")).not.toBeInTheDocument());
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByText("That did not go through.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Actions for kim" })).toHaveFocus());
+  });
+
+  it("keeps the reason inside the question when the write reads nothing again on a refusal", async () => {
+    inviteList(vi.fn(() => Promise.reject(refusedByTheApi())), [["sam", "kim"]], { invalidates: false, rereadsWhenRefused: false });
+
+    await cancelInvite("sam");
+
+    expect(await screen.findByTestId("cancel-dialog-error")).toHaveTextContent("That did not go through.");
+    expect(getShownToasts()).toEqual([]);
+  });
+
+  it("moves the keyboard to the row before when the last row goes, and to the list's own button when none is left", async () => {
+    inviteList(vi.fn(() => Promise.resolve(answer)), [["sam", "kim"], ["sam"], []], { invalidates: true, rereadsWhenRefused: false });
+
+    await cancelInvite("kim");
+    await waitFor(() => expect(screen.queryByText("kim")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Actions for sam" })).toHaveFocus());
+
+    await cancelInvite("sam");
+    await waitFor(() => expect(screen.queryByText("sam")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Invite people" })).toHaveFocus());
   });
 });
 

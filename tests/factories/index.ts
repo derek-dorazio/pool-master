@@ -16,14 +16,13 @@ import type {
   Squad,
   SquadOwnerInvitation,
   League,
-  LeagueInvitation,
   LeagueMembership,
   PayoutConfig,
   SportConfig,
   User,
 } from '@poolmaster/shared/domain/types';
 import { contestTypeDefinitions, typeDefinitionOf, withTypeDefinition } from '../support/contest-type-definitions';
-import type { EventSyncedLeague, OpenCupContest, ProviderLeaguePace, SportEventParticipantView } from '@poolmaster/shared/db';
+import type { EventSyncedLeague, OpenCupContest, ProviderLeaguePace, SentLeagueInvitation, SportEventParticipantView } from '@poolmaster/shared/db';
 import type { BracketBoard } from '../../packages/core-api/src/mappers/bracket-leaderboard.mapper';
 import type { PickEmBoard } from '../../packages/core-api/src/mappers/pick-em-leaderboard.mapper';
 import type { SurvivorBoard } from '../../packages/core-api/src/mappers/survivor-leaderboard.mapper';
@@ -228,7 +227,7 @@ export function buildMembership(overrides: Partial<LeagueMembership> = {}): Leag
   };
 }
 
-export function buildInvitation(overrides: Partial<LeagueInvitation> = {}): LeagueInvitation {
+export function buildInvitation(overrides: Partial<SentLeagueInvitation> = {}): SentLeagueInvitation {
   return {
     id: nextId(),
     leagueId: 'league-1',
@@ -239,6 +238,7 @@ export function buildInvitation(overrides: Partial<LeagueInvitation> = {}): Leag
     maxUses: 1,
     currentUses: 0,
     invitedBy: 'owner-1',
+    sender: null,
     expiresAt: new Date('2026-02-01'),
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),

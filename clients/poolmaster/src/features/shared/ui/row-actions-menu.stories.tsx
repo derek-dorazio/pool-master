@@ -47,7 +47,7 @@ const meta = {
       {
         piece: { RowActionsMenu },
         kind: "composite",
-        job: "A row's quick actions behind \"⋯\": things done or opened from the list without leaving it. Its rows are the actions a slot takes, made with `actionOf`. A row that saves takes the write a `Button` takes: it asks first when the write asks, stays open with the row busy until a write that asks nothing lands, and says how it went. A remove or a delete takes only a write that asks. A row that cannot be chosen now stays in the menu and says why.",
+        job: "A row's quick actions behind \"⋯\": things done or opened from the list without leaving it. Its rows are the actions a slot takes, made with `actionOf`. A row that saves takes the write a `Button` takes: it asks first when the write asks, stays open with the row busy until a write that asks nothing lands, and says how it went. A remove or a delete takes only a write that asks. A refused write that reads its list again closes its question and says why in the app-level message, since the row may go. When a row goes, the keyboard moves to the next row's menu. A row that cannot be chosen now stays in the menu and says why.",
         useWhen: "A row in a grid or list has actions of its own.",
         notWhen: [
           { when: "the menu is not about a row", use: { DropdownMenu } },

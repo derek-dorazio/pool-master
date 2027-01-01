@@ -85,6 +85,7 @@ function createMockInvitationRepo(
     findById: mockFn<LeagueInvitationRepository['findById']>(async (id) => (findByCode ? findByCode(id) : null)),
     create: mockFn<LeagueInvitationRepository['create']>(async (input) => ({
       ...input,
+      sender: null,
       status: InvitationStatus.PENDING,
       id: 'new-invite-id',
       createdAt: new Date(),
@@ -92,6 +93,7 @@ function createMockInvitationRepo(
     })),
     createMany: mockFn<LeagueInvitationRepository['createMany']>(async (inputs) => inputs.map((input) => ({
       ...input,
+      sender: null,
       status: InvitationStatus.PENDING,
       createdAt: new Date(),
       updatedAt: new Date(),
