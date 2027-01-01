@@ -356,7 +356,7 @@ a code*). `packages/core-api/src/modules/squads` is the finished example: read i
 
 **Delete**
 
-- The module's error classes and its `errors.ts`, once nothing throws them. Their `statusCode`
+- The module's error classes and the file that declares them, once nothing throws them. Their `statusCode`
   fields go with them.
 - Every HTTP status number at a throw site, in a handler or in a status table of the module.
 - A helper that maps a code or a class to a status, a message or another code.
