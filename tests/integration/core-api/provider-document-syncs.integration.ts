@@ -1623,6 +1623,22 @@ describe('what started the jobs a root admin\'s request queues (#3152)', () => {
     expect(await startsOf(fromVendor.sportLeagueId)).toEqual([{ trigger: 'ADMIN', startedByUserId: admin.user.id }]);
     expect(await startsOf(fromDocuments.sportLeagueId)).toEqual([{ trigger: 'ADMIN', startedByUserId: admin.user.id }]);
   });
+
+  it('stores a Sync now as the root admin\'s own request for that sync, and the sync a document load queues as a follow-up to the load, though one root admin started both (#4529)', async () => {
+    const prisma = getPrisma();
+    const admin = await createTestUser({ isRootAdmin: true });
+    const providerLeague = await documentLeague(admin.headers);
+    const fromVendor = await syncedLeague(VENDOR_LEAGUE_CODE, ProviderCode.BALLDONTLIE);
+    const fromDocuments = await syncedLeague(providerLeague.code, ProviderCode.POOLMASTER);
+    const startedAsOf = async (sportLeagueId: string) => (await prisma.backgroundJob.findMany({ where: { type: 'SYNC_LEAGUE_EVENTS', sportLeagueId }, select: { trigger: true, startedAs: true } })).map((row) => [row.trigger, row.startedAs]);
+
+    const syncNow = await post(`/api/v1/ingestion/sport-leagues/${fromVendor.sportLeagueId}/events-sync`, {}, admin.headers);
+    const loaded = await post('/api/v1/ingestion/provider-documents', tournamentDocuments(providerLeague.code, `open-${randomUUID().slice(0, 8)}`, 'open').events, admin.headers);
+
+    expect([syncNow.statusCode, loaded.statusCode]).toEqual([202, 202]);
+    expect(await startedAsOf(fromVendor.sportLeagueId)).toEqual([['ADMIN', 'OWN_REQUEST']]);
+    expect(await startedAsOf(fromDocuments.sportLeagueId)).toEqual([['ADMIN', 'FOLLOW_UP']]);
+  });
 });
 
 /**

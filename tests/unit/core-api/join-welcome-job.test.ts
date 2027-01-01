@@ -1,5 +1,5 @@
 import { expect } from '@jest/globals';
-import { BackgroundJobType } from '@poolmaster/shared/domain';
+import { JobStartedAs, BackgroundJobType } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events/domain-event';
 import { joinWelcomeJobHandler, welcomeJoinerHandler } from '../../../packages/core-api/src/modules/leagues/join-welcome-job';
@@ -7,7 +7,7 @@ import { NOBODY_TOLD } from '../../support/domain-events';
 import { inMemoryBackgroundJobs, TEST_JOB_START } from '../../support/in-memory-background-jobs';
 
 const context = () => ({
-  queue: new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: () => TEST_JOB_START }),
+  queue: new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: () => TEST_JOB_START }),
   sportEventChanged: NOBODY_TOLD,
 });
 const joined = (leagueInvitationId: string | null) => ({ type: DomainEventType.LEAGUE_MEMBER_JOINED, leagueId: 'league-1', userId: 'user-1', leagueInvitationId });

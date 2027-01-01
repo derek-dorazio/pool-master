@@ -13,7 +13,7 @@ const PLACES = {
   row: { size: "sm", mainIsPrimary: false, foldsSecondOnPhone: true },
   /** A section's title line. */
   title: { size: "sm", mainIsPrimary: false, foldsSecondOnPhone: false },
-  /** A closed tile's own row. */
+  /** A closed tile's own row, or a card's foot. */
   tile: { size: "sm", mainIsPrimary: false, foldsSecondOnPhone: false },
   /** Under a notice's words. */
   notice: { size: "sm", mainIsPrimary: false, foldsSecondOnPhone: false },

@@ -92,3 +92,13 @@ export const STANDINGS_BUFFER_MINUTES_MAX = 240;
 
 /** The longest after members are told an event's start moved that a feed's next move may stay untold (#1735). */
 export const RESCHEDULE_NOTICE_GAP_HOURS_MAX = 168;
+
+/** How far back a system email's sent count and latest send look, on the root admin's Notifications page. */
+export const SENT_WINDOW_DAYS = 30;
+
+/**
+ * Domains reserved by RFC 2606 and RFC 6761: no mail server answers for them, so a transport that
+ * delivers to the internet would only collect hard bounces. The e2e smoke users on QA are `@e2e.invalid`.
+ */
+export const RESERVED_EMAIL_TOP_LEVEL_DOMAINS: readonly string[] = ['invalid', 'test', 'example', 'localhost'];
+export const RESERVED_EMAIL_DOMAINS: readonly string[] = ['example.com', 'example.net', 'example.org'];

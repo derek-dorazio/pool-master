@@ -1,5 +1,7 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
+import { actionOf } from "./action-of";
 import { PanelCard, Tile } from "./tile";
 
 describe("pool-master-3lo.2 / pool-master-fo5.4: shared Tile primitive", () => {
@@ -60,6 +62,47 @@ describe("pool-master-3lo.2 / pool-master-fo5.4: shared Tile primitive", () => {
     render(<Tile data-testid="tile" emphasis={emphasis}>Entry</Tile>);
 
     expect(screen.getByTestId("tile")).toHaveAttribute("data-emphasis", emphasis);
+  });
+
+  it.each([["tile", Tile], ["panel", PanelCard]] as const)("draws a %s's foot after its content, as the standard button the action is", (_name, Card) => {
+    render(
+      <MemoryRouter>
+        <Card data-testid="card" foot={actionOf.create({ label: "Create this contest", to: "/contests/new" })}><p>Pick a winner each week</p></Card>
+      </MemoryRouter>,
+    );
+
+    const foot = screen.getByTestId("card-foot");
+    expect(within(foot).getByRole("link", { name: "Create this contest" })).toHaveAttribute("href", "/contests/new");
+    expect(screen.getByText("Pick a winner each week").compareDocumentPosition(foot)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it("draws both of a foot's two actions as buttons, the main one last, and folds neither", () => {
+    render(
+      <MemoryRouter>
+        <Tile data-testid="card" foot={[actionOf.create({ label: "Create this contest", to: "/new" }), actionOf.goes({ label: "How it works", to: "/how" })]}>Survivor</Tile>
+      </MemoryRouter>,
+    );
+
+    expect(within(screen.getByTestId("card-foot")).getAllByRole("link").map((link) => link.textContent)).toEqual(["How it works", "Create this contest"]);
+  });
+
+  it("draws no foot on a card given none", () => {
+    render(<Tile data-testid="card">Survivor</Tile>);
+
+    expect(screen.queryByTestId("card-foot")).not.toBeInTheDocument();
+  });
+
+  it("takes at most two actions in a foot, only as data, and only on a card with room around its content", () => {
+    const action = actionOf.goes({ label: "View", to: "/view" });
+    // @ts-expect-error a third action is one too many for a card
+    const threeActions = <Tile foot={[action, action, action]}>One</Tile>;
+    // @ts-expect-error a foot is the action's data, never a button the page drew
+    const drawnFoot = <Tile foot={<button type="button">View</button>}>Two</Tile>;
+    // @ts-expect-error content that reaches the edges leaves a foot no room
+    const edgeToEdge = <Tile foot={action} padding="none">Three</Tile>;
+    // @ts-expect-error the panel that opens a page places its own action
+    const photoPanel = <PanelCard foot={action} photo={{ src: "/football.jpg" }}>Four</PanelCard>;
+    expect([threeActions, drawnFoot, edgeToEdge, photoPanel]).toHaveLength(4);
   });
 
   it("lets a page set no class or style on a tile or a panel", () => {

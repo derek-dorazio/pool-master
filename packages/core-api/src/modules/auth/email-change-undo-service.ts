@@ -30,8 +30,17 @@ import type {
   UserRepository,
   EmailTemplateDefinitionReader,
 } from '@poolmaster/shared/db';
-import { EmailSubjectKind, EmailMessageStatus, EmailTemplateKey, type User, DAY_MS, MINUTE_MS, CodedError } from '@poolmaster/shared/domain';
-import { emailRecipientOf, type EmailChangedBy, type EmailService } from '../email';
+import {
+  EmailSubjectKind,
+  EmailMessageStatus,
+  EmailTemplateKey,
+  type User,
+  DAY_MS,
+  MINUTE_MS,
+  CodedError,
+  type EmailChangedBy,
+} from '@poolmaster/shared/domain';
+import { emailRecipientOf, type EmailService } from '../email';
 import { SlidingWindowRateLimiter } from '../../core/sliding-window-rate-limiter';
 import { hashPassword } from './password-hash';
 import { hashResetToken } from './password-reset-service';
