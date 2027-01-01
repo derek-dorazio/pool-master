@@ -51,7 +51,7 @@ import {
   mapSportToDto,
   toSeasonSlotStartResponse,
 } from '../../../packages/core-api/src/mappers/sport-catalog.mapper';
-import { mapSportEventRoundMatchToDto, toGameResultDto } from '../../../packages/core-api/src/mappers/sport-event-matches.mapper';
+import { mapMatchGameToDto, mapSportEventRoundMatchToDto, toGameResultDto, toSquaresGameChoicesResponse } from '../../../packages/core-api/src/mappers/sport-event-matches.mapper';
 import { toSquaresBoardResponse } from '../../../packages/core-api/src/mappers/squares.mapper';
 import { toLiveSurvivorPick } from '../../../packages/core-api/src/mappers/contest-entry-standing.mapper';
 import type { PlanEntitlements } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
@@ -60,6 +60,7 @@ import { expectDefined } from '../../support/expect-defined';
 import type { SquaresBoard } from '../../../packages/core-api/src/modules/selections/squares-service';
 import type { SelectionGroup } from '../../../packages/core-api/src/modules/selections/types';
 import type { SportLeagueSummary } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
+import { weekGameSidesOf } from '../../../packages/core-api/src/modules/selections/week-games';
 import { weekRoundSlot } from '../../support/round-slots';
 
 const AT = new Date('2026-03-01T12:00:00.000Z');
@@ -212,6 +213,7 @@ describe('toSquaresBoardResponse', () => {
     contest: buildContest({ id: 'c1', status: ContestStatus.OPEN }),
     maxSquaresPerEntry: 10,
     periods: { unit: PeriodUnit.QUARTER, count: 4 },
+    scoringMoments: [1, 2, 3, 4].map((periodNumber) => ({ periodNumber, isFinal: periodNumber === 4 })),
     match: match(),
     game: match().games[0],
     scoreLines: { row: { periods: [null, null, null, null], total: null }, column: { periods: [null, null, null, null], total: null }, livePeriodNumber: null },
@@ -224,6 +226,12 @@ describe('toSquaresBoardResponse', () => {
     digits,
     winners: [],
     entries: [],
+    times: { answeredAt: AT, checkAgainAt: null },
+  });
+
+  it('sends when it answered and when to ask again, null when there is nothing left to watch for', () => {
+    expect(toSquaresBoardResponse(board(null))).toMatchObject({ answeredAt: ISO, checkAgainAt: null });
+    expect(toSquaresBoardResponse({ ...board(null), times: { answeredAt: AT, checkAgainAt: AT } })).toMatchObject({ answeredAt: ISO, checkAgainAt: ISO });
   });
 
   it('sends an undrawn board\'s digits as null', () => {
@@ -247,6 +255,32 @@ describe('toSquaresBoardResponse', () => {
 
     expect(dto.winners).toEqual([winner]);
     expect(dto.game.id).toBe(match().games[0]?.id);
+  });
+});
+
+describe('one game on every answer that carries it', () => {
+  const HOME_AWAY = { [AWAY_SIDE]: HomeAway.HOME, [HOME_SIDE]: HomeAway.AWAY };
+  /** A game whose side 1 hosts, or at a neutral site. */
+  const played = (isNeutralSite: boolean) => {
+    const row = match({ isNeutralSite });
+    return isNeutralSite ? row : { ...row, games: row.games.map((game) => ({ ...game, sides: game.sides.map((side) => ({ ...side, homeAway: HOME_AWAY[side.sideNumber] })) })) };
+  };
+
+  it.each([
+    ['the side playing away first, though it is side 2', false, [2, 1]],
+    ['side 1 first at a neutral site', true, [1, 2]],
+  ])('names its sides in the same order and agrees on the neutral site: %s', (_, isNeutralSite, order) => {
+    const row = played(isNeutralSite);
+    const game = expectDefined(row.games[0]);
+    const schedule = mapSportEventRoundMatchToDto(row);
+    const choice = expectDefined(toSquaresGameChoicesResponse([{ game, match: row }]).games[0]);
+    const board = mapMatchGameToDto(game, row);
+    const week = weekGameSidesOf(row)(() => null);
+
+    for (const sides of [schedule.sides, expectDefined(schedule.games[0]).sides, choice.sides, board.sideResults, toGameResultDto(game).sideResults, week.sides]) {
+      expect(sides.map((side) => side.sideNumber)).toEqual(order);
+    }
+    expect([schedule.isNeutralSite, choice.isNeutralSite, board.isNeutralSite, week.isNeutralSite]).toEqual([isNeutralSite, isNeutralSite, isNeutralSite, isNeutralSite]);
   });
 });
 
@@ -486,6 +520,7 @@ describe('toGamePicksResponse', () => {
     kickoff: AT,
     kickoffScheduled: true,
     locksAt: null,
+    isNeutralSite: false,
     sides: [
       { sideNumber: AWAY_SIDE, homeAway: HomeAway.AWAY, team: null, outcome: MatchSideOutcome.PENDING, predictedTeam: { sportEventParticipantId: 'a', participantId: 'pa', name: 'Away', shortName: null, seedNumber: null }, predictedFedSeat: null, spread: null, pollRank: null, pickRefusal: null, usedInSlot: null },
       { sideNumber: HOME_SIDE, homeAway: HomeAway.HOME, team: null, outcome: MatchSideOutcome.PENDING, predictedTeam: { sportEventParticipantId: 'h', participantId: 'ph', name: 'Home', shortName: null, seedNumber: null }, predictedFedSeat: null, spread: null, pollRank: null, pickRefusal: null, usedInSlot: null },
@@ -512,7 +547,7 @@ describe('toGamePicksResponse', () => {
     submittedAt,
     picksCloseAt: AT,
     ownEntry: true,
-    canSubmit: true,
+    submitRefusal: null,
     pickedCount: 1,
     gameCount: 3,
     tiebreakerMatchId: null,
@@ -528,6 +563,7 @@ describe('toGamePicksResponse', () => {
     confidenceCount: null,
     confidenceValues: [],
     voidedPicks: [],
+    times: { answeredAt: AT, checkAgainAt: AT },
   });
   const pick: GamePickGame['pick'] = { id: 'pick-h', contestEntryId: 'en1', sportEventRoundMatchId: 'm1', sportEventParticipantId: 'h', fedSeasonSeatId: null, confidence: 2, pickedAt: AT, void: null, settled: null, createdAt: AT, updatedAt: AT };
 

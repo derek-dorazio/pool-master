@@ -263,10 +263,10 @@ test('act 3: a new member joins, fills in the bracket, sees a changed pick clear
     await page.goto(state.joinUrl);
     await page.getByTestId('invite-create-account').click();
     await registerFreshUser(page, run.member);
-    await expect(page.getByTestId('join-league-page')).toBeVisible();
-    await page.getByTestId('join-league-team-name').fill(run.squadName);
-    await chooseTeamIcon(page, 'CAPTAIN_SMILE_OCEAN');
-    await page.getByTestId('invite-accept').click();
+    await expect(page.getByTestId('join-league-team-form')).toBeVisible();
+    await page.getByTestId('join-league-team-teamName').fill(run.squadName);
+    await chooseTeamIcon(page, 'CAPTAIN_SMILE_OCEAN', 'join-league-team-teamIconKey');
+    await page.getByTestId('join-league-team-save').click();
     await expect(page.getByTestId('league-home')).toBeVisible();
   });
 

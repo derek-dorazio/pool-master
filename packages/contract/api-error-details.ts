@@ -10,18 +10,20 @@
  */
 import type { ApiErrorCode } from './api-error-codes';
 import type { AssertTrue } from './assert-never';
-import type { ClutchCardsRunningDetails, EntryNameRefusalDetails, EntryTiebreakerRefusalDetails, LeagueCodeRefusalDetails, PlanFeatureRefusalDetails, PlanLimitRefusalDetails, ProviderSwitchNotReadyDetails, SquadNameRefusalDetails } from './generated/hey-api/types.gen';
+import type { ClutchCardsRunningDetails, EntryNameRefusalDetails, EntryTiebreakerRefusalDetails, LeagueCodeRefusalDetails, LeagueMemberRefusalDetails, PlanFeatureRefusalDetails, PlanLimitRefusalDetails, PlayoffTierTooSmallDetails, ProviderSwitchNotReadyDetails, SquadNameRefusalDetails } from './generated/hey-api/types.gen';
 
 export interface ApiErrorDetailsByCode {
   CONTEST_ENTRY_NAME_DUPLICATE: EntryNameRefusalDetails;
   CONTEST_TIEBREAKER_MISSING: EntryTiebreakerRefusalDetails;
   CONTEST_TIEBREAKER_NOT_TAKEN: EntryTiebreakerRefusalDetails;
   CONTEST_TIEBREAKER_OUT_OF_RANGE: EntryTiebreakerRefusalDetails;
+  LEAGUE_ALREADY_MEMBER: LeagueMemberRefusalDetails;
   LEAGUE_CODE_CONFLICT: LeagueCodeRefusalDetails;
   LEAGUE_CODE_RESERVED: LeagueCodeRefusalDetails;
   LEAGUE_FEATURE_SWITCHED_OFF: PlanFeatureRefusalDetails;
   PLAN_FEATURE_NOT_INCLUDED: PlanFeatureRefusalDetails;
   PLAN_SPORTS_LEAGUE_LIMIT_REACHED: PlanLimitRefusalDetails;
+  PLATFORM_TIER_PROFILE_TIER_TOO_SMALL: PlayoffTierTooSmallDetails;
   PROVIDER_CLUTCH_CARD_RUNNING: ClutchCardsRunningDetails;
   PROVIDER_SWITCH_NOT_READY: ProviderSwitchNotReadyDetails;
   SPORT_LEAGUE_CLUTCH_CARD_RUNNING: ClutchCardsRunningDetails;
@@ -54,11 +56,13 @@ const DETAILED_ERROR_CODES: Readonly<Record<DetailedErrorCode, true>> = {
   CONTEST_TIEBREAKER_MISSING: true,
   CONTEST_TIEBREAKER_NOT_TAKEN: true,
   CONTEST_TIEBREAKER_OUT_OF_RANGE: true,
+  LEAGUE_ALREADY_MEMBER: true,
   LEAGUE_CODE_CONFLICT: true,
   LEAGUE_CODE_RESERVED: true,
   LEAGUE_FEATURE_SWITCHED_OFF: true,
   PLAN_FEATURE_NOT_INCLUDED: true,
   PLAN_SPORTS_LEAGUE_LIMIT_REACHED: true,
+  PLATFORM_TIER_PROFILE_TIER_TOO_SMALL: true,
   PROVIDER_CLUTCH_CARD_RUNNING: true,
   PROVIDER_SWITCH_NOT_READY: true,
   SPORT_LEAGUE_CLUTCH_CARD_RUNNING: true,

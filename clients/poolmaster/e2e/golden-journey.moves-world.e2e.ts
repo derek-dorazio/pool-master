@@ -473,13 +473,13 @@ test.describe('the member journey, acts 1-3', () => {
       // the invite path through and returns to it.
       await page.getByTestId('invite-create-account').click();
       state.memberId = await registerFreshUser(page, run.member, generatePassword());
-      await expect(page.getByTestId('join-league-page')).toBeVisible();
+      await expect(page.getByTestId('join-league-team-form')).toBeVisible();
     });
 
     await test.step('name the squad, pick an icon, and accept', async () => {
-      await page.getByTestId('join-league-team-name').fill(run.squadName);
-      await chooseTeamIcon(page, 'CAPTAIN_SMILE_OCEAN');
-      await page.getByTestId('invite-accept').click();
+      await page.getByTestId('join-league-team-teamName').fill(run.squadName);
+      await chooseTeamIcon(page, 'CAPTAIN_SMILE_OCEAN', 'join-league-team-teamIconKey');
+      await page.getByTestId('join-league-team-save').click();
       await expect(page.getByTestId('league-home')).toBeVisible();
       await expect(page.getByTestId('league-home-identity-name')).toHaveText(run.leagueName);
       // The squad the acceptance created and renamed, read back as the member sees it.

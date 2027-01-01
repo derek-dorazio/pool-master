@@ -114,7 +114,9 @@ value every golfer has; the dialog says which), ten golfers at a time, and the l
 everyone left. An 80-golfer field therefore comes out as 10/10/10/10/10/30. The layout is the
 sport league's tier profile (#1844), chosen in the league's ⚙ on its League page, and an event
 takes its tiers from it when it is made: another league can start its events on its own (the
-College Football Playoff's "6 tiers of 2": its 12 teams come out two to a tier). A tier-pick
+College Football Playoff's 12 teams come out by seed: 1 to 4, 5 to 8 and 9 to 12). A team
+playoff's tier holds at least four teams when its field is full, so a tier profile that would
+leave one of the league's playoff tiers with fewer is refused. A tier-pick
 contest's configuration is checked against this tier count.
 
 One event can override them: the ⚙ dialog's *Edit tiers* (until release) renames, reorders,
@@ -241,15 +243,16 @@ play best-of-five semifinals and a final, the first seed choosing its semifinal 
 the bracket is loaded. Like the NBA's, each series is one game of the bracket, scored in games
 won. The NCAA men's tournament is 16 teams in four regions of four, every game at a neutral
 site; the women's seeds five teams, and the six others play a first round for three
-quarterfinal places. The PWHL starts on two tiers,
-the others on four. Only the college title games, single games, take squares pools.
+quarterfinal places. The NHL starts on three tiers by seed (1 and 2, 3 and 4, and 5 on), the
+PWHL on two, the others on four. Only the college title games, single games, take squares pools.
 
 Baseball (#789) has one sport league, the MLB postseason, a fixed bracket of 12 teams in four
 rounds of series: best-of-three Wild Card Series at the better seed's park, best-of-five
 Division Series, best-of-seven League Championship Series and World Series. Each league's
 teams are seeded 1 to 6, and the top two seeds are placed straight into the Division Series,
 as the CFP's byes are (a bye counts as a win). Each series is one game of the bracket, scored in
-games won, so baseball takes no squares pools. It starts on four tiers of three.
+games won, so baseball takes no squares pools. It starts on three tiers by
+seed: 1 and 2, 3 and 4, and 5 on.
 
 Soccer (#787) has five sport leagues, every bracket fixed: the FIFA World Cup, the FIFA
 Women's World Cup, the UEFA European Championship and the Copa América, each event its

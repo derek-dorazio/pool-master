@@ -47,16 +47,16 @@ function platformTierProfile(overrides: Partial<EqualGroupsProfile> = {}): Equal
   return { id: GOLF_ID, type: 'EQUAL_GROUPS', code: 'TIERS_6_OF_10', name: '6 tiers of 10', description: 'Six equal tiers of ten, for a golf field.', sources: ['ODDS', 'SEED', 'RANKING'], tierCount: 6, tierSize: 10, lastTier: 'ALL_REMAINING', lastTierMax: null, sportLeagueCount: 2, ...STAMPS, ...overrides };
 }
 
-/** The NFL's seed profile: tier 1 the 1 seeds, tier 2 seeds 2 to 4, tier 3 the rest. */
+/** The NFL's seed profile: tier 1 seeds 1 and 2, tier 2 seeds 3 and 4, tier 3 the rest. */
 function seedRangesProfile(): PlatformTierProfileDto {
   return {
     id: RANGES_ID,
     type: 'RANGES',
-    code: 'PLAYOFF_SEEDS_1_4_REST',
-    name: 'Playoff seeds 1, 2-4, rest',
+    code: 'SEEDS_2_4_REST',
+    name: 'Playoff seeds 1-2, 3-4, rest',
     description: 'Three tiers by playoff seed.',
     sources: ['SEED', 'ODDS', 'RANKING'],
-    ranges: [{ tierNumber: 1, fromValue: 1, toValue: 1 }, { tierNumber: 2, fromValue: 2, toValue: 4 }, { tierNumber: 3, fromValue: 5, toValue: null }],
+    ranges: [{ tierNumber: 1, fromValue: 1, toValue: 2 }, { tierNumber: 2, fromValue: 3, toValue: 4 }, { tierNumber: 3, fromValue: 5, toValue: null }],
     sportLeagueCount: 0,
     ...STAMPS,
   };
@@ -125,7 +125,7 @@ describe('RootAdminProfilesPage', () => {
     expect(within(golf).getByText('6 × 10, last tier all remaining')).toBeInTheDocument();
     expect(within(golf).getByText('Odds, Seed, Rank')).toBeInTheDocument();
     const ranges = screen.getByTestId(`root-admin-tier-profile-${RANGES_ID}`);
-    expect(within(ranges).getByText('Ranges: 1 · 2–4 · 5+')).toBeInTheDocument();
+    expect(within(ranges).getByText('Ranges: 1–2 · 3–4 · 5+')).toBeInTheDocument();
     expect(within(ranges).getByText('Seed, Odds, Rank')).toBeInTheDocument();
     const standard = await screen.findByTestId(`root-admin-pricing-profile-${STANDARD_PLATFORM_PRICING_PROFILE_ID}`);
     expect(within(standard).getByText('$50,000')).toBeInTheDocument();
@@ -137,13 +137,13 @@ describe('RootAdminProfilesPage', () => {
     renderPage();
 
     const seeded = await screen.findByTestId(`root-admin-tier-profile-${RANGES_ID}`);
-    expect(within(seeded).getByText('Playoff seeds 1, 2-4, rest')).toBeInTheDocument();
-    expect(within(seeded).getByText('Playoff seeds: 1, 2-4, 5+')).toBeInTheDocument();
+    expect(within(seeded).getByText('Playoff seeds 1-2, 3-4, rest')).toBeInTheDocument();
+    expect(within(seeded).getByText('Playoff seeds: 1-2, 3-4, 5+')).toBeInTheDocument();
     const added = screen.getByTestId(`root-admin-tier-profile-${CAPPED_ID}`);
     expect(within(added).getAllByText('4 tiers of 8, capped')).toHaveLength(2);
 
     await userEvent.click(seeded);
-    expect(await screen.findByText('Tier 1 is the 1 seeds, tier 2 the 2 to 4 seeds, and tier 3 every other playoff team.')).toBeInTheDocument();
+    expect(await screen.findByText('Tier 1 is the top two seeds, tier 2 the 3 and 4 seeds, and tier 3 every other playoff team.')).toBeInTheDocument();
     expect(screen.getByText('Three tiers by playoff seed.')).toBeInTheDocument();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByTestId('root-admin-tier-profile-dialog')).not.toBeInTheDocument());
@@ -370,18 +370,18 @@ describe('RootAdminProfilesPage', () => {
     renderPage();
 
     await userEvent.click(await screen.findByTestId('root-admin-tier-profiles-new'));
-    await userEvent.type(await screen.findByTestId('root-admin-tier-profile-editor-code'), 'PLAYOFF_SEEDS_1_4_REST');
-    await userEvent.type(screen.getByTestId('root-admin-tier-profile-editor-name'), 'Playoff seeds 1, 2-4, rest');
+    await userEvent.type(await screen.findByTestId('root-admin-tier-profile-editor-code'), 'SEEDS_2_4_REST');
+    await userEvent.type(screen.getByTestId('root-admin-tier-profile-editor-name'), 'Playoff seeds 1-2, 3-4, rest');
     await userEvent.type(screen.getByTestId('root-admin-tier-profile-editor-description'), 'Three tiers by playoff seed.');
     await userEvent.click(screen.getByTestId('root-admin-tier-profile-editor-sources-SEED-up'));
     await userEvent.selectOptions(screen.getByTestId('root-admin-tier-profile-editor-type'), 'RANGES');
     expect(screen.queryByTestId('root-admin-tier-profile-editor-tier-count')).not.toBeInTheDocument();
     const to0 = screen.getByTestId('root-admin-tier-profile-editor-range-to-0');
-    await userEvent.type(to0, '1');
+    await userEvent.type(to0, '2');
     await userEvent.click(screen.getByTestId('root-admin-tier-profile-editor-range-add'));
     const from1 = screen.getByTestId('root-admin-tier-profile-editor-range-from-1');
     await userEvent.clear(from1);
-    await userEvent.type(from1, '2');
+    await userEvent.type(from1, '3');
     await userEvent.type(screen.getByTestId('root-admin-tier-profile-editor-range-to-1'), '4');
     await userEvent.click(screen.getByTestId('root-admin-tier-profile-editor-range-add'));
     const from2 = screen.getByTestId('root-admin-tier-profile-editor-range-from-2');
@@ -392,11 +392,11 @@ describe('RootAdminProfilesPage', () => {
     await waitFor(() => expect(mocks.createPlatformTierProfile).toHaveBeenCalledWith(expect.objectContaining({
       body: {
         type: 'RANGES',
-        code: 'PLAYOFF_SEEDS_1_4_REST',
-        name: 'Playoff seeds 1, 2-4, rest',
+        code: 'SEEDS_2_4_REST',
+        name: 'Playoff seeds 1-2, 3-4, rest',
         description: 'Three tiers by playoff seed.',
         sources: ['SEED', 'ODDS', 'RANKING', 'RATING'],
-        ranges: [{ tierNumber: 1, fromValue: 1, toValue: 1 }, { tierNumber: 2, fromValue: 2, toValue: 4 }, { tierNumber: 3, fromValue: 5, toValue: null }],
+        ranges: [{ tierNumber: 1, fromValue: 1, toValue: 2 }, { tierNumber: 2, fromValue: 3, toValue: 4 }, { tierNumber: 3, fromValue: 5, toValue: null }],
       },
     })));
   });

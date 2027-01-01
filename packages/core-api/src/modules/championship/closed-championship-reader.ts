@@ -4,7 +4,7 @@
  * year here (rules/domain-model-concepts.md §1 *A closed year is read from its own record*).
  */
 import type { ClosedYearChampionship, ClosedYearReader, ClosedYearSquadRow } from '@poolmaster/shared/db';
-import { championshipTallyOf, markSharedPlaces, type Squad } from '@poolmaster/shared/domain';
+import { championshipTallyOf, markSharedPlaces, pointsBehindFirst, type Squad, withPodium } from '@poolmaster/shared/domain';
 import { type ChampionshipYearSummaryView, type ChampionshipYearView, type SquadChampionshipYearView, squadsNamed, standingView, tileViews } from './championship-views';
 
 export interface ClosedChampionshipReaderDeps {
@@ -84,7 +84,7 @@ function closedSquadYear(row: ClosedYearSquadRow, squad: Squad): SquadChampionsh
       isOver: true,
       standing: standingView(squad, { ...championshipTallyOf({ ...row.standing, squadId: squad.id }), position: row.standing.position, tied: row.standing.tied, displayPosition: row.standing.displayPosition }, null),
       squadCount: row.squadCount,
-      pointsBehindLeader: row.leaderPoints - row.standing.points,
+      pointsBehindLeader: pointsBehindFirst(row.leaderPoints, row.standing.points),
       contestsCounted: row.contestsCounted,
       contestsToGo: 0,
     },
@@ -108,10 +108,10 @@ function closedYearView(leagueId: string, closed: ClosedYearChampionship, league
     isOver: true,
     contestsCounted: closed.contestsCounted,
     contestsToGo: 0,
-    standings: ranked.flatMap((row) => {
+    standings: withPodium(ranked.flatMap((row) => {
       const squad = squadById.get(row.squadId);
       return squad === undefined ? [] : [standingView(squad, row, null)];
-    }),
+    })),
     tiles: tileViews(ranked, squadById),
   };
 }

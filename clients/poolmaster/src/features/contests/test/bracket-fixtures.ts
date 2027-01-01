@@ -183,7 +183,7 @@ export function gamePicksFixture(overrides: Partial<GamePicksResponse> = {}): Ga
     voidedPicks: [],
     status: 'DRAFT',
     ownEntry: true,
-    canSubmit: false,
+    submitRefusal: 'PICKS_INCOMPLETE',
     missedWeek: false,
     canEdit: overrides.ownEntry ?? true,
     pickedCount: games.filter((game) => game.pick !== null).length,
@@ -196,6 +196,8 @@ export function gamePicksFixture(overrides: Partial<GamePicksResponse> = {}): Ga
     points: 0,
     maxPossiblePoints: 0,
     games,
+    answeredAt: '2026-04-11T18:00:00.000Z',
+    checkAgainAt: null,
     ...overrides,
   };
 }

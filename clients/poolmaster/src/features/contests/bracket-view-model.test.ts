@@ -22,6 +22,14 @@ function lineOf(drawing: ReturnType<typeof drawBracket>, roundNumber: number, ma
 }
 
 describe('drawBracket', () => {
+  it('draws side 1 above side 2 whichever order the answer names them in, so a team keeps its place below the game that sent it', () => {
+    const games = emptyBracketGames();
+    const namesHostFirst = games.map((game) => ({ ...game, sides: [...game.sides].reverse() }));
+
+    const linesOf = (drawing: BracketDrawing) => bracketGroups(drawing).flatMap((group) => group.rounds.flatMap((round) => round.games.map((game) => game.lines.map((line) => line.team?.name ?? null))));
+    expect(linesOf(drawBracket(namesHostFirst))).toEqual(linesOf(drawBracket(games)));
+  });
+
   it('draws a play-in-fed side as its seat, marks the seat picked, and carries the seat pick to the next round\'s line', () => {
     const fedSeat = { seasonSeatId: 'seat-4', seedNumber: 4, candidates: [TEAMS.vermont, TEAMS.yale] };
     const seatPick = { ...gamePick(TEAMS.vermont, { outcome: 'CORRECT', points: 1 }), sportEventParticipantId: null, fedSeasonSeatId: 'seat-4' };

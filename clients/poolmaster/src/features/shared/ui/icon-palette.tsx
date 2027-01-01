@@ -25,8 +25,7 @@ type IconPaletteProps<Key extends string, Option extends IconPaletteOption<Key>>
  *  and the grid fits as many columns as its container allows, so labels never overflow.
  *
  * - On a page, not a dialog: keep it closed behind the chosen icon and Change, in an
- *   `ExpandableRow`, as `TeamIconField` in `features/teams` does for Create team, Edit team and
- *   Join league.
+ *   `ExpandableRow`, as the shared form's icon field does with `opensWith`.
  */
 export function IconPalette<Key extends string, Option extends IconPaletteOption<Key>>({
   "aria-label": ariaLabel,

@@ -28,11 +28,10 @@ import type {
   ContestScoringSetup,
   ContestSummarySettings,
   ContestTiebreaker,
-  ContestType,
   ScoringDefinition,
   TemplateCoverageMode,
 } from '@poolmaster/shared/domain';
-import { compareCoveredSlots, TierSetKind, tierSetContestTypes } from '@poolmaster/shared/domain';
+import { compareCoveredSlots, ContestType, TierSetKind, tierSetContestTypes } from '@poolmaster/shared/domain';
 import {
   mapScoring,
   mapTiebreaker,
@@ -285,6 +284,15 @@ export class PrismaContestSetupRepository
     if (sportLeagueIds.length === 0) return new Set();
     const rows = await this.prisma.contestConfigTemplate.groupBy({ by: ['sportLeagueId'], where: { ...BOX_SCORES_SYNC_RUNS_WHERE, sportLeagueId: { in: [...sportLeagueIds] } } });
     return new Set(rows.map((row) => row.sportLeagueId));
+  }
+
+  async findSlotDefinitionIdsOfTieredSetups(sportLeagueId: string): Promise<string[]> {
+    const rows = await this.prisma.contestConfigTemplateSlot.findMany({
+      where: { sportLeagueId, template: { contestType: ContestType.TIERED } },
+      select: { sportLeagueCompetitionSlotId: true },
+      distinct: ['sportLeagueCompetitionSlotId'],
+    });
+    return rows.map((row) => row.sportLeagueCompetitionSlotId);
   }
 
   async hasSetupPickingPlayers(sportLeagueId: string): Promise<boolean> {

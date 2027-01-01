@@ -87,6 +87,10 @@ export const SquaresBoardResponseSchema = z.object({
   maxSquaresPerEntry: z.number().int().min(1).max(SQUARES_PER_ENTRY_MAX).describe('How many boxes one entry may claim.'),
   gridSize: z.number().int().min(1).describe('How many rows the grid has, and how many columns: one for each last digit. A client draws the grid from it.'),
   periods: SlotPeriodsDtoSchema.describe('The periods the game is played in, its slot\'s (four quarters, or two halves in men\'s college basketball): a scoring moment ends each period, the last being the final score.'),
+  scoringMoments: z.array(z.object({
+    periodNumber: z.number().int().min(1).describe('The period the moment ends.'),
+    isFinal: z.boolean().describe('Whether the moment is the final score, overtime included, rather than a period\'s end.'),
+  })).describe('Every scoring moment of the game in order, played or not: one per period, each saying whether it is the final one. A client tags a period (a winner\'s, the live box\'s) by its row here and never compares it with `periods.count`.'),
   game: SportEventRoundMatchGameDtoSchema.describe('The Game the contest is played on: its kickoff, its status and its score. Its match\'s other Games are not sent.'),
   scoreLines: SquaresScoreLinesDtoSchema.describe('The Game\'s score by period, computed from its period scores.'),
   liveBox: SquaresLiveBoxDtoSchema.nullable().describe('The box winning the period being played by the score now; null unless the digits are drawn and the Game is live with a score.'),
@@ -98,6 +102,8 @@ export const SquaresBoardResponseSchema = z.object({
   digits: SquaresDigitsDtoSchema.nullable().describe('The digits; null until they are drawn.'),
   winners: z.array(SquaresWinnerDtoSchema).describe('Each scoring moment\'s winning box so far, by period: empty until the digits are drawn. Frozen once the contest is Final.'),
   entries: z.array(SquaresEntryDtoSchema).describe('The contest\'s entries, by place once Final, else by name.'),
+  answeredAt: z.iso.datetime().describe('The server\'s time when it answered. A client waits `checkAgainAt` less this from when the answer arrived, so a wrong clock on its device changes nothing.'),
+  checkAgainAt: z.iso.datetime().nullable().describe('When to read the board again, always after `answeredAt`: 30 seconds on while boxes can be claimed or cleared by others (the contest is OPEN and the digits are not drawn) and while the contest is live, sooner when the game\'s lock or start comes first, and that lock or start once the digits of an open contest are drawn. Null once the contest is Final: read no more on a timer.'),
 }).describe('A squares contest\'s grid.');
 export type SquaresBoardResponse = z.infer<typeof SquaresBoardResponseSchema>;
 

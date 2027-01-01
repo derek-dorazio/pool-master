@@ -27,9 +27,9 @@ import {
   isSurvivorWeek,
   survivorPickTeam,
   tiebreakerLabel,
-  weekSubmitHint,
+  weekSubmitRefusalHint,
 } from './pick-em-week';
-import { gameEntryFinish, submitClosed } from './game-entry-finish';
+import { gameEntryFinish } from './game-entry-finish';
 import { gameSidePick, saveGamePicksWrite, useGamePicks } from './use-game-picks';
 import { TiebreakerNumberField } from './tiebreaker-number-field';
 
@@ -114,21 +114,18 @@ export function PickEmEntryPage({ contest, entry, slot, switcher }: {
   const tiebreakerFieldLabel = tiebreakerGameOpen ? tiebreakerLabel(gamePicks, contestScoreUnit(contest.sport)) : null;
   const submits = canChange && !isSubmitted;
   const {
-    canSubmit, cardError, isChanged, press, tiebreakerInvalid, tiebreakerText, typedTiebreaker,
+    cardError, hint, isChanged, press, tiebreakerInvalid, tiebreakerText,
   } = gameEntryFinish({
     card,
     errorMessage,
     gamePicks,
     name,
+    refusalHint: (refusal) => weekSubmitRefusalHint(gamePicks, refusal),
     submitFallback: displayString('page.contests.pickEmSubmitFailed'),
     submits,
     tiebreakerDraft: tiebreakerGameOpen ? tiebreaker.draft : null,
+    tiebreakerOpen: tiebreakerGameOpen,
   });
-  // What still blocks Submit, counting a tiebreaker typed but not yet saved: the submit takes it with it.
-  const hint = weekSubmitHint(
-    { ...gamePicks, tiebreakerValue: typedTiebreaker ?? gamePicks.tiebreakerValue },
-    { tiebreakerOpen: tiebreakerGameOpen },
-  ) ?? (canSubmit ? null : submitClosed());
   const nameEditable = contest.entriesOpen;
 
   return (
@@ -194,7 +191,7 @@ export function PickEmEntryPage({ contest, entry, slot, switcher }: {
       {submits || isSubmitted || nameEditable ? (
         <EntryFinishCard
           action={submits ? {
-            disabled: hint !== null || !canSubmit || tiebreakerInvalid || !name.isValid || card.isBusy,
+            disabled: hint !== null || tiebreakerInvalid || !name.isValid || card.isBusy,
             isBusy: card.isBusy,
             label: isPlayoff ? displayString('page.contests.pickEmSubmitRound') : displayString('page.contests.pickEmSubmitWeek'),
             onClick: press,

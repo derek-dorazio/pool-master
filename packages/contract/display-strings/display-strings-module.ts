@@ -55,6 +55,7 @@ export type SharedEnums = {
   MatchSideOutcome: Enums.MatchSideOutcome;
   LineupValue: Enums.LineupValue;
   SlotPicksRefusal: Enums.SlotPicksRefusal;
+  PicksSubmitRefusal: Enums.PicksSubmitRefusal;
   GameSidePickRefusal: Enums.GameSidePickRefusal;
   ContestEntryRefusal: Enums.ContestEntryRefusal;
   HomeAway: Enums.HomeAway;
@@ -79,6 +80,7 @@ export type SharedEnums = {
   ContestOpening: Enums.ContestOpening;
   ContestEventGroup: Enums.ContestEventGroup;
   ContestOpeningReason: Enums.ContestOpeningReason;
+  PickPreviewRefusal: Enums.PickPreviewRefusal;
   ProviderSyncRunStatus: Enums.ProviderSyncRunStatus;
   ProviderSyncRunOutcomeCode: Enums.ProviderSyncRunOutcomeCode;
   ProviderSyncKind: Enums.ProviderSyncKind;
@@ -200,6 +202,7 @@ export type SharedEnums = {
   CupCoverage: Enums.CupCoverage;
   CupName: Enums.CupName;
   CupTrophy: Enums.CupTrophy;
+  PodiumPlace: Enums.PodiumPlace;
   DigestEventState: Enums.DigestEventState;
   SummaryTile: Enums.SummaryTile;
   RecordType: Enums.RecordType;

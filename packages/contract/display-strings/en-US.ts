@@ -212,6 +212,15 @@ export const enUS = {
       LOCKED: 'Picks are locked. Scores appear once picks are revealed.',
       PICK_LOCKED: 'This pick is locked. Its result appears once picks are revealed.',
     },
+    PicksSubmitRefusal: {
+      PICKS_CLOSED: 'These picks can’t be submitted any more.',
+      ALREADY_SUBMITTED: 'These picks are submitted.',
+      SLATE_NOT_SET: 'This week’s games are set once its poll is out.',
+      PICKS_INCOMPLETE: 'Pick every game before you submit.',
+      CONFIDENCE_INVALID: 'Give each pick a different confidence value before you submit.',
+      ONE_PICK_REQUIRED: 'Make your one pick before you submit.',
+      TEAM_ALREADY_USED: 'Your pick was used in another week or round. Pick another before you submit.',
+    },
     GameSidePickRefusal: {
       TEAM_WITHDRAWN: 'Withdrawn',
       TEAM_USED: 'Used',
@@ -353,9 +362,19 @@ export const enUS = {
       GAMES_NOT_SET: 'Waiting for the games to be set',
       SPREADS_NOT_SET: 'Waiting for every game\'s spread',
       PICKS_NOT_TIERED: 'Waiting for every tier to be filled',
+      FIELD_NOT_PRICED: 'Waiting for the field to be priced',
       RULES_DO_NOT_FIT_TIERS: 'Picks per tier or scores that count are too high for the tiers. Edit the contest first.',
       EVENT_STARTED: 'Already started',
       NO_GAME_LEFT: 'Every game has kicked off',
+    },
+    PickPreviewRefusal: {
+      PICKS_DEALT: 'The draw deals the picks, so there are none to preview.',
+      BOXES_CLAIMED: 'Teams claim boxes on a grid, so there are no picks to preview.',
+      NO_PREVIEW_YET: 'Picks for this format can’t be previewed yet.',
+      EVENT_NOT_RELEASED: 'You can preview the picks once the event is released.',
+      FIELD_NOT_LOADED: 'You can preview the picks once the field is in.',
+      PICKS_NOT_TIERED: 'You can preview the picks once every tier is filled.',
+      FIELD_NOT_PRICED: 'You can preview the picks once the field is priced.',
     },
     ProviderSyncRunStatus: {
       SUBMITTED: 'waiting',
@@ -1101,6 +1120,7 @@ export const enUS = {
       RECORD_BOOK: 'Record book',
     },
     RefusalOffer: {
+      GO_TO_LEAGUE: 'Go to league',
       SEE_PLANS: 'See plans',
     },
     PlanFeatureGroup: {
@@ -1409,6 +1429,11 @@ export const enUS = {
       CHAMPION: 'Champion',
       RUNNER_UP: 'Runner-up',
       THIRD: '3rd place',
+    },
+    PodiumPlace: {
+      FIRST: '1st',
+      SECOND: '2nd',
+      THIRD: '3rd',
     },
     DigestEventState: {
       CONTEST_SET_UP: 'Contest set up',
@@ -1791,6 +1816,7 @@ export const enUS = {
     PLATFORM_TIER_PROFILE_IN_USE: 'This tier profile is in use, so it cannot be deleted.',
     PLATFORM_TIER_PROFILE_NAME_TAKEN: 'A tier profile already uses that name.',
     PLATFORM_TIER_PROFILE_NOT_FOUND: 'Tier profile not found.',
+    PLATFORM_TIER_PROFILE_TIER_TOO_SMALL: 'This tier profile would leave a playoff tier with too few teams.',
     PLAYER_TIER_PROFILE_NOT_BY_RATING: 'A player tier profile must order players by rating first.',
     PROFILE_FIRST_SOURCES_DIFFER: 'The tier profile and the pricing profile must start with the same order source.',
     PROVIDER_LEAGUE_DISABLED: 'This provider league is switched off. Enable it on the Providers page first.',
@@ -2055,6 +2081,8 @@ export const enUS = {
     // Round labels where no proper name is kept for the round.
     roundNumber: { name: 'Round {{n}}', short: 'R{{n}}' },
     // How many games a slot's meeting is played over, beside its series format.
+    playoffTierTooSmall_one: 'Tier {{tierNumber}} would hold {{count}} team when the playoff field is full. A playoff tier holds at least {{minTeamCount}}.',
+    playoffTierTooSmall_other: 'Tier {{tierNumber}} would hold {{count}} teams when the playoff field is full. A playoff tier holds at least {{minTeamCount}}.',
     seriesGames_one: '{{count}} game',
     seriesGames_other: '{{count}} games',
     // A live contest's progress line, one per unit the API counts in (#1782, #2479).
@@ -2441,10 +2469,6 @@ export const enUS = {
       name: '6 tiers of 5, by rating',
       description: 'Players are ranked by their rating, then split into six tiers of five; the last tier takes everyone left.',
     },
-    PLAYOFF_SEEDS_1_4_REST: {
-      name: 'Playoff seeds: 1, 2-4, 5+',
-      description: 'Tier 1 is the 1 seeds, tier 2 the 2 to 4 seeds, and tier 3 every other playoff team.',
-    },
     REGION_SEEDS_EACH: {
       name: 'Seed lines: 1, 2, 3, 4',
       description: 'Each tier is one seed line: the four 1 seeds, the four 2 seeds, the four 3 seeds and the four 4 seeds.',
@@ -2452,10 +2476,6 @@ export const enUS = {
     REGION_SEED_LINES_4: {
       name: 'Seed lines: 1-4, 5-8, 9-12, 13+',
       description: 'Tier 1 is the 1 to 4 seeds in every region, tier 2 the 5 to 8 seeds, tier 3 the 9 to 12 seeds, and tier 4 the rest.',
-    },
-    SEEDS_1_2_REST: {
-      name: 'Playoff seeds: 1, 2, 3+',
-      description: 'Tier 1 is the 1 seeds, tier 2 the 2 seeds, and tier 3 every other playoff team.',
     },
     SEEDS_2_4_REST: {
       name: 'Playoff seeds: 1-2, 3-4, 5+',
@@ -2485,10 +2505,6 @@ export const enUS = {
       name: '4 tiers of 16',
       description: 'Teams or players are ranked by their odds, or their seed where there are no odds, then split into four tiers of 16; the last tier takes everyone left.',
     },
-    TIERS_4_OF_3: {
-      name: '4 tiers of 3',
-      description: 'Teams or players are ranked by their odds, or their seed where there are no odds, then split into four tiers of three; the last tier takes everyone left.',
-    },
     TIERS_4_OF_4: {
       name: '4 tiers of 4',
       description: 'Teams or players are ranked by their odds, or their seed where there are no odds, then split into four tiers of four; the last tier takes everyone left.',
@@ -2517,17 +2533,9 @@ export const enUS = {
       name: '6 tiers of 10',
       description: 'Teams or players are ranked by their odds, or their seed where there are no odds, then split into six tiers of ten; the last tier takes everyone left.',
     },
-    TIERS_6_OF_2: {
-      name: '6 tiers of 2',
-      description: 'Teams or players are ranked by their odds, or their seed where there are no odds, then split into six tiers of two; the last tier takes everyone left.',
-    },
     TIERS_6_OF_8: {
       name: '6 tiers of 8',
       description: 'Teams or players are ranked by their odds, or their seed where there are no odds, then split into six tiers of eight; the last tier takes everyone left.',
-    },
-    TIERS_7_OF_2: {
-      name: '7 tiers of 2',
-      description: 'Teams or players are ranked by their odds, or their seed where there are no odds, then split into seven tiers of two; the last tier takes everyone left.',
     },
   },
   pricingProfile: {
@@ -2740,6 +2748,11 @@ export const enUS = {
       timeZoneSelectOtherTimeZones: 'Other time zones',
       webAddressBoxCopy: 'Copy',
       winnersBannerWinners: 'Winners',
+      winnersBannerWinner: 'Winner',
+      winnersBannerChampion: 'Champion',
+      winnersBannerTied: 'Tied for {{place}}',
+      winnersBannerMore: 'and {{n}} more',
+      winnersBannerYouFinished: 'You finished {{places}} of {{n}}',
       yearPickerSeason: 'Season',
       dateFilterHelp: 'Type a span such as 2h, 3d, 1w or 30m (m minutes, h hours, d days, w weeks). Or type a date, a range (Nov 1 – Nov 30), or one bound (> Nov 17 10:00 AM, < Dec 1). In the list, type the number beside an N entry, then pick it.',
       dateFilterHelpBoth: 'Type a span such as 2h, 3d, 1w or 30m (m minutes, h hours, d days, w weeks); it looks back, and next 2h or +2h looks ahead. Or type a date, a range (Nov 1 – Nov 30), or one bound (> Nov 17 10:00 AM, < Dec 1). In the list, type the number beside an N entry, then pick it.',
@@ -3446,9 +3459,7 @@ export const enUS = {
       joinLeagueTeamNameBlank: 'Leave it blank to name your team after you.',
       joinLeagueEveryMemberPlays: 'Every member plays in the league as a team, with a name and an icon. Choose yours now; you can change both later.',
       joinLeagueYourTeam: 'Your team',
-      joinLeagueJoining: 'Joining...',
       joinLeagueJoinLeague: 'Join league',
-      joinLeagueNotNow: 'Not now',
       contextGuardLoadingLeague: 'Loading league...',
       contextGuardBackToWelcome: 'Back to welcome',
       dangerZoneInactivateLeague: 'Inactivate league',
@@ -3528,10 +3539,7 @@ export const enUS = {
       invitationAsCoOwner: 'A co-owner',
       invitationAsMember: 'A member, with your own team',
       joinLeagueNamed: 'Join {{name}}',
-      joinLeagueTitle: 'Join league',
       joinLeagueAcceptFailed: 'We could not accept this invitation. Please try again.',
-      joinLeagueAlreadyMember: 'You are already a member of {{name}}.',
-      joinLeagueGoToLeague: 'Go to {{name}}',
       joinLeagueJoined: 'You joined {{name}}',
       dangerZoneActivateFailed: 'We could not activate this league.',
       dangerZoneActivated: '{{name}} is active again',
@@ -3870,7 +3878,6 @@ export const enUS = {
       teamFormTeamName: 'Team name',
       teamFormYourIcon: 'Your icon',
       teamFormIcon: 'Icon',
-      teamFormChange: 'Change',
       teamFormChangeYourIcon: 'Change your icon',
       teamFormChangeIcon: 'Change icon',
       teamNameInactive: 'Inactive',
@@ -3890,7 +3897,6 @@ export const enUS = {
       manageTeamAllMembers: 'All members',
       manageTeamEdit: 'Edit',
       joinTeamIAlreadyHave: 'I already have an account',
-      joinTeamJoining: 'Joining...',
       joinTeamJoined: 'You joined {{team}}',
       joinTeamJoinAsCo: 'Join as co-owner',
       joinTeamNotNow: 'Not now',
@@ -3951,7 +3957,6 @@ export const enUS = {
       waitingInvitesExpires: 'Expires',
       waitingInvitesFindAnEmail: 'Find an email',
       waitingInvitesInvitesToShow: 'Invites to show',
-      joinTeamJoinTeam: 'Join team',
       joinTeamWeCouldNot2: 'We could not accept this co-owner invitation. Please try again.',
       manageTeamActive: 'Active',
       manageTeamsViewTeamPage: 'View team page',
@@ -4529,7 +4534,6 @@ export const enUS = {
       bracketLoadFailed: "We couldn't load this bracket.",
       bracketSubmitFailed: 'We could not submit this bracket. Please try again.',
       bracketPickEvery: 'Pick every {{match}} to submit: {{n}} still to pick.',
-      bracketEnterTiebreaker: 'Enter your tiebreaker to submit.',
       bracketOpenUntil: 'Open until {{closes}}',
       bracketHelp: 'Pick the winner of each {{match}}. A later {{match}} offers the {{participants}} you picked to get there, and changing a pick clears the later picks that depended on it. Picks lock at {{closes}}.',
       bracketEmptySeat: 'Empty seat',
@@ -4848,13 +4852,13 @@ export const enUS = {
       weekUseOnce: 'Use each value from 1 to {{total}} once: a value is on more than one pick.',
       weekPickOne: 'Pick one team to submit.',
       weekPickEvery: 'Pick every game to submit: {{n}} still to pick.',
-      weekEnterTiebreaker: 'Enter your tiebreaker to submit.',
       previewSweepstake: 'Members pick nothing in a sweepstakes: the draw deals each entry its {{participants}}.',
       previewSquares: "Squares has no picks page: members claim boxes on the game's grid.",
       previewChooseEvent: 'Choose an event to preview its picks page.',
       previewFieldNotLoaded: "This event's {{participants}} aren't loaded yet, so there is nothing to pick from.",
       previewTiersNotSet: "This event's tiers aren't set yet, so its {{participants}} can't be shown by tier.",
       previewNotPriced: "This event's {{participants}} aren't priced yet.",
+      finishEnterTiebreaker: 'Enter your tiebreaker to submit.',
       finishSubmitClosed: 'Submitting is closed.',
       roundsComplete: '{{round}} — Complete',
       roundsInProgress: '{{round}} — In Progress',
@@ -4918,9 +4922,6 @@ export const enUS = {
       statusCreated: 'Created',
       statusUpdated: 'Updated',
       squaresTaken: '{{claimed}} of {{total}} boxes taken',
-      standingsTiedFor: 'Tied for {{place}}',
-      standingsWinner: 'Winner',
-      standingsYouFinished: 'You finished {{places}} of {{n}}',
       // Leaderboard columns and cells by scoring family.
       h2hBeat: 'beat {{opponent}}',
       h2hLostTo: 'lost to {{opponent}}',

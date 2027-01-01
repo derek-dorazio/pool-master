@@ -65,6 +65,14 @@ export function userStatusMoveAllowed(input: { byRootAdmin: boolean; from: UserS
 }
 
 /**
+ * Whether the account's own user may leave the site: it is active, and the move is one a member
+ * makes. The write still refuses the platform's last active root admin.
+ */
+export function canInactivateOwnAccount(user: { status: UserStatus }): boolean {
+  return isActiveAccount(user) && userStatusMoveAllowed({ byRootAdmin: false, from: user.status, to: UserStatus.INACTIVE });
+}
+
+/**
  * Whether the account's own user may bring it back to ACTIVE: it is not active, and the move is
  * one a member makes. A suspended account waits for a root admin.
  */

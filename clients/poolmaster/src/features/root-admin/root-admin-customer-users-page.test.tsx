@@ -56,6 +56,7 @@ const SIGNED_IN_ADMIN: UserDto = {
   name: 'Root Admin',
   isRootAdmin: true,
   accountLimit: null,
+  canInactivate: true,
   canReactivate: false,
   canDelete: false,
   displayTimeZone: 'America/New_York',
