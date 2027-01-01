@@ -64,7 +64,7 @@ export function contestConfigTemplatesModule(fastify: FastifyInstance, opts: Con
       description:
         'A league\'s Contest types page (#3977): every switched-on sport league that has an active setup, by sport in the sports\' display order, then the platform order, each with its formats in its own order, one tile each led by its default (else its first setup), with its other setups of the format as variations. '
         + 'Each setup is its id, key, name and description only: no slots, rules or scoring. Built from the same grouping as getHowToPlayCatalog, so the two pages agree. A player-pick setup of a league that does not offer the Clutch Card is left out (#2030). The page shows it as sent. Anyone may read it, signed in or not. '
-        + 'Don\'t use for: How to Play, which shows one setup per format (getHowToPlayCatalog); what a contest is made from (listContestConfigTemplateChoices on an event); or the root admin\'s list of a sport league\'s setups (listContestConfigTemplates).',
+        + 'Don\'t use for: How to Play, which shows one setup per format (getHowToPlayCatalog); what a contest is made from (listContestConfigTemplateChoices on an event); the root admin\'s list of a sport league\'s setups (listContestConfigTemplates); or what a contest type itself is, its facts with no words and no sport league (listContestTypeDefinitions).',
       operationId: 'getContestTypesCatalog',
       response: { 200: schemaRef('ContestTypesCatalogResponse') },
     },

@@ -22,7 +22,7 @@ import { mapRoundSlotToDto } from './sport-event-matches.mapper';
 import { currentRoundNumberOf, raceBlockOf, roundBlocksOf } from './sport-event-participants.mapper';
 
 /** The entry's place and total in the contest, off its board or its saved standing, with its type's own facts. */
-export type EntryStandingRow = Pick<ContestEntryStandingDetailDto, 'position' | 'tied' | 'displayPosition' | 'totalText' | 'standing'>;
+export type EntryStandingRow = Pick<ContestEntryStandingDetailDto, 'position' | 'tied' | 'displayPosition' | 'podiumPlace' | 'totalText' | 'standing'>;
 
 /** The entry in the slot shown. */
 export type EntrySlotDetail = Pick<ContestEntryStandingDetailDto, 'slotResult' | 'picks'>;

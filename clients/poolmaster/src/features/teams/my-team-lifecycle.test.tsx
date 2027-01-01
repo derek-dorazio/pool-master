@@ -1,4 +1,4 @@
-import { SquadStatus } from '@poolmaster/contract';
+import { SquadChangeRefusal, SquadStatus } from '@poolmaster/contract';
 import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -31,6 +31,8 @@ function buildTeam(overrides: Partial<SquadDto> = {}): SquadDto {
     name: 'Birdie Hunters',
     iconKey: 'CAPTAIN_SMILE_FIELD',
     status: SquadStatus.ACTIVE,
+    changeRefusal: overrides.status === SquadStatus.INACTIVE ? SquadChangeRefusal.SQUAD_INACTIVE : null,
+    hasCommissioner: false,
     memberCount: 1,
     members: [],
     createdAt: '2026-04-16T00:00:00.000Z',

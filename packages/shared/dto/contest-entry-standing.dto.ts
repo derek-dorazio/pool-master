@@ -16,6 +16,7 @@ import {
   MatchStatus,
   ParticipantStandingStatus,
   PickOutcome,
+  PodiumPlace,
   SportEventParticipantStatus,
   SportStat,
   SurvivorWeekOutcome,
@@ -62,6 +63,7 @@ export const ContestEntryStandingSummaryDtoSchema = summarySchema('ContestEntryS
   position: z.number().int().nullable().describe('The entry\'s place in the contest, 1 best in every contest type. Null while it has none.'),
   tied: z.boolean().describe('Whether another entry shares this place; false while it has none.'),
   displayPosition: z.string().nullable().describe('The place as shown, "T2" when shared; null while it has none.'),
+  podiumPlace: z.enum(PodiumPlace).nullable().describe('Its place on the final board\'s podium (#4386): FIRST, SECOND or THIRD for a finishing place of 1, 2 or 3, which entries sharing a place share, so a tie for 1st is followed by THIRD. Null below 3rd, until the contest is COMPLETED, and in a contest whose every event was called off. A total of 0 can place. Show who won and who is on the podium from this; never from `position` and the contest\'s status.'),
   totalText: z.string().nullable().describe('The entry\'s contest total as its leaderboard shows it: a lineup\'s score by the scoring definition ("+3" to par, "25" points), a bracket\'s or a pick\'em entry\'s points, a survivor entry\'s weeks survived. Null until something is scored.'),
 }, {
   standing: {

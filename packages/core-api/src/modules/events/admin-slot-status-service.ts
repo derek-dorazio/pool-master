@@ -28,6 +28,7 @@ import {
   type AdminSlotStatusTarget,
   type SlotStatusMoveConsequence,
   onlyOne,
+  hasSlotPlayBegun,
 } from '@poolmaster/shared/domain';
 import type { DomainEvents } from '../domain-events';
 import { DomainEventType } from '../domain-events/domain-event';
@@ -76,8 +77,7 @@ interface EventSlot {
  * feed, so starting it, or completing it before it started, moves its posted start to now.
  */
 function startsTestSlotNow(slot: EventSlotState, toStatus: AdminSlotStatusTarget): boolean {
-  return slot.isTestData && slot.status === SeasonSlotStatus.SCHEDULED
-    && (toStatus === SeasonSlotStatus.IN_PROGRESS || toStatus === SeasonSlotStatus.COMPLETED);
+  return slot.isTestData && slot.status === SeasonSlotStatus.SCHEDULED && hasSlotPlayBegun(toStatus);
 }
 
 /** A root admin's slot status moves, and the read that offers them. */

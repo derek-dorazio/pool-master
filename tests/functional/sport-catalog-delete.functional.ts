@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { deleteTestSportLeagues, testSlotDefinitionId, uniqueTestSlotLabel } from '../support/test-slots';
 import { withCurrentSeason } from '../support/event-edition';
-import { createTestSlot, deleteEvent, deleteParticipant, deleteSportLeague, getLeagueFavoriteSportLeagues, getParticipant, getSportLeagueSettings, updateLeagueEventEmailSettings, type Client } from '@poolmaster/contract/sdk';
+import { createTestSlot, deleteEvent, deleteParticipant, deleteSportLeague, getLeagueSettings, getParticipant, getSportLeagueSettings, updateLeagueEventEmailSettings, type Client } from '@poolmaster/contract/sdk';
 import { StartPrecision } from '@poolmaster/shared/domain';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, type RegisteredUserContext } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
@@ -147,7 +147,7 @@ describe('SDK Functional: a root admin deletes a sport league or a participant n
 
     expect((await deleteSportLeague({ throwOnError: false, client, path: { sportLeagueId } })).response?.status).toBe(204);
 
-    const { favoriteSportLeagueIds } = expectDefined((await getLeagueFavoriteSportLeagues({ client: commissionerClient, path: { id: league.id } })).data);
+    const { favoriteSportLeagueIds } = expectDefined((await getLeagueSettings({ client: commissionerClient, path: { id: league.id } })).data);
     expect(favoriteSportLeagueIds).toEqual([keptId]);
     // The settings page sends the league's whole list back on save.
     const saved = await updateLeagueEventEmailSettings({

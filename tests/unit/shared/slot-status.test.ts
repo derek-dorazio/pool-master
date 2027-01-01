@@ -1,9 +1,15 @@
-import { adminSlotStatusMoves, isSlotChangedAfterCompleted, isSlotPlayComplete, isSlotPlayedNotSettled, sportEventStatusStepsOfSlots, MatchStatus, ScoringFamily, SeasonSlotStatus, SportEventStatus, seasonSlotStatusOf } from '@poolmaster/shared/domain';
+import { adminSlotStatusMoves, hasSlotPlayBegun, isSlotChangedAfterCompleted, isSlotPlayComplete, isSlotPlayedNotSettled, sportEventStatusStepsOfSlots, MatchStatus, ScoringFamily, SeasonSlotStatus, SportEventStatus, seasonSlotStatusOf } from '@poolmaster/shared/domain';
 
 const facts = (matchStatuses: MatchStatus[], overrides: { current?: SeasonSlotStatus; feedFinal?: boolean } = {}) => ({
   current: overrides.current ?? SeasonSlotStatus.SCHEDULED,
   matchStatuses,
   feedFinal: overrides.feedFinal ?? false,
+});
+
+describe('hasSlotPlayBegun', () => {
+  it('counts a slot under way or completed as begun, and not a scheduled one or a cancelled one, which was never played', () => {
+    expect(Object.values(SeasonSlotStatus).filter(hasSlotPlayBegun).sort()).toEqual(['COMPLETED', 'IN_PROGRESS']);
+  });
 });
 
 describe('seasonSlotStatusOf', () => {

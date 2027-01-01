@@ -26,7 +26,6 @@
  * converted, and the attempt landed "a Prisma mock in a logger slot".
  */
 
-import { managesLeague } from '../leagues/league-manager';
 import type { Clock } from '../../core/clock';
 import { randomBytes } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
@@ -55,6 +54,8 @@ import {
   TierSetKind,
   hasSportEventStarted,
   isEventVisibleTo,
+  isLeagueReadOnly,
+  managesLeague,
   LineupIssueKind,
   firstLineupIssue,
   rosterSubmitRefusal,
@@ -123,7 +124,6 @@ import type {
 import { errorMessage } from '../../core/error-message';
 import type { JobsForWrite } from '../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents } from '../domain-events';
-import { isLeagueReadOnly } from '../leagues/league-read-only';
 import type { RoomFieldRow, RosterPicks } from '../contest-entry-picks/roster-picks';
 
 export interface SelectionServiceDeps {
@@ -789,7 +789,7 @@ export class SelectionService {
     const contest = await this.deps.contests.findWithDrawById(contestId);
     if (!contest) throw selectionErrors.contestNotFound(contestId);
     if (contest.contestType === ContestType.SQUARES) throw selectionErrors.contestTakesSquares(contestId);
-    if (isPredictionContestType(contest.contestType)) throw selectionErrors.contestTakesGamePicks(contestId);
+    if (isPredictionContestType(contest.typeDefinition)) throw selectionErrors.contestTakesGamePicks(contestId);
     return contest as RosterContest;
   }
 

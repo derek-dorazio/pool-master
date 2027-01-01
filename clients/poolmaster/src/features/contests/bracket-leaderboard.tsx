@@ -109,7 +109,6 @@ export function BracketLeaderboard({ contest }: { contest: ContestDetailDto }) {
         position: entry.position,
         score: entry.points,
       }))}
-      leagueCode={leagueCode}
       notes={(
         <>
           {board.finalTotalPoints !== null ? (

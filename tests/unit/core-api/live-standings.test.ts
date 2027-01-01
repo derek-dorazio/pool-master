@@ -56,6 +56,7 @@ import { buildCoveredSlot, buildSportEventParticipantView } from '../../factorie
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { endOfAnswer } from '../../support/job-answers';
 import type { WholeSportEvent } from '../../support/sport-event-reads';
+import { contestTypeDefinitions } from '../../support/contest-type-definitions';
 import { TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
 
 /** The covered slot an event's standings are kept on in the contest (#2016): the event's first. */
@@ -290,6 +291,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     // Each job's handler runs in the job's own scope, as the runner runs it (#3414).
     return calledVia(new LiveStandings({
       contests: world.contestRepo(),
+      contestTypeDefinitions,
       sportEvents: world.sportEventRepo(),
       eventField: { roundProgress: async (sportEventId) => fields.get(sportEventId) ?? [] },
       slotStandings: world.slotStandingRepo(),
@@ -381,6 +383,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
       score,
       position,
       displayPosition: position === null ? null : String(position),
+      podiumPlace: null,
       scoredPickCount: 4,
       tiebreakerValue: null,
       picksOutsideField: [],
@@ -710,6 +713,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
         squadName: entry.squad.name,
         position: entry.position,
         displayPosition: String(entry.position),
+        podiumPlace: null,
         totalPoints: entry.total,
         correctPickCount: entry.week1?.points ?? 0,
         winningInPlayPickCount: null,
@@ -988,6 +992,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
         livesLeft: entry.outInWeek1 ? 0 : 1,
         position: entry.position,
         displayPosition: entry.displayPosition ?? String(entry.position),
+        podiumPlace: null,
         weeks: weekIds.map((sportEventId, index) => ({
           contestSeasonSlotId: slotOf(world, contestId, sportEventId),
           outcome: index === 0
@@ -1133,6 +1138,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
       squadName: squad.name,
       position,
       displayPosition: String(position),
+      podiumPlace: null,
       points,
       maxPossiblePoints,
       champion: champion ? { sportEventParticipantId: `sep-${champion.name}`, seedNumber: 1, ...champion } : null,

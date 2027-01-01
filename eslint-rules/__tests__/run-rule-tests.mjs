@@ -120,6 +120,23 @@ ruleTester.run('no-bare-ui-controls', noBareUiControls, {
   ],
 });
 
+// #4374 — a finished page folder: components only.
+ruleTester.run('no-bare-ui-controls, every element', noBareUiControls, {
+  valid: [
+    'const a = <SectionCard title="Members"><Text>One</Text></SectionCard>;',
+    'const b = <><Stack /></>;',
+    'const c = <Tabs.List />;',
+  ].map((code) => ({ code, options: [{ elements: 'all' }] })),
+  invalid: [
+    { code: 'const a = <div />;', errors: [{ messageId: 'rawElement', data: { element: 'div' } }] },
+    // A control or a table is one more raw element here, reported once.
+    { code: 'const b = <button type="button">go</button>;', errors: [{ messageId: 'rawElement', data: { element: 'button' } }] },
+    { code: 'const c = <table />;', errors: [{ messageId: 'rawElement', data: { element: 'table' } }] },
+    // Inside a component, a prop or a fragment, and each element of a nest.
+    { code: 'const d = <Row end={<span />}><><ul><li /></ul></></Row>;', errors: [{ messageId: 'rawElement' }, { messageId: 'rawElement' }, { messageId: 'rawElement' }] },
+  ].map((testCase) => ({ ...testCase, options: [{ elements: 'all' }] })),
+});
+
 ruleTester.run('no-duplicate-extract-error-message', noDuplicateExtractErrorMessage, {
   valid: [
     // Importing and calling the canonical one is the intended usage.

@@ -60,7 +60,7 @@ export function SurvivorLeaderboard({ contest }: { contest: ContestDetailDto }) 
       wordsOf={(board) => {
         const stillIn = board.entries.filter((entry) => survivorStandingOf(entry)?.alive).length;
         return {
-          summary: <span data-testid={`${TEST_ID}-rules`}>{describeSurvivorRules(board.rules)}</span>,
+          rules: describeSurvivorRules(board.rules),
           notes: (isUnderWay) => (
             <>
               {board.entries.length ? (

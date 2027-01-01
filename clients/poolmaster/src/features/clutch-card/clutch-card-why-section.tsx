@@ -1,4 +1,4 @@
-import { LandingSection } from '@/features/event-pages/components/landing-section';
+import { LandingSection } from '@/features/event-pages/components';
 import { SectionCard, Text } from '@/features/shared/ui';
 import { CLUTCH_CARD_COPY as COPY } from './clutch-card-copy';
 

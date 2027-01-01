@@ -39,8 +39,8 @@ import { ChangeContestEventDialog } from './change-contest-event-dialog';
 import { SquaresBoxLimitDialog } from './squares-box-limit-dialog';
 import { deleteContestWrite } from './contest-lifecycle-writes';
 import { useContestEventQuery } from './use-contest-schedule';
-import { useContestQuery } from './use-contest-query';
-import { useManagedContestQuery } from './use-managed-contest-query';
+import { useLiveContestQuery } from './use-contest-query';
+import { managedContestReads, useManagedContestQuery } from './use-managed-contest-query';
 
 function FixedNote() {
   return (
@@ -100,7 +100,8 @@ export function ManageContestPage() {
   // `CommissionerRouteGuard` has loaded the league and admitted the viewer before this renders.
   const { league, viewer } = useLeagueContext(leagueCode);
   const leagueId = league?.id ?? '';
-  const contestQuery = useContestQuery(contestId);
+  // Checked again when the API says to, so the status card's next step changes at the contest's lock on an open page.
+  const { contestQuery, asOf } = useLiveContestQuery(contestId, () => managedContestReads(contestId));
   const managedContestQuery = useManagedContestQuery(league?.id, contestId);
   const contest = contestQuery.data ?? null;
   // The first event: its start is when entries close, and the status card counts down to it.
@@ -178,6 +179,7 @@ export function ManageContestPage() {
       />
 
       <ContestStatusCard
+        asOf={asOf}
         configuration={configuration}
         contest={contest}
         openBlockedBy={managedContest.openBlockedBy}

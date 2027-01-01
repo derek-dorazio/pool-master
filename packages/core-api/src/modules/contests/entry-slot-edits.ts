@@ -73,7 +73,7 @@ export async function entrySlotRefusals(
   const refusalOf = (contestSeasonSlotId: string, windows: readonly EventTiming[], close: SlotPicksClose, standing: Pick<SlotPicksEntry, 'out' | 'onlyPickLocked'>) => (
     slotPicksRefusalOverWindows(contest, windows, close, { own, submitted: contestEntrySlotStatus(entry, contestSeasonSlotId) === ContestEntryStatus.SUBMITTED, ...standing }, now));
 
-  const engine = isPredictionContestType(contest.contestType) ? getPredictionEngine(contest.contestType) : null;
+  const engine = isPredictionContestType(contest.typeDefinition) ? getPredictionEngine(contest.typeDefinition.code) : null;
   if (engine?.pickWindow !== PickWindow.UNTIL_MATCH_START) {
     // Picked once: a roster on each event of the contest, a bracket on its one.
     const windows = contest.sportEventIds.flatMap((sportEventId) => windowOn(sportEvents, sportEventId, contest.coveredSlots));

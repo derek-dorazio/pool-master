@@ -26,7 +26,6 @@ function renderDialog(provider: ProviderSummaryDto, overrides: { isChecking?: bo
   return render(
     <QueryClientProvider client={queryClient}>
       <ProviderDialog
-        checkedAt="2026-11-25T08:00:00.000Z"
         isChecking={overrides.isChecking ?? false}
         onCheckNow={overrides.onCheckNow ?? vi.fn()}
         onClose={overrides.onClose ?? vi.fn()}

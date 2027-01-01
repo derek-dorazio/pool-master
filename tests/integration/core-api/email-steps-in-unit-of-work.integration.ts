@@ -17,6 +17,7 @@ import {
   drainBackgroundJobs,
   getApp,
   getPrisma,
+  holdingBackgroundJobs,
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
@@ -49,12 +50,15 @@ describe('the welcome email a league join sends the joiner', () => {
   it('commits a join whose welcome email write the database refuses, and sends the welcome once the job queued with the join runs', async () => {
     const { leagueId, joiner, accept } = await leagueWithLink();
 
-    // A real write failure inside the join's transaction: the outbox refuses the welcome only.
-    const joined = await whileTableRefuses(getPrisma(), 'email_messages', 'INSERT', accept, "NEW.template_key = 'LEAGUE_JOIN_SUCCESS'");
+    // The jobs are held until the drain, so the app's own runner cannot send the welcome before it is counted.
+    await holdingBackgroundJobs(async () => {
+      // A real write failure inside the join's transaction: the outbox refuses the welcome only.
+      const joined = await whileTableRefuses(getPrisma(), 'email_messages', 'INSERT', accept, "NEW.template_key = 'LEAGUE_JOIN_SUCCESS'");
 
-    expect(joined.statusCode).toBe(201);
-    await expect(getPrisma().leagueMembership.count({ where: { leagueId, userId: joiner.user.id, status: 'ACTIVE' } })).resolves.toBe(1);
-    await expect(welcomes(leagueId)).resolves.toBe(0);
+      expect(joined.statusCode).toBe(201);
+      await expect(getPrisma().leagueMembership.count({ where: { leagueId, userId: joiner.user.id, status: 'ACTIVE' } })).resolves.toBe(1);
+      await expect(welcomes(leagueId)).resolves.toBe(0);
+    });
 
     await drainBackgroundJobs();
 

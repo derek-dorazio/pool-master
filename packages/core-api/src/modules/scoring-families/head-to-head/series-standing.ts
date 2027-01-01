@@ -8,7 +8,7 @@
  * correction leaves them, so the two never disagree on who won a series.
  */
 import { SeriesFormat } from '@poolmaster/contract';
-import { MatchStatus, seriesScoresOf, seriesWinsNeeded, soleItem, type SeriesGameState, type SeriesMatch } from '@poolmaster/shared/domain';
+import { MatchStatus, seriesScoresOf, seriesWinsNeeded, soleItem, type SeriesGameState, type SeriesMatch, isMatchStarted } from '@poolmaster/shared/domain';
 
 export type { SeriesGameState, SeriesMatch } from '@poolmaster/shared/domain';
 
@@ -39,7 +39,7 @@ export function seriesStandingOf(match: SeriesMatch, games: readonly SeriesGameS
   return {
     scores: seriesScoresOf(match, games),
     ...decision,
-    started: games.some((game) => game.status === MatchStatus.IN_PROGRESS || game.status === MatchStatus.COMPLETED),
+    started: games.some((game) => isMatchStarted(game.status)),
   };
 }
 

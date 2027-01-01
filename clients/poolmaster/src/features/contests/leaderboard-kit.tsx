@@ -120,11 +120,10 @@ export function LeaderboardFrame({
   contest,
   finalRows,
   isUnscored = false,
-  leagueCode,
   notes,
+  rules,
   scheduledEvents,
   settledNote = defaultSettledNote(),
-  summary,
 }: {
   children: ReactNode;
   contest: ContestDetailDto;
@@ -132,14 +131,14 @@ export function LeaderboardFrame({
   finalRows?: readonly FinalRow[];
   /** Whether nothing has been scored yet: the board lists every entry level at 0. */
   isUnscored?: boolean;
-  leagueCode: string;
   /** The board's own lines under the title, such as the viewer's best place. */
   notes?: ReactNode;
+  /** What the contest is played by, in one line of words under the title; none until the board says. */
+  rules?: string | null;
   /** The contest's events as the board answers them, for the cancelled notice; the contest's own where the board lists none. */
   scheduledEvents?: readonly ScheduledEvent[];
   /** The settled words: `defaultSettledNote()` unless the board has words of its own, or null where a note of its own stands instead. */
   settledNote?: string | null;
-  summary?: ReactNode;
 }) {
   const displayPreferences = useDisplayPreferences();
   const isFinal = contest.status === ContestStatus.COMPLETED;
@@ -155,19 +154,19 @@ export function LeaderboardFrame({
   return (
     <ContestPageFrame
       contest={contest}
-      headerTestId="contest-leaderboard-header"
-      leagueCode={leagueCode}
-      notes={firstStartChip || notes ? <>{firstStartChip}{notes}</> : undefined}
+      header={{
+        description: firstStartChip || notes ? <>{firstStartChip}{notes}</> : undefined,
+        facts: rules ? [{ kind: 'text', text: rules }] : undefined,
+        status: isFinal && settledNote ? (
+          <span className="inline-flex items-center gap-1">
+            <EnumBadge enum="ContestStatus" value={contest.status} />
+            <DetailsPeek label={displayString('page.contests.lbAboutFinal')} testId="contest-leaderboard-settled-note">
+              <PeekCard subtitle={settledNote} facts={[]} testId="contest-leaderboard-settled-note-card" title={displayString('page.contests.lbFinalResult')} />
+            </DetailsPeek>
+          </span>
+        ) : undefined,
+      }}
       scheduledEvents={scheduledEvents}
-      status={isFinal && settledNote ? (
-        <span className="inline-flex items-center gap-1">
-          <EnumBadge enum="ContestStatus" value={contest.status} />
-          <DetailsPeek label={displayString('page.contests.lbAboutFinal')} testId="contest-leaderboard-settled-note">
-            <PeekCard subtitle={settledNote} facts={[]} testId="contest-leaderboard-settled-note-card" title={displayString('page.contests.lbFinalResult')} />
-          </DetailsPeek>
-        </span>
-      ) : undefined}
-      summary={summary}
       testId="contest-leaderboard"
     >
       {isFinal && finalRows ? (

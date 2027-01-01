@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { EventPageOfferState } from '@poolmaster/contract';
 import { eventPageCopy, SLOT_DATE_TO_BE_SET } from '@/features/event-pages/event-page-copy';
-import { LandingSection } from '@/features/event-pages/components/landing-section';
+import { LandingSection } from '@/features/event-pages/components';
 import { Chip, EnumBadge, formatDateDisplay, Heading, LinkTile, Row, Stack, Text, useDisplayPreferences } from '@/features/shared/ui';
 import { CLUTCH_CARD_COPY as COPY } from './clutch-card-copy';
 import type { CalendarEntry } from './clutch-card-types';

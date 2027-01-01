@@ -1534,10 +1534,10 @@ What this process is told by its environment lives in two places and no third (o
   on a bad value. The composition root hands each module its part as options: no module reads the
   environment or declares a tuning constant, and the packages under `packages/` other than
   `core-api` take the values as arguments.
-- **What counts as tuning.** It exists to protect capacity or security, and a person is only ever
-  told "try again later". A number the product would state to a person (How to Play, a plan's terms,
-  an email's promise, a refusal that tells them the limit) is a product rule
-  (`domain-model-conventions-rules.md` §17 *Rules Live In The Model, Not In Code*).
+- **What counts as tuning.** The test is in `domain-model-conventions-rules.md` §17 *Rules Live In
+  The Model, Not In Code*, under *What is outside the domain model*. A number the product states,
+  or that decides when a person is told something or when something happens to their contest, is a
+  product rule and is not in `SystemConfig`.
 - **Shared profiles, not a number per use.** How often to check for work, how to retry, how long to
   wait, page and body sizes, request limits, cache lifetimes and kept days are each a small closed
   set of profiles named for their purpose (`checkEvery.queueMs`, `timeout.jobTransaction`), never

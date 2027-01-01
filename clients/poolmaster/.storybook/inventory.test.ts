@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { buildCompositions, buildInventory, compositionsText, inventoryText, narrowInventory, type Composition, type InventoryEntry, type StoryModule } from './inventory';
 
 const Tile = () => null;
@@ -94,6 +95,39 @@ describe('buildInventory', () => {
   });
 });
 
+describe('buildInventory over product pieces', () => {
+  const NextUpCard = () => null;
+  const FOLDER = '../src/features/event-pages/components';
+  const entry: InventoryEntry = { ...tileEntry, piece: { NextUpCard } };
+  const described = { ...modules, [`${FOLDER}/next-up-card.stories.tsx`]: story('Event pages/NextUpCard', [entry]) };
+  const files = { [`${FOLDER}/next-up-card.tsx`]: { NextUpCard, useNextUp: () => null, NEXT_UP_LOOKS: { a: 1 } } };
+  const indexes = { [`${FOLDER}/index.ts`]: { NextUpCard } };
+
+  it('lists a product piece that has an entry and is on its index, and asks nothing of a hook or a constant', () => {
+    expect(buildInventory(described, { files, indexes }).map((row) => row.name)).toEqual(['LinkTile', 'NextUpCard', 'Tile']);
+  });
+
+  it('refuses a product piece with no story, and one whose story has no entry, and names the file and the piece', () => {
+    const refusal = 'src/features/event-pages/components/next-up-card.tsx exports NextUpCard, which has no story with an inventory entry';
+    expect(() => buildInventory(modules, { files, indexes })).toThrow(refusal);
+    expect(() => buildInventory({ ...modules, [`${FOLDER}/next-up-card.stories.tsx`]: story('Event pages/NextUpCard') }, { files, indexes })).toThrow(refusal);
+  });
+
+  it('refuses a second component in a described file, a memoized one, a default export and one in a nested folder', () => {
+    const Hidden = memo(() => null);
+    const build = (file: string, exported: Record<string, unknown>) => () => buildInventory(described, { files: { [`${FOLDER}/${file}`]: exported }, indexes });
+    expect(build('next-up-card.tsx', { NextUpCard, Hidden })).toThrow('exports Hidden, which has no story');
+    expect(build('next-up-card.tsx', { default: () => null })).toThrow('exports default, which has no story');
+    expect(build('parts/hidden.tsx', { Hidden })).toThrow('components/parts/hidden.tsx exports Hidden, which has no story');
+  });
+
+  it('refuses a piece its index leaves out, and a folder with no index', () => {
+    const refusal = 'exports NextUpCard, which src/features/event-pages/components/index.ts does not';
+    expect(() => buildInventory(described, { files, indexes: { [`${FOLDER}/index.ts`]: {} } })).toThrow(refusal);
+    expect(() => buildInventory(described, { files, indexes: {} })).toThrow(refusal);
+  });
+});
+
 describe('narrowInventory', () => {
   const rows = buildInventory(modules);
 
@@ -111,7 +145,7 @@ describe('inventoryText', () => {
   it('prints the count, then each piece with its job, when to use it, what to use instead and its story file', () => {
     expect(inventoryText(buildInventory(modules))).toBe(
       [
-        '2 shared pieces',
+        '2 pieces',
         '',
         'LinkTile (composite, Content)',
         '  Job: A tile that is one link.',

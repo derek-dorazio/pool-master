@@ -32,6 +32,8 @@ import {
   entryOnlySlotOf,
   firstCoveredSlotOfEvent,
   hasSubmittedSlot,
+  contestPodiumPlace,
+  countedForContest,
   isActiveSquadMembership,
   lineupSpent,
   scoreRankOf,
@@ -105,7 +107,7 @@ import { PickWindow, areMatchPicksRevealed } from './entry-window';
 import { DEFAULT_BOARD, leaderboardKindOf } from './leaderboard-kinds';
 import type { LeaderboardRow } from './leaderboard-narrowing';
 import { ContestEntryNotFoundError, ContestNotFoundError, ContestOperationError, leaderboardScoringRefusal, type ContestService, type KeptBoard, type StoredBoardOf } from './service';
-import { countedForContest, toSettledStanding } from './settled-contest-checks';
+import { toSettledStanding } from './settled-contest-checks';
 import type { GamePicks } from '../contest-entry-picks/game-picks';
 
 export interface ContestEntryStandingServiceDeps extends Pick<ContestLeaderboardReadDeps, 'compositeTotals' | 'fieldGames' | 'configurations' | 'picks'> {
@@ -499,11 +501,11 @@ export class ContestEntryStandingService {
     if (standing !== null) {
       const { position, displayPosition } = standing;
       // A shared place is saved as it is shown (`scoreRankOf`): any other text than the place alone is a tie's.
-      return { position, displayPosition, tied: position !== null && displayPosition !== scoreRankOf(position, false).displayPosition, ...ofStanding(standing) };
+      return { position, displayPosition, podiumPlace: contestPodiumPlace(contest, position), tied: position !== null && displayPosition !== scoreRankOf(position, false).displayPosition, ...ofStanding(standing) };
     }
     if (slotStanding !== null) throw new Error(`Completed contest ${contest.id} saved no standing for entry ${entry.id}.`);
     if (!hasSubmittedSlot(entry)) throw new ContestEntryNotFoundError(contest.id, entry.id);
-    return { position: null, displayPosition: null, tied: false, totalText: null, standing: unranked };
+    return { position: null, displayPosition: null, podiumPlace: null, tied: false, totalText: null, standing: unranked };
   }
 
   private async isOwnEntry(contest: ContestWithDraw, entry: ContestEntryWithSquad, viewerUserId: string): Promise<boolean> {
@@ -539,13 +541,13 @@ function itemById<T>(items: ReadonlyMap<string, T>, id: string, what: string): T
   return item;
 }
 
-function placeOf({ position, tied, displayPosition }: Pick<EntryStandingRow, 'position' | 'tied' | 'displayPosition'>): Pick<EntryStandingRow, 'position' | 'tied' | 'displayPosition'> {
-  return { position, tied, displayPosition };
+function placeOf({ position, tied, displayPosition, podiumPlace }: Pick<EntryStandingRow, 'position' | 'tied' | 'displayPosition' | 'podiumPlace'>): Pick<EntryStandingRow, 'position' | 'tied' | 'displayPosition' | 'podiumPlace'> {
+  return { position, tied, displayPosition, podiumPlace };
 }
 
 function rosterRowOf(board: StoredBoardOf<typeof LeaderboardKind.ROSTER>, entry: ContestEntryWithSquad): EntryStandingRow {
-  const { position, tied, displayPosition, totalText, standing } = boardRowOf(board.contestId, board, entry);
-  return { position, tied, displayPosition, totalText, standing };
+  const { position, tied, displayPosition, podiumPlace, totalText, standing } = boardRowOf(board.contestId, board, entry);
+  return { position, tied, displayPosition, podiumPlace, totalText, standing };
 }
 
 /** A saved total of points as shown; null while there is none. */

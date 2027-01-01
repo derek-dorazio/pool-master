@@ -12,7 +12,7 @@ import { loadAppModule } from './load-app-module.mjs';
  *   npm run gallery:inventory -- tasks        six real tasks, each as the pieces that draw it
  *
  * `--check` builds the inventory and prints only its count: `gallery:build` runs it first, so a
- * shared piece with no entry, or an entry pointing at nothing, stops the gallery building.
+ * shared or product piece with no entry, or an entry pointing at nothing, stops the gallery building.
  */
 const [filter = ''] = process.argv.slice(2);
 
@@ -22,7 +22,7 @@ const { compositionsText, inventoryText, narrowInventory } = await loadAppModule
 const rows = inventory();
 const tasks = compositions();
 if (filter === '--check') {
-  console.log(`The component inventory builds: ${rows.length} shared pieces, ${tasks.length} worked tasks.`);
+  console.log(`The component inventory builds: ${rows.length} pieces, ${tasks.length} worked tasks.`);
 } else if (filter === 'tasks') {
   console.log(compositionsText(tasks));
 } else {

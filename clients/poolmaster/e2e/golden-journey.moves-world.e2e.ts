@@ -360,16 +360,15 @@ test.describe('the member journey, acts 1-3', () => {
       expect(refused.errorCode).toBe('CONTEST_CONFIGURATION_LOCKED');
     });
 
-    await test.step('the contest is on the board with no entries, and on League Home, where the old Contests link now lands', async () => {
+    await test.step('the contest is on the board with no entries, and on League Home', async () => {
       await page.goto(`/league/${run.leagueCode}/contests/${state.contestId}`);
       await expect(page.getByTestId('contest-board')).toBeVisible();
-      await expect(page.getByTestId('contest-page-header-name')).toHaveText(run.contestName);
+      await expect(page.getByTestId('contest-board-header-name')).toHaveText(run.contestName);
       // The contest is this run's own and seconds old: zero entries is a fact about it, not
       // about anything else in the database. The new league is on its Premium gift, whose cap of
       // 100 entries per contest the board shows beside the count.
-      await expect(page.getByTestId('contest-board-total-count')).toHaveText(/\b0 of 100 entered$/);
-      await page.goto(`/league/${run.leagueCode}/contests`);
-      await expect(page).toHaveURL(new RegExp(`/league/${run.leagueCode}$`));
+      await expect(page.getByTestId('contest-board-header-meta').getByText('0 of 100 entered', { exact: true })).toBeVisible();
+      await page.goto(`/league/${run.leagueCode}`);
       await expect(page.getByTestId('league-home')).toBeVisible();
       // Open for entries, it is a hero; were three others ahead of it, a More contests row.
       await expect(

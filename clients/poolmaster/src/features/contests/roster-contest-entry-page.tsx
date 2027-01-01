@@ -1,14 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { roomPick, selectionStateAsked, selectRoomPickWrite, useSelectionStateQuery } from './use-selection-state';
+import { roomPick, selectionStateAsked, selectionStateQueryOptions, selectRoomPickWrite, useSelectionStateQuery } from './use-selection-state';
 import { useIsWaitedOn } from '@/lib/api-writes';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { getSelectionStateQueryKey, selectContestPick, submitContestEntry, unselectContestPick, updateContestEntry, type ContestDetailDto, type ContestEntryDetailDto, type SelectionStateResponse } from '@/lib/api';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { ContestEntryStatus, ContestType } from '@poolmaster/contract';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import { getLogger } from '@/lib/logger';
-import { ErrorState, formatDateTimeDisplay, LoadingState, PicksSavedLine, StatStrip, Text, useDisplayPreferences, formText } from '@/features/shared/ui';
+import { formatDateTimeDisplay, PicksSavedLine, StatStrip, Text, useDisplayPreferences, formText } from '@/features/shared/ui';
 import { buildHowToPlayFormatPath } from '@/features/event-pages/event-page-paths';
 import {
   lineupRulesFor,
@@ -37,8 +37,101 @@ import { refreshAfterWrite, useInvalidatingMutation } from '@/lib/mutation-hooks
 
 type SelectionState = SelectionStateResponse;
 
-/** A roster contest's entry: its lineup, picked in the selection room for each of its events. */
-export function RosterContestEntryPage({ contest, entry: savedEntry }: { contest: ContestDetailDto; entry: ContestEntryDetailDto }) {
+/**
+ * A roster contest's entry: its lineup, picked in the selection room for each of its events. The
+ * name and tiebreaker being typed are the entry's, not one event's, so the page holds them over a
+ * change of event; the room itself starts afresh on each.
+ */
+export function RosterContestEntryPage({ contest, entry }: { contest: ContestDetailDto; entry: ContestEntryDetailDto }) {
+  const displayPreferences = useDisplayPreferences();
+  // Null opens the room on the contest's current event; the server says which one that is.
+  const [requestedEventId, setRequestedEventId] = useState<string | null>(null);
+  // Null until the viewer types: the fields show the entry's saved name and tiebreaker until then.
+  const [name, setName] = useState<string | null>(null);
+  const [tiebreaker, setTiebreaker] = useState<string | null>(null);
+  const asked = [contest.id, entry.id, requestedEventId ?? undefined] as const;
+  useRoomLoadFailureLog(...asked);
+  // When picks close: the contest's lock, as the API gives it (#3079), in the words the status line and the card use.
+  const closes = contest.locksAt ? formatDateTimeDisplay(contest.locksAt, displayPreferences) : displayString('word.opensOnceGameTimeSet');
+
+  return (
+    <ContestEntryFrame
+      contest={contest}
+      entry={entry}
+      failed={displayString('page.contests.rosterLoadFailed')}
+      header={(room) => {
+        // The shown event's picks are its own (#713): open while the API's selection state says they are (#2633).
+        const isEditable = room.acceptsPicks;
+        const status = roomEntryStatus(contest, entry, room);
+        return {
+          phaseLabel: getContestPhaseLabel(contest, isEditable),
+          status,
+          statusFacts: [{ id: 'entries-close', label: displayString('page.contests.rosterEntries'), value: isEditable ? (contest.locksAt ? displayString('page.contests.rosterCloseAt', { when: closes }) : closes) : displayString('page.contests.rosterClosed') }],
+          // A draw entry is on this page only until the draw: once dealt, its page is its result.
+          statusLine: contest.contestType === ContestType.RANDOM_DRAW ? displayString('page.contests.rosterWaitingForDraw') : entryStatusLine({ closes, isOpen: isEditable, status }),
+          title: roomEntry(entry, room)?.name ?? entry.name,
+        };
+      }}
+      loading={displayString('page.contests.rosterLoading')}
+      reads={selectionStateQueryOptions(...asked)}
+      testId="roster-entry-page"
+    >
+      {(room) => (
+        <SelectionRoom
+          closes={closes}
+          contest={contest}
+          entry={entry}
+          key={room.sportEventId}
+          onChangeEvent={setRequestedEventId}
+          roomKey={getSelectionStateQueryKey(selectionStateAsked(...asked))}
+          selectionState={room}
+          typed={{ name, setName, setTiebreaker, tiebreaker }}
+        />
+      )}
+    </ContestEntryFrame>
+  );
+}
+
+/** Says in the log that the room did not load, which the frame shows. A sibling of the frame's read, so nothing is read twice. */
+function useRoomLoadFailureLog(contestId: string, entryId: string, sportEventId?: string) {
+  const { error, isError } = useSelectionStateQuery(contestId, entryId, sportEventId);
+  useEffect(() => {
+    if (!isError) return;
+    getLogger().child({ feature: 'contest-entry-page' }).warn(
+      { action: 'contestEntry.load.failed', data: { contestId, entryId }, err: error },
+      'Contest entry page failed to load required data',
+    );
+  }, [contestId, entryId, error, isError]);
+}
+
+/** The entry as the room holds it, which is the fresher copy: a pick change answers with it. */
+function roomEntry(entry: ContestEntryDetailDto, room: SelectionState) {
+  return room.entries.find((held) => held.id === entry.id) ?? null;
+}
+
+/** The entry's status on the shown event: a change that leaves a submitted lineup short sends it back to DRAFT in the room first. */
+function roomEntryStatus(contest: ContestDetailDto, entry: ContestEntryDetailDto, room: SelectionState) {
+  return roomEntry(entry, room)?.status ?? entryEventStatus(entry, contest, room.sportEventId);
+}
+
+/** One event's selection room: the event turned to, how far the lineup is, its picks, and the Name and submit card. */
+function SelectionRoom({ closes, contest, entry: savedEntry, onChangeEvent, roomKey: selectionStateQueryKey, selectionState, typed }: {
+  /** When picks close, as the page words it. */
+  closes: string;
+  contest: ContestDetailDto;
+  entry: ContestEntryDetailDto;
+  onChangeEvent: (sportEventId: string) => void;
+  /** The key the room was read under, which a pick writes its answer to. */
+  roomKey: ReturnType<typeof getSelectionStateQueryKey>;
+  selectionState: SelectionState;
+  /** The name and tiebreaker being typed; null while the saved ones stand. */
+  typed: {
+    name: string | null;
+    setName: (name: string | null) => void;
+    setTiebreaker: (tiebreaker: string | null) => void;
+    tiebreaker: string | null;
+  };
+}) {
   const logger = getLogger().child({
     feature: 'contest-entry-page',
   });
@@ -46,15 +139,8 @@ export function RosterContestEntryPage({ contest, entry: savedEntry }: { contest
   const entryId = savedEntry.id;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const displayPreferences = useDisplayPreferences();
-  // Null opens the room on the contest's current event; the server says which one that is.
-  const [requestedEventId, setRequestedEventId] = useState<string | null>(null);
-  const selectionStateQueryKey = getSelectionStateQueryKey(selectionStateAsked(contestId, entryId, requestedEventId ?? undefined));
   const groupToggleRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-
-  // Null until the viewer types: the fields show the entry's saved name and tiebreaker until then.
-  const [editedEntryName, setEntryNameDraft] = useState<string | null>(null);
-  const [editedTiebreaker, setTiebreakerDraft] = useState<string | null>(null);
+  const { name: editedEntryName, setName: setEntryNameDraft, setTiebreaker: setTiebreakerDraft, tiebreaker: editedTiebreaker } = typed;
   // Undefined until the viewer opens or closes a group, and again once a filled group hands on:
   // the next group still short of picks opens then. Null keeps every group closed.
   const [chosenGroupId, setExpandedGroupId] = useState<string | null | undefined>(undefined);
@@ -63,26 +149,17 @@ export function RosterContestEntryPage({ contest, entry: savedEntry }: { contest
 
   // The Submit never passes a tier pick still being saved or waiting its turn.
   const isRoomPickOnItsWay = useIsWaitedOn(selectRoomPickWrite);
-  const selectionStateQuery = useSelectionStateQuery(contestId, entryId, requestedEventId ?? undefined);
-
   // The league is the URL's: every contest page lives under its league (#1393).
   const leagueCode = useContestLeagueCode();
-  const savedDetails = selectionStateQuery.data;
-  const selectableGroups = useMemo(
-    () => selectionStateQuery.data?.selectionGroups ?? [],
-    [selectionStateQuery.data?.selectionGroups],
-  );
+  const selectionGroups = selectionState.selectionGroups ?? [];
 
-  const entryNameDraft = editedEntryName ?? savedDetails?.selectedEntryName ?? '';
-  const tiebreakerDraft = editedTiebreaker
-    ?? (savedDetails?.tiebreakerValue === null || savedDetails?.tiebreakerValue === undefined
-      ? ''
-      : String(savedDetails.tiebreakerValue));
+  const entryNameDraft = editedEntryName ?? selectionState.selectedEntryName ?? '';
+  const tiebreakerDraft = editedTiebreaker ?? selectionState.tiebreakerValue?.toString() ?? '';
   // A group the viewer chose stays open while it is on the page; otherwise the next short one is.
   const expandedGroupId = chosenGroupId !== undefined
-    && (chosenGroupId === null || selectableGroups.some((group) => group.groupId === chosenGroupId))
+    && (chosenGroupId === null || selectionGroups.some((group) => group.groupId === chosenGroupId))
     ? chosenGroupId
-    : getNextIncompleteGroupId(selectableGroups);
+    : getNextIncompleteGroupId(selectionGroups);
 
   useEffect(() => {
     if (!expandedGroupId) {
@@ -107,24 +184,16 @@ export function RosterContestEntryPage({ contest, entry: savedEntry }: { contest
     focusGroup();
   }, [expandedGroupId]);
 
+  const groupCount = selectionGroups.length;
   useEffect(() => {
-    if (!selectionStateQuery.isError) return;
-    logger.warn(
-      { action: 'contestEntry.load.failed', data: { contestId, entryId }, err: selectionStateQuery.error },
-      'Contest entry page failed to load required data',
-    );
-  }, [contestId, selectionStateQuery.error, selectionStateQuery.isError, entryId, logger]);
-
-  useEffect(() => {
-    if (!selectionStateQuery.data) return;
     logger.info(
       {
         action: 'contestEntry.page.loaded',
-        data: { contestId, entryId, status: contest.status, selectionGroupCount: selectionStateQuery.data.selectionGroups?.length ?? 0 },
+        data: { contestId, entryId, status: contest.status, selectionGroupCount: groupCount },
       },
       'Contest entry page loaded',
     );
-  }, [contest.status, contestId, selectionStateQuery.data, entryId, logger]);
+  }, [contest.status, contestId, entryId, groupCount, logger]);
 
   /** The name and tiebreaker typed that differ from the saved ones: what Submit takes with it and Save saves. None once the contest's entries close: their fields are gone, and the API takes neither. */
   const changedDetails = () => {
@@ -132,8 +201,8 @@ export function RosterContestEntryPage({ contest, entry: savedEntry }: { contest
     const name = formText().parse(entryNameDraft);
     const typedTiebreaker = Number.parseInt(formText().parse(tiebreakerDraft), 10);
     return {
-      ...(name !== '' && name !== (savedDetails?.selectedEntryName ?? '') && { name }),
-      ...(Number.isFinite(typedTiebreaker) && typedTiebreaker !== (savedDetails?.tiebreakerValue ?? null) && { tiebreakerValue: typedTiebreaker }),
+      ...(name !== '' && name !== (selectionState.selectedEntryName ?? '') && { name }),
+      ...(Number.isFinite(typedTiebreaker) && typedTiebreaker !== (selectionState.tiebreakerValue ?? null) && { tiebreakerValue: typedTiebreaker }),
     };
   };
 
@@ -322,23 +391,6 @@ export function RosterContestEntryPage({ contest, entry: savedEntry }: { contest
     },
   });
 
-  if (selectionStateQuery.isLoading) {
-    return <LoadingState body={displayString('page.contests.rosterLoading')} />;
-  }
-
-  if (
-    selectionStateQuery.isError
-    || !selectionStateQuery.data
-  ) {
-    return (
-      <ErrorState
-        body={displayString('page.contests.rosterLoadFailed')}
-        onRetry={() => void selectionStateQuery.refetch()}
-      />
-    );
-  }
-
-  const selectionState = selectionStateQuery.data;
   const participantNoun = contestRosterParticipantNoun(contest);
   // The contest's tiebreaker, the API's (#2018): a golf entry's winning score, none for a race,
   // whose entries submit without one.
@@ -353,12 +405,8 @@ export function RosterContestEntryPage({ contest, entry: savedEntry }: { contest
   // are (#2633: `acceptsPicks`, the rule the pick writes check, which a dealt draw closes). The API
   // locks at the contest's covered slot, not the event's first (#3129), so the room trusts it alone.
   const isEditable = selectionState.acceptsPicks;
-  const selectedEntry = selectionState.entries.find((entry) => entry.id === entryId) ?? null;
-  // The room's copy is the fresher one: a pick change answers with it, and a change that leaves
-  // a submitted lineup short sends the entry back to DRAFT there.
-  const entryStatus = selectedEntry?.status ?? entryEventStatus(savedEntry, contest, shownEventId);
+  const entryStatus = roomEntryStatus(contest, savedEntry, selectionState);
   const isSubmitted = entryStatus === ContestEntryStatus.SUBMITTED;
-  const selectionGroups = selectionState.selectionGroups ?? [];
   const selectedTiebreakerValue =
     formText().parse(tiebreakerDraft).length > 0
       ? Number.parseInt(formText().parse(tiebreakerDraft), 10)
@@ -403,12 +451,6 @@ export function RosterContestEntryPage({ contest, entry: savedEntry }: { contest
     }
   }
 
-  // When picks close: the contest's lock, as the API gives it (#3079), in the words the status line and the card use.
-  const closes = contest.locksAt ? formatDateTimeDisplay(contest.locksAt, displayPreferences) : displayString('word.opensOnceGameTimeSet');
-  // A draw entry is on this page only until the draw: once dealt, its page is its result.
-  const statusLine = isRandomDraw
-    ? displayString('page.contests.rosterWaitingForDraw')
-    : entryStatusLine({ closes, isOpen: isEditable, status: entryStatus });
   // Picks come first, then the entry's name, its tiebreaker and the one Submit for all of it.
   const showFinish = isRandomDraw ? detailsEditable : detailsEditable || isEditable || tiebreaker !== null;
 
@@ -441,24 +483,14 @@ export function RosterContestEntryPage({ contest, entry: savedEntry }: { contest
     } : null;
 
   return (
-    <ContestEntryFrame
-      contest={contest}
-      entry={savedEntry}
-      leagueCode={leagueCode}
-      phaseLabel={getContestPhaseLabel(contest, isEditable)}
-      status={entryStatus}
-      statusFacts={[{ id: 'entries-close', label: displayString('page.contests.rosterEntries'), value: isEditable ? (contest.locksAt ? displayString('page.contests.rosterCloseAt', { when: closes }) : closes) : displayString('page.contests.rosterClosed') }]}
-      statusLine={statusLine}
-      title={selectedEntry?.name ?? savedEntry.name}
-    >
-
+    <>
       <ContestEventSwitcher
         describe={(sportEvent) => enumLabel(
           'ContestEntryStatus',
           sportEvent.sportEventId === shownEventId ? entryStatus : entryEventStatus(savedEntry, contest, sportEvent.sportEventId),
         )}
         events={contest.sportEvents}
-        onChange={setRequestedEventId}
+        onChange={onChangeEvent}
         testId="contest-entry-event-switcher"
         value={shownEventId}
       />
@@ -526,6 +558,6 @@ export function RosterContestEntryPage({ contest, entry: savedEntry }: { contest
           ) : null}
         </EntryFinishCard>
       ) : null}
-    </ContestEntryFrame>
+    </>
   );
 }

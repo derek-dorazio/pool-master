@@ -1,0 +1,29 @@
+import type { PageRow } from './page-row';
+
+/** Where every Commissioner tools page of one league sits. */
+const TOOLS = '/league/:leagueCode/admin';
+
+/** Commissioner tools: the pages of a league that only those the API says manage it may open. */
+export const TOOLS_PAGES = {
+  leagueSettings: { path: TOOLS, guard: 'commissioner', title: 'page.pageNames.leagueSettings', menuTitle: 'page.pageNames.leagueSettingsInMenu' },
+  championshipSettings: {
+    path: `${TOOLS}/championships/edit`,
+    guard: 'commissioner',
+    title: 'page.pageNames.championshipSettings',
+    menuTitle: 'page.pageNames.championshipSettingsInMenu',
+  },
+  eventEmails: { path: `${TOOLS}/event-emails/edit`, guard: 'commissioner', title: 'page.pageNames.eventEmails' },
+  leaguePlan: { path: `${TOOLS}/plan`, guard: 'commissioner', title: 'page.pageNames.leaguePlan' },
+  // The plan's old edit address; its page moves the link on to Plan.
+  leaguePlanEditLink: { path: `${TOOLS}/plan/edit`, guard: 'commissioner', title: 'page.pageNames.leaguePlan' },
+  manageTeams: { path: `${TOOLS}/teams`, guard: 'commissioner', title: 'page.pageNames.manageTeams' },
+  manageTeam: { path: `${TOOLS}/teams/:teamId`, guard: 'commissioner', title: 'page.pageNames.manageTeam' },
+  manageTeamEdit: { path: `${TOOLS}/teams/:teamId/edit`, guard: 'commissioner', title: 'page.pageNames.manageTeamEdit' },
+  invites: { path: `${TOOLS}/invites`, guard: 'commissioner', title: 'page.pageNames.invites' },
+  manageContests: { path: `${TOOLS}/contests`, guard: 'commissioner', title: 'page.pageNames.manageContests' },
+  createContest: { path: `${TOOLS}/contests/new`, guard: 'commissioner', title: 'page.pageNames.createContest' },
+  setUpContest: { path: `${TOOLS}/contests/new/:sportEventId`, guard: 'commissioner', title: 'page.pageNames.setUpContest' },
+  contestTypes: { path: `${TOOLS}/contest-types`, guard: 'commissioner', title: 'page.pageNames.contestTypes' },
+  manageContest: { path: `${TOOLS}/contests/:contestId`, guard: 'commissioner', title: 'page.pageNames.manageContest' },
+  editContest: { path: `${TOOLS}/contests/:contestId/edit`, guard: 'commissioner', title: 'page.pageNames.editContest' },
+} as const satisfies Record<string, PageRow>;

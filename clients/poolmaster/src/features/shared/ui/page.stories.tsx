@@ -3,7 +3,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { ApiError } from "@/lib/errors";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 import { FormPage } from "./form-page";
-import { Page } from "./page";
+import { Page, PageByRead } from "./page";
 import { PageHeader } from "./page-header";
 import { PublicInviteJoinPage } from "./page-templates";
 import { SectionCard, SectionRow, SectionRows } from "./section-card";
@@ -22,6 +22,17 @@ const meta = {
           { when: "the page is one form", use: { FormPage } },
           { when: "the page is only a status", use: { StatusPage } },
           { when: "someone arrives from an invite link and is asked to join", use: { PublicInviteJoinPage } },
+          { when: "only one section waits on the read: that section takes it", use: { SectionCard } },
+        ],
+        builtFrom: [{ PageHeader }, { StatusPage }],
+      },
+      {
+        piece: { PageByRead },
+        kind: "composite",
+        job: "A page whose data decides which page it is. It runs its `reads` and draws what `Page` draws while they wait, fail or are refused, then only the page the data asks for, with that page's own frame.",
+        useWhen: "One address opens as one of several pages, such as an entry that is a bracket, a week's picks or a result.",
+        notWhen: [
+          { when: "the page has one shape: it takes the reads itself", use: { Page } },
           { when: "only one section waits on the read: that section takes it", use: { SectionCard } },
         ],
         builtFrom: [{ PageHeader }, { StatusPage }],
@@ -62,6 +73,14 @@ function teamPage(read: ReturnType<typeof teamRead>) {
 export const Loaded: StoryObj = { render: () => teamPage(teamRead("loaded", () => Promise.resolve({ name: "Casey Crushers", owners: ["Casey Lee", "Riley Park"] }))) };
 export const Loading: StoryObj = { render: () => teamPage(teamRead("loading", () => new Promise<Team>(() => undefined))) };
 export const Failed: StoryObj = { render: () => teamPage(teamRead("failed", refused(500))) };
+/** The data chose the page: `PageByRead` draws that page and nothing of its own. Waiting, failed and refused, it looks as `Page` does. */
+export const ChosenByItsData: StoryObj = {
+  render: () => (
+    <PageByRead reads={teamRead("chosen", () => Promise.resolve({ name: "Casey Crushers", owners: ["Casey Lee"] }))} testId="address" wayBack={{ back: { label: "All teams", to: "/teams" } }}>
+      {(team) => <Page header={{ title: team.name }} testId="team"><SectionCard title="Owners"><SectionRows>{team.owners.map((owner) => <SectionRow key={owner} name={owner} />)}</SectionRows></SectionCard></Page>}
+    </PageByRead>
+  ),
+};
 /** The API answered that there is no such thing: one way on, and no Try again. */
 export const NotFound: StoryObj = { render: () => teamPage(teamRead("not-found", refused(404))) };
 /** It is there, but not this viewer's to see. */

@@ -183,19 +183,14 @@ export const tellTiebreakerGameChangedHandler: DomainEventHandler<typeof DomainE
 };
 
 /**
- * The statuses whose moved start is told to the leagues on the event: a draft's commissioners
- * can't see it yet, and a started event's picks are closed.
- */
-const RESCHEDULE_TOLD: readonly SportEventStatus[] = [SportEventStatus.SCHEDULED];
-
-/**
  * C6 for a released event whose start moved: one job per contest on it, written with the move
- * (#1464). Not for a feed's move inside the gap after members were told of an earlier one (#1735).
+ * (#1464). Not for a feed's move inside the gap after members were told of an earlier one (#1735),
+ * a draft, whose commissioners can't see it yet, or a started event, whose picks are closed.
  */
 export const tellLeaguesEventRescheduledHandler: DomainEventHandler<typeof DomainEventType.SPORT_EVENT_RESCHEDULED> = {
   key: 'tell-leagues-event-rescheduled',
   queues: [BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS],
-  when: (event) => !event.membersToldRecently && RESCHEDULE_TOLD.includes(event.sportEvent.status),
+  when: (event) => !event.membersToldRecently && event.sportEvent.status === SportEventStatus.SCHEDULED,
   jobs: (event, { sportEventChanged }) => sportEventChanged.sportEventChangedJobs(event.sportEvent.id, { kind: ContestEventChangeKind.RESCHEDULED }),
 };
 

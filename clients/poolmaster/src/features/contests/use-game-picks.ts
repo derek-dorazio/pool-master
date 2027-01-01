@@ -175,8 +175,8 @@ export function gamePicksQueryOptions(contest: Pick<ContestDetailDto, 'id' | 'st
 }
 
 /**
- * One entry's game picks for one event, as a bracket or a pick'em week reads and writes them: the
- * picks, the save a press on a pick is, and what the Name and submit card holds: the name and the
+ * What the Name and submit card of a bracket or a pick'em week holds once the picks are read
+ * (`gamePicksQueryOptions`, which the page's frame runs): the name and the
  * tiebreaker being typed, the submit that takes them with it, which ends on the contest's page
  * (#1739), and the save of them on a submitted entry. A pick itself is saved by its `PickChoice`
  * (`gameSidePick`, `bracketLinePick`), never by this hook; the card's refusal shows on the card.
@@ -185,21 +185,23 @@ export function useGamePicks({
   contest,
   entryId,
   contestSeasonSlotId,
+  savedName,
 }: {
-  contest: Pick<ContestDetailDto, 'id' | 'sport' | 'status' | 'entriesOpen'>;
+  contest: Pick<ContestDetailDto, 'id' | 'entriesOpen'>;
   entryId: string;
   /** The entry slot read and written: the contest's one, or the week's own (18.A0). */
   contestSeasonSlotId: string;
+  /** The entry's name as the picks read has it. */
+  savedName: string;
 }) {
   const path = { contestId: contest.id, entryId, contestSeasonSlotId };
   // Null until the member types: the field shows the saved tiebreaker until then, so a refetch
   // never overwrites what is being typed (rules/react-ui-rules.md §5 Server Data Form-State Hazard).
   const [tiebreakerDraft, setTiebreakerDraft] = useState<string | null>(null);
 
-  const gamePicksQuery = useQuery(gamePicksQueryOptions(contest, entryId, contestSeasonSlotId));
   const detailsSave = useWrite(saveGameEntryDetailsWrite);
   const submitWrite = useWrite(submitGamePicksWrite);
-  const name = useEntryName({ editable: contest.entriesOpen, savedName: gamePicksQuery.data?.entryName ?? '' });
+  const name = useEntryName({ editable: contest.entriesOpen, savedName });
   const leagueCode = useContestLeagueCode();
   const navigate = useNavigate();
 
@@ -231,7 +233,6 @@ export function useGamePicks({
 
   return {
     card,
-    gamePicksQuery,
     name,
     tiebreaker: { draft: tiebreakerDraft, setDraft: setTiebreakerDraft },
   };

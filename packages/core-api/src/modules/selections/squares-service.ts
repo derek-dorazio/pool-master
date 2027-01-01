@@ -16,7 +16,6 @@
  * recorded once, under the contest lock, and its receipts go out once.
  */
 
-import { managesLeague } from '../leagues/league-manager';
 import type { Clock } from '../../core/clock';
 import { randomBytes } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
@@ -35,7 +34,6 @@ import type {
 import type { EntryWithSquadReads } from '../contest-entries';
 import {
   ContestStatus,
-  MatchStatus,
   ContestType,
   SQUARES_GRID_SIZE,
   hasRoomForSquare,
@@ -60,6 +58,9 @@ import {
   matchParticipantIds,
   sideParticipantId,
   startingSlotOf,
+  isLeagueReadOnly,
+  managesLeague,
+  isMatchDecided,
   squaresCheckTimesOf,
   type CheckTimes,
 } from '@poolmaster/shared/domain';
@@ -68,7 +69,6 @@ import { seededShuffle } from './selection-engines/random-draw';
 import type { GameResultsReads } from '../events/game-results-reader';
 import { SelectionError, selectionErrors } from './selection-errors';
 import type { SquaresDrawnNotice } from '../notifications/entry-receipts';
-import { isLeagueReadOnly } from '../leagues/league-read-only';
 
 const SQUARES_BOX_COUNT = SQUARES_GRID_SIZE * SQUARES_GRID_SIZE;
 
@@ -572,6 +572,6 @@ function isBoardFull(claimedCount: number): boolean {
 function isDrawOpen(context: Pick<SquaresGameContext, 'contest' | 'game' | 'periods'>): boolean {
   const { contest, game, periods } = context;
   if (contest.status !== ContestStatus.OPEN && contest.status !== ContestStatus.ACTIVE) return false;
-  if (game.status === MatchStatus.COMPLETED || game.status === MatchStatus.CANCELLED) return false;
+  if (isMatchDecided(game.status)) return false;
   return !squaresScoringMoments(game, periods.count).some((moment) => moment.periodNumber === 1);
 }

@@ -264,7 +264,7 @@ After the first apply, by hand in the AWS console (SES, in the environment's reg
    only to verified addresses (200 a day, one a second). The task role's policy allows sends to any identity
    in the account (from this environment's domain only), because a sandbox send is also
    authorized against the recipient's identity.
-4. **Turn email on** from the app, not Terraform: `/manage/settings` → Email. On QA, fill in
+4. **Turn email on** from the app, not Terraform: `/manage/notifications` → Email settings. On QA, fill in
    "Only send to" first (`docs/EMAIL-DELIVERY.md`, *Testing on QA Without Emailing Real People*).
 
 ### Delivery events (bounces and complaints)
