@@ -40,6 +40,12 @@ describe('AppFrame', () => {
     expect(screen.getByRole('main')).toHaveTextContent('The page');
   });
 
+  it('says its bar is a navy surface, so the gold words in it stay the gold that reads on navy', () => {
+    showFrame();
+
+    expect(screen.getByRole('banner')).toHaveAttribute('data-surface', 'inverse');
+  });
+
   it('adds no navigation landmark of its own round the navigation it is given', () => {
     showFrame();
 
