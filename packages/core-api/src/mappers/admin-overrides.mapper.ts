@@ -56,8 +56,6 @@ function toValueDto(fact: AdminOverrideFact, overrideId: string, stored: AdminOv
       return { fact, status: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
     case AdminOverrideFact.SLOT_VALUATION_TIER:
       return { fact, tierKey: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
-    case AdminOverrideFact.SLOT_VALUATION_PRICE:
-      return { fact, price: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
     case AdminOverrideFact.EVENT_NAME:
       return { fact, name: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
     case AdminOverrideFact.EVENT_VENUE:

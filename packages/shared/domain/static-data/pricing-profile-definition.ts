@@ -27,22 +27,18 @@ import type { PricingProfileDefinition } from '../budget-pricing';
 export const PRICING_PROFILE_DEFINITIONS = {
   [PricingProfile.STANDARD]: {
     code: PricingProfile.STANDARD,
-    description: 'Budget prices under a $50,000 cap, in steps of $100, with the field ordered by odds, then seed, then ranking. The default for a field with no seeds.',
+    description: 'Budget prices under a $50,000 cap, in one band per pick, with the field ordered by odds, then seed, then ranking. The default for a field with no seeds.',
     budget: 50_000,
     sources: [FieldOrderBasis.ODDS, FieldOrderBasis.SEED, FieldOrderBasis.RANKING],
-    unit: 100,
-    topSharePercent: 24,
-    floorSharePercent: 12,
-    steepness: 4,
+    bandWidthGrowth: 1.5,
+    bandPriceStep: 0.65,
   },
   [PricingProfile.STANDARD_BY_SEED]: {
     code: PricingProfile.STANDARD_BY_SEED,
     description: 'The Standard prices with the field ordered by seed first, then odds, then ranking. For a seeded playoff field, so it starts with the same source as the league\'s seed tier profile.',
     budget: 50_000,
     sources: [FieldOrderBasis.SEED, FieldOrderBasis.ODDS, FieldOrderBasis.RANKING],
-    unit: 100,
-    topSharePercent: 24,
-    floorSharePercent: 12,
-    steepness: 4,
+    bandWidthGrowth: 1.5,
+    bandPriceStep: 0.65,
   },
 } as const satisfies Record<PricingProfile, PricingProfileDefinition>;

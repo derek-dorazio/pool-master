@@ -70,7 +70,7 @@ export function PriceAssignAction({
       <ConfirmDialog
         confirmLabel={isPriced ? 'Replace prices' : 'Assign prices'}
         confirmTestId="root-admin-tier-auto-prices-confirm"
-        description={`${describeFieldOrder(overview, activeParticipantCount > 0)} Every active participant is priced in that order, the order tiers use too, the first dearest. Prices set by hand stay; tiers are untouched. You can price again until the event is released.`}
+        description={`${describeFieldOrder(overview, activeParticipantCount > 0)} Every active participant is priced in that order, the order tiers use too, the first dearest, for every number of picks a budget contest may have. Tiers are untouched. You can price again until the event is released.`}
         error={mutation.isError ? extractErrorMessage(mutation.error, { fallback: 'We could not assign prices.' }) : undefined}
         isPending={mutation.isPending}
         onCancel={() => setOpen(false)}

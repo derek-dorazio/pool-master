@@ -94,7 +94,6 @@ export interface AddFieldResult {
  */
 export interface FieldEntryUpdate extends Omit<SportEventParticipantPatch, 'status'> {
   sportEventParticipantId: string;
-  price?: number | null;
   /** A manual move into this tier, placed last in it. */
   tierKey?: string;
 }
@@ -152,7 +151,7 @@ export interface SportEventParticipantServiceDeps {
   /** The event's games, which say which field rows are seated in its bracket. */
   eventGames: Pick<EventGamesReads, 'seatedFieldRows'>;
   /**
-   * The event's tier-set slot, whose set a price or tier in a save goes into (#2044), and that set's
+   * The event's tier-set slot, whose set a tier in a save goes into (#2044), and that set's
    * tiers and valuations, read when a save moves a participant into another tier.
    */
   tiers: Pick<SportEventSlotTierRepository, 'findByKeys'>;
@@ -179,14 +178,12 @@ export interface SportEventParticipantServiceDeps {
 /** Where a tier move in a field save lands in the slot's set. */
 type TierMove = { sportEventSlotTierId: string; tierOrderIndex: number };
 
-/** A price or tier a grid save changes on one row (#3287): what the row held, and what was entered. */
-type ValuationChange =
-  | { fact: typeof AdminOverrideFact.SLOT_VALUATION_PRICE; rowId: string; valuationId: string | null; stored: number | null; entered: number | null }
-  | { fact: typeof AdminOverrideFact.SLOT_VALUATION_TIER; rowId: string; valuationId: string | null; stored: string | null; entered: string };
+/** A tier a grid save changes on one row (#3287), as its key: what the row held, and what was entered. */
+interface TierChange { rowId: string; valuationId: string | null; stored: string | null; entered: string }
 
 /** A row's valuation the save just wrote: a miss is a broken write. */
 function missingValuation(rowId: string): never {
-  throw new Error(`Field row ${rowId} has no valuation after its price or tier was written.`);
+  throw new Error(`Field row ${rowId} has no valuation after its tier was written.`);
 }
 
 /**
@@ -195,7 +192,7 @@ function missingValuation(rowId: string): never {
  * `EventFieldReader`.
  */
 export class SportEventParticipantService {
-  /** The field step (#3688): a save that writes a price or tier by hand moves the event's field version. */
+  /** The field step (#3688): a save that writes a tier by hand moves the event's field version. */
   private readonly fieldVersions: EventFieldVersions;
 
   constructor(private readonly deps: SportEventParticipantServiceDeps) {
@@ -273,9 +270,9 @@ export class SportEventParticipantService {
   }
 
   /**
-   * One save of the field grid: every patched row and its manual price, all or none; a price or a
-   * tier move goes into the event's tier-set slot's set (#2044). Rank, odds, seed and withdrawals
-   * stay editable after release; a price does not (409
+   * One save of the field grid: every patched row, all or none; a tier
+   * move goes into the event's tier-set slot's set (#2044). Rank, odds, seed and withdrawals
+   * stay editable after release; a tier does not (409
    * SPORT_EVENT_TIERS_LOCKED, #431), and neither does a seed on an event played as a bracket,
    * whose upset bonus reads the seeds as they stood at release (409 SPORT_EVENT_SEEDS_LOCKED,
    * #698). A seated event's seeds come only from its Season seats (422 SPORT_EVENT_SEEDS_FROM_SEATS,
@@ -312,53 +309,53 @@ export class SportEventParticipantService {
     // Only the values that change are written, so a grid saved with most rows untouched writes
     // little: the adapter writes one statement per distinct new value (#1252).
     const entryById = new Map(field.map((entry) => [entry.id, entry]));
-    const changedOf = new Map(updates.map(({ sportEventParticipantId, price: _price, tierKey: _tierKey, ...patch }) => {
+    const changedOf = new Map(updates.map(({ sportEventParticipantId, tierKey: _tierKey, ...patch }) => {
       const entry = entryById.get(sportEventParticipantId);
       return [sportEventParticipantId, entry === undefined ? [] : changedEntries(entry, patch)] as const;
     }));
     const changed = [...changedOf.values()].flat();
     // Every value is checked before anything is written: the save stands or falls whole.
-    const valuationChanges = valued === null ? [] : await this.valuationChanges(valued, updates);
+    const tierChanges = valued === null ? [] : await this.tierChanges(valued, updates);
     // A row out of the field keeps the tier and price it held when it left; it is placed by no one (#3708).
-    const placedOut = [...new Set(valuationChanges.map((change) => change.rowId))].filter((rowId) => {
+    const placedOut = [...new Set(tierChanges.map((change) => change.rowId))].filter((rowId) => {
       const entry = entryById.get(rowId);
       return entry !== undefined && !isInField(entry);
     });
     if (placedOut.length > 0) throw notInFieldError(sportEventId, placedOut);
-    const source = changed.length === 0 && valuationChanges.length === 0 ? null : await this.handSourceOf(sportEventId, admin);
+    const source = changed.length === 0 && tierChanges.length === 0 ? null : await this.handSourceOf(sportEventId, admin);
     const entered = source === null ? [] : await this.decideEntries(changed);
-    const enteredValuations = source === null ? [] : await this.decideValuationEntries(valuationChanges);
+    const enteredTiers = source === null ? [] : await this.decideTierEntries(tierChanges);
     const tierMoves = valued === null ? new Map<string, TierMove>() : await this.tierMoves(sportEventId, valued, updates);
     await this.lockEvent(sportEventId);
     const at = this.deps.now();
-    const valuationOf = (sportEventParticipantId: string, price: number | null | undefined) => {
+    const valuationOf = (sportEventParticipantId: string) => {
       const tier = tierMoves.get(sportEventParticipantId);
-      return valued !== null && (price !== undefined || tier !== undefined) ? { valuation: { slot: valued, price, tier } } : {};
+      return valued !== null && tier !== undefined ? { valuation: { slot: valued, tier } } : {};
     };
-    // A save that changes a value or writes a price or tier changes a field row (#3895).
+    // A save that changes a value or writes a tier changes a field row (#3895).
     const fieldChanged = changed.length > 0 || valued !== null ? await this.fieldChanged(sportEventId) : NO_JOBS_FOR_WRITE;
     if (source === null) {
-      await this.deps.field.updateMany({ enterableFacts: null, entries: updates.map(({ sportEventParticipantId, price }) => ({ id: sportEventParticipantId, updates: {}, ...valuationOf(sportEventParticipantId, price) })) }, fieldChanged.jobs);
+      await this.deps.field.updateMany({ enterableFacts: null, entries: updates.map(({ sportEventParticipantId }) => ({ id: sportEventParticipantId, updates: {}, ...valuationOf(sportEventParticipantId) })) }, fieldChanged.jobs);
     } else {
       await this.deps.field.updateMany({
         enterableFacts: unheldFactsWriteOf(source, at),
-        entries: updates.map(({ sportEventParticipantId, price }) => ({ id: sportEventParticipantId, updates: patchOf(changedOf.get(sportEventParticipantId) ?? []), ...valuationOf(sportEventParticipantId, price) })),
+        entries: updates.map(({ sportEventParticipantId }) => ({ id: sportEventParticipantId, updates: patchOf(changedOf.get(sportEventParticipantId) ?? []), ...valuationOf(sportEventParticipantId) })),
       }, fieldChanged.jobs);
     }
     fieldChanged.queued();
-    // A save that changes no value and writes no price or tier changes no board (#3113).
+    // A save that changes no value and writes no tier changes no board (#3113).
     if (changed.length > 0 || valued !== null) await this.resultsChanged(sportEventId);
-    // A price or tier written by hand (its override opened with it) is a new version of the field's valuation (#3688).
+    // A tier written by hand (its override opened with it) is a new version of the field's valuation (#3688).
     if (valued !== null) await this.fieldVersions.record([sportEventId]);
     if (source !== null) {
       // One save's fills open together, however many rows it enters (#3830).
       if (entered.length > 0) await this.deps.entries.recordMany(lock, entered.map(({ entry, decision }) => ({ subject: { fact: FIELD_ROW_NUMBER_FACTS[entry.column], subjectId: entry.rowId }, decision })), source, at);
-      if (valued !== null && enteredValuations.length > 0) {
+      if (valued !== null && enteredTiers.length > 0) {
         // A row valued for the first time has its valuation only now: its overrides are keyed by it.
-        const valuationIdOf = await this.deps.valuations.findIdsOfRows(valued.id, TierSetKind.FIELD, enteredValuations.map(({ change }) => change.rowId));
-        await this.deps.entries.recordMany(lock, enteredValuations.map(({ change, decision }) => ({ subject: { fact: change.fact, subjectId: valuationIdOf.get(change.rowId) ?? missingValuation(change.rowId) }, decision })), source, at);
+        const valuationIdOf = await this.deps.valuations.findIdsOfRows(valued.id, TierSetKind.FIELD, enteredTiers.map(({ change }) => change.rowId));
+        await this.deps.entries.recordMany(lock, enteredTiers.map(({ change, decision }) => ({ subject: { fact: AdminOverrideFact.SLOT_VALUATION_TIER, subjectId: valuationIdOf.get(change.rowId) ?? missingValuation(change.rowId) }, decision })), source, at);
       }
-      this.deps.logger?.info({ sportEventId, entered: entered.length, valuationsHeldByHand: enteredValuations.length }, 'A root admin entered field values: fills the feed\'s first values replace, and tiers and prices held against the calculation');
+      this.deps.logger?.info({ sportEventId, entered: entered.length, tiersHeldByHand: enteredTiers.length }, 'A root admin entered field values: fills the feed\'s first values replace, and tiers held against the calculation');
     }
     return this.adminField(sportEventId);
   }
@@ -371,41 +368,26 @@ export class SportEventParticipantService {
     return handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'A field value a root admin enters needs a note saying why.');
   }
 
-  /**
-   * Each price and tier the save changes in the slot's set (#3287): a price that differs from the
-   * row's, a move to another tier. A value sent unchanged is not a change.
-   */
-  private async valuationChanges(slot: SportEventTierSlot, updates: readonly FieldEntryUpdate[]): Promise<ValuationChange[]> {
+  /** Each tier the save changes in the slot's set (#3287): a move to another tier. A tier sent unchanged is not a change. */
+  private async tierChanges(slot: SportEventTierSlot, updates: readonly FieldEntryUpdate[]): Promise<TierChange[]> {
     const valuations = await this.deps.valuations.findOfRows(slot.id, TierSetKind.FIELD, updates.map((update) => update.sportEventParticipantId));
     const storedOf = new Map(valuations.map((valuation) => [valuation.sportEventParticipantId, valuation]));
-    return updates.flatMap(({ sportEventParticipantId: rowId, price, tierKey }): ValuationChange[] => {
+    return updates.flatMap(({ sportEventParticipantId: rowId, tierKey }): TierChange[] => {
       const stored = storedOf.get(rowId);
       const storedKey = stored?.tierKey ?? null;
-      return [
-        ...(price === undefined || price === (stored?.price ?? null) ? [] : [{ fact: AdminOverrideFact.SLOT_VALUATION_PRICE, rowId, valuationId: stored?.id ?? null, stored: stored?.price ?? null, entered: price } as const]),
-        ...(tierKey === undefined || tierKey === storedKey ? [] : [{ fact: AdminOverrideFact.SLOT_VALUATION_TIER, rowId, valuationId: stored?.id ?? null, stored: storedKey, entered: tierKey } as const]),
-      ];
+      return tierKey === undefined || tierKey === storedKey ? [] : [{ rowId, valuationId: stored?.id ?? null, stored: storedKey, entered: tierKey }];
     });
   }
 
-  /**
-   * Each price and tier change of a grid save, decided as an admin's entry against the override
-   * that stands on it (#3287). A price is cleared by removing its override, not by saving none (409
-   * ADMIN_OVERRIDE_REMOVE_TO_CLEAR).
-   */
-  private async decideValuationEntries(changes: readonly ValuationChange[]): Promise<Array<{ change: ValuationChange; decision: Extract<AdminEntryDecision, { refused: null }> }>> {
+  /** Each tier change of a grid save, decided as an admin's entry against the override that stands on it (#3287). */
+  private async decideTierEntries(changes: readonly TierChange[]): Promise<Array<{ change: TierChange; decision: Extract<AdminEntryDecision, { refused: null }> }>> {
     const valuationIds = changes.flatMap(({ valuationId }) => (valuationId === null ? [] : [valuationId]));
     const standing = valuationIds.length === 0 ? [] : await this.deps.overrides.standingOverridesOn(AdminOverrideSubject.SLOT_VALUATION, valuationIds);
     return changes.map((change) => {
-      const held = standing.find((override) => override.fact === change.fact && override.subjectId === change.valuationId) ?? null;
-      if (change.fact === AdminOverrideFact.SLOT_VALUATION_PRICE && change.entered === null) {
-        throw new CodedError('ADMIN_OVERRIDE_REMOVE_TO_CLEAR', `Field row ${change.rowId}'s price is calculated or entered: remove its override to clear it.`);
-      }
-      const decision = change.fact === AdminOverrideFact.SLOT_VALUATION_PRICE
-        ? decideAdminEntry(ADMIN_OVERRIDE_FACT_POLICIES[change.fact], held, change.stored, change.entered as number, null)
-        : decideAdminEntry(ADMIN_OVERRIDE_FACT_POLICIES[change.fact], held, change.stored, change.entered, null);
-      // The save enters only values that change, and an admin may always set a tier or a price.
-      if (decision.refused !== null) throw new Error(`Field row ${change.rowId}'s ${change.fact} was refused as ${decision.refused}.`);
+      const held = standing.find((override) => override.fact === AdminOverrideFact.SLOT_VALUATION_TIER && override.subjectId === change.valuationId) ?? null;
+      const decision = decideAdminEntry(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.SLOT_VALUATION_TIER], held, change.stored, change.entered, null);
+      // The save enters only tiers that change, and an admin may always set one.
+      if (decision.refused !== null) throw new Error(`Field row ${change.rowId}'s tier was refused as ${decision.refused}.`);
       return { change, decision };
     });
   }
@@ -574,17 +556,17 @@ export class SportEventParticipantService {
   }
 
   /**
-   * The event's tier-set slot (#2044), when the save sets a price or moves a tier: the set they go
+   * The event's tier-set slot (#2044), when the save moves a tier: the set it goes
    * into, checked editable (409 SPORT_EVENT_TIERS_LOCKED, 409 SPORT_EVENT_HAS_NO_SLOT). Null for a
-   * save that touches neither, which reads nothing.
+   * save that moves none, which reads nothing.
    */
   private async valuedSlot(event: SportEventWithMatchFormats, updates: readonly FieldEntryUpdate[]): Promise<SportEventTierSlot | null> {
-    if (!updates.some((update) => update.price !== undefined || update.tierKey !== undefined)) return null;
+    if (!updates.some((update) => update.tierKey !== undefined)) return null;
     const slot = requireTierSetSlot(event.id, tierSetSlotOf((await this.deps.setSlots.findTierSlots([event.id])).get(event.id) ?? []));
     try {
       assertTierSetEditable(event, slot, this.deps.now());
     } catch (error) {
-      this.deps.logger?.warn({ sportEventId: event.id, sportEventSlotId: slot.id, status: event.status }, 'Refused a tier or price change on a locked tier set');
+      this.deps.logger?.warn({ sportEventId: event.id, sportEventSlotId: slot.id, status: event.status }, 'Refused a tier change on a locked tier set');
       throw error;
     }
     return slot;

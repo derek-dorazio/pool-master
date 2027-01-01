@@ -434,7 +434,7 @@ enum TierSetKind {
   PLAYER
 }
 
-/// How a SportEventSlotParticipantValuation's tier or price was set.
+/// How a SportEventSlotParticipantValuation's tier or prices were set.
 enum ValuationSource {
   AUTO_ODDS
   AUTO_RANKING
@@ -858,7 +858,6 @@ enum PrismaAdminOverrideFact {
   PARTICIPANT_NATIONALITY
   PARTICIPANT_STATUS
   SLOT_VALUATION_TIER
-  SLOT_VALUATION_PRICE
   EVENT_NAME
   EVENT_VENUE
   SEASON_SLOT_START
@@ -4433,7 +4432,7 @@ model ContestRulesBudgetPick {
   /// Always BUDGET_PICK (database check); with the id, the scoped key to the configuration.
   /// Source: COPY (ContestRulesConfiguration.contestType). Write: ONCE.
   contestType     PrismaContestType @map("contest_type")
-  /// 1 to 12 (database check).
+  /// 3 to 12 (database check).
   /// Source: MIGRATION (template) | ADMIN (contest setups screen) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
   rosterSize      Int               @map("roster_size")
   /// At least 1 (database check); at most the roster size (service check).
@@ -5505,14 +5504,14 @@ model SportEvent {
   scheduleVersion         Int                            @default(0) @map("schedule_version")
   /// Definitive for nothing but change detection (#3688, epic #3089): one more each time a write
   /// changes what the event's field shows of its valuation (a row's tier, price or rating) or its
-  /// hand values (a root admin's standing tier or price override, opened or closed). The kept
+  /// hand values (a root admin's standing tier override, opened or closed). The kept
   /// leaderboards key on it with `resultsVersion` and `scheduleVersion` (#3910), so a write on any
   /// API task is seen on every task's next poll. A write that changes nothing leaves it. A counter
   /// that never decreases, not a time; never shown and never compared for order. A row joining or
   /// leaving the field moves `resultsVersion` instead (every field writer records a results change).
   /// Written only by the field step `EventFieldVersions` (modules/events/event-derivations.ts),
   /// held by the tier service, through which every valuation write and every opening or closing of
-  /// a tier or price override goes, and by the field grid's save of a hand price or tier.
+  /// a tier override goes, and by the field grid's save of a hand tier.
   /// Source: COMPUTED. Write: UPDATED.
   fieldVersion            Int                            @default(0) @map("field_version")
   createdAt               DateTime                       @default(now()) @map("created_at") @db.Timestamptz
@@ -6298,10 +6297,10 @@ model SportEventSlotTier {
   @@map("sport_event_slot_tiers")
 }
 
-/// One field row's tier and price in one event slot's set (#2044), each set independently: a team
+/// One field row's tier in one event slot's set (#2044), and the row its `prices` hang on: a team
 /// row's in the slot's FIELD set, a player row's in its PLAYER set (#2030). The composite keys keep
 /// the field row in the slot's own event and the tier in the slot's own set of the same kind.
-/// Definitive for: a field row's tier and price in one event slot.
+/// Definitive for: a field row's tier in one event slot.
 model SportEventSlotParticipantValuation {
   id                      String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: COPY (SportEventSlot.sportEventId). Write: ONCE.
@@ -6322,25 +6321,52 @@ model SportEventSlotParticipantValuation {
   /// `AdminOverride` (SLOT_VALUATION_TIER) on this row, and this keeps the calculation's basis.
   /// Source: SYSTEM (the tiering calculation's basis). Write: UPDATED.
   tierAssignedSource      ValuationSource? @map("tier_assigned_source")
-  /// Source: COMPUTED (`budget-pricing.ts`, from the league's `PricingProfileDefinition`) | ADMIN (a hand-set price, held by its AdminOverride). Write: UPDATED.
-  price                   Decimal?         @db.Decimal(10, 2)
-  /// The basis the pricing calculation priced it by (#3287): a price a root admin set by hand is an
-  /// `AdminOverride` (SLOT_VALUATION_PRICE) on this row, and this keeps the calculation's basis.
+  /// What put the field in the order its `prices` were worked out from, the same for all of them;
+  /// null while it has none.
   /// Source: SYSTEM (the pricing calculation's basis). Write: UPDATED.
   priceAssignedSource     ValuationSource? @map("price_assigned_source")
   createdAt               DateTime         @default(now()) @map("created_at") @db.Timestamptz
   updatedAt               DateTime         @updatedAt @map("updated_at") @db.Timestamptz
 
-  slot                  SportEventSlot        @relation(fields: [sportEventId, sportEventSlotId], references: [sportEventId, id], onDelete: Cascade, map: "sport_event_slot_valuations_slot_fkey")
-  sportEventParticipant SportEventParticipant @relation(fields: [sportEventId, sportEventParticipantId], references: [sportEventId, id], onDelete: Cascade, map: "sport_event_slot_valuations_field_row_fkey")
-  tier                  SportEventSlotTier?   @relation(fields: [sportEventSlotId, setKind, sportEventSlotTierId], references: [sportEventSlotId, setKind, id], onDelete: NoAction, map: "sport_event_slot_valuations_tier_fkey")
-  /// A root admin's hand-placed tier and hand-set price (#3287), standing or closed.
+  slot                  SportEventSlot                   @relation(fields: [sportEventId, sportEventSlotId], references: [sportEventId, id], onDelete: Cascade, map: "sport_event_slot_valuations_slot_fkey")
+  sportEventParticipant SportEventParticipant            @relation(fields: [sportEventId, sportEventParticipantId], references: [sportEventId, id], onDelete: Cascade, map: "sport_event_slot_valuations_field_row_fkey")
+  tier                  SportEventSlotTier?              @relation(fields: [sportEventSlotId, setKind, sportEventSlotTierId], references: [sportEventSlotId, setKind, id], onDelete: NoAction, map: "sport_event_slot_valuations_tier_fkey")
+  /// Its price for each number of picks a budget contest may have (#4428).
+  prices                SportEventSlotParticipantPrice[]
+  /// A root admin's hand-placed tier (#3287), standing or closed.
   adminOverrides        AdminOverride[]
 
   @@unique([sportEventSlotId, sportEventParticipantId])
   @@index([sportEventSlotTierId, tierOrderIndex])
   @@index([sportEventId, sportEventParticipantId])
   @@map("sport_event_slot_participant_valuations")
+}
+
+/// One field row's price in one event slot, for budget contests of one number of picks (#4428).
+/// The field is priced in one band per pick (`priceFieldInBands`), so a 3-pick and a 6-pick contest
+/// on the same slot read different rows. Every number of picks the budget rules allow is priced in
+/// one write (`budgetRosterSizes`), with the slot's `salaryCap`, and the event's release locks them.
+/// Definitive for: a field row's price in one event slot for contests of one number of picks.
+model SportEventSlotParticipantPrice {
+  id                      String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportEventSlotParticipantValuation, with the field row). Write: ONCE.
+  sportEventSlotId        String   @map("sport_event_slot_id") @db.Uuid
+  /// Source: FK (SportEventSlotParticipantValuation, with the slot). Write: ONCE.
+  sportEventParticipantId String   @map("sport_event_participant_id") @db.Uuid
+  /// The number of picks of the contests it is for.
+  /// Source: SYSTEM (`budgetRosterSizes`, the budget rules' limits). Write: ONCE.
+  rosterSize              Int      @map("roster_size")
+  /// Whole dollars.
+  /// Source: COMPUTED (`budget-pricing.ts`, from the league's `PricingProfileDefinition`). Write: ONCE.
+  price                   Int
+  createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt               DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  valuation SportEventSlotParticipantValuation @relation(fields: [sportEventSlotId, sportEventParticipantId], references: [sportEventSlotId, sportEventParticipantId], onDelete: Cascade, map: "sport_event_slot_participant_prices_valuation_fkey")
+
+  @@unique([sportEventSlotId, sportEventParticipantId, rosterSize], map: "sport_event_slot_participant_prices_row_size_key")
+  @@index([sportEventSlotId, rosterSize, price], map: "sport_event_slot_participant_prices_slot_size_idx")
+  @@map("sport_event_slot_participant_prices")
 }
 
 // =============================================================================
@@ -8273,7 +8299,7 @@ model AdminOverride {
   /// The participant whose own fact this is (#3285): its name, nationality or status; set exactly for the PARTICIPANT_ facts.
   /// Source: FK (SportLeagueParticipant). Write: ONCE.
   participantId                        String?                         @map("participant_id") @db.Uuid
-  /// The field row's valuation in one slot's tier set whose tier or price this is (#3287); set exactly for the SLOT_VALUATION_ facts.
+  /// The field row's valuation in one slot's tier set whose tier this is (#3287); set exactly for SLOT_VALUATION_TIER.
   /// Source: FK (SportEventSlotParticipantValuation). Write: ONCE.
   sportEventSlotParticipantValuationId String?                         @map("sport_event_slot_participant_valuation_id") @db.Uuid
   /// The sport event whose own fact this is (#3285): its name or venue; set exactly for the EVENT_ facts.

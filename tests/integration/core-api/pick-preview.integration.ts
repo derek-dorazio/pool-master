@@ -26,7 +26,7 @@ beforeEach(() => cleanupTestData());
 type Viewer = Awaited<ReturnType<typeof seedLeagueWithTeams>>['commissioner'];
 
 const TIERED = { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 } as const;
-const BUDGET = { contestType: ContestType.BUDGET_PICK, rosterSize: 2, countedScores: 2 } as const;
+const BUDGET = { contestType: ContestType.BUDGET_PICK, rosterSize: 3, countedScores: 2 } as const;
 const CONFIDENCE = { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, rankedTopN: null } as const;
 
 function preview(kind: 'roster' | 'games', leagueId: string, viewer: Viewer, payload: object) {
@@ -81,7 +81,7 @@ describe('POST /leagues/:id/pick-preview/roster', () => {
       sportEventParticipantIds: [expectDefined(field[0]).id],
     }), RosterPickPreviewResponseSchema);
 
-    expect(body.lineupSummary).toMatchObject({ salaryCap: 50_000, spent: 12_000, openSlots: 1 });
+    expect(body.lineupSummary).toMatchObject({ salaryCap: 50_000, spent: 12_000, openSlots: 2 });
     expect(body.isComplete).toBe(false);
   });
 

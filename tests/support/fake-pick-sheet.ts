@@ -40,8 +40,8 @@ export function fakePickSheet(fixture: {
     return { ...row, sportEventSlotTierId: tier?.tierKey ?? null };
   });
   return {
-    getPickSheet: async (sportEventId: string, choice?: ContestSetChoice | null) => ({
-      scope: { sportEventId, setKind: choice?.setKind ?? TierSetKind.FIELD, sportEventSlotId: 'slot-fixture' },
+    getPickSheet: async (sportEventId: string, choice: ContestSetChoice | null, rosterSize: number | null) => ({
+      scope: { sportEventId, setKind: choice?.setKind ?? TierSetKind.FIELD, sportEventSlotId: 'slot-fixture', rosterSize },
       tiers: fixture.tiers.map((tier) => ({
         id: tier.tierKey,
         tierKey: tier.tierKey,

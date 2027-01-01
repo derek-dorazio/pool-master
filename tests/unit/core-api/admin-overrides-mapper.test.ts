@@ -369,20 +369,17 @@ describe('toAdminOverrideActionResponse, for a Season and a valuation', () => {
 
     expect([
       whereOf(AdminOverrideFact.SEASON_SCHEDULE_STATE, { subject: AdminOverrideSubject.SEASON, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1' }),
-      whereOf(AdminOverrideFact.SLOT_VALUATION_PRICE, VALUATION_ONE),
+      whereOf(AdminOverrideFact.SLOT_VALUATION_TIER, VALUATION_ONE),
     ]).toEqual([
       { subject: AdminOverrideSubject.SEASON, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1' },
       { subject: AdminOverrideSubject.SLOT_VALUATION, sportEventId: EVENT_ID, sportEventParticipantId: 'row-1', seasonSlotId: 'slot-1' },
     ]);
   });
 
-  it('answers a tier override\'s value as its tier key and a price override\'s as its price (#3287)', () => {
-    const valueOf = (fact: typeof AdminOverrideFact.SLOT_VALUATION_TIER | typeof AdminOverrideFact.SLOT_VALUATION_PRICE, value: string | number) => toAdminOverrideResponse({ override: record({ fact, kind: AdminOverrideKind.CORRECTION, where: VALUATION_ONE }), value, consequences: [], yearClosed: false }).adminOverride.value;
+  it('answers a tier override\'s value as its tier key (#3287)', () => {
+    const answer = toAdminOverrideResponse({ override: record({ fact: AdminOverrideFact.SLOT_VALUATION_TIER, kind: AdminOverrideKind.CORRECTION, where: VALUATION_ONE }), value: 'TIER_2', consequences: [], yearClosed: false });
 
-    expect([valueOf(AdminOverrideFact.SLOT_VALUATION_TIER, 'TIER_2'), valueOf(AdminOverrideFact.SLOT_VALUATION_PRICE, 750)]).toEqual([
-      { fact: AdminOverrideFact.SLOT_VALUATION_TIER, tierKey: 'TIER_2' },
-      { fact: AdminOverrideFact.SLOT_VALUATION_PRICE, price: 750 },
-    ]);
+    expect(answer.adminOverride.value).toEqual({ fact: AdminOverrideFact.SLOT_VALUATION_TIER, tierKey: 'TIER_2' });
   });
 });
 

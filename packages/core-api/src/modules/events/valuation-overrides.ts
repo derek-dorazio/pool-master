@@ -1,14 +1,15 @@
 /**
- * What the tiering and pricing calculation writes on a slot's tier set against the root admin
+ * What the tiering calculation writes on a slot's tier set against the root admin
  * overrides that stand on it (#3287; rules/domain-model-conventions-rules.md §17 *A fed value and
- * an admin's override*): each row's tier and price is decided by `decideAutoWrite`, the one
+ * an admin's override*): each row's tier is decided by `decideAutoWrite`, the one
  * decision of every automatic write of an enterable fact, as a feed's write is. A row a hand
- * placement holds keeps its tier and its place; every other row is placed by the calculation.
+ * placement holds keeps its tier and its place; every other row is placed by the calculation. A price is only
+ * ever calculated (#4428), so nothing stands against the pricing calculation.
  * The standing overrides are read once per write, under the event's lock; this collects what the
  * write does to them, which the write's own command carries (`CalculatedFactsWrite`), and the
  * flags the findings list hears about after it.
  */
-import type { PriceAssignment, TierAssignment } from '@poolmaster/shared/db';
+import type { TierAssignment } from '@poolmaster/shared/db';
 import {
   AdminOverrideFact,
   type FactCalculation,
@@ -23,7 +24,6 @@ import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import { decideAutoWrite, type AdminOverrideFlagRaise } from '../admin-overrides/decide-auto-write';
 
 const TIER = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.SLOT_VALUATION_TIER];
-const PRICE = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.SLOT_VALUATION_PRICE];
 
 /** The standing overrides of one slot set's rows, and what one calculated write does to them. */
 export class ValuationOverrides {
@@ -33,7 +33,7 @@ export class ValuationOverrides {
   private readonly tierKeyOf: ReadonlyMap<string, string>;
 
   /**
-   * `standing`: the standing tier and price overrides of the event, read once under its lock
+   * `standing`: the standing tier overrides of the event, read once under its lock
    * (`standingOverridesToWrite`). `valuations`: the slot set's rows as they stand. `tiers`: the
    * set's tiers, whose keys a tier is compared by.
    */
@@ -54,15 +54,6 @@ export class ValuationOverrides {
       const incoming = placement.sportEventSlotTierId === null ? null : this.tierKeyOf.get(placement.sportEventSlotTierId) ?? null;
       const current = stored.sportEventSlotTierId === null ? null : this.tierKeyOf.get(stored.sportEventSlotTierId) ?? null;
       return this.writes(AdminOverrideFact.SLOT_VALUATION_TIER, stored.id, decideAutoWrite(TIER, this.standingOf(AdminOverrideFact.SLOT_VALUATION_TIER, stored.id), current, incoming));
-    });
-  }
-
-  /** The calculation's prices this write makes: every row but one a hand-set price holds. */
-  pricePlacements(assignments: readonly PriceAssignment[]): PriceAssignment[] {
-    return assignments.filter((assignment) => {
-      const stored = this.valuationOf.get(assignment.sportEventParticipantId);
-      if (stored === undefined) return true;
-      return this.writes(AdminOverrideFact.SLOT_VALUATION_PRICE, stored.id, decideAutoWrite(PRICE, this.standingOf(AdminOverrideFact.SLOT_VALUATION_PRICE, stored.id), stored.price, assignment.price));
     });
   }
 

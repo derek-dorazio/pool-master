@@ -100,7 +100,7 @@ export function EventFieldTab() {
               field={read.field}
               isSynced={isSynced}
               overview={overview}
-              tierAndPriceEditable={open && tierSet.isTierSetSlot}
+              tierEditable={open && tierSet.isTierSetSlot}
               tiers={read.tiers}
             />
           );

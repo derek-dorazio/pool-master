@@ -24,7 +24,7 @@ import { SelectionPickResponseSchema } from '@poolmaster/shared/dto';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { deleteTestDataLeagues } from '../support/test-data-league';
-import { loadedGolfTournament, priceByHand, releaseTournament, tierByHand } from './loaded-golf';
+import { loadedGolfTournament, priceWith, releaseTournament, tierByHand } from './loaded-golf';
 
 // The suite's events are loaded into tours of the run's own (#3291): `deleteTestDataLeagues` takes
 // them with their fields, once the contests and picks on them have gone.
@@ -102,10 +102,10 @@ async function seedRoomGuardFixture() {
 }
 
 /**
- * A budget-pick room with two entries and two priced golfers ($3,200 and $5,100). Pass a roster
- * size or cap to test the budget.
+ * A budget-pick room of three picks with two entries and four priced golfers: $3,200, $5,100 and
+ * two fillers at $1,000. Pass a cap to test the budget.
  */
-async function seedBudgetPickFixture(options: { rosterSize?: number; salaryCap?: number } = {}) {
+async function seedBudgetPickFixture(options: { salaryCap?: number } = {}) {
   const { commissioner, league } = await buildLeagueWithCommissioner({
     displayName: 'Budget Commissioner',
     leagueName: 'Budget Functional League',
@@ -137,7 +137,7 @@ async function seedBudgetPickFixture(options: { rosterSize?: number; salaryCap?:
     configuration: {
       rules: {
         contestType: ContestType.BUDGET_PICK,
-        rosterSize: options.rosterSize ?? 1,
+        rosterSize: 3,
         countedScores: 1,
       },
     },
@@ -157,15 +157,15 @@ async function seedBudgetPickFixture(options: { rosterSize?: number; salaryCap?:
     },
   });
 
-  // The event and its two golfers are loaded as test data documents (#3291), then priced by hand.
-  const tournament = await loadedGolfTournament({ eventName: 'Budget Functional Event', golferNames: [`Draft Budget Player ${randomUUID().slice(0, 8)}`, `Draft Budget Player ${randomUUID().slice(0, 8)}`] });
+  // The event and its golfers are loaded as test data documents (#3291), then given the test's prices.
+  const tournament = await loadedGolfTournament({ eventName: 'Budget Functional Event', golferNames: Array.from({ length: 4 }, () => `Draft Budget Player ${randomUUID().slice(0, 8)}`) });
   const event = { id: tournament.sportEventId };
   createdSportEventIds.push(event.id);
-  const [firstGolfer, secondGolfer] = tournament.participants;
+  const [firstGolfer, secondGolfer, ...fillers] = tournament.participants;
   const firstEventParticipant = { id: firstGolfer.sportEventParticipantId };
   const secondEventParticipant = { id: secondGolfer.sportEventParticipantId };
   // The cap is the event's slot's pricing, which the contest reads there (#2050).
-  await priceByHand(tournament, options.salaryCap ?? 8000, [{ sportEventParticipantId: firstEventParticipant.id, price: 3200 }, { sportEventParticipantId: secondEventParticipant.id, price: 5100 }]);
+  await priceWith(tournament, options.salaryCap ?? 10_000, [{ sportEventParticipantId: firstEventParticipant.id, price: 3200 }, { sportEventParticipantId: secondEventParticipant.id, price: 5100 }, ...fillers.map((golfer) => ({ sportEventParticipantId: golfer.sportEventParticipantId, price: 1000 }))]);
 
   await attachContestEvent(contestId, event.id);
 
@@ -178,6 +178,8 @@ async function seedBudgetPickFixture(options: { rosterSize?: number; salaryCap?:
     sportEventId: event.id,
     firstEventParticipantId: firstEventParticipant.id,
     secondEventParticipantId: secondEventParticipant.id,
+    /** The two $1,000 golfers, which fill a roster out. */
+    fillerIds: fillers.map((golfer) => golfer.sportEventParticipantId),
   };
 }
 
@@ -323,7 +325,7 @@ describe('SDK Functional: Roster Selection', () => {
     expect(stateResponse.data.contestId).toBe(fixture.contestId);
     expect(stateResponse.data.contestType).toBe(ContestType.BUDGET_PICK);
     expect(stateResponse.data.myEntryId).toBe(fixture.commissionerEntryId);
-    expect(stateResponse.data.rosterSize).toBe(1);
+    expect(stateResponse.data.rosterSize).toBe(3);
     expect(stateResponse.data.pickHistories).toHaveLength(0);
     expect(stateResponse.data.selectionGroups?.flatMap((group) => group.participants.map((row) => row.sportEventParticipantId))).toEqual(
       expect.arrayContaining([fixture.firstEventParticipantId, fixture.secondEventParticipantId]),
@@ -348,7 +350,7 @@ describe('SDK Functional: Roster Selection', () => {
         price: 3200,
       }),
     );
-    expect(firstPickResponse.data.lineupSummary).toMatchObject({ spent: 3200, openSlots: 0 });
+    expect(firstPickResponse.data.lineupSummary).toMatchObject({ spent: 3200, openSlots: 2 });
 
     const afterPickStateResponse = await getSelectionState({
       client: fixture.commissioner.client,
@@ -372,23 +374,24 @@ describe('SDK Functional: Roster Selection', () => {
 
   // #93: the cap never refuses a pick; it refuses the submit, and the room shows the spend.
   it.each([
-    { salaryCap: 8000, expectSubmitted: false },
-    { salaryCap: 8300, expectSubmitted: true },
-  ])('lets a budget entry pick both golfers ($8,300) under a $$salaryCap cap, and submits it only when it fits', async ({ salaryCap, expectSubmitted }) => {
-    const fixture = await seedBudgetPickFixture({ rosterSize: 2, salaryCap });
+    { salaryCap: 9000, expectSubmitted: false },
+    { salaryCap: 9300, expectSubmitted: true },
+  ])('lets a budget entry pick three golfers ($9,300) under a $$salaryCap cap, and submits it only when it fits', async ({ salaryCap, expectSubmitted }) => {
+    const fixture = await seedBudgetPickFixture({ salaryCap });
     const pickFor = (sportEventParticipantId: string) => selectContestPick({
       client: fixture.commissioner.client,
       path: { contestId: fixture.contestId, entryId: fixture.commissionerEntryId, sportEventParticipantId },
     });
 
     expect((await pickFor(fixture.secondEventParticipantId)).response.status).toBe(200);
+    expect((await pickFor(fixture.fillerIds[0])).response.status).toBe(200);
     const fullRoom = await pickFor(fixture.firstEventParticipantId);
     expect(fullRoom.response.status).toBe(200);
     expect(fullRoom.data.lineupSummary).toEqual({
       contestType: ContestType.BUDGET_PICK,
       salaryCap,
-      spent: 8300,
-      remaining: salaryCap - 8300,
+      spent: 9300,
+      remaining: salaryCap - 9300,
       isOverBudget: !expectSubmitted,
       openSlots: 0,
       cheapestFill: 0,
@@ -422,7 +425,7 @@ describe('SDK Functional: Roster Selection', () => {
   // then pick. The unselect leaves the submitted entry short, which sends it back to DRAFT, and
   // the dearer golfer leaves it over the cap, so it cannot count again until it fits.
   it('sends a submitted budget entry back to DRAFT when it swaps to a golfer over the cap, and refuses to resubmit it', async () => {
-    const fixture = await seedBudgetPickFixture({ rosterSize: 1, salaryCap: 4000 });
+    const fixture = await seedBudgetPickFixture({ salaryCap: 6000 });
     const pickFor = (sportEventParticipantId: string) => selectContestPick({
       client: fixture.commissioner.client,
       path: { contestId: fixture.contestId, entryId: fixture.commissionerEntryId, sportEventParticipantId },
@@ -442,7 +445,7 @@ describe('SDK Functional: Roster Selection', () => {
       where: { contestEntryId: fixture.commissionerEntryId },
     })).status;
 
-    expect((await pickFor(fixture.firstEventParticipantId)).response.status).toBe(200);
+    for (const id of [...fixture.fillerIds, fixture.firstEventParticipantId]) expect((await pickFor(id)).response.status).toBe(200);
     expect((await submit()).response?.status).toBe(200);
     expect(await entryStatus()).toBe('SUBMITTED');
 
@@ -454,7 +457,7 @@ describe('SDK Functional: Roster Selection', () => {
     expect(unpicked.data.returnedToDraft).toBe(true);
     const overCap = await pickFor(fixture.secondEventParticipantId);
     expect(overCap.response.status).toBe(200);
-    expect(overCap.data.lineupSummary).toMatchObject({ spent: 5100, isOverBudget: true, openSlots: 0 });
+    expect(overCap.data.lineupSummary).toMatchObject({ spent: 7100, isOverBudget: true, openSlots: 0 });
     expect(overCap.data.entryStatus).toBe('DRAFT');
     // A draft before and after: this change sent nothing back.
     expect(overCap.data.returnedToDraft).toBe(false);
@@ -466,24 +469,25 @@ describe('SDK Functional: Roster Selection', () => {
 
   // #1259: a pick change locks the entry row before it reads the entry's picks, so two changes
   // racing on one entry decide one after the other, never on the same picks.
-  it('lets only one of two simultaneous selections onto a one-golfer roster, refusing the other as complete', async () => {
-    const fixture = await seedBudgetPickFixture({ rosterSize: 1 });
+  it('lets only one of two simultaneous selections onto a roster\'s last open place, refusing the other as complete', async () => {
+    const fixture = await seedBudgetPickFixture();
     const pickFor = (sportEventParticipantId: string) => selectContestPick({
       throwOnError: false,
       client: fixture.commissioner.client,
       path: { contestId: fixture.contestId, entryId: fixture.commissionerEntryId, sportEventParticipantId },
     });
 
+    for (const id of fixture.fillerIds) expect((await pickFor(id)).response?.status).toBe(200);
     const answers = await Promise.all([pickFor(fixture.firstEventParticipantId), pickFor(fixture.secondEventParticipantId)]);
 
     expect(answers.map((answer) => answer.response?.status).sort((a, b) => (a ?? 0) - (b ?? 0))).toEqual([200, 409]);
     expectFunctionalError(expectDefined(answers.find((answer) => answer.response?.status === 409), 'the refused selection'), { status: 409, code: 'ENTRY_COMPLETE' });
     const rows = await getFunctionalPrisma().contestEntryPick.findMany({ where: { entryId: fixture.commissionerEntryId } });
-    expect(rows).toHaveLength(1);
+    expect(rows).toHaveLength(3);
   });
 
   it('answers both of two simultaneous selections of the same golfer with the one pick they hold', async () => {
-    const fixture = await seedBudgetPickFixture({ rosterSize: 2 });
+    const fixture = await seedBudgetPickFixture();
     const pickFirst = () => selectContestPick({
       client: fixture.commissioner.client,
       path: { contestId: fixture.contestId, entryId: fixture.commissionerEntryId, sportEventParticipantId: fixture.firstEventParticipantId },
@@ -704,6 +708,6 @@ describe('SDK Functional: Roster Selection', () => {
         participantId: fixture.firstEventParticipantId,
       }),
     ]);
-    expect(samePickResponse.data.lineupSummary).toMatchObject({ openSlots: 0 });
+    expect(samePickResponse.data.lineupSummary).toMatchObject({ openSlots: 2 });
   });
 });

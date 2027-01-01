@@ -106,7 +106,7 @@ import {
   submittedLeaderboardEntries,
   type ContestLeaderboardReadDeps,
 } from './contest-leaderboard-reads';
-import { lineupValueShown, shownPickValue } from './entry-lineup';
+import { lineupValueShown, shownPickValue, shownPriceRosterSize } from './entry-lineup';
 import { areMatchPicksRevealed } from './entry-window';
 import { DEFAULT_BOARD, leaderboardKindOf } from './leaderboard-kinds';
 import type { LeaderboardRow } from './leaderboard-narrowing';
@@ -337,7 +337,7 @@ export class ContestEntryStandingService {
     const lineupValue = lineupValueShown(contest.contestType);
     const values = lineupValue === null || picks.length === 0
       ? null
-      : await this.deps.tiers.pickValuesOfRows(sportEventId, contestSetChoice(contest.typeDefinition, contestRoundCoverage(contest).slotDefinitionIds), picks.map((pick) => pick.sportEventParticipantId));
+      : await this.deps.tiers.pickValuesOfRows(sportEventId, contestSetChoice(contest.typeDefinition, contestRoundCoverage(contest).slotDefinitionIds), picks.map((pick) => pick.sportEventParticipantId), await shownPriceRosterSize(this.deps.configurations, contest));
     const shown = picks.map((pick) => toEntryStandingPick(pick, participantOf(pick.sportEventParticipantId), shownPickValue(lineupValue, values ?? undefined, pick.sportEventParticipantId), opponentOf));
     return {
       lineupValue,

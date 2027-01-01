@@ -32,7 +32,7 @@ describe('root admin words come from the display strings', () => {
     expect(enumLabel('ReleaseCheckKey', ReleaseCheckKey.CONTEST_SETUPS_ON)).toBe('Contest template on');
   });
 
-  it('a field row says whether its tier and price were set automatically or by a root admin', () => {
+  it('a field row says whether its values were set automatically or by a root admin', () => {
     expect(enumLabel('FieldValueSetBy', FieldValueSetBy.AUTO)).toBe('Auto');
     expect(enumLabel('FieldValueSetBy', FieldValueSetBy.MANUAL)).toBe('Manual');
   });

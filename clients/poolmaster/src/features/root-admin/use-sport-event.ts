@@ -34,7 +34,7 @@ import { leagueEventOverviewReads } from './use-sport-league-page';
 
 /**
  * #236 — the tournament screens' reads of one sport event: the event, its round schedule, its
- * field and each slot's tier set (#2044). The field read carries each golfer's valuation (tier and price), standing and
+ * field and each slot's tier set (#2044). The field read carries each golfer's valuation (its tier), standing and
  * per-round golf scores, so the tiers board and the scores page read it too rather than a
  * golf projection of their own.
  */

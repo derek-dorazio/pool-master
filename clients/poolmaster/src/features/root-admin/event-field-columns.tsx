@@ -12,7 +12,7 @@ export function fieldOutLabel(entry: EventFieldRow['entry']): string {
 
 /**
  * The Event page's Field grid columns (the Event page spec): each participant with the values it
- * is ordered by, its tier and price, who set them and when its feed last listed it. A column the
+ * is ordered by, its tier, who set it and when its feed last listed it. A column the
  * field has no values for is left off. Read-only: ⤢ opens the participant to correct it.
  */
 export function eventFieldColumns(shown: EventFieldColumnsShown) {
@@ -53,14 +53,10 @@ export function eventFieldColumns(shown: EventFieldColumnsShown) {
       meta: { info: 'The pick tier it is in. Blank while untiered.', type: { kind: 'number' } },
       cell: ({ row }) => row.original.tierLabel ?? '',
     }),
-    columnHelper.accessor('price', {
-      header: 'Price',
-      meta: { info: 'What it costs in a budget contest. Blank while unpriced.', type: { kind: 'number' } },
-    }),
     columnHelper.accessor('setBy', {
       header: 'Set by',
       meta: {
-        info: 'Auto: tiering and pricing set its tier and price. Manual: a root admin corrected one, which stops that kind following automatic tiering or pricing for this event.',
+        info: 'Auto: automatic tiering or pricing set its values. Manual: a root admin placed its tier, which automatic tiering then keeps.',
         type: { kind: 'enum', order: FieldValueSetByOrder, label: (value) => enumLabel('FieldValueSetBy', value as FieldValueSetBy) },
       },
       cell: ({ getValue }) => {

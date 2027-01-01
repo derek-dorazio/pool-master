@@ -1,4 +1,4 @@
-import { contestEntryRefusal, teamEntryRefusal, contestHasEntryRoom, ContestRulesRequestSchema, ContestType, contestRulesProblem, PickEmMode, canFillBudgetRoster, contestRulesLimits, rankedTopNUnavailable, storedContestRules, survivorLivesOf } from '@poolmaster/shared/domain';
+import { budgetRosterSizes, contestEntryRefusal, teamEntryRefusal, contestHasEntryRoom, ContestRulesRequestSchema, ContestType, contestRulesProblem, PickEmMode, canFillBudgetRoster, contestRulesLimits, rankedTopNUnavailable, storedContestRules, survivorLivesOf } from '@poolmaster/shared/domain';
 import { contestTypeDefinitions, typeDefinitionOf } from '../../support/contest-type-definitions';
 
 describe('canFillBudgetRoster', () => {
@@ -57,6 +57,14 @@ describe('the retired bracket start round and tiers used', () => {
 
 describe('ranked pick\'em top N limits', () => {
   const pickEm = (rankedTopN: number | null) => ({ contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN } as const);
+
+  it('takes a budget roster of 3 to 12 picks and no fewer or more, and names the fewest in the limits a form reads (#4428)', () => {
+    const accepted = Array.from({ length: 14 }, (_, size) => size).filter((rosterSize) => ContestRulesRequestSchema.safeParse({ contestType: ContestType.BUDGET_PICK, rosterSize, countedScores: 1, maxEntriesPerSquad: null }).success);
+
+    expect(accepted).toEqual([3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    expect(budgetRosterSizes()).toEqual(accepted);
+    expect(contestRulesLimits(contestTypeDefinitions.allDefinitions(), null)).toMatchObject({ rosterSizeMin: 3, rosterSizeMax: 12 });
+  });
 
   it('offers a top N up to the league\'s poll size, and none for a league with no poll', () => {
     expect(contestRulesLimits(contestTypeDefinitions.allDefinitions(), 25).rankedTopNMax).toBe(25);
