@@ -68,7 +68,6 @@ export function factAt(fact: AdminOverrideFact, place: OverridePlace = {}): Admi
     case AdminOverrideFact.PARTICIPANT_STATUS:
       return { fact, where: { subject: AdminOverrideSubject.PARTICIPANT, sportLeagueId: place.sportLeagueId ?? 'league-1', participantId: place.participantId ?? 'participant-1' } };
     case AdminOverrideFact.SLOT_VALUATION_TIER:
-    case AdminOverrideFact.SLOT_VALUATION_PRICE:
       return {
         fact,
         where: {

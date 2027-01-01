@@ -36,7 +36,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { linkTestSlot } from '../../support/test-slots';
 import { oneEventSlotId } from '../../support/test-slots';
 import { createMatchRow } from '../../support/match-rows';
-import { tierSetSlot, valueByHand } from '../../support/event-tier-sets';
+import { defineTiersByHand, tierSetSlot, valueByHand } from '../../support/event-tier-sets';
 import { createSlottedEvent, createEventRounds } from '../../support/slotted-events';
 
 // An event's field against real Postgres (#1163): read in one repository call on one connection,
@@ -53,7 +53,7 @@ beforeEach(() => cleanupTestData());
 /**
  * A golf event two rounds in, with a field of three: Ana (seed 1), Bea (seed 2) and Cal
  * (unseeded). Ana and Bea are affiliated with the event's tour, Cal is invited from elsewhere.
- * Ana is priced and has played both rounds, entered here second round first, and stands first.
+ * Ana is in tier A and priced, and has played both rounds, entered here second round first, and stands first.
  */
 async function golfEvent() {
   const prisma = getPrisma();
@@ -79,12 +79,14 @@ async function golfEvent() {
   const cal = await golfer('Cal', null, false);
   const bea = await golfer('Bea', 2, true);
   const ana = await golfer('Ana', 1, true);
-  await valueByHand(prisma, await tierSetSlot(prisma, event.id), [{ sportEventParticipantId: ana.id, price: 12 }]);
+  const slot = await tierSetSlot(prisma, event.id);
+  const tierIds = await defineTiersByHand(prisma, slot, [{ tierKey: 'A', tierNumber: 1 }, { tierKey: 'B', tierNumber: 2 }]);
+  await valueByHand(prisma, slot, [{ sportEventParticipantId: ana.id, tierKey: 'A', price: 12 }]);
   // Entered as a root admin's upload enters them, second round first; Ana's standing follows (-6, 138, first).
   for (const [round, strokes] of [[round2, 70], [round1, 68]] as const) {
     await enterGolfRound(event.id, round.roundNumber, [{ participantId: ana.participantId, strokes, scoreToPar: strokes - 72 }]);
   }
-  return { event, ana, bea, cal };
+  return { event, ana, bea, cal, tierA: expectDefined(tierIds.get('A')), tierB: expectDefined(tierIds.get('B')) };
 }
 
 /** A draft event of `sport` on a fixture tour of its own, with a field of `names`, each a new participant of the sport. */
@@ -103,8 +105,8 @@ async function eventWithField(sport: Sport, names: readonly string[]) {
 }
 
 describe('An event\'s field', () => {
-  it('is read in one call on the field table, each row with its participant, whether it is in the event league, price, standing and rounds in round order, seeded first', async () => {
-    const { event, ana, bea, cal } = await golfEvent();
+  it('is read in one call on the field table, each row with its participant, whether it is in the event league, tier, standing and rounds in round order, seeded first', async () => {
+    const { event, ana, bea, cal, tierA } = await golfEvent();
 
     const { result: field, statements } = await recordStatements(() => createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), integrationSyncFindings(), testDomainEvents()).adminField(event.id));
 
@@ -112,7 +114,7 @@ describe('An event\'s field', () => {
     // row, and nothing else. No head-to-head game is read (#3985). The event's FIELD matches (a race,
     // a golf round, #2008) are read first by the event, then their side results in one statement.
     expectCountsWithin(statementCounts(statements), [
-      // The standing tier and price overrides of the rows' valuations, which say which values a root
+      // The standing tier overrides of the rows' valuations, which say which tiers a root
       // admin holds by hand (#3287): one statement, under the valuations' read.
       ['SELECT admin_overrides', 1],
       // In the read of the field's event, whether a tiered or budget template lists each of its event's slots,
@@ -130,7 +132,7 @@ describe('An event\'s field', () => {
       ['SELECT sport_event_round_matches', 2],
       // The event's rounds, and the event read counting its Round rows by event id (#2008).
       ['SELECT sport_event_rounds', 1],
-      // A field row's price is its event's tier-set slot's (#2044).
+      // A field row's tier is its event's tier-set slot's (#2044); its prices are not read here (#4428).
       ['SELECT sport_event_slot_participant_valuations', 1],
       // The event's slot definitions (#2010), where templates are offered; and in the read of the
       // field's event, its slots in their places in play, one of which prices the field (#2044).
@@ -150,7 +152,7 @@ describe('An event\'s field', () => {
     ]);
     expect(field.map((row) => [row.entry.id, row.affiliatedWithSportLeague])).toEqual([[ana.id, true], [bea.id, true], [cal.id, false]]);
     const [anaRow, beaRow] = field;
-    expect(anaRow.valuation).toMatchObject({ price: 12 });
+    expect(anaRow.valuation).toMatchObject({ sportEventSlotTierId: tierA, priceAssignedSource: 'AUTO_ODDS' });
     expect(anaRow.standing).toMatchObject({ position: 1, scoreToPar: -6, total: 138 });
     // Each golf round is the golfer's side result in that round's FIELD Game (#2008), in round order.
     expect(anaRow.fieldResults.map(({ roundNumber, result }) => [roundNumber, result.score, result.scoreToPar])).toEqual([[1, 68, -4], [2, 70, -2]]);
@@ -197,10 +199,10 @@ describe('An event\'s field', () => {
     }
   });
 
-  it('is shown on a leaderboard with each row\'s price and no read of admin overrides, where the field list reads what holds a price by hand (#3994)', async () => {
-    const { event, ana } = await golfEvent();
+  it('is shown on a leaderboard with each row\'s tier and no read of admin overrides, where the field list reads what holds a tier by hand (#3994)', async () => {
+    const { event, ana, tierB } = await golfEvent();
     const admin = await createTestUser({ isRootAdmin: true });
-    const saved = await getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}/participants`, headers: admin.headers, payload: { note: 'The book moved her.', participants: [{ sportEventParticipantId: ana.id, price: 15 }] } });
+    const saved = await getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}/participants`, headers: admin.headers, payload: { note: 'The league moved her.', participants: [{ sportEventParticipantId: ana.id, tierKey: 'B' }] } });
     expect(saved.statusCode).toBe(200);
     const fields = integrationAdapters().sportEventParticipants;
     const asked = { sportEventId: event.id, sportLeagueId: event.sportLeagueId, playsField: true };
@@ -210,64 +212,64 @@ describe('An event\'s field', () => {
     const board = await recordStatements(() => fields.findFieldsForEvents([asked], slotIds));
     const list = await recordStatements(() => fields.findFieldForEvent(asked, slotIds.get(event.id)));
 
-    expect(anaIn(board.result).valuation?.price).toBe(15);
+    expect(anaIn(board.result).valuation?.sportEventSlotTierId).toBe(tierB);
     expect(statementsOn(board.statements, StatementVerb.SELECT, 'admin_overrides')).toEqual([]);
-    expect(anaIn(list.result)).toMatchObject({ valuation: { price: 15 }, handValues: { tierOverrideId: null, priceOverrideId: expect.any(String) } });
+    expect(anaIn(list.result)).toMatchObject({ valuation: { sportEventSlotTierId: tierB }, handValues: { tierOverrideId: expect.any(String) } });
     expect(statementsOn(list.statements, StatementVerb.SELECT, 'admin_overrides')).toHaveLength(1);
   });
 
-  it('shows a row\'s price once a root admin writes it by hand, which moves the event\'s field version and no results version, so a kept leaderboard is worked out again (#3688)', async () => {
-    const { event, ana } = await golfEvent();
+  it('shows a row\'s tier once a root admin writes it by hand, which moves the event\'s field version and no results version, so a kept leaderboard is worked out again (#3688)', async () => {
+    const { event, ana, tierA, tierB } = await golfEvent();
     const prisma = getPrisma();
     const slot = await tierSetSlot(prisma, event.id);
     const { sportLeagueSeasonCompetitionSlotId: seasonSlotId } = await prisma.sportEventSlot.findUniqueOrThrow({ where: { id: slot.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
     const fieldService = createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), integrationSyncFindings(), testDomainEvents());
-    const anaPrice = async () => (await fieldService.adminField(event.id)).find((row) => row.entry.id === ana.id)?.valuation?.price;
+    const anaTier = async () => (await fieldService.adminField(event.id)).find((row) => row.entry.id === ana.id)?.valuation?.sportEventSlotTierId;
     const versions = () => prisma.sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { resultsVersion: true, fieldVersion: true } });
 
-    expect(await anaPrice()).toBe(12);
+    expect(await anaTier()).toBe(tierA);
     const before = await versions();
-    await viaRootAdminWriteRoute(() => integrationTiers().writeValuationByHand({ sportEventId: event.id, sportEventParticipantId: ana.id, seasonSlotId: expectDefined(seasonSlotId) }, AdminOverrideFact.SLOT_VALUATION_PRICE, 20));
+    await viaRootAdminWriteRoute(() => integrationTiers().writeTierByHand({ sportEventId: event.id, sportEventParticipantId: ana.id, seasonSlotId: expectDefined(seasonSlotId) }, 'B'));
 
-    expect(await anaPrice()).toBe(20);
+    expect(await anaTier()).toBe(tierB);
     expect(await versions()).toEqual({ resultsVersion: before.resultsVersion, fieldVersion: before.fieldVersion + 1 });
   });
 
-  it('shows a row\'s price once a root admin saves it in the field grid, which moves the event\'s field version (#3688)', async () => {
-    const { event, ana } = await golfEvent();
+  it('shows a row\'s tier once a root admin saves it in the field grid, which moves the event\'s field version (#3688)', async () => {
+    const { event, ana, tierA, tierB } = await golfEvent();
     const admin = await createTestUser({ isRootAdmin: true });
     const fieldService = createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), integrationSyncFindings(), testDomainEvents());
-    const anaPrice = async () => (await fieldService.adminField(event.id)).find((row) => row.entry.id === ana.id)?.valuation?.price;
+    const anaTier = async () => (await fieldService.adminField(event.id)).find((row) => row.entry.id === ana.id)?.valuation?.sportEventSlotTierId;
     const fieldVersion = async () => (await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { fieldVersion: true } })).fieldVersion;
 
-    expect(await anaPrice()).toBe(12);
+    expect(await anaTier()).toBe(tierA);
     const before = await fieldVersion();
-    const saved = await getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}/participants`, headers: admin.headers, payload: { note: 'The book moved her.', participants: [{ sportEventParticipantId: ana.id, price: 15 }] } });
+    const saved = await getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}/participants`, headers: admin.headers, payload: { note: 'The league moved her.', participants: [{ sportEventParticipantId: ana.id, tierKey: 'B' }] } });
 
     expect(saved.statusCode).toBe(200);
-    expect(await anaPrice()).toBe(15);
+    expect(await anaTier()).toBe(tierB);
     expect(await fieldVersion()).toBe(before + 1);
   });
 
-  it('holds no hand price once a root admin removes it on a row the pricing does not place, which closes the hand value with no price write and moves the event\'s field version (#3688)', async () => {
+  it('holds no hand tier once a root admin removes it on a row the tiering does not place, which closes the hand value with no tier write and moves the event\'s field version (#3688)', async () => {
     const { event, ana } = await golfEvent();
     const admin = await createTestUser({ isRootAdmin: true });
     const fieldService = createSportEventParticipantService(integrationAdapters(), integrationEventDerivations(), integrationPlayerFieldRows(testDomainEvents()), integrationSyncFindings(), testDomainEvents());
-    const anaHandPrice = async () => (await fieldService.adminField(event.id)).find((row) => row.entry.id === ana.id)?.handValues.priceOverrideId;
+    const anaHandTier = async () => (await fieldService.adminField(event.id)).find((row) => row.entry.id === ana.id)?.handValues.tierOverrideId;
     const fieldVersion = async () => (await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { fieldVersion: true } })).fieldVersion;
-    const saved = await getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}/participants`, headers: admin.headers, payload: { note: 'The book moved her.', participants: [{ sportEventParticipantId: ana.id, price: 15 }] } });
+    const saved = await getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}/participants`, headers: admin.headers, payload: { note: 'The league moved her.', participants: [{ sportEventParticipantId: ana.id, tierKey: 'B' }] } });
     expect(saved.statusCode).toBe(200);
-    // Out of the field, Ana is placed by no pricing: removing her hand price writes no price.
+    // Out of the field, Ana is placed by no tiering: removing her hand tier writes no tier.
     const withdrawn = await getApp().inject({ method: 'POST', url: `/api/v1/events/${event.id}/participants/${ana.id}/status`, headers: admin.headers, payload: { toStatus: SportEventParticipantStatus.WITHDRAWN, note: 'She withdrew before the first round.' } });
     expect(withdrawn.statusCode).toBe(200);
-    const held = await getPrisma().adminOverride.findFirstOrThrow({ where: { fact: AdminOverrideFact.SLOT_VALUATION_PRICE, status: 'OPEN', valuation: { sportEventParticipantId: ana.id } }, select: { id: true } });
+    const held = await getPrisma().adminOverride.findFirstOrThrow({ where: { fact: AdminOverrideFact.SLOT_VALUATION_TIER, status: 'OPEN', valuation: { sportEventParticipantId: ana.id } }, select: { id: true } });
 
-    expect(await anaHandPrice()).toBe(held.id);
+    expect(await anaHandTier()).toBe(held.id);
     const before = await fieldVersion();
     const removed = await getApp().inject({ method: 'POST', url: `/api/v1/admin-overrides/${held.id}/removal`, headers: admin.headers, payload: {} });
 
     expect(removed.statusCode).toBe(200);
-    expect(await anaHandPrice()).toBeNull();
+    expect(await anaHandTier()).toBeNull();
     expect(await fieldVersion()).toBe(before + 1);
   });
 

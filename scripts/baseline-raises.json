@@ -5687,6 +5687,59 @@
       "key": "COMING_UP_EMAIL_LEAD_DAYS",
       "now": 0,
       "reason": "retired by #4441"
+    },
+    {
+      "key": "topSharePercent",
+      "now": 0,
+      "reason": "retired by #4428"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "floorSharePercent",
+      "now": 0,
+      "reason": "retired by #4428"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "steepness",
+      "now": 0,
+      "reason": "retired by #4428"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "BUDGET_STEEPNESS_MAX",
+      "now": 0,
+      "reason": "retired by #4428"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "BudgetPricingValues",
+      "now": 0,
+      "reason": "retired by #4428"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "priceOnBudgetCurve",
+      "now": 0,
+      "reason": "retired by #4428"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "priceFieldOnBudgetCurve",
+      "now": 0,
+      "reason": "retired by #4428"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SLOT_VALUATION_PRICE",
+      "now": 0,
+      "reason": "retired by #4428"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "pricesHeldByHand",
+      "now": 0,
+      "reason": "retired by #4428"
     }
   ]
 }

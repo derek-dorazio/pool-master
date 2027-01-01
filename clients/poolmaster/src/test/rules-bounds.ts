@@ -1,7 +1,7 @@
 import type { ContestRulesLimitsDto, ContestScoringBoundsDto, TieredRosterChoiceDto } from '@/lib/api';
 
 /** The rules limits the API sends on a template or a managed contest (#2107), for fixtures. */
-export const RULES_LIMITS: ContestRulesLimitsDto = { rosterSizeMax: 12, picksPerEntryMax: 12, maxSquaresPerEntryMax: 100, livesMax: 2, rankedTopNMax: null };
+export const RULES_LIMITS: ContestRulesLimitsDto = { rosterSizeMin: 2, rosterSizeMax: 12, picksPerEntryMax: 12, maxSquaresPerEntryMax: 100, livesMax: 2, rankedTopNMax: null };
 
 /** The scoring bounds the API sends on a template or a managed contest (#2018), for fixtures. */
 export const SCORING_BOUNDS: ContestScoringBoundsDto = {

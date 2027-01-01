@@ -127,7 +127,8 @@ place and the dialog asks which tier a removed tier's participants move to.
 To move one golfer to another tier, open its Field row's ⤢, then *Edit*, choose the tier and
 *Save corrections*. It goes last in that tier, and its **Set by** reads *Manual*: a manual tier
 stops automatic tiering for the event. *Auto-assign prices*, beside *Auto-assign tiers*,
-prices the field the same way, and a golfer's price is corrected in the same dialog. The ⚙
+prices the field the same way. Prices are worked out, never typed: each golfer has one for every
+number of picks a budget contest may ask for, and the pick page shows the contest's own. The ⚙
 dialog's *Salary cap* shows the budget the prices were worked out from.
 
 ## 6. Release it for contests
@@ -137,7 +138,7 @@ On the tournament's page, the *Release ⤢* chip beside its name opens the Relea
 active golfer has a tier, and every tier has an active golfer in it ("Tier 6 has no golfers":
 no entry could pick from an empty tier, so move golfers into it). Release moves the tournament from Draft to Scheduled, and
 commissioners can now pick it. It also **locks the tiers and prices for good**: automatic
-tiers and prices leave the Field section, and a golfer's dialog no longer edits its tier or price. Rankings, odds and withdrawals stay editable, and a
+tiers and prices leave the Field section, and a golfer's dialog no longer edits its tier. Rankings, odds and withdrawals stay editable, and a
 golfer added after release stays untiered and can't be picked (#431).
 
 ## 7. Create contests and entries
@@ -173,10 +174,9 @@ As a commissioner of a test league (root admin is not needed):
    rules, and *Delete contest* sits in its danger zone.
 2. Submit entries from one or more test accounts while the contest is open. A budget entry
    lists the field by price under a spend bar; it may go over the cap while you rearrange it,
-   but Submit stays disabled until it fits. To test the over-cap path, raise a few prices in
-   the Field grid before releasing the event, so a few dear picks are enough to go over.
-   Auto-pricing places golfers on the price curve by seed; unseeded golfers fill the cheaper
-   places, shortest odds first.
+   but Submit stays disabled until it fits. To test the over-cap path, pick the
+   dearest golfers: together they always cost more than the cap, for any number of picks, while
+   one of them with the cheapest others always fits.
 
 ## 8. Go live
 

@@ -260,7 +260,7 @@ describe('Player tier sets (#2030)', () => {
     const teams = await fieldRows.findBySportEvent(playoff.event.id);
     const { tiers, valuations } = await integrationTiers().roomPickSet(playoff.event.id, players, {
       coveredSlotDefinitionIds: [semifinalDefinition.seasonSlot.sportLeagueCompetitionSlotId], setKind: TierSetKind.PLAYER,
-    });
+    }, null);
 
     expect(new Set(players.map((row) => row.id))).toEqual(new Set(playoff.playerRows.map((row) => row.id)));
     expect(teams.some((row) => players.some((player) => player.id === row.id))).toBe(false);

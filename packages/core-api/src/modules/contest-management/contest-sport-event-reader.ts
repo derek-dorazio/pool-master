@@ -39,7 +39,7 @@ export function createContestSportEventReader({ sportEvents, field, tiers, setSl
   tiers: Pick<SportEventSlotTierRepository, 'findSlotId'>;
   /** Which of an event's slots hold a set, and whose set a contest picks from (#3993). */
   setSlots: Pick<EventSetSlotReads, 'findContestSetSlots' | 'findSetSlotOfEach'>;
-  valuations: Pick<SportEventSlotParticipantValuationRepository, 'findBySlots'>;
+  valuations: Pick<SportEventSlotParticipantValuationRepository, 'findSlotPrices'>;
   /** Which slots hold a player tier set (#2030). */
   playerSets: Pick<PlayerTierSetRepository, 'findBuiltSlotIds'>;
   rounds: Pick<SportEventRoundRepository, 'findBySportEvents'>;
@@ -131,13 +131,11 @@ export function createContestSportEventReader({ sportEvents, field, tiers, setSl
       // The slot whose set each picks from (#2044, #4416), the events' fields and those sets' prices: one read of each, however many asks (#3738).
       const [slots, entries] = await Promise.all([setSlots.findSetSlotOfEach(asks), field.findBySportEvents([...new Set(asks.map((ask) => ask.sportEventId))])]);
       const slotIds = [...new Set(slots.flatMap((slot) => (slot === undefined ? [] : [slot.id])))];
-      const setValuations = slotIds.length === 0 ? [] : await valuations.findBySlots(slotIds, TierSetKind.FIELD);
+      const sizesBySlot = new Map(slotIds.map((slotId) => [slotId, new Set(asks.flatMap((ask, index) => (slots[index]?.id === slotId ? [ask.rosterSize] : [])))]));
+      const prices = await valuations.findSlotPrices([...sizesBySlot].flatMap(([sportEventSlotId, sizes]) => [...sizes].map((rosterSize) => ({ sportEventSlotId, rosterSize }))));
       const activeEntryIds = new Set(entries.filter((entry) => entry.status === SportEventParticipantStatus.ACTIVE).map((entry) => entry.id));
-      const pricesBySlot = new Map<string, number[]>(slotIds.map((slotId) => [slotId, []]));
-      for (const valuation of setValuations) {
-        if (activeEntryIds.has(valuation.sportEventParticipantId) && valuation.price !== null) pricesBySlot.get(valuation.sportEventSlotId)?.push(valuation.price);
-      }
-      return slots.map((slot) => (slot === undefined ? [] : pricesBySlot.get(slot.id) ?? []));
+      const active = prices.filter((price) => activeEntryIds.has(price.sportEventParticipantId));
+      return asks.map(({ rosterSize }, index) => active.flatMap((price) => (price.sportEventSlotId === slots[index]?.id && price.rosterSize === rosterSize ? [price.price] : [])));
     },
     findEventShapes: (sportEventIds) => eventGames.eventShapes(sportEventIds),
     countEventGames: (sportEventIds) => eventGames.weekGameCounts(sportEventIds),
@@ -180,7 +178,7 @@ export function createBatchedContestOpeningReader({ sportEvents, field, tiers, s
   tiers: Pick<SportEventSlotTierRepository, 'findSlotId'>;
   /** Which of an event's slots hold a set, and whose set a contest picks from (#3993). */
   setSlots: Pick<EventSetSlotReads, 'findContestSetSlots' | 'findSetSlotOfEach'>;
-  valuations: Pick<SportEventSlotParticipantValuationRepository, 'findBySlots'>;
+  valuations: Pick<SportEventSlotParticipantValuationRepository, 'findSlotPrices'>;
   playerSets: Pick<PlayerTierSetRepository, 'findBuiltSlotIds'>;
   rounds: Pick<SportEventRoundRepository, 'findBySportEvents'>;
   seats: Pick<EventBracketSeatsReads, 'findForEvents'>;

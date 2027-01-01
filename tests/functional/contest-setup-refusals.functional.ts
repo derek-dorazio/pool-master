@@ -142,8 +142,12 @@ describe('SDK Functional: Create contest refuses a contest its events or rules c
     }), { status: 422, code: 'CONTEST_TIER_FIELD_OUT_OF_RANGE' }],
     ['budget counted scores above its roster', () => ({
       name: `Budget ${RUN}`, sportEventIds: [races.first], contestType: ContestType.BUDGET_PICK, templateId: seriesTemplates.budget,
-      configuration: { contestType: ContestType.BUDGET_PICK, rosterSize: 2, countedScores: 3, maxEntriesPerSquad: 1 },
+      configuration: { contestType: ContestType.BUDGET_PICK, rosterSize: 3, countedScores: 4, maxEntriesPerSquad: 1 },
     }), { status: 422, code: 'CONTEST_BUDGET_FIELD_OUT_OF_RANGE' }],
+    ['a budget roster of one, below the fewest picks a budget contest may have', () => ({
+      name: `Budget ${RUN}`, sportEventIds: [races.first], contestType: ContestType.BUDGET_PICK, templateId: seriesTemplates.budget,
+      configuration: { contestType: ContestType.BUDGET_PICK, rosterSize: 1, countedScores: 1, maxEntriesPerSquad: 1 },
+    }), { status: 400, code: 'FST_ERR_VALIDATION' }],
     ['a budget roster larger than the race\'s field, which no entry could fill', () => ({
       name: `Budget ${RUN}`, sportEventIds: [races.first], contestType: ContestType.BUDGET_PICK, templateId: seriesTemplates.budget,
       configuration: { contestType: ContestType.BUDGET_PICK, rosterSize: RACE_DRIVERS.length + 1, countedScores: 1, maxEntriesPerSquad: 1 },

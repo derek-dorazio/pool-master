@@ -3,7 +3,6 @@ import { z } from 'zod';
 import type { SportEventTierDto } from '@/lib/api';
 import {
   EVENT_FIELD_NUMERIC_VALIDATORS,
-  eventFieldServerValue,
   type EventFieldEntry,
   type EventFieldNumericKey,
   type EventFieldPatch,
@@ -12,7 +11,6 @@ import {
 const NUMERIC_MESSAGES: Record<EventFieldNumericKey, string> = {
   ranking: 'Rank is a whole number from 1, or blank',
   seedNumber: 'Seed is a whole number from 1, or blank',
-  price: 'Price is a whole number from 0, or blank',
 };
 
 function numeric(key: EventFieldNumericKey) {
@@ -23,7 +21,6 @@ function numeric(key: EventFieldNumericKey) {
 export const participantSchema = z.object({
   /** The tier's key; blank while untiered. */
   tierKey: z.string(),
-  price: numeric('price'),
   ranking: numeric('ranking'),
   seedNumber: numeric('seedNumber'),
   /** Why a value is set by hand: the API asks for it on every event (#3870). */
@@ -40,20 +37,19 @@ export function participantValuesOf(entry: EventFieldEntry, tiers: readonly Spor
   const tier = tierId === null ? undefined : tiers.find((candidate) => candidate.id === tierId);
   return {
     tierKey: tier?.tierKey ?? '',
-    price: typed(eventFieldServerValue(entry, 'price')),
     ranking: typed(entry.ranking),
     seedNumber: typed(entry.seedNumber),
     note: '',
   };
 }
 
-/** What the dialog may correct: tier and price until release; rank and seed only where no feed sets them. */
-export type ParticipantEditable = { tierAndPrice: boolean; orderValues: boolean };
+/** What the dialog may correct: tier until release; rank and seed only where no feed sets them. */
+export type ParticipantEditable = { tier: boolean; orderValues: boolean };
 
 /** The Edit button's words: what the form corrects, so the view says it before the form opens. */
 export function participantEditLabel(editable: ParticipantEditable): string {
-  if (editable.tierAndPrice && editable.orderValues) return 'Change tier and price, correct seed and rank';
-  if (editable.tierAndPrice) return 'Change tier and price';
+  if (editable.tier && editable.orderValues) return 'Change tier, correct seed and rank';
+  if (editable.tier) return 'Change tier';
   return 'Correct seed and rank';
 }
 
@@ -68,17 +64,14 @@ export function participantCorrection(
   entry: EventFieldEntry,
   editable: ParticipantEditable,
 ): EventFieldPatch | null {
-  const keys: EventFieldNumericKey[] = [
-    ...(editable.tierAndPrice ? ['price' as const] : []),
-    ...(editable.orderValues ? (['ranking', 'seedNumber'] as const) : []),
-  ];
+  const keys: readonly EventFieldNumericKey[] = editable.orderValues ? ['ranking', 'seedNumber'] : [];
   const changes: Partial<Record<EventFieldNumericKey, number | null>> = {};
   for (const key of keys) {
     if (values[key] !== current[key]) {
       changes[key] = values[key] === '' ? null : Number(values[key]);
     }
   }
-  const tierKey = editable.tierAndPrice && values.tierKey !== '' && values.tierKey !== current.tierKey ? values.tierKey : undefined;
+  const tierKey = editable.tier && values.tierKey !== '' && values.tierKey !== current.tierKey ? values.tierKey : undefined;
   if (Object.keys(changes).length === 0 && tierKey === undefined) return null;
   return { sportEventParticipantId: entry.id, ...changes, ...(tierKey !== undefined && { tierKey }) };
 }

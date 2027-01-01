@@ -117,37 +117,36 @@ describeRepositoryContract<World>(
         await close(current, (await open(current, { fact: AdminOverrideFact.SLOT_VALUATION_TIER, subjectId: other }, AdminOverrideKind.CORRECTION)).id);
 
         // It takes the event's lock, so it runs in a unit of work as its writers do.
-        const standing = await asWriteRoute(() => current.overrides.standingOverridesToWrite({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: current.sportEventId }, [AdminOverrideFact.SLOT_VALUATION_TIER, AdminOverrideFact.SLOT_VALUATION_PRICE]));
+        const standing = await asWriteRoute(() => current.overrides.standingOverridesToWrite({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: current.sportEventId }, [AdminOverrideFact.SLOT_VALUATION_TIER]));
 
         expect(standing.map((override) => [override.id, override.fact, override.subjectId])).toEqual([[tier.id, AdminOverrideFact.SLOT_VALUATION_TIER, mine]]);
       });
     });
 
     describe('AdminOverrideRepository.standingOverridesOnValuationsOf', () => {
-      it('answers the standing tier and price overrides of the named rows\' valuations, none of another row\'s, of the row itself or a closed one (#3287)', async () => {
+      it('answers the standing tier override of the named row\'s valuation, none of another row\'s, of the row itself or a closed one (#3287)', async () => {
         const current = world();
         const [mineRow] = current.rows;
         const [mine, other] = current.valuations;
-        const price = await open(current, { fact: AdminOverrideFact.SLOT_VALUATION_PRICE, subjectId: mine }, AdminOverrideKind.CORRECTION);
+        await close(current, (await open(current, { fact: AdminOverrideFact.SLOT_VALUATION_TIER, subjectId: mine }, AdminOverrideKind.CORRECTION)).id);
+        const tier = await open(current, { fact: AdminOverrideFact.SLOT_VALUATION_TIER, subjectId: mine }, AdminOverrideKind.CORRECTION);
         await open(current, { fact: AdminOverrideFact.SLOT_VALUATION_TIER, subjectId: other }, AdminOverrideKind.CORRECTION);
         await open(current, rankingOf(mineRow));
-        await close(current, (await open(current, { fact: AdminOverrideFact.SLOT_VALUATION_TIER, subjectId: mine }, AdminOverrideKind.CORRECTION)).id);
 
         const standing = await current.overrides.standingOverridesOnValuationsOf(current.sportEventId, [mineRow]);
 
-        expect(standing.map((override) => [override.id, override.fact, override.subjectId])).toEqual([[price.id, AdminOverrideFact.SLOT_VALUATION_PRICE, mine]]);
+        expect(standing.map((override) => [override.id, override.fact, override.subjectId])).toEqual([[tier.id, AdminOverrideFact.SLOT_VALUATION_TIER, mine]]);
         await expect(current.overrides.standingOverridesOnValuationsOf(current.sportEventId, [])).resolves.toEqual([]);
       });
     });
 
     describe('AdminOverrideRepository.standingTierPlacementsIn', () => {
-      it('answers each standing tier override of a valuation in a tier of the slot\'s set with its row and tier key, and none of a valuation in no tier, a price override or a closed one (#3287)', async () => {
+      it('answers each standing tier override of a valuation in a tier of the slot\'s set with its row and tier key, and none of a valuation in no tier or a closed one (#3287)', async () => {
         const current = world();
         const [mineRow] = current.rows;
         const [mine, other] = current.valuations;
         await current.placeInTier(mine, 'tier-2');
         const placed = await open(current, { fact: AdminOverrideFact.SLOT_VALUATION_TIER, subjectId: mine }, AdminOverrideKind.CORRECTION);
-        await open(current, { fact: AdminOverrideFact.SLOT_VALUATION_PRICE, subjectId: mine }, AdminOverrideKind.CORRECTION);
         // The other row's override stands, but its valuation is in no tier.
         await open(current, { fact: AdminOverrideFact.SLOT_VALUATION_TIER, subjectId: other }, AdminOverrideKind.CORRECTION);
 
@@ -165,13 +164,11 @@ describeRepositoryContract<World>(
         const [first, second] = current.valuations;
         const entry = (subject: AdminOverrideKey) => ({ subject, kind: AdminOverrideKind.CORRECTION, enteredByUserId: current.adminId, enteredAt: ENTERED_AT, note: 'Placed by hand.' });
 
-        await current.overrides.openMany([entry({ fact: AdminOverrideFact.SLOT_VALUATION_TIER, subjectId: first }), entry({ fact: AdminOverrideFact.SLOT_VALUATION_PRICE, subjectId: second })]);
+        await current.overrides.openMany([entry({ fact: AdminOverrideFact.SLOT_VALUATION_TIER, subjectId: first }), entry({ fact: AdminOverrideFact.SLOT_VALUATION_TIER, subjectId: second })]);
 
         const standing = await current.overrides.standingOverridesOn(AdminOverrideSubject.SLOT_VALUATION, [first, second]);
-        expect(standing.map(({ fact, subjectId, kind, note }) => ({ fact, subjectId, kind, note })).sort((left, right) => left.fact.localeCompare(right.fact))).toEqual([
-          { fact: AdminOverrideFact.SLOT_VALUATION_PRICE, subjectId: second, kind: AdminOverrideKind.CORRECTION, note: 'Placed by hand.' },
-          { fact: AdminOverrideFact.SLOT_VALUATION_TIER, subjectId: first, kind: AdminOverrideKind.CORRECTION, note: 'Placed by hand.' },
-        ]);
+        expect(standing.map(({ fact, subjectId, kind, note }) => ({ fact, subjectId, kind, note })).sort((left, right) => left.subjectId.localeCompare(right.subjectId))).toEqual([first, second].sort((left, right) => left.localeCompare(right))
+          .map((subjectId) => ({ fact: AdminOverrideFact.SLOT_VALUATION_TIER, subjectId, kind: AdminOverrideKind.CORRECTION, note: 'Placed by hand.' })));
       });
 
       it('opens nothing for no entries', async () => {
@@ -186,7 +183,7 @@ describeRepositoryContract<World>(
         const current = world();
         const [first, second] = current.valuations;
         const one = await open(current, { fact: AdminOverrideFact.SLOT_VALUATION_TIER, subjectId: first }, AdminOverrideKind.CORRECTION);
-        const two = await open(current, { fact: AdminOverrideFact.SLOT_VALUATION_PRICE, subjectId: first }, AdminOverrideKind.CORRECTION);
+        const two = await open(current, rankingOf(current.rows[0]));
         const kept = await open(current, { fact: AdminOverrideFact.SLOT_VALUATION_TIER, subjectId: second }, AdminOverrideKind.CORRECTION);
         const closeOf = (overrideId: string) => ({ overrideId, close: { reason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedByUserId: current.adminId, closedAt: ENTERED_AT, closedValue: 'tier-2' } });
 

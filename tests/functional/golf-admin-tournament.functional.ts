@@ -30,7 +30,7 @@ import { sportRowKeys } from '../support/sport-rows';
 import { Sport } from '@poolmaster/shared/domain';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { SportEventParticipantResponseSchema } from '@poolmaster/shared/dto';
-import { tierSetSlotPath } from './tier-set-slot';
+import { pricesInOrder, tierSetSlotPath } from './tier-set-slot';
 import { unmappedSlotFor } from '../support/sync-slots';
 import { committedEventLeague, deleteTestDataLeagues, loadedEventId, sendCommittedSet, strokePlaySeason, testDataCalendar, testDataLeague } from '../support/test-data-league';
 
@@ -201,19 +201,18 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     const tierKeyBySep = new Map(expectDefined(autoTiers.data).participants.map((e) => [e.id, tierKeyById.get(e.valuation?.sportEventTierId ?? '')]));
     const prices = await autoAssignEventSlotPrices({ throwOnError: false, client: c, path: await tierSetSlotPath(c, eventId) });
     expect(prices.response?.status).toBe(200);
-    let pricedCount = 0;
-    expectDefined(prices.data).participants.forEach((e) => {
-      expect(tierKeyById.get(e.valuation?.sportEventTierId ?? '')).toBe(tierKeyBySep.get(e.id));
-      // Every golfer in the field gets a price between the Standard profile's floor and top shares
-      // of its $50,000 cap (#93). A withdrawn golfer keeps the price the load gave it, since a pick
-      // on it stays and scores, but is no longer in the field the event counts (#3708).
-      if (e.inField && e.valuation?.price != null) {
-        expect(e.valuation.price).toBeGreaterThanOrEqual(6000);
-        expect(e.valuation.price).toBeLessThanOrEqual(12000);
-        pricedCount += 1;
-      }
-    });
-    expect(pricedCount).toBe(expectDefined(prices.data).participants.filter((e) => e.inField).length);
+    // Every golfer in the field is priced, for each number of picks a budget contest may ask for
+    // (#4428). A withdrawn golfer keeps the price the load gave it, since a pick on it stays and
+    // scores, but is no longer in the field the event counts (#3708).
+    for (const row of expectDefined(prices.data).participants) {
+      expect(tierKeyById.get(row.valuation?.sportEventTierId ?? '')).toBe(tierKeyBySep.get(row.id));
+      if (row.inField) expect(row.valuation?.priceAssignedSource).not.toBeNull();
+    }
+    const inField = expectDefined(prices.data).participants.filter((row) => row.inField).map((row) => row.id);
+    const [forThree, forSix] = await Promise.all([pricesInOrder(eventId, 3, inField), pricesInOrder(eventId, 6, inField)]);
+    expect([Math.min(...forThree), Math.min(...forSix)].every((price) => price > 0)).toBe(true);
+    // Fewer picks share the same budget, so the dearest golfer costs more.
+    expect(Math.max(...forThree)).toBeGreaterThan(Math.max(...forSix));
     const pricedEvent = await getEvent({ client: c, path: { eventId } });
     expect(expectDefined(pricedEvent.data).event.salaryCap).toBe(STANDARD_PRICING.budget);
 

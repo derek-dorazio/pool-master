@@ -107,8 +107,9 @@ are covered by the `sports/` row, not one row each.
 | Which slots hold a player tier set and when each falls due | `tier-sets.ts` | `choosePlayerSetSlots`, `duePlayerSetSlots` |
 | Which set a contest picks from (FIELD or PLAYER) and the slot of it a contest reads | `tier-sets.ts` | `tierSetKindOf`, `contestSetChoice`, `contestPlayerSetSlot`, `setSalaryCap` (whether that set is priced, and its cap) |
 | Whether a sport league offers the Clutch Card, and which templates a league offers | `clutch-card.ts` | `offersClutchCard`, `playerPickLeagueIds`, `offeredTemplates` |
-| Budget prices on the curve | `budget-pricing.ts` | `priceFieldOnBudgetCurve` |
-| What a pricing profile is: its budget, its order of the field and its curve (#4427) | `budget-pricing.ts` (the type); the list is `static-data/pricing-profile-definition.ts`, read only through `PricingProfileDefinitionReader` (`packages/shared/db/definition-ports.ts`) | `PricingProfileDefinition`. A sport league carries the code (`SportLeague.pricingProfile`) and the one service that prices a field asks the reader |
+| A field's budget prices for a number of picks, in bands (#4428) | `budget-pricing.ts` | `priceFieldInBands`, `priceBandSizes` |
+| The numbers of picks a budget contest may ask for, so the ones a field is priced for (#4428) | `contest-rules.ts` | `budgetRosterSizes`; `pricedRosterSizeOf` (the prices a contest reads, null for one that reads none) |
+| What a pricing profile is: its budget, its order of the field and the two values of its price bands (#4427, #4428) | `budget-pricing.ts` (the type); the list is `static-data/pricing-profile-definition.ts`, read only through `PricingProfileDefinitionReader` (`packages/shared/db/definition-ports.ts`) | `PricingProfileDefinition`. A sport league carries the code (`SportLeague.pricingProfile`) and the one service that prices a field asks the reader |
 | A tiered contest's roster size | `tiered-roster.ts` | `getTieredRosterSize` |
 | Whether tiered rules fit their tiers (picks per tier, counted scores), and the picks per tier the tiers allow | `tiered-roster.ts` | `tieredRulesProblem`, `tieredRosterChoices` |
 | A contest's tier count and roster size for its rules sentence | `tiered-roster.ts` | `contestTierCounts` |

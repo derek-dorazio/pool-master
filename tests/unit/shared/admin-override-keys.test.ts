@@ -35,7 +35,6 @@ describe('an admin override\'s key and location', () => {
       [AdminOverrideFact.PARTICIPANT_NATIONALITY]: [AdminOverrideSubject.PARTICIPANT, 'participantId'],
       [AdminOverrideFact.PARTICIPANT_STATUS]: [AdminOverrideSubject.PARTICIPANT, 'participantId'],
       [AdminOverrideFact.SLOT_VALUATION_TIER]: [AdminOverrideSubject.SLOT_VALUATION, 'sportEventSlotParticipantValuationId'],
-      [AdminOverrideFact.SLOT_VALUATION_PRICE]: [AdminOverrideSubject.SLOT_VALUATION, 'sportEventSlotParticipantValuationId'],
       [AdminOverrideFact.EVENT_NAME]: [AdminOverrideSubject.EVENT, 'sportEventId'],
       [AdminOverrideFact.EVENT_VENUE]: [AdminOverrideSubject.EVENT, 'sportEventId'],
       [AdminOverrideFact.EVENT_LOCATION]: [AdminOverrideSubject.EVENT, 'sportEventId'],

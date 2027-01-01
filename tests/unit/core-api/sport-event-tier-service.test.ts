@@ -1,9 +1,8 @@
-import { CALCULATED_PRICES } from '../../support/calculated-writes';
-import { AdminOverrideFact, AdminOverrideKind, ContestType, FieldOrderBasis, MatchStatus, PricingProfile, SlotKind, Sport, SportEventStatus, SportEventParticipantStatus, TemplateCoverageMode, TierSetKind, type SportEventParticipant } from '@poolmaster/shared/domain';
+import { budgetRosterSizes, ContestType, FieldOrderBasis, MatchStatus, PricingProfile, SlotKind, Sport, SportEventStatus, SportEventParticipantStatus, TemplateCoverageMode, TierSetKind, type SportEventParticipant } from '@poolmaster/shared/domain';
 import type { ContestSetAsk } from '../../../packages/core-api/src/modules/events/event-set-slot-reader';
 import { pickSheetTierGroups, seasonPoolValues, SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { IN_MEMORY_PLATFORM_TIER_PROFILE_ID, InMemorySportEvents, UNCONTENDED_EVENT_ROWS } from '../../support/in-memory-sport-events';
-import { pricingProfileDefinitions, STANDARD_PRICING } from '../../support/budget-pricing';
+import { pricingProfileDefinitions, samePriceForEverySize, STANDARD_PRICING } from '../../support/budget-pricing';
 import { expectDefined } from '../../support/expect-defined';
 import { legacyMatch, MatchSide } from '../../support/match-sides';
 import { roundSlot } from '../../support/round-slots';
@@ -47,9 +46,9 @@ async function tiersNow(service: SportEventTierService, store: InMemorySportEven
   return expectDefined(byEvent.get(sportEventId), sportEventId);
 }
 
-/** Every valued row's tier and price now, on the event's own tier-set slot. */
-async function valuationsNow(service: SportEventTierService, store: InMemorySportEvents, sportEventId: string) {
-  return (await service.previewPickSet(sportEventId, await store.fieldRepo().findBySportEvent(sportEventId))).valuations;
+/** Every valued row's tier and its price for contests of `rosterSize` picks, on the event's own tier-set slot. */
+async function valuationsNow(service: SportEventTierService, store: InMemorySportEvents, sportEventId: string, rosterSize = 3) {
+  return (await service.previewPickSet(sportEventId, await store.fieldRepo().findBySportEvent(sportEventId), rosterSize)).valuations;
 }
 
 function setup(status: SportEventStatus = SportEventStatus.DRAFT) {
@@ -199,69 +198,50 @@ describe('SportEventTierService — tiers', () => {
     expect(overrides.rows.map((row) => row.fact)).toEqual(['SLOT_VALUATION_TIER']);
   });
 
-  it('keeps a hand-placed tier and a hand-set price through Tier the field and Price the field, which re-value every other row (#3287)', async () => {
+  it('keeps a hand-placed tier through Tier the field, which places every other row again, and prices the row from the new order like the rest (#3287, #4428)', async () => {
     const { store, event, service, overrides } = setup();
     await store.addTiers(event.id, TWO_TIERS);
     addFieldByOdds(store, event.id, 4);
     await service.autoAssignTiers({ sportEventId: event.id });
     await service.autoAssignPrices({ sportEventId: event.id });
     const favourite = expectDefined(store.field.find((row) => row.participantId === 'p-01'), 'p-01');
-    const longest = expectDefined(store.field.find((row) => row.participantId === 'p-04'), 'p-04');
     await service.replaceTierAssignments({ sportEventId: event.id, admin: ADMIN, assignments: [{ sportEventParticipantId: favourite.id, tierKey: 'tier-2', tierOrderIndex: 9 }] });
-    // The grid's hand price: the row's value and the override that holds it.
-    const longestRow = expectDefined(store.valuationRows.find((row) => row.sportEventParticipantId === longest.id));
-    longestRow.price = 4_321;
-    await overrides.open({ subject: { fact: AdminOverrideFact.SLOT_VALUATION_PRICE, subjectId: longestRow.id }, kind: AdminOverrideKind.CORRECTION, enteredByUserId: ADMIN.userId, enteredAt: new Date(), note: ADMIN.note });
     for (const row of store.field) Object.assign(row, { oddsToWin: 10 - Number(row.participantId.slice(2)) });
 
     await service.autoAssignTiers({ sportEventId: event.id });
     await service.autoAssignPrices({ sportEventId: event.id });
 
-    const valuationOf = (participantId: string) => expectDefined(store.valuationRows.find((row) => row.sportEventParticipantId === expectDefined(store.field.find((each) => each.participantId === participantId)).id));
-    const tierKeyOf = (participantId: string) => store.tierRows.find((tier) => tier.id === valuationOf(participantId).sportEventSlotTierId)?.tierKey;
-    expect([tierKeyOf('p-01'), valuationOf('p-04').price]).toEqual(['tier-2', 4_321]);
+    const rowIdOf = (participantId: string) => expectDefined(store.field.find((each) => each.participantId === participantId)).id;
+    const tierKeyOf = (participantId: string) => store.tierRows.find((tier) => tier.id === store.valuationRows.find((row) => row.sportEventParticipantId === rowIdOf(participantId))?.sportEventSlotTierId)?.tierKey;
+    expect(tierKeyOf('p-01')).toBe('tier-2');
     // The odds turned round: every other row is valued again by them.
     expect(tierKeyOf('p-03')).toBe('tier-1');
-    expect(valuationOf('p-03').price).toBeGreaterThan(valuationOf('p-02').price ?? Infinity);
-    expect(overrides.rows.map((row) => row.fact).sort()).toEqual([AdminOverrideFact.SLOT_VALUATION_PRICE, AdminOverrideFact.SLOT_VALUATION_TIER]);
+    expect(['p-04', 'p-03', 'p-02', 'p-01'].map((id) => store.priceOf(rowIdOf(id)))).toEqual([24_100, 15_700, 11_400, 9_200]);
+    expect(overrides.rows.map((row) => row.fact)).toEqual(['SLOT_VALUATION_TIER']);
   });
 
-  it('calculates one row\'s tier or price again when its hand value\'s override is removed, leaving every other row as it is (#3287)', async () => {
+  it('calculates one row\'s tier again when its hand tier\'s override is removed, leaving every other row and every price as it is (#3287)', async () => {
     const { store, event, service } = setup();
     await store.addTiers(event.id, TWO_TIERS);
     addFieldByOdds(store, event.id, 4);
     await service.autoAssignTiers({ sportEventId: event.id });
     await service.autoAssignPrices({ sportEventId: event.id });
     const calculated = store.valuationRows.map((row) => ({ ...row }));
+    const prices = [...store.priceRows];
     const favourite = expectDefined(store.field.find((row) => row.participantId === 'p-01'), 'p-01');
     const row = expectDefined(store.valuationRows.find((each) => each.sportEventParticipantId === favourite.id));
     const tier2 = expectDefined(store.tierRows.find((tier) => tier.tierKey === 'tier-2'));
-    Object.assign(row, { sportEventSlotTierId: tier2.id, tierOrderIndex: 9, price: 1 });
+    Object.assign(row, { sportEventSlotTierId: tier2.id, tierOrderIndex: 9 });
     const where = { sportEventId: event.id, sportEventParticipantId: favourite.id, seasonSlotId: row.sportEventSlotId, valuationId: row.id };
 
-    await service.recalculateValuation(where, AdminOverrideFact.SLOT_VALUATION_TIER, new Date());
-    await service.recalculateValuation(where, AdminOverrideFact.SLOT_VALUATION_PRICE, new Date());
+    await service.recalculateTier(where, new Date());
 
-    expect(store.valuationRows.map(({ sportEventParticipantId, sportEventSlotTierId, price }) => ({ sportEventParticipantId, sportEventSlotTierId, price })))
-      .toEqual(calculated.map(({ sportEventParticipantId, sportEventSlotTierId, price }) => ({ sportEventParticipantId, sportEventSlotTierId, price })));
+    expect(store.valuationRows.map(({ sportEventParticipantId, sportEventSlotTierId }) => [sportEventParticipantId, sportEventSlotTierId]))
+      .toEqual(calculated.map(({ sportEventParticipantId, sportEventSlotTierId }) => [sportEventParticipantId, sportEventSlotTierId]));
+    expect(store.priceRows).toEqual(prices);
   });
 
-  it('prices one row again under the salary cap its slot was priced with, not its profile\'s budget, and leaves the cap as it is (#4427)', async () => {
-    const { store, event, service } = setup();
-    addFieldByOdds(store, event.id, 4);
-    await service.autoAssignPrices({ sportEventId: event.id });
-    store.slotSalaryCaps.set(store.tierSetSlotOf(event.id).id, 5_000);
-    const favourite = expectDefined(store.field.find((row) => row.participantId === 'p-01'), 'p-01');
-    const row = expectDefined(store.valuationRows.find((each) => each.sportEventParticipantId === favourite.id));
-    row.price = 1;
-
-    await service.recalculateValuation({ sportEventId: event.id, sportEventParticipantId: favourite.id, seasonSlotId: row.sportEventSlotId }, AdminOverrideFact.SLOT_VALUATION_PRICE, new Date());
-
-    expect(store.tierSetSlotOf(event.id).salaryCap).toBe(5_000);
-    expect(store.valuationRows.find((each) => each.id === row.id)?.price).toBe(1_200);
-  });
-
-  it('writes a held value back by hand: a price as it is, a tier with the row last in it, refusing a tier key the slot lacks with 422 UNKNOWN_TIER_KEY (#3287)', async () => {
+  it('writes a held tier back by hand with the row last in it, refusing a tier key the slot lacks with 422 UNKNOWN_TIER_KEY (#3287)', async () => {
     const { store, event, service } = setup();
     await store.addTiers(event.id, TWO_TIERS);
     addFieldByOdds(store, event.id, 3);
@@ -272,12 +252,10 @@ describe('SportEventTierService — tiers', () => {
     const tier2 = expectDefined(store.tierRows.find((tier) => tier.tierKey === 'tier-2'));
     const lastInTier2 = Math.max(...store.valuationRows.filter((each) => each.sportEventSlotTierId === tier2.id).map((each) => each.tierOrderIndex ?? 0));
 
-    await service.writeValuationByHand(where, AdminOverrideFact.SLOT_VALUATION_PRICE, 6_100);
-    await service.writeValuationByHand(where, AdminOverrideFact.SLOT_VALUATION_TIER, 'tier-2');
+    await service.writeTierByHand(where, 'tier-2');
 
-    expect(expectDefined(store.valuationRows.find((each) => each.id === row.id))).toMatchObject({ price: 6_100, sportEventSlotTierId: tier2.id, tierOrderIndex: lastInTier2 + 1 });
-    await expect(service.writeValuationByHand(where, AdminOverrideFact.SLOT_VALUATION_TIER, 'tier-9')).rejects.toMatchObject({ code: 'UNKNOWN_TIER_KEY', statusCode: 422 });
-    await expect(service.writeValuationByHand(where, AdminOverrideFact.SLOT_VALUATION_PRICE, 'tier-2')).rejects.toThrow('not a number');
+    expect(expectDefined(store.valuationRows.find((each) => each.id === row.id))).toMatchObject({ sportEventSlotTierId: tier2.id, tierOrderIndex: lastInTier2 + 1 });
+    await expect(service.writeTierByHand(where, 'tier-9')).rejects.toMatchObject({ code: 'UNKNOWN_TIER_KEY', statusCode: 422 });
   });
 
   it('opens no override and asks no note for a drag-and-drop save that leaves every row in its tier, only reordering it (#3287)', async () => {
@@ -306,10 +284,9 @@ describe('SportEventTierService — tiers', () => {
     const row = expectDefined(store.valuationRows.find((each) => each.sportEventParticipantId === entry.id));
     const where = { sportEventId: event.id, sportEventParticipantId: entry.id, seasonSlotId: row.sportEventSlotId, valuationId: row.id };
 
-    await service.recalculateValuation(where, AdminOverrideFact.SLOT_VALUATION_TIER, new Date());
-    await service.recalculateValuation(where, AdminOverrideFact.SLOT_VALUATION_PRICE, new Date());
+    await service.recalculateTier(where, new Date());
 
-    expect(expectDefined(store.valuationRows.find((each) => each.id === row.id))).toMatchObject({ sportEventSlotTierId: tier2.id, price: null });
+    expect(expectDefined(store.valuationRows.find((each) => each.id === row.id))).toMatchObject({ sportEventSlotTierId: tier2.id, tierOrderIndex: 1 });
   });
 
   it('saves a list that drops a hand-placed tier without asking where it goes: the override closes as released by the admin, with the tier it held, and the row is placed with the field (#3287)', async () => {
@@ -743,7 +720,7 @@ describe('SportEventTierService — one order for tiers and prices', () => {
 });
 
 describe('SportEventTierService — prices and the contest-side read', () => {
-  it('prices the whole active field on the curve, best seed dearest and a golfer with no seed cheapest, leaving tiers alone', async () => {
+  it('prices the whole active field in bands, best seed dearest and a golfer with no seed cheapest, leaving tiers alone', async () => {
     const { store, event, service } = setup();
     store.addToField(event.id, 'p-unseeded');
     store.addToField(event.id, 'p-2', { seedNumber: 2 });
@@ -754,7 +731,7 @@ describe('SportEventTierService — prices and the contest-side read', () => {
     const views = await valuationsNow(service, store, event.id);
 
     const priceOf = new Map(views.map((view) => [view.participantId, view.price]));
-    expect(Object.fromEntries(priceOf)).toEqual({ 'p-1': 12000, 'p-2': 6400, 'p-unseeded': 6000 });
+    expect(Object.fromEntries(priceOf)).toEqual({ 'p-1': 24_100, 'p-2': 15_700, 'p-unseeded': 10_200 });
     expect(views.every((view) => view.tierId === null)).toBe(true);
     expect(store.valuationRows.every((row) => row.priceAssignedSource === 'AUTO_SEED')).toBe(true);
   });
@@ -795,7 +772,7 @@ describe('SportEventTierService — prices and the contest-side read', () => {
     await service.autoAssignPrices({ sportEventId: event.id });
 
     expect(store.tierSetSlotOf(event.id).salaryCap).toBe(STANDARD_PRICING.budget);
-    expect(store.valuationRows.map((row) => row.price)).toEqual([12_000]);
+    expect(store.priceRows.map((row) => [row.rosterSize, row.price])).toEqual(budgetRosterSizes().map((rosterSize) => [rosterSize, 50_000]));
   });
 
   it('prices a field by seed, though every participant has odds, when its league names the pricing profile that reads seeds first', async () => {
@@ -808,7 +785,7 @@ describe('SportEventTierService — prices and the contest-side read', () => {
     await service.autoAssignPrices({ sportEventId: playoff.id });
 
     const views = await valuationsNow(service, store, playoff.id);
-    expect(Object.fromEntries(views.map((view) => [view.participantId, view.price]))).toEqual({ 'p-seed-1': 12_000, 'p-seed-2': 6_000 });
+    expect(Object.fromEntries(views.map((view) => [view.participantId, view.price]))).toEqual({ 'p-seed-1': 30_300, 'p-seed-2': 19_700 });
   });
 
   it('answers each priced event\'s salary cap from its slot and leaves out an event whose slot is not priced', async () => {
@@ -835,10 +812,11 @@ describe('SportEventTierService — prices and the contest-side read', () => {
   it('reads a price-only valuation with no tier, which a read starting from the tiers would miss', async () => {
     const { store, event, service } = setup();
     const entry = store.addToField(event.id, 'p-budget');
-    await store.valuationRepo().assignSlotPrices({ write: CALCULATED_PRICES,
+    await store.valuationRepo().replaceSlotPrices({
       slot: store.tierSetSlotOf(event.id),
       salaryCap: STANDARD_PRICING.budget,
-      assignments: [{ sportEventParticipantId: entry.id, price: 12, source: 'AUTO_ODDS' }],
+      source: 'AUTO_ODDS',
+      prices: samePriceForEverySize([{ sportEventParticipantId: entry.id, price: 12 }]),
     });
 
     expect(await valuationsNow(service, store, event.id)).toEqual([
@@ -848,15 +826,15 @@ describe('SportEventTierService — prices and the contest-side read', () => {
   });
 
   it.each([
-    ['a room\'s set', (service: SportEventTierService, store: InMemorySportEvents, sportEventId: string, field: SportEventParticipant[]) => service.roomPickSet(sportEventId, field, contestSetOf(store, sportEventId))],
-    ['a preview\'s set', (service: SportEventTierService, _store: InMemorySportEvents, sportEventId: string, field: SportEventParticipant[]) => service.previewPickSet(sportEventId, field)],
+    ['a room\'s set', (service: SportEventTierService, store: InMemorySportEvents, sportEventId: string, field: SportEventParticipant[]) => service.roomPickSet(sportEventId, field, contestSetOf(store, sportEventId), 3)],
+    ['a preview\'s set', (service: SportEventTierService, _store: InMemorySportEvents, sportEventId: string, field: SportEventParticipant[]) => service.previewPickSet(sportEventId, field, 3)],
   ])('answers %s, its tiers, valuations and salary cap, from one read each of tiers and valuations, and reads no field, which the caller hands it (#1196)', async (_case, read) => {
     const { store, event } = setup();
     await store.addTiers(event.id, [TWO_TIERS[0]]);
     const [tier] = store.tierRows;
     const entry = store.addToField(event.id, 'p-1');
     await store.valuationRepo().assignTiers(store.tierSetSlotOf(event.id), [{ sportEventParticipantId: entry.id, sportEventSlotTierId: tier.id, tierOrderIndex: 1 }]);
-    await store.valuationRepo().assignSlotPrices({ write: CALCULATED_PRICES, slot: store.tierSetSlotOf(event.id), salaryCap: 5000, assignments: [{ sportEventParticipantId: entry.id, price: 40, source: 'AUTO_ODDS' }] });
+    await store.valuationRepo().replaceSlotPrices({ slot: store.tierSetSlotOf(event.id), salaryCap: 5000, source: 'AUTO_ODDS', prices: [{ sportEventParticipantId: entry.id, rosterSize: 3, price: 40 }, { sportEventParticipantId: entry.id, rosterSize: 4, price: 30 }] });
     const field = store.fieldRepo();
     const findBySportEvent = jest.spyOn(field, 'findBySportEvent');
     const tiers = store.tierRepo();
@@ -925,7 +903,7 @@ describe('SportEventTierService — prices and the contest-side read', () => {
       { sportEventParticipantId: placed.id, sportEventSlotTierId: expectDefined(tier2).id, tierOrderIndex: 1 },
     ]);
     // A row priced but in no tier.
-    await store.valuationRepo().assignSlotPrices({ write: CALCULATED_PRICES, slot: store.tierSetSlotOf(event.id), salaryCap: STANDARD_PRICING.budget, assignments: [{ sportEventParticipantId: unplaced.id, price: 5, source: 'AUTO_SEED' }] });
+    await store.valuationRepo().replaceSlotPrices({ slot: store.tierSetSlotOf(event.id), salaryCap: STANDARD_PRICING.budget, source: 'AUTO_SEED', prices: [{ sportEventParticipantId: unplaced.id, rosterSize: 3, price: 5 }, { sportEventParticipantId: unplaced.id, rosterSize: 4, price: 4 }] });
     const tiers = store.tierRepo();
     const setSlots = store.setSlots();
     const valuations = store.valuationRepo();
@@ -936,12 +914,12 @@ describe('SportEventTierService — prices and the contest-side read', () => {
       now: () => new Date(), sportEvents: store.sportEventRepo(), tiers, setSlots, valuations, seasonTeams: store.seasonTeams(), ...UNCONTENDED_EVENT_ROWS, field, eventGames: store.eventGames(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), sportLeagues: store.sportLeagueRepo(), pricingProfileDefinitions, ratings: store.ratingRepo() });
 
     // One entry's picked row alone, with the set's cap, and nothing for an event with no set (#4096).
-    const ofRow = await service.pickValuesOfRows(event.id, contestSetOf(store, event.id), [placed.id]);
+    const ofRow = await service.pickValuesOfRows(event.id, contestSetOf(store, event.id), [placed.id], 3);
     expect([[...expectDefined(ofRow).byRowId], ofRow?.salaryCap]).toEqual([[[placed.id, { tierNumber: expectDefined(tier2).tierNumber, price: null }]], STANDARD_PRICING.budget]);
-    expect(await service.pickValuesOfRows('no-such-event', contestSetOf(store, event.id), [placed.id])).toBeNull();
+    expect(await service.pickValuesOfRows('no-such-event', contestSetOf(store, event.id), [placed.id], 3)).toBeNull();
     for (const read of reads) expect(read).not.toHaveBeenCalled();
 
-    const byEvent = await service.pickValuesForSportEvents([event.id, second.id, 'no-such-event'], contestSetOf(store, event.id, second.id));
+    const byEvent = await service.pickValuesForSportEvents([event.id, second.id, 'no-such-event'], contestSetOf(store, event.id, second.id), 3);
 
     expect([...expectDefined(byEvent.get(event.id)).byRowId]).toEqual([
       [placed.id, { tierNumber: expectDefined(tier2).tierNumber, price: null }],
@@ -1003,9 +981,9 @@ describe('SportEventTierService pick sheet reads — what a pick change checks a
     const slot = store.tierSetSlotOf(event.id);
     const { service, findPickSheetRows } = sheetService(store, []);
 
-    const sheet = await service.getPickSheet(event.id, contestSetOf(store, event.id));
+    const sheet = await service.getPickSheet(event.id, contestSetOf(store, event.id), 3);
 
-    expect(sheet.scope).toEqual({ sportEventId: event.id, setKind: TierSetKind.FIELD, sportEventSlotId: slot.id });
+    expect(sheet.scope).toEqual({ sportEventId: event.id, setKind: TierSetKind.FIELD, sportEventSlotId: slot.id, rosterSize: 3 });
     expect(sheet.tiers.map((tier) => tier.tierNumber)).toEqual([1, 2]);
     expect(sheet.salaryCap).toBeNull();
     expect(findPickSheetRows).not.toHaveBeenCalled();
@@ -1016,8 +994,8 @@ describe('SportEventTierService pick sheet reads — what a pick change checks a
     const event = store.addEvent({ status: SportEventStatus.DRAFT });
     const { service } = sheetService(store, []);
 
-    await expect(service.getPickSheet(event.id, { coveredSlotDefinitionIds: ['def-none'], setKind: TierSetKind.FIELD })).resolves.toEqual({
-      scope: { sportEventId: event.id, setKind: TierSetKind.FIELD, sportEventSlotId: null },
+    await expect(service.getPickSheet(event.id, { coveredSlotDefinitionIds: ['def-none'], setKind: TierSetKind.FIELD }, 3)).resolves.toEqual({
+      scope: { sportEventId: event.id, setKind: TierSetKind.FIELD, sportEventSlotId: null, rosterSize: 3 },
       tiers: [],
       salaryCap: null,
     });
@@ -1032,7 +1010,7 @@ describe('SportEventTierService pick sheet reads — what a pick change checks a
       { id: 'sep-b', participantId: 'p-b', status: SportEventParticipantStatus.WITHDRAWN, valuation: { sportEventSlotTierId: second.id, price: null } },
       { id: 'sep-c', participantId: 'p-c', status: SportEventParticipantStatus.ACTIVE, valuation: null },
     ]);
-    const sheet = await service.getPickSheet(event.id, contestSetOf(store, event.id));
+    const sheet = await service.getPickSheet(event.id, contestSetOf(store, event.id), 3);
 
     const rows = await service.getPickSheetRows(sheet, ['sep-a', 'sep-b', 'sep-c']);
 
@@ -1051,7 +1029,7 @@ describe('SportEventTierService pick sheet reads — what a pick change checks a
     const { service, findCheapestOpenRows } = sheetService(store, [
       { id: 'sep-c', participantId: 'p-c', status: SportEventParticipantStatus.ACTIVE, valuation: { sportEventSlotTierId: null, price: 7 } },
     ]);
-    const sheet = await service.getPickSheet(event.id, contestSetOf(store, event.id));
+    const sheet = await service.getPickSheet(event.id, contestSetOf(store, event.id), 3);
 
     const rows = await service.getCheapestOpenRows(sheet, ['sep-a'], 2);
 
@@ -1283,11 +1261,11 @@ describe('SportEventTierService — a set on each slot a tiered or budget templa
 
     const pricesIn = (seasonSlotId: string) => {
       const slot = store.tierSlotsOf(event.id).find((each) => each.seasonSlotId === seasonSlotId);
-      return store.valuationRows.filter((row) => row.sportEventSlotId === slot?.id && row.price !== null).map((row) => row.price ?? 0);
+      return store.priceRows.filter((row) => row.sportEventSlotId === slot?.id && row.rosterSize === 3).map((row) => row.price);
     };
     expect([pricesIn(roundOf64).length, pricesIn(roundOf32).length]).toEqual([12, 11]);
-    // The Standard curve: 24% of a $50,000 budget for the first, 12% for the last.
-    expect([Math.max(...pricesIn(roundOf32)), Math.min(...pricesIn(roundOf32))]).toEqual([12_000, 6_000]);
+    // Each round's own field is cut into the three bands, so the price of the best left falls on fewer teams.
+    expect([Math.max(...pricesIn(roundOf32)), Math.min(...pricesIn(roundOf32))]).toEqual([26_900, 8_600]);
   });
 
   it('refuses to price the play-in, which holds no set, with 409 SLOT_HOLDS_NO_TIER_SET', async () => {
@@ -1329,8 +1307,8 @@ describe('SportEventTierService — a set on each slot a tiered or budget templa
     const field = await store.fieldRepo().findBySportEvent(event.id);
     const covering = { coveredSlotDefinitionIds: ['def-play-in', 'def-r32'], setKind: TierSetKind.FIELD };
 
-    const room = await service.roomPickSet(event.id, field, covering);
-    const preview = await service.previewPickSet(event.id, field);
+    const room = await service.roomPickSet(event.id, field, covering, 3);
+    const preview = await service.previewPickSet(event.id, field, 3);
 
     expect([room.valuations.length, preview.valuations.length, store.valuationRows.length]).toEqual([12, 0, 12]);
   });
@@ -1344,8 +1322,8 @@ describe('SportEventTierService — a set on each slot a tiered or budget templa
     const field = await store.fieldRepo().findBySportEvent(event.id);
     const findTiers = jest.spyOn(store.tierRepo(), 'findBySlot');
 
-    const room = await service.roomPickSet(event.id, field, null);
-    const sheet = await service.getPickSheet(event.id, null);
+    const room = await service.roomPickSet(event.id, field, null, 3);
+    const sheet = await service.getPickSheet(event.id, null, 3);
 
     expect(room).toEqual({ tiers: [], valuations: [], salaryCap: null });
     expect([sheet.scope.sportEventSlotId, sheet.tiers, sheet.salaryCap]).toEqual([null, [], null]);

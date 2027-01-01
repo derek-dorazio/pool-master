@@ -218,7 +218,7 @@ import type { GameResultsReads, LeaderboardResultsReads } from '../events/game-r
 import type { LeaderboardFieldReads } from '../events/event-field-reader';
 import { batchedLeaderboardDeps } from './batched-leaderboard-reads';
 import type { EventPickValues, ParticipantValuationView, SportEventTierService } from '../events/sport-event-tier-service';
-import { entryLineup, lineupValueShown } from './entry-lineup';
+import { entryLineup, lineupValueShown, shownPriceRosterSize } from './entry-lineup';
 import { currentPickOf, currentPicksOf } from './entry-current-pick';
 import { contestEntriesCap, type PlanEntitlements, type PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import {
@@ -661,7 +661,7 @@ export class ContestService {
     const sportEventIds = [...new Set(picks.map((pick) => pick.sportEventId))];
     return lineupValueShown(contest.contestType) === null || sportEventIds.length === 0
       ? new Map<string, EventPickValues>()
-      : this.deps.tiers.pickValuesForSportEvents(sportEventIds, contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds));
+      : this.deps.tiers.pickValuesForSportEvents(sportEventIds, contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds), await shownPriceRosterSize(this.deps.configurations, contest));
   }
 
   /** The contest's events, in its sequence order. */

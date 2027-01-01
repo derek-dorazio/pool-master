@@ -21,7 +21,7 @@ type AdminOverrideSubjectKey = 'sportEventRoundMatchGameId' | 'sportEventRoundMa
  * player's box score by the player's stat row in the Game (#3284), a field row's ranking, seed, odds, status and stated place by the
  * field row, whether a Season's schedule is complete by the Season (#2644), a Season slot's start
  * where no Game can carry it, and a week's poll (#3898), by the Season slot (#3498), a participant's name,
- * nationality and status by the participant (#3285), a field row's tier and price in a slot's tier set by its valuation in that set (#3287), an event's name and venue by the event (#3285). The subject follows from the fact and is never chosen by a caller. The database holds
+ * nationality and status by the participant (#3285), a field row's tier in a slot's tier set by its valuation in that set (#3287), an event's name and venue by the event (#3285). The subject follows from the fact and is never chosen by a caller. The database holds
  * the same pairing by check constraints, and a data integration test holds this table against them.
  */
 export const ADMIN_OVERRIDE_FACT_SUBJECTS = {
@@ -42,7 +42,6 @@ export const ADMIN_OVERRIDE_FACT_SUBJECTS = {
   [AdminOverrideFact.PARTICIPANT_NATIONALITY]: AdminOverrideSubject.PARTICIPANT,
   [AdminOverrideFact.PARTICIPANT_STATUS]: AdminOverrideSubject.PARTICIPANT,
   [AdminOverrideFact.SLOT_VALUATION_TIER]: AdminOverrideSubject.SLOT_VALUATION,
-  [AdminOverrideFact.SLOT_VALUATION_PRICE]: AdminOverrideSubject.SLOT_VALUATION,
   [AdminOverrideFact.EVENT_NAME]: AdminOverrideSubject.EVENT,
   [AdminOverrideFact.EVENT_VENUE]: AdminOverrideSubject.EVENT,
   [AdminOverrideFact.EVENT_LOCATION]: AdminOverrideSubject.EVENT,
@@ -162,7 +161,6 @@ export function adminOverrideKeyOf(override: { fact: AdminOverrideFact; subjectI
     case AdminOverrideFact.PARTICIPANT_NATIONALITY: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.PARTICIPANT_STATUS: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.SLOT_VALUATION_TIER: return { fact: override.fact, subjectId: override.subjectId };
-    case AdminOverrideFact.SLOT_VALUATION_PRICE: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.EVENT_NAME: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.EVENT_VENUE: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.EVENT_LOCATION: return { fact: override.fact, subjectId: override.subjectId };
@@ -186,7 +184,7 @@ export type AdminOverrideEventLocation =
   /** A fact of one row of an event's field. */
   | { subject: typeof AdminOverrideSubject.FIELD_ROW; sportEventId: string; sportEventParticipantId: string }
   /**
-   * A fact of a field row's valuation in one slot's tier set (its tier, its price, #3287): keyed by
+   * A fact of a field row's valuation in one slot's tier set (its tier, #3287): keyed by
    * the valuation, linked by its field row and the Season slot whose set it is in.
    */
   | { subject: typeof AdminOverrideSubject.SLOT_VALUATION; sportEventId: string; sportEventParticipantId: string; seasonSlotId: string; valuationId: string }
@@ -289,7 +287,7 @@ interface StandingAdminOverrideFields {
   id: string;
   kind: AdminOverrideKind;
   status: Exclude<AdminOverrideStatus, typeof AdminOverrideStatus.CLOSED>;
-  /** The row it is keyed by: the Game for a kickoff, the Game side result for a side's period scores or final score, the field row for a field row's facts, the Season for a Season's, the participant for a participant's, the valuation for a tier or price. */
+  /** The row it is keyed by: the Game for a kickoff, the Game side result for a side's period scores or final score, the field row for a field row's facts, the Season for a Season's, the participant for a participant's, the valuation for a tier. */
   subjectId: string;
   enteredByUserId: string | null;
   enteredAt: Date;

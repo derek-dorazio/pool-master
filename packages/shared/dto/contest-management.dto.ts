@@ -310,6 +310,7 @@ const SendContestEntryReminderResponseSchema = z.object({
 export type SendContestEntryReminderResponse = z.infer<typeof SendContestEntryReminderResponseSchema>;
 
 const ContestRulesLimitsDtoSchema = registerSchema('ContestRulesLimitsDto', z.object({
+  rosterSizeMin: z.number().int().min(1).describe('The fewest members of the field a budget entry may pick (BudgetContestRules.rosterSize).'),
   rosterSizeMax: z.number().int().min(1).describe('The most members of the field a budget entry may pick (BudgetContestRules.rosterSize).'),
   picksPerEntryMax: z.number().int().min(1).describe('The most members of the field a random draw may deal one entry (RandomDrawContestRules.picksPerEntry).'),
   maxSquaresPerEntryMax: z.number().int().min(1).describe('The most boxes one squares entry may claim: the whole grid (SquaresContestRules.maxSquaresPerEntry).'),

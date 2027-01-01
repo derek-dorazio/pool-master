@@ -53,26 +53,26 @@ function shown(value: number | string | null): string {
 
 /**
  * A field participant on the Event page's Field grid (⤢, the Event page spec): its details, then
- * its tier and price, with a button for each status the API says it may move to (#3300: the
- * confirm reads what the move will do and says it first) and Edit. Edit corrects the tier and price
+ * its tier, with a button for each status the API says it may move to (#3300: the
+ * confirm reads what the move will do and says it first) and Edit. Edit corrects the tier
  * until release, and the rank and seed of an event no feed sets them on. Odds are shown but never
- * edited: they come only from the feed. A manual tier or
- * price stops that kind following automatic tiering or pricing for the event.
+ * edited: they come only from the feed. A manual tier
+ * is kept by automatic tiering.
  */
 export function EventParticipantDialog({
   event,
   isSynced,
   onClose,
   row,
-  tierAndPriceEditable,
+  tierEditable,
   tiers,
 }: {
   event: SportEventDto;
   isSynced: boolean;
   onClose: () => void;
   row: EventFieldRow;
-  /** Whether its tier and price may be set by hand (#2044): the event's update writes the tier-set slot's set, so only that set while it is open. */
-  tierAndPriceEditable: boolean;
+  /** Whether its tier may be set by hand (#2044): the event's update writes the tier-set slot's set, so only that set while it is open. */
+  tierEditable: boolean;
   tiers: readonly SportEventTierDto[];
 }) {
   const preferences = useDisplayPreferences();
@@ -87,7 +87,7 @@ export function EventParticipantDialog({
   // Each move's consequence by the status it sets: the confirm shows the one chosen.
   const consequenceOf = new Map((statusMoves.data?.moves ?? []).map((each) => [each.toStatus, each]));
   const consequence = statusTarget === null ? undefined : consequenceOf.get(statusTarget);
-  const editable: ParticipantEditable = { tierAndPrice: tierAndPriceEditable, orderValues: event.isTestData };
+  const editable: ParticipantEditable = { tier: tierEditable, orderValues: event.isTestData };
   const current = participantValuesOf(entry, tiers);
   const form = useForm<ParticipantValues>({ resolver: zodResolver(participantSchema), defaultValues: current, mode: 'onChange' });
   const dialog = useDetailEditDialog(form, current, onClose);
@@ -145,10 +145,9 @@ export function EventParticipantDialog({
   ];
   const tierFacts: Fact[] = [
     { id: 'tier', label: 'Tier', value: row.tierLabel ?? 'Untiered', testId: `${testId}-tier` },
-    { id: 'price', label: 'Price', value: shown(row.price), testId: `${testId}-price` },
     { id: 'setBy', label: 'Set by', value: row.setBy === null ? 'Not set' : enumLabel('FieldValueSetBy', row.setBy), testId: `${testId}-set-by` },
   ];
-  const canEdit = editable.tierAndPrice || editable.orderValues;
+  const canEdit = editable.tier || editable.orderValues;
   const modal = dialog.modalProps(saveMutation);
 
   return (
@@ -177,24 +176,19 @@ export function EventParticipantDialog({
             </>
           )}
         viewContent={(
-          <DialogSection testId={`${testId}-tier-and-price`} title="Tier and price">
+          <DialogSection testId={`${testId}-tier-section`} title="Tier">
             <FactList facts={tierFacts} />
           </DialogSection>
         )}
       >
         <div className="grid gap-4">
-          {editable.tierAndPrice ? (
-            <>
-              <FormField help="A tier set here holds against automatic tiering until its override is removed." label="Tier">
-                <Select data-testid={`${testId}-edit-tier`} {...form.register('tierKey')}>
-                  {current.tierKey === '' ? <option value="">Untiered</option> : null}
-                  {tiers.map((tier) => <option key={tier.id} value={tier.tierKey}>{tierLabel(tier.tierNumber)}</option>)}
-                </Select>
-              </FormField>
-              <FormField error={form.formState.errors.price?.message} help="A price set here holds against automatic pricing until its override is removed." label="Price">
-                <Input data-testid={`${testId}-edit-price`} inputMode="numeric" {...form.register('price')} />
-              </FormField>
-            </>
+          {editable.tier ? (
+            <FormField help="A tier set here holds against automatic tiering until its override is removed." label="Tier">
+              <Select data-testid={`${testId}-edit-tier`} {...form.register('tierKey')}>
+                {current.tierKey === '' ? <option value="">Untiered</option> : null}
+                {tiers.map((tier) => <option key={tier.id} value={tier.tierKey}>{tierLabel(tier.tierNumber)}</option>)}
+              </Select>
+            </FormField>
           ) : null}
           {valuationNoteRequired ? (
             <FormField label="Why you are changing it">

@@ -325,10 +325,8 @@ export const SportEventParticipantValuationDtoSchema = z.object({
   tierOrderIndex: z.number().int().nullable().describe('Order within the tier.'),
   tierAssignedSource: z.enum(ValuationSource).nullable().describe('What the tiering calculation ordered the field by when it placed the row; null when it never placed it. A tier placed by hand keeps this basis: tierOverrideId says it is held by hand.'),
   tierOverrideId: z.uuid().nullable().describe('The standing root admin override (AdminOverrideDto id) holding the tier placed by hand (#3287); null while the tiering calculation\'s tier stands.'),
-  price: z.number().nullable().describe('Price in a budget contest; null when unpriced.'),
-  priceAssignedSource: z.enum(ValuationSource).nullable().describe('What the pricing calculation ordered the field by when it priced the row; null when it never priced it. A price set by hand keeps this basis: priceOverrideId says it is held by hand.'),
-  priceOverrideId: z.uuid().nullable().describe('The standing root admin override (AdminOverrideDto id) holding the price set by hand (#3287); null while the pricing calculation\'s price stands.'),
-}).describe('A field row\'s tier placement and price, each set independently.');
+  priceAssignedSource: z.enum(ValuationSource).nullable().describe('What the pricing calculation ordered the field by when it priced the row; null when it never priced it. The price itself depends on a contest\'s number of picks (#4428), so a field row states none.'),
+}).describe('A field row\'s tier placement, and what its prices were ordered by.');
 export type SportEventParticipantValuationDto = z.infer<typeof SportEventParticipantValuationDtoSchema>;
 
 export const SportEventParticipantGolfStandingDtoSchema = z.object({
@@ -438,10 +436,9 @@ export const UpdateSportEventParticipantsRequestSchema = z.object({
   participants: z.array(z.object({
     sportEventParticipantId: z.uuid(),
     ...SportEventParticipantPatchShape,
-    price: z.number().nullable().optional().describe('A price set by hand (#3287): held against the pricing calculation by a root admin override until it is removed. Null is refused: an entered price is cleared by removing its override (422 ADMIN_OVERRIDE_REMOVE_TO_CLEAR).'),
     tierKey: z.string().min(1).optional().describe('Moves the participant last into this tier by hand, in the same save (#3287): held against the tiering calculation by a root admin override until it is removed. Only before release; 422 UNKNOWN_TIER_KEY for a key the event has no tier for.'),
   })).min(1).describe('Field rows to patch, all or none. Omitted fields are left alone; an entered value is cleared by removing its override, on every event (#3870).'),
-  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is entering the values. Required on every event, test events included (#3870), when the save changes a ranking, seed or odds (each then a fill the feed\'s first value replaces, #3286), or a price or tier (each then held by hand against the calculation, #3287).'),
+  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is entering the values. Required on every event, test events included (#3870), when the save changes a ranking, seed or odds (each then a fill the feed\'s first value replaces, #3286), or a tier (then held by hand against the calculation, #3287).'),
 }).describe('One save of the field grid.');
 export type UpdateSportEventParticipantsRequest = z.infer<typeof UpdateSportEventParticipantsRequestSchema>;
 

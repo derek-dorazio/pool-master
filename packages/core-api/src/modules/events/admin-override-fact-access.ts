@@ -10,11 +10,11 @@
  * Built once, in the composition root.
  */
 import type { RoundCallOffOwner, RoundCallOffOwners } from '../scoring-families/round-call-off';
-import type { FieldGameRepository, FieldSideResult, GamePlayerStatRepository, SportLeagueParticipantRepository, WeekPollReader, ContestRepository, EventSlotState, SportEventParticipantRepository, SportEventFactValues, SportEventRepository, SportLeagueSeasonRepository, SportEventSlotParticipantValuationRepository, ValuationTierKeyAndPrice, SportEventRow } from '@poolmaster/shared/db';
+import type { FieldGameRepository, FieldSideResult, GamePlayerStatRepository, SportLeagueParticipantRepository, WeekPollReader, ContestRepository, EventSlotState, SportEventParticipantRepository, SportEventFactValues, SportEventRepository, SportLeagueSeasonRepository, SportEventSlotParticipantValuationRepository, SportEventRow } from '@poolmaster/shared/db';
 import { AdminOverrideFact, atMostOne, ContestStatus, gameKickoffWithPrecisionOf, ProviderSyncKind, MATCH_INITIAL_STATUS, SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS, syncProviderOf, type AdminOverrideFactsOf, type AdminOverrideRecord, type AdminOverrideSubject, type FactSource, type GameResult, type MatchStatus, type NamedScheduledGame, type SportLeagueParticipant, type SportEventParticipant, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
 import { AdminOverrideFeedReturn, type AdminOverrideFactAccess, type AdminOverrideFactAccesses, type AdminOverrideFactReads, type AdminOverrideFactReadsByFact, type AdminOverrideWhere } from '../admin-overrides/admin-override-actions';
 import type { SportEventParticipantService } from './sport-event-participant-service';
-import type { SportEventTierService, ValuationFact } from './sport-event-tier-service';
+import type { SportEventTierService } from './sport-event-tier-service';
 import type { FieldRowNumberColumn } from './field-row-facts';
 import { gameStatusChangeOf, sideFinalChangeOf, sidePeriodScoresChangeOf, type MatchResultService } from '../scoring-families/head-to-head/match-result-service';
 import { settledSlotsOf, type ResultChange, type SettledSlotCorrectionsDeps } from '../scoring-families/settled-slot-corrections';
@@ -51,8 +51,8 @@ export interface AdminOverrideFactReadDeps extends Pick<SettledSlotCorrectionsDe
   seasons: Pick<SportLeagueSeasonRepository, 'findScheduleStates' | 'findSlotStarts'>;
   /** A participant's own facts (its name, nationality and status, #3285) are read from its row, many in one read. */
   participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
-  /** A tier's and a price's are read from the row's valuation, many in one read (#3287). */
-  valuations: Pick<SportEventSlotParticipantValuationRepository, 'findTierKeysAndPrices'>;
+  /** A tier is read from the row's valuation, many in one read (#3287). */
+  valuations: Pick<SportEventSlotParticipantValuationRepository, 'findTierKeys'>;
   /** An event's own facts (its name, venue and location, #3285, #3710) are read from its row, many in one read. */
   events: Pick<SportEventRepository, 'findRowsByIds' | 'findScoringFamily'>;
   /** A player's box score stats (#3284) are read from their Games' stat rows, many Games in one read. */
@@ -90,8 +90,8 @@ export interface AdminOverrideFactAccessDeps extends GameKickoffWriterDeps, Admi
   boxScoreStats: Pick<BoxScoreStatEntry, 'writeStat' | 'boxScoreProviderOf'>;
   /** Which provider a participant's league reads for each sync that writes its facts: whose value the feed's next write is (#3285). */
   sportLeagues: Pick<SportLeagueSyncReads, 'findSyncProvidersOf'>;
-  /** A tier and a price are written through the tier set's owner, and calculated again by it (#3287). */
-  tiering: Pick<SportEventTierService, 'writeValuationByHand' | 'recalculateValuation'>;
+  /** A tier is written through the tier set's owner, and calculated again by it (#3287). */
+  tiering: Pick<SportEventTierService, 'writeTierByHand' | 'recalculateTier'>;
   /** An event's own name, venue and location are written through their one writer (#3285, #3710). */
   eventFacts: Pick<EventFactEntries, 'writeFacts'>;
   /** The league's events sync of an event's Season: what a removed correction of an event's own fact queues (#3285). */
@@ -388,18 +388,18 @@ function expectWhere<Where>(whereById: ReadonlyMap<string, Where>, id: string): 
   return where;
 }
 
-/** An override of a valuation's fact: a tier or a price. */
-type ValuationWhere = AdminOverrideWhere<ValuationFact>;
+/** An override of a row's tier. */
+type TierWhere = AdminOverrideWhere<typeof AdminOverrideFact.SLOT_VALUATION_TIER>;
 
-/** A valuation's fact read from its row, many in one read. A tier or price settles nothing: a contest reads them only before it locks. */
-function valuationReads<Value>(deps: AdminOverrideFactReadDeps, valueOf: (row: ValuationTierKeyAndPrice) => Value | null): AdminOverrideFactReads<Value, ValuationFact> {
+/** A row's tier read from its valuation, many in one read. A tier settles nothing: a contest reads it only before it locks. */
+function tierReads(deps: AdminOverrideFactReadDeps): AdminOverrideFactReads<string, typeof AdminOverrideFact.SLOT_VALUATION_TIER> {
   return {
-    readValues: async (overrides: readonly ValuationWhere[]) => {
-      const rows = new Map((await deps.valuations.findTierKeysAndPrices(overrides.map(({ where }) => where.valuationId))).map((row) => [row.id, row]));
+    readValues: async (overrides: readonly TierWhere[]) => {
+      const rows = new Map((await deps.valuations.findTierKeys(overrides.map(({ where }) => where.valuationId))).map((row) => [row.id, row]));
       return new Map(overrides.map((override) => {
         const row = rows.get(override.where.valuationId);
         if (row === undefined) throw new Error(`Override ${override.id} names valuation ${override.where.valuationId}, which does not exist.`);
-        return [override.id, valueOf(row)] as const;
+        return [override.id, row.tierKey] as const;
       }));
     },
     settledSlotsOf: settlesNothing,
@@ -408,19 +408,19 @@ function valuationReads<Value>(deps: AdminOverrideFactReadDeps, valueOf: (row: V
 }
 
 /**
- * A valuation's fact (#3287): read from its row, written by hand through the tier set's owner. A
+ * A row's tier (#3287): read from its valuation, written by hand through the tier set's owner. A
  * calculated value: a removed override's value is calculated again for the row.
  */
-function valuationAccess<Value extends string | number>(deps: AdminOverrideFactAccessDeps, fact: ValuationFact, valueOf: (row: ValuationTierKeyAndPrice) => Value | null): AdminOverrideFactAccess<Value, ValuationFact> {
-  const reads = valuationReads(deps, valueOf);
+function tierAccess(deps: AdminOverrideFactAccessDeps): AdminOverrideFactAccess<string, typeof AdminOverrideFact.SLOT_VALUATION_TIER> {
+  const reads = tierReads(deps);
   return {
     ...reads,
     read: async (override) => ({ value: (await reads.readValues([override])).get(override.id) ?? null, settledSlot: () => Promise.resolve(null) }),
     write: async ({ id, where }, value) => {
-      if (value === null) throw new Error(`Admin override ${id} of a calculated ${fact} was asked to clear it.`);
-      await deps.tiering.writeValuationByHand(where, fact, value);
+      if (value === null) throw new Error(`Admin override ${id} of a calculated tier was asked to clear it.`);
+      await deps.tiering.writeTierByHand(where, value);
     },
-    afterRemoval: { kind: 'RECALCULATES', recalculate: ({ where }, at) => deps.tiering.recalculateValuation(where, fact, at) },
+    afterRemoval: { kind: 'RECALCULATES', recalculate: ({ where }, at) => deps.tiering.recalculateTier(where, at) },
   };
 }
 
@@ -514,8 +514,7 @@ export function createAdminOverrideFactReads(deps: AdminOverrideFactReadDeps): A
     [AdminOverrideFact.PARTICIPANT_NAME]: participantReads(deps, participantNameOf),
     [AdminOverrideFact.PARTICIPANT_NATIONALITY]: participantReads(deps, participantNationalityOf),
     [AdminOverrideFact.PARTICIPANT_STATUS]: participantReads(deps, participantStatusOf),
-    [AdminOverrideFact.SLOT_VALUATION_TIER]: valuationReads(deps, (row) => row.tierKey),
-    [AdminOverrideFact.SLOT_VALUATION_PRICE]: valuationReads(deps, (row) => row.price),
+    [AdminOverrideFact.SLOT_VALUATION_TIER]: tierReads(deps),
     [AdminOverrideFact.EVENT_NAME]: eventReads(deps, eventNameOfRow),
     [AdminOverrideFact.EVENT_VENUE]: eventReads(deps, eventVenueOf),
     [AdminOverrideFact.EVENT_LOCATION]: eventReads(deps, eventLocationOf),
@@ -851,8 +850,7 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
       if (status === null) throw new Error(`Admin override ${id} of a participant's status was asked to clear it.`);
       return { status };
     }),
-    [AdminOverrideFact.SLOT_VALUATION_TIER]: valuationAccess(deps, AdminOverrideFact.SLOT_VALUATION_TIER, (row) => row.tierKey),
-    [AdminOverrideFact.SLOT_VALUATION_PRICE]: valuationAccess(deps, AdminOverrideFact.SLOT_VALUATION_PRICE, (row) => row.price),
+    [AdminOverrideFact.SLOT_VALUATION_TIER]: tierAccess(deps),
     [AdminOverrideFact.EVENT_NAME]: eventAccess(deps, eventNameOfRow, 'name'),
     [AdminOverrideFact.EVENT_VENUE]: eventAccess(deps, eventVenueOf, 'venue'),
     [AdminOverrideFact.EVENT_LOCATION]: eventAccess(deps, eventLocationOf, 'location'),

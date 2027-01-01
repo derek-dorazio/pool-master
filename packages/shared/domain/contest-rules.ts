@@ -31,6 +31,9 @@ import { ContestScoringRequestSchema } from './contest-scoring';
  * In each roster type, the best `countedScores` golfer scores count toward the entry's total.
  */
 
+/** The fewest golfers a budget roster may hold (#4428). */
+export const BUDGET_ROSTER_SIZE_MIN = 2;
+
 /** The most golfers a budget roster may hold. */
 const BUDGET_ROSTER_SIZE_MAX = 12;
 
@@ -47,7 +50,7 @@ export type TieredContestRules = z.infer<typeof TieredContestRulesSchema>;
 
 export const BudgetContestRulesSchema = z.object({
   contestType: z.literal(ContestType.BUDGET_PICK),
-  rosterSize: z.number().int().min(1).max(BUDGET_ROSTER_SIZE_MAX)
+  rosterSize: z.number().int().min(BUDGET_ROSTER_SIZE_MIN).max(BUDGET_ROSTER_SIZE_MAX)
     .describe('How many golfers an entry picks, from anywhere in the field.'),
   countedScores: countedScoresSchema,
 }).describe("Budget rules: pick a roster of golfers whose prices fit under the event's salary cap.");
@@ -158,6 +161,7 @@ export type SquaresContestRules = z.infer<typeof SquaresContestRulesSchema>;
  * rules form so it holds none of its own. A rule's starting value is its template's (#3162). Read from the same constants the rules schemas check.
  */
 const CONTEST_RULES_LIMITS = {
+  rosterSizeMin: BUDGET_ROSTER_SIZE_MIN,
   rosterSizeMax: BUDGET_ROSTER_SIZE_MAX,
   picksPerEntryMax: RANDOM_DRAW_PICKS_PER_ENTRY_MAX,
   maxSquaresPerEntryMax: SQUARES_PER_ENTRY_MAX,
@@ -166,6 +170,7 @@ const CONTEST_RULES_LIMITS = {
 
 /** The rules' bounds, with the ones a league's feed sets (#2165). */
 interface ContestRulesLimits {
+  rosterSizeMin: number;
   rosterSizeMax: number;
   picksPerEntryMax: number;
   maxSquaresPerEntryMax: number;
@@ -177,6 +182,12 @@ interface ContestRulesLimits {
 /** The bounds of the rules on a league whose weekly poll ranks `pollRankCount` teams; null for one with no poll (#2165). */
 export function contestRulesLimits(pollRankCount: number | null): ContestRulesLimits {
   return { ...CONTEST_RULES_LIMITS, rankedTopNMax: pollRankCount };
+}
+
+/** Every number of picks a budget contest may have, fewest first: the sizes an event's field is priced for (#4428). The bounds are every league's alike. */
+export function budgetRosterSizes(): number[] {
+  const { rosterSizeMin, rosterSizeMax } = contestRulesLimits(null);
+  return Array.from({ length: rosterSizeMax - rosterSizeMin + 1 }, (_, index) => rosterSizeMin + index);
 }
 
 /** Whether `rules` set a top N the league cannot take (#2165): it sends no poll, or ranks fewer teams. */
@@ -239,6 +250,11 @@ export function picksByTier(contestType: ContestType): boolean {
 /** Whether a contest of `contestType` picks by price, under its set's salary cap, so needs that set priced: a budget contest. */
 export function picksByPrice(contestType: ContestType): boolean {
   return contestType === ContestType.BUDGET_PICK;
+}
+
+/** The number of picks whose prices a contest under `rules` reads (#4428): a budget contest's roster size; null for one that picks without prices, or has no rules yet. */
+export function pricedRosterSizeOf(rules: ContestRules | null | undefined): number | null {
+  return rules?.contestType === ContestType.BUDGET_PICK ? rules.rosterSize : null;
 }
 
 /** Whether `rules` are a contest's that picks by tier (`picksByTier`), so name its picks per tier. */

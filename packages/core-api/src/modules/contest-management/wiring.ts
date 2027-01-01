@@ -64,7 +64,7 @@ export interface ContestManagementPorts {
   readonly sportEventRoundMatches: Pick<SportEventRoundMatchRepository, 'countBySportEvents' | 'countWeekGamesBySportEvents' | 'findGameLocks' | 'findGameTimes' | 'findMovedToSlots' | 'findNextSquaresLocks' | 'findPostponedOrMoved' | 'findRoundCompletedAt' | 'findScheduledGames' | 'findSchedulesByMatchIds' | 'findSchedulesBySportEvents' | 'findSchedulesInSeasonSlots' | 'findSeatedFieldRowIds' | 'findShapeAtPlace' | 'findShapesBySportEvents' | 'findShapesInSeasonSlots' | 'findSlotsStillToLock' | 'findSlotsWithMatchupsKnown' | 'findSquaresGameSlot' | 'findSquaresGames' | 'findParticipantsInSeasonSlots'>;
   readonly sportEventRoundMatchGames: Pick<SportEventRoundMatchGameRepository, 'findProviderIdsBySportEvent' | 'findProviderIdsHeldElsewhere'>;
   readonly sportEventRounds: Pick<SportEventRoundRepository, 'findBySportEvents'>;
-  readonly sportEventSlotParticipantValuations: Pick<SportEventSlotParticipantValuationRepository, 'findBySlots' | 'findSeasonPoolRows'>;
+  readonly sportEventSlotParticipantValuations: Pick<SportEventSlotParticipantValuationRepository, 'findSeasonPoolRows' | 'findSlotPrices'>;
   readonly sportEventSlotTiers: Pick<SportEventSlotTierRepository, 'findSlotId'>;
   readonly sportEvents: Pick<SportEventRepository, 'countParticipants' | 'findContestEvents' | 'findSlots'>;
   /** Season slots with the event on each (#3994). */

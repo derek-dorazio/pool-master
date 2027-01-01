@@ -24,7 +24,7 @@ import { copiedTemplateScoringConfigurationId, newTemplateScoringConfigurationId
 import { createMatchRow } from '../../support/match-rows';
 import { COVERING_TEMPLATE_KEY } from '../../support/sync-slots';
 import { insertTestSportLeague } from '../../support/test-sport-league';
-import { priceTierSetIn } from '../../support/budget-pricing';
+import { priceTierSetIn, samePriceForEverySize } from '../../support/budget-pricing';
 import {
   buildCreateLeaguePayload,
   cleanupTestData,
@@ -283,7 +283,8 @@ describe('Contest create and open over many events (#3738)', () => {
           // Every runner priced under the Standard cap.
           await priceTierSetIn(prisma, sportEventSlotId);
           const field = await prisma.sportEventParticipant.findMany({ where: { sportEventId: eventId }, select: { id: true } });
-          await prisma.sportEventSlotParticipantValuation.createMany({ data: field.map((row) => ({ sportEventId: eventId, sportEventSlotId, sportEventParticipantId: row.id, price: 1_000 })) });
+          await prisma.sportEventSlotParticipantValuation.createMany({ data: field.map((row) => ({ sportEventId: eventId, sportEventSlotId, sportEventParticipantId: row.id })) });
+          await prisma.sportEventSlotParticipantPrice.createMany({ data: samePriceForEverySize(field.map((row) => ({ sportEventParticipantId: row.id, price: 1_000 }))).map((price) => ({ sportEventSlotId, ...price })) });
           sportEventIds.push(eventId);
         }
         const commissioner = await createTestUser({ displayName: 'Budget Weeks Commissioner' });

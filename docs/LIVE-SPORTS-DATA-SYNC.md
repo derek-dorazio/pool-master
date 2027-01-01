@@ -805,9 +805,10 @@ ids where the provider serves them, so the sync matches them as its own
 While the event is a draft, the field is tiered and priced with no typing
 (`SyncedFieldValuationService`): one field order (odds, then seed, then rank, whichever every
 participant has, then name to break ties), the event's tiers from its league's tier profile, and prices from
-the pricing profile its league names (#4427). A tier placed or a price typed by hand
-is an admin override on that row (#3287): the run keeps that row's tier or price and places or
-prices the rest of the field around it (`tiersHeldByHand`, `pricesHeldByHand` count them).
+the pricing profile its league names (#4427), one for each number of picks a budget contest may
+ask for (#4428). A tier placed by hand is an admin override on that row (#3287): the run keeps that
+row's tier and places the rest of the field around it (`tiersHeldByHand` counts them). Every price
+is worked out; none is entered by hand.
 Removing the override calculates the row again.
 Pressing *Auto-assign* is not a hand edit. A released event's tiers and prices are locked. A
 field where nobody has odds, a seed or a rank has no order: it is not ordered by name, it is

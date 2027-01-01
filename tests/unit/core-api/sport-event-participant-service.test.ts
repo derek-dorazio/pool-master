@@ -1,5 +1,4 @@
 import { overrideDepsOf } from '../../support/tier-overrides';
-import { CALCULATED_PRICES } from '../../support/calculated-writes';
 import { calledVia, viaAdmin, viaJobHandler, adminStart, SYSTEM_START } from '../../support/in-memory-background-jobs';
 import { legacyMatch } from '../../support/match-sides';
 import { recordingDerivations } from '../../support/event-derivations';
@@ -13,7 +12,6 @@ import { eventLiveStandingsJob } from '../../support/live-standings-jobs';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { testDomainEvents } from '../../support/domain-events';
 import { eventPagesClearJob } from '../../support/event-pages-jobs';
-import { STANDARD_PRICING } from '../../support/budget-pricing';
 import { roundSlot } from '../../support/round-slots';
 import { UNCONTENDED_EVENT_ROWS } from '../../support/in-memory-sport-events';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
@@ -79,16 +77,13 @@ describe('SportEventParticipantService.adminField', () => {
       games: [{ roundNumber: round.roundNumber, status: 'COMPLETED', completedAt: null, sides: [{ sportEventParticipantId: entry.id, score: 70, scoreToPar: -2, periodsCompleted: 18, position: null, startPosition: null, status: 'FINISHED' }] }],
       standings: [{ sportEventParticipantId: entry.id, position: 1, displayPosition: '1', status: 'COMPLETE', asOf: new Date(), total: 70, scoreToPar: -2 }],
     });
-    await store.valuationRepo().assignSlotPrices({ write: CALCULATED_PRICES,
-      slot: store.tierSetSlotOf(event.id),
-      salaryCap: STANDARD_PRICING.budget,
-      assignments: [{ sportEventParticipantId: entry.id, price: 9, source: 'AUTO_SEED' }],
-    });
+    await store.addTiers(event.id, [{ tierKey: 'tier-1', tierNumber: 1 }]);
+    await store.valuationRepo().assignTiers(store.tierSetSlotOf(event.id), [{ sportEventParticipantId: entry.id, sportEventSlotTierId: store.tierRows[0].id, tierOrderIndex: 4 }]);
 
     const [view] = await service.adminField(event.id);
 
     expect(view.participant.name).toBe('Ana');
-    expect(view.valuation).toMatchObject({ price: 9 });
+    expect(view.valuation).toMatchObject({ tierOrderIndex: 4 });
     expect(view.standing).toMatchObject({ scoreToPar: -2, total: 70 });
     expect(view.fieldResults).toEqual([expect.objectContaining({ roundNumber: 1, result: expect.objectContaining({ score: 70, scoreToPar: -2, periodsCompleted: 18 }) })]);
   });
@@ -120,9 +115,10 @@ describe('SportEventParticipantService — a slot\'s field and who is on the fie
     const { store, service, sport, event } = setup();
     const entry = store.addToField(event.id, store.addParticipant(sport.id, 'Ana').id);
     const slot = store.tierSetSlotOf(event.id);
-    await store.valuationRepo().assignSlotPrices({ write: CALCULATED_PRICES, slot, salaryCap: STANDARD_PRICING.budget, assignments: [{ sportEventParticipantId: entry.id, price: 9, source: 'AUTO_SEED' }] });
+    await store.addTiers(event.id, [{ tierKey: 'tier-1', tierNumber: 1 }]);
+    await store.valuationRepo().assignTiers(slot, [{ sportEventParticipantId: entry.id, sportEventSlotTierId: store.tierRows[0].id, tierOrderIndex: 4 }]);
 
-    expect((await service.slotField(event.id, slot.seasonSlotId)).map((row) => row.valuation?.price)).toEqual([9]);
+    expect((await service.slotField(event.id, slot.seasonSlotId)).map((row) => row.valuation?.tierOrderIndex)).toEqual([4]);
     expect((await service.slotField(event.id, 'another-season-slot')).map((row) => row.valuation)).toEqual([null]);
     await expect(service.slotField('missing', slot.seasonSlotId)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
   });
@@ -177,28 +173,25 @@ describe('SportEventParticipantService — changing the field', () => {
     ], ADMIN)).rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND', statusCode: 404 });
     expect(entry.ranking).toBeUndefined();
 
-    const [view] = await service.updateParticipants(event.id, [{ sportEventParticipantId: entry.id, price: 11 }], ADMIN);
+    const [view] = await service.updateParticipants(event.id, [{ sportEventParticipantId: entry.id, oddsToWin: 11 }], ADMIN);
 
     expect(view.entry.ranking).toBeUndefined();
-    expect(view.valuation).toMatchObject({ price: 11 });
+    expect(view.entry.oddsToWin).toBe(11);
   });
 
-  it('holds a tier and price a root admin sets in the grid of a synced event as overrides on the row\'s valuation, with the save\'s note (#3287)', async () => {
+  it('holds a tier a root admin sets in the grid of a synced event as an override on the row\'s valuation, with the save\'s note (#3287)', async () => {
     const { store, service, sport, event, overrides } = setup(Sport.GOLF, SportEventStatus.DRAFT, { synced: true });
     await store.addTiers(event.id, [{ tierKey: 'tier-1', tierNumber: 1 }, { tierKey: 'tier-2', tierNumber: 2 }]);
     const entry = store.addToField(event.id, store.addParticipant(sport.id, 'A').id, { ranking: 4 });
 
-    await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: entry.id, tierKey: 'tier-2', price: 11 }], { userId: ADMIN.userId, note: null }))
+    await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: entry.id, tierKey: 'tier-2' }], { userId: ADMIN.userId, note: null }))
       .rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
-    const [view] = await service.updateParticipants(event.id, [{ sportEventParticipantId: entry.id, tierKey: 'tier-2', price: 11 }], ADMIN);
+    const [view] = await service.updateParticipants(event.id, [{ sportEventParticipantId: entry.id, tierKey: 'tier-2' }], ADMIN);
 
     const valuationId = expectDefined(store.valuationRows.find((row) => row.sportEventParticipantId === entry.id)).id;
     const held = await overrides.standingOverridesOn(AdminOverrideSubject.SLOT_VALUATION, [valuationId]);
-    expect(held.map((override) => [override.fact, override.note]).sort(([a], [b]) => a.localeCompare(b))).toEqual([
-      [AdminOverrideFact.SLOT_VALUATION_PRICE, ADMIN.note],
-      [AdminOverrideFact.SLOT_VALUATION_TIER, ADMIN.note],
-    ]);
-    expect(view.valuation).toMatchObject({ price: 11, sportEventSlotTierId: expectDefined(store.tierRows.find((tier) => tier.tierKey === 'tier-2')).id });
+    expect(held.map((override) => [override.fact, override.note])).toEqual([[AdminOverrideFact.SLOT_VALUATION_TIER, ADMIN.note]]);
+    expect(view.valuation).toMatchObject({ sportEventSlotTierId: expectDefined(store.tierRows.find((tier) => tier.tierKey === 'tier-2')).id });
   });
 
   it('writes only the values a grid save changes, leaving out values sent as they already are (#1252)', async () => {
@@ -228,23 +221,22 @@ describe('SportEventParticipantService — changing the field', () => {
     expect([same.ranking, moved.ranking]).toEqual([4, 2]);
   });
 
-  it('refuses a price in the grid save once the event is released (409 SPORT_EVENT_TIERS_LOCKED), writing nothing', async () => {
+  it('refuses a tier move in the grid save once the event is released (409 SPORT_EVENT_TIERS_LOCKED), writing none of the save', async () => {
     const { store, service, sport, event } = setup(Sport.GOLF, SportEventStatus.SCHEDULED);
+    await store.addTiers(event.id, [{ tierKey: 'tier-1', tierNumber: 1 }]);
     const entry = store.addToField(event.id, store.addParticipant(sport.id, 'A').id, { ranking: 4 });
 
-    await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: entry.id, ranking: 1, price: 11 }], ADMIN))
+    await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: entry.id, ranking: 1, tierKey: 'tier-1' }], ADMIN))
       .rejects.toMatchObject({ code: 'SPORT_EVENT_TIERS_LOCKED', statusCode: 409 });
     expect(entry.ranking).toBe(4);
     expect(store.valuationRows).toEqual([]);
   });
 
-  it('refuses a price or a tier move in the grid save for a golfer out of the field (409 FIELD_ROW_NOT_IN_FIELD), writing nothing, since there is nothing to place (#3708)', async () => {
+  it('refuses a tier move in the grid save for a golfer out of the field (409 FIELD_ROW_NOT_IN_FIELD), writing nothing, since there is nothing to place (#3708)', async () => {
     const { store, service, sport, event } = setup();
     await store.addTiers(event.id, [{ tierKey: 'tier-1', tierNumber: 1 }, { tierKey: 'tier-2', tierNumber: 2 }]);
     const withdrawn = store.addToField(event.id, store.addParticipant(sport.id, 'A').id, { ranking: 4, status: SportEventParticipantStatus.WITHDRAWN });
 
-    await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: withdrawn.id, price: 11 }], ADMIN))
-      .rejects.toMatchObject({ code: 'FIELD_ROW_NOT_IN_FIELD', statusCode: 409 });
     await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: withdrawn.id, tierKey: 'tier-2' }], ADMIN))
       .rejects.toMatchObject({ code: 'FIELD_ROW_NOT_IN_FIELD', statusCode: 409 });
     expect(store.valuationRows).toEqual([]);
@@ -269,10 +261,10 @@ describe('SportEventParticipantService — changing the field', () => {
         { sportEventParticipantId: moving.id, sportEventSlotTierId: tier1.id, tierOrderIndex: 0 },
       ]);
 
-      await service.updateParticipants(event.id, [{ sportEventParticipantId: moving.id, tierKey: 'tier-2', price: 900 }], ADMIN);
+      await service.updateParticipants(event.id, [{ sportEventParticipantId: moving.id, tierKey: 'tier-2' }], ADMIN);
 
       expect(store.valuationRows.find((row) => row.sportEventParticipantId === moving.id)).toMatchObject({
-        sportEventSlotTierId: tier2.id, tierOrderIndex: 3, price: 900,
+        sportEventSlotTierId: tier2.id, tierOrderIndex: 3,
       });
     });
 
@@ -298,16 +290,6 @@ describe('SportEventParticipantService — changing the field', () => {
       await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: entry.id, ranking: 3, tierKey: 'tier-9' }], ADMIN))
         .rejects.toMatchObject({ code: 'UNKNOWN_TIER_KEY', statusCode: 422 });
       expect(entry.ranking).not.toBe(3);
-      expect(store.valuationRows).toEqual([]);
-    });
-
-    it('refuses a tier move once the event is released (409 SPORT_EVENT_TIERS_LOCKED)', async () => {
-      const { store, service, sport, event } = setup(Sport.GOLF, SportEventStatus.SCHEDULED);
-      await store.addTiers(event.id, [{ tierKey: 'tier-1', tierNumber: 1 }]);
-      const entry = store.addToField(event.id, store.addParticipant(sport.id, 'A').id);
-
-      await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: entry.id, tierKey: 'tier-1' }], ADMIN))
-        .rejects.toMatchObject({ code: 'SPORT_EVENT_TIERS_LOCKED', statusCode: 409 });
       expect(store.valuationRows).toEqual([]);
     });
   });

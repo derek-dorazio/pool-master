@@ -1,6 +1,6 @@
 /**
  * SportEventTierService — an event slot's team tier set: its pick tiers and each field row's
- * valuation, its tier placement and its price (plans/124 §4.5/§4.7a). Cross-sport: tiers and
+ * valuation, its tier placement and its prices, one per number of picks (#4428) (plans/124 §4.5/§4.7a). Cross-sport: tiers and
  * prices are pool mechanics, not golf (#203 stage 2, decision 3).
  *
  * A set belongs to an event slot (#2044), never to a contest (plans/124 §4.6). Every template's
@@ -31,6 +31,7 @@ import type {
   SportEventParticipantRepository,
   BracketSeatRepository,
   SportEventSlotParticipantValuationRepository,
+  RosterSizePrice,
   SportEventRepository,
   SportEventSlotTierDefinition,
   SportEventSlotTierRepository,
@@ -55,7 +56,8 @@ import {
   tierCountOf,
   TierProfileType,
   TierSetKind,
-  priceFieldOnBudgetCurve,
+  budgetRosterSizes,
+  priceFieldInBands,
   ValuationSource,
   type SlotTierSettings,
   type SportEvent,
@@ -99,7 +101,6 @@ export interface TierPlacement {
   sportEventParticipantId: string;
   participantId: string;
   tierOrderIndex: number | null;
-  price: number | null;
 }
 
 /** A tier of a slot's set, with the event and the Season slot the set is of (#2044). */
@@ -137,7 +138,7 @@ export interface PickSheet {
 
 /**
  * A set as a roster is picked from it (`roomPickSet`, `previewPickSet`): its tiers with the rows
- * placed in them, every valued row's tier and price, and the slot's salary cap, null while unpriced.
+ * placed in them, every valued row's tier and its price for the contest's number of picks, and the slot's salary cap, null while unpriced.
  */
 export interface PickSet {
   tiers: SportEventTierGroup[];
@@ -148,7 +149,7 @@ export interface PickSet {
 /** No set: nothing tiered, nothing valued, no cap. */
 const NO_PICK_SET: PickSet = { tiers: [], valuations: [], salaryCap: null };
 
-/** One field row's effective tier and price; the tier fields and the price are independently nullable. */
+/** One field row's effective tier, and its price for the contest's number of picks; the tier fields and the price are independently nullable. */
 export interface ParticipantValuationView {
   sportEventParticipantId: string;
   participantId: string;
@@ -159,7 +160,7 @@ export interface ParticipantValuationView {
   price: number | null;
 }
 
-/** One event's pick values in its set (#3140): each valued field row's tier number and price, and the set's salary cap. */
+/** One event's pick values in its set (#3140): each valued field row's tier number, its price for the contest's number of picks, and the set's salary cap. */
 export interface EventPickValues {
   byRowId: ReadonlyMap<string, { tierNumber: number | null; price: number | null }>;
   salaryCap: number | null;
@@ -170,8 +171,8 @@ export type SyncedTiers =
   | { result: 'MADE' | 'UNCHANGED'; basis: FieldOrderBasis; tierCount: number; heldByHand: number }
   | { result: 'NO_TIERS' };
 
-/** What a field sync's pricing did (#1822): made or found already made; a hand-set price holds either way (#3287). */
-export type SyncedPrices = { result: 'MADE' | 'UNCHANGED'; basis: FieldOrderBasis; pricedCount: number; pricingProfile: PricingProfile; heldByHand: number };
+/** What a field sync's pricing did (#1822): made or found already made. */
+export type SyncedPrices = { result: 'MADE' | 'UNCHANGED'; basis: FieldOrderBasis; pricedCount: number; pricingProfile: PricingProfile };
 
 /** What tiering and pricing a synced field did, or why it did neither. */
 export type SyncedFieldValuation =
@@ -180,7 +181,7 @@ export type SyncedFieldValuation =
 
 /**
  * Refuses a tier or price change once the slot's set is locked (#431, #2044: `isTierSetEditable`).
- * The field grid's price column goes through this too, so there is one lock rule.
+ * The field grid's tier moves go through this too, so there is one lock rule.
  */
 export function assertTierSetEditable(event: SportEventRow, slot: Pick<SportEventTierSlot, 'isTierSetSlot' | 'locksAt'>, now: Date): void {
   if (!isTierSetEditable(event, slot, now)) {
@@ -270,7 +271,7 @@ export interface SportEventTierServiceDeps {
   tiers: Pick<SportEventSlotTierRepository, 'countValuations' | 'createMany' | 'findByKeys' | 'findBySlot' | 'findBySlots' | 'findSlotId' | 'replace'>;
   /** Which of an event's slots hold a set, and what each was tiered and priced with (#3993). */
   setSlots: EventSetSlotReads;
-  valuations: Pick<SportEventSlotParticipantValuationRepository, 'assignSlotPrices' | 'assignSlotTiers' | 'assignTiers' | 'findBySlot' | 'findBySlots' | 'findIdsOfRows' | 'findLastPlaces' | 'findPickValuesOfRows' | 'findSeasonPoolRows'>;
+  valuations: Pick<SportEventSlotParticipantValuationRepository, 'assignSlotTiers' | 'assignTiers' | 'findBySlot' | 'findBySlots' | 'findIdsOfRows' | 'findLastPlaces' | 'findPickValuesOfRows' | 'findSeasonPoolRows' | 'findSlotPrices' | 'replaceSlotPrices'>;
   /** The teams of a Season, which a whole-Season pool must hold exactly (#3075). */
   seasonTeams: SeasonPoolReads['seasonTeams'];
   /** The event's row lock (#3506), taken first in every unit that writes the event's tier sets or prices. */
@@ -286,12 +287,12 @@ export interface SportEventTierServiceDeps {
   platformTierProfiles: Pick<PlatformTierProfileRepository, 'findBySportLeague' | 'findById'>;
   /** Which pricing profile the event's sport league names (#1844). */
   sportLeagues: Pick<SportLeagueRepository, 'findPricingProfile'>;
-  /** What that profile is (#4427): its budget, what it orders the field by, its curve. */
+  /** What that profile is (#4427): its budget, what it orders the field by, its bands. */
   pricingProfileDefinitions: Pick<PricingProfileDefinitionReader, 'definitionOf'>;
   /** The clock a slot's lock is judged passed by (#3078): a locked slot's set is fixed. */
   now: Clock;
   /**
-   * A root admin's hand-placed tiers and hand-set prices (#3287): read standing under the event's
+   * A root admin's hand-placed tiers (#3287): read standing under the event's
    * lock before the calculation writes, and closed when a tier replace drops their tier.
    */
   overrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite' | 'standingTierPlacementsIn' | 'closeManyByAdmin'>;
@@ -555,16 +556,17 @@ export class SportEventTierService {
 
   /**
    * The set a contest's pick room shows (#2044, #2030): the tiers of the slot `choice` names with
-   * who is placed in each, every valued row's tier and price, and the salary cap. `field` is the
-   * set's rows, which the room has already read (the event's player rows for a PLAYER set, its
+   * who is placed in each, every valued row's tier and its price for `rosterSize` picks
+   * (`pricedRosterSizeOf`; null for a contest that picks without prices, which reads none), and the
+   * salary cap. `field` is the set's rows, which the room has already read (the event's player rows for a PLAYER set, its
    * field otherwise), so they are not read again (#1196). A contest that picks from no set
    * (`contestSetChoice` answers null, a random draw's) has no tiers, values or cap, and reads none.
    * Don't use for: a setup's preview (`previewPickSet`), a pick change (`getPickSheet`), several
    * events' tiers (`getEffectiveTiersForSportEvents`), or the cap alone (`salaryCaps`).
    */
-  async roomPickSet(sportEventId: string, field: readonly SportEventParticipant[], choice: ContestSetChoice | null): Promise<PickSet> {
+  async roomPickSet(sportEventId: string, field: readonly SportEventParticipant[], choice: ContestSetChoice | null, rosterSize: number | null): Promise<PickSet> {
     if (choice === null) return NO_PICK_SET;
-    return this.pickSetOf(await this.contestSetSlot(sportEventId, choice), choice.setKind, field);
+    return this.pickSetOf(await this.contestSetSlot(sportEventId, choice), choice.setKind, field, rosterSize);
   }
 
   /**
@@ -573,16 +575,17 @@ export class SportEventTierService {
    * event's field, already read.
    * Don't use for: a contest's room (`roomPickSet`), which picks from the first slot it covers.
    */
-  async previewPickSet(sportEventId: string, field: readonly SportEventParticipant[]): Promise<PickSet> {
-    return this.pickSetOf(await this.contestSetSlot(sportEventId, OWN_TEAM_SET), TierSetKind.FIELD, field);
+  async previewPickSet(sportEventId: string, field: readonly SportEventParticipant[], rosterSize: number | null): Promise<PickSet> {
+    return this.pickSetOf(await this.contestSetSlot(sportEventId, OWN_TEAM_SET), TierSetKind.FIELD, field, rosterSize);
   }
 
-  /** The slot's set of `setKind` as a roster is picked from it: one read each of its tiers and its valuations. */
-  private async pickSetOf(slot: ContestSetSlot | undefined, setKind: TierSetKind, field: readonly SportEventParticipant[]): Promise<PickSet> {
+  /** The slot's set of `setKind` as a roster is picked from it: one read each of its tiers, its valuations and, for a contest with prices, its prices for that many picks. */
+  private async pickSetOf(slot: ContestSetSlot | undefined, setKind: TierSetKind, field: readonly SportEventParticipant[], rosterSize: number | null): Promise<PickSet> {
     if (slot === undefined) return NO_PICK_SET;
-    const [slotTiers, valuations] = await Promise.all([
+    const [slotTiers, valuations, prices] = await Promise.all([
       this.deps.tiers.findBySlot(slot.id, setKind),
       this.deps.valuations.findBySlot(slot.id, setKind),
+      this.pricesOf([slot.id], rosterSize),
     ]);
     const tiers = setTiers(slot, slotTiers);
     const participantIdByEntry = new Map(field.map((entry) => [entry.id, entry.participantId]));
@@ -600,29 +603,38 @@ export class SportEventTierService {
           tierKey: tier?.tierKey ?? null,
           tierNumber: tier?.tierNumber ?? null,
           tierOrderIndex: valuation.tierOrderIndex,
-          price: valuation.price,
+          price: prices.get(valuation.sportEventSlotId)?.get(valuation.sportEventParticipantId) ?? null,
         };
       }),
     };
   }
 
+  /** The slots' prices for a contest of `rosterSize` picks, by slot and field row; none, and no read, for a contest that picks without prices. */
+  private async pricesOf(slotIds: readonly string[], rosterSize: number | null): Promise<ReadonlyMap<string, ReadonlyMap<string, number>>> {
+    const prices = rosterSize === null ? [] : await this.deps.valuations.findSlotPrices(slotIds.map((sportEventSlotId) => ({ sportEventSlotId, rosterSize })));
+    const bySlot = new Map(slotIds.map((slotId) => [slotId, new Map<string, number>()]));
+    for (const { sportEventSlotId, sportEventParticipantId, price } of prices) bySlot.get(sportEventSlotId)?.set(sportEventParticipantId, price);
+    return bySlot;
+  }
+
   /**
    * The set a pick change is judged against (#3973): the slot's set `choice` names, its tiers and
-   * its salary cap, and which rows are on it (the event's player rows for a PLAYER set, its team
-   * rows otherwise). No row is read here: a pick change reads the rows it checks by id
+   * its salary cap, which rows are on it (the event's player rows for a PLAYER set, its team
+   * rows otherwise), and the number of picks they are priced for (`rosterSize`; null for a contest
+   * that picks without prices). No row is read here: a pick change reads the rows it checks by id
    * (`getPickSheetRows`). Two statements however large the field: the event's slots and the set's
    * tiers. An event holding no set, and a contest that picks from none, answer no tiers and no cap.
    * Use it for: `EntryPickChangeService`'s select and unselect, and nothing else.
    * Don't use it for: the selection room (`roomPickSet`) or a pick preview (`previewPickSet`),
    * which show the field by name, or anything shown on a screen.
    */
-  async getPickSheet(sportEventId: string, choice: ContestSetChoice | null): Promise<PickSheet> {
+  async getPickSheet(sportEventId: string, choice: ContestSetChoice | null, rosterSize: number | null): Promise<PickSheet> {
     const slot = await this.contestSetSlot(sportEventId, choice);
     // A contest that picks from no set is judged against the event's own field rows, untiered.
     const setKind = choice?.setKind ?? TierSetKind.FIELD;
     const slotTiers = slot === undefined ? [] : await this.deps.tiers.findBySlot(slot.id, setKind);
     return {
-      scope: { sportEventId, setKind, sportEventSlotId: slot?.id ?? null },
+      scope: { sportEventId, setKind, sportEventSlotId: slot?.id ?? null, rosterSize },
       tiers: slot === undefined ? [] : setTiers(slot, slotTiers),
       salaryCap: setSalaryCap(slot),
     };
@@ -677,17 +689,18 @@ export class SportEventTierService {
 
   /**
    * Each event's pick values in the set `choice` names (#3140): every valued row's tier number and
-   * price, and the set's salary cap, keyed by event; an event with no set is absent. One read of
-   * the slots, their tiers and their valuations however many events, and no field read.
+   * price for `rosterSize` picks, and the set's salary cap, keyed by event; an event with no set is absent. One read of
+   * the slots, their tiers, their valuations and their prices however many events, and no field read.
    * Don't use for: one entry's few picks in one event (`pickValuesOfRows`).
    */
-  async pickValuesForSportEvents(sportEventIds: readonly string[], choice: ContestSetChoice | null): Promise<Map<string, EventPickValues>> {
+  async pickValuesForSportEvents(sportEventIds: readonly string[], choice: ContestSetChoice | null, rosterSize: number | null): Promise<Map<string, EventPickValues>> {
     if (choice === null) return new Map();
     const slots = await this.tierSetSlots(sportEventIds, choice);
     const slotIds = [...slots.values()].map((slot) => slot.id);
-    const [tiers, valuations] = await Promise.all([
+    const [tiers, valuations, prices] = await Promise.all([
       this.deps.tiers.findBySlots(slotIds, choice.setKind),
       this.deps.valuations.findBySlots(slotIds, choice.setKind),
+      this.pricesOf(slotIds, rosterSize),
     ]);
     const tierNumberById = new Map(tiers.map((tier) => [tier.id, tier.tierNumber]));
     return new Map([...slots].map(([sportEventId, slot]) => [sportEventId, {
@@ -696,7 +709,7 @@ export class SportEventTierService {
         .filter((valuation) => valuation.sportEventSlotId === slot.id)
         .map((valuation) => [valuation.sportEventParticipantId, {
           tierNumber: valuation.sportEventSlotTierId === null ? null : tierNumberById.get(valuation.sportEventSlotTierId) ?? null,
-          price: valuation.price,
+          price: prices.get(slot.id)?.get(valuation.sportEventParticipantId) ?? null,
         }])),
     }]));
   }
@@ -707,11 +720,11 @@ export class SportEventTierService {
    * named rows' values and no other's.
    * Don't use for: every valued row of an event (`pickValuesForSportEvents`).
    */
-  async pickValuesOfRows(sportEventId: string, choice: ContestSetChoice | null, sportEventParticipantIds: readonly string[]): Promise<EventPickValues | null> {
+  async pickValuesOfRows(sportEventId: string, choice: ContestSetChoice | null, sportEventParticipantIds: readonly string[], rosterSize: number | null): Promise<EventPickValues | null> {
     if (choice === null) return null;
     const slot = await this.contestSetSlot(sportEventId, choice);
     if (slot === undefined) return null;
-    const values = await this.deps.valuations.findPickValuesOfRows(slot.id, choice.setKind, sportEventParticipantIds);
+    const values = await this.deps.valuations.findPickValuesOfRows(slot.id, choice.setKind, sportEventParticipantIds, rosterSize);
     return {
       salaryCap: slot.salaryCap,
       byRowId: new Map(values.map(({ sportEventParticipantId, tierNumber, price }) => [sportEventParticipantId, { tierNumber, price }])),
@@ -756,7 +769,7 @@ export class SportEventTierService {
    * `autoAssignTiers`' placement, for a set already checked editable. `unordered` says what a field
    * with none of the profile's order values does: the button refuses it (409), while a tier list
    * save, which only places again what it can, leaves the field as it is. `standing`: the event's
-   * standing tier and price overrides, read under its lock as the write began. `profile`: the
+   * standing tier overrides, read under its lock as the write began. `profile`: the
    * tier profile of the event's league, which the caller reads.
    */
   private async placeFieldInTiers(event: SportEventRow, slot: SportEventTierSlot, field: readonly SportEventParticipant[], standing: readonly StandingAdminOverride[], options: { unordered: 'REFUSE' | 'LEAVE'; tierSize?: number; profile: PlatformTierProfile }): Promise<boolean> {
@@ -948,14 +961,15 @@ export class SportEventTierService {
   }
 
   /**
-   * Prices the active field on the budget curve (#93) by the event's sport league's pricing
+   * Prices the active field in the budget bands (#93, #4428), for every number of picks a budget
+   * contest may have, by the event's sport league's pricing
    * profile (#1844), in the order of the profile's sources (#1807), and records its budget as the
    * slot's salary cap (#2044), in one write. A separate, later action from seeding (plans/124
    * §4.7a), repeatable until release. Tiers are untouched.
    */
   async autoAssignPrices(input: { sportEventId: string; seasonSlotId?: string }): Promise<void> {
     const { sportEventId } = input;
-    const { event, slot, standing } = await this.requireEditableSetWithOverrides(sportEventId, input.seasonSlotId);
+    const { event, slot } = await this.requireEditableSet(sportEventId, input.seasonSlotId);
     const [profile, knockedOut] = await Promise.all([this.pricingProfileOf(event), this.knockedOutEntering(sportEventId, slot)]);
     const field = await this.deps.field.findBySportEvent(sportEventId);
     const order = await this.orderedActiveField(sportEventId, field, profile.sources, knockedOut);
@@ -964,18 +978,19 @@ export class SportEventTierService {
       return;
     }
     const { ordered, source } = requireFieldOrder(order, sportEventId);
-    // A hand-set price holds (#3287); every other row takes the calculation's.
-    // A price is decided without the set's tiers.
-    const overrides = await this.valuationOverridesOf(slot, standing, []);
-    const assignments = overrides.pricePlacements(pricePlacements(ordered, source, profile));
-    await this.deps.valuations.assignSlotPrices({ slot, salaryCap: profile.budget, assignments, write: overrides.writeOf(FactCalculation.FIELD_PRICING, this.deps.now()) });
-    await this.fieldVersions.record([slot.sportEventId]);
-    await this.reportOverrides(event, overrides);
+    const result = await this.priceField(slot, ordered, source, profile);
 
     this.deps.logger?.info(
-      { sportEventId, sportEventSlotId: slot.id, source, pricingProfile: profile.code, salaryCap: profile.budget, pricedCount: assignments.length },
+      { sportEventId, sportEventSlotId: slot.id, source, pricingProfile: profile.code, salaryCap: profile.budget, pricedCount: ordered.length, result },
       'Auto-assigned prices',
     );
+  }
+
+  /** Writes the ordered field's prices on the slot, the event's field version moving with them; nothing when it already holds them. */
+  private async priceField(slot: SportEventTierSlot, ordered: readonly SportEventParticipant[], source: ValuationSource, profile: PricingProfileDefinition): Promise<'MADE' | 'UNCHANGED'> {
+    const result = await this.deps.valuations.replaceSlotPrices({ slot, salaryCap: profile.budget, source, prices: fieldPrices(ordered, profile) });
+    if (result === 'MADE') await this.fieldVersions.record([slot.sportEventId]);
+    return result;
   }
 
   /**
@@ -983,15 +998,11 @@ export class SportEventTierService {
    * buttons would: in the field's one order (#1807), on the event's own tiers by its sport league's
    * tier profile, and priced by the league's pricing profile (#1844).
    *
-   * An admin's correction is kept: once any field row's tier was placed by hand (MANUAL, the
-   * drag-and-drop save), the sync leaves every tier alone, and once any price was typed by hand
-   * (the field grid), every price. Pressing an auto-assign button is not a correction: the next
-   * sync re-makes from the newer field; a tier size sent
-   * to that button is not kept (the web app sends none), so the sync lays the tiers out as the
-   * button does with no size. A bracket replacement of a withdrawn participant places the
-   * replacement by hand (MANUAL), so it counts as a correction too. A participant the field gains
-   * after a correction stays untiered or unpriced until an admin places them, and the outcome
-   * counts them so the run can say so.
+   * A row whose tier an admin placed by hand keeps it (#3287, `ValuationOverrides`), and every other
+   * row is placed by the calculation; prices are only ever calculated (#4428). Pressing an
+   * auto-assign button is not a correction: the next sync re-makes from the newer field; a tier
+   * size sent to that button is not kept (the web app sends none), so the sync lays the tiers out
+   * as the button does with no size.
    *
    * Released events are locked (#431) and left alone. So is a draft with no slot left to start
    * (`hasSlotLeftToStart`, #3278): no contest can be made on it any more, so nothing would read
@@ -1079,20 +1090,12 @@ export class SportEventTierService {
       tiersResult = { result: unchanged ? 'UNCHANGED' : 'MADE', basis, tierCount: tiers.length, heldByHand: calculated.length - placements.length };
     }
 
-    // A hand-set price holds the same way.
-    const priceOverrides = new ValuationOverrides(standing, valuations, tiers);
-    const calculatedPrices = pricePlacements(priceOrder.ordered, priceOrder.source, pricingProfile);
-    const assignments = priceOverrides.pricePlacements(calculatedPrices);
-    const pricesUnchanged = slot.salaryCap === pricingProfile.budget && priceOverrides.effects.length === 0 && assignments.every((assignment) => {
-      const current = stored.get(assignment.sportEventParticipantId);
-      return current?.price === assignment.price && current.priceAssignedSource === assignment.source;
-    });
-    if (!pricesUnchanged) {
-      await this.deps.valuations.assignSlotPrices({ slot, salaryCap: pricingProfile.budget, assignments, write: priceOverrides.writeOf(FactCalculation.FIELD_PRICING, now) });
-      await this.fieldVersions.record([slot.sportEventId]);
-    }
-    await this.reportOverrides(event, priceOverrides);
-    const pricesResult: SyncedPrices = { result: pricesUnchanged ? 'UNCHANGED' : 'MADE', basis: priceOrder.basis, pricedCount: assignments.length, pricingProfile: pricingProfile.code, heldByHand: calculatedPrices.length - assignments.length };
+    const pricesResult: SyncedPrices = {
+      result: await this.priceField(slot, priceOrder.ordered, priceOrder.source, pricingProfile),
+      basis: priceOrder.basis,
+      pricedCount: priceOrder.ordered.length,
+      pricingProfile: pricingProfile.code,
+    };
 
     this.deps.logger?.info(
       { sportEventId: event.id, sportEventSlotId: slot.id, basis, tiers: tiersResult, prices: pricesResult, fieldSize: ordered.length },
@@ -1102,16 +1105,15 @@ export class SportEventTierService {
   }
 
   /**
-   * Calculates one row's tier or price again (#3287): what follows the removal of the override that
+   * Calculates one row's tier again (#3287): what follows the removal of the override that
    * held it by hand, in the removal's unit of work and under the event's lock it took. The tier is
    * the one the tiering calculation places the row in with the layout the set was last tiered
-   * with, the price the one the league's pricing profile gives it under the set's own salary cap; only this row
-   * is written. A row the calculation does not place (out of the active field, or a field with no
+   * with; only this row is written. A row the calculation does not place (out of the active field, or a field with no
    * order) keeps the value it holds.
    */
-  async recalculateValuation(where: ValuationAt, fact: ValuationFact, at: Date): Promise<void> {
+  async recalculateTier(where: ValuationAt, at: Date): Promise<void> {
     const { event, slot } = await this.requireSet(where.sportEventId, where.seasonSlotId);
-    await this.recalculateRow(event, slot, where, fact, at);
+    await this.recalculateRow(event, slot, where, at);
     // The removal closed a hand value the field shows, so the field moves whether or not the
     // calculation placed the row (#3688): a row it leaves keeps its value but no longer by hand.
     await this.fieldVersions.record([slot.sportEventId]);
@@ -1126,51 +1128,35 @@ export class SportEventTierService {
     return layout.type === TierProfileType.EQUAL_GROUPS ? layout.tierSize ?? undefined : undefined;
   }
 
-  /** `recalculateValuation`'s write: the row's calculated tier or price, or nothing when the calculation does not place it. */
-  private async recalculateRow(event: SportEventRow, slot: SportEventTierSlot, where: ValuationAt, fact: ValuationFact, at: Date): Promise<void> {
+  /** `recalculateTier`'s write: the row's calculated tier, or nothing when the calculation does not place it. */
+  private async recalculateRow(event: SportEventRow, slot: SportEventTierSlot, where: ValuationAt, at: Date): Promise<void> {
     const [knockedOut, field] = await Promise.all([this.knockedOutEntering(event.id, slot), this.deps.field.findBySportEvent(event.id)]);
-    const write = { source: { kind: 'SYSTEM', calculation: CALCULATION_OF[fact] }, at, overrideEffects: [] } as const;
-    if (fact === AdminOverrideFact.SLOT_VALUATION_TIER) {
-      const [profile, tiers] = await Promise.all([this.requirePlatformTierProfile(event), this.deps.tiers.findBySlot(slot.id, TierSetKind.FIELD)]);
-      const order = await this.orderedActiveField(event.id, field, profile.sources, knockedOut);
-      if (order === 'NO_FIELD' || order === 'NO_ORDER' || tiers.length === 0) return;
-      const tierSize = await this.recordedTierSize(slot.tierSettings, profile);
-      const { placements, tierSettings } = tierPlacements(profile, tiers, order.ordered, order.firstSource, order.source, tierSize);
-      const placement = placements.find((each) => each.sportEventParticipantId === where.sportEventParticipantId);
-      if (placement !== undefined) await this.deps.valuations.assignSlotTiers({ slot, tierSettings, assignments: [placement], write });
-      return;
-    }
-    const profile = await this.pricingProfileOf(event);
-    // One row's write never changes the cap the rest of the set was priced under.
-    const budget = slot.salaryCap ?? profile.budget;
+    const write = { source: { kind: 'SYSTEM', calculation: FactCalculation.FIELD_TIERING }, at, overrideEffects: [] } as const;
+    const [profile, tiers] = await Promise.all([this.requirePlatformTierProfile(event), this.deps.tiers.findBySlot(slot.id, TierSetKind.FIELD)]);
     const order = await this.orderedActiveField(event.id, field, profile.sources, knockedOut);
-    if (order === 'NO_FIELD' || order === 'NO_ORDER') return;
-    const assignment = pricePlacements(order.ordered, order.source, { ...profile, budget }).find((each) => each.sportEventParticipantId === where.sportEventParticipantId);
-    if (assignment !== undefined) await this.deps.valuations.assignSlotPrices({ slot, salaryCap: budget, assignments: [assignment], write });
+    if (order === 'NO_FIELD' || order === 'NO_ORDER' || tiers.length === 0) return;
+    const tierSize = await this.recordedTierSize(slot.tierSettings, profile);
+    const { placements, tierSettings } = tierPlacements(profile, tiers, order.ordered, order.firstSource, order.source, tierSize);
+    const placement = placements.find((each) => each.sportEventParticipantId === where.sportEventParticipantId);
+    if (placement !== undefined) await this.deps.valuations.assignSlotTiers({ slot, tierSettings, assignments: [placement], write });
   }
 
   /**
-   * Writes one row's tier or price by hand (#3287): an override action's write of the value it
-   * holds (a replaced fill's value put back). A tier puts the row last in it. Clearing a value by
+   * Writes one row's tier, by its key, by hand (#3287): an override action's write of the value it
+   * holds (a replaced fill's value put back). The row goes last in the tier. Clearing a value by
    * hand is not one: a removed override calculates it again.
    */
-  async writeValuationByHand(where: ValuationAt, fact: ValuationFact, value: string | number): Promise<void> {
+  async writeTierByHand(where: ValuationAt, tierKey: string): Promise<void> {
     const { slot } = await this.requireSet(where.sportEventId, where.seasonSlotId);
-    if (fact === AdminOverrideFact.SLOT_VALUATION_PRICE) {
-      if (typeof value !== 'number') throw new Error(`A price written by hand was ${value}, not a number.`);
-      await this.deps.field.updateMany({ enterableFacts: null, entries: [{ id: where.sportEventParticipantId, updates: {}, valuation: { slot, price: value } }] });
-      await this.fieldVersions.record([slot.sportEventId]);
-      return;
-    }
-    const [tier] = await this.deps.tiers.findByKeys(slot.id, TierSetKind.FIELD, [String(value)]);
-    if (tier === undefined) throw new SportEventError(`Tier ${String(value)} is not one of the slot's tiers.`, 'UNKNOWN_TIER_KEY', 422);
+    const [tier] = await this.deps.tiers.findByKeys(slot.id, TierSetKind.FIELD, [tierKey]);
+    if (tier === undefined) throw new SportEventError(`Tier ${tierKey} is not one of the slot's tiers.`, 'UNKNOWN_TIER_KEY', 422);
     const last = (await this.deps.valuations.findLastPlaces([tier.id], [where.sportEventParticipantId])).get(tier.id) ?? 0;
     await this.deps.valuations.assignTiers(slot, [{ sportEventParticipantId: where.sportEventParticipantId, sportEventSlotTierId: tier.id, tierOrderIndex: last + 1 }]);
     await this.fieldVersions.record([slot.sportEventId]);
   }
 
   /**
-   * The event's standing tier and price overrides, read under its lock, against which one
+   * The event's standing tier overrides, read under its lock, against which one
    * calculated write is decided (#3287). The set's rows are read only when an override stands: with
    * none, every calculated value is written and nothing is compared.
    */
@@ -1270,7 +1256,7 @@ export class SportEventTierService {
 
   /**
    * `requireEditableSet` for a write the calculation decides (#3287): the event's lock is taken by
-   * the read of its standing tier and price overrides, which the write is decided against.
+   * the read of its standing tier overrides, which the write is decided against.
    */
   private async requireEditableSetWithOverrides(sportEventId: string, seasonSlotId?: string): Promise<{ event: SportEventRow; slot: SportEventTierSlot; standing: StandingAdminOverride[] }> {
     const standing = await standingOverridesToWrite(this.deps.overrides, VALUATION_FACTS, { sportEventId });
@@ -1313,21 +1299,12 @@ export class SportEventTierService {
 
 const TIER = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.SLOT_VALUATION_TIER];
 
-/** A fact of a row's valuation in a slot's set: its tier or its price (#3287). */
-export type ValuationFact = typeof AdminOverrideFact.SLOT_VALUATION_TIER | typeof AdminOverrideFact.SLOT_VALUATION_PRICE;
-
-/** Where a valuation fact is: the row, and the Season slot whose set it is in. */
+/** Where a row's tier is: the row, and the Season slot whose set it is in. */
 export interface ValuationAt {
   sportEventId: string;
   sportEventParticipantId: string;
   seasonSlotId: string;
 }
-
-/** The calculation that writes each valuation fact. */
-const CALCULATION_OF = {
-  [AdminOverrideFact.SLOT_VALUATION_TIER]: FactCalculation.FIELD_TIERING,
-  [AdminOverrideFact.SLOT_VALUATION_PRICE]: FactCalculation.FIELD_PRICING,
-} as const satisfies { readonly [Fact in ValuationFact]: FactCalculation };
 
 /** A hand placement a tier replace drops (#3287): the row, and the tier it was placed in. */
 export interface DroppedHandPlacement {
@@ -1413,14 +1390,11 @@ function tieredWithProfileAlone(slot: SportEventTierSlot, profile: PlatformTierP
   return spread === TierSpread.EVEN || layout.tierSize === profile.tierSize;
 }
 
-/** Each ordered field row's price on the budget curve (#93). */
-function pricePlacements(
-  ordered: readonly SportEventParticipant[],
-  source: ValuationSource,
-  profile: PricingProfileDefinition,
-): Array<{ sportEventParticipantId: string; price: number; source: ValuationSource }> {
-  return priceFieldOnBudgetCurve(profile, ordered.map((entry) => entry.id))
-    .map(({ id, price }) => ({ sportEventParticipantId: id, price, source }));
+/** Each ordered field row's price for every number of picks a budget contest may have (#4428). */
+function fieldPrices(ordered: readonly SportEventParticipant[], profile: PricingProfileDefinition): RosterSizePrice[] {
+  const rowIds = ordered.map((entry) => entry.id);
+  return budgetRosterSizes().flatMap((rosterSize) => priceFieldInBands(profile, rowIds, rosterSize)
+    .map(({ id, price }) => ({ sportEventParticipantId: id, rosterSize, price })));
 }
 
 /** A pick sheet's rows as read, each with its tier's number in the sheet's set. */
@@ -1448,14 +1422,14 @@ export function pickSheetTierGroups(sheet: PickSheet, rows: readonly PickSheetRo
     ...tier,
     participants: rows
       .filter((row) => row.sportEventSlotTierId === tier.id)
-      .map((row) => ({ sportEventParticipantId: row.sportEventParticipantId, participantId: row.participantId, tierOrderIndex: null, price: row.price })),
+      .map((row) => ({ sportEventParticipantId: row.sportEventParticipantId, participantId: row.participantId, tierOrderIndex: null })),
   }));
 }
 
 /** The tiers with the field rows placed in each, in tier order; a valuation in no tier given is left out. */
 function tierGroups(
   tiers: readonly SetTier[],
-  valuations: readonly Pick<SportEventSlotParticipantValuation, 'sportEventParticipantId' | 'sportEventSlotTierId' | 'tierOrderIndex' | 'price'>[],
+  valuations: readonly Pick<SportEventSlotParticipantValuation, 'sportEventParticipantId' | 'sportEventSlotTierId' | 'tierOrderIndex'>[],
   participantIdByEntry: ReadonlyMap<string, string>,
 ): SportEventTierGroup[] {
   return tiers.map((tier) => ({
@@ -1467,7 +1441,6 @@ function tierGroups(
         sportEventParticipantId: valuation.sportEventParticipantId,
         participantId: participantIdByEntry.get(valuation.sportEventParticipantId) as string,
         tierOrderIndex: valuation.tierOrderIndex,
-        price: valuation.price,
       })),
   }));
 }

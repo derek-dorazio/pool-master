@@ -59,6 +59,7 @@ import {
   firstLineupIssue,
   rosterSubmitRefusal,
   participantPickRefusal,
+  pricedRosterSizeOf,
 } from '@poolmaster/shared/domain';
 import { RosterPickPool, rosterPickPoolOf } from '@poolmaster/shared/db';
 import type { EntryWithSquadReads } from '../contest-entries';
@@ -261,7 +262,7 @@ export class SelectionService {
     if (!sportEvent || !isEventVisibleTo(sportEvent, input.viewer)) throw selectionErrors.sportEventNotFound(input.sportEventId);
     const { rules } = input;
     const field = await this.deps.field.findBySportEvent(sportEvent.id);
-    const { selectionParticipants, tierGroups, salaryCap } = await this.readEventField(sportEvent, field, this.deps.tiers.previewPickSet(sportEvent.id, field));
+    const { selectionParticipants, tierGroups, salaryCap } = await this.readEventField(sportEvent, field, this.deps.tiers.previewPickSet(sportEvent.id, field, pricedRosterSizeOf(rules)));
     // A budget setup picks under the cap of the set it reads, so an event never priced has none to preview under.
     if (rules.contestType === ContestType.BUDGET_PICK && salaryCap === null) throw selectionErrors.eventNotPriced(sportEvent.id);
     const configuration: EngineRules = { rules };
@@ -836,7 +837,7 @@ export class SelectionService {
     const [squadMemberships, { selectionParticipants, tierGroups, valuations, salaryCap }] = await Promise.all([
       this.deps.squadMemberships.findBySquads(squadIds),
       // The set the contest picks from: the first slot it covers holding one (#2044).
-      this.readEventField(sportEvent, field, this.deps.tiers.roomPickSet(sportEvent.id, field, contestSetChoice(contestType, contestRoundCoverage(contest).slotDefinitionIds))),
+      this.readEventField(sportEvent, field, this.deps.tiers.roomPickSet(sportEvent.id, field, contestSetChoice(contestType, contestRoundCoverage(contest).slotDefinitionIds), pricedRosterSizeOf(configuration?.rules))),
     ]);
 
     return {

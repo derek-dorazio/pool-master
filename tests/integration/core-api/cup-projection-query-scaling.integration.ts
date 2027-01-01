@@ -74,10 +74,10 @@ async function cupOf(event: { sportLeagueId: string; sportLeagueSeasonId: string
 
 type RosterType = typeof ContestType.TIERED | typeof ContestType.BUDGET_PICK | typeof ContestType.RANDOM_DRAW;
 
-/** Each roster type's rules: two golfers an entry, both counting. */
+/** Each roster type's rules: the best two golfers of an entry count. */
 const ROSTER_RULES = {
   [ContestType.TIERED]: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 },
-  [ContestType.BUDGET_PICK]: { contestType: ContestType.BUDGET_PICK, rosterSize: 2, salaryCap: 100, countedScores: 2 },
+  [ContestType.BUDGET_PICK]: { contestType: ContestType.BUDGET_PICK, rosterSize: 3, countedScores: 2 },
   [ContestType.RANDOM_DRAW]: { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 2, countedScores: 2 },
 } as const;
 
