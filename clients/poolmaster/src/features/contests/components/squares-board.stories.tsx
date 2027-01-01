@@ -4,11 +4,11 @@ import type { SquaresBoardResponse, SquaresBoxDto, SquaresWinnerDto } from '@/li
 import { ApiError } from '@/lib/errors';
 import { writesThatWait } from '@/lib/api-writes';
 import { answerAfter, gallerySaveOnPress } from '@/test/gallery-sends';
-import { Board, BoardCell, SimpleTable } from '@/features/shared/ui';
-import type { GalleryMeta } from '../../../.storybook/inventory';
-import { SquaresBoard, type SquaresBoardData } from './squares-board';
-import type { ClaimBoxRequest, ClearBoxRequest } from './use-squares-board';
-import { DRAWN_DIGITS } from './test/squares-fixtures';
+import { Board, BoardCell } from '@/features/shared/ui';
+import type { GalleryMeta } from '../../../../.storybook/inventory';
+import { DRAWN_DIGITS } from '../test/squares-fixtures';
+import type { ClaimBoxRequest, ClearBoxRequest } from '../use-squares-board';
+import { SquaresBoard, SquaresScoreTable, SquaresWinners, type SquaresBoardData } from './index';
 
 const NAMES = ['Sharks 1', 'Big Hitters', 'Bay Hawks', 'Mile High', 'Lakers 2', 'Mom'];
 
@@ -22,6 +22,9 @@ const BOXES: SquaresBoxDto[] = Array.from({ length: 100 }, (_, index) => index)
     entryName: NAMES[index % NAMES.length] ?? '',
   }));
 
+/** How many of the boxes an entry holds, which the API sends with each entry. */
+const boxCountOf = (boxes: readonly SquaresBoxDto[], entryId: string) => boxes.filter((box) => box.contestEntryId === entryId).length;
+
 const winner = (periodNumber: number, homeScore: number, awayScore: number): SquaresWinnerDto => {
   const rowIndex = DRAWN_DIGITS.rowDigits.indexOf(awayScore % 10);
   const columnIndex = DRAWN_DIGITS.columnDigits.indexOf(homeScore % 10);
@@ -30,15 +33,25 @@ const winner = (periodNumber: number, homeScore: number, awayScore: number): Squ
 };
 
 const BEFORE_DRAW: SquaresBoardData = {
+  claimsOpen: true,
+  maxSquaresPerEntry: 20,
   gridSize: 10,
   rowTeamName: 'Chiefs',
   columnTeamName: 'Eagles',
   boxes: BOXES,
   digits: null,
-  entries: NAMES.map((entryName, index) => ({ contestEntryId: `e${index}`, entryName, squadId: `s${index}`, boxCount: 0, claimRefusal: null, displayPosition: null })),
+  entries: NAMES.map((entryName, index) => ({ contestEntryId: `e${index}`, entryName, squadId: `s${index}`, boxCount: boxCountOf(BOXES, `e${index}`), claimRefusal: null, displayPosition: null })),
   liveBox: null,
   periods: { unit: 'QUARTER', count: 4 },
   winners: [],
+};
+
+/** The same board once its numbers are drawn, which closes claiming. */
+const DRAWN_BOARD: SquaresBoardData = {
+  ...BEFORE_DRAW,
+  claimsOpen: false,
+  digits: DRAWN_DIGITS,
+  entries: BEFORE_DRAW.entries.map((entry) => ({ ...entry, claimRefusal: 'SQUARES_CLAIMING_CLOSED' })),
 };
 
 type BoxChange = { path: { rowIndex: number; columnIndex: number } };
@@ -61,8 +74,8 @@ function ClaimingBoard({ board, refuses = false }: { board: SquaresBoardData; re
   });
   return (
     <SquaresBoard
-      board={{ ...board, boxes }}
-      claim={{ write: writes.claim, request: (rowIndex, columnIndex) => ({ path: { contestId: 'contest-1', rowIndex, columnIndex }, body: { contestEntryId: 'e0' } }) }}
+      board={{ ...board, boxes, entries: board.entries.map((entry) => ({ ...entry, boxCount: boxCountOf(boxes, entry.contestEntryId) })) }}
+      claim={{ entryId: 'e0', write: writes.claim, request: (rowIndex, columnIndex) => ({ path: { contestId: 'contest-1', rowIndex, columnIndex }, body: { contestEntryId: 'e0' } }) }}
       clear={{ boxes: 'own', write: writes.clear, request: (rowIndex, columnIndex) => ({ path: { contestId: 'contest-1', rowIndex, columnIndex } }) }}
       myEntryIds={['e0']}
     />
@@ -79,11 +92,12 @@ const meta = {
       {
         piece: { SquaresBoard },
         kind: 'composite',
-        job: "A squares contest's board from the API's answer: claims a box on a press, gives one back, opens a box's holder, and shows the digits, the winners and the box winning now.",
+        job: "A squares contest's board from the API's answer: says how many boxes are taken and how many the viewer's entries hold, claims a box on a press, gives one back, opens a box's holder, and shows the digits, the winners and the box winning now.",
         useWhen: "A page shows a squares contest's board, to claim boxes or only to read it.",
         notWhen: [
           { when: 'the contest is played on another kind of board', use: { Board } },
-          { when: 'the rows are things with names and figures, such as who won each period', use: { SimpleTable } },
+          { when: 'who won each period is wanted as a list', use: { SquaresWinners } },
+          { when: "the game's score by period is wanted", use: { SquaresScoreTable } },
         ],
         builtFrom: [{ Board }, { BoardCell }],
       },
@@ -103,6 +117,17 @@ export const BeforeDraw: Story = { render: () => <ClaimingBoard board={BEFORE_DR
 /** A press that is refused: the box goes back, and the app-level message names it and says why. */
 export const Refused: Story = { render: () => <ClaimingBoard board={BEFORE_DRAW} refuses /> };
 
+/** The viewer's entry holds all it may: the board says so, and only its own boxes can be pressed, to give one back. */
+export const AtTheLimit: Story = {
+  render: () => (
+    <ClaimingBoard board={{
+      ...BEFORE_DRAW,
+      maxSquaresPerEntry: boxCountOf(BOXES, 'e0'),
+      entries: BEFORE_DRAW.entries.map((entry) => ({ ...entry, claimRefusal: 'SQUARES_BOX_LIMIT_REACHED' })),
+    }} />
+  ),
+};
+
 /** Read-only before the draw, as for a member who has not entered: every held box opens its holder. */
 export const ReadOnly: Story = {};
 
@@ -110,14 +135,13 @@ export const ReadOnly: Story = {};
 export const LinkedEntry: Story = { args: { linkedEntryId: 'e1' } };
 
 /** Drawn, before kickoff: digits along both bands; every box opens its holder's name and numbers. */
-export const Drawn: Story = { args: { board: { ...BEFORE_DRAW, digits: DRAWN_DIGITS } } };
+export const Drawn: Story = { args: { board: DRAWN_BOARD } };
 
 /** Live in Q3: Q1 and Q2 won (gold, tagged), the score's row and column tinted, the box winning now outlined green. */
 export const Live: Story = {
   args: {
     board: {
-      ...BEFORE_DRAW,
-      digits: DRAWN_DIGITS,
+      ...DRAWN_BOARD,
       // Chiefs 17, Eagles 10 in Q3: the row of 7 and the column of 0.
       liveBox: { periodNumber: 3, rowIndex: 7, columnIndex: 1 },
       winners: [winner(1, 3, 7), winner(2, 10, 14)],
@@ -129,8 +153,7 @@ export const Live: Story = {
 export const Final: Story = {
   args: {
     board: {
-      ...BEFORE_DRAW,
-      digits: DRAWN_DIGITS,
+      ...DRAWN_BOARD,
       winners: [winner(1, 3, 7), winner(2, 10, 14), winner(3, 17, 14), winner(4, 23, 17)],
     },
   },
