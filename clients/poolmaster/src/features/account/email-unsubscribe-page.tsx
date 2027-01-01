@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useLocation } from 'react-router';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
+import { pathTo } from '@/features/app-shell/navigation/pages';
 import { unsubscribeFromEmailMutation, type UnsubscribeFromEmailResponse } from '@/lib/api';
 import { apiStep, useWrite } from '@/lib/api-writes';
 import { extractErrorMessage, hasErrorCode } from '@/lib/errors';
@@ -36,7 +37,7 @@ export function EmailUnsubscribePage() {
   if (!token || hasErrorCode(unsubscribe.error, 'EMAIL_UNSUBSCRIBE_LINK_INVALID')) {
     return (
       <StatusPage
-        action={<LinkButton to="/my-account" variant="secondary">{displayString('page.account.emailUnsubscribeEmailNotifications')}</LinkButton>}
+        action={<LinkButton to={pathTo('myAccountEmails')} variant="secondary">{displayString('page.account.emailUnsubscribeEmailNotifications')}</LinkButton>}
         body={displayString('page.account.emailUnsubscribeSignInTo')}
         kind="notFound"
         testId="email-unsubscribe-invalid"
@@ -49,7 +50,7 @@ export function EmailUnsubscribePage() {
     const label = enumLabel('OptionalEmailCategory', stopped.category);
     return (
       <StatusPage
-        action={<LinkButton to="/my-account" variant="secondary">{displayString('page.account.emailUnsubscribeEmailNotifications')}</LinkButton>}
+        action={<LinkButton to={pathTo('myAccountEmails')} variant="secondary">{displayString('page.account.emailUnsubscribeEmailNotifications')}</LinkButton>}
         body={displayString('page.account.unsubscribeNoMore', { category: label.toLowerCase() })}
         kind="done"
         testId="email-unsubscribe-done"
