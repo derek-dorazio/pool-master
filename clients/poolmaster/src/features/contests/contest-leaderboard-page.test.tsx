@@ -374,7 +374,7 @@ describe('ContestLeaderboardPage', () => {
     renderLeaderboard();
 
     await screen.findByTestId('contest-leaderboard-position-entry-1');
-    expect(screen.queryByTestId('contest-leaderboard-counting-rule')?.textContent ?? null).toBe(words);
+    expect(screen.queryByTestId('contest-leaderboard-header-meta')?.textContent ?? null).toBe(words);
   });
 
   it('states the counting rule of players in a contest that picks players, though the sport\'s competitors are teams', async () => {
@@ -384,7 +384,7 @@ describe('ContestLeaderboardPage', () => {
 
     renderLeaderboard();
 
-    expect(await screen.findByTestId('contest-leaderboard-counting-rule')).toHaveTextContent('Best 4 of 6 players count');
+    expect(await screen.findByTestId('contest-leaderboard-header-meta')).toHaveTextContent('Best 4 of 6 players count');
   });
 
   it('keeps loading, never saying "Round 2", until the names of the round it is on have loaded', async () => {

@@ -83,7 +83,8 @@ type PageProps<TReads extends Reads> = PlainPageProps | ReadingPageProps<TReads>
  * league) is its first section.
  *
  * Do not use it for: a page that is one form (`FormPage`); a page that is only a status
- * (`StatusPage`); a public invite or join page (`PublicInviteJoinPage`). A layout it has no
+ * (`StatusPage`); a public invite or join page (`PublicInviteJoinPage`); an address whose data
+ * decides which page it is (`PageByRead`). A layout it has no
  * option for is raised, never wrapped in a `div` on the page.
  *
  * - Props that matter: `header`, `PageHeader`'s props as data, its fact line as `facts` (each by
@@ -112,14 +113,12 @@ function ReadingPage<TReads extends Reads>({ children, header, ...reading }: Rea
   return (
     <PageOverReads
       {...reading}
-      frame={(data, body) => (
+      frame={(data, body) => (data === undefined ? <WaitingPage testId={testId}>{body}</WaitingPage> : (
         <Stack as="section" gap="section" testId={testId}>
-          {data === undefined
-            ? <PageHeaderPlaceholder testId={`${testId}-header`} />
-            : <HeaderOf header={header(data.is)} testId={testId} />}
+          <HeaderOf header={header(data.is)} testId={testId} />
           {body}
         </Stack>
-      )}
+      ))}
       rows={3}
       size="tile"
     >
@@ -138,11 +137,47 @@ function HeaderOf({ header: { facts, ...header }, testId }: { header: PageFacts;
   );
 }
 
+/**
+ * A page whose data decides which page it is: one address that opens as a bracket, a week's picks,
+ * a lineup or a result. While its reads wait it draws what `Page` draws: the header's faint
+ * placeholder over the loading or failed line, or a `StatusPage` with one way on. Once they are
+ * there it draws only `children`, a whole page with a frame and header of its own.
+ *
+ * Use it for: an address that several page frames share, where nothing can be said in a header
+ * until the data has chosen the page.
+ *
+ * Do not use it for: a page with one shape, which hands its `reads` to `Page` or its own frame; a
+ * part of a page (`SectionCard`'s `reads`).
+ *
+ * - Props that matter: `reads` and `wayBack`, as on `Page`; `children`, a function of the data
+ *   that returns the page.
+ */
+export function PageByRead<TReads extends Reads>({ children, ...reading }: PageReads<TReads> & {
+  /** The page the data asks for, whole: its own frame, header and sections. */
+  children: (data: ReadsData<TReads>) => ReactNode;
+}) {
+  return (
+    <PageOverReads {...reading} frame={(data, body) => (data === undefined ? <WaitingPage testId={reading.testId}>{body}</WaitingPage> : body)} rows={3} size="tile">
+      {children}
+    </PageOverReads>
+  );
+}
+
+/** A page whose header cannot be drawn yet: its faint placeholder, over what the reads say. */
+function WaitingPage({ children, testId }: { children: ReactNode; testId: string }) {
+  return (
+    <Stack as="section" gap="section" testId={testId}>
+      <PageHeaderPlaceholder testId={`${testId}-header`} />
+      {children}
+    </Stack>
+  );
+}
+
 /** Why a page's thing is over, as a status page's symbol, title and one line. */
 export type PageEnd = { kind: "expired" | "notFound"; title: string; body: string };
 
 /**
- * The part every page frame that takes `reads` shares (`Page`, `PublicInviteJoinPage`): it runs
+ * The part every page frame that takes `reads` shares (`Page`, `PageByRead`, `PublicInviteJoinPage`): it runs
  * them, draws a `StatusPage` with the way back when the API answers that the thing is not there
  * (404) or not this viewer's to see (403), and otherwise hands the frame its body, which is the
  * loading or failed line until the data is there. Internal to shared UI.

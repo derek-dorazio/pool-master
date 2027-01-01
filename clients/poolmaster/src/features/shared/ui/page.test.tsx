@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/errors";
-import { Page } from "./page";
+import { Page, PageByRead } from "./page";
 
 type Team = { name: string };
 
@@ -137,5 +137,48 @@ describe("Page", () => {
       </>
     );
     expect(refusedByTypes).toBeTypeOf("function");
+  });
+});
+
+describe("PageByRead", () => {
+  const byRead = (send: () => Promise<{ team: Team }>) => (
+    <PageByRead failed="We couldn't load this team." loading="Loading this team..." reads={readOf("team", send)} testId="address" wayBack={allTeams}>
+      {(team) => <Page header={{ title: team.name }} testId={team.name === "Sharks" ? "sharks" : "others"}><p>Its page</p></Page>}
+    </PageByRead>
+  );
+
+  it("draws the page its data asks for and nothing around it, so the page has one header", async () => {
+    inApp(byRead(there("Sharks")));
+
+    expect(await screen.findByTestId("sharks")).toHaveTextContent("Its page");
+    expect(screen.getAllByRole("banner")).toHaveLength(1);
+    expect(screen.queryByTestId("address")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("address-header")).not.toBeInTheDocument();
+  });
+
+  it("holds a header's place over the loading line while it waits", () => {
+    inApp(byRead(waiting));
+
+    expect(screen.getByTestId("address-header")).toBeInTheDocument();
+    expect(screen.getByTestId("address-loading")).toHaveTextContent("Loading this team...");
+  });
+
+  it("holds a header's place over one failed line, and draws the page once Try again reads it", async () => {
+    inApp(byRead(vi.fn(there("Sharks")).mockRejectedValueOnce(new ApiError({}, 500))));
+
+    const failed = await screen.findByTestId("address-error");
+    expect(failed).toHaveTextContent("We couldn't load this team.");
+    expect(screen.getByTestId("address-header")).toBeInTheDocument();
+    fireEvent.click(within(failed).getByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByTestId("sharks")).toBeInTheDocument();
+  });
+
+  it("says a thing that is not there is not, with its one way back", async () => {
+    inApp(byRead(refused(404)));
+
+    const end = await screen.findByTestId("address-not-found");
+    expect(within(end).getByRole("link", { name: "All teams" })).toHaveAttribute("href", "/teams");
+    expect(screen.queryByTestId("address-header")).not.toBeInTheDocument();
   });
 });

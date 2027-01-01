@@ -89,7 +89,7 @@ describe('An entry\'s page once its picks have closed', () => {
 
     expect(await screen.findByTestId('entry-result-place')).toHaveTextContent('1st');
     expect(screen.getByRole('heading', { name: 'Chalk All The Way' })).toBeInTheDocument();
-    expect(screen.getByTestId('entry-result-team')).toHaveTextContent('Derek’s Great Golf Guys');
+    expect(screen.getByTestId('entry-result-page-header-meta')).toHaveTextContent('Derek’s Great Golf Guys');
     expect(screen.getByTestId('entry-result-total')).toHaveTextContent('12');
     expect(screen.getByTestId('entry-result-max')).toHaveTextContent('20');
     expect(screen.getByTestId('entry-result-champion')).toHaveTextContent('Duke');
@@ -234,8 +234,8 @@ describe('An entry\'s page once its picks have closed', () => {
     renderEntry({ contest: liveBracket() });
     mocks.getContestEntry.mockResolvedValue(refusal('CONTEST_ENTRY_NOT_FOUND', 404));
 
-    const missing = await screen.findByTestId('contest-entry-error');
-    expect(within(missing).getByRole('link', { name: 'Back to the leaderboard' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-1');
+    const missing = await screen.findByTestId('contest-entry-not-found');
+    expect(within(missing).getByRole('link', { name: 'Back to Big Dawgs Bracket' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-1');
     expect(within(missing).queryByRole('button')).not.toBeInTheDocument();
   });
 
@@ -243,7 +243,7 @@ describe('An entry\'s page once its picks have closed', () => {
     renderEntry({ contest: liveBracket() });
     mocks.getContest.mockResolvedValue(refusal('CONTEST_NOT_FOUND', 404));
 
-    const notFound = await screen.findByTestId('contest-page-not-found');
+    const notFound = await screen.findByTestId('contest-entry-not-found');
     expect(within(notFound).getByRole('link', { name: 'Back to the league' })).toHaveAttribute('href', '/league/BIGDAWGS');
   });
 
@@ -267,7 +267,7 @@ describe('An entry\'s page before its picks are revealed', () => {
 
     expect(await screen.findByTestId('entry-result-no-results')).toHaveTextContent('This entry’s picks stay hidden until the event starts.');
     expect(screen.getByRole('heading', { name: 'Chalk All The Way' })).toBeInTheDocument();
-    expect(screen.getByTestId('entry-result-team')).toHaveTextContent('Derek’s Great Golf Guys');
+    expect(screen.getByTestId('entry-result-page-header-meta')).toHaveTextContent('Derek’s Great Golf Guys');
     expect(screen.queryByTestId('entry-result-picks')).not.toBeInTheDocument();
     for (const read of [mocks.getContestEntryStanding, mocks.getSelectionState, mocks.getGamePicks]) expect(read).not.toHaveBeenCalled();
   });
@@ -332,7 +332,7 @@ describe('A weekly entry\'s page', () => {
 
     await screen.findByTestId('pick-em-entry-page');
     expect(mocks.getContestEntryStanding).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByTestId('pick-em-week-switcher'), { target: { value: 'contest-slot-week-1' } });
+    fireEvent.change(await screen.findByTestId('pick-em-week-switcher'), { target: { value: 'contest-slot-week-1' } });
 
     const picks = await screen.findByTestId('entry-standing-pick-em');
     expect(screen.queryByTestId('pick-em-entry-page')).not.toBeInTheDocument();

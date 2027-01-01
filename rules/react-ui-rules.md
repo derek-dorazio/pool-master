@@ -925,6 +925,10 @@ Page shapes that are not a template of their own:
   search), then a `DataGrid`. Views go in the grid's `views`.
 - **A page whose header names what is read** is a `Page` with `reads`. A header that is fixed
   text stays put, and the section that waits takes the read.
+- **An address whose data decides which page it is** (an entry that opens as a bracket, a week's
+  picks or a result) is a `PageByRead`: it waits as `Page` does, then draws only the page chosen.
+- **A contest's pages** stand on `ContestPageFrame`, and a pick page on `ContestEntryFrame`, which
+  takes the picks read itself, so no pick page draws a waiting state.
 - **League pages and administration areas** use `NavigationBar` (drawn by the app shell),
   `PageHeader`, settings tabs, a danger-zone `SectionCard` of `layout="action"` rows, and a form page for a
   full-page edit (`rules/ux-rules.md` §12 *League Pages and Commissioner Tools*).

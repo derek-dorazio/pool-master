@@ -153,14 +153,13 @@ export function ContestLeaderboardPage() {
         position: entry.position,
         score: entry.totalText ?? '',
       }))}
-      leagueCode={leagueCode}
       notes={currentRoundLabel ? (
         <Chip data-testid="contest-leaderboard-round-cue" tone="info">
           {currentRoundLabel}
         </Chip>
       ) : null}
       scheduledEvents={events}
-      summary={countingRule ? <span data-testid="contest-leaderboard-counting-rule">{countingRule}</span> : undefined}
+      rules={countingRule}
       // #246 — an entry's standing is frozen at settlement while each participant's own score
       // stays live, so a late correction can make the two disagree on this very page. Say so
       // rather than let it read as a bug.

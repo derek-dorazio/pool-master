@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { queryOptions, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import type { ContestStatus } from '@poolmaster/contract';
 import { getContestOptions, getContestQueryKey, getContestStatusOptions, type ContestDetailDto, type ContestStatusDto } from '@/lib/api';
@@ -11,13 +11,18 @@ export function contestReads(contestId: string) {
 }
 
 /** One contest by id (#1161), as the single-contest read returns it. */
-export function useContestQuery(contestId: string) {
-  return useQuery({
+export function contestQueryOptions(contestId: string) {
+  return queryOptions({
     ...getContestOptions({ path: { contestId } }),
     select: (answer) => answer.contest,
     enabled: Boolean(contestId),
     retry: false,
   });
+}
+
+/** One contest by id, for a reader that is not a page's frame. */
+export function useContestQuery(contestId: string) {
+  return useQuery(contestQueryOptions(contestId));
 }
 
 /** The longest wait a browser timer keeps: one set for longer fires at once. */

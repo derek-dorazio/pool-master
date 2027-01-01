@@ -59,12 +59,17 @@ export function contestEntryWriteReads(contestId: string) {
 }
 
 /** One entry whole, with its picks as its viewer may see them. `enabled` false reads nothing: a list row that is not the viewer's own. */
-export function useContestEntryQuery(contestId: string, entryId: string, enabled = true) {
-  return useQuery({
+export function contestEntryQueryOptions(contestId: string, entryId: string, enabled = true) {
+  return queryOptions({
     ...getContestEntryOptions({ path: { contestId, entryId } }),
     enabled: enabled && Boolean(contestId && entryId),
     retry: false,
   });
+}
+
+/** One entry whole, for a reader that is not a page's frame. */
+export function useContestEntryQuery(contestId: string, entryId: string, enabled = true) {
+  return useQuery(contestEntryQueryOptions(contestId, entryId, enabled));
 }
 
 export type MyContestEntries = {

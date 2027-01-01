@@ -135,7 +135,7 @@ describe('Bracket contest entry page', () => {
     expect(within(card).getByLabelText('Tiebreaker · total points in the final')).toBe(screen.getByTestId('bracket-tiebreaker-input'));
     expect(within(card).getByTestId('bracket-submit')).toHaveTextContent('Submit bracket');
     expect(screen.getByTestId('bracket-picks').compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByTestId('contest-entry-status-line')).toHaveTextContent('Not submitted · submit by 3/19/2099, 3:55 PM UTC');
+    expect(screen.getByTestId('bracket-entry-page-header-meta')).toHaveTextContent('Not submitted · submit by 3/19/2099, 3:55 PM UTC');
     expect(screen.getByTestId('bracket-progress')).toHaveTextContent('Picked0 of 7Points0 ptsMax0 pts');
   });
 
@@ -492,7 +492,7 @@ describe('Bracket contest entry page › a second-chance bracket', () => {
     await screen.findByTestId('bracket-board');
     fireEvent.click(screen.getByTestId('contest-entry-status'));
     expect(screen.getByTestId('contest-entry-status-card-subtitle')).toHaveTextContent('Open until 3/28/2099, 9:55 PM UTC');
-    expect(screen.getByTestId('contest-entry-status-line')).toHaveTextContent('Not submitted · submit by 3/28/2099, 9:55 PM UTC');
+    expect(screen.getByTestId('bracket-entry-page-header-meta')).toHaveTextContent('Not submitted · submit by 3/28/2099, 9:55 PM UTC');
     expect(screen.queryByText(/3\/19\/2099/)).not.toBeInTheDocument();
   });
 });

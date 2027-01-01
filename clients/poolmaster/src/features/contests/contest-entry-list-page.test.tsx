@@ -389,8 +389,8 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
 
     renderContestBoard();
 
-    expect(await screen.findByTestId('contest-page-summary')).toHaveTextContent('Tiered');
-    expect(screen.getByTestId('contest-page-summary')).not.toHaveTextContent(/TIERED|STROKE_PLAY/);
+    expect(await screen.findByTestId('contest-board-header-meta')).toHaveTextContent('Tiered');
+    expect(screen.getByTestId('contest-board-header-meta')).not.toHaveTextContent(/TIERED|STROKE_PLAY/);
     fireEvent.click(screen.getByTestId('contest-how-to-play'));
     expect(await screen.findByTestId('contest-how-to-play-link')).toHaveAttribute('href', '/how-to-play?sport=golf&format=TIERED');
   });
@@ -423,8 +423,8 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
     renderContestBoard();
 
     // A visitor with no saved zone sees US Eastern, named.
-    expect(await screen.findByTestId('contest-page-starts')).toHaveTextContent('Starts Apr 9, 2026, 8:00 AM EDT');
-    expect(screen.getByTestId('contest-page-ends')).toHaveTextContent('Ends Apr 12, 2026, 7:00 PM EDT');
+    expect(await screen.findByTestId('contest-board-header-meta')).toHaveTextContent('Starts Apr 9, 2026, 8:00 AM EDT');
+    expect(screen.getByTestId('contest-board-header-meta')).toHaveTextContent('Ends Apr 12, 2026, 7:00 PM EDT');
     expect(getEventMock).not.toHaveBeenCalled();
   });
 
@@ -433,7 +433,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
 
     renderContestBoard();
 
-    expect(await screen.findByTestId('contest-page-ends')).toHaveTextContent('Ends Apr 14, 2026, 2:00 PM EDT');
+    expect(await screen.findByTestId('contest-board-header-meta')).toHaveTextContent('Ends Apr 14, 2026, 2:00 PM EDT');
   });
 
   it('lists the viewer\'s entries first, marked Yours and highlighted, each with its status and ✎ to its pick screen', async () => {
@@ -876,11 +876,11 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
     renderContestBoard();
 
     expect(await screen.findByTestId('contest-draft-note')).toHaveTextContent(/^Only commissioners can see this contest\.$/);
-    expect(within(screen.getByTestId('contest-page-header')).getByText('Set up')).toBeInTheDocument();
+    expect(within(screen.getByTestId('contest-board-header')).getByText('Set up')).toBeInTheDocument();
     expect(await screen.findByTestId('contest-board-manage')).toHaveAttribute('href', '/league/BIGDAWGS/admin/contests/contest-1');
     expect(screen.queryByTestId('contest-board-create-entry')).not.toBeInTheDocument();
     expect(screen.queryByTestId('contest-board-entries-section')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('contest-board-total-count')).not.toBeInTheDocument();
+    expect(screen.getByTestId('contest-board-header-meta')).not.toHaveTextContent(/entered/);
   });
 
   it('offers no ✎ on the viewer\'s own entry of an open contest when the API says it can no longer be withdrawn or renamed', async () => {
@@ -1015,7 +1015,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
 
       await screen.findByTestId('contest-entry-picks-entry-1');
       expect(screen.getByTestId('contest-board-entries-used')).toHaveTextContent(/^Your team has used all its entries in this contest\.$/);
-      expect(screen.getByTestId('contest-board-total-count')).toHaveTextContent(/^1 of 50 entered$/);
+      expect(within(screen.getByTestId('contest-board-header-meta')).getByText(/^1 of 50 entered$/)).toBeInTheDocument();
       expect(screen.queryByTestId('contest-board-create-entry')).not.toBeInTheDocument();
       expect(screen.queryByTestId('contest-board-full')).not.toBeInTheDocument();
     });
@@ -1026,7 +1026,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
       renderContestBoard();
 
       expect(await screen.findByTestId('contest-board-create-entry')).toBeInTheDocument();
-      expect(screen.getByTestId('contest-board-total-count')).toHaveTextContent(/^1 of 2 entered$/);
+      expect(within(screen.getByTestId('contest-board-header-meta')).getByText(/^1 of 2 entered$/)).toBeInTheDocument();
       expect(screen.queryByTestId('contest-board-entries-used')).not.toBeInTheDocument();
       expect(screen.queryByTestId('contest-board-full')).not.toBeInTheDocument();
     });
@@ -1038,7 +1038,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
       renderContestBoard();
 
       expect(await screen.findByTestId('contest-board-full')).toHaveTextContent(/^This contest is full · it takes 2 entries$/);
-      expect(screen.getByTestId('contest-board-total-count')).toHaveTextContent(/^1 of 2 entered$/);
+      expect(within(screen.getByTestId('contest-board-header-meta')).getByText(/^1 of 2 entered$/)).toBeInTheDocument();
       expect(screen.queryByTestId('contest-board-create-entry')).not.toBeInTheDocument();
       expect(screen.queryByTestId('contest-board-full-expand-link')).not.toBeInTheDocument();
     });
@@ -1058,7 +1058,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
       renderContestBoard();
 
       expect(await screen.findByTestId('contest-board-create-entry')).toBeInTheDocument();
-      expect(screen.getByTestId('contest-board-total-count')).toHaveTextContent(/^1 of 50 entered$/);
+      expect(within(screen.getByTestId('contest-board-header-meta')).getByText(/^1 of 50 entered$/)).toBeInTheDocument();
     });
 
     it('shows no limit on an unlimited plan', async () => {
@@ -1067,7 +1067,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
       renderContestBoard();
 
       expect(await screen.findByTestId('contest-board-create-entry')).toBeInTheDocument();
-      expect(screen.getByTestId('contest-board-total-count')).toHaveTextContent(/^1 entered$/);
+      expect(within(screen.getByTestId('contest-board-header-meta')).getByText(/^1 entered$/)).toBeInTheDocument();
     });
   });
 
@@ -1096,7 +1096,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
 
       renderContestBoard();
 
-      expect(await screen.findByTestId('contest-board-total-count')).toHaveTextContent(/^1 entered$/);
+      expect(within(await screen.findByTestId('contest-board-header-meta')).getByText(/^1 entered$/)).toBeInTheDocument();
       expect(screen.queryByTestId('contest-board-members-entered')).not.toBeInTheDocument();
     });
 
@@ -1108,7 +1108,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
 
       expect(await screen.findByText("We couldn't load the current contest entries.")).toBeInTheDocument();
       expect(screen.queryByTestId('contest-board-members-entered')).not.toBeInTheDocument();
-      expect(screen.queryByTestId('contest-board-total-count')).not.toBeInTheDocument();
+      expect(screen.getByTestId('contest-board-header-meta')).not.toHaveTextContent(/entered/);
     });
   });
 
