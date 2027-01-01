@@ -1,6 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { SimpleTable, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, Text } from '@/features/shared/ui';
-import type { SquaresScoreLineDto, SquaresScoreLinesDto } from '@/lib/api';
+import type { SquaresBoardResponse, SquaresScoreLineDto } from '@/lib/api';
+import { periodShortName, squaresTeamNames } from './squares-moments';
 
 /** A point count, or a dash for a period not started. */
 function points(value: number | null) {
@@ -12,25 +13,22 @@ function points(value: number | null) {
  * per team, the row side first as on the board, with each period's points and the total. The
  * period being played is tinted.
  */
-export function SquaresScoreTable({
-  rowTeamName,
-  columnTeamName,
-  periodNames,
-  score,
-}: {
-  rowTeamName: string;
-  columnTeamName: string;
-  /** Each period's short name, first to last. */
-  periodNames: readonly string[];
-  score: SquaresScoreLinesDto;
+export function SquaresScoreTable({ board }: {
+  board: Pick<SquaresBoardResponse, 'columnTeamName' | 'periods' | 'rowTeamName' | 'scoreLines' | 'scoringMoments'>;
 }) {
-  const liveIndex = score.livePeriodNumber === null ? null : score.livePeriodNumber - 1;
+  const { columnTeam, rowTeam } = squaresTeamNames(board);
+  const { column, livePeriodNumber, row } = board.scoreLines;
+  const periods = board.scoringMoments.map(({ periodNumber }) => ({
+    periodNumber,
+    name: periodShortName(periodNumber, board.periods.unit),
+    isLive: periodNumber === livePeriodNumber,
+  }));
   const line = (name: string, side: SquaresScoreLineDto, testId: string) => (
     <TableRow data-testid={testId}>
       <TableHeaderCell scope="row"><Text variant="strong" weight="semibold">{name}</Text></TableHeaderCell>
-      {side.periods.map((value, index) => (
-        <TableCell data-testid={`${testId}-period-${index + 1}`} isLive={index === liveIndex} key={periodNames[index]} numeric>
-          {points(value)}
+      {periods.map(({ isLive, periodNumber }, index) => (
+        <TableCell data-testid={`${testId}-period-${periodNumber}`} isLive={isLive} key={periodNumber} numeric>
+          {points(side.periods[index] ?? null)}
         </TableCell>
       ))}
       <TableCell data-testid={`${testId}-total`} numeric><Text variant="strong" weight="bold">{points(side.total)}</Text></TableCell>
@@ -43,8 +41,8 @@ export function SquaresScoreTable({
       <TableHead>
         <tr>
           <TableHeaderCell><span className="sr-only">{displayString('page.contests.scoreTeam')}</span></TableHeaderCell>
-          {periodNames.map((name, index) => (
-            <TableHeaderCell data-testid={`squares-score-head-${index + 1}`} isLive={index === liveIndex} key={name} numeric>
+          {periods.map(({ isLive, name, periodNumber }) => (
+            <TableHeaderCell data-testid={`squares-score-head-${periodNumber}`} isLive={isLive} key={periodNumber} numeric>
               {name}
             </TableHeaderCell>
           ))}
@@ -52,8 +50,8 @@ export function SquaresScoreTable({
         </tr>
       </TableHead>
       <TableBody>
-        {line(rowTeamName, score.row, 'squares-score-away')}
-        {line(columnTeamName, score.column, 'squares-score-home')}
+        {line(rowTeam, row, 'squares-score-away')}
+        {line(columnTeam, column, 'squares-score-home')}
       </TableBody>
     </SimpleTable>
   );
