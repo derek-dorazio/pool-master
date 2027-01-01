@@ -2,18 +2,58 @@ import type { ReactNode } from 'react';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { buildLeagueContestEntryPath } from '@/features/leagues/league-routing';
 import type { ContestDetailDto, ContestEntryStandingSummaryDto } from '@/lib/api';
-import { EmptyState, ExpandableRow, Input, LinkButton, MineMarker, Text, Tile, rowCountText, useDisplayPreferences, OnlyMineSwitch } from '@/features/shared/ui';
-import type { ContestCoveredSlot } from './contest-events';
-import { EntryDetailsPeek } from './entry-details-peek';
-import { isMySquadsEntry, toBoardRow } from './leaderboard-columns';
-import { LeaderboardSection } from './leaderboard-kit';
-import { OpenedLeaderboardRow } from './opened-leaderboard-row';
-import { useLandOnEntry, useLinkedEntry } from './use-linked-entry';
-import { useMyEntriesFilter } from './use-my-entries-filter';
-import { useOpenEntryRows } from './use-open-entry-rows';
+import { extractErrorMessage } from '@/lib/errors';
+import { EmptyState, ErrorState, ExpandableRow, Input, LinkButton, LoadingState, MineMarker, OnlyMineSwitch, SectionCard, Text, Tile, rowCountText, useDisplayPreferences } from '@/features/shared/ui';
+import type { ContestCoveredSlot } from '../contest-events';
+import { EntryDetailsPeek } from '../entry-details-peek';
+import { slotResultOf } from '../entry-slot-result';
+import { useContestEntryStandingQuery } from '../use-contest-leaderboard';
+import { useLandOnEntry, useLinkedEntry } from '../use-linked-entry';
+import { useMyEntriesFilter } from '../use-my-entries-filter';
+import { useOpenEntryRows } from '../use-open-entry-rows';
+import { EntryStandingBody } from './entry-standing-body';
 
 /** An unscored total or place. */
 const NO_SCORE = '—';
+
+/**
+ * What a leaderboard row shows once it is opened (#4097): the entry's picks in one slot and how
+ * they are doing, read by the entry's id when the viewer opens it and by nothing before. In a
+ * contest of several events or weeks, the entry's own place and total in that one lead them, since
+ * the row's are the contest's.
+ */
+function OpenedRow({ contest, entryId, isMine, slot }: {
+  contest: ContestDetailDto;
+  entryId: string;
+  isMine: boolean;
+  slot: ContestCoveredSlot;
+}) {
+  const { data, error, refetch } = useContestEntryStandingQuery({ contestId: contest.id, contestSeasonSlotId: slot.contestSeasonSlotId, entryId });
+  if (!data) {
+    return error === null
+      ? <LoadingState body={displayString('page.contests.standingLoading')} testId={`leaderboard-row-loading-${entryId}`} />
+      : (
+        <ErrorState
+          body={extractErrorMessage(error, { fallback: displayString('page.contests.standingLoadFailed') })}
+          onRetry={() => void refetch()}
+          testId={`leaderboard-row-error-${entryId}`}
+        />
+      );
+  }
+  const slotResult = slotResultOf(contest, slot, data);
+  return (
+    <>
+      {slotResult === null ? null : (
+        <div className="px-4 py-2">
+          <Text as="p" data-testid={`leaderboard-row-slot-${entryId}`} variant="caption">
+            {displayString('page.contests.standingSlotResult', slotResult)}
+          </Text>
+        </div>
+      )}
+      <EntryStandingBody contest={contest} entry={data} isMine={isMine} />
+    </>
+  );
+}
 
 function EntryBlock({
   contest,
@@ -82,7 +122,7 @@ function EntryBlock({
         {/* Mounted only while open, so a closed row reads nothing. */}
         {isOpen ? (
           <>
-            {slot ? <OpenedLeaderboardRow contest={contest} entryId={entry.id} isMine={isMine} slot={slot} /> : null}
+            {slot ? <OpenedRow contest={contest} entryId={entry.id} isMine={isMine} slot={slot} /> : null}
             <div className="px-4 py-2">
               <LinkButton
                 aria-label={displayString('page.contests.boardOpenEntryPageFor', { entry: entry.name })}
@@ -109,13 +149,14 @@ function EntryBlock({
  * (#4105). The search and My entries are the API's to answer, each
  * entry at its real place (#3173).
  */
-export function LeaderboardEntryRows({ contest, emptyMessage, entries, leagueCode, mySquadId, note = () => null, onSearch, search, shownEntries, slot, totalCaption }: {
+export function EntryRows({ contest, emptyMessage, entries, isMine, leagueCode, note = () => null, onSearch, search, shownEntries, slot, totalCaption }: {
   contest: ContestDetailDto;
   emptyMessage: string;
   /** The whole board: whether there is anything to search, and any of the viewer's to narrow to. */
   entries: readonly ContestEntryStandingSummaryDto[];
+  /** Whether an entry is the viewer's, by the team it belongs to. */
+  isMine: (entry: ContestEntryStandingSummaryDto) => boolean;
   leagueCode: string;
-  mySquadId: string | null;
   /** What a row says under the entry's name. */
   note?: (entry: ContestEntryStandingSummaryDto) => ReactNode;
   onSearch: (search: string) => void;
@@ -137,10 +178,9 @@ export function LeaderboardEntryRows({ contest, emptyMessage, entries, leagueCod
   landOn(linkedRow?.id ?? null, () => {
     if (linkedRow) openRows.open(linkedRow.id);
   });
-  const isMine = (entry: ContestEntryStandingSummaryDto) => isMySquadsEntry(mySquadId)(toBoardRow(entry));
 
   return (
-    <LeaderboardSection>
+    <SectionCard bare testId="contest-leaderboard-card" title={displayString('page.contests.lbStandings')}>
       {entries.length > 0 ? (
         <div className="flex flex-wrap items-center gap-3">
           <div className="w-full max-w-xs">
@@ -190,6 +230,6 @@ export function LeaderboardEntryRows({ contest, emptyMessage, entries, leagueCod
           ))
         )}
       </div>
-    </LeaderboardSection>
+    </SectionCard>
   );
 }

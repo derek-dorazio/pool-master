@@ -32,6 +32,18 @@ export const FIXTURE_TIER_SET_KIND: Record<ContestType, TierSetKind | null> = {
   [ContestType.CLUTCH_CARD]: TierSetKind.PLAYER,
 };
 
+/** The board each contest type's contest names, as the contest answer says it (#4377). */
+const FIXTURE_BOARD: Record<ContestType, ContestBoard> = {
+  [ContestType.TIERED]: ContestBoard.ROSTER,
+  [ContestType.BUDGET_PICK]: ContestBoard.ROSTER,
+  [ContestType.RANDOM_DRAW]: ContestBoard.ROSTER,
+  [ContestType.PICK_EM]: ContestBoard.PICK_EM,
+  [ContestType.BRACKET]: ContestBoard.BRACKET,
+  [ContestType.SURVIVOR]: ContestBoard.SURVIVOR,
+  [ContestType.SQUARES]: ContestBoard.SQUARES,
+  [ContestType.CLUTCH_CARD]: ContestBoard.ROSTER,
+};
+
 /** Far enough ahead that "has not started" holds whatever day the suite runs. */
 export const FUTURE_START = '2099-04-09T12:40:00.000Z';
 
@@ -203,8 +215,8 @@ export function buildContest(overrides: Partial<ContestDetailDto> = {}): Contest
   const entriesOpen = overrides.entriesOpen ?? ((overrides.status ?? 'DRAFT') === 'OPEN' && !overrides.drawnAt);
   return withCoverage({
     membersPick: true,
+    board: FIXTURE_BOARD[overrides.contestType ?? ContestType.TIERED],
     // A tiered contest's, as its contest type below.
-    board: ContestBoard.ROSTER,
     entryMethod: ContestEntryMethod.LINEUP,
     picksPlayers: false,
     startsAt: 'startsAt' in overrides ? overrides.startsAt ?? null : sportEvents.at(0)?.startDate ?? null,
