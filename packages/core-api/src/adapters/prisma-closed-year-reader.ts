@@ -4,8 +4,8 @@
  */
 
 import type { Prisma } from '@prisma/client';
-import type { ClosedYearChampions, ClosedYearChampionship, ClosedYearContest, ClosedYearReader, ClosedYearSquadContest, ClosedYearSquadRow, FinishedContest, HistoryContest, HistoryContestTrophy, LeagueChampionshipYearKey, SquadTrophyRun, TrophyRun } from '@poolmaster/shared/db';
-import { ClosedYearFinishOutcome, ContestResultCount, ContestType, isPlacedInChampionship, type EventNameFields } from '@poolmaster/shared/domain';
+import type { ClosedYearChampions, ClosedYearChampionship, ClosedYearContest, ClosedYearReader, ClosedYearSquadContest, ClosedYearSquadRow, ContestTypeDefinitionReader, FinishedContest, HistoryContest, HistoryContestTrophy, LeagueChampionshipYearKey, SquadTrophyRun, TrophyRun } from '@poolmaster/shared/db';
+import { ClosedYearFinishOutcome, ContestResultCount, isPlacedInChampionship, rankingContestTypes, type EventNameFields } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
 
 const STANDING_SELECT = {
@@ -74,7 +74,7 @@ const HISTORY_CONTEST_SELECT = {
 } as const satisfies Prisma.LeagueChampionshipYearContestSelect;
 
 export class PrismaClosedYearReader implements ClosedYearReader {
-  constructor(private readonly prisma: ClientFor<'championship'>) {}
+  constructor(private readonly prisma: ClientFor<'championship'>, private readonly typeDefinitions: ContestTypeDefinitionReader) {}
 
   async findYearNumbers(leagueId: string): Promise<number[]> {
     const rows = await this.prisma.leagueChampionshipYear.findMany({ where: { leagueId }, orderBy: { championshipYear: 'desc' }, select: { championshipYear: true } });
@@ -137,7 +137,7 @@ export class PrismaClosedYearReader implements ClosedYearReader {
       where: { leagueId_championshipYear: { leagueId, championshipYear } },
       select: { contests: { select: { ...CONTEST_SELECT, finishes: { where: WON, orderBy: { squadId: 'asc' }, select: { squadId: true } } } } },
     });
-    return year === null ? null : year.contests.map(({ finishes, ...row }) => ({ ...toClosedYearContest(row), winnerSquadIds: finishes.map((finish) => finish.squadId) }));
+    return year === null ? null : year.contests.map(({ finishes, ...row }) => ({ ...toClosedYearContest(row, this.typeDefinitions), winnerSquadIds: finishes.map((finish) => finish.squadId) }));
   }
 
   async findFinishedContests({ leagueId, championshipYear }: LeagueChampionshipYearKey): Promise<FinishedContest[] | null> {
@@ -145,7 +145,7 @@ export class PrismaClosedYearReader implements ClosedYearReader {
       where: { leagueId_championshipYear: { leagueId, championshipYear } },
       select: { contests: { select: FINISHED_CONTEST_SELECT } },
     });
-    return year?.contests.map(toFinishedContest) ?? null;
+    return year?.contests.map((row) => toFinishedContest(row, this.typeDefinitions)) ?? null;
   }
 
   async findSquadCountedContests(key: LeagueChampionshipYearKey, squadId: string, place: number | null): Promise<ClosedYearSquadContest[] | null> {
@@ -172,7 +172,7 @@ export class PrismaClosedYearReader implements ClosedYearReader {
       },
       select: { ...CONTEST_SELECT, finishes: wonOrOwnFinishes(squadId) },
     });
-    return rows.map((row) => toClosedYearSquadContest(row, squadId));
+    return rows.map((row) => toClosedYearSquadContest(row, squadId, this.typeDefinitions));
   }
 
   async findYearsWithContests(leagueId: string): Promise<number[]> {
@@ -187,7 +187,7 @@ export class PrismaClosedYearReader implements ClosedYearReader {
   async findHistoryContests(leagueId: string, championshipYears: readonly number[]): Promise<HistoryContest[]> {
     if (championshipYears.length === 0) return [];
     const rows = await this.prisma.leagueChampionshipYearContest.findMany({
-      where: { leagueChampionshipYear: { leagueId, championshipYear: { in: [...championshipYears] } }, contestType: { not: ContestType.SQUARES } },
+      where: { leagueChampionshipYear: { leagueId, championshipYear: { in: [...championshipYears] } }, contestType: { in: rankingContestTypes(this.typeDefinitions.allDefinitions()) } },
       orderBy: [{ settledAt: 'asc' }, { id: 'asc' }],
       select: HISTORY_CONTEST_SELECT,
     });
@@ -237,7 +237,7 @@ export class PrismaClosedYearReader implements ClosedYearReader {
       where: { leagueId_championshipYear: { leagueId, championshipYear } },
       select: { contests: { ...newest, where, select: { ...CONTEST_SELECT, finishes: wonOrOwnFinishes(squadId) } } },
     });
-    return year === null ? null : year.contests.map((row) => toClosedYearSquadContest(row, squadId));
+    return year === null ? null : year.contests.map((row) => toClosedYearSquadContest(row, squadId, this.typeDefinitions));
   }
 
   /** The squad's row of each closed year the fixed where picks, newest first: three statements however many years. */
@@ -301,18 +301,18 @@ type FinishedContestRow = Prisma.LeagueChampionshipYearContestGetPayload<{ selec
 type TrophyRunRow = Prisma.LeagueChampionshipYearContestGetPayload<{ select: typeof TROPHY_RUN_SELECT }>;
 type HistoryContestRow = Prisma.LeagueChampionshipYearContestGetPayload<{ select: typeof HISTORY_CONTEST_SELECT }>;
 
-function toFinishedContest({ contestName, endedAt, settledAt, ...row }: FinishedContestRow): FinishedContest {
-  return { ...row, name: contestName, completedAt: endedAt ?? settledAt };
+function toFinishedContest({ contestName, endedAt, settledAt, ...row }: FinishedContestRow, typeDefinitions: ContestTypeDefinitionReader): FinishedContest {
+  return { ...row, typeDefinition: typeDefinitions.definitionOf(row.contestType), name: contestName, completedAt: endedAt ?? settledAt };
 }
 
-function toClosedYearContest({ championshipCount, ...row }: ContestRow): Omit<ClosedYearContest, 'winnerSquadIds'> {
-  return { ...toFinishedContest(row), championshipCount };
+function toClosedYearContest({ championshipCount, ...row }: ContestRow, typeDefinitions: ContestTypeDefinitionReader): Omit<ClosedYearContest, 'winnerSquadIds'> {
+  return { ...toFinishedContest(row, typeDefinitions), championshipCount };
 }
 
-function toClosedYearSquadContest({ finishes, ...row }: SquadContestRow, squadId: string | null): ClosedYearSquadContest {
+function toClosedYearSquadContest({ finishes, ...row }: SquadContestRow, squadId: string | null, typeDefinitions: ContestTypeDefinitionReader): ClosedYearSquadContest {
   const own = finishes.find((finish) => finish.squadId === squadId);
   return {
-    ...toClosedYearContest(row),
+    ...toClosedYearContest(row, typeDefinitions),
     winnerSquadIds: finishes.filter((finish) => finish.place === 1).map((finish) => finish.squadId),
     squadFinish: own === undefined ? null : { place: placed(own.place), tied: placed(own.tiedCount) > 1, points: placed(own.points) },
   };

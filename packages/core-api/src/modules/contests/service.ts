@@ -59,8 +59,9 @@ import {
   type ContestCoveredSlot,
   type CheckTimes,
   type ContestScoringResolutionFailure,
-  ContestCutoffKind,
   PickWindow,
+  LineupValue,
+  ContestEntryMethod,
 } from '@poolmaster/shared/domain';
 import {
   CodedError, SlotPicksRefusal,
@@ -76,7 +77,6 @@ import {
   hasEntered,
   isPredictionContestType,
   isRosterContestType,
-  picksByTier,
   isSportEventStatusFinished,
   contestSetChoice,
   ContestFormat,
@@ -111,7 +111,6 @@ import {
   hasContestBegun,
   isContestVisibleToMembers,
   entrySlotOfCoveredSlot,
-  soleItem,
   startingSlotOf,
   PickWindowScope,
   eventNameOf,
@@ -226,7 +225,7 @@ import type { GameResultsReads, LeaderboardResultsReads } from '../events/game-r
 import type { LeaderboardFieldReads } from '../events/event-field-reader';
 import { batchedLeaderboardDeps } from './batched-leaderboard-reads';
 import type { EventPickValues, ParticipantValuationView, SportEventTierService } from '../events/sport-event-tier-service';
-import { entryLineup, lineupValueShown } from './entry-lineup';
+import { entryLineup } from './entry-lineup';
 import { currentPickOf, currentPicksOf } from './entry-current-pick';
 import { contestEntriesCap, type PlanEntitlements, type PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import {
@@ -593,13 +592,12 @@ export class ContestService {
     const eventIds = [...new Set(contests.flatMap((contest) => (contest.status === ContestStatus.OPEN ? contest.sportEventIds : startingSlotOf(contest)?.sportEventId ?? [])))];
     const events = eventIds.length === 0 ? [] : await this.deps.sportEvents.findRowsByIds(eventIds);
     const eventsById = new Map(events.map((event) => [event.id, event]));
-    const cutoffs = await this.findCutoffs(contests);
-    const gameIds = cutoffGameIds([...cutoffs.values()]);
+    const gameIds = cutoffGameIds(contests.map(contestCutoff));
     const gameTimes = gameIds.length === 0 ? [] : await this.deps.eventGames.gameTimes(gameIds);
     const now = this.now();
     const listed = contests.map((contest): CurrentContest => {
       const ofContest = contest.sportEventIds.flatMap((sportEventId) => eventsById.get(sportEventId) ?? []);
-      const cutoff = cutoffs.get(contest.id) ?? contestCutoff(undefined, contest);
+      const cutoff = contestCutoff(contest);
       return {
         contest,
         ...contestTimesOf(contest, cutoff, eventsById, gameTimes),
@@ -667,7 +665,7 @@ export class ContestService {
    */
   private async lineupValuesOf(contest: ContestWithCoverage, picks: readonly ContestEntryPickWithParticipant[]): Promise<Map<string, EventPickValues>> {
     const sportEventIds = [...new Set(picks.map((pick) => pick.sportEventId))];
-    return lineupValueShown(contest.contestType) === null || sportEventIds.length === 0
+    return contest.typeDefinition.lineupValueShown === null || sportEventIds.length === 0
       ? new Map<string, EventPickValues>()
       : this.deps.tiers.pickValuesForSportEvents(sportEventIds, contestSetChoice(contest.typeDefinition, contestRoundCoverage(contest).slotDefinitionIds));
   }
@@ -680,42 +678,26 @@ export class ContestService {
 
   /**
    * Each event's timing as the contest's window runs on it (#721): its first covered Game's
-   * (#2013), or for squares its Game's kickoff (#711). Only squares reads its rules for it.
+   * (#2013), or for squares its Game's lock (#711), the one Game read.
    */
   private async findContestWindows<Event extends SportEvent>(contest: ContestWithDraw, events: readonly Event[]): Promise<Array<EventWindow<Event>>> {
-    const cutoff = (await this.findCutoffs([contest])).get(contest.id);
-    const locks = cutoff === undefined || events.length === 0 ? [] : await readCutoffLocks(this.deps.eventGames, [cutoff]);
-    return eventWindows(events, cutoff ?? contestCutoff(undefined, contest), locks);
+    const cutoff = contestCutoff(contest);
+    const locks = events.length === 0 ? [] : await readCutoffLocks(this.deps.eventGames, [cutoff]);
+    return eventWindows(events, cutoff, locks);
   }
 
   /**
    * `findContestWindows` for several contests, by contest id, in the same few reads however many
-   * there are (#1248): their rules in one read and their Games' locks in one more. `eventsOf`
+   * there are (#1248): their Games' locks in one read. `eventsOf`
    * gives each contest's events, already read.
    */
   private async findWindowsOfContests<Event extends EventTiming & { id: string }, C extends ContestEntryWindow>(
     contests: readonly C[],
     eventsOf: (contest: C) => readonly Event[],
   ): Promise<Map<string, Array<EventWindow<Event>>>> {
-    const cutoffs = await this.findCutoffs(contests);
-    const locks = await readCutoffLocks(this.deps.eventGames, [...cutoffs.values()]);
-    return new Map(contests.map((contest) => [contest.id, eventWindows(eventsOf(contest), cutoffs.get(contest.id) ?? contestCutoff(undefined, contest), locks)]));
-  }
-
-  /**
-   * The cutoff of each contest whose window closes at one Game's kickoff, by contest id: a squares
-   * grid's (#711). Every other contest's closes at its first covered Game, which needs no Game read. Only squares reads its rules for it, a lone contest through its remembered point read (#1176) and several in one read.
-   */
-  private async findCutoffs(contests: readonly ContestEntryWindow[]): Promise<Map<string, ContestCutoff>> {
-    const ruled = contests.filter((contest) => contest.contestType === ContestType.SQUARES);
-    const onlyRuled = soleItem(ruled);
-    const rulesOf = onlyRuled !== undefined
-      ? new Map([[onlyRuled.id, await this.deps.configurations.findRulesByContest(onlyRuled.id) ?? undefined]])
-      : await this.deps.configurations.findRulesByContests(ruled.map((contest) => contest.id));
-    return new Map(ruled.flatMap((contest) => {
-      const cutoff = contestCutoff(rulesOf.get(contest.id), contest);
-      return cutoff.kind === ContestCutoffKind.GAME_START ? [[contest.id, cutoff] as const] : [];
-    }));
+    const cutoffs = contests.map((contest) => ({ contest, cutoff: contestCutoff(contest) }));
+    const locks = await readCutoffLocks(this.deps.eventGames, cutoffs.map(({ cutoff }) => cutoff));
+    return new Map(cutoffs.map(({ contest, cutoff }) => [contest.id, eventWindows(eventsOf(contest), cutoff, locks)]));
   }
 
   /** The ids of the contest's events whose picks everyone may see as of now (#713). */
@@ -750,16 +732,15 @@ export class ContestService {
    * own Game's lock), when entries close and the lifecycle takes it live; `startsAt`, the real first
    * start it covers there, from the feed. Each null until set. Read from the slots and Games, never
    * stored on the contest; do not add a column. The same few reads however many contests: a squares
-   * contest's rules and its Game's times.
+   * contest's Game's times.
    *
    * Don't use for: when a contest closes alone (`filterEntriesOpen`, `findWindowsOfContests`), which reads
    * no kickoff.
    */
   async findContestTimes(contests: readonly ContestWithDraw[], eventsById: ReadonlyMap<string, SportEvent>): Promise<Map<string, ContestTimes>> {
-    const cutoffs = await this.findCutoffs(contests);
-    const gameIds = cutoffGameIds([...cutoffs.values()]);
+    const gameIds = cutoffGameIds(contests.map(contestCutoff));
     const gameTimes = gameIds.length === 0 ? [] : await this.deps.eventGames.gameTimes(gameIds);
-    return new Map(contests.map((contest) => [contest.id, contestTimesOf(contest, cutoffs.get(contest.id) ?? contestCutoff(undefined, contest), eventsById, gameTimes)]));
+    return new Map(contests.map((contest) => [contest.id, contestTimesOf(contest, contestCutoff(contest), eventsById, gameTimes)]));
   }
 
   /**
@@ -789,7 +770,7 @@ export class ContestService {
     // A contest picked once (a bracket, a field contest) has one window, its first slot's under the
     // whole contest's cutoff, which every slot shares; a weekly one gives each slot its own.
     const first = startingSlotOf(contest);
-    const cutoff = (await this.findCutoffs([contest])).get(contest.id) ?? contestCutoff(undefined, contest);
+    const cutoff = contestCutoff(contest);
     const locks = await readCutoffLocks(this.deps.eventGames, [cutoff]);
     const matchupsKnown = await this.findMatchupsKnown(contest.typeDefinition.picksSlotBySlot
       ? this.slotsNeedingMatchups(contest, cutoff, contest.coveredSlots, eventsById, locks, now, PickWindowScope.SLOT)
@@ -1079,9 +1060,9 @@ export class ContestService {
     return { entry };
   }
 
-  /** Whether the entry has entered (`hasEntered`); only a squares contest asks whether it holds a box. */
+  /** Whether the entry has entered (`hasEntered`); only a contest entered by holding a box asks whether it holds one. */
   private async hasEntryEntered(contest: ContestWithDraw, entry: ContestEntry): Promise<boolean> {
-    const holdsABox = contest.contestType === ContestType.SQUARES && await this.deps.entries.holdsABox(entry.id);
+    const holdsABox = contest.typeDefinition.enteredBy === EnteredBy.HOLDING_A_BOX && await this.deps.entries.holdsABox(entry.id);
     return hasEntered(contest.typeDefinition, { slots: entry.slots, holdsABox });
   }
 
@@ -1400,7 +1381,7 @@ export class ContestService {
 
   /** How many tiers the set the contest picks an event's lineups from has (#4159, #4176), live or settled, asked without its field; 0 for a contest that picks by no tier. */
   private async pickedTierCount(contest: ContestWithDraw, sportEventId: string): Promise<number> {
-    return picksByTier(contest.contestType)
+    return contest.typeDefinition.picksBy === LineupValue.TIER
       ? this.deps.tiers.countTiersOfSet(sportEventId, contestSetChoice(contest.typeDefinition, contestRoundCoverage(contest).slotDefinitionIds))
       : 0;
   }
@@ -1555,7 +1536,7 @@ export class ContestService {
     // cancelled week counts for nothing (#743), so it is settled as it stands.
     const eventsById = new Map(events.map((event) => [event.id, event]));
     const contestWeeks = contestWeeksOf(contest, eventsById).map((week) => {
-      const window = cutoffTiming(contestCutoff(undefined, { squaresGame: undefined, coveredSlots: [week.slot] }), week.event, []);
+      const window = cutoffTiming(contestCutoff({ typeDefinition: contest.typeDefinition, squaresGame: undefined, coveredSlots: [week.slot] }), week.event, []);
       const weekId = week.slot.contestSeasonSlotId;
       const cancelled = week.slot.status === SeasonSlotStatus.CANCELLED;
       return { ...week, weekId, cancelled, settled: cancelled || week.slot.gamesSettled, started: areEventPicksRevealed(contest, window, now) };
@@ -1583,7 +1564,7 @@ export class ContestService {
       const frozen = frozenRows.filter((standing) => standing.contestSeasonSlotId === weekId);
       // Only a week under way is scored live, from its own slot's results (#4052): a settled week
       // answers from its frozen standings, and one not started shows no points (#762).
-      const live = isLive(week) ? await loadPickEmWeekStandings(this.deps, { slot, sportEventId: event.id, scoring, entries: counted, polls }) : null;
+      const live = isLive(week) ? await loadPickEmWeekStandings(this.deps, { typeDefinition: contest.typeDefinition, slot, sportEventId: event.id, scoring, entries: counted, polls }) : null;
       const cells = new Map<string, PickEmWeekCell>(live === null
         ? frozen.map((standing) => [standing.contestEntryId, {
           points: standing.totalScore,
@@ -2104,7 +2085,7 @@ export class ContestService {
     if (entryIds.length === 0) return;
     const email = this.deps.email;
 
-    const cutoff = contestCutoff(input.configuration?.rules, contest);
+    const cutoff = contestCutoff(contest);
     const [league, [sportEvent], locks] = await Promise.all([
       this.deps.leagues.findById(contest.leagueId),
       this.deps.sportEvents.findNoticeEvents([sportEventId]),
@@ -2144,7 +2125,7 @@ export class ContestService {
     const rules = input.configuration?.rules;
     // A sweepstakes entry is dealt its picks by the draw (#867): nobody submitted it, and there is
     // nothing left to change.
-    const quickPick = rules?.contestType === ContestType.RANDOM_DRAW;
+    const quickPick = !contest.typeDefinition.membersPick;
     const templateKey = 'CONTEST_ENTRY_COMPLETED';
     const sends: Array<{ userId: string; input: EmailSendInput<typeof templateKey> }> = [];
 
@@ -2373,7 +2354,7 @@ export class ContestService {
    * Don't use for: a contest's events for any other answer. Use `findContestEvents`.
    */
   private async findEntryEvents(contest: ContestWithDraw, own: boolean): Promise<SportEvent[]> {
-    return own && contest.contestType === ContestType.SQUARES ? [] : this.findContestEvents(contest);
+    return own && contest.typeDefinition.entryMethod === ContestEntryMethod.BOXES ? [] : this.findContestEvents(contest);
   }
 
   /** What the viewer may do on each of the entry's slots, the one its page opens on for them, and those it has results for. `events` are the contest's. */

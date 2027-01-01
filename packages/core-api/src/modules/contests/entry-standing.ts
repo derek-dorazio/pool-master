@@ -106,7 +106,7 @@ import {
   submittedLeaderboardEntries,
   type ContestLeaderboardReadDeps,
 } from './contest-leaderboard-reads';
-import { lineupValueShown, shownPickValue } from './entry-lineup';
+import { shownPickValue } from './entry-lineup';
 import { areMatchPicksRevealed } from './entry-window';
 import { DEFAULT_BOARD, leaderboardKindOf } from './leaderboard-kinds';
 import type { LeaderboardRow } from './leaderboard-narrowing';
@@ -334,7 +334,7 @@ export class ContestEntryStandingService {
     participantOf: (rowId: string) => PickedParticipant,
     opponentOf: OpponentOf,
   ): Promise<LineupTotals & { picks: ReturnType<typeof toEntryStandingPick>[] }> {
-    const lineupValue = lineupValueShown(contest.contestType);
+    const lineupValue = contest.typeDefinition.lineupValueShown;
     const values = lineupValue === null || picks.length === 0
       ? null
       : await this.deps.tiers.pickValuesOfRows(sportEventId, contestSetChoice(contest.typeDefinition, contestRoundCoverage(contest).slotDefinitionIds), picks.map((pick) => pick.sportEventParticipantId));

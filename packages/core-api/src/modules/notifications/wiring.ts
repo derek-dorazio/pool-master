@@ -69,7 +69,7 @@ export interface NotificationPorts {
   /** What each system email is: when it goes out and how much it shows (#4441). */
   readonly emailTemplateDefinitions: EmailTemplateDefinitionReader;
   readonly eventSetSlots: EventSetSlotReads;
-  readonly contestConfigurations: Pick<ContestConfigurationRepository, 'findRosterRulesByContest' | 'findRulesByContest' | 'findRulesByContests' | 'findScoringDefinitionByContest' | 'findSummarySettingsByContest'>;
+  readonly contestConfigurations: Pick<ContestConfigurationRepository, 'findRosterRulesByContest' | 'findScoringDefinitionByContest' | 'findSummarySettingsByContest'>;
   readonly contestEntries: Pick<ContestEntryRepository, 'findEntrants' | 'findEntrantsOfSlot' | 'findToRemind' | 'findWithTiebreakerGuessOnSlot'>;
   readonly entriesWithSquads: EntryWithSquadReads;
   readonly contestEntryPicks: Pick<ContestEntryPickRepository, 'countByEntriesInEvent'>;
@@ -158,7 +158,6 @@ export function createContestEmailJobs(ports: Pick<NotificationPorts, 'contestCo
   return new ContestEmailJobs({ now: systemClock,
     contests: ports.contests,
     sportEvents: ports.sportEvents,
-    configurations: ports.contestConfigurations,
     finalStandings: {
       configurations: ports.contestConfigurations,
       standings: ports.contestEntryStandings,
@@ -171,7 +170,7 @@ export function createContestEmailJobs(ports: Pick<NotificationPorts, 'contestCo
   });
 }
 
-export function createCommissionerNotices(ports: Pick<NotificationPorts, 'emailTemplateDefinitions' | 'contestConfigurations' | 'contestEntryStandings' | 'contests' | 'leagueFavoriteSportLeagues' | 'leagues' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'users'>, options: {
+export function createCommissionerNotices(ports: Pick<NotificationPorts, 'emailTemplateDefinitions' | 'contestEntryStandings' | 'contests' | 'leagueFavoriteSportLeagues' | 'leagues' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'users'>, options: {
   email: EmailService;
   /** Where a league's job queues one job per notice due (#3069). */
   jobs: JobRequests;
@@ -189,7 +188,6 @@ export function createCommissionerNotices(ports: Pick<NotificationPorts, 'emailT
     emailTemplateDefinitions: ports.emailTemplateDefinitions,
     sportEvents: ports.sportEvents,
     contests: ports.contests,
-    configurations: ports.contestConfigurations,
     eventGames: createEventGamesReader(ports),
     leagues: ports.leagues,
     favorites: ports.leagueFavoriteSportLeagues,
@@ -320,7 +318,7 @@ export function createPlanPreviewNotices(ports: Pick<NotificationPorts, 'emailTe
  * due and queues the jobs that act on it, so each is built from its due reads and the job starter
  * alone: no email sender and no writer. Each kind's job handler is built apart, for the runner.
  */
-export function createDueNotificationSweeps(ports: Pick<NotificationPorts, 'emailTemplateDefinitions' | 'contestConfigurations' | 'contests' | 'leagueFavoriteSportLeagues' | 'leagueMemberships' | 'leagues' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents'>, options: {
+export function createDueNotificationSweeps(ports: Pick<NotificationPorts, 'emailTemplateDefinitions' | 'contests' | 'leagueFavoriteSportLeagues' | 'leagueMemberships' | 'leagues' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents'>, options: {
   /** The told checks only: the sweeps send nothing. */
   email: Pick<EmailService, 'toldAbout' | 'leaguesToldAbout'>;
   /** The sweeps' timers start each job (#3152). */
@@ -341,7 +339,6 @@ export function createDueNotificationSweeps(ports: Pick<NotificationPorts, 'emai
         emailTemplateDefinitions: ports.emailTemplateDefinitions,
         sportEvents: ports.sportEvents,
         contests: ports.contests,
-        configurations: ports.contestConfigurations,
         eventGames: createEventGamesReader(ports),
         leagues: ports.leagues,
         favorites: ports.leagueFavoriteSportLeagues,

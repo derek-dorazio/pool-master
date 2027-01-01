@@ -23,6 +23,7 @@ import {
   type SportEvent,
   type SportEventRoundMatchSchedule,
   PickWindow,
+  ContestEntryMethod,
 } from '@poolmaster/shared/domain';
 import type { ContestConfigurationRepository } from '@poolmaster/shared/db';
 import { readEventsOnce } from '../events/event-reads';
@@ -50,9 +51,9 @@ type CoveredSlots = ContestWithDraw['coveredSlots'];
 const STILL_IN: Pick<SlotPicksEntry, 'out' | 'onlyPickLocked'> = { out: false, onlyPickLocked: false };
 
 /** The window `coveredSlots` are picked and revealed in on one event; none for an event not among those read. */
-function windowOn(sportEvents: readonly SportEvent[], sportEventId: string, coveredSlots: CoveredSlots): EventTiming[] {
+function windowOn(contest: Pick<ContestWithDraw, 'typeDefinition'>, sportEvents: readonly SportEvent[], sportEventId: string, coveredSlots: CoveredSlots): EventTiming[] {
   const sportEvent = sportEvents.find((each) => each.id === sportEventId);
-  return sportEvent === undefined ? [] : [cutoffTiming(contestCutoff(undefined, { squaresGame: undefined, coveredSlots }), sportEvent, [])];
+  return sportEvent === undefined ? [] : [cutoffTiming(contestCutoff({ typeDefinition: contest.typeDefinition, squaresGame: undefined, coveredSlots }), sportEvent, [])];
 }
 
 /**
@@ -78,20 +79,20 @@ export async function entrySlotRefusals(
 ): Promise<ReadonlyMap<string, SlotPicksRefusal | null>> {
   const everySlot = (refusal: SlotPicksRefusal) => new Map(entry.slots.map((slot) => [slot.contestSeasonSlotId, refusal]));
   if (!own) return everySlot(SlotPicksRefusal.NOT_OWN_ENTRY);
-  if (contest.contestType === ContestType.SQUARES) return everySlot(SlotPicksRefusal.CONTEST_NOT_PICKING);
+  if (contest.typeDefinition.entryMethod === ContestEntryMethod.BOXES) return everySlot(SlotPicksRefusal.CONTEST_NOT_PICKING);
   const refusalOf = (contestSeasonSlotId: string, windows: readonly EventTiming[], close: SlotPicksClose, standing: Pick<SlotPicksEntry, 'out' | 'onlyPickLocked'>) => (
     slotPicksRefusalOverWindows(contest, windows, close, { own, submitted: isEntrySubmittedOn(entry, contestSeasonSlotId), ...standing }, now));
 
   const engine = isPredictionContestType(contest.typeDefinition) ? getPredictionEngine(contest.typeDefinition.code) : null;
   if (engine?.pickWindow !== PickWindow.UNTIL_MATCH_START) {
     // Picked once: a roster on each event of the contest, a bracket on its one.
-    const windows = contest.sportEventIds.flatMap((sportEventId) => windowOn(sportEvents, sportEventId, contest.coveredSlots));
+    const windows = contest.sportEventIds.flatMap((sportEventId) => windowOn(contest, sportEvents, sportEventId, contest.coveredSlots));
     return new Map(entry.slots.map(({ contestSeasonSlotId }) => [contestSeasonSlotId, refusalOf(contestSeasonSlotId, windows, { pickWindow: PickWindow.UNTIL_EVENT_START }, STILL_IN)]));
   }
 
   const slots = entry.slots.map(({ contestSeasonSlotId }) => {
     const scope = entrySlotScope(contest, contestSeasonSlotId);
-    return { contestSeasonSlotId, scope, windows: scope === null ? [] : windowOn(sportEvents, scope.sportEventId, scope.coveredSlots) };
+    return { contestSeasonSlotId, scope, windows: scope === null ? [] : windowOn(contest, sportEvents, scope.sportEventId, scope.coveredSlots) };
   });
   const closeOf = (gameToLock: boolean): SlotPicksClose => ({ pickWindow: PickWindow.UNTIL_MATCH_START, gameToLock });
   // Asked as if a game is still to lock: a slot closed for any other reason needs no lock read.
@@ -115,13 +116,12 @@ export async function entrySlotRefusals(
     deps.configurations.findRulesByContest(contest.id),
   ]);
   if (rules?.contestType !== ContestType.SURVIVOR) throw new Error(`Survivor contest ${contest.id} has no survivor rules.`);
-  const { contestType } = rules;
   const { eliminatedInSlotId } = survivorRunOf(entry, records, survivorLivesOf(rules));
   const picks = records.picksByEntry.get(entry.id);
   return new Map(slots.map(({ contestSeasonSlotId, scope, windows }) => {
     const week = records.weeks.find((each) => each.contestSeasonSlotId === contestSeasonSlotId);
     const pick = picks?.get(contestSeasonSlotId);
-    const games = scope === null ? [] : contestPickedGames(contestType, week?.games ?? [], scope.coverage);
+    const games = scope === null ? [] : contestPickedGames(contest.typeDefinition, week?.games ?? [], scope.coverage);
     const standing = pick === undefined || pick.void !== null ? [] : [pick];
     return [contestSeasonSlotId, refusalOf(contestSeasonSlotId, windows, closeOf(gamesToLock.has(contestSeasonSlotId)), {
       out: isOutBeforeSlot(contest, eliminatedInSlotId, contestSeasonSlotId),
@@ -157,12 +157,12 @@ export function entryPageSlot(contest: Pick<ContestWithDraw, 'typeDefinition' | 
  * weeks, leaving out the picks not revealed.
  */
 export function entryResultSlots(contest: ContestWithDraw, sportEvents: readonly SportEvent[], own: boolean, now: Date): string[] {
-  if (contest.contestType === ContestType.SQUARES) return [];
+  if (contest.typeDefinition.entryMethod === ContestEntryMethod.BOXES) return [];
   const slotBySlot = contest.typeDefinition.picksSlotBySlot;
   const showsOwnWeeks = own && slotBySlot && contest.status === ContestStatus.ACTIVE;
   return contest.coveredSlots.flatMap((slot) => {
     if (slot.sportEventId === null) return [];
-    const offered = windowOn(sportEvents, slot.sportEventId, slotBySlot ? [slot] : contest.coveredSlots)
+    const offered = windowOn(contest, sportEvents, slot.sportEventId, slotBySlot ? [slot] : contest.coveredSlots)
       .some((window) => areEventPicksRevealed(contest, window, now) || (showsOwnWeeks && window.startDate !== null));
     return offered ? [slot.contestSeasonSlotId] : [];
   });

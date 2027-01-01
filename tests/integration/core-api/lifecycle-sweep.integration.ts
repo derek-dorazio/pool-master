@@ -613,7 +613,6 @@ describe('commissioner notices, a page of leagues at a time (#2825)', () => {
     const due = new CommissionerNoticesDue({ emailTemplateDefinitions,
       sportEvents: adapters.sportEvents,
       contests: adapters.contests,
-      configurations: adapters.contestConfigurations,
       eventGames: createEventGamesReader(adapters),
       leagues: adapters.leagues,
       favorites: adapters.leagueFavoriteSportLeagues,

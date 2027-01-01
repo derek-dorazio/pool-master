@@ -140,7 +140,6 @@ describe('ContestNotices', () => {
     return new ContestEmailJobs({ now,
       contests: world.contestRepo(),
       sportEvents: world.sportEventRepo(),
-      configurations: world.configurationRepo(),
       finalStandings: { configurations: world.configurationRepo(), standings: world.standingRepo(), entriesWithSquads: world.entriesWithSquads() },
       eventGames: noGames().eventGames,
       slots: { findTiebreakerGame: async (_sportEventId, seasonSlotId) => {

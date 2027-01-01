@@ -10,6 +10,7 @@ import { roundSlot } from '../../support/round-slots';
 import { overrideDepsOf } from '../../support/tier-overrides';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 import type { SportEventParticipantRepository } from '@poolmaster/shared/db';
+import { typeDefinitionOf } from '../../support/contest-type-definitions';
 
 // Tier and valuation rules against an in-memory store: defaults, the fill order of
 // auto-assignment, hand placements held as admin overrides (#3287), the drag-and-drop save's
@@ -1438,8 +1439,8 @@ describe('seasonPoolValues (#3075)', () => {
 
   it('asks which slot holds the set each request picks from, by what it covers, reads the one slot named, and answers each request with its own: valued for tiered, not for budget where a team holds no price', async () => {
     const { reads, findSetSlotOfEach, findSeasonPoolRows, findSeasonTeamParticipantIds } = readsOver(setSlot('slot-1'));
-    const tiered = { sportEventId: 'event-1', coveredSlotDefinitionIds: ['matchday-1', 'matchday-2'], contestType: ContestType.TIERED };
-    const budget = { sportEventId: 'event-1', coveredSlotDefinitionIds: ['matchday-1', 'matchday-2'], contestType: ContestType.BUDGET_PICK };
+    const tiered = { sportEventId: 'event-1', coveredSlotDefinitionIds: ['matchday-1', 'matchday-2'], typeDefinition: typeDefinitionOf(ContestType.TIERED) };
+    const budget = { sportEventId: 'event-1', coveredSlotDefinitionIds: ['matchday-1', 'matchday-2'], typeDefinition: typeDefinitionOf(ContestType.BUDGET_PICK) };
 
     const answers = await seasonPoolValues(reads, [tiered, budget]);
 
@@ -1455,7 +1456,7 @@ describe('seasonPoolValues (#3075)', () => {
 
   it('answers not valued for an event holding no set to pick from, and reads nothing for no request', async () => {
     const { reads, findSetSlotOfEach } = readsOver(undefined);
-    const request = { sportEventId: 'event-1', coveredSlotDefinitionIds: ['matchday-1'], contestType: ContestType.TIERED };
+    const request = { sportEventId: 'event-1', coveredSlotDefinitionIds: ['matchday-1'], typeDefinition: typeDefinitionOf(ContestType.TIERED) };
 
     await expect(seasonPoolValues(reads, [request])).resolves.toEqual([{ request, valued: false, unvaluedParticipantIds: [], outsideSeasonParticipantIds: [] }]);
     await expect(seasonPoolValues(reads, [])).resolves.toEqual([]);
@@ -1464,7 +1465,7 @@ describe('seasonPoolValues (#3075)', () => {
 
   it('answers not valued for a Season holding no teams, a league of players, whose pool would be empty', async () => {
     const { reads } = readsOver(setSlot('slot-1'), []);
-    const request = { sportEventId: 'event-1', coveredSlotDefinitionIds: ['matchday-1'], contestType: ContestType.TIERED };
+    const request = { sportEventId: 'event-1', coveredSlotDefinitionIds: ['matchday-1'], typeDefinition: typeDefinitionOf(ContestType.TIERED) };
 
     await expect(seasonPoolValues(reads, [request])).resolves.toEqual([{ request, valued: false, unvaluedParticipantIds: [], outsideSeasonParticipantIds: [] }]);
   });

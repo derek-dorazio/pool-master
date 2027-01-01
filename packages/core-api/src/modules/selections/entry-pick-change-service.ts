@@ -24,8 +24,9 @@ import type { FastifyBaseLogger } from 'fastify';
 import {
   isActiveSquadMembership,
   ContestEntryStatus,
-  ContestType,
-  contestEntrySlotStatus, doesContestTakePicks, isEntrySubmittedOn,
+  contestEntrySlotStatus,
+  doesContestTakePicks,
+  isEntrySubmittedOn,
   contestRoundCoverage,
   contestSetChoice,
   entryOnlySlotOf,
@@ -35,6 +36,7 @@ import {
   SelectionRejectCode,
   ParticipantPickRefusal,
   participantPickRefusal,
+  ContestEntryMethod,
 } from '@poolmaster/shared/domain';
 import {
   type SportEventRow,
@@ -72,12 +74,14 @@ import { SelectionOutcomeKind, type EntryPick, type SelectionEngine, type Select
 import { buildTierByParticipantId } from './selection-rules';
 import type { PickSheetParticipant, SelectionPickResult, SelectionTierConfig } from './types';
 import type { RosterPicks } from '../contest-entry-picks/roster-picks';
-import type { CodedError,
+import type {
+  CodedError,
   Contest,
   ContestWithDraw,
   ContestRosterRules,
   ContestEntry,
-  RosterContestType } from '@poolmaster/shared/domain';
+  RosterContestType,
+} from '@poolmaster/shared/domain';
 
 /** What a pick change reads, and nothing more (#3973): see the module comment. */
 export interface EntryPickChangeServiceDeps {
@@ -179,7 +183,7 @@ export class EntryPickChangeService {
         if (picks.some((pick) => pick.sportEventParticipantId === sportEventParticipantId)) return null;
         const selectionParticipant = values.selectionParticipants.find((row) => row.sportEventParticipantId === sportEventParticipantId)
           ?? change.selectionParticipant;
-        const refusal = participantPickRefusal(selectionParticipant, { needsPrice: showsPrice(change.contestType) });
+        const refusal = participantPickRefusal(selectionParticipant, { needsPrice: showsPrice(change.contest.typeDefinition) });
         if (refusal !== null) throw participantRefusedError(refusal, sportEventParticipantId);
         const outcome = engine.evaluate({
           participant: selectionParticipant,
@@ -266,7 +270,7 @@ export class EntryPickChangeService {
     const contest = await this.deps.contests.findWithDrawById(contestId);
     if (!contest) throw selectionErrors.contestNotFound(contestId);
     const { typeDefinition } = contest;
-    if (typeDefinition.code === ContestType.SQUARES) throw selectionErrors.contestTakesSquares(contestId);
+    if (typeDefinition.entryMethod === ContestEntryMethod.BOXES) throw selectionErrors.contestTakesSquares(contestId);
     if (!isRosterContestType(typeDefinition)) throw selectionErrors.contestTakesGamePicks(contestId);
     const contestType = typeDefinition.code;
 
@@ -302,7 +306,7 @@ export class EntryPickChangeService {
     // revealed to the league, so a change after that would be made with the others in view;
     // and once the event's start time passes the golfers are playing. A roster contest's window
     // never closes on one Game (only squares does, refused above), so it reads no games.
-    const pickWindow = contestEventWindow(contest, configuration?.rules, sportEvent, []);
+    const pickWindow = contestEventWindow(contest, sportEvent, []);
     if (rosterPicksRefusal(contest, pickWindow, { own: true, submitted: isEntrySubmittedOn(entry, entrySlotId) }, now) !== null) {
       this.deps.logger?.warn(
         { action: 'selection.pickChange.locked', data: { contestId, entryId, status: contest.status } },
@@ -364,7 +368,7 @@ export class EntryPickChangeService {
     const entry = withSlotStatus(change.entry, change.entrySlotId, result);
     // A priced lineup's summary prices its open places at the cheapest rows still open; no other reads any.
     const openPlaces = Math.max(0, change.rosterSize - picks.length);
-    const openField = showsPrice(change.contestType) && openPlaces > 0
+    const openField = showsPrice(change.contest.typeDefinition) && openPlaces > 0
       ? (await this.deps.tiers.getCheapestOpenRows(change.sheet, picks.map((pick) => pick.sportEventParticipantId), openPlaces)).map(toPickSheetParticipant)
       : [];
     // The one status a pick change moves an entry to is DRAFT (`statusAfterPickChange`), so the answer says so here.

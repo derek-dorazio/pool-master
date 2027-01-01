@@ -12,7 +12,7 @@
 
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { ContestConfigurationRepository, ContestRepository, EmailMessageRepository, SlotTiebreakerRepository, SportEventNotice, SportEventRepository } from '@poolmaster/shared/db';
+import type { ContestRepository, EmailMessageRepository, SlotTiebreakerRepository, SportEventNotice, SportEventRepository } from '@poolmaster/shared/db';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import { ACTIVE_LEAGUE_CONTEST_STATUSES, ContestEventChangeKind, ContestStatus, PickWindowScope, SportEventStatus, isSportEventStatusFinished, type BackgroundJobOutcome, type ContestWithDraw, HOUR_MS } from '@poolmaster/shared/domain';
 import { RunAgainLater, type BackgroundJobEnd } from '../background-jobs/background-job-outcome';
@@ -34,8 +34,6 @@ export interface ContestEmailJobDeps {
   contests: Pick<ContestRepository, 'findWithCoverageById' | 'findWithDrawById'>;
   sportEvents: Pick<SportEventRepository, 'findNoticeEvents' | 'findWithRoundCounts'>;
   finalStandings: FinalStandingsReadDeps;
-  /** A contest's rules, for when its picks on an event close. */
-  configurations: Pick<ContestConfigurationRepository, 'findRulesByContest'>;
   /** The lock of the Game a squares contest closes at. */
   eventGames: Pick<EventGamesReads, 'gameLocks'>;
   /** The event's slots and their tiebreaker games, for whether a replaced tiebreaker game still stands (#3112). */
@@ -217,11 +215,10 @@ export class ContestEmailJobs {
     return (await this.windowsOf(contest, sportEvent)).some(({ window }) => areEventPicksOpen(contest, window, now));
   }
 
-  /** The contest's pick windows on the event as they stand (`contestPickWindows`), reading its rules, and for a squares contest its Game's lock. */
+  /** The contest's pick windows on the event as they stand (`contestPickWindows`), reading for a squares contest its Game's lock. */
   private async windowsOf(contest: ContestWithDraw, sportEvent: SportEventNotice): Promise<Array<ContestPickWindow<SportEventNotice>>> {
-    const rules = await this.deps.configurations.findRulesByContest(contest.id) ?? undefined;
-    const locks = await readCutoffLocks(this.deps.eventGames, [contestCutoff(rules, contest)]);
-    return contestPickWindows(contest, rules, [sportEvent], locks);
+    const locks = await readCutoffLocks(this.deps.eventGames, [contestCutoff(contest)]);
+    return contestPickWindows(contest, [sportEvent], locks);
   }
 
   private skipped(action: string, contestId: string, message: string): void {

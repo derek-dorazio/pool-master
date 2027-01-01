@@ -105,8 +105,8 @@ describe('the squares contests played on a Game', () => {
     const slot = { seasonSlotId, sportLeagueSeasonId };
     const resettles = integrationOwners().contests.contestResettles;
 
-    expect((await resettles.findCandidates(slot, { contestType: 'SQUARES', status: 'COMPLETED' })).map((candidate) => candidate.contestId)).toEqual([settled.contestId]);
-    expect(await resettles.findCandidates(slot, { contestType: 'PICK_EM', status: 'COMPLETED' })).toEqual([]);
+    expect((await resettles.findCandidates(slot, { contestTypes: ['SQUARES'], status: 'COMPLETED' })).map((candidate) => candidate.contestId)).toEqual([settled.contestId]);
+    expect(await resettles.findCandidates(slot, { contestTypes: ['PICK_EM'], status: 'COMPLETED' })).toEqual([]);
   });
 });
 

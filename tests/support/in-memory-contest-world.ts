@@ -510,8 +510,7 @@ export class InMemoryContestWorld {
     if (events.some((event) => event.status === SportEventStatus.COMPLETED || event.status === SportEventStatus.CANCELLED)) {
       return true;
     }
-    const configuration = [...this.configurations.values()].find((row) => row.contestId === contest.id);
-    const cutoff = contestCutoff(configuration?.rules, contest);
+    const cutoff = contestCutoff(contest);
     return cutoff.kind === ContestCutoffKind.FIRST_COVERED_GAME && events.some((event) => hasSportEventStarted(cutoffTiming(cutoff, event, []), now));
   }
 

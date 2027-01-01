@@ -249,22 +249,9 @@ export type ContestRules =
   | SurvivorContestRules
   | BracketContestRules;
 
-/** The contest types whose entries pick `picksPerTier` from every tier of their set: a tiered roster and a Clutch Card (#2030). */
-const PICKS_BY_TIER_CONTEST_TYPES: readonly ContestType[] = [ContestType.TIERED, ContestType.CLUTCH_CARD];
-
-/** Whether a contest of `contestType` picks by tier (`PICKS_BY_TIER_CONTEST_TYPES`), so reads its set's tiers. */
-export function picksByTier(contestType: ContestType): boolean {
-  return PICKS_BY_TIER_CONTEST_TYPES.includes(contestType);
-}
-
-/** Whether a contest of `contestType` picks by price, under its set's salary cap, so needs that set priced: a budget contest. */
-export function picksByPrice(contestType: ContestType): boolean {
-  return contestType === ContestType.BUDGET_PICK;
-}
-
-/** Whether `rules` are a contest's that picks by tier (`picksByTier`), so name its picks per tier. */
-export function isPicksByTierRules(rules: ContestRules): rules is TieredContestRules | ClutchCardContestRules {
-  return picksByTier(rules.contestType);
+/** Whether `rules` are a contest's that picks by tier (`ContestTypeDefinition.picksBy`), so name its picks per tier. */
+export function isPicksByTierRules(rules: ContestRules): rules is Extract<ContestRules, { picksPerTier: number }> {
+  return 'picksPerTier' in rules;
 }
 
 /**

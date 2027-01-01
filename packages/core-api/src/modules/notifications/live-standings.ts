@@ -188,12 +188,9 @@ interface StandingsWindow {
   isOpen: (at: Date) => boolean;
 }
 
-/** Whether a contest of this type is told its live standings: roster, pick'em, survivor and bracket contests. */
+/** Whether a contest of this type is told its live standings: one whose entries are ranked. */
 function isLiveStandingsType(typeDefinition: ContestTypeDefinition): boolean {
-  return isRosterContestType(typeDefinition)
-    || typeDefinition.code === ContestType.PICK_EM
-    || typeDefinition.code === ContestType.SURVIVOR
-    || typeDefinition.code === ContestType.BRACKET;
+  return typeDefinition.ranksEntries;
 }
 
 /** Whether a contest is told its live standings, by its type. */
@@ -358,7 +355,7 @@ export class LiveStandings {
   ): DueStandings {
     // Picks for the next event close at the contest's lock on it (#3078), not at its start: the
     // window every pick check reads. A window with no lock yet names no close.
-    const picksCloseAt = contestEventWindow(contest, undefined, next, []).startDate;
+    const picksCloseAt = contestEventWindow(contest, next, []).startDate;
     const moment: StandingsMoment = {
       kind: StandingsMomentKind.EVENT,
       eventNames: covered.map((sportEvent) => eventNameLabel(sportEvent)),

@@ -55,6 +55,7 @@ import { routeUnitOfWorkOverADouble } from '../../support/unit-of-work';
 import type { ContestEventList } from '../../../packages/core-api/src/modules/contest-management/event-list';
 import { NO_POLL_SIZES } from '../../support/week-polls';
 import { contestTypeDefinitions, withTypeDefinition } from '../../support/contest-type-definitions';
+import { scoringFamilyDefinitions } from '../../support/scoring-family-definitions';
 
 const NOW = new Date('2027-01-05T12:00:00.000Z');
 const NFL = 'sport-league-nfl';
@@ -262,6 +263,7 @@ function service(leagueContests: RunningContestShape[], templates: ContestConfig
       findSportLeagueIdsByYear: jest.fn(async (_leagueId: string, _championshipYear: number) => options.sportLeaguesUsed ?? []),
     }),
     contestTypeDefinitions,
+    scoringFamilyDefinitions,
     contestSetups: fakeContestSetupRepo({
       findSetupById: jest.fn(async (id: string) => templates.find((each) => each.id === id) ?? null),
       findActiveSetupsOfLeagues: jest.fn(async (_sportLeagueIds: readonly string[]) => templates),

@@ -13,7 +13,6 @@ export const bracketPredictionEngine: PredictionEngine = {
   contestType: ContestType.BRACKET,
   pickWindow: PickWindow.UNTIL_EVENT_START,
   readsEarlierWeeks: false,
-  voidsPicksOfUnplayedGames: false,
   compareGames: byBracketPlace,
 
   tiebreakerGame({ games }) {

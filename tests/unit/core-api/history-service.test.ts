@@ -34,6 +34,7 @@ import { fakeLeagueRepo, fakeSquadRepo } from '../../support/repo-fakes';
 import { buildLeague } from '../../factories';
 import { CUP_CONTESTS_PROFILE, STANDARD_PROFILE, scoringOn } from '../../support/points-profiles';
 import type { ChampionshipScoring } from '../../../packages/core-api/src/modules/championship/open-championship-reader';
+import { withTypeDefinition } from '../../support/contest-type-definitions';
 
 /** The history service's clock: only where League Home's recently final window opens. */
 const HISTORY_NOW = new Date('2026-04-10T12:00:00.000Z');
@@ -123,7 +124,7 @@ function build({ hallOfLameVisible = true, scoring = scoringOn() }: { hallOfLame
   const contest = (id: string, completedAt: string | null, overrides: Partial<InMemoryFinalContest> = {}) => {
     finishes.finalContests.push({
       leagueId: LEAGUE,
-      contest: {
+      contest: withTypeDefinition({
         id,
         name: id,
         contestType: ContestType.TIERED,
@@ -131,7 +132,7 @@ function build({ hallOfLameVisible = true, scoring = scoringOn() }: { hallOfLame
         completedAt: completedAt === null ? null : new Date(completedAt),
         championshipYear: completedAt === null ? 2026 : new Date(completedAt).getUTCFullYear(),
         ...overrides,
-      },
+      }),
     });
   };
   /** One squad's stored finish: [squadId, place, tiedCount]. */

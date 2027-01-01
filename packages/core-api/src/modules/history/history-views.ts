@@ -3,7 +3,7 @@
  * closed year's saved rows (`ClosedHistoryReader`) or an open one's contests (`OpenHistoryReader`).
  */
 import type { FinishedContest, TrophyRun } from '@poolmaster/shared/db';
-import { type ContestResultCount, ContestType, type CupTrophy, type Medals, type PlanFeature, type RecordType, type Squad, type SummaryTile, type TrophyKind } from '@poolmaster/shared/domain';
+import { type ContestResultCount, type ContestType, type ContestTypeDefinition, EnteredBy, type CupTrophy, type Medals, type PlanFeature, type RecordType, type Squad, type SummaryTile, type TrophyKind } from '@poolmaster/shared/domain';
 import type { SquadChampionshipPlaceView, SquadChampionshipView } from '../championship/championship-views';
 import type { CupIdentityView, CupPlaceView } from '../cups/cup-views';
 import type { PerpetualPlate, PerpetualTrophy } from './perpetual-trophies';
@@ -205,13 +205,13 @@ export interface SquadLatestContestsView {
 }
 
 /** A final contest as a list that names no winner shows it. */
-export function finishedContestView({ entryCount, rankedEntryCount, ...contest }: FinishedContest): FinishedContestView {
-  return { ...contest, rankedEntryCount: entriesShown(contest.contestType, entryCount, rankedEntryCount) };
+export function finishedContestView({ entryCount, rankedEntryCount, typeDefinition, ...contest }: FinishedContest): FinishedContestView {
+  return { ...contest, rankedEntryCount: entriesShown(typeDefinition, entryCount, rankedEntryCount) };
 }
 
-/** The entries a list shows of a final contest: the ranked ones, or a squares contest's whole field, which ranks none. */
-export function entriesShown(contestType: ContestType, entryCount: number, rankedEntryCount: number): number {
-  return contestType === ContestType.SQUARES ? entryCount : rankedEntryCount;
+/** The entries a list shows of a final contest: the ranked ones, or for a contest entered by holding a box, every entry holding one. */
+export function entriesShown({ enteredBy }: Pick<ContestTypeDefinition, 'enteredBy'>, entryCount: number, rankedEntryCount: number): number {
+  return enteredBy === EnteredBy.HOLDING_A_BOX ? entryCount : rankedEntryCount;
 }
 
 /** The squads of the ids, in name order. */

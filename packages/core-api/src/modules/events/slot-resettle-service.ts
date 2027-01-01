@@ -30,8 +30,8 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
-import type { BackgroundJobRepository, ContestResettleRepository, LeagueRepository, ResettleCandidate, ResettleCandidateFilter, SlotPlayReader, SlotStatusRepository, EventSlotState, SportEventRepository } from '@poolmaster/shared/db';
-import { CodedError, ContestStatus, ContestType, isSlotChangedAfterCompleted, SeasonSlotStatus, type BackgroundJobOutcome, type AutomaticResettle, type BackgroundJobRequest, type QueuedResettle, type SlotResettleConsequence, type SlotResettleRefusal, RESETTLE_GIVE_UP_AFTER_MS } from '@poolmaster/shared/domain';
+import type { BackgroundJobRepository, ContestResettleRepository, LeagueRepository, ResettleCandidate, ResettleCandidateFilter, SlotPlayReader, SlotStatusRepository, EventSlotState, SportEventRepository, ContestTypeDefinitionReader } from '@poolmaster/shared/db';
+import { CodedError, ContestStatus, isSlotChangedAfterCompleted, SeasonSlotStatus, type BackgroundJobOutcome, type AutomaticResettle, type BackgroundJobRequest, type QueuedResettle, type SlotResettleConsequence, type SlotResettleRefusal, RESETTLE_GIVE_UP_AFTER_MS, type ContestTypeDefinition } from '@poolmaster/shared/domain';
 import type { JobRequests } from '../background-jobs/background-job-queue';
 import { QueuesJobs, RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import type { BackgroundJobContext } from '../background-jobs/background-job-runner';
@@ -59,6 +59,8 @@ export interface SlotResettleServiceDeps {
   /** The event's scoring family: whether a slot's games still complete it (#3060). */
   sportEvents: Pick<SportEventRepository, 'findScoringFamily'>;
   resettles: ContestResettleRepository;
+  /** What each contest type is: which types settle on one Game, so can be settled again while its slot plays on. */
+  contestTypeDefinitions: Pick<ContestTypeDefinitionReader, 'allDefinitions'>;
   /** What the leagues of a correction's contests are called, for the root admins' email. */
   leagues: Pick<LeagueRepository, 'findNames'>;
   /** Whether the slot's championship year takes no change any more (#4017): the one answer the request, its preview and its jobs ask. */
@@ -105,15 +107,15 @@ function resettledSince(resettledAt: Date | null, requestedAt: Date): boolean {
   return resettledAt !== null && resettledAt.getTime() >= requestedAt.getTime();
 }
 
-/** What a Re-settle of a slot still in play reaches: its COMPLETED squares contests alone (#2019). */
-const STILL_IN_PLAY_CANDIDATES: ResettleCandidateFilter = { contestType: ContestType.SQUARES, status: ContestStatus.COMPLETED };
-
 /**
- * Which contests covering the slot a Re-settle reaches: every one of a COMPLETED slot, and only the
- * COMPLETED squares contests of a slot still in play (#2019).
+ * Which contests covering the slot a Re-settle reaches: every one of a COMPLETED slot, and of a slot
+ * still in play only the COMPLETED contests played on one Game (`playedOnOneGame`, #2019), which
+ * settle on it while the slot plays on.
  */
-function candidateFilterOf(slot: { status: SeasonSlotStatus }): ResettleCandidateFilter | undefined {
-  return slot.status === SeasonSlotStatus.COMPLETED ? undefined : STILL_IN_PLAY_CANDIDATES;
+function candidateFilterOf(slot: { status: SeasonSlotStatus }, definitions: readonly Pick<ContestTypeDefinition, 'code' | 'playedOnOneGame'>[]): ResettleCandidateFilter | undefined {
+  return slot.status === SeasonSlotStatus.COMPLETED
+    ? undefined
+    : { contestTypes: definitions.filter((definition) => definition.playedOnOneGame).map((definition) => definition.code), status: ContestStatus.COMPLETED };
 }
 
 export class SlotResettleService {
@@ -344,7 +346,7 @@ export class SlotResettleService {
    * COMPLETED squares contests of a slot still in play (#2019).
    */
   private candidatesOf(slot: EventSlotState) {
-    return this.deps.resettles.findCandidates(slot, candidateFilterOf(slot));
+    return this.deps.resettles.findCandidates(slot, candidateFilterOf(slot, this.deps.contestTypeDefinitions.allDefinitions()));
   }
 
   /** Each contest's line in the root admins' email, with its league's name: settled again, or still `waiting`. */
@@ -364,7 +366,7 @@ export class SlotResettleService {
    * cannot be taken back.
    */
   private async consequenceOf(slot: EventSlotState): Promise<SlotResettleConsequence> {
-    return { resettles: await this.deps.resettles.countCandidates(slot, candidateFilterOf(slot)), undoable: false };
+    return { resettles: await this.deps.resettles.countCandidates(slot, candidateFilterOf(slot, this.deps.contestTypeDefinitions.allDefinitions())), undoable: false };
   }
 
   /**

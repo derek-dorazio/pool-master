@@ -1911,6 +1911,7 @@ describe('ContestService', () => {
         leagueId: 'league-1',
         sportEventIds: ['event-1'],
         name: 'Masters Sweepstakes',
+        contestType: SharedDomainEnums.ContestType.RANDOM_DRAW,
         status: ContestStatus.OPEN,
       });
       const mailDelivery = {
@@ -1955,6 +1956,7 @@ describe('ContestService', () => {
         leagueId: 'league-1',
         sportEventIds: ['event-1'],
         name: 'Masters Sweepstakes',
+        contestType: SharedDomainEnums.ContestType.RANDOM_DRAW,
         status: ContestStatus.OPEN,
       });
       const mailDelivery = {
@@ -3089,17 +3091,17 @@ describe('a squares contest\'s entry window, which closes at its game\'s kickoff
     expect(times.get('two-weeks')).toEqual({ locksAt: new Date(later.getTime() - 5 * 60_000), startsAt: later });
   });
 
-  it('stays open after the event has started while its game is still to kick off, reading the lone contest\'s rules by its point read', async () => {
+  it('stays open after the event has started while its game is still to kick off, reading none of its rules', async () => {
     const { findRulesByContest, gameLocks, gameTimes, service } = squaresService(new Date(KICKOFF.getTime() - 60_000));
 
     expect(await service.areEntriesOpen(squares)).toBe(true);
-    expect(findRulesByContest).toHaveBeenCalledWith(squares.id);
+    expect(findRulesByContest).not.toHaveBeenCalled();
     // Its one Game's lock, and no kickoff: only the lock decides it.
     expect(gameLocks.mock.calls).toEqual([[['game-1-g1']]]);
     expect(gameTimes).not.toHaveBeenCalled();
   });
 
-  it('reads the rules of several squares contests in one read, listing as taking entries only the one whose game is still to kick off', async () => {
+  it('reads the Games several squares contests close at in one read, and none of their rules, listing as taking entries only the one whose game is still to kick off', async () => {
     const later = buildContest({ ...squares, id: 'contest-squares-later', name: 'Later', squaresGame: squaresGameOf('game-2') });
     const findRulesByContests = jest.fn().mockResolvedValue(new Map([squares, later].map((contest) => [contest.id, { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }])));
     const { readers, gameLocks, gameTimes } = watchedGames([
@@ -3115,8 +3117,7 @@ describe('a squares contest\'s entry window, which closes at its game\'s kickoff
     });
 
     await expect(service.listOpenContestUsage('league-1')).resolves.toEqual([{ contestId: later.id, name: 'Later', entryCount: 0 }]);
-    expect(findRulesByContests).toHaveBeenCalledTimes(1);
-    expect(findRulesByContests).toHaveBeenCalledWith([squares.id, later.id]);
+    expect(findRulesByContests).not.toHaveBeenCalled();
     expect(gameLocks.mock.calls).toEqual([[['game-1-g1', 'game-2-g1']]]);
     expect(gameTimes).not.toHaveBeenCalled();
   });
@@ -3160,7 +3161,7 @@ describe('a squares contest\'s entry window, which closes at its game\'s kickoff
       return owned;
     });
     const service = buildService({
-      contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue({ ...squares, contestType, squaresGame: contestType === ContestType.SQUARES ? squares.squaresGame : undefined }) }),
+      contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue(withTypeDefinition({ ...squares, contestType, squaresGame: contestType === ContestType.SQUARES ? squares.squaresGame : undefined })) }),
       configurations: createMockContestConfigurationRepo({ findRulesByContest: jest.fn().mockResolvedValue({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }) }),
       ...readers,
       sportEvents: fakeSportEventRepo({ findContestEvents }),

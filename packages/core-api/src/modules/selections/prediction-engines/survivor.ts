@@ -19,7 +19,6 @@ export const survivorPredictionEngine: PredictionEngine = {
   contestType: ContestType.SURVIVOR,
   pickWindow: PickWindow.UNTIL_MATCH_START,
   readsEarlierWeeks: true,
-  voidsPicksOfUnplayedGames: true,
   compareGames: byKickoffThenPlace,
 
   tiebreakerGame() {

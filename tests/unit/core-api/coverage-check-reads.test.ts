@@ -7,6 +7,7 @@ import type { SeasonPoolRequest } from '../../../packages/core-api/src/modules/e
 import { type ContestCutoff } from '../../../packages/core-api/src/modules/contests/entry-window';
 import type { EventGames } from '../../../packages/core-api/src/modules/contest-management/event-games';
 import { bracketMatches } from '../../support/bracket-fixtures';
+import { typeDefinitionOf } from '../../support/contest-type-definitions';
 
 // What the batched coverage reads promise (#3960): the checks of every start Change event lists,
 // run side by side, are answered from one read of each kind, each check given only what it asked
@@ -153,7 +154,7 @@ describe('batchedCoverageReads', () => {
   it('values every Season pool asked side by side in one read, each answer carrying the request it answers', async () => {
     const recorded = direct();
     const batched = batchedCoverageReads(recorded.reads);
-    const ask = (sportEventId: string): SeasonPoolRequest => ({ sportEventId, coveredSlotDefinitionIds: ['round-1'], contestType: ContestType.TIERED });
+    const ask = (sportEventId: string): SeasonPoolRequest => ({ sportEventId, coveredSlotDefinitionIds: ['round-1'], typeDefinition: typeDefinitionOf(ContestType.TIERED) });
     const valuedAsk = ask('event-a');
     const unvaluedAsk = ask('event-unvalued');
 
@@ -168,7 +169,7 @@ describe('batchedCoverageReads', () => {
     const recorded = direct();
     const batched = batchedCoverageReads({ ...recorded.reads, tiers: { ...recorded.reads.tiers, seasonPoolValues: async () => [] } });
 
-    await expect(batched.tiers.seasonPoolValues([{ sportEventId: 'event-a', coveredSlotDefinitionIds: [], contestType: ContestType.BUDGET_PICK }]))
+    await expect(batched.tiers.seasonPoolValues([{ sportEventId: 'event-a', coveredSlotDefinitionIds: [], typeDefinition: typeDefinitionOf(ContestType.BUDGET_PICK) }]))
       .rejects.toThrow('seasonPoolValues answered nothing for event event-a.');
   });
 

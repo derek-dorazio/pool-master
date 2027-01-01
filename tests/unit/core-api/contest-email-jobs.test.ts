@@ -63,7 +63,6 @@ function setup(options: { contest?: ReturnType<typeof buildContest> | null; spor
   const jobs = calledVia(new ContestEmailJobs({
     contests: { findWithCoverageById: jest.fn(async () => contest), findWithDrawById: jest.fn(async () => contest) },
     sportEvents: { findNoticeEvents: jest.fn(async () => (sportEvent === null ? [] : [sportEvent])), findWithRoundCounts: jest.fn(async () => (sportEvent === null ? [] : [sportEvent])) },
-    configurations,
     finalStandings: {
       configurations,
       standings: { findByContest: jest.fn(async () => standings) },

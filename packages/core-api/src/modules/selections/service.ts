@@ -30,10 +30,14 @@ import type { Clock } from '../../core/clock';
 import { randomBytes } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import {
-  CodedError, ContestEntryStatus,
+  CodedError,
+  ContestEntryStatus,
   ContestStatus,
   ContestType,
-  contestEntrySlotStatus, doesContestTakePicks, isContestVisibleToMembers, isEntrySubmittedOn,
+  contestEntrySlotStatus,
+  doesContestTakePicks,
+  isContestVisibleToMembers,
+  isEntrySubmittedOn,
   contestEntrySlotTiebreaker,
   hasEntered,
   entryOnlySlotOf,
@@ -58,6 +62,8 @@ import {
   firstLineupIssue,
   rosterSubmitRefusal,
   participantPickRefusal,
+  ContestEntryMethod,
+  type ContestTypeDefinition,
 } from '@poolmaster/shared/domain';
 import { RosterPickPool, rosterPickPoolOf } from '@poolmaster/shared/db';
 import type { EntryWithSquadReads } from '../contest-entries';
@@ -76,6 +82,7 @@ import type {
   SportEventWithMatchFormats,
   SquadMembershipRepository,
   SquadRepository,
+  ContestTypeDefinitionReader,
 } from '@poolmaster/shared/db';
 import {
   type ContestEntryPickService,
@@ -124,6 +131,8 @@ import type { RoomFieldRow, RosterPicks } from '../contest-entry-picks/roster-pi
 
 export interface SelectionServiceDeps {
   contests: Pick<ContestRepository, 'findWithDrawById'>;
+  /** What a setup's contest type is, for a preview: it has no contest to carry the definition. */
+  contestTypeDefinitions: Pick<ContestTypeDefinitionReader, 'definitionOf'>;
   configurations: Pick<ContestConfigurationRepository, 'findPickSetupByContest' | 'findRosterRulesByContest'>;
   entries: Pick<ContestEntryRepository, 'findByContest' | 'findToDeal'>;
   /** What a drawn contest's receipts name each entry's team by. */
@@ -286,7 +295,7 @@ export class SelectionService {
       sportEventId: sportEvent.id,
       contestType: rules.contestType,
       rosterSize,
-      selectionGroups: buildSelectionGroups({ contestType: rules.contestType, tiers, selectionParticipants }, engine, rosterSize, pickedIds),
+      selectionGroups: buildSelectionGroups(this.deps.contestTypeDefinitions.definitionOf(rules.contestType), { tiers, selectionParticipants }, engine, rosterSize, pickedIds),
       pickCount: picked.length,
       isComplete: rosterSize > 0 && engine.findLineupIssues(lineup).length === 0,
       lineupSummary: engine.summarizeLineup({
@@ -778,7 +787,7 @@ export class SelectionService {
       // A random draw on a seated event deals only its seated teams (#2971).
       this.deps.field.findSeatedTeams(sportEvent.id),
     ]);
-    const pickWindow = contestEventWindow(contest, configuration?.rules, sportEvent, []);
+    const pickWindow = contestEventWindow(contest, sportEvent, []);
     return {
       contest,
       contestType: contest.contestType,
@@ -821,13 +830,13 @@ export class SelectionService {
       // A contest picking players picks from the event's player rows, which the field leaves out (#2030).
       contest.typeDefinition.tierSetKind === TierSetKind.PLAYER ? this.deps.field.findPlayersBySportEvent(sportEvent.id) : this.deps.field.findBySportEvent(sportEvent.id),
       // A random draw on a seated event deals only its seated teams (#2971).
-      contestType === ContestType.RANDOM_DRAW ? this.deps.field.findSeatedTeams(sportEvent.id) : Promise.resolve(null),
+      !contest.typeDefinition.membersPick ? this.deps.field.findSeatedTeams(sportEvent.id) : Promise.resolve(null),
     ]);
     const field = randomDrawField(eventField, seatedTeams);
     // The contest's own window on the event (#2615): its covered slots', not the event's start, so
     // a play-in under way does not lock a contest on the rounds after it. A roster contest's window
     // never closes on one Game (only squares does, refused above), so it reads no games.
-    const pickWindow = contestEventWindow(contest, configuration?.rules, sportEvent, []);
+    const pickWindow = contestEventWindow(contest, sportEvent, []);
 
     const squadIds = Array.from(new Set(entries.map((entry) => entry.squadId)));
     const [squadMemberships, { selectionParticipants, tierGroups, valuations, salaryCap }] = await Promise.all([
@@ -971,10 +980,10 @@ export class SelectionService {
         contestEntryById,
         tierByParticipantId,
         // A pick shows its salary only where picks are bought (#3450).
-        priceBySportEventParticipantId: showsPrice(context.contestType) ? priceBySportEventParticipantId : new Map(),
+        priceBySportEventParticipantId: showsPrice(contest.typeDefinition) ? priceBySportEventParticipantId : new Map(),
         engine,
       }),
-      selectionGroups: buildSelectionGroups(context, engine, rosterSize, selectedSportEventParticipantIds),
+      selectionGroups: buildSelectionGroups(contest.typeDefinition, context, engine, rosterSize, selectedSportEventParticipantIds),
       myEntryId,
       selectedEntryId: resolvedSelectedEntryId,
       askedEntryHidden: input.selectedEntryId ? !canViewSelectedEntry(input.selectedEntryId) : false,
@@ -1056,12 +1065,13 @@ function countPicks(picks: readonly ContestEntryPickWithParticipant[]): Readonly
  * room and a pick preview (#1612) both draw it from here.
  */
 function buildSelectionGroups(
-  field: Pick<SelectionContext, 'contestType' | 'tiers' | 'selectionParticipants'>,
+  typeDefinition: Pick<ContestTypeDefinition, 'lineupValueShown'>,
+  field: Pick<SelectionContext, 'tiers' | 'selectionParticipants'>,
   engine: SelectionEngine,
   rosterSize: number,
   selectedSportEventParticipantIds: ReadonlySet<string>,
 ): SelectionGroup[] {
-  const withPrice = showsPrice(field.contestType);
+  const withPrice = showsPrice(typeDefinition);
   return engine
     .groupField({ tiers: field.tiers, participants: field.selectionParticipants, rosterSize })
     .map((group) => ({
@@ -1098,7 +1108,7 @@ function drawOfRoom(room: SelectionContext): DrawContext {
 
 /** The contest as one whose entries pick a roster: 409 for squares and game-pick contests. */
 function requireRosterContest(contest: NonNullable<Awaited<ReturnType<ContestRepository['findWithDrawById']>>>): RosterContest {
-  if (contest.contestType === ContestType.SQUARES) throw selectionErrors.contestTakesSquares(contest.id);
+  if (contest.typeDefinition.entryMethod === ContestEntryMethod.BOXES) throw selectionErrors.contestTakesSquares(contest.id);
   if (isPredictionContestType(contest.typeDefinition)) throw selectionErrors.contestTakesGamePicks(contest.id);
   return contest as RosterContest;
 }

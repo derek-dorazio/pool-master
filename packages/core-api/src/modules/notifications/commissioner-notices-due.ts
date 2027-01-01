@@ -8,7 +8,6 @@
  */
 
 import type {
-  ContestConfigurationRepository,
   ContestRepository,
   LeagueFavoriteSportLeagueRepository,
   LeagueRepository,
@@ -62,8 +61,6 @@ export interface CommissionerNoticesDueDeps {
   sportEvents: Pick<SportEventRepository, 'findRowsByIds'>;
   /** The sweep reads every league's; a league's job reads its own league's only (#2850). */
   contests: Pick<ContestRepository, 'findBySportEvents' | 'findLeagueContestsOnSportEvents' | 'findLeagueCompletedOneEventContests' | 'findDraftsLockingBy' | 'findLeagueDraftsLockingBy'>;
-  /** A draft contest's rules, for when its picks close. */
-  configurations: Pick<ContestConfigurationRepository, 'findRulesByContests'>;
   /**
    * The default setups' offerings, which C1, C2 and the digest are about (#2020): built by the
    * steps Create contest's offerings are, for only the slot sets starting soon enough to be told
@@ -479,13 +476,9 @@ export class CommissionerNoticesDue {
       return first ? [{ contest, first }] : [];
     });
     if (starting.length === 0) return [];
-    const rulesByContest = await this.deps.configurations.findRulesByContests(starting.map(({ contest }) => contest.id));
-    const ruled = starting.flatMap(({ contest, first }) => {
-      const rules = rulesByContest.get(contest.id);
-      return rules ? [{ contest, first, cutoff: contestCutoff(rules, contest) }] : [];
-    });
-    const locks = await readCutoffLocks(this.deps.eventGames, ruled.map(({ cutoff }) => cutoff));
-    const closing = ruled.flatMap(({ contest, first, cutoff }) => {
+    const cutoffs = starting.map(({ contest, first }) => ({ contest, first, cutoff: contestCutoff(contest) }));
+    const locks = await readCutoffLocks(this.deps.eventGames, cutoffs.map(({ cutoff }) => cutoff));
+    const closing = cutoffs.flatMap(({ contest, first, cutoff }) => {
       const closesAt = cutoffTiming(cutoff, first, locks).startDate;
       // A draft whose slot is not scheduled yet has no close to warn of.
       if (closesAt === null) return [];

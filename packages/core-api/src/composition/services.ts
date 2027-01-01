@@ -158,11 +158,12 @@ export function buildSquaresService(adapters: ModulePorts, deps: Omit<SquaresSer
   });
 }
 
-export function buildSelectionService(adapters: ModulePorts, deps: Omit<SelectionServiceDeps, 'contests' | 'configurations' | 'entries' | 'entriesWithSquads' | 'memberships' | 'squadMemberships' | 'squads' | 'field' | 'participants' | 'picks' | 'pickCounts' | 'sportEvents' | 'seasonTeams'>): SelectionService {
+export function buildSelectionService(adapters: ModulePorts, deps: Omit<SelectionServiceDeps, 'contests' | 'configurations' | 'contestTypeDefinitions' | 'entries' | 'entriesWithSquads' | 'memberships' | 'squadMemberships' | 'squads' | 'field' | 'participants' | 'picks' | 'pickCounts' | 'sportEvents' | 'seasonTeams'>): SelectionService {
   return new SelectionService({
     ...deps,
     contests: adapters.contests,
     configurations: adapters.contestConfigurations,
+    contestTypeDefinitions: adapters.contestTypeDefinitions,
     entries: adapters.contestEntries,
     entriesWithSquads: adapters.entriesWithSquads,
     memberships: adapters.leagueMemberships,
@@ -280,12 +281,13 @@ export function buildHistoryService(ports: HistoryPorts, deps: Pick<HistoryServi
   });
 }
 
-export function buildSlotResettleService(adapters: ModulePorts, deps: Omit<SlotResettleServiceDeps, 'slots' | 'slotPlays' | 'resettles' | 'leagues' | 'queued' | 'sportEvents' | 'years'>): SlotResettleService {
+export function buildSlotResettleService(adapters: ModulePorts, deps: Omit<SlotResettleServiceDeps, 'slots' | 'slotPlays' | 'resettles' | 'contestTypeDefinitions' | 'leagues' | 'queued' | 'sportEvents' | 'years'>): SlotResettleService {
   return new SlotResettleService({
     ...deps,
     slots: adapters.slotStatuses,
     slotPlays: adapters.slotPlays,
     resettles: adapters.contestResettles,
+    contestTypeDefinitions: adapters.contestTypeDefinitions,
     leagues: adapters.leagues,
     years: adapters.championshipYears,
     queued: adapters.backgroundJobs,
