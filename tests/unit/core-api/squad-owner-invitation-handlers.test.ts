@@ -170,7 +170,7 @@ describe('team-owner invitation handlers: register and accept', () => {
 
   it('passes a registration refusal on to the error handler, and accepts nothing', async () => {
     const fake = invitationService();
-    const taken = new CodedError('ACCOUNT_USERNAME_TAKEN', 'Username already taken');
+    const taken = new CodedError('ACCOUNT_USERNAME_TAKEN', 'Username already taken', { field: 'username' });
     const auth = authOver(() => Promise.reject(taken));
 
     await expect(callHandler(registerOver(fake, auth.service), stubRequest({ body: registerBody })))
