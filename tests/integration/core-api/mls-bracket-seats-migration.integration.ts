@@ -7,6 +7,7 @@
 import { expect } from '@jest/globals';
 import { bracketFromSeats, PlayInLinkTargetKind, PlayInOutcome, SlotKind, type PlayInLink } from '@poolmaster/shared/domain';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { kindDefinitionOf } from '../../support/slot-kind-definitions';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -87,7 +88,7 @@ describe('the MLS Cup playoffs\' seats and Wild Card links (#3693)', () => {
         : { kind: PlayInLinkTargetKind.SEAT, seatId: link.toDefinitionSeatId },
     })));
     const { matches, problems } = bracketFromSeats(
-      slots.map((slot) => ({ slotId: slot.id, slotKind: slot.slotKind, pairing: slot.pairing })),
+      slots.map((slot) => ({ slotId: slot.id, kindDefinition: kindDefinitionOf(slot.slotKind), pairing: slot.pairing })),
       slots.flatMap((slot) => slot.bracketSeats.map(({ id, seedGroup: _group, ...seat }) => ({ ...seat, seatId: id, slotId: slot.id, participantId: null, teamSetAt: null }))),
       links,
     );

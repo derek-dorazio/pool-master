@@ -155,8 +155,10 @@ webhook, an admin's route, a sweep on a timer) is the only caller the compositio
 `DomainEventType`; the map is exhaustive over it, so a type without an entry fails typecheck.
 
 Adding a type: a value in `BackgroundJobType` (domain enum and Prisma enum, by migration), its
-payload schema in `BACKGROUND_JOB_PAYLOADS`, its scope in `BACKGROUND_JOB_SCOPES`, its kind in
-`BACKGROUND_JOB_KINDS`, and its handler in the handler map `composeApp` builds (`packages/core-api/src/composition/app.ts`). Every registry is
+definition in `packages/shared/domain/static-data/background-job-type-definition.ts` (what the type
+is: a description, its kind, whether it records sync runs and what its failure for good means,
+#4422), its payload schema in `BACKGROUND_JOB_PAYLOADS`, its scope in `BACKGROUND_JOB_SCOPES`, its
+subject in `BACKGROUND_JOB_SUBJECTS`, and its handler in the handler map `composeApp` builds (`packages/core-api/src/composition/app.ts`). Every registry is
 exhaustive over the enum, so a type missing one fails typecheck. Say in the table above how the
 handler is idempotent.
 
@@ -165,7 +167,7 @@ handler is idempotent.
 - **Kind** (`SYNC`, `EMAIL`, `SETTLEMENT`, `RELEASE`, `LEADERBOARD`, `STATUS`, `CHAMPIONSHIP`,
   `PLAYERS`, `DRAW`, `PICKS`) groups the types for Activity, each a name a root admin can read
   (no catch-all "Other", #3297). It
-  is derived from the type (`BACKGROUND_JOB_KINDS`) and never stored, so moving a type to
+  is the type's (`BackgroundJobTypeDefinition.kind`) and never stored, so moving a type to
   another kind needs no migration.
 - **Scope**: the queue fills `sport_league_id` and `sport_event_id` from the payload
   (`BACKGROUND_JOB_SCOPES`) when the job is built. An event's job names only its event; a
@@ -203,7 +205,7 @@ handler is idempotent.
 `GET /api/v1/activity` (root admin) lists jobs newest first, narrowed to a league or an event
 (the grid filters by kind and status itself). Its `view` (`ActivityView`, #3297) says which jobs:
 `ATTENTION`, the default, is every failed job, every sync and every job a person started
-(`ACTIVITY_ATTENTION` in `domain/background-jobs.ts`, read by `findAttentionActivity`); `ALL` is
+(`activityAttention` in `domain/background-jobs.ts`, read by `findAttentionActivity`); `ALL` is
 every job. The answer names the view it read. Each job comes with the ids of the sync runs it recorded, its trigger and starter (`startedBy`, with
 a display name, read in one batched query), changed count, error type and duration, and the names
 of the sport league and event it is about (`sportLeague`, `sportEvent`; a job on an event takes
@@ -226,7 +228,7 @@ The retry is logged (`activity.job.retried`, with the root admin), not stored. O
 **Run again** button reads that flag, then asks for a yes.
 
 **A job that failed for good, on Findings (#3309).** Each type declares what its final failure
-means (`BACKGROUND_JOB_FINAL_FAILURE` in `domain/background-jobs.ts`, exhaustive over the type, so
+means (`finalFailure` on its `BackgroundJobTypeDefinition`, exhaustive over the type, so
 a new type cannot compile without one): `NEXT_RUN_REPLACES` when its next scheduled run does the
 same work (the syncs, the clock-driven sweeps and checks), or `NEEDS_ADMIN` when nothing will run
 it again (an email, a settle, a re-settle, a follow-up a write queued). A `NEEDS_ADMIN` job that is
@@ -323,7 +325,7 @@ request: its own reads, no request query budget.
 | The handler throws `PermanentBackgroundJobError` | `FAILED` at once |
 | The handler throws an error that asks to run later (`deferUntil`, such as a provider's `ProviderRateLimitedError`) | `QUEUED` again, due then, with the attempt handed back: the try never counts toward its four, and its error and type stay for Activity |
 | Its task stops mid-run | still `RUNNING` until the lease ends, then due again on any task |
-| Its leases lapsed on every try | `FAILED`; a type in `BACKGROUND_JOB_RECORDS_SYNC_RUNS` also fails, as interrupted, the sync runs it left unfinished, `SUBMITTED` or `IN_PROGRESS`, including the never-started run a Sync now job names in its payload (#1828) |
+| Its leases lapsed on every try | `FAILED`; a type whose definition says `recordsSyncRuns` also fails, as interrupted, the sync runs it left unfinished, `SUBMITTED` or `IN_PROGRESS`, including the never-started run a Sync now job names in its payload (#1828) |
 | A try outlives its lease and another task claims it | the newer attempt's outcome: each mark is fenced to the attempt that claimed it, so the late one writes nothing |
 
 A handler whose work can outlast one lease calls `context.renewLease()` between steps: the

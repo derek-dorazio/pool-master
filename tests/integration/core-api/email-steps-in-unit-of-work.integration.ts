@@ -8,7 +8,9 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
+import { zFindingsListResponse } from '@poolmaster/contract/sdk/schemas';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
+import { BackgroundJobType, JobErrorType } from '@poolmaster/shared/domain';
 import type { ErrorEnvelope, LeagueContextResponse, SquadListResponse } from '@poolmaster/shared/dto';
 import {
   buildCreateLeaguePayload,
@@ -16,11 +18,13 @@ import {
   createTestUser,
   drainBackgroundJobs,
   getApp,
+  getAppPrisma,
   getPrisma,
   holdingBackgroundJobs,
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
+import { failedJob, systemJobRequests } from '../../support/failed-jobs';
 import { whileTableRefuses } from '../refused-writes';
 import { expectJobQueuedAgainWritesNothing } from '../run-twice';
 
@@ -75,6 +79,34 @@ describe('the welcome email a league join sends the joiner', () => {
 
     expect(copies).toEqual([expect.objectContaining({ status: 'SUCCEEDED' })]);
     await expect(welcomes(leagueId)).resolves.toBe(1);
+  });
+
+  it('shows a welcome that failed for good as an open Findings row a root admin can run again, and sends the welcome and drops the row once it is, since no later run sends it', async () => {
+    const { leagueId, link, joiner, accept } = await leagueWithLink();
+    const rootAdmin = await createTestUser({ isRootAdmin: true });
+    const rowOf = async (jobId: string) => {
+      const findings = await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/findings', headers: rootAdmin.headers });
+      expect(findings.statusCode).toBe(200);
+      return zFindingsListResponse.parse(findings.json()).rows.find((row) => row.failedJob?.id === jobId);
+    };
+
+    const failed = await holdingBackgroundJobs(async () => {
+      expect((await accept()).statusCode).toBe(201);
+      // The join's own job is replaced by the same job as the runner leaves it once it has failed for good.
+      await getPrisma().backgroundJob.deleteMany({ where: { type: BackgroundJobType.LEAGUE_JOIN_SUCCESS_EMAIL, payload: { path: ['leagueInvitationId'], equals: link.id } } });
+      const welcome = systemJobRequests(getAppPrisma()).request(BackgroundJobType.LEAGUE_JOIN_SUCCESS_EMAIL, { leagueInvitationId: link.id, userId: joiner.user.id }, { dedupeKey: null });
+      return failedJob(getAppPrisma(), welcome, JobErrorType.BAD_DATA);
+    });
+
+    expect(await rowOf(failed)).toMatchObject({ severity: 'ERROR', needsAction: true, failedJob: { canRetry: true } });
+    await expect(welcomes(leagueId)).resolves.toBe(0);
+
+    const retried = await getApp().inject({ method: 'POST', url: `/api/v1/activity/jobs/${failed}/retry`, headers: rootAdmin.headers, payload: {} });
+    expect(retried.statusCode).toBe(200);
+    await drainBackgroundJobs();
+
+    await expect(welcomes(leagueId)).resolves.toBe(1);
+    expect(await rowOf(failed)).toBeUndefined();
   });
 });
 

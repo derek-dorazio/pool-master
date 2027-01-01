@@ -63,6 +63,7 @@ import { syncedBy } from '../../support/selected-mapping';
 import { providerRowsReading } from '../../support/provider-rows-reading';
 import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 import { JOB_UNIT_OF_WORK, TEST_TUNING } from '../../support/system-config';
+import { syncFindingActionDefinitions, syncFindingKindDefinitions } from '../../support/sync-finding-definitions';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -642,6 +643,8 @@ describe('the startup webhook check', () => {
     const provider = await balldontlie();
     const synced = await getPrisma().sportLeague.findMany({ where: { id: league.id }, select: { id: true } });
     const service = new ProviderSyncFindingService({
+      kindDefinitions: syncFindingKindDefinitions,
+      actionDefinitions: syncFindingActionDefinitions,
       jobs: testJobQueue(),
       domainEvents: testDomainEvents(),
       repository: integrationOwners().ingestion.providerSyncFindings,
@@ -673,6 +676,8 @@ describe('the startup webhook check, a league dropped from the synced set', () =
     await syncLeagueTo(getPrisma(), dropped.id, 'pga');
     const provider = await balldontlie();
     const service = new ProviderSyncFindingService({
+      kindDefinitions: syncFindingKindDefinitions,
+      actionDefinitions: syncFindingActionDefinitions,
       jobs: testJobQueue(),
       domainEvents: testDomainEvents(),
       repository: integrationOwners().ingestion.providerSyncFindings,
@@ -712,6 +717,8 @@ describe('the rate-limit finding', () => {
     const watch = new ProviderRateLimitWatch({
       recheckMs: TEST_TUNING.checkEvery.fastMs,
       findings: new ProviderSyncFindingService({
+        kindDefinitions: syncFindingKindDefinitions,
+        actionDefinitions: syncFindingActionDefinitions,
         jobs: testJobQueue(),
         domainEvents: testDomainEvents(),
         repository: integrationOwners(app).ingestion.providerSyncFindings,
@@ -1020,6 +1027,8 @@ describe('the failed sync finding (#2092)', () => {
     const provider = await balldontlie();
     const syncRuns = integrationOwners().ingestion.providerSyncRuns;
     const findings = new ProviderSyncFindingService({
+      kindDefinitions: syncFindingKindDefinitions,
+      actionDefinitions: syncFindingActionDefinitions,
       jobs: testJobQueue(),
       domainEvents: testDomainEvents(),
       repository: integrationOwners().ingestion.providerSyncFindings,
@@ -1076,6 +1085,8 @@ describe('the failed sync finding (#2092)', () => {
     const provider = await balldontlie();
     const syncRuns = integrationOwners().ingestion.providerSyncRuns;
     const ledger = new ProviderSyncRunLedger(syncRuns, () => new Date(), undefined, new ProviderSyncFindingService({
+      kindDefinitions: syncFindingKindDefinitions,
+      actionDefinitions: syncFindingActionDefinitions,
       jobs: testJobQueue(),
       domainEvents: testDomainEvents(),
       repository: integrationOwners().ingestion.providerSyncFindings,

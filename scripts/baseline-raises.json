@@ -5288,6 +5288,180 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "BACKGROUND_JOB_KINDS",
+      "now": 0,
+      "reason": "retired by #4422"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "BACKGROUND_JOB_RECORDS_SYNC_RUNS",
+      "now": 0,
+      "reason": "retired by #4422"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "BACKGROUND_JOB_FINAL_FAILURE",
+      "now": 0,
+      "reason": "retired by #4422"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ACTIVITY_ATTENTION",
+      "now": 0,
+      "reason": "retired by #4422"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "eventPlaceIsFed",
+      "now": 0,
+      "reason": "retired by #4420"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "eventStoresGolfRoundScores",
+      "now": 0,
+      "reason": "retired by #4420"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "eventStoresRaceResults",
+      "now": 0,
+      "reason": "retired by #4420"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "KIND_ACTIONS",
+      "now": 0,
+      "reason": "retired by #4423"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "KIND_OWN_SUBJECTS",
+      "now": 0,
+      "reason": "retired by #4423"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "KIND_OPTIONAL_OWN_SUBJECTS",
+      "now": 0,
+      "reason": "retired by #4423"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "OVERRIDE_FINDING_KINDS",
+      "now": 0,
+      "reason": "retired by #4423"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "isOverrideFindingKind",
+      "now": 0,
+      "reason": "retired by #4423"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "OVERRIDE_FLAG_KINDS",
+      "now": 0,
+      "reason": "retired by #4423"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "IDENTITY_MAPPED_VALUE_KINDS",
+      "now": 0,
+      "reason": "retired by #4423"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SETTLED_SLOT_CORRECTION_KINDS",
+      "now": 0,
+      "reason": "retired by #4423"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SLOT_FINISH_FINDING_KINDS",
+      "now": 0,
+      "reason": "retired by #4423"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "GAME_FINDING_KINDS",
+      "now": 0,
+      "reason": "retired by #4423"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "START_FINDING_KINDS",
+      "now": 0,
+      "reason": "retired by #4423"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "RESETTLE_FINDING_KINDS",
+      "now": 0,
+      "reason": "retired by #4423"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SETUP_CHECK_FINDING_KINDS",
+      "now": 0,
+      "reason": "retired by #4423"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SETUP_ACTION_OF_FINDING_KIND",
+      "now": 0,
+      "reason": "retired by #4423"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "setupCheckFindingKinds",
+      "now": 0,
+      "reason": "retired by #4423"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "VALUE_CHANGING_ACTIONS",
+      "now": 0,
+      "reason": "retired by #4423"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "FINDING_CHANGES",
+      "now": 0,
+      "reason": "retired by #4423"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "TOGETHER_ACTIONS",
+      "now": 0,
+      "reason": "retired by #4423"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PROVIDER_SYNC_FINDING_STATUS_ACTIONS",
+      "now": 0,
+      "reason": "retired by #4423"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "FEED_STATES_PLACE",
+      "now": 0,
+      "reason": "retired by #4420"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "STORES_GOLF_ROUND_SCORES",
+      "now": 0,
+      "reason": "retired by #4420"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "STORES_RACE_RESULTS",
+      "now": 0,
+      "reason": "retired by #4420"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "inferStatusCode",
       "now": 0,
       "reason": "retired by #4434"

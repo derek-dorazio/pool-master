@@ -18,34 +18,14 @@ import type { Clock } from '../../core/clock';
 import { addCalendarMonths } from '../../core/calendar';
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueRepository } from '@poolmaster/shared/db';
-import { giftEndsAt, LeaguePlan, type League, isLeagueReadOnly } from '@poolmaster/shared/domain';
+import { type LeaguePlan, type League, isLeagueReadOnly } from '@poolmaster/shared/domain';
 import { LeagueNotFoundError, LeagueOperationError } from '../leagues/service';
 import type { PlanEntitlementsService } from './plan-entitlements-service';
 import { mayPickPlan } from './plan-change-preview';
 
-/**
- * How long the Premium gift every new league starts with runs (the #931 plan §3). The
- * `leagues.plan_renews_at` column default adds the same six months at signup.
- */
-export const PREMIUM_PREVIEW_PERIOD_MONTHS = 6;
-
-/**
- * The plan every new league is gifted from signup (the #931 plan §3): the `leagues.plan`
- * column default. The public plan list names it so the Plans page can highlight it (#1614).
- */
-export const PREVIEW_PLAN: LeaguePlan = LeaguePlan.PREMIUM;
-
-/**
- * When the league's gift ends, while it still runs, else null (#2417): its renewal date is ahead
- * and it is on the gift plan. Customers and the league read both answer from here.
- */
-export function leagueGiftEndsAt(league: Pick<League, 'plan' | 'planRenewsAt'>, now: Date): Date | null {
-  return giftEndsAt(league, PREVIEW_PLAN, now);
-}
-
 export interface LeaguePlanServiceDeps {
   leagues: Pick<LeagueRepository, 'findById' | 'changePlan' | 'extendPlanRenewal' | 'extendRunningPlanRenewals' | 'moveEndedPlansToFree'>;
-  planEntitlements: Pick<PlanEntitlementsService, 'forPlan'>;
+  planEntitlements: Pick<PlanEntitlementsService, 'forPlan' | 'signupGift'>;
   logger?: FastifyBaseLogger;
   now: Clock;
 }
@@ -126,7 +106,7 @@ export class LeaguePlanService {
     const { leagues, logger } = this.deps;
     const renewsAt = addCalendarMonths(this.now(), months);
     logger?.debug({ action: 'leaguePlan.extend.enter', data: { leagueId, months } }, 'Extending league plan renewal');
-    const updated = await leagues.extendPlanRenewal(leagueId, { renewsAt, changedById, giftPlan: PREVIEW_PLAN });
+    const updated = await leagues.extendPlanRenewal(leagueId, { renewsAt, changedById, giftPlan: this.deps.planEntitlements.signupGift().plan });
     if (!updated) {
       logger?.warn({ action: 'leaguePlan.extend.notFound', data: { leagueId } }, 'Cannot extend the plan of a missing league');
       throw new LeagueNotFoundError(leagueId);
@@ -144,7 +124,7 @@ export class LeaguePlanService {
     const now = this.now();
     const renewsAt = addCalendarMonths(now, months);
     logger?.debug({ action: 'leaguePlan.extendAll.enter', data: { months } }, 'Extending every running plan renewal');
-    const extendedCount = await leagues.extendRunningPlanRenewals({ renewsAt, now, changedById, giftPlan: PREVIEW_PLAN });
+    const extendedCount = await leagues.extendRunningPlanRenewals({ renewsAt, now, changedById, giftPlan: this.deps.planEntitlements.signupGift().plan });
     logger?.info({
       action: 'leaguePlan.extendAll.success',
       data: { extendedCount, renewsAt: renewsAt.toISOString(), changedById },

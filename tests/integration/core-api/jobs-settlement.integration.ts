@@ -15,7 +15,6 @@ import { whileTableRefuses } from '../refused-writes';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import type { MailDeliveryProvider } from '../../../packages/core-api/src/modules/email/mail-delivery';
 import { createLiveStandings } from '../../../packages/core-api/src/modules/notifications/wiring';
-import { PlanEntitlementsService } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
 import { deliverQueuedEmail, emailServiceOver } from '../../support/email-service';
 import { fakeLogger } from '../../support/fake-logger';
@@ -24,6 +23,8 @@ import { cleanupTestData, drainBackgroundJobs, integrationBackgroundJobs, getPri
 import { expectJobQueuedAgainWritesNothing, expectSecondRunWritesNothing } from '../run-twice';
 import { correctResult, seasonPlayed, seasonResettled, seasonSettled } from '../season-of-two-weeks';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
+import { createPlanEntitlements } from '../../../packages/core-api/src/modules/plans/wiring';
+import { PLAN_DEFINITION_PORTS } from '../../support/plan-entitlements';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -107,7 +108,7 @@ describe('SETTLE_CONTEST job, settling a week long after it finished', () => {
       readConfig,
       appBaseUrl: 'https://app.example.test',
       logger: fakeLogger(),
-      planEntitlements: new PlanEntitlementsService({ leagues: integrationAdapters().leagues, readConfig: () => PLAN_SETTINGS.defaults({}) }),
+      planEntitlements: createPlanEntitlements({ leagues: integrationAdapters().leagues, ...PLAN_DEFINITION_PORTS }, () => PLAN_SETTINGS.defaults({})),
     }), viaJobHandler);
   }
 

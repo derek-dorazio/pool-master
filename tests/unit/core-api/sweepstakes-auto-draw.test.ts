@@ -16,6 +16,7 @@ import { mockFn } from '../../support/mock-fn';
 import type { ContestRepository, SportEventRow } from '@poolmaster/shared/db';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
+import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
 
 const NOW = new Date('2027-04-08T11:00:00.000Z');
@@ -33,7 +34,7 @@ function autoDraws(due: string[], drawWhenDue: (contestId: string) => Promise<Sw
     jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
     now: () => NOW,
   }));
-  const runner = new BackgroundJobRunner({ tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
+  const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
     unitOfWork: passThroughUnitOfWork,
     jobs: jobRows,
     handlers: jobHandlers({ DRAW_SWEEPSTAKES: drawSweepstakesJobHandler({ drawWhenDue }, { raise, resolveOfEvent }, fakeLogger()) }),

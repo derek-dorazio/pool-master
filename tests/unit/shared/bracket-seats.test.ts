@@ -5,12 +5,13 @@
  */
 import { expect } from '@jest/globals';
 import { bracketFromSeats, PlayInLinkTargetKind, PlayInOutcome, playInSeatsFeeding, playInSeedOf, seatsHoldingRelease, seatsRefedBy, SlotKind, SlotPairing, type BracketSeat, type BracketSlot, type PlayInLink, type SeatedBracketMatch } from '@poolmaster/shared/domain';
+import { kindDefinitionOf } from '../../support/slot-kind-definitions';
 
 const FIXED = SlotPairing.FIXED;
 const RESEEDED = SlotPairing.RESEEDED;
 
 function slot(slotId: string, slotKind: SlotKind, pairing: SlotPairing = FIXED): BracketSlot {
-  return { slotId, slotKind, pairing };
+  return { slotId, kindDefinition: kindDefinitionOf(slotKind), pairing };
 }
 
 function seat(slotId: string, seedGroupId: string, seed: number, matchNumber: number | null, startingSideNumber: number | null): BracketSeat {

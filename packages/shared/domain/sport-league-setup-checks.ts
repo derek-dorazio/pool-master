@@ -2,88 +2,32 @@
  * A sport league's setup checks (#3303): what must hold for it to run, as one list. Before the
  * league is switched on, each check is judged by its one function, the same function its
  * finding's raiser asks (`isSeasonMissing`, `slotNeedsDates`, `isNextSeasonNeeded`, the switch-on's
- * events-provider rule). Once it is on, each check IS its open findings: the findings named for it in
- * `SETUP_CHECK_FINDING_KINDS`, which Findings and the Issues count also read. Nothing here or in
- * the web judges a check a second way.
+ * events-provider rule). Once it is on, each check IS its open findings: those of the kinds whose
+ * definition names it (`ProviderSyncFindingKindDefinition.setupCheck`), which Findings and the
+ * Issues count also read. Nothing here or in the web judges a check a second way.
  */
 import {
   explicitOrderValues,
-  ProviderSyncFindingKind,
+  type ProviderSyncFindingKind,
   SportLeagueSetupAction,
   SportLeagueSetupCheckKey,
   SportLeagueSetupCheckKeyOrder,
   SportLeagueSetupCheckState,
 } from '@poolmaster/contract';
+import type { FindingSetupCheck, ProviderSyncFindingKindDefinition } from './provider-sync-finding-kind-definition';
 import { isNextSeasonNeeded, isSeasonMissing, slotNeedsDates } from './sport-league-seasons';
 import type { SlotWindow } from './sport-league-seasons';
 
-/**
- * The findings each setup check is, once the league is switched on: its one home. A kind is the
- * home of one check at most, and a check that is judged before switch-on only has none. Exhaustive
- * over the checks, so a new check does not compile without saying where it lives.
- */
-const SETUP_CHECK_FINDING_KINDS = {
-  [SportLeagueSetupCheckKey.SWITCHED_ON]: [],
-  [SportLeagueSetupCheckKey.SYNC_PROVIDERS]: [
-    ProviderSyncFindingKind.SYNC_FAILED,
-    ProviderSyncFindingKind.PROVIDER_LEAGUE_UNKNOWN,
-    ProviderSyncFindingKind.WEBHOOK_SECRET_MISSING,
-    ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS,
-  ],
-  [SportLeagueSetupCheckKey.SEASON_KNOWN]: [ProviderSyncFindingKind.SEASON_MISSING, ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED],
-  [SportLeagueSetupCheckKey.SLOTS_MATCHED]: [
-    ProviderSyncFindingKind.SLOT_NAME_UNMATCHED,
-    ProviderSyncFindingKind.SLOT_NAME_AMBIGUOUS,
-    ProviderSyncFindingKind.SLOT_SEASON_COMPETITION_MISSING,
-    ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED,
-    ProviderSyncFindingKind.CONFERENCE_UNMAPPED,
-    ProviderSyncFindingKind.DIVISION_UNMAPPED,
-    ProviderSyncFindingKind.SEED_GROUP_UNMAPPED,
-    ProviderSyncFindingKind.POSITION_UNMAPPED,
-    ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING,
-  ],
-  [SportLeagueSetupCheckKey.SLOTS_DATED]: [ProviderSyncFindingKind.SLOT_DATES_NEEDED, ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON],
-  [SportLeagueSetupCheckKey.NEXT_SEASON]: [ProviderSyncFindingKind.NEXT_SEASON_MISSING],
-} as const satisfies { readonly [Check in SportLeagueSetupCheckKey]: readonly ProviderSyncFindingKind[] };
-
-/** A finding kind that is a setup check's home. */
-type SetupCheckFindingKind = (typeof SETUP_CHECK_FINDING_KINDS)[SportLeagueSetupCheckKey][number];
-
-/**
- * What a root admin does about a failing check, by the kind of the finding it is: the action that
- * fixes that finding, never one the check's other kinds would want. Exhaustive over the homed kinds,
- * so a kind does not get a home without its action. SET_SLOT_DATES targets the finding's slot, and
- * falls back to opening the finding when it names none; ADD_SEASON targets the league.
- */
-const SETUP_ACTION_OF_FINDING_KIND = {
-  [ProviderSyncFindingKind.SYNC_FAILED]: SportLeagueSetupAction.OPEN_FINDING,
-  [ProviderSyncFindingKind.PROVIDER_LEAGUE_UNKNOWN]: SportLeagueSetupAction.OPEN_FINDING,
-  [ProviderSyncFindingKind.WEBHOOK_SECRET_MISSING]: SportLeagueSetupAction.OPEN_FINDING,
-  [ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS]: SportLeagueSetupAction.OPEN_FINDING,
-  [ProviderSyncFindingKind.SEASON_MISSING]: SportLeagueSetupAction.ADD_SEASON,
-  [ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED]: SportLeagueSetupAction.OPEN_FINDING,
-  [ProviderSyncFindingKind.SLOT_NAME_UNMATCHED]: SportLeagueSetupAction.OPEN_FINDING,
-  [ProviderSyncFindingKind.SLOT_NAME_AMBIGUOUS]: SportLeagueSetupAction.OPEN_FINDING,
-  [ProviderSyncFindingKind.SLOT_SEASON_COMPETITION_MISSING]: SportLeagueSetupAction.OPEN_FINDING,
-  [ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED]: SportLeagueSetupAction.OPEN_FINDING,
-  [ProviderSyncFindingKind.CONFERENCE_UNMAPPED]: SportLeagueSetupAction.OPEN_FINDING,
-  [ProviderSyncFindingKind.DIVISION_UNMAPPED]: SportLeagueSetupAction.OPEN_FINDING,
-  [ProviderSyncFindingKind.SEED_GROUP_UNMAPPED]: SportLeagueSetupAction.OPEN_FINDING,
-  [ProviderSyncFindingKind.POSITION_UNMAPPED]: SportLeagueSetupAction.OPEN_FINDING,
-  [ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING]: SportLeagueSetupAction.OPEN_FINDING,
-  [ProviderSyncFindingKind.SLOT_DATES_NEEDED]: SportLeagueSetupAction.SET_SLOT_DATES,
-  [ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON]: SportLeagueSetupAction.OPEN_FINDING,
-  [ProviderSyncFindingKind.NEXT_SEASON_MISSING]: SportLeagueSetupAction.ADD_SEASON,
-} as const satisfies { readonly [Kind in SetupCheckFindingKind]: SportLeagueSetupAction };
-
-/** Every finding kind that is a setup check's home: what the setup checks read asks for. */
-export function setupCheckFindingKinds(): ProviderSyncFindingKind[] {
-  return Object.values(SETUP_CHECK_FINDING_KINDS).flat();
+/** Whether a finding of this kind is a setup check's (`setupCheck`): the kinds the setup checks read asks for. */
+export function isSetupCheckFindingKind(kindDefinition: ProviderSyncFindingKindDefinition): boolean {
+  return kindDefinition.setupCheck !== null;
 }
 
 /** A league's open findings needing action of one kind, as the setup checks read them: how many, and the one first seen. */
 export interface SetupCheckOpenFindings {
   kind: ProviderSyncFindingKind;
+  /** What its kind is (#4423): which check it is, and the action that fixes it. */
+  kindDefinition: ProviderSyncFindingKindDefinition;
   count: number;
   /** The first seen of them, which the check's action opens. */
   firstFindingId: string;
@@ -111,7 +55,7 @@ export interface SportLeagueSetupFacts {
   /** Whether switch-on can go (`hasSwitchOnProvider`): its events sync has a provider. */
   hasEventsProvider: boolean;
   seasons: readonly SetupCheckSeason[];
-  /** Its open findings needing action of the checks' kinds (`setupCheckFindingKinds`), one entry a kind; read only once it is switched on. */
+  /** Its open findings needing action of the checks' kinds (`isSetupCheckFindingKind`), one entry a kind; read only once it is switched on. */
   openFindings: readonly SetupCheckOpenFindings[];
 }
 
@@ -159,8 +103,7 @@ function verdictsBeforeSwitchOn(facts: SportLeagueSetupFacts, now: Date, nextSea
 }
 
 /** The action a switched-on league's failing check offers: the one its first seen finding's kind names. */
-function actionOfFinding(first: SetupCheckOpenFindings & { kind: SetupCheckFindingKind }, sportLeagueId: string): ReturnType<typeof failing> {
-  const action = SETUP_ACTION_OF_FINDING_KIND[first.kind];
+function actionOfFinding(first: SetupCheckOpenFindings, action: FindingSetupCheck['action'], sportLeagueId: string): ReturnType<typeof failing> {
   switch (action) {
     case SportLeagueSetupAction.ADD_SEASON:
       return failing(action, sportLeagueId);
@@ -171,11 +114,6 @@ function actionOfFinding(first: SetupCheckOpenFindings & { kind: SetupCheckFindi
   }
 }
 
-/** Whether a kind is one of these homed kinds: narrows an open findings entry to a homed kind. */
-function isOneOf<Kind extends ProviderSyncFindingKind>(kinds: readonly Kind[], kind: ProviderSyncFindingKind): kind is Kind {
-  return (kinds as readonly ProviderSyncFindingKind[]).includes(kind);
-}
-
 /**
  * A league's setup checks, in check order: before switch-on each judged by its function; after, each
  * failing while a finding of its home is open, with the first seen of them as the finding it is.
@@ -184,10 +122,12 @@ export function sportLeagueSetupChecksOf(facts: SportLeagueSetupFacts, now: Date
   const before = facts.isActive ? null : verdictsBeforeSwitchOn(facts, now, nextSeasonLeadDays);
   return explicitOrderValues(SportLeagueSetupCheckKeyOrder).map((key): SportLeagueSetupCheck => {
     if (before !== null) return { failingCount: 0, key, ...before[key], findingId: null };
-    const kinds: readonly SetupCheckFindingKind[] = SETUP_CHECK_FINDING_KINDS[key];
-    const open = facts.openFindings.flatMap((entry) => (isOneOf(kinds, entry.kind) ? [{ ...entry, kind: entry.kind }] : []));
+    const open = facts.openFindings.flatMap((entry) => {
+      const { setupCheck } = entry.kindDefinition;
+      return setupCheck?.check === key ? [{ ...entry, action: setupCheck.action }] : [];
+    });
     const first = open.reduce<(typeof open)[number] | undefined>((earliest, entry) => (earliest === undefined || entry.firstSeenAt < earliest.firstSeenAt ? entry : earliest), undefined);
     if (first === undefined) return { key, ...PASSED, findingId: null, failingCount: 0 };
-    return { key, ...actionOfFinding(first, facts.sportLeagueId), findingId: first.firstFindingId, failingCount: open.reduce((sum, entry) => sum + entry.count, 0) };
+    return { key, ...actionOfFinding(first, first.action, facts.sportLeagueId), findingId: first.firstFindingId, failingCount: open.reduce((sum, entry) => sum + entry.count, 0) };
   });
 }

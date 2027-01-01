@@ -2,13 +2,14 @@
  * #867, #2853, #4468 — a Sweepstakes draw's receipts job: the draw queues it, and the job queue alone
  * tries it again.
  */
-import { BackgroundJobFinalFailure, BACKGROUND_JOB_FINAL_FAILURE, BackgroundJobStatus, BackgroundJobType } from '@poolmaster/shared/domain';
+import { BackgroundJobFinalFailure, BackgroundJobStatus, BackgroundJobType } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
 import { sweepstakesDrawReceiptsJobHandler } from '../../../packages/core-api/src/modules/selections/draw-receipts-job-handler';
 import type { SelectionService } from '../../../packages/core-api/src/modules/selections/service';
 import { fakeLogger } from '../../support/fake-logger';
 import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, testJobStarts, viaCommissioner } from '../../support/in-memory-background-jobs';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
+import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { TEST_JOB_RUNNER_TUNING, TEST_TUNING } from '../../support/system-config';
 
 const START = new Date('2027-01-01T12:00:00.000Z').getTime();
@@ -22,7 +23,7 @@ async function setup(sendDrawReceipts: SelectionService['sendDrawReceipts']) {
   const queue = new BackgroundJobQueue({ now: clock, jobs, currentStart: testCurrentJobStart });
   await viaCommissioner()(() => jobs.enqueueAll([queue.request(BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS, DRAWN, { dedupeKey: 'receipts:contest-1' })]));
   const runner = new BackgroundJobRunner({
-    tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: clock, unitOfWork: passThroughUnitOfWork, jobs, logger: fakeLogger(),
+    backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: clock, unitOfWork: passThroughUnitOfWork, jobs, logger: fakeLogger(),
     handlers: jobHandlers({ SWEEPSTAKES_DRAW_RECEIPTS: sweepstakesDrawReceiptsJobHandler({ sendDrawReceipts }) }),
   });
   return { jobs, runAfter: async (ms: number) => { now += ms; await runner.drain(); } };
@@ -50,7 +51,7 @@ describe('sweepstakesDrawReceiptsJobHandler', () => {
 
     expect(send).toHaveBeenCalledTimes(waits.length + 1);
     expect(jobs.rows).toMatchObject([{ status: BackgroundJobStatus.FAILED, lastError: 'database unavailable' }]);
-    expect(BACKGROUND_JOB_FINAL_FAILURE.SWEEPSTAKES_DRAW_RECEIPTS).toBe(BackgroundJobFinalFailure.NEEDS_ADMIN);
+    expect(backgroundJobTypeDefinitions.definitionOf(BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS).finalFailure).toBe(BackgroundJobFinalFailure.NEEDS_ADMIN);
   });
 
   it.each(['contestGone', 'eventGone'] as const)('leaves no job row, so no Retry that cannot work, for a draw with nothing left to send: %s', async (outcome) => {

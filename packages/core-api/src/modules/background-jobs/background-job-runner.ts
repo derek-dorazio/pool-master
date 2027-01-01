@@ -13,8 +13,8 @@
 
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { BackgroundJobRepository, UnitOfWork } from '@poolmaster/shared/db';
-import { BACKGROUND_JOB_RECORDS_SYNC_RUNS, JobErrorType, type BackgroundJob, type BackgroundJobType, type JobTrigger } from '@poolmaster/shared/domain';
+import type { BackgroundJobRepository, BackgroundJobTypeDefinitionReader, UnitOfWork } from '@poolmaster/shared/db';
+import { JobErrorType, type BackgroundJob, type BackgroundJobType, type JobTrigger } from '@poolmaster/shared/domain';
 import { errorMessageWithCause } from '../../core/error-message';
 import type { JobStarts } from '../../core/job-start';
 import { jobDeferredUntilOf, jobErrorTypeOf } from './job-error-type';
@@ -153,6 +153,8 @@ export class PermanentBackgroundJobError extends Error {
 export interface BackgroundJobRunnerOptions {
   jobs: Pick<BackgroundJobRepository, 'claimDue' | 'enqueueAll' | 'markSucceeded' | 'renewLease' | 'markRetry' | 'markDeferred' | 'markWaiting' | 'markFailed' | 'deleteClaimed'>;
   handlers: BackgroundJobHandlers;
+  /** What each job type is (#4422): whether its tries are sync runs. */
+  backgroundJobTypeDefinitions: Pick<BackgroundJobTypeDefinitionReader, 'definitionOf'>;
   /**
    * The app's job start scope (#1861, #3152): each handler runs in it as SYSTEM, so a job it
    * queues records SYSTEM and not the start of the job that runs.
@@ -165,7 +167,7 @@ export interface BackgroundJobRunnerOptions {
   unitOfWork: UnitOfWork;
   /**
    * Fails the sync runs a job left unfinished (#1828), for a job given up after its leases kept
-   * lapsing whose type records sync runs (`BACKGROUND_JOB_RECORDS_SYNC_RUNS`); answers how many.
+   * lapsing whose type records sync runs (`BackgroundJobTypeDefinition.recordsSyncRuns`); answers how many.
    */
   abandonedRuns?: { failRunsOfJob(job: BackgroundJob): Promise<number> };
   tuning: BackgroundJobRunnerTuning;
@@ -435,7 +437,7 @@ export class BackgroundJobRunner {
    */
   private async failAbandonedRuns(job: BackgroundJob): Promise<number | null> {
     const abandonedRuns = this.options.abandonedRuns;
-    if (abandonedRuns === undefined || !BACKGROUND_JOB_RECORDS_SYNC_RUNS[job.type]) return null;
+    if (abandonedRuns === undefined || !this.options.backgroundJobTypeDefinitions.definitionOf(job.type).recordsSyncRuns) return null;
     try {
       return await this.options.unitOfWork.run(() => abandonedRuns.failRunsOfJob(job));
     } catch (err) {

@@ -5,7 +5,7 @@
 
 import type { z } from 'zod';
 import type { PayloadShapeRefusals, PayloadShapesHold } from './payload-shape';
-import { type BACKGROUND_JOB_FINAL_FAILURE, type BackgroundJobFinalFailure, BackgroundJobSubjectKind, BackgroundJobType, type BackgroundJobScope, type BackgroundJobSubject } from '@poolmaster/shared/domain';
+import { BackgroundJobSubjectKind, BackgroundJobType, type BackgroundJobTypeNeedingAdmin, type BackgroundJobScope, type BackgroundJobSubject } from '@poolmaster/shared/domain';
 import { SyncLeagueEventsJobPayloadSchema } from '../events/league-events-sync-job';
 import { EventSyncJobPayloadSchema } from '../ingestion/event-sync-job-requests';
 import {
@@ -239,11 +239,11 @@ const ofSportLeague = (id: string): BackgroundJobSubject => ({ kind: BackgroundJ
  * Each job type's subject (#3309), the other half of its final failure: for a NEEDS_ADMIN type, the
  * thing whose work a newer success of the same type would have done, read from its typed payload,
  * or nothing when no later job does the same work; null for a type its next run replaces. Typed
- * against `BACKGROUND_JOB_FINAL_FAILURE`, so a NEEDS_ADMIN type does not compile without saying
+ * against the type's `finalFailure` (`BackgroundJobTypeNeedingAdmin`, #4422), so a NEEDS_ADMIN type does not compile without saying
  * which, and a NEXT_RUN_REPLACES type cannot name one. Never read from the dedupe key.
  */
 const BACKGROUND_JOB_SUBJECTS: {
-  [T in BackgroundJobType]: (typeof BACKGROUND_JOB_FINAL_FAILURE)[T] extends typeof BackgroundJobFinalFailure.NEEDS_ADMIN ? NeedsAdminFailure<T> : null;
+  [T in BackgroundJobType]: T extends BackgroundJobTypeNeedingAdmin ? NeedsAdminFailure<T> : null;
 } = {
   [BackgroundJobType.SYNC_EVENT_FIELD]: null,
   [BackgroundJobType.SYNC_EVENT_SCORES]: null,
@@ -323,7 +323,8 @@ const BACKGROUND_JOB_SUBJECTS: {
   // One office league's day of joins: no later job covers that day.
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS]: nothing,
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAIL]: null,
-  [BackgroundJobType.LEAGUE_JOIN_SUCCESS_EMAIL]: null,
+  // One invitation and one joiner: no later job sends it.
+  [BackgroundJobType.LEAGUE_JOIN_SUCCESS_EMAIL]: nothing,
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES]: null,
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICE]: null,
   [BackgroundJobType.COMMISSIONER_NOTICES_PAGE]: null,

@@ -4,14 +4,13 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { UpdateLeagueChampionshipSettingsRequest } from '@poolmaster/shared/dto';
 import type { Clock } from '../../core/clock';
 import { toLeagueDto } from '../../mappers/leagues.mapper';
-import { leagueGiftEndsAt } from '../plans/league-plan-service';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import type { LeagueChampionshipSettingsService } from './championship-settings-service';
 
 /** Saves the settings and answers the league, with what its features now are. */
 export function createLeagueChampionshipSettingsHandler(
   settings: LeagueChampionshipSettingsService,
-  planEntitlements: Pick<PlanEntitlementsService, 'forLeagueRow'>,
+  planEntitlements: Pick<PlanEntitlementsService, 'forLeagueRow' | 'giftEndsAt'>,
   now: Clock,
 ) {
   return async function updateLeagueChampionshipSettings(
@@ -19,6 +18,6 @@ export function createLeagueChampionshipSettingsHandler(
     reply: FastifyReply,
   ): Promise<void> {
     const league = await settings.save(request.params.id, request.body);
-    return reply.send({ league: toLeagueDto(league, planEntitlements.forLeagueRow(league), leagueGiftEndsAt(league, now())) });
+    return reply.send({ league: toLeagueDto(league, planEntitlements.forLeagueRow(league), planEntitlements.giftEndsAt(league, now())) });
   };
 }

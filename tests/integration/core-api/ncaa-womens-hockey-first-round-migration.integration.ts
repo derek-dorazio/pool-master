@@ -7,6 +7,7 @@
 import { expect } from '@jest/globals';
 import { bracketFromSeats, PlayInLinkTargetKind, playInSeedOf, SlotKind, type PlayInLink } from '@poolmaster/shared/domain';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { kindDefinitionOf } from '../../support/slot-kind-definitions';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -93,7 +94,7 @@ describe('the NCAA women\'s hockey tournament\'s first round and seats (#3695)',
     const competition = await postseason();
     const seats = seatsOf(competition);
     const links = linksOf(competition);
-    const { matches, problems } = bracketFromSeats(competition.slots.map((slot) => ({ slotId: slot.id, slotKind: slot.slotKind, pairing: slot.pairing })), seats, links);
+    const { matches, problems } = bracketFromSeats(competition.slots.map((slot) => ({ slotId: slot.id, kindDefinition: kindDefinitionOf(slot.slotKind), pairing: slot.pairing })), seats, links);
     expect(problems).toEqual([]);
     const kindOf = new Map(competition.slots.map((slot) => [slot.id, slot.slotKind]));
     expect(matches.map((match) => kindOf.get(match.slotId))).toEqual([

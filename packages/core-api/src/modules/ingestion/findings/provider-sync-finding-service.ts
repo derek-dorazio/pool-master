@@ -8,12 +8,11 @@ import type { AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-w
 import { OverrideFindings } from './override-findings';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
-import type { BackgroundJobRepository, ProviderSettingsRepository, ProviderSyncFindingLeagueCount, ProviderSyncFindingRepository, ProviderSyncFindingSubjectCounts, SlotNamePatternChoice, ProviderDefinitionMappingRepository, SlotDefinitionReader } from '@poolmaster/shared/db';
+import type { BackgroundJobRepository, ProviderSettingsRepository, ProviderSyncFindingActionDefinitionReader, ProviderSyncFindingKindDefinitionReader, ProviderSyncFindingLeagueCount, ProviderSyncFindingRepository, ProviderSyncFindingSubjectCounts, SlotNamePatternChoice, ProviderDefinitionMappingRepository, SlotDefinitionReader } from '@poolmaster/shared/db';
 import {
   syncMappingsOf,
   ACTION_NEEDED_SYNC_FINDING_SEVERITIES,
   compareByEnumOrder,
-  PROVIDER_SYNC_FINDING_STATUS_ACTIONS,
   ProviderSyncFindingAction,
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
@@ -22,8 +21,9 @@ import {
   ProviderSyncRunStatus,
   providerSyncFindingActions,
   providerSyncFindingSubjectMismatch,
-  RESETTLE_FINDING_KINDS,
+  isResettleFindingKind,
   type BackgroundJobRequest,
+  type OverrideFindingKind,
   type ProviderRowRef,
   type ProviderSettings,
   type ProviderSyncFinding,
@@ -102,6 +102,10 @@ export interface ProviderSyncFindingServiceDeps {
   domainEvents: Pick<DomainEvents, 'collectAll'>;
   /** What each finding offers now: a finding about an override only what the override offers (#3349). */
   offers: Pick<AdminOverrideOffers, 'findingOffersOf'>;
+  /** What each finding kind is (#4423): asked for a raise, which holds only its kind, and for the kinds a Re-settle corrects. */
+  kindDefinitions: ProviderSyncFindingKindDefinitionReader;
+  /** What each action is (#4423): the status a status action sets. */
+  actionDefinitions: Pick<ProviderSyncFindingActionDefinitionReader, 'definitionOf'>;
   /** The waiting jobs, read for the Re-settle each Re-settle finding's slot has queued (#3088). */
   queuedJobs: Pick<BackgroundJobRepository, 'queuedRunAtOf'>;
   now: Clock;
@@ -121,28 +125,18 @@ export type SeasonFindingKind = typeof ProviderSyncFindingKind.SEASON_SCHEDULE_N
 
 /** The findings the provider findings check holds on a whole sport league it reads (#3303). */
 export type LeagueFindingKind = typeof ProviderSyncFindingKind.NEXT_SEASON_MISSING;
-/** The kinds about a root admin's override (#3281). */
-export type OverrideFindingKind = typeof ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE | typeof ProviderSyncFindingKind.ADMIN_FILL_REPLACED;
 
 /**
  * The one list of sync findings: the sync raises them here and the root admin resolves them here.
  */
-/** The findings that say a settled slot's result or stats changed: each raise is a new change (#3060). */
-const SETTLED_SLOT_CORRECTION_KINDS: ReadonlySet<ProviderSyncFindingKind> = new Set([
-  ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT,
-  ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT,
-]);
-
 /**
  * A settled slot corrected, once per slot, for each raise of a result or stats change after
- * settlement (#3060). SLOT_CHANGED_AFTER_COMPLETED is not one: it is raised again on every sync
- * while a completed slot's games no longer complete it, and the slot's correction, once its games
- * are decided, comes as a changed result.
+ * settlement (#3060): a raise of a kind that is such a correction (`isSettledSlotCorrection`).
  */
-function settledSlotCorrectionsOf(raises: readonly ProviderSyncFindingRaise[], correctedAt: Date): SettledSlotCorrected[] {
+function settledSlotCorrectionsOf(raises: readonly ProviderSyncFindingRaise[], kindDefinitions: Pick<ProviderSyncFindingKindDefinitionReader, 'definitionOf'>, correctedAt: Date): SettledSlotCorrected[] {
   const bySlot = new Map<string, SettledSlotCorrected>();
   for (const raise of raises) {
-    if (!SETTLED_SLOT_CORRECTION_KINDS.has(raise.kind) || !raise.seasonSlotId || !raise.sportEventId || bySlot.has(raise.seasonSlotId)) continue;
+    if (!kindDefinitions.definitionOf(raise.kind).isSettledSlotCorrection || !raise.seasonSlotId || !raise.sportEventId || bySlot.has(raise.seasonSlotId)) continue;
     bySlot.set(raise.seasonSlotId, { type: DomainEventType.SETTLED_SLOT_CORRECTED, seasonSlotId: raise.seasonSlotId, sportEventId: raise.sportEventId, correctedAt });
   }
   return [...bySlot.values()];
@@ -172,11 +166,11 @@ export class ProviderSyncFindingService {
   async raiseCounted(raises: readonly ProviderSyncFindingRaise[]): Promise<number> {
     if (raises.length === 0) return 0;
     for (const raise of raises) {
-      const mismatch = providerSyncFindingSubjectMismatch(raise);
+      const mismatch = providerSyncFindingSubjectMismatch(raise, this.deps.kindDefinitions.definitionOf(raise.kind));
       if (mismatch !== null) throw new ProviderSyncFindingSubjectError(mismatch);
     }
     const now = this.now();
-    const followUps = await this.deps.domainEvents.collectAll(settledSlotCorrectionsOf(raises, now));
+    const followUps = await this.deps.domainEvents.collectAll(settledSlotCorrectionsOf(raises, this.deps.kindDefinitions, now));
     const opened = await this.deps.repository.raise(raises, now, followUps.jobs);
     followUps.queued();
     for (const finding of opened) {
@@ -460,7 +454,7 @@ export class ProviderSyncFindingService {
    */
   async resolveResettledSlot(seasonSlotId: string, lastSeenBefore: Date): Promise<number> {
     let resolved = 0;
-    for (const kind of RESETTLE_FINDING_KINDS) {
+    for (const { code: kind } of this.deps.kindDefinitions.allDefinitions().filter(isResettleFindingKind)) {
       // poolmaster-allow-query-in-loop: the three kinds a Re-settle corrects
       resolved += await this.deps.repository.resolveOpenOfSeasonSlotNotSeenSince({ kind, seasonSlotId, lastSeenBefore }, this.now());
     }
@@ -812,7 +806,7 @@ export class ProviderSyncFindingService {
     const finding = await this.require(findingId);
     if (finding.status !== input.seenStatus) throw statusChanged(finding);
     this.assertOffered(finding, input.action);
-    const status = PROVIDER_SYNC_FINDING_STATUS_ACTIONS[input.action];
+    const status = this.deps.actionDefinitions.definitionOf(input.action).setsStatus;
     const waiveNote = input.waiveNote?.trim() ?? '';
     if (status === ProviderSyncFindingStatus.WAIVED && waiveNote === '') {
       throw new ProviderSyncFindingError('Say why the finding is waived.', 'SYNC_FINDING_WAIVE_NOTE_REQUIRED', 422);

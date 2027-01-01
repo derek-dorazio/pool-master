@@ -25,7 +25,7 @@ import {
   ProviderSyncRunStatus,
   providerSyncFindingActions,
   providerSyncFindingSubjectMismatch,
-  RESETTLE_FINDING_KINDS,
+  isResettleFindingKind,
   SlotKind,
   Sport,
   type SportLeagueParticipant,
@@ -47,6 +47,7 @@ import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows
 import { fakeLogger } from '../../support/fake-logger';
 import { syncedBy } from '../../support/selected-mapping';
 import { providerRowsReading } from '../../support/provider-rows-reading';
+import { syncFindingActionDefinitions, syncFindingKindDefinitions, withKindDefinition } from '../../support/sync-finding-definitions';
 import { TEST_TUNING } from '../../support/system-config';
 
 const NOW = new Date('2027-04-15T12:00:00.000Z');
@@ -59,7 +60,7 @@ const PROVIDER_TWO: ProviderRowRef = { id: 'provider-two', code: ProviderCode.PO
 const LEAGUE = { id: 'league-1', name: 'PGA TOUR', sport: Sport.GOLF, sportUrlSegment: 'golf' };
 
 function finding(overrides: Partial<ProviderSyncFinding> = {}): ProviderSyncFinding {
-  return {
+  return withKindDefinition({
     id: 'finding-1',
     kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT,
     severity: ProviderSyncFindingSeverity.WARNING,
@@ -85,7 +86,7 @@ function finding(overrides: Partial<ProviderSyncFinding> = {}): ProviderSyncFind
     statusChangedAt: NOW,
     statusChangedBy: null,
     ...overrides,
-  };
+  });
 }
 
 function participant(overrides: Partial<SportLeagueParticipant> = {}): SportLeagueParticipant {
@@ -233,6 +234,8 @@ function service(overrides: Partial<ProviderSyncFindingServiceDeps> = {}) {
     },
     jobs: testJobQueue(),
     domainEvents: testDomainEvents(),
+    kindDefinitions: syncFindingKindDefinitions,
+    actionDefinitions: syncFindingActionDefinitions,
     slotDefinitions: patterns.definitions,
     slotNamePatterns: patterns.patterns,
     // Every finding offers its kind's actions here; what an override offers is AdminOverrideOffers' own test.
@@ -279,33 +282,34 @@ describe('ProviderSyncFindingService.countNeedingAction', () => {
 
 describe('providerSyncFindingActions', () => {
   it('offers an OPEN unmapped participant its map action, then resolve and waive', () => {
-    expect(providerSyncFindingActions({ reason: null, kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT, status: ProviderSyncFindingStatus.OPEN, provider: null }))
+    expect(providerSyncFindingActions(withKindDefinition({ reason: null, kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT, status: ProviderSyncFindingStatus.OPEN, provider: null })))
       .toEqual([ProviderSyncFindingAction.MAP_PARTICIPANT, ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE]);
   });
 
   it('offers an OPEN missing webhook secret only resolve and waive, since its fix is outside the app', () => {
-    expect(providerSyncFindingActions({ reason: null, kind: ProviderSyncFindingKind.WEBHOOK_SECRET_MISSING, status: ProviderSyncFindingStatus.OPEN, provider: null }))
+    expect(providerSyncFindingActions(withKindDefinition({ reason: null, kind: ProviderSyncFindingKind.WEBHOOK_SECRET_MISSING, status: ProviderSyncFindingStatus.OPEN, provider: null })))
       .toEqual([ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE]);
   });
 
   it('offers an OPEN postponed game with no new date its complete-slot action first, then resolve and waive', () => {
-    expect(providerSyncFindingActions({ reason: null, kind: ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE, status: ProviderSyncFindingStatus.OPEN, provider: null }))
+    expect(providerSyncFindingActions(withKindDefinition({ reason: null, kind: ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE, status: ProviderSyncFindingStatus.OPEN, provider: null })))
       .toEqual([ProviderSyncFindingAction.COMPLETE_SLOT, ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE]);
   });
 
   it('offers every OPEN Re-settle kind Re-settle first, then resolve and waive, and offers it on no other kind', () => {
-    for (const kind of RESETTLE_FINDING_KINDS) {
-      expect(providerSyncFindingActions({ reason: null, kind, status: ProviderSyncFindingStatus.OPEN, provider: null }))
+    const resettled = syncFindingKindDefinitions.allDefinitions().filter(isResettleFindingKind).map((definition) => definition.code);
+    for (const kind of resettled) {
+      expect(providerSyncFindingActions(withKindDefinition({ reason: null, kind, status: ProviderSyncFindingStatus.OPEN, provider: null })))
         .toEqual([ProviderSyncFindingAction.RESETTLE, ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE]);
     }
     const offering = Object.values(ProviderSyncFindingKind)
-      .filter((kind) => providerSyncFindingActions({ reason: null, kind, status: ProviderSyncFindingStatus.OPEN, provider: null }).includes(ProviderSyncFindingAction.RESETTLE));
-    expect(offering.sort()).toEqual([...RESETTLE_FINDING_KINDS].sort());
+      .filter((kind) => providerSyncFindingActions(withKindDefinition({ reason: null, kind, status: ProviderSyncFindingStatus.OPEN, provider: null })).includes(ProviderSyncFindingAction.RESETTLE));
+    expect(offering.sort()).toEqual([...resettled].sort());
   });
 
   it('offers a resolved or waived finding only reopen', () => {
     for (const status of [ProviderSyncFindingStatus.RESOLVED, ProviderSyncFindingStatus.WAIVED]) {
-      expect(providerSyncFindingActions({ reason: null, kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT, status, provider: null })).toEqual([ProviderSyncFindingAction.REOPEN]);
+      expect(providerSyncFindingActions(withKindDefinition({ reason: null, kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT, status, provider: null }))).toEqual([ProviderSyncFindingAction.REOPEN]);
     }
   });
 });
@@ -322,36 +326,38 @@ describe('providerSyncFindingActions for an unmapped value of a provider that na
 
   it('offers writing the league\'s identity mappings first on an OPEN unmapped slot value, conference, division, seed group or position code, and on no other kind', () => {
     const offering = Object.values(ProviderSyncFindingKind)
-      .filter((kind) => providerSyncFindingActions({ reason: null, kind, status: ProviderSyncFindingStatus.OPEN, provider: provider(true) })[0] === ProviderSyncFindingAction.WRITE_IDENTITY_MAPPINGS);
+      .filter((kind) => providerSyncFindingActions(withKindDefinition({ reason: null, kind, status: ProviderSyncFindingStatus.OPEN, provider: provider(true) }))[0] === ProviderSyncFindingAction.WRITE_IDENTITY_MAPPINGS);
 
     expect(offering.sort()).toEqual([...UNMAPPED_VALUE_KINDS].sort());
   });
 
   it('does not offer it for a provider whose values are its own, for a finding about no provider, or once the finding is closed', () => {
     for (const kind of UNMAPPED_VALUE_KINDS) {
-      expect(providerSyncFindingActions({ reason: null, kind, status: ProviderSyncFindingStatus.OPEN, provider: provider(false) })).not.toContain(ProviderSyncFindingAction.WRITE_IDENTITY_MAPPINGS);
-      expect(providerSyncFindingActions({ reason: null, kind, status: ProviderSyncFindingStatus.OPEN, provider: null })).not.toContain(ProviderSyncFindingAction.WRITE_IDENTITY_MAPPINGS);
-      expect(providerSyncFindingActions({ reason: null, kind, status: ProviderSyncFindingStatus.RESOLVED, provider: provider(true) })).toEqual([ProviderSyncFindingAction.REOPEN]);
+      expect(providerSyncFindingActions(withKindDefinition({ reason: null, kind, status: ProviderSyncFindingStatus.OPEN, provider: provider(false) }))).not.toContain(ProviderSyncFindingAction.WRITE_IDENTITY_MAPPINGS);
+      expect(providerSyncFindingActions(withKindDefinition({ reason: null, kind, status: ProviderSyncFindingStatus.OPEN, provider: null }))).not.toContain(ProviderSyncFindingAction.WRITE_IDENTITY_MAPPINGS);
+      expect(providerSyncFindingActions(withKindDefinition({ reason: null, kind, status: ProviderSyncFindingStatus.RESOLVED, provider: provider(true) }))).toEqual([ProviderSyncFindingAction.REOPEN]);
     }
   });
 });
 
 describe('providerSyncFindingActions for missing rating history', () => {
   it('offers an OPEN rating history finding its re-run action first, then resolve and waive', () => {
-    expect(providerSyncFindingActions({ reason: null, kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, status: ProviderSyncFindingStatus.OPEN, provider: null }))
+    expect(providerSyncFindingActions(withKindDefinition({ reason: null, kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, status: ProviderSyncFindingStatus.OPEN, provider: null })))
       .toEqual([ProviderSyncFindingAction.RERUN_RATINGS, ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE]);
   });
 });
 
 describe('a finding kind\'s own-row subject columns', () => {
+  const mismatchOf = (raise: Parameters<typeof providerSyncFindingSubjectMismatch>[0]) => providerSyncFindingSubjectMismatch(raise, syncFindingKindDefinitions.definitionOf(raise.kind));
+
   it('declares for every kind which of our own rows it names: the rating and roster-team findings their team, the slot findings (the three a Re-settle corrects, the two a FINAL\'s champion raises, the unnamed-event finding, the missing first game, the missing final box score, the undated and conference-less slots, the slots with no start time or no games at their start, the slot finished and not settled, the slot no event plays, the finished slot the feed lists an event for, and the event\'s rounds neither scored nor called off, and the week still waiting on its poll, among them) their slot, the cup findings their cup, the unmapped seed group its competition, and the Season schedule not stated complete its Season, and the series whose Games do not fit it its match', () => {
     // A raise naming none of our rows fits every kind but those that declare one; each of those
     // fits once it names exactly its own columns.
     const columns = ['participantId', 'seasonSlotId', 'cupId', 'adminOverrideId', 'sportLeagueCompetitionId', 'sportLeagueSeasonId', 'sportEventRoundMatchId'] as const;
     const subsets = Array.from({ length: 2 ** columns.length - 1 }, (_, index) => index + 1).map((mask) => columns.filter((_, index) => (mask & (1 << index)) !== 0));
-    const needing = Object.values(ProviderSyncFindingKind).filter((kind) => providerSyncFindingSubjectMismatch({ kind }) !== null);
+    const needing = Object.values(ProviderSyncFindingKind).filter((kind) => mismatchOf({ kind }) !== null);
     const fitting = needing.map((kind) => [kind, subsets
-      .filter((subset) => providerSyncFindingSubjectMismatch({ kind, ...Object.fromEntries(subset.map((column) => [column, 'row-1'])) }) === null)
+      .filter((subset) => mismatchOf({ kind, ...Object.fromEntries(subset.map((column) => [column, 'row-1'])) }) === null)
       .map((subset) => subset.join('+'))
       .join('|')]);
 
@@ -420,9 +426,9 @@ describe('a finding kind\'s own-row subject columns', () => {
   it('lets a player-not-in-Game finding name the team the feed\'s line gave or none, and refuses it a slot', () => {
     const kind = ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME;
 
-    expect(providerSyncFindingSubjectMismatch({ kind })).toBeNull();
-    expect(providerSyncFindingSubjectMismatch({ kind, participantId: 'team-1' })).toBeNull();
-    expect(providerSyncFindingSubjectMismatch({ kind, seasonSlotId: 'slot-1' })).toMatch(/has no seasonSlotId/);
+    expect(mismatchOf({ kind })).toBeNull();
+    expect(mismatchOf({ kind, participantId: 'team-1' })).toBeNull();
+    expect(mismatchOf({ kind, seasonSlotId: 'slot-1' })).toMatch(/has no seasonSlotId/);
   });
 
   it.each([
@@ -806,8 +812,8 @@ describe('ProviderSyncFindingService after a Re-settle (18.B)', () => {
 
     expect(table.resolved).toEqual([
       { resolveOpenOfSeasonSlotNotSeenSince: { kind: ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED, seasonSlotId: 'slot-1', lastSeenBefore: NOW } },
-      { resolveOpenOfSeasonSlotNotSeenSince: { kind: ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT, seasonSlotId: 'slot-1', lastSeenBefore: NOW } },
       { resolveOpenOfSeasonSlotNotSeenSince: { kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT, seasonSlotId: 'slot-1', lastSeenBefore: NOW } },
+      { resolveOpenOfSeasonSlotNotSeenSince: { kind: ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT, seasonSlotId: 'slot-1', lastSeenBefore: NOW } },
     ]);
   });
 });

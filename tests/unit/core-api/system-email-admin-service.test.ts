@@ -7,7 +7,6 @@ import {
   SystemEmailNotSentError,
   SystemEmailRequesterNotFoundError,
 } from '../../../packages/core-api/src/modules/email';
-import { PlanEntitlementsService } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
 import { fakeLogger } from '../../support/fake-logger';
 import { TEST_PLAN_ENTITLEMENTS, TEST_UNSUBSCRIBE } from '../../support/email-service';
@@ -17,6 +16,8 @@ import {
   inMemoryEmailSuppressions,
   type InMemoryEmailMessages,
 } from '../../support/in-memory-email-messages';
+import { createPlanEntitlements } from '../../../packages/core-api/src/modules/plans/wiring';
+import { PLAN_DEFINITION_PORTS } from '../../support/plan-entitlements';
 
 const NOW = new Date('2026-11-18T12:00:00.000Z');
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -89,10 +90,7 @@ function adminService(options: {
     messages: outbox,
     users: { findById: (id) => Promise.resolve(users.find((user) => user.id === id) ?? null) },
     email,
-    planEntitlements: new PlanEntitlementsService({
-      leagues: { findById: () => Promise.resolve(null) },
-      readConfig: options.readPlanConfig ?? (() => PLAN_SETTINGS.defaults({})),
-    }),
+    planEntitlements: createPlanEntitlements({ leagues: { findById: () => Promise.resolve(null) }, ...PLAN_DEFINITION_PORTS }, options.readPlanConfig ?? (() => PLAN_SETTINGS.defaults({}))),
     readConfig,
     now: () => NOW,
   });
