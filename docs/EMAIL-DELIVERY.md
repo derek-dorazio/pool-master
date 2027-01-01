@@ -68,7 +68,7 @@ Every email is a row in `email_messages` (#844 slice 3), one per recipient:
   email SES accepted whose answer was lost, or came after the cut-off, is sent again on the
   retry: a rare duplicate rather than a lost email.
 - **Send-by window.** A template may say how long after it is queued it may still go out
-  (`sendWithinMs` in the registry). The password reset's is its link's 10 minutes: a reset that
+  (`sendWithinMs` on its definition). The password reset's is its link's 10 minutes: a reset that
   would be sent or retried later is marked `FAILED` with its content cleared
   (`email.sender.expired`). Emails with a window are claimed ahead of the rest, so a reset never
   waits behind a large send.
