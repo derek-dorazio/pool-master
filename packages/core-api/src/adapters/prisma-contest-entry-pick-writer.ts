@@ -107,7 +107,6 @@ export class PrismaContestEntryPickWriter implements ContestEntryPickWriter {
           fieldOrder: [...draw.fieldOrder],
           entryOrder: [...draw.entryOrder],
           drawnByUserId: draw.drawnByUserId,
-          receiptsPendingContestSeasonSlotId: draw.receiptsPendingContestSeasonSlotId,
         },
         select: { drawnAt: true },
       }));

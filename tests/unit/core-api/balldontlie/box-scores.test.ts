@@ -8,6 +8,7 @@ import { createFakeBalldontlie, type FakeBalldontlie, type FakeRoute } from '../
 import { contractGapsAgainst } from '../../../support/balldontlie-contract-gaps';
 import { balldontlieLeague } from '../../../support/balldontlie-provider-rows';
 import { describeErrors, loadVendorSpec, readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
+import { TEST_PROVIDER_CALL_TUNING } from '../../../support/system-config';
 
 /**
  * The adapter's box score reads (#2026) against a fake BALLDONTLIE that checks every request and
@@ -117,6 +118,7 @@ function setup(league: LeagueCase, route: FakeRoute = boxScoreRoute(league)): { 
   const originalFetch = global.fetch;
   global.fetch = api.fetch;
   const adapter = new BalldontlieAdapter({
+    tuning: TEST_PROVIDER_CALL_TUNING,
     now: () => new Date(),
     apiKey: API_KEY,
     sleep: () => Promise.resolve(),

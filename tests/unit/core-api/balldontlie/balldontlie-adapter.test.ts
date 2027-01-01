@@ -16,6 +16,7 @@ import { BalldontliePageSchema, readBalldontlieFixture } from '../../../support/
 import { golfRoundsOf } from '../../../support/live-score-rounds';
 import { balldontlieLeague } from '../../../support/balldontlie-provider-rows';
 import { mappedSeasonTypes } from '../../../support/provider-places';
+import { TEST_PROVIDER_CALL_TUNING } from '../../../support/system-config';
 
 /**
  * The adapter against a fake BALLDONTLIE that checks every request it sends, and every reply
@@ -63,6 +64,7 @@ function setup(routes: Record<string, FakeRoute> = defaultRoutes): { adapter: Ba
   global.fetch = api.fetch;
   let now = 0;
   const adapter = new BalldontlieAdapter({
+    tuning: TEST_PROVIDER_CALL_TUNING,
     apiKey: API_KEY,
     now: () => new Date(now),
     sleep: (ms) => { now += ms; return Promise.resolve(); },

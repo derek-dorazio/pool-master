@@ -246,7 +246,6 @@ describe('ContestEntryPickService.recordDraw', () => {
     entryOrder: ['entry-1', 'entry-2'],
     drawnByUserId: 'user-1',
     pool: RosterPickPool.EVENT_FIELD,
-    receiptsContestSeasonSlotId: 'covered-slot-1',
     entries: [
       { entryId: 'entry-1', dealtIds: ['sep-a', 'sep-c'] },
       { entryId: 'entry-2', dealtIds: ['sep-b', 'sep-d'] },
@@ -266,7 +265,6 @@ describe('ContestEntryPickService.recordDraw', () => {
       fieldOrder: ['sep-a', 'sep-b', 'sep-c', 'sep-d'],
       entryOrder: ['entry-1', 'entry-2'],
       drawnByUserId: 'user-1',
-      receiptsPendingContestSeasonSlotId: 'covered-slot-1',
       pool: RosterPickPool.EVENT_FIELD,
       picks: [
         { entryId: 'entry-1', dealtId: 'sep-a', lineupSlot: 1, pickSequence: 1 },

@@ -25,6 +25,7 @@ import { readBalldontlieWebhookSecret } from './modules/ingestion/provider-webho
 import { ProviderCode } from '@poolmaster/shared/domain';
 import { buildOwners } from './composition/owners';
 import { backgroundJobRunnerTuning } from './composition/background-job-runner-tuning';
+import { providerCallTuning } from './composition/feed-tuning';
 
 import { ProviderRegistry } from './modules/ingestion/core';
 import { submittedSyncRunIdsOf } from './modules/ingestion/event-sync-job-requests';
@@ -33,7 +34,7 @@ import {
   SnsMessageVerifier,
   readSesEventsTopicArn,
 } from './modules/email';
-import { visitSubscribeUrl } from './modules/email/email-events-routes';
+import { fetchSnsCertificate, visitSubscribeUrl } from './modules/email/sns-requests';
 import { BackgroundJobRunner } from './modules/background-jobs';
 
 /**
@@ -50,6 +51,7 @@ export interface BuildAppOptions {
 export function buildApp(options: BuildAppOptions = {}) {
   // The one read of the tuning values and credentials (#4468); a bad one stops the start here.
   const config = readSystemConfig(process.env);
+  const { retry, timeout } = config.tuning;
   const app = Fastify({
     logger: createFastifyLoggerOptions('core-api'),
     trustProxy: readTrustProxy(),
@@ -94,7 +96,13 @@ export function buildApp(options: BuildAppOptions = {}) {
     jobLock,
     // Admin saves, and provider syncs that load an event's field, clear the public reads CloudFront keeps (#1181).
     cdn: createCdnInvalidator(process.env, app.log, systemClock),
-    emailEvents: { verifier: new SnsMessageVerifier({ now: systemClock }), topicArn: readSesEventsTopicArn(), confirmSubscription: visitSubscribeUrl },
+    emailEvents: {
+      // A message whose certificate could not be fetched is refused, and SNS delivers it again.
+      verifier: new SnsMessageVerifier({ now: systemClock, fetchCertificate: (url) => fetchSnsCertificate(url, { retryWaitsMs: retry.failFastMs, timeoutMs: timeout.outboundCallMs }) }),
+      topicArn: readSesEventsTopicArn(),
+      // SNS confirms a subscription a few times only, and with none confirmed no delivery report ever arrives.
+      confirmSubscription: (url) => visitSubscribeUrl(url, { retryWaitsMs: retry.tryHardMs, timeoutMs: timeout.outboundCallMs }),
+    },
     leagueMembershipCache,
   });
   // The task that runs the background work runs the job runner (#1186); a job it queues itself wakes
@@ -110,7 +118,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     logger: app.log,
   });
   // Each Provider code's adapter is built here, once, from the code and this task's secrets (#3383): no row is read for it.
-  registerProviderAdapters(registry, owners.ingestion.providerDocuments, { env: process.env, maxTasks: config.tuning.jobs.maxTasks }, app.log, options.buildSportDataProviders, (code) => providerRateLimits.observerFor(code));
+  registerProviderAdapters(registry, owners.ingestion.providerDocuments, { env: process.env, tuning: providerCallTuning(config.tuning) }, app.log, options.buildSportDataProviders, (code) => providerRateLimits.observerFor(code));
   if (role.runsBackgroundWork) backgroundJobs.wakes(backgroundJobRunner);
   const {
     syncTick, eventLifecycleScheduler, squaresAutoDrawScheduler, sweepstakesAutoDrawScheduler,

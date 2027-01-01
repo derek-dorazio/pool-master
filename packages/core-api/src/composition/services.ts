@@ -25,7 +25,6 @@ import { AdminOverrideEntries } from '../modules/admin-overrides/admin-entry';
 import type { DomainEvents } from '../modules/domain-events';
 import { EventResults } from '../modules/events/event-derivations';
 import { LockTimeService, type LockTimeServiceDeps } from '../modules/events/lock-time-service';
-import { DrawReceipts, type DrawReceiptsDeps } from '../modules/selections/draw-receipts';
 import { EventPageReader } from '../modules/event-pages/event-page-reader';
 import { LeaguePollSizes } from '../modules/sport-catalog/league-poll-sizes';
 import { SportLeaguePageService, type SportLeaguePageServiceDeps } from '../modules/sport-catalog/sport-league-page';
@@ -400,10 +399,6 @@ export function buildParticipantFactEntries(adapters: ModulePorts, domainEvents:
 
 export function buildLockTimeService(adapters: ModulePorts, deps: Omit<LockTimeServiceDeps, 'years' | 'eventLocks' | 'slotPlayWriter' | 'seasons' | 'sportEvents' | 'schedule' | 'eventRows'>): LockTimeService {
   return new LockTimeService({ ...deps, years: adapters.championshipYears, eventLocks: adapters.eventLocks, slotPlayWriter: adapters.slotPlayWriter, seasons: adapters.sportLeagueSeasons, sportEvents: adapters.sportEvents, schedule: adapters.sportEvents, eventRows: adapters.sportEvents });
-}
-
-export function buildDrawReceipts(adapters: ModulePorts, deps: Omit<DrawReceiptsDeps, 'contests'>): DrawReceipts {
-  return new DrawReceipts({ ...deps, contests: adapters.contests });
 }
 
 export function buildSportLeaguePageService(adapters: ModulePorts, deps: Omit<SportLeaguePageServiceDeps, 'reader' | 'documentDownloads' | 'eventContests'>): SportLeaguePageService {

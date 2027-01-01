@@ -3,6 +3,7 @@ import { BalldontlieAdapter } from '../../../../packages/core-api/src/modules/in
 import { ProviderSeasonNotNamedError } from '../../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { feedScope } from '../../../support/balldontlie-feed-scope';
 import { BALLDONTLIE_TEST_LEAGUES, balldontlieLeague } from '../../../support/balldontlie-provider-rows';
+import { TEST_PROVIDER_CALL_TUNING } from '../../../support/system-config';
 
 /**
  * The one adapter path (#2182, 10h.3b), over every BALLDONTLIE league the Provider rows seed: a
@@ -17,6 +18,7 @@ const fetchCalls = jest.fn<typeof fetch>(() => Promise.reject(new Error('the ada
 
 function adapter(): BalldontlieAdapter {
   return new BalldontlieAdapter({
+    tuning: TEST_PROVIDER_CALL_TUNING,
     now: () => new Date(),
     apiKey: 'test-api-key',
   });

@@ -1,4 +1,5 @@
 import { readSystemConfig, type SystemConfig } from '../../packages/core-api/src/core/config';
+import { finalBoxScoreWaitTuning, providerCallTuning } from '../../packages/core-api/src/composition/feed-tuning';
 import { backgroundJobRunnerTuning } from '../../packages/core-api/src/composition/background-job-runner-tuning';
 
 /** The secret the suites sign their own access tokens with. */
@@ -30,3 +31,7 @@ export const TEST_JOB_RUNNER_TUNING = backgroundJobRunnerTuning(TEST_TUNING);
 /** A write route's transaction limits and a job's, as the composition root hands them. */
 export const ROUTE_UNIT_OF_WORK = TEST_TUNING.timeout.requestTransaction;
 export const JOB_UNIT_OF_WORK = TEST_TUNING.timeout.jobTransaction;
+
+/** A provider client's tuning, and the wait on a final box score, as the composition root hands them. */
+export const TEST_PROVIDER_CALL_TUNING = providerCallTuning(TEST_TUNING);
+export const TEST_BOX_SCORE_WAIT = finalBoxScoreWaitTuning(TEST_TUNING);

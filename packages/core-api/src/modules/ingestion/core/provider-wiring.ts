@@ -14,13 +14,13 @@ import type { SportDataProvider } from './provider-interface';
 import type { ProviderRegistry } from './provider-registry';
 import { BalldontlieAdapter, StoredDocumentProvider } from '../adapters';
 import { allowsTestData, isDeployedEnvironment, readAppEnv } from '../../../core/config';
-import type { ProviderRateLimitObserver } from './provider-call-policy';
+import type { ProviderCallTuning, ProviderRateLimitObserver } from './provider-call-policy';
 
-/** What this task's adapters are built from besides their code: its secrets, and how many tasks share a provider's rate limit. */
+/** What this task's adapters are built from besides their code: its secrets, and how their calls are paced and retried. */
 export interface ProviderAdapterSettings {
   readonly env: NodeJS.ProcessEnv;
-  /** The system config's `jobs.maxTasks`. */
-  readonly maxTasks: number;
+  /** The system config's part for a provider's calls (`providerCallTuning`). */
+  readonly tuning: ProviderCallTuning;
 }
 
 /**
@@ -48,7 +48,7 @@ const storedDocuments: AdapterFactory = (code, documents) => new StoredDocumentP
  * handed a row. One whose secret is not set here is not built, and says so.
  */
 const adapterFactories: Readonly<Record<ProviderCode, AdapterFactory>> = {
-  [ProviderCode.BALLDONTLIE]: (code, _documents, { env, maxTasks }, logger, rateLimits) => {
+  [ProviderCode.BALLDONTLIE]: (code, _documents, { env, tuning }, logger, rateLimits) => {
     const apiKey = env['BALLDONTLIE_API_KEY']?.trim();
     if (!apiKey) {
       logger?.warn(
@@ -59,7 +59,7 @@ const adapterFactories: Readonly<Record<ProviderCode, AdapterFactory>> = {
     }
     return new BalldontlieAdapter({
       apiKey,
-      maxTasks,
+      tuning,
       now: systemClock,
       ...(rateLimits && { rateLimits: rateLimits(code) }),
       ...(logger && { logger }),

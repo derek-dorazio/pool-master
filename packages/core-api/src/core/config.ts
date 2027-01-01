@@ -71,9 +71,19 @@ function wholeNumbers(defaultValue: readonly number[], range: Range): TuningValu
  */
 const SYSTEM_TUNING = {
   /**
+   * One synchronous call to another system that failed is tried again at once: the wait before each
+   * retry, after which the call fails. Derek's two profiles (2026-12-31). A rate-limited call is not
+   * tried on these: it waits as long as the other side asks.
+   */
+  retry: {
+    /** A best-effort call, whose work the queue or the next tick makes again. */
+    failFastMs: wholeNumbers([100, 200, 400], { min: 10, max: 10_000 }),
+    /** A call that must get through: nothing in the app makes it again. */
+    tryHardMs: wholeNumbers([500, 1_000, 2_000], { min: 10, max: 10_000 }),
+  },
+  /**
    * Queued work that failed, such as a background job, is run again later. This is not a retry of a
-   * call: those are over in seconds, and are the two retry profiles that arrive with the first call
-   * that moves here (Derek 2026-12-31).
+   * call, which is over in seconds (Derek 2026-12-31).
    */
   rerun: {
     /** The wait after each failed run before the next; once they are spent, the failure is recorded. */
@@ -91,6 +101,11 @@ const SYSTEM_TUNING = {
   },
   /** How long one piece of work may take before it is cut off or given to another task. */
   timeout: {
+    /**
+     * One try of a call to another system. A try that reaches it ends the call, with no retry: shorter
+     * than the 15 seconds SNS waits for our answer, in which we may fetch its certificate.
+     */
+    outboundCallMs: wholeNumber(10_000, { min: 100, max: 60_000 }),
     /**
      * A write route's transaction: the slowest (a commissioner's bulk invite, a root admin's season
      * import) finishes well inside it. A route that meets a job's lock gives up after 5 seconds
@@ -128,13 +143,41 @@ const SYSTEM_TUNING = {
     /** A failed job keeps this much of its error's text. */
     errorMaxChars: wholeNumber(2_000, { min: 100, max: 20_000 }),
   },
+  /** What only the data feeds can have, so no shared profile fits. */
+  feed: {
+    /** A rate-limited call waits this long at most for the feed; asked to wait longer, its job is queued again for then. */
+    rateLimitMaxWaitMs: wholeNumber(30_000, { min: 0, max: 5 * 60_000 }),
+    /** Refusals in a row, for load, that stop every call to the feed for a while. */
+    breakerRefusals: wholeNumber(5, { min: 1, max: 100 }),
+    /**
+     * How long calls are then stopped, and how long a job waits when the feed refused it and named no
+     * wait: the minute a feed's limit is counted over.
+     */
+    breakerOpenMs: wholeNumber(60_000, { min: 1_000, max: 60 * 60_000 }),
+    /** How long a sync a feed's webhook asked for waits for the rest of a burst. */
+    webhookBurstMs: wholeNumber(60_000, { min: 0, max: 60 * 60_000 }),
+    /** How long after play ends the reconciling sync runs: a feed corrects a result soon after the final. */
+    reconcileAfterMs: wholeNumber(10 * 60_000, { min: 0, max: 24 * 60 * 60_000 }),
+    /**
+     * How soon a contest waiting on a final box score looks again. Each look asks the feed for the
+     * box score, so it is not `checkEvery.fastMs`: that would double those calls, and a provider's
+     * plan may allow as few as 5 a minute.
+     */
+    boxScoreWaitMs: wholeNumber(2 * 60_000, { min: 10_000, max: 60 * 60_000 }),
+    /** How soon it looks again once the wait has run out and a root admin has been told. */
+    boxScoreOverdueMs: wholeNumber(30 * 60_000, { min: 10_000, max: 24 * 60 * 60_000 }),
+  },
   /** How long rows only operators read are kept. */
   kept: {
     /**
-     * An event spans about two weeks from release to settlement, so its finished jobs outlast it
-     * (Derek 2026-11-18).
+     * Finished jobs, a sync run's details and a loaded document a newer one replaced. An event spans
+     * about two weeks from release to settlement, so they outlast it (Derek 2026-11-18).
      */
     operatorRowsDays: wholeNumber(30, { min: 1, max: 366 }),
+    /** A resolved sync finding, from when it was resolved. Open and waived ones are kept for good. */
+    resolvedFindingsDays: wholeNumber(90, { min: 1, max: 3_660 }),
+    /** A sync run's summary: a full year, so a season can be compared with the one before. */
+    syncRunMonths: wholeNumber(12, { min: 1, max: 120 }),
   },
 } as const satisfies TuningGroup;
 

@@ -39,10 +39,10 @@ describe('DueNotificationsScheduler', () => {
     const notifications = { queueDue: jest.fn(async () => undefined) };
     const jobLock = { runExclusive: async (key: string, work: () => Promise<void>) => { keys.push(key); await work(); return true; } };
 
-    await scheduler(notifications, { kind: DueNotificationKind.DRAW_RECEIPTS, jobLock }).runSweep();
+    await scheduler(notifications, { kind: DueNotificationKind.DRAFT_EVENT_NOTICES, jobLock }).runSweep();
 
     expect(notifications.queueDue).toHaveBeenCalledWith(SWEPT_AT);
-    expect(keys).toEqual(['notifications-due:DRAW_RECEIPTS']);
+    expect(keys).toEqual(['notifications-due:DRAFT_EVENT_NOTICES']);
   });
 
   it('gives every kind a lock of its own, so two kinds can sweep on different server tasks at once', async () => {
@@ -103,7 +103,7 @@ describe('DueNotificationsScheduler', () => {
     });
 
     it('spreads the kinds\' sweeps thirty seconds apart, all after the lifecycle sweep\'s tick, then each every interval', async () => {
-      const kinds = [DueNotificationKind.ENTRY_REMINDERS, DueNotificationKind.DRAW_RECEIPTS, DueNotificationKind.COMMISSIONER_NOTICES]
+      const kinds = [DueNotificationKind.ENTRY_REMINDERS, DueNotificationKind.DRAFT_EVENT_NOTICES, DueNotificationKind.COMMISSIONER_NOTICES]
         .map((kind) => ({ kind, notifications: { queueDue: jest.fn(async () => undefined) } }));
       const schedulers = staggeredDueNotificationsSchedulers(kinds, { now: () => new Date(), unitOfWork: passThroughUnitOfWork, jobLock: heldHere(), sweeps: lockedSweeps(testJobStarts, { recheckMs: TEST_TUNING.checkEvery.fastMs }) });
       const swept = () => kinds.map(({ notifications }) => notifications.queueDue.mock.calls.length);

@@ -80,7 +80,7 @@ import { readSlotGames, type GamesEndpoint } from './provider-slot-places';
 import { NflReader } from './nfl-reader';
 import { NcaafReader } from './ncaaf-reader';
 import { BalldontlieCalls, BalldontlieRequestError, type BalldontlieClient } from './balldontlie-client';
-import type { ProviderRateLimitObserver } from '../../core/provider-call-policy';
+import type { ProviderCallTuning, ProviderRateLimitObserver } from '../../core/provider-call-policy';
 import { PgaReader } from './pga-reader';
 import { F1Reader } from './f1-reader';
 import { BOX_SCORE_ENDPOINTS } from './box-score-contract';
@@ -90,8 +90,7 @@ import { BALLDONTLIE_PATHS, isBalldontlieLeagueCode, type BalldontlieLeagueCode 
 
 export interface BalldontlieAdapterOptions {
   apiKey: string;
-  /** The most tasks that run background work at once, each taking an even share of the limit; 1 when unset. */
-  maxTasks?: number;
+  tuning: ProviderCallTuning;
   /** The clock the client paces by and the readers date their reads by (#3082); for tests, the wait. */
   now: Clock;
   sleep?: (ms: number) => Promise<void>;

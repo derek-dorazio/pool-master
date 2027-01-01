@@ -635,10 +635,6 @@ export class InMemoryContestWorld {
       recheckRemindersOnEvent: async (sportEventId, at) => this.recheckOpenContests((contest) => contest.sportEventIds.includes(sportEventId), at),
       recheckRemindersOfOpenContests: async (at) => this.recheckOpenContests(() => true, at),
       // The world records no draw rows, so none owes its receipts.
-      findDrawReceiptsPendingIds: async () => [],
-      findDrawReceiptsPendingOf: async () => null,
-      clearDrawReceiptsPending: async () => undefined,
-      recordDrawReceiptsFailed: async () => undefined,
       create: unexercised('ContestRepository.create'),
       replaceCoveredSlots: unexercised('ContestRepository.replaceCoveredSlots'),
       moveStatus: async (ids, move) => this.transitionContests(ids, move),

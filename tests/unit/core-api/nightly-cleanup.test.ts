@@ -16,6 +16,7 @@ import { ProviderDocumentRetention } from '../../../packages/core-api/src/module
 import { fakeLogger } from '../../support/fake-logger';
 import { heldElsewhere, heldHere } from '../../support/job-locks';
 import { inMemoryEmailMessages } from '../../support/in-memory-email-messages';
+import { TEST_TUNING } from '../../support/system-config';
 
 const RUN_HOUR = new Date('2026-10-29T08:05:00.000Z');
 const HOUR_MS = 60 * 60_000;
@@ -203,7 +204,7 @@ describe('sync-run retention', () => {
     const clearDetailsBatchSubmittedBefore = jest.fn((_before: Date, _limit: number) =>
       Promise.resolve(batches.shift() ?? 0));
 
-    const cleared = await new SyncRunDetailsRetention({ clearDetailsBatchSubmittedBefore }).purge(NOW);
+    const cleared = await new SyncRunDetailsRetention({ clearDetailsBatchSubmittedBefore }, TEST_TUNING.kept.operatorRowsDays).purge(NOW);
 
     expect(cleared).toBe(2012);
     expect(clearDetailsBatchSubmittedBefore).toHaveBeenCalledTimes(3);
@@ -213,7 +214,7 @@ describe('sync-run retention', () => {
   it('deletes runs submitted before the same day a year ago', async () => {
     const deleteBatchSubmittedBefore = jest.fn((_before: Date, _limit: number) => Promise.resolve(0));
 
-    const deleted = await new SyncRunRetention({ deleteBatchSubmittedBefore }).purge(NOW);
+    const deleted = await new SyncRunRetention({ deleteBatchSubmittedBefore }, TEST_TUNING.kept.syncRunMonths).purge(NOW);
 
     expect(deleted).toBe(0);
     expect(deleteBatchSubmittedBefore).toHaveBeenCalledWith(new Date('2025-10-29T08:00:00.000Z'), CLEANUP_BATCH_SIZE);
@@ -229,7 +230,7 @@ describe('provider document retention (#3372)', () => {
     const deleteReplacedPageLoadedBefore = jest.fn((_before: Date, _limit: number, _after: ReturnType<typeof cursor> | null) =>
       Promise.resolve(pages.shift() ?? { deleted: 0, next: null }));
 
-    const deleted = await new ProviderDocumentRetention({ deleteReplacedPageLoadedBefore }).purge(NOW);
+    const deleted = await new ProviderDocumentRetention({ deleteReplacedPageLoadedBefore }, TEST_TUNING.kept.operatorRowsDays).purge(NOW);
 
     expect(deleted).toBe(9);
     expect(deleteReplacedPageLoadedBefore.mock.calls).toEqual([

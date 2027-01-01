@@ -57,8 +57,6 @@ export type {
   ContestCreate,
   ContestEntryCreate,
   ContestEntryEdit,
-  PendingDrawReceipts,
-  DrawOwingReceipts,
   ContestStatusMoveTimes,
   ContestStatusMoveWrite,
   ReminderCheck,

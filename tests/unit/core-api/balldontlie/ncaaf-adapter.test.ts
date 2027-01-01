@@ -6,6 +6,7 @@ import { createFakeBalldontlie, pagedRoute, type FakeBalldontlie, type FakeRoute
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
 import { balldontlieLeague } from '../../../support/balldontlie-provider-rows';
 import { mappedSeasonTypes } from '../../../support/provider-places';
+import { TEST_PROVIDER_CALL_TUNING } from '../../../support/system-config';
 
 /**
  * The adapter's College Football Playoff reads against a fake BALLDONTLIE that checks every
@@ -45,6 +46,7 @@ function setup(routes: Record<string, FakeRoute> = defaultRoutes, now = NOW): { 
   global.fetch = api.fetch;
   let clock = now;
   const adapter = new BalldontlieAdapter({
+    tuning: TEST_PROVIDER_CALL_TUNING,
     apiKey: API_KEY,
     now: () => new Date(clock),
     sleep: (ms) => { clock += ms; return Promise.resolve(); },

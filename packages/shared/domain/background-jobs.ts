@@ -304,10 +304,11 @@ export const BACKGROUND_JOB_FINAL_FAILURE = {
   [BackgroundJobType.DRAW_SWEEPSTAKES]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
   [BackgroundJobType.CONTEST_ENTRY_REMINDERS]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
   [BackgroundJobType.CHECK_PROVIDER_FINDINGS]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
-  [BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
   // Queued once, by the void or the sync that needs it.
   [BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
   [BackgroundJobType.TELL_SETTLED_EVENT_START]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  // Queued once, by the draw.
+  [BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
   // Queued once, by the commissioner's press.
   [BackgroundJobType.SEND_CONTEST_ENTRY_REMINDER]: BackgroundJobFinalFailure.NEEDS_ADMIN,
   // A sweep queues it again while its work is still owed.

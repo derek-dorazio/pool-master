@@ -150,7 +150,7 @@ function liveRosterContest(contestType: RosterType, { tied = false }: { tied?: b
       // the draw's own writer; the deal itself shuffles.
       await seedUnit(prisma, async () => adaptersOver(prisma).contestEntryPickWriter.recordDraw({
         contestId: contest.id, seed: `scaling-${seeded.suffix}`, fieldOrder: field.map((row) => row.id), entryOrder: entryIds,
-        drawnByUserId: null, receiptsPendingContestSeasonSlotId: null, pool: RosterPickPool.EVENT_FIELD, picks: dealt,
+        drawnByUserId: null, pool: RosterPickPool.EVENT_FIELD, picks: dealt,
       }));
     }
     return { contestId: contest.id, ...(await cupOf(event)) };

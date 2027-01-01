@@ -32,9 +32,6 @@ const CERTIFICATE_PATH_PREFIX = '/SimpleNotificationService-';
  */
 export const SNS_MESSAGE_MAX_AGE_MS = 60 * 60 * 1000;
 
-/** How long fetching a certificate or confirming a subscription may take. */
-export const SNS_FETCH_TIMEOUT_MS = 5000;
-
 /** Whether `url` is an https URL on an SNS host, as a signing certificate or subscribe URL must be. */
 export function isSnsUrl(url: string, pathSuffix?: string): boolean {
   let parsed: URL;
@@ -50,8 +47,8 @@ export function isSnsUrl(url: string, pathSuffix?: string): boolean {
 }
 
 export interface SnsMessageVerifierOptions {
-  /** Fetches a signing certificate (PEM). The app's uses fetch; tests pass their own. */
-  fetchCertificate?: (url: string) => Promise<string>;
+  /** Fetches a signing certificate (PEM): `fetchSnsCertificate` in the app. */
+  fetchCertificate: (url: string) => Promise<string>;
   now: Clock;
 }
 
@@ -61,7 +58,7 @@ export class SnsMessageVerifier {
   private readonly now: Clock;
 
   constructor(options: SnsMessageVerifierOptions) {
-    this.fetchCertificate = options.fetchCertificate ?? fetchText;
+    this.fetchCertificate = options.fetchCertificate;
     this.now = options.now;
   }
 
@@ -123,10 +120,4 @@ function stringToSign(message: SnsMessage): string {
     if (value !== undefined) signed += `${field}\n${value}\n`;
   }
   return signed;
-}
-
-async function fetchText(url: string): Promise<string> {
-  const response = await fetch(url, { signal: AbortSignal.timeout(SNS_FETCH_TIMEOUT_MS) });
-  if (!response.ok) throw new Error(`Fetching ${url} answered ${String(response.status)}`);
-  return response.text();
 }

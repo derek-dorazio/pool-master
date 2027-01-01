@@ -37,7 +37,7 @@ import {
   integrationAdapters, integrationOwners, sportIdOf,
 } from '../helpers';
 import { adaptersOver, seedUnit } from '../../support/adapters-over';
-import { TEST_TUNING } from '../../support/system-config';
+import { TEST_PROVIDER_CALL_TUNING } from '../../support/system-config';
 
 // The syncs a loaded document starts (#3282), on the shared app and real Postgres, each run as the
 // app's own background jobs with every job they queue in turn: the same events, field and scores
@@ -61,7 +61,7 @@ const providerIds: string[] = [];
 beforeAll(async () => {
   await setupIntegrationTests();
   // The adapters the app's start builds with no secret set: those whose reads return loaded documents.
-  for (const provider of buildProviderAdapters(integrationOwners().ingestion.providerDocuments, { env: {}, maxTasks: TEST_TUNING.jobs.maxTasks })) getProviderRegistry().register(provider);
+  for (const provider of buildProviderAdapters(integrationOwners().ingestion.providerDocuments, { env: {}, tuning: TEST_PROVIDER_CALL_TUNING })) getProviderRegistry().register(provider);
 });
 afterEach(async () => {
   const prisma = getPrisma();

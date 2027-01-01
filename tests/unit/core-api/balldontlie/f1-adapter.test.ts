@@ -8,6 +8,7 @@ import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec
 import { balldontlieLeague } from '../../../support/balldontlie-provider-rows';
 import { feedScope } from '../../../support/balldontlie-feed-scope';
 import { mappedSeasonTypes, vendor } from '../../../support/provider-places';
+import { TEST_PROVIDER_CALL_TUNING } from '../../../support/system-config';
 
 /**
  * The adapter's Formula 1 reads (#2045), against a fake BALLDONTLIE that checks every request it
@@ -40,6 +41,7 @@ function setup(routes: Record<string, FakeRoute> = defaultRoutes): { adapter: Ba
   global.fetch = api.fetch;
   let clock = Date.UTC(2025, 4, 20);
   const adapter = new BalldontlieAdapter({
+    tuning: TEST_PROVIDER_CALL_TUNING,
     apiKey: API_KEY,
     now: () => new Date(clock),
     sleep: (ms) => { clock += ms; return Promise.resolve(); },

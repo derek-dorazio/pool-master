@@ -4,6 +4,7 @@ import { ProviderLeagueRefusedError } from '../../../../packages/core-api/src/mo
 import { createFakeBalldontlie, type FakeBalldontlie, type FakeRoute } from '../../../support/balldontlie-fake-api';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
 import { balldontlieLeague } from '../../../support/balldontlie-provider-rows';
+import { TEST_PROVIDER_CALL_TUNING } from '../../../support/system-config';
 
 /**
  * The adapter's roster read for the NCAA leagues (#2930), men's and women's basketball and college
@@ -20,6 +21,7 @@ function setup(league: string, routes: Record<string, FakeRoute>): { adapter: Ba
   const originalFetch = global.fetch;
   global.fetch = api.fetch;
   const adapter = new BalldontlieAdapter({
+    tuning: TEST_PROVIDER_CALL_TUNING,
     apiKey: API_KEY,
     now: () => new Date(Date.UTC(2026, 10, 12)),
     sleep: () => Promise.resolve(),

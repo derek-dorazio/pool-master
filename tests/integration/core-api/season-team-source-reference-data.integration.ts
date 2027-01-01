@@ -14,6 +14,7 @@ import { BALLDONTLIE_PATHS, isBalldontlieLeagueCode } from '../../../packages/co
 import { getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import type { Sport } from '@poolmaster/shared/domain';
 import { balldontlieLeague } from '../../support/balldontlie-provider-rows';
+import { TEST_PROVIDER_CALL_TUNING } from '../../support/system-config';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(() => teardownIntegrationTests());
@@ -35,6 +36,7 @@ async function readsRegularSeasonGames(league: { code: string; sport: Sport; nam
   };
   try {
     const adapter = new BalldontlieAdapter({
+      tuning: TEST_PROVIDER_CALL_TUNING,
       now: () => new Date(),
       apiKey: 'test-api-key',
     });
@@ -59,6 +61,7 @@ async function slateRequests(league: { code: string; sport: Sport; name: string 
   };
   try {
     const adapter = new BalldontlieAdapter({
+      tuning: TEST_PROVIDER_CALL_TUNING,
       now: () => new Date(),
       apiKey: 'test-api-key',
     });

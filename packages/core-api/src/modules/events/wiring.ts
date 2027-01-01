@@ -212,6 +212,8 @@ export function createPlayerTierSetService(
     jobs: FinalBoxScoreWaitDeps['jobs'];
     /** Where a final box score overdue is raised (#2688). */
     findings: FinalBoxScoreWaitDeps['findings'];
+    /** How soon it looks again while it waits. */
+    boxScoreWait: FinalBoxScoreWaitDeps['tuning'];
     /** What follows a set being built (#3921): an event page's offer opens on it. */
     domainEvents: PlayerTierSetServiceDeps['domainEvents'];
   },
@@ -219,7 +221,7 @@ export function createPlayerTierSetService(
 ): PlayerTierSetService {
   const stats = ports.gamePlayerStats;
   return new PlayerTierSetService({
-    finalBoxScores: new FinalBoxScoreWait({ now: systemClock, stats, sportLeagues: ports.sportLeagues, providers: ports.providerSettings, jobs: options.jobs, findings: options.findings }),
+    finalBoxScores: new FinalBoxScoreWait({ now: systemClock, stats, sportLeagues: ports.sportLeagues, providers: ports.providerSettings, jobs: options.jobs, findings: options.findings, tuning: options.boxScoreWait }),
     stats,
     sportLeagues: ports.sportLeagues,
     platformTierProfiles: ports.platformTierProfiles,

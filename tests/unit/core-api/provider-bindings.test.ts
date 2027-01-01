@@ -9,7 +9,7 @@ import {
 import { balldontlieTestProvider, poolmasterTestProvider } from '../../support/balldontlie-provider-rows';
 import { fakeLogger } from '../../support/fake-logger';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
-import { TEST_TUNING } from '../../support/system-config';
+import { TEST_PROVIDER_CALL_TUNING } from '../../support/system-config';
 
 /** A local run. `NODE_ENV` is what a bundler or Jest might set; it must not matter. */
 const LOCAL = { POOLMASTER_ENVIRONMENT: 'development' } as const;
@@ -18,7 +18,7 @@ const WITH_KEY = { ...LOCAL, BALLDONTLIE_API_KEY: 'a-key' } as const;
 /** No document is loaded: a provider whose reads return them is built but answers nothing. */
 const NO_DOCUMENTS = { findNewest: () => Promise.resolve(null) };
 
-const settings = (env: NodeJS.ProcessEnv) => ({ env, maxTasks: TEST_TUNING.jobs.maxTasks });
+const settings = (env: NodeJS.ProcessEnv) => ({ env, tuning: TEST_PROVIDER_CALL_TUNING });
 
 /** A registry with the adapters this environment builds. */
 function registryBuiltFrom(env: NodeJS.ProcessEnv): ProviderRegistry {

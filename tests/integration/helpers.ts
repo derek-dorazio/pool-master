@@ -42,7 +42,6 @@ import { buildAdminOverrideOffers,
   buildBackgroundJobQueue,
   buildChampionshipService,
   buildContestEntryPickService,
-  buildDrawReceipts,
   buildEventSyncJobs,
   buildLockTimeService,
   buildParticipantService,
@@ -83,14 +82,14 @@ import {
   type EmailSender,
   type EmailService,
 } from '../../packages/core-api/src/modules/email';
-import { visitSubscribeUrl } from '../../packages/core-api/src/modules/email/email-events-routes';
+import { visitSubscribeUrl } from '../../packages/core-api/src/modules/email/sns-requests';
+import type { FinalBoxScoreWaitTuning } from '../../packages/core-api/src/modules/ingestion/stats/final-box-score-wait';
 import { emailServiceInto } from '../support/email-service';
 import { snsSigner, TEST_TOPIC_ARN } from '../support/sns-messages';
 import { ProviderCode, SeasonCompetitionStatus, seasonPhaseStatusOf, type Sport } from '@poolmaster/shared/domain';
 import { TEST_BALLDONTLIE_WEBHOOK_SECRET } from '../support/balldontlie-webhooks';
 import { createContestNotices } from '../../packages/core-api/src/modules/notifications/wiring';
 import { createDueNotificationSweeps, createEntryReceipts, createSlotResettleNotices, DueNotificationKind, type DueNotifications } from '../../packages/core-api/src/modules/notifications';
-import { DrawReceiptsSweep } from '../../packages/core-api/src/modules/selections/draw-receipts-sweep';
 import { jobHandlers, testCurrentJobStart, testJobStarts, calledVia, viaJobHandler, viaAdmin, type AsyncTestEntryPoint, viaMemberRequest, viaSweep } from '../support/in-memory-background-jobs';
 import { createEventGamesReader, createEventLifecycleService, createSlotTiebreakerReader } from '../../packages/core-api/src/modules/events/wiring';
 import type { EventGamesReader } from '../../packages/core-api/src/modules/events/event-games-reader';
@@ -120,7 +119,6 @@ import { writePlayerFieldRows } from '../../packages/core-api/src/modules/ingest
 import { type SelectionService } from '../../packages/core-api/src/modules/selections/service';
 import { type PredictionService } from '../../packages/core-api/src/modules/selections/prediction-service';
 import { type SquaresService } from '../../packages/core-api/src/modules/selections/squares-service';
-import { type DrawReceipts } from '../../packages/core-api/src/modules/selections/draw-receipts';
 import type { FastifyBaseLogger } from 'fastify';
 import type { ProviderSettingsRepository, SportEventRepository, UserRepository, SportEventReleaseFacts } from '@poolmaster/shared/db';
 import type { ContestService } from '../../packages/core-api/src/modules/contests/service';
@@ -152,7 +150,7 @@ import { EventReleaseFactsReader } from '../../packages/core-api/src/modules/eve
 import { OWN_TEAM_SET } from '../../packages/core-api/src/modules/events/event-set-slot-reader';
 import type { CompetitionFormat } from '@poolmaster/shared/domain';
 import type { SystemConfig } from '../../packages/core-api/src/core/config';
-import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, TEST_JOB_RUNNER_TUNING, TEST_TUNING, TEST_JWT_CREDENTIAL, TEST_JWT_SECRET, testSystemConfig, type SystemConfigOverrides } from '../support/system-config';
+import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, TEST_JOB_RUNNER_TUNING, TEST_TUNING, TEST_JWT_CREDENTIAL, TEST_JWT_SECRET, testSystemConfig, type SystemConfigOverrides, TEST_BOX_SCORE_WAIT } from '../support/system-config';
 
 const JWT_SECRET = TEST_JWT_SECRET;
 const INTEGRATION_TEST_EMAIL_DOMAIN = '@integration.test';
@@ -400,11 +398,6 @@ export function integrationSelectionService(prisma: AppDatabase, wiring: Integra
   });
 }
 
-/** The draw receipts job's handler (#1171, #2853), as index.ts builds it. */
-export function integrationDrawReceipts(prisma: AppDatabase, wiring: IntegrationSelectionWiring): DrawReceipts {
-  return buildDrawReceipts(integrationAdapters(prisma), { selections: integrationSelectionService(prisma, wiring), logger: wiring.logger ?? fakeLogger() });
-}
-
 /**
  * Every clock-driven email's sweep (#845, #3415), by kind, as the app builds them: from their due
  * reads and the job starter only, apart from their job handlers.
@@ -417,9 +410,8 @@ export function integrationDueSweeps(prisma: AppDatabase, wiring: {
 }): Record<DueNotificationKind, DueNotifications> {
   const adapters = integrationAdapters(prisma);
   const sweeps = createDueNotificationSweeps(adapters, { ...wiring, offerings: integrationNoticeOfferings(prisma) });
-  const all = [...sweeps, { kind: DueNotificationKind.DRAW_RECEIPTS, notifications: new DrawReceiptsSweep({ contests: adapters.contests, jobs: wiring.jobs, logger: wiring.logger }) }];
   const of = (kind: DueNotificationKind): DueNotifications => {
-    const found = all.find((due) => due.kind === kind);
+    const found = sweeps.find((due) => due.kind === kind);
     if (found === undefined) throw new Error(`No ${kind} sweep was built`);
     // As the app's sweep loop runs it, in a sweep's job start scope (#3414).
     return calledVia(found.notifications, viaSweep);
@@ -430,7 +422,6 @@ export function integrationDueSweeps(prisma: AppDatabase, wiring: {
     [DueNotificationKind.DRAFT_EVENT_NOTICES]: of(DueNotificationKind.DRAFT_EVENT_NOTICES),
     [DueNotificationKind.MEMBER_JOINED_NOTICES]: of(DueNotificationKind.MEMBER_JOINED_NOTICES),
     [DueNotificationKind.PLAN_PREVIEW_NOTICES]: of(DueNotificationKind.PLAN_PREVIEW_NOTICES),
-    [DueNotificationKind.DRAW_RECEIPTS]: of(DueNotificationKind.DRAW_RECEIPTS),
   };
 }
 
@@ -980,7 +971,7 @@ async function buildTestApp(prisma: AppDatabase): Promise<FastifyInstance> {
       verifier: new SnsMessageVerifier({ now, fetchCertificate: integrationSns.fetchCertificate }),
       topicArn: TEST_TOPIC_ARN,
       // The app's own confirmer over a stand-in transport, so a confirmation inside a unit of work is refused (#3005).
-      confirmSubscription: (subscribeUrl) => visitSubscribeUrl(subscribeUrl, () => {
+      confirmSubscription: (subscribeUrl) => visitSubscribeUrl(subscribeUrl, { retryWaitsMs: TEST_TUNING.retry.tryHardMs, timeoutMs: TEST_TUNING.timeout.outboundCallMs }, () => {
         confirmedSnsSubscriptions.push(subscribeUrl);
         return Promise.resolve(new Response(null, { status: 200 }));
       }),
@@ -1711,6 +1702,6 @@ export function ensureSeasonCupDefinition(sportLeagueId: string, prisma: PrismaC
  * What settlement needs beyond its handler map (#2670): the queue its final box score reads go on,
  * and the sync findings, on the integration queue.
  */
-export function integrationSettlementWiring(prisma: AppDatabase = getAppPrisma()): { jobs: BackgroundJobQueue; findings: ProviderSyncFindingService; championship: ChampionshipService } {
-  return { jobs: integrationBackgroundJobs(prisma).queue, findings: integrationSyncFindings(prisma), championship: integrationChampionship(prisma) };
+export function integrationSettlementWiring(prisma: AppDatabase = getAppPrisma()): { jobs: BackgroundJobQueue; findings: ProviderSyncFindingService; boxScoreWait: FinalBoxScoreWaitTuning; championship: ChampionshipService } {
+  return { jobs: integrationBackgroundJobs(prisma).queue, findings: integrationSyncFindings(prisma), boxScoreWait: TEST_BOX_SCORE_WAIT, championship: integrationChampionship(prisma) };
 }

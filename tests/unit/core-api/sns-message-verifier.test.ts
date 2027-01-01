@@ -1,6 +1,6 @@
 import { isSnsUrl, SnsMessageVerifier } from '../../../packages/core-api/src/modules/email';
 import { snsSigner } from '../../support/sns-messages';
-import { visitSubscribeUrl } from '../../../packages/core-api/src/modules/email/email-events-routes';
+import { fetchSnsCertificate, visitSubscribeUrl } from '../../../packages/core-api/src/modules/email/sns-requests';
 import { insideUnitOfWork } from '../../support/unit-of-work';
 
 describe('SNS message verifier', () => {
@@ -109,21 +109,66 @@ describe('SNS message verifier', () => {
   });
 });
 
+/** Three retries with waits short enough for a test. */
+const CALL = { retryWaitsMs: [1, 1, 1], timeoutMs: 1_000 };
+
 describe('SNS subscription confirmation', () => {
   const subscribeUrl = 'https://sns.us-east-2.amazonaws.com/?Action=ConfirmSubscription&Token=abc';
 
   it('refuses to visit the subscribe URL inside a unit of work before the fetch starts (#3005), and visits it once outside one', async () => {
     const fetchUrl = jest.fn<Promise<Response>, Parameters<typeof fetch>>(() => Promise.resolve(new Response(null, { status: 200 })));
 
-    await expect(insideUnitOfWork(() => visitSubscribeUrl(subscribeUrl, fetchUrl)))
+    await expect(insideUnitOfWork(() => visitSubscribeUrl(subscribeUrl, CALL, fetchUrl)))
       .rejects.toMatchObject({ code: 'OUTBOUND_CALL_IN_UNIT_OF_WORK', what: 'sns.confirmSubscription' });
     expect(fetchUrl).not.toHaveBeenCalled();
 
-    await visitSubscribeUrl(subscribeUrl, fetchUrl);
+    await visitSubscribeUrl(subscribeUrl, CALL, fetchUrl);
     expect(fetchUrl.mock.calls.map(([url]) => url)).toEqual([subscribeUrl]);
   });
 
-  it('fails a confirmation SNS answers with an error status', async () => {
-    await expect(visitSubscribeUrl(subscribeUrl, () => Promise.resolve(new Response(null, { status: 403 })))).rejects.toThrow(/answered 403/);
+  it('fails a confirmation SNS refuses on its first try, naming the try and the status', async () => {
+    const fetchUrl = jest.fn(() => Promise.resolve(new Response(null, { status: 403 })));
+
+    await expect(visitSubscribeUrl(subscribeUrl, CALL, fetchUrl)).rejects.toThrow(/failed on try 1: .* answered 403/);
+    expect(fetchUrl).toHaveBeenCalledTimes(1);
+  });
+
+  it('makes a confirmation again after a 503 or a dropped connection, and stops once SNS answers', async () => {
+    const fetchUrl = jest.fn<Promise<Response>, Parameters<typeof fetch>>()
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockRejectedValueOnce(new TypeError('fetch failed'))
+      .mockResolvedValue(new Response(null, { status: 200 }));
+
+    await visitSubscribeUrl(subscribeUrl, CALL, fetchUrl);
+
+    expect(fetchUrl).toHaveBeenCalledTimes(3);
+  });
+
+  it('gives up once every wait is spent, naming the last try', async () => {
+    const fetchUrl = jest.fn(() => Promise.resolve(new Response(null, { status: 503 })));
+
+    await expect(visitSubscribeUrl(subscribeUrl, CALL, fetchUrl)).rejects.toThrow(/failed on try 4: .* answered 503/);
+    expect(fetchUrl).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe('SNS certificate fetch', () => {
+  const url = 'https://sns.us-east-2.amazonaws.com/cert.pem';
+
+  it('answers the certificate\'s text, trying again after a 500', async () => {
+    const fetchUrl = jest.fn<Promise<Response>, Parameters<typeof fetch>>()
+      .mockResolvedValueOnce(new Response(null, { status: 500 }))
+      .mockResolvedValue(new Response('the certificate'));
+
+    await expect(fetchSnsCertificate(url, CALL, fetchUrl)).resolves.toBe('the certificate');
+    expect(fetchUrl).toHaveBeenCalledTimes(2);
+  });
+
+  it('makes a fetch that timed out once only', async () => {
+    const timeout = Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' });
+    const fetchUrl = jest.fn(() => Promise.reject(timeout));
+
+    await expect(fetchSnsCertificate(url, CALL, fetchUrl)).rejects.toThrow(/failed on try 1: .* did not answer/);
+    expect(fetchUrl).toHaveBeenCalledTimes(1);
   });
 });

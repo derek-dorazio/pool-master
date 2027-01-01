@@ -32,7 +32,6 @@ export const DueNotificationKind = {
   DRAFT_EVENT_NOTICES: 'DRAFT_EVENT_NOTICES',
   MEMBER_JOINED_NOTICES: 'MEMBER_JOINED_NOTICES',
   PLAN_PREVIEW_NOTICES: 'PLAN_PREVIEW_NOTICES',
-  DRAW_RECEIPTS: 'DRAW_RECEIPTS',
 } as const;
 export type DueNotificationKind = (typeof DueNotificationKind)[keyof typeof DueNotificationKind];
 
@@ -59,7 +58,6 @@ const DUE_NOTIFICATIONS_LOCK_KEYS: Readonly<Record<DueNotificationKind, JobLockK
   DRAFT_EVENT_NOTICES: JobLockKey.NOTIFICATIONS_DUE_DRAFT_EVENT_NOTICES,
   MEMBER_JOINED_NOTICES: JobLockKey.NOTIFICATIONS_DUE_MEMBER_JOINED_NOTICES,
   PLAN_PREVIEW_NOTICES: JobLockKey.NOTIFICATIONS_DUE_PLAN_PREVIEW_NOTICES,
-  DRAW_RECEIPTS: JobLockKey.NOTIFICATIONS_DUE_DRAW_RECEIPTS,
 };
 
 export interface DueNotificationsSchedulerOptions extends NamedDueNotifications {

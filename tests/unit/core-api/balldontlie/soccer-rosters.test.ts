@@ -5,6 +5,7 @@ import { soccerTeamListSchema } from '../../../../packages/core-api/src/modules/
 import { createFakeBalldontlie, type FakeBalldontlie, type FakeRoute } from '../../../support/balldontlie-fake-api';
 import { readRecordedResponse } from '../../../support/balldontlie-vendor-spec';
 import { balldontlieLeague } from '../../../support/balldontlie-provider-rows';
+import { TEST_PROVIDER_CALL_TUNING } from '../../../support/system-config';
 
 /**
  * The adapter's roster read for the soccer leagues (#3878): a league read by matchweek (MLS, the
@@ -22,7 +23,7 @@ function setup(league: string, routes: Record<string, FakeRoute>): { adapter: Ba
   const api = createFakeBalldontlie({ league, apiKey: API_KEY, routes });
   const originalFetch = global.fetch;
   global.fetch = api.fetch;
-  const adapter = new BalldontlieAdapter({ apiKey: API_KEY, now: () => new Date(Date.UTC(2026, 11, 24)), sleep: () => Promise.resolve() });
+  const adapter = new BalldontlieAdapter({ tuning: TEST_PROVIDER_CALL_TUNING, apiKey: API_KEY, now: () => new Date(Date.UTC(2026, 11, 24)), sleep: () => Promise.resolve() });
   return {
     adapter,
     api,

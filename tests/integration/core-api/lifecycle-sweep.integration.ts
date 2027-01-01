@@ -42,7 +42,7 @@ import { planPreviewEndingJobHandler } from '../../../packages/core-api/src/modu
 import { memberJoinedNextDayJobHandler } from '../../../packages/core-api/src/modules/notifications/member-joined-job-handler';
 import { commissionerNoticeJobHandler, commissionerNoticesJobHandler } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job-handler';
 import { sportEventStillDraftEmailsJobHandler } from '../../../packages/core-api/src/modules/notifications/draft-event-notices-job-handler';
-import { asJobUnit, cleanupTestData, createTestUser, deliverQueuedIntegrationEmail, getAppPrisma, getPrisma, integrationAdapters, integrationBackgroundJobs, integrationBoxScoreScoring, integrationContestService, integrationDrawReceipts, integrationDueSweeps, integrationEmailConfig, integrationEmailOutboxDeps, integrationEventDerivations, integrationEventPages, integrationLockTimes, integrationNoticeOfferings, integrationOwners, integrationPlayerFieldRows, integrationSeasonSchedule, integrationSettlementWiring, integrationSlotResettles, integrationSyncFindings, integrationTiers, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asJobUnit, cleanupTestData, createTestUser, deliverQueuedIntegrationEmail, getAppPrisma, getPrisma, integrationAdapters, integrationBackgroundJobs, integrationBoxScoreScoring, integrationContestService, integrationDueSweeps, integrationEmailConfig, integrationEmailOutboxDeps, integrationEventDerivations, integrationEventPages, integrationLockTimes, integrationNoticeOfferings, integrationOwners, integrationPlayerFieldRows, integrationSeasonSchedule, integrationSettlementWiring, integrationSlotResettles, integrationSyncFindings, integrationTiers, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { DAY, HOUR, seedEventWithField, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { expectSameStatementCount } from '../query-scaling';
@@ -51,7 +51,6 @@ import { contestOnEvents, contestTemplateId, entrySlotOfEventRow, standingSlotOf
 import { dateSyncedSlot, linkTestSlot, oneEventSlotId } from '../../support/test-slots';
 import { PICK_EM_SCORING, newScoringConfigurationId, newTemplateScoringConfigurationIds, templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId, newTemplateRulesConfigurationId } from '../../support/rules-configuration';
-import { sweepstakesDrawReceiptsJobHandler } from '../../../packages/core-api/src/modules/selections/draw-receipts-job-handler';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { makeSeasonCurrent } from '../../support/current-season';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
@@ -142,9 +141,6 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
   const plans = new LeaguePlanService({ now: () => now, leagues: integrationAdapters(prisma).leagues, planEntitlements, logger });
   const runner = jobs.runWith({
     CONTEST_ENTRY_REMINDERS: contestEntryRemindersJobHandler(entryReminders, () => now),
-    // Each draw's receipts are a job the receipts sweep queues (#2853).
-    // Read when the job runs: the receipts sweep is built below, once the domain events exist.
-    SWEEPSTAKES_DRAW_RECEIPTS: (payload) => sweepstakesDrawReceiptsJobHandler(drawReceipts)(payload),
     LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: planPreviewEndingJobHandler(planPreviewNotices, () => now),
     // The move to Free is a job the preview notices sweep queues once a league's preview has ended (#3415).
     MOVE_ENDED_PLANS_TO_FREE: moveEndedPlansToFreeJobHandler(plans, () => now),
@@ -164,7 +160,6 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
     queue: jobs.queue,
     sportEventChanged: contestNotices,
   });
-  const drawReceipts = integrationDrawReceipts(prisma, { logger: logger, email, appBaseUrl, planEntitlements, domainEvents });
   const eventLifecycleService = createEventLifecycleService(integrationAdapters(prisma), {
     now: () => now,
     domainEvents,

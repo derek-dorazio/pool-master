@@ -208,6 +208,8 @@ export function createContestSettlementService(
     jobs: FinalBoxScoreWaitDeps['jobs'];
     /** Where a final box score overdue is raised (#2670). */
     findings: FinalBoxScoreWaitDeps['findings'];
+    /** How soon it looks again while it waits. */
+    boxScoreWait: FinalBoxScoreWaitDeps['tuning'];
     /** The app's one championship service (#3004): settlement records each squad's finish through it. */
     championship: ContestSettlementDeps['championship'];
   },
@@ -224,7 +226,7 @@ export function createContestSettlementService(
     years: ports.championshipYears,
     championship: options.championship,
     domainEvents: options.domainEvents,
-    finalBoxScores: new FinalBoxScoreWait({ now: systemClock, stats: ports.gamePlayerStats, sportLeagues: ports.sportLeagues, providers: ports.providerSettings, jobs: options.jobs, findings: options.findings }),
+    finalBoxScores: new FinalBoxScoreWait({ now: systemClock, stats: ports.gamePlayerStats, sportLeagues: ports.sportLeagues, providers: ports.providerSettings, jobs: options.jobs, findings: options.findings, tuning: options.boxScoreWait }),
     logger,
   });
 }

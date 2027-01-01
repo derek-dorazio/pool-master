@@ -1,7 +1,7 @@
 import { fakePickSheet, type FakePickSheet, type PickSheetFixtureTier } from '../../support/fake-pick-sheet';
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { sportEventSlots } from '../../support/sport-play';
-import { LeagueStatus, PicksSubmitRefusal, ContestEntryStatus, ContestStatus, ContestType, LeagueMembershipStatus, LeagueRole, SeasonSlotStatus, Sport, SportEventStatus, SportEventParticipantStatus, TierSetKind, TemplateCoverageMode, TiebreakerKind } from '@poolmaster/shared/domain';
+import { BackgroundJobType, LeagueStatus, PicksSubmitRefusal, ContestEntryStatus, ContestStatus, ContestType, LeagueMembershipStatus, LeagueRole, SeasonSlotStatus, Sport, SportEventStatus, SportEventParticipantStatus, TierSetKind, TemplateCoverageMode, TiebreakerKind } from '@poolmaster/shared/domain';
 import type {
   Contest,
   ContestConfiguration,
@@ -1637,9 +1637,8 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
       fieldOrder: expected.fieldOrder,
       entryOrder: expected.entryOrder,
       drawnByUserId: 'user-commissioner',
-      receiptsContestSeasonSlotId: ENTRY_SLOT_ID,
       entries: expected.entries,
-      jobs: [],
+      jobs: [expect.objectContaining({ type: BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS, payload: { contestId: CONTEST_ID, sportEventId: EVENT_ID } })],
     });
     const dealt = expected.entries.flatMap((drawn) => drawn.dealtIds);
     expect(dealt).toHaveLength(4);
@@ -1966,7 +1965,7 @@ describe('SelectionService.drawWhenDue — the automatic draw deals a Sweepstake
   });
 });
 
-describe('SelectionService.sendDrawReceipts — the lifecycle sweep sends a drawn contest\'s receipts (#1171)', () => {
+describe('SelectionService.sendDrawReceipts — the receipts job sends a drawn contest\'s receipts (#1171)', () => {
   const DRAWN = {
     contest: { contestType: ContestType.RANDOM_DRAW, drawnAt: RECORDED_DRAW_AT },
     configuration: {
@@ -1986,7 +1985,7 @@ describe('SelectionService.sendDrawReceipts — the lifecycle sweep sends a draw
     const sendEntrySubmittedEmails = mockFn<ContestService['sendEntrySubmittedEmails']>(async () => undefined);
     deps.entryReceipts = { sendEntrySubmittedEmails };
 
-    await service.sendDrawReceipts({ contestId: CONTEST_ID, sportEventId: EVENT_ID });
+    expect(await service.sendDrawReceipts({ contestId: CONTEST_ID, sportEventId: EVENT_ID })).toBe('sent');
 
     expect(sendEntrySubmittedEmails).toHaveBeenCalledTimes(1);
     const [receipt] = expectDefined(sendEntrySubmittedEmails.mock.calls[0]);
@@ -2247,8 +2246,8 @@ describe('SelectionService — what follows an entry that moves status, from the
     expect(reopened.wakes).not.toHaveBeenCalled();
   });
 
-  it('writes no job with a random draw, which submits every entry, and wakes nothing (#3114)', async () => {
-    const { service, writtenJobs, wakes } = setup({
+  it('writes only the receipts job with a random draw, though it submits every entry (#3114)', async () => {
+    const { service, writtenJobs } = setup({
       contest: { contestType: ContestType.RANDOM_DRAW },
       configuration: { rules: { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 2, countedScores: 1 } },
       entries: [entry(ENTRY_ID, SQUAD_ID), entry(OTHER_ENTRY_ID, 'squad-2')],
@@ -2256,8 +2255,7 @@ describe('SelectionService — what follows an entry that moves status, from the
 
     await service.runDraw({ contestId: CONTEST_ID, actorUserId: 'user-commissioner' });
 
-    expect(writtenJobs).toEqual([]);
-    expect(wakes).not.toHaveBeenCalled();
+    expect(writtenJobs).toEqual([expect.objectContaining({ type: BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS })]);
   });
 });
 

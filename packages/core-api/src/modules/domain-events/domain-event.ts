@@ -178,6 +178,12 @@ export const DomainEventType = {
   /** A commissioner pressed "Send reminder" on a contest (#4109): its send row was written. */
   CONTEST_ENTRY_REMINDER_SENT: 'CONTEST_ENTRY_REMINDER_SENT',
   /**
+   * A Sweepstakes was drawn (#601): every entry was dealt its picks and submitted. Said by
+   * `SelectionService.recordDraw`, the one writer, with the draw, for a commissioner's and the
+   * automatic one alike; a draw another caller recorded first is not one.
+   */
+  SWEEPSTAKES_DRAWN: 'SWEEPSTAKES_DRAWN',
+  /**
    * A league's championship year closed (#2666): its standings are stored and its results stand.
    * Said by the year-end job's close (`ChampionshipYearCloseService`), once per league and year; a
    * closed year whose standings are stored later is not one.
@@ -537,6 +543,13 @@ export interface ContestEntryReminderSent {
   contestEntryReminderSendId: string;
 }
 
+export interface SweepstakesDrawn {
+  type: typeof DomainEventType.SWEEPSTAKES_DRAWN;
+  contestId: string;
+  /** The event the draw dealt: its field, or the first event of a contest covering a whole Season. */
+  sportEventId: string;
+}
+
 export interface SportLeagueSeasonCreated {
   type: typeof DomainEventType.SPORT_LEAGUE_SEASON_CREATED;
   sportLeagueId: string;
@@ -590,7 +603,7 @@ export interface LeagueMemberJoined {
 }
 
 /** Every domain event: one member per entity change, discriminated by `type`. */
-export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | MatchesPlaceable | SportEventGamesChanged | SportEventBracketWritten | GamesPlacedPastScoresWindow | GameDecided | MatchGameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | ParticipantNamesChanged | GamesPostponedOrMoved | ContestLocksMoved | GamePicksVoided | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | ContestEventStandingsFrozen | SettledSlotCorrected | SportLeagueSeasonCreated | SportLeagueLockProfileChanged | SeasonScheduleStateChanged | EntryReminderHoursChanged | ContestEntryReminderSent | LeagueChampionshipYearClosed | LeagueMemberJoined | SportEventsCreated | SportEventDetailsChanged | SeasonSlotDatesMoved | SportEventFieldChanged | SeasonSlotSeatsChanged | SportEventDeleted | PlayerTierSetBuilt | MatchSidesChanged | GameCancellationsChanged;
+export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | MatchesPlaceable | SportEventGamesChanged | SportEventBracketWritten | GamesPlacedPastScoresWindow | GameDecided | MatchGameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | ParticipantNamesChanged | GamesPostponedOrMoved | ContestLocksMoved | GamePicksVoided | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | ContestEventStandingsFrozen | SettledSlotCorrected | SportLeagueSeasonCreated | SportLeagueLockProfileChanged | SeasonScheduleStateChanged | EntryReminderHoursChanged | ContestEntryReminderSent | SweepstakesDrawn | LeagueChampionshipYearClosed | LeagueMemberJoined | SportEventsCreated | SportEventDetailsChanged | SeasonSlotDatesMoved | SportEventFieldChanged | SeasonSlotSeatsChanged | SportEventDeleted | PlayerTierSetBuilt | MatchSidesChanged | GameCancellationsChanged;
 
 /** The member of `DomainEvent` whose type is `T`. */
 export type DomainEventOf<T extends DomainEventType> = Extract<DomainEvent, { type: T }>;

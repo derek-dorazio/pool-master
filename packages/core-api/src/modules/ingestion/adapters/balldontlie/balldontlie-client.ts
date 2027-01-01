@@ -17,7 +17,7 @@ import { errorMessage } from '../../../../core/error-message';
 import { leavingTheProcess } from '../../../../core/outbound';
 import type { ProviderPayloadRecorder } from '../provider-payload-recorder';
 import { jobErrorTypeOf, jobErrorTypeOfStatus } from '../../../background-jobs/job-error-type';
-import { ProviderCallPolicy, ProviderFailureKind, type ProviderCallFailure, type ProviderRateLimitObserver } from '../../core/provider-call-policy';
+import { ProviderCallPolicy, ProviderFailureKind, type ProviderCallFailure, type ProviderCallTuning, type ProviderRateLimitObserver } from '../../core/provider-call-policy';
 
 /** A query value: arrays are sent once per item, under the key exactly as given (`tournament_ids[]`). */
 export type BalldontlieQueryValue = string | number | boolean | readonly (string | number)[];
@@ -46,11 +46,8 @@ export interface BalldontlieCallsOptions {
   /** The provider's id (the adapter's `providerId`), naming it on a rate-limit refusal. */
   providerCode: ProviderCode;
   apiKey: string;
-  /** The most tasks that run background work at once; this task takes an even share of the limit. 1 when unset. */
-  maxTasks?: number;
+  tuning: ProviderCallTuning;
   payloads: ProviderPayloadRecorder;
-  /** How long one attempt may take before it is abandoned (and, by the call policy, retried). */
-  timeoutMs?: number;
   /** The clock the pacing reads (#3082); the wait, injectable so the pacing is testable without real time. */
   now: Clock;
   sleep?: (ms: number) => Promise<void>;
@@ -58,7 +55,6 @@ export interface BalldontlieCallsOptions {
   rateLimits?: ProviderRateLimitObserver;
 }
 
-const DEFAULT_TIMEOUT_MS = 10_000;
 /** The vendor's largest page; fewer pages keep a sweep inside the plan's rate limit. */
 export const BALLDONTLIE_MAX_PER_PAGE = 100;
 /** A cursor loop that has not ended after this many pages is treated as a vendor fault. */
@@ -78,27 +74,33 @@ export class BalldontlieContractError extends Error {
   }
 }
 
-/** One request the API answered with an error status, or never answered. */
+/**
+ * One try of a request the API answered with an error status, or never answered. Its message says
+ * which try it was, so the one that ends the call tells its job and sync run how many were made.
+ */
 export class BalldontlieRequestError extends Error implements ProviderCallFailure {
   constructor(
     readonly path: string,
     readonly status: number | null,
     message: string,
-    options?: { cause?: unknown; retryAfterMs?: number | null },
+    options: { tryNumber: number; cause?: unknown; retryAfterMs?: number | null },
   ) {
-    super(`BALLDONTLIE request ${path} failed: ${message}`, options);
+    super(`BALLDONTLIE request ${path} failed on try ${String(options.tryNumber)}: ${message}`, options);
     this.name = 'BalldontlieRequestError';
-    this.retryAfterMs = options?.retryAfterMs ?? null;
+    this.retryAfterMs = options.retryAfterMs ?? null;
   }
 
   /** The wait a 429's Retry-After named. */
   readonly retryAfterMs: number | null;
 
-  /** A 429 is rate limited; a 5xx or no answer is worth trying again; anything else is final. */
+  /**
+   * A 429 is rate limited; a 5xx or a dropped connection is worth trying again at once; a try that
+   * timed out and anything else is final.
+   */
   get providerFailure(): ProviderFailureKind {
     if (this.status === 429) return ProviderFailureKind.RATE_LIMITED;
-    if (this.status === null || RETRYABLE_STATUSES.has(this.status)) return ProviderFailureKind.TRANSIENT;
-    return ProviderFailureKind.FINAL;
+    const isWorthRetrying = this.status === null ? this.jobErrorType !== JobErrorType.TIMEOUT : RETRYABLE_STATUSES.has(this.status);
+    return isWorthRetrying ? ProviderFailureKind.TRANSIENT : ProviderFailureKind.FINAL;
   }
 
   /**
@@ -120,23 +122,21 @@ const RETRYABLE_STATUSES = new Set([500, 502, 503, 504]);
  * read was given.
  */
 export class BalldontlieCalls {
-  private readonly timeoutMs: number;
   private readonly policy: ProviderCallPolicy;
 
   constructor(private readonly options: BalldontlieCallsOptions) {
     this.policy = new ProviderCallPolicy({
       providerCode: options.providerCode,
-      maxTasks: options.maxTasks ?? 1,
+      tuning: options.tuning,
       now: options.now,
       ...(options.sleep && { sleep: options.sleep }),
       ...(options.rateLimits && { rateLimits: options.rateLimits }),
     });
-    this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   }
 
   /** The client of one read: the task's pacing and key, with the connection the read works for. */
   clientFor(connection: BalldontlieConnection): BalldontlieClient {
-    return new BalldontlieClient({ connection, apiKey: this.options.apiKey, payloads: this.options.payloads, policy: this.policy, timeoutMs: this.timeoutMs });
+    return new BalldontlieClient({ connection, apiKey: this.options.apiKey, payloads: this.options.payloads, policy: this.policy, timeoutMs: this.options.tuning.timeoutMs });
   }
 }
 
@@ -201,11 +201,12 @@ export class BalldontlieClient {
 
   /** Leaves the process: refused inside a unit of work (#3005), before any try or rate-limit wait. */
   private request(pathAndQuery: string): Promise<unknown> {
-    return leavingTheProcess('balldontlie.get', () => this.options.policy.execute(() => this.attempt(pathAndQuery), this.options.connection.requestsPerMinute));
+    return leavingTheProcess('balldontlie.get', () => this.options.policy.execute((tryNumber) => this.attempt(pathAndQuery, tryNumber), this.options.connection.requestsPerMinute));
   }
 
   /** One try: the parsed body, or the error that says what kind of failure it was. */
-  private async attempt(pathAndQuery: string): Promise<unknown> {
+  private async attempt(pathAndQuery: string, tryNumber: number): Promise<unknown> {
+    const noAnswer = (error: unknown) => new BalldontlieRequestError(pathAndQuery, null, `no response: ${errorMessage(error)}`, { tryNumber, cause: error });
     let response: Response;
     try {
       response = await fetch(`${this.options.connection.baseUrl.replace(/\/$/, '')}${pathAndQuery}`, {
@@ -213,11 +214,12 @@ export class BalldontlieClient {
         signal: AbortSignal.timeout(this.options.timeoutMs),
       });
     } catch (error) {
-      throw new BalldontlieRequestError(pathAndQuery, null, `no response: ${errorMessage(error)}`, { cause: error });
+      throw noAnswer(error);
     }
 
     if (response.ok) {
-      const text = await response.text();
+      // The connection can still drop, or the try run out of time, while the body arrives.
+      const text = await response.text().catch((error: unknown) => { throw noAnswer(error); });
       let body: unknown;
       try {
         body = JSON.parse(text);
@@ -232,7 +234,7 @@ export class BalldontlieClient {
       pathAndQuery,
       response.status,
       `${String(response.status)} ${await readErrorMessage(response)}`,
-      { retryAfterMs: retryAfterMs(response) },
+      { tryNumber, retryAfterMs: retryAfterMs(response) },
     );
   }
 }

@@ -3953,7 +3953,7 @@ export const BackgroundJobType = {
   CONTEST_ENTRY_REMINDERS: 'CONTEST_ENTRY_REMINDERS',
   /** Sends one commissioner's manual entry reminder (#4109): queued by the press, in its transaction, one job per send. */
   SEND_CONTEST_ENTRY_REMINDER: 'SEND_CONTEST_ENTRY_REMINDER',
-  /** Sends one Sweepstakes draw's receipts (#2853): queued by the receipts sweep, one job per draw still owing them. */
+  /** Sends one Sweepstakes draw's receipts (#2853): queued by the draw, in its transaction. */
   SWEEPSTAKES_DRAW_RECEIPTS: 'SWEEPSTAKES_DRAW_RECEIPTS',
   /** Checks one OPEN championship year past its settle date (#2922): waits on its unfinished contests, queues its leagues' year ends, or settles it. Queued by the hourly year check, one job per due year. */
   CHECK_CHAMPIONSHIP_YEAR: 'CHECK_CHAMPIONSHIP_YEAR',

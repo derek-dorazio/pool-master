@@ -8,6 +8,7 @@ import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec
 import { feedScope } from '../../../support/balldontlie-feed-scope';
 import { balldontlieLeague } from '../../../support/balldontlie-provider-rows';
 import { reg, mappedSeasonTypes } from '../../../support/provider-places';
+import { TEST_PROVIDER_CALL_TUNING } from '../../../support/system-config';
 
 /**
  * Each league of a sport is read on its own (#1797): a league the plan refuses, or whose read
@@ -38,6 +39,7 @@ function setup(routes: Record<string, FakeRoute>, logger?: FastifyBaseLogger, le
   global.fetch = api.fetch;
   let now = NOW;
   const adapter = new BalldontlieAdapter({
+    tuning: TEST_PROVIDER_CALL_TUNING,
     apiKey: API_KEY,
     now: () => new Date(now),
     sleep: (ms) => { now += ms; return Promise.resolve(); },

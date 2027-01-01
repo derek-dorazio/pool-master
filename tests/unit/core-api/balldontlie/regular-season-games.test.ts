@@ -10,6 +10,7 @@ import { balldontlieLeague } from '../../../support/balldontlie-provider-rows';
 import { feedScope } from '../../../support/balldontlie-feed-scope';
 import { z } from 'zod';
 import { timed } from '../../../support/timed-starts';
+import { TEST_PROVIDER_CALL_TUNING } from '../../../support/system-config';
 
 // The adapter's read of a week's regular-season games (#2142, slice 26.4), for the first-game
 // read: against a fake BALLDONTLIE that checks every request and reply against the vendor's
@@ -26,6 +27,7 @@ function setup(league: string, routes: Record<string, FakeRoute>): { adapter: Ba
   global.fetch = api.fetch;
   let clock = Date.UTC(2025, 10, 1);
   const adapter = new BalldontlieAdapter({
+    tuning: TEST_PROVIDER_CALL_TUNING,
     apiKey: API_KEY,
     now: () => new Date(clock),
     sleep: (ms) => { clock += ms; return Promise.resolve(); },

@@ -2,6 +2,7 @@ import type { Sport } from '@poolmaster/shared/domain';
 import { BalldontlieAdapter } from '../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import type { ProviderParticipant } from '../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { balldontlieLeague } from './balldontlie-provider-rows';
+import { TEST_PROVIDER_CALL_TUNING } from './system-config';
 
 /**
  * A league's teams as its participants sync reads them (#2843, #2907): the real BALLDONTLIE
@@ -24,6 +25,7 @@ export async function participantsOfRecording(
   };
   try {
     const adapter = new BalldontlieAdapter({
+      tuning: TEST_PROVIDER_CALL_TUNING,
       now: () => new Date(),
       apiKey: 'test-api-key',
     });

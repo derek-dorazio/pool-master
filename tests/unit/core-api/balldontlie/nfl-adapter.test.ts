@@ -6,6 +6,7 @@ import { createFakeBalldontlie, pagedRoute, type FakeBalldontlie, type FakeRoute
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
 import { balldontlieLeague } from '../../../support/balldontlie-provider-rows';
 import { post, reg, mappedSeasonTypes } from '../../../support/provider-places';
+import { TEST_PROVIDER_CALL_TUNING } from '../../../support/system-config';
 
 /**
  * The adapter's NFL reads against a fake BALLDONTLIE that checks every request it sends, and
@@ -57,6 +58,7 @@ function setup(routes: Record<string, FakeRoute> = defaultRoutes): { adapter: Ba
   global.fetch = api.fetch;
   let now = NOW;
   const adapter = new BalldontlieAdapter({
+    tuning: TEST_PROVIDER_CALL_TUNING,
     apiKey: API_KEY,
     now: () => new Date(now),
     sleep: (ms) => { now += ms; return Promise.resolve(); },
@@ -109,7 +111,7 @@ describe('BalldontlieAdapter (NFL)', () => {
       const harness = setup();
       restore = harness.restore;
       jest.spyOn(Date, 'now').mockReturnValue(Date.UTC(2027, 1, 1));
-      const adapter = new BalldontlieAdapter({ now: () => new Date(), apiKey: API_KEY });
+      const adapter = new BalldontlieAdapter({ tuning: TEST_PROVIDER_CALL_TUNING, now: () => new Date(), apiKey: API_KEY });
 
       await adapter.getUpcomingEvents(Sport.FOOTBALL, undefined, { providerLeague: balldontlieLeague('nfl'), seasonTypes: mappedSeasonTypes('nfl'), providerSeasonId: '2026' });
 

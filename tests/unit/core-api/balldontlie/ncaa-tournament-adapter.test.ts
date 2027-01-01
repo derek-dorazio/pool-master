@@ -8,6 +8,7 @@ import { ncaaFullBracket } from '../../../support/ncaa-full-bracket';
 import { feedScope } from '../../../support/balldontlie-feed-scope';
 import { balldontlieLeague } from '../../../support/balldontlie-provider-rows';
 import { mappedSeasonTypes, post } from '../../../support/provider-places';
+import { TEST_PROVIDER_CALL_TUNING } from '../../../support/system-config';
 
 /**
  * The adapter's NCAA basketball tournament reads, men's and women's, against a fake BALLDONTLIE
@@ -74,6 +75,7 @@ function setup(routes: Record<string, FakeRoute> = defaultRoutes, now = NOW): { 
   global.fetch = api.fetch;
   let clock = now;
   const adapter = new BalldontlieAdapter({
+    tuning: TEST_PROVIDER_CALL_TUNING,
     apiKey: API_KEY,
     now: () => new Date(clock),
     sleep: (ms) => { clock += ms; return Promise.resolve(); },

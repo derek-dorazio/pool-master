@@ -56,7 +56,6 @@ import { LeaguePlanService } from '../modules/plans/league-plan-service';
 import { moveEndedPlansToFreeJobHandler } from '../modules/plans/move-ended-plans-job';
 import { clearEventPagesJobHandler } from '../modules/event-pages/clear-event-pages-job';
 import { raiseParticipantEventVersionsJobHandler } from '../modules/events/participant-event-versions-job';
-import { DrawReceiptsSweep } from '../modules/selections/draw-receipts-sweep';
 import { SquadService } from '../modules/squads/service';
 import { SquadOwnerInvitationService } from '../modules/squads/owner-invitation-service';
 import { YearReviewService } from '../modules/history/year-review-service';
@@ -163,7 +162,6 @@ import {
   createLiveStandings,
   createMemberJoinedNotices,
   createPlanPreviewNotices,
-  DueNotificationKind,
   staggeredDueNotificationsSchedulers,
 } from '../modules/notifications';
 import { SyncRunDetailsRetention, SyncRunRetention } from '../modules/ingestion/persistence/sync-run-retention';
@@ -223,6 +221,7 @@ import type { CdnInvalidator } from '../core/cdn-invalidator';
 import type { JobStarts } from '../core/job-start';
 import type { TaskRolePlan } from '../core/task-role';
 import type { EmailEventsModuleOptions } from '../modules/email/email-events-routes';
+import { finalBoxScoreWaitTuning } from './feed-tuning';
 import type { Owners } from './owners';
 import {
   buildLeagueDelete,
@@ -232,7 +231,6 @@ import {
   buildChampionshipService,
   buildCupService,
   buildHistoryService,
-  buildDrawReceipts,
   buildEventSyncJobs,
   buildLockTimeService,
   buildParticipantService,
@@ -426,6 +424,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     findings: syncFindings,
     providers: ports.providerSettings,
     syncedLeagues: () => ports.sportLeagueSyncs.findEventSynced(),
+    recheckMs: tuning.checkEvery.fastMs,
     // A provider call's ending is in no request or job: each write opens a unit of its own (#3683).
     unitOfWork: jobUnitOfWork,
     logger: app.log,
@@ -435,7 +434,8 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     logger: app.log,
   });
   const championshipCalendarService = new ChampionshipCalendarService({ now: now, closedYears: ports.closedYears, contestYears: ports.contestYears, seasons: ports.championshipSeasons, settleSeasons: ports.settleSeasons, memberships: ports.leagueMemberships, logger: app.log });
-  const contestSettlement = createContestSettlementService(ports, app.log, { domainEvents, jobs: backgroundJobs, findings: syncFindings, championship: championshipService });
+  const boxScoreWait = finalBoxScoreWaitTuning(tuning);
+  const contestSettlement = createContestSettlementService(ports, app.log, { domainEvents, jobs: backgroundJobs, findings: syncFindings, boxScoreWait, championship: championshipService });
   const eventLifecycleService = createEventLifecycleService(ports, {
     now: now,
     domainEvents,
@@ -621,8 +621,6 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     now,
     logger: app.log,
   });
-  // Each draw's receipts are a job (#2853).
-  const drawReceipts = buildDrawReceipts(ports, { selections: selectionService, logger: app.log });
   // Each league's Premium preview ending reminder is a job (#2852), and so is the move to Free (#3415).
   const planPreviewNotices = createPlanPreviewNotices(ports, { email, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, planEntitlements });
   // Each league's commissioner notices are a job (#2850).
@@ -634,18 +632,16 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   const draftEventNotices = createDraftEventNotices(ports, { email, appBaseUrl, logger: app.log, releaseReadiness: sportEventServices.sportEvents });
   const dueNotificationsSchedulers = staggeredDueNotificationsSchedulers([
     ...createDueNotificationSweeps(ports, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), offerings: offeringsReader, logger: app.log }),
-    // A sweepstakes draw's receipts, queued by the draw for the sweep (#1171).
-    { kind: DueNotificationKind.DRAW_RECEIPTS, notifications: new DrawReceiptsSweep({ contests: ports.contests, jobs: backgroundJobs, logger: app.log }) },
   ], { jobLock, sweeps, logger: app.log, unitOfWork: jobUnitOfWork, now: now });
   // #1175: tables that grow without end are trimmed to their retention periods once a night.
   const nightlyCleanupScheduler = new NightlyCleanupScheduler({
     steps: [
       new RefreshTokenRetention(ports.refreshTokens),
       emailRetention,
-      new SyncRunDetailsRetention(ports.providerSyncRuns),
-      new SyncRunRetention(ports.providerSyncRuns),
-      new ProviderDocumentRetention(ports.providerDocuments),
-      new SyncFindingRetention(ports.providerSyncFindings),
+      new SyncRunDetailsRetention(ports.providerSyncRuns, tuning.kept.operatorRowsDays),
+      new SyncRunRetention(ports.providerSyncRuns, tuning.kept.syncRunMonths),
+      new ProviderDocumentRetention(ports.providerDocuments, tuning.kept.operatorRowsDays),
+      new SyncFindingRetention(ports.providerSyncFindings, tuning.kept.resolvedFindingsDays),
       new AbandonedDraftRetention(ports.contests, app.log),
       new BackgroundJobRetention(ports.backgroundJobs, tuning.kept.operatorRowsDays),
       new CurrentSeasonRecompute(owners.sportCatalog.sportLeagueSeasons, app.log),
@@ -1016,7 +1012,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   // The task that runs the background work runs the job runner (#1186); a job it queues itself wakes
   // it, and one an API-only task queued is found by its poll.
   // A league's player tier sets, built as each slot falls due (#2030).
-  const playerTierSets = createPlayerTierSetService(ports, { jobs: backgroundJobs, findings: syncFindings, domainEvents }, app.log);
+  const playerTierSets = createPlayerTierSetService(ports, { jobs: backgroundJobs, findings: syncFindings, boxScoreWait, domainEvents }, app.log);
   // The box scores a league's rating windows are missing (#2029), queued by a rating run that finds them.
   const ratingBoxScoreBackfill = new RatingBoxScoreBackfill({ now: now,
     recheckMs: tuning.checkEvery.fastMs,
@@ -1093,7 +1089,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     DRAW_SQUARES_BOARD: drawSquaresBoardJobHandler(squaresAutoDraws, app.log.child({ module: 'squares.autoDraw' })),
     CONTEST_ENTRY_REMINDERS: contestEntryRemindersJobHandler(entryReminders, now),
     SEND_CONTEST_ENTRY_REMINDER: sendContestEntryReminderJobHandler(entryReminders, now),
-    SWEEPSTAKES_DRAW_RECEIPTS: sweepstakesDrawReceiptsJobHandler(drawReceipts),
+    SWEEPSTAKES_DRAW_RECEIPTS: sweepstakesDrawReceiptsJobHandler(selectionService),
     LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: planPreviewEndingJobHandler(planPreviewNotices, now),
     MOVE_ENDED_PLANS_TO_FREE: moveEndedPlansToFreeJobHandler(leaguePlanService, now),
     // A change an event page shows clears the pages at the CDN, awaited, so a failed clear is tried again (#3884),
@@ -1331,6 +1327,8 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
       sportLeagues: ports.sportLeagueSyncs,
       findings: syncFindings,
       jobs: backgroundJobs,
+      coalesceMs: tuning.feed.webhookBurstMs,
+      reconcileDelayMs: tuning.feed.reconcileAfterMs,
       logger: app.log,
     }),
     webhooks: providerWebhooks,

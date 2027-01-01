@@ -461,9 +461,6 @@ export const PROVIDER_SYNC_FINDING_STATUS_ACTIONS = {
 } as const satisfies Partial<Record<ProviderSyncFindingAction, ProviderSyncFindingStatus>>;
 export type ProviderSyncFindingStatusAction = keyof typeof PROVIDER_SYNC_FINDING_STATUS_ACTIONS;
 
-/** How long a RESOLVED finding is kept after it was resolved. OPEN and WAIVED ones are kept for good. */
-export const RESOLVED_SYNC_FINDING_RETENTION_DAYS = 90;
-
 /**
  * The findings a root admin's Re-settle of their Season slot corrects (18.B, domain-model-concepts §4 *Not in the model*): a slot
  * changed after it completed, a box score or a result changed after settlement. A Re-settle

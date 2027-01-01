@@ -32,6 +32,13 @@ describe('readSystemConfig', () => {
     });
   });
 
+  it('makes a failed call again three times, within a second when it fails fast and within four when it tries hard, and gives each try 10 seconds', () => {
+    const { retry, timeout } = read().tuning;
+
+    expect(retry).toEqual({ failFastMs: [100, 200, 400], tryHardMs: [500, 1000, 2000] });
+    expect(timeout.outboundCallMs).toBe(10_000);
+  });
+
   it('takes an override from the variable named after the value\'s place in the config, leaving every other value at its default', () => {
     const { tuning } = read({ SYSTEM_CONFIG_CHECK_EVERY_QUEUE_MS: '500', SYSTEM_CONFIG_RERUN_QUEUED_WORK_MS: '1000, 2000' });
 
