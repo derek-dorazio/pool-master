@@ -9,7 +9,7 @@
 
 import type { Clock } from '../../core/clock';
 import type { BackgroundJobRepository, BackgroundJobRequeue } from '@poolmaster/shared/db';
-import type { BackgroundJob, BackgroundJobRequest, BackgroundJobType, JobStart } from '@poolmaster/shared/domain';
+import { JobStartedAs, type BackgroundJob, type BackgroundJobRequest, type BackgroundJobType, type JobScheduleDefinition, type JobStart } from '@poolmaster/shared/domain';
 import { BACKGROUND_JOB_PAYLOADS, BACKGROUND_JOB_SCOPES, backgroundJobSubjectOf, type BackgroundJobPayload } from './background-job-payloads';
 
 /**
@@ -43,6 +43,17 @@ export interface BackgroundJobOptions {
    */
   dedupeKey: string | null;
 }
+
+/** A schedule's door was asked for a job type its definition does not list (#4529): add the type to `JobScheduleDefinition.queues`, or queue it through another door. */
+class JobNotOfScheduleError extends Error {
+  constructor(type: BackgroundJobType, schedule: JobScheduleDefinition) {
+    super(`The ${schedule.code} schedule does not queue ${type} jobs: its definition lists ${schedule.queues.join(', ')}`);
+    this.name = 'JobNotOfScheduleError';
+  }
+}
+
+/** Why a job not queued by a schedule's run was queued: what a door that is no schedule's states. */
+export type JobStartedOffSchedule = Exclude<JobStartedAs, typeof JobStartedAs.SCHEDULE_RUN>;
 
 export class InvalidBackgroundJobPayloadError extends Error {
   constructor(type: BackgroundJobType, detail: string) {
@@ -85,23 +96,78 @@ export interface JobStarter {
   requeueFailed(jobId: string): Promise<BackgroundJobRequeue>;
 }
 
-/** The one way to queue a background job; checks the payload against its type's schema first. */
-export class BackgroundJobQueue implements JobRequests, JobStarter, JobWake {
-  private runner?: { wake(): void };
+/**
+ * What a door states, in its type (#4529): a holder's dependency names the one it takes, so the
+ * composition root cannot hand a sweep, a "do it now" service or the domain event handler map a
+ * door that states anything else. It does not compile.
+ */
+export interface JobDoor<StartedAs extends JobStartedAs> {
+  /** Why every job this door queues was queued. */
+  readonly startedAs: StartedAs;
+}
+
+/** A schedule's own door: what the sync tick, a timed sweep and the jobs of its chain queue through. */
+export type ScheduleRunJobs = JobRequests & Pick<JobStarter, 'enqueueAll'> & JobDoor<typeof JobStartedAs.SCHEDULE_RUN>;
+
+/** The door of a person's own request for the work: what a "do it now" service builds its job through. */
+export type OwnRequestJobs = JobRequests & JobDoor<typeof JobStartedAs.OWN_REQUEST>;
+
+/**
+ * The one way to queue a background job; checks the payload against its type's schema first.
+ *
+ * A queue is one door (#4529): every request it builds is stamped with why it was queued, the
+ * `startedAs` the queue was made with. There is no queue without one, so no request has a default,
+ * and a request takes nothing from the job under way. The composition root makes the app's doors
+ * from one queue (`as`) and hands each holder the door that is true of the jobs it queues: the
+ * domain event handler map and a write whose result needs a job get the follow-up door, a timed
+ * sweep and the jobs of its chain the schedule's, and a route that runs work because a person
+ * asked for that work (Sync now) the person's own. A holder that queues two kinds holds two doors.
+ *
+ * A schedule's door (`forSchedule`) is the only one that states a run of a schedule, and it builds
+ * requests only of the job types that schedule's definition lists: any other throws
+ * (`JobNotOfScheduleError`). So the list is what the schedule queues, and a job type's definition
+ * can name as its schedule only one that lists it.
+ */
+export class BackgroundJobQueue<StartedAs extends JobStartedAs = JobStartedAs> implements JobRequests, JobStarter, JobWake, JobDoor<StartedAs> {
+  /** Shared by every door made from one queue, so the runner set on any of them is woken by all. */
+  private readonly wakeTarget: { runner?: { wake(): void } };
 
   constructor(private readonly options: {
     jobs: Pick<BackgroundJobRepository, 'enqueueAll' | 'enqueueReturning' | 'requeueFailed'>;
     /** What started the work in progress: the entry point's scope (#1861, #3152). */
     currentStart: () => JobStart;
     now: Clock;
-  }) {}
+    /** Why every job this door queues was queued (#4529), for a door that is no schedule's. */
+    startedAs: StartedAs & JobStartedOffSchedule;
+  }, wakeTarget: { runner?: { wake(): void } } = {}, private readonly schedule: JobScheduleDefinition | null = null) {
+    this.wakeTarget = wakeTarget;
+    // A schedule's door is built only by `forSchedule`, whose return type says SCHEDULE_RUN.
+    this.startedAs = (schedule === null ? options.startedAs : JobStartedAs.SCHEDULE_RUN) as StartedAs;
+  }
+
+  /** What this door states of every request it builds: why the job was queued (#4529). */
+  readonly startedAs: StartedAs;
+
+  /** Another door onto the same queue: its requests are stamped `startedAs`, and it wakes the same runner. */
+  as<Other extends JobStartedOffSchedule>(startedAs: Other): BackgroundJobQueue<Other> {
+    return new BackgroundJobQueue<Other>({ ...this.options, startedAs }, this.wakeTarget);
+  }
+
+  /**
+   * A schedule's door onto the same queue, for the sync tick or a timed sweep and the jobs of its
+   * chain: its requests are stamped a run of the schedule, and it builds only the job types the
+   * schedule's definition lists.
+   */
+  forSchedule(schedule: JobScheduleDefinition): BackgroundJobQueue<typeof JobStartedAs.SCHEDULE_RUN> {
+    return new BackgroundJobQueue<typeof JobStartedAs.SCHEDULE_RUN>(this.options as never, this.wakeTarget, schedule);
+  }
 
   /**
    * The runner a queued job wakes, so a job on an idle system starts at once on the task that
    * queued it rather than at the next poll. Set once, when the app is built.
    */
   wakes(runner: { wake(): void }): void {
-    this.runner = runner;
+    this.wakeTarget.runner = runner;
   }
 
   /** A job checked against its type's schema, for an adapter to write in the caller's transaction. */
@@ -110,6 +176,7 @@ export class BackgroundJobQueue implements JobRequests, JobStarter, JobWake {
     payload: BackgroundJobPayload<T>,
     options: BackgroundJobOptions,
   ): BackgroundJobRequest {
+    if (this.schedule !== null && !this.schedule.queues.includes(type)) throw new JobNotOfScheduleError(type, this.schedule);
     const parsed = BACKGROUND_JOB_PAYLOADS[type].safeParse(payload);
     if (!parsed.success) throw new InvalidBackgroundJobPayloadError(type, parsed.error.message);
     // The registries are exhaustive over the type, so the scope for `type` reads this payload.
@@ -127,6 +194,8 @@ export class BackgroundJobQueue implements JobRequests, JobStarter, JobWake {
       // request, webhook delivery, sweep or job handler under way (`JobStarts.current`), which
       // throws when there is none.
       start: this.options.currentStart(),
+      // Why it was queued (#4529) is this door's, stated when the door was made.
+      startedAs: this.startedAs,
       ...scope,
       ...(subject !== undefined && { subject }),
     };
@@ -162,6 +231,6 @@ export class BackgroundJobQueue implements JobRequests, JobStarter, JobWake {
 
   /** A job the caller wrote in its own transaction has committed: run it now. */
   queued(): void {
-    this.runner?.wake();
+    this.wakeTarget.runner?.wake();
   }
 }

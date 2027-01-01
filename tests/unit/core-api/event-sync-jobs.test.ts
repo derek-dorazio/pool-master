@@ -8,6 +8,7 @@
 import { fetchThenWrite } from '../../support/fetch-then-write';
 import { expect } from '@jest/globals';
 import {
+  JobStartedAs,
   BackgroundJobStatus,
   BackgroundJobType,
   JobTrigger,
@@ -124,7 +125,7 @@ function setup(options: {
     schedule: { getConfig: () => Promise.resolve({ ...defaults, SCORES: { ...defaults.SCORES, enabled: options.scoresOn ?? true } }) },
     logger: fakeLogger(),
   });
-  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: runs.jobs, currentStart: testCurrentJobStart });
+  const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: runs.jobs, currentStart: testCurrentJobStart });
   const ingestion = calledVia(new IngestionService({
     years: OPEN_CHAMPIONSHIP_YEARS,
     now: () => new Date(),
@@ -136,7 +137,7 @@ function setup(options: {
     webhooks: { isOn: () => false, isSecretSet: () => false },
     jobHistory: { countByScope: () => Promise.resolve([]) },
     syncRunLedger: ledger,
-    jobs: queue,
+    syncNowJobs: queue.as(JobStartedAs.OWN_REQUEST),
     logger: fakeLogger(),
   }), { syncSportEvent: viaAdmin('admin-1') });
   const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),

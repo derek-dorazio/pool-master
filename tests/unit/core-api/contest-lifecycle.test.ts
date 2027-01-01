@@ -1,5 +1,5 @@
 import type { ContestRepository, ContestStatusMoveWrite } from '@poolmaster/shared/db';
-import { BackgroundJobType, ContestStatus } from '@poolmaster/shared/domain';
+import { JobStartedAs, BackgroundJobType, ContestStatus } from '@poolmaster/shared/domain';
 import { ContestLifecycle } from '../../../packages/core-api/src/modules/contests/contest-lifecycle';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { inMemoryBackgroundJobs, testCurrentJobStart, calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
@@ -28,7 +28,7 @@ function guardedContests(statuses: Record<string, ContestStatus>, options: { fai
 }
 
 function lifecycle(contests: ContestRepository) {
-  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
+  const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
   jest.spyOn(queue, 'queued');
   return { queue, contestLifecycle: calledVia(new ContestLifecycle(contests, testDomainEvents({ queue })), viaJobHandler) };
 }

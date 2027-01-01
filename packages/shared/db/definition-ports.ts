@@ -28,6 +28,8 @@ import type {
   ContestTypeDefinition,
   EmailTemplateDefinition,
   EmailTemplateKey,
+  JobSchedule,
+  JobScheduleDefinition,
   LeaguePaymentKind,
   LeaguePaymentKindDefinition,
   LeaguePlan,
@@ -109,6 +111,15 @@ export type PricingProfileDefinitionReader = DefinitionReader<PricingProfile, Pr
  * (`SystemConfig`), or a type's payload, scope or handler, which are code in their own registries.
  */
 export type BackgroundJobTypeDefinitionReader = DefinitionReader<BackgroundJobType, BackgroundJobTypeDefinition>;
+
+/**
+ * What each job schedule is (#4529): the job types the sync tick, a timed sweep or the final box
+ * score wait queues on its runs, its chain's jobs included. The job queue asks it when it makes a schedule's door, which
+ * builds requests of those types only.
+ * Don't use for: how often a schedule runs (`SystemConfig`), or which schedules run a failed job of
+ * a type again, which is that type's own fact (`BackgroundJobTypeDefinition.schedules`).
+ */
+export type JobScheduleDefinitionReader = DefinitionReader<JobSchedule, JobScheduleDefinition>;
 
 /**
  * What each scoring family is (#4420): whether its feed states places, and which results it

@@ -175,7 +175,7 @@ async function subjectRows() {
     data: { leagueId, ...(await contestOnEvents(prisma, [event.id])), name: `Kinds Contest ${suffix}`, status: 'OPEN', contestType: 'TIERED' },
   });
   const entry = await prisma.contestEntry.create({ data: { contestId: contest.id, squadId: squad.id, name: `Kinds Entry ${suffix}` } });
-  const job = await prisma.backgroundJob.create({ data: { type: 'CONTEST_STARTED_EMAILS', payload: {}, trigger: 'SCHEDULE' } });
+  const job = await prisma.backgroundJob.create({ data: { type: 'CONTEST_STARTED_EMAILS', payload: {}, trigger: 'SCHEDULE', startedAs: 'FOLLOW_UP' } });
   const [contestSeasonSlotId] = await entrySlotIdsOfRow(prisma, contest.id);
   const { sportLeagueSeasonCompetitionSlotId: seasonSlotId } = await prisma.sportEventSlot.findUniqueOrThrow({ where: { id: expectDefined(sportEventSlotId) } });
   const round = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: event.id, roundNumber: 1 } } });

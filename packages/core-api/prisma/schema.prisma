@@ -1028,6 +1028,14 @@ enum PrismaJobTrigger {
   SYSTEM
 }
 
+/// Why one background job was queued (#4529): a run of its schedule, a person's own request for
+/// this work, or a follow-up to a change. Beside `PrismaJobTrigger`, which says the entry point.
+enum PrismaJobStartedAs {
+  SCHEDULE_RUN
+  OWN_REQUEST
+  FOLLOW_UP
+}
+
 /// Why a background job did not do its work (#1861).
 enum PrismaJobErrorType {
   RATE_LIMITED
@@ -8646,6 +8654,11 @@ model BackgroundJob {
   /// What started it (#1861); jobs from before #1861 read SYSTEM.
   /// Source: SYSTEM. Write: ONCE.
   trigger         PrismaJobTrigger
+  /// Why this job was queued (#4529): stated by the door that built its request, never worked
+  /// out from `trigger` and the type. With the type's `rerunBy` it says who runs a failed job
+  /// again (`whoRerunsFailedJob`). Rows from before #4529 hold what their trigger implied.
+  /// Source: SYSTEM (the door that queued it). Write: ONCE.
+  startedAs       PrismaJobStartedAs              @map("started_as")
   /// The person whose request queued it: set only for ADMIN and COMMISSIONER (#1861). Null once they are deleted.
   /// Source: FK (User). Write: ONCE.
   startedByUserId String?                         @map("started_by_user_id") @db.Uuid
