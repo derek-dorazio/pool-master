@@ -4,7 +4,7 @@
  * event's or Season's slots, as the mode allows (resolved when a contest copies its slots, #2014).
  * Every rule here reads slot facts (competition, phase kind, slot kind, match format), never a name.
  */
-import { MatchFormat, ContestType, TemplateCoverageMode } from '@poolmaster/contract';
+import { ContestEntryMethod, MatchFormat, TemplateCoverageMode } from '@poolmaster/contract';
 import type { ContestTypeDefinition } from './contest-type-definition';
 import type { ContestTemplateSlot } from './contest-management-types';
 import type { SlotKindDefinition } from './slot-kind-definition';
@@ -53,7 +53,7 @@ function isBracketSlot(slot: Pick<CoverageSlot, 'kindDefinition' | 'matchFormat'
  * Knockout round points give every covered round its value (#2018), so any slots fit them.
  */
 export function templateCoverageProblem(
-  template: { coverageMode: TemplateCoverageMode; typeDefinition: Pick<ContestTypeDefinition, 'code' | 'allowsSeasonCoverage'> },
+  template: { coverageMode: TemplateCoverageMode; typeDefinition: Pick<ContestTypeDefinition, 'entryMethod' | 'allowsSeasonCoverage'> },
   slots: readonly CoverageSlot[],
 ): TemplateCoverageProblem | null {
   if (template.coverageMode === TemplateCoverageMode.SEASON && !template.typeDefinition.allowsSeasonCoverage) {
@@ -68,7 +68,7 @@ export function templateCoverageProblem(
       return TemplateCoverageProblem.ALL_LISTED_SPANS_EVENTS;
     }
   }
-  if (template.typeDefinition.code === ContestType.BRACKET && !slots.every(isBracketSlot)) {
+  if (template.typeDefinition.entryMethod === ContestEntryMethod.BRACKET && !slots.every(isBracketSlot)) {
     return TemplateCoverageProblem.BRACKET_OUTSIDE_KNOCKOUT;
   }
   return null;

@@ -6128,6 +6128,60 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "needsGameChosen",
+      "now": 0,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PICKS_BY_TIER_CONTEST_TYPES",
+      "now": 0,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "picksByPrice",
+      "now": 0,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "VOIDING_CONTEST_TYPES",
+      "now": 0,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "picksWeekByWeek",
+      "now": 0,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "countSquaresEntries",
+      "now": 0,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "STILL_IN_PLAY_CANDIDATES",
+      "now": 0,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "picksByTier(",
+      "now": 0,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "lineupValueShown(",
+      "now": 0,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "EmailUnsubscribeLinkInvalidError",
       "now": 0,
       "reason": "retired by #4456"

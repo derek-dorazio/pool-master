@@ -33,7 +33,6 @@ export const pickEmPredictionEngine: PredictionEngine = {
   contestType: ContestType.PICK_EM,
   pickWindow: PickWindow.UNTIL_MATCH_START,
   readsEarlierWeeks: false,
-  voidsPicksOfUnplayedGames: true,
   compareGames: byKickoffThenPlace,
 
   tiebreakerGame({ games }) {

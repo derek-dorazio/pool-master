@@ -68,7 +68,6 @@ import { stubInstance } from '../../support/stub-instance';
 import { eventOwnFacts, slotDatesOver, IN_MEMORY_SEASON_ID, InMemorySportEvents, NO_BRACKET_SEATS, UNCONTENDED_EVENT_ROWS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { pricingProfileDefinitions, samePriceForEverySize, STANDARD_PRICING } from '../../support/budget-pricing';
 import {
-  fakeContestConfigurationRepo,
   fakeContestRepo,
 } from '../../support/repo-fakes';
 import { mockFn } from '../../support/mock-fn';
@@ -111,7 +110,6 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
   const lifecycle = new EventLifecycleService(
     {
       contests: fakeContestRepo(),
-      configurations: fakeContestConfigurationRepo(),
       eventGames: store.eventGames(),
       findings: { raise: jest.fn(async () => undefined), resolveOfEvent: jest.fn(async () => 0) },
       goLiveJobs: NO_SETTLE_JOBS.jobs,

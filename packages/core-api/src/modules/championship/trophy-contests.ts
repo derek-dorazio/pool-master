@@ -202,8 +202,8 @@ function runOf(contest: FinalContestSetup, { season }: TrophyContestParts): Omit
 }
 
 /** The perpetual trophy a contest is a run of, by `trophyKeyOf`; null for none, as for a contest made from no setup. */
-function trophyOf({ template, contestType }: FinalContestSetup, { slotDefinitions, event }: TrophyContestParts): HistoryContestTrophy | null {
+function trophyOf({ template, typeDefinition }: FinalContestSetup, { slotDefinitions, event }: TrophyContestParts): HistoryContestTrophy | null {
   if (template === null) return null;
-  const key = trophyKeyOf({ templateId: template.id, coverageMode: template.coverageMode, contestType, slotDefinitions });
+  const key = trophyKeyOf({ templateId: template.id, coverageMode: template.coverageMode, typeDefinition, slotDefinitions });
   return key === null ? null : { key, setupName: template.name, soleSlotName: soleItem(slotDefinitions)?.name ?? null, event };
 }

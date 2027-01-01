@@ -142,7 +142,6 @@ describe('CommissionerNotices', () => {
       jobs,
       sportEvents: { ...events, findNoticeEvents: (ids) => { noticeEventReads += 1; return events.findNoticeEvents(ids); } },
       contests: world.contestRepo(),
-      configurations: world.configurationRepo(),
       eventGames: noGames().eventGames,
       offerings: {
         readStartingBy: () => Promise.resolve(offeringsRead()),
@@ -1241,15 +1240,12 @@ describe('CommissionerNotices', () => {
         const sportEvent = event({ name: `Event ${String(index)}`, status: SportEventStatus.DRAFT, startDate: inDays(1.9) });
         world.addConfiguration(world.addContest(league.id, { name: `Contest ${String(index)}`, status: ContestStatus.DRAFT, sportEventIds: [sportEvent.id] }).id);
       }
-      const configurations = world.configurationRepo();
       const leagueRepo = world.leagueRepo();
       const users = world.userRepo();
       const contests = world.contestRepo();
       const reads = {
         drafts: jest.spyOn(contests, 'findDraftsLockingBy'),
         leagueDrafts: jest.spyOn(contests, 'findLeagueDraftsLockingBy'),
-        rules: jest.spyOn(configurations, 'findRulesByContests'),
-        rulesOfOne: jest.spyOn(configurations, 'findRulesByContest'),
         leagues: jest.spyOn(leagueRepo, 'findByIds'),
         leagueById: jest.spyOn(leagueRepo, 'findById'),
         told: jest.spyOn(outbox, 'findLeaguesTold'),
@@ -1257,18 +1253,18 @@ describe('CommissionerNotices', () => {
         commissioners: jest.spyOn(users, 'findActiveCommissioners'),
       };
 
-      const run = notices({ configurations, contests, leagues: leagueRepo, users });
+      const run = notices({ contests, leagues: leagueRepo, users });
       const counts = () => Object.fromEntries(Object.entries(reads).map(([name, read]) => [name, read.mock.calls.length]));
 
       await run.sweep.queueDue(NOW);
-      expect(counts()).toEqual({ drafts: 1, leagueDrafts: 0, rules: 1, rulesOfOne: 0, leagues: 1, leagueById: 0, told: 0, toldForContest: 1, commissioners: 0 });
+      expect(counts()).toEqual({ drafts: 1, leagueDrafts: 0, leagues: 1, leagueById: 0, told: 0, toldForContest: 1, commissioners: 0 });
       for (const read of Object.values(reads)) read.mockClear();
       await run.runJobs(NOW);
 
       expect(sent('CONTEST_NOT_OPEN')).toHaveLength(6);
       // One of each read per league's job, for its own two drafts, and again in each draft's own
       // notice job (#3069), which alone reads the league's commissioners.
-      expect(counts()).toEqual({ drafts: 0, leagueDrafts: 9, rules: 9, rulesOfOne: 0, leagues: 9, leagueById: 0, told: 0, toldForContest: 9, commissioners: 6 });
+      expect(counts()).toEqual({ drafts: 0, leagueDrafts: 9, leagues: 9, leagueById: 0, told: 0, toldForContest: 9, commissioners: 6 });
       // Each job's read answers again for the same league, to see whom it read.
       const readUsers = (await Promise.all(reads.commissioners.mock.calls.map((args) => users.findActiveCommissioners(...args)))).flat();
       expect(new Set(readUsers.map((user) => user.id))).toEqual(new Set(commissioners.map((user) => user.id)));
