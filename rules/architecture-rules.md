@@ -993,7 +993,11 @@ crosses owners is asked of that owner by id.
    exports, mapped by that owner's function. The fragment holds only that parent row's own
    columns, and no relation beyond the next required parent. Up only (an event to its Season and
    sport league; an event slot to its Season slot and slot definition; a field row to its
-   competitor), never down to children and never sideways.
+   competitor), never down to children and never sideways. An optional parent may be joined the
+   same way when its null has one meaning the schema states (the parent is gone), and the answer
+   then says null rather than standing in a value (an invitation to its sender); the reader's own
+   row is still answered, and it filters or orders on whether the parent is there only by its own
+   foreign key column.
 2. **The ids of a linked row.** A reader may read, through a fragment the other owner exports,
    the ids only of a row linked one-to-one (or zero-or-one) to a row it already reads (a Season
    slot's event slot and its event id). No other column of that row.
