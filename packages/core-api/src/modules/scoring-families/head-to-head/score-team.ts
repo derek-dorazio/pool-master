@@ -31,7 +31,7 @@ import {
   decidedResult,
   nonKnockoutWinPoints,
   SportEventParticipantStatus,
-  SportEventStatus,
+  type SportEventStatus,
   coveredRoundNumbers,
   coveredRoundPoints,
   coversMatchRound,
@@ -48,6 +48,7 @@ import {
   type SportEventRoundMatchStructure,
   type SportEventParticipant,
   openingRoundNumber,
+  isEventReleased,
 } from '@poolmaster/shared/domain';
 import type { ScoringFieldRow } from '@poolmaster/shared/db';
 import { isMatchRoundDecided } from './finished-rounds';
@@ -138,7 +139,7 @@ export function knockoutStandingWithNoFieldRow(
 ): KnockoutStanding {
   const isFieldWhole = seated
     ? openingRoundIsDrawn(matches.filter((match) => playsKnockoutRounds(match.slot.slotKind)))
-    : event.status !== SportEventStatus.DRAFT;
+    : isEventReleased(event);
   return isFieldWhole ? KnockoutStanding.OUT : KnockoutStanding.IN;
 }
 

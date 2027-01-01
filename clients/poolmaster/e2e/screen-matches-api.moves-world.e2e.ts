@@ -265,7 +265,7 @@ function screensOf(viewer: Viewer, row: Row, reads: ViewerReads): Array<{ surfac
   ];
   // A member cannot see a contest until it opens, and the API refuses them its read.
   if (reads.contest) {
-    screens.push({ surface: 'contestPage', path: `/league/${row.leagueCode}/contests/${row.contestId}`, landmarks: ['contest-page-header', 'contest-leaderboard-header'] });
+    screens.push({ surface: 'contestPage', path: `/league/${row.leagueCode}/contests/${row.contestId}`, landmarks: ['contest-board-header', 'contest-leaderboard-header'] });
   }
   if (viewer.role === 'commissioner') {
     screens.push({ surface: 'manageContest', path: `/league/${row.leagueCode}/admin/contests/${row.contestId}`, landmarks: ['manage-contest-page'] });

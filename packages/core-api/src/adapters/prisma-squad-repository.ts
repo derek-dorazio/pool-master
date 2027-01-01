@@ -11,10 +11,10 @@ import type { RowLocks } from './row-locks';
 const SQUAD_UNIQUE_KEYS: readonly UniqueIndexKey[] = [{ columns: ['league_id', 'name'], key: UniqueKey.SQUAD_NAME }];
 
 /**
- * A squad's seats, any status, in join order (#1165). Prisma reads the relation in one statement
+ * A squad's active seats, in join order (#1165, #4390). Prisma reads the relation in one statement
  * for however many squads match, so a league's whole team list is two statements here.
  */
-const WITH_SEATS = { memberships: { orderBy: { joinedAt: 'asc' } } } as const satisfies Prisma.SquadInclude;
+const WITH_SEATS = { memberships: { where: { status: SquadMembershipStatus.ACTIVE }, orderBy: { joinedAt: 'asc' } } } as const satisfies Prisma.SquadInclude;
 
 type SquadWithSeatsRow = Prisma.SquadGetPayload<{ include: typeof WITH_SEATS }>;
 

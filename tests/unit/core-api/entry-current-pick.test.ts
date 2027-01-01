@@ -4,6 +4,7 @@ import { ContestType, PredictionVoidReason, type ContestCoveredSlot } from '@poo
 import type { ContestEntrySeasonPrediction } from '@poolmaster/shared/db';
 import { currentPickOf, currentPicksOf, type EntryCurrentPickDeps } from '../../../packages/core-api/src/modules/contests/entry-current-pick';
 import { buildCoveredSlot, buildParticipant } from '../../factories';
+import { typeDefinitionOf } from '../../support/contest-type-definitions';
 
 const NOW = new Date('2026-10-04T20:00:00.000Z');
 const at = (hours: number) => new Date(NOW.getTime() + hours * 60 * 60 * 1000);
@@ -28,7 +29,7 @@ function reads(picks: ContestEntrySeasonPrediction[], { gone = [] }: { gone?: st
 }
 
 describe('currentPickOf', () => {
-  const contest = { contestType: ContestType.SURVIVOR, coveredSlots: WEEKS };
+  const contest = { typeDefinition: typeDefinitionOf(ContestType.SURVIVOR), coveredSlots: WEEKS };
 
   it('answers the viewer\'s own entry\'s pick, null while it has none, and null with nothing read for another team\'s', async () => {
     const { deps, asked } = reads([pickOf('entry-1', 'packers')]);
@@ -45,7 +46,7 @@ describe('currentPicksOf', () => {
   it('names each survivor entry\'s team on the slot the contest\'s pages open on, asking each read once for all of them', async () => {
     const { deps, asked } = reads([pickOf('entry-1', 'packers'), pickOf('entry-2', 'packers')]);
 
-    const picks = await currentPicksOf(deps, { contestType: ContestType.SURVIVOR, coveredSlots: WEEKS }, ['entry-1', 'entry-2', 'entry-3'], NOW);
+    const picks = await currentPicksOf(deps, { typeDefinition: typeDefinitionOf(ContestType.SURVIVOR), coveredSlots: WEEKS }, ['entry-1', 'entry-2', 'entry-3'], NOW);
 
     const packers = { contestSeasonSlotId: 'slot-week-2', team: 'Name of p-packers', teamShortName: 'P-PACKERS' };
     expect([...picks]).toEqual([['entry-1', packers], ['entry-2', packers]]);
@@ -54,11 +55,11 @@ describe('currentPicksOf', () => {
 
   it('leaves out a voided pick and one whose team is gone, and reads no team when no pick is left', async () => {
     const voided = reads([pickOf('entry-1', 'packers', { void: { at: NOW, reason: PredictionVoidReason.GAME_POSTPONED } })]);
-    expect([...await currentPicksOf(voided.deps, { contestType: ContestType.SURVIVOR, coveredSlots: WEEKS }, ['entry-1'], NOW)]).toEqual([]);
+    expect([...await currentPicksOf(voided.deps, { typeDefinition: typeDefinitionOf(ContestType.SURVIVOR), coveredSlots: WEEKS }, ['entry-1'], NOW)]).toEqual([]);
     expect(voided.asked).toHaveLength(1);
 
     const gone = reads([pickOf('entry-1', 'packers')], { gone: ['p-packers'] });
-    expect([...await currentPicksOf(gone.deps, { contestType: ContestType.SURVIVOR, coveredSlots: WEEKS }, ['entry-1'], NOW)]).toEqual([]);
+    expect([...await currentPicksOf(gone.deps, { typeDefinition: typeDefinitionOf(ContestType.SURVIVOR), coveredSlots: WEEKS }, ['entry-1'], NOW)]).toEqual([]);
   });
 
   it.each([
@@ -69,7 +70,7 @@ describe('currentPicksOf', () => {
   ])('reads nothing and names none for %s', async (_case, contestType, coveredSlots, ownEntryIds) => {
     const { deps, asked } = reads([pickOf('entry-1', 'packers')]);
 
-    expect((await currentPicksOf(deps, { contestType, coveredSlots }, ownEntryIds, NOW)).size).toBe(0);
+    expect((await currentPicksOf(deps, { typeDefinition: typeDefinitionOf(contestType), coveredSlots }, ownEntryIds, NOW)).size).toBe(0);
     expect(asked).toEqual([]);
   });
 });

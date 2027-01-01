@@ -168,6 +168,8 @@ describe('a settled board answers from what its settle saved (#4052)', () => {
       return { entries, weeks: withoutStatus(weeks) };
     }, event.id, expectDefined(week2.games.at(-1)));
 
+    // A final board's rows say who is on the podium (#4386), by the saved places.
+    expect(board.entries.map((entry) => entry.podiumPlace)).toEqual(['FIRST', 'SECOND']);
     expect(board.weeks.map((week) => week.started)).toEqual([true, true]);
     const right = (correctPickCount: number) => ({ kind: LeaderboardKind.PICK_EM, correctPickCount, winningInPlayPickCount: null });
     expect(board.entries.map((entry) => [entry.name, entry.position, entry.totalText, entry.standing])).toEqual([
@@ -255,6 +257,7 @@ describe('a settled board answers from what its settle saved (#4052)', () => {
 
     const { result, statements } = await recordStatements(read);
 
+    expect(result.board.entries.map((entry) => entry.podiumPlace)).toEqual(['FIRST', 'SECOND']);
     expect(result.board.entries.map((entry) => [entry.name, entry.totalText, entry.standing])).toEqual([
       ['Entry 1', '1', expect.objectContaining({ alive: false, eliminatedInSlotId: expectDefined(week1Slot).contestSeasonSlotId, livesLeft: null })],
       ['Entry 2', '0', expect.objectContaining({ alive: false, eliminatedInSlotId: expectDefined(week1Slot).contestSeasonSlotId, livesLeft: null })],
@@ -284,6 +287,7 @@ describe('a settled board answers from what its settle saved (#4052)', () => {
       return { entries, eventCancelled, finalTotalPoints, standsLevel };
     }, event.id, played);
 
+    expect(board.entries.map((entry) => entry.podiumPlace)).toEqual(['FIRST', 'SECOND']);
     expect(board.entries.map((entry) => [entry.name, entry.position, entry.standing.kind === 'BRACKET' && entry.standing.champion?.outcome])).toEqual([
       ['Entry 1', 1, 'CORRECT'],
       ['Entry 2', 2, 'BUSTED'],
@@ -551,7 +555,7 @@ describe('a settled entry\'s opened leaderboard row reads no other entry\'s rows
 
     const row = await expectCorrectionMovesNothing(async () => withoutAnsweredAt(await openedRow(2, 1)), event.id, final);
 
-    expect([row.displayPosition, row.standing]).toMatchObject(['2', { kind: 'BRACKET', maxPossiblePoints: Number(row.totalText), champion: { outcome: 'BUSTED' } }]);
+    expect([row.displayPosition, row.podiumPlace, row.standing]).toMatchObject(['2', 'SECOND', { kind: 'BRACKET', maxPossiblePoints: Number(row.totalText), champion: { outcome: 'BUSTED' } }]);
     if (row.picks.kind !== 'BRACKET') throw new Error('expected a bracket');
     expect(row.picks.games.map((game) => game.pick?.outcome)).toEqual(['CORRECT', 'CORRECT', 'BUSTED']);
     await expectOneEntryRead((await recordStatements(() => openedRow(1, 1))).statements, 1);

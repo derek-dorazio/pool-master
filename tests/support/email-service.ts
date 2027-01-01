@@ -1,3 +1,4 @@
+import { Credential } from '../../packages/core-api/src/core/config';
 import {
   EMAIL_SETTINGS,
   EmailSender,
@@ -15,12 +16,13 @@ import {
   inMemoryEmailSuppressions,
   type InMemoryEmailMessages,
 } from './in-memory-email-messages';
+import { TEST_TUNING } from './system-config';
 
 const pendingDeliveries: Promise<void>[] = [];
 
 /** What a test EmailService builds its "Stop these emails" links from. */
 export const TEST_UNSUBSCRIBE: EmailServiceOptions['unsubscribe'] = {
-  tokens: new UnsubscribeTokens('test-unsubscribe-secret'),
+  tokens: new UnsubscribeTokens(new Credential('test-unsubscribe-secret')),
   appBaseUrl: 'https://app.example.test',
 };
 
@@ -44,7 +46,7 @@ export function emailServiceOver(
   messages: InMemoryEmailMessages = inMemoryEmailMessages(),
 ): EmailService {
   const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
-  const sender = new EmailSender({ now: () => new Date(), messages, transport, readConfig });
+  const sender = new EmailSender({ now: () => new Date(), messages, transport, readConfig, tickMs: TEST_TUNING.checkEvery.queueMs });
   return createEmailService({ emailMessages: messages, emailSuppressions: inMemoryEmailSuppressions(), emailOptOuts: inMemoryEmailOptOuts() }, { now: () => new Date(),
     unsubscribe: TEST_UNSUBSCRIBE,
     providerName: transport.providerName,

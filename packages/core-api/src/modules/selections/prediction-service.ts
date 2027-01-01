@@ -376,8 +376,6 @@ export interface VoidedGamePickView {
 export interface GamePicksSurvivorView {
   /** The week that put the entry out, by its covered slot (#2634); null while it stands. */
   eliminatedInSlotId: string | null;
-  /** The teams, by participant, the entry picked in its other submitted weeks, each with the week (its covered slot) it was picked in; null to anyone but its own team, as they would show picks not yet revealed. */
-  usedTeams: { participantId: string; contestSeasonSlotId: string }[] | null;
   /** Every week of the season, each a covered slot with its number and name, in play order (#2016, 18.A0). */
   slotWeeks: SurvivorSlotWeek[];
 }
@@ -1483,13 +1481,14 @@ export class PredictionService {
 
   /** The contest's week on one covered slot; refused for a contest that picks no games, or a slot it does not cover. */
   private contestWeekOf(contest: ContestWithCoverage, contestSeasonSlotId: string): ContestWeek {
-    const { contestType } = contest;
-    if (contestType === ContestType.SQUARES) {
+    const { typeDefinition } = contest;
+    if (typeDefinition.code === ContestType.SQUARES) {
       throw selectionErrors.contestTakesSquares(contest.id);
     }
-    if (!isPredictionContestType(contestType)) {
+    if (!isPredictionContestType(typeDefinition)) {
       throw selectionErrors.contestTakesRosterPicks(contest.id);
     }
+    const contestType = typeDefinition.code;
     // A pick'em or survivor week is its covered slot, on its own games and window, whatever event
     // plays it (#2016, 18.A0); a bracket's one entry slot stands for every covered slot.
     const scope = entrySlotScope(contest, contestSeasonSlotId);
@@ -1744,9 +1743,6 @@ export class PredictionService {
       slate: slateView(context.slate),
       survivor: context.season === null ? null : {
         eliminatedInSlotId: this.eliminatedInSlotShown(context.season),
-        usedTeams: ownEntry
-          ? [...context.season.usedTeamSlots].map(([participantId, contestSeasonSlotId]) => ({ participantId, contestSeasonSlotId }))
-          : null,
         slotWeeks: [...context.season.slotWeeks],
       },
       status,

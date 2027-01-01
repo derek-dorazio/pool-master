@@ -83,6 +83,15 @@ function wallClockParts(date: Date, timeZone: string) {
   };
 }
 
+/** How many midnights `timeZone` passes from one instant to a later one: 0 on the same calendar day, 1 for the next. */
+export function calendarDaysBetween(from: Date, to: Date, timeZone: string): number {
+  const dayOf = (date: Date) => {
+    const { year, month, day } = wallClockParts(date, timeZone);
+    return Date.UTC(Number(year), Number(month) - 1, Number(day)) / DAY_MS;
+  };
+  return dayOf(to) - dayOf(from);
+}
+
 /** How far `timeZone`'s wall clock is ahead of UTC at `date`, in milliseconds. */
 function zoneOffsetMs(date: Date, timeZone: string): number {
   const wall = wallClockParts(date, timeZone);
@@ -149,6 +158,9 @@ export function dateTimeLocalValueToIso(value: string | null | undefined, timeZo
   return instant.toISOString();
 }
 
+/** A fixed day to name a zone on: its generic name ("ET", never "EST") is the same all year, so today is not asked. */
+const ZONE_NAME_DATE = new Date("2026-01-01T12:00:00Z");
+
 /** The zone's everyday name in the member's locale, e.g. "ET" or "Germany Time", for an entry box. */
 export function timeZoneGenericName(preferences: DisplayPreferences) {
   return (
@@ -156,7 +168,7 @@ export function timeZoneGenericName(preferences: DisplayPreferences) {
       timeZone: preferences.timeZone,
       timeZoneName: "shortGeneric",
     })
-      .formatToParts(new Date())
+      .formatToParts(ZONE_NAME_DATE)
       .find((part) => part.type === "timeZoneName")?.value ?? preferences.timeZone
   );
 }

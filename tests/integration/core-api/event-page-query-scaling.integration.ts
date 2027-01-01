@@ -3,7 +3,7 @@
  * Each offer used to read its series' editions, and then each edition's event, sports league,
  * sport and field count, on its own: about 6 statements an offer on every cache refill.
  *
- * The offers take the seeded NFL squares and bracket templates in turn, each on a series of its own with an edition next month, so every offer is shown and every
+ * The offers take copies of the seeded NFL squares and bracket templates in turn, each on a series of its own with an edition next month, so every offer is shown and every
  * way of asking whether an offer could open is read with 2 offers and with 20. The pages
  * are kept by no cache here, so each run reads. `rules/testing-rules.md` §9B *Query Scaling
  * Tests* says when a route needs one.
@@ -20,6 +20,8 @@ import { fixtureSeasonId, keyedSlotDefinitionId, seasonSlotOfDefinition } from '
 import { SYNCED_SLOT_KEY_PREFIX, uniqueTestSlotLabel } from '../../support/test-slots';
 import { createMatchRow } from '../../support/match-rows';
 import { createEventOnSlots } from '../../support/slotted-events';
+import { copiedTemplateRulesConfigurationId } from '../../support/rules-configuration';
+import { copiedTemplateScoringConfigurationId } from '../../support/scoring-configuration';
 
 // No mocks.
 
@@ -38,25 +40,44 @@ afterAll(async () => {
 beforeEach(() => cleanupTestData());
 afterEach(() => removeScalingPages());
 
-function removeScalingPages() {
-  return getPrisma().eventPage.deleteMany({ where: { urlSegment: { startsWith: URL_SEGMENT_PREFIX } } });
+/** Removes this file's pages, then their setups. */
+async function removeScalingPages() {
+  await getPrisma().eventPage.deleteMany({ where: { urlSegment: { startsWith: URL_SEGMENT_PREFIX } } });
+  await getPrisma().contestConfigTemplate.deleteMany({ where: { templateKey: { startsWith: URL_SEGMENT_PREFIX } } });
 }
 
-/**
- * The seeded NFL squares and bracket templates, squares first. Each asks whether it could open its
- * own way: squares by the next game's kickoff, the bracket by the event's start and its games and
- * field.
- */
+/** The seeded NFL squares and bracket templates, squares first. */
 async function nflOfferTemplates() {
-  const templates = await getPrisma().contestConfigTemplate.findMany({
-    where: { templateKey: { in: ['nfl-squares', 'nfl-bracket-doubling'] } },
-    select: { id: true, sportLeagueId: true, contestType: true },
-  });
+  const templates = await getPrisma().contestConfigTemplate.findMany({ where: { templateKey: { in: ['nfl-squares', 'nfl-bracket-doubling'] } } });
   return [ContestType.SQUARES, ContestType.BRACKET].map((contestType) => {
     const template = templates.find((each) => each.contestType === contestType);
     if (template === undefined) throw new Error(`The NFL has no seeded ${contestType} template.`);
-    return { sportLeagueId: template.sportLeagueId, templateId: template.id };
+    return { contestType, template };
   });
+}
+
+/**
+ * A page's own copies of those templates, each listing the page's slot definition, as an offer's
+ * setup does. Each asks whether it could open its own way: squares by the next game's kickoff, the
+ * bracket by the event's start and its games and field.
+ */
+async function pageTemplateIds(suffix: string, sportLeagueCompetitionSlotId: string): Promise<string[]> {
+  const prisma = getPrisma();
+  const ids: string[] = [];
+  for (const { contestType, template } of await nflOfferTemplates()) {
+    const { id } = await prisma.contestConfigTemplate.create({
+      data: {
+        sportLeagueId: template.sportLeagueId, contestType, templateKey: `${URL_SEGMENT_PREFIX}-${contestType}-${suffix}`, name: template.name,
+        description: template.description, sortOrder: template.sortOrder, coverageMode: template.coverageMode, active: true,
+        scoringConfigurationId: await copiedTemplateScoringConfigurationId(prisma, template.scoringConfigurationId),
+        rulesConfigurationId: await copiedTemplateRulesConfigurationId(prisma, template.rulesConfigurationId),
+        slots: { create: { sportLeagueCompetitionSlotId } },
+      },
+      select: { id: true },
+    });
+    ids.push(id);
+  }
+  return ids;
 }
 
 /**
@@ -67,10 +88,9 @@ async function nflOfferTemplates() {
  */
 async function seedPage(offers: number, displayOrder: number, first = 0) {
   const prisma = getPrisma();
-  const kinds = await nflOfferTemplates();
   const football = await prisma.sport.findUniqueOrThrow({ where: { sport: Sport.FOOTBALL } });
   const suffix = randomUUID().slice(0, 8);
-  const { sportLeagueId } = kinds[0];
+  const [{ template: { sportLeagueId } }] = await nflOfferTemplates();
   const startDate = new Date(Date.now() + 30 * DAY);
   const edition = { sportLeagueId, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeagueId, startDate.getUTCFullYear()) };
   // The page shows the next slot of a definition of its own, the event's (#2010, #2050).
@@ -92,8 +112,9 @@ async function seedPage(offers: number, displayOrder: number, first = 0) {
   const page = await prisma.eventPage.create({
     data: { urlSegment: `${URL_SEGMENT_PREFIX}-${suffix}`, displayOrder, sportLeagueId, sportLeagueCompetitionSlotId },
   });
+  const templateIds = await pageTemplateIds(suffix, sportLeagueCompetitionSlotId);
   for (let sortOrder = 1; sortOrder <= offers; sortOrder += 1) {
-    const { templateId } = kinds[(first + sortOrder - 1) % kinds.length];
+    const templateId = templateIds[(first + sortOrder - 1) % templateIds.length];
     await prisma.eventPageOffer.create({ data: { eventPageId: page.id, templateId, sortOrder, isPrimary: sortOrder === 1 } });
   }
   return page;

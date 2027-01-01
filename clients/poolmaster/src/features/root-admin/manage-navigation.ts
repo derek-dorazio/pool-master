@@ -1,4 +1,5 @@
 import { ProviderDocumentDownload } from '@poolmaster/contract';
+import { fillPath, FORWARDS, pathTo } from '@/features/app-shell/navigation/pages';
 import type { SportLeagueSyncDto } from '@/lib/api';
 
 /**
@@ -8,65 +9,42 @@ import type { SportLeagueSyncDto } from '@/lib/api';
  * addressed by its stored URL segment (SportDto.urlSegment), which every DTO that links to one
  * carries.
  */
-export const SPORTS_PATH = '/manage/sports';
+export const SPORTS_PATH = pathTo('manageSports');
 
 export function buildSportPath(sportUrlSegment: string) {
-  return `${SPORTS_PATH}/${sportUrlSegment}`;
-}
-
-function buildSportEventListPath(sportUrlSegment: string) {
-  return `${buildSportPath(sportUrlSegment)}/events`;
+  return fillPath(FORWARDS.manageSportStart.path, { sport: sportUrlSegment });
 }
 
 export function buildSportEventPath(sportUrlSegment: string, eventId: string) {
-  return `${buildSportEventListPath(sportUrlSegment)}/${eventId}`;
+  return fillPath(FORWARDS.manageEventStart.path, { sport: sportUrlSegment, eventId });
 }
 
 /** The event page's Slots tab (#2004), where a root admin sets a slot's status (#2013). */
 export function buildSportEventSlotsPath(sportUrlSegment: string, eventId: string) {
-  return `${buildSportEventPath(sportUrlSegment, eventId)}/slots`;
+  return pathTo('manageEventSlots', { sport: sportUrlSegment, eventId });
 }
 
 /** A sport league's page; the sport's leagues are listed together on the Sports page (#1848). */
 export function buildSportLeaguePath(sportUrlSegment: string, sportLeagueId: string) {
-  return `${buildSportPath(sportUrlSegment)}/leagues/${sportLeagueId}`;
+  return fillPath(FORWARDS.manageLeagueStart.path, { sport: sportUrlSegment, leagueId: sportLeagueId });
 }
-
-/** The platform's tier and pricing profiles (#1849), the Sports page's second tab. */
-export const PROFILES_PATH = `${SPORTS_PATH}/profiles`;
-
-/** The global championship years (#2666), the Sports page's third tab. */
-export const CHAMPIONSHIP_YEARS_PATH = `${SPORTS_PATH}/championship-years`;
 
 /**
  * Findings (#3308), the root admin's start page and a top menu item: what needs them, on its Open
  * tab, and what starts soon, on its Starting soon tab.
  */
-export const FINDINGS_PATH = '/manage/findings';
-
-/** Every synced slot and Game starting soon, or holding an open start finding (#3067), Findings' Starting soon tab (#3308). */
-export const STARTING_SOON_PATH = `${FINDINGS_PATH}/starting-soon`;
-
-/** Every system email and the email settings (#1872). */
-export const NOTIFICATIONS_PATH = '/manage/notifications';
-
-/** The providers and the one sync schedule every sport league follows (#1873). */
-export const PROVIDERS_PATH = '/manage/providers';
+export const FINDINGS_PATH = pathTo('manageFindings');
 
 /** Every background job (#1887), the same Activity grid a league's and an event's tabs show. */
-export const ACTIVITY_PATH = '/manage/activity';
+export const ACTIVITY_PATH = pathTo('manageActivity');
 
 /** Customers (#1883): every league and every user on the platform, a tab each. */
-export const CUSTOMERS_PATH = '/manage/customers';
-export const CUSTOMER_LEAGUES_PATH = `${CUSTOMERS_PATH}/leagues`;
-export const CUSTOMER_USERS_PATH = `${CUSTOMERS_PATH}/users`;
+export const CUSTOMER_LEAGUES_PATH = pathTo('manageCustomerLeagues');
+const CUSTOMER_USERS_PATH = pathTo('manageCustomerUsers');
 
 /** The search parameters that open one league's or one user's dialog on its tab. */
 export const CUSTOMER_LEAGUE_PARAM = 'league';
 export const CUSTOMER_USER_PARAM = 'user';
-
-/** What each plan costs and what expanding a contest costs on it (#1886). */
-export const PRICING_PATH = '/manage/pricing';
 
 /** Where `/manage` itself lands (#3308): Findings, what needs the root admin now. */
 export const MANAGE_LANDING_PATH = FINDINGS_PATH;
@@ -76,13 +54,10 @@ export function buildManageUserPath(userId: string) {
   return `${CUSTOMER_USERS_PATH}?${new URLSearchParams({ [CUSTOMER_USER_PARAM]: userId }).toString()}`;
 }
 
-export const PLANS_PATH = '/manage/plans';
-
-/** Where the old sync run history page and its tools lived, before Activity and Providers (#1887). */
-export const LEGACY_SYNC_PATH = '/manage/sync';
+export const PLANS_PATH = pathTo('managePlans');
 
 /** The one screen a provider document is loaded on (#3282). */
-export const LOAD_DOCUMENT_PATH = `${PROVIDERS_PATH}/load-document`;
+export const LOAD_DOCUMENT_PATH = pathTo('manageLoadDocument');
 export const LOAD_DOCUMENT_LEAGUE_PARAM = 'sportLeagueId';
 export const LOAD_DOCUMENT_KIND_PARAM = 'kind';
 export const LOAD_DOCUMENT_EVENT_PARAM = 'sportEventId';
@@ -102,7 +77,7 @@ export function buildLoadDocumentPath(sync: Pick<SportLeagueSyncDto, 'kind' | 'd
 
 /** The page that maps an unmapped participant finding's feed id to a participant of its league. */
 export function buildSyncFindingMapParticipantPath(findingId: string) {
-  return `${FINDINGS_PATH}/${findingId}/map-participant`;
+  return pathTo('manageMapFindingParticipant', { findingId });
 }
 
 /** What the Findings menu item's count says, on hover. */

@@ -4,7 +4,7 @@
  * each answer adds its own times (`toBoardReadResponse`).
  */
 
-import type { HomeAway, MatchSideOutcome, MatchStatus, SportEventStatus, SurvivorContestRules, SurvivorWeekOutcome, CheckTimes } from '@poolmaster/shared/domain';
+import type { HomeAway, MatchSideOutcome, MatchStatus, SportEventStatus, SurvivorContestRules, SurvivorWeekOutcome, CheckTimes, PodiumPlace } from '@poolmaster/shared/domain';
 import { ContestStatus, LeaderboardKind, markSharedPlaces } from '@poolmaster/shared/domain';
 import type { SurvivorLeaderboardResponse } from '@poolmaster/shared/dto';
 
@@ -58,6 +58,8 @@ export interface SurvivorLeaderboardEntryRow {
   livesLeft: number;
   position: number;
   displayPosition: string;
+  /** Its place on the final board's podium (`contestPodiumPlace`). */
+  podiumPlace: PodiumPlace | null;
   weeks: SurvivorLeaderboardEntryWeekRow[];
 }
 
@@ -102,6 +104,7 @@ export function toSurvivorBoard(model: SurvivorLeaderboardModel): SurvivorBoard 
       position: entry.position,
       tied: entry.tied,
       displayPosition: entry.displayPosition,
+      podiumPlace: entry.podiumPlace,
       totalText: String(entry.weeksSurvived),
       standing: {
         kind: LeaderboardKind.SURVIVOR,

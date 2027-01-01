@@ -24,6 +24,7 @@ import { createEventPageHandlers } from '../../../packages/core-api/src/modules/
 import { EventPageNotFoundError, EventPageService, type EventPageReadView, type EventPageView } from '../../../packages/core-api/src/modules/event-pages/service';
 import { createLeagueEventEmailSettingsHandlers } from '../../../packages/core-api/src/modules/leagues/event-email-settings-handler';
 import { LeagueEventEmailSettingsService } from '../../../packages/core-api/src/modules/leagues/event-email-settings-service';
+import { LeagueSettingsService } from '../../../packages/core-api/src/modules/leagues/league-settings-service';
 import { LeagueNotFoundError, LeagueOperationError } from '../../../packages/core-api/src/modules/leagues/service';
 import { createSelectionHandlers } from '../../../packages/core-api/src/modules/selections/handler';
 import { EntryPickChangeService } from '../../../packages/core-api/src/modules/selections/entry-pick-change-service';
@@ -129,18 +130,20 @@ describe('championship handlers', () => {
 
 describe('league event email settings handler', () => {
   const league = buildLeague({ id: 'league-1' });
-  const handlersWith = (update: LeagueEventEmailSettingsService['update'], favoritesOf: LeagueEventEmailSettingsService['favoritesOf'] = () => Promise.resolve([])) => createLeagueEventEmailSettingsHandlers(
-    stubInstance(LeagueEventEmailSettingsService, { update, favoritesOf }),
+  const handlersWith = (update: LeagueEventEmailSettingsService['update'], settingsOf: LeagueSettingsService['settingsOf'] = () => Promise.resolve({ commissioners: [], favoriteSportLeagueIds: [] })) => createLeagueEventEmailSettingsHandlers(
+    stubInstance(LeagueSettingsService, { settingsOf }),
+    stubInstance(LeagueEventEmailSettingsService, { update }),
     platinumEntitlements(),
     () => new Date(),
   );
+  const saved = { league, favoriteSportLeagueIds: ['sl-pga'] };
   const handlerWith = (update: LeagueEventEmailSettingsService['update']) => handlersWith(update).updateLeagueEventEmailSettings;
   const request = () => stubRequest({ params: { id: 'league-1' }, body: {} });
 
-  it('answers a saved setting with the league', async () => {
-    const reply = await callHandler(handlerWith(() => Promise.resolve(league)), request());
+  it('answers a saved setting with the league and its favorites as saved', async () => {
+    const reply = await callHandler(handlerWith(() => Promise.resolve(saved)), request());
 
-    expect(reply).toMatchObject({ statusCode: 200, body: { league: { id: 'league-1' } } });
+    expect(reply).toMatchObject({ statusCode: 200, body: { league: { id: 'league-1' }, favoriteSportLeagueIds: ['sl-pga'] } });
   });
 
   it('leaves a missing league, with its own 404 LEAGUE_NOT_FOUND, to the global error handler', async () => {
@@ -157,12 +160,21 @@ describe('league event email settings handler', () => {
     await expect(callHandler(handlerWith(() => Promise.reject(boom)), request())).rejects.toBe(boom);
   });
 
-  it('answers the favorites read with their ids in the order the service gives', async () => {
-    const favoritesOf = jest.fn((_leagueId: string) => Promise.resolve(['sl-nfl', 'sl-pga']));
-    const read = handlersWith(() => Promise.resolve(league), favoritesOf).getLeagueFavoriteSportLeagues;
+  it('answers the settings read with each commissioner\'s id and name only, and the favorites, in the order the service gives', async () => {
+    const settingsOf = jest.fn((_leagueId: string) => Promise.resolve({
+      commissioners: [
+        { id: 'user-2', firstName: 'Avery', lastName: 'First', username: 'avery', email: 'avery@example.test' },
+        { id: 'user-1', firstName: '', lastName: '', username: 'casey', email: 'casey@example.test' },
+      ],
+      favoriteSportLeagueIds: ['sl-nfl', 'sl-pga'],
+    }));
+    const read = handlersWith(() => Promise.resolve(saved), settingsOf).getLeagueSettings;
 
-    expect((await callHandler(read, stubRequest({ params: { id: 'league-1' } }))).body).toEqual({ favoriteSportLeagueIds: ['sl-nfl', 'sl-pga'] });
-    expect(favoritesOf).toHaveBeenCalledWith('league-1');
+    expect((await callHandler(read, stubRequest({ params: { id: 'league-1' } }))).body).toEqual({
+      commissioners: [{ id: 'user-2', name: 'Avery First' }, { id: 'user-1', name: 'casey' }],
+      favoriteSportLeagueIds: ['sl-nfl', 'sl-pga'],
+    });
+    expect(settingsOf).toHaveBeenCalledWith('league-1');
   });
 });
 

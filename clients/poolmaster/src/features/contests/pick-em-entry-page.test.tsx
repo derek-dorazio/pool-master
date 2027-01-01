@@ -183,14 +183,14 @@ describe('Pick\'em contest entry page', () => {
 
     await screen.findByTestId('pick-em-games');
     expect(screen.queryByTestId('pick-em-game-1-1-locks')).not.toBeInTheDocument();
-    expect(screen.getByTestId('contest-entry-status-line')).not.toHaveTextContent(/submit by/);
+    expect(screen.getByTestId('pick-em-entry-page-header-meta')).not.toHaveTextContent(/submit by/);
   });
 
   it('says under the name that a draft week is not submitted and when to submit by, with no warning notice, and on the card what is left before it can be', async () => {
     primeMocks();
     renderPickEmEntry();
 
-    expect(await screen.findByTestId('contest-entry-status-line')).toHaveTextContent(/^Not submitted · submit by /);
+    expect(await screen.findByTestId('pick-em-entry-page-header-meta')).toHaveTextContent(/^Not submitted · submit by /);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByTestId('pick-em-finish-status')).toHaveTextContent('Pick every game to submit: 3 still to pick.');
     expect(screen.getByTestId('pick-em-submit')).toBeDisabled();
@@ -572,7 +572,7 @@ describe('Pick\'em contest entry page', () => {
     expect(team(1, 2, NFL_TEAMS.chiefs.sportEventParticipantId)).toHaveAttribute('data-picked', 'true');
     expect(within(screen.getByTestId('pick-em-game-1-1')).getAllByRole('radio').length).toBeGreaterThan(0);
     expect(screen.getByTestId('pick-em-points')).toHaveTextContent('1 pt');
-    expect(screen.getByTestId('contest-entry-status-line')).toHaveTextContent('Submitted · each pick locks at the time on its game');
+    expect(screen.getByTestId('pick-em-entry-page-header-meta')).toHaveTextContent('Submitted · each pick locks at the time on its game');
     expect(screen.getByTestId('pick-em-finish-status')).toHaveTextContent('✓ Submitted · each pick locks at the time on its game');
     expect(screen.queryByTestId('pick-em-submit')).not.toBeInTheDocument();
   });
@@ -726,7 +726,7 @@ describe('Survivor contest entry page', () => {
     expect(screen.getByTestId('pick-em-finish-status')).toHaveTextContent('Pick one team to submit.');
     expect(screen.queryByTestId('pick-em-tiebreaker-input')).not.toBeInTheDocument();
     expect(screen.queryByTestId('pick-em-points')).not.toBeInTheDocument();
-    expect(screen.getByTestId('contest-entry-status-line')).toHaveTextContent(/^Not submitted · submit by /);
+    expect(screen.getByTestId('pick-em-entry-page-header-meta')).toHaveTextContent(/^Not submitted · submit by /);
   });
 
   it('saves the tapped team as the week\'s one pick and names it', async () => {
@@ -760,7 +760,7 @@ describe('Survivor contest entry page', () => {
   });
 
   it('names the team pressed and says in product copy that it was used, when the server refuses a used team', async () => {
-    primeSurvivor(survivorWeekFixture({ survivor: { eliminatedInSlotId: null, usedTeams: [], slotWeeks: [{ contestSeasonSlotId: 'contest-slot-week-1', weekNumber: 1, name: 'Week 1', roundOfEvent: false }] } }));
+    primeSurvivor(survivorWeekFixture({ survivor: { eliminatedInSlotId: null, slotWeeks: [{ contestSeasonSlotId: 'contest-slot-week-1', weekNumber: 1, name: 'Week 1', roundOfEvent: false }] } }));
     saveGamePicksMock.mockResolvedValue({ error: { error: { code: 'PREDICTION_TEAM_ALREADY_USED', message: 'Team already used.' } } });
     renderPickEmEntry();
 
@@ -837,7 +837,7 @@ describe('Playoff survivor entry page', () => {
     expect(screen.getByTestId('pick-em-game-2-1')).toBeInTheDocument();
     expect(screen.getByTestId('survivor-pick')).toHaveTextContent('None yet');
     // A round is a week of its own (18.A0): with no pick yet it is not submitted, like any week.
-    expect(screen.getByTestId('contest-entry-status-line')).toHaveTextContent(/^Not submitted · submit by /);
+    expect(screen.getByTestId('pick-em-entry-page-header-meta')).toHaveTextContent(/^Not submitted · submit by /);
   });
 
   it('labels a playoff survivor\'s slot picker Round, as its button says Submit round, not Week', async () => {
@@ -855,7 +855,7 @@ describe('Playoff survivor entry page', () => {
     getContestMock.mockResolvedValue({ data: { contest: playoffSurvivorContestFixture({ sport: 'TENNIS' }) } });
     renderPickEmEntry();
 
-    expect(await screen.findByTestId('contest-entry-status-line')).toHaveTextContent(/^Not submitted · submit by /);
+    expect(await screen.findByTestId('pick-em-entry-page-header-meta')).toHaveTextContent(/^Not submitted · submit by /);
     fireEvent.click(screen.getByTestId('contest-entry-builder-heading-help'));
     expect(screen.getByTestId('contest-entry-builder-heading-help-callout')).toHaveTextContent(/^Tap the one player you think wins this round\..*Your pick locks when its match starts\./);
   });

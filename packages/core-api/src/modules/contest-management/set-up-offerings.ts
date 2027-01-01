@@ -15,7 +15,6 @@ import {
   type ContestConfigTemplate,
 } from '@poolmaster/shared/domain';
 import { OWN_TEAM_SET, type ContestSetAsk } from '../events/event-set-slot-reader';
-import type { CurrentSeasonSlot } from '../events/season-slot-events-reader';
 import type { ContestSet } from '../events/sport-event-tier-service';
 import type { ContestOffering, CountedOffering, SetUpOffering } from './offerings';
 import type { ContestCreateSportEventState } from './service';
@@ -36,11 +35,10 @@ const NO_SET: ContestSet = { tierSizes: [], isPriced: false };
  * it covers, and the event's own team set when a preview would pick from it. None when no offering
  * reads a set.
  */
-export function setUpSetAsks(sportEventId: string, offerings: readonly ContestOffering[], seasonSlots: readonly CurrentSeasonSlot[]): SetUpSetAsk[] {
-  const definitionOf = new Map(seasonSlots.map(({ slot }) => [slot.id, slot.slotDefinitionId]));
+export function setUpSetAsks(sportEventId: string, offerings: readonly ContestOffering[]): SetUpSetAsk[] {
   const covered = offerings.flatMap((offering) => {
     const choice = picksByTier(offering.contestType)
-      ? contestSetChoice(offering.contestType, offering.seasonSlotIds.flatMap((id) => definitionOf.get(id) ?? []))
+      ? contestSetChoice(offering.contestType, offering.coveredSlotDefinitionIds)
       : null;
     return choice === null ? [] : [{ sportEventId, ...choice, offering }];
   });

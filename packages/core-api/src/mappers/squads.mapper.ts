@@ -1,4 +1,4 @@
-import { isActiveSquadMembership, type Squad, type SquadMembership, type User } from '@poolmaster/shared/domain';
+import type { Squad, SquadMembership, User } from '@poolmaster/shared/domain';
 import type { SquadDto, SquadMembershipDto, SquadSummaryDto } from '@poolmaster/shared/dto';
 import { toMemberUserDto } from './users.mapper';
 import type { SquadDetails } from '../modules/squads/squad-details';
@@ -29,7 +29,9 @@ export function toSquadMembershipDto(
  * #202 step 3.4 — no viewer options bag. `teamRelationship` and `isRootAdmin` came off
  * `SquadDto` under access rule A8, and they were the only reason this took one.
  *
- * #1165 — takes the squad with its owners, so the members and their count come from the same rows. `memberCount` counts the ACTIVE owners; `members` lists every one.
+ * #1165 — takes the squad with its active owners, so the members and their count come from the same
+ * rows. Whether one of them is a commissioner and why the team takes no changes are copied from the
+ * details, which decide them.
  */
 export function toSquadDetailsDto(squad: SquadDetails): SquadDto {
   return {
@@ -38,7 +40,9 @@ export function toSquadDetailsDto(squad: SquadDetails): SquadDto {
     name: squad.name,
     iconKey: squad.iconKey,
     status: squad.status,
-    memberCount: squad.members.filter(({ membership }) => isActiveSquadMembership(membership)).length,
+    memberCount: squad.members.length,
+    hasCommissioner: squad.hasCommissioner,
+    changeRefusal: squad.changeRefusal,
     createdAt: squad.createdAt.toISOString(),
     updatedAt: squad.updatedAt.toISOString(),
     members: squad.members.map(({ membership, user, leagueRole, leagueMembershipStatus }) => ({

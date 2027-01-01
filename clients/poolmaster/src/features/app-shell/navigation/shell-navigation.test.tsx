@@ -17,6 +17,10 @@ import { bindApiMocks } from '@/test/msw-api';
 import { ManageShellNavigation } from '@/test/manage-shell';
 import { ShellNavigation } from './shell-navigation';
 
+/** The title the built page came with, before the app writes any. */
+const BUILT_TITLE = 'Built page title';
+document.title = BUILT_TITLE;
+
 const getCurrentUserMock = vi.fn();
 const getLeagueByCodeMock = vi.fn();
 const getContestMock = vi.fn();
@@ -35,8 +39,8 @@ bindApiMocks({
   getEvent: getEventMock,
 });
 
-function showShellAt(path: string, { hasSquad = true, managesLeague = false }: { hasSquad?: boolean; managesLeague?: boolean } = {}) {
-  getCurrentUserMock.mockResolvedValue(apiSuccess({ user: buildCurrentUser() }));
+function showShellAt(path: string, { hasSquad = true, managesLeague = false, signedOut = false }: { hasSquad?: boolean; managesLeague?: boolean; signedOut?: boolean } = {}) {
+  getCurrentUserMock.mockResolvedValue(signedOut ? { error: { error: { code: 'AUTH_SESSION_REQUIRED', message: 'Sign in' } } } : apiSuccess({ user: buildCurrentUser() }));
   refreshTokenMock.mockResolvedValue({ data: null });
   getLeagueByCodeMock.mockResolvedValue(apiSuccess(getLeagueByCodeData(buildLeague(), {
     membership: buildLeagueMembership({ role: managesLeague ? 'COMMISSIONER' : 'MEMBER' }),
@@ -45,7 +49,7 @@ function showShellAt(path: string, { hasSquad = true, managesLeague = false }: {
     squadName: "Derek's Great Golf Guys",
   })));
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+  return render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <MemoryRouter initialEntries={[path]}>
@@ -70,7 +74,7 @@ describe('ShellNavigation', () => {
   it('draws the league bar from the map on a league page, with the page\'s item marked current', async () => {
     showShellAt('/league/BIGDAWGS/teams');
 
-    const bar = screen.getByRole('navigation', { name: 'League' });
+    const bar = await screen.findByRole('navigation', { name: 'League' });
     expect(bar).toHaveAttribute('data-mode', 'league');
     expect(within(bar).getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/league/BIGDAWGS');
     expect(within(bar).getByRole('link', { name: 'Members' })).toHaveAttribute('aria-current', 'page');
@@ -79,10 +83,10 @@ describe('ShellNavigation', () => {
     expect(getCurrentChampionshipYearMock).not.toHaveBeenCalled();
   });
 
-  it('draws the Championships views as the second row, with the bar item over them marked as their part', () => {
+  it('draws the Championships views as the second row, with the bar item over them marked as their part', async () => {
     showShellAt('/league/BIGDAWGS/championships/2026/trophies');
 
-    const second = screen.getByTestId('navigation-bar-second');
+    const second = await screen.findByTestId('navigation-bar-second');
     expect(within(second).getByRole('link', { name: 'Trophy case' })).toHaveAttribute('aria-current', 'page');
     expect(within(second).getByRole('link', { name: 'Points race' })).toHaveAttribute('href', '/league/BIGDAWGS/championships/2026/race');
     expect(screen.getByRole('link', { name: 'Championships' })).toHaveAttribute('aria-current', 'true');
@@ -128,7 +132,7 @@ describe('ShellNavigation', () => {
 
     showShellAt('/league/BIGDAWGS/contests/c1');
 
-    expect(screen.getByTestId('navigation-bar-second')).toBeInTheDocument();
+    expect(await screen.findByTestId('navigation-bar-second')).toBeInTheDocument();
     const wayBack = await screen.findByTestId('navigation-way-back');
     expect(wayBack).toHaveAccessibleName('Home');
     expect(wayBack).toHaveAttribute('href', '/league/BIGDAWGS');
@@ -139,7 +143,7 @@ describe('ShellNavigation', () => {
 
     showShellAt('/league/BIGDAWGS/contests/c1/entries/e1');
 
-    expect(screen.getByTestId('navigation-way-back')).toHaveAccessibleName('Contest');
+    expect(await screen.findByTestId('navigation-way-back')).toBeInTheDocument();
     await vi.waitFor(() => expect(screen.getByTestId('navigation-way-back')).toHaveAccessibleName('Masters Pool'));
     expect(screen.getByTestId('navigation-way-back')).toHaveAttribute('href', '/league/BIGDAWGS/contests/c1');
   });
@@ -198,6 +202,94 @@ function showManageAt(path: string) {
     </QueryClientProvider>,
   );
 }
+
+describe('the tab title and description, written by the shell from the page\'s registry row', () => {
+  afterEach(() => {
+    getCurrentUserMock.mockReset();
+    getLeagueByCodeMock.mockReset();
+    getContestMock.mockReset();
+    refreshTokenMock.mockReset();
+  });
+
+  const DESCRIPTION_TAG = '<meta name="description"';
+
+  it('titles a page by its name, then the product', async () => {
+    showShellAt('/league/BIGDAWGS/teams');
+
+    await vi.waitFor(() => expect(document.title).toBe('Members · Primetime Commissioner'));
+  });
+
+  it('titles a page that has no navigation of its own', async () => {
+    showShellAt('/welcome');
+
+    await vi.waitFor(() => expect(document.title).toBe('Your leagues · Primetime Commissioner'));
+  });
+
+  it('titles a record\'s page by the page\'s name until the record is read, then by the record\'s own name', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    getContestMock.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+
+    showShellAt('/league/BIGDAWGS/contests/c1');
+
+    await vi.waitFor(() => expect(document.title).toBe('Contest · Primetime Commissioner'));
+    await act(async () => { answer(apiSuccess({ contest: { id: 'c1', name: 'Masters Pool', status: ContestStatus.ACTIVE, championshipYear: 2026 } })); await Promise.resolve(); });
+    await vi.waitFor(() => expect(document.title).toBe('Masters Pool · Primetime Commissioner'));
+  });
+
+  it('titles a signed-out visitor\'s page and writes its description, with no bar and no league read', async () => {
+    showShellAt('/how-to-play', { signedOut: true });
+
+    await vi.waitFor(() => expect(document.title).toBe('How to Play · Primetime Commissioner'));
+    expect(document.head.innerHTML).toContain(`${DESCRIPTION_TAG} content="How every contest type works.">`);
+    await vi.waitFor(() => expect(getCurrentUserMock).toHaveBeenCalled());
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+  });
+
+  it('draws a signed-out visitor no bar at a league address, and reads no league for one', async () => {
+    showShellAt('/league/BIGDAWGS/teams', { signedOut: true });
+
+    await vi.waitFor(() => expect(getCurrentUserMock).toHaveBeenCalled());
+    await vi.waitFor(() => expect(document.title).toBe('Members · Primetime Commissioner'));
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(getLeagueByCodeMock).not.toHaveBeenCalled();
+  });
+
+  it('writes a page\'s description tag while the page is open, and takes it away after', async () => {
+    const { unmount } = showShellAt('/how-to-play');
+
+    await vi.waitFor(() => expect(document.head.innerHTML).toContain(`${DESCRIPTION_TAG} content="How every contest type works.">`));
+    unmount();
+    expect(document.head.innerHTML).not.toContain(DESCRIPTION_TAG);
+  });
+
+  it('writes no description tag for a page whose row has none', async () => {
+    showShellAt('/league/BIGDAWGS/teams');
+
+    await vi.waitFor(() => expect(document.title).toBe('Members · Primetime Commissioner'));
+    expect(document.head.innerHTML).not.toContain(DESCRIPTION_TAG);
+  });
+
+  it('leaves a public event page\'s head to its own built page: the title the document came with is put back, and no description is written', async () => {
+    const { unmount } = showShellAt('/league/BIGDAWGS/teams');
+    await vi.waitFor(() => expect(document.title).toBe('Members · Primetime Commissioner'));
+    unmount();
+
+    showShellAt('/play/football/nfl/championship-weekend');
+
+    await vi.waitFor(() => expect(document.title).toBe(BUILT_TITLE));
+    expect(document.head.innerHTML).not.toContain(DESCRIPTION_TAG);
+  });
+
+  it('puts the built title back at an address that is no page', async () => {
+    const { unmount } = showShellAt('/league/BIGDAWGS/teams');
+    await vi.waitFor(() => expect(document.title).toBe('Members · Primetime Commissioner'));
+    unmount();
+
+    showShellAt('/nowhere/at/all');
+
+    await vi.waitFor(() => expect(document.title).toBe(BUILT_TITLE));
+  });
+});
 
 describe('ShellNavigation in Manage', () => {
   afterEach(() => {

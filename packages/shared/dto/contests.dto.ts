@@ -137,6 +137,8 @@ export const ContestSummaryDtoSchema = summarySchema('ContestSummaryDto', {
   drawnAt: z.iso.datetime().nullable().describe('When a random-draw contest\'s draw dealt its picks (#601). From then on its entries are closed, though it stays OPEN until its event starts. Null until then, and for every other contest type.'),
   sport: z.enum(Sport).describe('The sport of the contest\'s Season.'),
   sportUrlSegment: z.string().describe('The URL segment of that sport: what a link to its How to Play names it by.'),
+  canOpen: z.boolean().describe('Whether the contest is at the stage it is opened to the league from (#4386): in Set up, by the rule `openContest` refuses by with CONTEST_NOT_DRAFT. A client offers "Open to league" only when this is true. The same for every viewer: a contest in Set up is sent only to those who manage it. It stays true in an inactive league, which refuses every change for the league\'s own reason. Don\'t use for: what holds an opening back now, such as a field not loaded, which is `ContestManagementDetailDto.openBlockedBy`.'),
+  canDelete: z.boolean().describe('Whether the contest can be deleted (#4386): in Set up only, by the rule `deleteContest` refuses by with CONTEST_DELETE_STATUS_INVALID. A client offers "Delete" only when this is true. It stays true in an inactive league, which refuses every change for the league\'s own reason.'),
 }, {
   locksAt: {
     kind: LoadedKind.CHILD_JOIN,
@@ -164,7 +166,7 @@ export const ContestSummaryDtoSchema = summarySchema('ContestSummaryDto', {
   },
 }, {
   what: 'A contest',
-  holds: 'its own name, status, type, league and championship year, its sport, when it closes and starts, and whether it takes entries now',
+  holds: 'its own name, status, type, league and championship year, its sport, when it closes and starts, whether it takes entries now, and whether it can be opened to the league or deleted',
   leavesOut: 'events, covered slots, entry counts, entry cap, whether it is full, progress, the open pick slot, or anything about the viewer',
   detail: 'ContestDetailDto',
 });
@@ -187,12 +189,14 @@ export const ContestDetailDtoSchema = detailSchema('ContestDetailDto', ContestSu
   canManage: z.boolean().describe('Whether the viewer manages this contest (#2873): a root admin, or an active commissioner of its league, the access every contest-management route requires. A client links to the contest\'s manage page only when this is true.'),
   entryReminder: ContestEntryReminderOfferDtoSchema.nullable().describe('Whether the viewer may send the contest\'s entry reminder by hand now (#4109); null for a viewer who does not manage it.'),
   isPickingOver: z.boolean().describe('Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot\'s picks have closed. False in Set up.'),
+  resultsShown: z.boolean().describe('Whether the contest shows its results (#4386): true once it is live, and when it is final. A client shows the contest\'s board when this is true and who has entered when it is false. A random draw\'s contest shows who entered until it goes live, though its picks are dealt before then.'),
+  historyYear: z.number().int().nullable().describe('The championship year whose finished contests list this one (#4386): the year it counts toward, once the contest is final. Null until then, while it is among the league\'s current contests. A client chooses the page a contest leads back to from this, never from `status` or `endsAt`. Don\'t use for: the year a contest counts toward at any stage (`championshipYear`).'),
   myEntryIds: z.array(z.string()).describe('The requester\'s own squad\'s entries in the contest, drafts included, in entry-number order (#1197). Empty without an active squad in the league. Bounded by the entries one team may hold.'),
   endsAt: z.iso.datetime().nullable().describe('When the contest ended; null until it has.'),
   createdAt: z.iso.datetime().describe('When the contest was created.'),
   updatedAt: z.iso.datetime().describe('When the contest\'s own row last changed.'),
 }, {
-  adds: 'its events and covered slots with each slot\'s pick window, the slot its pages open on, its entry cap and whether it is full, how an entry is made, whether its entries pick players, and what this viewer may do in it: enter (and why not), withdraw, manage, send its entry reminder',
+  adds: 'its events and covered slots with each slot\'s pick window, the slot its pages open on, its entry cap and whether it is full, how an entry is made, whether its entries pick players, whether it shows its results, the year whose finished contests list it, and what this viewer may do in it: enter (and why not), withdraw, manage, send its entry reminder',
   returnedBy: ['getContest', 'createContest'],
 });
 export type ContestDetailDto = z.infer<typeof ContestDetailDtoSchema>;

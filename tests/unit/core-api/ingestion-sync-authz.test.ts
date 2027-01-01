@@ -12,10 +12,9 @@ import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingesti
 import { ProviderSettingsService } from '../../../packages/core-api/src/modules/ingestion/provider-settings-service';
 import { buildTestFastify } from '../../support/test-fastify';
 import { stubInstance } from '../../support/stub-instance';
+import { TEST_JWT_CREDENTIAL, TEST_JWT_SECRET } from '../../support/system-config';
 
 const EVENT_ID = '00000000-0000-4000-8000-0000000000e1';
-const JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
-process.env.JWT_SECRET = JWT_SECRET;
 
 /**
  * #213 (access rule A10) — root-admin authority is a signed claim, so the token carries it. It
@@ -25,7 +24,7 @@ process.env.JWT_SECRET = JWT_SECRET;
 function authHeaders(userId: string, isRootAdmin: boolean): Record<string, string> {
   const token = jwt.sign(
     { sub: userId, email: `${userId}@example.test`, isRootAdmin } satisfies jwt.JwtPayload,
-    JWT_SECRET,
+    TEST_JWT_SECRET,
     { expiresIn: '15m' },
   );
 
@@ -55,7 +54,7 @@ async function buildIngestionSyncApp() {
   app.setErrorHandler(globalErrorHandler);
   // Registered as the app registers it: the guard decides the module's `ROOT_ADMIN` routes at
   // onRequest, and the auth guard's preHandler sets the user the handlers read.
-  await app.register(authGuard);
+  await app.register(authGuard, { jwtSecret: TEST_JWT_CREDENTIAL });
   await app.register(ingestionModule, {
     prefix: '/api/v1/ingestion',
     ingestionService: stubInstance(IngestionService, providerService),

@@ -239,7 +239,7 @@ test('act 3: a new member joins, picks every game of week 1, submits the week wi
     state.entryId = created.entry.id;
     await expect(page.getByTestId('pick-em-entry-page')).toBeVisible();
     await expect(page.getByTestId('pick-em-picked-count')).toHaveText(`0 of ${week1Picks.length}`);
-    await expect(page.getByTestId('contest-entry-status-line')).toContainText('Not submitted · submit by');
+    await expect(page.getByTestId('pick-em-entry-page-header-meta')).toContainText('Not submitted · submit by');
   });
 
   await test.step('pick a team in every game of the week', async () => {

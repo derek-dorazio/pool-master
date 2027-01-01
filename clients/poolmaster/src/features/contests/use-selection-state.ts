@@ -31,12 +31,17 @@ export function selectionStateAsked(contestId: string, entryId: string | null, s
  * `sportEventId`, or on the contest's current event when none is named; with no entry, the room as
  * anyone in the league sees it (what the draw reads). No contest reads nothing.
  */
-export function useSelectionStateQuery(contestId: string, entryId: string | null, sportEventId?: string) {
-  return useQuery({
+export function selectionStateQueryOptions(contestId: string, entryId: string | null, sportEventId?: string) {
+  return {
     ...getSelectionStateOptions(selectionStateAsked(contestId, entryId, sportEventId)),
     enabled: Boolean(contestId) && entryId !== '',
     retry: false,
-  });
+  } as const;
+}
+
+/** The selection room, for a reader that is not a page's frame. */
+export function useSelectionStateQuery(contestId: string, entryId: string | null, sportEventId?: string) {
+  return useQuery(selectionStateQueryOptions(contestId, entryId, sportEventId));
 }
 
 export type RoomPickRequest = { path: { contestId: string; entryId: string; sportEventParticipantId: string } };

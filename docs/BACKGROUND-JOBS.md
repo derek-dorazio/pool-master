@@ -257,8 +257,8 @@ for the window its Started filter covers, so widening the filter reads further b
 filter cleared it reads all 30 days. It reads when the grid opens, after the admin's own action and
 when they come back to the browser tab; nothing repeats on a timer. Each code (kind, type, status, trigger, error type) reads as
 words mapped in `activity-labels.ts`, never derived from the enum's name. The old sync run history
-page at `/manage/sync` is gone; its links redirect to Activity. Run event sync is gone too (#3282):
-an event's own Syncs rows run its syncs, and its old addresses open Providers. The old Unmapped
+page at `/manage/sync` is gone, and Activity shows its runs. Run event sync is gone too (#3282):
+an event's own Syncs rows run its syncs. The old Unmapped
 participants page is now the Findings list (#1999).
 
 ## Queueing
@@ -276,7 +276,7 @@ so a bad payload fails in the request that made it.
 
 Either way the queue wakes this task's runner when it runs one (see *Running*), so on an idle
 system the job starts at once; on an `api` task the job waits for a worker's poll, within
-`BACKGROUND_JOB_POLL_MS`.
+`checkEvery.queueMs` of the system config (10 seconds).
 
 A `dedupeKey` keeps one job waiting for its first try per subject: an enqueue with a key such a
 job holds writes nothing. Claiming a job clears its key for good, so a request made while it runs,
@@ -294,15 +294,18 @@ Which core-api tasks run the runner is their role, `CORE_API_ROLE` (#1186):
 
 The background work is the job runner, the email sender, the event lifecycle sweep, the
 clock-driven email sweeps (one per kind, `DueNotificationsScheduler`), nightly cleanup and provider
-ingestion (still also gated by `AUTO_START_SCHEDULER`). A worker's email
-sender polls every second rather than every 15, since an API task's email never wakes it; a job
-an API task queued waits for the worker's job poll, at most `BACKGROUND_JOB_POLL_MS`. An
+ingestion (still also gated by `AUTO_START_SCHEDULER`). The job runner and
+the email sender look for work on the same check, `checkEvery.queueMs`, in every role; an email or
+job an API task queued wakes neither, so it waits for a worker's next check, at most 10 seconds. An
 unknown role stops the task at startup. The advisory job locks (#1159) hold in every role, so
 old and new workers overlapping in a deploy run each scheduled job once. No environment runs
 `api` or `worker` yet: the worker's ECS service is not in Terraform.
 
-The runner polls every `BACKGROUND_JOB_POLL_MS` (default 10000, #1446) and on each wake. It runs at
-most 2 jobs at a time, and each slot claims its next due job with `FOR UPDATE SKIP LOCKED` as
+The runner's own numbers are in the system config (`packages/core-api/src/core/config.ts`), and an
+environment may override any of them (`architecture-rules.md` §5 *System tuning and credentials*).
+
+The runner polls every 10 seconds (`checkEvery.queueMs`, #1446) and on each wake. It runs at
+most 2 jobs at a time (`jobs.concurrency`), and each slot claims its next due job with `FOR UPDATE SKIP LOCKED` as
 soon as its last one finishes, so one slow job never holds up the jobs behind it (#1447). A poll
 that finds nothing due, an idle task's usual one, is one read with no transaction: the claim's
 transaction and locking read run only when a job is due (#1446). Each job runs outside any

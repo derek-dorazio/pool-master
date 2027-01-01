@@ -2,6 +2,7 @@ import { expect, jest } from '@jest/globals';
 import type { BackgroundJobRepository } from '@poolmaster/shared/db';
 import { BACKGROUND_JOB_FINAL_FAILURE, BackgroundJobFinalFailure, BackgroundJobStatus, backgroundJobTypesNeedingAdmin, type BackgroundJobType } from '@poolmaster/shared/domain';
 import { BackgroundJobRetention } from '../../../packages/core-api/src/modules/background-jobs';
+import { TEST_TUNING } from '../../support/system-config';
 
 const NOW = new Date('2026-11-07T08:00:00.000Z');
 const DAY_MS = 24 * 60 * 60_000;
@@ -21,7 +22,7 @@ describe('background job retention (#1440, #3309)', () => {
   it('deletes succeeded and closed jobs 30 days after they finished, failed jobs whose next run replaces them by age, and a failure that needs a root admin only once it is past the window and since done', async () => {
     const jobs = repository();
 
-    await expect(new BackgroundJobRetention(jobs).purge(NOW)).resolves.toBe(3 + 1 + 2 + 4);
+    await expect(new BackgroundJobRetention(jobs, TEST_TUNING.kept.operatorRowsDays).purge(NOW)).resolves.toBe(3 + 1 + 2 + 4);
 
     expect(jobs.deleteBatchCompletedBefore.mock.calls.map(([status, cutoff]) => [status, cutoff])).toEqual([[BackgroundJobStatus.SUCCEEDED, CUTOFF], [BackgroundJobStatus.CLOSED, CUTOFF]]);
     const replaced = (Object.keys(BACKGROUND_JOB_FINAL_FAILURE) as BackgroundJobType[]).filter((type) => BACKGROUND_JOB_FINAL_FAILURE[type] === BackgroundJobFinalFailure.NEXT_RUN_REPLACES);

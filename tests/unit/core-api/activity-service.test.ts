@@ -5,6 +5,7 @@ import { ActivityService } from '../../../packages/core-api/src/modules/activity
 import { buildSportEvent } from '../../factories';
 import { sportEventRowOf } from '../../support/sport-event-reads';
 import { SCHEDULED_SCORES_RUN } from '../../support/sync-run-fixtures';
+import { TEST_TUNING } from '../../support/system-config';
 
 // What Activity asks the job table for (#1819): the window a read gets when it names none, the
 // job types a kind means, and each job's sync runs. The read itself is tested against Postgres
@@ -43,6 +44,7 @@ function build(jobs: BackgroundJob[] = []) {
     sportEvents: { findNames: findEvents, findRowsByIds: findEventRows, findIdsOfSportLeague },
     sportLeagues: { findNames: findLeagues },
     now: () => NOW,
+    finishedJobsKeptDays: TEST_TUNING.kept.operatorRowsDays,
   });
   return { service, findActivity, findAttentionActivity, findOpenFailedOfTypes, countOpenFailedOfTypesByScope, closeFailed, findByBackgroundJobIds, findEvents, findEventRows, findLeagues, findIdsOfSportLeague };
 }

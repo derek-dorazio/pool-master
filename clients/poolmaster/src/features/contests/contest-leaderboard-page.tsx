@@ -51,7 +51,7 @@ export function ContestLeaderboardPage() {
   // Which event's picks the board shows (#713); null is the server's choice, its latest revealed.
   const [requestedEventId, setRequestedEventId] = useState<string | null>(null);
 
-  const contestQuery = useLiveContestQuery(contestId, () => leaderboardReads(contestId));
+  const { contestQuery } = useLiveContestQuery(contestId, () => leaderboardReads(contestId));
 
   // The board says when it is read again (#4097), and the contest above is read again when its
   // status check or this board says its status changed (#4095), so a live page follows the contest
@@ -153,14 +153,13 @@ export function ContestLeaderboardPage() {
         position: entry.position,
         score: entry.totalText ?? '',
       }))}
-      leagueCode={leagueCode}
       notes={currentRoundLabel ? (
         <Chip data-testid="contest-leaderboard-round-cue" tone="info">
           {currentRoundLabel}
         </Chip>
       ) : null}
       scheduledEvents={events}
-      summary={countingRule ? <span data-testid="contest-leaderboard-counting-rule">{countingRule}</span> : undefined}
+      rules={countingRule}
       // #246 — an entry's standing is frozen at settlement while each participant's own score
       // stays live, so a late correction can make the two disagree on this very page. Say so
       // rather than let it read as a bug.

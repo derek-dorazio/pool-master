@@ -1,8 +1,17 @@
 import type { LeagueMembershipRepository, SquadWithSeats, UserRepository } from '@poolmaster/shared/db';
-import type { LeagueMembershipStatus, LeagueRole, Squad, SquadMembership, User } from '@poolmaster/shared/domain';
+import {
+  hasActiveCommissioner,
+  squadChangeRefusal,
+  type LeagueMembershipStatus,
+  type LeagueRole,
+  type Squad,
+  type SquadChangeRefusal,
+  type SquadMembership,
+  type User,
+} from '@poolmaster/shared/domain';
 
 /**
- * One owner of a squad: the membership, any status, with the member's user and their role in the
+ * One owner of a squad: the active membership with the member's user and their role in the
  * squad's league (#1202), null only if they hold no membership there.
  */
 export interface SquadMemberDetails {
@@ -13,9 +22,13 @@ export interface SquadMemberDetails {
   leagueMembershipStatus: LeagueMembershipStatus | null;
 }
 
-/** A squad with its owners (#1165): what a team page and the team list show. */
+/** A squad with its active owners (#1165): what a team page and the team list show. */
 export interface SquadDetails extends Squad {
   members: SquadMemberDetails[];
+  /** Whether an owner is an active commissioner of the league (`hasActiveCommissioner`, #4390). */
+  hasCommissioner: boolean;
+  /** Why the team takes no changes now, or null while it takes them (`squadChangeRefusal`, #4384). */
+  changeRefusal: SquadChangeRefusal | null;
 }
 
 export interface SquadDetailsReads {
@@ -37,6 +50,8 @@ export async function squadDetailsOf(leagueId: string, squads: readonly SquadWit
   const membershipByUser = new Map(leagueMemberships.map((membership) => [membership.userId, membership]));
   return squads.map(({ seats, ...squad }) => ({
     ...squad,
+    hasCommissioner: hasActiveCommissioner(seats.map((seat) => membershipByUser.get(seat.userId))),
+    changeRefusal: squadChangeRefusal(squad),
     members: seats.map((membership) => {
       const user = usersById.get(membership.userId);
       // A seat keeps its account: an account any seat names is not deleted.

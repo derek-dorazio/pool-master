@@ -1,7 +1,7 @@
-import { randomUUID } from 'node:crypto';
 import { PrismaClient } from '@prisma/client';
-import { PostgresJobLock } from '../../../packages/core-api/src/core/job-lock';
+import { type JobLockKey, PostgresJobLock } from '../../../packages/core-api/src/core/job-lock';
 import { fakeLogger } from '../../support/fake-logger';
+import { uniqueJobLockKey } from '../../support/job-locks';
 
 // The background job lock (#1159) against real Postgres: each PostgresJobLock is one server
 // task, on a session of its own, so two of them contend exactly as two tasks in prod do.
@@ -36,7 +36,7 @@ async function killHolderSession(key: string): Promise<void> {
 }
 
 /** Runs one tick of the job on the task, and says whether the job ran there. */
-async function tick(task: PostgresJobLock, key: string): Promise<boolean> {
+async function tick(task: PostgresJobLock, key: JobLockKey): Promise<boolean> {
   let ran = false;
   const held = await task.runExclusive(key, async () => {
     ran = true;
@@ -47,7 +47,7 @@ async function tick(task: PostgresJobLock, key: string): Promise<boolean> {
 
 describe('the background job lock shared by two server tasks', () => {
   it('runs a job on the first task to take its lock and skips it on the other', async () => {
-    const key = `job-${randomUUID()}`;
+    const key = uniqueJobLockKey();
     const first = serverTask();
     const second = serverTask();
 
@@ -60,7 +60,7 @@ describe('the background job lock shared by two server tasks', () => {
     const second = serverTask();
 
     // Several keys, so lock ids with the high bit set and clear are both covered.
-    for (const key of Array.from({ length: 6 }, () => `job-${randomUUID()}`)) {
+    for (const key of Array.from({ length: 6 }, () => uniqueJobLockKey())) {
       await tick(first, key);
       for (let i = 0; i < 3; i += 1) {
         expect(await tick(second, key)).toBe(false);
@@ -70,7 +70,7 @@ describe('the background job lock shared by two server tasks', () => {
   });
 
   it('frees the lock with the holder\'s session however many ticks it ran, so repeat ticks never stack up the lock', async () => {
-    const key = `job-${randomUUID()}`;
+    const key = uniqueJobLockKey();
     const first = serverTask();
     const second = serverTask();
     for (let i = 0; i < 5; i += 1) {
@@ -87,7 +87,7 @@ describe('the background job lock shared by two server tasks', () => {
   });
 
   it('skips a job on the other task while its holder is still in the middle of a tick', async () => {
-    const key = `job-${randomUUID()}`;
+    const key = uniqueJobLockKey();
     const first = serverTask();
     const second = serverTask();
     let finishTick!: () => void;
@@ -100,7 +100,7 @@ describe('the background job lock shared by two server tasks', () => {
   });
 
   it('hands the job to the other task at its next tick once the holder stops', async () => {
-    const key = `job-${randomUUID()}`;
+    const key = uniqueJobLockKey();
     const first = serverTask();
     const second = serverTask();
     await tick(first, key);
@@ -111,7 +111,7 @@ describe('the background job lock shared by two server tasks', () => {
   });
 
   it('hands the job to the other task when the holder\'s connection dies, and the old holder no longer runs it', async () => {
-    const key = `job-${randomUUID()}`;
+    const key = uniqueJobLockKey();
     const first = serverTask();
     const second = serverTask();
     await tick(first, key);
@@ -129,12 +129,12 @@ describe('the background job lock shared by two server tasks', () => {
     const first = serverTask();
     const second = serverTask();
 
-    expect(await tick(first, `job-${randomUUID()}`)).toBe(true);
-    expect(await tick(second, `job-${randomUUID()}`)).toBe(true);
+    expect(await tick(first, uniqueJobLockKey())).toBe(true);
+    expect(await tick(second, uniqueJobLockKey())).toBe(true);
   });
 
   it('keeps holding the lock after a tick whose work threw, so the job does not move tasks on an error', async () => {
-    const key = `job-${randomUUID()}`;
+    const key = uniqueJobLockKey();
     const first = serverTask();
     const second = serverTask();
 
@@ -150,7 +150,7 @@ describe('PostgresJobLock with no database URL', () => {
     const task = new PostgresJobLock(undefined, fakeLogger());
     const work = jest.fn(async () => undefined);
 
-    await expect(task.runExclusive(`job-${randomUUID()}`, work)).rejects.toThrow('DATABASE_URL');
+    await expect(task.runExclusive(uniqueJobLockKey(), work)).rejects.toThrow('DATABASE_URL');
     expect(work).not.toHaveBeenCalled();
   });
 });

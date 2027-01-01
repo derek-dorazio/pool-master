@@ -118,7 +118,7 @@ function inMemoryWorld(): ContestsWorld {
 const ids = (rows: ReadonlyArray<{ id: string }>) => rows.map((row) => row.id);
 const byText = (left: string, right: string) => (left < right ? -1 : left > right ? 1 : 0);
 /** What each depth of a contest read answers, so a depth that joins more than it names fails here (#3986). */
-const ROW_KEYS = ['championshipYear', 'contestType', 'createdAt', 'endsAt', 'id', 'leagueId', 'name', 'openedAt', 'sportLeagueSeasonId', 'status', 'updatedAt'];
+const ROW_KEYS = ['championshipYear', 'contestType', 'createdAt', 'endsAt', 'id', 'leagueId', 'name', 'openedAt', 'sportLeagueSeasonId', 'status', 'typeDefinition', 'updatedAt'];
 const COVERAGE_KEYS = [...ROW_KEYS, 'coveredSeasonSlotIds', 'coveredSlotDefinitionIds', 'coveredSlots', 'sportEventIds'].sort();
 const DRAW_KEYS = [...COVERAGE_KEYS, 'drawnAt', 'leagueStatus', 'squaresGame'].sort();
 /** The rows among `mine`, in the order answered. */
@@ -207,7 +207,7 @@ describeRepositoryContract<ContestsWorld>(
         expect(listed.map(({ coveredSlots }) => coveredSlots.length)).toEqual([1, 2]);
         expect(Object.keys(expectDefined(listed[0])).sort()).toEqual([
           'championshipYear', 'contestType', 'coverageMode', 'coveredSlots', 'drawnAt', 'id', 'leagueId', 'leagueStatus', 'name',
-          'seasonName', 'sport', 'sportEventIds', 'sportLeagueName', 'sportUrlSegment', 'squaresGame', 'status',
+          'seasonName', 'sport', 'sportEventIds', 'sportLeagueName', 'sportUrlSegment', 'squaresGame', 'status', 'typeDefinition',
         ]);
       });
     });

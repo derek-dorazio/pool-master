@@ -19,7 +19,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { ContestSquaresRepository, UnitOfWork } from '@poolmaster/shared/db';
-import type { JobLock } from '../../core/job-lock';
+import { JobLockKey, type JobLock } from '../../core/job-lock';
 import type { Sweep, SweepFactory } from '../../core/locked-sweep';
 import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
 import { drawSquaresBoardJob } from './squares-draw-job';
@@ -28,7 +28,6 @@ import { drawSquaresBoardJob } from './squares-draw-job';
 const SWEEP_INTERVAL_MS = 60 * 1000;
 /** Off the minute the other sweeps start on, so they don't all reach the database together. */
 const FIRST_SWEEP_AFTER_MS = 37 * 1000;
-const SWEEP_LOCK_KEY = 'squares-auto-draw';
 
 export interface SquaresAutoDrawSchedulerOptions {
   squares: Pick<ContestSquaresRepository, 'findDueForAutoDraw'>;
@@ -50,7 +49,7 @@ export class SquaresAutoDrawScheduler {
   constructor(private readonly options: SquaresAutoDrawSchedulerOptions) {
     this.now = options.now;
     this.lockedSweep = options.sweeps({
-      lockKey: SWEEP_LOCK_KEY,
+      lockKey: JobLockKey.SQUARES_AUTO_DRAW,
       jobLock: options.jobLock,
       unitOfWork: options.unitOfWork,
       intervalMs: SWEEP_INTERVAL_MS,

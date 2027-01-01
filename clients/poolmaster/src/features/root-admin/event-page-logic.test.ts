@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import type { DisplayPreferences } from '@/features/shared/ui';
-import { EVENT_PAGE_TABS } from './event-page-context';
 import { releaseCheckValueText, releaseTriesText } from './event-release-checks-text';
 import { editsEventName, settingsRequestBody, settingsSavable } from './event-settings-form';
 import { EventNameSetBy } from '@poolmaster/contract';
@@ -9,12 +8,6 @@ import { EventNameSetBy } from '@poolmaster/contract';
 // release's timing read, and what the ⚙ dialog's Save sends.
 
 const preferences: DisplayPreferences = { timeZone: 'UTC', locale: 'en-US', hour12: undefined };
-
-describe('EVENT_PAGE_TABS', () => {
-  it('lists Field, Slots, Rounds and matches, Contests and Activity, with no Tools tab on any event', () => {
-    expect(EVENT_PAGE_TABS.map((tab) => tab.segment)).toEqual(['field', 'slots', 'rounds', 'contests', 'activity']);
-  });
-});
 
 describe('releaseCheckValueText', () => {
   it('reads each check\'s value as data, singular and plural', () => {

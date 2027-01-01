@@ -192,13 +192,16 @@ describe('contest management handlers', () => {
   it('lists the asked event\'s offerings, with their dates as ISO strings, and the event they are made on', async () => {
     const event = { sportEventId: 'event-1', name: 'NFL Playoffs', weekName: null, sport: Sport.FOOTBALL, startDate: new Date('2027-01-09T18:00:00.000Z'), championshipYear: 2026, hasStarted: false, nextSlotName: 'Divisional round' };
     const offering = buildContestOffering({ templateId: 't1', seasonSlotIds: ['slot-1'], participantCount: 12, startsAt: new Date('2027-04-08T12:00:00.000Z'), endsAt: null });
+    // The slot definitions are the API's own: the answer names the covered Season slots.
+    const { coveredSlotDefinitionIds, ...answered } = offering;
     const listOfferingsOn = mockFn<ContestManagementService['listOfferingsOn']>(() => Promise.resolve({ offerings: [offering], event, times: CREATE_TIMES }));
     const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, { listOfferingsOn }), NO_MENU, NO_SENDS);
 
     const reply = await callHandler(handlers.listOfferings, stubRequest({ params: { id: 'league-1' }, query: { sportEventId: 'event-1' } }));
 
     expect(listOfferingsOn).toHaveBeenCalledWith('league-1', 'event-1');
-    expect(reply.body).toEqual({ offerings: [{ ...offering, closesAt: undefined, startsAt: '2027-04-08T12:00:00.000Z', endsAt: null }], event: { ...event, startDate: '2027-01-09T18:00:00.000Z' }, answeredAt: '2027-01-01T00:00:00.000Z', checkAgainAt: '2027-01-02T00:00:00.000Z' });
+    expect(coveredSlotDefinitionIds).not.toHaveLength(0);
+    expect(reply.body).toEqual({ offerings: [{ ...answered, closesAt: undefined, startsAt: '2027-04-08T12:00:00.000Z', endsAt: null }], event: { ...event, startDate: '2027-01-09T18:00:00.000Z' }, answeredAt: '2027-01-01T00:00:00.000Z', checkAgainAt: '2027-01-02T00:00:00.000Z' });
   });
 
   it('lists who a contest of the asked offering covers, in the order the service gives them', async () => {

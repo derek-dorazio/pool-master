@@ -49,7 +49,6 @@ import { createMatchRow } from '../../support/match-rows';
 import { createRoundRows } from '../../support/sport-event-rows';
 import { expectDefined } from '../../support/expect-defined';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
-import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
 import { whileTableRefuses } from '../refused-writes';
 import { asWriteRoute, cleanupTestData, createTestUser, drainBackgroundJobs, eachCallAsWriteRoute, getApp, getAppPrisma, getPrisma, holdingBackgroundJobs, integrationAdapters, integrationBackgroundJobs, integrationOverrideOffers, integrationParticipantService, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests, integrationOwners, integrationIdentityMappings } from '../helpers';
 import { withTestJobStart } from '../../support/in-memory-background-jobs';
@@ -58,6 +57,7 @@ import { recordStatements } from '../statement-log';
 import { eventsMappingOf } from '../../support/selected-mapping';
 import { providerRowsReading } from '../../support/provider-rows-reading';
 import { adaptersOver, seedUnit } from '../../support/adapters-over';
+import { JOB_UNIT_OF_WORK } from '../../support/system-config';
 
 const NOW = new Date('2026-12-04T12:00:00.000Z');
 const leagueIds: string[] = [];

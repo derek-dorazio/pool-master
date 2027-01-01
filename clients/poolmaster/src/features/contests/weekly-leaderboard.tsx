@@ -17,7 +17,7 @@ type WeeklyBoard = PickEmLeaderboardResponse | SurvivorLeaderboardResponse;
 /** What a contest type says of its own on its weekly board. */
 interface WeeklyBoardWords {
   /** The contest's rules, under its name. */
-  summary: ReactNode;
+  rules: string;
   /** The lines above the rows, given whether a week has started. */
   notes: (isUnderWay: boolean) => ReactNode;
   /** What a row says under the entry's name. */
@@ -72,10 +72,9 @@ export function WeeklyLeaderboard<Board extends WeeklyBoard>({ action, contest, 
         score: entry.totalText === null ? '' : words.finalScoreOf(entry.totalText),
       }))}
       isUnscored={board.standsLevel}
-      leagueCode={leagueCode}
       notes={words.notes(startedWeekIds.size > 0)}
       scheduledEvents={board.weeks.map(({ name, status }) => ({ name, status, weekName: null }))}
-      summary={words.summary}
+      rules={words.rules}
     >
       <ContestSlotSwitcher
         eventStartOf={(week) => eventOfSlot(contest, week)?.startDate ?? null}

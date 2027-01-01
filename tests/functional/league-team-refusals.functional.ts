@@ -7,6 +7,7 @@ import {
   createSquadOwnerInvitation,
   enterContest,
   generateInviteLink,
+  getLeagueSquad,
   inactivateLeague,
   inactivateLeagueSquad,
   leaveLeague,
@@ -160,6 +161,21 @@ describe('Team refusals and owner routes (#2687)', () => {
     expectFunctionalError(blank, { status: 400, code: 'SQUAD_NAME_REQUIRED' });
     expectFunctionalError(taken, { status: 400, code: 'SQUAD_NAME_TAKEN' });
     expect((await getFunctionalPrisma().squad.findUniqueOrThrow({ where: { id: memberTeamId } })).name).toBe(before.name);
+  });
+
+  it('refuses renaming an inactive team with the reason its read gives, 400 SQUAD_INACTIVE, for a commissioner and keeps the name, and gives no reason for the active team it lets them rename', async () => {
+    const { league, commissioner, commissionerTeamId, memberTeamId } = await leagueWithMember();
+    const refusalOf = async (squadId: string) => (await getLeagueSquad({ client: commissioner.client, path: { id: league.id, squadId } })).data.squad.changeRefusal;
+    const rename = (squadId: string, name: string) => updateLeagueSquad({ throwOnError: false, client: commissioner.client, path: { id: league.id, squadId }, body: { name } });
+    await inactivateLeagueSquad({ client: commissioner.client, path: { id: league.id, squadId: memberTeamId } });
+    const before = await getFunctionalPrisma().squad.findUniqueOrThrow({ where: { id: memberTeamId } });
+
+    expect(await refusalOf(memberTeamId)).toBe('SQUAD_INACTIVE');
+    expectFunctionalError(await rename(memberTeamId, `Renamed ${randomUUID().slice(0, 6)}`), { status: 400, code: 'SQUAD_INACTIVE' });
+    expect((await getFunctionalPrisma().squad.findUniqueOrThrow({ where: { id: memberTeamId } })).name).toBe(before.name);
+
+    expect(await refusalOf(commissionerTeamId)).toBeNull();
+    expect((await rename(commissionerTeamId, `Renamed ${randomUUID().slice(0, 6)}`)).response?.status).toBe(200);
   });
 
   it('refuses another team\'s name written in another case with SQUAD_NAME_TAKEN, and lets a team change only the case of its own name', async () => {

@@ -66,6 +66,28 @@ export function isMatchDecided(status: MatchStatus): boolean {
   return DECIDED_MATCH_STATUSES.includes(status);
 }
 
+/** Statuses of a Match or Game still without its result: to be played, postponed or under way. A live status is written only over one of these. */
+export const UNDECIDED_MATCH_STATUSES: readonly MatchStatus[] = Object.values(MatchStatus)
+  .filter((status) => !isMatchDecided(status));
+
+/**
+ * Whether a Match or Game has begun: it is under way or its result is in, so it can hold a score. A
+ * cancelled one has not, whatever was played of it: it counts for nothing.
+ * Don't use for: whether its picks have locked, which its lock time says (`isLocked`).
+ */
+export function isMatchStarted(status: MatchStatus): boolean {
+  return status === MatchStatus.IN_PROGRESS || status === MatchStatus.COMPLETED;
+}
+
+/**
+ * Statuses of a weekly slot's match whose lock the slot does not wait for: cancelled, as it is not
+ * played, or postponed, as it is not played in this slot.
+ * Don't use for: whether a pick of the match is void (`gamePickVoidReasonOf`). A pick of a cancelled
+ * game is not voided.
+ * Don't use for: a bracket's games. A postponed one is still played, and its pick stands.
+ */
+export const NO_LOCK_WAIT_MATCH_STATUSES: readonly MatchStatus[] = [MatchStatus.CANCELLED, MatchStatus.POSTPONED];
+
 /**
  * Whether a field round is called off: its FIELD Match is CANCELLED (#3359). A called-off round
  * counts for nobody, strokes played in it included, in contest scoring and in the event's own

@@ -3,7 +3,7 @@
  * leaves or is removed (ACTIVE to INACTIVE) and joins again (INACTIVE to ACTIVE); a membership is
  * created ACTIVE. Each moves only in its repository adapter, by one of these moves.
  */
-import { LeagueMembershipStatus, SquadMembershipStatus } from '@poolmaster/contract';
+import { LeagueMembershipStatus, LeagueRole, SquadMembershipStatus } from '@poolmaster/contract';
 import type { AnyStatusMove, StatusMove, StatusMoves } from './status-moves';
 
 export const LEAGUE_MEMBERSHIP_STATUS_MOVES = {
@@ -43,6 +43,28 @@ export function isActiveMembership<T extends { status: LeagueMembershipStatus }>
   membership: T | null | undefined,
 ): membership is T & { status: typeof LeagueMembershipStatus.ACTIVE } {
   return membership?.status === LeagueMembershipStatus.ACTIVE;
+}
+
+/**
+ * Whether the membership is an active commissioner's (#2962): the person's own seat, with no
+ * root-admin bypass. It answers what is a commissioner's own rather than what they may do: the
+ * setup guide (#2705), the league selector's Commissioner label and `hasActiveCommissioner`.
+ * Don't use for: whether the viewer manages the league, where a root admin does too (`managesLeague`).
+ */
+export function isActiveCommissioner(
+  membership: { status: LeagueMembershipStatus; role: LeagueRole } | null | undefined,
+): boolean {
+  return isActiveMembership(membership) && membership.role === LeagueRole.COMMISSIONER;
+}
+
+/**
+ * Whether one of a team's owners is an active commissioner of its league (#4390), from the owners'
+ * seats in the league. An owner who holds no seat there is null and counts for nothing.
+ */
+export function hasActiveCommissioner(
+  ownersInLeague: ReadonlyArray<{ status: LeagueMembershipStatus; role: LeagueRole } | null | undefined>,
+): boolean {
+  return ownersInLeague.some(isActiveCommissioner);
 }
 
 /**

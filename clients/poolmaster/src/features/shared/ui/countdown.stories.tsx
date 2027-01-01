@@ -2,6 +2,7 @@ import type { StoryObj } from "@storybook/react-vite";
 import { Countdown } from "./countdown";
 import { DateDisplay } from "./date-time";
 import { Notice } from "./notice";
+import { TimeUntil } from "./time-until";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
@@ -13,9 +14,10 @@ const meta = {
       {
         piece: { Countdown },
         kind: "primitive",
-        job: "Days, hours and minutes to a time, heard as one timer.",
-        useWhen: "A deadline is counted down, such as when entries close.",
+        job: "The boxes TimeUntil draws, heard as one timer.",
+        useWhen: "Only League Home's hero, until its list says when it was answered.",
         notWhen: [
+          { when: "a page counts down to a time", use: { TimeUntil } },
           { when: "a date or time is only shown", use: { DateDisplay } },
           { when: "the deadline is a warning the reader must act on", use: { Notice } },
         ],

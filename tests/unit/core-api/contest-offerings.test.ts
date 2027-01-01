@@ -47,6 +47,7 @@ import type { ContestSetAsk } from '../../../packages/core-api/src/modules/event
 import type { ContestSet, SeasonPoolRequest } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { gamesOnEverySlot } from '../../support/event-games';
 import { expectDefined } from '../../support/expect-defined';
+import { withTypeDefinition } from '../../support/contest-type-definitions';
 
 const NOW = new Date('2026-12-01T12:00:00.000Z');
 const LEAGUE = 'league-nfl';
@@ -78,7 +79,7 @@ const SUPER_BOWL = definition('super-bowl', {
 const PICK_EM_SCORING = { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: { pointsPerWin: 1, pickBasis: 'STRAIGHT_UP' } } as const;
 
 function template(id: string, contestType: ContestType, coverageMode: TemplateCoverageMode, slots: ContestTemplateSlot[], overrides: Partial<ContestConfigTemplate> = {}): ContestConfigTemplate {
-  return {
+  return withTypeDefinition({
     id,
     createdAt: NOW,
     updatedAt: NOW,
@@ -97,7 +98,7 @@ function template(id: string, contestType: ContestType, coverageMode: TemplateCo
     scoring: PICK_EM_SCORING,
     tiebreaker: null,
     ...overrides,
-  };
+  });
 }
 
 function seasonSlot(slotDefinition: ContestTemplateSlot, sportEventId: string | null, overrides: Partial<OfferableSeasonSlot['slot']> = {}): OfferableSeasonSlot {
@@ -320,7 +321,7 @@ describe('offeringEventsOf', () => {
     const bracket = template('bracket', ContestType.BRACKET, TemplateCoverageMode.ONE_SLOT, [SUPER_BOWL]);
     const slot = seasonSlot(SUPER_BOWL, 'event-sb', { status: SeasonSlotStatus.IN_PROGRESS, startsAt: new Date('2026-11-30T23:30:00.000Z') });
     const underWay = event('event-sb', -1, { status: SportEventStatus.IN_PROGRESS });
-    const offerings = eventLevelOfferingsOf([{ ...bracket, contestType: ContestType.SQUARES }], [slot], eventsOf(underWay), NOW);
+    const offerings = eventLevelOfferingsOf([withTypeDefinition({ ...bracket, contestType: ContestType.SQUARES })], [slot], eventsOf(underWay), NOW);
 
     expect(offeringEventsOf(offerings, new Map([['event-sb', [slot.slot]]]), new Map([['event-sb', { ...underWay, championshipYear: 2026 }]]), NOW)).toEqual([
       { sportEventId: 'event-sb', championshipYear: 2026, nextSlotName: null, nextSlotLocksAt: null },
@@ -381,7 +382,7 @@ describe('an offering on the wire', () => {
 
   it('sends its dates as ISO strings, the league\'s contest running it and those of other presets, and every other fact as it was computed, why it is not open yet among them, which Set up shows (#3960)', () => {
     const waiting = { ...offering, opening: ContestOpening.NOT_YET, openingReason: ContestOpeningReason.BRACKET_NOT_SET };
-    const dto = toContestOfferingDto({ ...waiting, seasonSlotIds: [...offering.seasonSlotIds], sameFormatRunning });
+    const dto = toContestOfferingDto({ ...waiting, seasonSlotIds: [...offering.seasonSlotIds], coveredSlotDefinitionIds: ['week-1', 'week-2'], sameFormatRunning });
     expect(dto).toEqual({
       ...waiting,
       // When it closes is not sent: `checkAgainAt` counts it.
@@ -393,7 +394,7 @@ describe('an offering on the wire', () => {
   });
 
   it('sends null dates while its slots have no games yet', () => {
-    const dto = toContestOfferingDto({ ...offering, seasonSlotIds: [...offering.seasonSlotIds], sameFormatRunning: [], startsAt: null, endsAt: null });
+    const dto = toContestOfferingDto({ ...offering, seasonSlotIds: [...offering.seasonSlotIds], coveredSlotDefinitionIds: ['week-1', 'week-2'], sameFormatRunning: [], startsAt: null, endsAt: null });
     expect([dto.startsAt, dto.endsAt]).toEqual([null, null]);
   });
 });
@@ -565,7 +566,7 @@ describe('ContestOfferingsReader', () => {
     );
   });
 
-  it('keeps an open budget offering waiting for its prices, asking by every slot its template lists, as Create contest asks, and leaves the tiered one open', async () => {
+  it('keeps an open budget offering waiting for its prices, asking by the slot it covers and not the other its template lists, as Create contest asks (#4416), and leaves the tiered one open', async () => {
     const templates = [
       template('budget', ContestType.BUDGET_PICK, TemplateCoverageMode.ONE_SLOT, [WEEK_1, WEEK_2]),
       template('tiered', ContestType.TIERED, TemplateCoverageMode.ONE_SLOT, [WEEK_1, WEEK_2]),
@@ -577,7 +578,7 @@ describe('ContestOfferingsReader', () => {
 
     const waiting = await openingsOf(true);
     expect(waiting.openings).toEqual([['budget', 'NOT_YET', 'FIELD_NOT_PRICED'], ['tiered', 'OPEN', null]]);
-    expect(waiting.deps.sportEvents.areSetsPriced.mock.calls).toEqual([[[{ sportEventId: 'event-1', coveredSlotDefinitionIds: ['week-1', 'week-2'] }]]]);
+    expect(waiting.deps.sportEvents.areSetsPriced.mock.calls).toEqual([[[{ sportEventId: 'event-1', coveredSlotDefinitionIds: ['week-1'] }]]]);
     expect((await openingsOf(false)).openings).toEqual([['budget', 'OPEN', null], ['tiered', 'OPEN', null]]);
   });
 

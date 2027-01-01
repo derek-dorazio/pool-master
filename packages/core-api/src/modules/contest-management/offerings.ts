@@ -13,6 +13,7 @@ import {
   formatContestTypeName,
   compareSlotStarts,
   resolveCoveredSeasonSlots,
+  seasonSlotsRoundCoverage,
   type OfferedTemplate,
   type ContestOpeningReason,
   type ContestType,
@@ -58,6 +59,8 @@ export interface ContestOffering {
   startingSlotId: string;
   /** The Season slots it covers, in play order. */
   seasonSlotIds: string[];
+  /** Those slots' definitions, each once: what its create checks its rules, its games and its set by (#4416). */
+  coveredSlotDefinitionIds: readonly string[];
   /** What it covers, from the covered slots' names: "Super Bowl", "Weeks 1–18". */
   label: string;
   /** The contest name Create contest starts from: "Super Bowl Bracket". */
@@ -275,6 +278,7 @@ export function eventLevelOfferingsOf(
         sportEventId,
         startingSlotId: start.id,
         seasonSlotIds: resolved.seasonSlotIds,
+        coveredSlotDefinitionIds: seasonSlotsRoundCoverage(covered.map((row) => row.slot), resolved.seasonSlotIds).slotDefinitionIds,
         label,
         suggestedName: offeringSuggestedName(label, template.contestType),
         startsAt: startDateOf(covered.map((row) => row.slot)),
@@ -345,11 +349,10 @@ export function offeringsCheckedAgainstEvents(
       bracketProblems.get(offering.sportEventId) ?? null,
     );
     const games = eventGames.get(offering.sportEventId);
-    // The coverage Create contest counts a new contest's games by: its template's listed slots
-    // (#2014), whichever slot it starts at, so a ONE_SLOT offering is asked what its create is.
+    // The coverage Create contest counts a new contest's games by: the slots it covers (#4416).
     const wait = opening !== ContestOpening.OPEN || template === undefined || games === undefined
       ? null
-      : weeklyGamesWait({ contestType: offering.contestType, scoring: template.scoring, coverage: { slotDefinitionIds: template.slots.map((slot) => slot.id) } }, games);
+      : weeklyGamesWait({ contestType: offering.contestType, scoring: template.scoring, coverage: { slotDefinitionIds: offering.coveredSlotDefinitionIds } }, games);
     return [wait === null ? { ...offering, opening, openingReason: reason } : { ...offering, opening: ContestOpening.NOT_YET, openingReason: wait }];
   });
 }

@@ -1608,9 +1608,11 @@ instead of a database table.
     A number that decides when an admin or a member is told something, or when something
     happens to their contest, is also a rule of the product, stated or not (how long a cup
     waits before it is reported uncrowned).
+    Where these values live: `architecture-rules.md` §5 *System tuning and credentials*.
   - Logging and operations vocabulary: log event names, metric names, alarm thresholds.
   - Deployment configuration: values that differ by environment (an address, a secret, a pool
-    size, a cache lifetime). A number that is the same in every environment and changes what
+    size, a cache lifetime). Where it lives, with system tuning and credentials, is
+    `architecture-rules.md` §5 *System tuning and credentials*. A number that is the same in every environment and changes what
     the product does is a domain rule's number or a platform setting, never an environment
     variable. A schedule a root admin can change is a runtime setting; one that is fixed is
     on its job type's definition.

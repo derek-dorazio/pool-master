@@ -4,8 +4,11 @@
  */
 import { describe, expect, it } from '@jest/globals';
 import {
+  CURRENT_SPORT_EVENT_STATUSES,
   FINISHED_SPORT_EVENT_STATUSES,
   hasSportEventStarted,
+  isEventStanding,
+  isSportEventRelease,
   isSportEventStatusFinished,
   NOT_OVER_SPORT_EVENT_STATUSES,
   slotsDueFirstByLeague,
@@ -30,6 +33,21 @@ describe('sport event status sets', () => {
   it('counts every status but completed and cancelled as not over, so the two sets split every status between them', () => {
     expect([...NOT_OVER_SPORT_EVENT_STATUSES].sort()).toEqual(['DRAFT', 'IN_PROGRESS', 'SCHEDULED']);
     expect([...NOT_OVER_SPORT_EVENT_STATUSES, ...FINISHED_SPORT_EVENT_STATUSES].sort()).toEqual([...ALL].sort());
+  });
+});
+
+describe('released sport events', () => {
+  it('counts only a scheduled event and one under way as current, so a draft and a finished event are neither built sets for nor summed as active', () => {
+    expect([...CURRENT_SPORT_EVENT_STATUSES].sort()).toEqual(['IN_PROGRESS', 'SCHEDULED']);
+  });
+
+  it('counts a released event as standing while it is to play, under way or completed, and never a draft or a cancelled one, whose contests go live for nothing', () => {
+    expect(ALL.filter((status) => isEventStanding({ status })).sort()).toEqual(['COMPLETED', 'IN_PROGRESS', 'SCHEDULED']);
+  });
+
+  it('calls only the move from draft to scheduled a release, not a draft cancelled or an event started', () => {
+    const releases = ALL.flatMap((from) => ALL.filter((to) => isSportEventRelease({ from, to })).map((to) => [from, to]));
+    expect(releases).toEqual([['DRAFT', 'SCHEDULED']]);
   });
 });
 

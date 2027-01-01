@@ -37,6 +37,7 @@ import {
   LeagueRole,
   RefusalOffer,
   itemAt,
+  isLeagueReadOnly,
 } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
 import { answeringAsRepeat } from '../../core/pending-invitation-race';
@@ -303,7 +304,7 @@ export class InvitationService {
 
   /** An inactive league is read-only, so it neither issues nor honours invitations. */
   private requireActiveLeague(league: League, operation: string): void {
-    if (isActiveLeague(league)) {
+    if (!isLeagueReadOnly(league)) {
       return;
     }
     this.logger?.warn({

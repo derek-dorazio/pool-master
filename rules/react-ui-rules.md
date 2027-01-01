@@ -160,6 +160,16 @@ backend/web boundary: a fact the web works out is a second computation of it, wh
 
 - Use `API_ROUTES` in tests, smoke suites, and MSW handlers.
 - Do not use route constants as the primary runtime path source in React app code if a generated SDK operation exists.
+- **A page's address is written once, on its row in the page registry**
+  (`features/app-shell/navigation/pages`, #4375). The row states the address pattern, who may
+  open the page, its name and, where it has one, its description. The router is built from the
+  rows, `pathTo(key, params)` writes every address, the menus name pages by key, and the shell
+  sets the tab title and description from the row. A new page is one row, its module in
+  `routes/page-modules.tsx` (the compiler asks for it) and its page file. No address is typed
+  anywhere else, no route is added to the router by hand, and no page sets its own tab title.
+  The exception is a page whose built shell carries its own head (the public event pages,
+  `ux-rules.md` §13 *Event Pages*): its row says `head: 'ownedByPage'` and the shell writes
+  nothing over it. What still stands from before is `architecture-principles.md` §5 row P.
 
 ---
 
@@ -479,6 +489,12 @@ alike (owner 2026-12-30, #4236 and 2026-12-31, #4368; decisions log #3260).
 - **A page builds nothing of its own.** No form, dialog, button row, message, loading or failed
   state, table or layout wrapper is written for one screen, however small. A mock is never the
   spec for one.
+- **A page or section file names components only**: no `<div>`, `<span>`, `<ul>` or any other
+  raw element (#4374). A product piece that needs one lives in its feature's `components/`
+  folder, with a story, an inventory entry and a line in the folder's `index.ts`, and pages
+  import it from that index. It takes no `className` and no `style`, as a shared piece takes
+  none. The last PR of a page group adds its folder to `CLOSED_PAGE_FOLDERS` in
+  `eslint.config.js` with nothing left to fix; no single file is ever listed.
 - **When the pieces do not cover something, the build stops on that point and raises exactly
   one of three things**, and carries on with what does not depend on the answer:
   1. *an enhancement* to a shared component (the default: try this first);
@@ -596,7 +612,7 @@ Everything else has one home, and it is never a second copy:
 | What it is | Where it lives |
 |---|---|
 | A generic piece, one that knows nothing about the product | `features/shared/ui`, imported from the index and never from a file inside it (`no-restricted-imports`). What the index leaves out is for the other shared pieces only |
-| A product piece, one that knows a product concept (a team's name, a contest row) | the `components/` folder of the feature that owns the concept. Other features import it from there |
+| A product piece, one that knows a product concept (a team's name, a contest row) | the `components/` folder of the feature that owns the concept. Every feature imports it from that folder's `index.ts`; what it lands with is *A Page Is Made Of Shared Pieces*, above |
 | A read | the generated options, given to the page, section or grid (§4 *Generated Query Options*) |
 | A write | its one definition in the feature (§4 *Writes*) |
 | A form's fields, limits and checks | the shared form, from the generated request schema (*Form State Discipline*, below) |
@@ -630,7 +646,8 @@ Everything else has one home, and it is never a second copy:
 - Decide what a viewer may do from the league context (`viewer.isMember`,
   `managesLeague`, `isRootAdmin`, `mySquadId`) at the page that renders the
   action. `managesLeague` is the API's answer (root admin or active
-  commissioner), as are `seesSetupGuide` and the leagues list's
+  commissioner), as are `seesSetupGuide`, `changeRefusal` (why the league takes
+  no changes now), `canLeave`, `canActivate`, `canDelete` and the leagues list's
   `commissionerLeagueIds`, `offeredLeagueIds` (what the selector lists),
   `runningLeagueIds` and `runsOnlyInactiveLeagues` (#3169); never rebuild them
   from the membership role or the league's status. Do not scatter ad hoc role checks across subcomponents; pass the
@@ -835,6 +852,14 @@ Everything else has one home, and it is never a second copy:
   their time zone, their clock, and English words in their locale's region
   (`englishLocaleFor`). Do not sprinkle raw
   `new Date(...).toLocaleDateString()` or UTC arithmetic through feature pages.
+- **A page holds no clock and no interval.** How far off a time is ("2d 14h", "in 6 days", a
+  countdown) is worded only by `TimeUntil`, and a read is asked again on a timer only by
+  `timedRead` (`src/lib/timed-read.ts`), at the `checkAgainAt` its answer carries. `TimeUntil`
+  counts from when that read was answered (`asOfRead`), so a wrong device clock changes nothing.
+  It draws nothing once the moment has passed and fires nothing: "Closed", "Under way" and the like
+  are worded from a status or fact the API sent. An answer with no `answeredAt` and `checkAgainAt`
+  is an API gap, raised and filled there (`architecture-rules.md` §2 *The server says when to
+  check again*), never a clock on the page.
 - When product behavior depends on an event, league, or user timezone, keep the
   timezone explicit in variable names and tests.
 - Frontend HTTP calls must use generated SDK operations from `@/lib/api`.
@@ -852,7 +877,8 @@ its code, in two places, and nowhere else:
   its job in a sentence, when to use it, and when not to with the piece to use instead. A
   piece is named by reference (`{ Tile }`), so an entry cannot outlive its piece, and every
   "not when" names a piece that has an entry of its own. The gallery build refuses a
-  `features/shared/ui` story file with no entry.
+  `features/shared/ui` story file with no entry, and a product piece in a feature's
+  `components/` folder that has no entry or is not on the folder's index.
 - **The comments on the component and its props**: the props that matter, what the piece does
   for the page and what a page must not do beside it. The piece's gallery page shows them
   with its options. When to use a piece and when not is the entry's to say, so a comment does not
@@ -891,11 +917,15 @@ Page shapes that are not a template of their own:
   search), then a `DataGrid`. Views go in the grid's `views`.
 - **A page whose header names what is read** is a `Page` with `reads`. A header that is fixed
   text stays put, and the section that waits takes the read.
+- **An address whose data decides which page it is** (an entry that opens as a bracket, a week's
+  picks or a result) is a `PageByRead`: it waits as `Page` does, then draws only the page chosen.
+- **A contest's pages** stand on `ContestPageFrame`, and a pick page on `ContestEntryFrame`, which
+  takes the picks read itself, so no pick page draws a waiting state.
 - **League pages and administration areas** use `NavigationBar` (drawn by the app shell),
   `PageHeader`, settings tabs, a danger-zone `SectionCard` of `layout="action"` rows, and a form page for a
   full-page edit (`rules/ux-rules.md` §12 *League Pages and Commissioner Tools*).
 - **Public and landing pages** use `NumberedSteps` or `StepStrip`, `FaqList`,
-  `ExpandableTile`, `Countdown`, `StickyActionBar` and the event page kit in
+  `ExpandableTile`, `TimeUntil`, `StickyActionBar` and the event page kit in
   `features/event-pages/components`.
 
 The checks that hold the shared layer, each stated by the rule it enforces and listed here
@@ -903,7 +933,8 @@ only as an index:
 
 | Check | Fails |
 |---|---|
-| `gallery:build` | a shared story file with no inventory entry, or an entry naming a piece with none |
+| `gallery:build` | a shared story file with no inventory entry, a component in a feature's `components/` folder with none or left off its index, or an entry naming a piece with none |
+| `no-page-styling.test.tsx`, by type | a piece on the shared index, or on a `components/` folder's index, that takes a `className` or a `style` |
 | `rules:check:gallery-stories` | a shared component with no story beside it |
 | `rules:check:text-styles` | hand-written font size, weight, case or text colour classes |
 | `rules:check:card-corners` | `rounded-2xl`, `rounded-3xl` or `rounded-4xl` outside the shared layer |
@@ -912,7 +943,7 @@ only as an index:
 | `rules:check:duplicates` | a new near-identical block in the web app |
 | `poolmaster/no-hand-written-query-states` | a hand-drawn loading, error or empty line |
 | `poolmaster/no-inline-display-format` | `toLocaleString`, display `toFixed` or `new Intl.*Format` |
-| `poolmaster/no-bare-ui-controls` | a bare `<button>`, `<input>`, `<textarea>` or `<table>` |
+| `poolmaster/no-bare-ui-controls` | a bare `<button>`, `<input>`, `<textarea>` or `<table>`; in a folder on `CLOSED_PAGE_FOLDERS`, any raw element outside `components/` |
 | `poolmaster/no-ad-hoc-more-info` | `InfoPopover` or a hand-built tooltip instead of the four more-info pieces |
 | `poolmaster/no-raw-theme-colors` | a raw colour-scale class or a literal colour |
 | `poolmaster/no-arbitrary-type-sizes` | a hand-typed `tracking-[…]` or `text-[…px]` |

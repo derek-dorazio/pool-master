@@ -2,6 +2,7 @@ import type { PrismaClient } from '@prisma/client';
 import type { Owner } from '@poolmaster/shared/db';
 import type { ClientFor, TransactionClientFor } from '../../packages/core-api/src/composition/model-owners';
 import { unitOfWorkClient, type AppDatabase } from '../../packages/core-api/src/core/unit-of-work';
+import { ROUTE_UNIT_OF_WORK } from './system-config';
 
 /**
  * Hands a partial Prisma double to a constructor that takes a `PrismaClient` (#345 Phase 2 PR 2).
@@ -18,7 +19,7 @@ import { unitOfWorkClient, type AppDatabase } from '../../packages/core-api/src/
  *
  *     const prisma = createPrismaMock();
  *     prisma.league.findUnique.mockResolvedValue(row);   // a jest.Mock, not `any`
- *     const owners = buildOwners(asAppClient(prisma), { leagueMembershipCache });
+ *     const owners = buildOwners(asAppClient(prisma), { tuning: TEST_TUNING, leagueMembershipCache });
  *
  * What this does NOT check: a bare `jest.fn()` delegate is still `jest.Mock<any, any>`, so
  * `mockResolvedValue(row)` says nothing about `row`. The parameter type rejects a double
@@ -39,7 +40,7 @@ export function asPrismaClient(double: { [K in keyof PrismaClient]?: unknown }):
  * `viaJobUnitOfWork`).
  */
 export function asAppClient(double: { [K in keyof PrismaClient]?: unknown }): AppDatabase {
-  return unitOfWorkClient(asPrismaClient(double));
+  return unitOfWorkClient(asPrismaClient(double), ROUTE_UNIT_OF_WORK);
 }
 
 /**

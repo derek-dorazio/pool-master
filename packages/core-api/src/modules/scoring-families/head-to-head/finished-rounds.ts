@@ -4,7 +4,7 @@
  * When its last result went in is the event games reader's `roundCompletedAt` (#2996, #4064), so a
  * later write that touches a decided match (a play-in link, a spread) never moves it.
  */
-import { type SportEventRoundMatchStructure, DECIDED_MATCH_STATUSES } from '@poolmaster/shared/domain';
+import { type SportEventRoundMatchStructure, isMatchDecided } from '@poolmaster/shared/domain';
 
 /** Whether round `roundNumber` has games and every one of them is decided: its result is in, or it was cancelled. */
 export function isMatchRoundDecided(
@@ -12,7 +12,7 @@ export function isMatchRoundDecided(
   roundNumber: number,
 ): boolean {
   const games = matches.filter((match) => match.roundNumber === roundNumber);
-  return games.length > 0 && games.every((match) => DECIDED_MATCH_STATUSES.includes(match.status));
+  return games.length > 0 && games.every((match) => isMatchDecided(match.status));
 }
 
 /** The number of the highest round whose every game is decided, or null before any is. */

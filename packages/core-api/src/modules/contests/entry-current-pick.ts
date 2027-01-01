@@ -32,12 +32,12 @@ export type EntryCurrentPick = NonNullable<ContestEntrySummaryDto['currentPick']
  */
 export async function currentPicksOf(
   deps: EntryCurrentPickDeps,
-  contest: Pick<ContestWithDraw, 'contestType' | 'coveredSlots'>,
+  contest: Pick<ContestWithDraw, 'typeDefinition' | 'coveredSlots'>,
   ownEntryIds: readonly string[],
   now: Date,
 ): Promise<ReadonlyMap<string, EntryCurrentPick>> {
-  if (ownEntryIds.length === 0 || !isPredictionContestType(contest.contestType)) return new Map();
-  if (!getPredictionEngine(contest.contestType).onePickPerRound) return new Map();
+  if (ownEntryIds.length === 0 || !isPredictionContestType(contest.typeDefinition)) return new Map();
+  if (!getPredictionEngine(contest.typeDefinition.code).onePickPerRound) return new Map();
   const slot = currentCoveredSlot(contest.coveredSlots, now);
   if (slot === undefined) return new Map();
   const stored = await deps.gamePicks.findInSeasonSlots(ownEntryIds, [slot.seasonSlotId]);

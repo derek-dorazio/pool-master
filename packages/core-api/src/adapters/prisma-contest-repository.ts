@@ -24,6 +24,7 @@ import type {
   ListedSeasonSlot,
   SportLeagueSeasonRepository,
   UnfinishedRankedContest,
+  ContestTypeDefinitionReader,
 } from '@poolmaster/shared/db';
 import { contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestRow, type ListedContest, type ContestWithCoverage, type ContestWithDraw, type ContestWithSport, type ContestStatusSource, type OpenContestWindow, type RunningContestShape, coveredSlotsInPlayOrder, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, enteredBy, ACTIVE_LEAGUE_CONTEST_STATUSES, UNFINISHED_CONTEST_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
 import { inPlayOrder, type PlayOrderRow } from './covered-slot-order';
@@ -220,6 +221,8 @@ export interface ContestRepositoryDeps {
   readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>;
   /** The sport catalog owner's read of the slots a league's listed contests cover. */
   readonly seasons: Pick<SportLeagueSeasonRepository, 'findListedSlots'>;
+  /** What each contest type is, attached to every contest read as its `typeDefinition` (#4419). */
+  readonly typeDefinitions: ContestTypeDefinitionReader;
 }
 
 export class PrismaContestRepository implements ContestRepository {
@@ -227,12 +230,14 @@ export class PrismaContestRepository implements ContestRepository {
   private readonly locks: ContestRepositoryDeps['locks'];
   private readonly jobQueue: ContestRepositoryDeps['jobQueue'];
   private readonly seasons: ContestRepositoryDeps['seasons'];
+  private readonly typeDefinitions: ContestRepositoryDeps['typeDefinitions'];
 
   constructor(private readonly prisma: ContestClient, deps: ContestRepositoryDeps) {
     this.locks = deps.locks;
     this.configurationRows = deps.configurationRows;
     this.jobQueue = deps.jobQueue;
     this.seasons = deps.seasons;
+    this.typeDefinitions = deps.typeDefinitions;
   }
 
   async findLeaderboardInputVersions(contestIds: readonly string[]): Promise<ContestLeaderboardInputVersions[]> {
@@ -282,25 +287,25 @@ export class PrismaContestRepository implements ContestRepository {
   async findRowById(id: string): Promise<ContestRow | null> {
     return memoizedRead(this.prisma, `${ReadMemoKey.contestRow}${id}`, async () => {
       const row = await this.prisma.contest.findUnique({ where: { id }, select: CONTEST_ROW_SELECT });
-      return row === null ? null : toContestRow(row);
+      return row === null ? null : toContestRow(row, this.typeDefinitions);
     });
   }
 
   async findWithCoverageById(id: string): Promise<ContestWithCoverage | null> {
     const row = await this.prisma.contest.findUnique({ where: { id }, select: CONTEST_WITH_COVERAGE_SELECT });
-    return row === null ? null : toContestWithCoverage(row);
+    return row === null ? null : toContestWithCoverage(row, this.typeDefinitions);
   }
 
   async findWithDrawById(id: string): Promise<ContestWithDraw | null> {
     return memoizedRead(this.prisma, `${ReadMemoKey.contestWithDraw}${id}`, async () => {
       const row = await this.prisma.contest.findUnique({ relationLoadStrategy: 'join', where: { id }, select: CONTEST_WITH_DRAW_SELECT });
-      return row === null ? null : toContestWithDraw(row);
+      return row === null ? null : toContestWithDraw(row, this.typeDefinitions);
     });
   }
 
   async findWithSportById(id: string): Promise<ContestWithSport | null> {
     const row = await this.prisma.contest.findUnique({ relationLoadStrategy: 'join', where: { id }, select: CONTEST_WITH_SPORT_SELECT });
-    return row === null ? null : toContestWithSport(row);
+    return row === null ? null : toContestWithSport(row, this.typeDefinitions);
   }
 
   async findStatusSourceById(id: string): Promise<ContestStatusSource | null> {
@@ -312,7 +317,7 @@ export class PrismaContestRepository implements ContestRepository {
     if (ids.length === 0) return [];
     return memoizedReadMany(this.prisma, ReadMemoKey.contestRow, ids, async (missing) => {
       const rows = await this.prisma.contest.findMany({ where: { id: { in: [...missing] } }, select: CONTEST_ROW_SELECT });
-      return rows.map(toContestRow);
+      return rows.map((row) => toContestRow(row, this.typeDefinitions));
     });
   }
 
@@ -320,7 +325,7 @@ export class PrismaContestRepository implements ContestRepository {
     if (ids.length === 0) return [];
     return memoizedReadMany(this.prisma, ReadMemoKey.contestWithDraw, ids, async (missing) => {
       const rows = await this.prisma.contest.findMany({ where: { id: { in: [...missing] } }, select: CONTEST_WITH_DRAW_SELECT });
-      return rows.map(toContestWithDraw);
+      return rows.map((row) => toContestWithDraw(row, this.typeDefinitions));
     });
   }
 
@@ -339,7 +344,7 @@ export class PrismaContestRepository implements ContestRepository {
       orderBy: { createdAt: 'desc' },
       select: CONTEST_WITH_DRAW_SELECT,
     });
-    return rows.map(toContestWithDraw);
+    return rows.map((row) => toContestWithDraw(row, this.typeDefinitions));
   }
 
   async findSquadsHoldingEntries({ id: contestId, contestType }: Pick<ContestRow, 'id' | 'contestType'>): Promise<ReadonlyMap<string, { hasEntered: boolean }>> {
@@ -383,7 +388,7 @@ export class PrismaContestRepository implements ContestRepository {
       const slot = slotsById.get(sportLeagueSeasonCompetitionSlotId);
       if (slot !== undefined) slotsOf.get(contestId)?.push(slot);
     }
-    return rows.map((row) => toListedContest(row, slotsOf.get(row.id) ?? []));
+    return rows.map((row) => toListedContest(row, slotsOf.get(row.id) ?? [], this.typeDefinitions));
   }
 
   async findRunningShapesByLeague(leagueId: string, now: Date): Promise<RunningContestShape[]> {
@@ -454,7 +459,7 @@ export class PrismaContestRepository implements ContestRepository {
         },
         select: CONTEST_ROW_SELECT,
       });
-      return { status: 'created' as const, contest: toContestRow(row) };
+      return { status: 'created' as const, contest: toContestRow(row, this.typeDefinitions) };
     }));
   }
 
@@ -467,7 +472,7 @@ export class PrismaContestRepository implements ContestRepository {
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: CONTEST_WITH_DRAW_SELECT,
     });
-    return rows.map(toContestWithDraw);
+    return rows.map((row) => toContestWithDraw(row, this.typeDefinitions));
   }
 
   async findCoveringEvent(sportEventId: string, statuses: readonly ContestStatus[]): Promise<ContestWithCoverage[]> {
@@ -476,7 +481,7 @@ export class PrismaContestRepository implements ContestRepository {
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: CONTEST_WITH_COVERAGE_SELECT,
     });
-    return rows.map(toContestWithCoverage);
+    return rows.map((row) => toContestWithCoverage(row, this.typeDefinitions));
   }
 
   async findLiveIdsOnEvent(sportEventId: string, contestTypes: readonly ContestType[]): Promise<string[]> {
@@ -565,7 +570,7 @@ export class PrismaContestRepository implements ContestRepository {
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: CONTEST_WITH_COVERAGE_SELECT,
     });
-    return rows.map(toContestWithCoverage);
+    return rows.map((row) => toContestWithCoverage(row, this.typeDefinitions));
   }
 
   async findLeagueContestsOnSportEvents(leagueId: string, sportEventIds: readonly string[]): Promise<ContestWithCoverage[]> {
@@ -575,7 +580,7 @@ export class PrismaContestRepository implements ContestRepository {
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: CONTEST_WITH_COVERAGE_SELECT,
     });
-    return rows.map(toContestWithCoverage);
+    return rows.map((row) => toContestWithCoverage(row, this.typeDefinitions));
   }
 
   async findLeagueCompletedOneEventContests(leagueId: string, sportEventIds: readonly string[]): Promise<Array<Pick<Contest, 'id' | 'name'>>> {
@@ -598,7 +603,7 @@ export class PrismaContestRepository implements ContestRepository {
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: CONTEST_WITH_DRAW_SELECT,
     });
-    return rows.map(toContestWithDraw);
+    return rows.map((row) => toContestWithDraw(row, this.typeDefinitions));
   }
 
   async findLeagueDraftsLockingBy(leagueId: string, query: DraftsLockingByQuery): Promise<ContestWithDraw[]> {
@@ -607,7 +612,7 @@ export class PrismaContestRepository implements ContestRepository {
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: CONTEST_WITH_DRAW_SELECT,
     });
-    return rows.map(toContestWithDraw);
+    return rows.map((row) => toContestWithDraw(row, this.typeDefinitions));
   }
 
   async findSweepstakesDueForDraw(now: Date): Promise<string[]> {
@@ -642,7 +647,7 @@ export class PrismaContestRepository implements ContestRepository {
       where: { id: contestId, nextReminderAt: { lte: now } },
       select: CONTEST_WITH_DRAW_SELECT,
     });
-    return row === null ? null : toContestWithDraw(row);
+    return row === null ? null : toContestWithDraw(row, this.typeDefinitions);
   }
 
   async scheduleReminderCheck({ contestId, at }: ReminderCheck, sweptAt: Date): Promise<void> {
@@ -949,14 +954,15 @@ function toCoveredSlot(covered: CoveredSlotRow, playOrder: number): ContestCover
   };
 }
 
-/** The own columns of a contest read at any depth, as its `ContestRow`. */
-function toContestRow(row: Prisma.ContestGetPayload<{ select: typeof CONTEST_ROW_SELECT }>): ContestRow {
+/** The own columns of a contest read at any depth, as its `ContestRow`, with what its type is (`typeDefinition`, from the reader: no statement). */
+function toContestRow(row: Prisma.ContestGetPayload<{ select: typeof CONTEST_ROW_SELECT }>, typeDefinitions: ContestTypeDefinitionReader): ContestRow {
   return {
     id: row.id,
     leagueId: row.leagueId,
     name: row.name,
     status: row.status,
     contestType: row.contestType,
+    typeDefinition: typeDefinitions.definitionOf(row.contestType),
     openedAt: row.openedAt ?? undefined,
     endsAt: row.endsAt ?? undefined,
     sportLeagueSeasonId: row.sportLeagueSeasonId,
@@ -971,10 +977,10 @@ function eventIdsInPlayOrder(seasonSlots: readonly { seasonSlot: Pick<PlayOrderR
   return [...new Set(seasonSlots.flatMap(({ seasonSlot }) => (seasonSlot.eventSlot ? [seasonSlot.eventSlot.sportEventId] : [])))];
 }
 
-function toContestWithCoverage(row: ContestWithCoverageRow): ContestWithCoverage {
+function toContestWithCoverage(row: ContestWithCoverageRow, typeDefinitions: ContestTypeDefinitionReader): ContestWithCoverage {
   const seasonSlots = inPlayOrder(row.seasonSlots);
   return {
-    ...toContestRow(row),
+    ...toContestRow(row, typeDefinitions),
     sportEventIds: eventIdsInPlayOrder(seasonSlots),
     coveredSlotDefinitionIds: seasonSlots.map(({ seasonSlot }) => seasonSlot.sportLeagueCompetitionSlotId),
     coveredSeasonSlotIds: seasonSlots.map((covered) => covered.sportLeagueSeasonCompetitionSlotId),
@@ -1008,7 +1014,7 @@ function toOpenContestWindow(row: Prisma.ContestGetPayload<{ select: typeof OPEN
   };
 }
 
-function toListedContest(row: Prisma.ContestGetPayload<{ select: typeof LISTED_CONTEST_SELECT }>, covered: readonly ListedSeasonSlot[]): ListedContest {
+function toListedContest(row: Prisma.ContestGetPayload<{ select: typeof LISTED_CONTEST_SELECT }>, covered: readonly ListedSeasonSlot[], typeDefinitions: ContestTypeDefinitionReader): ListedContest {
   const seasonSlots = coveredSlotsInPlayOrder(covered, (place) => ({ place, sportEventId: place.sportEventId }));
   return {
     id: row.id,
@@ -1016,6 +1022,7 @@ function toListedContest(row: Prisma.ContestGetPayload<{ select: typeof LISTED_C
     name: row.name,
     status: row.status,
     contestType: row.contestType,
+    typeDefinition: typeDefinitions.definitionOf(row.contestType),
     championshipYear: row.championshipYear,
     leagueStatus: row.league.status,
     drawnAt: drawnAtOf(row),
@@ -1026,9 +1033,9 @@ function toListedContest(row: Prisma.ContestGetPayload<{ select: typeof LISTED_C
   };
 }
 
-function toContestWithDraw(row: Prisma.ContestGetPayload<{ select: typeof CONTEST_WITH_DRAW_SELECT }>): ContestWithDraw {
+function toContestWithDraw(row: Prisma.ContestGetPayload<{ select: typeof CONTEST_WITH_DRAW_SELECT }>, typeDefinitions: ContestTypeDefinitionReader): ContestWithDraw {
   return {
-    ...toContestWithCoverage(row),
+    ...toContestWithCoverage(row, typeDefinitions),
     leagueStatus: row.league.status,
     drawnAt: drawnAtOf(row),
     squaresGame: row.squaresGame ? { sportEventRoundMatchGameId: row.squaresGame.sportEventRoundMatchGameId } : undefined,
@@ -1058,8 +1065,8 @@ function sportAndSeasonOf(row: Pick<Prisma.ContestGetPayload<{ select: typeof CO
   return { sport: sportLeague.sport.sport, sportUrlSegment: sportLeague.sport.urlSegment, seasonName, sportLeagueName: sportLeague.name, coverageMode: row.configuration?.template.coverageMode ?? null };
 }
 
-function toContestWithSport(row: Prisma.ContestGetPayload<{ select: typeof CONTEST_WITH_SPORT_SELECT }>): ContestWithSport {
-  return { ...toContestWithDraw(row), ...sportAndSeasonOf(row) };
+function toContestWithSport(row: Prisma.ContestGetPayload<{ select: typeof CONTEST_WITH_SPORT_SELECT }>, typeDefinitions: ContestTypeDefinitionReader): ContestWithSport {
+  return { ...toContestWithDraw(row, typeDefinitions), ...sportAndSeasonOf(row) };
 }
 
 /**

@@ -269,7 +269,7 @@ test('act 3: a new member joins by the link and enters every contest through its
     let entryId = '';
 
     await test.step(`${row.contestType}: the contest page is healthy and its entry action makes the member's entry`, async () => {
-      await openHealthyScreen(page, `/league/${state.leagueCode}/contests/${contestId}`, ['contest-page-header', 'contest-leaderboard-header']);
+      await openHealthyScreen(page, `/league/${state.leagueCode}/contests/${contestId}`, ['contest-board-header', 'contest-leaderboard-header']);
       // The member's own read, signed by the page's session, says what the screen may offer.
       const contest = await memberRead(page, contestId);
       expect(contest.status).toBe('OPEN');

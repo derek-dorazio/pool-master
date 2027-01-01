@@ -28,6 +28,7 @@ function entryFixture(index: number, overrides: Partial<LeaderboardEntry> = {}):
     position: index,
     tied: false,
     displayPosition: String(index),
+    podiumPlace: null,
     totalText: index === 6 ? 'E' : index > 6 ? `+${index - 6}` : String(index - 6),
     standing: { kind: 'ROSTER' },
     ...overrides,

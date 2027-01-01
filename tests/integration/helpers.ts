@@ -18,7 +18,7 @@ import { SYNCED_SLOT_KEY_PREFIX } from '../support/test-slots';
 import type { FastifyInstance } from 'fastify';
 import { PrismaClient, type Prisma } from '@prisma/client';
 import { separateRelationLoads } from '../../packages/core-api/src/core/relation-load-strategy';
-import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, unitOfWork, unitOfWorkClient, type AppDatabase } from '../../packages/core-api/src/core/unit-of-work';
+import { unitOfWork, unitOfWorkClient, type AppDatabase } from '../../packages/core-api/src/core/unit-of-work';
 import { PrismaUnitOfWork } from '../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { GamePlayerScoreService } from '../../packages/core-api/src/modules/player-scores/game-player-score-service';
 import jwt from 'jsonwebtoken';
@@ -151,8 +151,10 @@ import { setFirstRootAdminSignIn } from '../support/first-root-admin-sign-in';
 import { EventReleaseFactsReader } from '../../packages/core-api/src/modules/events/event-release-facts-reader';
 import { OWN_TEAM_SET } from '../../packages/core-api/src/modules/events/event-set-slot-reader';
 import type { CompetitionFormat } from '@poolmaster/shared/domain';
+import type { SystemConfig } from '../../packages/core-api/src/core/config';
+import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, TEST_JOB_RUNNER_TUNING, TEST_TUNING, TEST_JWT_CREDENTIAL, TEST_JWT_SECRET, testSystemConfig, type SystemConfigOverrides } from '../support/system-config';
 
-const JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
+const JWT_SECRET = TEST_JWT_SECRET;
 const INTEGRATION_TEST_EMAIL_DOMAIN = '@integration.test';
 
 /** Lets a test boot the real app on a platform with no root admin (#3293); the clean-up removes the admin it makes. */
@@ -187,6 +189,8 @@ let app: FastifyInstance;
 let prisma: PrismaClient;
 /** The app's own client: the statements it sends are the ones the index check plans (#1243). */
 let appPrisma: AppDatabase;
+/** The system config the suite's app and owners run on: the defaults, with what `setupIntegrationTests` was given over them. */
+let systemConfig: SystemConfig = testSystemConfig();
 let integrationSmtpServer: SmtpSinkServer | undefined;
 let emailSender: EmailSender | undefined;
 let previousMailEnv: Partial<Record<MailEnvironmentKey, string | undefined>> | undefined;
@@ -232,7 +236,7 @@ export function integrationOverrideOffers(prisma: AppDatabase = getAppPrisma()) 
 
 /** Each kind of data that has its one owner (#3975), over the test database, as index.ts builds them. */
 export function integrationOwners(prisma: AppDatabase = getAppPrisma()): Owners {
-  return buildOwners(prisma, { leagueMembershipCache });
+  return buildOwners(prisma, { tuning: systemConfig.tuning, leagueMembershipCache });
 }
 
 /** A Sport row's id, as a service asks its owner for it before a write that names it. */
@@ -344,7 +348,7 @@ export function integrationAccountServices(prisma: AppDatabase, wiring: Pick<Int
   const now = wiring.now ?? (() => new Date());
   return buildAccountServices(
     { ...adapters, users: wiring.users ?? adapters.users },
-    { now, undoNow: wiring.undoNow ?? now, email: wiring.email, appBaseUrl: wiring.appBaseUrl, ...(wiring.logger && { logger: wiring.logger }) },
+    { now, undoNow: wiring.undoNow ?? now, email: wiring.email, appBaseUrl: wiring.appBaseUrl, jwtSecret: TEST_JWT_CREDENTIAL, ...(wiring.logger && { logger: wiring.logger }) },
   );
 }
 
@@ -516,7 +520,7 @@ export function integrationParticipantService(prisma: AppDatabase, domainEvents:
 
 /** The email outbox's ports and unit of work, as index.ts gives them (#3004). */
 export function integrationEmailOutboxDeps(prisma: AppDatabase = getAppPrisma()) {
-  return { ports: integrationAdapters(prisma), unitOfWork: new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK) };
+  return { ports: integrationAdapters(prisma), unitOfWork: new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK), senderTickMs: TEST_TUNING.checkEvery.queueMs, jwtSecret: TEST_JWT_CREDENTIAL };
 }
 
 /** A league's championship standings (#863), as index.ts builds them. */
@@ -548,7 +552,7 @@ export function integrationBackgroundJobs(prisma: AppDatabase = getAppPrisma()):
     // A job given up after its leases kept lapsing fails the sync runs it left in progress (#1828).
     runWith(handlers, abandonedRuns = buildProviderSyncRunLedger(adapters, { now: () => new Date() })) {
       // A real unit of work, as index.ts wires it: a handler that throws rolls its writes back.
-      const runner = new BackgroundJobRunner({ starts: testJobStarts, now: () => new Date(),
+      const runner = new BackgroundJobRunner({ tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
         unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
         jobs: adapters.backgroundJobs,
         handlers: jobHandlers(handlers),
@@ -962,6 +966,7 @@ async function buildTestApp(prisma: AppDatabase): Promise<FastifyInstance> {
     prisma,
     now,
     env: process.env,
+    config: systemConfig,
     jobStarts: testJobStarts,
     role: taskRolePlan(readTaskRole(process.env)),
     providerRegistry,
@@ -991,7 +996,7 @@ async function buildTestApp(prisma: AppDatabase): Promise<FastifyInstance> {
   emailSender = parts.emailSender;
   // The job runner has no timer here: a queued job wakes it, as in the app, unless a test holds it.
   const expected: Partial<BackgroundJobHandlers> = Object.fromEntries(TEST_APP_JOB_TYPES.map((type) => [type, parts.jobHandlers[type]]));
-  const runner = new BackgroundJobRunner({ starts: testJobStarts, 
+  const runner = new BackgroundJobRunner({ tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, 
     now,
     unitOfWork: parts.jobUnitOfWork,
     jobs: adapters.backgroundJobs,
@@ -1001,7 +1006,7 @@ async function buildTestApp(prisma: AppDatabase): Promise<FastifyInstance> {
   });
   backgroundJobRunner = runner;
   // The same runner over every handler the app has, for a test that follows a whole chain of jobs.
-  everyJobRunner = new BackgroundJobRunner({ starts: testJobStarts, 
+  everyJobRunner = new BackgroundJobRunner({ tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, 
     now,
     unitOfWork: parts.jobUnitOfWork,
     jobs: adapters.backgroundJobs,
@@ -1016,8 +1021,12 @@ async function buildTestApp(prisma: AppDatabase): Promise<FastifyInstance> {
   return testApp;
 }
 
-/** Set up the Fastify app and Prisma client. Called once before all tests. */
-export async function setupIntegrationTests(): Promise<void> {
+/**
+ * Set up the Fastify app and Prisma client. Called once before all tests. `overrides` are system
+ * config values the suite needs other than the defaults, by their environment names (#4468).
+ */
+export async function setupIntegrationTests(overrides: SystemConfigOverrides = {}): Promise<void> {
+  systemConfig = testSystemConfig(overrides);
   // pool-master-rop.76.1 — bootstrap throws if JWT_SECRET is unset at the
   // moment a plugin/service reads it. Set before buildTestApp() so plugin
   // registration sees a value. Tests sign their own tokens with the same
@@ -1046,7 +1055,7 @@ export async function setupIntegrationTests(): Promise<void> {
   // unit of work open, as the API's does (#3005, #3697): a test writes as its real caller does.
   // It counts each request's queries against its route's limit, as the API's does (#4119).
   const appBase = countingQueries(separateRelationLoads(appClient));
-  appPrisma = unitOfWorkClient(appBase);
+  appPrisma = unitOfWorkClient(appBase, systemConfig.tuning.timeout.requestTransaction);
   await Promise.all([prisma.$connect(), appBase.$connect()]);
   await cleanupTestData();
   await startIntegrationMailSink();

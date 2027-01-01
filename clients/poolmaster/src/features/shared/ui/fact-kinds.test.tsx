@@ -1,5 +1,5 @@
 import { ContestStatus, PickOutcome } from "@poolmaster/contract";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { DisplayPreferencesContext } from "./display-preferences";
@@ -18,6 +18,22 @@ function textOf(fact: Fact) {
 }
 
 describe("FactValue, away from any table", () => {
+  it("draws the (?) after words that take explaining, which opens the explanation and its one link", () => {
+    render(
+      <MemoryRouter>
+        <FactValue
+          fact={{ kind: "text", text: "Tiered", help: { label: "How Tiered works", learnMore: { label: "How to Play", to: "/how-to-play" }, testId: "how", text: "Pick from each tier." } }}
+          testId="kind"
+        />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByTestId("kind")).toHaveTextContent(/^Tiered$/);
+    fireEvent.click(screen.getByRole("button", { name: "How Tiered works" }));
+    expect(screen.getByText("Pick from each tier.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /How to Play/ })).toHaveAttribute("href", "/how-to-play");
+  });
+
   it("writes a yes or no, and nothing while it is unknown", () => {
     expect(textOf({ kind: "boolean", value: true })).toBe("Yes");
     expect(textOf({ kind: "boolean", value: false })).toBe("No");

@@ -30,6 +30,7 @@ import { deliverQueuedEmail, emailServiceOver } from '../../support/email-servic
 import { expectDefined } from '../../support/expect-defined';
 import { entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { buildCoveredSlot } from '../../factories';
+import { withTypeDefinition } from '../../support/contest-type-definitions';
 
 function setup(options: { mailDelivery?: MailDeliveryProvider } = {}) {
   const world = new InMemoryContestWorld();
@@ -281,6 +282,29 @@ describe('ContestService entries — leaving a contest', () => {
     await expect(service.updateEntry(contest.id, dto.id, owner.id, { name: 'Too late' })).rejects.toMatchObject({ code: 'CONTEST_ENTRY_LOCKED' });
   });
 
+  it.each<[ContestStatus, { canOpen: boolean; canDelete: boolean; resultsShown: boolean }]>([
+    [ContestStatus.DRAFT, { canOpen: true, canDelete: true, resultsShown: false }],
+    [ContestStatus.OPEN, { canOpen: false, canDelete: false, resultsShown: false }],
+    [ContestStatus.ACTIVE, { canOpen: false, canDelete: false, resultsShown: true }],
+    [ContestStatus.COMPLETED, { canOpen: false, canDelete: false, resultsShown: true }],
+  ])('says whether a %s contest can be opened or deleted, on the contest read and its list row alike, and whether it shows its results (#4386)', async (status, facts) => {
+    const { world, league, owner, contest, service } = setup();
+    world.contests.set(contest.id, { ...contest, status });
+    const viewer = { userId: owner.id, isRootAdmin: true };
+
+    expect(await service.getContestDetail(contest.id, viewer)).toMatchObject(facts);
+    // A finished contest is on its year's finished contests, not on this list.
+    const { contests: rows } = await service.listCurrentContests(league.id, viewer);
+    expect(rows.map(({ canOpen, canDelete }) => ({ canOpen, canDelete }))).toEqual(status === ContestStatus.COMPLETED ? [] : [{ canOpen: facts.canOpen, canDelete: facts.canDelete }]);
+  });
+
+  it('shows who entered, not results, in a drawn contest that has not gone live, though its picks are dealt (#4386)', async () => {
+    const { world, owner, contest, service } = setup();
+    world.contests.set(contest.id, { ...contest, contestType: ContestType.RANDOM_DRAW, drawnAt: new Date() });
+
+    expect(await service.getContestDetail(contest.id, { userId: owner.id, isRootAdmin: false })).toMatchObject({ resultsShown: false });
+  });
+
   it('says the contest takes entries while it is open and still to start, and not once its league is inactive or its event has started, on the contest read and on its list row alike (#2881, #3980)', async () => {
     const { world, league, owner, contest, service } = setup();
     const viewer = { userId: owner.id, isRootAdmin: false };
@@ -399,7 +423,7 @@ describe('ContestService entries — renaming and tiebreakers', () => {
   it('refuses a tiebreaker on a squares entry with CONTEST_FORMAT_MISMATCH, since its boxes win by the game\'s score, and saves nothing', async () => {
     const { world, owner, contest, service } = setup();
     const created = await service.createEntry(contest.id, owner.id);
-    world.contests.set(contest.id, { ...contest, contestType: ContestType.SQUARES });
+    world.contests.set(contest.id, withTypeDefinition({ ...contest, contestType: ContestType.SQUARES }));
 
     await expect(service.updateEntry(contest.id, created.id, owner.id, { tiebreakerValue: -3 })).rejects.toMatchObject({
       code: 'CONTEST_FORMAT_MISMATCH',
@@ -758,7 +782,7 @@ describe('ContestService entries — the viewer\'s own entries, and who has ente
     // In a contest whose members pick, the rival's unsubmitted entry is a draft: theirs alone to see.
     await expect(service.listEntries(contest.id, owner.id)).resolves.toMatchObject({ entries: [], enteredTeamCount: 0 });
 
-    world.contests.set(contest.id, { ...contest, contestType: ContestType.RANDOM_DRAW });
+    world.contests.set(contest.id, withTypeDefinition({ ...contest, contestType: ContestType.RANDOM_DRAW }));
     const list = await service.listEntries(contest.id, owner.id);
     expect(list.entries.map((entry) => entry.id)).toEqual([theirs.id]);
     expect(list.enteredTeamCount).toBe(1);
@@ -859,7 +883,7 @@ describe('ContestService.listCurrentContests — the league\'s contest rows (#39
     expect(forCommissioner.every((row) => row.locksAt !== null)).toBe(true);
     expect(forMember.map((row) => row.contest.id)).toEqual([soon.id, contest.id, live.id]);
     // The row holds the contest, its two times and the one answer: no count, cap or viewer fact.
-    expect(Object.keys(expectDefined(forCommissioner.at(0))).sort()).toEqual(['contest', 'entriesOpen', 'eventName', 'locksAt', 'startsAt']);
+    expect(Object.keys(expectDefined(forCommissioner.at(0))).sort()).toEqual(['canDelete', 'canOpen', 'contest', 'entriesOpen', 'eventName', 'locksAt', 'startsAt']);
   });
 
   it('lists a league\'s only contest while it is on no event yet, with no close, no start and no event name, taking no entries', async () => {

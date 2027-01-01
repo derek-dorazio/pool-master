@@ -29,7 +29,7 @@ import { sportLeagueChoiceObject, sportLeagueChoiceSearch, useSportLeagueChoice,
 import { SportLeagueColumn } from './sport-league-column';
 import { useLeaguesQuery } from '@/features/leagues/use-leagues-query';
 import { ComingUpRow } from '@/features/event-pages/coming-up-row';
-import { LandingSection } from '@/features/event-pages/components/landing-section';
+import { LandingSection } from '@/features/event-pages/components';
 import { howToPlayFormatAnchor } from '@/features/event-pages/event-page-paths';
 
 /** The ways to play in the order the page lists them. */

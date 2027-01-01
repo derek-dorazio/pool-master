@@ -72,7 +72,7 @@ export async function readFinalPlaces(deps: FinalPlacesReadDeps, contestId: stri
  * other format's totals are counts (points, weeks survived, quarters won).
  * Don't use for: the places alone (`readFinalPlaces`).
  */
-export async function readFinalStandings(deps: FinalStandingsReadDeps, contest: Pick<Contest, 'id' | 'contestType'>): Promise<ContestFinalStandings> {
+export async function readFinalStandings(deps: FinalStandingsReadDeps, contest: Pick<Contest, 'id' | 'typeDefinition'>): Promise<ContestFinalStandings> {
   const [standings, named] = await Promise.all([
     deps.standings.findByContest(contest.id),
     deps.entriesWithSquads.findNamesByContestWithSquad(contest.id),
@@ -86,7 +86,7 @@ export async function readFinalStandings(deps: FinalStandingsReadDeps, contest: 
     displayPosition: standing.displayPosition,
     score: standing.totalScore,
   }));
-  const definition = isRosterContestType(contest.contestType) && entries.length > 0
+  const definition = isRosterContestType(contest.typeDefinition) && entries.length > 0
     ? await deps.configurations.findScoringDefinitionByContest(contest.id)
     : null;
   return { scoringDefinitionId: definition !== null && isParticipantScoringDefinition(definition) ? definition : null, entries };
