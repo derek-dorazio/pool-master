@@ -5025,7 +5025,7 @@
     {
       "file": "scripts/retired-names.json",
       "key": "FormPageRefusal",
-      "now": 10,
+      "now": 7,
       "reason": "retired by #4236"
     },
     {
