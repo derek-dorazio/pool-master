@@ -663,7 +663,7 @@ administration area (root admin included), reusing the same shared components.
     status and also the snake-draft contest type, so no button or link uses
     it as a verb or noun: **Create contest**, **Save**, **Delete contest**,
     **Open to league**, **Finish setup**. The status label itself stays as
-    `contestStatusLabel` gives it. A list row has one action naming the next
+    `enumLabel` gives it. A list row has one action naming the next
     step (Finish setup before a contest opens, Manage after).
 11. **Formats and tiers in plain words.** A contest's format is its name
     ("Tiered", from `formatContestTypeName`) and its rules one sentence
@@ -1021,9 +1021,9 @@ tested is `docs/EMAIL-DELIVERY.md`; this section is what an email looks like and
    row. Every other email has the brand bar only. The event's name sits in the band, never in
    the picture, so the email still reads when a mail client blocks images.
 3. **One gold button per email**, for the one thing it wants done. Other links are plain text.
-   A contest's leaderboard link goes to the contest page (`buildContestUrl`); each of the
+   A contest's leaderboard link goes to the contest page; each of the
    reader's own entries an email names, the entry receipt's included, links to that entry's page
-   (`buildEntryUrl`; §12 *League Pages and Commissioner Tools* item 7), which is the pick screen
+   (§12 *League Pages and Commissioner Tools* item 7), which is the pick screen
    while its owner can still change it and its results after.
 4. **Shared pieces, not one-offs.** A default contest setup offered to a commissioner is a tile
    (its way to play's How to Play picture, the format, the setup and its description, the whole

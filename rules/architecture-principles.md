@@ -19,8 +19,8 @@ nothing is different.
 
 - **The API layer** is the routes, their handlers and the DTO mappers: they check access, call
   one service method and shape the answer. A mapper shapes and renames and never derives. What
-  the web may do with an answer is in `domain-model-conventions-rules.md` §17 *The web app
-  holds no domain values*.
+  the web may do with an answer is in `react-ui-rules.md` §3 *The web never reworks an API
+  answer*.
 - **A rule is a domain function; a service applies it.** A rule that can be stated on values
   already loaded (a check, a refusal, a derived fact, a status move, a limit) is a pure
   function in the shared domain. A service owns only what to load and through which port, in

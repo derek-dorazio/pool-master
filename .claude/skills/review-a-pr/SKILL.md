@@ -34,7 +34,9 @@ faults.
 - Before raising any question for the owner, search the decision record and name what you
   searched; a question it already answers is a finding against the PR, not a question
   (`rules/workflow-rules.md` §1 *Search the decision record before asking*).
-- Get the whole diff and the file list. Check the branch is based on a recent main; a review
+- Get the whole diff and the file list. A page PR with a shared component in its file list, or a
+  component PR that does not list the looks it changes, is changes requested before anything else
+  (`rules/review-triggers.md` §8 *Reviewing for UI conformance*). Check the branch is based on a recent main; a review
   of a stale base misses conflicts with work that just landed.
 - A contract change is read in the route schema and DTO diff. The OpenAPI spec and the SDK are
   built from them and are not in the diff (`rules/architecture-rules.md` §2 *Contract Output Is
