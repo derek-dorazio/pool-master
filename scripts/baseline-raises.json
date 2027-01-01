@@ -5237,6 +5237,54 @@
       "key": "CONTEST_RULES_LIMITS",
       "now": 2,
       "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "DrawReceiptsSweep",
+      "now": 0,
+      "reason": "retired by #4468"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "DRAW_RECEIPTS",
+      "now": 0,
+      "reason": "retired by #4468"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findDrawReceiptsPendingIds",
+      "now": 0,
+      "reason": "retired by #4468"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findDrawReceiptsPendingOf",
+      "now": 0,
+      "reason": "retired by #4468"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "clearDrawReceiptsPending",
+      "now": 0,
+      "reason": "retired by #4468"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "recordDrawReceiptsFailed",
+      "now": 0,
+      "reason": "retired by #4468"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "receiptsPendingContestSeasonSlotId",
+      "now": 0,
+      "reason": "retired by #4468"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "receiptsFailedAttempts",
+      "now": 0,
+      "reason": "retired by #4468"
     }
   ]
 }

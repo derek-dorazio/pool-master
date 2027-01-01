@@ -280,12 +280,10 @@ export class SystemConfigError extends Error {
 }
 
 /**
- * Reads the system config from `env`: called once, at the composition root. Throws one error naming
- * every value it refuses: a tuning value out of its range, a `SYSTEM_CONFIG_` variable that names no
- * value (a typo would otherwise run the default in silence), a credential that is not set.
+ * The tuning in force; adds to `problems` a value out of its range and a `SYSTEM_CONFIG_` variable
+ * that names no value, as a typo would otherwise run the default in silence.
  */
-export function readSystemConfig(env: NodeJS.ProcessEnv): SystemConfig {
-  const problems: string[] = [];
+function readTuning(env: NodeJS.ProcessEnv, problems: string[]): SystemTuning {
   const known = new Set<string>();
   const tuning = readTuningGroup(SYSTEM_TUNING, [], env, { problems, known }) as SystemTuning;
   for (const name of Object.keys(env)) {
@@ -297,6 +295,24 @@ export function readSystemConfig(env: NodeJS.ProcessEnv): SystemConfig {
   if (leaseMs <= jobTransaction.timeoutMs + jobTransaction.maxWaitMs) {
     problems.push('timeout.leaseMs must be longer than timeout.jobTransaction.timeoutMs and its maxWaitMs together');
   }
+  return tuning;
+}
+
+/** The tuning alone, for a command line tool that calls a module of the app and starts no app, so it needs none of its credentials. */
+export function readSystemTuning(env: NodeJS.ProcessEnv): SystemTuning {
+  const problems: string[] = [];
+  const tuning = readTuning(env, problems);
+  if (problems.length > 0) throw new SystemConfigError(problems);
+  return tuning;
+}
+
+/**
+ * Reads the system config from `env`: called once, at the composition root. Throws one error naming
+ * every value it refuses: what `readTuning` refuses, and a credential that is not set.
+ */
+export function readSystemConfig(env: NodeJS.ProcessEnv): SystemConfig {
+  const problems: string[] = [];
+  const tuning = readTuning(env, problems);
   const credentials = readCredentials(env, problems);
   if (problems.length > 0) throw new SystemConfigError(problems);
   return { tuning, credentials };

@@ -845,7 +845,15 @@
     "RANDOM_DRAW_PICKS_PER_ENTRY_MAX": "epic #4418: #4419: ContestTypeDefinition.rulesLimits (slice 4)",
     "SQUARES_PER_ENTRY_MAX": "epic #4418: #4419: ContestTypeDefinition.rulesLimits (slice 4)",
     "SURVIVOR_LIVES_MAX": "epic #4418: #4419: ContestTypeDefinition.rulesLimits (slice 4)",
-    "CONTEST_RULES_LIMITS": "epic #4418: #4419: ContestTypeDefinition.rulesLimits (slice 4)"
+    "CONTEST_RULES_LIMITS": "epic #4418: #4419: ContestTypeDefinition.rulesLimits (slice 4)",
+    "DrawReceiptsSweep": "epic #4437: #4468: the draw queues its receipts job (`SWEEPSTAKES_DRAWN`)",
+    "DRAW_RECEIPTS": "epic #4437: #4468: the draw queues its receipts job (`SWEEPSTAKES_DRAWN`); no sweep kind or lock key",
+    "findDrawReceiptsPendingIds": "epic #4437: #4468: the queued job is what is owed",
+    "findDrawReceiptsPendingOf": "epic #4437: #4468: the queued job is what is owed",
+    "clearDrawReceiptsPending": "epic #4437: #4468: the queued job is what is owed",
+    "recordDrawReceiptsFailed": "epic #4437: #4468: the job's own attempts",
+    "receiptsPendingContestSeasonSlotId": "epic #4437: #4468: the event in the receipts job's payload",
+    "receiptsFailedAttempts": "epic #4437: #4468: the job's own attempts"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1691,5 +1699,13 @@
   "RANDOM_DRAW_PICKS_PER_ENTRY_MAX": 3,
   "SQUARES_PER_ENTRY_MAX": 5,
   "SURVIVOR_LIVES_MAX": 5,
-  "CONTEST_RULES_LIMITS": 2
+  "CONTEST_RULES_LIMITS": 2,
+  "DrawReceiptsSweep": 0,
+  "DRAW_RECEIPTS": 0,
+  "findDrawReceiptsPendingIds": 0,
+  "findDrawReceiptsPendingOf": 0,
+  "clearDrawReceiptsPending": 0,
+  "recordDrawReceiptsFailed": 0,
+  "receiptsPendingContestSeasonSlotId": 0,
+  "receiptsFailedAttempts": 0
 }

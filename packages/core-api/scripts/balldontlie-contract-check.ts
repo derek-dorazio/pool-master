@@ -30,6 +30,8 @@
  */
 
 import { systemClock } from '../src/core/clock';
+import { readSystemTuning } from '../src/core/config';
+import { providerCallTuning } from '../src/composition/feed-tuning';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -185,7 +187,7 @@ function feedScope(providerLeague: ProviderLeagueWithProvider, providerSeasonId:
 }
 
 async function checkLiveApi(apiKey: string): Promise<boolean> {
-  const adapter = new BalldontlieAdapter({ apiKey, now: systemClock });
+  const adapter = new BalldontlieAdapter({ apiKey, now: systemClock, tuning: providerCallTuning(readSystemTuning(process.env)) });
   const season = values.season;
   // One events read and one participants read per league, by its code (#2005) and the season named.
   const checks: Array<[string, () => Promise<string>]> = season === undefined ? [] : BALLDONTLIE_CONTRACT_CHECK_LEAGUES.flatMap((league): Array<[string, () => Promise<string>]> => [
@@ -250,6 +252,7 @@ async function printDistinct(apiKey: string, path: string, query: string | undef
     apiKey,
     payloads: new ProviderPayloadRecorder('balldontlie.contractCheck', systemClock),
     now: systemClock,
+    tuning: providerCallTuning(readSystemTuning(process.env)),
   }).clientFor({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: Number(values['requests-per-minute']) });
   const params = new Map<string, string[]>();
   for (const pair of query?.split(',') ?? []) {

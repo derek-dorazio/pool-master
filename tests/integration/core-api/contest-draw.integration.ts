@@ -464,6 +464,23 @@ describe('sweepstakes receipts, sent by the job the draw queues (#1171)', () => 
     expect(await receiptsOf(fixture.contestId)).toHaveLength(fixture.ownerIds.length);
   });
 
+  it('sends only the receipts still missing when its job runs again after part of them went out', async () => {
+    const fixture = await seedOwnedDraw();
+    const { selections } = wiring();
+    await asWriteRoute(() => viaCommissioner(fixture.userId)(() => selections.runDraw({ contestId: fixture.contestId, actorUserId: fixture.userId })));
+    const run = () => asJobUnit(() => sweepstakesDrawReceiptsJobHandler(selections)({ contestId: fixture.contestId, sportEventId: fixture.sportEventId }));
+    await run();
+    const [missing, ...sent] = fixture.ownerIds;
+    await getPrisma().emailMessage.deleteMany({ where: { contestId: fixture.contestId, templateKey: 'CONTEST_ENTRY_COMPLETED', recipientUserId: missing } });
+
+    await run();
+
+    expect(sent.length).toBeGreaterThan(0);
+    const received = (await receiptsOf(fixture.contestId)).map((row) => row.recipientUserId);
+    expect(received).toHaveLength(fixture.ownerIds.length);
+    expect(new Set(received)).toEqual(new Set(fixture.ownerIds));
+  });
+
   it('discards the receipts job of a contest deleted since its draw', async () => {
     const fixture = await seedOwnedDraw();
     const { selections } = wiring();
