@@ -1674,8 +1674,8 @@ queues the event's field sync; removing a fill clears the value.
 leaderboard (`FIELD_ROW_PLACE`: the position and its display position, "T2") takes a correction
 only, keyed by the field row (`sportEventParticipantId`), with no column of its own: it is the
 standing's `position` and `displayPosition`. Only a place the feed states can be corrected. Whether
-an event's places are fed is one function, `eventPlaceIsFed` (`scoring-families/event-place-source.ts`):
-a stroke-play event's are, unless it is a test event; a race's and a head-to-head event's are worked
+an event's places are fed is one fact of its scoring family, `ScoringFamilyDefinition.feedStatesPlace`:
+a stroke-play event's are; a race's and a head-to-head event's are worked
 out from their results and are never entered (422 `EVENT_PLACE_WORKED_OUT`; correct the result
 instead). The offer, the entry and the standings writer all read it. A root admin reads the place
 and whether it can be entered with `getEventParticipantPlace` and enters one with

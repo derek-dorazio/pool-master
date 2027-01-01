@@ -58,6 +58,7 @@ import type {
   FieldSideWrite,
   FieldStanding,
   FieldStandingWrite,
+  ScoringFamilyDefinitionReader,
   SportLeagueParticipantProviderMappingRepository,
   SportEventParticipantRepository,
   SportEventRepository,
@@ -65,7 +66,6 @@ import type {
 } from '@poolmaster/shared/db';
 import type { SyncWriteDetailRow, SyncWriteDiagnostics } from '../../ingestion/core/sync-write-diagnostics';
 import { emptySyncWriteDiagnostics, mergeSyncWriteDiagnostics, OVERRIDE_DISPOSITIONS, summarizeSyncWriteRows } from '../../ingestion/core/sync-write-diagnostics';
-import type { ScoringFamilyEvent } from '../scoring-family-module';
 import type { SettledSlotCorrections, SettledSlotsAsked } from '../settled-slot-corrections';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type FieldRowPlace, type StrokePlayRound } from '../../admin-overrides/fact-policies';
 import { AutoWriteDecision, decideAutoWrite, type AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
@@ -136,10 +136,10 @@ export interface StrokePlayResultServiceDeps {
   /** The standing overrides of the rounds a feed write meets (#3284): read once per write. */
   overrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>;
   /**
-   * Whether an event of this sport keeps golf round scores, by its sport's scoring family. The
-   * admin corrections refuse any other event rather than write golf results onto it.
+   * What the event's scoring family is: the admin corrections refuse an event whose family does
+   * not keep golf round scores rather than write golf results onto it.
    */
-  storesGolfRoundScores: (event: Pick<ScoringFamilyEvent, 'scoringFamily'>) => boolean;
+  scoringFamilyDefinitions: Pick<ScoringFamilyDefinitionReader, 'definitionOf'>;
   /** The event's lock, each write's first step (#3113). */
   eventRows: Pick<SportEventRepository, 'lockForWrite'>;
   /** Raises a round changed in a slot that has settled, for a root admin (18.B). */
@@ -389,7 +389,7 @@ export class StrokePlayResultService {
     // The feed's write reads the rounds' standing overrides before the stored rounds, under the event's lock in the
     // batch's unit of work (#3501): no root admin's entry comes between this read, the stored
     // rounds read next, and the write. One read, however many golfers.
-    // Where the event's place is fed (`eventPlaceIsFed`), the places root admins' overrides stand on
+    // Where the event's place is fed (`ScoringFamilyDefinition.feedStatesPlace`), the places root admins' overrides stand on
     // are read in the same read: no write moves them but the feed's own stated place, decided
     // against each (#3284).
     const factsHeld = [...(feed === undefined ? [] : [AdminOverrideFact.STROKE_PLAY_ROUND, AdminOverrideFact.GAME_STATUS]), AdminOverrideFact.FIELD_ROW_PLACE];
@@ -454,7 +454,7 @@ export class StrokePlayResultService {
     const callOffMoved = [...calledOff].some((roundNumber) => !calledOffBefore.has(roundNumber)) || [...calledOffBefore].some((roundNumber) => !calledOff.has(roundNumber));
 
     // A write that is not the feed's (a root admin's round, a removed correction's held round) states
-    // no place: a stroke play event's places are fed (`eventPlaceIsFed`), so it keeps every place
+    // no place: a stroke play event's places are fed (`ScoringFamilyDefinition.feedStatesPlace`), so it keeps every place
     // the feed stated, rather than working the field's places out from to-par over them.
     const keepPlaces = feed === undefined;
     const held = holdPlaces(standingWritesOf(writes, [...merged.values()], standings, asOf, { calledOff, everyGolfer: callOffMoved, keepPlaces }), standings, standingPlaces, writes, feed);
@@ -555,7 +555,7 @@ export class StrokePlayResultService {
   /**
    * A field row's place in its event, written by hand (#3284): what a root admin's FIELD_ROW_PLACE
    * entry and its override's actions write, only where the event's place is fed (the entry asks
-   * `eventPlaceIsFed` first). A FEED source writes the feed's place a removed correction held out,
+   * `ScoringFamilyDefinition.feedStatesPlace` first). A FEED source writes the feed's place a removed correction held out,
    * as the feed's (#3502); a null place clears it, the removal of a fill where the feed had stated
    * none. The standing keeps its status and totals, and the event's results version moves with the
    * write. 409 EVENT_PLACE_NO_STANDING for a row with no standing yet: a place comes with a result.
@@ -741,7 +741,7 @@ export class StrokePlayResultService {
    */
   async requireGolfScoredEvent(sportEventId: string): Promise<void> {
     const event = await this.deps.events.findScoringFamily(sportEventId);
-    if (event && !this.deps.storesGolfRoundScores(event)) {
+    if (event && !this.deps.scoringFamilyDefinitions.definitionOf(event.scoringFamily).storesGolfRoundScores) {
       const sport = await this.deps.events.findSport(sportEventId);
       this.deps.logger?.warn({ sportEventId, sport }, 'Refused golf round scores for an event whose scoring family does not keep them');
       throw new StrokePlayResultError(

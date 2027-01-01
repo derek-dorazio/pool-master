@@ -4821,7 +4821,7 @@ export const AdminOverrideFact = {
   FIELD_ROW_STATUS: 'FIELD_ROW_STATUS',
   /**
    * A field row's place in its event as its feed states it, the position and how it is shown ("T3")
-   * together (#3284): a fact only where the event's place is fed (`eventPlaceIsFed`); a place worked
+   * together (#3284): a fact only where the event's place is fed (its scoring family's feed states places); a place worked
    * out from results is never one. The subject is the field row.
    */
   FIELD_ROW_PLACE: 'FIELD_ROW_PLACE',

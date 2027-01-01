@@ -845,7 +845,10 @@
     "RANDOM_DRAW_PICKS_PER_ENTRY_MAX": "epic #4418: #4419: ContestTypeDefinition.rulesLimits (slice 4)",
     "SQUARES_PER_ENTRY_MAX": "epic #4418: #4419: ContestTypeDefinition.rulesLimits (slice 4)",
     "SURVIVOR_LIVES_MAX": "epic #4418: #4419: ContestTypeDefinition.rulesLimits (slice 4)",
-    "CONTEST_RULES_LIMITS": "epic #4418: #4419: ContestTypeDefinition.rulesLimits (slice 4)"
+    "CONTEST_RULES_LIMITS": "epic #4418: #4419: ContestTypeDefinition.rulesLimits (slice 4)",
+    "eventPlaceIsFed": "epic #4418: #4420: ScoringFamilyDefinition.feedStatesPlace",
+    "eventStoresGolfRoundScores": "epic #4418: #4420: ScoringFamilyDefinition.storesGolfRoundScores",
+    "eventStoresRaceResults": "epic #4418: #4420: ScoringFamilyDefinition.storesRaceResults"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1691,5 +1694,8 @@
   "RANDOM_DRAW_PICKS_PER_ENTRY_MAX": 3,
   "SQUARES_PER_ENTRY_MAX": 5,
   "SURVIVOR_LIVES_MAX": 5,
-  "CONTEST_RULES_LIMITS": 2
+  "CONTEST_RULES_LIMITS": 2,
+  "eventPlaceIsFed": 0,
+  "eventStoresGolfRoundScores": 0,
+  "eventStoresRaceResults": 0
 }

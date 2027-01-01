@@ -20,7 +20,7 @@
  * definition, never this reader.
  */
 
-import type { ContestType, ContestTypeDefinition } from '../domain';
+import type { ContestType, ContestTypeDefinition, ScoringFamily, ScoringFamilyDefinition } from '../domain';
 
 /**
  * The definition of one member, by its code. Where a set's definition is a union discriminated on
@@ -63,3 +63,12 @@ export interface DefinitionReader<Code extends string, Definition extends { read
  * settings (`ContestConfigurationRepository`).
  */
 export type ContestTypeDefinitionReader = DefinitionReader<ContestType, ContestTypeDefinition>;
+
+/**
+ * What each scoring family is (#4420): whether its feed states places, and which results it
+ * stores. An event holds its family's code, so a service that needs one of these facts about an
+ * event asks it here: the place, golf round and race result entries, and the live standings email.
+ * Don't use for: what a family does, which is the module that scores it (`scoringFamilyForEvent`)
+ * and the slot completion rule (`isSlotPlayComplete`); or a sport league's own settings.
+ */
+export type ScoringFamilyDefinitionReader = DefinitionReader<ScoringFamily, ScoringFamilyDefinition>;
