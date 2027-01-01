@@ -12,7 +12,7 @@ import { PLAN_DEFINITION_PORTS } from '../../support/plan-entitlements';
 const NOW = new Date('2026-10-24T15:00:00.000Z');
 
 function planEntitlements() {
-  return createPlanEntitlements({ leagues: { findById: async () => null }, ...PLAN_DEFINITION_PORTS }, () => PLAN_SETTINGS.defaults({}));
+  return createPlanEntitlements({ leagues: { findById: async () => null }, ...PLAN_DEFINITION_PORTS }, () => PLAN_SETTINGS.defaults('test'));
 }
 
 function setup(leagues?: LeaguePlanServiceDeps['leagues']) {

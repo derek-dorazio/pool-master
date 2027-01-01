@@ -20,7 +20,7 @@ import type {
 } from '@poolmaster/shared/domain';
 import { CodedError, isActiveLeague, customPointsProblem, LeagueIconKey, LeagueRole, PlanFeature, isLeagueReadOnly, leagueDeleteRefusal, takesActivation } from '@poolmaster/shared/domain';
 import type { LeagueDelete } from './league-delete';
-import { PlanFeatureNotIncludedError } from '../plans/plan-feature-error';
+import { planFeatureNotIncludedError } from '../plans/plan-feature-error';
 import { ensureDefaultSquadForLeagueMember } from '../squads/default-squad';
 import { RESERVED_LEAGUE_CODES } from '../email';
 import { forgetAllReads } from '../../core/request-read-memo';
@@ -370,11 +370,11 @@ export class LeagueService {
       || updates.platformChampionshipProfileId !== league.platformChampionshipProfileId;
     if (changesCupSettings && !features.has(PlanFeature.CUP_SETTINGS)) {
       this.logger?.warn({ action: 'league.updateCupSettings.notInPlan', data: { leagueId } }, 'Rejected championship settings the league\'s plan lacks');
-      throw new PlanFeatureNotIncludedError(PlanFeature.CUP_SETTINGS);
+      throw planFeatureNotIncludedError(PlanFeature.CUP_SETTINGS);
     }
     if (updates.hallOfLameVisible !== league.hallOfLameVisible && !features.has(PlanFeature.RECORD_BOOK)) {
       this.logger?.warn({ action: 'league.updateCupSettings.hallOfLameNotInPlan', data: { leagueId } }, 'Rejected a Hall of Lame switch the league\'s plan lacks');
-      throw new PlanFeatureNotIncludedError(PlanFeature.RECORD_BOOK);
+      throw planFeatureNotIncludedError(PlanFeature.RECORD_BOOK);
     }
     const [championshipProfiles, picked] = await Promise.all([
       this.deps.championshipProfiles.findByIds([updates.platformChampionshipProfileId]),

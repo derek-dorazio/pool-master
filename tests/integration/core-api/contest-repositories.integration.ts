@@ -3489,7 +3489,7 @@ describe('Live standings, a job per live contest (#2849)', () => {
     return createLiveStandings(integrationAdapters(), { leaderboards: integrationContestService(),
       email: emailServiceOver({ providerName: 'smtp', send: mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' })) }),
       jobs: jobs.queue,
-      readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
+      readConfig: () => EMAIL_SETTINGS.defaults('prod'),
       appBaseUrl: 'https://app.example.test',
       logger: fakeLogger(),
       planEntitlements: integrationPlanEntitlements(),
@@ -3574,7 +3574,7 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
     const settings = { hours: [48, 24, 3] };
     const reminders = entryReminderSweeps({
       email: emailServiceOver({ providerName: 'smtp', send }),
-      readConfig: () => ({ ...EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }), entryReminderHours: settings.hours }),
+      readConfig: () => ({ ...EMAIL_SETTINGS.defaults('prod'), entryReminderHours: settings.hours }),
     });
     // Reminders count back from the contest's lock, not the event's start (#3078).
     const locksAt = await eventLocksAt(prisma, event.id);
@@ -3612,7 +3612,7 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
     const reminderSweep = integrationDueSweeps(getAppPrisma(), {
       email: emailServiceOver({ providerName: 'smtp', send: mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' })) }),
       jobs: jobs.queue,
-      readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
+      readConfig: () => EMAIL_SETTINGS.defaults('prod'),
     }).ENTRY_REMINDERS;
     const now = new Date('2026-06-01T12:00:00.000Z');
     const queuedForOurs = async () => (await getPrisma().backgroundJob.findMany({ where: { type: 'CONTEST_ENTRY_REMINDERS' }, select: { payload: true } }))
@@ -3637,7 +3637,7 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
     const send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' }));
     const reminders = createEntryReminders(integrationAdapters(), { tiers: integrationTiers(), sends: integrationOwners().contests.contestEntryReminderSends,
       email: emailServiceOver({ providerName: 'smtp', send }),
-      readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
+      readConfig: () => EMAIL_SETTINGS.defaults('prod'),
       appBaseUrl: 'https://app.example.test',
     });
     const now = before(48, 1);
@@ -3723,7 +3723,7 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
     const send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' }));
     const reminders = entryReminderSweeps({
       email: emailServiceOver({ providerName: 'smtp', send }),
-      readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
+      readConfig: () => EMAIL_SETTINGS.defaults('prod'),
     });
     const locksAt = await eventLocksAt(prisma, event.id);
     const dayBefore = new Date(locksAt.getTime() - 24 * 60 * 60_000 + 60_000);
@@ -3755,7 +3755,7 @@ describe('Commissioner notices, a job per league (#2850)', () => {
     return calledVia(createCommissionerNotices(integrationAdapters(), { pageSize: TEST_TUNING.size.workPage, offerings: integrationNoticeOfferings(),
       jobs: integrationBackgroundJobs().queue,
       email,
-      readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
+      readConfig: () => EMAIL_SETTINGS.defaults('prod'),
       appBaseUrl: 'https://app.example.test',
       logger: fakeLogger(),
       eventPages: integrationEventPages(),
@@ -3767,7 +3767,7 @@ describe('Commissioner notices, a job per league (#2850)', () => {
     return integrationDueSweeps(getAppPrisma(), {
       email: emailServiceOver({ providerName: 'smtp', send: mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' })) }),
       jobs: integrationBackgroundJobs().queue,
-      readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
+      readConfig: () => EMAIL_SETTINGS.defaults('prod'),
       logger: fakeLogger(),
     }).COMMISSIONER_NOTICES;
   }
@@ -3846,8 +3846,8 @@ describe('Commissioner notices, a job per league (#2850)', () => {
   it('sends each of a league\'s notices in a job of its own: one whose email write is refused fails alone, the other is told, and the next league job queues only the failed one (#3069)', async () => {
     const prisma = getPrisma();
     // The email tables, so the refused write is a real one.
-    const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(), readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
-      planEntitlements: integrationPlanEntitlements(), env: process.env, logger: fakeLogger(), wakesSender: false });
+    const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(), readConfig: () => EMAIL_SETTINGS.defaults('prod'),
+      planEntitlements: integrationPlanEntitlements(), logger: fakeLogger(), wakesSender: false });
     const notices = commissionerNotices(undefined, email);
     const { league, event, draft: told } = await leagueWithClosingDraft();
     const refused = await createContest(league.id, event.id, 'Refused Draft', ContestStatus.DRAFT);

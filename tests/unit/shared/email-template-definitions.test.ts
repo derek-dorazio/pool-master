@@ -91,7 +91,7 @@ describe('the email template definitions', () => {
       .filter((template) => template.settingsSwitch)
       .map((template) => template.code);
 
-    expect(switchable.sort()).toEqual(Object.keys(EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }).templates).sort());
+    expect(switchable.sort()).toEqual(Object.keys(EMAIL_SETTINGS.defaults('prod').templates).sort());
   });
 
   it('sends account email and root admin email from the app except the two about a league\'s own plan, so every other email comes from its league', () => {

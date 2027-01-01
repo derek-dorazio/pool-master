@@ -355,8 +355,8 @@ describe('sweepstakes receipts, sent by the job the draw queues (#1171)', () => 
     const prisma = getAppPrisma();
     const logger = fakeLogger();
     const planEntitlements = integrationPlanEntitlements(prisma);
-    const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
-    const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig, planEntitlements, env: process.env, logger, wakesSender: false });
+    const readConfig = () => EMAIL_SETTINGS.defaults('prod');
+    const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig, planEntitlements, logger, wakesSender: false });
     const jobs = integrationBackgroundJobs(prisma);
     const options = { email, appBaseUrl: 'https://app.example.test', planEntitlements, domainEvents: testDomainEvents() };
     const selections = integrationSelectionService(prisma, { ...options, logger });

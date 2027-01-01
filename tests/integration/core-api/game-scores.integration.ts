@@ -1220,7 +1220,7 @@ describe('game scores from a provider', () => {
       const eventSyncJobs = integrationEventSyncJobs(registryWith(provider), {
         onEventDetail: () => Promise.reject(new Error('a scores job loads no event detail')),
         onLiveScores: (result, scope) => publishResult(result, scope),
-      }, { schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) } });
+      }, { schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults('test')) } });
       const job = await queuedScoresJob(event.id);
       return fetchThenWrite(eventSyncJobs.fetchScores({ of: EventSyncOf.OWN_RUN, sportEventId: event.id }, { jobId: job.id, attempt: 1, trigger: JobTrigger.SYSTEM }), integrationJobUnitOfWork());
     };
@@ -1256,7 +1256,7 @@ describe('game scores from a provider', () => {
       const eventSyncJobs = integrationEventSyncJobs(registryWith(provider), {
         onEventDetail: () => Promise.reject(new Error('a scores job loads no event detail')),
         onLiveScores: (result, scope) => publishResult(result, scope),
-      }, { schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) }, findings });
+      }, { schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults('test')) }, findings });
       const job = await queuedScoresJob(event.id);
       return fetchThenWrite(eventSyncJobs.fetchScores({ of: EventSyncOf.OWN_RUN, sportEventId: event.id }, { jobId: job.id, attempt: 1, trigger: JobTrigger.SYSTEM }), integrationJobUnitOfWork());
     };
@@ -1297,7 +1297,7 @@ describe('game scores from a provider', () => {
     const eventSyncJobs = integrationEventSyncJobs(registryWith(provider), {
       onEventDetail: () => Promise.reject(new Error('a scores job loads no event detail')),
       onLiveScores: (result, scope) => publishResult(result, scope),
-    }, { schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) } });
+    }, { schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults('test')) } });
     const job = await queuedScoresJob(event.id);
 
     await fetchThenWrite(eventSyncJobs.fetchScores({ of: EventSyncOf.OWN_RUN, sportEventId: event.id }, { jobId: job.id, attempt: 1, trigger: JobTrigger.SYSTEM }), integrationJobUnitOfWork());
@@ -2756,7 +2756,7 @@ describe('SYNC_EVENT_SCORES job', () => {
     const eventSyncJobs = integrationEventSyncJobs(registryWith(provider), {
       onEventDetail: () => Promise.reject(new Error('a scores job loads no event detail')),
       onLiveScores: (result, scope) => publishResult(result, scope),
-    }, { schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) }, findings: integrationSyncFindings() });
+    }, { schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults('test')) }, findings: integrationSyncFindings() });
     const jobId = randomUUID();
     const run = (attempt: number) => fetchThenWrite(eventSyncJobs.fetchScores({ of: EventSyncOf.OWN_RUN, sportEventId: event.id }, { jobId, attempt, trigger: JobTrigger.SYSTEM }), integrationJobUnitOfWork());
 
@@ -2780,7 +2780,7 @@ describe('SYNC_EVENT_SCORES job', () => {
     const eventSyncJobs = integrationEventSyncJobs(registryWith(provider), {
       onEventDetail: () => Promise.reject(new Error('a scores job loads no event detail')),
       onLiveScores: (result, scope) => publishResult(result, scope),
-    }, { schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) }, findings: integrationSyncFindings() });
+    }, { schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults('test')) }, findings: integrationSyncFindings() });
     const jobId = randomUUID();
     const run = (attempt: number) => fetchThenWrite(eventSyncJobs.fetchScores({ of: EventSyncOf.OWN_RUN, sportEventId: event.id }, { jobId, attempt, trigger: JobTrigger.SYSTEM }), integrationJobUnitOfWork());
     const runStatuses = async () => (await prisma.providerSyncRun.findMany({ where: { sportEventId: event.id }, select: { status: true }, orderBy: { startedAt: 'asc' } })).map((each) => each.status);

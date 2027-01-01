@@ -6110,6 +6110,18 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "ContestExpansionError",
+      "now": 0,
+      "reason": "retired by #4449"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PlanFeatureNotIncludedError",
+      "now": 0,
+      "reason": "retired by #4449"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "needsGameChosen",
       "now": 0,
       "reason": "retired by #4419"

@@ -1,18 +1,21 @@
 /**
  * What this process is told by its environment, read once as it starts (#4468).
  *
- * `SystemConfig` holds every system tuning value (how often, how many, how long the process works)
- * and every credential. `readSystemConfig(env)` reads it at the composition root, refuses to start
+ * `SystemConfig` holds every system tuning value (how often, how many, how long the process works),
+ * every credential, and the deployment's settings (where the process runs and what it is wired to).
+ * `readSystemConfig(env)` reads it at the composition root, refuses to start
  * on a bad value, and the root hands each module the part it needs: no module reads the environment
  * or declares a tuning constant (`rules/architecture-rules.md` §5 *System tuning and credentials*).
  *
- * The readers below it are the settings that have not moved yet, and the environment's name.
+ * `index.ts` alone reads what only starting the process needs: the port, and the switches that keep
+ * it from listening or from starting the provider syncs.
  */
 
 import { BlockList, isIP } from 'node:net';
 import { inspect } from 'node:util';
 import { EmailInputSchema, NewPasswordInputSchema, UsernameInputSchema } from '@poolmaster/shared/dto/common.dto';
 import { RequestLimitProfile } from '../plugins/route-access';
+import { readTaskRole, type TaskRole } from './task-role';
 
 // ---------------------------------------------------------------------------
 // System tuning
@@ -438,7 +441,7 @@ interface Credentials {
   readonly firstRootAdmin: FirstRootAdmin | null;
 }
 
-function readCredentials(env: NodeJS.ProcessEnv, problems: string[]): Credentials {
+function readCredentials(env: NodeJS.ProcessEnv, environment: AppEnvironment, problems: string[]): Credentials {
   const optional = (name: string): Credential | null => {
     const secret = env[name]?.trim() ?? '';
     return secret === '' ? null : new Credential(secret);
@@ -448,7 +451,7 @@ function readCredentials(env: NodeJS.ProcessEnv, problems: string[]): Credential
     if (credential === null) problems.push(`${name} is required and has no default; it comes from the keystore, or from .env locally`);
     return credential ?? new Credential('');
   };
-  const requiredWhenDeployed = isDeployedEnvironment(readAppEnv(env)) ? required : optional;
+  const requiredWhenDeployed = isDeployedEnvironment(environment) ? required : optional;
   return {
     jwtSecret: required('JWT_SECRET'),
     databaseUrl: required('DATABASE_URL'),
@@ -491,6 +494,82 @@ function readFirstRootAdmin(env: NodeJS.ProcessEnv, problems: string[]): FirstRo
 }
 
 // ---------------------------------------------------------------------------
+// Deployment: where this process runs, and what it is wired to
+// ---------------------------------------------------------------------------
+
+/** How system email leaves the process, and the address it comes from. */
+export type MailTransport = {
+  /** The environment's `noreply@` address; its domain is the sending domain. */
+  readonly fromEmail: string;
+} & (
+  | { readonly provider: 'smtp'; readonly host: string; readonly port: number; readonly secure: boolean }
+  | { readonly provider: 'ses'; readonly region: string; readonly endpoint?: string; readonly configurationSetName?: string }
+);
+
+/**
+ * Where this process runs and what it is wired to: neither tuning nor secret. Terraform sets these
+ * on the task; unset, each but the environment's own name has the value that suits a local run.
+ */
+export interface Deployment {
+  /** Which environment this is (`readAppEnv`). Every environment-gated behaviour is decided from it. */
+  readonly environment: AppEnvironment;
+  /** `LOG_LEVEL`: the least severe line logged. */
+  readonly logLevel: string;
+  /** `CORE_API_ROLE`: whether this task serves requests, runs the background work, or both (#1186). */
+  readonly role: TaskRole;
+  /** `APP_BASE_URL`: the web app's address, which emails link to, with no slash at its end. */
+  readonly appBaseUrl: string;
+  /** `TRUSTED_PROXY_*`: which proxies in front of this process to believe about the caller (`readTrustProxy`). */
+  readonly trustProxy: TrustProxyFn | false;
+  readonly mail: MailTransport;
+  /** `SES_EVENTS_TOPIC_ARN`: the SNS topic SES delivery events arrive on; null accepts no topic. */
+  readonly sesEventsTopicArn: string | null;
+  /** `CLOUDFRONT_DISTRIBUTION_ID`: the distribution in front of this API, whose copies a save clears; null for none. */
+  readonly cloudFrontDistributionId: string | null;
+}
+
+/** The deployment's settings; adds to `problems` a role, a proxy or a mail setting it cannot use. */
+function readDeployment(env: NodeJS.ProcessEnv, environment: AppEnvironment, problems: string[]): Deployment {
+  const set = (name: string): string | undefined => env[name]?.trim() || undefined;
+  return {
+    environment,
+    logLevel: set('LOG_LEVEL') ?? 'info',
+    role: readTaskRole(env, problems),
+    appBaseUrl: (set('APP_BASE_URL') ?? 'http://localhost:5173').replace(/\/+$/, ''),
+    trustProxy: readTrustProxy(env, problems),
+    mail: readMail(env, problems),
+    sesEventsTopicArn: set('SES_EVENTS_TOPIC_ARN') ?? null,
+    cloudFrontDistributionId: set('CLOUDFRONT_DISTRIBUTION_ID') ?? null,
+  };
+}
+
+function readMail(env: NodeJS.ProcessEnv, problems: string[]): MailTransport {
+  const set = (name: string): string | undefined => env[name]?.trim() || undefined;
+  const provider = (set('EMAIL_PROVIDER') ?? 'smtp').toLowerCase();
+  const noSender = 'noreply@poolmaster.local';
+  if (provider === 'ses') {
+    return {
+      provider,
+      fromEmail: set('SES_FROM_EMAIL') ?? set('SMTP_FROM') ?? noSender,
+      region: set('AWS_REGION') ?? 'us-east-1',
+      endpoint: set('AWS_ENDPOINT'),
+      configurationSetName: set('SES_CONFIGURATION_SET'),
+    };
+  }
+  if (provider !== 'smtp') problems.push(`EMAIL_PROVIDER must be smtp or ses; got "${provider}"`);
+  const rawPort = set('SMTP_PORT') ?? '1025';
+  const port = wholeNumberIn(rawPort, { min: 1, max: 65_535 });
+  if (port === null) problems.push(`SMTP_PORT must be a whole number from 1 to 65535; got "${rawPort}"`);
+  return {
+    provider: 'smtp',
+    fromEmail: set('SMTP_FROM') ?? set('SES_FROM_EMAIL') ?? noSender,
+    host: set('SMTP_HOST') ?? 'localhost',
+    port: port ?? 0,
+    secure: set('SMTP_SECURE')?.toLowerCase() === 'true',
+  };
+}
+
+// ---------------------------------------------------------------------------
 // The one read
 // ---------------------------------------------------------------------------
 
@@ -500,6 +579,7 @@ export type SystemTuning = TuningOf<typeof SYSTEM_TUNING>;
 export interface SystemConfig {
   readonly tuning: SystemTuning;
   readonly credentials: Credentials;
+  readonly deployment: Deployment;
 }
 
 /** The process was started with settings it cannot run on. The message names each one. */
@@ -510,12 +590,12 @@ export class SystemConfigError extends Error {
   }
 }
 
-/** The mail server's sign-in on its own, for a script that sends mail and starts no app, so has none of the app's other credentials. */
-export function readMailSignIn(env: NodeJS.ProcessEnv): SmtpLogin | null {
+/** How mail goes out, and the mail server's sign-in, for a script that sends mail and starts no app, so has none of the app's other credentials. */
+export function readMailSettings(env: NodeJS.ProcessEnv): { transport: MailTransport; smtpLogin: SmtpLogin | null } {
   const problems: string[] = [];
-  const login = readSmtpLogin(env, problems);
+  const settings = { transport: readMail(env, problems), smtpLogin: readSmtpLogin(env, problems) };
   if (problems.length > 0) throw new SystemConfigError(problems);
-  return login;
+  return settings;
 }
 
 /**
@@ -556,36 +636,27 @@ export function readSystemTuning(env: NodeJS.ProcessEnv): SystemTuning {
 
 /**
  * Reads the system config from `env`: called once, at the composition root. Throws one error naming
- * every value it refuses: what `readTuning` refuses, and a credential that is missing where it is required.
+ * every value it refuses: what each reader below it puts on `problems`, a value it cannot use or a
+ * setting missing where it is required.
  */
 export function readSystemConfig(env: NodeJS.ProcessEnv): SystemConfig {
   const problems: string[] = [];
   const tuning = readTuning(env, problems);
-  const credentials = readCredentials(env, problems);
+  const environment = readAppEnv(env, problems);
+  const credentials = readCredentials(env, environment, problems);
+  const deployment = readDeployment(env, environment, problems);
   if (problems.length > 0) throw new SystemConfigError(problems);
-  return { tuning, credentials };
+  return { tuning, credentials, deployment };
 }
 
 // ---------------------------------------------------------------------------
 // Deployment identity: environment name (the running version is core/version-info.ts)
 // ---------------------------------------------------------------------------
 
-class RequiredEnvMissingError extends Error {
-  constructor(name: string, purpose: string, suggestion: string) {
-    super(
-      `${name} environment variable is required — ${purpose}. ${suggestion} `
-      + 'There is deliberately no default: a hardcoded fallback means a '
-      + 'misconfigured deployment reports something plausible and wrong rather '
-      + 'than failing at startup. See .env.example.',
-    );
-    this.name = 'RequiredEnvMissingError';
-  }
-}
-
 /**
  * Which environment this process runs in (#184). `POOLMASTER_ENVIRONMENT` is the one
- * variable that says so, and every environment-gated behaviour in our code reads it
- * through `readAppEnv()`.
+ * variable that says so, and every environment-gated behaviour in our code is handed
+ * `deployment.environment`.
  *
  * `NODE_ENV` is not ours: it belongs to Node and third-party libraries, holds only
  * `development` | `test` | `production`, and Terraform sets it to `production` in every
@@ -637,30 +708,28 @@ export function allowsTestData(environment: AppEnvironment): boolean {
 }
 
 /**
- * Resolve `POOLMASTER_ENVIRONMENT` and throw if it is unset or not an `AppEnvironment`.
+ * Resolve `POOLMASTER_ENVIRONMENT`; adds to `problems`, so the start is refused, when it is unset or
+ * not an `AppEnvironment`. What it answers then only holds the place, and no app is built on it.
  *
  * There is no fallback to `NODE_ENV` or to a literal. Before #184 three variables answered
  * this question, and a check against the wrong one shipped session cookies without
- * `Secure` (#182). An unknown name throws instead of being treated as some environment,
+ * `Secure` (#182). An unknown name is refused instead of being treated as some environment,
  * so a typo fails at startup rather than switching a behaviour on or off.
  */
-export function readAppEnv(
-  env: { readonly POOLMASTER_ENVIRONMENT?: string } = process.env,
+function readAppEnv(
+  env: { readonly POOLMASTER_ENVIRONMENT?: string },
+  problems: string[],
 ): AppEnvironment {
   const raw = env.POOLMASTER_ENVIRONMENT;
+  const known = [...APP_ENVIRONMENTS].join(', ');
   if (!raw || raw.trim().length === 0) {
-    throw new RequiredEnvMissingError(
-      'POOLMASTER_ENVIRONMENT',
-      'environment-gated behaviour (secure cookies, provider selection, email defaults) and log lines read it',
-      `Set it to one of: ${[...APP_ENVIRONMENTS].join(', ')}.`,
-    );
+    problems.push(`POOLMASTER_ENVIRONMENT is required and has no default; set it to one of: ${known}`);
+    return AppEnvironment.DEVELOPMENT;
   }
   const value = raw.trim().toLowerCase();
   if (!isAppEnvironment(value)) {
-    throw new Error(
-      `POOLMASTER_ENVIRONMENT "${raw}" is not a known environment. `
-      + `Use one of: ${[...APP_ENVIRONMENTS].join(', ')}.`,
-    );
+    problems.push(`POOLMASTER_ENVIRONMENT "${raw}" is not a known environment; use one of: ${known}`);
+    return AppEnvironment.DEVELOPMENT;
   }
   return value;
 }
@@ -670,12 +739,12 @@ export function readAppEnv(
 // ---------------------------------------------------------------------------
 
 /** The port the server listens on: `PORT`, or 3000 when it is unset. */
-export function readListenPort(env: { readonly PORT?: string } = process.env): number {
+export function readListenPort(env: { readonly PORT?: string }): number {
   return Number(env.PORT ?? 3000);
 }
 
 /** Fastify's `trustProxy` as a function: whether the address `hop` steps back is a trusted proxy. */
-export type TrustProxyFn = (address: string, hop: number) => boolean;
+type TrustProxyFn = (address: string, hop: number) => boolean;
 
 /**
  * Which proxies in front of this process to believe about the caller, passed to Fastify as
@@ -689,29 +758,35 @@ export type TrustProxyFn = (address: string, hop: number) => boolean;
  * The hop behind the ALB is believed because the ALB security group admits CloudFront alone.
  *
  * Both unset means no proxy and no forwarded header is trusted, which is right for local runs
- * and tests. One without the other, or a malformed value, throws at startup.
+ * and tests. One without the other, or a malformed value, goes on `problems`
+ * and refuses the start.
  */
-export function readTrustProxy(
+function readTrustProxy(
   env: {
     readonly TRUSTED_PROXY_HOPS?: string;
     readonly TRUSTED_PROXY_NETWORK?: string;
     readonly [name: string]: string | undefined;
-  } = process.env,
+  },
+  problems: string[],
 ): TrustProxyFn | false {
+  const refuse = (problem: string): false => {
+    problems.push(problem);
+    return false;
+  };
   const rawHops = env.TRUSTED_PROXY_HOPS?.trim();
   const rawNetwork = env.TRUSTED_PROXY_NETWORK?.trim();
   if (!rawHops && !rawNetwork) return false;
   if (!rawHops || !rawNetwork) {
-    throw new Error('TRUSTED_PROXY_HOPS and TRUSTED_PROXY_NETWORK must be set together.');
+    return refuse('TRUSTED_PROXY_HOPS and TRUSTED_PROXY_NETWORK must be set together');
   }
   const hops = Number(rawHops);
   if (!Number.isInteger(hops) || hops < 1 || hops > 5) {
-    throw new Error(`TRUSTED_PROXY_HOPS "${rawHops}" must be a whole number from 1 to 5.`);
+    return refuse(`TRUSTED_PROXY_HOPS "${rawHops}" must be a whole number from 1 to 5`);
   }
   const [networkAddress = '', prefixText = ''] = rawNetwork.split('/');
   const prefix = prefixText === '' ? Number.NaN : Number(prefixText);
   if (isIP(networkAddress) !== 4 || !Number.isInteger(prefix) || prefix < 0 || prefix > 32) {
-    throw new Error(`TRUSTED_PROXY_NETWORK "${rawNetwork}" must be an IPv4 CIDR such as 10.0.0.0/16.`);
+    return refuse(`TRUSTED_PROXY_NETWORK "${rawNetwork}" must be an IPv4 CIDR such as 10.0.0.0/16`);
   }
   const nearestProxies = new BlockList();
   nearestProxies.addSubnet(networkAddress, prefix, 'ipv4');

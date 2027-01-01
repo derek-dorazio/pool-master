@@ -4318,7 +4318,7 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
 
   it('asks the repository for no sports league check when the league\'s plan has no yearly limit', async () => {
     const contests = createContestRepo();
-    const defaults = PLAN_SETTINGS.defaults({});
+    const defaults = PLAN_SETTINGS.defaults('test');
     const service = calledVia(new ContestManagementService({
       contestTypeDefinitions,
       scoringFamilyDefinitions,

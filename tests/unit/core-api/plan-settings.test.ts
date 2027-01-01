@@ -8,7 +8,7 @@ import { TEST_TUNING } from '../../support/system-config';
 // The Plans settings group (#944): its starting values (the plan matrix, #986), and what a save is
 // refused for beyond the JSON shape.
 
-const defaults = PLAN_SETTINGS.defaults({});
+const defaults = PLAN_SETTINGS.defaults('test');
 
 describe('PLAN_SETTINGS', () => {
   it('starts at 20, 50, 100 and 500 entries per contest and 5, 15, 30 and 50 sports leagues a year, Free to Platinum', () => {
@@ -42,7 +42,7 @@ describe('PLAN_SETTINGS', () => {
       },
       features: { ...defaults.features, RECORD_BOOK: LeaguePlan.PLATINUM },
     });
-    const settings = new AppSettingsService({ refreshIntervalMs: TEST_TUNING.checkEvery.fastMs, repository: runtimeConfigs, groups: [PLAN_SETTINGS], env: {}, logger: fakeLogger() });
+    const settings = new AppSettingsService({ refreshIntervalMs: TEST_TUNING.checkEvery.fastMs, repository: runtimeConfigs, groups: [PLAN_SETTINGS], environment: 'test', logger: fakeLogger() });
 
     await settings.load();
 

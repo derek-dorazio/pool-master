@@ -4,7 +4,7 @@ import type {
   FastifyRequest,
   FastifyServerOptions,
 } from 'fastify';
-import { readAppEnv } from './config';
+import type { Deployment } from './config';
 import { readVersionInfo } from './version-info';
 
 /** The options-object form of Fastify's `logger` setting (Fastify does not export the pino type). */
@@ -68,23 +68,19 @@ export type ServiceLogger = Pick<
   'debug' | 'info' | 'warn' | 'error' | 'fatal'
 >;
 
-/** Test suites quieten themselves by setting LOG_LEVEL; production code has no test branch. */
-function resolveLogLevel(): string {
-  return process.env.LOG_LEVEL ?? 'info';
-}
-
 function resolveRoute(request: FastifyRequest): string {
   return request.routeOptions.url ?? request.url.split('?', 1).join('');
 }
 
 export function createFastifyLoggerOptions(
   serviceName: string,
+  deployment: Pick<Deployment, 'environment' | 'logLevel'>,
 ): FastifyLoggerSettings {
   return {
-    level: resolveLogLevel(),
+    level: deployment.logLevel,
     base: {
       service: serviceName,
-      env: readAppEnv(),
+      env: deployment.environment,
       version: readVersionInfo().service.version,
     },
     redact: {

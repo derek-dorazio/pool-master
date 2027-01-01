@@ -13,6 +13,7 @@ export const TEST_JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
 /** What every suite's config starts from besides its overrides: the credentials, and the environment that says which are required. */
 const TEST_ENV = {
   POOLMASTER_ENVIRONMENT: 'test',
+  LOG_LEVEL: 'warn',
   JWT_SECRET: TEST_JWT_SECRET,
   // The integration suite's own database, which its app and job locks open; no unit test connects.
   DATABASE_URL: process.env.DATABASE_URL ?? 'postgresql://no-database.test/none',
@@ -22,19 +23,25 @@ const TEST_ENV = {
 /** Values other than the defaults, by the environment names a deployment sets them with. */
 export type SystemConfigOverrides = Readonly<Record<`SYSTEM_CONFIG_${string}`, string>>;
 
+/** The mail server a suite's app sends to. */
+export type TestMailServer = Readonly<Record<'SMTP_HOST' | 'SMTP_PORT' | 'SMTP_FROM', string>>;
+
 /**
  * The system config as the app reads it, with a test's overrides under their environment names
  * (#4468). It goes through the app's one reader, so a test can only ask for a value a deployment
  * could, and never sets `process.env`.
  */
-export function testSystemConfig(overrides: SystemConfigOverrides = {}): SystemConfig {
-  return readSystemConfig({ ...TEST_ENV, ...overrides });
+export function testSystemConfig(overrides: SystemConfigOverrides = {}, mailServer?: TestMailServer): SystemConfig {
+  return readSystemConfig({ ...TEST_ENV, ...overrides, ...mailServer });
 }
 
 const DEFAULTS = testSystemConfig();
 
 /** Every tuning value at its default. */
 export const TEST_TUNING = DEFAULTS.tuning;
+
+/** Where the suites' app runs, and what it is wired to. */
+export const TEST_DEPLOYMENT = DEFAULTS.deployment;
 
 /** The credential every suite's app signs and verifies with. */
 export const TEST_JWT_CREDENTIAL = DEFAULTS.credentials.jwtSecret;
