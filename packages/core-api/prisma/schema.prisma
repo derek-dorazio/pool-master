@@ -8681,7 +8681,7 @@ model BackgroundJob {
   sportEventId    String?                         @map("sport_event_id") @db.Uuid
   /// What a finished job's handler reported it did (#1819), shown on Activity; null when it reported
   /// nothing. On a job with item errors it holds them under `itemErrors` (#4476), written and read
-  /// through one typed codec (`backgroundJobItemErrorsOf`): audit data read one job at a time, which
+  /// through one typed codec (`keptItemErrors` writes it): audit data read one job at a time, which
   /// nothing filters or counts inside.
   /// Source: SYSTEM (the job's handler). Write: ONCE.
   result          Json?

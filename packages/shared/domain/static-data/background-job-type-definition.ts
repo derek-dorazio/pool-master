@@ -32,7 +32,9 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     // The sync tick queues the sync again, and a failed sync is its own SYNC_FAILED finding.
     finalFailure: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
     items: BackgroundJobItemKind.NONE,
-    rerunBy: BackgroundJobRerunBy.SCHEDULE,
+    // Not only the sync tick starts it: a results write that leaves a match placeable queues one for an
+    // event outside the tick's field window, and nothing finds that again, so the queue tries it again.
+    rerunBy: BackgroundJobRerunBy.QUEUE,
     safeToRerun: true,
     commitsMoreThanOnce: false,
   },
@@ -44,7 +46,9 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     // The sync tick queues the sync again, and a failed sync is its own SYNC_FAILED finding.
     finalFailure: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
     items: BackgroundJobItemKind.NONE,
-    rerunBy: BackgroundJobRerunBy.SCHEDULE,
+    // Not only the sync tick starts it: Games placed past their scores window queue one, and the tick
+    // reads only Games within the window, so nothing finds that again and the queue tries it again.
+    rerunBy: BackgroundJobRerunBy.QUEUE,
     safeToRerun: true,
     commitsMoreThanOnce: false,
   },
@@ -56,7 +60,9 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     // The sync tick queues the sync again, and a failed sync is its own SYNC_FAILED finding.
     finalFailure: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
     items: BackgroundJobItemKind.PART,
-    rerunBy: BackgroundJobRerunBy.SCHEDULE,
+    // Not only the sync tick starts it: a new Season queues a sync of that Season alone, and the tick's
+    // sync reads the current Season and later ones only, so the queue tries it again.
+    rerunBy: BackgroundJobRerunBy.QUEUE,
     safeToRerun: true,
     commitsMoreThanOnce: true,
   },

@@ -2655,15 +2655,15 @@ describe('the sync jobs run twice over the same feed', () => {
         await getPrisma().backgroundJob.deleteMany({ where: { sportLeagueId: league.id } });
       });
 
-      it('fails the job and its run when the provider answers for not one Season, keeping each failed Season and their count, and leaves it to the schedule to run again', async () => {
+      it('fails the try and its run when the provider answers for not one Season, keeping each failed Season and their count on the run, and queues the job for the next try the queue gives it', async () => {
         const { league, seasonId, nextSeasonId, runJob } = await twoSeasonLeague(['2027', '2028']);
 
         const { job, jobCount, run } = await runJob();
 
         expect(await eventsWithSlots(league.id)).toEqual([]);
         expect(jobCount).toBe(1);
-        expect(job).toMatchObject({ status: BackgroundJobStatus.FAILED, attempts: 1, itemErrorCount: 2, errorType: JobErrorType.NO_ITEM_DONE });
-        expect(keptItemErrorsIn(job.result)?.items.map((item) => item.subjectId)).toEqual([seasonId, nextSeasonId]);
+        expect(job).toMatchObject({ status: BackgroundJobStatus.QUEUED, attempts: 1, errorType: JobErrorType.NO_ITEM_DONE });
+        expect(keptItemErrorsIn(run.detailsJson)?.items.map((item) => item.subjectId)).toEqual([seasonId, nextSeasonId]);
         expect(run).toMatchObject({ status: ProviderSyncRunStatus.FAILED, errorCount: 2, errorMessage: 'The provider did not answer for Season 2027' });
         expect(keptItemErrorsIn(run.detailsJson)?.count).toBe(2);
         await getPrisma().backgroundJob.deleteMany({ where: { sportLeagueId: league.id } });

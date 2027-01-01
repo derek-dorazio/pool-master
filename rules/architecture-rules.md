@@ -660,7 +660,10 @@ provider loops, the email sender), and prod runs more than one task. So that a j
     the rest. Nothing filters or counts inside them. What needs a person is a finding.
   - **What runs a job again is a fact of its type.** `rerunBy` says who runs a FAILED job again:
     the queue (follow-up work queued once: the runner tries it again after each wait of `rerun`), its
-    schedule, or the person who started it (for both, the runner does not try again). The runner
+    schedule, or the person who started it (for both, the runner does not try again). A type is its
+    schedule's only when the schedule's pass finds the work again whatever queued the failed job: it
+    picks what is due and not done, and no change queues the type for a subject the pass does not
+    read. Otherwise it is the queue's (the field, scores and events syncs, which a change also queues). The runner
     reads it through `whoRerunsFailedJob`, in the one place it marks a failure; it has no `if` on a
     job type. **A job that completed with item errors is not run again by itself**: a scheduled
     job's next run takes the same items again, and the rest wait for a root admin's Retry.

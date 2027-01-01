@@ -2,6 +2,7 @@ import { expect } from '@jest/globals';
 import { BackgroundJobTypeOrder, compareByEnumOrder } from '@poolmaster/contract';
 import {
   activityAttention,
+  BackgroundJobFinalFailure,
   BackgroundJobItemKind,
   BackgroundJobKind,
   BackgroundJobRerunBy,
@@ -115,7 +116,7 @@ describe('what each job type says of its items and of running it again (#4476)',
     expect(DEFINITIONS.filter((definition) => definition.items !== BackgroundJobItemKind.NONE && !definition.commitsMoreThanOnce)).toEqual([]);
   });
 
-  it('has a person run a failed remap again, a schedule run the feed syncs and sweeps again, and the queue retry the rest', () => {
+  it('has a person run a failed remap again, a schedule run again the work its next pass still finds, and the queue retry the rest', () => {
     expect(codes((definition) => definition.rerunBy === BackgroundJobRerunBy.STARTER)).toEqual([BackgroundJobType.REMAP_PROVIDER]);
     expect(codes((definition) => definition.rerunBy === BackgroundJobRerunBy.SCHEDULE)).toEqual([
       BackgroundJobType.CHECK_CHAMPIONSHIP_YEAR,
@@ -130,16 +131,40 @@ describe('what each job type says of its items and of running it again (#4476)',
       BackgroundJobType.MOVE_ENDED_PLANS_TO_FREE,
       BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS,
       BackgroundJobType.SYNC_EVENT_BOX_SCORES,
-      BackgroundJobType.SYNC_EVENT_FIELD,
-      BackgroundJobType.SYNC_EVENT_SCORES,
-      BackgroundJobType.SYNC_LEAGUE_EVENTS,
       BackgroundJobType.SYNC_LEAGUE_ROSTER,
     ].sort());
-    expect(codes((definition) => definition.rerunBy === BackgroundJobRerunBy.QUEUE)).toHaveLength(DEFINITIONS.length - 17);
+    expect(codes((definition) => definition.rerunBy === BackgroundJobRerunBy.QUEUE)).toHaveLength(DEFINITIONS.length - 14);
   });
 
-  it('has every feed sync run again by its schedule, never by the queue', () => {
-    expect(DEFINITIONS.filter((definition) => definition.recordsSyncRuns).map((definition) => definition.rerunBy)).toEqual(Array<BackgroundJobRerunBy>(5).fill(BackgroundJobRerunBy.SCHEDULE));
+  it('has a later run replace the final failure of every type its schedule runs again, so none of them waits on Findings for a root admin', () => {
+    const replaced = codes((definition) => definition.finalFailure === BackgroundJobFinalFailure.NEXT_RUN_REPLACES);
+    const scheduled = codes((definition) => definition.rerunBy === BackgroundJobRerunBy.SCHEDULE);
+
+    expect(scheduled.filter((code) => !replaced.includes(code))).toEqual([]);
+  });
+
+  it('has the queue retry a feed sync that a change can also queue, and the sync tick run the roster and box score syncs again', () => {
+    const rerunBy = Object.fromEntries(DEFINITIONS.filter((definition) => definition.recordsSyncRuns).map((definition) => [definition.code, definition.rerunBy]));
+
+    expect(rerunBy).toEqual({
+      [BackgroundJobType.SYNC_EVENT_FIELD]: BackgroundJobRerunBy.QUEUE,
+      [BackgroundJobType.SYNC_EVENT_SCORES]: BackgroundJobRerunBy.QUEUE,
+      [BackgroundJobType.SYNC_LEAGUE_EVENTS]: BackgroundJobRerunBy.QUEUE,
+      [BackgroundJobType.SYNC_EVENT_BOX_SCORES]: BackgroundJobRerunBy.SCHEDULE,
+      [BackgroundJobType.SYNC_LEAGUE_ROSTER]: BackgroundJobRerunBy.SCHEDULE,
+    });
+  });
+
+  it.each([
+    [BackgroundJobType.SYNC_EVENT_FIELD, JobTrigger.SYSTEM],
+    [BackgroundJobType.SYNC_EVENT_FIELD, JobTrigger.ADMIN],
+    [BackgroundJobType.SYNC_EVENT_SCORES, JobTrigger.SYSTEM],
+    [BackgroundJobType.SYNC_EVENT_SCORES, JobTrigger.WEBHOOK],
+    [BackgroundJobType.SYNC_LEAGUE_EVENTS, JobTrigger.ADMIN],
+  ] as const)('has the queue try a failed %s again when a change queued it under a %s start, since no schedule is sure to read its subject', (type, trigger) => {
+    const definition = DEFINITIONS.find((candidate) => candidate.code === type);
+
+    expect(definition === undefined ? undefined : whoRerunsFailedJob(definition, trigger)).toBe(BackgroundJobRerunBy.QUEUE);
   });
 
   it.each([

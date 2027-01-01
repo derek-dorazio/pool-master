@@ -53,7 +53,10 @@ export interface BackgroundJobTypeDefinition {
    * Who runs a job of the type again after it FAILED (#4476): the queue, its schedule, or the person
    * who started it. The job runner reads it (`whoRerunsFailedJob`) and tries a failed job again only
    * for QUEUE. Not whether a second run is safe, which is `safeToRerun`. A job that ended
-   * COMPLETED_WITH_ITEM_ERRORS is not run again by itself, whatever this says.
+   * COMPLETED_WITH_ITEM_ERRORS is not run again by itself, whatever this says. A type its schedule
+   * runs again always has `finalFailure` NEXT_RUN_REPLACES; a NEXT_RUN_REPLACES type may still be
+   * the queue's (the field, scores and events syncs, live standings): the queue tries it again first,
+   * and a later run of the same subject replaces a failure for good.
    */
   readonly rerunBy: BackgroundJobRerunBy;
   /**

@@ -24,6 +24,7 @@ import { leavingTheProcess } from '../../../packages/core-api/src/core/outbound'
 import { globalErrorHandler, type ErrorLike } from '../../../packages/core-api/src/core/error-handler';
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
 import { memoizedRead, runWithReadMemo } from '../../../packages/core-api/src/core/request-read-memo';
+import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { releaseSportEventJob } from '../../../packages/core-api/src/modules/events/release-sport-event-job';
 import { BackgroundJobQueue, BackgroundJobRunner, DISCARD_BACKGROUND_JOB, QueuesJobs } from '../../../packages/core-api/src/modules/background-jobs';
 import { checkProviderFindingsJob } from '../../../packages/core-api/src/modules/ingestion/findings/provider-findings-job';
@@ -813,7 +814,7 @@ describe('a job in parts (#3005)', () => {
     await getPrisma().backgroundJob.deleteMany({ where: { OR: [{ sportLeagueId }, { sportEventId: followUpEventId }] } });
   });
 
-  it('fails a job whose type has items when not one part could be written, keeping the closing write, the failed items and their count, and queueing none of its jobs', async () => {
+  it('fails a job whose type has items when not one part could be written and the first failed for good, keeping the closing write, the failed items and their count, and queueing none of its jobs', async () => {
     const closing = addressOf('no-item-close');
     const sportLeagueId = randomUUID();
     const { queue, runWith } = integrationBackgroundJobs(refusing);
@@ -821,7 +822,8 @@ describe('a job in parts (#3005)', () => {
       SYNC_LEAGUE_EVENTS: {
         parts: async () => ({
           parts: [
-            { name: 'one', write: () => Promise.reject(new Error('Season one cannot be written')) },
+            // A failure no retry would fix, so the queue does not try the job again and this try is its last.
+            { name: 'one', write: () => Promise.reject(new PermanentBackgroundJobError('Season one cannot be written')) },
             { name: 'two', fetch: () => Promise.reject(new Error('Season two cannot be read')) },
           ],
           close: async (failed) => {
@@ -837,7 +839,7 @@ describe('a job in parts (#3005)', () => {
 
     expect(await suppressed(closing)).toBe(true);
     const job = await getPrisma().backgroundJob.findFirstOrThrow({ where: { type: BackgroundJobType.SYNC_LEAGUE_EVENTS, sportLeagueId } });
-    expect(job).toMatchObject({ status: BackgroundJobStatus.FAILED, attempts: 1, itemErrorCount: 2, errorType: JobErrorType.NO_ITEM_DONE, lastError: 'Not one item was done: 2 failed, the first one: Error: Season one cannot be written' });
+    expect(job).toMatchObject({ status: BackgroundJobStatus.FAILED, attempts: 1, itemErrorCount: 2, errorType: JobErrorType.NO_ITEM_DONE, lastError: 'Not one item was done: 2 failed, the first one: PermanentBackgroundJobError: Season one cannot be written' });
     expect(keptItemErrorsIn(job.result)?.items.map((item) => item.name)).toEqual(['one', 'two']);
     await getPrisma().backgroundJob.deleteMany({ where: { sportLeagueId } });
   });

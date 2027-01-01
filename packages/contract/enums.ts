@@ -4214,9 +4214,17 @@ export const BackgroundJobItemKindOrder = explicitOrder<BackgroundJobItemKind>({
  * whether a second run is safe, which is `safeToRerun`.
  */
 export const BackgroundJobRerunBy = {
-  /** Follow-up work queued once, that nothing queues again: the job runner tries it again after each wait of the system config's `rerun`. */
+  /**
+   * Work no schedule is sure to find again: follow-up work queued once, and any type a change can
+   * queue for a subject its schedule's pass does not read. The job runner tries it again after each
+   * wait of the system config's `rerun`.
+   */
   QUEUE: 'QUEUE',
-  /** Work a schedule starts again anyway (a sync tick, a sweep): the runner does not try it again; the next scheduled run is the rerun. */
+  /**
+   * Work a schedule starts again anyway (a sync tick, a sweep), whatever queued the job that failed:
+   * its pass picks what is due and not done, never what came due since its last pass. The runner
+   * does not try it again; the next scheduled run is the rerun.
+   */
   SCHEDULE: 'SCHEDULE',
   /** Work only a person starts: the runner does not try it again; the person sees the failure and decides. */
   STARTER: 'STARTER',

@@ -1246,7 +1246,6 @@ interface SeasonRead {
   weekPolls: WeekPollRead;
 }
 
-/** The provider's own error behind a part's failure: the cause of one made permanent. */
 /** The name of a Season's item in the job's item errors: its Season is the item's subject. */
 const SEASON_ITEM = 'season';
 
@@ -1255,6 +1254,7 @@ function ratingWeekPart(week: RatingWeekSlot): string {
   return `rating-week:${week.seasonSlotId}`;
 }
 
+/** The provider's own error behind a part's failure: the cause of one made permanent. */
 function sourceErrorOf(error: unknown): unknown {
   return error instanceof PermanentBackgroundJobError && error.cause !== undefined ? error.cause : error;
 }

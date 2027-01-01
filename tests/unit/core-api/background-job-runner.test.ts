@@ -39,7 +39,7 @@ function syncPayload(index = 1): SyncPayload {
 
 type LeagueEventsPayload = BackgroundJobPayload<typeof BackgroundJobType.SYNC_LEAGUE_EVENTS>;
 
-/** A league's events sync: the job type with items, run in parts, that its schedule runs again. */
+/** A league's events sync: the job type with items, run in parts, that the queue tries again after a failed try. */
 function leagueEventsPayload(): LeagueEventsPayload {
   return { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: eventIdOf(99) };
 }
@@ -905,16 +905,36 @@ describe('background job runner (#1440)', () => {
     const failing = (name: string, error: unknown = new Error(`${name} could not be written`)): JobPart => ({ name, write: () => Promise.reject(error) });
 
     /** A league events sync over these parts, whose close answers each failed part as an item error and `done` items done. */
-    function partsSetup(parts: readonly JobPart[], close: (failed: readonly FailedJobPart[]) => Promise<BackgroundJobAnswer<BackgroundJobOutcomeWithItems>>, start: typeof TEST_JOB_START | { trigger: typeof JobTrigger.ADMIN; startedByUserId: string } = TEST_JOB_START) {
+    function partsSetup(parts: readonly JobPart[], close: (failed: readonly FailedJobPart[]) => Promise<BackgroundJobAnswer<BackgroundJobOutcomeWithItems>>) {
       const time = clock();
       const jobs = inMemoryBackgroundJobs(time.now);
       const logger = fakeLogger();
       const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, unitOfWork: passThroughUnitOfWork, jobs, handlers: jobHandlers({ SYNC_LEAGUE_EVENTS: { parts: () => Promise.resolve({ parts, close }) } }), abandonedRuns: { failRunsOfJob: () => Promise.resolve(0) }, now: time.now, logger, sleep: () => Promise.resolve() });
       const run = async () => {
-        await enqueueOne(new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: () => start }), BackgroundJobType.SYNC_LEAGUE_EVENTS, leagueEventsPayload());
+        await enqueueOne(new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: () => TEST_JOB_START }), BackgroundJobType.SYNC_LEAGUE_EVENTS, leagueEventsPayload());
         await runner.drain();
       };
-      return { time, jobs, logger, run };
+      /** Every try the queue gives a failing league events sync: the first, then one after each wait of its retries. */
+      const runEveryTry = async () => {
+        await run();
+        for (const delay of TEST_JOB_RUNNER_TUNING.retryDelaysMs) {
+          time.advance(delay);
+          await runner.drain();
+        }
+      };
+      return { time, jobs, logger, run, runEveryTry };
+    }
+    /** A roster sync, a type its schedule runs again (`rerunBy` SCHEDULE), whose handler throws. */
+    function scheduledSetup(start: typeof TEST_JOB_START | { trigger: typeof JobTrigger.ADMIN; startedByUserId: string } = TEST_JOB_START) {
+      const time = clock();
+      const jobs = inMemoryBackgroundJobs(time.now);
+      const logger = fakeLogger();
+      const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, unitOfWork: passThroughUnitOfWork, jobs, handlers: jobHandlers({ SYNC_LEAGUE_ROSTER: () => Promise.reject(new Error('the provider is down')) }), abandonedRuns: { failRunsOfJob: () => Promise.resolve(0) }, now: time.now, logger, sleep: () => Promise.resolve() });
+      const run = async () => {
+        await enqueueOne(new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: () => start }), BackgroundJobType.SYNC_LEAGUE_ROSTER, { sportLeagueId: eventIdOf(3) });
+        await runner.drain();
+      };
+      return { jobs, logger, run };
     }
     /** A close that answers `done` items done and each failed part as an item error of `errorType`. */
     const itemsClose = (done: number, errorType: JobErrorType = JobErrorType.OTHER) => (failed: readonly FailedJobPart[]): Promise<BackgroundJobAnswer<BackgroundJobOutcomeWithItems>> =>
@@ -957,22 +977,31 @@ describe('background job runner (#1440)', () => {
       expect(keptItemErrorsIn(only(jobs).result)).toBeNull();
     });
 
-    it('fails a job not one item of which was done, as NO_ITEM_DONE with the items kept, and the runner does not run a scheduled type again', async () => {
+    it('queues a job not one item of which was done for the queue\'s next try, as a failed try', async () => {
       const { jobs, logger, run } = partsSetup([failing('season:a'), failing('season:b')], itemsClose(0));
 
       await run();
 
+      expect(only(jobs)).toMatchObject({ status: BackgroundJobStatus.QUEUED, attempts: 1, errorType: JobErrorType.NO_ITEM_DONE });
+      expect(loggedEntries(logger.warn).find((entry) => entry.action === 'backgroundJobs.retry')?.data).toMatchObject({ rerunBy: BackgroundJobRerunBy.QUEUE, itemErrorCount: 2 });
+    });
+
+    it('fails a job not one item of which was done on its last try, as NO_ITEM_DONE with the items kept', async () => {
+      const { jobs, logger, runEveryTry } = partsSetup([failing('season:a'), failing('season:b')], itemsClose(0));
+
+      await runEveryTry();
+
       const job = only(jobs);
-      expect(job).toMatchObject({ status: BackgroundJobStatus.FAILED, attempts: 1, itemErrorCount: 2, errorType: JobErrorType.NO_ITEM_DONE });
+      expect(job).toMatchObject({ status: BackgroundJobStatus.FAILED, attempts: 4, itemErrorCount: 2, errorType: JobErrorType.NO_ITEM_DONE });
       expect(job.lastError).toBe('Not one item was done: 2 failed, the first season:a: Error: season:a could not be written');
       expect(keptItemErrorsIn(job.result)?.count).toBe(2);
-      expect(loggedEntries(logger.error).find((entry) => entry.action === 'backgroundJobs.failed')?.data).toMatchObject({ jobId: job.id, itemErrorCount: 2, rerunBy: BackgroundJobRerunBy.SCHEDULE, errorType: JobErrorType.NO_ITEM_DONE });
+      expect(loggedEntries(logger.error).find((entry) => entry.action === 'backgroundJobs.failed')?.data).toMatchObject({ jobId: job.id, itemErrorCount: 2, rerunBy: BackgroundJobRerunBy.QUEUE, errorType: JobErrorType.NO_ITEM_DONE });
     });
 
     it('fails a job whose every item failed because the source did not answer with that error kind, not NO_ITEM_DONE', async () => {
-      const { jobs, run } = partsSetup([failing('season:a'), failing('season:b')], itemsClose(0, JobErrorType.PROVIDER_ERROR));
+      const { jobs, runEveryTry } = partsSetup([failing('season:a'), failing('season:b')], itemsClose(0, JobErrorType.PROVIDER_ERROR));
 
-      await run();
+      await runEveryTry();
 
       expect(only(jobs)).toMatchObject({ status: BackgroundJobStatus.FAILED, errorType: JobErrorType.PROVIDER_ERROR, itemErrorCount: 2 });
     });
@@ -988,9 +1017,9 @@ describe('background job runner (#1440)', () => {
     });
 
     it('fails a job whose close throws, keeping no item error count, though its parts committed', async () => {
-      const { jobs, run } = partsSetup([ok('season:a')], () => Promise.reject(new Error('the run could not be closed')));
+      const { jobs, runEveryTry } = partsSetup([ok('season:a')], () => Promise.reject(new Error('the run could not be closed')));
 
-      await run();
+      await runEveryTry();
 
       expect(only(jobs)).toMatchObject({ status: BackgroundJobStatus.FAILED, itemErrorCount: 0, errorType: JobErrorType.OTHER });
       expect(only(jobs).lastError).toContain('the run could not be closed');
@@ -1006,14 +1035,14 @@ describe('background job runner (#1440)', () => {
       expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'backgroundJobs.claimLost' }), expect.any(String));
     });
 
-    it('records no failure, and warns, when another task claimed a job not one item of which was done before this try could fail it', async () => {
-      const { jobs, logger, run } = partsSetup([failing('season:a')], itemsClose(0));
+    it('records no failure, and warns, when another task claimed a job not one item of which was done before its last try could fail it', async () => {
+      const { jobs, logger, runEveryTry } = partsSetup([failing('season:a')], itemsClose(0));
       jest.spyOn(jobs, 'markFailed').mockResolvedValueOnce(false);
 
-      await run();
+      await runEveryTry();
 
-      expect(only(jobs).status).toBe(BackgroundJobStatus.RUNNING);
-      expect(loggedEntries(logger.error).map((entry) => entry.action)).toEqual(['backgroundJobs.partFailed']);
+      expect(only(jobs)).toMatchObject({ status: BackgroundJobStatus.RUNNING, attempts: 4 });
+      expect(new Set(loggedEntries(logger.error).map((entry) => entry.action))).toEqual(new Set(['backgroundJobs.partFailed']));
       expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'backgroundJobs.claimLost' }), expect.any(String));
     });
 
@@ -1052,7 +1081,7 @@ describe('background job runner (#1440)', () => {
     });
 
     it('fails a scheduled type at once when its handler throws, with no retry: its next scheduled run is the rerun', async () => {
-      const { jobs, logger, run } = partsSetup([], () => Promise.reject(new Error('the provider is down')));
+      const { jobs, logger, run } = scheduledSetup();
 
       await run();
 
@@ -1062,7 +1091,7 @@ describe('background job runner (#1440)', () => {
     });
 
     it('fails a root admin\'s own run of a scheduled type at once, as theirs to run again', async () => {
-      const { jobs, logger, run } = partsSetup([], () => Promise.reject(new Error('the provider is down')), { trigger: JobTrigger.ADMIN, startedByUserId: eventIdOf(7) });
+      const { jobs, logger, run } = scheduledSetup({ trigger: JobTrigger.ADMIN, startedByUserId: eventIdOf(7) });
 
       await run();
 

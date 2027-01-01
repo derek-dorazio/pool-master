@@ -996,7 +996,7 @@ describe('LeagueEventsSync', () => {
         .map((sportEventId) => [{ sportEventId }, `${BackgroundJobType.TELL_SETTLED_EVENT_START}:${sportEventId}`]));
     });
 
-    it('a try whose outcome write fails after its run completed queues no tell job and fails, for its schedule to run again, and the next run answers the same TELL_SETTLED_EVENT_START jobs again, since it reads the settled starts from state (#3152)', async () => {
+    it('a try whose outcome write fails after its run completed queues no tell job, and the retry answers the same TELL_SETTLED_EVENT_START jobs again, since it reads the settled starts from state (#3152)', async () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const pga = syncedLeague(seasons, {}, seasonsOf({ next: { providerSeasonId: null } }));
       const [first, second] = [randomUUID(), randomUUID()];
@@ -1008,7 +1008,7 @@ describe('LeagueEventsSync', () => {
 
       await runner.drain();
 
-      expect(jobs.rows.map((row) => [row.type, row.status, row.attempts])).toEqual([[BackgroundJobType.SYNC_LEAGUE_EVENTS, BackgroundJobStatus.FAILED, 1]]);
+      expect(jobs.rows.map((row) => [row.type, row.status, row.attempts])).toEqual([[BackgroundJobType.SYNC_LEAGUE_EVENTS, BackgroundJobStatus.QUEUED, 1]]);
       expect(syncRuns.rows.map((row) => row.status)).toEqual([ProviderSyncRunStatus.COMPLETED]);
       const retried = await sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: pga.id }, { jobId: expectDefined(job).id, attempt: 2, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
       expect(jobsOfAnswer(retried).map((request) => [request.type, request.payload, request.dedupeKey])).toEqual([first, second]
