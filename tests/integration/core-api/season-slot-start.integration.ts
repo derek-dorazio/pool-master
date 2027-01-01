@@ -43,6 +43,7 @@ import {
   withoutJsonBodyHeaders,
   integrationSeasonSlotDates,
 } from '../helpers';
+import { kindDefinitionOf } from '../../support/slot-kind-definitions';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -490,8 +491,8 @@ describe('PrismaSportLeagueSeasonRepository.findSlotLockKinds and findSlotLockTi
     const noTimes = await recordStatements(() => seasons.findSlotLockTimes([]));
 
     expect(found.result).toEqual(new Map([
-      [locked.seasonSlotId, { lockTime: DAY, slotKind, sportLeagueId: locked.sportLeagueId }],
-      [open.seasonSlotId, { lockTime: null, slotKind, sportLeagueId: open.sportLeagueId }],
+      [locked.seasonSlotId, { lockTime: DAY, kindDefinition: kindDefinitionOf(slotKind), sportLeagueId: locked.sportLeagueId }],
+      [open.seasonSlotId, { lockTime: null, kindDefinition: kindDefinitionOf(slotKind), sportLeagueId: open.sportLeagueId }],
     ]));
     expect(found.statements).toHaveLength(1);
     expect(none).toMatchObject({ result: new Map(), statements: [] });

@@ -24,6 +24,7 @@ import { backgroundJobTypeDefinitions } from '../../support/background-job-type-
 import { TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
 import { createPlanEntitlements } from '../../../packages/core-api/src/modules/plans/wiring';
 import { PLAN_DEFINITION_PORTS } from '../../support/plan-entitlements';
+import { emailTemplateDefinitions } from '../../support/email-template-definitions';
 
 /** 2:30pm US Eastern (daylight time) on Saturday 2027-04-24: the preview period ends. */
 const ENDS_AT = new Date('2027-04-24T18:30:00.000Z');
@@ -56,7 +57,7 @@ describe('PlanPreviewNotices', () => {
     };
     const email = emailServiceInto(outbox);
     const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
-    const service = new PlanPreviewNotices({
+    const service = new PlanPreviewNotices({ emailTemplateDefinitions,
       leagues,
       planEntitlements,
       users: overrides.commissionerReadFails ? { ...world.users, findActiveCommissioners: async () => { throw new Error('connection reset'); } } : world.users,
@@ -66,7 +67,7 @@ describe('PlanPreviewNotices', () => {
       logger,
     });
     // The sweep is built apart, from its due reads and the job starter only (#3415).
-    const sweepPart = calledVia(new PlanPreviewNoticesSweep({
+    const sweepPart = calledVia(new PlanPreviewNoticesSweep({ emailTemplateDefinitions,
       leagues,
       email,
       readConfig,

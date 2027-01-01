@@ -11,6 +11,7 @@ export * from './contest-tiebreaker.dto';
 export * from './contest-scoring.dto';
 export * from './contests.dto';
 export * from './contest-type-definitions.dto';
+export * from './pricing-profiles.dto';
 export * from './selections.dto';
 export * from './predictions.dto';
 export * from './contest-entry-standing.dto';

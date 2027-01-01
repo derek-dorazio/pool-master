@@ -68,7 +68,7 @@ Every email is a row in `email_messages` (#844 slice 3), one per recipient:
   email SES accepted whose answer was lost, or came after the cut-off, is sent again on the
   retry: a rare duplicate rather than a lost email.
 - **Send-by window.** A template may say how long after it is queued it may still go out
-  (`sendWithinMs` in the registry). The password reset's is its link's 10 minutes: a reset that
+  (`sendWithinMs` on its definition). The password reset's is its link's 10 minutes: a reset that
   would be sent or retried later is marked `FAILED` with its content cleared
   (`email.sender.expired`). Emails with a window are claimed ahead of the rest, so a reset never
   waits behind a large send.
@@ -161,11 +161,14 @@ is not suppressed).
 ## Templates
 
 Templates are typed TypeScript renderers, not SES stored templates (#844, Q2.1).
-`EMAIL_TEMPLATES` in `system-email-templates.ts` is the registry: one entry per
-`EmailTemplateKey`, each with its `EmailCategory` (`ACCOUNT`, `MEMBERSHIP`,
+What each email is lives on its `EmailTemplateDefinition`, one per `EmailTemplateKey`
+(`packages/shared/domain/static-data/email-template-definition.ts`, read through
+`EmailTemplateDefinitionReader`): its `EmailCategory` (`ACCOUNT`, `MEMBERSHIP`,
 `COMMISSIONER_UPDATES`, `CONTEST_UPDATES`, `LIVE_STANDINGS`, `RESULTS`, `RECEIPTS`, the
-notification catalog's categories) and its renderer. Adding a key without a registry entry, a
-scope in `EmailTemplateScopeByKey`, a settings switch or a preview example is a compile error.
+notification catalog's categories), plan feature, switch, scope, how long it may wait, and the
+numbers only it has, such as how many days ahead it goes. Its renderer is in `EMAIL_RENDERERS` in
+`system-email-templates.ts`. Adding a key without a definition, a renderer, a settings switch or
+a preview example is a compile error.
 Each template's data is a TypeScript type, so a missing token can't merge, and every value is
 HTML-escaped. Dates are shown in the recipient's time zone (their account setting, captured
 from the browser at signup), or in US Eastern when they have none (#1039). An email sent days

@@ -6,6 +6,8 @@ import {
   ChampionshipTile,
   championshipTiles,
   hasYearToShow,
+  isPlacedInChampionship,
+  isPlacedInCup,
   medalsOf,
   rankChampionshipTallies,
   rankChampionshipYear,
@@ -16,6 +18,11 @@ import {
 const finish = (squadId: string, place: number, points: number) => ({ squadId, place, points });
 
 describe('championship rules (#863)', () => {
+  it('says a squad placed once it has played one championship contest or had one counted in a cup, not on a row with none', () => {
+    expect([isPlacedInChampionship({ played: 1 }), isPlacedInChampionship({ played: 0 })]).toEqual([true, false]);
+    expect([isPlacedInCup({ contestsCounted: 1 }), isPlacedInCup({ contestsCounted: 0 })]).toEqual([true, false]);
+  });
+
   it('tallies points, the finish matrix, podiums, medals with top tens, and contests played over every finish, giving an unplaced squad a row at 0', () => {
     const tallies = tallyChampionship(['eagles', 'birdies'], [
       finish('eagles', 1, 1000),

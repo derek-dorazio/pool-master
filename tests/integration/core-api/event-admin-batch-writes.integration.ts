@@ -22,7 +22,7 @@ import { oneEventSlotId } from '../../support/test-slots';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { createMatchRow } from '../../support/match-rows';
 import { defineTiersByHand, tierSetSlot, valueByHand, type TierSetSlot } from '../../support/event-tier-sets';
-import { standardPricingIn } from '../../support/budget-pricing';
+import { STANDARD_PRICING } from '../../support/budget-pricing';
 import { createSlottedEvent, createEventRounds } from '../../support/slotted-events';
 
 // The root-admin event tools' batch writes against real Postgres (#1252): each writes a whole
@@ -178,7 +178,7 @@ describe('Saving the field grid (#1252)', () => {
     const valuations = integrationAdapters().sportEventSlotParticipantValuations;
     await valuations.assignTiers(slot, [{ sportEventParticipantId: row.id, sportEventSlotTierId: tierA.id, tierOrderIndex: 0 }]);
     await prisma.sportEventSlotParticipantValuation.updateMany({ where: { sportEventSlotId: slot.id, sportEventParticipantId: row.id }, data: { tierAssignedSource: ValuationSource.AUTO_ODDS } });
-    await valuations.assignSlotPrices({ write: CALCULATED_PRICES, slot, pricing: await standardPricingIn(prisma), assignments: [{ sportEventParticipantId: row.id, price: 500, source: ValuationSource.AUTO_ODDS }] });
+    await valuations.assignSlotPrices({ write: CALCULATED_PRICES, slot, salaryCap: STANDARD_PRICING.budget, assignments: [{ sportEventParticipantId: row.id, price: 500, source: ValuationSource.AUTO_ODDS }] });
     const repository = integrationOwners().events.sportEventParticipants;
     const valuation = { slot, price: 900, tier: { sportEventSlotTierId: tierB.id, tierOrderIndex: 4 } };
 
@@ -205,7 +205,7 @@ describe('Assigning an event slot\'s tiers and prices (#1252, #2044)', () => {
       const tier = { id: expectDefined((await defineTiersByHand(getPrisma(), slot, [{ tierKey: 'A', tierNumber: 1 }])).get('A')) };
       // Priced by the odds before any tier, as the automatic pricing leaves a row.
       await integrationAdapters().sportEventSlotParticipantValuations.assignSlotPrices({ write: CALCULATED_PRICES,
-        slot, pricing: await standardPricingIn(getPrisma()), assignments: [{ sportEventParticipantId: expectDefined(field[0]).id, price: 700, source: ValuationSource.AUTO_ODDS }],
+        slot, salaryCap: STANDARD_PRICING.budget, assignments: [{ sportEventParticipantId: expectDefined(field[0]).id, price: 700, source: ValuationSource.AUTO_ODDS }],
       });
       const priced = expectDefined(await valuationOf(slot, expectDefined(field[0]).id));
 
@@ -225,16 +225,15 @@ describe('Assigning an event slot\'s tiers and prices (#1252, #2044)', () => {
     expect(counts[1]).toEqual(counts[0]);
   });
 
-  it('prices every row and saves the slot\'s pricing values in a fixed number of queries, keeping a row\'s tier', async () => {
+  it('prices every row and saves the slot\'s salary cap in a fixed number of queries, keeping a row\'s tier', async () => {
     const counts = await queriesFor(async (size, measure) => {
       const { field, slot } = await eventWithField(size);
       const tier = { id: expectDefined((await defineTiersByHand(getPrisma(), slot, [{ tierKey: 'A', tierNumber: 1 }])).get('A')) };
       await valueByHand(getPrisma(), slot, [{ sportEventParticipantId: expectDefined(field[0]).id, tierKey: 'A', tierOrderIndex: 3 }]);
-      const pricing = await standardPricingIn(getPrisma());
 
       await measure(() => integrationAdapters().sportEventSlotParticipantValuations.assignSlotPrices({ write: CALCULATED_PRICES,
         slot,
-        pricing,
+        salaryCap: STANDARD_PRICING.budget,
         assignments: field.map((row, index) => ({ sportEventParticipantId: row.id, price: 10_000 - index * 100, source: ValuationSource.AUTO_ODDS })),
       }));
 
@@ -243,10 +242,7 @@ describe('Assigning an event slot\'s tiers and prices (#1252, #2044)', () => {
       expect(field.map((row) => Number(byId.get(row.id)?.price))).toEqual(field.map((_, index) => 10_000 - index * 100));
       expect(byId.get(expectDefined(field[0]).id)).toMatchObject({ sportEventSlotTierId: tier.id, tierOrderIndex: 3, tierAssignedSource: null });
       const saved = await getPrisma().sportEventSlot.findUniqueOrThrow({ where: { id: slot.id } });
-      expect(saved).toMatchObject({
-        platformPricingProfileId: pricing.platformPricingProfileId, salaryCap: pricing.salaryCap, pricingUnit: pricing.unit,
-        topSharePercent: pricing.topSharePercent, floorSharePercent: pricing.floorSharePercent, steepness: pricing.steepness,
-      });
+      expect(saved.salaryCap).toBe(STANDARD_PRICING.budget);
     });
 
     expect(counts[1]).toEqual(counts[0]);

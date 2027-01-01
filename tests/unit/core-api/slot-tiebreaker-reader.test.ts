@@ -1,6 +1,7 @@
 import { MatchStatus, SlotKind, SlotPollStatus } from '@poolmaster/shared/domain';
 import type { SeasonSlotLockKind, SlotTiebreakerRuleGame, SlotTiebreakerRuleRow } from '@poolmaster/shared/db';
 import { SlotTiebreakerReader } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-reader';
+import { kindDefinitionOf } from '../../support/slot-kind-definitions';
 
 // What a slot's tiebreaker game is decided on (#2048), joined by id from its owners' answers
 // (#3975). Each owner's own read is proved in its repository test.
@@ -17,10 +18,10 @@ function row(seasonSlotId: string, games: SlotTiebreakerRuleGame[] = []): SlotTi
 
 /** College football's feed sends a poll of 25; the NFL's sends none. */
 const FACTS: Readonly<Record<string, SeasonSlotLockKind>> = {
-  'cfb-week-5': { lockTime: LOCK, slotKind: SlotKind.WEEK, sportLeagueId: 'cfb' },
-  'cfb-week-6': { lockTime: null, slotKind: SlotKind.WEEK, sportLeagueId: 'cfb' },
-  'cfb-bowls': { lockTime: null, slotKind: SlotKind.PLAY_IN, sportLeagueId: 'cfb' },
-  'nfl-week-5': { lockTime: LOCK, slotKind: SlotKind.WEEK, sportLeagueId: 'nfl' },
+  'cfb-week-5': { lockTime: LOCK, kindDefinition: kindDefinitionOf(SlotKind.WEEK), sportLeagueId: 'cfb' },
+  'cfb-week-6': { lockTime: null, kindDefinition: kindDefinitionOf(SlotKind.WEEK), sportLeagueId: 'cfb' },
+  'cfb-bowls': { lockTime: null, kindDefinition: kindDefinitionOf(SlotKind.PLAY_IN), sportLeagueId: 'cfb' },
+  'nfl-week-5': { lockTime: LOCK, kindDefinition: kindDefinitionOf(SlotKind.WEEK), sportLeagueId: 'nfl' },
 };
 
 function setup(rows: SlotTiebreakerRuleRow[]) {

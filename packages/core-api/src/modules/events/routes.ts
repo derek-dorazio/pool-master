@@ -521,27 +521,12 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     schema: {
       tags: TAGS,
       summary: 'Price a sport event slot\'s seeded field',
-      description: `Prices the slot's active field on the budget curve with the values sent, in the order of the league's pricing profile's sources, and stores the values as the slot's pricing, with the profile they started from by id. Repeatable until the set locks. Returns the field with the slot's valuations. 422 PRICING_CONFIG_INVALID when the floor share is above the top share or the rounding unit is above the worst golfer's price (salaryCap × floorSharePercent / 100), which could round prices to $0. 409 FIELD_HAS_NO_ORDER when no active participant has a value for any source the league's pricing profile lists: a field is never ordered by name. 404 PLATFORM_PRICING_PROFILE_NOT_FOUND when no pricing profile has the id sent. ${SLOT_LOCK} Root admin only.` + ' ' + YEAR_CLOSED_REFUSAL,
+      description: `Prices the slot's active field by the sport league's pricing profile (#4427), in the order of the profile's sources, and keeps the profile's budget as the slot's salaryCap. Repeatable until the set locks: pressed again, it prices the field as it now stands. Takes no body. Returns the field with the slot's valuations. 409 FIELD_HAS_NO_ORDER when no active participant has a value for any source the profile lists: a field is never ordered by name. ${SLOT_LOCK} Root admin only.` + ' ' + YEAR_CLOSED_REFUSAL,
       operationId: 'autoAssignEventSlotPrices',
       params: SLOT_PARAMS,
-      body: schemaRef('AutoAssignSportEventPricesRequest'),
-      response: { 200: schemaRef('SportEventParticipantListResponse'), ...errors(401, 403, 404, 409, 422) },
+      response: { 200: schemaRef('SportEventParticipantListResponse'), ...errors(401, 403, 404, 409) },
     },
     handler: handler.autoAssignEventSlotPrices,
-  });
-
-  fastify.get('/:eventId/slots/:seasonSlotId/prices/preview', {
-    ...write,
-    schema: {
-      tags: TAGS,
-      summary: 'Preview a sport event slot\'s prices',
-      description: `What pricing the slot's active field with the values sent would charge its best and worst participant, on the curve autoAssignEventSlotPrices uses (#2107). A read: nothing is written, so a locked set may be previewed. 422 PRICING_CONFIG_INVALID for values the assignment would refuse. 404 EVENT_NOT_FOUND or SPORT_EVENT_SLOT_NOT_FOUND. ${SLOT_SET} 409 SLOT_HOLDS_NO_TIER_SET for a slot holding no set. Root admin only.`,
-      operationId: 'previewEventSlotPrices',
-      params: SLOT_PARAMS,
-      querystring: schemaRef('SportEventPricePreviewQuery'),
-      response: { 200: schemaRef('SportEventPricePreviewResponse'), ...errors(401, 403, 404, 409, 422) },
-    },
-    handler: handler.previewEventSlotPrices,
   });
 
   // --- Golf score corrections: the operations that write golf extension rows ---------------

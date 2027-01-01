@@ -225,7 +225,7 @@ type TierSetGaps = Omit<SportEventAdminCounts, 'contestCount'>;
 
 /** What a release of an event is judged from (`releaseSubjectOf`). A root admin's summary, which has read it all, is one too. */
 type ReleaseSubject = Pick<SportEventSummary, 'event' | 'sync' | 'slots' | 'participantCount'> & {
-  tierSetSlot: Pick<SportEventTierSlot, 'isTierSetSlot' | 'locksAt' | 'pricing'> | null;
+  tierSetSlot: Pick<SportEventTierSlot, 'isTierSetSlot' | 'locksAt' | 'salaryCap'> | null;
   adminCounts: TierSetGaps;
 };
 
@@ -1586,7 +1586,7 @@ export class SportEventService {
       participantCount: subject.participantCount,
       untieredParticipantCount: subject.adminCounts.untieredParticipantCount,
       emptyTierNumbers: subject.adminCounts.emptyTierNumbers,
-      isPriced: (subject.tierSetSlot?.pricing ?? null) !== null,
+      isPriced: (subject.tierSetSlot?.salaryCap ?? null) !== null,
       unpricedParticipantCount: subject.adminCounts.unpricedParticipantCount,
       bracketBlockers,
       contestSetupCount: facts.contestSetupCount,

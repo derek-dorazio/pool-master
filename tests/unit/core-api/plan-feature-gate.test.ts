@@ -154,13 +154,10 @@ describe('requirePlanFeatures', () => {
     expect(closedYears.isClosed).toHaveBeenCalledTimes(1);
   });
 
-  it('answers 404 LEAGUE_NOT_FOUND for a league that does not exist', async () => {
+  it('leaves a league that does not exist, LEAGUE_NOT_FOUND, to the global error handler', async () => {
     const { service } = entitlementsFor(LeaguePlan.PLATINUM);
 
-    const { reply } = await run(requirePlanFeatures(service, [PlanFeature.CHAMPIONSHIP]), { params: { id: 'missing-league' } });
-
-    expect(reply.statusCode).toBe(404);
-    expect(reply.payload).toMatchObject({ error: { code: 'LEAGUE_NOT_FOUND' } });
+    await expect(run(requirePlanFeatures(service, [PlanFeature.CHAMPIONSHIP]), { params: { id: 'missing-league' } })).rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND' });
   });
 
   it('fails as a fault (a 500) without reading a plan when mounted on a route that names no league', async () => {

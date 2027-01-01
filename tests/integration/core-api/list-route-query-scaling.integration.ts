@@ -39,7 +39,6 @@ import { competitionFor } from '../../support/competitions';
 import { crownAndCloseYears } from '../closed-league-years';
 import { get, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams, seedTiers } from '../list-route-seeds';
 import { tierSetSlotRoute } from '../../support/event-tier-sets';
-import { standardPricingIn } from '../../support/budget-pricing';
 import { contestOnEvents, createContestRow } from '../../support/contest-rows';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { fixtureSeasonId, freshEventEdition, keyedSlotDefinitionId, seasonSlotOfDefinition } from '../../support/event-edition';
@@ -773,7 +772,7 @@ describe('write routes with a query ceiling cost the same statements for 2 rows 
         // A rank gives the field the order its prices are worked out in.
         await getPrisma().$transaction(field.map((row, index) => getPrisma().sportEventParticipant.update({ where: { id: row.id }, data: { ranking: index + 1 } })));
         await seedTiers(event.id, field, 2);
-        const priced = await getApp().inject({ method: 'POST', url: await tierSetSlotRoute(getPrisma(), event.id, 'prices/auto-assign'), headers: rootAdmin.headers, payload: await standardPricingIn(getPrisma()) });
+        const priced = await getApp().inject({ method: 'POST', url: await tierSetSlotRoute(getPrisma(), event.id, 'prices/auto-assign'), headers: withoutJsonBodyHeaders(rootAdmin.headers) });
         return { event, rootAdmin, pricedGolfers: okBody(priced, SportEventParticipantListResponseSchema).participants.length };
       },
       call: async ({ event, rootAdmin, pricedGolfers }) => ({

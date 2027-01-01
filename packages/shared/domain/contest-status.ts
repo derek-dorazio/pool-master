@@ -88,6 +88,12 @@ export function contestHistoryYear(contest: { status: ContestStatus; championshi
   return contest.status === ContestStatus.COMPLETED ? contest.championshipYear : null;
 }
 
+/** How many days a contest stays on League Home's More contests once it is final (#1763), before only My team lists it. */
+export const RECENTLY_FINAL_DAYS = 3;
+
+/** How many of a team's newest past contests My team shows before All (#1763). */
+export const LATEST_PAST_CONTESTS = 3;
+
 /**
  * Whether a contest's status takes picks: Open, or Live while a later slot is still to lock.
  * Don't use for: whether a slot's picks can change now, which its lock and its league decide too

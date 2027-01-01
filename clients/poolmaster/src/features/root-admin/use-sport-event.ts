@@ -15,7 +15,6 @@ import {
   listEventSlotStatusMovesQueryKey,
   listEventSlotTiebreakersOptions,
   listEventSlotTiebreakersQueryKey,
-  previewEventSlotPricesQueryKey,
   type GameResultResponse,
   type GetSeasonSlotBracketSeatsResponse,
   type SportEventScheduleResponse,
@@ -65,7 +64,6 @@ function eventAdminReads(eventId: string): QueryKey[] {
     readsOf(listEventBracketTeamsQueryKey, asked),
     readsOf(listEventSlotTiebreakersQueryKey, asked),
     readsOf(listEventSlotStatusMovesQueryKey, asked),
-    readsOf(previewEventSlotPricesQueryKey, asked),
     ...syncFindingReads(),
   ];
 }

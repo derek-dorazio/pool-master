@@ -13,7 +13,6 @@ import type { FastifyReply, FastifyRequest, preHandlerAsyncHookHandler } from 'f
 import type { LeagueChampionshipYearRepository } from '@poolmaster/shared/db';
 import { PlanFeature } from '@poolmaster/shared/domain';
 import { sendError } from '../../core/error-handler';
-import { LeagueNotFoundError } from '../leagues/service';
 import { leagueFromPath } from '../leagues/permissions';
 import type { PlanEntitlementsService } from './plan-entitlements-service';
 import { PlanFeatureNotIncludedError } from './plan-feature-error';
@@ -63,17 +62,7 @@ export function requirePlanFeatures(
     if (leagueId === null) {
       return;
     }
-    let has: ReadonlySet<PlanFeature>;
-    let switchedOff: ReadonlySet<PlanFeature>;
-    try {
-      ({ features: has, switchedOff } = await planEntitlements.forLeague(leagueId));
-    } catch (error) {
-      if (error instanceof LeagueNotFoundError) {
-        await sendError(reply, 404, 'LEAGUE_NOT_FOUND', error.message);
-        return;
-      }
-      throw error;
-    }
+    const { features: has, switchedOff } = await planEntitlements.forLeague(leagueId);
     const year = await options.year?.yearOf(request);
     const readsClosedYear = typeof year === 'number' && options.year !== undefined && await options.year.closedYears.isClosed({ leagueId, championshipYear: year });
     const missing = featuresNeeded(features, readsClosedYear).find((feature) => !has.has(feature));

@@ -17,6 +17,7 @@ import type {
   EmailMessageState,
   EmailOptOutRepository,
   EmailSuppressionRepository,
+  EmailTemplateDefinitionReader,
   SentEmailContent,
 } from '@poolmaster/shared/db';
 import {
@@ -39,6 +40,8 @@ import {
   type LeaguePlan,
   type OptionalEmailCategory,
   type User,
+  type EmailTemplateScope,
+  type EmailTemplateScopeOf,
   itemAt,
 } from '@poolmaster/shared/domain';
 import type { EmailAboutInput, EmailSubjectByTemplate } from './email-subjects';
@@ -46,11 +49,8 @@ import type { PlanEntitlementsService } from '../plans/plan-entitlements-service
 import { domainOf, emailSwitchedOffReason, mayReceive } from './email-settings';
 import type { MailAddress, MailDeliveryProviderName } from './mail-delivery';
 import {
-  EMAIL_TEMPLATES,
   PLATFORM_SENDER_NAME,
   renderSystemEmailTemplate,
-  type EmailTemplateScope,
-  type EmailTemplateScopeByKey,
   type SystemEmailTemplateDataByKey,
   type SystemEmailTemplateKey,
 } from './system-email-templates';
@@ -99,7 +99,7 @@ export interface EmailRefs {
 }
 
 type LeagueOf<Key extends SystemEmailTemplateKey> =
-  EmailTemplateScopeByKey[Key] extends typeof EmailTemplateScope.LEAGUE
+  EmailTemplateScopeOf<Key> extends typeof EmailTemplateScope.LEAGUE
     ? { league: EmailLeague }
     : { league?: never };
 
@@ -137,6 +137,8 @@ interface PreparedEmail {
 }
 
 export interface EmailServiceOptions {
+  /** What each system email is (#4441). */
+  emailTemplateDefinitions: Pick<EmailTemplateDefinitionReader, 'definitionOf'>;
   messages: Pick<EmailMessageRepository, 'record' | 'recordMany' | 'findTold' | 'findLeaguesTold' | 'findLatestStateByInvitations'>;
   /** Addresses that bounced for good or complained: their email is skipped, not queued. */
   suppressions: Pick<EmailSuppressionRepository, 'findByEmail' | 'findSuppressedEmails'>;
@@ -209,7 +211,7 @@ export class EmailService {
       fromName: source.fromName,
       fromAddress: source.fromAddress,
     };
-    const skipped = emailSwitchedOffReason(config, source.templateKey)
+    const skipped = emailSwitchedOffReason(config, this.options.emailTemplateDefinitions.definitionOf(source.templateKey))
       ?? (mayReceive(address, config, this.options.providerName) ? undefined : EmailSkipReason.NOT_ALLOWED_IN_ENVIRONMENT)
       ?? (await this.options.suppressions.findByEmail(address) ? EmailSkipReason.SUPPRESSED : undefined);
     const record: EmailMessageRecord = skipped
@@ -244,7 +246,7 @@ export class EmailService {
     const config = this.options.readConfig();
     const emails = inputs.map((input) => this.prepare(templateKey, input, config));
     const reachable = emails.filter((email) => email.skipped === undefined);
-    const category = optionalCategoryOf(templateKey);
+    const category = this.optionalCategoryOf(templateKey);
     const userIds = category === undefined ? [] : reachable.flatMap((email) => email.recipient.recipientUserId ?? []);
     const [suppressed, optedOut] = await Promise.all([
       reachable.length === 0
@@ -285,7 +287,7 @@ export class EmailService {
         fromName: from.name,
         fromAddress: from.address,
       },
-      skipped: emailSwitchedOffReason(config, templateKey)
+      skipped: emailSwitchedOffReason(config, this.options.emailTemplateDefinitions.definitionOf<SystemEmailTemplateKey>(templateKey))
         ?? (this.inPlan(templateKey, league) ? undefined : EmailSkipReason.NOT_IN_PLAN)
         ?? (mayReceive(address, config, this.options.providerName) ? undefined : EmailSkipReason.NOT_ALLOWED_IN_ENVIRONMENT),
     };
@@ -357,16 +359,22 @@ export class EmailService {
    * a plan change applies to the next email. An email with no feature is always sent.
    */
   private inPlan(templateKey: SystemEmailTemplateKey, league: EmailLeague | undefined): boolean {
-    const feature = EMAIL_TEMPLATES[templateKey].planFeature;
+    const { planFeature: feature } = this.options.emailTemplateDefinitions.definitionOf(templateKey);
     if (feature === null || league === undefined) return true;
     // No email's feature is one a league switch takes away (#2667, a unit test holds it), so the
     // plan alone answers, and an email league needs no switches.
     return this.options.planEntitlements.forPlan(league.plan).features.has(feature);
   }
 
+  /** The email's category when a member can turn it off, else undefined. */
+  private optionalCategoryOf(templateKey: SystemEmailTemplateKey): OptionalEmailCategory | undefined {
+    const { category } = this.options.emailTemplateDefinitions.definitionOf(templateKey);
+    return isOptionalEmailCategory(category) ? category : undefined;
+  }
+
   /** Whether the recipient turned off the category this email sits in; only users can. */
   private async optedOut(templateKey: SystemEmailTemplateKey, userId: string | undefined): Promise<boolean> {
-    const category = optionalCategoryOf(templateKey);
+    const category = this.optionalCategoryOf(templateKey);
     return category !== undefined && userId !== undefined && this.options.optOuts.isOptedOut(userId, category);
   }
 
@@ -378,7 +386,7 @@ export class EmailService {
     templateKey: SystemEmailTemplateKey,
     userId: string | undefined,
   ): { pageUrl: string; oneClickUrl: string } | undefined {
-    const category = optionalCategoryOf(templateKey);
+    const category = this.optionalCategoryOf(templateKey);
     if (category === undefined || userId === undefined) return undefined;
     const token = encodeURIComponent(this.options.unsubscribe.tokens.issue({ userId, category }));
     const base = this.options.unsubscribe.appBaseUrl;
@@ -452,11 +460,6 @@ function logRefs(metadata: { templateKey: string } & EmailRefs & { leagueId?: st
   };
 }
 
-function optionalCategoryOf(templateKey: SystemEmailTemplateKey): OptionalEmailCategory | undefined {
-  const category = EMAIL_TEMPLATES[templateKey].category;
-  return isOptionalEmailCategory(category) ? category : undefined;
-}
-
 /**
  * An email's league, contest or entry: its subject's when it has one, which must be the one the
  * send names too, else the one the send names.
@@ -473,12 +476,13 @@ type EmailServicePorts = {
   readonly emailMessages: EmailServiceOptions['messages'];
   readonly emailSuppressions: EmailServiceOptions['suppressions'];
   readonly emailOptOuts: EmailServiceOptions['optOuts'];
+  readonly emailTemplateDefinitions: EmailServiceOptions['emailTemplateDefinitions'];
 };
 
 /**
  * The service every email is queued through, over its ports (#3307): the outbox builds the app's,
  * and a test builds its own the same way over in-memory ports.
  */
-export function createEmailService(ports: EmailServicePorts, options: Omit<EmailServiceOptions, 'messages' | 'suppressions' | 'optOuts'>): EmailService {
-  return new EmailService({ ...options, messages: ports.emailMessages, suppressions: ports.emailSuppressions, optOuts: ports.emailOptOuts });
+export function createEmailService(ports: EmailServicePorts, options: Omit<EmailServiceOptions, 'messages' | 'suppressions' | 'optOuts' | 'emailTemplateDefinitions'>): EmailService {
+  return new EmailService({ ...options, messages: ports.emailMessages, suppressions: ports.emailSuppressions, optOuts: ports.emailOptOuts, emailTemplateDefinitions: ports.emailTemplateDefinitions });
 }

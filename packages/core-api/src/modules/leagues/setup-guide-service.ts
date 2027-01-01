@@ -15,8 +15,8 @@
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { ContestRepository, LeagueSetupFacts, LeagueSetupGuideRepository } from '@poolmaster/shared/db';
-import { isActiveLeague, LeagueSetupStep, LeagueSetupStepDoneBy, isLeagueReadOnly } from '@poolmaster/shared/domain';
-import { LeagueNotFoundError, LeagueOperationError } from './service';
+import { CodedError, isActiveLeague, LeagueSetupStep, LeagueSetupStepDoneBy, isLeagueReadOnly } from '@poolmaster/shared/domain';
+import { leagueNotFoundError } from './service';
 
 export interface LeagueSetupGuideStep {
   step: LeagueSetupStep;
@@ -118,17 +118,17 @@ export class LeagueSetupGuideService {
 
   private async factsOf(leagueId: string): Promise<SetupGuideFacts> {
     const [facts, hasContest] = await Promise.all([this.deps.guides.readFacts(leagueId), this.deps.contests.hasAnyInLeague(leagueId)]);
-    if (!facts) throw new LeagueNotFoundError(leagueId);
+    if (!facts) throw leagueNotFoundError(leagueId);
     return { ...facts, hasContest };
   }
 
   /** Refuses a missing or inactive league. The league's own facts say which; its contests are not asked. */
   private async requireWritable(leagueId: string): Promise<void> {
     const facts = await this.deps.guides.readFacts(leagueId);
-    if (!facts) throw new LeagueNotFoundError(leagueId);
+    if (!facts) throw leagueNotFoundError(leagueId);
     if (isLeagueReadOnly(facts)) {
       this.deps.logger?.warn({ action: 'league.setupGuide.inactive', data: { leagueId } }, 'Refused a setup guide change on an inactive league');
-      throw new LeagueOperationError('Inactive leagues are read-only outside lifecycle actions', 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE');
+      throw new CodedError('LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', 'Inactive leagues are read-only outside lifecycle actions');
     }
   }
 }

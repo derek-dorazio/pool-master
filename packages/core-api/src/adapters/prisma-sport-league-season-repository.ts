@@ -54,10 +54,11 @@ import type {
   SeasonProviderIdLookup,
   SeasonScheduleStateFacts,
   SeasonScheduleStateWrite,
+  SlotKindDefinitionReader,
 } from '@poolmaster/shared/db';
 import { dayOnlySlotsDueInBand, seasonSlotNotDueWhere } from './prisma-season-slot-started';
 import { kindMappingIdOf, kindMappingOf, kindSyncSelect, syncingFrom } from './prisma-sync-provider';
-import { calendarWeek, kindTakesPoll, NOT_OVER_SEASON_SLOT_STATUSES, SlotKind, ProviderSyncKind, ratingWindowSeasonIds, ProviderSyncFindingKind, type BackgroundJobRequest, type CompetitionFormat, type SlotWindow, SlotWindowStatus, type SlotWindowStatusMove, type ParticipantType, atMostOne, isSlotStatusSettled, type ProviderDateSpan, type SportLeagueSeason, SeasonSlotStatus, StartPrecision, type StartWithPrecision, SeasonScheduleState } from '@poolmaster/shared/domain';
+import { calendarWeek, NOT_OVER_SEASON_SLOT_STATUSES, SlotKind, ProviderSyncKind, ratingWindowSeasonIds, ProviderSyncFindingKind, type BackgroundJobRequest, type CompetitionFormat, type SlotWindow, SlotWindowStatus, type SlotWindowStatusMove, type ParticipantType, atMostOne, isSlotStatusSettled, type ProviderDateSpan, type SportLeagueSeason, SeasonSlotStatus, StartPrecision, type StartWithPrecision, SeasonScheduleState } from '@poolmaster/shared/domain';
 import { LISTED_SLOT_SELECT, SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-slot-select';
 import { slotPlaceOf } from './slot-place-select';
 import { createSeasonSlot, createSeasonSlots, moveSlotWindowStatus, updateSeasonSlot, updateSeasonSlotsWhere, writeSlotWindow } from './season-slot-status';
@@ -156,6 +157,8 @@ export interface SeasonWriterDeps {
   readonly findings: Pick<ProviderSyncFindingRepository, 'resolveOpenOfSeason' | 'resolveOpenOfLeagues'>;
   /** The championship year a new Season names. */
   readonly championshipYears: Pick<ChampionshipYearRepository, 'ensure'>;
+  /** What each slot kind is: which take a weekly poll, and what a slot answered is of (#4515). */
+  readonly slotKinds: SlotKindDefinitionReader;
 }
 
 export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepository {
@@ -488,7 +491,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       select: { id: true, locksAt: true, sportLeagueId: true, definition: { select: { slotKind: true } } },
       relationLoadStrategy: 'join',
     });
-    return new Map(rows.map(({ id, locksAt, sportLeagueId, definition }) => [id, { lockTime: locksAt, slotKind: definition.slotKind, sportLeagueId }] as const));
+    return new Map(rows.map(({ id, locksAt, sportLeagueId, definition }) => [id, { lockTime: locksAt, kindDefinition: this.deps.slotKinds.definitionOf(definition.slotKind), sportLeagueId }] as const));
   }
 
   async findLatestCompletedSlotId(sportLeagueId: string): Promise<string | null> {
@@ -830,14 +833,14 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     const rows = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
       where: {
         sportLeagueSeasonId,
-        definition: { slotKind: { in: Object.values(SlotKind).filter(kindTakesPoll) } },
+        definition: { slotKind: { in: this.deps.slotKinds.allDefinitions().filter((kind) => kind.takesPoll).map((kind) => kind.code) } },
         OR: [{ isTestData: false }, { isTestData: true, ...inLeagueAtOurKeys(sportLeagueProviderMappingId) }],
       },
       select: { id: true, sportLeagueCompetitionSlotId: true, status: true, startsAt: true, isTestData: true, definition: { select: { slotKind: true } } },
       orderBy: [{ isTestData: 'asc' }, { id: 'asc' }],
       relationLoadStrategy: 'join',
     });
-    return rows.map((row) => ({ seasonSlotId: row.id, slotDefinitionId: row.sportLeagueCompetitionSlotId, slotKind: row.definition.slotKind, status: row.status, startsAt: row.startsAt, testSlot: row.isTestData }));
+    return rows.map((row) => ({ seasonSlotId: row.id, slotDefinitionId: row.sportLeagueCompetitionSlotId, kindDefinition: this.deps.slotKinds.definitionOf(row.definition.slotKind), status: row.status, startsAt: row.startsAt, testSlot: row.isTestData }));
   }
 
   async findSessionTypes(sportLeagueProviderMappingId: string): Promise<MappingSessionTypes | null> {

@@ -1,18 +1,16 @@
 /**
  * ProfileService (#1844): the root admin's list, read, create and delete of one profile kind,
- * tier or pricing. A profile is defined once for the platform and each sport league names one of
+ * tier. A profile is defined once for the platform and each sport league names one of
  * each kind; nothing is set per sport. A profile is a definition row (#2364): a league selects
  * one by id, and nothing changes a profile once made, above all its code, which migrations and
  * display strings find it by. A profile any league or event names can't be deleted.
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { PlatformPricingProfileWrite, PlatformTierProfileWrite, ProfileRepository, ProfileTaken } from '@poolmaster/shared/db';
+import type { PlatformTierProfileWrite, ProfileRepository, ProfileTaken } from '@poolmaster/shared/db';
 import {
   type FieldOrderBasis,
-  findBudgetPricingProblem,
   findTierLayoutProblem,
-  type PlatformPricingProfile,
   type PlatformTierProfile,
 } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
@@ -29,7 +27,7 @@ export class ProfileError extends Error {
   }
 }
 
-/** What differs between the two kinds: their words, their error codes and their values' check. */
+/** What a profile kind says for itself: their words, their error codes and their values' check. */
 export interface ProfileKind<TWrite> {
   /** As a sentence names it: "Tier profile". */
   label: string;
@@ -44,12 +42,6 @@ export const PLATFORM_TIER_PROFILE_KIND: ProfileKind<PlatformTierProfileWrite> =
   findProblem: findTierLayoutProblem,
 };
 
-export const PLATFORM_PRICING_PROFILE_KIND: ProfileKind<PlatformPricingProfileWrite> = {
-  label: 'Pricing profile',
-  codes: { notFound: 'PLATFORM_PRICING_PROFILE_NOT_FOUND', codeTaken: 'PLATFORM_PRICING_PROFILE_CODE_TAKEN', nameTaken: 'PLATFORM_PRICING_PROFILE_NAME_TAKEN', inUse: 'PLATFORM_PRICING_PROFILE_IN_USE', invalid: 'PLATFORM_PRICING_PROFILE_INVALID' },
-  findProblem: findBudgetPricingProblem,
-};
-
 export interface ProfileServiceDeps<TProfile, TWrite> {
   profiles: ProfileRepository<TProfile, TWrite>;
   kind: ProfileKind<TWrite>;
@@ -61,7 +53,7 @@ export interface ProfileServiceDeps<TProfile, TWrite> {
 }
 
 /**
- * The root admin's operations on one profile kind (tier or pricing); a profile in use cannot be
+ * The root admin's operations on one profile kind; a profile in use cannot be
  * deleted.
  */
 export class ProfileService<TProfile extends { id: string; code: string; name: string }, TWrite extends { code: string; name: string; sources: readonly FieldOrderBasis[] }> {
@@ -118,4 +110,3 @@ export class ProfileService<TProfile extends { id: string; code: string; name: s
 }
 
 export type PlatformTierProfileService = ProfileService<PlatformTierProfile, PlatformTierProfileWrite>;
-export type PlatformPricingProfileService = ProfileService<PlatformPricingProfile, PlatformPricingProfileWrite>;

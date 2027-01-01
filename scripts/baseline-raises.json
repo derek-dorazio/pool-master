@@ -5492,6 +5492,114 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "kindTakesPoll",
+      "now": 0,
+      "reason": "retired by #4515"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "EMAIL_TEMPLATES",
+      "now": 0,
+      "reason": "retired by #4441"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "EmailTemplateScopeByKey",
+      "now": 0,
+      "reason": "retired by #4441"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PLAN_PREVIEW_REMINDER_DAYS",
+      "now": 0,
+      "reason": "retired by #4441"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PlanPreviewReminderDays",
+      "now": 0,
+      "reason": "retired by #4441"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PASSWORD_RESET_LINK_MINUTES",
+      "now": 0,
+      "reason": "retired by #4441"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "EMAIL_CHANGE_UNDO_LINK_DAYS",
+      "now": 0,
+      "reason": "retired by #4441"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "DIGEST_WEEK_MS",
+      "now": 0,
+      "reason": "retired by #4441"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "COMING_UP_MS",
+      "now": 0,
+      "reason": "retired by #4441"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ENTRY_REMINDER_GRACE_MS",
+      "now": 0,
+      "reason": "retired by #4441"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "STANDINGS_GRACE_MS",
+      "now": 0,
+      "reason": "retired by #4441"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "STANDINGS_LEADERS",
+      "now": 0,
+      "reason": "retired by #4441"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "BRACKET_RECEIPT_ROUNDS",
+      "now": 0,
+      "reason": "retired by #4441"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "AT_ONCE_PER_DAY",
+      "now": 0,
+      "reason": "retired by #4441"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "NOT_OPEN_MS",
+      "now": 0,
+      "reason": "retired by #4441"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "JUST_CREATED_MS",
+      "now": 0,
+      "reason": "retired by #4441"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "DIGEST_WINDOW_MS",
+      "now": 0,
+      "reason": "retired by #4441"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "AFTER_OPENED_QUIET_MS",
+      "now": 0,
+      "reason": "retired by #4441"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "unavailable=",
       "now": 0,
       "reason": "retired by #4404"
@@ -5507,6 +5615,78 @@
       "key": "takesPermanentDelete",
       "now": 0,
       "reason": "retired by #4404"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PlatformPricingProfile",
+      "now": 0,
+      "reason": "retired by #4427"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PlatformPricingProfileSource",
+      "now": 0,
+      "reason": "retired by #4427"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "platformPricingProfileId",
+      "now": 0,
+      "reason": "retired by #4427"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "pricingUnit",
+      "now": 0,
+      "reason": "retired by #4427"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "slotPricingOf",
+      "now": 0,
+      "reason": "retired by #4427"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findBudgetPricingProblem",
+      "now": 0,
+      "reason": "retired by #4427"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SlotPricing",
+      "now": 0,
+      "reason": "retired by #4427"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SlotPricingSchema",
+      "now": 0,
+      "reason": "retired by #4427"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "BudgetPricingProfile",
+      "now": 0,
+      "reason": "retired by #4427"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "BudgetPricingProfileSchema",
+      "now": 0,
+      "reason": "retired by #4427"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PRICING_CONFIG_INVALID",
+      "now": 0,
+      "reason": "retired by #4427"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "COMING_UP_EMAIL_LEAD_DAYS",
+      "now": 0,
+      "reason": "retired by #4441"
     }
   ]
 }

@@ -15,7 +15,6 @@ import { ProviderDocumentSchema, ProviderLeagueResponseSchema, type ProviderDocu
 import { BackgroundJobStatus, EventGrouping, ProviderCode, Sport, StartPrecision } from '@poolmaster/shared/domain';
 import { buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma, getFunctionalRunId } from './setup';
-import { standardPricingFor } from './standard-pricing';
 import { tierSetSlotPath } from './tier-set-slot';
 import { expectDefined } from '../support/expect-defined';
 import type { EventWire } from '../support/provider-documents';
@@ -153,7 +152,7 @@ async function release(client: Client, eventId: string): Promise<void> {
   const slotPath = await tierSetSlotPath(client, eventId);
   const tiered = await autoAssignEventSlotTiers({ throwOnError: false, client, path: slotPath, body: { tierSize: 1 } });
   expect([tiered.response?.status, tiered.error]).toEqual([200, undefined]);
-  expect((await autoAssignEventSlotPrices({ throwOnError: false, client, path: slotPath, body: await standardPricingFor(client) })).response?.status).toBe(200);
+  expect((await autoAssignEventSlotPrices({ throwOnError: false, client, path: slotPath })).response?.status).toBe(200);
   const released = await releaseEvent({ throwOnError: false, client, path: { eventId } });
   expect([released.response?.status, released.error]).toEqual([200, undefined]);
 }

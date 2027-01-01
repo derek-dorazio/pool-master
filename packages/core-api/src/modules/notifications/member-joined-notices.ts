@@ -17,7 +17,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { LeagueMembershipRepository, LeagueRepository, SquadMembershipRepository, UserRepository } from '@poolmaster/shared/db';
+import type { EmailTemplateDefinitionReader, LeagueMembershipRepository, LeagueRepository, SquadMembershipRepository, UserRepository } from '@poolmaster/shared/db';
 import { isActiveMembership, isActiveLeague, EmailSubjectKind, emailDay, LeagueRole, type EmailSubjectOf, type League, type LeagueMembership, formatPersonName, itemAt, onlyOne } from '@poolmaster/shared/domain';
 import type { EmailSubjectByTemplate } from '../email/email-subjects';
 import {
@@ -31,11 +31,10 @@ import { easternDateOf, easternDayBounds } from './overnight-day';
 import { errorMessage } from '../../core/error-message';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 
-/** The first this many joins of a league's day are told at once; the rest wait for the next day. */
-const AT_ONCE_PER_DAY = 3;
-
 /** The at-once emails a join sends, and the next day's job's handler (#2851). The sweep is `MemberJoinedNoticesSweep`. */
 export interface MemberJoinedNoticeDeps {
+  /** How many of a league's joins in a day are told at once; the rest wait for the next day (#4441). */
+  emailTemplateDefinitions: Pick<EmailTemplateDefinitionReader, 'definitionOf'>;
   /**
    * `lockLeague` comes before each job's told read: the at-once job and the next day job each
    * decide what to send from what the other sent, so whichever runs second waits for the first to
@@ -95,10 +94,10 @@ export class MemberJoinedNotices {
 
   /**
    * The LEAGUE_MEMBER_JOINED_EMAIL job (#3446): tells the league's commissioners of the joiner's
-   * join at once, if it is one of the day's first three and nobody was told of it yet. The join
+   * join at once, if it is one of the day's first `atOncePerDay` and nobody was told of it yet. The join
    * queued the job in its own transaction, so the member has joined; a failure throws, failing this
    * job alone, and the runner tries it again. A league no longer active, a joiner who left again,
-   * a join past the day's first three or one told already leaves no row.
+   * a join past those or one told already leaves no row.
    */
   async tellJoined(leagueId: string, userId: string): Promise<BackgroundJobAnswer> {
     const league = await this.deps.leagues.findById(leagueId);
@@ -109,7 +108,7 @@ export class MemberJoinedNotices {
     const membership = await this.deps.memberships.findByLeagueAndUser(league.id, userId, { fresh: true });
     if (!isActiveMembership(membership) || membership.role !== LeagueRole.MEMBER) return DISCARD_BACKGROUND_JOB;
     const joinedBefore = await this.deps.memberships.countMemberJoinsBefore(membership, easternDayBounds(easternDateOf(membership.joinedAt)).from);
-    if (joinedBefore >= AT_ONCE_PER_DAY) return DISCARD_BACKGROUND_JOB;
+    if (joinedBefore >= this.deps.emailTemplateDefinitions.definitionOf('LEAGUE_MEMBER_JOINED').atOncePerDay) return DISCARD_BACKGROUND_JOB;
     const about = atOnceAbout(membership);
     // A retry that comes after the day's next day email listed this join, as not told at once,
     // tells nobody twice.

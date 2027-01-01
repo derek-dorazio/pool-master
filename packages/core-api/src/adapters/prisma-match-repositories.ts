@@ -123,7 +123,7 @@ function squaresGamesWhere(sportEventIds: readonly string[], now: Date): Prisma.
 type Db = ClientFor<'events'> | TransactionClientFor<'events'>;
 
 /** The other owners' named reads and writes the match and Game adapters call. */
-export interface MatchRowDeps extends Pick<EventRowDeps, 'overrideSyncEffects' | 'jobQueue'> {
+export interface MatchRowDeps extends Pick<EventRowDeps, 'overrideSyncEffects' | 'jobQueue' | 'slotKinds'> {
   /** The admin overrides owner's delete of the overrides on matches a reload no longer names. */
   readonly overrides: Pick<AdminOverrideRepository, 'deleteOfDroppedMatches'>;
   /** The sport catalog owner's names of the matches' seed groups, and the mappings a league's Games are named at. */
@@ -131,6 +131,9 @@ export interface MatchRowDeps extends Pick<EventRowDeps, 'overrideSyncEffects' |
 }
 
 type SeedGroupReads = Pick<EventSeasonReader, 'findSeedGroups'>;
+
+/** What each slot kind is, attached to the slot of every match read (#4515). */
+type SlotKindReads = EventRowDeps['slotKinds'];
 
 /** A match row naming its seed group, and the Season competition its slot is of. */
 type SeedGroupedRow = Pick<Prisma.SportEventRoundMatchGetPayload<{ include: typeof MATCH_SHAPE_INCLUDE }>, 'seedGroupId' | 'sportEventRound'>;
@@ -143,7 +146,7 @@ function seedGroupsOf(seasons: SeedGroupReads, rows: readonly SeedGroupedRow[]):
 
 /** The leaderboard batcher's one read of several slots' results (#4052), apart from the match repository so nothing else holds it. */
 export class PrismaSlotResultsBatchRepository implements SlotResultsBatchRepository {
-  constructor(private readonly prisma: ClientFor<'events'>, private readonly deps: { readonly seasons: SeedGroupReads }) {}
+  constructor(private readonly prisma: ClientFor<'events'>, private readonly deps: { readonly seasons: SeedGroupReads; readonly slotKinds: SlotKindReads }) {}
 
   async findResultsOfSlots(slots: readonly EventSeasonSlot[]): Promise<SportEventRoundMatchResults[]> {
     if (slots.length === 0) return [];
@@ -157,7 +160,7 @@ export class PrismaSlotResultsBatchRepository implements SlotResultsBatchReposit
       orderBy: [{ sportEventId: 'asc' }, { sportEventRound: { roundNumber: 'asc' } }, { matchNumber: 'asc' }],
     });
     const groups = await seedGroupsOf(this.deps.seasons, rows);
-    return rows.map((row) => toSportEventRoundMatch(row, groups));
+    return rows.map((row) => toSportEventRoundMatch(row, groups, this.deps.slotKinds));
   }
 
   async findResultsOfMatches(sportEventRoundMatchIds: readonly string[]): Promise<SportEventRoundMatchResults[]> {
@@ -169,7 +172,7 @@ export class PrismaSlotResultsBatchRepository implements SlotResultsBatchReposit
       orderBy: { id: 'asc' },
     });
     const groups = await seedGroupsOf(this.deps.seasons, rows);
-    return rows.map((row) => toSportEventRoundMatch(row, groups));
+    return rows.map((row) => toSportEventRoundMatch(row, groups, this.deps.slotKinds));
   }
 }
 
@@ -185,7 +188,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
       orderBy: { id: 'asc' },
     });
     const groups = await seedGroupsOf(this.deps.seasons, rows.map(({ match }) => match));
-    return rows.map(({ match, ...game }) => ({ match: toSportEventRoundMatchStructure(match, groups), game: toGame(game) }));
+    return rows.map(({ match, ...game }) => ({ match: toSportEventRoundMatchStructure(match, groups, this.deps.slotKinds), game: toGame(game) }));
   }
 
   async findGameInEvent(sportEventId: string, gameId: string): Promise<SportEventRoundMatchGame | null> {
@@ -195,7 +198,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
 
   async findMatchResults(sportEventRoundMatchId: string): Promise<SportEventRoundMatchResults | null> {
     const row = await this.prisma.sportEventRoundMatch.findUnique({ relationLoadStrategy: 'join', where: { id: sportEventRoundMatchId }, include: MATCH_RESULTS_INCLUDE });
-    return row === null ? null : toSportEventRoundMatch(row, await seedGroupsOf(this.deps.seasons, [row]));
+    return row === null ? null : toSportEventRoundMatch(row, await seedGroupsOf(this.deps.seasons, [row]), this.deps.slotKinds);
   }
 
   async findResultsInRound(sportEventId: string, roundNumber: number): Promise<SportEventRoundMatchResults[]> {
@@ -206,7 +209,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
       orderBy: { matchNumber: 'asc' },
     });
     const groups = await seedGroupsOf(this.deps.seasons, rows);
-    return rows.map((row) => toSportEventRoundMatch(row, groups));
+    return rows.map((row) => toSportEventRoundMatch(row, groups, this.deps.slotKinds));
   }
 
   async roundHoldsPeriodScore(sportEventId: string, roundNumber: number): Promise<boolean> {
@@ -226,7 +229,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
       orderBy: { id: 'asc' },
     });
     const groups = await seedGroupsOf(this.deps.seasons, rows.map(({ match }) => match));
-    return rows.map(({ match, ...game }) => ({ match: toSportEventRoundMatchStructure(match, groups), game: toScheduledGame(game) }));
+    return rows.map(({ match, ...game }) => ({ match: toSportEventRoundMatchStructure(match, groups, this.deps.slotKinds), game: toScheduledGame(game) }));
   }
 
   async findShapeAtPlace(sportEventId: string, { roundNumber, matchNumber }: MatchPlace): Promise<SportEventRoundMatchStructure | null> {
@@ -235,7 +238,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
       where: { sportEventId, matchNumber, sportEventRound: { roundNumber }, NOT: FIELD_MATCH_WHERE },
       include: MATCH_SHAPE_INCLUDE,
     });
-    return match === null ? null : toSportEventRoundMatchStructure(match, await seedGroupsOf(this.deps.seasons, [match]));
+    return match === null ? null : toSportEventRoundMatchStructure(match, await seedGroupsOf(this.deps.seasons, [match]), this.deps.slotKinds);
   }
 
   async findResultsBySportEvent(sportEventId: string): Promise<SportEventRoundMatchResults[]> {
@@ -246,7 +249,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
       orderBy: [{ sportEventRound: { roundNumber: 'asc' } }, { matchNumber: 'asc' }],
     });
     const groups = await seedGroupsOf(this.deps.seasons, rows);
-    return rows.map((row) => toSportEventRoundMatch(row, groups));
+    return rows.map((row) => toSportEventRoundMatch(row, groups, this.deps.slotKinds));
   }
 
   async countBySportEvents(sportEventIds: readonly string[]): Promise<EventMatchCount[]> {
@@ -300,7 +303,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
       orderBy: { id: 'asc' },
     });
     const groups = await seedGroupsOf(this.deps.seasons, rows.map(({ match }) => match));
-    return rows.map(({ match, ...game }) => ({ game: toScheduledGame(game), match: toSportEventRoundMatchStructure(match, groups) }));
+    return rows.map(({ match, ...game }) => ({ game: toScheduledGame(game), match: toSportEventRoundMatchStructure(match, groups, this.deps.slotKinds) }));
   }
 
   async findSquaresGameSlot(sportEventIds: readonly string[], gameId: string, now: Date): Promise<string | null> {
@@ -375,7 +378,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
       orderBy: [{ sportEventId: 'asc' }, { sportEventRound: { roundNumber: 'asc' } }, { matchNumber: 'asc' }],
     });
     const groups = await seedGroupsOf(this.deps.seasons, rows);
-    return rows.map((row) => toSportEventRoundMatchStructure(row, groups));
+    return rows.map((row) => toSportEventRoundMatchStructure(row, groups, this.deps.slotKinds));
   }
 
   async findShapesBySportEvents(sportEventIds: readonly string[]): Promise<SportEventRoundMatchStructure[]> {
@@ -387,7 +390,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
       orderBy: [{ sportEventId: 'asc' }, { sportEventRound: { roundNumber: 'asc' } }, { matchNumber: 'asc' }],
     });
     const groups = await seedGroupsOf(this.deps.seasons, rows);
-    return rows.map((row) => toSportEventRoundMatchStructure(row, groups));
+    return rows.map((row) => toSportEventRoundMatchStructure(row, groups, this.deps.slotKinds));
   }
 
   async findSchedulesBySportEvents(sportEventIds: readonly string[]): Promise<SportEventRoundMatchSchedule[]> {
@@ -399,7 +402,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
       orderBy: [{ sportEventId: 'asc' }, { sportEventRound: { roundNumber: 'asc' } }, { matchNumber: 'asc' }],
     });
     const groups = await seedGroupsOf(this.deps.seasons, rows);
-    return rows.map((row) => toSportEventRoundMatchSchedule(row, groups));
+    return rows.map((row) => toSportEventRoundMatchSchedule(row, groups, this.deps.slotKinds));
   }
 
   async findSchedulesInSeasonSlots(sportEventIds: readonly string[], seasonSlotIds: readonly string[]): Promise<SportEventRoundMatchSchedule[]> {
@@ -411,7 +414,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
       orderBy: [{ sportEventId: 'asc' }, { sportEventRound: { roundNumber: 'asc' } }, { matchNumber: 'asc' }],
     });
     const groups = await seedGroupsOf(this.deps.seasons, rows);
-    return rows.map((row) => toSportEventRoundMatchSchedule(row, groups));
+    return rows.map((row) => toSportEventRoundMatchSchedule(row, groups, this.deps.slotKinds));
   }
 
   async findSchedulesByMatchIds(sportEventRoundMatchIds: readonly string[]): Promise<SportEventRoundMatchSchedule[]> {
@@ -423,7 +426,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
       orderBy: { id: 'asc' },
     });
     const groups = await seedGroupsOf(this.deps.seasons, rows);
-    return rows.map((row) => toSportEventRoundMatchSchedule(row, groups));
+    return rows.map((row) => toSportEventRoundMatchSchedule(row, groups, this.deps.slotKinds));
   }
 
   async findResultsInSeasonSlot(sportEventId: string, seasonSlotId: string): Promise<SportEventRoundMatchResults[]> {
@@ -434,7 +437,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
       orderBy: [{ sportEventRound: { roundNumber: 'asc' } }, { matchNumber: 'asc' }],
     });
     const groups = await seedGroupsOf(this.deps.seasons, rows);
-    return rows.map((row) => toSportEventRoundMatch(row, groups));
+    return rows.map((row) => toSportEventRoundMatch(row, groups, this.deps.slotKinds));
   }
 
   async findGameLocks(gameIds: readonly string[]): Promise<GameLock[]> {
@@ -533,7 +536,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
     const slots = new Map<string, SportEventRoundSlot>();
     for (const row of rows) {
       // A series moves game by game; its match is named by the slot its first moved Game went to.
-      if (row.movedTo !== null && !slots.has(row.sportEventRoundMatchId)) slots.set(row.sportEventRoundMatchId, toRoundSlot(row.movedTo.eventSlot));
+      if (row.movedTo !== null && !slots.has(row.sportEventRoundMatchId)) slots.set(row.sportEventRoundMatchId, toRoundSlot(row.movedTo.eventSlot, this.deps.slotKinds));
     }
     return slots;
   }
@@ -921,8 +924,8 @@ function toScheduledGame(
 }
 
 /** A match row with its Games as they are scheduled (`MATCH_SCHEDULE_INCLUDE`): no score. */
-function toSportEventRoundMatchSchedule({ games, ...row }: Prisma.SportEventRoundMatchGetPayload<{ include: typeof MATCH_SCHEDULE_INCLUDE }>, groups: ReadonlyMap<string, SeedGroupNames>): SportEventRoundMatchSchedule {
-  return { ...toSportEventRoundMatchStructure(row, groups), games: games.map(toScheduledGame) };
+function toSportEventRoundMatchSchedule({ games, ...row }: Prisma.SportEventRoundMatchGetPayload<{ include: typeof MATCH_SCHEDULE_INCLUDE }>, groups: ReadonlyMap<string, SeedGroupNames>, slotKinds: SlotKindReads): SportEventRoundMatchSchedule {
+  return { ...toSportEventRoundMatchStructure(row, groups, slotKinds), games: games.map(toScheduledGame) };
 }
 
 /** A side result read with its side's number and its period scores (`GAME_SIDE_RESULTS_INCLUDE`). */
@@ -940,14 +943,15 @@ export function toGameSideResult(result: GameRow['sideResults'][number]): SportE
   };
 }
 
-function toSportEventRoundMatch({ games, ...row }: Prisma.SportEventRoundMatchGetPayload<{ include: typeof MATCH_RESULTS_INCLUDE }>, groups: ReadonlyMap<string, SeedGroupNames>): SportEventRoundMatchResults {
-  return { ...toSportEventRoundMatchStructure(row, groups), games: games.map(toGame) };
+function toSportEventRoundMatch({ games, ...row }: Prisma.SportEventRoundMatchGetPayload<{ include: typeof MATCH_RESULTS_INCLUDE }>, groups: ReadonlyMap<string, SeedGroupNames>, slotKinds: SlotKindReads): SportEventRoundMatchResults {
+  return { ...toSportEventRoundMatchStructure(row, groups, slotKinds), games: games.map(toGame) };
 }
 
 /** A match row as its shape (#3953): what every depth of read maps of the match's own rows. */
 function toSportEventRoundMatchStructure(
   { sportEventRound, sportEventRoundId: _roundId, sides, ...row }: Prisma.SportEventRoundMatchGetPayload<{ include: typeof MATCH_SHAPE_INCLUDE }>,
   groups: ReadonlyMap<string, SeedGroupNames>,
+  slotKinds: SlotKindReads,
 ): SportEventRoundMatchStructure {
   const { sportLeagueSeasonCompetitionId } = sportEventRound.eventSlot.seasonSlot;
   // The match's group with its Season's name for it (10h.2f), as the sport catalog names them.
@@ -959,7 +963,7 @@ function toSportEventRoundMatchStructure(
       ? null
       : seedGroupNameOf(seedGroup.name, seedGroup.seasonNames.get(sportLeagueSeasonCompetitionId) ?? null),
     roundNumber: sportEventRound.roundNumber,
-    slot: toRoundSlot(sportEventRound.eventSlot),
+    slot: toRoundSlot(sportEventRound.eventSlot, slotKinds),
     sides: sides.map((side) => ({
       id: side.id,
       sideNumber: side.sideNumber,

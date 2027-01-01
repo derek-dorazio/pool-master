@@ -16,27 +16,30 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { LeagueRepository, UserRepository } from '@poolmaster/shared/db';
-import { EmailSubjectKind, LeaguePlan, PlanCap, type League, type User, formatPersonName } from '@poolmaster/shared/domain';
+import type { EmailTemplateDefinitionReader, LeagueRepository, UserRepository } from '@poolmaster/shared/db';
+import { DAY_MS, EmailSubjectKind, LeaguePlan, PlanCap, type EmailTemplateDefinitionOf, type League, type User, formatPersonName } from '@poolmaster/shared/domain';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import {
   emailRecipientOf,
   buildLeaguePlanUrl,
-  PLAN_PREVIEW_REMINDER_DAYS,
   type EmailService,
-  type PlanPreviewReminderDays,
 } from '../email';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { easternDateOf, easternDayOf } from './overnight-day';
 import { errorMessage } from '../../core/error-message';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 
-const DAY_MS = 24 * 60 * 60_000;
-/** Far enough ahead to cover every renewal date the first reminder is due for, in US Eastern dates. */
-export const LOOKAHEAD_MS = (Math.max(...PLAN_PREVIEW_REMINDER_DAYS) + 1) * DAY_MS;
+type PlanPreviewEnding = EmailTemplateDefinitionOf<'LEAGUE_PLAN_PREVIEW_ENDING'>;
+
+/** The latest renewal date the first reminder can be due for at `now`, a day over to cover US Eastern dates. */
+export function remindersLookTo(template: PlanPreviewEnding, now: Date): Date {
+  return new Date(now.getTime() + (Math.max(...template.reminderDaysBefore) + 1) * DAY_MS);
+}
 
 /** The reminders' handler: one league's job (#2852). The sweep is `PlanPreviewNoticesSweep`. */
 export interface PlanPreviewNoticeDeps {
+  /** How many days before the end each reminder goes (#4441). */
+  emailTemplateDefinitions: Pick<EmailTemplateDefinitionReader, 'definitionOf'>;
   /** The league's commissioners, whom the reminder goes to. */
   users: Pick<UserRepository, 'findActiveCommissioners'>;
   leagues: Pick<LeagueRepository, 'findWithPlanEndingBetween'>;
@@ -56,18 +59,18 @@ function daysBetween(from: string, to: string): number {
 }
 
 /** The league's reminder due on `today` (a US Eastern date), with the days really left, or null for none. */
-export function reminderOf(league: Pick<League, 'planRenewsAt'>, today: string): { days: PlanPreviewReminderDays; daysLeft: number } | null {
+export function reminderOf(template: PlanPreviewEnding, league: Pick<League, 'planRenewsAt'>, today: string): { days: number; daysLeft: number } | null {
   const daysLeft = daysBetween(today, easternDateOf(league.planRenewsAt));
-  const days = reminderFor(daysLeft);
+  const days = reminderFor(template, daysLeft);
   return days === null ? null : { days, daysLeft };
 }
 
 /** The most urgent reminder due `daysLeft` days before the end, or null for none. */
-function reminderFor(daysLeft: number): PlanPreviewReminderDays | null {
+function reminderFor(template: PlanPreviewEnding, daysLeft: number): number | null {
   if (daysLeft < 1) return null;
-  return [...PLAN_PREVIEW_REMINDER_DAYS].reverse().find((days) => days >= daysLeft) ?? null;
+  const due = template.reminderDaysBefore.filter((days) => days >= daysLeft);
+  return due.length === 0 ? null : Math.min(...due);
 }
-
 
 export class PlanPreviewNotices {
   constructor(private readonly deps: PlanPreviewNoticeDeps) {}
@@ -80,10 +83,11 @@ export class PlanPreviewNotices {
   async remindLeague(leagueId: string, now: Date): Promise<BackgroundJobAnswer> {
     const today = easternDayOf(now, this.deps.readConfig().weeklyDigestHour);
     if (today === null) return DISCARD_BACKGROUND_JOB;
+    const template = this.deps.emailTemplateDefinitions.definitionOf('LEAGUE_PLAN_PREVIEW_ENDING');
     // Still active, not on Free and ending within the window, as the sweep found it.
-    const league = await this.deps.leagues.findWithPlanEndingBetween(leagueId, now, new Date(now.getTime() + LOOKAHEAD_MS));
+    const league = await this.deps.leagues.findWithPlanEndingBetween(leagueId, now, remindersLookTo(template, now));
     if (league === null) return DISCARD_BACKGROUND_JOB;
-    const reminder = reminderOf(league, today);
+    const reminder = reminderOf(template, league, today);
     if (reminder === null) return DISCARD_BACKGROUND_JOB;
     // Only this league's own reminder, the subject its send records, never every league told (#2967).
     const [told] = await this.deps.email.toldAbout('LEAGUE_PLAN_PREVIEW_ENDING', [{ kind: EmailSubjectKind.LEAGUE_PLAN_RENEWAL, leagueId: league.id, renewsAt: league.planRenewsAt, reminderDays: reminder.days }]);
@@ -102,7 +106,7 @@ export class PlanPreviewNotices {
     return { changedCount: commissioners.length, result: { reminderDays: reminder.days, daysLeft: reminder.daysLeft } };
   }
 
-  private async send(league: League, daysLeft: number, days: PlanPreviewReminderDays, commissioners: readonly User[]): Promise<void> {
+  private async send(league: League, daysLeft: number, days: number, commissioners: readonly User[]): Promise<void> {
     const free = this.deps.planEntitlements.forPlan(LeaguePlan.FREE).caps;
     const planUrl = buildLeaguePlanUrl(this.deps.appBaseUrl, league.leagueCode);
     // Every commissioner's email in one write (#3003): all are recorded or none is, so a failure

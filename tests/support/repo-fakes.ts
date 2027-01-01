@@ -473,7 +473,7 @@ export function fakeSportLeagueRepo(overrides: Partial<SportLeagueRepository> = 
     findMappingsSyncing: jest.fn().mockResolvedValue(new Map()),
     findEventsProviderLeagueIds: jest.fn().mockResolvedValue(new Map()),
     countNamingTierProfiles: jest.fn().mockResolvedValue(new Map()),
-    countNamingPricingProfiles: jest.fn().mockResolvedValue(new Map()),
+    findPricingProfile: jest.fn().mockResolvedValue('STANDARD'),
     countNamingScoringProfiles: jest.fn().mockResolvedValue(new Map()),
     countNamingRatingProfiles: jest.fn().mockResolvedValue(new Map()),
     countNamingLockProfiles: jest.fn().mockResolvedValue(new Map()),

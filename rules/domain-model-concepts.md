@@ -99,8 +99,8 @@ Provider ─→ ProviderLeague ←─ SportLeagueProviderMapping ─→ SportLea
 every provider id: a …ProviderMapping table;  ProviderSyncRun, ProviderSyncFinding
 ```
 
-Platform settings a league picks are `Platform…Profile` tables (tiers, pricing, rating,
-scoring, points, championship), never per-league copies (*Platform definitions, league picks*
+Platform settings a league picks are `Platform…Profile` tables (tiers, rating,
+scoring, points, championship) or, for pricing, a definition in code, never per-league copies (*Platform definitions, league picks*
 below).
 
 ### What the chain means
@@ -582,18 +582,18 @@ Timeless, one set per sport league, set by migration (the `add-sport` skill).
 
 **Platform definitions, league picks; nothing at sport level** (Derek, 2026-11-18, #1844). A
 setting that varies between real-world leagues is a named definition the root admin keeps once
-for the platform (a tier profile, a pricing profile), and each `SportLeague` names one by
-foreign key. It is never a per-sport value in the sport registry, nor a per-league copy of the
+for the platform (a tier profile), or one fixed in code between deployments (a pricing profile,
+#4427), and each `SportLeague` names one, by foreign key or by its enum code. It is never a per-sport value in the sport registry, nor a per-league copy of the
 numbers: two leagues that play alike name the same definition, and changing a definition changes
 every league naming it from then on. What a sport is (its scoring, its words) stays in the
 registry; what a league chooses does not. A definition any league names can't be deleted, and a
-record made with it (a slot's tiers and prices) keeps the values it was made with. Rules that are
+record made with it (a slot's tiers, its prices and its salary cap) keeps what it was made with. Rules that are
 not choices (the small-field even split) are a domain function, not a definition.
 
 | Model | On screen | What it is | Not to be confused with |
 |---|---|---|---|
 | `PlatformTierProfile` | tier profile | A named tier layout (#1844, #2160): how many tiers a set starts with and how many rows each holds, as equal groups or ranges. Each sport league names one for its FIELD sets, and a league offering Clutch Cards one for its PLAYER sets. An event slot records the profile it was last auto-tiered with by key. It describes itself (#2194): a stable `code`, an agent `description`, the root admin's `name`; screens use `tierProfile.<CODE>.name` | The slot's own `SportEventSlotTier` rows |
-| `PlatformPricingProfile` | pricing profile | A named set of the five budget pricing values (#1844). A slot records the values it was priced with and the profile they started from by key; a later profile edit never moves them | The slot's recorded values |
+| `PricingProfileDefinition` | pricing profile | How a field is priced for budget contests (#4427): the budget, the order the field is taken in, and the curve. It is no table: the profiles are a list in `packages/shared/domain/static-data/`, one per `PricingProfile`, read through `PricingProfileDefinitionReader`, and a sport league names one as `SportLeague.pricingProfile`. A slot keeps the budget it was priced with as its `salaryCap`; a later change to a profile never moves a released event's prices | The slot's own prices and `salaryCap`; a `PlatformTierProfile`, which is a table a root admin edits |
 | `PlatformScoringProfile` | (not shown) | A composite (#2027): weights of points for every `perUnits` of a stat. Seeded and never edited, since a weight change would change every past score. A sport league names one or none, and a contest records the one it counts | The raw box score |
 | `PlatformRatingProfile` | (not shown) | The numbers of a player rating (#2028): a player's average Game score over their team's latest completed Games, a missed Game counting 0, the lowest dropped, a short history filled with the position's baseline. Stored on the roster row by the `RATE_LEAGUE_PLAYERS` job only; PLAYER tiers and prices order by it | A ranking, which the feed sends; a score, which is one Game's |
 | `PlatformPointsProfile`, `PlatformChampionshipProfile` | points, championship counting | What each finishing place earns in cups and the league championship, and which finishes the championship counts (All contests or Cup contests) (#2035). A league picks one of each, or keeps custom points of its own | A contest's scoring |

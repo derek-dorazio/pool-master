@@ -13,12 +13,12 @@ import { expect } from '@jest/globals';
 import type { UserRepository } from '@poolmaster/shared/db';
 import type { User } from '@poolmaster/shared/domain';
 import { UserService } from '../../../packages/core-api/src/modules/users/user-service';
-import { UserOperationError } from '../../../packages/core-api/src/modules/users/user-errors';
 import { fakePasswordResetTokenRepo, fakeRefreshTokenRepo, fakeUserCredentialsRepo, fakeUserDependents, fakeUserRepo } from '../../support/repo-fakes';
 import { expectDefined } from '../../support/expect-defined';
 import { stubInstance } from '../../support/stub-instance';
 import { PasswordChangedNotifier } from '../../../packages/core-api/src/modules/auth/password-changed-notifier';
 import { instanceOf } from '../../support/narrow';
+import { CodedError } from '@poolmaster/shared/domain';
 
 /** A notifier that sends nothing: these tests are about the password write, not its email. */
 function quietNotifier(): PasswordChangedNotifier {
@@ -89,9 +89,9 @@ function createUserWorld(seed: User[]) {
 
 const actorFor = (id: string) => ({ userId: id, isRootAdmin: true });
 
-async function rejection(work: Promise<unknown>): Promise<UserOperationError> {
+async function rejection(work: Promise<unknown>): Promise<CodedError> {
   const error = await work.then(() => null, (caught: unknown) => caught);
-  return instanceOf(error, UserOperationError);
+  return instanceOf(error, CodedError);
 }
 
 describe('last-root-admin guard counts only active root admins', () => {

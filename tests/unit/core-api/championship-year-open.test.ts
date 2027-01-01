@@ -10,7 +10,6 @@ describe('requireYearOpen (#4017)', () => {
   ])('refuses a write to %s 409 CHAMPIONSHIP_YEAR_CLOSED once its year takes no change, naming it, and passes it while the year is open', async (name, place) => {
     await expect(requireYearOpen(FROZEN_CHAMPIONSHIP_YEARS, place)).rejects.toMatchObject({
       code: 'CHAMPIONSHIP_YEAR_CLOSED',
-      statusCode: 409,
       message: `The championship year of ${name} is closing or settled: nothing in it is changed any more.`,
     });
     await expect(requireYearOpen(OPEN_CHAMPIONSHIP_YEARS, place)).resolves.toBeUndefined();

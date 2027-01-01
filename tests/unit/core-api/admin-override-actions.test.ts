@@ -670,8 +670,8 @@ describe('AdminOverrideActions', () => {
 
     expect(view).toMatchObject({ yearClosed: true, consequences: [{ action: ProviderSyncFindingAction.KEEP_OVERRIDE }] });
     expect(replacedView).toMatchObject({ yearClosed: true, consequences: [{ action: ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL }] });
-    await expect(correction.actions.remove('override-1', ADMIN)).rejects.toMatchObject({ statusCode: 409, code: 'CHAMPIONSHIP_YEAR_CLOSED' });
-    await expect(replaced.actions.putBack('override-1', { userId: 'admin-2', note: 'No.' })).rejects.toMatchObject({ statusCode: 409, code: 'CHAMPIONSHIP_YEAR_CLOSED' });
+    await expect(correction.actions.remove('override-1', ADMIN)).rejects.toMatchObject({ code: 'CHAMPIONSHIP_YEAR_CLOSED' });
+    await expect(replaced.actions.putBack('override-1', { userId: 'admin-2', note: 'No.' })).rejects.toMatchObject({ code: 'CHAMPIONSHIP_YEAR_CLOSED' });
     expect([...correction.calls, ...replaced.calls].filter(([name]) => name !== 'automaticResettleOf')).toEqual([]);
   });
 

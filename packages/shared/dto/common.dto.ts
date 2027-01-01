@@ -2,7 +2,7 @@
  * Common DTO schemas shared across all API endpoints.
  */
 import { z } from 'zod';
-import { EVENT_SYNC_KINDS } from '@poolmaster/shared/domain';
+import { EVENT_SYNC_KINDS, EMAIL_MAX_LENGTH, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, USERNAME_MAX_LENGTH, USERNAME_MIN_LENGTH, LOCALE_MAX_LENGTH, TIME_ZONE_MAX_LENGTH } from '@poolmaster/shared/domain';
 import { registerSchema } from './schema-registry';
 
 // --- Primitives ---
@@ -12,20 +12,16 @@ export const JsonObjectSchema = z.record(z.string(), z.unknown()).describe('Arbi
 /**
  * An email address a person typed. Stray spaces are trimmed and the address lowercased before it
  * is checked, so " Derek@X.com " is accepted as "derek@x.com" and can't make a near-duplicate
- * account (#500). At most 254 characters, the longest address mail can deliver (RFC 5321), which
- * `users.email` holds (#3148). Use it for every email a request carries.
+ * account (#500). At most `EMAIL_MAX_LENGTH` characters. Use it for every email a request carries.
  */
-const EMAIL_MAX_LENGTH = 254;
 export const EmailInputSchema = z.string().trim().toLowerCase().max(EMAIL_MAX_LENGTH).check(z.email());
 /**
- * A username a person chooses: 3 to 100 characters with no spaces. One rule for sign-up and a
- * username change (#3148).
+ * A username a person chooses, with no spaces. One rule for sign-up and a username change (#3148).
  */
-const USERNAME_MAX_LENGTH = 100;
 export const UsernameInputSchema = z
   .string()
   .trim()
-  .min(3)
+  .min(USERNAME_MIN_LENGTH)
   .max(USERNAME_MAX_LENGTH)
   .regex(/^\S+$/, 'Username cannot contain spaces');
 /**
@@ -39,10 +35,9 @@ export const AccountIdentifierInputSchema = z
   .min(1)
   .max(Math.max(USERNAME_MAX_LENGTH, EMAIL_MAX_LENGTH));
 /**
- * A new password a person chooses: 8 to 128 characters. One rule for register, change password
- * and the reset link, so the three cannot drift apart (#847).
+ * A new password a person chooses. One rule for register, change password and the reset link, so the three cannot drift apart (#847).
  */
-export const NewPasswordInputSchema = z.string().min(8).max(128);
+export const NewPasswordInputSchema = z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH);
 /**
  * The time zone and locale a signup form sends, filled from the browser (#1039), so a new
  * member's emails show their own dates from the start. One rule for every way to sign up.
@@ -51,14 +46,14 @@ export const SignupTimeZoneInputSchema = z
   .string()
   .trim()
   .min(1)
-  .max(50)
+  .max(TIME_ZONE_MAX_LENGTH)
   .optional()
   .describe('IANA time zone the member sees dates and times in, e.g. America/Chicago, filled from the browser. Omitted means US Eastern. A zone the server does not know is refused with 422 TIME_ZONE_UNKNOWN.');
 export const SignupLocaleInputSchema = z
   .string()
   .trim()
   .min(1)
-  .max(10)
+  .max(LOCALE_MAX_LENGTH)
   .optional()
   .describe('BCP 47 locale for formatting the member\'s dates, e.g. en-US, filled from the browser. Omitted means en-US. A malformed one is refused with 422 LOCALE_UNKNOWN.');
 

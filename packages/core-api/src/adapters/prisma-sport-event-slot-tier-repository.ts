@@ -7,7 +7,7 @@
 
 import type { Prisma } from '@prisma/client';
 import type { SportEventSetSlot, SportEventSlotTierCreate, SportEventSlotTierDefinition, SportEventSlotTierRepository, TierPlacementCount } from '@poolmaster/shared/db';
-import { IN_FIELD_STATUS, TierSetKind, type SlotPricing, type SportEventSlotTier } from '@poolmaster/shared/domain';
+import { IN_FIELD_STATUS, TierSetKind, type SportEventSlotTier } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
 import { forgettingReads, memoizedReadGroups, memoizedReadMany, ReadMemoKey, type ReadMemoPrefix } from '../core/request-read-memo';
 import { FIELD_SET } from './field-tier-set';
@@ -26,12 +26,7 @@ const SET_SLOT_SELECT = {
   platformTierProfileId: true,
   tierSize: true,
   tierSpread: true,
-  platformPricingProfileId: true,
   salaryCap: true,
-  pricingUnit: true,
-  topSharePercent: true,
-  floorSharePercent: true,
-  steepness: true,
   sportEvent: { select: { status: true } },
 } as const satisfies Prisma.SportEventSlotSelect;
 
@@ -44,24 +39,7 @@ function toSetSlot(row: SetSlotRow): SportEventSetSlot {
     seasonSlotId: row.sportLeagueSeasonCompetitionSlotId,
     eventStatus: row.sportEvent.status,
     tierSettings: row.platformTierProfileId === null ? null : { platformTierProfileId: row.platformTierProfileId, tierSize: row.tierSize, spread: row.tierSpread },
-    pricing: toSlotPricing(row),
-  };
-}
-
-/** The values a slot's set was priced with; the database check sets all six columns together. */
-function toSlotPricing(row: SetSlotRow): SlotPricing | null {
-  const { platformPricingProfileId, salaryCap, pricingUnit, topSharePercent, floorSharePercent, steepness } = row;
-  if (platformPricingProfileId === null) return null;
-  if (salaryCap === null || pricingUnit === null || topSharePercent === null || floorSharePercent === null || steepness === null) {
-    throw new Error(`Event slot ${row.id} names a pricing profile without the values it was priced with.`);
-  }
-  return {
-    platformPricingProfileId,
-    salaryCap,
-    unit: pricingUnit,
-    topSharePercent,
-    floorSharePercent,
-    steepness,
+    salaryCap: row.salaryCap,
   };
 }
 

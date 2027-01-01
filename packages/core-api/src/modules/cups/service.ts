@@ -13,32 +13,14 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { CupRepository, SquadRepository } from '@poolmaster/shared/db';
-import { compareByEnumOrder, contestCountsInCup, type Cup, CupNameOrder, CupStatus, sportLeagueDefaultCupIds, type Squad } from '@poolmaster/shared/domain';
+import { CodedError, compareByEnumOrder, contestCountsInCup, type Cup, CupNameOrder, CupStatus, sportLeagueDefaultCupIds, type Squad } from '@poolmaster/shared/domain';
 import type { OpenYears } from '../championship/open-championship-reader';
 import type { CrownedCupHistory } from './crowned-cup-history';
-import { type CrownedCupStandingsView, type CupChampionsView, CupNotFoundError, type CupProjectionView, type CupSquadPointsView, type CupView, type SeasonCupView, type SquadCupView } from './cup-views';
+import { type CrownedCupStandingsView, type CupChampionsView, type CupProjectionView, type CupSquadPointsView, type CupView, type SeasonCupView, type SquadCupView } from './cup-views';
 import type { CupContests } from './cup-contests';
 import type { CupCrowning, CupCrowningHold, OpenCupReader } from './open-cup-reader';
 
 type CupLogger = Pick<FastifyBaseLogger, 'debug' | 'info' | 'warn'>;
-
-export class CupCrownedError extends Error {
-  readonly code = 'CUP_CROWNED';
-
-  constructor(message: string) {
-    super(message);
-    this.name = 'CupCrownedError';
-  }
-}
-
-export class CupSquadNotFoundError extends Error {
-  readonly code = 'SQUAD_NOT_FOUND';
-
-  constructor(message: string) {
-    super(message);
-    this.name = 'CupSquadNotFoundError';
-  }
-}
 
 export interface CupServiceDeps {
   /** The cups that are over, from what their crownings saved. */
@@ -157,11 +139,11 @@ export class CupService {
     const [cup, squad] = await Promise.all([this.requireLeagueCup(leagueId, cupId), this.deps.squads.findById(squadId)]);
     if (squad === null || squad.leagueId !== leagueId) {
       this.deps.logger?.warn({ action: 'cup.squadPoints.squadNotFound', data: { leagueId, cupId, squadId } }, 'Cup squad points asked for a squad outside the league');
-      throw new CupSquadNotFoundError(`Squad ${squadId} is not in this league.`);
+      throw new CodedError('SQUAD_NOT_FOUND', `Squad ${squadId} is not in this league.`);
     }
     if (cup.status !== CupStatus.CROWNED) return this.deps.open.readSquadPoints(cup, squad);
     const crowned = await this.deps.crowned.readSquadPoints(leagueId, cupId, squad);
-    if (crowned === null) throw new CupNotFoundError(`Cup ${cupId} was not found in this league.`);
+    if (crowned === null) throw new CodedError('CUP_NOT_FOUND', `Cup ${cupId} was not found in this league.`);
     return crowned;
   }
 
@@ -173,7 +155,7 @@ export class CupService {
     const cup = await this.requireLeagueCup(leagueId, cupId);
     if (cup.status === CupStatus.CROWNED) {
       this.deps.logger?.warn({ action: 'cup.projection.crowned', data: { leagueId, cupId } }, 'Cup projection refused: the cup is crowned');
-      throw new CupCrownedError(`Cup ${cup.id} is crowned, so its standings are final.`);
+      throw new CodedError('CUP_CROWNED', `Cup ${cup.id} is crowned, so its standings are final.`);
     }
     const projection = await this.deps.open.readProjection(cup, await this.deps.squads.findAllOfLeague(leagueId));
     this.deps.logger?.debug({ action: 'cup.projection', data: { leagueId, cupId, liveContestCount: projection.contests.length } }, 'Projected a cup from its live contests');
@@ -213,11 +195,20 @@ export class CupService {
     return cup.status === CupStatus.OPEN ? this.deps.open.crowningHoldOf(cup) : null;
   }
 
+  /**
+   * The championship year of a crowned cup, which a route's plan gate reads (#961); null for an
+   * open cup, whose year is never closed, and for a cup that is not there.
+   */
+  async crownedYearOf(cupId: string): Promise<number | null> {
+    const cup = await this.deps.cups.findById(cupId);
+    return cup?.status === CupStatus.CROWNED ? this.deps.crowned.yearOf(cupId) : null;
+  }
+
   private async requireLeagueCup(leagueId: string, cupId: string): Promise<Cup> {
     const cup = await this.deps.cups.findById(cupId);
     if (cup === null || cup.leagueId !== leagueId) {
       this.deps.logger?.warn({ action: 'cup.notFound', data: { leagueId, cupId } }, 'Cup not found in the league');
-      throw new CupNotFoundError(`Cup ${cupId} was not found in this league.`);
+      throw new CodedError('CUP_NOT_FOUND', `Cup ${cupId} was not found in this league.`);
     }
     return cup;
   }

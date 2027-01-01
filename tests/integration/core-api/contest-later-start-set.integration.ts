@@ -13,7 +13,7 @@ import { makeSeasonCurrent } from '../../support/current-season';
 import { createEventOnRoundSlots, freshEventEdition } from '../../support/event-edition';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { defineTiersByHand, valueByHand } from '../../support/event-tier-sets';
-import { priceTierSetIn, standardPricingIn } from '../../support/budget-pricing';
+import { priceTierSetIn } from '../../support/budget-pricing';
 import { newTemplateScoringConfigurationId, TEST_SCORING } from '../../support/scoring-configuration';
 import { newTemplateRulesConfigurationId, testRules } from '../../support/rules-configuration';
 
@@ -82,7 +82,7 @@ async function twoSlotEvent(contestType: typeof ContestType.TIERED | typeof Cont
   };
   /** Prices the slot's set, every golfer at `price`, under the standard $50,000 cap. */
   const price = async (slot: Slot, each: number) => {
-    await priceTierSetIn(prisma, slot.id, await standardPricingIn(prisma));
+    await priceTierSetIn(prisma, slot.id);
     await valueByHand(prisma, slot, field.map((row) => ({ sportEventParticipantId: row.id, price: each })));
   };
   /** The setup as Create contest is offered it at the slot. */
