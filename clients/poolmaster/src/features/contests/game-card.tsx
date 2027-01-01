@@ -7,6 +7,7 @@ import {
   Chip,
   EnumBadge,
   formatDateTimeDisplay,
+  formatScoredPoints,
   InlinePair,
   LockedChoice,
   PickChoice,
@@ -18,7 +19,6 @@ import {
   type PickNumber,
   type TrialPickNumber,
 } from '@/features/shared/ui';
-import { formatPoints } from './bracket-layout';
 import { EventScheduleChip } from './event-schedule-chip';
 
 /** What a press on a side does: the pick it saves, or a setup preview's trial, which saves nothing. Each may carry the number saved with the pick. */
@@ -156,7 +156,7 @@ export function GameCard<TAnswer = never, TRequest extends WriteRequest = never,
 /** Correct with the points it earned ("Correct · 4 pts"), or a survivor's week in its short words ("Out"). */
 function OutcomeBadge({ outcome, testId }: { outcome: GameCardOutcome; testId: string }) {
   if (outcome.enum === 'SurvivorWeekOutcome') return <EnumBadge enum="SurvivorWeekOutcome" short testId={testId} value={outcome.value} />;
-  return <EnumBadge detail={outcome.points === null ? undefined : formatPoints(outcome.points)} enum="PickOutcome" testId={testId} value={outcome.value} />;
+  return <EnumBadge detail={outcome.points === null ? undefined : formatScoredPoints(outcome.points)} enum="PickOutcome" testId={testId} value={outcome.value} />;
 }
 
 /** The dashed line standing in for a side not known yet, the height of a choice. */
