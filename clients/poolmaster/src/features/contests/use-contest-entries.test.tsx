@@ -52,7 +52,7 @@ describe('useContestEntriesQuery', () => {
   });
 
   it('surfaces a failed read as an error rather than an empty list', async () => {
-    listContestEntriesMock.mockResolvedValue({ error: { error: { code: 'NOT_FOUND', message: 'No such contest.' } }, status: 404 });
+    listContestEntriesMock.mockResolvedValue({ error: { error: { code: 'NOT_FOUND', kind: 'INVALID_REQUEST', message: 'No such contest.' } }, status: 404 });
     const { result } = renderEntries('contest-1');
 
     await waitFor(() => expect(result.current.isError).toBe(true));

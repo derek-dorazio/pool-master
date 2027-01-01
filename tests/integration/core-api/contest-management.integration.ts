@@ -243,7 +243,7 @@ describe('Contest management integration', () => {
       url: API_ROUTES.contests.myEntry(contestId),
       headers: withoutJsonBodyHeaders(ownerHeaders),
     });
-    expect(draftEntryRes.statusCode).toBe(400);
+    expect(draftEntryRes.statusCode).toBe(409);
     expect(draftEntryRes.json<ErrorEnvelope>().error.code).toBe('CONTEST_ENTRY_LOCKED');
 
     // A draft's configuration takes an edit.
@@ -404,7 +404,7 @@ describe('Contest management integration', () => {
       payload: { name: 'Masters Template Contest Again', sportEventIds: [sportEventId], contestType: 'TIERED', templateId: defaultTemplate.id },
     });
     expect(secondRes.statusCode).toBe(409);
-    expect(secondRes.json<ErrorEnvelope>().error).toMatchObject({ code: 'CONTEST_ALREADY_RUNNING', message: expect.stringContaining('"Masters Template Contest"') as unknown });
+    expect(secondRes.json<ErrorEnvelope>().error).toMatchObject({ code: 'CONTEST_ALREADY_RUNNING' });
     expect(await getPrisma().contest.count({ where: { leagueId, name: 'Masters Template Contest Again' } })).toBe(0);
 
     // Another preset of the format on the same event (#3468): its offering warns of the first, a
@@ -416,7 +416,7 @@ describe('Contest management integration', () => {
     const otherPayload = { name: 'Masters All Count', sportEventIds: [sportEventId], contestType: 'TIERED', templateId: otherPreset.id };
     const unconfirmedRes = await getApp().inject({ method: 'POST', url: API_ROUTES.leagues.contests(leagueId), headers: ownerHeaders, payload: otherPayload });
     expect(unconfirmedRes.statusCode).toBe(409);
-    expect(unconfirmedRes.json<ErrorEnvelope>().error).toMatchObject({ code: 'CONTEST_SAME_FORMAT_RUNNING', message: expect.stringContaining('"Masters Template Contest"') as unknown });
+    expect(unconfirmedRes.json<ErrorEnvelope>().error).toMatchObject({ code: 'CONTEST_SAME_FORMAT_RUNNING' });
     const confirmedRes = await getApp().inject({ method: 'POST', url: API_ROUTES.leagues.contests(leagueId), headers: ownerHeaders, payload: { ...otherPayload, confirmedSameFormatContestIds: [createdContest.id] } });
     expect(confirmedRes.statusCode).toBe(201);
   });

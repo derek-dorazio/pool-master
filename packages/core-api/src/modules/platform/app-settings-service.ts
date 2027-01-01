@@ -59,7 +59,7 @@ export class SettingsValidationError extends Error {
   readonly statusCode = 400;
   readonly code: ApiErrorCode = 'SETTINGS_INVALID';
 
-  /** The Zod issues; the error handler sends a 400's `validation` as the envelope's `details`. */
+  /** The Zod issues; the error handler sends a refused request's `validation` as the envelope's `details`. */
   constructor(key: string, readonly validation: unknown) {
     super(`The payload for settings group ${key} is invalid.`);
     this.name = 'SettingsValidationError';

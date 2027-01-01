@@ -186,12 +186,12 @@ describe('a golf contest\'s tiebreaker through the API (#2682)', () => {
     expect(rows).toEqual([{ tiebreakerValue: null }]);
   });
 
-  it('refuses a guess on a contest with no tiebreaker with 400 CONTEST_TIEBREAKER_NOT_TAKEN', async () => {
+  it('refuses a guess on a contest with no tiebreaker with 409 CONTEST_TIEBREAKER_NOT_TAKEN', async () => {
     const golf = await golfContest({ tiebreaker: false });
 
     const refused = await golf.guess(0, -10);
 
-    expect([refused.statusCode, refused.json<{ error: { code: string } }>().error.code]).toEqual([400, 'CONTEST_TIEBREAKER_NOT_TAKEN']);
+    expect([refused.statusCode, refused.json<{ error: { code: string } }>().error.code]).toEqual([409, 'CONTEST_TIEBREAKER_NOT_TAKEN']);
   });
 });
 

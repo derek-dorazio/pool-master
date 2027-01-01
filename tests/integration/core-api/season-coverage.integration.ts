@@ -410,7 +410,7 @@ describe('PUT /api/v1/contest-config-templates/:id coverage mode (#2971)', () =>
     await expect(getPrisma().contestConfigTemplate.findUniqueOrThrow({ where: { id: template.id }, select: { coverageMode: true } })).resolves.toEqual({ coverageMode: template.coverageMode });
   });
 
-  it('refuses a coverage mode change on a template a contest was made from with 422 CONTEST_CONFIG_TEMPLATE_COVERAGE_MODE_IN_USE, storing nothing', async () => {
+  it('refuses a coverage mode change on a template a contest was made from with 409 CONTEST_CONFIG_TEMPLATE_COVERAGE_MODE_IN_USE, storing nothing', async () => {
     const fixture = await seedSeasonContest();
     await withFixtureConfiguration(getPrisma(), { id: fixture.contestId, contestType: ContestType.RANDOM_DRAW });
     const templateId = await contestTemplateId(getPrisma(), fixture.contestId);
@@ -419,7 +419,7 @@ describe('PUT /api/v1/contest-config-templates/:id coverage mode (#2971)', () =>
 
     const response = await put(templateId, { coverageMode: other });
 
-    expect(response.statusCode).toBe(422);
+    expect(response.statusCode).toBe(409);
     expect(response.json<ErrorEnvelope>().error.code).toBe('CONTEST_CONFIG_TEMPLATE_COVERAGE_MODE_IN_USE');
     await expect(getPrisma().contestConfigTemplate.findUniqueOrThrow({ where: { id: templateId }, select: { coverageMode: true } })).resolves.toEqual(before);
   });

@@ -92,7 +92,7 @@ screen, with no download.
 It is the document as it was loaded, not the data as it stands: **an admin's corrections and fills
 made since that load are not in it.** Loading it again unchanged changes nothing. Where nothing
 has been loaded for the sync yet, the download is refused (404 `PROVIDER_DOCUMENT_NOT_LOADED`):
-start from a sample instead. A stored document in an older shape version is refused with 422
+start from a sample instead. A stored document in an older shape version is refused with 409
 `PROVIDER_DOCUMENT_UNREADABLE`.
 
 ## Starting from a sample
@@ -106,7 +106,7 @@ provider's id for the Season, or the id the event is read by. Replace the exampl
 league's own and load it. A sample loaded back with its body unchanged is refused (422
 `PROVIDER_DOCUMENT_IS_THE_SAMPLE`); anything edited loads as any document. The sample is refused
 where the kind's provider syncs on the schedule (422 `PROVIDER_TAKES_NO_DOCUMENTS`) and where the
-Season or event has no id at the provider yet (422 `PROVIDER_DOCUMENT_SCOPE_NOT_NAMED`: give it
+Season or event has no id at the provider yet (409 `PROVIDER_DOCUMENT_SCOPE_NOT_NAMED`: give it
 its provider id first).
 
 ## Example documents

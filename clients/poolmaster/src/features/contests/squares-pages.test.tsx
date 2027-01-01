@@ -204,7 +204,7 @@ describe('Squares board', () => {
       }),
     });
     clearSquaresBoxMock.mockResolvedValue({
-      error: { error: { code: 'SQUARES_CLAIMING_CLOSED', message: 'Claims are closed.' } },
+      error: { error: { code: 'SQUARES_CLAIMING_CLOSED', kind: 'CONFLICT', message: 'Claims are closed.' } },
       response: new Response(null, { status: 409 }),
     });
     renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');
@@ -227,7 +227,7 @@ describe('Squares board', () => {
     let answerFirst: () => void = () => undefined;
     claimSquaresBoxMock
       .mockImplementationOnce(() => new Promise((resolve) => { answerFirst = () => resolve({ data: atLimit }); }))
-      .mockResolvedValueOnce({ error: { error: { code: 'SQUARES_BOX_LIMIT_REACHED', message: 'At the limit.' } }, response: new Response(null, { status: 409 }) });
+      .mockResolvedValueOnce({ error: { error: { code: 'SQUARES_BOX_LIMIT_REACHED', kind: 'CONFLICT', message: 'At the limit.' } }, response: new Response(null, { status: 409 }) });
     renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');
 
     fireEvent.click(await screen.findByTestId('squares-box-4-7'));
@@ -275,7 +275,7 @@ describe('Squares board', () => {
   it('names the box someone else claimed first in the app-level message and reads the grid again', async () => {
     primeMocks();
     claimSquaresBoxMock.mockResolvedValue({
-      error: { error: { code: 'SQUARES_BOX_TAKEN', message: 'That box is taken.' } },
+      error: { error: { code: 'SQUARES_BOX_TAKEN', kind: 'CONFLICT', message: 'That box is taken.' } },
       response: new Response(null, { status: 409 }),
     });
     renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');
@@ -326,7 +326,7 @@ describe('Squares board', () => {
   it('says why a refused draw was refused inside its question, and starts clean when the commissioner cancels and asks again', async () => {
     primeMocks({ role: 'COMMISSIONER' });
     drawSquaresNumbersMock.mockResolvedValue({
-      error: { error: { code: 'SQUARES_DRAW_CLOSED', message: 'The draw is closed.' } },
+      error: { error: { code: 'SQUARES_DRAW_CLOSED', kind: 'CONFLICT', message: 'The draw is closed.' } },
       response: new Response(null, { status: 409 }),
     });
     renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');
@@ -345,7 +345,7 @@ describe('Squares board', () => {
 
   it('says the board could not be loaded and shows it when the viewer tries again', async () => {
     primeMocks();
-    getSquaresBoardMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', message: 'boom' } }, response: new Response(null, { status: 500 }) });
+    getSquaresBoardMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'boom' } }, response: new Response(null, { status: 500 }) });
     renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');
 
     const failed = await screen.findByTestId('squares-board-error');

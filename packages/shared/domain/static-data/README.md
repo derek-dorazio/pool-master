@@ -14,6 +14,8 @@ A fact that is true of a member of a **closed set the product defines**, and tha
 with a deployment, by PR:
 
 - what a contest type's format, board and entry method are (`contest-type-definition.ts`);
+- what an error code means, what kind of answer it is and whether the same request can succeed
+  if sent again (`api-error-definition.ts`);
 - a yes or no, a number, another enum's value, or a list of them, about one member of the set.
 
 ## What does not belong here
@@ -31,6 +33,8 @@ with a deployment, by PR:
 - A status's move table, an enum's declared order, or a single number that belongs to one thing
   (a named value on that thing's domain object, beside the rule that uses it). They are part of
   the domain model in another form: see **In the model, in another form** in the rule.
+- The HTTP status of a kind of error answer. That is how an answer travels: one table in the
+  API's error handler, keyed by the kind. The *kind* of an error code is a fact, and is here.
 
 ## The shape of a set
 

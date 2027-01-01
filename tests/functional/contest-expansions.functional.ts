@@ -131,7 +131,7 @@ describe('SDK Functional: contest expansions (#987)', () => {
     expect([read.response?.status, read.error?.error.code]).toEqual([404, 'CONTEST_NOT_FOUND']);
   });
 
-  it('refuses a commissioner\'s expansion in an inactive league with 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE, but lets a root admin give one', async () => {
+  it('refuses a commissioner\'s expansion in an inactive league with 409 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE, but lets a root admin give one', async () => {
     const { commissioner, league, contestId } = await freeContest('Closed Doors');
     const admin = await buildRegisteredUser({ displayName: 'Door Opener' });
     await promoteToRootAdmin(admin);
@@ -141,7 +141,7 @@ describe('SDK Functional: contest expansions (#987)', () => {
     const refused = await expandContest({ throwOnError: false, client: commissioner.client, path, body: { entriesPerContest: 50 } });
     const granted = await grantContestExpansion({ client: admin.client, path, body: { entriesPerContest: 50, reason: 'Reactivating soon' } });
 
-    expect([refused.response?.status, refused.error?.error.code]).toEqual([400, 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE']);
+    expect([refused.response?.status, refused.error?.error.code]).toEqual([409, 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE']);
     expect(granted.data.entriesPerContest).toBe(50);
     expect(await paymentLines(league.id)).toEqual([
       expect.objectContaining({ kind: LeaguePaymentKind.CONTEST_EXPANSION_GRANT }),

@@ -19,7 +19,8 @@ import { unitOfWorkRoutes } from '../plugins/unit-of-work';
 import { logUnitOfWorkFailuresTo, type AppDatabase } from '../core/unit-of-work';
 import { requestJobStart } from '../plugins/request-job-start';
 import { requestQueryUsage } from '../plugins/request-query-usage';
-import { globalErrorHandler } from '../core/error-handler';
+import { answerErrorsWith } from '../core/error-handler';
+import { apiErrorDefinitions } from './definitions';
 import { allowsTestData, readAppEnv, type SystemConfig } from '../core/config';
 import { lockedSweeps } from '../core/locked-sweep';
 import { NightlyCleanupScheduler } from '../core/nightly-cleanup';
@@ -61,7 +62,7 @@ import { SquadOwnerInvitationService } from '../modules/squads/owner-invitation-
 import { YearReviewService } from '../modules/history/year-review-service';
 import { contestManagementModule } from '../modules/contest-management/routes';
 import { readPublicReadCacheTtlMs } from '../core/public-cache';
-import { ReadCache } from '../core/read-cache';
+import { ReadCache, type KeptRead } from '../core/read-cache';
 import type { ContestConfigTemplateChoiceDto, ContestConfigTemplateDto, LiveScoreResult } from '@poolmaster/shared/dto';
 import type { SportLeagueListResponse, SportListResponse } from '@poolmaster/shared/dto/sport-catalog.dto';
 import type { EventPageReadView, EventPageView } from '../modules/event-pages/service';
@@ -779,7 +780,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   const versionService = new VersionService(readVersionInfo(), readAppEnv(), process.version);
   app.register(versionModule, { prefix: '/version', operationId: 'getRootVersion', versionService });
   app.register(etagPlugin, { now: now });
-  app.setErrorHandler(globalErrorHandler);
+  answerErrorsWith(app, apiErrorDefinitions);
 
   // =========================================================================
   // Auth (public routes — no JWT required)
@@ -886,6 +887,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   });
   // A sport league's events sync (#1819): the schedule and an admin's Sync now queue the same job.
   const leagueEventsSync = new LeagueEventsSync({
+    errorDefinitions: apiErrorDefinitions,
     years: ports.championshipYears,
     now: now,
     sportLeagues: ports.sportLeagueSyncs,
@@ -920,6 +922,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   // The started and failed marks of a run whose job fetches, then writes (#3005).
   const fetchingJobRunMarks = new FetchingJobRunMarks(providerSyncRunLedger, jobUnitOfWork);
   const leagueRosterSync = new LeagueRosterSync({
+    errorDefinitions: apiErrorDefinitions,
     years: ports.championshipYears,
     now: now,
     sportLeagues: ports.sportLeagueSyncs,
@@ -1173,7 +1176,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     tiers,
     contestOpened: contestNotices,
     // Create contest's event list is the same for every office league (#3960): kept per sport league like the public lists.
-    eventLists: new ReadCache<ContestEventList>(publicReadTtlMs),
+    eventLists: new ReadCache<KeptRead<ContestEventList>>(publicReadTtlMs),
   });
   app.register(contestsModule, {
     prefix: '/api/v1/leagues/:id/contests',
@@ -1275,7 +1278,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   app.register(platformPointsProfilesModule, { prefix: '/api/v1/points-profiles', platformChampionshipSettingsProfiles: profiles.platformChampionshipSettingsProfiles });
   app.register(championshipYearsAdminModule, { prefix: '/api/v1/championship-years', championshipYearsAdmin: new ChampionshipYearAdminService({ now: now, years: ports.championshipYears, settleSeasons: ports.settleSeasons, contestYears: ports.contestYears, leagues: ports.leagues }) });
   app.register(platformChampionshipProfilesModule, { prefix: '/api/v1/championship-profiles', platformChampionshipSettingsProfiles: profiles.platformChampionshipSettingsProfiles });
-  app.register(eventPagesModule, { prefix: '/api/v1/event-pages', eventPageService, eventPageReadCaches: { lists: new ReadCache<EventPageView[]>(publicReadTtlMs), pages: new ReadCache<EventPageReadView>(publicReadTtlMs) } });
+  app.register(eventPagesModule, { prefix: '/api/v1/event-pages', eventPageService, eventPageReadCaches: { lists: new ReadCache<KeptRead<EventPageView[]>>(publicReadTtlMs), pages: new ReadCache<KeptRead<EventPageReadView>>(publicReadTtlMs) } });
   app.register(participantsModule, { prefix: '/api/v1/participants', participantService });
   app.register(platformModule, { prefix: '/api/v1/platform', ingestionConfigService, platformSettingsService, cdn });
   app.register(emailTestModule, { prefix: '/api/v1/platform/email', emailTest });

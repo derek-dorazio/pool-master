@@ -25,6 +25,6 @@ describe('Activity Run again rate limit', () => {
 
     const over = await retry();
     expect(over.statusCode).toBe(429);
-    expect(zErrorEnvelope.parse(over.json())).toMatchObject({ error: { code: 'RATE_LIMITED' } });
+    expect(zErrorEnvelope.parse(over.json())).toMatchObject({ error: { code: 'RATE_LIMITED', kind: 'RATE_LIMIT' } });
   });
 });

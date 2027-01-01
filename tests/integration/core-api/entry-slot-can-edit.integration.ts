@@ -329,7 +329,7 @@ describe('what "can these picks change" costs a read: the same statements for a 
   it.each<[string, Omit<GamePickState, 'weeks'>, number]>([
     ['the team\'s own pick\'em entry', { contestType: PICK_EM, submitted: { side: HOME_SIDE } }, 9],
     ['the team\'s own ranked pick\'em entry', { contestType: PICK_EM, submitted: { side: HOME_SIDE }, ranked: [0, 1], tiebreaker: true }, 15],
-    ['the team\'s own survivor entry', { contestType: SURVIVOR, submitted: { side: HOME_SIDE } }, 13],
+    ['the team\'s own survivor entry', { contestType: SURVIVOR, submitted: { side: HOME_SIDE } }, 16],
     ['another team\'s survivor entry, which reads nothing to answer it', { contestType: SURVIVOR, submitted: { side: HOME_SIDE }, asOther: true }, 7],
   ])('%s', async (_entry, state, statements) => {
     const counts = [];

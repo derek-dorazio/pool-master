@@ -149,7 +149,7 @@ const SYSTEM_TUNING = {
     [RequestLimitProfile.SENSITIVE]: perMinute(10),
     [RequestLimitProfile.MAIL_TRIGGER]: perMinute(5),
   },
-  /** The largest request body a route that names one accepts; a larger one answers 413. */
+  /** The largest request body a route that names one accepts; a larger one is refused as an invalid request (400). */
   bodyBytes: {
     /** A small machine-sent body: a provider's delivery, a browser's log batch. */
     small: wholeNumber(64 * 1024, { min: 1_024, max: 1024 * 1024 }),

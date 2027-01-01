@@ -10,7 +10,7 @@ bindApiMocks({ getProviderSyncRun });
 
 describe('SyncRunByIdDialog', () => {
   it('says the run could not be loaded, and reads it again on Try again', async () => {
-    getProviderSyncRun.mockResolvedValue({ error: { error: { code: 'PROVIDER_SYNC_RUN_NOT_FOUND', message: 'No such run.' } }, status: 404 });
+    getProviderSyncRun.mockResolvedValue({ error: { error: { code: 'PROVIDER_SYNC_RUN_NOT_FOUND', kind: 'INVALID_REQUEST', message: 'No such run.' } }, status: 404 });
     render(
       <QueryClientProvider client={new QueryClient()}>
         <SyncRunByIdDialog onClose={vi.fn()} syncRunId="run-1" />

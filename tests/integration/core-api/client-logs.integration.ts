@@ -5,7 +5,7 @@ import type { ClientLogBatch } from '@poolmaster/shared/dto';
 import { setIntegrationFirstRootAdminSignIn } from '../helpers';
 
 // The web app's log batches (#2687): the public route takes a batch and answers 204, refuses one
-// over its size cap with 413 CLIENT_LOG_BATCH_TOO_LARGE, and refuses an address over its
+// over its size cap with 400 CLIENT_LOG_BATCH_TOO_LARGE, and refuses an address over its
 // per-minute limit with 429 CLIENT_LOG_RATE_LIMITED. Each test sends from an address of its own,
 // so the in-memory limit of one never reaches another.
 
@@ -52,12 +52,12 @@ function send(remoteAddress: string, payload: ClientLogBatch) {
 }
 
 describe('Client log ingest (#2687)', () => {
-  it('takes a batch with 204 and refuses one over its size cap with 413 CLIENT_LOG_BATCH_TOO_LARGE', async () => {
+  it('takes a batch with 204 and refuses one over its size cap with 400 CLIENT_LOG_BATCH_TOO_LARGE', async () => {
     const accepted = await send('198.51.100.71', batch());
     const tooLarge = await send('198.51.100.72', batch('x'.repeat(MAX_BATCH_BYTES)));
 
     expect(accepted.statusCode).toBe(204);
-    expect(tooLarge.statusCode).toBe(413);
+    expect(tooLarge.statusCode).toBe(400);
     expect(tooLarge.json()).toMatchObject({ error: { code: 'CLIENT_LOG_BATCH_TOO_LARGE' } });
   });
 

@@ -254,7 +254,7 @@ describe('pool-master-rop.23: CreateLeagueModal generated DTO fixtures', () => {
       error: {
         error: {
           code: 'BAD_REQUEST',
-          message: 'body/name must NOT have fewer than 3 characters',
+          kind: 'INVALID_REQUEST', message: 'body/name must NOT have fewer than 3 characters',
         },
       },
     });
@@ -331,7 +331,7 @@ describe('pool-master-rop.23: CreateLeagueModal generated DTO fixtures', () => {
 
   it('shows a taken web address as an error under the field, not as a save error, and clears it once the address changes', async () => {
     createLeagueMock.mockResolvedValue({
-      error: { error: { code: 'LEAGUE_CODE_CONFLICT', message: 'League code already exists', details: { field: 'leagueCode' } } },
+      error: { error: { code: 'LEAGUE_CODE_CONFLICT', kind: 'CONFLICT', message: 'League code already exists', details: { field: 'leagueCode' } } },
     });
     renderModal();
 

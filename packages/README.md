@@ -86,7 +86,7 @@ read, the leaderboard detail blocks and live-score writes reach it through the e
 definition. A family scores the field per contest, given that contest's scoring settings: the
 contest's scoring configuration, its definition with that definition's typed settings row
 (#2018), so settlement scores inside its per-contest loop and a contest whose definition scores
-no participant is skipped (the leaderboard answers 400 `CONTEST_LEADERBOARD_SCORING_MISMATCH`).
+no participant is skipped (the leaderboard answers 422 `CONTEST_LEADERBOARD_SCORING_MISMATCH`).
 A participant score carries a per-family detail
 (stroke play: its unplayed rounds). Each family declares the one live-score category it accepts,
 or none; the score publisher skips and warns on a batch its event's family does not accept.

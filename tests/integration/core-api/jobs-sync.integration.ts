@@ -4,6 +4,7 @@
  * provider is stood in for. docs/BACKGROUND-JOBS.md's "Why a retry is safe" column is the claim
  * each test holds the job to.
  */
+import { apiErrorDefinitions } from '../../support/api-error-definitions';
 import { expect } from '@jest/globals';
 import { whileTableRefuses } from '../refused-writes';
 import { randomUUID } from 'node:crypto';
@@ -67,6 +68,7 @@ describe('SYNC_LEAGUE_ROSTER job', () => {
     const rosterRunLedger = new ProviderSyncRunLedger(integrationOwners(appPrisma).ingestion.providerSyncRuns, () => new Date(), undefined, findings);
     const jobUnit = integrationJobUnitOfWork(appPrisma);
     const sync = new LeagueRosterSync({
+    errorDefinitions: apiErrorDefinitions,
       years: OPEN_CHAMPIONSHIP_YEARS,
       now: () => new Date(),
       sportLeagues: integrationAdapters(appPrisma).sportLeagueSyncs,

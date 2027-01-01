@@ -88,7 +88,7 @@ describe('NewestProviderDocumentReader.read', () => {
     expect(deps.documents.findNewest).toHaveBeenCalledWith(['pl-tour'], { syncKind: ProviderSyncKind.FIELD, eventReadId: DOCUMENT_SEASON_ID });
   });
 
-  it('answers 404 SPORT_LEAGUE_NOT_FOUND for a league that does not exist and 422 SPORT_LEAGUE_NOT_SYNCED for one that syncs from no provider', async () => {
+  it('answers 404 SPORT_LEAGUE_NOT_FOUND for a league that does not exist and 409 SPORT_LEAGUE_NOT_SYNCED for one that syncs from no provider', async () => {
     await expect(readerOver({ league: null }).reader.read(asked())).rejects.toMatchObject({ statusCode: 404, code: 'SPORT_LEAGUE_NOT_FOUND' });
     await expect(readerOver({ league: buildSportLeague() }).reader.read(asked())).rejects.toMatchObject({ statusCode: 422, code: 'SPORT_LEAGUE_NOT_SYNCED' });
   });
@@ -139,7 +139,7 @@ describe('NewestProviderDocumentReader.read', () => {
     await expect(reader.read(asked())).rejects.toMatchObject({ statusCode: 404, code: 'PROVIDER_DOCUMENT_NOT_LOADED' });
   });
 
-  it('answers 422 PROVIDER_DOCUMENT_UNREADABLE for a document stored in another shape version, and passes on an error that is not about the document', async () => {
+  it('answers 409 PROVIDER_DOCUMENT_UNREADABLE for a document stored in another shape version, and passes on an error that is not about the document', async () => {
     const failing = readerOver();
     const boom = new Error('database down');
     failing.deps.documents.findNewest.mockRejectedValue(boom);

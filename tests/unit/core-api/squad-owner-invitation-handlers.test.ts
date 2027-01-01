@@ -12,12 +12,11 @@ import {
   SquadOwnerInvitationService,
 } from '../../../packages/core-api/src/modules/squads/owner-invitation-service';
 import type { AuthUser } from '../../../packages/core-api/src/plugins/auth-guard';
-import { InvitationState, LeagueRole } from '@poolmaster/shared/domain';
+import { CodedError, InvitationState, LeagueRole } from '@poolmaster/shared/domain';
 import { buildSquad, buildSquadOwnerInvitation, buildTeamOwnerInvitationDto, buildUser } from '../../factories';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { ownerActor, rootAdminActor } from '../../support/squad-actors';
 import type { SquadActor } from '../../../packages/core-api/src/modules/squads/squad-actor';
-import { refusal } from '../../support/refusal';
 import { stubInstance } from '../../support/stub-instance';
 import { TEST_SIGN_IN_LIMITS } from '../../support/system-config';
 
@@ -107,18 +106,18 @@ describe('team-owner invitation handlers: success', () => {
 });
 
 describe('team-owner invitation handlers: refusals', () => {
-  it.each(names)('%s answers an unknown invitation with 404 SQUAD_OWNER_INVITATION_NOT_FOUND', async (handler) => {
+  it.each(names)('%s passes on an unknown invitation\'s SQUAD_OWNER_INVITATION_NOT_FOUND', async (handler) => {
     const { method, request } = operations[handler];
-    const handlers = handlersOver(invitationService({ [method]: () => Promise.reject(refusal('SQUAD_OWNER_INVITATION_NOT_FOUND', 404, 'nope')) }));
+    const handlers = handlersOver(invitationService({ [method]: () => Promise.reject(new CodedError('SQUAD_OWNER_INVITATION_NOT_FOUND', 'nope')) }));
 
-    await expect(callHandler(handlers[handler], request())).rejects.toMatchObject({ statusCode: 404, code: 'SQUAD_OWNER_INVITATION_NOT_FOUND' });
+    await expect(callHandler(handlers[handler], request())).rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_NOT_FOUND' });
   });
 
-  it.each(names)('%s answers a refused invitation with 400 and the service\'s code', async (handler) => {
+  it.each(names)('%s passes on a refused invitation with the service\'s code', async (handler) => {
     const { method, request } = operations[handler];
-    const handlers = handlersOver(invitationService({ [method]: () => Promise.reject(refusal('SQUAD_OWNER_INVITATION_EXPIRED', 400, 'Expired')) }));
+    const handlers = handlersOver(invitationService({ [method]: () => Promise.reject(new CodedError('SQUAD_OWNER_INVITATION_EXPIRED', 'Expired')) }));
 
-    await expect(callHandler(handlers[handler], request())).rejects.toMatchObject({ statusCode: 400, code: 'SQUAD_OWNER_INVITATION_EXPIRED' });
+    await expect(callHandler(handlers[handler], request())).rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_EXPIRED' });
   });
 
   it.each(names)('%s passes an unexpected failure on to the global error handler', async (handler) => {
@@ -160,12 +159,12 @@ describe('team-owner invitation handlers: register and accept', () => {
     expect(reply.headers['set-cookie']).toEqual(expect.arrayContaining([expect.stringContaining('access')]));
   });
 
-  it('creates no account when the invite code is invalid, answering 404', async () => {
+  it('creates no account when the invite code is invalid, passing on SQUAD_OWNER_INVITATION_NOT_FOUND', async () => {
     const auth = authOver();
-    const fake = invitationService({ requireInvitationForRegistration: () => Promise.reject(refusal('SQUAD_OWNER_INVITATION_NOT_FOUND', 404, 'unknown code')) });
+    const fake = invitationService({ requireInvitationForRegistration: () => Promise.reject(new CodedError('SQUAD_OWNER_INVITATION_NOT_FOUND', 'unknown code')) });
 
     await expect(callHandler(registerOver(fake, auth.service), stubRequest({ body: registerBody })))
-      .rejects.toMatchObject({ statusCode: 404, code: 'SQUAD_OWNER_INVITATION_NOT_FOUND' });
+      .rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_NOT_FOUND' });
     expect(auth.fake.register).not.toHaveBeenCalled();
   });
 
@@ -178,12 +177,12 @@ describe('team-owner invitation handlers: register and accept', () => {
     expect(fake.acceptForRegisteredInvitee).not.toHaveBeenCalled();
   });
 
-  it('logs and passes on the 400 when the account was created but joining the team then failed', async () => {
-    const fake = invitationService({ acceptForRegisteredInvitee: () => Promise.reject(refusal('SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT', 400, 'Already in the league')) });
+  it('logs and passes on the refusal when the account was created but joining the team then failed', async () => {
+    const fake = invitationService({ acceptForRegisteredInvitee: () => Promise.reject(new CodedError('SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT', 'Already in the league')) });
     const request = stubRequest({ body: registerBody });
 
     await expect(callHandler(registerOver(fake, authOver().service), request))
-      .rejects.toMatchObject({ statusCode: 400, code: 'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT' });
+      .rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT' });
     expect(request.log.error).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'squadOwnerInvitationRoute.registerAndAccept.provisioningFailed' }),
       expect.any(String),

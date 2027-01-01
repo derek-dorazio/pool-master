@@ -437,7 +437,7 @@ export class MatchResultService {
    * it, by the checks the admin's single entry makes, so a semifinal and its final can come in
    * one batch, and a final refused leaves nothing for a later one to stand on. Each is answered
    * in order: written, or refused with the error the single entry throws (404
-   * BRACKET_MATCH_NOT_FOUND; 422 MATCH_SIDES_NOT_SET while a side still waits for its team; 422
+   * BRACKET_MATCH_NOT_FOUND; 409 MATCH_SIDES_NOT_SET while a side still waits for its team; 422
    * MATCH_RESULT_INVALID for one score without the other, scores the winner did not win by, a tie
    * that does not fit, a shoot-out that does not fit, or an early ending that does not
    * (`describeScoreProblem`); 409 SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED for a new winner once the
@@ -586,7 +586,7 @@ export class MatchResultService {
   }
 
   /**
-   * Why a result cannot be written on `match` of `bracket` as it stands: 422 MATCH_SIDES_NOT_SET,
+   * Why a result cannot be written on `match` of `bracket` as it stands: 409 MATCH_SIDES_NOT_SET,
    * 422 MATCH_RESULT_INVALID or 409 SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED; null when it can.
    */
   private resultRefusal(sportEventId: string, bracket: SportEventRoundMatchResults[], match: SportEventRoundMatchResults, place: MatchPlace, input: MatchResultInput): SportEventError<ResultRefusalCode> | null {

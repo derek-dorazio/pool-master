@@ -86,7 +86,7 @@ function show(props: CardProps = {}) {
 
 const button = () => screen.getByTestId("finish-save");
 const pick = () => screen.getByRole("radio", { name: /Chiefs/ });
-const refusal = (code: string, details?: unknown) => new ApiError({ error: { code, message: "Refused.", details } }, 409);
+const refusal = (code: string, details?: unknown) => new ApiError({ error: { code, kind: 'CONFLICT', message: "Refused.", details } }, 409);
 
 afterEach(() => dismissAllToasts());
 

@@ -33,7 +33,7 @@ export function pickPreviewModule(fastify: FastifyInstance, opts: PickPreviewMod
       tags: ['Selections'],
       summary: 'Preview a roster setup\'s pick screen',
       description:
-        `The pick screen a tiered or budget setup gives members, from the setup's rules as the form holds them, unsaved, and the event's real field, tiers and prices: the field grouped as the rules group it, with the trial picks marked, whether they make a lineup an entry could submit, and a budget setup's spend against the event's salary cap. ${PREVIEW_WRITES_NOTHING} Commissioners of the league only (root admins bypass). 404 SPORT_EVENT_NOT_FOUND for an unknown event, or a draft one unless the caller is a root admin; 400 PARTICIPANT_NOT_IN_EVENT for a trial pick outside its field; 409 CONTEST_EVENT_NOT_PRICED for a budget setup on an event whose field was never priced.`,
+        `The pick screen a tiered or budget setup gives members, from the setup's rules as the form holds them, unsaved, and the event's real field, tiers and prices: the field grouped as the rules group it, with the trial picks marked, whether they make a lineup an entry could submit, and a budget setup's spend against the event's salary cap. ${PREVIEW_WRITES_NOTHING} Commissioners of the league only (root admins bypass). 404 SPORT_EVENT_NOT_FOUND for an unknown event, or a draft one unless the caller is a root admin; 422 PARTICIPANT_NOT_IN_EVENT for a trial pick outside its field; 409 CONTEST_EVENT_NOT_PRICED for a budget setup on an event whose field was never priced.`,
       operationId: 'previewRosterPicks',
       body: schemaRef('RosterPickPreviewRequest'),
       response: {
@@ -43,6 +43,7 @@ export function pickPreviewModule(fastify: FastifyInstance, opts: PickPreviewMod
         403: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
         409: schemaRef('ErrorEnvelope'),
+        422: schemaRef('ErrorEnvelope'),
       },
     },
     access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },

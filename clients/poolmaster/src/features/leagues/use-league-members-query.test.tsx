@@ -25,7 +25,7 @@ describe('useLeagueMembersQuery', () => {
   });
 
   it('fails the read, with an empty index, when the API refuses', async () => {
-    listLeagueMembersMock.mockResolvedValue({ error: { error: { code: 'LEAGUE_NOT_FOUND', message: 'No such league.' } }, status: 404 });
+    listLeagueMembersMock.mockResolvedValue({ error: { error: { code: 'LEAGUE_NOT_FOUND', kind: 'NOT_FOUND', message: 'No such league.' } }, status: 404 });
 
     const { result } = renderHook(() => useLeagueMembersQuery('league-1'), { wrapper });
 

@@ -126,7 +126,7 @@ describe('IngestionService manual sync submission', () => {
       expect(syncRuns.rows).toEqual([]);
     });
 
-    it('refuses a sync kind the event cannot run now with 422 EVENT_SYNC_KIND_UNAVAILABLE: live scores of a cancelled event, queuing nothing', async () => {
+    it('refuses a sync kind the event cannot run now with 409 EVENT_SYNC_KIND_UNAVAILABLE: live scores of a cancelled event, queuing nothing', async () => {
       const { service, syncRuns } = buildEventSyncService(jest.fn().mockResolvedValue(event({ status: 'CANCELLED' })));
 
       await expect(service.syncSportEvent(EVENT_ID, ['FIELD', 'SCORES'], 'admin-1', 'admin@example.com'))
@@ -142,7 +142,7 @@ describe('IngestionService manual sync submission', () => {
         .resolves.toMatchObject({ requestedKinds: ['SCORES'] });
     });
 
-    it('refuses with 422 EVENT_SYNC_KIND_UNAVAILABLE a Sync now of the scores of a draft bracket, whose pairings can still change (#3278)', async () => {
+    it('refuses with 409 EVENT_SYNC_KIND_UNAVAILABLE a Sync now of the scores of a draft bracket, whose pairings can still change (#3278)', async () => {
       const draftBracket = event({ status: 'DRAFT', sport: Sport.BASKETBALL, slotDefinitions: [{ slotKind: SlotKind.SEMIFINAL, matchFormat: MatchFormat.HEAD_TO_HEAD }] });
       const { service, syncRuns } = buildEventSyncService(jest.fn().mockResolvedValue(draftBracket));
 

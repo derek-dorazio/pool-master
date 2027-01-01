@@ -48,7 +48,7 @@ function ClaimingBoard({ board, refuses = false }: { board: SquaresBoardData; re
   const [boxes, setBoxes] = useState(board.boxes);
   const [writes] = useState(() => {
     const send = (change: (held: SquaresBoxDto[], at: BoxChange['path']) => SquaresBoxDto[]) => answerAfter(900, ({ path }: BoxChange) => {
-      if (refuses) throw new ApiError({ error: { code: 'SQUARES_BOX_TAKEN', message: 'Taken' } }, 409);
+      if (refuses) throw new ApiError({ error: { code: 'SQUARES_BOX_TAKEN', kind: 'CONFLICT', message: 'Taken' } }, 409);
       setBoxes((held) => change(held, path));
       return {} as SquaresBoardResponse; // The story holds the boxes itself; nothing reads the answer.
     });

@@ -853,7 +853,9 @@
     "clearDrawReceiptsPending": "epic #4437: #4468: the queued job is what is owed",
     "recordDrawReceiptsFailed": "epic #4437: #4468: the job's own attempts",
     "receiptsPendingContestSeasonSlotId": "epic #4437: #4468: the event in the receipts job's payload",
-    "receiptsFailedAttempts": "epic #4437: #4468: the job's own attempts"
+    "receiptsFailedAttempts": "epic #4437: #4468: the job's own attempts",
+    "inferStatusCode": "epic #4437: #4434: the code's kind on ApiErrorDefinition, and HTTP_STATUS_BY_KIND in core/error-handler.ts",
+    "PERMANENT_SOURCE_ERRORS": "epic #4437: #4434: ApiErrorDefinition.retryable, read through ApiErrorDefinitionReader"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1707,5 +1709,7 @@
   "clearDrawReceiptsPending": 0,
   "recordDrawReceiptsFailed": 0,
   "receiptsPendingContestSeasonSlotId": 0,
-  "receiptsFailedAttempts": 0
+  "receiptsFailedAttempts": 0,
+  "inferStatusCode": 0,
+  "PERMANENT_SOURCE_ERRORS": 0
 }

@@ -352,7 +352,7 @@ describe('SDK Functional: Squads', () => {
     });
 
     expectFunctionalError(duplicateCreateResponse, {
-      status: 400,
+      status: 409,
       code: 'SQUAD_MEMBERSHIP_CONFLICT',
     });
   });

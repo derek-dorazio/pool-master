@@ -262,7 +262,7 @@ describe('RootAdminStartingSoonPage', () => {
   });
 
   it('says so when a sync is refused', async () => {
-    mocks.submitEventSync.mockResolvedValue({ error: { error: { code: 'EVENT_NOT_FOUND', message: 'Event not found' } } });
+    mocks.submitEventSync.mockResolvedValue({ error: { error: { code: 'EVENT_NOT_FOUND', kind: 'NOT_FOUND', message: 'Event not found' } } });
     renderPage();
 
     await screen.findByTestId('root-admin-upcoming-start-game-late');
@@ -293,7 +293,7 @@ describe('RootAdminStartingSoonPage', () => {
   });
 
   it('keeps the kickoff dialog open with the API\'s reason when the feed already sends a timed kickoff', async () => {
-    mocks.enterGameKickoff.mockResolvedValue({ error: { error: { code: 'GAME_KICKOFF_FED', message: 'Kickoff is fed' } } });
+    mocks.enterGameKickoff.mockResolvedValue({ error: { error: { code: 'GAME_KICKOFF_FED', kind: 'CONFLICT', message: 'Kickoff is fed' } } });
     renderPage();
 
     await screen.findByTestId('root-admin-upcoming-start-game-entered');
@@ -389,7 +389,7 @@ describe('RootAdminStartingSoonPage', () => {
   });
 
   it('says so when the league\'s Seasons cannot be read', async () => {
-    mocks.listSportLeagueSeasons.mockResolvedValue({ error: { error: { code: 'EVENT_NOT_FOUND', message: 'nope' } } });
+    mocks.listSportLeagueSeasons.mockResolvedValue({ error: { error: { code: 'EVENT_NOT_FOUND', kind: 'NOT_FOUND', message: 'nope' } } });
     renderPage();
 
     await screen.findByTestId('root-admin-upcoming-start-slot-bowl');
@@ -402,7 +402,7 @@ describe('RootAdminStartingSoonPage', () => {
     mocks.listUpcomingStarts.mockResolvedValue({
       data: { ...STARTS, slots: [{ ...BOWL, openFindings: [{ id: 'finding-a', kind: 'START_TIME_MISSING', status: 'OPEN' }, { id: 'finding-b', kind: 'SLOT_GAMES_NOT_PLACED_AT_START', status: 'OPEN' }] }] },
     });
-    mocks.changeProviderSyncFindingStatus.mockResolvedValue({ error: { error: { code: 'EVENT_NOT_FOUND', message: 'nope' } } });
+    mocks.changeProviderSyncFindingStatus.mockResolvedValue({ error: { error: { code: 'EVENT_NOT_FOUND', kind: 'NOT_FOUND', message: 'nope' } } });
     renderPage();
 
     await screen.findByTestId('root-admin-upcoming-start-slot-bowl');

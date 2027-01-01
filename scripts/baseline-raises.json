@@ -5285,6 +5285,18 @@
       "key": "receiptsFailedAttempts",
       "now": 0,
       "reason": "retired by #4468"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "inferStatusCode",
+      "now": 0,
+      "reason": "retired by #4434"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PERMANENT_SOURCE_ERRORS",
+      "now": 0,
+      "reason": "retired by #4434"
     }
   ]
 }
