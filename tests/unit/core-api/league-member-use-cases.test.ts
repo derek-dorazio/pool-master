@@ -81,7 +81,6 @@ describe('MemberService — changing roles', () => {
     });
 
     await expect(attempt).rejects.toMatchObject({ code: 'LEAGUE_LAST_COMMISSIONER_REQUIRED' });
-    await expect(attempt).rejects.toMatchObject({ code: 'LEAGUE_LAST_COMMISSIONER_REQUIRED' });
     expect(world.membershipOf(league.id, commissioner.id)?.role).toBe(LeagueRole.COMMISSIONER);
   });
 
@@ -115,7 +114,7 @@ describe('MemberService — changing roles', () => {
     })).rejects.toMatchObject({ code: 'LEAGUE_MEMBER_ROLE_UNCHANGED' });
   });
 
-  it('refuses a role change for someone who never joined with MemberNotFoundError', async () => {
+  it('refuses a role change for someone who never joined with LEAGUE_MEMBER_NOT_FOUND', async () => {
     const { world, league } = leagueWithCommissioner();
 
     const attempt = memberService(world).changeRole({ leagueId: league.id, targetUserId: 'stranger', newRole: LeagueRole.MEMBER });
@@ -223,7 +222,7 @@ describe('MemberService — removing a member', () => {
       .rejects.toMatchObject({ code: 'LEAGUE_MEMBER_ALREADY_INACTIVE' });
   });
 
-  it('refuses to remove someone who never joined with MemberNotFoundError', async () => {
+  it('refuses to remove someone who never joined with LEAGUE_MEMBER_NOT_FOUND', async () => {
     const { world, league } = leagueWithCommissioner();
     await expect(memberService(world).removeMember(league.id, 'stranger')).rejects.toMatchObject({ code: 'LEAGUE_MEMBER_NOT_FOUND' });
   });

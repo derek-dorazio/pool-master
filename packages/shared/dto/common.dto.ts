@@ -16,8 +16,7 @@ export const JsonObjectSchema = z.record(z.string(), z.unknown()).describe('Arbi
  */
 export const EmailInputSchema = z.string().trim().toLowerCase().max(EMAIL_MAX_LENGTH).check(z.email());
 /**
- * A username a person chooses: 3 to 100 characters with no spaces. One rule for sign-up and a
- * username change (#3148).
+ * A username a person chooses, with no spaces. One rule for sign-up and a username change (#3148).
  */
 export const UsernameInputSchema = z
   .string()
@@ -36,8 +35,7 @@ export const AccountIdentifierInputSchema = z
   .min(1)
   .max(Math.max(USERNAME_MAX_LENGTH, EMAIL_MAX_LENGTH));
 /**
- * A new password a person chooses: 8 to 128 characters. One rule for register, change password
- * and the reset link, so the three cannot drift apart (#847).
+ * A new password a person chooses. One rule for register, change password and the reset link, so the three cannot drift apart (#847).
  */
 export const NewPasswordInputSchema = z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH);
 /**
