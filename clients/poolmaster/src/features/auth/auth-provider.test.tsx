@@ -170,7 +170,6 @@ describe('AuthProvider', () => {
     refreshTokenMock.mockResolvedValue({
       data: {
         accessToken: 'access-2',
-        refreshToken: 'refresh-2',
         csrfToken: 'csrf-2',
       },
     });
