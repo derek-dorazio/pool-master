@@ -220,11 +220,11 @@ describe("ListPage", () => {
     });
 
     it("is the menu of the row before it when the last row goes", async () => {
-      deletablePools(["Masters", "Derby"]);
+      deletablePools(["Masters", "Derby", "Open"]);
 
-      await deletePool("Derby");
+      await deletePool("Open");
 
-      expect(screen.getByRole("button", { name: "Actions for Masters" })).toHaveFocus();
+      expect(screen.getByRole("button", { name: "Actions for Derby" })).toHaveFocus();
     });
 
     it("is the list's own empty words when the only row goes", async () => {
@@ -242,6 +242,13 @@ describe("ListPage", () => {
 
       expect(screen.getByTestId("pools-first-use")).toHaveFocus();
       expect(screen.getByTestId("pools-first-use")).toHaveTextContent("No pools yetCreate one to begin.");
+    });
+
+    it("is left alone by first-use words on a list that loads empty", async () => {
+      deletablePools([], { empty: undefined, firstUse: { title: "No pools yet", body: "Create one to begin." } });
+
+      expect(await screen.findByTestId("pools-first-use")).toBeVisible();
+      expect(document.body).toHaveFocus();
     });
 
     it("is the next row's link when that row has no menu", async () => {
