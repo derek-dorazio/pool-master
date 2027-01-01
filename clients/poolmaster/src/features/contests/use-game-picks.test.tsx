@@ -5,7 +5,6 @@ import { ContestEntryStatus, ContestStatus } from '@poolmaster/contract';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
-import { CONTEST_POLL_INTERVAL_MS } from './contest-status';
 import { bracketContestFixture, gamePicksFixture } from './test/bracket-fixtures';
 import { gamePicksQueryOptions, saveGamePicksWrite, useGamePicks } from './use-game-picks';
 import { useWrite } from '@/lib/api-writes';
@@ -22,7 +21,7 @@ const ENTRY_ID = 'entry-1';
 // The event's entry slot (#2016): what the picks are read, saved and submitted on.
 const ENTRY_SLOT_ID = 'contest-slot-event-1';
 
-function renderGamePicks(contestStatus: ContestStatus = ContestStatus.OPEN) {
+function renderGamePicks() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const invalidated: unknown[] = [];
   const invalidate = queryClient.invalidateQueries.bind(queryClient);
@@ -33,7 +32,7 @@ function renderGamePicks(contestStatus: ContestStatus = ContestStatus.OPEN) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <MemoryRouter><QueryClientProvider client={queryClient}>{children}</QueryClientProvider></MemoryRouter>
   );
-  const contest = bracketContestFixture({ status: contestStatus });
+  const contest = bracketContestFixture({ status: ContestStatus.OPEN });
   const path = { contestId: contest.id, entryId: ENTRY_ID, contestSeasonSlotId: ENTRY_SLOT_ID };
   // A pick is saved by its pick choice, never by the hook: `pick` is that save's write, run here as a choice runs it.
   const view = renderHook(() => {
@@ -48,8 +47,7 @@ function renderGamePicks(contestStatus: ContestStatus = ContestStatus.OPEN) {
     };
   }, { wrapper });
   const picksKey = getGamePicksQueryKey({ path: { contestId: contest.id, entryId: ENTRY_ID, contestSeasonSlotId: ENTRY_SLOT_ID } });
-  const refetchInterval = () => (queryClient.getQueryCache().find({ queryKey: picksKey })?.observers[0]?.options as { refetchInterval?: unknown } | undefined)?.refetchInterval;
-  return { ...view, contest, invalidated, picksKey, queryClient, refetchInterval };
+  return { ...view, contest, invalidated, picksKey, queryClient };
 }
 
 describe('useGamePicks', () => {
@@ -67,9 +65,24 @@ describe('useGamePicks', () => {
     expect(getGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: contest.id, entryId: ENTRY_ID, contestSeasonSlotId: ENTRY_SLOT_ID } }));
   });
 
-  it('polls the picks while the contest is live, so each pick\'s mark moves with the results, and not before', () => {
-    expect(renderGamePicks(ContestStatus.ACTIVE).refetchInterval()).toBe(CONTEST_POLL_INTERVAL_MS);
-    expect(renderGamePicks(ContestStatus.OPEN).refetchInterval()).toBe(false);
+  it('reads the picks again when the API says to, and no more once it names no time', async () => {
+    vi.useFakeTimers();
+    try {
+      getGamePicksMock
+        .mockResolvedValueOnce({ data: { ...gamePicksFixture(), answeredAt: '2020-03-01T12:00:00.000Z', checkAgainAt: '2020-03-01T12:01:30.000Z' } })
+        .mockResolvedValue({ data: { ...gamePicksFixture(), checkAgainAt: null } });
+      renderGamePicks();
+      await act(() => vi.advanceTimersByTimeAsync(89_000));
+      expect(getGamePicksMock).toHaveBeenCalledTimes(1);
+
+      await act(() => vi.advanceTimersByTimeAsync(2_000));
+      expect(getGamePicksMock).toHaveBeenCalledTimes(2);
+
+      await act(() => vi.advanceTimersByTimeAsync(60 * 60_000));
+      expect(getGamePicksMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('replaces the picks with a pick save\'s answer, says Saved in place and shows no toast', async () => {

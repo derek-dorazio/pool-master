@@ -58,6 +58,7 @@ import {
   LineupIssueKind,
   firstLineupIssue,
   rosterSubmitRefusal,
+  participantPickRefusal,
 } from '@poolmaster/shared/domain';
 import { RosterPickPool, rosterPickPoolOf } from '@poolmaster/shared/db';
 import type { EntryWithSquadReads } from '../contest-entries';
@@ -118,6 +119,7 @@ import type {
   SelectionEntry,
   SelectionView,
   SelectionGroup,
+  SelectionParticipant,
 } from './types';
 import { errorMessage } from '../../core/error-message';
 import type { JobsForWrite } from '../background-jobs/background-job-queue';
@@ -1071,11 +1073,16 @@ function buildSelectionGroups(
       participants: group.participants.map((participant) => ({
         ...participant,
         price: withPrice ? participant.price : undefined,
-        isSelected: selectedSportEventParticipantIds.has(participant.sportEventParticipantId),
+        ...pickStandingOf(participant, withPrice, selectedSportEventParticipantIds.has(participant.sportEventParticipantId)),
       })),
     }));
 }
 
+
+/** Whether the viewed lineup holds the row, and why it cannot be picked when it does not: a held one can always be given back (#4404). */
+function pickStandingOf(participant: SelectionParticipant, needsPrice: boolean, isSelected: boolean): Pick<SelectionGroup['participants'][number], 'isSelected' | 'pickRefusal'> {
+  return { isSelected, pickRefusal: isSelected ? null : participantPickRefusal(participant, { needsPrice }) };
+}
 
 /** What the commissioner's draw deals from, out of the room it read (`loadDrawRoom`): the room's available field. */
 function drawOfRoom(room: SelectionContext): DrawContext {

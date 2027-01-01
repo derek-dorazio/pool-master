@@ -12,6 +12,8 @@ import { DeleteButton } from "./named-buttons";
 import { actionOf } from "./action-of";
 import { RowActionsMenu } from "./row-actions-menu";
 import { Toaster } from "./toaster";
+import { refusalOf } from "./refusal";
+import { refusedByTheApi } from "@/test/refused-by-the-api";
 
 type Request = { path: { teamId: string }; body?: { entryCount: number } };
 type Answer = { team: { id: string } };
@@ -242,13 +244,13 @@ describe("DeleteButton", () => {
     await waitFor(() => expect(getShownToasts().map((toast) => toast.title)).toEqual(["Big Dawgs deleted"]));
   });
 
-  it("given `unavailable`, says why under it and opens no question", () => {
+  it("given a refusal, says why under it and opens no question", () => {
     const send = vi.fn(() => Promise.resolve(answer));
-    inApp(<DeleteButton action={{ write: typedDeleteWrite(send), request, shown: { teamName: "Big Dawgs" } }} data-testid="delete" label="Delete team" unavailable="Inactivate the team first." />);
+    inApp(<DeleteButton action={{ write: typedDeleteWrite(send), request, shown: { teamName: "Big Dawgs" } }} data-testid="delete" label="Delete team" refusal={refusalOf("LeagueDeleteRefusal", "LEAGUE_ACTIVE")} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Delete team" }));
 
-    expect(screen.getByRole("button", { name: "Delete team" })).toHaveAccessibleDescription("Inactivate the team first.");
+    expect(screen.getByRole("button", { name: "Delete team" })).toHaveAccessibleDescription("Inactivate the league first.");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
@@ -272,7 +274,7 @@ describe("a menu row that runs a write behaves as a Button given the same write"
   }
 
   it("asks the same question from either, with the same typed name and the same refusal inside it", async () => {
-    const send = vi.fn(() => Promise.reject(new ApiError({}, 409)));
+    const send = vi.fn(() => Promise.reject(refusedByTheApi()));
     menuAndButton(typedDeleteWrite(send));
 
     for (const prefix of ["button", "row"]) {
@@ -352,7 +354,7 @@ describe("a menu row whose write asks nothing", () => {
   });
 
   it("says a refusal in the app-level message, which stays, and closes the menu", async () => {
-    resendMenu(vi.fn(() => Promise.reject(new ApiError({}, 409))));
+    resendMenu(vi.fn(() => Promise.reject(refusedByTheApi())));
     await userEvent.click(screen.getByRole("button", { name: "Actions for the invite" }));
 
     await userEvent.click(screen.getByTestId("resend"));

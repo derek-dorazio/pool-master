@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { BackButton, CreateButton, EditButton } from "./named-buttons";
+import { refusalOf } from "./refusal";
 
 function Arrived() {
   const location = useLocation();
@@ -69,20 +70,20 @@ describe("a named button opens a page or something on this page", () => {
 
 describe("a named button that cannot be pressed now", () => {
   it("given `to`, is no longer a link, says why under it, and a press goes nowhere", () => {
-    onAPage(<EditButton to="/team/edit" unavailable="This league is inactive." />);
+    onAPage(<EditButton to="/team/edit" refusal={refusalOf("LeagueChangeRefusal", "LEAGUE_INACTIVE")} />);
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
     const edit = screen.getByRole("button", { name: "Edit" });
     expect(edit).toHaveAttribute("aria-disabled", "true");
-    expect(edit).toHaveAccessibleDescription("This league is inactive.");
+    expect(edit).toHaveAccessibleDescription("This league is inactive, so it takes no changes until a commissioner activates it again.");
     fireEvent.click(edit);
     expect(screen.queryByTestId("arrived")).not.toBeInTheDocument();
   });
 
   it("given `onClick`, does not call it", () => {
     const open = vi.fn();
-    onAPage(<BackButton onClick={open} unavailable="Finish this step first." />);
+    onAPage(<BackButton onClick={open} refusal={refusalOf("LeagueChangeRefusal", "LEAGUE_INACTIVE")} />);
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(open).not.toHaveBeenCalled();
-    expect(screen.getByText("Finish this step first.")).toBeInTheDocument();
+    expect(screen.getByText("This league is inactive, so it takes no changes until a commissioner activates it again.")).toBeInTheDocument();
   });
 });

@@ -5483,6 +5483,24 @@
       "key": "PERMANENT_SOURCE_ERRORS",
       "now": 0,
       "reason": "retired by #4434"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "unavailable=",
+      "now": 0,
+      "reason": "retired by #4404"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "unavailable?:",
+      "now": 0,
+      "reason": "retired by #4404"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "takesPermanentDelete",
+      "now": 0,
+      "reason": "retired by #4404"
     }
   ]
 }

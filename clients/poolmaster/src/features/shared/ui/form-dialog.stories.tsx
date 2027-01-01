@@ -8,6 +8,7 @@ import { FormPage } from "./form-page";
 import { ReadOnlyDetailModal } from "./modal-templates";
 import { Switch } from "./switch";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
+import { refusalOf, type StatedRefusal } from "./refusal";
 
 // The gallery has no API: this stands in for a generated request schema, and the writes answer by a timer.
 const zUpdateTeamRequest = z.object({
@@ -16,7 +17,7 @@ const zUpdateTeamRequest = z.object({
   iconKey: z.enum(["STAR", "FLAG", "BOLT"]),
 });
 
-function EditTeam({ write }: { write: typeof saves }) {
+function EditTeam({ refusal, write }: { refusal?: StatedRefusal | null; write: typeof saves }) {
   const [open, setOpen] = useState(true);
   return (
     <>
@@ -29,6 +30,7 @@ function EditTeam({ write }: { write: typeof saves }) {
         ]}
         onClose={() => setOpen(false)}
         open={open}
+        refusal={refusal}
         request={(values) => ({ path: { id: "team-1" }, body: values })}
         schema={zUpdateTeamRequest}
         size="lg"
@@ -75,3 +77,5 @@ type Story = StoryObj<typeof meta>;
 export const Saves: Story = { args: { write: saves } };
 /** Change a field and Save: the reason shows at the top of the form, which keeps what was typed. Typing clears it. */
 export const Refused: Story = { args: { write: isRefused } };
+/** The API rules the form out now: the button and every field are held, and the dialog says why above the fields. */
+export const RuledOut: Story = { args: { refusal: refusalOf("SquadChangeRefusal", "SQUAD_INACTIVE"), write: saves } };

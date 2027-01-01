@@ -2,10 +2,10 @@ import { CircleCheck } from 'lucide-react';
 import { formatContestTypeName } from '@poolmaster/contract';
 import { displayString, eventNameLabel } from '@poolmaster/contract/display-strings';
 import type { ContestEventDto } from '@/lib/api';
+import type { AsOf } from '@/lib/timed-read';
 import { FormatIllustration } from '@/features/contest-types/components';
 import { buildLeagueAdminContestPath, buildLeagueAdminContestSetupPath, buildLeagueAdminContestsPath } from '@/features/leagues/league-routing';
-import { Icon, LinkTile, Text, TextLink, Tile, formatDateDisplay, useDisplayPreferences } from '@/features/shared/ui';
-import { formatEventStartsIn } from '../contest-readiness';
+import { Icon, LinkTile, Text, TextLink, Tile, TimeUntil, formatDateDisplay, useDisplayPreferences } from '@/features/shared/ui';
 
 type ListedContestType = ContestEventDto['contestTypes'][number];
 
@@ -29,7 +29,7 @@ function contestTypeTarget(leagueCode: string, event: ContestEventDto, type: Lis
  * with no format chosen; a picture opens it on that type, or, marked with a check, the contest
  * the league already runs of it.
  */
-export function ContestEventTile({ event, isComingSoon, leagueCode, templateId }: { event: ContestEventDto; isComingSoon: boolean; leagueCode: string; templateId: string | undefined }) {
+export function ContestEventTile({ asOf, event, isComingSoon, leagueCode, templateId }: { asOf: AsOf | null; event: ContestEventDto; isComingSoon: boolean; leagueCode: string; templateId: string | undefined }) {
   const displayPreferences = useDisplayPreferences();
   const name = eventNameLabel(event);
   const testId = `create-contest-event-${event.sportEventId}`;
@@ -41,7 +41,8 @@ export function ContestEventTile({ event, isComingSoon, leagueCode, templateId }
             <TextLink size="sm" testId={`${testId}-set-up`} to={buildLeagueAdminContestSetupPath(leagueCode, event.sportEventId, { templateId })} truncate weight="semibold">{name}</TextLink>
           </div>
           <Text as="p" variant="caption">
-            {displayString('page.contests.createListStarts', { date: formatDateDisplay(event.startDate, displayPreferences), startsIn: formatEventStartsIn(event.startDate) })}
+            {formatDateDisplay(event.startDate, displayPreferences)}
+            <TimeUntil around={(time) => <> · {time}</>} asOf={asOf} form="days" until={event.startDate} />
           </Text>
         </div>
         <ul className="flex flex-wrap items-center gap-1.5">

@@ -1,7 +1,6 @@
 import type { StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import type { ApiSaveOnPress } from "@/lib/api-writes";
-import { ApiError } from "@/lib/errors";
 import { answerAfter, gallerySaveOnPress } from "@/test/gallery-sends";
 import { PickChoice, PickChoiceSet, PicksSavedLine } from "./pick-choice";
 import { SectionCard } from "./section-card";
@@ -10,7 +9,9 @@ import { FormField } from "./form-field";
 import { LockedChoice } from "./locked-choice";
 import { Switch } from "./switch";
 import { ViewFilter } from "./view-filter";
+import { refusalOf, type StatedRefusal } from "./refusal";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
+import { refusedByTheApi } from "@/test/refused-by-the-api";
 
 type Request = { path: { entryId: string }; body: { game: string; team: string; chosen: boolean } };
 type Answer = { game: string; team: string; chosen: boolean };
@@ -18,9 +19,9 @@ type Send = (request: Request) => Promise<Answer>;
 
 // The gallery has no API: these stand in for a feature's write definitions, and answer by a timer.
 const saveOf = (send: Send) => gallerySaveOnPress(send, { action: "gallery.pick", refused: "That game has started, so its pick is locked." });
-const isRefused = saveOf(answerAfter(800, () => { throw new ApiError({}, 409); }));
+const isRefused = saveOf(answerAfter(800, () => { throw refusedByTheApi(); }));
 
-type Game = { name: string; teams: { name: string; unavailable?: string }[] };
+type Game = { name: string; teams: { name: string; refusal?: StatedRefusal | null }[] };
 
 const WEEK: Game[] = [
   { name: "Bills at Chiefs", teams: [{ name: "Buffalo Bills" }, { name: "Kansas City Chiefs" }] },
@@ -59,7 +60,7 @@ function Week({ games = WEEK, picked = {}, saveTakesMs = 900, selects = "one", w
                     isChosen={isChosen}
                     key={team.name}
                     pick={{ write: saves, request: { path: { entryId: "entry-1" }, body: { game: game.name, team: team.name, chosen: selects === "one" ? true : !isChosen } }, label: team.name }}
-                    unavailable={team.unavailable}
+                    refusal={team.refusal}
                   >
                     {team.name}
                   </PickChoice>
@@ -119,10 +120,10 @@ export const TakesQuickPresses: Story = { args: { picked: { "Packers at Bears": 
 /** Press a team: it goes back, and the app-level message names the team and the reason until dismissed. */
 export const Refused: Story = { args: { write: isRefused } };
 
-/** A team the entry cannot pick says why at its end, and takes no press. */
-export const Unavailable: Story = {
+/** A team the API says this entry cannot pick says why at its end, and takes no press. */
+export const RuledOut: Story = {
   args: {
-    games: [{ name: "Bills at Chiefs", teams: [{ name: "Buffalo Bills", unavailable: "Used · Week 11" }, { name: "Kansas City Chiefs" }] }],
+    games: [{ name: "Bills at Chiefs", teams: [{ name: "Buffalo Bills", refusal: refusalOf("GameSidePickRefusal", "TEAM_USED", { where: "Week 11" }) }, { name: "Kansas City Chiefs" }] }],
   },
 };
 

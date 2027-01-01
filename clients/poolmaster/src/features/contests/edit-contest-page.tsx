@@ -208,11 +208,10 @@ function EditContestForm({
           event={event}
           leagueId={leagueId}
           participant={participant}
+          previewRefusal={managedContest.previewRefusal}
           rulesError={parsedPreview.error}
-          contestType={contestType}
           scoring={configuration.scoring}
           tiebreaker={managedContest.tiebreaker}
-          tierCount={tierCount}
         />
       )}
       isPending={saveMutation.isPending}

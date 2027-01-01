@@ -5,15 +5,15 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { getSelectionStateQueryKey, selectContestPick, submitContestEntry, unselectContestPick, updateContestEntry, type ContestDetailDto, type ContestEntryDetailDto, type SelectionStateResponse } from '@/lib/api';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
-import { ContestEntryStatus, ContestType } from '@poolmaster/contract';
+import { ContestEntryStatus } from '@poolmaster/contract';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import { getLogger } from '@/lib/logger';
 import { formatDateTimeDisplay, PicksSavedLine, StatStrip, Text, useDisplayPreferences, formText } from '@/features/shared/ui';
 import { buildHowToPlayFormatPath } from '@/features/event-pages/event-page-paths';
 import {
-  lineupRulesFor,
   lineupSubmitRefusalHint,
   mergePickChange,
+  withTapped,
 } from './contest-entry-lineup';
 import {
   drawProgressItems,
@@ -68,7 +68,7 @@ export function RosterContestEntryPage({ contest, entry }: { contest: ContestDet
           status,
           statusFacts: [{ id: 'entries-close', label: displayString('page.contests.rosterEntries'), value: isEditable ? (contest.locksAt ? displayString('page.contests.rosterCloseAt', { when: closes }) : closes) : displayString('page.contests.rosterClosed') }],
           // A draw entry is on this page only until the draw: once dealt, its page is its result.
-          statusLine: contest.contestType === ContestType.RANDOM_DRAW ? displayString('page.contests.rosterWaitingForDraw') : entryStatusLine({ closes, isOpen: isEditable, status }),
+          statusLine: !contest.membersPick ? displayString('page.contests.rosterWaitingForDraw') : entryStatusLine({ closes, isOpen: isEditable, status }),
           title: roomEntry(entry, room)?.name ?? entry.name,
         };
       }}
@@ -296,10 +296,9 @@ function SelectionRoom({ closes, contest, entry: savedEntry, onChangeEvent, room
       const previousSelectionState = queryClient.getQueryData<SelectionState>(selectionStateQueryKey);
 
       if (previousSelectionState) {
-        const lineupRules = lineupRulesFor(previousSelectionState.contestType);
         queryClient.setQueryData<SelectionState>(
           selectionStateQueryKey,
-          lineupRules.applySelection(previousSelectionState, participantId, entryId),
+          withTapped(previousSelectionState, participantId),
         );
       }
 
@@ -395,7 +394,8 @@ function SelectionRoom({ closes, contest, entry: savedEntry, onChangeEvent, room
   // The contest's tiebreaker, the API's (#2018): a golf entry's winning score, none for a race,
   // whose entries submit without one.
   const tiebreaker = entryTiebreakerUi(selectionState.tiebreaker);
-  const isRandomDraw = contest.contestType === ContestType.RANDOM_DRAW;
+  // Whether the members pick is the API's answer: a draw deals its entries' picks.
+  const isRandomDraw = !contest.membersPick;
   const shownEventId = selectionState.sportEventId;
   // The entry's name and tiebreaker are the contest's: they lock when its first event starts. A
   // random draw closes entries when it deals, even though the contest stays open until tee-off.
@@ -416,8 +416,9 @@ function SelectionRoom({ closes, contest, entry: savedEntry, onChangeEvent, room
     && selectedTiebreakerValue !== null
     && Number.isFinite(selectedTiebreakerValue)
     && tiebreaker.options.includes(selectedTiebreakerValue);
-  const isBudget = contest.contestType === ContestType.BUDGET_PICK;
+  // The API sends a lineup summary only where picks are made against a budget.
   const lineupSummary = selectionState.lineupSummary ?? null;
+  const isBudget = lineupSummary !== null;
   // Why Submit is off, or null: the API's reason (#4364), else a tiebreaker not chosen, which the submit must carry.
   const submitHint = selectionState.submitRefusal !== null
     ? lineupSubmitRefusalHint(selectionState, selectionState.submitRefusal)
@@ -498,7 +499,7 @@ function SelectionRoom({ closes, contest, entry: savedEntry, onChangeEvent, room
       <StatStrip
         items={isRandomDraw
           ? drawProgressItems({ noun: participantNoun, rosterSize: selectionState.rosterSize })
-          : rosterProgressItems({ isBudget, isEditable, lineupSummary, selectionGroups })}
+          : rosterProgressItems({ isEditable, lineupSummary, selectionGroups })}
         testId="contest-entry-progress"
       />
 

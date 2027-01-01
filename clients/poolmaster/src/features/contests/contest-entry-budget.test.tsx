@@ -18,6 +18,7 @@ function buildGroup(selected: { id: string; name: string; price: number }[]): Se
     seedNumber: null,
     orderIndex: index + 1,
     isAvailable: true,
+    pickRefusal: null,
     isSelected: true,
   }));
   return { groupId: 'budget', groupName: 'Budget', groupNumber: 1, picksFromGroup: 6, selectedParticipantIds: selected.map(({ id }) => id), participants };

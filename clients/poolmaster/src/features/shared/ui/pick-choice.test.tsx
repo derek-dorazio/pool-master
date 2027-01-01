@@ -9,6 +9,8 @@ import { dismissAllToasts, getShownToasts } from "@/lib/toast-store";
 import { PickChoice, PickChoiceSet, PicksSavedLine } from "./pick-choice";
 import { Toaster } from "./toaster";
 import { usePickSave } from "./use-pick-save";
+import { refusalOf, type StatedRefusal } from "./refusal";
+import { refusedByTheApi } from "@/test/refused-by-the-api";
 
 type Request = { path: { entryId: string }; body: { team: string; chosen: boolean } };
 type Answer = { chosen: string[]; returnedToDraft: boolean };
@@ -49,7 +51,7 @@ function heldSend() {
   return { send, next };
 }
 
-type Team = { name: string; unavailable?: string };
+type Team = { name: string; refusal?: StatedRefusal | null };
 
 /**
  * A set of choices as a page holds it: each shows what the API last answered, here kept by the
@@ -88,7 +90,7 @@ function Choices({ chosenAtStart = [], selects = "one", teams, write, unpick, ch
                 label: team.name,
               }}
               testId={team.name}
-              unavailable={team.unavailable}
+              refusal={team.refusal}
             >
               {team.name}
             </PickChoice>
@@ -233,7 +235,7 @@ describe("PickChoice saves its own press", () => {
 
     fireEvent.click(radio("Chiefs"));
     await waitFor(() => expect(radio("Chiefs")).toBeChecked());
-    next().refuse(new ApiError({}, 409));
+    next().refuse(refusedByTheApi());
 
     await waitFor(() => expect(getShownToasts()).toEqual([
       expect.objectContaining({ title: "Chiefs", description: "We could not save that pick.", tone: "danger" }),
@@ -268,7 +270,7 @@ describe("PickChoice saves its own press", () => {
 
     fireEvent.click(radio("Chiefs"));
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
-    next().refuse(new ApiError({}, 409));
+    next().refuse(refusedByTheApi());
 
     await waitFor(() => expect(getShownToasts()).toEqual([expect.objectContaining({ title: "Chiefs" })]));
     expect(screen.queryByRole("radio", { name: /Chiefs/ })).not.toBeInTheDocument();
@@ -279,7 +281,7 @@ describe("PickChoice saves its own press", () => {
     inApp(<Choices teams={BILLS_CHIEFS} write={keeping(send)} />);
     fireEvent.click(radio("Chiefs"));
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
-    next().refuse(new ApiError({}, 409));
+    next().refuse(refusedByTheApi());
     await waitFor(() => expect(getShownToasts()).toHaveLength(1));
     await waitFor(() => expect(radio("Bills")).not.toHaveAttribute("aria-disabled"));
 
@@ -364,7 +366,7 @@ describe("PickChoice saves its own press", () => {
     inApp(<Page />);
     fireEvent.click(radio("Chiefs"));
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
-    next().refuse(new ApiError({}, 409));
+    next().refuse(refusedByTheApi());
     await waitFor(() => expect(getShownToasts()).toHaveLength(1));
     await waitFor(() => expect(radio("Chiefs")).not.toHaveAttribute("aria-busy"));
 
@@ -403,7 +405,7 @@ describe("PickChoice saves its own press", () => {
     await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
     fireEvent.click(radio("Chiefs"));
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
-    next().refuse(new ApiError({}, 409));
+    next().refuse(refusedByTheApi());
     await waitFor(() => expect(getShownToasts()).toHaveLength(1));
 
     fireEvent.click(screen.getByRole("button", { name: "A game reopens" }));
@@ -450,9 +452,9 @@ describe("PickChoice saves its own press", () => {
     await waitFor(() => expect(radio("Packers")).not.toHaveAttribute("aria-busy"));
   });
 
-  it("cannot be pressed when unavailable, and says why at its end and to a screen reader", () => {
+  it("cannot be pressed when the API refuses it, and says why at its end and to a screen reader", () => {
     const { send } = heldSend();
-    inApp(<Choices teams={[{ name: "Bills", unavailable: "Used · Week 11" }, { name: "Chiefs" }]} write={keeping(send)} />);
+    inApp(<Choices teams={[{ name: "Bills", refusal: refusalOf("GameSidePickRefusal", "TEAM_USED", { where: "Week 11" }) }, { name: "Chiefs" }]} write={keeping(send)} />);
 
     fireEvent.click(radio("Bills"));
 
@@ -672,7 +674,7 @@ describe("PickChoice takes quick presses in turn", () => {
     next().land(answer("Rahm"));
     await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
 
-    next().refuse(new ApiError({}, 409));
+    next().refuse(refusedByTheApi());
 
     await waitFor(() => expect(getShownToasts()).toEqual([
       expect.objectContaining({ title: "Scheffler", description: "We could not save that pick. The pick after it was not saved either.", tone: "danger" }),
@@ -690,7 +692,7 @@ describe("PickChoice takes quick presses in turn", () => {
     const send = vi.fn<Send>()
       .mockImplementationOnce(() => new Promise((resolve) => { land = () => resolve(answer("Rahm")); }))
       // Refused at once, before the page has drawn that this save started.
-      .mockRejectedValueOnce(new ApiError({}, 409));
+      .mockRejectedValueOnce(refusedByTheApi());
     function Page() {
       const [teams, setTeams] = useState(GOLFERS);
       return (
@@ -733,7 +735,7 @@ describe("the refusal of a pick with others waiting behind it", () => {
     fireEvent.click(pressed("McIlroy"));
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
 
-    next().refuse(new ApiError({}, 409));
+    next().refuse(refusedByTheApi());
 
     await waitFor(() => expect(getShownToasts()).toEqual([
       expect.objectContaining({ title: "Rahm", description: "We could not save that pick. The 2 picks after it were not saved either." }),
@@ -747,7 +749,7 @@ describe("the refusal of a pick with others waiting behind it", () => {
     fireEvent.click(pressed("Rahm"));
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
 
-    next().refuse(new ApiError({}, 409));
+    next().refuse(refusedByTheApi());
 
     await waitFor(() => expect(getShownToasts()).toEqual([
       expect.objectContaining({ title: "Rahm", description: "We could not save that pick." }),
@@ -1009,7 +1011,7 @@ describe("PickChoice's number", () => {
   type RankRequest = { path: { entryId: string }; body: Ranked };
 
   /** Two teams of one game, the Bills picked with 2: each press or number is one save the test settles itself. */
-  function renderRanked({ unavailable }: { unavailable?: string } = {}) {
+  function renderRanked({ refusal }: { refusal?: StatedRefusal | null } = {}) {
     const waiting: { request: RankRequest; land: () => void; refuse: () => void }[] = [];
     const hold = vi.fn((_request: RankRequest) => undefined);
     function Game() {
@@ -1020,7 +1022,7 @@ describe("PickChoice's number", () => {
           waiting.push({
             request,
             land: () => { setSaved(request.body); resolve(request.body); },
-            refuse: () => reject(new ApiError({}, 409)),
+            refuse: () => reject(refusedByTheApi()),
           });
         }),
       }), { caches: () => [], invalidates: () => [], log: { feature: "pick-choice-test", action: "rank.save" }, refused: { fallback: "We could not save that pick." }, toastWhen: () => null }));
@@ -1033,7 +1035,7 @@ describe("PickChoice's number", () => {
               key={team}
               number={{ label: "Confidence", value: saved.value, options: [{ value: 3, note: "swaps with GB" }, { value: 2 }, { value: 1 }], requestFor: (value) => requestFor(team, value) }}
               pick={{ write, request: requestFor(team, saved.value), label: team }}
-              unavailable={saved.team === team ? unavailable : undefined}
+              refusal={saved.team === team ? refusal : null}
             >
               {team}
             </PickChoice>
@@ -1092,7 +1094,7 @@ describe("PickChoice's number", () => {
   });
 
   it("shows the number of a chosen team that can no longer be picked without letting it change, and says why on the team", () => {
-    renderRanked({ unavailable: "Withdrawn" });
+    renderRanked({ refusal: refusalOf("GameSidePickRefusal", "TEAM_WITHDRAWN", { where: null }) });
     expect(screen.getByRole("combobox")).toHaveValue("2");
     expect(screen.getByRole("combobox")).toBeDisabled();
     expect(screen.getByRole("radio", { name: /Bills/ })).toHaveAccessibleDescription("Withdrawn");

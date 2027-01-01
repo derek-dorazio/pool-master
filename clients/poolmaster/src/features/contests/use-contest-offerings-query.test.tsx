@@ -10,7 +10,7 @@ const listContestOfferingsMock = vi.fn();
 bindApiMocks({ listContestOfferings: listContestOfferingsMock });
 
 function renderOfferings(leagueId: string | undefined, sportEventId: string | undefined) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );

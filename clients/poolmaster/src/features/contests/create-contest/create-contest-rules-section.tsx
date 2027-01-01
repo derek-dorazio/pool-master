@@ -6,7 +6,7 @@ import { ContestRulesFields } from '../contest-rules-fields';
 import type { ContestRulesBounds } from '../contest-rules/rules-module';
 import type { ContestScoringBoundsDto } from '@/lib/api';
 import type { ScoringSettingsFieldsProps } from '../contest-scoring-settings';
-import type { CreateContestFormValues } from './create-contest-helpers';
+import type { CreatableContestType, CreateContestFormValues } from './create-contest-helpers';
 
 /**
  * Create contest, step 3: the chosen format's rules, then its scoring settings when the scoring
@@ -16,6 +16,7 @@ import type { CreateContestFormValues } from './create-contest-helpers';
  */
 export function CreateContestRulesSection({
   bounds,
+  contestType,
   isLoadingPresets,
   onChange,
   rulesError,
@@ -29,6 +30,7 @@ export function CreateContestRulesSection({
   values,
 }: {
   bounds: ContestRulesBounds;
+  contestType: CreatableContestType;
   /** The chosen event's presets are still loading. */
   isLoadingPresets: boolean;
   onChange: (next: Partial<CreateContestFormValues>) => void;
@@ -63,7 +65,7 @@ export function CreateContestRulesSection({
             onChange={onChange}
             participant={sportVocabulary(sport).participant}
             salaryCap={salaryCap}
-            contestType={values.contestType}
+            contestType={contestType}
             tierCount={tierCount}
             values={values}
           />

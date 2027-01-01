@@ -28,6 +28,7 @@ function buildParticipant(
     seedNumber: null,
     orderIndex,
     isAvailable: true,
+    pickRefusal: null,
     isSelected,
   };
 }
@@ -196,6 +197,8 @@ describe("contest entry selection: withdrawn golfers and card details", () => {
               ...participant,
               status: SportEventParticipantStatus.WITHDRAWN,
               isAvailable: false,
+              // The API refuses nothing about a pick the entry holds: it can always be given up.
+              pickRefusal: participant.isSelected ? null : ("WITHDRAWN" as const),
             }
           : participant,
       ),

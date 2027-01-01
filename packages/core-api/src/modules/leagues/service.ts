@@ -18,7 +18,7 @@ import type {
   LeagueMembership,
   PointsProfilePlace,
 } from '@poolmaster/shared/domain';
-import { isActiveLeague, customPointsProblem, LeagueIconKey, LeagueRole, PlanFeature, isLeagueReadOnly, takesActivation, takesPermanentDelete } from '@poolmaster/shared/domain';
+import { isActiveLeague, customPointsProblem, LeagueIconKey, LeagueRole, PlanFeature, isLeagueReadOnly, leagueDeleteRefusal, takesActivation } from '@poolmaster/shared/domain';
 import type { LeagueDelete } from './league-delete';
 import { PlanFeatureNotIncludedError } from '../plans/plan-feature-error';
 import { ensureDefaultSquadForLeagueMember } from '../squads/default-squad';
@@ -485,7 +485,7 @@ export class LeagueService {
       throw new LeagueNotFoundError(leagueId);
     }
 
-    if (!takesPermanentDelete(league)) {
+    if (leagueDeleteRefusal(league) !== null) {
       this.logger?.warn({
         action: 'league.delete.requiresInactive',
         data: { leagueId },

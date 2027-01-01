@@ -1,5 +1,5 @@
-import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
-import { ContestEntryRefusal, ContestEntryStatus, ContestFormat, ContestStatus, ContestType, formatDollars, formatContestTypeName } from '@poolmaster/contract';
+import { displayString, enumLabel, slotLabel } from '@poolmaster/contract/display-strings';
+import { ContestBoard, ContestEntryMethod, ContestEntryRefusal, ContestEntryStatus, ContestStatus, formatDollars, formatContestTypeName } from '@poolmaster/contract';
 import { Pencil } from 'lucide-react';
 import { useEffect } from 'react';
 import { Link, useParams } from 'react-router';
@@ -49,7 +49,6 @@ import { contestEntryReads, useContestEntriesQuery, useContestEntryQuery } from 
 import { useContestLeague } from './use-contest-league';
 import { useLiveContestQuery } from './use-contest-query';
 import { PickEmEntryPicks } from './pick-em-entry-picks';
-import { useSurvivorEntryPick } from './survivor-entry-pick';
 
 /**
  * Whether an entry row of this contest opens to its picks on the entry list. A lineup's does, and
@@ -57,8 +56,20 @@ import { useSurvivorEntryPick } from './survivor-entry-pick';
  * status line (#1757), and bracket and squares rows are still in design (#1739), so the viewer's
  * own open their pick screen through ✎ instead.
  */
-function opensToPicks(contest: Pick<ContestDetailDto, 'contestFormat' | 'contestType'>) {
-  return contest.contestFormat === ContestFormat.ROSTER || contest.contestType === ContestType.PICK_EM;
+function opensToPicks({ board }: Pick<ContestDetailDto, 'board'>) {
+  return board === ContestBoard.ROSTER || board === ContestBoard.PICK_EM;
+}
+
+/**
+ * The one pick an entry holds on the slot the page opens on, by that slot's name: "Week 1: PHI".
+ * The API sends it only on the viewer's own entry, in a contest with one pick a slot (#1757); null
+ * for any other.
+ */
+function describeCurrentPick({ currentPick }: Pick<ContestEntrySummaryDto, 'currentPick'>, { coveredSlots }: Pick<ContestDetailDto, 'coveredSlots'>) {
+  if (currentPick === null) return null;
+  const team = currentPick.teamShortName ?? currentPick.team;
+  const slot = coveredSlots.find((covered) => covered.contestSeasonSlotId === currentPick.contestSeasonSlotId);
+  return slot === undefined ? team : `${slotLabel(slot)}: ${team}`;
 }
 
 /**
@@ -123,12 +134,11 @@ function EntryRow({
   // The viewer's own entry, read whole: its row says so while it loads, and offers Try again if the read fails.
   const ownQuery = useContestEntryQuery(contest.id, entry.id, isMine);
   const own = ownQuery.data?.entry;
-  // A survivor entry of the viewer's names its team on its status line (#1757).
-  const survivorPick = useSurvivorEntryPick(contest, entry.id, currentSlot, isMine && contest.contestType === ContestType.SURVIVOR);
+  const currentPick = describeCurrentPick(entry, contest);
   const entryPath = buildLeagueContestEntryPath(leagueCode, contest.id, entry.id);
   // A bracket's own entries open their bracket from the icon before the name (#1753); the other
   // formats keep ✎ at the row's end.
-  const editsFromIcon = isMine && canWithdraw && contest.contestType === ContestType.BRACKET;
+  const editsFromIcon = isMine && canWithdraw && contest.entryMethod === ContestEntryMethod.BRACKET;
   // The icon is the contest's own type's, from the contest type table.
   const EditIcon = contestTypeRow(contest.contestType).icon;
   const summary = (
@@ -167,7 +177,7 @@ function EntryRow({
           <div className="mt-1">
             <Text as="p" data-testid={`contest-board-entry-status-${entry.id}`} tone="muted" variant="caption">
               {describeOwnEntry(own, currentSlot, spendInEvent(own, currentEventId))}
-              {survivorPick === null ? null : ` · ${survivorPick}`}
+              {currentPick === null ? null : ` · ${currentPick}`}
             </Text>
           </div>
         ) : isMine && ownQuery.isLoading ? (
@@ -225,7 +235,7 @@ function EntryRow({
           summary={summary}
           toggleTestId={`contest-board-toggle-${entry.id}`}
         >
-          {contest.contestType === ContestType.PICK_EM ? (
+          {contest.board === ContestBoard.PICK_EM ? (
             currentSlot?.sportEventId ? <PickEmEntryPicks contest={contest} entryId={entry.id} slot={{ ...currentSlot, sportEventId: currentSlot.sportEventId }} /> : null
           ) : (
             own ? <EntryLineupPicks entryId={entry.id} lineupValue={own.lineupValue} noun={contestRosterParticipantNoun(contest)} picks={picksInEvent(own, currentEventId)} /> : null
@@ -334,7 +344,7 @@ export function ContestEntryListPage() {
   const expandableIds = opensToPicks(contest) ? myEntryIds : [];
   const linkedMineId = myEntryIds.find((entryId) => entryId === linkedEntry.entryId) ?? null;
   // A squares board lands on its own linked entry once its boxes load.
-  landOn(contest.contestType === ContestType.SQUARES ? null : linkedMineId, () => {
+  landOn(contest.board === ContestBoard.SQUARES ? null : linkedMineId, () => {
     if (linkedMineId !== null && expandableIds.includes(linkedMineId)) {
       openRows.open(linkedMineId);
     }
@@ -425,10 +435,10 @@ export function ContestEntryListPage() {
 
       {/* A contest being set up has nobody to list (#1768); a squares board waits for it to open. */}
       {isSetUp ? (
-        contest.contestType === ContestType.SQUARES ? (
+        contest.board === ContestBoard.SQUARES ? (
           <ContestEntryListSquaresPendingSection />
         ) : null
-      ) : contest.contestType === ContestType.SQUARES ? (
+      ) : contest.board === ContestBoard.SQUARES ? (
         <>
           {/* A squares entry has no row of its own, so its Withdraw sits above the board (#2673, #2819). */}
           {canWithdraw && hasMine ? (

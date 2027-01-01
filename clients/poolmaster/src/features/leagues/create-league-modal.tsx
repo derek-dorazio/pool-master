@@ -19,7 +19,7 @@ import { buildLeagueWebAddress, rememberRecentLeagueCode } from "./league-routin
 import { suggestLeagueCode } from "./create-league-form";
 import { leagueListReads } from "./use-leagues-query";
 import { refusedFieldOf } from '@poolmaster/contract/error-details';
-import { refusalOf } from '@/lib/errors';
+import { errorAnswerOf } from '@/lib/errors';
 
 const LEAGUE_CODE_PATTERN = /^[A-Z0-9]{3,16}$/;
 
@@ -135,7 +135,7 @@ export function CreateLeagueModal({
     onCreated(createdCode);
   }
 
-  const isTakenAddress = refusedFieldOf(refusalOf(create.error)) === 'leagueCode';
+  const isTakenAddress = refusedFieldOf(errorAnswerOf(create.error)) === 'leagueCode';
   const leagueCodeError = form.formState.errors.leagueCode?.message
     ?? (isTakenAddress ? displayString('page.leagues.createLeagueAddressTaken') : undefined);
 

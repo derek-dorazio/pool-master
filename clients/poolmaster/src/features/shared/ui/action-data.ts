@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 import type { LinkProps } from "react-router";
+import type { StatedRefusal } from "./refusal";
 
 /** How the piece that draws an action as a button wants it: the size its place gives, and whether it is drawn as the place's main action. */
 export type ActionLook = { isMain: boolean; size: "sm" | "md" };
@@ -22,8 +23,8 @@ export type DrawnAction = {
   label: string;
   testId: string | undefined;
   tone: "default" | "danger";
-  /** Why it cannot be pressed now; the piece shows the reason, as a button or as a menu's row. */
-  unavailable: string | undefined;
+  /** Why it cannot be pressed now, or null; the piece shows the reason, as a button or as a menu's row. */
+  refusal: StatedRefusal | null;
   /** The action as its standard button. */
   button: (look: ActionLook) => ReactElement;
   menu: ActionInMenu;

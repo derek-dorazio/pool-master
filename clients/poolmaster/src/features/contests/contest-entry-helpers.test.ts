@@ -20,7 +20,7 @@ describe('contest entry helpers', () => {
   it('shows the picks made against the picks needed across every tier', () => {
     const group = (groupId: string, picksFromGroup: number, selectedParticipantIds: string[]) => ({ groupId, groupName: groupId, picksFromGroup, selectedParticipantIds });
     const [picked] = rosterProgressItems({
-      isBudget: false, isEditable: false, lineupSummary: null,
+      isEditable: false, lineupSummary: null,
       selectionGroups: [group('a', 2, ['p1', 'p2']), group('b', 2, ['p3']), group('c', 1, [])],
     });
     expect(picked.value).toBe('3 of 5');

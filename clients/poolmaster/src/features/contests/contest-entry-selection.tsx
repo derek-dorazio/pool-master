@@ -12,6 +12,7 @@ import {
   Chip,
   FormField,
   ExpandableRow,
+  refusalOf,
   SectionCard,
   SectionEmpty,
   SectionBody,
@@ -83,9 +84,8 @@ function TierPickRow({
       isPicked={isSelected}
       name={selectionParticipantLabel(participant)}
       press={pressOf(participant, isSelected)}
+      refusal={refusalOf('ParticipantPickRefusal', participant.pickRefusal, { sport })}
       testId={`contest-entry-participant-${participant.sportEventParticipantId}`}
-      // A held participant can still be given back after withdrawing: otherwise the entry would be stuck holding them.
-      unavailable={participant.isAvailable || isSelected ? undefined : unavailableParticipantLabel(participant, sport)}
     />
   );
 }

@@ -13,9 +13,7 @@ import {
   getSurvivorLeaderboardQueryKey,
 } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
-import { hasErrorCode } from '@/lib/errors';
 import { timedRead } from '@/lib/timed-read';
-import { leaderboardRefusalOf } from './contest-leaderboard';
 import { useContestOnceSettled, useContestStatusOfBoard } from './use-contest-query';
 
 /**
@@ -36,15 +34,6 @@ export function leaderboardReads(contestId: string) {
 }
 
 /**
- * Whether to ask at once for a read again after it fails, where the answer sets the time of the
- * next one: with no answer there is no such time, so the page would stay on its error. Not where
- * the API refused: another read says the same.
- */
-function isAskedAgainNow(failures: number, error: unknown): boolean {
-  return failures < 3 && leaderboardRefusalOf(error) === undefined && !hasErrorCode(error, 'CONTEST_ENTRY_NOT_FOUND');
-}
-
-/**
  * One entry's opened leaderboard row (#4096), or its own page: its place and total in the contest,
  * and its picks in one covered slot as the viewer may see them. Read again when the API says to,
  * and never once that slot has settled.
@@ -54,10 +43,7 @@ export function useContestEntryStandingQuery({ contestId, contestSeasonSlotId, e
   contestSeasonSlotId: string;
   entryId: string;
 }) {
-  const standing = useQuery({
-    ...timedRead(getContestEntryStandingOptions({ path: { contestId, entryId }, query: { contestSeasonSlotId } })),
-    retry: isAskedAgainNow,
-  });
+  const standing = useQuery(timedRead(getContestEntryStandingOptions({ path: { contestId, entryId }, query: { contestSeasonSlotId } })));
   useContestOnceSettled(contestId, standing.data);
   return standing;
 }
@@ -82,7 +68,6 @@ interface BoardAsk {
  */
 function boardCadence(contestId: string, { enabled = true, ...narrowing }: BoardAsk) {
   return {
-    retry: isAskedAgainNow,
     enabled: Boolean(contestId) && enabled,
     ...(narrowingQuery(narrowing) ? { placeholderData: keepPreviousData } : {}),
   };

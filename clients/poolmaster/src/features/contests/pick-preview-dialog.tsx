@@ -1,5 +1,5 @@
 import { eventNameLabel, displayString } from '@poolmaster/contract/display-strings';
-import { ContestType, PickEmMode, type Sport, type SportNoun } from '@poolmaster/contract';
+import { PickEmMode, type PickPreviewRefusal, type Sport, type SportNoun } from '@poolmaster/contract';
 import type { ContestScoringDto,
   ContestTiebreakerDto,
   GamePickPreviewRequest,
@@ -14,7 +14,7 @@ import { parseTiebreakerGuess } from './contest-tiebreaker';
 import { BracketView } from './bracket-view';
 import { drawBracket } from './bracket-view-model';
 import { getNextIncompleteGroupId, rosterProgressItems } from './contest-entry-helpers';
-import type { ContestRulesDraft } from './contest-rules/rules-module';
+import type { ContestRulesDraft, GamePreviewScreen } from './contest-rules/rules-module';
 import { contestScoreUnit } from './contest-sport';
 import { PickEmGames } from './pick-em-games';
 import {
@@ -29,7 +29,7 @@ import { confidenceOptions, teamPick, tiebreakerLabel } from './pick-em-week';
 import { RosterContestEntryLineupSection } from './roster-contest-entry-lineup-section';
 
 /** The event a preview draws: its field, tiers, prices and games are the ones members pick from. */
-export type PickPreviewEvent = Pick<SportEventDto, 'id' | 'participantCount' | 'name' | 'weekName' | 'pricing' | 'sport' | 'sportLeagueId'>;
+export type PickPreviewEvent = Pick<SportEventDto, 'id' | 'name' | 'weekName' | 'sport'>;
 
 const previewError = () => displayString('page.contests.previewFailed');
 
@@ -68,7 +68,7 @@ function RosterPickPreview({
     return <PreviewPending query={previewQuery} />;
   }
   const { selectionGroups } = preview;
-  const isBudget = preview.contestType === ContestType.BUDGET_PICK;
+  const isBudget = preview.lineupSummary !== null;
   const expandedGroupId = chosenGroupId !== undefined ? chosenGroupId : getNextIncompleteGroupId(selectionGroups);
   const tryPick = (participantId: string) => {
     const group = selectionGroups.find((candidate) => candidate.participants
@@ -81,7 +81,7 @@ function RosterPickPreview({
   };
   return (
     <div className="space-y-4">
-    <StatStrip items={rosterProgressItems({ isBudget, isEditable: true, lineupSummary: preview.lineupSummary, selectionGroups })} testId="pick-preview-progress" />
+    <StatStrip items={rosterProgressItems({ isEditable: true, lineupSummary: preview.lineupSummary, selectionGroups })} testId="pick-preview-progress" />
     <RosterContestEntryLineupSection
       drawRosterSize={null}
       expandedGroupId={expandedGroupId}
@@ -114,12 +114,14 @@ function GamePickPreview({
   leagueId,
   pickBasis,
   rules,
+  screen,
   tiebreaker: setupTiebreaker,
 }: {
   event: PickPreviewEvent;
   leagueId: string;
   pickBasis: GamePickPreviewRequest['pickBasis'];
   rules: GamePickPreviewRequest['rules'];
+  screen: GamePreviewScreen;
   tiebreaker: ContestTiebreakerDto | null;
 }) {
   const [trial, setTrial] = useState<GamePickTrial>({ picks: [] });
@@ -137,7 +139,7 @@ function GamePickPreview({
   const error = previewQuery.isError
     ? <Notice tone="danger">{extractErrorMessage(previewQuery.error, { fallback: previewError() })}</Notice>
     : null;
-  if (preview.contestType === ContestType.BRACKET) {
+  if (screen === 'bracket') {
     return (
       <div className="space-y-4">
         {error}
@@ -154,6 +156,7 @@ function GamePickPreview({
       {error}
       <PickEmGames
         gamePicks={week}
+        isOneSet={screen === 'onePick'}
         pressOf={(game, team) => ({
           trial: { choose: () => setTrial(trialAfter(week, teamPick(game, team))), isHeld: isBusy },
           number: week.mode === PickEmMode.CONFIDENCE ? {
@@ -194,11 +197,10 @@ export function PickPreviewAction({
   event,
   leagueId,
   participant,
+  previewRefusal,
   rulesError,
-  contestType,
   scoring,
   surface = 'default',
-  tierCount,
   tiebreaker,
 }: {
   /** The rules as they stand, or null while they don't read. */
@@ -207,19 +209,19 @@ export function PickPreviewAction({
   event: PickPreviewEvent | null;
   leagueId: string;
   participant: SportNoun;
+  /** Why the API says the picks cannot be previewed now; null when they can. */
+  previewRefusal: PickPreviewRefusal | null;
   rulesError: string | null;
-  contestType: ContestType;
   /** The setup's scoring, from its template or its contest: whether its picks count against the spread; null before a template is chosen. */
   scoring: ContestScoringDto | null;
   /** `inverse` on a navy panel, such as a set-up contest's status panel. */
   surface?: 'default' | 'inverse';
-  tierCount: number;
   /** The setup's tiebreaker, from its template or its contest: the range a trial guess takes; null when it has none. */
   tiebreaker: ContestTiebreakerDto | null;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const previewRules = configuration ? previewRulesFor(configuration, scoring) : null;
-  const reason = pickPreviewUnavailableReason({ event, participant, rulesError, contestType, tierCount })
+  const reason = pickPreviewUnavailableReason({ hasEvent: event !== null, previewRefusal, rulesError })
     ?? (previewRules === null ? displayString('page.contests.previewFinishRules') : null);
   const shownName = contestName.trim() || displayString('page.contests.previewUntitled');
   const title = event === null || shownName.toLowerCase().includes(eventNameLabel(event).trim().toLowerCase())
@@ -253,7 +255,7 @@ export function PickPreviewAction({
                   sportEventId={event.id}
                 />
               ) : (
-                <GamePickPreview event={event} leagueId={leagueId} pickBasis={previewRules.pickBasis} rules={previewRules.rules} tiebreaker={tiebreaker} />
+                <GamePickPreview event={event} leagueId={leagueId} pickBasis={previewRules.pickBasis} rules={previewRules.rules} screen={previewRules.screen} tiebreaker={tiebreaker} />
               )}
             </div>
           )}

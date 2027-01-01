@@ -5,7 +5,7 @@
  * `canManage` (#2873), and acting for any team on a squares board. Every caller asks this
  * function rather than comparing the role itself.
  */
-import { isLeagueReadOnly, takesActivation, takesPermanentDelete } from './league-status';
+import { isLeagueReadOnly, takesActivation } from './league-status';
 import { isActiveCommissioner, isActiveMembership } from './membership-status';
 import type { League, LeagueMembership } from './types';
 
@@ -21,11 +21,10 @@ export function managesLeague(
 export interface LeagueViewerActions {
   canLeave: boolean;
   canActivate: boolean;
-  canDelete: boolean;
 }
 
 /**
- * Which of leaving, activating and permanently deleting the league the viewer may do now (#4382),
+ * Which of leaving and activating the league the viewer may do now (#4382),
  * each by its own write's rule. Leaving takes an active membership and a league that takes changes;
  * the last commissioner is still refused at the write, under the league's lock, as a demotion is.
  */
@@ -38,6 +37,5 @@ export function leagueViewerActions(
   return {
     canLeave: isActiveMembership(membership) && !isLeagueReadOnly(league),
     canActivate: manages && takesActivation(league),
-    canDelete: manages && takesPermanentDelete(league),
   };
 }

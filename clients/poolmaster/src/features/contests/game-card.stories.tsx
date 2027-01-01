@@ -1,10 +1,10 @@
 import type { StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { ApiError } from '@/lib/errors';
 import { answerAfter, gallerySaveOnPress } from '@/test/gallery-sends';
 import { EnumBadge, LinkTile, LockedChoice, PickChoice } from '@/features/shared/ui';
 import type { GalleryMeta } from '../../../.storybook/inventory';
 import { GameCard, type GameCardProps, type GameSide } from './game-card';
+import { refusedByTheApi } from '@/test/refused-by-the-api';
 
 type Request = { path: { entryId: string }; body: { team: string; confidence: number | null } };
 type Send = (request: Request) => Promise<Request['body']>;
@@ -27,7 +27,7 @@ function OpenGame({ confidence, isRefused = false, picked = null, sides = [AWAY,
 }) {
   const [pick, setPick] = useState({ team: picked, confidence: confidence ?? null });
   const [write] = useState(() => saveOf(answerAfter(700, ({ body }) => {
-    if (isRefused) throw new ApiError({}, 409);
+    if (isRefused) throw refusedByTheApi();
     setPick(body);
     return body;
   })));
