@@ -18,7 +18,7 @@ type InvitationCardProps = {
  */
 export function InvitationCard({ leagueName, inviteCode, team, title }: InvitationCardProps) {
   return (
-    <SectionCard headingLevel={3} testId="invitation-context-card" title={title ?? displayString('page.leagues.invitationTitle')}>
+    <SectionCard testId="invitation-context-card" title={title ?? displayString('page.leagues.invitationTitle')}>
       <SectionRows>
         <SectionRow layout="setting" name={displayString('page.leagues.invitationLeague')} testId="invitation-card-league" value={leagueName} />
         {team ? (

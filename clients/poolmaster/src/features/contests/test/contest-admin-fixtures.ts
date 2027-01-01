@@ -341,6 +341,7 @@ export function buildSelectionState(overrides: Partial<SelectionStateResponse> =
     askedEntryHidden: false,
     entries: [],
     pickHistories: [],
+    submitRefusal: null,
     selectionGroups: [],
     isComplete: false,
     ...overrides,

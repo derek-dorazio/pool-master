@@ -1,7 +1,7 @@
 import { fakePickSheet, type FakePickSheet, type PickSheetFixtureTier } from '../../support/fake-pick-sheet';
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { sportEventSlots } from '../../support/sport-play';
-import { LeagueStatus, ContestEntryStatus, ContestStatus, ContestType, LeagueMembershipStatus, LeagueRole, SeasonSlotStatus, Sport, SportEventStatus, SportEventParticipantStatus, TierSetKind, TemplateCoverageMode, TiebreakerKind } from '@poolmaster/shared/domain';
+import { LeagueStatus, PicksSubmitRefusal, ContestEntryStatus, ContestStatus, ContestType, LeagueMembershipStatus, LeagueRole, SeasonSlotStatus, Sport, SportEventStatus, SportEventParticipantStatus, TierSetKind, TemplateCoverageMode, TiebreakerKind } from '@poolmaster/shared/domain';
 import type {
   Contest,
   ContestConfiguration,
@@ -990,7 +990,7 @@ describe('#324 EntryPickChangeService.selectPick — placing, replacing, and not
 
     const result = await pickChanges.selectPick(pickChange());
 
-    expect(Object.keys(result).sort()).toEqual(['contestId', 'entryId', 'entryStatus', 'lineupSummary', 'picks', 'returnedToDraft', 'sportEventId']);
+    expect(Object.keys(result).sort()).toEqual(['contestId', 'entryId', 'entryStatus', 'lineupSummary', 'picks', 'returnedToDraft', 'sportEventId', 'submitRefusal']);
     expect(result).toMatchObject({ contestId: CONTEST_ID, entryId: ENTRY_ID, sportEventId: EVENT_ID, entryStatus: 'DRAFT', lineupSummary: null });
     expect(result.picks.map((row) => [row.entryId, row.sportEventParticipantId])).toEqual([[ENTRY_ID, 'sep-a']]);
   });
@@ -1380,6 +1380,18 @@ describe('SelectionService.submitEntry — an entry counts only once its owner s
     expect(writeStatus).not.toHaveBeenCalled();
   });
 
+  it('answers on the room why a submit would be refused, first the closed picks, then the submitted entry, then the short lineup, and null when it would not', async () => {
+    const refusalOf = async (options: SetupOptions, actorUserId = OWNER_USER_ID) =>
+      (await setup({ configuration: ONE_PER_TIER, picks: COMPLETE, ...options }).service.getSelectionState({ contestId: CONTEST_ID, actorUserId })).submitRefusal;
+    const submitted = [entry(ENTRY_ID, SQUAD_ID, 'Entry', 'SUBMITTED')];
+
+    await expect(refusalOf({})).resolves.toBeNull();
+    await expect(refusalOf({ picks: [COMPLETE[0]] })).resolves.toBe(PicksSubmitRefusal.PICKS_INCOMPLETE);
+    await expect(refusalOf({ entries: submitted })).resolves.toBe(PicksSubmitRefusal.ALREADY_SUBMITTED);
+    await expect(refusalOf({ entries: submitted, contest: { status: ContestStatus.COMPLETED } })).resolves.toBe(PicksSubmitRefusal.PICKS_CLOSED);
+    await expect(refusalOf({}, 'someone-else')).resolves.toBe(PicksSubmitRefusal.PICKS_CLOSED);
+  });
+
   it('refuses 404 CONTEST_ENTRY_NOT_FOUND, 401 AUTH_SESSION_REQUIRED and 403 ENTRY_ACCESS_DENIED in that order', async () => {
     const { service } = setup({ configuration: ONE_PER_TIER, picks: COMPLETE });
 
@@ -1404,6 +1416,7 @@ describe('EntryPickChangeService pick changes on a submitted entry (#481)', () =
     expect(writeStatus).toHaveBeenCalledWith(ENTRY_ID, ENTRY_SLOT_ID, 'DRAFT', expect.any(Date));
     expect(result.entryStatus).toBe('DRAFT');
     expect(result.returnedToDraft).toBe(true);
+    expect(result.submitRefusal).toBe(PicksSubmitRefusal.PICKS_INCOMPLETE);
   });
 
   it('sends an entry back to DRAFT when a submit committed while the unselect waited, though the room loaded it a draft (#1300)', async () => {
@@ -1417,6 +1430,18 @@ describe('EntryPickChangeService pick changes on a submitted entry (#481)', () =
     expect(result.entryStatus).toBe('DRAFT');
   });
 
+  it('answers SUBMITTED when a co-owner\'s submit committed while a swap that keeps the lineup complete waited, though the room loaded it a draft', async () => {
+    const { pickChanges, statuses } = setup({ configuration: ONE_PER_TIER, picks: COMPLETE });
+    // The room loaded the entry a draft; under the lock it is SUBMITTED.
+    statuses.set(`${ENTRY_ID}:${ENTRY_SLOT_ID}`, ContestEntryStatus.SUBMITTED);
+
+    const result = await pickChanges.selectPick(pickChange({ sportEventParticipantId: 'sep-c' }));
+
+    expect(result.entryStatus).toBe('SUBMITTED');
+    expect(result.returnedToDraft).toBe(false);
+    expect(result.submitRefusal).toBe(PicksSubmitRefusal.ALREADY_SUBMITTED);
+  });
+
   it('keeps a submitted entry SUBMITTED when a swap within a full tier leaves the lineup complete', async () => {
     const { pickChanges, writeStatus, removePick } = setup({ configuration: ONE_PER_TIER, picks: COMPLETE, entries: [entry(ENTRY_ID, SQUAD_ID, 'Entry', 'SUBMITTED')] });
 
@@ -1426,6 +1451,7 @@ describe('EntryPickChangeService pick changes on a submitted entry (#481)', () =
     expect(writeStatus).not.toHaveBeenCalled();
     expect(result.entryStatus).toBe('SUBMITTED');
     expect(result.returnedToDraft).toBe(false);
+    expect(result.submitRefusal).toBe(PicksSubmitRefusal.ALREADY_SUBMITTED);
   });
 
   it('leaves a draft entry a draft without writing its status when a pick changes', async () => {
@@ -1491,6 +1517,7 @@ describe('SelectionService budget rooms (#93): the cap blocks submitting, never 
 
     expect(addPick).toHaveBeenCalledWith(expect.objectContaining({ sportEventParticipantId: 'sep-b', lineupSlot: 2 }));
     expect(result.lineupSummary).toMatchObject({ spent: 190, remaining: -40, isOverBudget: true, openSlots: 0 });
+    expect(result.submitRefusal).toBe(PicksSubmitRefusal.OVER_BUDGET);
   });
 
   it('refuses 400 PRICE_MISSING for a golfer with no price, placing nothing', async () => {

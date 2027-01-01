@@ -16,9 +16,8 @@
  * (#1259), so `evaluate` only ever sees a golfer the entry does not hold.
  */
 
-import type { ContestConfiguration, RosterContestType } from '@poolmaster/shared/domain';
-import type { FieldGroup, LineupIssue, LineupSummary, PickSheetParticipant, SelectionTierConfig, SelectionParticipant } from '../types';
-import { LineupIssueKind } from '../types';
+import { LineupIssueKind, type ContestConfiguration, type LineupIssue, type RosterContestType } from '@poolmaster/shared/domain';
+import type { FieldGroup, LineupSummary, PickSheetParticipant, SelectionTierConfig, SelectionParticipant } from '../types';
 
 /** What a selection does to the entry. */
 export const SelectionOutcomeKind = {

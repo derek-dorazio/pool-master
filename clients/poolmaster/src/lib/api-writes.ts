@@ -18,8 +18,11 @@ import { showToast, type ToastMessage } from './toast-store';
 /** What a generated `xMutation` is: a module-level function, so its request can only arrive as the variables. */
 type GeneratedMutation<TAnswer, TRequest> = () => Pick<UseMutationOptions<TAnswer, never, TRequest>, 'mutationFn'>;
 
-/** A request as the generated SDK takes it; its path's ids are all of it that a log line carries. */
-export type WriteRequest = { path?: object };
+/**
+ * A request as the generated SDK takes it; its path's ids are all of it that a log line carries.
+ * `body` is named so a request with no path (join a league) counts as one.
+ */
+export type WriteRequest = { path?: object; body?: unknown };
 
 /**
  * The ids a request's path names, for the log: the values under `id` and names ending in `Id`.
