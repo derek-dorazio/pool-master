@@ -280,3 +280,18 @@ export function sidesSetAt(match: Pick<SportEventRoundMatchStructure, 'sides'>):
   if (times.length !== 2 || times.some((time) => time === null)) return null;
   return new Date(Math.max(...times.map((time) => time?.getTime() ?? 0)));
 }
+
+/** The side numbers every match has. */
+export const MATCH_SIDE_NUMBERS = [1, 2] as const;
+/** The side a seeded match's better seed starts on, as the seats are set (#2182). */
+export const BETTER_SEED_SIDE_NUMBER = 1;
+/** The side the host of a reseeded game takes (#2016): side 2 is the home side, as the sync places a home team. */
+export const RESEED_HOST_SIDE_NUMBER = 2;
+/** The side the visitor of a reseeded game takes (#2016). */
+export const RESEED_VISITOR_SIDE_NUMBER = 1;
+/** A reseeded match's sides by number, the host's first. */
+export const RESEED_SIDE_NUMBERS = [RESEED_HOST_SIDE_NUMBER, RESEED_VISITOR_SIDE_NUMBER] as const;
+/** The furthest a points spread goes either way. */
+export const GAME_SPREAD_MAX = 99.5;
+/** The step a points spread moves in. */
+export const GAME_SPREAD_STEP = 0.5;

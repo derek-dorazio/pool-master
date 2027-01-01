@@ -9,7 +9,6 @@
  * write needs the root-admin claim (access rule A10). Admin-only fields on the DTOs are
  * annotated, not stripped (plans/145 rule 4).
  */
-import { systemClock } from '../../core/clock';
 import type { FastifyInstance } from 'fastify';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 // Registers ErrorEnvelope, which this module's error responses $ref (#192).
@@ -70,7 +69,6 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   void fastify.register(schemaComponentsPlugin);
 
   const handler = createEventHandlers({
-    now: systemClock,
     services: opts.sportEventServices,
     ingestion: opts.ingestionService,
     eventOverviews: opts.sportLeaguePageService,

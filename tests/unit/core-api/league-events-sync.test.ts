@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import type { SyncableSportLeagueSeason } from '@poolmaster/shared/db';
 import type { RatingWeekSlot } from '../../../packages/core-api/src/modules/player-ratings/rating-facts-reader';
 import {
-  AdminOverrideCloseReason,
+  CodedError, AdminOverrideCloseReason,
   BackgroundJobStatus,
   BackgroundJobType,
   CompetitionFormat,
@@ -33,7 +33,6 @@ import {
 } from '@poolmaster/shared/domain';
 import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
-import { ProviderSeasonScheduleError } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
 import type { SeasonScheduleFeedWrite, SeasonScheduleStateService } from '../../../packages/core-api/src/modules/sport-catalog/season-schedule-state-service';
 import { type CoveredEventUnlisted, type ProviderEventsKeptCurrent, type ProviderSeasonImport, type SlotCheck, type SportEventService } from '../../../packages/core-api/src/modules/events/service';
@@ -402,9 +401,9 @@ describe('LeagueEventsSync', () => {
       const { syncNow, jobs } = build({ leagues: [unsynced], seasons });
 
       await expect(syncNow({ sportLeagueId: randomUUID(), requestedByUserId: randomUUID() }))
-        .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
+        .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND' });
       await expect(syncNow({ sportLeagueId: unsynced.id, requestedByUserId: randomUUID() }))
-        .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_SYNCED', statusCode: 422 });
+        .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_SYNCED' });
       expect(jobs.rows).toHaveLength(0);
     });
 
@@ -444,9 +443,9 @@ describe('LeagueEventsSync', () => {
       const { syncNow, jobs } = build({ leagues: [pga], seasons, wakes: false });
 
       await expect(syncNow({ sportLeagueId: pga.id, sportLeagueSeasonId: randomUUID(), requestedByUserId: randomUUID() }))
-        .rejects.toMatchObject({ code: 'SPORT_LEAGUE_SEASON_NOT_FOUND', statusCode: 404 });
+        .rejects.toMatchObject({ code: 'SPORT_LEAGUE_SEASON_NOT_FOUND' });
       await expect(syncNow({ sportLeagueId: pga.id, sportLeagueSeasonId: own.next.id, requestedByUserId: randomUUID() }))
-        .rejects.toMatchObject({ code: 'SPORT_LEAGUE_SEASON_NOT_MAPPED', statusCode: 422 });
+        .rejects.toMatchObject({ code: 'SPORT_LEAGUE_SEASON_NOT_MAPPED' });
       expect(jobs.rows).toHaveLength(0);
     });
   });
@@ -1492,7 +1491,7 @@ describe('LeagueEventsSync', () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const pga = syncedLeague(seasons);
       const listSeasonEvents = jest.fn<ReturnType<ListSeasonEvents>, Parameters<ListSeasonEvents>>()
-        .mockRejectedValue(new ProviderSeasonScheduleError('Your plan does not include the PGA TOUR.', 'PROVIDER_LEAGUE_REFUSED', 422));
+        .mockRejectedValue(new CodedError('PROVIDER_LEAGUE_REFUSED', 'Your plan does not include the PGA TOUR.'));
       const { runner, jobs, syncRuns, logger, queueScheduled } = build({ leagues: [pga], seasons, listSeasonEvents });
 
       await queueScheduled();
@@ -1510,7 +1509,7 @@ describe('LeagueEventsSync', () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const pga = syncedLeague(seasons);
       const listSeasonEvents = jest.fn<ReturnType<ListSeasonEvents>, Parameters<ListSeasonEvents>>()
-        .mockRejectedValue(new ProviderSeasonScheduleError('BALLDONTLIE reads no enabled league with the code "xfl" for this sport.', 'PROVIDER_LEAGUE_UNKNOWN', 422));
+        .mockRejectedValue(new CodedError('PROVIDER_LEAGUE_UNKNOWN', 'BALLDONTLIE reads no enabled league with the code "xfl" for this sport.'));
       const { runner, jobs, syncRuns, findings, sourceResolves, queueScheduled } = build({ leagues: [pga], seasons, listSeasonEvents });
 
       await queueScheduled();
@@ -1546,7 +1545,7 @@ describe('LeagueEventsSync', () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const pga = syncedLeague(seasons);
       const listSeasonEvents = jest.fn<ReturnType<ListSeasonEvents>, Parameters<ListSeasonEvents>>()
-        .mockRejectedValue(new ProviderSeasonScheduleError('Your plan does not include the PGA TOUR.', 'PROVIDER_LEAGUE_REFUSED', 422));
+        .mockRejectedValue(new CodedError('PROVIDER_LEAGUE_REFUSED', 'Your plan does not include the PGA TOUR.'));
       const { runner, findings, queueScheduled } = build({ leagues: [pga], seasons, listSeasonEvents });
 
       await queueScheduled();

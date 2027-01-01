@@ -10,15 +10,61 @@
  * Built once, in the composition root.
  */
 import type { RoundCallOffOwner, RoundCallOffOwners } from '../scoring-families/round-call-off';
-import type { FieldGameRepository, FieldSideResult, GamePlayerStatRepository, SportLeagueParticipantRepository, WeekPollReader, ContestRepository, EventSlotState, SportEventParticipantRepository, SportEventFactValues, SportEventRepository, SportLeagueSeasonRepository, SportEventSlotParticipantValuationRepository, ValuationTierKeyAndPrice, SportEventRow } from '@poolmaster/shared/db';
-import { AdminOverrideFact, atMostOne, ContestStatus, gameKickoffWithPrecisionOf, ProviderSyncKind, MATCH_INITIAL_STATUS, SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS, syncProviderOf, type AdminOverrideFactsOf, type AdminOverrideRecord, type AdminOverrideSubject, type FactSource, type GameResult, type MatchStatus, type NamedScheduledGame, type SportLeagueParticipant, type SportEventParticipant, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
-import { AdminOverrideFeedReturn, type AdminOverrideFactAccess, type AdminOverrideFactAccesses, type AdminOverrideFactReads, type AdminOverrideFactReadsByFact, type AdminOverrideWhere } from '../admin-overrides/admin-override-actions';
+import type {
+  FieldGameRepository,
+  FieldSideResult,
+  GamePlayerStatRepository,
+  SportLeagueParticipantRepository,
+  WeekPollReader,
+  ContestRepository,
+  EventSlotState,
+  SportEventParticipantRepository,
+  SportEventFactValues,
+  SportEventRepository,
+  SportLeagueSeasonRepository,
+  SportEventSlotParticipantValuationRepository,
+  ValuationTierKeyAndPrice,
+  SportEventRow,
+} from '@poolmaster/shared/db';
+import {
+  CodedError,
+  AdminOverrideFact,
+  atMostOne,
+  ContestStatus,
+  gameKickoffWithPrecisionOf,
+  ProviderSyncKind,
+  MATCH_INITIAL_STATUS,
+  SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS,
+  syncProviderOf,
+  type AdminOverrideFactsOf,
+  type AdminOverrideRecord,
+  type AdminOverrideSubject,
+  type FactSource,
+  type GameResult,
+  type MatchStatus,
+  type NamedScheduledGame,
+  type SportLeagueParticipant,
+  type SportEventParticipant,
+  type SportEventRoundMatchStructure,
+} from '@poolmaster/shared/domain';
+import {
+  AdminOverrideFeedReturn,
+  type AdminOverrideFactAccess,
+  type AdminOverrideFactAccesses,
+  type AdminOverrideFactReads,
+  type AdminOverrideFactReadsByFact,
+  type AdminOverrideWhere,
+} from '../admin-overrides/admin-override-actions';
 import type { SportEventParticipantService } from './sport-event-participant-service';
 import type { SportEventTierService, ValuationFact } from './sport-event-tier-service';
 import type { FieldRowNumberColumn } from './field-row-facts';
-import { gameStatusChangeOf, sideFinalChangeOf, sidePeriodScoresChangeOf, type MatchResultService } from '../scoring-families/head-to-head/match-result-service';
+import {
+  gameStatusChangeOf,
+  sideFinalChangeOf,
+  sidePeriodScoresChangeOf,
+  type MatchResultService,
+} from '../scoring-families/head-to-head/match-result-service';
 import { settledSlotsOf, type ResultChange, type SettledSlotCorrectionsDeps } from '../scoring-families/settled-slot-corrections';
-import { SportEventError } from './errors';
 import { writeAdminGameKickoff, type GameKickoffWriterDeps } from './game-kickoff-writer';
 import { ADMIN_OVERRIDE_FACT_POLICIES, sideFinalScoreOf, sidePeriodScoresOf, type FieldRowPlace } from '../admin-overrides/fact-policies';
 import { fieldRowPlaceOf, strokePlayRoundOf, type StrokePlayResultService } from '../scoring-families/stroke-play/stroke-play-result-service';
@@ -105,7 +151,7 @@ export interface AdminOverrideFactAccessDeps extends GameKickoffWriterDeps, Admi
  */
 async function gameStatusOwnerOf(deps: Pick<AdminOverrideFactAccessDeps, 'events' | 'gameStatusOwners'>, sportEventId: string): Promise<RoundCallOffOwner> {
   const event = await deps.events.findScoringFamily(sportEventId);
-  if (event === null) throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
+  if (event === null) throw new CodedError('EVENT_NOT_FOUND', `Sport event ${sportEventId} was not found.`);
   const owner = deps.gameStatusOwners[event.scoringFamily];
   if (owner === null) throw new Error(`Sport event ${sportEventId}'s scoring family ${event.scoringFamily} writes no Game status, yet an override of one stands on it.`);
   return owner;
@@ -138,7 +184,7 @@ async function gameStatusesOf(deps: Pick<AdminOverrideFactReadDeps, 'eventGames'
   ]);
   return new Map(overrides.map((override) => {
     const found = byGame.get(override.where.gameId);
-    if (found === undefined) throw new SportEventError(`Sport event ${override.where.sportEventId} has no Game ${override.where.gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
+    if (found === undefined) throw new CodedError('BRACKET_MATCH_NOT_FOUND', `Sport event ${override.where.sportEventId} has no Game ${override.where.gameId}.`);
     return [override.id, found] as const;
   }));
 }
@@ -181,7 +227,7 @@ async function gameResultOf(deps: Pick<AdminOverrideFactReadDeps, 'gameResults'>
 }
 
 function requireGameOf<Game>(found: Game | undefined, { where }: AdminOverrideRecord<GameFact>): Game {
-  if (found === undefined) throw new SportEventError(`Sport event ${where.sportEventId} has no Game ${where.gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
+  if (found === undefined) throw new CodedError('BRACKET_MATCH_NOT_FOUND', `Sport event ${where.sportEventId} has no Game ${where.gameId}.`);
   return found;
 }
 

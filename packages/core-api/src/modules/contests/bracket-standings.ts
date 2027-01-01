@@ -17,7 +17,7 @@ import type {
   SportLeagueParticipantRepository,
 } from '@poolmaster/shared/db';
 import type { EntryWithSquadReads } from '../contest-entries';
-import { MatchStatus, PickOutcome, atMostOne, bracketFinal, contestRoundCoverage, countedForContest, ScoringDefinition, SportEventStatus, contestEntrySlotTiebreaker, entryOnlySlotOf, scoreRankOf, tiebreakerActual, type Contest, type ContestEntry, type ContestEntryRoundMatchPrediction, type SportEvent, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
+import { MatchStatus, PickOutcome, atMostOne, bracketFinal, contestRoundCoverage, countedForContest, ScoringDefinition, SportEventStatus, contestEntrySlotTiebreaker, entryOnlySlotOf, scoreRankOf, tiebreakerActual, type Contest, type ContestEntry, type ContestEntryRoundMatchPrediction, type SportEvent, type SportEventRoundMatchStructure, type ContestScoringResolutionFailure } from '@poolmaster/shared/domain';
 import type { EventBracketSeatsReads } from '../events/event-bracket-seats-reader';
 import {
   contestCoveredGames,
@@ -38,7 +38,7 @@ import type { SettlementFieldReads } from '../events/event-field-reader';
 import type { LeaderboardResultsReads } from '../events/game-results-reader';
 import type { ReseedBye } from '../events/bracket-reseed';
 import { reseedByesOf } from '../events/seeded-bracket';
-import { resolveParticipantScoring, type ContestScoringResolutionFailure } from './contest-leaderboard-calculator';
+import { resolveParticipantScoring } from './contest-leaderboard-calculator';
 import type { ContestLeaderboardReadDeps } from './contest-leaderboard-reads';
 import { requireSavedStandings } from './settled-contest-checks';
 

@@ -11,8 +11,7 @@
 
 import type { EmailMessageRepository } from '@poolmaster/shared/db';
 import type { EmailConfig } from '@poolmaster/shared/dto';
-
-const HOUR_MS = 3_600_000;
+import { HOUR_MS } from '@poolmaster/shared/domain';
 
 export interface RescheduleNoticeGapDeps {
   messages: Pick<EmailMessageRepository, 'findEventsToldOfMoveSince' | 'findLastToldStarts'>;

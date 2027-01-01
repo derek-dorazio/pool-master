@@ -1404,7 +1404,7 @@ when it answers and roll back together when it throws, so no failure leaves half
 - **A step a domain rule may refuse after it began writing** runs in `UnitOfWork.runOrUndo`, the
   one savepoint a service reaches through a port (#3061; a field sync's games, refused, beside the
   field it keeps). A refusal undoes that step only, and the unit carries on to record it. The
-  caller catches only the typed domain refusal (a `SportEventError`) and re-throws everything
+  caller catches only the typed domain refusal (a `CodedError`) and re-throws everything
   else; no provider call or other network wait happens inside the step; never two at once. An
   undone step leaves the unit as it was when the step began: its `afterCommit` hooks are dropped
   and the request's read memo forgets the reads made inside it (`afterUnitOfWork` hooks and kept

@@ -4,11 +4,10 @@
  */
 import { expect } from '@jest/globals';
 import type { EventSlotKickoffs, SeasonSlotDates, SyncedSlotsRecord } from '@poolmaster/shared/db';
-import { AdminOverrideFact, AdminOverrideKind, BackgroundJobType, SeasonSlotStatus, StartPrecision, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, BackgroundJobType, SeasonSlotStatus, StartPrecision, type StandingAdminOverride, AutoWriteFlag } from '@poolmaster/shared/domain';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
-import { AutoWriteFlag } from '../../../packages/core-api/src/modules/admin-overrides/decide-auto-write';
 import { factAt, standingOverrideOn } from '../../support/standing-overrides';
 import { SeasonSlotDatesService } from '../../../packages/core-api/src/modules/events/season-slot-dates-service';
 

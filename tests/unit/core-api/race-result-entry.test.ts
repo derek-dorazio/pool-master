@@ -1,10 +1,9 @@
 import { jest } from '@jest/globals';
-import { AdminEntryReach, ProviderSyncKind, AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, GameSideStatus, MatchStatus, type AdminOverrideKey, type AdminOverrideScope, type AdminOverrideStoredValue, type FactSource, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import { CodedError, AdminEntryReach, ProviderSyncKind, AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, GameSideStatus, MatchStatus, type AdminOverrideKey, type AdminOverrideScope, type AdminOverrideStoredValue, type FactSource, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import type { FieldSideResult } from '@poolmaster/shared/db';
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import type { RaceResult } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
 import { RaceResultEntry } from '../../../packages/core-api/src/modules/events/race-result-entry';
-import { RaceResultError } from '../../../packages/core-api/src/modules/scoring-families/finish-position/race-result-service';
 import { factAt, standingOverrideOn } from '../../support/standing-overrides';
 import { NOTHING_SETTLED, recordingEntryConsequences, settledAskedOf } from '../../support/admin-entry-consequences';
 import type { SettledSlotsAsked } from '../../../packages/core-api/src/modules/scoring-families/settled-slot-corrections';
@@ -51,7 +50,7 @@ function entry({ isTest = false, stored = true, standing = null, consequence = N
     results: {
       correctResult,
       requireRaceScoredEvent: async () => {
-        if (!keepsRaces) throw new RaceResultError('Not a race.', 'EVENT_SCORING_FAMILY_MISMATCH', 422);
+        if (!keepsRaces) throw new CodedError('EVENT_SCORING_FAMILY_MISMATCH', 'Not a race.');
       },
     },
     fieldGames: {
@@ -99,7 +98,7 @@ describe('RaceResultEntry', () => {
     const test = entry({ isTest: true });
     const synced = entry();
 
-    await expect(test.raceResultEntry.enter(EVENT_ID, 1, RUNNER, THIRD, { userId: 'admin-1', note: null })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
+    await expect(test.raceResultEntry.enter(EVENT_ID, 1, RUNNER, THIRD, { userId: 'admin-1', note: null })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED' });
     await test.raceResultEntry.enter(EVENT_ID, 1, RUNNER, THIRD, ADMIN);
     await synced.raceResultEntry.enter(EVENT_ID, 1, RUNNER, THIRD, ADMIN);
 
@@ -119,7 +118,7 @@ describe('RaceResultEntry', () => {
   it('refuses a result on an event whose scoring family keeps no race results with 422 EVENT_SCORING_FAMILY_MISMATCH, before its lock or any read', async () => {
     const { raceResultEntry, correctResult, steps } = entry({ keepsRaces: false });
 
-    await expect(raceResultEntry.enter(EVENT_ID, 1, RUNNER, THIRD, ADMIN)).rejects.toMatchObject({ code: 'EVENT_SCORING_FAMILY_MISMATCH', statusCode: 422 });
+    await expect(raceResultEntry.enter(EVENT_ID, 1, RUNNER, THIRD, ADMIN)).rejects.toMatchObject({ code: 'EVENT_SCORING_FAMILY_MISMATCH' });
     expect(steps).toEqual([]);
     expect(correctResult).not.toHaveBeenCalled();
   });
@@ -127,7 +126,7 @@ describe('RaceResultEntry', () => {
   it('refuses a place on a runner that did not finish with 422 RACE_RESULT_ROWS_INVALID, saving nothing', async () => {
     const { raceResultEntry, correctResult, opened } = entry();
 
-    await expect(raceResultEntry.enter(EVENT_ID, 1, RUNNER, { status: GameSideStatus.DID_NOT_FINISH, position: 5 }, ADMIN)).rejects.toMatchObject({ code: 'RACE_RESULT_ROWS_INVALID', statusCode: 422 });
+    await expect(raceResultEntry.enter(EVENT_ID, 1, RUNNER, { status: GameSideStatus.DID_NOT_FINISH, position: 5 }, ADMIN)).rejects.toMatchObject({ code: 'RACE_RESULT_ROWS_INVALID' });
     expect(correctResult).not.toHaveBeenCalled();
     expect(opened).toEqual([]);
   });
@@ -135,7 +134,7 @@ describe('RaceResultEntry', () => {
   it('refuses a synced event\'s result with no note with 422 ADMIN_OVERRIDE_NOTE_REQUIRED, saving nothing', async () => {
     const { raceResultEntry, correctResult, opened } = entry();
 
-    await expect(raceResultEntry.enter(EVENT_ID, 1, RUNNER, THIRD, { userId: 'admin-1', note: null })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
+    await expect(raceResultEntry.enter(EVENT_ID, 1, RUNNER, THIRD, { userId: 'admin-1', note: null })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED' });
     expect(correctResult).not.toHaveBeenCalled();
     expect(opened).toEqual([]);
   });
@@ -143,7 +142,7 @@ describe('RaceResultEntry', () => {
   it('refuses the result the runner already holds with 409 ADMIN_OVERRIDE_SAME_AS_FEED, saving nothing', async () => {
     const { raceResultEntry, correctResult, opened } = entry();
 
-    await expect(raceResultEntry.enter(EVENT_ID, 1, RUNNER, { status: GameSideStatus.FINISHED, position: 4 }, ADMIN)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_SAME_AS_FEED', statusCode: 409 });
+    await expect(raceResultEntry.enter(EVENT_ID, 1, RUNNER, { status: GameSideStatus.FINISHED, position: 4 }, ADMIN)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_SAME_AS_FEED' });
     expect(correctResult).not.toHaveBeenCalled();
     expect(opened).toEqual([]);
   });
@@ -151,7 +150,7 @@ describe('RaceResultEntry', () => {
   it('refuses a runner with no side in that session with 404 EVENT_PARTICIPANT_NOT_FOUND, saving nothing', async () => {
     const { raceResultEntry, correctResult, opened } = entry();
 
-    await expect(raceResultEntry.enter(EVENT_ID, 2, RUNNER, THIRD, ADMIN)).rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND', statusCode: 404 });
+    await expect(raceResultEntry.enter(EVENT_ID, 2, RUNNER, THIRD, ADMIN)).rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND' });
     expect(correctResult).not.toHaveBeenCalled();
     expect(opened).toEqual([]);
   });

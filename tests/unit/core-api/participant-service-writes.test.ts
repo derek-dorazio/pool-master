@@ -2,11 +2,7 @@ import { calledVia, viaAdmin } from '../../support/in-memory-background-jobs';
 import { testDomainEvents } from '../../support/domain-events';
 import { expect } from '@jest/globals';
 import { ParticipantStatus, ProviderCode } from '@poolmaster/shared/domain';
-import {
-  ParticipantNotFoundError,
-  ParticipantService,
-  type ParticipantServiceDeps,
-} from '../../../packages/core-api/src/modules/participants/service';
+import { ParticipantService, type ParticipantServiceDeps } from '../../../packages/core-api/src/modules/participants/service';
 import { fakeParticipantProviderMappingRepo, fakeParticipantRepo } from '../../support/repo-fakes';
 import { BALLDONTLIE_TEST_PROVIDER_ID as PROVIDER_ROW_ID } from '../../support/balldontlie-provider-rows';
 
@@ -56,16 +52,14 @@ function serviceOver(overrides: Partial<ParticipantServiceDeps> = {}): Participa
 }
 
 describe('participant service', () => {
-  it('throws ParticipantNotFoundError when update target is missing', async () => {
+  it('throws PARTICIPANT_NOT_FOUND when update target is missing', async () => {
     const participantRepo = {
       findById: jest.fn().mockResolvedValue(null),
     };
 
     const service = serviceOver({ participants: fakeParticipantRepo(participantRepo) });
 
-    await expect(service.update('missing-participant', { name: 'Updated' }, ADMIN)).rejects.toBeInstanceOf(
-      ParticipantNotFoundError,
-    );
+    await expect(service.update('missing-participant', { name: 'Updated' }, ADMIN)).rejects.toMatchObject({ code: 'PARTICIPANT_NOT_FOUND' });
   });
 
   describe('bindProviderMapping', () => {
@@ -116,7 +110,7 @@ describe('participant service', () => {
       const service = serviceOver({ providers: { findById: jest.fn().mockResolvedValue(null), findNames: jest.fn() }, participants: fakeParticipantRepo(participantRepo), mappings: fakeParticipantProviderMappingRepo(mappingRepo) });
 
       await expect(service.bindProviderMapping('participant-1', PROVIDER_ROW_ID, 'golfer-77'))
-        .rejects.toMatchObject({ code: 'PROVIDER_NOT_FOUND', statusCode: 404 });
+        .rejects.toMatchObject({ code: 'PROVIDER_NOT_FOUND' });
       expect(mappingRepo.bind).not.toHaveBeenCalled();
     });
 
@@ -126,7 +120,7 @@ describe('participant service', () => {
       const service = serviceOver({ participants: fakeParticipantRepo(participantRepo), mappings: fakeParticipantProviderMappingRepo(mappingRepo) });
 
       await expect(service.bindProviderMapping('participant-1', PROVIDER_ROW_ID, 'golfer-77'))
-        .rejects.toMatchObject({ code: 'PROVIDER_NOT_FOUND', statusCode: 404 });
+        .rejects.toMatchObject({ code: 'PROVIDER_NOT_FOUND' });
     });
 
     it('refuses to bind to a participant that does not exist', async () => {
@@ -134,7 +128,7 @@ describe('participant service', () => {
       const service = serviceOver({ participants: fakeParticipantRepo({ findById: jest.fn().mockResolvedValue(null) }), mappings: fakeParticipantProviderMappingRepo(mappingRepo) });
 
       await expect(service.bindProviderMapping('missing', PROVIDER_ROW_ID, 'golfer-77'))
-        .rejects.toBeInstanceOf(ParticipantNotFoundError);
+        .rejects.toMatchObject({ code: 'PARTICIPANT_NOT_FOUND' });
       expect(mappingRepo.bind).not.toHaveBeenCalled();
     });
   });

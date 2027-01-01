@@ -19,6 +19,3 @@ export const FIELD_ROW_NUMBER_FACTS = {
 
 /** The number columns, as a write walks them. */
 export const FIELD_ROW_NUMBER_COLUMNS = ['ranking', 'seedNumber', 'oddsToWin'] as const satisfies readonly FieldRowNumberColumn[];
-
-/** Every fact of a field row: what one read of a field write's standing overrides asks for. */
-export const FIELD_ROW_FACTS: readonly AdminOverrideFact[] = [...Object.values(FIELD_ROW_NUMBER_FACTS), AdminOverrideFact.FIELD_ROW_STATUS];

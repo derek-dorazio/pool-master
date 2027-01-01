@@ -19,7 +19,7 @@
  * A random draw closes entries early (#601): once it has dealt, nobody may enter, leave or
  * change an entry, or the deal would no longer be the one every entry was given.
  */
-import { compareByEnumOrder, SlotPicksRefusal, SlotPicksRefusalOrder, ContestStatus, MatchFormat, MatchStatus, SeasonSlotStatus, ContestType, SportEventStatus, hasSportEventStarted, isSportEventStatusFinished, doesContestTakePicks, hasContestBegun, isContestInSetUp, contestRoundCoverage, entryOnlySlotOf, isLocked, entrySlotScope, picksSlotBySlot, PickWindowScope, type ContestRoundCoverage, type SportEventRoundMatchStructure, type Contest, type ContestCoveredSlot, type ContestRules, type ContestRulesInput, type ContestSquaresGame, type SportEventRoundMatchGame, type SportEventSlotDefinition, isLeagueReadOnly, coveredSlotLock, isSlotMissed } from '@poolmaster/shared/domain';
+import { compareByEnumOrder, SlotPicksRefusal, SlotPicksRefusalOrder, ContestStatus, MatchFormat, MatchStatus, SeasonSlotStatus, ContestType, SportEventStatus, hasSportEventStarted, isSportEventStatusFinished, doesContestTakePicks, hasContestBegun, isContestInSetUp, contestRoundCoverage, entryOnlySlotOf, isLocked, entrySlotScope, picksSlotBySlot, PickWindowScope, type ContestRoundCoverage, type SportEventRoundMatchStructure, type Contest, type ContestCoveredSlot, type ContestRules, type ContestRulesInput, type ContestSquaresGame, type SportEventRoundMatchGame, type SportEventSlotDefinition, isLeagueReadOnly, coveredSlotLock, isSlotMissed, PickWindow, ContestCutoffKind } from '@poolmaster/shared/domain';
 import type { GameLock, GameTimes } from '@poolmaster/shared/db';
 
 /**
@@ -30,18 +30,6 @@ import type { GameLock, GameTimes } from '@poolmaster/shared/db';
 export type EventTiming = { status: SportEventStatus; startDate: Date | null };
 /** A match as its picks lock: at its Game 1's lock (#3078). */
 type MatchLock = { games: readonly Pick<SportEventRoundMatchGame, 'gameNumber' | 'locksAt'>[] };
-
-/**
- * Where a contest's window on an event closes (#721): at the first Game of the slots it covers on
- * that event (#2013), as for every contest, or at one Game's kickoff, for a squares contest on that
- * Game (#711). Entries, picks and the tiebreaker close, picks are revealed and the contest goes live
- * at this point.
- */
-export const ContestCutoffKind = {
-  FIRST_COVERED_GAME: 'FIRST_COVERED_GAME',
-  GAME_START: 'GAME_START',
-} as const;
-export type ContestCutoffKind = (typeof ContestCutoffKind)[keyof typeof ContestCutoffKind];
 
 /** A Season slot a contest covers, as its window reads it: its event, its status, and its lock. */
 export type CoveredSlotTiming = Pick<ContestCoveredSlot, 'seasonSlotId' | 'sportEventId' | 'status' | 'locksAt'>;
@@ -261,15 +249,6 @@ export function isSlotFieldDecided(
     || match.sides.every((side) => side.sportEventParticipantId !== null));
 }
 
-/**
- * When an engine's picks close, and are revealed (#716): at its event's start (every roster pick,
- * and a bracket filled in before it starts), or at each game's own kickoff (weekly pick'em).
- */
-export const PickWindow = {
-  UNTIL_EVENT_START: 'UNTIL_EVENT_START',
-  UNTIL_MATCH_START: 'UNTIL_MATCH_START',
-} as const;
-export type PickWindow = (typeof PickWindow)[keyof typeof PickWindow];
 
 /** Whether the contest's league is inactive, so it takes no entries or pick changes (#2692, `isLeagueReadOnly`). */
 function isContestLeagueReadOnly(contest: Pick<Contest, 'leagueStatus'>): boolean {

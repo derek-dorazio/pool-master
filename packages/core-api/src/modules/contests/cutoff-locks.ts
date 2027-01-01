@@ -4,7 +4,8 @@
 
 import type { GameLock } from '@poolmaster/shared/db';
 import type { EventGamesReads } from '../events/event-games-reader';
-import { ContestCutoffKind, type ContestCutoff } from './entry-window';
+import { type ContestCutoff } from './entry-window';
+import { ContestCutoffKind } from '@poolmaster/shared/domain';
 
 /**
  * The Games these cutoffs close at, each once, in the order given: a squares contest's own Game.

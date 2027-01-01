@@ -9,10 +9,6 @@ import { ContestEntryStatus, contestEntryStatusMoveTo } from '@poolmaster/shared
 import { RosterPickPool } from '@poolmaster/shared/db';
 import type { ContestEntryPickWriter, EntrySlotUnderLock, LockedEntryPick, PickedFieldRowFacts } from '@poolmaster/shared/db';
 import {
-  ContestDrawAlreadyRunError,
-  ContestDrawEntriesChangedError,
-  ContestEntryPickContestMissingError,
-  ContestEntryPickEntryMissingError,
   ContestEntryPickService,
 } from '../../../packages/core-api/src/modules/contest-entry-picks/service';
 import { fakeLogger } from '../../support/fake-logger';
@@ -62,7 +58,7 @@ function serviceOver({ writer, reads }: Pick<ReturnType<typeof fakeWriter>, 'wri
 }
 
 describe('ContestEntryPickService.changeEntryPick', () => {
-  it('refuses a field-row pick for an entry holding Season-team picks with ContestEntryPickKindMixedError before any write, a swap\'s removal included', async () => {
+  it('refuses a field-row pick for an entry holding Season-team picks before any write, a swap\'s removal included', async () => {
     const { writer, reads, calls } = fakeWriter({ entry: { ...draftEntry, holdsSeasonTeamPicks: true } });
     const { service } = serviceOver({ writer, reads });
 
@@ -77,7 +73,7 @@ describe('ContestEntryPickService.changeEntryPick', () => {
       settle: () => ContestEntryStatus.SUBMITTED,
     });
 
-    await expect(failure).rejects.toMatchObject({ name: 'ContestEntryPickKindMixedError' });
+    await expect(failure).rejects.toThrow('holds Season-team picks');
     expect(calls).toEqual(['lockEntry', 'findEntrySlot', 'findOfEntryInEvent']);
   });
 
@@ -203,12 +199,12 @@ describe('ContestEntryPickService.changeEntryPick', () => {
     expect(writer.addMemberPick).toHaveBeenCalledTimes(1);
   });
 
-  it('refuses with ContestEntryPickEntryMissingError when the entry is gone, writing nothing', async () => {
+  it('refuses with a plain error when the entry is gone, writing nothing', async () => {
     const { writer, reads } = fakeWriter({ entry: null });
     const { service } = serviceOver({ writer, reads });
 
     await expect(service.changeEntryPick({ entryId: 'entry-gone', sportEventId: 'event-1', sportLeagueSeasonId: 'season-1', contestSeasonSlotId: 'contest-slot-1', pool: RosterPickPool.EVENT_FIELD, at: AT, decide: () => null, settle: () => null }))
-      .rejects.toBeInstanceOf(ContestEntryPickEntryMissingError);
+      .rejects.toThrow('not found; cannot create pick');
     expect(writer.removePick).not.toHaveBeenCalled();
   });
 
@@ -280,34 +276,34 @@ describe('ContestEntryPickService.recordDraw', () => {
     );
   });
 
-  it('refuses with ContestEntryPickContestMissingError when the contest is gone', async () => {
+  it('refuses with a plain error when the contest is gone', async () => {
     const { writer, reads } = fakeWriter({ drawEntryIds: null });
     const { service } = serviceOver({ writer, reads });
 
-    await expect(service.recordDraw(input)).rejects.toBeInstanceOf(ContestEntryPickContestMissingError);
+    await expect(service.recordDraw(input)).rejects.toThrow('not found; cannot record its draw');
     expect(writer.recordDraw).not.toHaveBeenCalled();
   });
 
-  it('refuses with ContestDrawEntriesChangedError, writing no draw, when an entry joined after the deal', async () => {
+  it('refuses with CONTEST_DRAW_ENTRIES_CHANGED, writing no draw, when an entry joined after the deal', async () => {
     const { writer, reads } = fakeWriter({ drawEntryIds: ['entry-1', 'entry-2', 'entry-3'] });
     const { service } = serviceOver({ writer, reads });
 
-    await expect(service.recordDraw(input)).rejects.toBeInstanceOf(ContestDrawEntriesChangedError);
+    await expect(service.recordDraw(input)).rejects.toMatchObject({ code: 'CONTEST_DRAW_ENTRIES_CHANGED' });
     expect(writer.recordDraw).not.toHaveBeenCalled();
   });
 
-  it('refuses with ContestDrawEntriesChangedError when the same number of entries is there but one was swapped for another', async () => {
+  it('refuses with CONTEST_DRAW_ENTRIES_CHANGED when the same number of entries is there but one was swapped for another', async () => {
     const { writer, reads } = fakeWriter({ drawEntryIds: ['entry-1', 'entry-9'] });
     const { service } = serviceOver({ writer, reads });
 
-    await expect(service.recordDraw(input)).rejects.toBeInstanceOf(ContestDrawEntriesChangedError);
+    await expect(service.recordDraw(input)).rejects.toMatchObject({ code: 'CONTEST_DRAW_ENTRIES_CHANGED' });
   });
 
-  it('answers ContestDrawAlreadyRunError, submitting no entry, when the contest\'s draw row already exists', async () => {
+  it('answers CONTEST_DRAW_ALREADY_RUN, submitting no entry, when the contest\'s draw row already exists', async () => {
     const { writer, reads } = fakeWriter({ draw: () => Promise.resolve('alreadyDrawn') });
     const { service } = serviceOver({ writer, reads });
 
-    await expect(service.recordDraw(input)).rejects.toBeInstanceOf(ContestDrawAlreadyRunError);
+    await expect(service.recordDraw(input)).rejects.toMatchObject({ code: 'CONTEST_DRAW_ALREADY_RUN' });
     expect(writer.moveDealtEntries).not.toHaveBeenCalled();
   });
 

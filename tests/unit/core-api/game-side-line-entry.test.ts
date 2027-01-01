@@ -1,9 +1,8 @@
-import { AdminEntryReach, ProviderSyncKind } from '@poolmaster/shared/domain';
+import { CodedError, AdminEntryReach, ProviderSyncKind } from '@poolmaster/shared/domain';
 import { jest } from '@jest/globals';
 import { AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, gameNumbered, MatchStatus, PeriodKind, type AdminOverrideScope, type AdminOverrideStoredValue, type AdminOverrideKey, type SportEventRoundMatchResults, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { GameSideLineEntry } from '../../../packages/core-api/src/modules/events/game-side-line-entry';
-import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import type { SideLineWrite } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { eightTeamBracket } from '../../support/bracket-fixtures';
 import { gameReadersOver, inMemoryMatchReads, scheduleOf } from '../../support/in-memory-match-reads';
@@ -123,7 +122,7 @@ describe('GameSideLineEntry', () => {
     const test = entry({ isTest: true });
     const synced = entry();
 
-    await expect(test.enter({ periodScores: PERIODS, final: FINAL }, { userId: 'admin-1', note: null })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
+    await expect(test.enter({ periodScores: PERIODS, final: FINAL }, { userId: 'admin-1', note: null })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED' });
     await test.enter({ periodScores: PERIODS, final: FINAL });
     await synced.enter({ periodScores: PERIODS, final: FINAL });
 
@@ -174,7 +173,7 @@ describe('GameSideLineEntry', () => {
   it('refuses the whole line with 409 ADMIN_OVERRIDE_SAME_AS_FEED when one value sent is the one the side holds, saving nothing and opening no override', async () => {
     const { enter, saveSideLine, opened } = entry({ before: { firstPeriod: 1, score: 17 } });
 
-    await expect(enter({ periodScores: PERIODS, final: FINAL })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_SAME_AS_FEED', statusCode: 409 });
+    await expect(enter({ periodScores: PERIODS, final: FINAL })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_SAME_AS_FEED' });
 
     expect(saveSideLine).not.toHaveBeenCalled();
     expect(opened).toEqual([]);
@@ -210,7 +209,7 @@ describe('GameSideLineEntry', () => {
   it('refuses a synced line with no note with 422 ADMIN_OVERRIDE_NOTE_REQUIRED before saving anything', async () => {
     const { enter, saveSideLine } = entry();
 
-    await expect(enter({ periodScores: PERIODS }, { userId: 'admin-1', note: null })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
+    await expect(enter({ periodScores: PERIODS }, { userId: 'admin-1', note: null })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED' });
 
     expect(saveSideLine).not.toHaveBeenCalled();
   });
@@ -218,7 +217,7 @@ describe('GameSideLineEntry', () => {
   it('refuses a line that sends neither value with 400 BAD_REQUEST, reading nothing', async () => {
     const { enter, saveSideLine, findSideResultId } = entry();
 
-    await expect(enter({})).rejects.toMatchObject({ code: 'BAD_REQUEST', statusCode: 400 });
+    await expect(enter({})).rejects.toMatchObject({ code: 'BAD_REQUEST' });
 
     expect([saveSideLine.mock.calls.length, findSideResultId.mock.calls.length]).toEqual([0, 0]);
   });
@@ -227,9 +226,9 @@ describe('GameSideLineEntry', () => {
     const missingEvent = entry({ isTest: null });
     const missingGame = entry();
 
-    await expect(missingEvent.enter({ periodScores: PERIODS })).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
-    await expect(missingGame.enter({ periodScores: PERIODS }, ADMIN, 'no-such-game')).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
-    await expect(missingGame.enter({ periodScores: PERIODS }, ADMIN, 'no-such-game')).rejects.toBeInstanceOf(SportEventError);
+    await expect(missingEvent.enter({ periodScores: PERIODS })).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND' });
+    await expect(missingGame.enter({ periodScores: PERIODS }, ADMIN, 'no-such-game')).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND' });
+    await expect(missingGame.enter({ periodScores: PERIODS }, ADMIN, 'no-such-game')).rejects.toBeInstanceOf(CodedError);
     expect([missingEvent.saveSideLine.mock.calls.length, missingGame.saveSideLine.mock.calls.length]).toEqual([0, 0]);
   });
 
