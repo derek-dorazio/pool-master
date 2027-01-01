@@ -262,7 +262,7 @@ describe('SDK Functional: a survivor season (#719)', () => {
       client: alice.client, path: path(week1, entries.alice), body: { picks: [week1.pick(1, 'home')] },
     })).data);
     expect(aliceWeek1).toMatchObject({
-      contestType: ContestType.SURVIVOR, mode: null, pickedCount: 1, tiebreakerMatchId: null, canSubmit: true,
+      contestType: ContestType.SURVIVOR, mode: null, pickedCount: 1, tiebreakerMatchId: null, submitRefusal: null,
       survivor: { eliminatedInSlotId: null, usedTeams: [] },
     });
     expect(aliceWeek1.games.flatMap((game) => (game.pick ? [game.sportEventRoundMatchId] : []))).toEqual([week1.gameId(1)]);

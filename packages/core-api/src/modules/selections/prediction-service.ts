@@ -34,6 +34,7 @@ import type { Clock } from '../../core/clock';
 import {
   GameSidePickRefusal,
   SlotPicksRefusal,
+  PicksSubmitRefusal,
   LeagueStatus,
   ContestEntryStatus,
   contestEntryStatusMoveTo,
@@ -84,6 +85,8 @@ import {
   rankedSlate,
   type SeasonSlotPoll,
   MatchStatus,
+  picksCheckTimesOf,
+  type CheckTimes,
 } from '@poolmaster/shared/domain';
 import { slotLabel } from '@poolmaster/shared/display-strings';
 import { gamePickTeamOf, teamByFieldRow, weekGameKickoff, weekGameSidesOf, type GamePickTeam, type WeekGameSide } from './week-games';
@@ -119,6 +122,7 @@ import { VOIDING_CONTEST_TYPES, contestConfidenceGames, contestPickedGames, getP
 import {
   PredictionIssueKind,
   type PredictionEngine,
+  type PickIssue,
   type PicksScore,
   type PredictionIssue,
   type PredictionSeason,
@@ -261,7 +265,9 @@ export interface GamePickGame {
   kickoff: Date;
   /** Whether `kickoff` is the game's own scheduled time (#3140). */
   kickoffScheduled: boolean;
-  /** The game's sides, side 1 first. */
+  /** Neither side is at home (`matchScheduleNaming`). */
+  isNeutralSite: boolean;
+  /** The game's sides, in the order a schedule names them (`matchScheduleNaming`). */
   sides: GamePickSide[];
   /** When the game's pick locks (#3079), by the rule `locked` applies (`matchPickLocksAt`); null while it has none. */
   locksAt: Date | null;
@@ -310,8 +316,8 @@ export interface GamePicksView {
   /** When the entry's picks for the event close as a whole: its first covered Game's start; null while that slot is not scheduled yet (#2013). */
   picksCloseAt: Date | null;
   ownEntry: boolean;
-  /** The picks are complete and the week can be submitted now. A tiebreaker still to give is not among its reasons: the submit can carry it. */
-  canSubmit: boolean;
+  /** Why the caller cannot submit the week now, by the rules a submit refuses by; null when they can. A tiebreaker still to give is not among them: the submit can carry it. */
+  submitRefusal: PicksSubmitRefusal | null;
   /** Whether the caller can still change the entry's picks for the week (#2633). */
   /** The caller's own entry was still in draft at the week's first kickoff (#2633). */
   missedWeek: boolean;
@@ -344,6 +350,8 @@ export interface GamePicksView {
    * with the team picked and why; they count for nothing. Its own team's only: empty to anyone else.
    */
   voidedPicks: VoidedGamePickView[];
+  /** When the week was read, and when to read it again (#4400). */
+  times: CheckTimes;
 }
 
 /** A ranked pick'em's week (#2165): its top N, and when the poll set its slate. */
@@ -442,6 +450,15 @@ function weekPicksOf({ weekMatchIds, confidenceRange }: Pick<WeekToWrite, 'weekM
 function weekMatchIdsOf({ coverage }: Pick<EntrySlotScope, 'coverage'>, matches: readonly SportEventRoundMatchSchedule[]): ReadonlySet<string> {
   return new Set(matches.filter((match) => coversMatchRound(coverage, match)).map((match) => match.id));
 }
+
+/** Why a submit is refused, by what stops the picks passing (#4323): an entry that is out has its week closed to it. */
+const SUBMIT_REFUSAL_OF_ISSUE: Record<PickIssue['kind'], PicksSubmitRefusal> = {
+  [PredictionIssueKind.WEEK_INCOMPLETE]: PicksSubmitRefusal.PICKS_INCOMPLETE,
+  [PredictionIssueKind.CONFIDENCE_INVALID]: PicksSubmitRefusal.CONFIDENCE_INVALID,
+  [PredictionIssueKind.ONE_PICK_REQUIRED]: PicksSubmitRefusal.ONE_PICK_REQUIRED,
+  [PredictionIssueKind.TEAM_ALREADY_USED]: PicksSubmitRefusal.TEAM_ALREADY_USED,
+  [PredictionIssueKind.ENTRY_ELIMINATED]: PicksSubmitRefusal.PICKS_CLOSED,
+};
 
 /**
  * The contest a preview's games lock as: open, and not drawn, which is how its entries will pick
@@ -775,10 +792,12 @@ function gameRow(
   const locked = !areMatchPicksOpen(setup.engine.pickWindow, contest, setup.window, match, now);
   const inSlate = setup.games.some((game) => game.id === match.id);
   const canPick = picking.takesChanges && !locked && inSlate;
+  const { isNeutralSite, sides: weekSides } = weekGameSidesOf(match)(teams.byField);
   return {
     match,
     ...weekGameKickoff(match, setup.sportEvent.startDate),
-    sides: weekGameSidesOf(match)(teams.byField).map((side) => {
+    isNeutralSite,
+    sides: weekSides.map((side) => {
       const predicted = predictedOn(shownSides, side.sideNumber);
       const fedSeat = predicted?.kind === PickHolderKind.FED_SEAT ? setup.fedSeats.find((seat) => seat.seasonSeatId === predicted.seasonSeatId) : undefined;
       const matchSide = match.sides.find((each) => each.sideNumber === side.sideNumber);
@@ -1202,7 +1221,7 @@ export class PredictionService {
   }
 
   /** What stops the week's picks being submitted, by the engine's rules: never the tiebreaker, which the submit can carry. */
-  private findPickIssues(context: WeekChecks, predictions: readonly WeekPrediction[]): PredictionIssue[] {
+  private findPickIssues(context: WeekChecks, predictions: readonly WeekPrediction[]): PickIssue[] {
     return context.engine.findWeekIssues({
       configuration: context.configuration?.rules,
       gameMatchIds: context.games.map((game) => game.id),
@@ -1318,29 +1337,49 @@ export class PredictionService {
   }
 
   /**
-   * Refuses a week the entry cannot change at all, with the refusal's own error. One whose games
+   * Why the caller cannot submit the week now: the rules `submitGamePicks` refuses by, in one
+   * answer for the pick screen (#4323). Null when they can. It says nothing of the tiebreaker, which
+   * the submit itself can carry.
+   */
+  private submitRefusal(context: PickPageWeek): PicksSubmitRefusal | null {
+    if (this.weekClosedError(context) !== null) return PicksSubmitRefusal.PICKS_CLOSED;
+    if (contestEntrySlotStatus(context.entry, context.entrySlotId) === ContestEntryStatus.SUBMITTED) return PicksSubmitRefusal.ALREADY_SUBMITTED;
+    if (context.slate?.waiting === true) return PicksSubmitRefusal.SLATE_NOT_SET;
+    const issue = this.findPickIssues(context, context.predictions).at(0);
+    return issue === undefined ? null : SUBMIT_REFUSAL_OF_ISSUE[issue.kind];
+  }
+
+  /** Refuses a week the entry cannot change at all (`weekClosedError`). */
+  private assertWeekTakesChanges(context: PickWindowWeek): void {
+    const closed = this.weekClosedError(context);
+    if (closed !== null) throw closed;
+  }
+
+  /**
+   * The refusal's own error for a week the entry cannot change at all, or null. One whose games
    * have locked is refused by the game asked for, once it is known to be the week's
    * (`assertGameOpen`), so the answer names it.
    */
-  private assertWeekTakesChanges(context: PickWindowWeek): void {
+  private weekClosedError(context: PickWindowWeek): SelectionError | null {
     const { contest, entry, season } = context;
     const refusal = this.weekPicksRefusal(context);
     switch (refusal) {
       case SlotPicksRefusal.NOT_OWN_ENTRY:
-        throw selectionErrors.entryAccessDenied();
+        return selectionErrors.entryAccessDenied();
       case SlotPicksRefusal.LEAGUE_READ_ONLY:
-        throw selectionErrors.leagueReadOnly();
+        return selectionErrors.leagueReadOnly();
       case SlotPicksRefusal.CONTEST_NOT_PICKING:
       case SlotPicksRefusal.DRAWN:
-        throw selectionErrors.weekLocked(contest.id, contest.status);
+        return selectionErrors.weekLocked(contest.id, contest.status);
       case SlotPicksRefusal.ENTRY_OUT:
-        throw selectionErrors.entryEliminated(entry.id, eliminatedWeekName(season));
+        return selectionErrors.entryEliminated(entry.id, eliminatedWeekName(season));
       case SlotPicksRefusal.NOT_SUBMITTED_IN_TIME:
-        throw selectionErrors.weekNotSubmittedInTime(entry.id, context.sportEvent.id);
+        return selectionErrors.weekNotSubmittedInTime(entry.id, context.sportEvent.id);
       case SlotPicksRefusal.LOCKED:
       case SlotPicksRefusal.NO_LOCK_YET:
       case SlotPicksRefusal.PICK_LOCKED:
       case null:
+        return null;
     }
   }
 
@@ -1695,12 +1734,6 @@ export class PredictionService {
       };
     }).sort(engine.compareGames);
     const everyPickShown = viewGames.every((game) => ownEntry || game.revealed);
-    const canSubmit = ownEntry
-      && status === ContestEntryStatus.DRAFT
-      && context.slate?.waiting !== true
-      && (contest.status === ContestStatus.OPEN || contest.status === ContestStatus.ACTIVE)
-      && !hasSportEventStarted(window, now)
-      && this.findPickIssues(context, context.predictions).length === 0;
     // Of the picks shown only: another team's hidden pick is not told by the value it holds.
     const lockedConfidences = viewGames.flatMap((game) => (game.locked && game.pick !== null && game.pick.confidence !== null ? [game.pick.confidence] : []));
     const missedWeek = ownEntry && status !== ContestEntryStatus.SUBMITTED && hasSportEventStarted(window, now);
@@ -1726,7 +1759,7 @@ export class PredictionService {
       submittedAt: entry.slots.find((slot) => slot.contestSeasonSlotId === context.entrySlotId)?.submittedAt ?? null,
       picksCloseAt: window.startDate,
       ownEntry,
-      canSubmit,
+      submitRefusal: this.submitRefusal(context),
       missedWeek,
       canEdit,
       pickedCount: viewGames.filter((game) => game.pick !== null).length,
@@ -1740,6 +1773,13 @@ export class PredictionService {
       maxPossiblePoints: everyPickShown ? score?.maxPossiblePoints ?? null : null,
       games: viewGames,
       voidedPicks: await this.voidedPicksView(context, teams),
+      times: picksCheckTimesOf({
+        contestStatus: contest.status,
+        closesAt: window.startDate,
+        settled: context.settled,
+        othersChangeIt: false,
+        shownTimes: viewGames.flatMap((game) => [game.locksAt, game.kickoff]),
+      }, now),
     };
   }
 

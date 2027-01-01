@@ -6,6 +6,7 @@ import {
   ChampionshipTile,
   ContestStatus,
   ContestType,
+  PodiumPlace,
   TeamIconKey,
   type ChampionshipYearProfiles,
   type Squad,
@@ -251,7 +252,7 @@ describe('ChampionshipService (#863)', () => {
     expect(closed).toMatchObject({ year: 2025, isOver: true, championship: { squadCount: 3, pointsBehindLeader: 275, contestsCounted: 1, contestsToGo: 0, standing: { displayPosition: 'T2', tied: true } } });
     expect(open).toMatchObject({ year: 2026, isOver: false, championship: { squadCount: 3, pointsBehindLeader: 200, contestsCounted: 1, contestsToGo: 1, standing: { displayPosition: '2', tied: false } } });
     for (const [year, row] of [[2025, closed], [2026, open]] as const) {
-      expect(row.championship?.standing).toEqual((await service.getYear(LEAGUE, year)).standings.find((standing) => standing.squad.id === BIRDIES.id));
+      expect((await service.getYear(LEAGUE, year)).standings.find((standing) => standing.squad.id === BIRDIES.id)).toMatchObject(row.championship?.standing ?? {});
     }
     expect(await squadYear(retired, 2025)).toEqual({ year: 2025, isOver: true, championship: null });
     expect(await squadYear(retired, 2026)).toEqual({ year: 2026, isOver: false, championship: null });
@@ -286,6 +287,28 @@ describe('ChampionshipService (#863)', () => {
       ['Eagles', 'T2', 1800, [1, 1, 0], 2],
     ]);
     expect(year.tiles.find((tile) => tile.tile === ChampionshipTile.MOST_THIRDS)).toMatchObject({ count: 2, squads: [BOGEYS] });
+  });
+
+  it('sends every squad tied for 1st, open or closed, however many there are (#4392)', async () => {
+    const field = Array.from({ length: 120 }, (_, index) => squad(`squad-${String(index)}`, `Squad ${String(index)}`));
+    const { close, service, settle } = build(field);
+    await settle('masters', field.map((each): [string, number] => [each.id, 1]), new Date('2025-04-13T22:00:00.000Z'));
+    const firsts = async () => (await service.getYear(LEAGUE, 2025)).standings.filter((row) => row.podiumPlace === PodiumPlace.FIRST).length;
+    const open = await firsts();
+    close(2025);
+
+    expect([open, await firsts()]).toEqual([120, 120]);
+  });
+
+  it('gives an open year and the same year closed the same podium: the leader ahead by its margin, those tied for 2nd both SECOND and nobody at 0 points (#4392)', async () => {
+    const { close, service, settle } = build();
+    await settle('masters', [['bogeys', 1], ['birdies', 2]], new Date('2025-04-13T22:00:00.000Z'));
+    const podiumOf = async () => (await service.getYear(LEAGUE, 2025)).standings.map((row) => [row.squad.name, row.podiumPlace, row.leadMargin]);
+    const open = await podiumOf();
+    close(2025);
+
+    expect(open).toEqual([['Bogeys', PodiumPlace.FIRST, 200], ['Birdies', PodiumPlace.SECOND, null], ['Eagles', null, null]]);
+    expect(await podiumOf()).toEqual(open);
   });
 
   it('gives each squad its movement since before the latest counted contest, and none until two have counted', async () => {

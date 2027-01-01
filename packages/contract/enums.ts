@@ -653,6 +653,39 @@ export const SlotPicksRefusalOrder = explicitOrder<SlotPicksRefusal>({
   [SlotPicksRefusal.PICK_LOCKED]: 8,
 });
 
+/**
+ * Why the caller cannot submit a prediction entry's picks for a slot now (#4323), as the API's picks
+ * read answers it and the submit refuses by. It says nothing of what the submit itself carries, the
+ * name and the tiebreaker.
+ */
+export const PicksSubmitRefusal = {
+  /** The picks take no changes, so none can be submitted; why is `SlotPicksRefusal`'s to say. */
+  PICKS_CLOSED: 'PICKS_CLOSED',
+  /** The entry is submitted for the slot already. */
+  ALREADY_SUBMITTED: 'ALREADY_SUBMITTED',
+  /** A ranked pick'em's week still waits for its poll, so has no games to pick. */
+  SLATE_NOT_SET: 'SLATE_NOT_SET',
+  /** A game has no pick. */
+  PICKS_INCOMPLETE: 'PICKS_INCOMPLETE',
+  /** A confidence pool's values are not each used once. */
+  CONFIDENCE_INVALID: 'CONFIDENCE_INVALID',
+  /** A survivor slot does not hold its one pick. */
+  ONE_PICK_REQUIRED: 'ONE_PICK_REQUIRED',
+  /** A survivor pick names a team the entry picked in another slot. */
+  TEAM_ALREADY_USED: 'TEAM_ALREADY_USED',
+} as const;
+export type PicksSubmitRefusal = (typeof PicksSubmitRefusal)[keyof typeof PicksSubmitRefusal];
+/** The order the reasons are checked in; the first that applies is the answer. */
+export const PicksSubmitRefusalOrder = explicitOrder<PicksSubmitRefusal>({
+  [PicksSubmitRefusal.PICKS_CLOSED]: 0,
+  [PicksSubmitRefusal.ALREADY_SUBMITTED]: 1,
+  [PicksSubmitRefusal.SLATE_NOT_SET]: 2,
+  [PicksSubmitRefusal.PICKS_INCOMPLETE]: 3,
+  [PicksSubmitRefusal.CONFIDENCE_INVALID]: 4,
+  [PicksSubmitRefusal.ONE_PICK_REQUIRED]: 5,
+  [PicksSubmitRefusal.TEAM_ALREADY_USED]: 6,
+});
+
 /** Why an entry cannot pick one of a game's teams though the game takes its picks, as the API's game picks answer it and the pick saves refuse by. */
 export const GameSidePickRefusal = {
   /** The team was withdrawn from the event after its draw. */
@@ -3629,6 +3662,8 @@ export const PlanFeatureOrder = alphabeticalOrder('PlanFeature');
 export const RefusalOffer = {
   /** See the league's plan and the plans it may move to: the league's plan lacks what was refused. */
   SEE_PLANS: 'SEE_PLANS',
+  /** Open the league they asked to join: they are in it already. */
+  GO_TO_LEAGUE: 'GO_TO_LEAGUE',
 } as const;
 export type RefusalOffer = (typeof RefusalOffer)[keyof typeof RefusalOffer];
 /** No natural order: A to Z by its display strings. */
@@ -4491,6 +4526,20 @@ export const CupTrophyOrder = explicitOrder<CupTrophy>({
   [CupTrophy.CHAMPION]: 0,
   [CupTrophy.RUNNER_UP]: 1,
   [CupTrophy.THIRD]: 2,
+});
+
+/** A ranked row's place on the podium (#4392): 1st, 2nd or 3rd. Rows sharing a place share its step. */
+export const PodiumPlace = {
+  FIRST: 'FIRST',
+  SECOND: 'SECOND',
+  THIRD: 'THIRD',
+} as const;
+export type PodiumPlace = (typeof PodiumPlace)[keyof typeof PodiumPlace];
+/** The order the values are declared in. */
+export const PodiumPlaceOrder = explicitOrder<PodiumPlace>({
+  [PodiumPlace.FIRST]: 0,
+  [PodiumPlace.SECOND]: 1,
+  [PodiumPlace.THIRD]: 2,
 });
 
 /** Where a league stands on an event in its weekly digest email (#851). */

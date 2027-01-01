@@ -56,6 +56,7 @@ describe('refusedFieldOf', () => {
 describe('refusalOfferOf', () => {
   it('answers the step a refusal offers', () => {
     expect(refusalOfferOf({ code: 'PLAN_SPORTS_LEAGUE_LIMIT_REACHED', details: { offers: 'SEE_PLANS' } })).toBe('SEE_PLANS');
+    expect(refusalOfferOf({ code: 'LEAGUE_ALREADY_MEMBER', details: { offers: 'GO_TO_LEAGUE' } })).toBe('GO_TO_LEAGUE');
   });
 
   it('answers no step where the viewer may take none, or the refusal has none to offer', () => {

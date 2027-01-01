@@ -2,8 +2,6 @@
 
 These rules govern the single go-forward React application: `clients/poolmaster`.
 
-`clients/_archived/web` is legacy reference material only and should not be treated as the active implementation target for new frontend work. `clients/admin` has been retired rather than maintained as a separate app.
-
 The PoolMaster web app is a React 19 + TypeScript application using:
 
 - Vite
@@ -104,9 +102,11 @@ Examples:
 The screen shows what the API sends, in the order and shape it sends it (Derek, 2026-12-13;
 `rules/architecture-principles.md` §2 principle 4, *The web invents nothing*, states it; this
 section is how a screen keeps it).
-After a call returns, web code does not sort, group, filter, count, merge or derive from the
-answer to suit a screen. When a screen needs a different order, shape or fact, the API sends
-it: a field on the DTO, a list in display order, or a named read for the question. This is
+**The web arranges what it was sent, and may work out a figure only for display**: a layout, a
+sentence, the plain difference between two numbers the API sent. After a call returns, web code
+does not sort, filter, merge or derive a fact from the answer to suit a screen. When a screen
+needs a different order, shape or fact, the API sends it: a field on the DTO, a list in display
+order, or a named read for the question. This is
 `rules/domain-model-conventions-rules.md` §17 *One computation per fact* across the
 backend/web boundary: a fact the web works out is a second computation of it, which drifts.
 
@@ -193,10 +193,11 @@ that folder: the contract package's build leaves it out, it has its own entry
   `staleTime`, retry and refetch settings, and a `select` that only picks the answer's data
   out of its envelope (`select: (answer) => answer.cups`). A `select` never sorts, filters,
   joins or renames (§3 *API Integration*).
-- **A section hands its reads to its card** (#4241). A read a section waits on is exported from
-  the feature's hook file as options (`leagueContestsQueryOptions(leagueId)`, built with
-  `queryOptions` from the generated ones and the same policy a hook adds), and the section gives
-  it to `SectionCard`'s `reads`. The card runs it and draws loading, failed and empty; the section
+- **A section hands its reads to its card** (#4241). A read a section waits on is options: the
+  generated ones as they are or, only where a policy is added, the feature's own
+  (`leagueContestsQueryOptions(leagueId)`, built with `queryOptions` from the generated ones in
+  its hook file). There is no wrapper that adds nothing. The section gives them to `SectionCard`'s
+  `reads`. The card runs it and draws loading, failed and empty; the section
   calls no `useQuery` for it and branches on no `isLoading` or `isError`. A hook over the same
   options is for a component that needs the data and is not a section, a page frame or a grid;
   a page whose header names what is read gives its reads to `Page` the same way (#4242), and until
@@ -235,9 +236,10 @@ A write is a function of its request. The generator writes one `xMutation` per o
 changes something, and `lib/api-writes.ts` is the one way a screen runs it (#3613, #3452). This
 replaces the 2026-12-14 ruling on #3274 that mutations stay hand-written.
 
-- **Define the write once, at module level**, with `apiWrite(xMutation, { ... })`: at the top of
-  the one file that uses it, or in the feature's hook file beside its reads when several do. It is
-  never defined inside a component or a hook.
+- **Define the write once, at module level**, with `apiWrite(xMutation, { ... })`: one definition
+  per operation, in a feature file named for its API area (`contest-lifecycle-writes.ts`), never in
+  a page's own file or folder, and never inside a component or a hook. The definition carries the
+  list of reads it makes stale. One still in a page file moves when that page is rebuilt.
 - **Every function of a definition takes only the answer and the request.** `invalidates` names
   the stale reads with `readsOf` over generated keys or a feature's named list, never a key by
   hand. Where a read is keyed by a value neither carries, the write names that read for every
@@ -451,48 +453,22 @@ no read says so with an empty list.
 - If Zustand is reintroduced, use it only for ephemeral client-side UI state
   when local component state or query state is insufficient.
 
-### Shared-Component and Helper Adoption Gate
-
-A page adds no UI of its own: when no shared piece covers an element, the gap is raised
-(*A Page Is Made Of Shared Pieces; A Gap Is Raised, Never Built In Place*, below). Before
-adding a data-formatting or error-parsing helper, check whether a shared one already exists.
-
-Rules:
-
-- Use shared primitives for buttons, inputs, textareas, modals, tiles, page
-  headers, status badges, action tiles, error banners, and grid/table shells.
-- A status the API sends as an enum is drawn by `EnumBadge`, which takes its words from
-  `enumLabel` and its colour from the one table in `shared/ui/enum-tones.ts`; a yes or no is an
-  `OnOffBadge`. No feature file maps an enum to a badge colour.
-- Do not use bare `<button>`, `<input>`, `<textarea>` or `<table>` in feature code when a
-  shared primitive exists. A small table is built from `SimpleTable` and its parts
-  (`TableHead`, `TableBody`, `TableRow`, `TableHeaderCell`, `TableCell`), a table that needs
-  search or sorting is a `DataGrid`, and an upload preview is an `UploadPreviewTable`. New shared primitives belong under
-  `clients/poolmaster/src/features/shared/ui/`.
-- If the existing shared piece is missing a needed variant, raise an enhancement to it;
-  never create a page-local near-duplicate.
-- Duplicated helpers such as error-message extraction, date/number formatting,
-  or action-card rendering should be extracted once and reused.
-- The `poolmaster/no-bare-ui-controls` ESLint rule fails a bare control in feature code.
-- **A new pattern replaces the old one everywhere, in the same epic** (#1615). A ticket that
-  introduces a shared component or paradigm in place of an older one converts every call
-  site and deletes the old component before its epic closes; "migrate as touched" is not
-  allowed, because the untouched pages keep the old look and new work copies them. When the
-  conversion is too big for one PR, the follow-up tickets are opened under the same epic when
-  the pattern lands, and the old component stays marked as retiring in its gallery story and its
-  inventory entry until the last one merges. Each new pattern also lands with its gallery story (*Component Gallery*,
-  below), and is held in place by the component's own API where that can hold it: the old
-  component stops being exported, a prop stops accepting the free-form value
-  (`architecture-principles.md` §3 *How a rule is enforced*). **No new baseline or allow list is
-  created**, and none is raised (principle 8, *No grandfathering*): a PR that makes a check
-  stricter fixes every copy it finds. The baselines that still exist only shrink
-  (`rules:check:baseline-ratchet`) until #2825 deletes each with its code path.
-
 ### A Page Is Made Of Shared Pieces; A Gap Is Raised, Never Built In Place
 
-Owner 2026-12-30 (#4236, decisions log #3260). Three passes built pages first and each left
-its own forms, buttons and states behind, so this is the order of work for every screen, member,
-commissioner and root admin alike.
+**A page is defined by four things**, and its ticket states them before any code
+(`workflow-rules.md` §1 *A slice ticket is a checklist*, **Pieces**):
+
+1. **Template**: the one page template it stands on. These are `Page`, `FormPage`, `ListPage` and
+   `StatusPage` in `features/shared/ui`, `PublicInviteJoinPage` beside them, and
+   `ContestPageFrame` and `ContestEntryFrame` in `features/contests`.
+2. **Pieces**: each section, and the composite that draws it.
+3. **Reads and writes**: the generated operation behind each.
+4. **Built first**: each component change the page needs, approved and merged before the page
+   starts.
+
+So a change of look or behaviour lands in one template, one component or the theme, never in a
+set of pages. This is the order of work for every screen, member, commissioner and root admin
+alike (owner 2026-12-30, #4236 and 2026-12-31, #4368; decisions log #3260).
 
 - **Start from the composites.** A page is a page frame, sections, lists, forms and actions
   from `features/shared/ui`, given the page's reads, writes, data and words. It is not their
@@ -528,6 +504,20 @@ commissioner and root admin alike.
 - **Working around a gap is the same as building in place**: a `className` to restyle a piece,
   a drawn slot filled with a hand-made control, a primitive used where a composite exists, a
   second copy of a piece's behaviour.
+- **A page PR changes no shared component** (owner 2026-12-31). A PR for a page ticket has no file
+  under `features/shared/ui/` or a feature's `components/` folder, and changes no page template
+  wherever it lives, except the import line of a story or test that the page's own rename forces. A component change has its own ticket, its own
+  PR, its own review and approval, and merges first; the page PR is opened after it. Moving a
+  product piece into a `components/` folder is a component PR too.
+- **A component PR declares its looks** (owner 2026-12-31). Its description lists every look that
+  changes on purpose, each with a before and an after picture at phone and at computer width, and
+  says "no other look changes". Nothing compares pictures automatically, so this list is the
+  record.
+- **One purpose per page.** A page has one purpose and one title. A second, distinct concern is a
+  new page with its own menu item, not another tile; a longer menu is the expected result. Tiles
+  that share one concern (one per active contest) are one purpose. A sensitive or destructive
+  action (password change, delete or inactivate an account) gets a page, or a danger-zone section
+  of the page that owns it, with its warning.
 - **One Save per page.** A page shows at most one form's Save. Where a page seems to need a
   second form, the planner asks the owner first; the default is tabs or a smaller page of its
   own.
@@ -559,11 +549,16 @@ commissioner and root admin alike.
   would. `opens` only opens something the page holds: a write is `runs`, a page is `goes`.
 - **A screen links to the place that owns a piece of information and does not show it a second
   time.**
-- **A shared piece's behaviour is tested once, in the piece.** A screen's tests assert what
-  the screen sends and shows (`testing-rules.md` §2 *Which tests a change needs*, the web rows).
+- **A shared piece's behaviour is tested once, in the piece** (§7 *Required Frontend Test
+  Layers*).
+- **A new pattern replaces the old one everywhere, in the same epic** (#1615). The epic that
+  brings in a shared component or paradigm converts every call site and deletes the old one before
+  it closes. "Migrate as touched" is not allowed: untouched pages keep the old look and new work
+  copies them. When that is too big for one PR, the follow-up tickets are opened under the epic
+  when the pattern lands, and the old component stays marked as retiring in its story and its
+  inventory entry until the last one merges.
 
-What a ticket for a screen carries is `workflow-rules.md` §1 *A slice ticket is a checklist*,
-**Pieces**; what a reviewer asks is `review-triggers.md` §8 *Reviewing for UI conformance*.
+What a reviewer asks is `review-triggers.md` §8 *Reviewing for UI conformance*.
 What is held today by an export that no longer exists is rows J and K of
 `architecture-principles.md` §5 *In transition*.
 
@@ -587,51 +582,44 @@ Rules:
 - `npm run rules:check:form-query-mirror` records a warn-only baseline for
   suspicious `useEffect` state/form writes from query-like dependencies.
 
-### Page Decomposition Threshold
+### Where Page Code Lives
 
-**One file per section** (Derek 2026-11-11, #1615). A page with more than one titled section is a
+**One file per section** (owner 2026-11-11, #1615). A page with more than one titled section is a
 folder named for the page (`account/my-account/`) holding:
 
-- `<page>-page.tsx`, which does loading and layout only;
-- one `<page>-<section>-section.tsx` per section, each owning its data call, its actions and its
-  Edit dialog, with its own test file;
-- an optional `<page>-helpers.ts` for pure logic, with unit tests.
+- `<page>-page.tsx`, always named so: the template, its header and its sections, nothing else;
+- one `<page>-<section>-section.tsx` per section, with its own reads and actions and its own test
+  file.
 
-The section is the unit that ports to React Native, so its data and actions live with it, not in
-the page. `npm run rules:check:page-sections` counts the `SectionCard`s each `*-page.tsx` renders
-itself and fails a page with more than one; `scripts/page-sections-baseline.json` lists the big
-pages still waiting to be split, and only shrinks. Each cleanup ticket that rewrites one of them
-splits it as it goes. The check finds pages by name, so a page file is always named
-`<page>-page.tsx`: a page named otherwise is not checked.
+`rules:check:page-sections` finds pages by that name and fails one that draws more than one
+`SectionCard` itself; `scripts/page-sections-baseline.json` lists the pages still to be split, and
+only shrinks.
 
-Within one section file, the old backstop still holds: past about 400 lines of production TSX, or
-more than five independent mutations or actions, extract action menus, modal bodies, form objects
-and pure helpers in the same slice. Do not leave a large file intact because the feature "still
-works"; oversized files are where duplicated state, stale actions and unthemeable markup
-accumulate.
+**A helper stays with its page only if removing it would change how something reads or looks and
+nothing else, and only that page uses it** (owner 2026-12-31, #4368). It says so in its comment.
+Everything else has one home, and it is never a second copy:
 
-### Single-Purpose Page Default
+| What it is | Where it lives |
+|---|---|
+| A generic piece, one that knows nothing about the product | `features/shared/ui`, imported from the index and never from a file inside it (`no-restricted-imports`). What the index leaves out is for the other shared pieces only |
+| A product piece, one that knows a product concept (a team's name, a contest row) | the `components/` folder of the feature that owns the concept. Every feature imports it from that folder's `index.ts`; what it lands with is *A Page Is Made Of Shared Pieces*, above |
+| A read | the generated options, given to the page, section or grid (§4 *Generated Query Options*) |
+| A write | its one definition in the feature (§4 *Writes*) |
+| A form's fields, limits and checks | the shared form, from the generated request schema (*Form State Discipline*, below) |
+| A sentence made from API facts, or an enum's words | the display strings, with the facts as values (`ux-rules.md` §16 *Display Strings*), never fragments joined in the web app |
+| Turning an answer into rows or cells | inside the piece that draws it, which takes the API's answer. It arranges; it does not rank or pick |
+| Which dialog, tab or row is open | the shared frame or list piece |
+| Formatting or parsing that draws nothing | a shared helper from the second use on (the rule of two) |
+| A rule, a status or a limit worked out | the API (§3 *The web never reworks an API answer*) |
 
-- Default page shape: one purpose, one title, one primary save/commit
-  boundary, and one (or at most two tightly related) content containers.
-- Two containers are acceptable only when they serve one mental task (e.g.
-  "league invite settings" plus "pending invites" on one Invitations page).
-  Not acceptable when they are merely adjacent, distinct concerns.
-- Prefer adding a new page and menu item over adding another tile to an
-  existing page. A larger menu is an acceptable, expected outcome of this
-  default.
-- A multi-tile page is still single-purpose when every tile shares one
-  concern grouped for scan-ability (e.g. one tile per active contest on an
-  Entries page). That is one purpose, visually grouped — not multiple
-  purposes sharing a page.
-- Sensitive/destructive actions (password change, account delete/inactivate)
-  need focused UX with instructions, warnings, and confirmation. A dedicated
-  page is the default way to deliver that focus; a confirmation dialog on the
-  page that owns the action (e.g. the Danger zone on Commissioner tools ›
-  Members › Manage) satisfies the same intent.
-- This is a first-draft default, not a hard rule; a reviewed product
-  requirement can override it, but the burden is on the requirement, not on
-  the page.
+- **UI has no first hand-built copy.** The rule of two is only for helpers that draw nothing;
+  anything drawn is a shared or product piece from the start.
+- `npm run rules:check:duplicates` fails on any near-identical block in the web app. There is no
+  list of copies allowed to stay.
+- **Tests follow the code** (`testing-rules.md` §1D *Tests Follow The Code They Test*). They move
+  with code that becomes shared and stay with code that stays on the page. Code that is deleted
+  takes its tests, test support, fixtures, stories, docs, comments and any rule or inventory text
+  that names it, in the same PR.
 
 ### Entity Pages: Read-Only View, "My" Page, and Commissioner Tools
 
@@ -639,9 +627,8 @@ accumulate.
   row in Members opens that squad's page). It never shows edit or lifecycle
   controls, whoever is viewing.
 - The viewer's own entity has its own page that they act on (their own squad,
-  in the menu by its name), and editing it is a full page of its own (Edit),
-  not a modal or an inline toggle. A link to the viewer's own entity's read-only page redirects to the
-  "My" page.
+  in the menu by its name), and editing it is a form page of its own (Edit). A link to
+  the viewer's own entity's read-only page redirects to the "My" page.
 - Managing any entity on someone else's behalf (Manage, inactivate,
   delete) lives on a separate page in Commissioner tools, behind the
   Commissioner tools route guard. The read-only page may link to it for a
@@ -720,33 +707,6 @@ accumulate.
   a zod chain (`parsed >= 1`), so a reviewer reads for those.
 - A submit handler runs a defined write (§4 *Writes*), never a raw SDK call.
 
-### Component Reuse Threshold
-
-- **UI has no first hand-built copy.** A layout, action row, form field cluster, error
-  panel, tile, status treatment, table shell, card, row or section is a shared piece from
-  the start, composites as much as primitives; where none covers it the gap is raised
-  (*A Page Is Made Of Shared Pieces; A Gap Is Raised, Never Built In Place*, above). The
-  rule of two is for helpers that draw nothing (formatting, parsing): the second use
-  extracts a shared helper.
-- Where a piece lives: a generic piece, one that knows nothing about the product (a heading,
-  a row button, a table, an inline state), goes in `features/shared/ui` with a story beside
-  it. A product piece, one that knows a product concept, stays in the feature folder that
-  owns the concept (`features/teams` for a team's name, `features/contests` for a leaderboard
-  or a contest row), and other features import it from there rather than copying it or
-  moving it into the shared layer.
-- `npm run rules:check:duplicates` fails CI on any near-identical block in
-  the web app. There is no list of copies allowed to stay.
-- Prefer shared primitives from `clients/poolmaster/src/features/shared/ui/`
-  for buttons, inputs, textareas, modals, page templates, tiles, badges, and
-  alerts.
-- Do not copy a page-local helper into another page. Move it to a shared helper
-  or feature-level component and import it.
-- If a shared piece is almost right, raise an enhancement to it. Do not create a
-  near-duplicate just to get one extra class string.
-- **A page imports a shared piece from `features/shared/ui`, never from a file inside it**
-  (`no-restricted-imports` in `eslint.config.js`). What the index leaves out, such as a
-  `…Frame`, is for the other shared pieces only.
-
 ### Component Gallery
 
 - Every component file in `features/shared/ui` has a Storybook story file beside it,
@@ -810,7 +770,7 @@ accumulate.
   `squad-standing-columns.tsx` until that page moves onto the kind), and a leaderboard's `DataGrid` takes `headerTone="scoreboard"`
   (navy header, gold column names). A `Button` or `LinkButton` used as a row or card, not as a button, takes
   `layout="row"` (sentence case, full width, left aligned, wraps; colour still comes from
-  `variant`), and a dropdown menu entry is a `MenuItem`. A `Button`, `LinkButton` or `MenuItem`
+  `variant`), and a dropdown menu entry is a `DropdownMenuItem`. A `Button`, `LinkButton` or `DropdownMenuItem`
   takes no `className` at all (#1615, #3163): its look is `variant`, `size` and `layout`, and
   where it sits is the typed `placement` prop (width, space above or after, row end, no shrink,
   sitting in a line of text). A look or a placement the props don't offer is a gap, raised as an enhancement
@@ -922,9 +882,15 @@ The shared layer has three levels:
    first two levels and never repeat page chrome, section frames or dialog footers.
 
 **The section is the unit.** A page is a `Page` holding a stack of sections, each section in
-a file of its own (*Page Decomposition Threshold*, above). A section reads its own data and
+a file of its own (*Where Page Code Lives*, above). A section reads its own data and
 draws itself from shared pieces, so it is also the unit that will port to the React Native
 app: a section rebuilt there keeps its props and its data, and only its drawing changes.
+
+**A status the API sends as an enum is drawn by `EnumBadge`**, which takes its words from
+`enumLabel` and its colour from the one table in `shared/ui/enum-tones.ts`; a yes or no is an
+`OnOffBadge`. No feature file maps an enum to a badge colour. **A small table is built from
+`SimpleTable`** and its parts, a table that needs search or sorting is a `DataGrid`, and an upload
+preview is an `UploadPreviewTable`.
 
 Page shapes that are not a template of their own:
 
@@ -984,21 +950,35 @@ imports `@poolmaster/contract/sdk` itself, since `@/lib/api` logs through it).
 
 The runners, the layer table and the MSW rules are in
 [`testing-rules.md`](testing-rules.md) — §1 *Testing Tools*, §2 *Test Layers* and §5 *MSW
-Rules*. Two defaults that are easy to lose: keep pure presentation tests hook-free where
-possible, and prefer behaviour-oriented tests over implementation-detail ones.
+Rules*.
 
 What follows is the part specific to this app.
 
 ### Required Frontend Test Layers
 
-- Add unit tests for pure UI logic, hooks, selectors, and component behavior where local logic is the main subject under test.
-- Add rendered frontend-layer tests for important flows so the app is exercised through components, routing, forms, query state, and generated-client integration boundaries.
-- Do not rely on unit tests alone for important user-facing flows.
-- Browser E2E should remain a smaller post-deploy confidence layer once the rebuilt web app exists; do not push all frontend confidence into Playwright.
+> "We should have tests for behaviors, events, states, etc. But not the actual pixels. In the
+> component library." (owner, 2026-12-31)
+
+- **A component test** owns a shared or product piece's behaviour, once, in the test file beside
+  it: a case for every state it can be in, every event it raises, every refusal it shows and every
+  keyboard path.
+- **A screen test** renders the page with MSW and covers only what the page itself decides: which
+  data it shows, what it sends, and where an action leads. It does not press Save to see a
+  spinner. Until a page is rebuilt on the shared pieces, a state it still draws itself is tested
+  there.
+- **A helper test** exists only for a helper that stays with its page or is shared and decides
+  something, such as which words a value gets.
+- A browser journey is a smaller layer on top (`testing-rules.md` §6 *Functional and Browser E2E
+  Rules*); frontend confidence is not all pushed into Playwright.
 - Each feature folder carries its own coverage floor (90% lines, 85% branches, enforced by `vitest.config.ts`), so a new or changed feature brings its own tests rather than leaning on the rest of the suite. See `rules/testing-rules.md` §1 *Core Testing Standard*.
 
 ### Banned Test Patterns
 
+- **An assertion on pixels**: a class name (`toHaveClass`, `className`, `classList`), a computed
+  style or a picture comparison. Where a look carries meaning (a tone from a status), the piece
+  sets a data attribute and the test reads that.
+- **`renderHook` on a hook only one screen uses**, when the screen test can show the same thing.
+- **A screen test that repeats a shared piece's Save, busy, refusal or loading behaviour.**
 - `vi.mock('@/lib/api-client')` or equivalent module-level replacement of the runtime API client for new tests
 - direct mocking of generated SDK response objects in a way that invents shapes not present in exported types
 - assertions that only check copied path strings

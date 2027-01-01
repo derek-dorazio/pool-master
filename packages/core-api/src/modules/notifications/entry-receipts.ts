@@ -37,7 +37,6 @@ import {
   type User,
   matchSpread,
   sideOfParticipant,
-  HomeAway,
   itemAt,
 } from '@poolmaster/shared/domain';
 import {
@@ -52,7 +51,7 @@ import {
   type EntryReceipt,
   type GamePickLine,
 } from '../email';
-import { pickedSideOf, type GamePickGame, type GamePickSide, type GamePickTeam, type GamePicksView } from '../selections/prediction-service';
+import { pickedSideOf, type GamePickGame, type GamePickTeam, type GamePicksView } from '../selections/prediction-service';
 import { holderOf, PickHolderKind } from '../scoring-families/head-to-head/pick-holder';
 import type { SquaresBoard } from '../selections/squares-service';
 import { errorMessage } from '../../core/error-message';
@@ -337,16 +336,12 @@ function teamSpread(match: SportEventRoundMatchStructure, team: GamePickTeam): n
 }
 
 /**
- * "Bills at Chiefs", the side playing away first, or "Bills vs Chiefs" side 1 first where neither
- * side is home or away (a neutral site), as the app lists a game.
+ * "Bills at Chiefs", or "Bills vs Chiefs" at a neutral site: the sides in the order a schedule
+ * names them, as the app lists a game.
  */
 function describeMatchup(game: GamePickGame): string {
-  const first = game.sides.find((side) => side.homeAway === HomeAway.AWAY)
-    ?? game.sides.find((side) => side.sideNumber === 1);
-  const second = game.sides.find((side) => side !== first);
-  const name = (side: GamePickSide | undefined) => (side?.predictedTeam ?? side?.team)?.name ?? 'To be decided';
-  const neutral = game.sides.every((side) => side.homeAway === HomeAway.NONE);
-  return `${name(first)} ${neutral ? 'vs' : 'at'} ${name(second)}`;
+  const names = game.sides.map((side) => (side.predictedTeam ?? side.team)?.name ?? 'To be decided');
+  return names.join(game.isNeutralSite ? ' vs ' : ' at ');
 }
 
 /** "45 total points (Bills at Chiefs)": the guess of its game's total score, in the sport's unit. */

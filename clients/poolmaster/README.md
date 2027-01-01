@@ -58,5 +58,4 @@ npm run gallery:inventory                                 # every shared and pro
 
 ## Important
 
-- `clients/_archived/web` is archived reference material only.
 - `clients/admin` has been retired and removed.

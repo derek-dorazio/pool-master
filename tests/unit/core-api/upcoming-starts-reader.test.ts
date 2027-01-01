@@ -4,7 +4,7 @@
  */
 import { expect } from '@jest/globals';
 import type { OpenStartFinding, StartGameRow, WatchedGame, WatchedSeasonSlot, WatchedSlotEvent } from '@poolmaster/shared/db';
-import { MatchStatus, ProviderSyncFindingKind, ProviderSyncFindingStatus, SeasonSlotStatus, SlotKind, Sport, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
+import { HomeAway, MatchStatus, ProviderSyncFindingKind, ProviderSyncFindingStatus, SeasonSlotStatus, SlotKind, Sport, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
 import { UpcomingStartsReader, type UpcomingStartsReaderDeps } from '../../../packages/core-api/src/modules/ingestion/upcoming-starts-reader';
 
 const HOUR = 60 * 60 * 1000;
@@ -17,7 +17,7 @@ function slot(id: string, startsAt: Date | null): WatchedSeasonSlot {
 }
 
 function game(id: string, kickoff: Date | null, over: Partial<WatchedGame> = {}): WatchedGame {
-  return { id, sportEventId: 'week', matchNumber: 1, gameNumber: 1, kickoff, kickoffPrecision: kickoff === null ? null : StartPrecision.DATE_TIME, status: MatchStatus.SCHEDULED, namedBy: [], lock: null, sides: [], ...over };
+  return { id, sportEventId: 'week', matchNumber: 1, gameNumber: 1, kickoff, kickoffPrecision: kickoff === null ? null : StartPrecision.DATE_TIME, status: MatchStatus.SCHEDULED, namedBy: [], lock: null, isNeutralSite: false, sides: [], ...over };
 }
 
 const event = (games: WatchedGame[]): WatchedSlotEvent => ({ id: 'week', name: null, status: SportEventStatus.SCHEDULED, games });
@@ -57,15 +57,15 @@ describe('UpcomingStartsReader.findUpcomingStarts', () => {
     expect(rows.every((row) => row.event === null && row.games.length === 0)).toBe(true);
   });
 
-  it("shows a slot under way for its Games in the window, by kickoff, each with its sides' names and the finding that names it on its event", async () => {
+  it("shows a slot under way for its Games in the window, by kickoff, each naming its visitor first, a neutral site's side 1, and the finding that names it on its event", async () => {
     const missing = finding('no-kickoff', { kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING, sportEventId: 'week', providerValue: 'feed-2' });
     const { read, deps } = reader({
       findings: [missing],
       slotsOfNamed: ['under-way'],
       slots: [slot('under-way', at(-30))],
       events: [['under-way', event([
-        game('undated', null, { namedBy: [{ sportLeagueProviderMappingId: 'nfl-events', externalId: 'feed-2' }] }),
-        game('later', at(4), { sides: [{ sideNumber: 1, participantId: 'chiefs' }, { sideNumber: 2, participantId: null }, { sideNumber: 3, participantId: 'gone' }] }),
+        game('undated', null, { isNeutralSite: true, sides: [{ sideNumber: 1, participantId: 'chiefs', homeAway: HomeAway.NONE }, { sideNumber: 2, participantId: null, homeAway: HomeAway.NONE }], namedBy: [{ sportLeagueProviderMappingId: 'nfl-events', externalId: 'feed-2' }] }),
+        game('later', at(4), { sides: [{ sideNumber: 1, participantId: 'chiefs', homeAway: HomeAway.HOME }, { sideNumber: 2, participantId: 'gone', homeAway: HomeAway.AWAY }] }),
         // Another provider's id, spelled the same, names another Game.
         game('sooner', at(1), { namedBy: [{ sportLeagueProviderMappingId: 'other-feed', externalId: 'feed-2' }] }),
       ])]],
@@ -77,7 +77,11 @@ describe('UpcomingStartsReader.findUpcomingStarts', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]?.event).toEqual({ id: 'week', name: { name: 'Week 1', weekName: null }, status: SportEventStatus.SCHEDULED });
     expect(rows[0]?.games.map((each) => [each.id, each.openFindings.map(({ id }) => id)])).toEqual([['sooner', []], ['later', []], ['undated', ['no-kickoff']]]);
-    expect(rows[0]?.games[1]?.sides).toEqual([{ sideNumber: 1, participantName: 'Chiefs' }, { sideNumber: 2, participantName: null }, { sideNumber: 3, participantName: null }]);
+    // The visitor's participant is one no answer names.
+    expect(rows[0]?.games.slice(1).map(({ isNeutralSite, sides }) => [isNeutralSite, sides])).toEqual([
+      [false, [{ sideNumber: 2, participantName: null }, { sideNumber: 1, participantName: 'Chiefs' }]],
+      [true, [{ sideNumber: 1, participantName: 'Chiefs' }, { sideNumber: 2, participantName: null }]],
+    ]);
   });
 
   it('refuses to list an event whose name was not answered rather than showing it unnamed', async () => {
@@ -88,7 +92,7 @@ describe('UpcomingStartsReader.findUpcomingStarts', () => {
 });
 
 describe('UpcomingStartsReader.findStartFindingGames', () => {
-  const placedOf = ({ lock: _lock, sides: _sides, ...rest }: ReturnType<typeof game>, seasonSlotId: string): StartGameRow => ({ ...rest, seasonSlotId, eventStatus: SportEventStatus.SCHEDULED });
+  const placedOf = ({ lock: _lock, sides: _sides, isNeutralSite: _isNeutralSite, ...rest }: ReturnType<typeof game>, seasonSlotId: string): StartGameRow => ({ ...rest, seasonSlotId, eventStatus: SportEventStatus.SCHEDULED });
   const placed = (id: string, seasonSlotId: string, externalId: string) => placedOf(game(id, null, { namedBy: [{ sportLeagueProviderMappingId: 'nfl-events', externalId }] }), seasonSlotId);
 
   it("answers a missing kickoff with the Game its provider id names, a slot's missing start with the Games placed there, and nothing for a league with no events sync or a finding of another kind", async () => {

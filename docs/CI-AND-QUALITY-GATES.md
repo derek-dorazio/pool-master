@@ -612,7 +612,7 @@ and declined.
 `clients/poolmaster/src/**/*.{ts,tsx}`, the Playwright suites
 `clients/poolmaster/e2e/**/*.ts` (since #616) and the webapp's build-tool configs
 `clients/poolmaster/*.config.ts`. It is ESLint alone: the last standalone
-scanner, `scripts/check-feature-theme-tokens.mjs`, became
+scanner became
 `poolmaster/no-raw-theme-colors` in #524. `lint:service` (which carries
 `packages/` **and** `tests/`) and `lint:webapp` are the two halves, run by
 different CI jobs — `npm run lint` itself is a local convenience and is not what
@@ -1016,11 +1016,11 @@ PR_NUMBER=42 node scripts/check-pr-review-triggers.mjs
 | `poolmaster/no-mocked-api` via `npm run lint` (**block**) | A test added a module-level mock of the generated API. | Replace `vi.mock('@/lib/api', ...)` with MSW handlers under a shared test-handler module. See `rules/testing-rules.md §5` and the `pool-master-rop.4` cleanup defect. |
 | `rules:check:contract-verification` (**block**) | A response schema is never checked against a live response. | Add a contract-verification case for the endpoint, or call `expectMatchesSchema(Schema, res.data)` in a functional journey that already gets the response. See `rules/testing-rules.md` §4 *Contract Verification Gate*. |
 | `rules:check:query-scaling` (**block**) | A GET route answering with a list has no query-scaling test. | Add an `expectConstantQueries` case that reads the route with 2 and 20 child rows. See `rules/testing-rules.md` §9B *Query Scaling Tests*. |
-| `rules:check:duplicates` (**block**) | A web app file copies a block from another. | Extract the shared piece and import it in both places (`rules/react-ui-rules.md` §5 *Component Reuse Threshold*). |
+| `rules:check:duplicates` (**block**) | A web app file copies a block from another. | Extract the shared piece and import it in both places (`rules/react-ui-rules.md` §5 *Where Page Code Lives*). |
 | `poolmaster/no-unawaited-send-error` via `npm run lint` (**block**) | A backend `sendError(...)` is discarded (`void sendError(...)` or a bare statement), so a hook could let Fastify run the handler behind its refusal. | Write `await sendError(...)` or `return sendError(...)`. See `rules/service-rules.md` §3 *Route Authorization*. |
 | `poolmaster/no-disabled-tests` via `npm run lint` (**block**) | A test was disabled. There is no exempting comment. | Either fix the test, or delete it and note the coverage gap in the slice's closing comment. |
 | `poolmaster/no-bare-ui-controls` via `npm run lint` (**block**) | A new bare `<button>`, `<input>`, `<textarea>` or `<table>` was introduced outside `features/shared/ui/`, or any raw element in a page folder on `CLOSED_PAGE_FOLDERS`. | Use the shared `Button` / `FormField` / `Input` / `Textarea` components, or build the table from `SimpleTable` (`DataGrid` for search and sorting). Where no piece covers the job, raise the gap. See `rules/react-ui-rules.md` §5 *A Page Is Made Of Shared Pieces; A Gap Is Raised, Never Built In Place*. |
-| `rules:check:form-query-mirror` (warn) | A `useEffect` reads from a query result and calls `setState`. | Refactor to seed form defaults at modal-open time using React Hook Form `defaultValues` plus a `key`-based reset, or pause the query while the modal is open. See `rules/react-ui-rules.md §5B`. |
+| `rules:check:form-query-mirror` (warn) | A `useEffect` reads from a query result and calls `setState`. | Refactor to seed form defaults at modal-open time using React Hook Form `defaultValues` plus a `key`-based reset, or pause the query while the modal is open. See `rules/react-ui-rules.md` §5 *Server Data Form-State Hazard*. |
 | `npm run api:refresh`, at the start of a gate or in `all - contract output` (**block**) | The contract output could not be built from the route schemas: a route or DTO the export cannot read, or an operation the `API_ROUTES` manifest names that no route has. | Fix what it reports in the route, the DTO or `packages/contract/scripts/api-routes.mjs`. The output is never committed, so there is nothing to regenerate into a commit. |
 | `rules:check:plan-references` (warn) | A permanent doc cites a `plans/NN` file that is no longer in the tree, with no retrieval command near it. | Cite the content's permanent home instead; or, if the plan is cited as history, add `git show <sha>^:plans/NN-name.md` within three lines, finding `<sha>` with full history (`git log --all --diff-filter=D -- 'plans/NN-*'`). See `workflow-rules.md §0` governing rule 2. |
 | `rules:check:pr-review-triggers` (warn, PRs only) | The PR body is missing the `<!-- review:triggers -->` marker. | Nothing is blocked (#284) — but edit the PR body to include the marker section anyway. The PR template pre-populates it. See `rules/workflow-rules.md §6` and `rules/review-triggers.md`. |
@@ -1228,7 +1228,7 @@ release, the mock contest feed provider has its own suite, and the full-season s
 - **Runner:** Playwright, three projects on Chromium: `deploy-gate`, `chromium` and `moves-world` (which runs last, after the other two pass).
 - **Config:** [`clients/poolmaster/playwright.config.ts`](../clients/poolmaster/playwright.config.ts).
 - **The deploy gate is a project, chosen by file name (#3951, `rules/testing-rules.md` §6).** A `*.deploy-gate.e2e.ts` spec is in the `deploy-gate` Playwright project, which has no dependencies; it proves a deployed site boots and its root admin can sign in, creates no domain data and assumes nothing about which leagues the site feeds or which test sets it holds. Every other spec, the journeys included, runs before merge only, on the local stack. Never two copies of a spec.
-  - `guards.deploy-gate.e2e.ts` (deploy gate) — the unauthenticated surface: protected member and root-admin routes redirect to sign-in, bad credentials surface `auth-server-error`, an unknown invite code opens `invitation-status-page` with `data-kind="notFound"`, an unknown path renders `not-found-page`. No credentials, no data. Post-deploy, the not-found case also proves CloudFront's SPA rewrite.
+  - `guards.deploy-gate.e2e.ts` (deploy gate) — the unauthenticated surface: protected member and root-admin routes redirect to sign-in, bad credentials surface `auth-server-error`, an unknown invite code opens `join-league-not-found` with `data-kind="notFound"`, an unknown path renders `not-found-page`. No credentials, no data. Post-deploy, the not-found case also proves CloudFront's SPA rewrite.
   - `smoke.deploy-gate.e2e.ts` (deploy gate) — root admin signs in, reaches `/manage`, logs out. Creates no domain data.
   - `golden-journey.moves-world.e2e.ts` — one `test()` per act in a serial file (`test.describe.configure({ mode: 'serial' })`), so the report names the failing act in the test title and the failing stage in its steps, act 1's ids reach the later acts through module state, and a failure skips the acts after it. Pre-merge only. A retry re-runs the whole file in a fresh worker with a fresh run id.
     - Act 1: the root admin walks the manage list pages, then finds the seeded PGA TOUR by its URL segment, creates six test players in it (#2096) and a tournament (a draft) on a run-labelled test slot of its current Season, made on the New test event page (#2004), loads the six into the field, places one in each default tier through each golfer's Field dialog, prices the field, then releases it for contests through the confirm dialog and checks a golfer's tier is no longer editable (#431).
@@ -1415,9 +1415,9 @@ cannot invoke `node` directly. The wrappers are interchangeable.
 - `rules/testing-rules.md §1B` — forbidden application-code patterns
 - `rules/testing-rules.md §1C` — test-disable discipline (the basis for the
   test-disable gate)
-- `rules/react-ui-rules.md §5A` — shared-component adoption (the basis for
+- `rules/react-ui-rules.md` §5 *The Shared Layer: Where A Piece Is Described* (the basis for
   the shared-UI-controls gate)
-- `rules/react-ui-rules.md §5B` — server-data form-state hazard (the basis
+- `rules/react-ui-rules.md` §5 *Server Data Form-State Hazard* (the basis
   for the form/query-mirror gate)
 - `rules/react-ui-rules.md §7` — banned test patterns (the basis for the
   no-mocked-API gate)

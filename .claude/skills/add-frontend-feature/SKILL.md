@@ -29,8 +29,10 @@ something the design shows is raised with the plan, not filled in by a second ca
 
 ## Before you build any UI
 
-Take the ticket's **Pieces** table and find each element's shared piece in
-`features/shared/ui` (then the feature folder that owns a product concept). `npm run
+Take the ticket's **Pieces** table and check its four parts: the template, the piece for each
+element, the reads and writes, and what is built first. With no template named, or something
+under *Built first* not merged, the ticket is not ready: stop and say so. Then find each
+element's piece in `features/shared/ui` (or the feature folder that owns a product concept). `npm run
 gallery:inventory` prints every shared piece with its job, when to use it and when not
 (`-- <word>` searches, `-- tasks` shows real tasks worked out piece by piece); the comment on
 a component says what its props are and what it does for the page. The page gives each
@@ -42,6 +44,9 @@ Pieces; A Gap Is Raised, Never Built In Place*).
 an enhancement to a shared component (try this first), a new shared component, or an exception
 to do it in the page. Carry on with what does not depend on the answer. Each is approved before
 it is built, and a shared piece merges before the page that uses it.
+
+**A page PR changes no shared component, and a component PR lists the looks it changes** with
+before and after pictures. Both are in the same section, and a reviewer blocks on them.
 
 ## Self-check before review
 
@@ -76,7 +81,9 @@ several are scanner-enforced, so a miss fails CI rather than review.
   papered over with fallback data.
 - **Logging, env, time** — shared logger, config and time utilities. Not `console.log`, not
   direct `import.meta.env`, not ad hoc date arithmetic.
-- **Tests and selectors** — request wiring tested with MSW against generated contract
+- **Tests and selectors** — a component's behaviour is tested beside the component; a page's test
+  covers what the page shows, sends and leads to; nothing asserts a class name
+  (`rules/react-ui-rules.md` §7 *Required Frontend Test Layers*). Request wiring tested with MSW against generated contract
   shapes; automation-critical controls expose stable selectors per `rules/react-ui-rules.md` §9 *Stable Automation Selectors*.
 
 ## Traps worth naming
