@@ -86,7 +86,7 @@ export function Switch<TAnswer, TRequest extends WriteRequest>({ action, checked
   );
   if (!refusal) return row;
   return (
-    <span className="inline-flex flex-col items-end gap-1">
+    <span className="inline-flex max-w-56 flex-col items-end gap-1 text-right sm:max-w-80">
       {row}
       <Text as="span" id={reasonId} tone="muted" variant="caption">{refusal.words}</Text>
     </span>

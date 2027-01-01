@@ -83,7 +83,7 @@ export function SegmentedControl({
   );
   if (refused.length === 0) return segments;
   return (
-    <div className="space-y-1">
+    <div className="flex flex-col items-start gap-1">
       {segments}
       {refused.map(({ label, of, refusal, testId }) => (
         <Text data-testid={testId && `${testId}-refused`} id={`${reasonId}-${of}`} key={of} tone="muted" variant="caption">
