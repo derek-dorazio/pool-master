@@ -1,6 +1,6 @@
 import type { GamePlayerStatRepository, GamePlayerStatRow, StatGame, StoredGamePlayerStatRow } from '../../../packages/shared/db';
 import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, ParticipantType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SportStat, SyncWriteDisposition, SyncWriteSubject, type ProviderSyncFindingRaise, type StandingAdminOverride } from '../../../packages/shared/domain';
-import { AutoWriteFlag, type AdminOverrideFlagRaise } from '../../../packages/core-api/src/modules/admin-overrides/decide-auto-write';
+import { type AdminOverrideFlagRaise } from '../../../packages/core-api/src/modules/admin-overrides/decide-auto-write';
 import { factAt, standingOverrideOn } from '../../support/standing-overrides';
 import { syncChangedRows, type SyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 
@@ -10,6 +10,7 @@ import { GamePlayerStatWriter } from '../../../packages/core-api/src/modules/ing
 import type { ProviderPlayerGameStats } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import type { ScoreGamesInput } from '../../../packages/core-api/src/modules/player-scores/game-player-score-service';
 import type { UnmappedFeedParticipant } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
+import { AutoWriteFlag } from '@poolmaster/shared/domain';
 
 /** The Provider row (`providers.id`) the sync read, as its findings are raised under it (#3406). */
 const PROVIDER_ROW_ID = '0b3c1f9e-6d1a-4c55-9a5e-2f1d8e7c6b40';

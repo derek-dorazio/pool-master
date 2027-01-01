@@ -5,9 +5,8 @@
  * it writes is proved in provider-sync-finding-service.test.ts.
  */
 import { expect } from '@jest/globals';
-import { ProviderCode, ProviderSyncFindingSeverity, type ProviderLeagueSettings } from '@poolmaster/shared/domain';
+import { ProviderCode, ProviderSyncFindingSeverity, type ProviderLeagueSettings, PROVIDER_RATE_LIMITED_WARNING_AFTER_MS } from '@poolmaster/shared/domain';
 import {
-  PROVIDER_RATE_LIMITED_WARNING_AFTER_MS,
   ProviderRateLimitWatch,
 } from '../../../packages/core-api/src/modules/ingestion/findings/provider-rate-limit-watch';
 import { buildEventSyncedLeague, buildProviderMapping } from '../../factories';

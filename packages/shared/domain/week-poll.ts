@@ -111,3 +111,6 @@ export function pollRanksToStore(ranks: readonly FedPollRank[], pollRankCount: n
 export type ProviderWeekPoll =
   | { place: ProviderPlace; published: true; ranks: FedPollRank[] }
   | { place: ProviderPlace; published: false };
+
+/** The most teams a league's weekly poll may be said to rank (#2165). */
+export const POLL_RANK_COUNT_MAX = 100;

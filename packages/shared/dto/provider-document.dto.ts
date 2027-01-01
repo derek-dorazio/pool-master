@@ -41,6 +41,7 @@ import {
   type ProviderSession,
   type ProviderSlotPlay,
   type StartWithPrecision,
+  CODE_MAX_LENGTH,
 } from '@poolmaster/shared/domain';
 import { LiveScoreResultSchema } from './live-score.dto';
 import { registerSchema, registerWireSchema } from './schema-registry';
@@ -312,7 +313,7 @@ export function documentCoversOneEvent(kind: ProviderSyncKind): kind is EventSco
 
 const SourceShape = {
   providerCode: z.enum(ProviderCode).describe('The provider the document is loaded for.'),
-  providerLeagueCode: z.string().min(1).max(50).describe('That provider\'s own code for the league (a ProviderLeague\'s code).'),
+  providerLeagueCode: z.string().min(1).max(CODE_MAX_LENGTH).describe('That provider\'s own code for the league (a ProviderLeague\'s code).'),
 } as const;
 
 const SeasonScopeShape = { providerSeasonId: z.string().min(1).max(64).describe('The provider\'s own id for the Season the document covers (a Season\'s provider id).') } as const;

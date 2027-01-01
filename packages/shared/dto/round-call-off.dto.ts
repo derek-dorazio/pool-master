@@ -3,7 +3,7 @@
  * and what it reaches, and the call-off itself.
  */
 import { z } from 'zod';
-import { ROUND_CALL_OFF_REFUSALS } from '@poolmaster/shared/domain';
+import { ROUND_CALL_OFF_REFUSALS, NOTE_MAX_LENGTH } from '@poolmaster/shared/domain';
 import { RoundCalledOffEntryConsequenceDtoSchema } from './admin-consequence.dto';
 import { registerSchema } from './schema-registry';
 
@@ -18,7 +18,7 @@ const RoundCallOffResponseSchema = z.object({
 export type RoundCallOffResponse = z.infer<typeof RoundCallOffResponseSchema>;
 
 const CallOffEventRoundRequestSchema = z.object({
-  note: z.string().trim().min(1).max(500).nullable().describe('Why the round is called off, such as where the league announced it. Required on every event, test events included, where the call-off is the admin\'s override over the feed\'s (#3870).'),
+  note: z.string().trim().min(1).max(NOTE_MAX_LENGTH).nullable().describe('Why the round is called off, such as where the league announced it. Required on every event, test events included, where the call-off is the admin\'s override over the feed\'s (#3870).'),
 }).describe('A root admin\'s call-off of one round (#3700).');
 export type CallOffEventRoundRequest = z.infer<typeof CallOffEventRoundRequestSchema>;
 

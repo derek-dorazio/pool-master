@@ -74,3 +74,21 @@ export function emailHasProblem(email: { status: EmailMessageStatus; skipReason?
 export function isOptionalEmailCategory(category: EmailCategory): category is OptionalEmailCategory {
   return Object.values<EmailCategory>(OptionalEmailCategory).includes(category);
 }
+
+/** The most addresses or domains the limit on who is sent email may name (#450). */
+export const EMAIL_ALLOWED_RECIPIENTS_MAX = 100;
+
+/** The furthest ahead of a contest's picks closing an entry reminder may go (#845). */
+export const ENTRY_REMINDER_HOURS_MAX = 168;
+
+/** The most entry reminders a contest's picks closing may send (#845). */
+export const ENTRY_REMINDERS_MAX = 5;
+
+/** The longest a commissioner may be made to wait between two entry reminders sent by hand (#4109). */
+export const MANUAL_ENTRY_REMINDER_WAIT_HOURS_MAX = 168;
+
+/** The longest after a round, week or event finishes that its standings email may wait (#877). */
+export const STANDINGS_BUFFER_MINUTES_MAX = 240;
+
+/** The longest after members are told an event's start moved that a feed's next move may stay untold (#1735). */
+export const RESCHEDULE_NOTICE_GAP_HOURS_MAX = 168;

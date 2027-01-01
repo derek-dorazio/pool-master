@@ -469,9 +469,9 @@ describe('AdminSlotStatusService.setSlotStatus', () => {
   it('refuses a slot the event does not cover with 404, and a status the slot cannot be set to now with 409', async () => {
     const { admin, store } = service([slot('slot-done', SeasonSlotStatus.COMPLETED, []), slot('slot-live', SeasonSlotStatus.IN_PROGRESS, [])], undefined, () => SET_AT);
 
-    await expect(set(admin, 'slot-elsewhere', SeasonSlotStatus.COMPLETED)).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_FOUND', statusCode: 404 });
-    await expect(set(admin, 'slot-done', SeasonSlotStatus.CANCELLED)).rejects.toMatchObject({ code: 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', statusCode: 409 });
-    await expect(set(admin, 'slot-live', SeasonSlotStatus.SCHEDULED)).rejects.toMatchObject({ code: 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', statusCode: 409 });
+    await expect(set(admin, 'slot-elsewhere', SeasonSlotStatus.COMPLETED)).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_FOUND' });
+    await expect(set(admin, 'slot-done', SeasonSlotStatus.CANCELLED)).rejects.toMatchObject({ code: 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED' });
+    await expect(set(admin, 'slot-live', SeasonSlotStatus.SCHEDULED)).rejects.toMatchObject({ code: 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED' });
     expect(store.written).toEqual([]);
   });
 
@@ -479,7 +479,7 @@ describe('AdminSlotStatusService.setSlotStatus', () => {
     const { admin, store, eventLifecycle } = service([slot('slot-1', SeasonSlotStatus.SCHEDULED, [])], undefined, () => SET_AT);
     store.movedElsewhere.add('slot-1');
 
-    await expect(set(admin, 'slot-1', SeasonSlotStatus.IN_PROGRESS)).rejects.toMatchObject({ code: 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', statusCode: 409 });
+    await expect(set(admin, 'slot-1', SeasonSlotStatus.IN_PROGRESS)).rejects.toMatchObject({ code: 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED' });
     expect(store.written).toEqual([]);
     expect(eventLifecycle.applySportEventStatusTransition).not.toHaveBeenCalled();
   });
@@ -536,8 +536,8 @@ describe('AdminSlotStatusService.statusMoves: what each move of a slot by hand w
     await expect(over.admin.statusMoves(EVENT_ID, 'slot-1')).resolves.toEqual([]);
     expect(over.contests.countFinishingWithSeasonSlot).not.toHaveBeenCalled();
 
-    await expect(over.admin.statusMoves(EVENT_ID, 'slot-elsewhere')).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_FOUND', statusCode: 404 });
-    await expect(service([], null).admin.statusMoves(EVENT_ID, 'slot-1')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+    await expect(over.admin.statusMoves(EVENT_ID, 'slot-elsewhere')).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_FOUND' });
+    await expect(service([], null).admin.statusMoves(EVENT_ID, 'slot-1')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND' });
   });
 
   it.each([SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.COMPLETED, SeasonSlotStatus.CANCELLED])('the move to %s answers the consequence the read offered for it, counted after the status write', async (toStatus) => {
@@ -613,7 +613,7 @@ describe('AdminSlotStatusService for a Season slot no event plays (#2644)', () =
   it('refuses a start with 409, since nothing starts a slot no event plays, and setting the status it has changes nothing', async () => {
     const { admin, store } = withLoneSlot();
 
-    await expect(set(admin, SeasonSlotStatus.IN_PROGRESS)).rejects.toMatchObject({ code: 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', statusCode: 409 });
+    await expect(set(admin, SeasonSlotStatus.IN_PROGRESS)).rejects.toMatchObject({ code: 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED' });
     await expect(set(admin, SeasonSlotStatus.SCHEDULED)).resolves.toEqual({ changedCount: 0, consequence: null });
     expect(store.written).toEqual([]);
   });
@@ -621,24 +621,24 @@ describe('AdminSlotStatusService for a Season slot no event plays (#2644)', () =
   it('refuses with 409 SEASON_SLOT_HAS_EVENT a slot an event plays, whose event\'s route is the way in', async () => {
     const { admin, store } = withLoneSlot();
 
-    await expect(set(admin, SeasonSlotStatus.COMPLETED, { ...WHERE, seasonSlotId: 'slot-1' })).rejects.toMatchObject({ code: 'SEASON_SLOT_HAS_EVENT', statusCode: 409 });
-    await expect(admin.unplayedSlotMoves({ ...WHERE, seasonSlotId: 'slot-1' })).rejects.toMatchObject({ code: 'SEASON_SLOT_HAS_EVENT', statusCode: 409 });
+    await expect(set(admin, SeasonSlotStatus.COMPLETED, { ...WHERE, seasonSlotId: 'slot-1' })).rejects.toMatchObject({ code: 'SEASON_SLOT_HAS_EVENT' });
+    await expect(admin.unplayedSlotMoves({ ...WHERE, seasonSlotId: 'slot-1' })).rejects.toMatchObject({ code: 'SEASON_SLOT_HAS_EVENT' });
     expect(store.written).toEqual([]);
   });
 
   it('refuses with 404 a slot of another Season or league, or none', async () => {
     const { admin } = withLoneSlot();
 
-    await expect(set(admin, SeasonSlotStatus.COMPLETED, { ...WHERE, sportLeagueSeasonId: 'season-2' })).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_FOUND', statusCode: 404 });
-    await expect(set(admin, SeasonSlotStatus.COMPLETED, { ...WHERE, sportLeagueId: 'league-2' })).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_FOUND', statusCode: 404 });
-    await expect(admin.unplayedSlotMoves({ ...WHERE, seasonSlotId: 'none' })).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_FOUND', statusCode: 404 });
+    await expect(set(admin, SeasonSlotStatus.COMPLETED, { ...WHERE, sportLeagueSeasonId: 'season-2' })).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_FOUND' });
+    await expect(set(admin, SeasonSlotStatus.COMPLETED, { ...WHERE, sportLeagueId: 'league-2' })).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_FOUND' });
+    await expect(admin.unplayedSlotMoves({ ...WHERE, seasonSlotId: 'none' })).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_FOUND' });
   });
 
   it('refuses with 409 a slot that moved elsewhere while the move ran, and refreshes no competition', async () => {
     const { admin, store, competitions } = withLoneSlot();
     store.movedElsewhere.add('lone-1');
 
-    await expect(set(admin, SeasonSlotStatus.CANCELLED)).rejects.toMatchObject({ code: 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', statusCode: 409 });
+    await expect(set(admin, SeasonSlotStatus.CANCELLED)).rejects.toMatchObject({ code: 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED' });
     expect(competitions.refreshCompetition).not.toHaveBeenCalled();
   });
 });

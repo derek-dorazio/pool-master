@@ -13,7 +13,7 @@ import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { ContestRepository, EventSlotState, SeasonSlotStatusState, SlotPlayReader, SlotPlayWriter, SlotStatusRepository, SportEventRepository, SportEventPlay } from '@poolmaster/shared/db';
 import {
-  adminSlotStatusMoves,
+  CodedError, adminSlotStatusMoves,
   CONTEST_GOES_LIVE_FROM,
   CONTEST_SETTLES_FROM,
   declaredStatusMove,
@@ -32,7 +32,6 @@ import {
 } from '@poolmaster/shared/domain';
 import type { DomainEvents } from '../domain-events';
 import { DomainEventType } from '../domain-events/domain-event';
-import { SportEventError } from './errors';
 import type { EventDerivations } from './event-derivations';
 import type { StatusRefreshResult } from './slot-status-service';
 import type { SeasonCompetitionStatusService } from './season-competition-status-service';
@@ -115,7 +114,7 @@ export class AdminSlotStatusService {
     const target = adminSlotStatusMoves(slot.status, { playedByEvent: true }).find((each) => each === toStatus);
     const move = target === undefined ? null : declaredStatusMove(SEASON_SLOT_STATUS_MOVES, slot.status, target);
     if (target === undefined || move === null) {
-      throw new SportEventError(`Season slot ${seasonSlotId} cannot be set from ${slot.status} to ${toStatus}.`, 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', 409);
+      throw new CodedError('SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', `Season slot ${seasonSlotId} cannot be set from ${slot.status} to ${toStatus}.`);
     }
     const setBy = { userId: actorUserId, at: this.deps.now() };
     const startsNow = startsTestSlotNow(slot, target);
@@ -134,7 +133,7 @@ export class AdminSlotStatusService {
     ]);
     const moved = await this.deps.slots.moveStatus(seasonSlotId, { ...move, movedAt: setBy.at, setBy, ...(startsNow && { startsNow: setBy.at }) }, followUps.jobs);
     if (!moved) {
-      throw new SportEventError(`Season slot ${seasonSlotId} moved on while it was set to ${toStatus}.`, 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', 409);
+      throw new CodedError('SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', `Season slot ${seasonSlotId} moved on while it was set to ${toStatus}.`);
     }
     if (startsNow) await this.deps.slotPlayWriter.startPlayNow({ sportEventId, seasonSlotId }, setBy.at);
     // Counted once the guarded write holds the slot's row, in the request's unit of work: the
@@ -189,7 +188,7 @@ export class AdminSlotStatusService {
     const target = adminSlotStatusMoves(slot.status, { playedByEvent: false }).find((each) => each === toStatus);
     const move = target === undefined ? null : declaredStatusMove(SEASON_SLOT_STATUS_MOVES, slot.status, target);
     if (target === undefined || move === null) {
-      throw new SportEventError(`Season slot ${seasonSlotId} cannot be set from ${slot.status} to ${toStatus}.`, 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', 409);
+      throw new CodedError('SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', `Season slot ${seasonSlotId} cannot be set from ${slot.status} to ${toStatus}.`);
     }
     const setBy = { userId: actorUserId, at: this.deps.now() };
     const followUps = await this.deps.domainEvents.collectAll([
@@ -207,7 +206,7 @@ export class AdminSlotStatusService {
     ]);
     const moved = await this.deps.slots.moveStatus(seasonSlotId, { ...move, movedAt: setBy.at, setBy }, followUps.jobs);
     if (!moved) {
-      throw new SportEventError(`Season slot ${seasonSlotId} moved on while it was set to ${toStatus}.`, 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', 409);
+      throw new CodedError('SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', `Season slot ${seasonSlotId} moved on while it was set to ${toStatus}.`);
     }
     const consequence = onlyOne(await this.unplayedConsequencesOf(slot, [target]), 'slot status consequence');
     followUps.queued();
@@ -239,11 +238,11 @@ export class AdminSlotStatusService {
   private async unplayedSlot(where: { sportLeagueId: string; sportLeagueSeasonId: string; seasonSlotId: string }): Promise<SeasonSlotStatusState> {
     const slot = await this.deps.slots.findSeasonSlot(where.seasonSlotId);
     if (slot === null || slot.sportLeagueId !== where.sportLeagueId || slot.sportLeagueSeasonId !== where.sportLeagueSeasonId) {
-      throw new SportEventError(`Season ${where.sportLeagueSeasonId} of sport league ${where.sportLeagueId} has no slot ${where.seasonSlotId}.`, 'SEASON_SLOT_NOT_FOUND', 404);
+      throw new CodedError('SEASON_SLOT_NOT_FOUND', `Season ${where.sportLeagueSeasonId} of sport league ${where.sportLeagueId} has no slot ${where.seasonSlotId}.`);
     }
     const sportEventId = await this.deps.slotPlays.findEventIdOnSlot(where.seasonSlotId);
     if (sportEventId !== null) {
-      throw new SportEventError(`Season slot ${where.seasonSlotId} is played by event ${sportEventId}: move it from its event.`, 'SEASON_SLOT_HAS_EVENT', 409);
+      throw new CodedError('SEASON_SLOT_HAS_EVENT', `Season slot ${where.seasonSlotId} is played by event ${sportEventId}: move it from its event.`);
     }
     return slot;
   }
@@ -273,12 +272,12 @@ export class AdminSlotStatusService {
   private async eventSlot(sportEventId: string, seasonSlotId: string): Promise<EventSlot> {
     const event = await this.deps.sportEvents.findPlay(sportEventId);
     if (event === null) {
-      throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
+      throw new CodedError('EVENT_NOT_FOUND', `Sport event ${sportEventId} was not found.`);
     }
     const slots = await this.deps.slots.findEventSlots(sportEventId);
     const slot = slots.find((each) => each.seasonSlotId === seasonSlotId);
     if (slot === undefined) {
-      throw new SportEventError(`Sport event ${sportEventId} covers no Season slot ${seasonSlotId}.`, 'SEASON_SLOT_NOT_FOUND', 404);
+      throw new CodedError('SEASON_SLOT_NOT_FOUND', `Sport event ${sportEventId} covers no Season slot ${seasonSlotId}.`);
     }
     return { event, slots, slot };
   }

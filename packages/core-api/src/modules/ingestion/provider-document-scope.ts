@@ -7,7 +7,7 @@
  */
 import type { EventDocumentKind, ProviderDocumentRepository, ProviderDocumentScope, SeasonDocumentKind, SportEventRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import {
-  eventFeedRef,
+  CodedError, eventFeedRef,
   feedEventIdOf,
   ProviderDocumentDownload,
   syncProviderOf,
@@ -18,40 +18,6 @@ import {
 } from '@poolmaster/shared/domain';
 import { documentCoversOneEvent } from '@poolmaster/shared/dto';
 import type { SportLeagueSyncReads } from '../sport-catalog/sport-league-sync-reader';
-
-type ProviderDocumentReadErrorCode =
-  | 'SPORT_LEAGUE_NOT_FOUND'
-  | 'SPORT_LEAGUE_NOT_SYNCED'
-  | 'SPORT_EVENT_NOT_FOUND'
-  | 'SPORT_LEAGUE_SEASON_NOT_FOUND'
-  | 'PROVIDER_DOCUMENT_EVENT_REQUIRED'
-  | 'PROVIDER_TAKES_NO_DOCUMENTS'
-  | 'PROVIDER_DOCUMENT_SCOPE_NOT_NAMED'
-  | 'PROVIDER_DOCUMENT_NOT_LOADED'
-  | 'PROVIDER_DOCUMENT_UNREADABLE';
-
-const STATUS_BY_CODE: Record<ProviderDocumentReadErrorCode, number> = {
-  SPORT_LEAGUE_NOT_FOUND: 404,
-  SPORT_LEAGUE_NOT_SYNCED: 422,
-  SPORT_EVENT_NOT_FOUND: 404,
-  SPORT_LEAGUE_SEASON_NOT_FOUND: 404,
-  PROVIDER_DOCUMENT_EVENT_REQUIRED: 422,
-  PROVIDER_TAKES_NO_DOCUMENTS: 422,
-  PROVIDER_DOCUMENT_SCOPE_NOT_NAMED: 422,
-  PROVIDER_DOCUMENT_NOT_LOADED: 404,
-  PROVIDER_DOCUMENT_UNREADABLE: 422,
-};
-
-/** A refused download of a provider document, with its code and status. */
-export class ProviderDocumentReadError extends Error {
-  readonly statusCode: number;
-
-  constructor(message: string, readonly code: ProviderDocumentReadErrorCode) {
-    super(message);
-    this.name = 'ProviderDocumentReadError';
-    this.statusCode = STATUS_BY_CODE[code];
-  }
-}
 
 /** Which of a sport league's syncs a document download is for. */
 export interface ProviderDocumentQuery {
@@ -90,9 +56,9 @@ export class ProviderDocumentScopes {
    */
   async resolve(query: ProviderDocumentQuery): Promise<ResolvedProviderDocumentScope> {
     const league = await this.deps.sportLeagues.findSyncProvidersOf(query.sportLeagueId);
-    if (league === null) throw new ProviderDocumentReadError(`Sport league ${query.sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND');
+    if (league === null) throw new CodedError('SPORT_LEAGUE_NOT_FOUND', `Sport league ${query.sportLeagueId} was not found.`);
     const mapping = syncProviderOf(league, query.kind);
-    if (mapping === null) throw new ProviderDocumentReadError(`${league.name} syncs its ${query.kind} from no provider, so no document is loaded for it.`, 'SPORT_LEAGUE_NOT_SYNCED');
+    if (mapping === null) throw new CodedError('SPORT_LEAGUE_NOT_SYNCED', `${league.name} syncs its ${query.kind} from no provider, so no document is loaded for it.`);
     return { league, mapping, scope: await this.scopeAt(league, mapping, query) };
   }
 
@@ -130,11 +96,11 @@ export class ProviderDocumentScopes {
   /** The one scope an event's document is stored under: the id the event's syncs read it by. */
   private async eventScope(league: SportLeagueSyncProviders, syncKind: EventDocumentKind, sportEventId: string | null): Promise<ProviderDocumentScope | null> {
     if (sportEventId === null) {
-      throw new ProviderDocumentReadError(`A ${syncKind} document covers one event, and none was named.`, 'PROVIDER_DOCUMENT_EVENT_REQUIRED');
+      throw new CodedError('PROVIDER_DOCUMENT_EVENT_REQUIRED', `A ${syncKind} document covers one event, and none was named.`);
     }
     const event = await this.deps.sportEvents.findFeedReference(sportEventId);
     if (event === null || event.sportLeagueId !== league.id) {
-      throw new ProviderDocumentReadError(`Sport event ${sportEventId} was not found in ${league.name}.`, 'SPORT_EVENT_NOT_FOUND');
+      throw new CodedError('SPORT_EVENT_NOT_FOUND', `Sport event ${sportEventId} was not found in ${league.name}.`);
     }
     const feedRef = eventFeedRef(event, syncKind);
     const eventReadId = feedRef === undefined ? null : feedEventIdOf(feedRef, await this.deps.sportEvents.findFeedScope(event.id, feedRef.providerCode, syncKind));
@@ -146,7 +112,7 @@ export class ProviderDocumentScopes {
     const seasonId = sportLeagueSeasonId ?? league.currentSeasonId;
     const season = seasonId === null ? null : await this.deps.seasons.findSeasonForSync({ sportLeagueId: league.id, sportLeagueSeasonId: seasonId }, mapping.id);
     if (season === null && sportLeagueSeasonId !== null) {
-      throw new ProviderDocumentReadError(`Season ${sportLeagueSeasonId} was not found in ${league.name}.`, 'SPORT_LEAGUE_SEASON_NOT_FOUND');
+      throw new CodedError('SPORT_LEAGUE_SEASON_NOT_FOUND', `Season ${sportLeagueSeasonId} was not found in ${league.name}.`);
     }
     const providerSeasonId = season?.providerSeasonId ?? null;
     return providerSeasonId === null ? null : { syncKind, providerSeasonId };

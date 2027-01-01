@@ -1,5 +1,6 @@
 import { ContestStatus } from '@poolmaster/contract';
 import { fromsInto, type AnyStatusMove, type StatusMove, type StatusMoves } from './status-moves';
+import { DAY_MS } from './durations';
 
 /**
  * A contest's declared status moves (#3160), keyed by the status it is in. Its commissioner opens
@@ -88,6 +89,11 @@ export function contestHistoryYear(contest: { status: ContestStatus; championshi
   return contest.status === ContestStatus.COMPLETED ? contest.championshipYear : null;
 }
 
+/** How long after its last covered slot started an unopened draft is kept. */
+export const ABANDONED_DRAFT_KEPT_DAYS = 90;
+
+/** How long after its slot or Game finished a settle job waits for its contests to go live before it gives up (#2927). */
+export const GO_LIVE_WAIT_MS = DAY_MS;
 /** How many days a contest stays on League Home's More contests once it is final (#1763), before only My team lists it. */
 export const RECENTLY_FINAL_DAYS = 3;
 

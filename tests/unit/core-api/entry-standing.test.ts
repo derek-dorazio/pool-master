@@ -139,11 +139,11 @@ describe('what an opened row refuses', () => {
   const contest = contestOf(ContestType.PICK_EM, [slotNamed('week-1')]);
 
   it('refuses a contest that is not there, a squares contest, an entry of another contest and one with no row on the board', async () => {
-    await expect(open({ ...contest, id: 'another' }, {})).rejects.toMatchObject({ name: 'ContestNotFoundError' });
+    await expect(open({ ...contest, id: 'another' }, {})).rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND' });
     await expect(open(contestOf(ContestType.SQUARES, [slotNamed('game')]), {})).rejects.toMatchObject({ code: 'CONTEST_FORMAT_MISMATCH' });
-    await expect(open(contest, {}, { entry: { ...entryOf(contest), contestId: 'another' } })).rejects.toMatchObject({ name: 'ContestEntryNotFoundError' });
-    await expect(open(contest, {}, { entry: null })).rejects.toMatchObject({ name: 'ContestEntryNotFoundError' });
-    await expect(open(contest, { boards: keptBoards({ PICK_EM: { board: buildPickEmLeaderboard(), detail: new Map() } }).boards })).rejects.toMatchObject({ name: 'ContestEntryNotFoundError' });
+    await expect(open(contest, {}, { entry: { ...entryOf(contest), contestId: 'another' } })).rejects.toMatchObject({ code: 'CONTEST_ENTRY_NOT_FOUND' });
+    await expect(open(contest, {}, { entry: null })).rejects.toMatchObject({ code: 'CONTEST_ENTRY_NOT_FOUND' });
+    await expect(open(contest, { boards: keptBoards({ PICK_EM: { board: buildPickEmLeaderboard(), detail: new Map() } }).boards })).rejects.toMatchObject({ code: 'CONTEST_ENTRY_NOT_FOUND' });
   });
 
   it('refuses a slot no event plays yet, whose picks there are none of', async () => {
@@ -485,7 +485,7 @@ describe('a pick\'em week', () => {
     });
 
     it('has no row for an entry that never submitted, and refuses a week result with no contest standing beside it', async () => {
-      await expect(open(completed, {}, { entry: entryOf(completed, ContestEntryStatus.DRAFT) })).rejects.toMatchObject({ name: 'ContestEntryNotFoundError' });
+      await expect(open(completed, {}, { entry: entryOf(completed, ContestEntryStatus.DRAFT) })).rejects.toMatchObject({ code: 'CONTEST_ENTRY_NOT_FOUND' });
       await expect(open(completed, { slotStandings: fakeContestEntrySlotStandingRepo({ findOfEntryInSlot: async () => savedSlotStanding('slot-week-1') }) })).rejects.toThrow('saved no standing');
     });
   });

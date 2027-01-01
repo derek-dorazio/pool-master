@@ -1,7 +1,6 @@
 import { readingThenWriting } from '../../support/fetch-then-write';
 import type { GamePlayerStatRepository, StatGame, StoredGamePlayerStatRow } from '@poolmaster/shared/db';
-import { ParticipantType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SportStat, SyncWriteDisposition, SyncWriteSubject, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
-import { ProviderSeasonScheduleError } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
+import { CodedError, ParticipantType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SportStat, SyncWriteDisposition, SyncWriteSubject, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
 import type { ProviderPlayerGameStats } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { GameBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
 import { buildProviderMapping, buildSportLeague } from '../../factories';
@@ -134,7 +133,7 @@ describe('GameBoxScoreSync', () => {
   });
 
   it('writes nothing and raises the stats-plan error when the provider refuses the league\'s stats reads', async () => {
-    const { sync, raised, resolved, rows } = harness({ source: () => Promise.reject(new ProviderSeasonScheduleError('refused', 'PROVIDER_LEAGUE_REFUSED', 422)) });
+    const { sync, raised, resolved, rows } = harness({ source: () => Promise.reject(new CodedError('PROVIDER_LEAGUE_REFUSED', 'refused')) });
 
     await expect(sync.syncGames('league-nfl', 'event-1', ['game-1'])).resolves.toEqual({ planHasStats: false });
 

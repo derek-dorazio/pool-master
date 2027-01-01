@@ -20,7 +20,7 @@ import { NO_POLLS } from '../../support/week-polls';
 import { homeAwayOf, MatchSide, withHomeAway } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import {
-  ContestEntryStatus,
+  CodedError, ContestEntryStatus,
   ContestStatus,
   SeasonSlotStatus,
   MatchStatus,
@@ -35,7 +35,6 @@ import {
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { ContestService } from '../../../packages/core-api/src/modules/contests/service';
 import { PredictionService } from '../../../packages/core-api/src/modules/selections/prediction-service';
-import { SelectionError } from '../../../packages/core-api/src/modules/selections/selection-errors';
 import { expectDefined } from '../../support/expect-defined';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { InMemoryGamePicks } from '../../support/in-memory-game-picks';
@@ -209,10 +208,10 @@ function setup(options: { untimedLaterRounds?: boolean; leaveOutRound1?: boolean
 
 type Context = ReturnType<typeof setup>;
 
-async function expectRefused(promise: Promise<unknown>, code: string, statusCode: number): Promise<void> {
+async function expectRefused(promise: Promise<unknown>, code: string): Promise<void> {
   const error = await promise.then(() => undefined, (caught: unknown) => caught);
-  expect(error).toBeInstanceOf(SelectionError);
-  expect(error).toMatchObject({ code, statusCode });
+  expect(error).toBeInstanceOf(CodedError);
+  expect(error).toMatchObject({ code });
 }
 
 /** Rounds 2 and 3 picked and played as the file comment tells them; the playoffs complete. */
@@ -232,7 +231,7 @@ async function playOut(context: Context) {
 describe('PredictionService — a playoff survivor pool, each round a week', () => {
   it('submits the playoffs with one first-round pick, and refuses a submit with none', async () => {
     const context = setup();
-    await expectRefused(context.predictions.submitGamePicks(context.input('Alice')), 'PREDICTION_ONE_PICK_REQUIRED', 409);
+    await expectRefused(context.predictions.submitGamePicks(context.input('Alice')), 'PREDICTION_ONE_PICK_REQUIRED');
     await context.save('Alice', 2, 'T3');
     const submitted = await context.predictions.submitGamePicks(context.input('Alice'));
     expect(submitted.status).toBe(ContestEntryStatus.SUBMITTED);
@@ -240,13 +239,13 @@ describe('PredictionService — a playoff survivor pool, each round a week', () 
 
   it('refuses a pick on a game of a round the contest leaves out, such as a play-in, so it counts toward no week and uses up no team', async () => {
     const context = setup({ leaveOutRound1: true });
-    await expectRefused(context.predictions.saveGamePicks({ ...context.input('Alice', 2), picks: [context.pick(2, 'T3')] }), 'PREDICTION_GAME_NOT_FOUND', 404);
+    await expectRefused(context.predictions.saveGamePicks({ ...context.input('Alice', 2), picks: [context.pick(2, 'T3')] }), 'PREDICTION_GAME_NOT_FOUND');
     expect(context.storedPicks('Alice')).toEqual([]);
   });
 
   it('refuses a later round\'s pick before that round\'s teams are placed', async () => {
     const context = setup();
-    await expectRefused(context.save('Alice', 5, 'T1'), 'PREDICTION_TEAM_NOT_IN_GAME', 400);
+    await expectRefused(context.save('Alice', 5, 'T1'), 'PREDICTION_TEAM_NOT_IN_GAME');
   });
 
   it('keeps the first round\'s pick when a later round is picked, replaces only the pick in the same round, and leaves that round in draft until it is submitted on its own slot', async () => {
@@ -272,22 +271,20 @@ describe('PredictionService — a playoff survivor pool, each round a week', () 
     await context.playRound1();
     await expectRefused(
       context.predictions.saveGamePicks({ ...context.input('Alice', 2), picks: [context.pick(5, 'T1'), context.pick(6, 'T5')] }),
-      'PREDICTION_ONE_PICK_REQUIRED',
-      409,
-    );
+      'PREDICTION_ONE_PICK_REQUIRED');
   });
 
   it('refuses a team the entry picked in an earlier round', async () => {
     const context = setup();
     await context.playRound1();
-    await expectRefused(context.save('Alice', 5, 'T3'), 'PREDICTION_TEAM_ALREADY_USED', 409);
+    await expectRefused(context.save('Alice', 5, 'T3'), 'PREDICTION_TEAM_ALREADY_USED');
     expect(context.storedPicks('Alice')).toEqual(['game-2']);
   });
 
   it('refuses every later pick of an entry its first-round team put out, and shows it the round it went out in', async () => {
     const context = setup();
     await context.playRound1();
-    await expectRefused(context.save('Cara', 5, 'T1'), 'PREDICTION_ENTRY_ELIMINATED', 409);
+    await expectRefused(context.save('Cara', 5, 'T1'), 'PREDICTION_ENTRY_ELIMINATED');
     const view = await context.predictions.getGamePicks(context.input('Cara', 2));
     expect(view.survivor?.eliminatedInSlotId).toBe(context.roundSlot(1));
   });
@@ -337,18 +334,18 @@ describe('Playoff survivor leaderboard and settlement', () => {
     const context = setup();
     // No round has kicked off yet: the board opens on the first, not live.
     const before = await context.leaderboard();
-    expect([before.currentWeekId, before.currentWeekLive]).toEqual([context.roundSlot(1), false]);
+    expect([before.currentWeekId, before.liveWeekId]).toEqual([context.roundSlot(1), null]);
 
     await context.playRound1();
     // Round 1 is played and round 2 has not kicked off; the playoffs event is still in progress.
     const between = await context.leaderboard();
-    expect([between.currentWeekId, between.currentWeekLive]).toEqual([context.roundSlot(1), false]);
+    expect([between.currentWeekId, between.liveWeekId]).toEqual([context.roundSlot(1), null]);
 
     await context.saveAndSubmit('Alice', 5, 'T1');
     await context.saveAndSubmit('Bob', 6, 'T5');
     context.setNow(later(ROUND_2, 1));
     const during = await context.leaderboard();
-    expect([during.currentWeekId, during.currentWeekLive]).toEqual([context.roundSlot(2), true]);
+    expect([during.currentWeekId, during.liveWeekId]).toEqual([context.roundSlot(2), context.roundSlot(2)]);
   });
 
   it('opens on no week, not live, when the contest covers no round', async () => {
@@ -357,7 +354,7 @@ describe('Playoff survivor leaderboard and settlement', () => {
 
     const board = await context.leaderboard();
 
-    expect([board.weeks, board.currentWeekId, board.currentWeekLive]).toEqual([[], null, false]);
+    expect([board.weeks, board.currentWeekId, board.liveWeekId]).toEqual([[], null, null]);
   });
 
   it('settles each round on its own slot, with 1 for an entry that survived it and 0 for one it put out, and completes the contest', async () => {

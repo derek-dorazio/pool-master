@@ -164,6 +164,7 @@ export type {
   TiebreakerGuessIssue,
   ScoreUnit,
   StrokesToParTotalSettings,
+  ContestScoringResolutionFailure,
 } from './contest-scoring';
 export type {
   ContestConfigTemplate,

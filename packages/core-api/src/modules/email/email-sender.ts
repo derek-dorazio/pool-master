@@ -9,7 +9,7 @@ import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { EmailMessageRepository, EmailTemplateDefinitionReader } from '@poolmaster/shared/db';
-import { EmailSkipReason, type EmailMessage, EmailMessageStatus, type EmailTemplateKey } from '@poolmaster/shared/domain';
+import { EmailSkipReason, type EmailMessage, EmailMessageStatus, type EmailTemplateKey, DAY_MS } from '@poolmaster/shared/domain';
 import { emailSwitchedOffReason, mayReceive } from './email-settings';
 import { MailDeliveryError, MailDeliveryThrottledError, type MailDeliveryMessage, type MailDeliveryProvider, type MailDeliveryResult } from './mail-delivery';
 import { errorMessageWithCause } from '../../core/error-message';
@@ -17,7 +17,6 @@ import { outsideRequest } from '../../core/request-scope';
 import { afterCommit, writesCommitOneByOne } from '../../core/unit-of-work';
 
 const SECOND_MS = 1000;
-const DAY_MS = 24 * 60 * 60_000;
 
 const EACH_WRITE_COMMITS_ALONE = 'email sender: each claim and mark is one statement around a send to the mail provider';
 

@@ -4,6 +4,7 @@
  * from a provider that sends seeds. Nothing seeds a seat on its own; seeds are never worked out.
  */
 import { z } from 'zod';
+import { NAME_MAX_LENGTH } from '../domain/text-lengths';
 import { PlayInOutcome, ProviderPlayoffSeeds } from '@poolmaster/contract';
 import { registerSchema } from './schema-registry';
 
@@ -72,7 +73,7 @@ const SetSeasonSlotBracketSeatsRequestSchema = z.object({
   })).min(1).optional().describe('The seats to set, each once; seats left out keep their team. Left out, no seat changes, so a released event\'s slot (409 SPORT_EVENT_BRACKET_LOCKED for seats) can still have its group names corrected.'),
   seedGroupNames: z.array(z.object({
     seedGroupId: z.uuid().describe('A seed group of the slot\'s competition that takes a name each Season (SeasonSlotSeatGroupDto.id).'),
-    name: z.string().trim().min(1).max(100).nullable().describe('Its name this Season as the league publishes it ("East"), or null to clear it.'),
+    name: z.string().trim().min(1).max(NAME_MAX_LENGTH).nullable().describe('Its name this Season as the league publishes it ("East"), or null to clear it.'),
   })).min(1).optional().describe('Seed groups to name this Season, each once, written before the seats; groups left out keep their name.'),
   teamsSetAt: z.iso.datetime().optional().describe(
     'When the bracket was announced, for a past Season\'s seats (the test data file carries it): each seat whose team changes takes it. Left out, the time of this write. A game between two seated teams is their match\'s game only if it kicks off after both were set, so a past Season\'s games link only when this is stated.',

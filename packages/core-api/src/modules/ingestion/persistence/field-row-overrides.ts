@@ -8,7 +8,7 @@
  * flags the findings list hears about after it, and the run's change rows for them.
  */
 import { ADMIN_OVERRIDE_FACT_POLICIES, type AdminOverrideFactPolicy } from '../../admin-overrides/fact-policies';
-import { AutoWriteDecision, decideAutoWrite, type AdminOverrideFlagRaise, type AutoWriteOutcome } from '../../admin-overrides/decide-auto-write';
+import { decideAutoWrite, type AdminOverrideFlagRaise, type AutoWriteOutcome } from '../../admin-overrides/decide-auto-write';
 import { FIELD_ROW_NUMBER_COLUMNS, FIELD_ROW_NUMBER_FACTS } from '../../events/field-row-facts';
 import { OVERRIDE_DISPOSITIONS, type SyncWriteDetailRow } from '../core/sync-write-diagnostics';
 import {
@@ -18,6 +18,7 @@ import {
   type ProviderCode,
   type SportEventParticipantStatus,
   type StandingAdminOverride,
+  AutoWriteDecision,
 } from '@poolmaster/shared/domain';
 import type { FedFieldRow, FedFieldValues } from '@poolmaster/shared/db';
 

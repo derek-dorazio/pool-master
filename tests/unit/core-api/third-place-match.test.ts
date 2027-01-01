@@ -160,7 +160,7 @@ describe('the third-place match', () => {
     await win(SEMIFINALS, 2, 1);
     await win(THIRD_PLACE, 1, 1);
 
-    await expect(win(SEMIFINALS, 1, 1)).rejects.toMatchObject({ code: 'SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED', statusCode: 409, message: expect.stringContaining('loser already played') });
+    await expect(win(SEMIFINALS, 1, 1)).rejects.toMatchObject({ code: 'SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED', message: expect.stringContaining('loser already played') });
   });
 
   it('crowns no champion and carries its winner no further: the third-place winner ranks with the other semifinal loser, below both finalists', async () => {

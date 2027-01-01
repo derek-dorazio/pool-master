@@ -194,18 +194,18 @@ describe('a root admin seating a World Cup third (10h.3a)', () => {
     const [third, other, winner] = [await team('wc-3c'), await team('wc-3e'), await team('wc-1a')];
 
     await expect(seats.setSeasonSlotSeats(slot.id, [{ seatId: first.id, participantId: third, seedGroupId: null }], 'root-admin'))
-      .rejects.toMatchObject({ code: 'BRACKET_SEAT_GROUP_REQUIRED', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'BRACKET_SEAT_GROUP_REQUIRED' });
 
     await asRootAdminRequest(() => seats.setSeasonSlotSeats(slot.id, [{ seatId: first.id, participantId: third, seedGroupId: groupId('GROUP_C') }], 'root-admin'));
     const view = await seats.seasonSlotSeats(slot.id);
     expect(view.seats.find((seat) => seat.id === first.id)).toMatchObject({ participantId: third, seedGroupId: groupId('GROUP_C'), groupSetPerSeason: true });
 
     await expect(seats.setSeasonSlotSeats(slot.id, [{ seatId: second.id, participantId: other, seedGroupId: groupId('GROUP_C') }], 'root-admin'))
-      .rejects.toMatchObject({ code: 'BRACKET_SEAT_GROUP_SEED_TAKEN', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'BRACKET_SEAT_GROUP_SEED_TAKEN' });
 
     await asRootAdminRequest(() => seats.setSeasonSlotSeats(slot.id, [{ seatId: winnerSeat.id, participantId: winner, seedGroupId: null }], 'root-admin'));
     await expect(seats.setSeasonSlotSeats(slot.id, [{ seatId: second.id, participantId: winner, seedGroupId: groupId('GROUP_A') }], 'root-admin'))
-      .rejects.toMatchObject({ code: 'BRACKET_SEAT_TEAM_TAKEN', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'BRACKET_SEAT_TEAM_TAKEN' });
 
     await asRootAdminRequest(() => seats.setSeasonSlotSeats(slot.id, [{ seatId: first.id, participantId: third, seedGroupId: groupId('GROUP_E') }], 'root-admin'));
     const stored = await getPrisma().sportLeagueSeasonCompetitionSlotBracketSeat.findUniqueOrThrow({ where: { id: first.id }, select: { seedGroupId: true, seed: true } });
@@ -220,7 +220,7 @@ describe('a root admin seating a World Cup third (10h.3a)', () => {
     if (winnerSeat === undefined) throw new Error('fixture: no Group B winner seat');
 
     await expect(seats.setSeasonSlotSeats(slot.id, [{ seatId: winnerSeat.id, participantId: await team('wc-1b'), seedGroupId: groupId('GROUP_B') }], 'root-admin'))
-      .rejects.toMatchObject({ code: 'BRACKET_SEAT_GROUP_FIXED', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'BRACKET_SEAT_GROUP_FIXED' });
   });
 });
 

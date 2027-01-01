@@ -22,23 +22,9 @@
  *   (#2048), both teams together: the week's last kickoff, Monday night, by the slot rule. Among
  *   entries with the same points, the one closest to it ranks first (`rankPredictionStandings`).
  */
-import {
-  MatchEnding,
-  MatchStatus,
-  matchScoreOf,
-  matchSpread,
-  leadingParticipantId,
-  opposingSideOf,
-  winnerParticipantId,
-  GamePickBasis,
-  PickEmMode,
-  PickOutcome,
-  type SportEventRoundMatchResults,
-  type SportEventRoundMatchStructure,
-  soleItem,
-} from '@poolmaster/shared/domain';
+import { MatchEnding, MatchStatus, matchScoreOf, matchSpread, leadingParticipantId, opposingSideOf, winnerParticipantId, GamePickBasis, PickEmMode, PickOutcome, type SportEventRoundMatchResults, type SportEventRoundMatchStructure, soleItem, PickHolderKind } from '@poolmaster/shared/domain';
 import type { BracketScore, ScoredBracketPick } from './bracket-picks';
-import { holderOf, PickHolderKind, type PickTeamColumns } from './pick-holder';
+import { holderOf, type PickTeamColumns } from './pick-holder';
 
 /**
  * One pick'em pick: the team an entry says wins one game, with its confidence value in a

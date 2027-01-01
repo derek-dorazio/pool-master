@@ -10,10 +10,9 @@ import { expectDefined } from '../../support/expect-defined';
 import { homeAwayOf, MatchSide, sideNumberOfMatchSide, withHomeAway } from '../../support/match-sides';
 import { testDomainEvents } from '../../support/domain-events';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
-import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import { expect, jest } from '@jest/globals';
 import type { ContestRepository } from '@poolmaster/shared/db';
-import { compareMatchPlaces, EventGrouping, isAtPlace, matchIsNeutralSite, MatchStatus, SlotKind, SlotPairing, Sport, SportEventStatus, type SportEventStatus as Status, HomeAway, SeriesFormat, type ProviderPlace, ProviderCode } from '@poolmaster/shared/domain';
+import { CodedError, compareMatchPlaces, EventGrouping, isAtPlace, matchIsNeutralSite, MatchStatus, SlotKind, SlotPairing, Sport, SportEventStatus, type SportEventStatus as Status, HomeAway, SeriesFormat, type ProviderPlace, ProviderCode } from '@poolmaster/shared/domain';
 import { ProviderGameSlateService, type ProviderGameSlateDeps } from '../../../packages/core-api/src/modules/events/provider-game-slate';
 import { SportEventBracketService, type BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { SportEventRoundService } from '../../../packages/core-api/src/modules/events/sport-event-round-service';
@@ -534,7 +533,7 @@ describe('ProviderGameSlateService', () => {
   describe('a slate a domain rule refuses (#3061)', () => {
     it('answers REFUSED and raises the event\'s GAMES_NOT_SYNCED finding, rather than failing the field sync it runs in', async () => {
       const { service, event, bracket, checked } = setup();
-      jest.spyOn(bracket, 'loadBracket').mockRejectedValueOnce(new SportEventError('The bracket cannot be loaded: a team plays itself.', 'BRACKET_INVALID', 422));
+      jest.spyOn(bracket, 'loadBracket').mockRejectedValueOnce(new CodedError('BRACKET_INVALID', 'The bracket cannot be loaded: a team plays itself.'));
 
       await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK }))
         .resolves.toMatchObject({ outcome: 'REFUSED', sportEventId: event.id, code: 'BRACKET_INVALID', message: 'The bracket cannot be loaded: a team plays itself.' });
