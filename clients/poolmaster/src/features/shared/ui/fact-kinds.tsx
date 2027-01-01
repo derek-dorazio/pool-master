@@ -12,6 +12,7 @@ import type { TonedEnum } from "./enum-tones";
 import { HelpTip, type WordsHelp } from "./help-tip";
 import { MineMarker } from "./mine-marker";
 import { TeamLine, type TeamLineMark } from "./team-line";
+import { NOTHING_YET } from "./format";
 import { Text } from "./text";
 
 /** A range of dates: either end may be blank, leaving that side open. */
@@ -75,9 +76,6 @@ export type Fact =
 
 /** An enum the API sent, for a slot that takes only a status. */
 export type StatusFact = Extract<Fact, { kind: "status" }>;
-
-/** Stands for a figure the API has not sent yet, such as an entry's place before anything is scored, or a team not picked. */
-const NOTHING_YET = "—";
 
 /** The mark each outcome of a picked team draws; a push counts for neither side, so it has none. */
 const OUTCOME_MARK: Record<PickOutcome, TeamLineMark> = {
