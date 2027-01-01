@@ -76,6 +76,7 @@ function OneContest({ asOf, canGrant, changeRefusal, contest, event, league, man
     >
       <ManageContestStatusSection
         asOf={asOf}
+        changeRefusal={changeRefusal}
         configuration={managed.configuration}
         contest={contest}
         event={event}

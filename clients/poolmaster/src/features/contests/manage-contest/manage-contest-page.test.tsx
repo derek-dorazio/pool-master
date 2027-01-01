@@ -1,7 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { apiSuccess, buildLeague, buildLeagueMembership, getLeagueByCodeData } from '@/features/leagues/test/fixtures';
-import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
+import { apiSuccess } from '@/features/leagues/test/fixtures';
 import { buildContest, buildManagedContest } from '../test/contest-admin-fixtures';
 import {
   bindManageContestMocks,
@@ -18,7 +17,6 @@ const {
   getContestExpansion: getContestExpansionMock,
   grantContestExpansion: grantContestExpansionMock,
   getContestConfiguration: getContestConfigurationMock,
-  getLeagueByCode: getLeagueByCodeMock,
   getContest: getContestMock,
 } = manageContestMocks;
 
@@ -44,16 +42,12 @@ describe('Commissioner tools › Contests › one contest', () => {
   });
 
   it('holds every change with the API\'s reason while the league takes none', async () => {
-    primeMocks();
-    getLeagueByCodeMock.mockResolvedValue(apiSuccess({
-      ...getLeagueByCodeData(buildLeague({ planEntitlements: buildPlanEntitlements({ features: [] }) }), { membership: buildLeagueMembership() }),
-      changeRefusal: 'LEAGUE_INACTIVE',
-    }));
+    primeMocks({ isLeagueInactive: true });
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1');
 
     expect(await screen.findByTestId('manage-contest-edit')).toHaveAttribute('aria-disabled', 'true');
-    for (const id of ['manage-contest-change-event', 'contest-delete']) expect(await screen.findByTestId(id)).toHaveAttribute('aria-disabled', 'true');
+    for (const id of ['contest-open-to-league', 'manage-contest-change-event', 'contest-delete']) expect(await screen.findByTestId(id)).toHaveAttribute('aria-disabled', 'true');
     expect(await screen.findByTestId('contest-expansion-expand-50')).toBeDisabled();
   });
 

@@ -358,8 +358,9 @@ describe('Commissioner tools › Contests › one random-draw contest', () => {
   const DRAWN_AT = '2099-04-08T15:00:00.000Z';
   const DRAW_ENTRIES = ['entry-1', 'entry-2'].map((id) => ({ id, userId: `user-of-${id}`, name: id, status: 'DRAFT' as const }));
 
-  function primeDrawMocks(drawnAt: string | null = null, drawOpen = true, nobodyHasEntered = false) {
+  function primeDrawMocks(drawnAt: string | null = null, drawOpen = true, nobodyHasEntered = false, isLeagueInactive = false) {
     primeMocks({
+      isLeagueInactive,
       contest: buildContest({ name: 'Masters Sweepstake', contestType: ContestType.RANDOM_DRAW, membersPick: false, status: 'OPEN', drawnAt }),
       managedContest: buildManagedContest({
         status: 'OPEN',
@@ -389,6 +390,19 @@ describe('Commissioner tools › Contests › one random-draw contest', () => {
     expect(await screen.findByRole('button', { name: 'Run draw' })).toBeInTheDocument();
     expect(screen.getByTestId('manage-contest-format')).toHaveTextContent(enumLabel('ContestType', ContestType.RANDOM_DRAW));
     expect(screen.getByTestId('manage-contest-rules')).toHaveTextContent('The draw deals each entry 3 golfers at random. The best 2 scores count.');
+  });
+
+  it('holds Run draw with the API\'s reason while the league takes no changes, and asks nothing', async () => {
+    primeDrawMocks(null, true, false, true);
+
+    renderAt('/league/BIGDAWGS/admin/contests/contest-1');
+
+    const run = await screen.findByRole('button', { name: 'Run draw' });
+    expect(run).toHaveAttribute('aria-disabled', 'true');
+    expect(run).toHaveAccessibleDescription(/This league is inactive/);
+    fireEvent.click(run);
+    expect(screen.queryByTestId('contest-run-draw-dialog')).not.toBeInTheDocument();
+    expect(runContestDrawMock).not.toHaveBeenCalled();
   });
 
   it('says the draw could not be checked, and reads it again on Try again', async () => {

@@ -96,6 +96,7 @@ export function buildExpansion(overrides: Partial<ContestExpansionResponse> = {}
 
 /** Answers every read the pages make, each as a contest in Set up unless told otherwise. */
 export function primeMocks({
+  isLeagueInactive = false,
   contest = buildContest(),
   event = buildSportEvent(),
   managedContest = buildManagedContest(),
@@ -103,6 +104,8 @@ export function primeMocks({
   expansion = buildExpansion(),
   isRootAdmin = false,
 }: {
+  /** The API refuses every change to the league's contests. */
+  isLeagueInactive?: boolean;
   features?: PlanFeature[];
   expansion?: ContestExpansionResponse;
   isRootAdmin?: boolean;
@@ -112,10 +115,10 @@ export function primeMocks({
 } = {}) {
   manageContestMocks.getCurrentUser.mockResolvedValue(apiSuccess({ user: buildCurrentUser({ isRootAdmin }) }));
   manageContestMocks.refreshToken.mockResolvedValue({ data: null });
-  manageContestMocks.getLeagueByCode.mockResolvedValue(apiSuccess(getLeagueByCodeData(
-    buildLeague({ planEntitlements: buildPlanEntitlements({ features }) }),
-    { membership: buildLeagueMembership() },
-  )));
+  manageContestMocks.getLeagueByCode.mockResolvedValue(apiSuccess({
+    ...getLeagueByCodeData(buildLeague({ planEntitlements: buildPlanEntitlements({ features }) }), { membership: buildLeagueMembership() }),
+    ...(isLeagueInactive ? { changeRefusal: 'LEAGUE_INACTIVE' as const } : {}),
+  }));
   manageContestMocks.getContest.mockResolvedValue(apiSuccess({ contest }));
   manageContestMocks.getContestStatus.mockResolvedValue(apiSuccess(contestStatusFixture(contest)));
   manageContestMocks.getContestConfiguration.mockResolvedValue(apiSuccess({ contest: managedContest }));

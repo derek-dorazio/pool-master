@@ -96,6 +96,24 @@ describe('Commissioner tools › Contests › one contest › settings', () => {
     })));
   });
 
+  it('holds the box limit\'s Change with the API\'s reason while the league takes no changes', async () => {
+    primeMocks({
+      isLeagueInactive: true,
+      contest: buildContest({ contestFormat: 'SQUARES', contestType: ContestType.SQUARES, status: 'OPEN' }),
+      managedContest: buildManagedContest({
+        status: 'OPEN',
+        configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 1, contestType: ContestType.SQUARES, maxSquaresPerEntry: 10, scoring: SQUARES_SCORING },
+        canChangeBoxLimit: true,
+      }),
+    });
+
+    renderAt('/league/BIGDAWGS/admin/contests/contest-1');
+
+    const change = await screen.findByTestId('manage-contest-change-box-limit');
+    expect(change).toHaveAttribute('aria-disabled', 'true');
+    expect(change).toHaveAccessibleDescription(/This league is inactive/);
+  });
+
   it('offers no box limit change once the API says it cannot change, as after the draw', async () => {
     primeMocks({
       contest: buildContest({ contestFormat: 'SQUARES', contestType: ContestType.SQUARES, status: 'OPEN' }),
@@ -149,13 +167,14 @@ describe('Commissioner tools › Contests › one contest › settings', () => {
       'Week 9',
     ]);
     expect(select).toHaveValue('00000000-0000-4000-8000-000000000001');
-    fireEvent.change(select, { target: { value: '00000000-0000-4000-8000-000000000002' } });
+    fireEvent.change(select, { target: { value: contestStart().startingSlotId } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(setContestCoverageMock).toHaveBeenCalledTimes(1));
     expect(setContestCoverageMock.mock.calls[0]?.[0]).toMatchObject({
       path: { id: 'league-1', contestId: 'contest-1' },
-      body: { sportEventIds: ['event-1'], startingSlotId: '00000000-0000-4000-8000-000000000002' },
+      // The event is the chosen start's own, not the one the contest has now.
+      body: { sportEventIds: ['event-2'], startingSlotId: contestStart().startingSlotId },
     });
     await waitFor(() => expect(screen.queryByTestId('contest-change-event-dialog')).not.toBeInTheDocument());
   });

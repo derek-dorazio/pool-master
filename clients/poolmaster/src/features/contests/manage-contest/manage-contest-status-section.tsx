@@ -15,6 +15,7 @@ import {
   formatNumber,
   useDisplayPreferences,
   type CheckItem,
+  type StatedRefusal,
 } from '@/features/shared/ui';
 import { LifecyclePanel, type LifecycleStat } from '../components';
 import { runDrawWrite } from '../contest-lifecycle-writes';
@@ -44,6 +45,7 @@ function readinessChecks(event: SportEventDto, { locksAt, openBlockedBy }: { loc
 /** A contest in Set up: its checks, Open to league and Preview contest entry. */
 function NotOpenCard({
   asOf,
+  changeRefusal,
   configuration,
   contest,
   event,
@@ -52,6 +54,7 @@ function NotOpenCard({
   tiebreaker,
 }: {
   asOf: AsOf | null;
+  changeRefusal: StatedRefusal | null;
   configuration: ContestManagementDetailDto['configuration'];
   contest: ContestDetailDto;
   event: SportEventDto;
@@ -63,7 +66,7 @@ function NotOpenCard({
     <LifecyclePanel
       actions={(
         <>
-          <OpenContestAction contestId={contest.id} leagueId={contest.leagueId} />
+          <OpenContestAction contestId={contest.id} leagueId={contest.leagueId} refusal={changeRefusal} />
           {/* A dialog, never the member page: members cannot see a contest until it is open. */}
           <PickPreviewAction
             configuration={configuration}
@@ -187,7 +190,7 @@ function lockWords({ locksAt }: Pick<ContestDetailDto, 'locksAt'>, displayPrefer
  * An open random-draw contest not yet drawn: the entries waiting for the commissioner's draw, as
  * the draw's own read lists them, and Run draw while the API says it can run (`drawOpen`, #2854).
  */
-function WaitingForDrawCard({ asOf, contest, leagueCode, nobodyHasEntered }: { asOf: AsOf | null; contest: ContestDetailDto; leagueCode: string; nobodyHasEntered: boolean }) {
+function WaitingForDrawCard({ asOf, changeRefusal, contest, leagueCode, nobodyHasEntered }: { asOf: AsOf | null; changeRefusal: StatedRefusal | null; contest: ContestDetailDto; leagueCode: string; nobodyHasEntered: boolean }) {
   const displayPreferences = useDisplayPreferences();
   const drawState = useContestDrawState(contest.id);
   const { participant } = sportVocabulary(contest.sport);
@@ -206,6 +209,7 @@ function WaitingForDrawCard({ asOf, contest, leagueCode, nobodyHasEntered }: { a
                   }}
                   data-action="run-draw"
                   data-testid="contest-run-draw"
+                  refusal={changeRefusal}
                 >
                   {displayString('page.contests.drawRun')}
                 </Button>
@@ -258,6 +262,7 @@ function PlayedCard({
  */
 export function ManageContestStatusSection({
   asOf,
+  changeRefusal,
   configuration,
   contest,
   event,
@@ -270,6 +275,8 @@ export function ManageContestStatusSection({
 }: {
   /** When the contest was last checked, which its closing time counts from. */
   asOf: AsOf | null;
+  /** Why the league takes no change now, the API's: it holds Open to league and Run draw. */
+  changeRefusal: StatedRefusal | null;
   /** The contest's saved rules: a set-up contest previews its entry from them. */
   configuration: ContestManagementDetailDto['configuration'];
   contest: ContestDetailDto;
@@ -291,6 +298,7 @@ export function ManageContestStatusSection({
       return (
         <NotOpenCard
           asOf={asOf}
+          changeRefusal={changeRefusal}
           configuration={configuration}
           contest={contest}
           event={event}
@@ -304,7 +312,7 @@ export function ManageContestStatusSection({
       if (!contest.membersPick) {
         const { drawnAt } = contest;
         return drawnAt === null
-          ? <WaitingForDrawCard asOf={asOf} contest={contest} leagueCode={leagueCode} nobodyHasEntered={nobodyHasEntered} />
+          ? <WaitingForDrawCard asOf={asOf} changeRefusal={changeRefusal} contest={contest} leagueCode={leagueCode} nobodyHasEntered={nobodyHasEntered} />
           : <DrawnCard asOf={asOf} contest={{ ...contest, drawnAt }} leagueCode={leagueCode} />;
       }
       return (
