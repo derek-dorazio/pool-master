@@ -11,6 +11,7 @@ import {
   explicitOrderValues,
   LeaguePaymentKind,
   LeaguePlan,
+  LeaguePlanPricing,
   PlanCap,
   PlanFeature,
   PlanFeatureGroupOrder,
@@ -42,7 +43,7 @@ import { toBoardReadResponse } from '../../../packages/core-api/src/mappers/cont
 import { toEmailTestResponseDto } from '../../../packages/core-api/src/mappers/email-test.mapper';
 import { toGamePickPreviewResponse, toGamePicksResponse } from '../../../packages/core-api/src/mappers/game-picks.mapper';
 import { toLeagueDto } from '../../../packages/core-api/src/mappers/leagues.mapper';
-import { toLeaguePlanUsageResponse, toPlanFeatureGroupDtos } from '../../../packages/core-api/src/mappers/plans.mapper';
+import { toComparedPlanDto, toLeaguePlanUsageResponse, toPlanFeatureGroupDtos } from '../../../packages/core-api/src/mappers/plans.mapper';
 import { toPickEmBoard, type PickEmLeaderboardEntryRow } from '../../../packages/core-api/src/mappers/pick-em-leaderboard.mapper';
 import { toSelectionGroupDto } from '../../../packages/core-api/src/mappers/selections.mapper';
 import {
@@ -345,6 +346,31 @@ describe('auth mappers', () => {
 
   it('answers a refresh with the new tokens, never the session id', () => {
     expect(toTokenRefreshResponse(tokens)).toEqual({ accessToken: 'a', refreshToken: 'r', csrfToken: 'c' });
+  });
+});
+
+describe('toComparedPlanDto', () => {
+  it('answers a plan\'s price kind and what it adds to the plan below, and none of the facts only a league\'s own plan has', () => {
+    const dto = toComparedPlanDto({
+      plan: LeaguePlan.PRO,
+      caps: { [PlanCap.ENTRIES_PER_CONTEST]: 50, [PlanCap.SPORTS_LEAGUES_PER_YEAR]: null },
+      features: new Set([PlanFeature.EMAIL_CONTEST_OPENED]),
+      switchedOff: new Set([PlanFeature.CUP_STANDINGS]),
+      commissionerSelectable: true,
+      lockedFeatures: [{ feature: PlanFeature.RECORD_BOOK, unlockedBy: LeaguePlan.PREMIUM }],
+      favoriteSportEmailsUnlockedBy: LeaguePlan.PREMIUM,
+      pricing: LeaguePlanPricing.FREE_FOR_NOW,
+      adds: { comparedWith: LeaguePlan.FREE, caps: [{ cap: PlanCap.SPORTS_LEAGUES_PER_YEAR, limit: null }], features: [PlanFeature.EMAIL_CONTEST_OPENED] },
+    });
+
+    expect(dto).toEqual({
+      plan: 'PRO',
+      caps: { ENTRIES_PER_CONTEST: 50, SPORTS_LEAGUES_PER_YEAR: null },
+      features: ['EMAIL_CONTEST_OPENED'],
+      commissionerSelectable: true,
+      pricing: 'FREE_FOR_NOW',
+      adds: { comparedWith: 'FREE', caps: [{ cap: 'SPORTS_LEAGUES_PER_YEAR', limit: null }], features: ['EMAIL_CONTEST_OPENED'] },
+    });
   });
 });
 
