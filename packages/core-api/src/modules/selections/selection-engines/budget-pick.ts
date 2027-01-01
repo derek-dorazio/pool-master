@@ -9,8 +9,8 @@
  * spent against the cap. Money is summed in whole cents, never as floats.
  */
 
-import { ContestType, lineupSpentCents, toCents } from '@poolmaster/shared/domain';
-import { LineupIssueKind, type LineupIssue, type SelectionParticipant } from '../types';
+import { ContestType, LineupIssueKind, lineupSpentCents, toCents, type LineupIssue } from '@poolmaster/shared/domain';
+import type { SelectionParticipant } from '../types';
 import {
   completenessIssues,
   SelectionOutcomeKind,

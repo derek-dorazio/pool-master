@@ -28,6 +28,7 @@ export * from './pick-preview';
 export * from './player-picks';
 export * from './member-picks';
 export * from './list-picks';
+export * from './lineup-issues';
 export * from './clutch-card';
 export * from './player-rating';
 export * from './contest-rules';

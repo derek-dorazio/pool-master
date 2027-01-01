@@ -36,6 +36,7 @@ import {
   type ContestRosterRules,
   type ContestEntry,
   type RosterContestType,
+  rosterSubmitRefusal,
 } from '@poolmaster/shared/domain';
 import {
   type SportEventRow,
@@ -60,6 +61,7 @@ import {
   buildPickHistory,
   buildPriceLookup,
   lineupIssues,
+  lineupPickOf,
   roomEventIdOf,
   selectionTiersOf,
   showsPrice,
@@ -362,7 +364,8 @@ export class EntryPickChangeService {
   private async afterPickChange(change: PickChange, result: EntryChangeResult, followUps: JobsForWrite, values: LockedValues): Promise<SelectionPickResult> {
     if (result.statusChanged) followUps.queued();
     const picks = await this.deps.picks.findByEntriesInEvent([change.entry.id], change.sportEvent.id, change.pool);
-    const entry = result.statusChanged ? withSlotStatus(change.entry, change.entrySlotId, result) : change.entry;
+    // The status read under the lock, moved or not: a co-owner's submit may have committed while the change waited.
+    const entry = withSlotStatus(change.entry, change.entrySlotId, result);
     // A priced lineup's summary prices its open places at the cheapest rows still open; no other reads any.
     const openPlaces = Math.max(0, change.rosterSize - picks.length);
     const openField = showsPrice(change.contestType) && openPlaces > 0
@@ -428,12 +431,19 @@ function pickResult(
   openField: readonly PickSheetParticipant[],
 ): Omit<SelectionPickResult, 'returnedToDraft'> {
   const { engine, rosterSize, entry } = change;
+  const entryStatus = contestEntrySlotStatus(entry, change.entrySlotId);
   const priceBySportEventParticipantId = buildPriceLookup(values);
   return {
     contestId: change.contest.id,
     entryId: entry.id,
     sportEventId: change.sportEvent.id,
-    entryStatus: contestEntrySlotStatus(entry, change.entrySlotId),
+    entryStatus,
+    // The change was accepted, so the entry takes changes.
+    submitRefusal: rosterSubmitRefusal({
+      takesChanges: true,
+      submitted: entryStatus === ContestEntryStatus.SUBMITTED,
+      issues: lineupIssues({ ...change, ...values }, engine, picks.map(lineupPickOf), rosterSize).issues,
+    }),
     picks: buildPickHistory({
       picks,
       contestEntryById: new Map([[entry.id, entry]]),
