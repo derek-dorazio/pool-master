@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
+import { FilterPicker, type FilterPickerProps } from "./filter-picker";
 import { BackButton } from "./named-buttons";
 import { Stack } from "./layout";
 import { PageHeader, type PageHeaderProps } from "./page-header";
@@ -16,7 +17,13 @@ type EachWithout<TProps, TKey extends PropertyKey> = TProps extends unknown ? Om
  * A page's header as data: `PageHeader`'s props, without a line the page drew. It takes no tabs:
  * moving between pages is navigation, which the app shell draws, never a page (#4309).
  */
-export type PageFacts = EachWithout<PageHeaderProps, "meta" | "tabsEnd" | "testId">;
+export type PageFacts = EachWithout<PageHeaderProps, "meta" | "tabsEnd" | "testId"> & {
+  /**
+   * The one filter that changes the whole page, as `FilterPicker` takes it, such as its season
+   * (`yearPickerProps`). Its choice lives in the address. A filter of one section is that section's.
+   */
+  picker?: FilterPickerProps;
+};
 
 /** Where a page leads when a read's thing is not there, or is not this viewer's to see. */
 export type WayBack = {
@@ -84,7 +91,8 @@ type PageProps<TReads extends Reads> = PlainPageProps | ReadingPageProps<TReads>
  * option for is raised, never wrapped in a `div` on the page.
  *
  * - Props that matter: `header`, `PageHeader`'s props as data, its fact line as `facts` (each by
- *   kind); `reads`, what the header needs, one read's query options or several by name, which the
+ *   kind) and the filter that changes the whole page as `picker` (one section's filter goes on that
+ *   section); `reads`, what the header needs, one read's query options or several by name, which the
  *   page runs, and then `header` and `children` are functions of the data; `wayBack`, where the
  *   page leads when a read answers that its thing is not there or not this viewer's to see, with
  *   `notFound` words where the shared ones are too little. A read only one section needs is that
@@ -126,8 +134,8 @@ function ReadingPage<TReads extends Reads>({ children, header, ...reading }: Rea
   );
 }
 
-function HeaderOf({ header, testId }: { header: PageFacts; testId: string }) {
-  return <PageHeader {...header} testId={`${testId}-header`} />;
+function HeaderOf({ header: { picker, ...header }, testId }: { header: PageFacts; testId: string }) {
+  return <PageHeader {...header} tabsEnd={picker && <FilterPicker {...picker} />} testId={`${testId}-header`} />;
 }
 
 /**

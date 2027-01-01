@@ -1,6 +1,7 @@
 import type { StoryObj } from "@storybook/react-vite";
 import type { ColumnDef } from "@tanstack/react-table";
 import { ContestStatus, ContestStatusOrder, PickOutcome } from "@poolmaster/contract";
+import { LinkButton } from "./button";
 import { DataGrid } from "./data-grid";
 import { DataGridCell } from "./data-grid-cell";
 import { FactValue, type FactPeek } from "./fact-kinds";
@@ -80,7 +81,7 @@ const meta = {
         notWhen: [
           { when: "a page wants a cell of a kind", use: { DataGrid } },
         ],
-        builtFrom: [{ FactValue }],
+        builtFrom: [{ FactValue }, { LinkButton }],
       },
     ],
   },
@@ -144,6 +145,36 @@ export const NameInARowThatOpens: Story = {
     />
   ),
 };
+
+type Standing = { id: string; name: string; wins: number; played: number };
+
+const STANDINGS: Standing[] = [
+  { id: "crushers", name: "Casey Crushers", wins: 3, played: 12 },
+  { id: "bandits", name: "Birdie Bandits", wins: 1, played: 12 },
+  { id: "riders", name: "Rough Riders", wins: 0, played: 0 },
+];
+
+/** `count`: each number opens the contests it counts, filled while the address is its own (press one); a 0 opens nothing. */
+export const CountsThatOpenWhatTheyCount: Story = {
+  render: () => (
+    <DataGrid
+      columns={[
+        { accessorKey: "name", header: "Team", meta: { pinned: "start", type: { kind: "name" } } },
+        { accessorKey: "wins", header: "1st", meta: { type: { kind: "count", label: (team) => `Show the contests ${team.name} finished 1st in`, to: (team) => `/championship?squad=${team.id}&place=1` } } },
+        { accessorKey: "played", header: "Played", meta: { type: { kind: "count", label: (team) => `Show the contests ${team.name} played`, to: (team) => `/championship?squad=${team.id}` } } },
+      ] satisfies ColumnDef<Standing>[]}
+      data={STANDINGS}
+      emptyMessage="No teams."
+      getRowId={(team) => team.id}
+      headerTone="scoreboard"
+      rowNoun="page.shared.gridRowTeam"
+      showColumnFilters={false}
+    />
+  ),
+};
+
+/** The same counts at phone width, each with a 44px reach. */
+export const CountsOnAPhone: Story = { ...CountsThatOpenWhatTheyCount, globals: { viewport: { value: "phone", isRotated: false } } };
 
 /** A leaderboard: `figure` for the place and total the API writes, `team` for each entry's champion (won, undecided, out with no seed, not picked), and the viewer's own entry marked. */
 export const LeaderboardColumns: Story = {};

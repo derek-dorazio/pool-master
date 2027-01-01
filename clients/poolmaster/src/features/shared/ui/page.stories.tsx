@@ -2,12 +2,14 @@ import type { ApiErrorKind } from "@poolmaster/contract";
 import type { StoryObj } from "@storybook/react-vite";
 import { queryOptions } from "@tanstack/react-query";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
+import { FilterPicker } from "./filter-picker";
 import { FormPage } from "./form-page";
 import { Page, PageByRead } from "./page";
 import { PageHeader } from "./page-header";
 import { PublicInviteJoinPage } from "./page-templates";
 import { SectionCard, SectionRow, SectionRows } from "./section-card";
 import { StatusPage } from "./status-page";
+import { yearPickerProps } from "./year-picker-props";
 import { refusedByTheApi } from "@/test/refused-by-the-api";
 
 const meta = {
@@ -24,8 +26,9 @@ const meta = {
           { when: "the page is only a status", use: { StatusPage } },
           { when: "someone arrives from an invite link and is asked to join", use: { PublicInviteJoinPage } },
           { when: "only one section waits on the read: that section takes it", use: { SectionCard } },
+          { when: "a filter changes one section, not the whole page: it goes on that section", use: { SectionCard } },
         ],
-        builtFrom: [{ PageHeader }, { StatusPage }],
+        builtFrom: [{ PageHeader }, { FilterPicker }, { StatusPage }],
       },
       {
         piece: { PageByRead },
@@ -74,6 +77,14 @@ function teamPage(read: ReturnType<typeof teamRead>) {
 export const Loaded: StoryObj = { render: () => teamPage(teamRead("loaded", () => Promise.resolve({ name: "Casey Crushers", owners: ["Casey Lee", "Riley Park"] }))) };
 export const Loading: StoryObj = { render: () => teamPage(teamRead("loading", () => new Promise<Team>(() => undefined))) };
 export const Failed: StoryObj = { render: () => teamPage(teamRead("failed", refused("INTERNAL"))) };
+/** A filter that changes the whole page, here its season, is the header's `picker`. */
+export const WithAPickerForTheWholePage: StoryObj = {
+  render: () => (
+    <Page header={{ title: "2026 Championship Race", picker: yearPickerProps({ onChange: () => undefined, value: 2026, years: [{ year: 2026, isClosed: false }, { year: 2025, isClosed: true }] }) }} testId="season">
+      <SectionCard title="Standings"><SectionRows><SectionRow name="Casey Crushers" /></SectionRows></SectionCard>
+    </Page>
+  ),
+};
 /** The data chose the page: `PageByRead` draws that page and nothing of its own. Waiting, failed and refused, it looks as `Page` does. */
 export const ChosenByItsData: StoryObj = {
   render: () => (
