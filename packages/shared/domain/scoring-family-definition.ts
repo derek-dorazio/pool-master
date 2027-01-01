@@ -1,4 +1,4 @@
-import type { ScoringFamily } from '@poolmaster/contract';
+import type { ScoringFamily, TiebreakerKind } from '@poolmaster/contract';
 
 /**
  * What a scoring family is: one object per `ScoringFamily`, holding every fact that is true of the
@@ -35,4 +35,10 @@ export interface ScoringFamilyDefinition {
    * entry writes. An event of any other family is refused there, EVENT_SCORING_FAMILY_MISMATCH.
    */
   readonly storesRaceResults: boolean;
+  /**
+   * The tiebreaker fact the family's events supply (#2018): golf's winning score to par, or the
+   * total points of a game between two sides. Null for a family that supplies none. A contest type
+   * ranks by it only when its own `tiebreakerKind` is the same (`tiebreakerKindIsRead`).
+   */
+  readonly tiebreakerKind: TiebreakerKind | null;
 }

@@ -62,17 +62,17 @@ export type ContestEntryLimit = Pick<Required<ContestConfiguration>, 'maxEntries
  */
 export interface ContestConfigurationRepository {
   /**
-   * The contest's rules, and nothing else of its configuration: when its picks close, a survivor's
-   * lives, a squares grid's box limit. Null when it has no configuration.
+   * The contest's rules, and nothing else of its configuration: a survivor's lives, a squares
+   * grid's box limit, the roster size a budget contest's prices are for. Null when it has no
+   * configuration.
    * Don't use for: a roster pick, which also needs the table the picks are in
    * (`findRosterRulesByContest`), a board or settlement that scores (the scoring reads below), or
    * the commissioner's edit page (`findForEditByContest`).
    */
   findRulesByContest(contestId: string): Promise<ContestRules | null>;
   /**
-   * Several contests' rules in one read, by contest id, for a job or list that works out when each
-   * one's picks close, for survivor boards built side by side, and for which slots of a contest or
-   * several still take picks (`slotsTakingPicks`); a contest with no configuration is left out.
+   * Several contests' rules in one read, by contest id, for survivor boards built side by side
+   * and for which slots of a contest or several still take picks (`slotsTakingPicks`); a contest with no configuration is left out.
    * Don't use for: one contest, whose read a request remembers (`findRulesByContest`), unless one
    * function answers for one and for several.
    */

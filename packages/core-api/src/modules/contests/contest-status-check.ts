@@ -38,7 +38,7 @@ export type ContestStatusCache = ReadCache<ContestStatusFacts | null>;
  * them. `gameTimes` holds a squares contest's own Game, and nothing for any other.
  */
 export function contestStatusFactsOf(source: ContestStatusSource, gameTimes: readonly GameTimes[]): ContestStatusFacts {
-  const cutoff = contestCutoff(source, source);
+  const cutoff = contestCutoff(source);
   const firstEventId = startingSlotOf(source)?.sportEventId ?? null;
   // The contest covers a slot of the event it starts on, so that event's own start is never an answer.
   const firstEvent = firstEventId === null ? undefined : { id: firstEventId, startDate: null };

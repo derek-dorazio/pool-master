@@ -1,4 +1,4 @@
-import type { ContestBoard, ContestEntryMethod, ContestFormat, ContestType, EnteredBy, PickPreviewRefusal, TierSetKind } from '@poolmaster/contract';
+import type { ContestBoard, ContestEntryMethod, ContestFormat, ContestType, EnteredBy, LineupValue, PickPreviewRefusal, TiebreakerKind, TierSetKind } from '@poolmaster/contract';
 // Type only: the list's value is the static adapter's to load (`static-data/README.md`).
 import type { CONTEST_TYPE_DEFINITIONS } from './static-data/contest-type-definition';
 
@@ -68,6 +68,39 @@ export interface ContestTypeDefinition {
    */
   readonly tierSetKind: TierSetKind | null;
   /**
+   * What an entry of the type picks by (#2030, #3075): TIER, a set number from each tier of its
+   * set, so its rules name `picksPerTier` and it can be picked only from a set in tiers; PRICE,
+   * under its set's salary cap, so its set must be priced. Null for a type whose picks read
+   * neither. `tierSetKind` says which set it is.
+   */
+  readonly picksBy: LineupValue | null;
+  /**
+   * The tier or price each pick shows beside it on a lineup (#3140); null for a type whose picks
+   * show neither. Not `picksBy`: a Clutch Card picks by tier and shows none.
+   */
+  readonly lineupValueShown: LineupValue | null;
+  /**
+   * The tiebreaker the type's ranking reads (#2018): the winning score to par for a roster, a
+   * game's total points for pick'em and a bracket, which have a tiebreaker Game. Null for a type
+   * whose ranking reads none. The event's scoring family has to supply it too
+   * (`tiebreakerKindIsRead`).
+   */
+  readonly tiebreakerKind: TiebreakerKind | null;
+  /**
+   * Whether a final contest of the type ranks its entries (#711, #2022): true for every type but
+   * squares, which has winning boxes and no finishing order. A type that ranks none writes no
+   * finishes, never counts in a championship, is no run of a perpetual trophy, and has no
+   * standings to email.
+   */
+  readonly ranksEntries: boolean;
+  /**
+   * Whether a pick on a game the feed postpones, or moves to another slot, is voided (#2016): a
+   * weekly pool's game may never be played in its week, so its picks count for nothing and the
+   * game is no pick of the week. False for a bracket, whose postponed game is still played, so its
+   * picks stand, and for a type that picks no games.
+   */
+  readonly voidsPicksOfUnplayedGames: boolean;
+  /**
    * Whether an entry makes one pick a round (a survivor's week, or a playoff round) rather than one
    * per game: a new pick replaces the entry's other one in its round.
    */
@@ -96,11 +129,14 @@ export interface ContestTypeDefinition {
    */
   readonly picksSlotBySlot: boolean;
   /**
-   * Whether a contest of the type is played on one game its commissioner chooses as they create it
-   * (#711, #4378): squares, whose grid is that game's score. Create contest refuses one without it,
-   * and any other type with one: those play every game of the slots they cover.
+   * Whether a contest of the type is played on one game of its event (#711, #4378): squares, whose
+   * grid is that game's score. Three things follow. The commissioner chooses the game as they
+   * create it: Create contest refuses one without it, and any other type with one. The contest
+   * closes at that game's lock and goes live then, which can be days into the event, so an event
+   * under way may still take one. And it settles on that game, not when its slot finishes. Every
+   * other type plays every game of the slots it covers.
    */
-  readonly needsGameChosen: boolean;
+  readonly playedOnOneGame: boolean;
   /**
    * The entries-per-team limit the type fixes, or null where the commissioner sets it (#2629). A
    * squares entry is the team's boxes on one board (#711), so a second entry would double a team's

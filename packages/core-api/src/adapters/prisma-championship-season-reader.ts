@@ -1,7 +1,7 @@
 /** Prisma adapter for ChampionshipSeasonReader (#3998): the Seasons and their slots as a championship year, a cup and a trophy ask about them. */
 
 import type { Prisma } from '@prisma/client';
-import type { ChampionshipSeasonReader, CupSeason, CupSeasonSlot, OpenYearSlotsAsked, PlacedTrophySlotDefinition, SeasonIdentity, SettleSeasonSlots } from '@poolmaster/shared/db';
+import type { ChampionshipSeasonReader, ContestTypeDefinitionReader, CupSeason, CupSeasonSlot, OpenYearSlotsAsked, PlacedTrophySlotDefinition, SeasonIdentity, SettleSeasonSlots } from '@poolmaster/shared/db';
 import { closingDayOf, FROZEN_CHAMPIONSHIP_YEAR_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, previousSeasonIds, ProviderSyncKind, seasonSlotDueAt, seasonSlotEndsBy, SeasonSlotStatus, statedDayOf, type UnfinishedYearSlot } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
 import { memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
@@ -16,8 +16,8 @@ import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
  * the league's counted contests covers. The year close itself reads the Season phases' status
  * (#2158), which these slots move.
  */
-function unfinishedYearSlotsWhere({ leagueId, sportLeagueSeasonIds, closedYears }: OpenYearSlotsAsked, now: Date) {
-  const counted = { leagueId, championshipYear: { notIn: [...closedYears] }, NOT: neverOpeningDraft(now, leagueId) };
+function unfinishedYearSlotsWhere({ leagueId, sportLeagueSeasonIds, closedYears }: OpenYearSlotsAsked, now: Date, typeDefinitions: ContestTypeDefinitionReader) {
+  const counted = { leagueId, championshipYear: { notIn: [...closedYears] }, NOT: neverOpeningDraft(now, leagueId, typeDefinitions) };
   return {
     status: { in: [...NOT_OVER_SEASON_SLOT_STATUSES] },
     season: { id: { in: [...sportLeagueSeasonIds] } },
@@ -37,7 +37,7 @@ interface SeasonEnd {
 const OF_FROZEN_YEAR = { year: { status: { in: [...FROZEN_CHAMPIONSHIP_YEAR_STATUSES] } } } satisfies Prisma.SportLeagueSeasonWhereInput;
 
 export class PrismaChampionshipSeasonReader implements ChampionshipSeasonReader {
-  constructor(private readonly prisma: ClientFor<'sportCatalog'>) {}
+  constructor(private readonly prisma: ClientFor<'sportCatalog'>, private readonly typeDefinitions: ContestTypeDefinitionReader) {}
 
   async findIdentities(sportLeagueSeasonIds: readonly string[]): Promise<ReadonlyMap<string, SeasonIdentity>> {
     if (sportLeagueSeasonIds.length === 0) return new Map();
@@ -126,7 +126,7 @@ export class PrismaChampionshipSeasonReader implements ChampionshipSeasonReader 
   async findLastUnfinishedSlots(asked: OpenYearSlotsAsked, now: Date): Promise<UnfinishedYearSlot[]> {
     if (asked.sportLeagueSeasonIds.length === 0) return [];
     // Only the slots that can be a Season's last still to play: a Season has dozens before them.
-    const unfinished = unfinishedYearSlotsWhere(asked, now);
+    const unfinished = unfinishedYearSlotsWhere(asked, now, this.typeDefinitions);
     const ends = await this.seasonEnds(unfinished);
     if (ends.size === 0) return [];
     const slots = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({

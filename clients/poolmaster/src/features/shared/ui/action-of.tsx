@@ -1,5 +1,6 @@
 import { displayString } from "@poolmaster/contract/display-strings";
 import type { LinkProps } from "react-router";
+import type { ApiAction } from "@/lib/api-action";
 import type { ApiWriteThatAsks, WriteRequest } from "@/lib/api-writes";
 import { Button, type ButtonAction } from "./action-button";
 import { ActionData, type ActionInMenu, type DrawnAction } from "./action-data";
@@ -11,6 +12,12 @@ import { useAskedWrite } from "./use-asked-write";
 
 type Line = {
   testId?: string;
+  /**
+   * Which of the API's stated actions on a contest this is ("withdraw"), for the browser spec that
+   * compares a screen with what the API allows. Give it whenever the API says whether the action
+   * may be taken now; leave it off plain navigation.
+   */
+  apiAction?: ApiAction;
   /** Why the API says it cannot be pressed now, read beside it (`Button`'s `refusal`). */
   refusal?: StatedRefusal | null;
 };
@@ -47,6 +54,7 @@ function writing<TAnswer, TRequest extends WriteRequest, TShown>(
   return new ActionData({
     label: line.label,
     testId: line.testId,
+    apiAction: line.apiAction,
     tone,
     refusal: line.refusal ?? null,
     button,
@@ -76,9 +84,10 @@ export const actionOf = {
     return new ActionData({
       label,
       testId: given.testId,
+      apiAction: given.apiAction,
       tone: "default",
       refusal: given.refusal ?? null,
-      button: ({ size }) => <EditButton {...placeProps(given)} data-testid={given.testId} label={given.label} size={size} refusal={given.refusal} />,
+      button: ({ size }) => <EditButton {...placeProps(given)} data-action={given.apiAction} data-testid={given.testId} label={given.label} size={size} refusal={given.refusal} />,
       menu: placeInMenu(given),
     });
   },
@@ -93,9 +102,10 @@ export const actionOf = {
     return new ActionData({
       label: given.spokenName ?? given.label,
       testId: given.testId,
+      apiAction: given.apiAction,
       tone: "default",
       refusal: given.refusal ?? null,
-      button: ({ size }) => <CreateButton {...placeProps(given)} aria-label={given.spokenName} data-testid={given.testId} label={given.label} size={size} refusal={given.refusal} />,
+      button: ({ size }) => <CreateButton {...placeProps(given)} aria-label={given.spokenName} data-action={given.apiAction} data-testid={given.testId} label={given.label} size={size} refusal={given.refusal} />,
       menu: placeInMenu(given),
     });
   },
@@ -105,9 +115,10 @@ export const actionOf = {
     return new ActionData({
       label: given.label,
       testId: given.testId,
+      apiAction: given.apiAction,
       tone: "default",
       refusal: given.refusal ?? null,
-      button: ({ size }) => <BackButton data-testid={given.testId} label={given.label} size={size} state={given.state} to={given.to} refusal={given.refusal} />,
+      button: ({ size }) => <BackButton data-action={given.apiAction} data-testid={given.testId} label={given.label} size={size} state={given.state} to={given.to} refusal={given.refusal} />,
       menu: { to: given.to, state: given.state },
     });
   },
@@ -117,11 +128,12 @@ export const actionOf = {
     return new ActionData({
       label: given.label,
       testId: given.testId,
+      apiAction: given.apiAction,
       tone: "default",
       refusal: given.refusal ?? null,
       button: ({ size }) => given.refusal
-        ? <Button data-testid={given.testId} size={size} refusal={given.refusal} variant="secondary">{given.label}</Button>
-        : <LinkButton data-testid={given.testId} size={size} state={given.state} to={given.to} variant="secondary">{given.label}</LinkButton>,
+        ? <Button data-action={given.apiAction} data-testid={given.testId} size={size} refusal={given.refusal} variant="secondary">{given.label}</Button>
+        : <LinkButton data-action={given.apiAction} data-testid={given.testId} size={size} state={given.state} to={given.to} variant="secondary">{given.label}</LinkButton>,
       menu: { to: given.to, state: given.state },
     });
   },
@@ -141,11 +153,12 @@ export const actionOf = {
     return new ActionData({
       label: given.label,
       testId: given.testId,
+      apiAction: given.apiAction,
       tone: given.tone ?? "default",
       refusal: given.refusal ?? null,
       button: ({ size }) => given.refusal
-        ? <Button data-testid={given.testId} size={size} refusal={given.refusal} variant={variant}>{given.label}</Button>
-        : <Button data-testid={given.testId} onClick={given.opens} size={size} variant={variant}>{given.label}</Button>,
+        ? <Button data-action={given.apiAction} data-testid={given.testId} size={size} refusal={given.refusal} variant={variant}>{given.label}</Button>
+        : <Button data-action={given.apiAction} data-testid={given.testId} onClick={given.opens} size={size} variant={variant}>{given.label}</Button>,
       menu: { onSelect: given.opens },
     });
   },
@@ -155,8 +168,8 @@ export const actionOf = {
     given: Line & { label: string; action: ButtonAction<TAnswer, TRequest, TShown> },
   ): ActionData {
     return writing(given, given.action, "default", ({ isMain, size }) => given.refusal
-      ? <Button data-testid={given.testId} size={size} refusal={given.refusal} variant={isMain ? "primary" : "secondary"}>{given.label}</Button>
-      : <Button action={given.action} data-testid={given.testId} size={size} variant={isMain ? "primary" : "secondary"}>{given.label}</Button>);
+      ? <Button data-action={given.apiAction} data-testid={given.testId} size={size} refusal={given.refusal} variant={isMain ? "primary" : "secondary"}>{given.label}</Button>
+      : <Button action={given.action} data-action={given.apiAction} data-testid={given.testId} size={size} variant={isMain ? "primary" : "secondary"}>{given.label}</Button>);
   },
 
   /** Takes something out of a list while it still exists, or ends something that can be started again. Only a write that asks, by type. */
@@ -167,8 +180,8 @@ export const actionOf = {
     // The builder's type has held the action to an asking write; `Button` takes the same action.
     const asking: ButtonAction<TAnswer, TRequest, TShown> = given.action;
     return writing({ ...given, label }, asking, "danger", ({ size }) => given.refusal
-      ? <Button data-testid={given.testId} size={size} refusal={given.refusal} variant="danger">{label}</Button>
-      : <Button action={asking} data-testid={given.testId} size={size} variant="danger">{label}</Button>);
+      ? <Button data-action={given.apiAction} data-testid={given.testId} size={size} refusal={given.refusal} variant="danger">{label}</Button>
+      : <Button action={asking} data-action={given.apiAction} data-testid={given.testId} size={size} variant="danger">{label}</Button>);
   },
 
   /** Destroys the thing for good (`DeleteButton`). Only a write that asks, by type. */
@@ -178,7 +191,7 @@ export const actionOf = {
     const label = given.label ?? displayString('page.shared.buttonDelete');
     const asking: ButtonAction<TAnswer, TRequest, TShown> = given.action;
     return writing({ ...given, label }, asking, "danger", ({ size }) => (
-      <DeleteButton action={given.action} data-testid={given.testId} label={given.label} size={size} refusal={given.refusal} />
+      <DeleteButton action={given.action} data-action={given.apiAction} data-testid={given.testId} label={given.label} size={size} refusal={given.refusal} />
     ));
   },
 };
