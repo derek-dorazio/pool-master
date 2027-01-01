@@ -1,8 +1,9 @@
 /**
  * The root admin's Notifications page (#1870): every system email with how it has gone out in the
- * last 30 days, its latest send, and a copy of that send to the admin. The DTOs carry keys and
+ * last SENT_WINDOW_DAYS days, its latest send, and a copy of that send to the admin. The DTOs carry keys and
  * enums only; the email's name, audience and when it sends are product copy the web keeps.
  */
+import { SENT_WINDOW_DAYS } from '../domain/email-delivery';
 import { z } from 'zod';
 import {
   EmailMessageStatus,
@@ -31,11 +32,11 @@ export const SystemEmailDtoSchema = z.object({
     + 'or ALWAYS_ON for an email with no switch (account emails and the test email), which only the overall switch stops.',
   ),
   sentLast30Days: z.number().int().min(0).describe(
-    'How many of this email the transport accepted in the last 30 days, whatever SES reported after.',
+    `How many of this email the transport accepted in the last ${String(SENT_WINDOW_DAYS)} days, whatever SES reported after.`,
   ),
-  lastSentAt: DateTimeSchema.nullable().describe('When the last one was sent in the last 30 days, or null.'),
+  lastSentAt: DateTimeSchema.nullable().describe(`When the last one was sent in the last ${String(SENT_WINDOW_DAYS)} days, or null.`),
   previewSentAt: DateTimeSchema.nullable().describe(
-    'When the send a preview shows went: the newest in the last 30 days whose content the outbox still keeps. '
+    `When the send a preview shows went: the newest in the last ${String(SENT_WINDOW_DAYS)} days whose content the outbox still keeps. `
     + 'Null when there is none (never sent, content cleared 7 days after sending, or an email that carries a secret and keeps none); '
     + 'the latest send and resend routes answer 404 SYSTEM_EMAIL_NOT_SENT then.',
   ),

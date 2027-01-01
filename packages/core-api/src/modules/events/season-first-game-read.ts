@@ -24,18 +24,11 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { FirstGameCompetition, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
-import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, DAY_MS } from '@poolmaster/shared/domain';
+import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, DAY_MS, FIRST_GAME_READ_WEEKS } from '@poolmaster/shared/domain';
 import type { ChampionshipYearFrozenRead } from '../championship/year-open';
 import type { ProviderRegularSeasonGame } from '../ingestion/core/provider-interface';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import type { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
-
-/**
- * How many weeks from a Season's start the first-game read asks for, one request a week. A request
- * cap, not a league fact: every calendar-week league's opening night falls within weeks of the
- * span start its Season migration sets (NBA, NHL, MLB, WNBA, NCAA basketball).
- */
-const FIRST_GAME_READ_WEEKS = 8;
 
 const WEEK_MS = 7 * DAY_MS;
 
