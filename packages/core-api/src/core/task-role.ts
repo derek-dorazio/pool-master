@@ -34,12 +34,13 @@ export interface TaskRolePlan {
   runsBackgroundWork: boolean;
 }
 
-/** The role `CORE_API_ROLE` names; unset means `all`, and anything else stops the task starting. */
-export function readTaskRole(env: { readonly CORE_API_ROLE?: string }): TaskRole {
+/** The role `CORE_API_ROLE` names; unset means `all`, and anything else goes on `problems`, which refuses the start. */
+export function readTaskRole(env: { readonly CORE_API_ROLE?: string }, problems: string[]): TaskRole {
   const raw = env.CORE_API_ROLE?.trim();
   if (!raw) return TaskRole.ALL;
   if (!isTaskRole(raw)) {
-    throw new Error(`CORE_API_ROLE "${raw}" must be one of ${TASK_ROLES.join(', ')}.`);
+    problems.push(`CORE_API_ROLE "${raw}" must be one of ${TASK_ROLES.join(', ')}`);
+    return TaskRole.ALL;
   }
   return raw;
 }

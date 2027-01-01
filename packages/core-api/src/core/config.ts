@@ -441,7 +441,7 @@ interface Credentials {
   readonly firstRootAdmin: FirstRootAdmin | null;
 }
 
-function readCredentials(env: NodeJS.ProcessEnv, problems: string[]): Credentials {
+function readCredentials(env: NodeJS.ProcessEnv, environment: AppEnvironment, problems: string[]): Credentials {
   const optional = (name: string): Credential | null => {
     const secret = env[name]?.trim() ?? '';
     return secret === '' ? null : new Credential(secret);
@@ -451,7 +451,7 @@ function readCredentials(env: NodeJS.ProcessEnv, problems: string[]): Credential
     if (credential === null) problems.push(`${name} is required and has no default; it comes from the keystore, or from .env locally`);
     return credential ?? new Credential('');
   };
-  const requiredWhenDeployed = isDeployedEnvironment(readAppEnv(env)) ? required : optional;
+  const requiredWhenDeployed = isDeployedEnvironment(environment) ? required : optional;
   return {
     jwtSecret: required('JWT_SECRET'),
     databaseUrl: required('DATABASE_URL'),
@@ -528,15 +528,15 @@ export interface Deployment {
   readonly cloudFrontDistributionId: string | null;
 }
 
-/** The deployment's settings; adds to `problems` a mail setting it cannot use. An environment or a role with no known name, or a proxy setting it cannot use, throws its own error. */
-function readDeployment(env: NodeJS.ProcessEnv, problems: string[]): Deployment {
+/** The deployment's settings; adds to `problems` a role, a proxy or a mail setting it cannot use. */
+function readDeployment(env: NodeJS.ProcessEnv, environment: AppEnvironment, problems: string[]): Deployment {
   const set = (name: string): string | undefined => env[name]?.trim() || undefined;
   return {
-    environment: readAppEnv(env),
+    environment,
     logLevel: set('LOG_LEVEL') ?? 'info',
-    role: readTaskRole(env),
+    role: readTaskRole(env, problems),
     appBaseUrl: (set('APP_BASE_URL') ?? 'http://localhost:5173').replace(/\/+$/, ''),
-    trustProxy: readTrustProxy(env),
+    trustProxy: readTrustProxy(env, problems),
     mail: readMail(env, problems),
     sesEventsTopicArn: set('SES_EVENTS_TOPIC_ARN') ?? null,
     cloudFrontDistributionId: set('CLOUDFRONT_DISTRIBUTION_ID') ?? null,
@@ -636,14 +636,15 @@ export function readSystemTuning(env: NodeJS.ProcessEnv): SystemTuning {
 
 /**
  * Reads the system config from `env`: called once, at the composition root. Throws one error naming
- * every value it refuses: what `readTuning` and `readDeployment` refuse, and a credential that is
- * missing where it is required.
+ * every value it refuses: what each reader below it puts on `problems`, a value it cannot use or a
+ * setting missing where it is required.
  */
 export function readSystemConfig(env: NodeJS.ProcessEnv): SystemConfig {
   const problems: string[] = [];
   const tuning = readTuning(env, problems);
-  const credentials = readCredentials(env, problems);
-  const deployment = readDeployment(env, problems);
+  const environment = readAppEnv(env, problems);
+  const credentials = readCredentials(env, environment, problems);
+  const deployment = readDeployment(env, environment, problems);
   if (problems.length > 0) throw new SystemConfigError(problems);
   return { tuning, credentials, deployment };
 }
@@ -652,22 +653,10 @@ export function readSystemConfig(env: NodeJS.ProcessEnv): SystemConfig {
 // Deployment identity: environment name (the running version is core/version-info.ts)
 // ---------------------------------------------------------------------------
 
-class RequiredEnvMissingError extends Error {
-  constructor(name: string, purpose: string, suggestion: string) {
-    super(
-      `${name} environment variable is required — ${purpose}. ${suggestion} `
-      + 'There is deliberately no default: a hardcoded fallback means a '
-      + 'misconfigured deployment reports something plausible and wrong rather '
-      + 'than failing at startup. See .env.example.',
-    );
-    this.name = 'RequiredEnvMissingError';
-  }
-}
-
 /**
  * Which environment this process runs in (#184). `POOLMASTER_ENVIRONMENT` is the one
- * variable that says so, and every environment-gated behaviour in our code reads it
- * through `readAppEnv()`.
+ * variable that says so, and every environment-gated behaviour in our code is handed
+ * `deployment.environment`.
  *
  * `NODE_ENV` is not ours: it belongs to Node and third-party libraries, holds only
  * `development` | `test` | `production`, and Terraform sets it to `production` in every
@@ -719,30 +708,28 @@ export function allowsTestData(environment: AppEnvironment): boolean {
 }
 
 /**
- * Resolve `POOLMASTER_ENVIRONMENT` and throw if it is unset or not an `AppEnvironment`.
+ * Resolve `POOLMASTER_ENVIRONMENT`; adds to `problems`, so the start is refused, when it is unset or
+ * not an `AppEnvironment`. What it answers then only holds the place, and no app is built on it.
  *
  * There is no fallback to `NODE_ENV` or to a literal. Before #184 three variables answered
  * this question, and a check against the wrong one shipped session cookies without
- * `Secure` (#182). An unknown name throws instead of being treated as some environment,
+ * `Secure` (#182). An unknown name is refused instead of being treated as some environment,
  * so a typo fails at startup rather than switching a behaviour on or off.
  */
 function readAppEnv(
   env: { readonly POOLMASTER_ENVIRONMENT?: string },
+  problems: string[],
 ): AppEnvironment {
   const raw = env.POOLMASTER_ENVIRONMENT;
+  const known = [...APP_ENVIRONMENTS].join(', ');
   if (!raw || raw.trim().length === 0) {
-    throw new RequiredEnvMissingError(
-      'POOLMASTER_ENVIRONMENT',
-      'environment-gated behaviour (secure cookies, provider selection, email defaults) and log lines read it',
-      `Set it to one of: ${[...APP_ENVIRONMENTS].join(', ')}.`,
-    );
+    problems.push(`POOLMASTER_ENVIRONMENT is required and has no default; set it to one of: ${known}`);
+    return AppEnvironment.DEVELOPMENT;
   }
   const value = raw.trim().toLowerCase();
   if (!isAppEnvironment(value)) {
-    throw new Error(
-      `POOLMASTER_ENVIRONMENT "${raw}" is not a known environment. `
-      + `Use one of: ${[...APP_ENVIRONMENTS].join(', ')}.`,
-    );
+    problems.push(`POOLMASTER_ENVIRONMENT "${raw}" is not a known environment; use one of: ${known}`);
+    return AppEnvironment.DEVELOPMENT;
   }
   return value;
 }
@@ -771,7 +758,8 @@ type TrustProxyFn = (address: string, hop: number) => boolean;
  * The hop behind the ALB is believed because the ALB security group admits CloudFront alone.
  *
  * Both unset means no proxy and no forwarded header is trusted, which is right for local runs
- * and tests. One without the other, or a malformed value, throws at startup.
+ * and tests. One without the other, or a malformed value, goes on `problems`
+ * and refuses the start.
  */
 function readTrustProxy(
   env: {
@@ -779,21 +767,26 @@ function readTrustProxy(
     readonly TRUSTED_PROXY_NETWORK?: string;
     readonly [name: string]: string | undefined;
   },
+  problems: string[],
 ): TrustProxyFn | false {
+  const refuse = (problem: string): false => {
+    problems.push(problem);
+    return false;
+  };
   const rawHops = env.TRUSTED_PROXY_HOPS?.trim();
   const rawNetwork = env.TRUSTED_PROXY_NETWORK?.trim();
   if (!rawHops && !rawNetwork) return false;
   if (!rawHops || !rawNetwork) {
-    throw new Error('TRUSTED_PROXY_HOPS and TRUSTED_PROXY_NETWORK must be set together.');
+    return refuse('TRUSTED_PROXY_HOPS and TRUSTED_PROXY_NETWORK must be set together');
   }
   const hops = Number(rawHops);
   if (!Number.isInteger(hops) || hops < 1 || hops > 5) {
-    throw new Error(`TRUSTED_PROXY_HOPS "${rawHops}" must be a whole number from 1 to 5.`);
+    return refuse(`TRUSTED_PROXY_HOPS "${rawHops}" must be a whole number from 1 to 5`);
   }
   const [networkAddress = '', prefixText = ''] = rawNetwork.split('/');
   const prefix = prefixText === '' ? Number.NaN : Number(prefixText);
   if (isIP(networkAddress) !== 4 || !Number.isInteger(prefix) || prefix < 0 || prefix > 32) {
-    throw new Error(`TRUSTED_PROXY_NETWORK "${rawNetwork}" must be an IPv4 CIDR such as 10.0.0.0/16.`);
+    return refuse(`TRUSTED_PROXY_NETWORK "${rawNetwork}" must be an IPv4 CIDR such as 10.0.0.0/16`);
   }
   const nearestProxies = new BlockList();
   nearestProxies.addSubnet(networkAddress, prefix, 'ipv4');

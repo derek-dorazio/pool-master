@@ -127,7 +127,11 @@ export function buildApp(options: BuildAppOptions = {}) {
       return;
     }
     bootPhasesMs.routesCompiled = Math.round(performance.now());
-    app.log.info({ action: 'systemConfig.inForce', tuning: config.tuning }, 'The system tuning values in force');
+    const { environment, appBaseUrl, mail } = deployment;
+    app.log.info(
+      { action: 'systemConfig.inForce', tuning: config.tuning, deployment: { environment, role: deployment.role, appBaseUrl, mailProvider: mail.provider } },
+      'The system tuning values and deployment settings in force',
+    );
 
     // Settings load before the server reports ready, so nothing serves the code defaults in
     // place of a stored value; the background refresh then carries other tasks' saves here.

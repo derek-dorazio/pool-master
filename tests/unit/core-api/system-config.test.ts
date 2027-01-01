@@ -90,6 +90,12 @@ describe('readSystemConfig', () => {
 
     for (const name of ['SYSTEM_CONFIG_JOBS_CONCURRENCY', 'SYSTEM_CONFIG_NOTHING', 'JWT_SECRET', 'DATABASE_URL', 'BALLDONTLIE_API_KEY']) expect(refusal).toContain(name);
   });
+
+  it('names a wrong environment, role and proxy setting beside everything else that is wrong, so none of them hides the rest', () => {
+    const refusal = refusalOf({ POOLMASTER_ENVIRONMENT: 'production', CORE_API_ROLE: 'Worker', TRUSTED_PROXY_HOPS: '2', SMTP_PORT: 'zero' });
+
+    for (const name of ['POOLMASTER_ENVIRONMENT "production"', 'CORE_API_ROLE "Worker"', 'TRUSTED_PROXY_NETWORK', 'SMTP_PORT', 'JWT_SECRET']) expect(refusal).toContain(name);
+  });
 });
 
 describe('the credentials', () => {
