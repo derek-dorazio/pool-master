@@ -1,6 +1,6 @@
-import { LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
+import { LEAGUE_PLANS, LeaguePlan, LeaguePlanPricing, PlanFeature } from '@poolmaster/shared/domain';
 import { PlanConfigSchema, type PlanConfig } from '@poolmaster/shared/dto';
-import { contestEntriesCap } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
+import { contestEntriesCap, planUnlocking } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
 import { buildLeague } from '../../factories';
 import { createPlanEntitlements } from '../../../packages/core-api/src/modules/plans/wiring';
@@ -82,6 +82,49 @@ describe('PlanEntitlementsService', () => {
     expect(service.featureStartsAt(PlanFeature.EMAIL_CONTEST_STANDINGS)).toBe(LeaguePlan.PRO);
     setConfig({ ...defaults, features: { ...defaults.features, EMAIL_CONTEST_STANDINGS: LeaguePlan.PREMIUM } });
     expect(service.featureStartsAt(PlanFeature.EMAIL_CONTEST_STANDINGS)).toBe(LeaguePlan.PREMIUM);
+  });
+
+  it('locks exactly what a plan leaves out, each feature naming the lowest plan that has it, and nothing on the top plan (#4510)', () => {
+    const { service } = buildService();
+
+    for (const plan of LEAGUE_PLANS) {
+      const { features, lockedFeatures } = service.forPlan(plan);
+      expect(lockedFeatures).toEqual(Object.values(PlanFeature).filter((feature) => !features.has(feature)).map((feature) => ({ feature, unlockedBy: service.featureStartsAt(feature) })));
+    }
+    expect(planUnlocking(service.forPlan(LeaguePlan.FREE), PlanFeature.CHAMPIONSHIP)).toBe(LeaguePlan.PRO);
+    expect(planUnlocking(service.forPlan(LeaguePlan.PRO), PlanFeature.RECORD_BOOK)).toBe(LeaguePlan.PREMIUM);
+    expect(planUnlocking(service.forPlan(LeaguePlan.PRO), PlanFeature.CHAMPIONSHIP)).toBeNull();
+    expect(service.forPlan(LeaguePlan.PLATINUM).lockedFeatures).toEqual([]);
+  });
+
+  it('does not count a feature the league switched off as locked, since its plan has it', () => {
+    const { service } = buildService();
+
+    const entitlements = service.forLeagueRow(buildLeague({ plan: LeaguePlan.PRO, championshipSwitch: 'OFF' }));
+
+    expect(entitlements.switchedOff.has(PlanFeature.CHAMPIONSHIP)).toBe(true);
+    expect(planUnlocking(entitlements, PlanFeature.CHAMPIONSHIP)).toBeNull();
+  });
+
+  it('names the lowest plan with either favorite-sport email, and none once the plan has one of them', () => {
+    const defaults = PLAN_SETTINGS.defaults({});
+    const { service } = buildService({ config: { ...defaults, features: { ...defaults.features, EMAIL_EVENT_COMING_UP: LeaguePlan.PLATINUM, EMAIL_EVENT_READY_FOR_CONTESTS: LeaguePlan.PREMIUM } } });
+
+    expect(LEAGUE_PLANS.map((plan) => service.forPlan(plan).favoriteSportEmailsUnlockedBy)).toEqual([LeaguePlan.PREMIUM, LeaguePlan.PREMIUM, null, null]);
+  });
+
+  it('compares every plan with the one below it, and says Free is free and every other plan only not charged for yet', () => {
+    const { service } = buildService();
+
+    const plans = service.comparedPlans();
+
+    expect(plans.map(({ plan, pricing, adds }) => [plan, pricing, adds.comparedWith])).toEqual([
+      [LeaguePlan.FREE, LeaguePlanPricing.FREE, null],
+      [LeaguePlan.PRO, LeaguePlanPricing.FREE_FOR_NOW, LeaguePlan.FREE],
+      [LeaguePlan.PREMIUM, LeaguePlanPricing.FREE_FOR_NOW, LeaguePlan.PRO],
+      [LeaguePlan.PLATINUM, LeaguePlanPricing.FREE_FOR_NOW, LeaguePlan.PREMIUM],
+    ]);
+    expect(plans.flatMap(({ adds }) => adds.features).sort()).toEqual(Object.values(PlanFeature).sort());
   });
 
   it('can rely on every feature having a starting plan: a PLAN_CONFIG missing one is refused before it is stored', () => {

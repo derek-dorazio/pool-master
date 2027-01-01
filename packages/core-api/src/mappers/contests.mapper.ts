@@ -315,8 +315,8 @@ function toContestDetail(detail: ContestDetail, entryReminder: EntryReminderOffe
 }
 
 /** Whether the viewer may send the contest's entry reminder now (#4109). */
-function toContestEntryReminderOfferDto({ block, availableAgainAt }: EntryReminderOffer): ContestEntryReminderOfferDto {
-  return { block, availableAgainAt: availableAgainAt?.toISOString() ?? null };
+function toContestEntryReminderOfferDto({ block, availableAgainAt, unlockedBy }: EntryReminderOffer): ContestEntryReminderOfferDto {
+  return { block, availableAgainAt: availableAgainAt?.toISOString() ?? null, unlockedBy };
 }
 
 /** The contest status check as the API answers it (#4095). */

@@ -1,9 +1,9 @@
-import { LEAGUE_PLANS, LeaguePlanOrder, type LeaguePlan } from '@poolmaster/contract';
+import { LEAGUE_PLANS, LeaguePlanOrder, PlanCap, PlanFeature, type LeaguePlan } from '@poolmaster/contract';
 
 /**
  * League plans (#943): what a plan allows is PLAN_CONFIG, and what one league may do is core-api's
- * plan entitlements service. This holds the one rule both the settings save and the Plans page
- * check, so the page can show the problem before saving.
+ * plan entitlements service. This holds the rule both the settings save and the Plans page
+ * check, so the page can show the problem before saving, and what each plan adds to the one below.
  */
 
 /** One cap's limit on each plan: a whole number, or null for unlimited. */
@@ -25,6 +25,38 @@ export function findFallingPlanLimit(limits: PlanCapLimits): LeaguePlan | null {
     lowerPlan = plan;
   }
   return null;
+}
+
+/** What one plan allows, as `whatPlanAdds` compares it with the plan below. */
+export interface PlanTerms {
+  readonly plan: LeaguePlan;
+  readonly caps: Readonly<Record<PlanCap, number | null>>;
+  readonly features: ReadonlySet<PlanFeature>;
+}
+
+/** What a plan has that the plan below it does not. */
+export interface PlanAdditions {
+  /** The plan below, which this one adds to, or null for the lowest plan, which lists everything it has. */
+  readonly comparedWith: LeaguePlan | null;
+  /** Each cap whose limit differs from the plan below's, with this plan's limit: a whole number, or null for unlimited. */
+  readonly caps: readonly { readonly cap: PlanCap; readonly limit: number | null }[];
+  /** The features this plan has and the plan below lacks, in `PlanFeature` order. */
+  readonly features: readonly PlanFeature[];
+}
+
+/**
+ * What a plan adds to the one `below` it (#4510), null for the lowest: the one answer to "what does
+ * moving up a plan give me", which the plan cards show.
+ * Don't use for: what a league would lose by moving down. That is the plan change preview's.
+ */
+export function whatPlanAdds(plan: PlanTerms, below: PlanTerms | null): PlanAdditions {
+  return {
+    comparedWith: below?.plan ?? null,
+    caps: Object.values(PlanCap)
+      .filter((cap) => below === null || below.caps[cap] !== plan.caps[cap])
+      .map((cap) => ({ cap, limit: plan.caps[cap] })),
+    features: Object.values(PlanFeature).filter((feature) => plan.features.has(feature) && !below?.features.has(feature)),
+  };
 }
 
 /**

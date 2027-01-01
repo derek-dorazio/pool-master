@@ -72,6 +72,7 @@ describe('SDK Functional: choosing a league plan (#945)', () => {
     expect(plans[0]?.caps).toEqual({ ENTRIES_PER_CONTEST: 20, SPORTS_LEAGUES_PER_YEAR: 5 });
     expect(plans[2]?.features).toContain(PlanFeature.ALL_TIME_SUMMARY);
     expect(plans[2]?.features).toContain(PlanFeature.RECORD_BOOK);
+    expect(plans[2]).toMatchObject({ pricing: 'FREE_FOR_NOW', adds: { comparedWith: LeaguePlan.PRO, features: [PlanFeature.ALL_TIME_SUMMARY, PlanFeature.RECORD_BOOK] } });
     expect(plans[3]?.caps).toEqual({ ENTRIES_PER_CONTEST: 500, SPORTS_LEAGUES_PER_YEAR: 50 });
   });
 
