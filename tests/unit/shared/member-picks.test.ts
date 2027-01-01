@@ -1,29 +1,10 @@
 /**
- * Whether a contest's members choose their own picks (#2698): every contest type but a random
- * draw, whose draw deals each entry its picks. The web words its way in from this.
+ * Whether an entry was submitted, and whether it counts as entered in its contest type: once it is
+ * submitted, holds a box, or from the moment its team joins a random draw.
  */
 import { expect } from '@jest/globals';
-import { ContestEntryStatus, ContestType, EnteredBy, enteredBy, hasEntered, hasSubmittedSlot, membersPick } from '@poolmaster/shared/domain';
-
-describe('membersPick', () => {
-  it('says a random draw\'s members pick nothing, since the draw deals each entry its picks', () => {
-    expect(membersPick(ContestType.RANDOM_DRAW)).toBe(false);
-  });
-
-  it('says members choose their picks in every other contest type', () => {
-    const picked = Object.values(ContestType).filter((contestType) => contestType !== ContestType.RANDOM_DRAW);
-    expect(picked.map(membersPick)).toEqual(picked.map(() => true));
-  });
-});
-
-describe('enteredBy', () => {
-  it('says joining enters a random draw, holding a box a squares contest, and submitting an entry every other type', () => {
-    expect(enteredBy(ContestType.RANDOM_DRAW)).toBe(EnteredBy.JOINING);
-    expect(enteredBy(ContestType.SQUARES)).toBe(EnteredBy.HOLDING_A_BOX);
-    const others = Object.values(ContestType).filter((type) => type !== ContestType.RANDOM_DRAW && type !== ContestType.SQUARES);
-    expect(others.map(enteredBy)).toEqual(others.map(() => EnteredBy.SUBMITTING));
-  });
-});
+import { ContestEntryStatus, ContestType, hasEntered, hasSubmittedSlot } from '@poolmaster/shared/domain';
+import { typeDefinitionOf } from '../../support/contest-type-definitions';
 
 describe('hasSubmittedSlot', () => {
   const { DRAFT, SUBMITTED } = ContestEntryStatus;
@@ -46,10 +27,10 @@ describe('hasEntered', () => {
     ['a lineup once it is submitted', ContestType.TIERED, draft, submitted],
     ['a squares entry once it holds a box', ContestType.SQUARES, submitted, { ...draft, holdsABox: true }],
   ])('counts %s, and not before', (_case, contestType, before, after) => {
-    expect([hasEntered(contestType, before), hasEntered(contestType, after)]).toEqual([false, true]);
+    expect([hasEntered(typeDefinitionOf(contestType), before), hasEntered(typeDefinitionOf(contestType), after)]).toEqual([false, true]);
   });
 
   it('counts a random draw\'s entry from the start, since joining enters it', () => {
-    expect(hasEntered(ContestType.RANDOM_DRAW, draft)).toBe(true);
+    expect(hasEntered(typeDefinitionOf(ContestType.RANDOM_DRAW), draft)).toBe(true);
   });
 });

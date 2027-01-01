@@ -1,5 +1,6 @@
 import { expect } from '@jest/globals';
-import { choosePlayerSetSlots, contestPlayerSetSlot, contestSetChoice, tierSetKindOf, duePlayerSetSlots, contestTierSetSlot, eventSlotSets, isSlotSetEditable, isTierSetEditable, picksFromSeasonPool, SeasonSlotStatus, seasonPoolOf, setSalaryCap, ContestType, SportEventStatus, TemplateCoverageMode, tierSetContestTypes, TierSetKind, tierSetSlotOf, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { choosePlayerSetSlots, contestPlayerSetSlot, contestSetChoice, duePlayerSetSlots, contestTierSetSlot, eventSlotSets, isSlotSetEditable, isTierSetEditable, picksFromSeasonPool, SeasonSlotStatus, seasonPoolOf, setSalaryCap, ContestType, SportEventStatus, TemplateCoverageMode, TierSetKind, tierSetSlotOf, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { typeDefinitionOf } from '../../support/contest-type-definitions';
 
 const oneSlot = { templateId: 'tiered-one-slot', coverageMode: TemplateCoverageMode.ONE_SLOT };
 const allListed = { templateId: 'tiered-whole-playoffs', coverageMode: TemplateCoverageMode.ALL_LISTED };
@@ -8,7 +9,7 @@ const DRAFT = { status: SportEventStatus.DRAFT };
 /** An event slot listed by these tiered templates. */
 const slot = (key: string, tieredTemplates: readonly TierSetTemplateListing[] = [], storesSet = false) => ({
   key,
-  templates: tieredTemplates.map((template) => ({ ...template, contestType: ContestType.TIERED })),
+  templates: tieredTemplates.map((template) => ({ ...template, typeDefinition: typeDefinitionOf(ContestType.TIERED) })),
   storesSet,
 });
 type TestSlot = ReturnType<typeof slot>;
@@ -104,13 +105,6 @@ describe('eventSlotSets: the slots holding a tier set', () => {
   });
 });
 
-describe('tierSetContestTypes', () => {
-  it('names the tiered roster and the budget pick as the contest types that pick from a team set, and the Clutch Card as the one that picks from a player set', () => {
-    expect([...tierSetContestTypes(TierSetKind.FIELD)].sort()).toEqual([ContestType.BUDGET_PICK, ContestType.TIERED].sort());
-    expect(tierSetContestTypes(TierSetKind.PLAYER)).toEqual([ContestType.CLUTCH_CARD]);
-  });
-});
-
 describe('isSlotSetEditable', () => {
   it('lets a slot\'s team set change by the lock rule, and never its player set, which is built from ratings and kept as built (#2054)', () => {
     const draft = { status: SportEventStatus.DRAFT };
@@ -166,7 +160,7 @@ describe('contestTierSetSlot', () => {
 describe('eventSlotSets: kinds of set', () => {
   it('keeps the slots\' play order, and reads a tiered listing for the tier set and a player-pick listing for the player set alone', () => {
     const [first, second] = [slot('WILD_CARD'), slot('DIVISIONAL', [oneSlot])];
-    const card = { ...first, templates: [{ ...oneSlot, templateId: 'clutch-card', contestType: ContestType.CLUTCH_CARD }] };
+    const card = { ...first, templates: [{ ...oneSlot, templateId: 'clutch-card', typeDefinition: typeDefinitionOf(ContestType.CLUTCH_CARD) }] };
 
     expect(eventSlotSets([card, second], DRAFT)).toEqual([
       { slot: card, holdsTierSet: false, isTierSetSlot: false, holdsPlayerSet: true },
@@ -240,14 +234,13 @@ describe('duePlayerSetSlots', () => {
   });
 });
 
-describe('tierSetKindOf and contestSetChoice', () => {
+describe('contestSetChoice', () => {
   it('reads a Clutch Card from its player set and a tiered or budget contest from its team set, and names no set for a contest type that picks from none', () => {
-    expect([ContestType.CLUTCH_CARD, ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW].map(tierSetKindOf)).toEqual([TierSetKind.PLAYER, TierSetKind.FIELD, TierSetKind.FIELD, null]);
-    expect([contestSetChoice(ContestType.CLUTCH_CARD, ['final']), contestSetChoice(ContestType.TIERED, ['final'])]).toEqual([
+    expect([contestSetChoice(typeDefinitionOf(ContestType.CLUTCH_CARD), ['final']), contestSetChoice(typeDefinitionOf(ContestType.TIERED), ['final'])]).toEqual([
       { coveredSlotDefinitionIds: ['final'], setKind: TierSetKind.PLAYER },
       { coveredSlotDefinitionIds: ['final'], setKind: TierSetKind.FIELD },
     ]);
-    expect([contestSetChoice(ContestType.RANDOM_DRAW, ['final']), contestSetChoice(ContestType.PICK_EM, ['final'])]).toEqual([null, null]);
+    expect([contestSetChoice(typeDefinitionOf(ContestType.RANDOM_DRAW), ['final']), contestSetChoice(typeDefinitionOf(ContestType.PICK_EM), ['final'])]).toEqual([null, null]);
   });
 });
 

@@ -6,7 +6,7 @@ import type { SetTemplateListing } from '../domain/tier-sets';
 export interface SetTemplateReader {
   /**
    * The active templates that list each of these slot definitions and pick from a tier set, of teams
-   * or of players (`SET_READING_CONTEST_TYPES`), by slot definition id, empty where none does. No
+   * or of players (`setReadingContestTypes`), by slot definition id, empty where none does. No
    * ids read nothing. One read, remembered for the request.
    * Returns: each template's id, coverage and contest type, which the choice of the slots that hold
    * a set reads.

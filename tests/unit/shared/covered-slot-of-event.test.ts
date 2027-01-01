@@ -1,5 +1,6 @@
 import { ContestType, entryOnlySlotOf, eventOfCoveredSlot, firstCoveredSlotOfEvent, startingSlotOf, type ContestCoveredSlot } from '@poolmaster/shared/domain';
 import { buildCoveredSlot } from '../../factories';
+import { typeDefinitionOf } from '../../support/contest-type-definitions';
 
 // A playoff event covered round by round, then a week of its own, in play order.
 const contest = {
@@ -17,7 +18,7 @@ describe('startingSlotOf', () => {
     const coveredSlots = [later, buildCoveredSlot({ seasonSlotId: 'start', sportEventId: 'first-event', playOrder: 0 })];
 
     expect(startingSlotOf({ coveredSlots })).toMatchObject({ seasonSlotId: 'start', sportEventId: 'first-event' });
-    expect(entryOnlySlotOf({ contestType: ContestType.TIERED, coveredSlots })).toBe('contest-slot-start');
+    expect(entryOnlySlotOf({ typeDefinition: typeDefinitionOf(ContestType.TIERED), coveredSlots })).toBe('contest-slot-start');
   });
 
   it('keeps a starting slot no event plays yet, so a later slot\'s event never passes for the one the contest starts on', () => {

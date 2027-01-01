@@ -16,6 +16,7 @@ import { inPlayOrder } from '../../packages/core-api/src/adapters/covered-slot-o
 import { COVERED_SLOT_PLAY_ORDER_SELECT } from '../../packages/core-api/src/adapters/season-slot-select';
 import { copiedTemplateScoringConfigurationId, templateScoringConfigurationId } from '../support/scoring-configuration';
 import { copiedTemplateRulesConfigurationId, newRulesConfigurationId, templateRulesConfigurationId } from '../support/rules-configuration';
+import { typeDefinitionOf } from '../support/contest-type-definitions';
 
 function describeSdkFailure(result: {
   response?: Response | undefined;
@@ -387,7 +388,7 @@ export async function attachContestEvent(contestId: string, sportEventId: string
     where: { id: contestId },
     select: { contestType: true, seasonSlots: { select: { id: true, seasonSlot: { select: COVERED_SLOT_PLAY_ORDER_SELECT } } } },
   });
-  const rowSlotIds = entrySlotIdsOf({ contestType: contest.contestType, coveredSlots: inPlayOrder(contest.seasonSlots).map((slot, playOrder) => ({ contestSeasonSlotId: slot.id, playOrder })) });
+  const rowSlotIds = entrySlotIdsOf({ typeDefinition: typeDefinitionOf(contest.contestType), coveredSlots: inPlayOrder(contest.seasonSlots).map((slot, playOrder) => ({ contestSeasonSlotId: slot.id, playOrder })) });
   const entries = await prisma.contestEntry.findMany({ where: { contestId }, select: { id: true } });
   await prisma.contestEntrySlot.createMany({
     data: entries.flatMap((entry) => rowSlotIds.map((contestSeasonSlotId) => ({ contestEntryId: entry.id, contestId, contestSeasonSlotId }))),

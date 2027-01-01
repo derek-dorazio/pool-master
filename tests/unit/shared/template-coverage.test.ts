@@ -24,6 +24,7 @@ import {
   templateCoverageProblem,
   type ContestTemplateSlot,
 } from '@poolmaster/shared/domain';
+import { typeDefinitionOf } from '../../support/contest-type-definitions';
 import { ofKind } from '../../support/slot-kind-definitions';
 
 function slot(overrides: Partial<ContestTemplateSlot> = {}): ContestTemplateSlot & CoverageSlot {
@@ -47,9 +48,9 @@ const regular = (overrides: Partial<ContestTemplateSlot> = {}) =>
   slot({ phase: LeaguePhase.REGULAR, sportLeagueCompetitionId: 'regular', competitionCode: 'REGULAR', ...overrides });
 
 describe('templateCoverageProblem', () => {
-  const allListed = { coverageMode: TemplateCoverageMode.ALL_LISTED, contestType: ContestType.TIERED };
-  const fromSlot = { coverageMode: TemplateCoverageMode.FROM_SLOT, contestType: ContestType.SURVIVOR };
-  const oneSlot = { coverageMode: TemplateCoverageMode.ONE_SLOT, contestType: ContestType.PICK_EM };
+  const allListed = { coverageMode: TemplateCoverageMode.ALL_LISTED, typeDefinition: typeDefinitionOf(ContestType.TIERED) };
+  const fromSlot = { coverageMode: TemplateCoverageMode.FROM_SLOT, typeDefinition: typeDefinitionOf(ContestType.SURVIVOR) };
+  const oneSlot = { coverageMode: TemplateCoverageMode.ONE_SLOT, typeDefinition: typeDefinitionOf(ContestType.PICK_EM) };
 
   it("accepts ALL_LISTED over one competition's knockout rounds, and a single tournament", () => {
     expect(templateCoverageProblem(allListed, [slot(), slot({ slotKind: SlotKind.FINAL, key: 'FINAL' })])).toBeNull();
@@ -78,7 +79,7 @@ describe('templateCoverageProblem', () => {
   it.each([ContestType.RANDOM_DRAW, ContestType.TIERED, ContestType.BUDGET_PICK])(
     'accepts SEASON over two competitions for a %s template, as a whole-Season contest crosses from one to the next (#2971, #3075)',
     (contestType) => {
-      const season = { coverageMode: TemplateCoverageMode.SEASON, contestType };
+      const season = { coverageMode: TemplateCoverageMode.SEASON, typeDefinition: typeDefinitionOf(contestType) };
 
       expect(templateCoverageProblem(season, [regular({ slotKind: SlotKind.WEEK, weekNumber: 1 }), slot(), slot({ slotKind: SlotKind.FINAL, key: 'FINAL' })])).toBeNull();
     },
@@ -87,14 +88,14 @@ describe('templateCoverageProblem', () => {
   it.each([ContestType.SURVIVOR, ContestType.PICK_EM])(
     'takes SEASON for a %s template over the regular weeks and the playoff rounds, each covered slot its own week',
     (contestType) => {
-      expect(templateCoverageProblem({ coverageMode: TemplateCoverageMode.SEASON, contestType }, [regular({ slotKind: SlotKind.WEEK, weekNumber: 1 }), slot(), slot({ slotKind: SlotKind.FINAL, key: 'FINAL' })])).toBeNull();
+      expect(templateCoverageProblem({ coverageMode: TemplateCoverageMode.SEASON, typeDefinition: typeDefinitionOf(contestType) }, [regular({ slotKind: SlotKind.WEEK, weekNumber: 1 }), slot(), slot({ slotKind: SlotKind.FINAL, key: 'FINAL' })])).toBeNull();
     },
   );
 
   it.each([ContestType.BRACKET, ContestType.SQUARES, ContestType.CLUTCH_CARD])(
     'refuses SEASON for a %s template with SEASON_NOT_ALLOWED, even over one competition',
     (contestType) => {
-      expect(templateCoverageProblem({ coverageMode: TemplateCoverageMode.SEASON, contestType }, [slot()])).toBe(TemplateCoverageProblem.SEASON_NOT_ALLOWED);
+      expect(templateCoverageProblem({ coverageMode: TemplateCoverageMode.SEASON, typeDefinition: typeDefinitionOf(contestType) }, [slot()])).toBe(TemplateCoverageProblem.SEASON_NOT_ALLOWED);
     },
   );
 
@@ -104,7 +105,7 @@ describe('templateCoverageProblem', () => {
   });
 
   it('refuses a bracket listing a week of games or a field slot, and accepts one over knockout rounds of any phase', () => {
-    const bracket = { coverageMode: TemplateCoverageMode.ONE_SLOT, contestType: ContestType.BRACKET };
+    const bracket = { coverageMode: TemplateCoverageMode.ONE_SLOT, typeDefinition: typeDefinitionOf(ContestType.BRACKET) };
 
     expect(templateCoverageProblem(bracket, [slot({ slotKind: SlotKind.WEEK })])).toBe(TemplateCoverageProblem.BRACKET_OUTSIDE_KNOCKOUT);
     expect(templateCoverageProblem(bracket, [slot({ slotKind: SlotKind.TOURNAMENT, matchFormat: MatchFormat.FIELD })])).toBe(TemplateCoverageProblem.BRACKET_OUTSIDE_KNOCKOUT);

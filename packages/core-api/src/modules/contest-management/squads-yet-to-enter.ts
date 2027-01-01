@@ -33,7 +33,7 @@ export class SquadsYetToEnterReader {
    * contest page names and says.
    * Don't use for: how many teams have entered, which the contest's entry list counts.
    */
-  async ofContest(contest: Pick<ContestRow, 'id' | 'leagueId' | 'contestType'>): Promise<ContestTurnout> {
+  async ofContest(contest: Pick<ContestRow, 'id' | 'leagueId' | 'typeDefinition'>): Promise<ContestTurnout> {
     const [squads, holding] = await Promise.all([
       this.deps.squads.findActiveNames(contest.leagueId),
       this.deps.contests.findSquadsHoldingEntries(contest),

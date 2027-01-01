@@ -18,6 +18,7 @@ import type {
   ContestEntryStatus,
   ContestEntryStatusMove,
   ContestType,
+  ContestTypeDefinition,
   ScoringDefinition,
   SettledPickResult,
   SettledRosterPick,
@@ -38,6 +39,8 @@ export interface ContestCatalogEntry {
   name: string;
   description: string;
   contestType: ContestType;
+  /** What its contest type is (#4419). */
+  typeDefinition: ContestTypeDefinition;
   sportLeagueId: string;
   sportLeagueName: string;
   sportLeagueUrlSegment: string;
@@ -226,12 +229,12 @@ export interface ContestSetupRepository {
    */
   findSetupsByIds(ids: readonly string[]): Promise<ContestConfigTemplate[]>;
   /**
-   * The contest types each sport league offers (#2020): those of its active templates, in the
+   * The contest types each sport league offers (#2020), each as its definition (#4419): those of its active templates, in the
    * league's own order (each type where its first template sits: defaults first, then by sort
    * order, then name), the order its templates are listed in (#3140). A league with no
    * active template has no entry. One read, however many leagues.
    */
-  findContestTypesOfSetups(sportLeagueIds: readonly string[]): Promise<Map<string, ContestType[]>>;
+  findContestTypesOfSetups(sportLeagueIds: readonly string[]): Promise<Map<string, ContestTypeDefinition[]>>;
   /**
    * Which of these slot definitions of the sport league an active template lists: the slots worth an event of their own,
    * since a contest can cover them (#2005). One read. Called by: `SyncSlotsReader`.

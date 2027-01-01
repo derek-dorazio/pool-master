@@ -19,7 +19,7 @@
  * A random draw closes entries early (#601): once it has dealt, nobody may enter, leave or
  * change an entry, or the deal would no longer be the one every entry was given.
  */
-import { compareByEnumOrder, SlotPicksRefusal, SlotPicksRefusalOrder, ContestStatus, MatchFormat, MatchStatus, SeasonSlotStatus, ContestType, SportEventStatus, hasSportEventStarted, isSportEventStatusFinished, doesContestTakePicks, hasContestBegun, isContestInSetUp, contestRoundCoverage, entryOnlySlotOf, isLocked, entrySlotScope, picksSlotBySlot, PickWindowScope, type ContestRoundCoverage, type SportEventRoundMatchStructure, type Contest, type ContestCoveredSlot, type ContestRules, type ContestRulesInput, type ContestSquaresGame, type SportEventRoundMatchGame, type SportEventSlotDefinition, isLeagueReadOnly, coveredSlotLock, isSlotMissed, PickWindow, ContestCutoffKind } from '@poolmaster/shared/domain';
+import { compareByEnumOrder, SlotPicksRefusal, SlotPicksRefusalOrder, ContestStatus, MatchFormat, MatchStatus, SeasonSlotStatus, ContestType, SportEventStatus, hasSportEventStarted, isSportEventStatusFinished, doesContestTakePicks, hasContestBegun, isContestInSetUp, contestRoundCoverage, entryOnlySlotOf, isLocked, entrySlotScope, PickWindowScope, type ContestRoundCoverage, type SportEventRoundMatchStructure, type Contest, type ContestCoveredSlot, type ContestRules, type ContestRulesInput, type ContestSquaresGame, type SportEventRoundMatchGame, type SportEventSlotDefinition, isLeagueReadOnly, coveredSlotLock, isSlotMissed, PickWindow, ContestCutoffKind } from '@poolmaster/shared/domain';
 import type { GameLock, GameTimes } from '@poolmaster/shared/db';
 
 /**
@@ -189,14 +189,14 @@ export interface ContestPickWindow<Event extends EventTiming & { id: string }> {
  * squares contest closes at (`readCutoffLocks`); every other contest closes at its slots' own locks.
  */
 export function contestPickWindows<Event extends EventTiming & { id: string }>(
-  contest: Pick<Contest, 'contestType' | 'coveredSlots' | 'coveredSlotDefinitionIds' | 'squaresGame'>,
+  contest: Pick<Contest, 'contestType' | 'typeDefinition' | 'coveredSlots' | 'coveredSlotDefinitionIds' | 'squaresGame'>,
   rules: ContestRules | undefined,
   sportEvents: readonly Event[],
   locks: readonly GameLock[],
 ): Array<ContestPickWindow<Event>> {
   const cutoff = contestCutoff(rules, contest);
   const eventsById = new Map(sportEvents.map((sportEvent) => [sportEvent.id, sportEvent]));
-  const scopes = picksSlotBySlot(contest)
+  const scopes = contest.typeDefinition.picksSlotBySlot
     ? contest.coveredSlots.flatMap((slot) => {
       const scope = entrySlotScope(contest, slot.contestSeasonSlotId);
       const sportEvent = scope === null ? undefined : eventsById.get(scope.sportEventId);
