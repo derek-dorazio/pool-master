@@ -1107,6 +1107,27 @@ describe('ProviderGameSlateService', () => {
           [4, 1, field.Argentina, field.Japan], [4, 2, field.France, field.Brazil], [5, 1, null, null],
         ]);
       });
+
+      it.each([
+        { setAside: 'one no stored match holds: the filled seats load the knockout', games: [...GROUP_STAGE, { ...groupMatch('m9', 'Japan', 'France', 60), roundInPlace: 9 }], seated: true },
+        { setAside: 'one a stored group match holds: nothing is reloaded, and that match is kept', games: GROUP_STAGE.map((sent) => (sent.games.some(({ providerGameId }) => providerGameId === 'm3') ? { ...sent, roundInPlace: 9 } : sent)), seated: false },
+      ])('while the batch sets a game aside, $setAside (#4494)', async ({ games, seated }) => {
+        let teams = EMPTY_SEATS;
+        const { sync, rows, field } = tournamentSetup({ knockout: [SlotKind.SEMIFINAL, SlotKind.FINAL], seats: (rowOf) => ({
+          seatedBracket: (...args) => seatedKnockout(teams === EMPTY_SEATS ? EMPTY_SEATS : [{ home: rowOf.Argentina, away: rowOf.Japan }, { home: rowOf.France, away: rowOf.Brazil }])().seatedBracket(...args),
+          followLoadedBracket: () => Promise.resolve(), isSeatsFed: () => Promise.resolve(false),
+        }) });
+        await sync(GROUP_STAGE);
+        const groupStage = rows().filter(([roundNumber]) => roundNumber !== 4 && roundNumber !== 5);
+
+        teams = [];
+        await expect(sync(games)).resolves.toMatchObject({ failedRows: [expect.objectContaining({ failureReason: SyncRowFailureReason.ROUND_NOT_IN_SLOT })] });
+
+        expect(rows().filter(([roundNumber]) => roundNumber !== 4 && roundNumber !== 5)).toEqual(groupStage);
+        expect(rows().filter(([roundNumber]) => roundNumber === 4)).toEqual(seated
+          ? [[4, 1, field.Argentina, field.Japan], [4, 2, field.France, field.Brazil]]
+          : [[4, 1, null, null], [4, 2, null, null]]);
+      });
     });
 
     it('adds the games the feed places later in a matchday already written, numbered after its stored games, a team already playing that matchday included, and adds no second match for a game a stored match is (#3265)', async () => {

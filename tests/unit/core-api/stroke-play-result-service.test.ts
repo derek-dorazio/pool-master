@@ -3,7 +3,7 @@ import { NO_STANDING_OVERRIDES, factAt, standingOverrideOn } from '../../support
 import { ADMIN_SOURCE as ROOT_ADMIN, ADMIN_SOURCE } from '../../support/fed-facts';
 import { calledVia, viaAdmin, viaJobHandler, adminStart } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
-import { AdminOverrideFact, AdminOverrideKind, MatchStatus, PeriodUnit, Sport, ProviderCode, type StandingAdminOverride, AutoWriteFlag } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, MatchStatus, PeriodUnit, Sport, SportEventParticipantStatus, ProviderCode, type StandingAdminOverride, AutoWriteFlag } from '@poolmaster/shared/domain';
 import { StrokePlayResultService, type GolfRoundScorePatch, type StrokePlayResultServiceDeps } from '../../../packages/core-api/src/modules/scoring-families/stroke-play/stroke-play-result-service';
 import { scoringFamilyDefinitions } from '../../support/scoring-family-definitions';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
@@ -726,7 +726,7 @@ describe('StrokePlayResultService — provider sync', () => {
 
   describe('the feed\'s last word while a golfer\'s row could not be read (#4494)', () => {
     const played = (golfer: string, count: number) => Array.from({ length: count }, (_, index) => update(golfer, index + 1, -1));
-    const unread = { golferExternalIds: ['ext-ben'], unnamed: false };
+    const unread = { golferExternalIds: ['ext-ben'], unnamed: false, notStartedExternalIds: [] };
     const lastWordAfter = async (...batches: [GolfRoundUpdate[], Parameters<StrokePlayResultService['persistRoundUpdatesForSportEvent']>[3]][]) => {
       const { store, service, event } = await syncSetup();
       await store.addRounds(event.id, fourRounds);
@@ -745,9 +745,28 @@ describe('StrokePlayResultService — provider sync', () => {
       await expect(lastWordAfter([[...played('ext-ana', 4), ...played('ext-ben', 1), { ...update('ext-ben', 2, 9), missedCut: true }], {}], [played('ext-ana', 4), { final: true, unread }])).resolves.toBe(true);
     });
 
+    it.each([SportEventParticipantStatus.WITHDRAWN, SportEventParticipantStatus.ELIMINATED])('is taken on two stored rounds for that golfer when their field row is marked %s by hand, as their standing still says they are playing', async (status) => {
+      const { store, service, event, benEntry } = await syncSetup();
+      await store.addRounds(event.id, fourRounds);
+      await service.persistRoundUpdatesForSportEvent(event.id, [...played('ext-ana', 2), ...played('ext-ben', 2)], ProviderCode.BALLDONTLIE);
+      await service.persistRoundUpdatesForSportEvent(event.id, played('ext-ana', 4), ProviderCode.BALLDONTLIE, { final: true, unread });
+      expect(store.feedFinalAtByEvent.has(event.id)).toBe(false);
+
+      benEntry.status = status;
+      await service.persistRoundUpdatesForSportEvent(event.id, played('ext-ana', 4), ProviderCode.BALLDONTLIE, { final: true, unread });
+
+      expect(store.feedFinalAtByEvent.has(event.id)).toBe(true);
+    });
+
+    it('waits, when the row names no golfer, on a golfer of the field with no stored round, and not on one the batch read as not started', async () => {
+      const unnamed = (...notStartedExternalIds: string[]) => ({ final: true, unread: { golferExternalIds: [], unnamed: true, notStartedExternalIds } });
+      await expect(lastWordAfter([played('ext-ana', 4), unnamed()])).resolves.toBe(false);
+      await expect(lastWordAfter([played('ext-ana', 4), unnamed('ext-ben')])).resolves.toBe(true);
+    });
+
     it('waits on every golfer the batch says nothing of when the row names none, and on nobody for a golfer our field does not hold', async () => {
-      await expect(lastWordAfter([[...played('ext-ana', 3), ...played('ext-ben', 3)], {}], [played('ext-ana', 4), { final: true, unread: { golferExternalIds: [], unnamed: true } }])).resolves.toBe(false);
-      await expect(lastWordAfter([played('ext-ana', 4), { final: true, unread: { golferExternalIds: ['ext-unknown'], unnamed: false } }])).resolves.toBe(true);
+      await expect(lastWordAfter([[...played('ext-ana', 3), ...played('ext-ben', 3)], {}], [played('ext-ana', 4), { final: true, unread: { golferExternalIds: [], unnamed: true, notStartedExternalIds: [] } }])).resolves.toBe(false);
+      await expect(lastWordAfter([played('ext-ana', 4), { final: true, unread: { golferExternalIds: ['ext-unknown'], unnamed: false, notStartedExternalIds: [] } }])).resolves.toBe(true);
     });
 
     it('holds a call-off the same way: not while that golfer lacks the last round everyone finished, and taken once they have it', async () => {

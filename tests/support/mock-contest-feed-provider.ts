@@ -155,7 +155,7 @@ export class MockContestFeedAdapter implements SportDataProvider, ProviderPayloa
   // — an earlier attempt put per-state scoring logic here and got it
   // backwards.
   async getLiveScores(eventId: string): Promise<ProviderLiveScores> {
-    const empty: ProviderLiveScores = { category: 'GOLF', golfersNotStarted: 0, failedRows: [], externalEventId: eventId, rounds: [] };
+    const empty: ProviderLiveScores = { category: 'GOLF', notStartedExternalIds: [], failedRows: [], externalEventId: eventId, rounds: [] };
     const match = await this.findEventById(eventId);
     if (!match) {
       return empty;
@@ -184,7 +184,7 @@ export class MockContestFeedAdapter implements SportDataProvider, ProviderPayloa
         }));
       });
 
-    return { category: 'GOLF', golfersNotStarted: 0, failedRows: [], externalEventId: eventId, rounds };
+    return { category: 'GOLF', notStartedExternalIds: [], failedRows: [], externalEventId: eventId, rounds };
   }
 
   /**

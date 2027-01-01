@@ -333,7 +333,7 @@ export const PROVIDER_SYNC_FINDING_KIND_DEFINITIONS = {
   },
   [ProviderSyncFindingKind.SYNC_ROWS_FAILED]: {
     code: ProviderSyncFindingKind.SYNC_ROWS_FAILED,
-    description: 'A sync run completed but could not use some of the rows the provider sent; each is on the run with its reason, and the rest were written. Wait for the feed to correct the row, or enter that golfer\'s or game\'s result by hand.',
+    description: 'A sync run completed but could not use some of the rows the provider sent; each is on the run with its reason, and the rest were written. Wait for the feed to correct the row, or enter that golfer\'s or game\'s result by hand; mark a golfer who was cut or withdrew so on the field.',
     actions: [],
     // The sync kind, in syncKind, as SYNC_FAILED names its own.
     ownSubjects: [],

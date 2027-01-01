@@ -15,15 +15,15 @@ const unreadable = (entityType: FailedSyncRow['entityType'], externalId: string,
 describe('usableLiveScoresOf', () => {
   describe('a golf batch', () => {
     const round = (participantExternalId: string, number: number, strokes = 70): GolfRoundUpdate => ({ participantExternalId, round: number, strokes, scoreToPar: -2, status: GameSideStatus.FINISHED });
-    const golf = (rounds: GolfRoundUpdate[], rest: Partial<Extract<ProviderLiveScores, { category: 'GOLF' }>> = {}): ProviderLiveScores => ({ category: 'GOLF', externalEventId: 'open', golfersNotStarted: 0, failedRows: [], rounds, ...rest });
+    const golf = (rounds: GolfRoundUpdate[], rest: Partial<Extract<ProviderLiveScores, { category: 'GOLF' }>> = {}): ProviderLiveScores => ({ category: 'GOLF', externalEventId: 'open', notStartedExternalIds: [], failedRows: [], rounds, ...rest });
 
     it('sets a golfer aside with every round of theirs when one does not read, as one failed row, and keeps the others', () => {
-      const answer = usable(golf([round('rory', 1), round('rory', 2, -1), round('scottie', 1), round('scottie', 2)], { golfersNotStarted: 3 }));
+      const answer = usable(golf([round('rory', 1), round('rory', 2, -1), round('scottie', 1), round('scottie', 2)], { notStartedExternalIds: ['ana', 'ben', 'cara'] }));
 
       expect(answer).toEqual({
         category: 'GOLF',
         scores: { category: 'GOLF', externalEventId: 'open', rounds: [round('scottie', 1), round('scottie', 2)] },
-        unread: { golferExternalIds: ['rory'], unnamed: false },
+        unread: { golferExternalIds: ['rory'], unnamed: false, notStartedExternalIds: ['ana', 'ben', 'cara'] },
         // Scottie, and the three read with no round yet.
         usedRows: 4,
         failedRows: [expect.objectContaining({ ...unreadable(SyncWriteSubject.SPORT_EVENT_PARTICIPANT_STANDING, 'rory', ''), error: expect.stringMatching(/^strokes: /) as unknown })],
@@ -36,7 +36,7 @@ describe('usableLiveScoresOf', () => {
 
       const answer = usable(golf([round('scottie', 1)], { failedRows: [byName, noName] }));
 
-      expect(answer).toMatchObject({ usedRows: 1, unread: { golferExternalIds: ['tiger'], unnamed: true }, failedRows: [byName, noName] });
+      expect(answer).toMatchObject({ usedRows: 1, unread: { golferExternalIds: ['tiger'], unnamed: true, notStartedExternalIds: [] }, failedRows: [byName, noName] });
     });
   });
 

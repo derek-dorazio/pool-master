@@ -153,7 +153,7 @@ export function toFieldParticipant(player: PgaPlayerSummary, owgr: number | null
 }
 
 /** The player of a PLAYER competitor; a competitor that names none cannot be read. */
-export function playerOfCompetitor(competitor: PgaTournamentCompetitor, path: string): PgaPlayerSummary {
+export function playerOfCompetitor(competitor: Pick<PgaTournamentCompetitor, 'id' | 'player'>, path: string): PgaPlayerSummary {
   return requirePlayer(path, competitor.player, competitor.id);
 }
 

@@ -9,7 +9,7 @@ export class LiveScoreValidationError extends Error {
   readonly jobErrorType = JobErrorType.BAD_DATA;
 
   constructor(reason: string, public readonly issues: unknown) {
-    super(`LiveScoreResult failed Zod validation: ${reason}`);
+    super(`The provider's scores could not be read: ${reason}`);
     this.name = 'LiveScoreValidationError';
   }
 }
@@ -22,7 +22,7 @@ export type RaceSessionPlace = Pick<RaceSessionUpdate, 'providerSessionId' | 'se
  * not among the scores it is handed, and their absence is never the feed having nothing to say.
  */
 export interface UnreadScores {
-  GOLF: { golferExternalIds: readonly string[]; /** Whether a golfer's row named no golfer that can be read, so which one is missing is not known. */ unnamed: boolean };
+  GOLF: { golferExternalIds: readonly string[]; /** Whether a golfer's row named no golfer that can be read, so which one is missing is not known. */ unnamed: boolean; /** The golfers read who have no round yet: read, though no score is theirs. */ notStartedExternalIds: readonly string[] };
   GAME: { providerGameIds: readonly string[] };
   RACE: { sessions: readonly RaceSessionPlace[] };
 }
@@ -77,8 +77,8 @@ export function usableLiveScoresOf(result: ProviderLiveScores, providerCode: Pro
       return {
         category: 'GOLF',
         scores: checkedBatch({ ...result, rounds }),
-        unread: { golferExternalIds, unnamed: golferExternalIds.length < failedRows.length },
-        usedRows: new Set(rounds.map((round) => round.participantExternalId)).size + result.golfersNotStarted,
+        unread: { golferExternalIds, unnamed: golferExternalIds.length < failedRows.length, notStartedExternalIds: result.notStartedExternalIds },
+        usedRows: new Set(rounds.map((round) => round.participantExternalId)).size + result.notStartedExternalIds.length,
         failedRows,
       };
     }
@@ -117,7 +117,7 @@ function checkedRows<Row>(rows: readonly Row[], schema: ZodType<Row>): { read: R
 /** The batch of its checked rows, its own parts checked too. */
 function checkedBatch<Batch extends LiveScoreResult>(batch: Batch): Extract<LiveScoreResult, { category: Batch['category'] }> {
   const parsed = LiveScoreResultSchema.safeParse(batch);
-  if (!parsed.success) throw new LiveScoreValidationError('schema mismatch', parsed.error.issues);
+  if (!parsed.success) throw new LiveScoreValidationError('the batch does not say which event it is for, or how it stands', parsed.error.issues);
   return parsed.data as Extract<LiveScoreResult, { category: Batch['category'] }>;
 }
 

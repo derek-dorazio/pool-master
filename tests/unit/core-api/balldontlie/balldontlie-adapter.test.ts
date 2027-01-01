@@ -306,7 +306,7 @@ describe('BalldontlieAdapter (PGA TOUR)', () => {
 
       const [unread] = vendorListOf(pgaTournamentResultSchema).parse(readBalldontlieFixture('pga', 'tournament-results-41-live.json')).data;
       const golferId = String(expectDefined(unread.competitor.player).id);
-      expect(scores).toMatchObject({ golfersNotStarted: 0, failedRows: [{
+      expect(scores).toMatchObject({ notStartedExternalIds: [], failedRows: [{
         entityType: SyncWriteSubject.SPORT_EVENT_PARTICIPANT_STANDING, disposition: SyncWriteDisposition.FAILED, failureReason: SyncRowFailureReason.UNREADABLE,
         providerCode: ProviderCode.BALLDONTLIE, externalId: golferId, name: unread.competitor.player?.display_name, error: expect.stringContaining('TEE 10:40') as unknown,
       }] });

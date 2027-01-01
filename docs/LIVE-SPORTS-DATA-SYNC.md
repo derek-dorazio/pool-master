@@ -1453,8 +1453,9 @@ closed in its row with the actions the API offers, and shows the information-onl
   is neither found unfit nor fit (`game-score-writer.ts`); no roster warning is resolved by absence
   (`league-roster-sync.ts`); and the feed's last word on a golf event is not taken while the
   golfer lacks a round it ends on (`lastWordWaitsOn`), so their slot does not complete without them.
-  The way out is the feed's corrected row, or a root admin entering the golfer's or the game's result:
-  what is stored is what is asked, whoever sent it.
+  The way out is the feed's corrected row, or a root admin entering the golfer's or the game's result,
+  or marking a golfer who was cut or withdrew so on the field: what is stored is what is asked, whoever
+  sent it.
 - **Unknown conferences (#2052).** A field sync's team in a conference code the league's mapping
   has no row for gets no Season conference row and raises `CONFERENCE_UNMAPPED`; one in a division
   code its conference has no row for is written with its conference alone and raises

@@ -114,7 +114,7 @@ class ScalingProvider implements SportDataProvider {
   }
 
   async getLiveScores(eventId: string): Promise<ProviderLiveScores> {
-    return { category: 'GOLF', golfersNotStarted: 0, failedRows: [], externalEventId: eventId, rounds: [] };
+    return { category: 'GOLF', notStartedExternalIds: [], failedRows: [], externalEventId: eventId, rounds: [] };
   }
 }
 

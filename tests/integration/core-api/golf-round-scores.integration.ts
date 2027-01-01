@@ -315,7 +315,7 @@ describe('Golf round scores — bounded by the event\'s scheduled rounds', () =>
 
     const result = await publishLinked({
       category: 'GOLF',
-      golfersNotStarted: 0,
+      notStartedExternalIds: [],
       failedRows: [],
       externalEventId: event.externalId,
       rounds: [1, 2, 3, 4].map((round) => update('ext-rory', round)).concat(update('ext-rory', 5), update('ext-jordan', 1, 19)),
@@ -362,7 +362,7 @@ describe('Golf round scores — a root admin\'s round on a synced event (#3284)'
     });
     const tick = () => publishLinked({
       category: 'GOLF',
-      golfersNotStarted: 0,
+      notStartedExternalIds: [],
       failedRows: [],
       externalEventId: event.externalId,
       rounds: [{ participantExternalId: 'ext-rory', round: 1, strokes: 70, scoreToPar: -2, thru: 18, status: 'FINISHED' }],
@@ -397,7 +397,7 @@ describe('Golf round scores — a root admin\'s round on a synced event (#3284)'
     /** One score sync sending Rory's finished round 1, and any later rounds given. */
     const tick = (strokes: number, scoreToPar: number, later: ReadonlyArray<{ round: number; strokes: number; scoreToPar: number }> = []) => publishLinked({
       category: 'GOLF',
-      golfersNotStarted: 0,
+      notStartedExternalIds: [],
       failedRows: [],
       externalEventId: event.externalId,
       rounds: [{ round: 1, strokes, scoreToPar }, ...later].map((round) => ({ participantExternalId: 'ext-rory', ...round, thru: 18, status: 'FINISHED' as const })),
@@ -659,7 +659,7 @@ describe('Golf round scores — a root admin\'s place on a synced event (#3284)'
     /** One score sync sending Rory's finished round 1 with the place the feed states for him. */
     const tick = (scoreToPar: number, place: { position: number; tied: boolean } | null) => publishLinked({
       category: 'GOLF',
-      golfersNotStarted: 0,
+      notStartedExternalIds: [],
       failedRows: [],
       externalEventId: event.externalId,
       rounds: [{ participantExternalId: 'ext-rory', round: 1, strokes: 72 + scoreToPar, scoreToPar, thru: 18, status: 'FINISHED' as const, ...(place === null ? {} : { place }) }],
@@ -827,7 +827,7 @@ describe('Golf round scores — a live sync writes only what changed', () => {
     });
     const tick = (jordanToPar: number) => publishLinked({
       category: 'GOLF',
-      golfersNotStarted: 0,
+      notStartedExternalIds: [],
       failedRows: [],
       externalEventId: event.externalId,
       rounds: [
@@ -889,7 +889,7 @@ describe('Golf round scores — the results version boards read (#1466, #3114)',
 
     await publishLinked({
       category: 'GOLF',
-      golfersNotStarted: 0,
+      notStartedExternalIds: [],
       failedRows: [],
       externalEventId: event.externalId,
       rounds: [{ participantExternalId: 'ext-rory-live', round: 1, strokes: 33, scoreToPar: -3, thru: 9, status: null }],

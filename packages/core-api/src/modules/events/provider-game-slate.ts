@@ -651,8 +651,12 @@ export class ProviderGameSlateService {
       // game the feed adds joins the round, and a match no feed game is any more is logged. Such a
       // draft is the one that takes the feed's scores (`eventPlaysOnlyRoundsOfGames`, #3278).
       const keepsPlay = seeded.kind === 'NONE' && load !== null && eventPlaysOnlyRoundsOfGames(event) && stored.some(hasPlay);
-      // Nor while a listed game is set aside (#4494): a reload would take its match for one dropped.
-      const keepsPairings = keepsPlay || (held.setAside.size > 0 && stored.length > 0);
+      // Nor while a listed game is set aside (#4494): a reload would take its match for one dropped. A
+      // seated draft's rounds come from its seats, so only a match in a round the feed places is held.
+      const seatedRounds = seeded.kind === 'SEATED' ? new Set(seeded.bracket.map((match) => match.roundNumber)) : null;
+      const keepsPairings = keepsPlay || (seatedRounds === null
+        ? held.setAside.size > 0 && stored.length > 0
+        : stored.some((match) => !seatedRounds.has(match.roundNumber) && holdsSetAside(match, held)));
       if (!same && !keepsPairings) {
         const { kept } = await this.deps.bracket.loadBracket(event.id, { providerCode, matches: withGameOneIds(load, slate, held.heldElsewhere) }, held);
         if (seeded.kind === 'SEATED') await this.deps.seats.followLoadedBracket(event.id, seeded);

@@ -277,7 +277,7 @@ describe('StoredDocumentProvider', () => {
     const golf = scoresDocumentWire({ eventReadId: 'open-1', scores: { category: 'GOLF', externalEventId: 'open-1', rounds: [] } });
     const { provider, findNewest } = providerOver([golf]);
 
-    await expect(provider.getLiveScores('open-1', scope({ providerSeasonId: null }))).resolves.toEqual({ category: 'GOLF', golfersNotStarted: 0, failedRows: [], externalEventId: 'open-1', rounds: [] });
+    await expect(provider.getLiveScores('open-1', scope({ providerSeasonId: null }))).resolves.toEqual({ category: 'GOLF', notStartedExternalIds: [], failedRows: [], externalEventId: 'open-1', rounds: [] });
     expect(findNewest).toHaveBeenCalledTimes(1);
   });
 

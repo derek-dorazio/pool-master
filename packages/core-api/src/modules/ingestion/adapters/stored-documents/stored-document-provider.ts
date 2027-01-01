@@ -198,7 +198,7 @@ export class StoredDocumentProvider implements SportDataProvider {
   async getLiveScores(eventId: string, scope: ProviderEventScope | null): Promise<ProviderLiveScores> {
     if (scope === null || scopedLeague(scope) === null) throw new Error(`Loaded documents read no enabled league with an event ${eventId}.`);
     const { scores } = await this.eventDocument(scope.providerLeague, ProviderSyncKind.SCORES, eventId);
-    if (scores.category === 'GOLF') return { ...scores, golfersNotStarted: 0, failedRows: [] };
+    if (scores.category === 'GOLF') return { ...scores, notStartedExternalIds: [], failedRows: [] };
     if (scores.category === 'RACE') return scores;
     // An id that names the event whole, as its FIELD document says, names only its games: every one
     // is the event's, held by a Game yet or not, so a game the event has not placed (a series' next

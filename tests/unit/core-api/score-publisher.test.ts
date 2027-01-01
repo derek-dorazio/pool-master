@@ -135,7 +135,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
       // Type-correct, schema-invalid: a batch that names no event says nothing of any of its rows.
       const malformed: ProviderLiveScores = {
         category: 'GOLF',
-        golfersNotStarted: 0,
+        notStartedExternalIds: [],
         failedRows: [],
         externalEventId: '',
         rounds: [{ participantExternalId: 'rory', round: 1, strokes: 70, scoreToPar: -2, status: 'FINISHED' }],
@@ -175,7 +175,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
 
       const result: ProviderLiveScores = {
         category: 'GOLF',
-        golfersNotStarted: 0,
+        notStartedExternalIds: [],
         failedRows: [],
         externalEventId: 'evt-ext-1',
         rounds: [
@@ -207,7 +207,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
 
     describe('rows that could not be read (#4494)', () => {
       const batch = (strokes: Record<string, number>): ProviderLiveScores => ({
-        category: 'GOLF', golfersNotStarted: 0, failedRows: [], externalEventId: 'evt-ext',
+        category: 'GOLF', notStartedExternalIds: [], failedRows: [], externalEventId: 'evt-ext',
         rounds: Object.entries(strokes).map(([participantExternalId, value]) => ({ participantExternalId, round: 1, strokes: value, scoreToPar: -2, status: 'FINISHED' })),
       });
       const publishOverNoEvent = async (result: ProviderLiveScores) => {
@@ -241,7 +241,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
         $queryRaw: jest.fn(async (strings: TemplateStringsArray) => { if (strings.join('').includes('sport_events')) order.push('lock'); return [{ id: SCOPE.sportEventId }]; }),
         sportEvent: { findUnique: jest.fn(async () => { order.push('status'); return storedEvent(null); }) },
       };
-      const result: ProviderLiveScores = { category: 'GOLF', golfersNotStarted: 0, failedRows: [], externalEventId: 'evt-ext', rounds: [{ participantExternalId: 'rory', round: 1, strokes: 70, scoreToPar: -2, status: 'FINISHED' }] };
+      const result: ProviderLiveScores = { category: 'GOLF', notStartedExternalIds: [], failedRows: [], externalEventId: 'evt-ext', rounds: [{ participantExternalId: 'rory', round: 1, strokes: 70, scoreToPar: -2, status: 'FINISHED' }] };
 
       await publish(result, SCOPE, { years: OPEN_CHAMPIONSHIP_YEARS, now: () => new Date(), findings: NO_FINDINGS, ...clientDeps(asPrismaClient(prisma)), domainEvents: testDomainEvents(), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, logger: fakeLogger(), scoringFamilyForEvent });
 
@@ -260,7 +260,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
 
       const result: ProviderLiveScores = {
         category: 'GOLF',
-        golfersNotStarted: 0,
+        notStartedExternalIds: [],
         failedRows: [],
         externalEventId: 'evt-ext-unknown',
         rounds: [
@@ -302,7 +302,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
         const logger = fakeLogger();
         const result: ProviderLiveScores = {
           category: 'GOLF',
-          golfersNotStarted: 0,
+          notStartedExternalIds: [],
           failedRows: [],
           externalEventId: 'evt-ext-1',
           rounds: [{ participantExternalId: 'rory', round: 1, strokes: 70, scoreToPar: -2, status: 'FINISHED' }],
@@ -331,7 +331,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
     });
     const correction: ProviderLiveScores = {
       category: 'GOLF',
-      golfersNotStarted: 0,
+      notStartedExternalIds: [],
       failedRows: [],
       externalEventId: 'evt-ext-1',
       rounds: [{ participantExternalId: 'rory', round: 4, strokes: 71, scoreToPar: -1, status: 'FINISHED' }],
@@ -470,7 +470,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
       const logger = fakeLogger();
       const result: ProviderLiveScores = {
         category: 'GOLF',
-        golfersNotStarted: 0,
+        notStartedExternalIds: [],
         failedRows: [],
         externalEventId: 'evt-ext-1',
         rounds: [{ participantExternalId: 'rory', round: 1, strokes: 70, scoreToPar: -2, status: 'FINISHED' }],
@@ -663,7 +663,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
   describe('what the scoring family\'s writer answers', () => {
     const result: ProviderLiveScores = {
       category: 'GOLF',
-      golfersNotStarted: 0,
+      notStartedExternalIds: [],
       failedRows: [],
       externalEventId: 'evt-ext-1',
       rounds: [{ participantExternalId: 'rory', round: 1, strokes: 70, scoreToPar: -2, status: 'FINISHED' }],
@@ -742,7 +742,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
         domainEvents,
       });
 
-      expect(persist).toHaveBeenCalledWith(expect.objectContaining({ domainEvents }), expect.anything(), expect.anything(), { golferExternalIds: [], unnamed: false });
+      expect(persist).toHaveBeenCalledWith(expect.objectContaining({ domainEvents }), expect.anything(), expect.anything(), { golferExternalIds: [], unnamed: false, notStartedExternalIds: [] });
       expect(domainEvents.handedOutSportEventIds).toEqual([]);
     });
 

@@ -999,7 +999,8 @@
     "EmailUnsubscribeLinkInvalidError": "epic #4437: #4456: CodedError with its code's ApiErrorDefinition",
     "SystemEmailNotSentError": "epic #4437: #4456: CodedError with its code's ApiErrorDefinition",
     "SystemEmailRequesterNotFoundError": "epic #4437: #4456: CodedError with its code's ApiErrorDefinition",
-    "EntryReminderSendError": "epic #4437: #4456: CodedError with its code's ApiErrorDefinition"
+    "EntryReminderSendError": "epic #4437: #4456: CodedError with its code's ApiErrorDefinition",
+    "GAME_ROUND_NOT_IN_SLOT": "epic #4476: #4494: SyncRowFailureReason.ROUND_NOT_IN_SLOT on the game's failed row"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1999,5 +2000,6 @@
   "EmailUnsubscribeLinkInvalidError": 0,
   "SystemEmailNotSentError": 0,
   "SystemEmailRequesterNotFoundError": 0,
-  "EntryReminderSendError": 0
+  "EntryReminderSendError": 0,
+  "GAME_ROUND_NOT_IN_SLOT": 0
 }

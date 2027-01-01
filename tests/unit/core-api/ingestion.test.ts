@@ -29,7 +29,7 @@ function createMockProvider(overrides: Partial<SportDataProvider> = {}): SportDa
     hasReaderFor: jest.fn().mockReturnValue(true),
     getUpcomingEvents: jest.fn().mockResolvedValue([]),
     getEventDetails: jest.fn().mockResolvedValue(null),
-    getLiveScores: jest.fn().mockResolvedValue({ category: 'GOLF', golfersNotStarted: 0, failedRows: [], externalEventId: 'evt-ext', rounds: [] } satisfies ProviderLiveScores),
+    getLiveScores: jest.fn().mockResolvedValue({ category: 'GOLF', notStartedExternalIds: [], failedRows: [], externalEventId: 'evt-ext', rounds: [] } satisfies ProviderLiveScores),
     ...overrides,
   };
 }
@@ -196,7 +196,7 @@ describe('EventFeedSync', () => {
     it('pool-master-rop.78.3 — polls live scores and forwards typed LiveScoreResult', async () => {
       const mockResult: ProviderLiveScores = {
         category: 'GOLF',
-        golfersNotStarted: 0,
+        notStartedExternalIds: [],
         failedRows: [],
         externalEventId: 'evt-1',
         rounds: [

@@ -96,7 +96,7 @@ describe('pool-master-eux.2: Golf participant standing persistence', () => {
     const persisted = await publishLinked(
       {
         category: 'GOLF',
-        golfersNotStarted: 0,
+        notStartedExternalIds: [],
         failedRows: [],
         externalEventId: 'golf-standing-event-1',
         rounds: [
@@ -201,7 +201,7 @@ describe('Golf live-score persistence', () => {
 
     const persisted = await publishLinked({
       category: 'GOLF',
-      golfersNotStarted: 0,
+      notStartedExternalIds: [],
       failedRows: [],
       externalEventId: event.externalId,
       rounds: [
@@ -231,7 +231,7 @@ describe('Golf live-score persistence', () => {
 
     await publishLinked({
       category: 'GOLF',
-      golfersNotStarted: 0,
+      notStartedExternalIds: [],
       failedRows: [],
       externalEventId: event.externalId,
       rounds: [
@@ -250,7 +250,7 @@ describe('Golf live-score persistence', () => {
     const { event } = await createLiveField('idempotent', ['rory']);
     const result = {
       category: 'GOLF' as const,
-      golfersNotStarted: 0,
+      notStartedExternalIds: [],
       failedRows: [],
       externalEventId: event.externalId,
       rounds: [{ participantExternalId: 'idempotent-rory', round: 1, strokes: 34, scoreToPar: -2, thru: 9, status: null }],
@@ -281,7 +281,7 @@ describe('Golf live-score persistence', () => {
 
     const persisted = await publishLinked({
       category: 'GOLF',
-      golfersNotStarted: 0,
+      notStartedExternalIds: [],
       failedRows: [],
       externalEventId: event.externalId,
       rounds: [{ participantExternalId: 'first-score-rory', round: 1, strokes: 70, scoreToPar: -2, status: 'FINISHED' }],
@@ -302,7 +302,7 @@ describe('Golf live-score persistence', () => {
 
       const persisted = await publishLinked({
         category: 'GOLF',
-        golfersNotStarted: 0,
+        notStartedExternalIds: [],
         failedRows: [],
         externalEventId: event.externalId,
         rounds: [{ participantExternalId: `closed-${status.toLowerCase()}-rory`, round: 1, strokes: 70, scoreToPar: -2, status: 'FINISHED' }],
@@ -321,7 +321,7 @@ describe('Golf live-score persistence', () => {
 
     const persisted = await publishLinked({
       category: 'GOLF',
-      golfersNotStarted: 0,
+      notStartedExternalIds: [],
       failedRows: [],
       externalEventId: event.externalId,
       rounds: [{ participantExternalId: 'nostrokes-rory', round: 1, strokes: null, scoreToPar: -2, status: null }],
@@ -339,7 +339,7 @@ describe('Golf live-score persistence', () => {
 
     const persisted = await publishLinked({
       category: 'GOLF',
-      golfersNotStarted: 0,
+      notStartedExternalIds: [],
       failedRows: [],
       externalEventId: event.externalId,
       rounds: [

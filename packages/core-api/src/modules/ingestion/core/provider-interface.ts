@@ -185,7 +185,7 @@ export function supportsProviderPayloadDiagnostics(
 export type ProviderLiveScores =
   | (Extract<LiveScoreResult, { category: 'GOLF' }> & {
     /** The golfers read who have no round yet: read rows too, though `rounds` holds none of theirs. */
-    golfersNotStarted: number;
+    notStartedExternalIds: string[];
     failedRows: FailedSyncRow[];
   })
   | Exclude<LiveScoreResult, { category: 'GOLF' }>;

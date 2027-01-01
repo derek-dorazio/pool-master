@@ -239,7 +239,7 @@ async function leftIn(sportLeagueId: string) {
 /** A golf scores document as a vendor's live read answers it: every golfer read, each with a round. */
 function golfScoresOf(scores: LiveScoreResult): ProviderLiveScores {
   if (scores.category !== 'GOLF') throw new Error(`Expected GOLF scores, got ${scores.category}`);
-  return { ...scores, golfersNotStarted: 0, failedRows: [] };
+  return { ...scores, notStartedExternalIds: [], failedRows: [] };
 }
 
 describe('a row of a vendor\'s answer that does not read is a failed row of its sync, not a failed sync (#4494)', () => {
@@ -263,7 +263,7 @@ describe('a row of a vendor\'s answer that does not read is a failed row of its 
       getUpcomingEvents: () => Promise.resolve(events.events.map((event) => ({ ...event, ...stamp }))),
       getEventDetails: () => Promise.resolve({ ...field.event, ...stamp, failedRows: [], participants: field.event.participants.map((participant) => ({ ...participant, ...stamp })) }),
       getLiveScores: () => Promise.resolve({
-        category: 'GOLF', externalEventId: externalId, final: answer.final, golfersNotStarted: 0, failedRows: [],
+        category: 'GOLF', externalEventId: externalId, final: answer.final, notStartedExternalIds: [], failedRows: [],
         rounds: Object.entries(answer.rounds).map(([participantExternalId, round]) => ({ participantExternalId, ...round })),
       }),
     }));

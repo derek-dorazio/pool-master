@@ -221,7 +221,7 @@ class OperationalContractProvider implements SportDataProvider {
   }
 
   async getLiveScores(): Promise<ProviderLiveScores> {
-    return { category: 'GOLF', golfersNotStarted: 0, failedRows: [], externalEventId: 'unused', rounds: [] };
+    return { category: 'GOLF', notStartedExternalIds: [], failedRows: [], externalEventId: 'unused', rounds: [] };
   }
 }
 
@@ -236,7 +236,7 @@ class EmptyDiagnosticsProvider extends OperationalContractProvider implements Pr
 
   override async getLiveScores(): Promise<ProviderLiveScores> {
     this.payloads.record('/test/scores', 18, { contestants: [] });
-    return { category: 'GOLF', golfersNotStarted: 0, failedRows: [], externalEventId: 'empty-diagnostics-event', rounds: [] };
+    return { category: 'GOLF', notStartedExternalIds: [], failedRows: [], externalEventId: 'empty-diagnostics-event', rounds: [] };
   }
 }
 

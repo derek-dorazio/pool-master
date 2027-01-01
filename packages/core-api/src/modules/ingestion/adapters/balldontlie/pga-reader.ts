@@ -31,6 +31,7 @@ import {
   toSportEvent,
   toTourParticipant,
 } from './pga-mapping';
+import { participantFeedId } from './participant-feed-id';
 import { vendorEventIdOf } from './vendor-event-id';
 import { failedPlayerRow, fieldsOf, readEachRow, unreadRow } from './vendor-row';
 
@@ -135,15 +136,15 @@ export class PgaReader {
     requireStrokePlay(tournament);
     const results = readEachRow(
       await this.client.getAllRows(this.paths.results, { tournament_id: tournament.id }, pgaTournamentResultSchema),
-      (result) => toGolfRoundUpdates(tournament, result, this.paths.results),
+      (result) => ({ rounds: toGolfRoundUpdates(tournament, result, this.paths.results), golfer: playerOfCompetitor(result.competitor, this.paths.results) }),
     );
     return {
       category: 'GOLF',
       externalEventId: eventId,
-      rounds: results.rows.flat(),
+      rounds: results.rows.flatMap(({ rounds }) => rounds),
       final: isTournamentFinal(tournament),
       cancelled: isTournamentCancelled(tournament),
-      golfersNotStarted: results.rows.filter((rounds) => rounds.length === 0).length,
+      notStartedExternalIds: results.rows.filter(({ rounds }) => rounds.length === 0).map(({ golfer }) => participantFeedId(golfer.id)),
       failedRows: results.unread.map((unread) => failedPlayerRow(SyncWriteSubject.SPORT_EVENT_PARTICIPANT_STANDING, unread, ({ competitor }) => playerNestedIn(competitor))),
     };
   }
