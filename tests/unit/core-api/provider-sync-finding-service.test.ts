@@ -13,6 +13,7 @@ import { testDomainEvents, testJobQueue } from '../../support/domain-events';
 import { inMemoryBackgroundJobs, testCurrentJobStart, calledVia, viaJobHandler, viaSweep } from '../../support/in-memory-background-jobs';
 import type { ProviderSyncFindingRepository, SlotNamePatternChoice } from '@poolmaster/shared/db';
 import {
+  JobStartedAs,
   AdminOverrideFact,
   BackgroundJobType,
   ParticipantStatus,
@@ -233,6 +234,7 @@ function service(overrides: Partial<ProviderSyncFindingServiceDeps> = {}) {
       },
     },
     jobs: testJobQueue(),
+    ownRequestJobs: testJobQueue().as(JobStartedAs.OWN_REQUEST),
     domainEvents: testDomainEvents(),
     kindDefinitions: syncFindingKindDefinitions,
     actionDefinitions: syncFindingActionDefinitions,
@@ -1284,7 +1286,7 @@ describe('ProviderSyncFindingService.rerunRatingsJob', () => {
   it('answers one rating of the finding\'s league, held to one waiting per league, and leaves the finding for the run to resolve', async () => {
     const jobs = inMemoryBackgroundJobs();
     const table = inMemoryFindings([historyMissing()]);
-    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
+    const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs, currentStart: testCurrentJobStart });
     const { findings } = service({ repository: table.repository, jobs: queue });
 
     // As the admin route does on two presses: queue the job the service answers.
@@ -1301,7 +1303,7 @@ describe('ProviderSyncFindingService.rerunRatingsJob', () => {
   it('refuses a re-run on a finding of another kind, or one already resolved, as 409, and queues nothing', async () => {
     const jobs = inMemoryBackgroundJobs();
     const table = inMemoryFindings([finding({ id: 'unmapped' }), historyMissing({ id: 'resolved', status: ProviderSyncFindingStatus.RESOLVED })]);
-    const { findings } = service({ repository: table.repository, jobs: new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart }) });
+    const { findings } = service({ repository: table.repository, jobs: new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs, currentStart: testCurrentJobStart }) });
 
     for (const id of ['unmapped', 'resolved']) {
       await expect(findings.rerunRatingsJob(id, { userId: 'admin-1' })).rejects.toMatchObject({ code: 'SYNC_FINDING_ACTION_NOT_OFFERED'});

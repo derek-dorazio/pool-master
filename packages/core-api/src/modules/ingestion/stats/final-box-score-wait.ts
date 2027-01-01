@@ -18,8 +18,8 @@
 
 import type { BoxScoreWaitSettings, FinalBoxScoreAwaitedGame, GamePlayerStatRepository, ProviderSettingsRepository, SportLeagueRepository } from '@poolmaster/shared/db';
 import type { Clock } from '../../../core/clock';
-import { MINUTE_MS, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, syncsOnSchedule, type BackgroundJobRequest, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
-import type { JobRequests } from '../../background-jobs/background-job-queue';
+import { MINUTE_MS, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, syncsOnSchedule, type BackgroundJobRequest, type JobStartedAs, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
+import type { JobDoor, JobRequests } from '../../background-jobs/background-job-queue';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
 import { syncEventBoxScoresJob } from './event-box-score-sync-job';
 
@@ -37,7 +37,11 @@ export interface FinalBoxScoreWaitDeps {
   sportLeagues: Pick<SportLeagueRepository, 'findMappingsSyncing'>;
   /** How long that provider league's final box score is waited for (providers). */
   providers: Pick<ProviderSettingsRepository, 'findBoxScoreWaits'>;
-  jobs: JobRequests;
+  /**
+   * The wait's own schedule door (#4529): it asks for the same read on every look, so a read that
+   * fails is not tried again by the queue; the next look asks again.
+   */
+  jobs: JobRequests & JobDoor<typeof JobStartedAs.SCHEDULE_RUN>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfSeasonSlots'>;
   tuning: FinalBoxScoreWaitTuning;
   now: Clock;

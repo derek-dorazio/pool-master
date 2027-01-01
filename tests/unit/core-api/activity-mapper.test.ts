@@ -3,7 +3,7 @@
  * sport league and event it is about, as the Activity read answers it.
  */
 import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
-import { BackgroundJobKind, BackgroundJobStatus, BackgroundJobType, JobErrorType, JobTrigger, type BackgroundJob } from '@poolmaster/shared/domain';
+import { JobStartedAs, BackgroundJobKind, BackgroundJobStatus, BackgroundJobType, JobErrorType, JobTrigger, type BackgroundJob } from '@poolmaster/shared/domain';
 import { ActivityJobDtoSchema } from '@poolmaster/shared/dto';
 import { toActivityJobDto } from '../../../packages/core-api/src/mappers/activity.mapper';
 import type { ActivityJob } from '../../../packages/core-api/src/modules/activity/activity-service';
@@ -24,7 +24,7 @@ function buildJob(overrides: Partial<BackgroundJob> = {}): BackgroundJob {
     runAt: CREATED_AT,
     attempts: 0,
     itemErrorCount: 0,
-    trigger: JobTrigger.SCHEDULE,
+    trigger: JobTrigger.SCHEDULE, startedAs: JobStartedAs.SCHEDULE_RUN,
     createdAt: CREATED_AT,
     ...overrides,
   };
@@ -107,9 +107,9 @@ describe('toActivityJobDto', () => {
   it('names the admin who started an ADMIN job by their full name, falling back to their username when they have none', () => {
     const starter = { id: '00000000-0000-4000-8000-0000000000aa', firstName: 'Dana', lastName: 'Lee', username: 'dlee', email: 'dana@example.com' };
 
-    expect(toActivityJobDto(presented(buildJob({ trigger: JobTrigger.ADMIN, startedBy: starter }))).startedBy)
+    expect(toActivityJobDto(presented(buildJob({ trigger: JobTrigger.ADMIN, startedAs: JobStartedAs.FOLLOW_UP, startedBy: starter }))).startedBy)
       .toEqual({ id: starter.id, displayName: 'Dana Lee' });
-    expect(toActivityJobDto(presented(buildJob({ trigger: JobTrigger.ADMIN, startedBy: { ...starter, firstName: '', lastName: ' ' } }))).startedBy)
+    expect(toActivityJobDto(presented(buildJob({ trigger: JobTrigger.ADMIN, startedAs: JobStartedAs.FOLLOW_UP, startedBy: { ...starter, firstName: '', lastName: ' ' } }))).startedBy)
       .toEqual({ id: starter.id, displayName: 'dlee' });
   });
 

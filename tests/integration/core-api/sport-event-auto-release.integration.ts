@@ -9,7 +9,7 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AutoReleaseCheckOutcome, BackgroundJobType, CompetitionFormat, ContestType, MatchFormat, ParticipantType, ReleaseCheckKey, Sport, SportEventStatus, ProviderCode } from '@poolmaster/shared/domain';
+import { JobSchedule, AutoReleaseCheckOutcome, BackgroundJobType, CompetitionFormat, ContestType, MatchFormat, ParticipantType, ReleaseCheckKey, Sport, SportEventStatus, ProviderCode } from '@poolmaster/shared/domain';
 import { SportEventAutoReleaseScheduler } from '../../../packages/core-api/src/modules/events/sport-event-auto-release-scheduler';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { createSportEventRow } from '../../support/sport-event-rows';
@@ -38,6 +38,7 @@ import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { createEventRounds } from '../../support/slotted-events';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { TEST_TUNING } from '../../support/system-config';
+import { scheduleDoorOf } from '../../support/job-schedule-doors';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const errorCode = (response: { json: () => unknown }) => zErrorEnvelope.parse(response.json()).error.code;
@@ -60,7 +61,7 @@ function sweep() {
   return runnableSweep((sweeps) => new SportEventAutoReleaseScheduler({ intervalMs: TEST_TUNING.checkEvery.housekeepingMs, sweeps, now: () => new Date(),
     unitOfWork: integrationJobUnitOfWork(),
     sportEvents: integrationOwners().events.sportEvents,
-    jobs: integrationBackgroundJobs().queue,
+    jobs: scheduleDoorOf(integrationBackgroundJobs().queue, JobSchedule.SPORT_EVENT_AUTO_RELEASE),
     jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
   })).runSweep();
 }
