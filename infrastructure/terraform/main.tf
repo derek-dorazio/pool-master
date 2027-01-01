@@ -44,9 +44,6 @@ provider "aws" {
 locals {
   name_prefix = "${var.project_name}-${var.environment}"
   services    = ["core-api"]
-  # #1495 — the BALLDONTLIE key goes to core-api only once it is set; core-api reads each
-  # provider's base URL and pacing from its Provider row (#2039), not from the environment.
-  balldontlie_enabled = nonsensitive(trimspace(var.balldontlie_api_key) != "")
   # #1498 — the webhook receiver verifies deliveries only once the endpoint's signing secret is set.
   balldontlie_webhook_enabled = nonsensitive(trimspace(var.balldontlie_webhook_secret) != "")
 
@@ -553,15 +550,14 @@ resource "aws_iam_role_policy" "ecs_execution_jwt_secret" {
     Statement = [{
       Effect   = "Allow"
       Action   = ["secretsmanager:GetSecretValue"]
-      Resource = concat([aws_secretsmanager_secret.jwt_secret.arn, aws_secretsmanager_secret.first_root_admin_password.arn, aws_secretsmanager_secret.database_url.arn], aws_secretsmanager_secret.balldontlie_api_key[*].arn, aws_secretsmanager_secret.balldontlie_webhook_secret[*].arn)
+      Resource = concat([aws_secretsmanager_secret.jwt_secret.arn, aws_secretsmanager_secret.first_root_admin_password.arn, aws_secretsmanager_secret.database_url.arn, aws_secretsmanager_secret.balldontlie_api_key.arn], aws_secretsmanager_secret.balldontlie_webhook_secret[*].arn)
     }]
   })
 }
 
-# #1495 — the BALLDONTLIE API key, only once one is supplied.
+# #1495 — the BALLDONTLIE API key. core-api reads the provider's base URL and pacing from its
+# Provider row (#2039), not from the environment.
 resource "aws_secretsmanager_secret" "balldontlie_api_key" {
-  count = local.balldontlie_enabled ? 1 : 0
-
   name        = "${local.name_prefix}-balldontlie-api-key"
   description = "BALLDONTLIE API key for ${local.name_prefix} core-api (#1495)."
 
@@ -572,9 +568,7 @@ resource "aws_secretsmanager_secret" "balldontlie_api_key" {
 }
 
 resource "aws_secretsmanager_secret_version" "balldontlie_api_key" {
-  count = local.balldontlie_enabled ? 1 : 0
-
-  secret_id     = aws_secretsmanager_secret.balldontlie_api_key[0].id
+  secret_id     = aws_secretsmanager_secret.balldontlie_api_key.id
   secret_string = var.balldontlie_api_key
 }
 
@@ -905,7 +899,7 @@ resource "aws_ecs_task_definition" "core_api" {
       [{ name = "DATABASE_URL", valueFrom = aws_secretsmanager_secret.database_url.arn }],
       [{ name = "JWT_SECRET", valueFrom = aws_secretsmanager_secret.jwt_secret.arn }],
       [{ name = "FIRST_ROOT_ADMIN_PASSWORD", valueFrom = aws_secretsmanager_secret.first_root_admin_password.arn }],
-      [for secret in aws_secretsmanager_secret.balldontlie_api_key : { name = "BALLDONTLIE_API_KEY", valueFrom = secret.arn }],
+      [{ name = "BALLDONTLIE_API_KEY", valueFrom = aws_secretsmanager_secret.balldontlie_api_key.arn }],
       [for secret in aws_secretsmanager_secret.balldontlie_webhook_secret : { name = "BALLDONTLIE_WEBHOOK_SECRET", valueFrom = secret.arn }],
     )
     logConfiguration = {

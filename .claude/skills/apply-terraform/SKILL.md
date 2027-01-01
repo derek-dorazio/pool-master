@@ -95,13 +95,11 @@ Every secret keeps the value the environment already has (`rules/workflow-rules.
   which reads it from the connection string kept in Secrets Manager,
   `poolmaster-<env>-database-url`.
 
-- **`balldontlie_api_key`** — optional. Empty leaves BALLDONTLIE unbound, and an apply
-  without it on an environment that has a key deletes the key's secret and unbinds the
-  provider. So once `poolmaster-<env>-balldontlie-api-key` exists, every hand-over includes
-  step 3c. The first apply that adds the key exports the new key from the vendor's
-  dashboard instead.
-- **`balldontlie_webhook_secret`** — optional, the same way: empty leaves the webhook route
-  refusing every delivery. Once `poolmaster-<env>-balldontlie-webhook-secret` exists, every
+- **`balldontlie_api_key`** — required: the plan refuses without it. Every hand-over includes
+  step 3c; the first apply of a new environment exports the key from the vendor's dashboard
+  instead.
+- **`balldontlie_webhook_secret`** — optional: empty leaves the webhook route refusing every
+  delivery, and an apply without it on an environment that has one deletes the secret. Once `poolmaster-<env>-balldontlie-webhook-secret` exists, every
   hand-over includes step 3d. The first apply that adds it exports the secret the vendor showed
   when the webhook endpoint was created, and its plan also adds the quiet-notification log
   metric filter and alarm.

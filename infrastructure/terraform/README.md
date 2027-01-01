@@ -37,10 +37,9 @@ URL and the requests a minute its plan allows are set on the root admin Provider
 Terraform. Terraform carries only each provider's secrets. There is no mock provider in any
 deployed environment; the test suites run their own.
 
-Setting `balldontlie_api_key` stores the key as the
-`poolmaster-<env>-balldontlie-api-key` secret, and passes it to core-api as
-`BALLDONTLIE_API_KEY`. Left empty, core-api does not run BALLDONTLIE even where its row is on. Once the secret exists, every
-apply must reuse it (the `apply-terraform` skill, step 3c), or the apply deletes it.
+`balldontlie_api_key` is required: a deployed core-api does not start without it. It is stored as
+the `poolmaster-<env>-balldontlie-api-key` secret and passed to core-api as `BALLDONTLIE_API_KEY`.
+Every apply reuses it (the `apply-terraform` skill, step 3c).
 
 `balldontlie_webhook_secret` (#1498) is the signing secret BALLDONTLIE shows once when the webhook
 endpoint is created or its secret rotated. Set, it is stored as the
