@@ -26,7 +26,7 @@ const meta = {
       {
         piece: { LeagueSetupGuideCard },
         kind: 'composite',
-        job: "A new league's setup steps for its commissioners: each done or with a button to the page where it is done, and Hide guide, which asks first. It reads the guide, runs the hide, and draws nothing once the API says the guide is over.",
+        job: "A new league's setup steps for its commissioners: each done or with a button to the page where it is done, and Hide guide, which asks first. It reads the guide, runs the hide, and draws nothing while it loads, when the read fails or once the guide is over: whether the card exists is what the read answers.",
         useWhen: "A commissioner's page should lead a new league through being set up.",
         notWhen: [
           { when: 'it checks whether one thing is ready and links nowhere', use: { CheckList } },
