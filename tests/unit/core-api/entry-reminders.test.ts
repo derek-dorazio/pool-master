@@ -875,6 +875,7 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
       expect(remindedUserIds()).toEqual([nora.user.id, dana.user.id].sort());
       expect(abouts()).toEqual([1, 2].map(() => ({ kind: EmailSubjectKind.CONTEST_ENTRY_REMINDER_SEND, contestEntryReminderSendId: 'send-1' })));
       expect(outbox.rows.every((row) => row.textBody?.includes('Your league\'s commissioner sent you this reminder.'))).toBe(true);
+      expect(outbox.rows.map((row) => row.templateKey)).toEqual(['CONTEST_ENTRY_REMINDER_SEND', 'CONTEST_ENTRY_REMINDER_SEND']);
     });
 
     it('sends one press once however often its job runs, a second press again, and leaves the automatic reminder to go at its own time', async () => {
@@ -893,7 +894,7 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
       expect(outbox.rows).toHaveLength(2);
 
       await sweep(service, before(CLOSES_AT, 48, 1));
-      expect(outbox.rows).toHaveLength(3);
+      expect(outbox.rows.map((row) => row.templateKey)).toEqual(['CONTEST_ENTRY_REMINDER_SEND', 'CONTEST_ENTRY_REMINDER_SEND', 'CONTEST_ENTRY_REMINDER']);
       expect(outbox.rows.at(-1)?.textBody).not.toContain('commissioner sent you');
     });
 

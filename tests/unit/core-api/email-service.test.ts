@@ -534,11 +534,12 @@ describe('email service: categories a member turned off', () => {
 });
 
 describe('email service: the league\'s plan', () => {
-  /** PLAN_CONFIG's defaults with the entry receipt starting at Pro, so a Free league lacks it. */
-  function receiptFromPro(): PlanConfig {
+  /** PLAN_CONFIG's defaults with the entry receipt starting at `plan`. */
+  function receiptFrom(plan: LeaguePlan): PlanConfig {
     const defaults = PLAN_SETTINGS.defaults('test');
-    return { ...defaults, features: { ...defaults.features, [PlanFeature.EMAIL_CONTEST_ENTRY_COMPLETED]: LeaguePlan.PRO } };
+    return { ...defaults, features: { ...defaults.features, [PlanFeature.EMAIL_CONTEST_ENTRY_COMPLETED]: plan } };
   }
+  const receiptFromPro = () => receiptFrom(LeaguePlan.PRO);
 
   it('skips an email whose plan feature the league\'s plan lacks, recording NOT_IN_PLAN with no content and logging ids only', async () => {
     const outbox = inMemoryEmailMessages();
@@ -577,7 +578,7 @@ describe('email service: the league\'s plan', () => {
     const free = { ...LEAGUE, plan: LeaguePlan.FREE };
 
     const before = await email.send('CONTEST_ENTRY_COMPLETED', entryReceipt('user-1', free));
-    config = PLAN_SETTINGS.defaults('test');
+    config = receiptFrom(LeaguePlan.FREE);
     const after = await email.send('CONTEST_ENTRY_COMPLETED', { ...entryReceipt('user-1', free), about: { kind: EmailSubjectKind.ENTRY_SUBMISSION, entryId: 'entry-1', sportEventId: 'event-1', submittedAt: new Date(NOW.getTime() + 1) } });
 
     expect(before.status).toBe('SKIPPED');

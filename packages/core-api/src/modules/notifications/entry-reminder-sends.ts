@@ -1,7 +1,7 @@
 /**
- * A commissioner's "Send reminder" on a contest (#4109, Derek 2026-12-29): the automatic entry
- * reminder's email, sent once by hand to the members of teams not entered yet. This class says
- * whether they may send one now, for the contest page's offer and the send alike, and writes the
+ * A commissioner's "Send reminder" on a contest (#4109, Derek 2026-12-29): the entry reminder, sent
+ * once by hand to the members of teams not entered yet, as an email and a plan feature of its own
+ * (`CONTEST_ENTRY_REMINDER_SEND`, #4545). This class says whether they may send one now, for the contest page's offer and the send alike, and writes the
  * press with the job that emails it. Who is told is `EntryReminders`'.
  * Don't use for: the automatic reminders (`EntryRemindersSweep`), which no press starts or stops.
  */
@@ -27,7 +27,7 @@ export interface EntryReminderOffer {
   block: EntryReminderBlock | null;
   /** When the wait after the last send ends, while it is the reason; else null. */
   availableAgainAt: Date | null;
-  /** The lowest plan with entry reminders, while the league's plan leaving them out is the reason; else null. */
+  /** The lowest plan with the reminder sent by hand, while the league's plan leaving it out is the reason; else null. */
   unlockedBy: LeaguePlan | null;
 }
 
@@ -104,8 +104,8 @@ export class EntryReminderSends {
   private async offerFor(contest: ContestWithCoverage, contestSeasonSlotId: string | null): Promise<EntryReminderOffer> {
     if (contestSeasonSlotId === null) return { block: EntryReminderBlock.ENTRIES_CLOSED, availableAgainAt: null, unlockedBy: null };
     const entitlements = await this.deps.planEntitlements.forLeague(contest.leagueId);
-    if (!entitlements.features.has(PlanFeature.EMAIL_CONTEST_ENTRY_REMINDER)) {
-      return { block: EntryReminderBlock.NOT_IN_PLAN, availableAgainAt: null, unlockedBy: planUnlocking(entitlements, PlanFeature.EMAIL_CONTEST_ENTRY_REMINDER) };
+    if (!entitlements.features.has(PlanFeature.EMAIL_CONTEST_ENTRY_REMINDER_SEND)) {
+      return { block: EntryReminderBlock.NOT_IN_PLAN, availableAgainAt: null, unlockedBy: planUnlocking(entitlements, PlanFeature.EMAIL_CONTEST_ENTRY_REMINDER_SEND) };
     }
     const lastSentAt = await this.deps.sends.findNewestSentAt(contest.id, contestSeasonSlotId);
     if (lastSentAt === null) return { block: null, availableAgainAt: null, unlockedBy: null };
@@ -119,7 +119,7 @@ export class EntryReminderSends {
       case EntryReminderBlock.ENTRIES_CLOSED:
         return new EntryReminderSendError('The contest takes no entries', 'CONTEST_ENTRY_REMINDER_ENTRIES_CLOSED', 409);
       case EntryReminderBlock.NOT_IN_PLAN:
-        return planFeatureNotIncludedError(PlanFeature.EMAIL_CONTEST_ENTRY_REMINDER);
+        return planFeatureNotIncludedError(PlanFeature.EMAIL_CONTEST_ENTRY_REMINDER_SEND);
       case EntryReminderBlock.SENT_RECENTLY:
         return new EntryReminderSendError('A reminder was sent recently', 'CONTEST_ENTRY_REMINDER_SENT_RECENTLY', 409);
     }

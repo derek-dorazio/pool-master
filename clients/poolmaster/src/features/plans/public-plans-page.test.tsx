@@ -32,16 +32,21 @@ vi.mock('@/lib/logger', () => ({
 
 const FREE_FEATURES = [
   PlanFeature.EMAIL_CONTEST_OPENED,
-  PlanFeature.EMAIL_CONTEST_ENTRY_COMPLETED,
   PlanFeature.EMAIL_CONTEST_RESULTS,
-  PlanFeature.EMAIL_CONTEST_EVENT_CHANGED,
 ];
-const PRO_FEATURES = Object.values(PlanFeature).filter((feature) => feature !== PlanFeature.ALL_TIME_SUMMARY && feature !== PlanFeature.RECORD_BOOK);
+const PREMIUM_FEATURES: PlanFeature[] = [
+  PlanFeature.EMAIL_CONTEST_ENTRY_REMINDER,
+  PlanFeature.EMAIL_CONTEST_STARTED_SUMMARY,
+  PlanFeature.EMAIL_CONTEST_STANDINGS,
+  PlanFeature.ALL_TIME_SUMMARY,
+  PlanFeature.RECORD_BOOK,
+];
+const PRO_FEATURES = Object.values(PlanFeature).filter((feature) => !PREMIUM_FEATURES.includes(feature));
 
 const PLANS = [
   buildPlanEntitlements({ plan: LeaguePlan.FREE, caps: { ENTRIES_PER_CONTEST: 20, SPORTS_LEAGUES_PER_YEAR: 5 }, features: FREE_FEATURES, commissionerSelectable: true }),
   buildPlanEntitlements({ plan: LeaguePlan.PRO, caps: { ENTRIES_PER_CONTEST: 50, SPORTS_LEAGUES_PER_YEAR: 15 }, features: PRO_FEATURES, commissionerSelectable: true }),
-  buildPlanEntitlements({ plan: LeaguePlan.PREMIUM, caps: { ENTRIES_PER_CONTEST: 100, SPORTS_LEAGUES_PER_YEAR: 30 }, features: [...PRO_FEATURES, PlanFeature.ALL_TIME_SUMMARY, PlanFeature.RECORD_BOOK], commissionerSelectable: true }),
+  buildPlanEntitlements({ plan: LeaguePlan.PREMIUM, caps: { ENTRIES_PER_CONTEST: 100, SPORTS_LEAGUES_PER_YEAR: 30 }, features: [...PRO_FEATURES, ...PREMIUM_FEATURES], commissionerSelectable: true }),
   buildPlanEntitlements({ caps: { ENTRIES_PER_CONTEST: 500, SPORTS_LEAGUES_PER_YEAR: 50 } }),
 ];
 
@@ -77,7 +82,7 @@ describe('PublicPlansPage', () => {
     }
     const pro = within(screen.getByTestId('plan-card-PRO'));
     expect(pro.getByText('Everything in Free, plus')).toBeInTheDocument();
-    expect(pro.getByTestId('plan-card-PRO-highlights')).toHaveTextContent('8 more emails');
+    expect(pro.getByTestId('plan-card-PRO-highlights')).toHaveTextContent('7 more emails');
     expect(screen.getByTestId('plan-card-PREMIUM-highlights')).toHaveTextContent('All years');
     expect(screen.getByTestId('public-plans-header')).toHaveTextContent(`Premium free for 6 months · ${displayString('page.plans.publicPlansEveryPlan')}`);
     expect(listLeaguesMock).not.toHaveBeenCalled();
@@ -154,17 +159,19 @@ describe('PublicPlansPage', () => {
     expect(within(screen.getByTestId('public-plans-cta')).getByRole('heading', { name: 'Start your league today' })).toBeInTheDocument();
   });
 
-  it('starts the comparison with the twelve emails folded to a count per plan, and opens them on a tap', async () => {
+  it('starts the comparison with the twelve emails folded to a count per plan, and opens them on a tap, the reminder sent by hand on a lower plan than the automatic ones', async () => {
     renderPage();
     const emails = within(await screen.findByTestId('plan-comparison-section-EMAILS'));
 
-    expect(emails.getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['4 of 12', '12 of 12', '12 of 12', '12 of 12']);
+    expect(emails.getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['2 of 12', '9 of 12', '12 of 12', '12 of 12']);
     expect(emails.queryByTestId('plan-comparison-row-EMAIL_CONTEST_ENTRY_REMINDER')).not.toBeInTheDocument();
 
     fireEvent.click(emails.getByTestId('plan-comparison-toggle-EMAILS'));
 
     const reminder = within(emails.getByTestId('plan-comparison-row-EMAIL_CONTEST_ENTRY_REMINDER'));
-    expect(reminder.getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['Not included', 'Included', 'Included', 'Included']);
+    expect(reminder.getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['Not included', 'Not included', 'Included', 'Included']);
+    const sentByHand = within(emails.getByTestId('plan-comparison-row-EMAIL_CONTEST_ENTRY_REMINDER_SEND'));
+    expect(sentByHand.getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['Not included', 'Included', 'Included', 'Included']);
   });
 
   it('keeps each row\'s description behind a (?) on its name, not under it', async () => {
