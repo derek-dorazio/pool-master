@@ -20,7 +20,7 @@ const FindingsRowDtoSchema = z.object({
   failedEmail: z.object({
     templateKey: z.enum(EmailTemplateKey).describe('The kind of system email.'),
     failedCount: z.number().int().min(1).describe('How many of it failed since one was last sent.'),
-    newestError: z.string().nullable().describe('Why the newest of them failed, as the mail service or the sender said it; null when the mail service rejected it without saying.'),
+    newestError: z.string().nullable().describe('Why the newest of them failed, as the mail service or the sender said it; of emails queued together, the error most of the failures share. Null only when none was recorded.'),
   }).nullable().describe('For FAILED_EMAIL (#4595): the emails of one kind we could not send (the mail service refused them, or they ran past their send-by time), as one row however many failed. A bounce or a spam report is never one. It leaves once a later email of that kind is sent, or once the emails age out; nothing closes it. Null for any other source.'),
   overrideRow: z.object({
     subject: z.enum(AdminOverrideSubject).describe('The kind of row the overrides hang on (getAdminOverrideSubjectRow\'s subject).'),

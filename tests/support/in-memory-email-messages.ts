@@ -99,8 +99,13 @@ export function inMemoryEmailMessages(now: () => Date = () => new Date()): InMem
       kinds.set(row.templateKey, [...kinds.get(row.templateKey) ?? [], row]);
     }
     return [...kinds].map(([templateKey, failed]) => {
-      const newest = failed.reduce((latest, row) => (row.createdAt > latest.createdAt ? row : latest));
-      return { templateKey, failedCount: failed.length, newestQueuedAt: newest.createdAt, newestError: newest.lastError ?? null };
+      const newestQueuedAt = new Date(Math.max(...failed.map((row) => row.createdAt.getTime())));
+      // Emails queued together tie: the error most of the failures share, then by its text.
+      const sharedBy = (error: string | undefined) => failed.filter((row) => row.lastError === error).length;
+      const [newest] = failed
+        .filter((row) => row.createdAt.getTime() === newestQueuedAt.getTime())
+        .sort((left, right) => sharedBy(right.lastError) - sharedBy(left.lastError) || (left.lastError ?? '').localeCompare(right.lastError ?? ''));
+      return { templateKey, failedCount: failed.length, newestQueuedAt, newestError: newest.lastError ?? null };
     }).sort((left, right) => right.newestQueuedAt.getTime() - left.newestQueuedAt.getTime());
   }
 

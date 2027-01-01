@@ -274,6 +274,16 @@ describeRepositoryContract<OutboxWorld>(
         expect(await messages.countKindsWithOpenFailure()).toBe(1);
       });
 
+      it('[open] answers, for emails queued together that failed with different errors, the error most failures share, then the first by its text', async () => {
+        const { messages } = world();
+        for (const error of ['Refused b', 'Timed out', 'Timed out']) await email('EMAIL_TEST', 1, 'FAILED', { error });
+        for (const error of ['Refused b', 'Refused a']) await email('PASSWORD_CHANGED', 1, 'FAILED', { error });
+
+        const kinds = await messages.findKindsWithOpenFailure();
+
+        expect(Object.fromEntries(kinds.map((kind) => [kind.templateKey, [kind.failedCount, kind.newestError]]))).toEqual({ EMAIL_TEST: [3, 'Timed out'], PASSWORD_CHANGED: [2, 'Refused a'] });
+      });
+
       it('[leaves-others] leaves out a kind once a later email of it is sent, even one that bounced, and keeps it while a later one only waits or is a root admin\'s copy', async () => {
         const { messages } = world();
         await email('EMAIL_TEST', 1, 'FAILED');

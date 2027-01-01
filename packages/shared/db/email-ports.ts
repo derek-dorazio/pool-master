@@ -103,7 +103,10 @@ export interface FailedEmailKind {
   failedCount: number;
   /** When the newest of them was queued. */
   newestQueuedAt: Date;
-  /** Why the newest of them failed; null when the mail service rejected it without saying. */
+  /**
+   * Why the newest of them failed, null only when its row holds no error. Of emails queued together,
+   * the error most of the kind's failures share, then the first by its text.
+   */
   newestError: string | null;
 }
 

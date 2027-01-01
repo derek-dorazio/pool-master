@@ -317,14 +317,16 @@ export class PrismaEmailMessageRepository implements EmailMessageRepository {
       _count: { _all: true },
       _max: { createdAt: true },
     });
+    // Newest error first; emails queued together tie, so the error most failures share goes first, then by its text.
+    const errors = groups
+      .flatMap(({ templateKey, lastError, _count, _max }) => (_max.createdAt === null ? [] : [{ templateKey, error: lastError, count: _count._all, queuedAt: _max.createdAt }]))
+      .sort((left, right) => right.queuedAt.getTime() - left.queuedAt.getTime() || right.count - left.count || (left.error ?? '').localeCompare(right.error ?? ''));
     const kinds = new Map<EmailTemplateKey, FailedEmailKind>();
-    for (const { templateKey, lastError, _count, _max } of groups) {
-      if (_max.createdAt === null) continue;
+    for (const { templateKey, error, count, queuedAt } of errors) {
       const kind = kinds.get(templateKey);
-      const newest = kind === undefined || _max.createdAt > kind.newestQueuedAt
-        ? { newestQueuedAt: _max.createdAt, newestError: lastError }
-        : { newestQueuedAt: kind.newestQueuedAt, newestError: kind.newestError };
-      kinds.set(templateKey, { templateKey, failedCount: (kind?.failedCount ?? 0) + _count._all, ...newest });
+      kinds.set(templateKey, kind === undefined
+        ? { templateKey, failedCount: count, newestQueuedAt: queuedAt, newestError: error }
+        : { ...kind, failedCount: kind.failedCount + count });
     }
     return [...kinds.values()].sort((left, right) => right.newestQueuedAt.getTime() - left.newestQueuedAt.getTime());
   }
