@@ -23,6 +23,9 @@ export function issueWords(issue: z.core.$ZodIssue, label: string, isMissing: bo
   if (issue.code === "too_big" && issue.origin === "number") {
     return displayString('page.shared.formTooBig', { label, max: Number(issue.maximum) });
   }
+  if (issue.code === "not_multiple_of") {
+    return displayString('page.shared.formStep', { label, step: issue.divisor });
+  }
   if (issue.code === "too_small" && (issue.origin === "array" || issue.origin === "set")) {
     return issue.minimum === 1 ? displayString('page.shared.formRequired', { label }) : displayString('page.shared.formTooFew', { label, min: Number(issue.minimum) });
   }
