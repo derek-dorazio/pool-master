@@ -312,7 +312,7 @@ describe('RootAdminProfilesPage', () => {
     seed();
     mocks.createPlatformTierProfile
       .mockResolvedValueOnce({
-        error: { error: { code: 'PLATFORM_TIER_PROFILE_INVALID', kind: 'VALIDATION', message: 'A capped last tier needs the most it takes.' } },
+        error: { error: { code: 'PLATFORM_TIER_PROFILE_INVALID', kind: 'VALIDATION', message: 'A capped last tier needs the most it takes.', details: { field: 'lastTierMax' } } },
         response: { status: 422 },
       })
       .mockResolvedValue({ data: { platformTierProfile: platformTierProfile({ id: 'new', code: 'TIERS_5_OF_5_CAPPED', name: '5 of 5, capped', tierCount: 5, tierSize: 5, lastTier: 'CAPPED', lastTierMax: 9, sportLeagueCount: 0 }) } });

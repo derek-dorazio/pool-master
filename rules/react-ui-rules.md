@@ -74,7 +74,12 @@ Examples:
 - Read `response.data` straight. The SDK throws on every refusal (`throwOnError` is set once in
   the generator config, so `data` is typed present), and `lib/api.ts` holds the one error
   interceptor: a refusal arrives as `ApiError` with the envelope's code, a 2xx with no body as
-  `ApiUnexpectedAnswerError`. Screens read both through `extractErrorMessage` / `hasErrorCode`.
+  `ApiUnexpectedAnswerError`. Screens read both through
+  `extractErrorMessage`, and ask what a failure means through the named questions of
+  `lib/errors.ts` (`isRefusal`, `isNotThere`, `isNoAccess`, `isDeadLink`, `isConflict`), which
+  sort the error's `kind` in one switch. A screen compares no kind, code or status number. What a
+  refusal is about or offers is in its typed details (`refusedFieldOf`, `refusalOfferOf`,
+  `errorDetailsOf`). A piece given `reads` needs none of these.
 - An auth-lifecycle call (login, logout, register, the session refresh) passes
   `meta: AUTH_LIFECYCLE`, so its 401 is its answer and never starts a refresh. Nothing matches
   request URLs.

@@ -127,7 +127,7 @@ async function refuseMissingBody(response: Response): Promise<Response> {
 
 /**
  * Every refusal leaves the SDK as an `ApiError` carrying the envelope's code, so screens read
- * `extractErrorMessage` and `hasErrorCode`, and no call site wraps or re-throws. A network
+ * `extractErrorMessage` and the named questions of `lib/errors.ts`, and no call site wraps or re-throws. A network
  * failure, or the missing-body error above, is already an `Error` and passes through.
  */
 function toCodedError(error: unknown, response: Response | undefined): Error {

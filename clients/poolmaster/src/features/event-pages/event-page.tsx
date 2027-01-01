@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, type ReactElement } from 'react';
 import { Navigate, useParams } from 'react-router';
 import { EventPageOfferState, sportHeaderImagePath } from '@poolmaster/contract';
 import type { EventPageDto, EventPageOfferDto, EventPageResponse } from '@/lib/api';
-import { isAddressLeadingNowhere } from './event-page-address';
+import { isRefusal } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { previewOffer } from '@/features/plans/preview-offer';
 import { useLeaguePlansQuery } from '@/features/plans/use-league-plans-query';
@@ -144,7 +144,7 @@ export function EventPage() {
   const { sportUrlSegment = '', sportLeagueUrlSegment = '', urlSegment = '' } = useParams<'sportUrlSegment' | 'sportLeagueUrlSegment' | 'urlSegment'>();
   const pageQuery = useEventPageQuery({ sportUrlSegment, sportLeagueUrlSegment, urlSegment });
   // An address with no page, or one no page could have, has moved: the API says which.
-  const isNotFound = isAddressLeadingNowhere(pageQuery.error);
+  const isNotFound = isRefusal(pageQuery.error);
 
   useEffect(() => {
     if (pageQuery.isError && !isNotFound) {
@@ -175,7 +175,7 @@ export function EventPageAtSportAddress() {
   const { sportUrlSegment = '', urlSegment = '' } = useParams<'sportUrlSegment' | 'urlSegment'>();
   const pageQuery = useEventPageAtSportAddressQuery(sportUrlSegment, urlSegment);
 
-  if (isAddressLeadingNowhere(pageQuery.error)) {
+  if (isRefusal(pageQuery.error)) {
     return <MovedPage />;
   }
   const pending = unansweredPageRead(pageQuery);
