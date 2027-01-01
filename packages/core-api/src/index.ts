@@ -20,6 +20,7 @@ import { LeagueMembershipCache, readLeagueMembershipCacheTtlMs } from './core/le
 import { countingQueries } from './core/request-query-usage';
 import { separateRelationLoads } from './core/relation-load-strategy';
 
+import { signInRateLimitTuning } from './composition/request-limit-tuning';
 import { SignInRateLimit } from './modules/auth/sign-in-rate-limit';
 import { readBalldontlieWebhookSecret } from './modules/ingestion/provider-webhook-routes';
 import { ProviderCode } from '@poolmaster/shared/domain';
@@ -92,7 +93,7 @@ export function buildApp(options: BuildAppOptions = {}) {
       ...(balldontlieWebhookSecret !== undefined && { [ProviderCode.BALLDONTLIE]: balldontlieWebhookSecret }),
     },
     // One sign-in and sign-up limit for every route that signs in or creates an account (#2404).
-    signInRateLimit: new SignInRateLimit({ now: systemClock, logger: app.log }),
+    signInRateLimit: new SignInRateLimit({ now: systemClock, logger: app.log, ...signInRateLimitTuning(config.tuning) }),
     jobLock,
     // Admin saves, and provider syncs that load an event's field, clear the public reads CloudFront keeps (#1181).
     cdn: createCdnInvalidator(process.env, app.log, systemClock),

@@ -41,7 +41,7 @@ export function ChampionshipContestList({
   return (
     <SectionRows testId={`${testIdPrefix}s`}>
       {contests.map((contest) => {
-        const state = describeContestResult(contest);
+        const state = describeContestResult(contest, locale);
         const badge = isInChampionship || contest.count === ContestResultCount.NO_RESULT ? state.badge : null;
         return (
           <ContestRow

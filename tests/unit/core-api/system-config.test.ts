@@ -95,3 +95,34 @@ describe('Credential', () => {
     expect(JSON.stringify(credentials)).toBe('{"jwtSecret":{}}');
   });
 });
+
+describe('readSystemConfig: request limits, body sizes and sessions', () => {
+  it('keeps each request limit profile, body size and session lifetime at its value when nothing is overridden', () => {
+    const { tuning } = read();
+
+    expect(Object.fromEntries(Object.entries(tuning.requestLimits).map(([profile, limit]) => [profile, limit.perMinute]))).toEqual({
+      machine: 1200, open: 600, member: 300, guarded: 60, perAddress: 30, sensitive: 10, mailTrigger: 5,
+    });
+    expect(tuning.bodyBytes).toEqual({ small: 65_536, document: 5_242_880 });
+    expect(tuning.session).toEqual({ accessTokenSeconds: 900, refreshTokenDays: 7, rotatedTokenGraceMs: 10_000 });
+  });
+
+  it('refuses to start when a tighter request limit profile allows more than the looser one before it, so a route naming it never loosens its limit', () => {
+    expect(refusalOf({ JWT_SECRET: SECRET, SYSTEM_CONFIG_REQUEST_LIMITS_SENSITIVE_PER_MINUTE: '31' }))
+      .toContain('requestLimits must not rise from one profile to the next');
+  });
+
+  it('accepts two neighbouring profiles at the same number', () => {
+    expect(read({ SYSTEM_CONFIG_REQUEST_LIMITS_SENSITIVE_PER_MINUTE: '30' }).tuning.requestLimits.sensitive.perMinute).toBe(30);
+  });
+
+  it('refuses to start with a request limit of nothing', () => {
+    expect(refusalOf({ JWT_SECRET: SECRET, SYSTEM_CONFIG_REQUEST_LIMITS_MAIL_TRIGGER_PER_MINUTE: '0' }))
+      .toContain('SYSTEM_CONFIG_REQUEST_LIMITS_MAIL_TRIGGER_PER_MINUTE must be a whole number from 1 to 10000');
+  });
+
+  it('refuses to start when rows are kept for fewer days than an email change\'s undo link works, so the link\'s row outlasts it', () => {
+    expect(refusalOf({ JWT_SECRET: SECRET, SYSTEM_CONFIG_KEPT_OPERATOR_ROWS_DAYS: '6' }))
+      .toContain('kept.operatorRowsDays must be at least 7');
+  });
+});

@@ -168,7 +168,13 @@ export function BoardCell<TAnswer = never, TRequest extends WriteRequest = never
     isWon && "bg-accent/30 font-bold text-foreground",
     isNow && "text-foreground outline outline-2 -outline-offset-1 outline-done",
   );
+  /** What the cell itself shows, wherever its press is drawn. */
+  const cellMarks = {
+    "data-empty": isEmpty || undefined,
+    "data-live-line": isOnLiveLine || undefined,
+  } as const;
   const marks = {
+    ...cellMarks,
     "data-linked": isLinked || undefined,
     "data-mine": isMine || undefined,
     "data-now": isNow || undefined,
@@ -193,7 +199,7 @@ export function BoardCell<TAnswer = never, TRequest extends WriteRequest = never
 
   if (pick !== undefined) {
     return (
-      <div className={look}>
+      <div className={look} {...cellMarks}>
         <CellPickChoice cell={{ column: columnIndex, isLinked, isMine, isNow, isWon, name }} isChosen={!isEmpty} pick={pick} testId={testId}>{content}</CellPickChoice>
       </div>
     );

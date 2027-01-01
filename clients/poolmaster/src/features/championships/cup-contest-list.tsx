@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { CupContestRowDto } from '@/lib/api';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
-import { SectionEmpty, SectionRows, EnumBadge } from '@/features/shared/ui';
+import { useDisplayPreferences, SectionEmpty, SectionRows, EnumBadge } from '@/features/shared/ui';
 import { ContestRow } from '@/features/contests/contest-row';
 import { cupContestNote } from './cup-view';
 
@@ -10,6 +10,7 @@ import { cupContestNote } from './cup-view';
  * Each row opens where every contest list opens it (#1389). It is a section card's body.
  */
 export function CupContestList({ contests, leagueCode }: { contests: CupContestRowDto[]; leagueCode: string }) {
+  const { locale } = useDisplayPreferences();
   if (!contests.length) {
     return <SectionEmpty>{displayString('page.championships.cupContestNoContestsIn')}</SectionEmpty>;
   }
@@ -21,7 +22,7 @@ export function CupContestList({ contests, leagueCode }: { contests: CupContestR
           completedAt={contest.completedAt}
           key={contest.id}
           name={contest.name}
-          note={cupContestNote(contest)}
+          note={cupContestNote(contest, locale)}
           startsAt={contest.firstEventStartsAt}
           status={<EnumBadge enum="CupContestCount" value={contest.count} testId={`cup-contest-${contest.id}-status`} />}
           testId={`cup-contest-${contest.id}`}

@@ -303,22 +303,30 @@ late.
 **#1834, #1858, #3227.** One plugin (`plugins/request-limit.ts`, `@fastify/rate-limit`) is
 registered at the root, right after the auth guard and before every module. As each route registers
 it reads the route's declared `access` (#3161) and gives the route the limit of its role from one
-typed table, `REQUEST_LIMITS` (a new `AccessRole` does not compile without a limit); a route of
-several roles takes the tightest. A route may declare a tighter limit with its access
-(`access.limit`; Activity's Run again takes 20 a minute). A looser one stops the app from starting,
-no route opts out (webhooks included), and no module registers a limiter of its own.
+typed table, `REQUEST_LIMIT_PROFILE` (a new `AccessRole` does not compile without a limit); a route
+of several roles takes the tightest. A route may name a tighter profile with its access
+(`access.limit`; Activity's Run again and Close take `sensitive`). A looser one stops the app from
+starting, no route opts out (webhooks included), and no module registers a limiter of its own.
+
+The profiles and their requests a minute, loosest first (#4468; the numbers live only in the system
+config, `requestLimits.<profile>.perMinute`): `machine` 1200, `open` 600, `member` 300, `guarded`
+60, `perAddress` 30, `sensitive` 10, `mailTrigger` 5. The config refuses to start on numbers that
+rise along that order. The sign-in, sign-up, password reset, email change undo and client log
+limits name the same profiles.
 
 A role that needs a session counts per user id, after the guard admits the session, so an office
 pool behind one address is many callers. `PUBLIC`, `INVITE_HOLDER` and `WEBHOOK_SIGNED` count per
 address. Every route counts on its own. More than the limit in a minute answers 429 `RATE_LIMITED`
 with `Retry-After`, and the web's one error interceptor shows its display string on any screen. Each
-operation's OpenAPI entry carries the 429, a sentence with the number, and
-`x-rate-limit: { perMinute, per: user | address }`; the route table integration test fails on a
-route without one, or with one looser than its role's. The count is per process, so the real ceiling
+operation's OpenAPI entry carries the 429, a sentence naming the profile, and
+`x-rate-limit: { profile, per: user | address }`, never a number, so the document is the same under
+every override; the route table integration test fails on a route without one, or with one looser
+than its role's. The count is per process, so the real ceiling
 is the number times the running core-api tasks. The numbers are set from measured honest traffic
 with room above it: the Load test data run (about 300 a minute on its busiest root admin route,
 whose CLI waits out a 429 by its Retry-After), the functional suite (about 55 sign-ins a minute per
-worker from one address) and a member's busiest page. The sign-in, sign-up and password-reset limits
+worker from one address) and a member's busiest page. `guarded` (60) is the exception: a judgement,
+not a measurement, since each of an invite code's routes counts on its own. The sign-in, sign-up and password-reset limits
 stay apart: they count tries at a credential, which is a different rule.
 
 ---

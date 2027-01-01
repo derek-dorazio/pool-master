@@ -12,7 +12,7 @@ import { readFirstRootAdmin, type FirstRootAdmin } from '../../../packages/core-
 import { systemClock } from '../../../packages/core-api/src/core/clock';
 import { fakeLogger } from '../../support/fake-logger';
 import { asWriteRoute, cleanupTestData, createTestUser, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
-import { TEST_JWT_CREDENTIAL } from '../../support/system-config';
+import { TEST_JWT_CREDENTIAL, TEST_TUNING } from '../../support/system-config';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -86,7 +86,7 @@ function usersWithOtherStartAt(at: OtherCommits, other: FirstRootAdmin): UserRep
 function starting(users = integrationAdapters().users) {
   const logger = fakeLogger();
   const adapters = integrationAdapters();
-  const auth = new AuthService(users, adapters.refreshTokens, adapters.userCredentials, systemClock, TEST_JWT_CREDENTIAL, logger);
+  const auth = new AuthService(users, adapters.refreshTokens, adapters.userCredentials, systemClock, TEST_JWT_CREDENTIAL, TEST_TUNING.session, logger);
   return { logger, start: (firstRootAdmin: FirstRootAdmin | null) => asWriteRoute(() => auth.makeFirstRootAdmin(firstRootAdmin)) };
 }
 

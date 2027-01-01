@@ -4,7 +4,7 @@ import { DETAILS_PEEK_HOVER_DELAY_MS } from "./popover-timing";
 import { cn } from "./class-names";
 import { FactList } from "./fact-list";
 import { InfoPopover } from "./info-popover";
-import { SectionFooterLink } from "./section-card";
+import { SectionFooterLink } from "./section-footer-link";
 
 export type DetailsPeekProps = {
   /** The peek card, usually a `PeekCard`, or a component that reads its data and draws one. */

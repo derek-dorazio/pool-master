@@ -4,7 +4,7 @@ import { SignInRateLimit } from '../../../packages/core-api/src/modules/auth/sig
 
 function limitAt(start: Date) {
   let now = start;
-  const limit = new SignInRateLimit({ now: () => now, signInsPerAddressPerMinute: 4, signInsPerIdentifierPerMinute: 2, signUpsPerAddressPerMinute: 1 });
+  const limit = new SignInRateLimit({ now: () => now, signInsPerAddressPerMinute: 4, signInsPerIdentifierPerMinute: 2, signUpsPerAddressPerMinute: 1, idleSweepKeys: 1_000 });
   return { limit, advance: (ms: number) => { now = new Date(now.getTime() + ms); } };
 }
 
@@ -54,20 +54,5 @@ describe('the sign-in and sign-up limits', () => {
     expect(refusalOf(() => limit.assertSignUpAllowed('192.0.2.11'))).toBeNull();
     advance(60_001);
     expect(refusalOf(() => limit.assertSignUpAllowed('192.0.2.10'))).toBeNull();
-  });
-
-  it('reads its limits from the environment when none is given, and refuses a limit that is not a whole number of at least 1', () => {
-    const saved = { ...process.env };
-    try {
-      Object.assign(process.env, { SIGN_IN_PER_ADDRESS_PER_MIN: '1', SIGN_IN_PER_IDENTIFIER_PER_MIN: '5', SIGN_UP_PER_ADDRESS_PER_MIN: '5' });
-      const limit = new SignInRateLimit({ now: () => new Date() });
-      limit.assertSignInAllowed('198.51.100.1', 'riley');
-      expect(refusalOf(() => limit.assertSignInAllowed('198.51.100.1', 'sam'))).toEqual({ code: 'SIGN_IN_RATE_LIMITED', statusCode: 429 });
-
-      process.env['SIGN_UP_PER_ADDRESS_PER_MIN'] = 'none';
-      expect(() => new SignInRateLimit({ now: () => new Date() })).toThrow('SIGN_UP_PER_ADDRESS_PER_MIN must be a whole number of at least 1');
-    } finally {
-      process.env = saved;
-    }
   });
 });

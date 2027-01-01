@@ -144,6 +144,7 @@ import { FetchingJobRunMarks } from '../modules/ingestion/persistence/provider-s
 import { GameBoxScoreSync } from '../modules/ingestion/stats/game-box-score-sync';
 import { activityModule } from '../modules/activity/routes';
 import { requestLimitPlugin } from '../plugins/request-limit';
+import { clientLogTuning } from './request-limit-tuning';
 import { ActivityService } from '../modules/activity/activity-service';
 import { customersModule } from '../modules/customers/routes';
 import { CustomerService } from '../modules/customers/customer-service';
@@ -636,7 +637,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   // #1175: tables that grow without end are trimmed to their retention periods once a night.
   const nightlyCleanupScheduler = new NightlyCleanupScheduler({
     steps: [
-      new RefreshTokenRetention(ports.refreshTokens),
+      new RefreshTokenRetention(ports.refreshTokens, tuning.kept.operatorRowsDays),
       emailRetention,
       new SyncRunDetailsRetention(ports.providerSyncRuns, tuning.kept.operatorRowsDays),
       new SyncRunRetention(ports.providerSyncRuns, tuning.kept.syncRunMonths),
@@ -662,7 +663,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   // The account, league, team and invitation services their routes receive (#3004), each built once.
   // The league and team services still take the client for their own Prisma calls, which #3004's
   // B4 moves behind ports.
-  const { authService, passwordResetService, emailChangeUndoService, userService } = buildAccountServices(ports, { now, undoNow: now, email, appBaseUrl, jwtSecret: credentials.jwtSecret, logger: app.log });
+  const { authService, passwordResetService, emailChangeUndoService, userService } = buildAccountServices(ports, { now, undoNow: now, email, appBaseUrl, jwtSecret: credentials.jwtSecret, tuning, logger: app.log });
   const paymentHistoryService = new PaymentHistoryService({ payments: ports.leaguePayments, contests: ports.contests, users: ports.users, leagues: ports.leagues, logger: app.log });
   const leagueService = new LeagueService({ now: now, membershipCache: leagueMembershipCache,
     leagues: ports.leagues,
@@ -772,7 +773,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   // Before every route, so it documents each one's session as it is declared (#2818).
   app.register(authGuard, { jwtSecret: credentials.jwtSecret });
   // Right after the guard and before every route, so every route gets its role's limit (#3227).
-  app.register(requestLimitPlugin);
+  app.register(requestLimitPlugin, { requestLimits: tuning.requestLimits });
   app.register(healthPlugin);
   // Reads this build's version-info.json: a build without one refuses to start.
   const versionService = new VersionService(readVersionInfo(), readAppEnv(), process.version);
@@ -1281,6 +1282,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   app.register(systemEmailModule, { prefix: '/api/v1/platform/emails', systemEmails });
   const providerDocumentScopes = buildProviderDocumentScopes(ports);
   app.register(ingestionModule, {
+    documentBodyLimitBytes: tuning.bodyBytes.document,
     prefix: '/api/v1/ingestion',
     ingestionService,
     providerRegistry: registry,
@@ -1316,8 +1318,13 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     prefix: '/api/v1/customers',
     customers: new CustomerService({ now: now, leagues: ports.leagues, memberships: ports.leagueMemberships, contests: ports.contests, users: ports.users, logger: app.log }),
   });
-  app.register(clientLogsModule, { prefix: '/api/v1/client-logs', clientLogService: new ClientLogService({ logger: app.log, now: now }) });
+  app.register(clientLogsModule, { prefix: '/api/v1/client-logs', clientLogService: new ClientLogService({
+    logger: app.log,
+    now: now,
+    ...clientLogTuning(tuning),
+  }) });
   app.register(providerWebhooksModule, {
+    bodyLimitBytes: tuning.bodyBytes.small,
     prefix: '/api/v1/provider-webhooks',
     now: now,
     notifications: new ProviderNotificationService({
