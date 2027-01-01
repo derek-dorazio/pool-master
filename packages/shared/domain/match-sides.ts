@@ -82,6 +82,17 @@ export function matchSpread(match: MatchWithSides): number | null {
   return match.sides.find((side) => side.spread !== null)?.spread ?? null;
 }
 
+/**
+ * The spread one side plays the match at (#4613): the stored one for the side that holds it, its
+ * opposite for the other, 0 for both on an even line; null while the match has none. Every screen
+ * and email that shows a side's line reads this, and none turns the stored number round itself.
+ */
+export function sideSpread(match: MatchWithSides, sideNumber: number): number | null {
+  const holder = match.sides.find((side) => side.spread !== null);
+  if (holder === undefined || holder.spread === null) return null;
+  return holder.sideNumber === sideNumber ? holder.spread : 0 - holder.spread;
+}
+
 /** A Game's result for one side, or null while none is written. */
 function sideResultOf(game: Pick<SportEventRoundMatchGame, 'sideResults'>, sideNumber: number): SportEventRoundMatchGameSideResult | null {
   return game.sideResults.find((result) => result.sideNumber === sideNumber) ?? null;

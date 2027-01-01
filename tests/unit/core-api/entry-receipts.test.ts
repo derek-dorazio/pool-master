@@ -97,7 +97,7 @@ function game(options: {
         outcome: MatchSideOutcome.PENDING,
         predictedTeam: options.predictedHome === undefined ? home : team(options.predictedHome),
         predictedFedSeat: null,
-        spread: null,
+        spread: options.homeSpread ?? null,
         pollRank: null,
         pickRefusal: null,
         usedInSlot: null,

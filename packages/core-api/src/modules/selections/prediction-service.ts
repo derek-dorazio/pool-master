@@ -33,6 +33,9 @@ import type { EventBracketSeats, EventBracketSeatsReads } from '../events/event-
 import type { Clock } from '../../core/clock';
 import {
   GameSidePickRefusal,
+  TiebreakerGuessRefusal,
+  sideSpread,
+  isSportEventStatusFinished,
   SlotPicksRefusal,
   PicksSubmitRefusal,
   LeagueStatus,
@@ -276,7 +279,7 @@ export interface GamePickSide extends WeekGameSide {
   predictedTeam: GamePickTeam | null;
   /** In a bracket, the play-in-fed seat the entry's picks put on the side (10h.2f.2), which a pick of the side names; else null. */
   predictedFedSeat: GamePickFedSeat | null;
-  /** The points spread, on side 1 only; null until set. */
+  /** The spread this side plays the game at (`sideSpread`); null until set, and in a pool not against the spread. */
   spread: number | null;
   /** The side's team's rank in its week's poll (#2165); null when unranked, or for a pool that is not ranked. */
   pollRank: number | null;
@@ -407,6 +410,8 @@ export interface GamePicksView {
   tiebreakerValue: number | null;
   /** The contest's tiebreaker (#368): what the guess is of and its range; null when it has none. */
   tiebreaker: ContestTiebreaker | null;
+  /** Why the caller cannot give or change the guess now, by the rule a save refuses by; null when they can (#4613). */
+  tiebreakerRefusal: TiebreakerGuessRefusal | null;
   /** Points so far and the most still possible, one number once the week has settled; null while hidden, where it is not scored, and in a settled week whose picks earn no points (survivor). */
   points: number | null;
   maxPossiblePoints: number | null;
@@ -729,7 +734,7 @@ interface SubmitWeek extends SaveWeek {
 /** What decides whether the viewer may change the entry's picks for the week (`weekPicksRefusal`). */
 type PickWindowWeek = Pick<PickPageWeek, 'contest' | 'engine' | 'window' | 'weekGames' | 'games' | 'slate' | 'configuration' | 'tiebreakerGame' | 'season' | 'predictions' | 'entry' | 'entrySlotId' | 'ownEntry' | 'sportEvent' | 'now'>;
 
-/** What decides when the tiebreaker closes and is revealed: its game's pick. */
+/** What decides when the tiebreaker is revealed: its game's pick. */
 type TiebreakerWindow = Pick<PickPageWeek, 'tiebreakerGame' | 'engine' | 'contest' | 'window' | 'now'>;
 
 /** What decides which teams the entry may pick: the withdrawn, and a survivor's used ones. */
@@ -838,7 +843,7 @@ function sidePickRefusal(rules: TeamPickRules, team: GamePickTeam | null): Pick<
  * on it.
  */
 function gameRow(
-  setup: Pick<WeekSetup, 'engine' | 'sportEvent' | 'window' | 'games' | 'fedSeats' | 'slate' | 'withdrawn'>,
+  setup: Pick<WeekSetup, 'engine' | 'sportEvent' | 'window' | 'games' | 'fedSeats' | 'slate' | 'withdrawn' | 'againstTheSpread'>,
   contest: Pick<Contest, 'status' | 'drawnAt' | 'leagueStatus'>,
   teams: TeamLookup,
   match: SportEventRoundMatchSchedule,
@@ -870,7 +875,7 @@ function gameRow(
           seedNumber: fedSeat.seed,
           candidates: fedSeat.candidateParticipantIds.flatMap((participantId) => teams.byParticipant(participantId) ?? []),
         },
-        spread: matchSide?.spread ?? null,
+        spread: setup.againstTheSpread ? sideSpread(match, side.sideNumber) : null,
         pollRank: setup.slate === null ? null : pollRankOf(setup.slate.polls, match, matchSide?.sportEventParticipantId ?? null),
         // Asked only where the viewer could pick: on another team's entry it would show picks not yet revealed. A fed seat is picked as a seat.
         ...sidePickRefusal({ withdrawn: setup.withdrawn, season: picking.season }, canPick && fedSeat === undefined ? predictedTeam : null),
@@ -1229,13 +1234,26 @@ export class PredictionService {
     return renamed === null ? week : { ...week, entry: { ...week.entry, name: renamed.name } };
   }
 
-  /** Refuses a guess the week cannot take (#2018): the contest has no tiebreaker, its game's pick has locked, or it is outside the range. */
-  private assertTiebreakerTaken(context: TiebreakerWindow & Pick<PickPageWeek, 'configuration' | 'entry'>, guess: number | null): void {
+  /**
+   * Refuses a guess the week cannot take (#2018): one `tiebreakerRefusal` gives a reason against, or
+   * one outside the range. A null sent to a contest with no tiebreaker clears nothing, so it stands.
+   */
+  private assertTiebreakerTaken(context: PickWindowWeek, guess: number | null): void {
     const tiebreaker = context.configuration?.tiebreaker ?? null;
-    const issue = tiebreakerGuessIssue(tiebreaker, guess);
-    if (issue === 'NOT_TAKEN') throw selectionErrors.tiebreakerNotTaken(context.entry.id);
-    if (!this.isTiebreakerOpen(context)) throw selectionErrors.tiebreakerLocked(context.entry.id);
-    if (issue === 'OUT_OF_RANGE' && tiebreaker !== null) throw selectionErrors.tiebreakerOutOfRange(context.entry.id, tiebreaker);
+    switch (this.tiebreakerRefusal(context)) {
+      case TiebreakerGuessRefusal.NO_TIEBREAKER:
+        if (guess !== null) throw selectionErrors.tiebreakerNotTaken(context.entry.id);
+        return;
+      case TiebreakerGuessRefusal.PICKS_CLOSED:
+        // The week's own refusal says more than the tiebreaker's.
+        this.assertWeekTakesChanges(context);
+        return;
+      case TiebreakerGuessRefusal.GAME_NOT_SET:
+      case TiebreakerGuessRefusal.LOCKED:
+        throw selectionErrors.tiebreakerLocked(context.entry.id);
+      case null:
+        if (tiebreaker !== null && tiebreakerGuessIssue(tiebreaker, guess) === 'OUT_OF_RANGE') throw selectionErrors.tiebreakerOutOfRange(context.entry.id, tiebreaker);
+    }
   }
 
   /** The refusal for the first thing stopping a week's picks from passing. */
@@ -1327,10 +1345,19 @@ export class PredictionService {
     }
   }
 
-  /** The tiebreaker can change while its game's pick can: until a week's last game kicks off, until a bracket starts. */
-  private isTiebreakerOpen(context: TiebreakerWindow): boolean {
-    const game = context.tiebreakerGame;
-    return game !== null && areMatchPicksOpen(context.engine.pickWindow, context.contest, context.window, game, context.now);
+  /**
+   * Why the caller cannot give or change the week's tiebreaker guess now (#4613), or null when they
+   * can: the one answer the pick screen shows and every save of a guess refuses by. The guess can
+   * change while its game's pick can: until a week's last game locks, until a bracket starts.
+   */
+  private tiebreakerRefusal(context: PickWindowWeek): TiebreakerGuessRefusal | null {
+    const { engine, contest, window, tiebreakerGame: game, now } = context;
+    if (context.configuration?.tiebreaker == null) return TiebreakerGuessRefusal.NO_TIEBREAKER;
+    if (this.weekClosedError(context) !== null) return TiebreakerGuessRefusal.PICKS_CLOSED;
+    if (game !== null && areMatchPicksOpen(engine.pickWindow, contest, window, game, now)) return null;
+    const hasLock = game !== null && matchPickLocksAt(engine.pickWindow, window, game) !== null;
+    // A finished event sets no lock any more, so its guess is over rather than still to open.
+    return hasLock || isSportEventStatusFinished(window.status) ? TiebreakerGuessRefusal.LOCKED : TiebreakerGuessRefusal.GAME_NOT_SET;
   }
 
   /** Another team's tiebreaker shows once its game's picks are revealed. */
@@ -1826,6 +1853,7 @@ export class PredictionService {
       confidenceCount: context.mode === PickEmMode.CONFIDENCE ? context.confidenceGames.length : null,
       confidenceValues: this.confidenceValues(context, lockedConfidences),
       tiebreaker: context.configuration?.tiebreaker ?? null,
+      tiebreakerRefusal: this.tiebreakerRefusal(context),
       tiebreakerMatchId: context.tiebreakerGame?.id ?? null,
       tiebreakerValue: ownEntry || this.isTiebreakerRevealed(context) ? contestEntrySlotTiebreaker(entry, context.entrySlotId) : null,
       points: everyPickShown ? score?.points ?? null : null,
