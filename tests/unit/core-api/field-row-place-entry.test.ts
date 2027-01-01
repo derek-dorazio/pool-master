@@ -102,26 +102,26 @@ describe('FieldRowPlaceEntry', () => {
   it.each([ScoringFamily.FINISH_POSITION, ScoringFamily.HEAD_TO_HEAD])('refuses 422 EVENT_PLACE_WORKED_OUT where the event\'s place is worked out (%s), writing nothing and taking no lock', async (family) => {
     const { placeEntry, writePlace, opened, steps } = entry({ family });
 
-    await expect(placeEntry.enter(EVENT_ID, ROW_ID, { position: 1, tied: false }, ADMIN)).rejects.toMatchObject({ code: 'EVENT_PLACE_WORKED_OUT', statusCode: 422 });
+    await expect(placeEntry.enter(EVENT_ID, ROW_ID, { position: 1, tied: false }, ADMIN)).rejects.toMatchObject({ code: 'EVENT_PLACE_WORKED_OUT' });
     expect([writePlace.mock.calls, opened, steps]).toEqual([[], [], []]);
   });
 
   it('refuses 404 EVENT_PARTICIPANT_NOT_FOUND for a row not on the event\'s field, and for an unknown event', async () => {
-    await expect(entry({ onField: false }).placeEntry.enter(EVENT_ID, ROW_ID, { position: 1, tied: false }, ADMIN)).rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND', statusCode: 404 });
-    await expect(entry().placeEntry.offer('event-unknown', ROW_ID)).rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND', statusCode: 404 });
+    await expect(entry({ onField: false }).placeEntry.enter(EVENT_ID, ROW_ID, { position: 1, tied: false }, ADMIN)).rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND' });
+    await expect(entry().placeEntry.offer('event-unknown', ROW_ID)).rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND' });
   });
 
   it('refuses 409 EVENT_PLACE_NO_STANDING for a row with no standing yet, writing nothing', async () => {
     const { placeEntry, writePlace, opened } = entry({ standing: null });
 
-    await expect(placeEntry.enter(EVENT_ID, ROW_ID, { position: 1, tied: false }, ADMIN)).rejects.toMatchObject({ code: 'EVENT_PLACE_NO_STANDING', statusCode: 409 });
+    await expect(placeEntry.enter(EVENT_ID, ROW_ID, { position: 1, tied: false }, ADMIN)).rejects.toMatchObject({ code: 'EVENT_PLACE_NO_STANDING' });
     expect([writePlace.mock.calls, opened]).toEqual([[], []]);
   });
 
   it('refuses 409 ADMIN_OVERRIDE_SAME_AS_FEED for the place the row already holds, shown the same way, writing nothing', async () => {
     const { placeEntry, writePlace, opened } = entry();
 
-    await expect(placeEntry.enter(EVENT_ID, ROW_ID, { position: 3, tied: true }, ADMIN)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_SAME_AS_FEED', statusCode: 409 });
+    await expect(placeEntry.enter(EVENT_ID, ROW_ID, { position: 3, tied: true }, ADMIN)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_SAME_AS_FEED' });
     expect([writePlace.mock.calls, opened]).toEqual([[], []]);
   });
 
@@ -129,7 +129,7 @@ describe('FieldRowPlaceEntry', () => {
     const correction = standingOverrideOn(ROW_ID, { id: 'standing-correction', kind: AdminOverrideKind.CORRECTION, heldFeedValue: { position: 3, displayPosition: 'T3' }, ...factAt(AdminOverrideFact.FIELD_ROW_PLACE, { sportEventId: EVENT_ID, sportEventParticipantId: ROW_ID }) });
     const held = entry({ standing: fedStanding({ position: 1, displayPosition: '1' }), standingOverride: correction });
 
-    await expect(held.placeEntry.enter(EVENT_ID, ROW_ID, { position: 3, tied: true }, ADMIN)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_REMOVE_TO_RESTORE', statusCode: 409 });
+    await expect(held.placeEntry.enter(EVENT_ID, ROW_ID, { position: 3, tied: true }, ADMIN)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_REMOVE_TO_RESTORE' });
     await held.placeEntry.enter(EVENT_ID, ROW_ID, { position: 2, tied: false }, ADMIN);
     expect(held.closed).toEqual([{ id: 'standing-correction', closedValue: { position: 1, displayPosition: '1' } }]);
     expect(held.opened.map(({ kind }) => kind)).toEqual([AdminOverrideKind.CORRECTION]);

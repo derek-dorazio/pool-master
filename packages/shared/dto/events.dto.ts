@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { NOTE_MAX_LENGTH } from '../domain/text-lengths';
 import { registerSchema } from './schema-registry';
 import {
   ProviderCode,
@@ -313,7 +314,7 @@ export const ReplaceSportEventTierAssignmentsRequestSchema = z.object({
     tierKey: z.string(),
     tierOrderIndex: z.number().int(),
   })).min(1).describe('The full desired placement, applied all or none.'),
-  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is placing participants by hand (#3287). Required when the save moves a participant to another tier, on every event, test events included (#3870): each move is then a hand placement the tiering calculation holds to until the override is removed (422 ADMIN_OVERRIDE_NOTE_REQUIRED without one). Null for a save that only reorders within tiers.'),
+  note: z.string().trim().min(1).max(NOTE_MAX_LENGTH).nullable().describe('Why the admin is placing participants by hand (#3287). Required when the save moves a participant to another tier, on every event, test events included (#3870): each move is then a hand placement the tiering calculation holds to until the override is removed (422 ADMIN_OVERRIDE_NOTE_REQUIRED without one). Null for a save that only reorders within tiers.'),
 }).describe('The drag-and-drop tier save.');
 export type ReplaceSportEventTierAssignmentsRequest = z.infer<typeof ReplaceSportEventTierAssignmentsRequestSchema>;
 
@@ -438,13 +439,13 @@ export const UpdateSportEventParticipantsRequestSchema = z.object({
     ...SportEventParticipantPatchShape,
     tierKey: z.string().min(1).optional().describe('Moves the participant last into this tier by hand, in the same save (#3287): held against the tiering calculation by a root admin override until it is removed. Only before release; 422 UNKNOWN_TIER_KEY for a key the event has no tier for.'),
   })).min(1).describe('Field rows to patch, all or none. Omitted fields are left alone; an entered value is cleared by removing its override, on every event (#3870).'),
-  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is entering the values. Required on every event, test events included (#3870), when the save changes a ranking, seed or odds (each then a fill the feed\'s first value replaces, #3286), or a tier (then held by hand against the calculation, #3287).'),
+  note: z.string().trim().min(1).max(NOTE_MAX_LENGTH).nullable().describe('Why the admin is entering the values. Required on every event, test events included (#3870), when the save changes a ranking, seed or odds (each then a fill the feed\'s first value replaces, #3286), or a tier (then held by hand against the calculation, #3287).'),
 }).describe('One save of the field grid.');
 export type UpdateSportEventParticipantsRequest = z.infer<typeof UpdateSportEventParticipantsRequestSchema>;
 
 const SetFieldRowStatusRequestSchema = z.object({
   toStatus: SportEventParticipantStatusDtoSchema.describe('The status to move the row to: one of the moves listEventParticipantAdminActions offers.'),
-  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is moving it. Required on every event, test events included (#3870), where the move is a correction that holds the feed\'s differing status out until it agrees or the override is removed (#3286).'),
+  note: z.string().trim().min(1).max(NOTE_MAX_LENGTH).nullable().describe('Why the admin is moving it. Required on every event, test events included (#3870), where the move is a correction that holds the feed\'s differing status out until it agrees or the override is removed (#3286).'),
 }).describe('A root admin moves one field row\'s status by hand (#3300).');
 export type SetFieldRowStatusRequest = z.infer<typeof SetFieldRowStatusRequestSchema>;
 
@@ -464,7 +465,7 @@ export type FieldRowPlaceResponse = z.infer<typeof FieldRowPlaceResponseSchema>;
 const EnterFieldRowPlaceRequestSchema = z.object({
   position: z.number().int().min(1).describe('The row\'s place in its event: 1 is best.'),
   tied: z.boolean().describe('Whether another row shares the place: it is then shown "T3".'),
-  note: z.string().trim().min(1).max(500).describe('Why the admin is entering the place. The place stands over the feed\'s until the feed states the same place or the override is removed.'),
+  note: z.string().trim().min(1).max(NOTE_MAX_LENGTH).describe('Why the admin is entering the place. The place stands over the feed\'s until the feed states the same place or the override is removed.'),
 }).describe('A root admin\'s place for one field row, where the event\'s place is fed (#3284).');
 export type EnterFieldRowPlaceRequest = z.infer<typeof EnterFieldRowPlaceRequestSchema>;
 

@@ -9,25 +9,14 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { PlatformTierProfileWrite, ProfileRepository, ProfileTaken } from '@poolmaster/shared/db';
 import {
-  type FieldOrderBasis,
+  CodedError, type FieldOrderBasis,
   findTierLayoutProblem,
   type PlatformTierProfile,
 } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import { withSportLeagueCounts, type ProfileUse } from './profile-use';
 
-export class ProfileError extends Error {
-  constructor(
-    message: string,
-    readonly code: ApiErrorCode,
-    readonly statusCode: number,
-  ) {
-    super(message);
-    this.name = 'ProfileError';
-  }
-}
-
-/** What a profile kind says for itself: their words, their error codes and their values' check. */
+/** What differs between the two kinds: their words, their error codes and their values' check. */
 export interface ProfileKind<TWrite> {
   /** As a sentence names it: "Tier profile". */
   label: string;
@@ -82,30 +71,26 @@ export class ProfileService<TProfile extends { id: string; code: string; name: s
       const [sportLeagues, eventSlots] = await Promise.all([this.deps.countSportLeagues([id]), this.deps.countEventSlots(id)]);
       const used = (sportLeagues.get(id) ?? 0) + eventSlots;
       this.deps.logger?.warn({ profileId: id, useCount: used, kind: this.deps.kind.label }, 'Refused to delete a profile a sport league or tier set names');
-      throw new ProfileError(
-        `${this.deps.kind.label} ${id} is named by ${used} sport league${used === 1 ? '' : 's'} or event tier set${used === 1 ? '' : 's'}, so it cannot be deleted.`,
-        this.deps.kind.codes.inUse,
-        409,
-      );
+      throw new CodedError(this.deps.kind.codes.inUse, `${this.deps.kind.label} ${id} is named by ${used} sport league${used === 1 ? '' : 's'} or event tier set${used === 1 ? '' : 's'}, so it cannot be deleted.`);
     }
     this.deps.logger?.info({ profileId: id, kind: this.deps.kind.label }, 'Deleted profile');
   }
 
   private assertValid(input: TWrite): void {
     const problem = this.deps.kind.findProblem(input);
-    if (problem) throw new ProfileError(problem, this.deps.kind.codes.invalid, 422);
+    if (problem) throw new CodedError(this.deps.kind.codes.invalid, problem);
   }
 
   /** The code's and the name's unique indexes decide, so two writes racing for one get 409, not a 500. */
-  private taken(taken: ProfileTaken, input: TWrite): ProfileError {
+  private taken(taken: ProfileTaken, input: TWrite): CodedError {
     const kind = this.deps.kind.label.toLowerCase();
     return taken === 'codeTaken'
-      ? new ProfileError(`Another ${kind} already has the code "${input.code}".`, this.deps.kind.codes.codeTaken, 409)
-      : new ProfileError(`Another ${kind} is already named "${input.name}".`, this.deps.kind.codes.nameTaken, 409);
+      ? new CodedError(this.deps.kind.codes.codeTaken, `Another ${kind} already has the code "${input.code}".`)
+      : new CodedError(this.deps.kind.codes.nameTaken, `Another ${kind} is already named "${input.name}".`);
   }
 
-  private notFound(id: string): ProfileError {
-    return new ProfileError(`${this.deps.kind.label} ${id} was not found.`, this.deps.kind.codes.notFound, 404);
+  private notFound(id: string): CodedError {
+    return new CodedError(this.deps.kind.codes.notFound, `${this.deps.kind.label} ${id} was not found.`);
   }
 }
 

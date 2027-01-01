@@ -55,7 +55,7 @@ import { errorMessage } from '../../../core/error-message';
 import { PermanentBackgroundJobError, type BackgroundJobContext, type JobWrite } from '../../background-jobs/background-job-runner';
 import type { DomainEvents } from '../../domain-events/domain-events';
 import { DomainEventType } from '../../domain-events/domain-event';
-import { ProviderSeasonScheduleError, type ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
+import { type ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
 import type { ChampionshipYearFrozenRead } from '../../championship/year-open';
 import type { ProviderRosterPlayer } from '../core/provider-interface';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
@@ -63,6 +63,7 @@ import type { FetchingJobRunMarks, ProviderSyncRunLedger } from '../persistence/
 import { emptySyncWriteDiagnostics, summarizeSyncWriteRows, syncChangedRows, type SyncWriteDetailRow, type SyncWriteDiagnostics } from '../core/sync-write-diagnostics';
 import type { SyncLeagueRosterJobPayload } from './league-roster-sync-job';
 import type { SportLeagueSyncReads } from '../../sport-catalog/sport-league-sync-reader';
+import { isCodedError } from '@poolmaster/shared/domain';
 
 export interface LeagueRosterSyncOptions {
   /** Whether the roster read's refusal is tried again: its code's `retryable` (#4434). */
@@ -142,7 +143,7 @@ export class LeagueRosterSync {
     }, context);
     const { run, startedAt } = marked;
     const failed = async (error: unknown): Promise<void> => {
-      await marked.fail(error, { stats: {}, ...(error instanceof ProviderSeasonScheduleError && { errorCode: error.code }) });
+      await marked.fail(error, { stats: {}, ...(isCodedError(error) && { errorCode: error.code }) });
       this.options.logger?.error({
         action: 'ingestion.rosterSync.failed',
         data: { sportLeagueId: sportLeague.id, sportLeague: sportLeague.name, syncRunId: run.id, error: errorMessage(error) },
@@ -162,7 +163,7 @@ export class LeagueRosterSync {
       roster = await this.options.rosterSource.listSeasonRoster(sportLeague.id, current.providerSeasonId);
     } catch (error) {
       await failed(error);
-      if (error instanceof ProviderSeasonScheduleError && !this.options.errorDefinitions.definitionOf(error.code).retryable) {
+      if (isCodedError(error) && !this.options.errorDefinitions.definitionOf(error.code).retryable) {
         throw new PermanentBackgroundJobError(`${error.code}: ${error.message}`, { cause: error });
       }
       throw error;

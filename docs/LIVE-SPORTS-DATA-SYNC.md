@@ -827,7 +827,7 @@ In each field load's unit of work, after the field, `ProviderGameSlateService.sy
 two teams. The run reads the event's stored games once, as their schedule and never a score
 (`EventGamesReader.gameSchedules`, #4035), and again only after a step that wrote them. Nothing
 loads while a team is missing from the field. A load a domain rule refuses (a
-`SportEventError`, such as `BRACKET_INVALID`) undoes only its own writes and raises a
+`CodedError`, such as `BRACKET_INVALID`) undoes only its own writes and raises a
 `GAMES_NOT_SYNCED` finding on the event in the same commit as the field (resolved once a later
 load is not refused). The sync's run keeps the refusal as a `GAMES_NOT_SYNCED` warning whose
 `reasonCode` is the refusal's `ApiErrorCode` (#3433; its `message` is audit text only), with the

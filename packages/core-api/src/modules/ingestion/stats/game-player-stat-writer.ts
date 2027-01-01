@@ -41,9 +41,9 @@
  */
 
 import type { AdminOverrideRepository, GamePlayerStatRepository, GamePlayerStatRow, PlayerPickContestReader, SportLeagueParticipantProviderMappingRepository, StatGame, StoredGamePlayerStatRow, UnitOfWork } from '@poolmaster/shared/db';
-import { AdminOverrideFact, ParticipantType, providerRowOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SyncWriteDisposition, SyncWriteSubject, unheldFactsWriteOf, type AdminOverrideSyncEffect, type EnterableFactsWrite, type FactSource, type ProviderCode, type ProviderSyncFindingRaise, type SportStat, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, ParticipantType, providerRowOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SyncWriteDisposition, SyncWriteSubject, unheldFactsWriteOf, type AdminOverrideSyncEffect, type EnterableFactsWrite, type FactSource, type ProviderCode, type ProviderSyncFindingRaise, type SportStat, type StandingAdminOverride, AutoWriteDecision } from '@poolmaster/shared/domain';
 import { mergeSyncWriteDiagnostics, OVERRIDE_DISPOSITIONS, summarizeSyncWriteRows, type SyncWriteDetailRow, type SyncWriteDiagnostics } from '../core/sync-write-diagnostics';
-import { AutoWriteDecision, decideAutoWrite, type AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
+import { decideAutoWrite, type AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../../admin-overrides/fact-policies';
 import { standingOverridesToWrite } from '../../admin-overrides/scope-locks';
 import type { ProviderPlayerGameStats } from '../core/provider-interface';

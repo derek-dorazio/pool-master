@@ -8,7 +8,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { FastifyBaseLogger } from 'fastify';
 import type { ProviderDocumentRepository, ProviderDocumentScope, ProviderSettingsRepository, SportEventOfLeague, SportEventRepository, SportEventRoundMatchGameRepository, SportLeagueRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import {
-  eventSyncKindsOf,
+  CodedError, eventSyncKindsOf,
   isConnectedProvider,
   isTestDataProvider,
   ProviderSyncKind,
@@ -37,28 +37,6 @@ export type ProviderDocumentErrorCode =
   | 'PROVIDER_DOCUMENT_NOTHING_TO_SYNC'
   | 'TEST_DATA_NOT_ALLOWED';
 
-const STATUS_BY_CODE: Record<ProviderDocumentErrorCode, number> = {
-  PROVIDER_NOT_FOUND: 404,
-  PROVIDER_LEAGUE_NOT_FOUND: 404,
-  PROVIDER_LEAGUE_DISABLED: 422,
-  PROVIDER_TAKES_NO_DOCUMENTS: 422,
-  PROVIDER_DOCUMENT_SHAPE_VERSION: 422,
-  PROVIDER_DOCUMENT_IS_THE_SAMPLE: 422,
-  PROVIDER_DOCUMENT_SCOPE_UNKNOWN: 422,
-  PROVIDER_DOCUMENT_NOTHING_TO_SYNC: 409,
-  TEST_DATA_NOT_ALLOWED: 403,
-};
-
-class ProviderDocumentError extends Error {
-  readonly statusCode: number;
-
-  constructor(message: string, readonly code: ProviderDocumentErrorCode) {
-    super(message);
-    this.name = 'ProviderDocumentError';
-    this.statusCode = STATUS_BY_CODE[code];
-  }
-}
-
 /**
  * Refuses a document claiming another version of its kind's shape than the current one (422
  * PROVIDER_DOCUMENT_SHAPE_VERSION), before its content is read against that shape.
@@ -66,10 +44,7 @@ class ProviderDocumentError extends Error {
 export function requireCurrentShapeVersion(header: { kind: ProviderSyncKind; shapeVersion: number }): void {
   const current = PROVIDER_DOCUMENT_SHAPE_VERSIONS[header.kind];
   if (header.shapeVersion !== current) {
-    throw new ProviderDocumentError(
-      `${header.kind} documents are shape version ${String(current)}, and this one is written in version ${String(header.shapeVersion)}.`,
-      'PROVIDER_DOCUMENT_SHAPE_VERSION',
-    );
+    throw new CodedError('PROVIDER_DOCUMENT_SHAPE_VERSION', `${header.kind} documents are shape version ${String(current)}, and this one is written in version ${String(header.shapeVersion)}.`);
   }
 }
 
@@ -92,7 +67,7 @@ function bodyOf(document: ProviderDocument): Record<string, unknown> {
 function refuseTheSample(document: ProviderDocument): void {
   const example = ProviderDocumentSchema.parse(providerDocumentExampleOf(document.kind));
   if (isDeepStrictEqual(bodyOf(document), bodyOf(example))) {
-    throw new ProviderDocumentError(`This is the sample ${document.kind} document unchanged: its values are examples. Put the league's own data in it before loading it.`, 'PROVIDER_DOCUMENT_IS_THE_SAMPLE');
+    throw new CodedError('PROVIDER_DOCUMENT_IS_THE_SAMPLE', `This is the sample ${document.kind} document unchanged: its values are examples. Put the league's own data in it before loading it.`);
   }
 }
 
@@ -154,19 +129,19 @@ export class ProviderDocumentService {
     const found = await this.deps.providers.findLeagueByCode(document.providerCode, document.providerLeagueCode);
     const provider = found?.provider ?? await this.deps.providers.findRowByCode(document.providerCode);
     const league = found?.league;
-    if (provider === null) throw new ProviderDocumentError(`There is no provider ${document.providerCode}.`, 'PROVIDER_NOT_FOUND');
+    if (provider === null) throw new CodedError('PROVIDER_NOT_FOUND', `There is no provider ${document.providerCode}.`);
     if (isTestDataProvider(provider) && !this.deps.allowsTestData) {
       this.deps.logger?.warn({ action: 'ingestion.providerDocument.testDataRefused', providerCode: provider.code, kind: document.kind }, 'Refused a test data document where test data is not allowed');
-      throw new ProviderDocumentError('This environment allows no test data, so no test data document can be loaded here.', 'TEST_DATA_NOT_ALLOWED');
+      throw new CodedError('TEST_DATA_NOT_ALLOWED', 'This environment allows no test data, so no test data document can be loaded here.');
     }
     if (isConnectedProvider(provider)) {
-      throw new ProviderDocumentError(`${provider.name} is read over the network, so it takes no loaded documents.`, 'PROVIDER_TAKES_NO_DOCUMENTS');
+      throw new CodedError('PROVIDER_TAKES_NO_DOCUMENTS', `${provider.name} is read over the network, so it takes no loaded documents.`);
     }
     if (league === undefined) {
-      throw new ProviderDocumentError(`${provider.name} has no league with the code "${document.providerLeagueCode}".`, 'PROVIDER_LEAGUE_NOT_FOUND');
+      throw new CodedError('PROVIDER_LEAGUE_NOT_FOUND', `${provider.name} has no league with the code "${document.providerLeagueCode}".`);
     }
     if (!league.isEnabled) {
-      throw new ProviderDocumentError(`${provider.name}'s league ${league.name} is switched off, so nothing syncs from it. Enable it on the Providers page first.`, 'PROVIDER_LEAGUE_DISABLED');
+      throw new CodedError('PROVIDER_LEAGUE_DISABLED', `${provider.name}'s league ${league.name} is switched off, so nothing syncs from it. Enable it on the Providers page first.`);
     }
     const { jobs, sportLeagueIds, gamesNotHeld = [] } = await this.syncJobs(document, provider, league);
     const stored = await this.deps.documents.store({
@@ -208,7 +183,7 @@ export class ProviderDocumentService {
       case ProviderSyncKind.ROSTER: {
         const seasons = await this.deps.seasons.findNamedAtProviderLeague(league.id, document.kind, document.providerSeasonId);
         if (seasons.length === 0) {
-          throw new ProviderDocumentError(`No league syncing from ${of} has a Season with the provider id "${document.providerSeasonId}". Give the Season that id first.`, 'PROVIDER_DOCUMENT_SCOPE_UNKNOWN');
+          throw new CodedError('PROVIDER_DOCUMENT_SCOPE_UNKNOWN', `No league syncing from ${of} has a Season with the provider id "${document.providerSeasonId}". Give the Season that id first.`);
         }
         const sportLeagueIds = [...new Set(seasons.map((season) => season.sportLeagueId))];
         if (document.kind === ProviderSyncKind.EVENTS) {
@@ -222,7 +197,7 @@ export class ProviderDocumentService {
         const { kind } = document;
         const targets = await this.eventsReadBy(league.id, kind, document.eventReadId);
         if (targets.length === 0) {
-          throw new ProviderDocumentError(`No event synced from ${of} is read by the id "${document.eventReadId}". Load the EVENTS document that states it first.`, 'PROVIDER_DOCUMENT_SCOPE_UNKNOWN');
+          throw new CodedError('PROVIDER_DOCUMENT_SCOPE_UNKNOWN', `No event synced from ${of} is read by the id "${document.eventReadId}". Load the EVENTS document that states it first.`);
         }
         // Game scores are each event's whose Games hold an id for one of their games (#3288): a Season's
         // document is cut to each event by those ids (`StoredDocumentProvider.getLiveScores`), so an
@@ -238,7 +213,7 @@ export class ProviderDocumentService {
           const message = held !== null && held.length === 0
             ? `None of the document's games is a Game of an event read by the id "${document.eventReadId}".`
             : `No event read by the id "${document.eventReadId}" takes a ${kind} sync now.`;
-          throw new ProviderDocumentError(message, 'PROVIDER_DOCUMENT_NOTHING_TO_SYNC');
+          throw new CodedError('PROVIDER_DOCUMENT_NOTHING_TO_SYNC', message);
         }
         const heldIds = new Set((held ?? []).map((game) => game.providerGameId));
         return {
@@ -250,7 +225,7 @@ export class ProviderDocumentService {
       case ProviderSyncKind.BOX_SCORES: {
         const games = await this.deps.games.findNamedAtProviderLeague(league.id, ProviderSyncKind.BOX_SCORES, [...new Set(document.lines.map((line) => line.providerGameId))]);
         if (games.length === 0) {
-          throw new ProviderDocumentError(`No Game synced from ${of} has one of the game ids the document's lines name. Load the FIELD document that states the games first.`, 'PROVIDER_DOCUMENT_SCOPE_UNKNOWN');
+          throw new CodedError('PROVIDER_DOCUMENT_SCOPE_UNKNOWN', `No Game synced from ${of} has one of the game ids the document's lines name. Load the FIELD document that states the games first.`);
         }
         const byEvent = new Map<string, { sportLeagueId: string; sportEventId: string; sportEventRoundMatchGameIds: string[] }>();
         for (const game of games) {

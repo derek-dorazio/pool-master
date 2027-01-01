@@ -31,12 +31,8 @@ import {
   entryOnlySlotOf,
   isInField,
   isRosterContestType,
-  type Contest,
-  type ContestWithDraw,
-  type ContestRosterRules,
-  type ContestEntry,
-  type RosterContestType,
   rosterSubmitRefusal,
+  SelectionRejectCode,
   ParticipantPickRefusal,
   participantPickRefusal,
   pricedRosterSizeOf,
@@ -71,18 +67,18 @@ import {
   withSlotStatus,
   rosterPicksRefusal,
 } from './selection-checks';
-import { selectionErrors, type SelectionError } from './selection-errors';
+import { selectionErrors } from './selection-errors';
 import { getSelectionEngine } from './selection-engines/registry';
-import {
-  SelectionOutcomeKind,
-  SelectionRejectCode,
-  type EntryPick,
-  type SelectionEngine,
-  type SelectionRejection,
-} from './selection-engines/selection-engine';
+import { SelectionOutcomeKind, type EntryPick, type SelectionEngine, type SelectionRejection } from './selection-engines/selection-engine';
 import { buildTierByParticipantId } from './selection-rules';
 import type { PickSheetParticipant, SelectionPickResult, SelectionTierConfig } from './types';
 import type { RosterPicks } from '../contest-entry-picks/roster-picks';
+import type { CodedError,
+  Contest,
+  ContestWithDraw,
+  ContestRosterRules,
+  ContestEntry,
+  RosterContestType } from '@poolmaster/shared/domain';
 
 /** What a pick change reads, and nothing more (#3973): see the module comment. */
 export interface EntryPickChangeServiceDeps {
@@ -510,7 +506,7 @@ function rejectionError(
 }
 
 /** The error a pick of a participant who cannot be picked answers with. */
-function participantRefusedError(refusal: ParticipantPickRefusal, sportEventParticipantId: string): SelectionError {
+function participantRefusedError(refusal: ParticipantPickRefusal, sportEventParticipantId: string): CodedError {
   return refusal === ParticipantPickRefusal.NO_PRICE
     ? selectionErrors.priceMissing(sportEventParticipantId)
     : selectionErrors.participantUnavailable(sportEventParticipantId, refusal);
@@ -520,7 +516,7 @@ function participantRefusedError(refusal: ParticipantPickRefusal, sportEventPart
  * Why a pick change is refused once picks have closed: a drawn contest's picks are the draw's
  * (#601); otherwise the contest no longer takes picks, or the event has started while it still does.
  */
-function lockedSelectionError(contest: Pick<Contest, 'drawnAt' | 'status'>, contestId: string): SelectionError {
+function lockedSelectionError(contest: Pick<Contest, 'drawnAt' | 'status'>, contestId: string): CodedError {
   if (contest.drawnAt) return selectionErrors.dealtByDraw(contestId);
   return doesContestTakePicks(contest.status)
     ? selectionErrors.selectionLockedByEventStart(contestId)

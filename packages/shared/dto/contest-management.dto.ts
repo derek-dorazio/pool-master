@@ -40,6 +40,8 @@ import {
   TieredContestRulesSchema,
   MaxEntriesPerSquadSchema,
 } from '@poolmaster/shared/domain';
+import { CONTEST_TEMPLATE_SORT_ORDER_MAX } from '../domain/contest-management-types';
+import { NOTE_MAX_LENGTH } from '../domain/text-lengths';
 
 const contestTypeValues = Object.values(ContestType) as [ContestType, ...ContestType[]];
 const contestFormatValues = Object.values(ContestFormat) as [
@@ -445,8 +447,8 @@ export type ContestConfigTemplateListResponse = z.infer<
 
 const UpdateContestConfigTemplateRequestSchema = z.object({
   name: z.string().min(1).max(120).optional().describe('Updated template display name.'),
-  description: z.string().min(1).max(500).optional().describe('Updated template description.'),
-  sortOrder: z.number().int().min(0).max(1000).optional().describe('Updated sort order for the template within its create-flow group.'),
+  description: z.string().min(1).max(NOTE_MAX_LENGTH).optional().describe('Updated template description.'),
+  sortOrder: z.number().int().min(0).max(CONTEST_TEMPLATE_SORT_ORDER_MAX).optional().describe('Updated sort order for the template within its create-flow group.'),
   isDefault: z.boolean().optional().describe('Whether this template should be the default choice for future create flows of its sport league and contest type. Setting it unsets the one that was the default.'),
   active: z.boolean().optional().describe('Whether commissioners can select this template in future create flows.'),
   configuration: ContestConfigurationRequestSchema.optional().describe('Updated persisted configuration payload copied into future contests when this template is selected.'),

@@ -7,7 +7,8 @@
  */
 
 import type { BackgroundJobStarter } from './background-jobs';
-import { AdminOverrideFact, AdminOverrideSubject, type AdminOverrideCloseReason, type AdminOverrideKind, type AdminOverrideStatus, type EventName, type FactCalculation, type SportStat, type ProviderCode, type SlotKind } from '@poolmaster/contract';
+import type { OverrideFindingKind } from './provider-sync-finding-kind-definition';
+import { AdminOverrideFact, AdminOverrideSubject, ProviderSyncFindingKind, type AdminOverrideCloseReason, type AdminOverrideKind, type AdminOverrideStatus, type EventName, type FactCalculation, type SportStat, type ProviderCode, type SlotKind } from '@poolmaster/contract';
 
 /** A value as an override stores it: the fact's own stored form, written and read only by its codec. */
 export type AdminOverrideStoredValue = string | number | boolean | null | readonly AdminOverrideStoredValue[] | { readonly [key: string]: AdminOverrideStoredValue | undefined };
@@ -397,3 +398,64 @@ export type CalculatedFactsWrite = { source: SystemFactSource; at: Date; overrid
 export function unheldFactsWriteOf(source: FactSource, at: Date): EnterableFactsWrite {
   return source.kind === 'FEED' || source.kind === 'SYSTEM' ? { source, at, overrideEffects: [] } : { source, at, overrideEffects: [] };
 }
+
+/** An event's own facts a root admin may correct (#3285, #3710): its name, venue and location. */
+export const EVENT_OWN_FACTS = [AdminOverrideFact.EVENT_NAME, AdminOverrideFact.EVENT_VENUE, AdminOverrideFact.EVENT_LOCATION] as const;
+export type EventOwnFact = (typeof EVENT_OWN_FACTS)[number];
+
+/** The facts of a slot's tier set a root admin may override: what the calculation reads standing before it writes. */
+export const VALUATION_FACTS = [AdminOverrideFact.SLOT_VALUATION_TIER] as const;
+
+/** A participant's own facts an override may hold (#3285): the facts every participant writer reads the standing overrides of. */
+export const PARTICIPANT_FACTS = [AdminOverrideFact.PARTICIPANT_NAME, AdminOverrideFact.PARTICIPANT_NATIONALITY, AdminOverrideFact.PARTICIPANT_STATUS] as const;
+
+/** Every fact of a field row: what one read of a field write's standing overrides asks for. */
+export const FIELD_ROW_FACTS: readonly AdminOverrideFact[] = [AdminOverrideFact.FIELD_ROW_RANKING, AdminOverrideFact.FIELD_ROW_SEED, AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN, AdminOverrideFact.FIELD_ROW_STATUS];
+
+/** Why an admin's entry is refused. */
+export const AdminEntryRefusal = {
+  /** The value entered is the one the fact already holds: the feed's, or the standing override's (A3). */
+  SAME_VALUE: 'SAME_VALUE',
+  /** The feed states the full value of a fact an admin may only fill in (A4), or of one no admin writes. */
+  FEED_STATES_IT: 'FEED_STATES_IT',
+  /**
+   * The value entered is the one removing the standing override would write (#3510,
+   * `valueRemovalWrites`): the feed's value it holds out, else the fact's unstated value. The way
+   * back is Remove, so no second override stacks on the first.
+   */
+  REMOVE_TO_RESTORE: 'REMOVE_TO_RESTORE',
+} as const;
+export type AdminEntryRefusal = (typeof AdminEntryRefusal)[keyof typeof AdminEntryRefusal];
+
+/** What the automatic writer does with the incoming value. */
+export const AutoWriteDecision = {
+  /** No override stands in the way: write as the writer always does. */
+  WRITE: 'WRITE',
+  /** The admin's value stands: the incoming value is not written. */
+  KEEP_ENTRY: 'KEEP_ENTRY',
+  /** The incoming value replaces the admin's, and the override closes. */
+  CLOSE_ENTRY_AND_WRITE: 'CLOSE_ENTRY_AND_WRITE',
+  /** The incoming value is the stored one: nothing to write, and the override closes. */
+  CLOSE_ENTRY_AGREED: 'CLOSE_ENTRY_AGREED',
+} as const;
+export type AutoWriteDecision = (typeof AutoWriteDecision)[keyof typeof AutoWriteDecision];
+
+/** What the kept or replaced entry asks of the findings list: the finding it raises. */
+export const AutoWriteFlag = {
+  /** The feed differs from a correction nobody has ruled on (S6, S7, S10): raise or bump its warning. */
+  FEED_DISAGREES: ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE,
+  /** The feed's different value replaced a fill (S3): raise its warning. */
+  FILL_REPLACED: ProviderSyncFindingKind.ADMIN_FILL_REPLACED,
+} as const satisfies Record<string, OverrideFindingKind>;
+export type AutoWriteFlag = (typeof AutoWriteFlag)[keyof typeof AutoWriteFlag];
+
+/** What an admin may do to a fact a feed writes, and what the feed's later value does to the entry. */
+export const AdminOverridePolicy = {
+  /** An admin never writes it; the feed's value is always written. */
+  FEED_ONLY: 'FEED_ONLY',
+  /** An admin writes it only while the feed states none, or less than a full value; the feed's full value replaces the entry. */
+  FILL: 'FILL',
+  /** An admin writes it at any time, with a note; the feed's differing value is held out until it agrees or the admin removes the entry. */
+  CORRECT: 'CORRECT',
+} as const;
+export type AdminOverridePolicy = (typeof AdminOverridePolicy)[keyof typeof AdminOverridePolicy];

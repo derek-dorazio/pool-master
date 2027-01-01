@@ -31,11 +31,12 @@ import {
   type ProviderSyncFinding,
   type StartPrecision,
   type StartWithPrecision,
+  AdminOverridePolicy,
 } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import type { AdminOverrideAction, StoredFactReadsByFact } from './admin-override-actions';
 import { eachFactRead } from './each-fact-read';
-import { ADMIN_OVERRIDE_FACT_POLICIES, AdminOverridePolicy } from './fact-policies';
+import { ADMIN_OVERRIDE_FACT_POLICIES } from './fact-policies';
 
 /** One override to answer for: the row, what its fact holds now, and whether its replaced-fill finding is open. */
 export interface OverrideOfferInput {

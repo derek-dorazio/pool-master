@@ -8,18 +8,11 @@
  * deliberate; the engines #323 deleted rejected on a full tier and disagreed with production.
  */
 
-import { ContestType } from '@poolmaster/shared/domain';
+import { ContestType, SelectionRejectCode } from '@poolmaster/shared/domain';
 import { tierLabel } from '@poolmaster/shared/display-strings';
 import { findTierByNumber } from '../selection-rules';
 import type { SelectionTierConfig } from '../types';
-import {
-  completenessIssues,
-  SelectionOutcomeKind,
-  SelectionRejectCode,
-  type EntryPick,
-  type SelectionEngine,
-  type SelectionOutcome,
-} from './selection-engine';
+import { completenessIssues, SelectionOutcomeKind, type EntryPick, type SelectionEngine, type SelectionOutcome } from './selection-engine';
 
 /**
  * Where a tiered selection lands within the entry, and which pick it displaces.

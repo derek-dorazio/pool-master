@@ -109,8 +109,8 @@ describe('RoundCallOffEntry.read', () => {
     const { callOffs } = entry({ standing: [kept] });
 
     expect((await callOffs.read(EVENT_ID, 1)).refusal).toBe('ADMIN_OVERRIDE_REMOVE_TO_RESTORE');
-    await expect(callOffs.read(EVENT_ID, 3)).rejects.toMatchObject({ code: 'ROUND_NOT_FOUND', statusCode: 404 });
-    await expect(entry({ event: false }).callOffs.read(EVENT_ID, 1)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+    await expect(callOffs.read(EVENT_ID, 3)).rejects.toMatchObject({ code: 'ROUND_NOT_FOUND' });
+    await expect(entry({ event: false }).callOffs.read(EVENT_ID, 1)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND' });
   });
 });
 
@@ -138,7 +138,7 @@ describe('RoundCallOffEntry.callOff', () => {
     const test = entry({ isTest: true });
     const synced = entry();
 
-    await expect(test.callOffs.callOff(EVENT_ID, 1, { userId: 'admin-1', note: null })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
+    await expect(test.callOffs.callOff(EVENT_ID, 1, { userId: 'admin-1', note: null })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED' });
     await test.callOffs.callOff(EVENT_ID, 1, ADMIN);
     await synced.callOffs.callOff(EVENT_ID, 1, ADMIN);
 
@@ -156,11 +156,11 @@ describe('RoundCallOffEntry.callOff', () => {
     ].map((call) => call.then(() => null, (error: unknown) => error)));
 
     expect(refusals).toEqual([
-      expect.objectContaining({ code: 'ROUND_CALL_OFF_NOT_SUPPORTED', statusCode: 422 }),
-      expect.objectContaining({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 }),
-      expect.objectContaining({ code: 'MATCH_IN_BRACKET', statusCode: 422 }),
-      expect.objectContaining({ code: 'ADMIN_OVERRIDE_SAME_AS_FEED', statusCode: 409 }),
-      expect.objectContaining({ code: 'ADMIN_OVERRIDE_REMOVE_TO_RESTORE', statusCode: 409 }),
+      expect.objectContaining({ code: 'ROUND_CALL_OFF_NOT_SUPPORTED' }),
+      expect.objectContaining({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED' }),
+      expect.objectContaining({ code: 'MATCH_IN_BRACKET' }),
+      expect.objectContaining({ code: 'ADMIN_OVERRIDE_SAME_AS_FEED' }),
+      expect.objectContaining({ code: 'ADMIN_OVERRIDE_REMOVE_TO_RESTORE' }),
     ]);
   });
 

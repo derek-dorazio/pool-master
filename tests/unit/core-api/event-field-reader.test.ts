@@ -21,7 +21,7 @@ function setup() {
 }
 
 const names = (rows: ReadonlyArray<{ participant: { name: string } }>) => rows.map((row) => row.participant.name);
-const UNKNOWN_EVENT = { code: 'EVENT_NOT_FOUND', statusCode: 404 };
+const UNKNOWN_EVENT = { code: 'EVENT_NOT_FOUND' };
 
 describe('EventFieldReader', () => {
   it('reads the rows a leaderboard shows, the rows scoring reads and a bracket\'s teams, each in seed order', async () => {

@@ -29,7 +29,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { SlotTiebreakerChoiceGame, SlotTiebreakerRepository, SlotTiebreakerRuleRow, SlotTiebreakerRuleWrite, SlotTiebreakerWrite, SportEventRepository } from '@poolmaster/shared/db';
 import {
-  MatchStatus,
+  CodedError, MatchStatus,
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
   canBeSlotTiebreaker,
@@ -42,7 +42,6 @@ import {
 import { DomainEventType, type DomainEvents, type SlotTiebreakerGameChange } from '../domain-events';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import type { SlotTiebreakerChoice, SlotTiebreakerReader, SlotTiebreakerRuleSlot } from './slot-tiebreaker-reader';
-import { SportEventError } from './errors';
 import type { EventResults } from './event-derivations';
 import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
 
@@ -198,21 +197,21 @@ export class SlotTiebreakerService {
     const now = this.now();
     const slot = await this.deps.slots.findChoice(sportEventId, seasonSlotId);
     if (slot === null) {
-      throw new SportEventError(`Sport event ${sportEventId} covers no Season slot ${seasonSlotId}.`, 'SEASON_SLOT_NOT_FOUND', 404);
+      throw new CodedError('SEASON_SLOT_NOT_FOUND', `Sport event ${sportEventId} covers no Season slot ${seasonSlotId}.`);
     }
     const game = slot.games.find((each) => each.id === gameId);
     if (game === undefined) {
-      throw new SportEventError(`Game ${gameId} is not played in the slot.`, 'TIEBREAKER_GAME_NOT_IN_SLOT', 422);
+      throw new CodedError('TIEBREAKER_GAME_NOT_IN_SLOT', `Game ${gameId} is not played in the slot.`);
     }
     if (!canBeSlotTiebreaker(game)) {
-      throw new SportEventError(`Game ${gameId} is cancelled or moved.`, 'TIEBREAKER_GAME_NOT_ELIGIBLE', 422);
+      throw new CodedError('TIEBREAKER_GAME_NOT_ELIGIBLE', `Game ${gameId} is cancelled or moved.`);
     }
     if (isLocked(slot, now)) {
-      throw new SportEventError('The slot has locked, so its tiebreaker game is fixed.', 'SEASON_SLOT_LOCK_PASSED', 409);
+      throw new CodedError('SEASON_SLOT_LOCK_PASSED', 'The slot has locked, so its tiebreaker game is fixed.');
     }
     const current = slot.games.find((each) => each.id === slot.tiebreakerGameId) ?? null;
     if ((current !== null && hasTiebreakerGameStarted(current, now)) || hasTiebreakerGameStarted(game, now)) {
-      throw new SportEventError('The tiebreaker game has started.', 'TIEBREAKER_GAME_STARTED', 409);
+      throw new CodedError('TIEBREAKER_GAME_STARTED', 'The tiebreaker game has started.');
     }
     const chosen = { at: now, byUserId: actorUserId };
     const change = slot.tiebreakerGameId !== null && slot.tiebreakerGameId !== game.id ? gameChange(slot, game) : null;

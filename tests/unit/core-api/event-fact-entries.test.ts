@@ -94,7 +94,7 @@ describe('a root admin\'s entry of an event\'s own name and venue (#3285)', () =
   it('refuses a name and venue sent as the fed event holds them with 409 ADMIN_OVERRIDE_SAME_AS_FEED, writing nothing', async () => {
     const { eventFacts, opened, writes } = setup();
 
-    await expect(eventFacts.enter(EVENT_ID, { name: 'The Open', venue: 'Royal Troon' }, ADMIN, ALONE)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_SAME_AS_FEED', statusCode: 409 });
+    await expect(eventFacts.enter(EVENT_ID, { name: 'The Open', venue: 'Royal Troon' }, ADMIN, ALONE)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_SAME_AS_FEED' });
 
     expect([writes, opened]).toEqual([[], []]);
   });
@@ -119,8 +119,8 @@ describe('a root admin\'s entry of an event\'s own name and venue (#3285)', () =
   it('refuses a changed fed name or venue without a note with 422, and a cleared venue with 409 asking for the override\'s removal', async () => {
     const { eventFacts, writes } = setup();
 
-    await expect(eventFacts.enter(EVENT_ID, { venue: 'Royal Portrush' }, { userId: 'admin-1', note: null }, ALONE)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
-    await expect(eventFacts.enter(EVENT_ID, { venue: null }, ADMIN, ALONE)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR', statusCode: 409 });
+    await expect(eventFacts.enter(EVENT_ID, { venue: 'Royal Portrush' }, { userId: 'admin-1', note: null }, ALONE)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED' });
+    await expect(eventFacts.enter(EVENT_ID, { venue: null }, ADMIN, ALONE)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR' });
     expect(writes).toEqual([]);
   });
 
@@ -129,9 +129,9 @@ describe('a root admin\'s entry of an event\'s own name and venue (#3285)', () =
     const bowl = setup({ handEntry: SYNCED, eventGrouping: EventGrouping.EVENT_PER_SLOT, slotKind: SlotKind.FINAL, slotName: 'Rose Bowl' });
     const week = setup({ handEntry: SYNCED, eventGrouping: EventGrouping.EVENT_PER_SLOT, slotKind: SlotKind.WEEK, slotName: null });
 
-    await expect(competition.eventFacts.enter(EVENT_ID, { name: 'Ryder Cup 2027' }, ADMIN, ALONE)).rejects.toMatchObject({ code: 'EVENT_NAME_SET_BY_COMPETITION', statusCode: 409 });
-    await expect(bowl.eventFacts.enter(EVENT_ID, { name: 'Granddaddy Bowl' }, ADMIN, ALONE)).rejects.toMatchObject({ code: 'EVENT_NAME_SET_BY_SLOT_DEFINITION', statusCode: 409 });
-    await expect(week.eventFacts.enter(EVENT_ID, { name: 'Week 5 Special' }, ADMIN, ALONE)).rejects.toMatchObject({ code: 'EVENT_NAME_SET_BY_SLOT_DEFINITION', statusCode: 409 });
+    await expect(competition.eventFacts.enter(EVENT_ID, { name: 'Ryder Cup 2027' }, ADMIN, ALONE)).rejects.toMatchObject({ code: 'EVENT_NAME_SET_BY_COMPETITION' });
+    await expect(bowl.eventFacts.enter(EVENT_ID, { name: 'Granddaddy Bowl' }, ADMIN, ALONE)).rejects.toMatchObject({ code: 'EVENT_NAME_SET_BY_SLOT_DEFINITION' });
+    await expect(week.eventFacts.enter(EVENT_ID, { name: 'Week 5 Special' }, ADMIN, ALONE)).rejects.toMatchObject({ code: 'EVENT_NAME_SET_BY_SLOT_DEFINITION' });
     await week.eventFacts.enter(EVENT_ID, { venue: 'Lambeau Field' }, ADMIN, ALONE);
 
     expect([competition.writes, bowl.writes, week.writes]).toEqual([[], [], [[EVENT_ID, { venue: 'Lambeau Field' }, { kind: 'ADMIN', ...ADMIN }]]]);
@@ -142,7 +142,7 @@ describe('a root admin\'s entry of an event\'s own name and venue (#3285)', () =
     const loaded = { handEntry: { testEvent: true, fedKinds: [ProviderSyncKind.EVENTS] }, eventGrouping: EventGrouping.ONE_EVENT, competitionName: null } as const;
     const { eventFacts, opened } = setup(loaded);
 
-    await expect(eventFacts.enter(EVENT_ID, { venue: 'Royal Portrush' }, { userId: 'admin-1', note: null }, ALONE)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
+    await expect(eventFacts.enter(EVENT_ID, { venue: 'Royal Portrush' }, { userId: 'admin-1', note: null }, ALONE)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED' });
     await eventFacts.enter(EVENT_ID, { name: 'The 153rd Open', venue: 'Royal Portrush' }, ADMIN, ALONE);
 
     expect(opened.map(({ fact, kind, note }) => ({ fact, kind, note }))).toEqual([
@@ -173,13 +173,13 @@ describe('a root admin\'s entry of an event\'s own name and venue (#3285)', () =
       { fact: AdminOverrideFact.EVENT_LOCATION, kind: AdminOverrideKind.CORRECTION },
       { fact: AdminOverrideFact.EVENT_LOCATION, kind: AdminOverrideKind.FILL },
     ]);
-    await expect(fed.eventFacts.enter(EVENT_ID, { location: null }, ADMIN, ALONE)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR', statusCode: 409 });
+    await expect(fed.eventFacts.enter(EVENT_ID, { location: null }, ADMIN, ALONE)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR' });
     expect([test.writes, test.opened]).toEqual([[[EVENT_ID, { location: 'Testshire' }, { kind: 'UNFED', userId: 'admin-1' }]], []]);
   });
 
   it('404s an event that does not exist', async () => {
     const { eventFacts } = setup();
 
-    await expect(eventFacts.enter('no-such-event', { venue: 'Anywhere' }, ADMIN, ALONE)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+    await expect(eventFacts.enter('no-such-event', { venue: 'Anywhere' }, ADMIN, ALONE)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND' });
   });
 });

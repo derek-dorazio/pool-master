@@ -25,9 +25,9 @@ import type {
   SportEventRow,
 } from '@poolmaster/shared/db';
 import type { EventGamesReads } from './event-games-reader';
-import type { AutoReleaseCheck, BackgroundJobOutcome, BackgroundJobRequest, ContestWithDraw, ContestRow, SportEvent } from '@poolmaster/shared/domain';
+import { type AutoReleaseCheck, type BackgroundJobOutcome, type BackgroundJobRequest, type ContestWithDraw, type ContestRow, type SportEvent, type ContestCutoffKind, GO_LIVE_WAIT_MS } from '@poolmaster/shared/domain';
 import {
-  BackgroundJobType,
+  CodedError, BackgroundJobType,
   CONTEST_GOES_LIVE_FROM,
   NOT_BEGUN_CONTEST_STATUSES,
   CONTEST_STATUS_MOVES,
@@ -48,7 +48,7 @@ import {
   isEventStanding,
   isSportEventRelease,
 } from '@poolmaster/shared/domain';
-import { type ContestCutoffKind, contestCutoff, cutoffTiming, isSlotFieldDecided, slotWaitsForFeedingGames, type EventTiming } from '../contests/entry-window';
+import { contestCutoff, cutoffTiming, isSlotFieldDecided, slotWaitsForFeedingGames, type EventTiming } from '../contests/entry-window';
 import { readCutoffLocks } from '../contests/cutoff-locks';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { ContestLifecycle } from '../contests/contest-lifecycle';
@@ -57,7 +57,6 @@ import type { JobRequests } from '../background-jobs/background-job-queue';
 import { PermanentBackgroundJobError } from '../background-jobs/background-job-runner';
 import { settleGameContestJob, type SettleGameContestJobPayload, type SettleGameContestsJobPayload } from '../contests/settle-game-job-requests';
 import type { JobsForWrite } from '../background-jobs';
-import type { ApiErrorCode } from '@poolmaster/contract';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { activateEventContestsJob, type EventContestsJobPayload } from './event-contests-job-requests';
 import { DISCARD_BACKGROUND_JOB, QueuesJobs, RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
@@ -123,17 +122,6 @@ export interface SportEventStatusTransitionResult {
   toStatus: SportEventStatus;
 }
 
-export class EventLifecycleError extends Error {
-  constructor(
-    message: string,
-    readonly code: ApiErrorCode,
-    readonly statusCode: number,
-  ) {
-    super(message);
-    this.name = 'EventLifecycleError';
-  }
-}
-
 /**
  * The contest side of an event transition (#247): which contests start. Before #247 this was a
  * raw PrismaClient; contests are slice 3's cluster and now have ports. Each contest moves through
@@ -152,8 +140,6 @@ export interface EventLifecycleContestDeps {
   goLiveJobs: JobRequests;
 }
 
-/** How long after its slot or Game finished a settle job waits for its contests to go live before it gives up (#2927). */
-const GO_LIVE_WAIT_MS = 24 * 60 * 60 * 1000;
 
 /**
  * The one writer of `SportEvent.status`; every caller passes its actor, never its own copy of a
@@ -187,7 +173,7 @@ export class EventLifecycleService {
   ): Promise<SportEventStatusTransitionResult> {
     const before = input.held?.id === input.sportEventId ? input.held : await this.sportEvents.findRowById(input.sportEventId);
     if (!before) {
-      throw new EventLifecycleError(`Sport event ${input.sportEventId} not found`, 'SPORT_EVENT_NOT_FOUND', 404);
+      throw new CodedError('SPORT_EVENT_NOT_FOUND', `Sport event ${input.sportEventId} not found`);
     }
     const fromStatus = before.status;
     if (input.fromStatus !== undefined && input.fromStatus !== fromStatus) {
@@ -237,7 +223,7 @@ export class EventLifecycleService {
       if (!current) {
         // Deleted between this change's read and its write, as a root admin may delete a draft.
         this.logger?.info({ sportEventId: input.sportEventId, fromStatus, toStatus: input.toStatus }, 'Skipped a sport event status change because the event was deleted');
-        throw new EventLifecycleError(`Sport event ${input.sportEventId} not found`, 'SPORT_EVENT_NOT_FOUND', 404);
+        throw new CodedError('SPORT_EVENT_NOT_FOUND', `Sport event ${input.sportEventId} not found`);
       }
       this.logger?.info(
         { sportEventId: input.sportEventId, fromStatus, status: current.status, toStatus: input.toStatus, actor: input.actor.type },

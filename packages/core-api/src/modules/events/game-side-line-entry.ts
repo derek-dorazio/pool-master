@@ -12,13 +12,12 @@
 import { handFactSourceOf } from './admin-entry-source';
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, SportEventRepository, SportEventRoundMatchGameRepository } from '@poolmaster/shared/db';
-import { adminOverrideKeyOf, AdminOverrideFact, type SportEventRoundMatchSchedule } from '@poolmaster/shared/domain';
+import { CodedError, adminOverrideKeyOf, AdminOverrideFact, type SportEventRoundMatchSchedule, AdminEntryRefusal } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
-import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
+import { decideAdminEntry, refusalError, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import type { AdminEntryConsequences, SettledResultEntryConsequence } from '../admin-overrides/admin-entry-consequence';
 import { ADMIN_OVERRIDE_FACT_POLICIES, sideFinalScoreOf, sidePeriodScoresOf } from '../admin-overrides/fact-policies';
 import { sideFinalChangeOf, sidePeriodScoresChangeOf, type MatchResultService, type SideLineWrite } from '../scoring-families/head-to-head/match-result-service';
-import { SportEventError } from './errors';
 import type { EventGamesReads } from './event-games-reader';
 import type { GameResultsReads } from './game-results-reader';
 
@@ -58,12 +57,12 @@ export class GameSideLineEntry {
    * (null where it reached none).
    */
   async enter(sportEventId: string, gameId: string, sideNumber: number, line: SideLineWrite, admin: { userId: string; note: string | null }): Promise<{ match: SportEventRoundMatchSchedule; entry: SettledResultEntryConsequence }> {
-    if (line.periodScores === undefined && line.final === undefined) throw new SportEventError('A side\'s line sends its periods, its final score or both.', 'BAD_REQUEST', 400);
+    if (line.periodScores === undefined && line.final === undefined) throw new CodedError('BAD_REQUEST', 'A side\'s line sends its periods, its final score or both.');
     const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'A line entered on a synced game needs a note saying why.');
     // The event's lock first, before the side's values are read (#3501): the score sync's write waits for the entry, or the entry for it.
     const lock = await this.deps.entries.lockFor([AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE], { sportEventId });
     const found = await this.deps.gameResults.gameResult(gameId);
-    if (found === null || found.match.sportEventId !== sportEventId) throw new SportEventError(`Sport event ${sportEventId} has no Game ${gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
+    if (found === null || found.match.sportEventId !== sportEventId) throw new CodedError('BRACKET_MATCH_NOT_FOUND', `Sport event ${sportEventId} has no Game ${gameId}.`);
     const { match, game } = found;
     // A side with no result row yet holds no value and no override: the line's write makes the row.
     const sideResultBefore = await this.deps.games.findSideResultId(gameId, sideNumber);
@@ -106,8 +105,8 @@ function refusedOrDecided(fact: AdminOverrideFact, decision: AdminEntryDecision)
   const what = fact === AdminOverrideFact.GAME_PERIOD_SCORES ? 'set of period scores' : 'final score';
   if (decision.refused !== null) {
     throw refusalError(decision.refused, {
-      [AdminEntryRefusal.SAME_VALUE]: () => new SportEventError(`The side already holds that ${what}: send only the values that change.`, 'ADMIN_OVERRIDE_SAME_AS_FEED', 409),
-      [AdminEntryRefusal.REMOVE_TO_RESTORE]: () => new SportEventError(`The ${what} entered is the feed's the standing correction holds out: remove the correction instead.`, 'ADMIN_OVERRIDE_REMOVE_TO_RESTORE', 409),
+      [AdminEntryRefusal.SAME_VALUE]: () => new CodedError('ADMIN_OVERRIDE_SAME_AS_FEED', `The side already holds that ${what}: send only the values that change.`),
+      [AdminEntryRefusal.REMOVE_TO_RESTORE]: () => new CodedError('ADMIN_OVERRIDE_REMOVE_TO_RESTORE', `The ${what} entered is the feed's the standing correction holds out: remove the correction instead.`),
       // A side's scores may always be corrected.
       [AdminEntryRefusal.FEED_STATES_IT]: () => new Error(`The side's ${what} was refused as fed in full, which a correctable fact never is.`),
     });

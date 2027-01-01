@@ -21,6 +21,7 @@ import {
   Sport,
   SportEventParticipantStatus,
   StartPrecision,
+  NOTE_MAX_LENGTH,
 } from '@poolmaster/shared/domain';
 import { AutomaticResettleDtoSchema } from './admin-consequence.dto';
 import { DateTimeSchema, EVENT_NAME_FIELDS } from './common.dto';
@@ -355,7 +356,7 @@ const StandingAdminOverridesResponseSchema = z.object({
 export type StandingAdminOverridesResponse = z.infer<typeof StandingAdminOverridesResponseSchema>;
 
 const AdminOverrideNoteRequestSchema = z.object({
-  note: z.string().trim().min(1).max(500).describe('Why: kept with the override.'),
+  note: z.string().trim().min(1).max(NOTE_MAX_LENGTH).describe('Why: kept with the override.'),
 }).describe('A root admin\'s reason for keeping a correction over the feed, or for putting a replaced value back.');
 export type AdminOverrideNoteRequest = z.infer<typeof AdminOverrideNoteRequestSchema>;
 

@@ -1,7 +1,6 @@
 /** What a sync write changed, counted for the run ledger and the Activity grid. */
 
-import { SyncWriteDisposition, type ProviderCode, type SyncWriteSubject } from '@poolmaster/shared/domain';
-import { AutoWriteDecision } from '../../admin-overrides/decide-auto-write';
+import { SyncWriteDisposition, type ProviderCode, type SyncWriteSubject, AutoWriteDecision } from '@poolmaster/shared/domain';
 
 /** The change row of a value whose standing override an automatic write met, by what the write decided. */
 export const OVERRIDE_DISPOSITIONS = {

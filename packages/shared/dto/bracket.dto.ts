@@ -4,6 +4,8 @@
  * bracket at once and edits one match at a time; results are entered separately (#699).
  */
 import { z } from 'zod';
+import { GAME_SPREAD_MAX, GAME_SPREAD_STEP } from '../domain/match-sides';
+import { NOTE_MAX_LENGTH } from '../domain/text-lengths';
 import { HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, PeriodUnit, SlotKind } from '@poolmaster/shared/domain';
 import { GameCancelledEntryConsequenceDtoSchema, SettledResultEntryConsequenceDtoSchema } from './admin-consequence.dto';
 import { DateTimeSchema } from './common.dto';
@@ -143,7 +145,7 @@ const bothSides = <T extends z.ZodType<{ sideNumber: number }>>(side: T) => z.ar
   .refine((sides) => sides.length === 2 && new Set(sides.map((each) => each.sideNumber)).size === 2, { error: 'Name side 1 and side 2 once each.' });
 
 const SetMatchSpreadRequestSchema = z.object({
-  spread: z.number().min(-99.5).max(99.5).multipleOf(0.5).nullable()
+  spread: z.number().min(-GAME_SPREAD_MAX).max(GAME_SPREAD_MAX).multipleOf(GAME_SPREAD_STEP).nullable()
     .describe('The points spread on side 1, in half points (-3.5: side 1 favoured by 3.5), or null to clear it. Once the event is released it can change only while nobody has picked the game, and never be cleared.'),
 }).describe('A game\'s spread (#720, #3673), the same on every event and in every league. No feed of ours sends one, so it is a plain entry: no override and no note.');
 export type SetMatchSpreadRequest = z.infer<typeof SetMatchSpreadRequestSchema>;
@@ -158,7 +160,7 @@ export const SaveGameSideLineRequestSchema = z.object({
     score: z.number().int().min(0).describe('The side\'s final score in the Game.'),
     shootoutScore: z.number().int().min(0).nullable().describe('The kicks the side scored in the shoot-out that settled a level Game; null where none did.'),
   }).optional().describe('The side\'s final score. Left out keeps what is stored.'),
-  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is entering the line. Required on every event, test events included, where each value sent is the admin\'s override over the feed\'s (#3870): 422 ADMIN_OVERRIDE_NOTE_REQUIRED without one.'),
+  note: z.string().trim().min(1).max(NOTE_MAX_LENGTH).nullable().describe('Why the admin is entering the line. Required on every event, test events included, where each value sent is the admin\'s override over the feed\'s (#3870): 422 ADMIN_OVERRIDE_NOTE_REQUIRED without one.'),
 }).describe('One side\'s line in one Game (#3284): its periods of play, its final score, or both, saved together with one note. Nothing is worked out from another value: a final the periods do not add up to is saved as sent.');
 export type SaveGameSideLineRequest = z.infer<typeof SaveGameSideLineRequestSchema>;
 
@@ -169,13 +171,13 @@ export type SaveGameSideLineResponse = z.infer<typeof SaveGameSideLineResponseSc
 
 const EnterGameKickoffRequestSchema = z.object({
   kickoff: DateTimeSchema.describe('The Game\'s kickoff, a time of day: the league\'s published start.'),
-  note: z.string().trim().min(1).max(500).describe('Why the admin is entering the kickoff, such as where the league published it.'),
+  note: z.string().trim().min(1).max(NOTE_MAX_LENGTH).describe('Why the admin is entering the kickoff, such as where the league published it.'),
 }).describe('A root admin\'s kickoff for a synced Game whose feed has sent none, or its day only (#3066).');
 export type EnterGameKickoffRequest = z.infer<typeof EnterGameKickoffRequestSchema>;
 
 const EnterGameStatusRequestSchema = z.object({
   status: MatchStatusDtoSchema.describe('The status to enter: CANCELLED, the one a root admin may enter (a game called off that will not be played). Any other is refused with 422 GAME_STATUS_INVALID: in progress and completed follow from scores.'),
-  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is entering the status, such as where the league announced it. Required on every event, test events included, where the status is the admin\'s override over the feed\'s (#3870): 422 ADMIN_OVERRIDE_NOTE_REQUIRED without one.'),
+  note: z.string().trim().min(1).max(NOTE_MAX_LENGTH).nullable().describe('Why the admin is entering the status, such as where the league announced it. Required on every event, test events included, where the status is the admin\'s override over the feed\'s (#3870): 422 ADMIN_OVERRIDE_NOTE_REQUIRED without one.'),
 }).describe('A root admin\'s status for one single game (#3284): calling it off.');
 export type EnterGameStatusRequest = z.infer<typeof EnterGameStatusRequestSchema>;
 

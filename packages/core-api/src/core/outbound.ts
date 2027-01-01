@@ -15,14 +15,14 @@ import { inUnitOfWork } from './unit-of-work';
 
 /**
  * A call that leaves the process, made inside an open unit of work: a programming error, so a 500.
- * `what` names the call (`balldontlie.get`, `ses.send`) and goes to the log, not the answer.
+ * Its own class, never a `CodedError`: a catch that reads a coded error as a refused rule must not
+ * absorb it. `what` names the call (`balldontlie.get`, `ses.send`) and goes to the log.
  */
 class OutboundCallInUnitOfWorkError extends Error {
-  readonly statusCode = 500;
   readonly code = 'OUTBOUND_CALL_IN_UNIT_OF_WORK';
 
   constructor(readonly what: string) {
-    super('A call that leaves the process ran inside a unit of work. Call it before the unit opens, after it commits, or queue it as a job: see rules/architecture-rules.md §5.');
+    super(`A call that leaves the process ran inside a unit of work (${what}). Call it before the unit opens, after it commits, or queue it as a job: see rules/architecture-rules.md §5.`);
     this.name = 'OutboundCallInUnitOfWorkError';
   }
 }

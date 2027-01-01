@@ -10,14 +10,16 @@ import {
   SeasonScheduleState,
   StartPrecision,
   type StandingAdminOverride,
+  AdminOverridePolicy,
+  AutoWriteDecision,
+  AutoWriteFlag,
 } from '@poolmaster/shared/domain';
 import { type OverrideFixture } from '../../support/standing-overrides';
-import { AutoWriteDecision, AutoWriteFlag, decideAutoWrite } from '../../../packages/core-api/src/modules/admin-overrides/decide-auto-write';
+import { decideAutoWrite } from '../../../packages/core-api/src/modules/admin-overrides/decide-auto-write';
 import { SyncSwitchOverrideOutcome } from '@poolmaster/contract';
 import {
   ADMIN_OVERRIDE_FACT_POLICIES,
   adminOverrideFactsWrittenBy,
-  AdminOverridePolicy,
   syncSwitchOutcomeOf,
   type AdminOverrideFactPolicy,
   type SidePeriodScore,

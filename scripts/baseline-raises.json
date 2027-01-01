@@ -5741,6 +5741,330 @@
       "key": "pricesHeldByHand",
       "now": 0,
       "reason": "retired by #4428"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ScoringNotOfContestTypeError",
+      "now": 0,
+      "reason": "retired by #4453"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ContestConfigTemplateNotFoundError",
+      "now": 0,
+      "reason": "retired by #4453"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ContestConfigTemplateRulesMismatchError",
+      "now": 0,
+      "reason": "retired by #4453"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ContestConfigTemplateScoringMismatchError",
+      "now": 0,
+      "reason": "retired by #4453"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ContestConfigTemplateRankedTopNError",
+      "now": 0,
+      "reason": "retired by #4453"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ContestConfigTemplateRulesProblemError",
+      "now": 0,
+      "reason": "retired by #4453"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ContestConfigTemplateCoverageError",
+      "now": 0,
+      "reason": "retired by #4453"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ContestEntryPickEntryMissingError",
+      "now": 0,
+      "reason": "retired by #4453"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ContestEntryPickContestMissingError",
+      "now": 0,
+      "reason": "retired by #4453"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ContestEntryPickKindMixedError",
+      "now": 0,
+      "reason": "retired by #4453"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ContestDrawAlreadyRunError",
+      "now": 0,
+      "reason": "retired by #4453"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ContestDrawEntriesChangedError",
+      "now": 0,
+      "reason": "retired by #4453"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SportsLeagueLimitError",
+      "now": 0,
+      "reason": "retired by #4453"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ContestManagementError",
+      "now": 0,
+      "reason": "retired by #4453"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ContestEntryOperationError",
+      "now": 0,
+      "reason": "retired by #4453"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "EntryNameTakenError",
+      "now": 0,
+      "reason": "retired by #4453"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "EntryGuessRefusedError",
+      "now": 0,
+      "reason": "retired by #4453"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ContestNotFoundError",
+      "now": 0,
+      "reason": "retired by #4453"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ContestOperationError",
+      "now": 0,
+      "reason": "retired by #4453"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ContestEntryAccessError",
+      "now": 0,
+      "reason": "retired by #4453"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ContestEntryNotFoundError",
+      "now": 0,
+      "reason": "retired by #4453"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "EventPageNotFoundError",
+      "now": 0,
+      "reason": "retired by #4454"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "EventLifecycleError",
+      "now": 0,
+      "reason": "retired by #4454"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ProviderSeasonScheduleError",
+      "now": 0,
+      "reason": "retired by #4454"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ParticipantFactEntryError",
+      "now": 0,
+      "reason": "retired by #4454"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ParticipantNotFoundError",
+      "now": 0,
+      "reason": "retired by #4454"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ProviderNotFoundError",
+      "now": 0,
+      "reason": "retired by #4454"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ParticipantInUseError",
+      "now": 0,
+      "reason": "retired by #4454"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "GamePlayerScoreConflictError",
+      "now": 0,
+      "reason": "retired by #4454"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "RaceResultError",
+      "now": 0,
+      "reason": "retired by #4454"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "StrokePlayResultError",
+      "now": 0,
+      "reason": "retired by #4454"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ActivityWindowError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ActivityJobNotFoundError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ActivityJobNotFailedError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "AdminOverrideError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ClientLogBatchTooLargeError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ClientLogRateLimitError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "LeagueProviderNotResolvedError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ProviderSyncFindingError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SportProviderNotFoundError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ProviderSyncRunNotFoundError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SportEventNotSyncedError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ProviderDocumentReadError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ProviderDocumentError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ProviderIdentityMappingError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ProviderRemapError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SettingsConflictError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SettingsGroupNotFoundError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SettingsKeyMismatchError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ProfileError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "RateLimitedError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SportEventError",
+      "now": 0,
+      "reason": "retired by #4454"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SportCatalogError",
+      "now": 0,
+      "reason": "retired by #4454"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SelectionError",
+      "now": 0,
+      "reason": "retired by #4453"
     }
   ]
 }

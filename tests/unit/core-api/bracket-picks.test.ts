@@ -6,18 +6,7 @@
 
 import { AWAY_SIDE, homeAndAwayOf, MatchSide, withHomeAway } from '../../support/match-sides';
 import { expect } from '@jest/globals';
-import {
-  MatchStatus,
-  SportEventParticipantStatus,
-  PickOutcome,
-  PlayInLinkTargetKind,
-  PlayInOutcome,
-  SlotKind,
-  type BracketSeat,
-  type KnockoutRoundPointsSettings,
-  type PlayInLink,
-  type SportEventRoundMatchResults,
-} from '@poolmaster/shared/domain';
+import { MatchStatus, SportEventParticipantStatus, PickOutcome, PlayInLinkTargetKind, PlayInOutcome, SlotKind, type BracketSeat, type KnockoutRoundPointsSettings, type PlayInLink, type SportEventRoundMatchResults, PickHolderKind } from '@poolmaster/shared/domain';
 import {
   contestCoveredGames,
   fedSeatsOf,
@@ -33,7 +22,7 @@ import {
   scoreBracketPicks,
   type FedSeat,
 } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/bracket-picks';
-import { holderOf, PickHolderKind, type PickHolder } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/pick-holder';
+import { holderOf, type PickHolder } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/pick-holder';
 import { knockoutSeeds, withdrawnRowIds } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/score-team';
 import {
   EIGHT_SEEDS,

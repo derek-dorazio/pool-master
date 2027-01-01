@@ -9,18 +9,7 @@
 
 import { z } from 'zod';
 import { SyncSwitchOverrideOutcome } from '@poolmaster/contract';
-import { AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, GameSideStatus, gameScoreOf, MatchStatus, ParticipantStatus, PeriodKind, PeriodKindOrder, ProviderSyncKind, SeasonScheduleState, shootoutScoreOf, SportEventParticipantStatus, StartPrecision, type AdminOverrideStoredValue, type SportEventRoundMatchGame, type StartWithPrecision } from '@poolmaster/shared/domain';
-
-/** What an admin may do to a fact a feed writes, and what the feed's later value does to the entry. */
-export const AdminOverridePolicy = {
-  /** An admin never writes it; the feed's value is always written. */
-  FEED_ONLY: 'FEED_ONLY',
-  /** An admin writes it only while the feed states none, or less than a full value; the feed's full value replaces the entry. */
-  FILL: 'FILL',
-  /** An admin writes it at any time, with a note; the feed's differing value is held out until it agrees or the admin removes the entry. */
-  CORRECT: 'CORRECT',
-} as const;
-export type AdminOverridePolicy = (typeof AdminOverridePolicy)[keyof typeof AdminOverridePolicy];
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, GameSideStatus, gameScoreOf, MatchStatus, ParticipantStatus, PeriodKind, PeriodKindOrder, ProviderSyncKind, SeasonScheduleState, shootoutScoreOf, SportEventParticipantStatus, StartPrecision, type AdminOverrideStoredValue, type SportEventRoundMatchGame, type StartWithPrecision, AdminOverridePolicy, PARTICIPANT_SYNC_KINDS } from '@poolmaster/shared/domain';
 
 /** One period's points for one side, named by its kind and number, never by its place in a list. */
 export interface SidePeriodScore {
@@ -374,14 +363,6 @@ const SLOT_VALUATION_TIER_POLICY: AdminOverrideFactPolicy<string> = {
   toStored: (value) => value,
   fromStored: (stored, overrideId) => readStored(z.string().min(1), AdminOverrideFact.SLOT_VALUATION_TIER, stored, overrideId),
 };
-
-/**
- * The syncs that send a sport league's participants (#3285): an event's field, a Season's teams
- * with its events, and the roster's players. Each writes a participant's name, nationality and
- * status as its feed states them, under the participants' own row locks, as nothing else is
- * common to the three.
- */
-const PARTICIPANT_SYNC_KINDS = [ProviderSyncKind.FIELD, ProviderSyncKind.EVENTS, ProviderSyncKind.ROSTER] as const;
 
 /** A participant's own fact (#3285): fed by its league's participant syncs, a correction when a root admin enters it. */
 function participantFact<Value>(codec: Pick<AdminOverrideFactPolicy<Value>, 'equal' | 'toStored' | 'fromStored'>): AdminOverrideFactPolicy<Value> {

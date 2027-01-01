@@ -95,7 +95,7 @@ function harness({ missing = [], seasons = [], feedBySeason = {}, unmappedEvents
     // The switch's own refusal for a provider league that does not exist; any other is mapped when it is not yet.
     providerLeagues: {
       mapForRemap: (_league, providerLeagueId) => {
-        if (providerLeagueId === 'pl-unknown') return Promise.reject(Object.assign(new Error('Provider league pl-unknown was not found.'), { code: 'PROVIDER_LEAGUE_NOT_FOUND', statusCode: 404 }));
+        if (providerLeagueId === 'pl-unknown') return Promise.reject(Object.assign(new Error('Provider league pl-unknown was not found.'), { code: 'PROVIDER_LEAGUE_NOT_FOUND'}));
         mapsMade.push(providerLeagueId);
         if (![...mappings.values()].some((mapping) => mapping.providerLeagueId === providerLeagueId)) {
           mappings.set(`mapping-of-${providerLeagueId}`, { ...NEXT, id: `mapping-of-${providerLeagueId}`, providerLeagueId });
@@ -153,7 +153,7 @@ describe('ProviderRemapService.remapJob', () => {
     expect(scores.payload).toEqual({ sportLeagueId: 'nfl', sportLeagueProviderMappingId: NEXT.id, fromSportLeagueProviderMappingId: CURRENT.id });
 
     const split = harness({ syncProviders: [{ syncKind: ProviderSyncKind.EVENTS, mapping: CURRENT }, { syncKind: ProviderSyncKind.SCORES, mapping: NEXT }] });
-    await expect(split.service.remapJob({ sportLeagueId: 'nfl', syncProviderLeagueId: NEXT.providerLeagueId })).rejects.toMatchObject({ code: 'PROVIDER_REMAP_KINDS_DIFFER', statusCode: 422 });
+    await expect(split.service.remapJob({ sportLeagueId: 'nfl', syncProviderLeagueId: NEXT.providerLeagueId })).rejects.toMatchObject({ code: 'PROVIDER_REMAP_KINDS_DIFFER'});
     const events = await split.service.remapJob({ sportLeagueId: 'nfl', syncProviderLeagueId: NEXT.providerLeagueId, syncKinds: [ProviderSyncKind.EVENTS] });
     expect(events.payload).toEqual({ sportLeagueId: 'nfl', sportLeagueProviderMappingId: NEXT.id, fromSportLeagueProviderMappingId: CURRENT.id });
   });
@@ -164,10 +164,10 @@ describe('ProviderRemapService.remapJob', () => {
     expect(fresh.payload).toEqual({ sportLeagueId: 'nfl', sportLeagueProviderMappingId: 'mapping-of-pl-fresh', fromSportLeagueProviderMappingId: CURRENT.id });
     expect(mapsMade).toEqual(['pl-fresh']);
 
-    await expect(service.remapJob({ sportLeagueId: 'nfl', syncProviderLeagueId: 'pl-unknown' })).rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_NOT_FOUND', statusCode: 404 });
-    await expect(service.remapJob({ sportLeagueId: 'nfl', syncProviderLeagueId: CURRENT.providerLeagueId })).rejects.toMatchObject({ code: 'PROVIDER_REMAP_NOT_A_SWITCH', statusCode: 422 });
+    await expect(service.remapJob({ sportLeagueId: 'nfl', syncProviderLeagueId: 'pl-unknown' })).rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_NOT_FOUND'});
+    await expect(service.remapJob({ sportLeagueId: 'nfl', syncProviderLeagueId: CURRENT.providerLeagueId })).rejects.toMatchObject({ code: 'PROVIDER_REMAP_NOT_A_SWITCH'});
     const unsynced = harness({ selected: null });
-    await expect(unsynced.service.remapJob({ sportLeagueId: 'nfl', syncProviderLeagueId: NEXT.providerLeagueId })).rejects.toMatchObject({ code: 'PROVIDER_REMAP_NOT_A_SWITCH', statusCode: 422 });
+    await expect(unsynced.service.remapJob({ sportLeagueId: 'nfl', syncProviderLeagueId: NEXT.providerLeagueId })).rejects.toMatchObject({ code: 'PROVIDER_REMAP_NOT_A_SWITCH'});
     expect(unsynced.mapsMade).toEqual([]);
     expect(mapsMade).toEqual(['pl-fresh']);
   });

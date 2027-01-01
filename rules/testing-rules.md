@@ -1340,6 +1340,14 @@ one; a claim the docs make and no test checks is how a second email or a double 
   `SportEvent.scheduleVersion`) may raise it again on a second run, which only computes the kept
   copies once more; its run-twice test asserts that nothing else is written and nothing is queued,
   and its title says so (#3910).
+- **Stopped halfway.** A job type whose definition says one try commits more than once
+  (`BackgroundJobTypeDefinition.commitsMoreThanOnce`: an `InParts` job, each part its own unit of
+  work) can stop with some of its work saved. It has an integration test that stops the job after
+  each part's commit (`inPartsStoppedAfter`, `tests/support/fetch-then-write.ts`), runs it again,
+  and asserts it ends as one clean run does: a further run writes nothing more
+  (`expectSecondRunWritesNothing`). Its title path names the type and carries `[stopped-halfway]`.
+  The same check script holds it, reading the types from the definitions: no list, and none allowed
+  to wait (#4476). A job whose try commits once needs none: a try that stops leaves nothing.
 - **Late data.** A job that reads what another job or a feed writes (a box score after a Game's
   final, a settlement an hour after the slot finished, a poll after its week's games) has a test
   where that data arrives late: the job runs before it, then again after it, and the outcome is

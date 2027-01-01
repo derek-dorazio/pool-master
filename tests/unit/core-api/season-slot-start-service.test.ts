@@ -14,9 +14,10 @@ import {
   type AdminOverrideStoredValue,
   type FactSource,
   type StandingAdminOverride,
+  AutoWriteDecision,
+  AutoWriteFlag,
 } from '@poolmaster/shared/domain';
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
-import { AutoWriteDecision, AutoWriteFlag } from '../../../packages/core-api/src/modules/admin-overrides/decide-auto-write';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { fedSlotStarts, SeasonSlotStartService } from '../../../packages/core-api/src/modules/events/season-slot-start-service';
@@ -194,8 +195,8 @@ describe('SeasonSlotStartService', () => {
 
     for (const [slot, code] of cases) {
       const { service, writes, opened } = entry({ slot });
-      await expect(service.enter(SLOT_ID, TEE_TIME, ADMIN)).rejects.toMatchObject({ code, statusCode: 409 });
-      await expect(service.preview(SLOT_ID, TEE_TIME)).rejects.toMatchObject({ code, statusCode: 409 });
+      await expect(service.enter(SLOT_ID, TEE_TIME, ADMIN)).rejects.toMatchObject({ code });
+      await expect(service.preview(SLOT_ID, TEE_TIME)).rejects.toMatchObject({ code });
       expect([writes, opened]).toEqual([[], []]);
     }
   });
@@ -204,8 +205,8 @@ describe('SeasonSlotStartService', () => {
     const same = entry({ slot: target({ start: timed(TEE_TIME) }), standing: true });
     const missing = entry({ slot: null });
 
-    await expect(same.service.enter(SLOT_ID, TEE_TIME, ADMIN)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_SAME_AS_FEED', statusCode: 409 });
-    await expect(missing.service.enter(SLOT_ID, TEE_TIME, ADMIN)).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_FOUND', statusCode: 404 });
+    await expect(same.service.enter(SLOT_ID, TEE_TIME, ADMIN)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_SAME_AS_FEED' });
+    await expect(missing.service.enter(SLOT_ID, TEE_TIME, ADMIN)).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_FOUND' });
     expect([same.writes, same.opened]).toEqual([[], []]);
   });
 

@@ -18,12 +18,10 @@ import {
   type SportEventSlotParticipantValuation,
   type SportEventSlotTier,
   type StandingAdminOverride,
+  AutoWriteDecision,
 } from '@poolmaster/shared/domain';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
-import { AutoWriteDecision, decideAutoWrite, type AdminOverrideFlagRaise } from '../admin-overrides/decide-auto-write';
-
-/** The facts of a slot's tier set a root admin may override: what the calculation reads standing before it writes. */
-export const VALUATION_FACTS = [AdminOverrideFact.SLOT_VALUATION_TIER] as const;
+import { decideAutoWrite, type AdminOverrideFlagRaise } from '../admin-overrides/decide-auto-write';
 
 const TIER = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.SLOT_VALUATION_TIER];
 

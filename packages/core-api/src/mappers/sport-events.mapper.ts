@@ -6,12 +6,9 @@
 
 import {
   eventPlaysMatches,
-  eventSyncKindsOf,
   isTestEvent,
   type ReleaseCheck,
   type SportEventContest,
-  isTierSetEditable,
-  isSlotSetEditable,
   TierSetKind,
   eventProviderNameOf,
   tieredRosterChoices,
@@ -27,11 +24,9 @@ import {
 } from '@poolmaster/shared/dto/events.dto';
 import type { SportEventRoundSchedule } from '@poolmaster/shared/db';
 import { mapRoundSlotToDto } from './sport-event-matches.mapper';
-import { mapSportLeagueSeasonSlotToDto } from './sport-catalog.mapper';
-import { eventContestOpenings } from '../modules/contest-management/contest-opening';
-import { evaluateEventOperationalState } from '../modules/events/operational-timing';
+import { mapSportLeagueSeasonSlotToDto, slotStatusMovesOf } from './sport-catalog.mapper';
 import type { DroppedHandPlacement, SetTier } from '../modules/events/sport-event-tier-service';
-import type { SportEventSummary } from '../modules/events/service';
+import type { SportEventView } from '../modules/events/event-standing';
 import { toEventReleaseConsequenceDto } from './admin-consequence.mapper';
 import type { SportEventRoundView } from '../modules/events/sport-event-round-service';
 
@@ -39,8 +34,8 @@ import type { SportEventRoundView } from '../modules/events/sport-event-round-se
  * One event read (`getEvent`, an event write's answer): every field of the event, with the root
  * admin's readiness counts where the summary carries them (`adminSummaryOf`).
  */
-export function mapSportEventToDto(summary: SportEventSummary, now: Date): SportEventDto {
-  return { ...eventFieldsOf(summary, now), adminCounts: summary.adminCounts };
+export function mapSportEventToDto(view: SportEventView): SportEventDto {
+  return { ...eventFieldsOf(view), adminCounts: view.adminCounts };
 }
 
 /** Every field of an event read but the root admin's readiness counts, which `mapSportEventToDto` adds. */
@@ -56,17 +51,14 @@ function eventFieldsOf({
   releaseConsequence,
   nameSetBy,
   factEntries,
-  yearClosed,
   slots,
-  offeredContestTypes,
-}: SportEventSummary, now: Date): Omit<SportEventDto, 'adminCounts'> {
-  const operationalState = evaluateEventOperationalState({
-    status: event.status,
-    startDate: event.startDate,
-    participantCount,
-    now,
-  });
-
+  readinessStatus,
+  contestEligible,
+  contestOpenings,
+  tiersLocked,
+  syncKinds,
+  slotStatusMoves,
+}: SportEventView): Omit<SportEventDto, 'adminCounts'> {
   return {
     id: event.id,
     providerMappings: sync.providerMappings.map((mapping) => ({ providerCode: mapping.providerCode, providerName: mapping.providerName, externalId: mapping.externalId })),
@@ -84,17 +76,16 @@ function eventFieldsOf({
     participantCount,
     salaryCap: tierSetSlot?.salaryCap ?? null,
     tierLayout: tierSetSlot?.tierLayout ?? null,
-    readinessStatus: operationalState.readinessStatus,
-    contestEligible: operationalState.contestEligible,
-    contestOpenings: eventContestOpenings({ ...event, participantCount, slots }, offeredContestTypes, now),
-    // An event covering no slot has no set to edit; a closed championship year takes no tier or price write (#4017).
-    tiersLocked: yearClosed === true || tierSetSlot === null || !isTierSetEditable(event, tierSetSlot, now),
-    tierSets: tierSets.map(({ slot, setKind, tierCount: count, tierSizes: setTierSizes }) => ({
+    readinessStatus,
+    contestEligible,
+    contestOpenings,
+    tiersLocked,
+    tierSets: tierSets.map(({ slot, setKind, tierCount: count, tierSizes: setTierSizes, tiersLocked: setLocked }) => ({
       seasonSlotId: slot.seasonSlotId,
       setKind,
       // The event's tier-set slot is its first team set's (#2044); a player set is never it.
       isTierSetSlot: setKind === TierSetKind.FIELD && slot.isTierSetSlot,
-      tiersLocked: yearClosed === true || !isSlotSetEditable(event, slot, setKind, now),
+      tiersLocked: setLocked,
       tierCount: count,
       salaryCap: slot.salaryCap,
       tierLayout: slot.tierLayout,
@@ -109,7 +100,7 @@ function eventFieldsOf({
     scoringFamily: event.scoringFamily,
     playsMatches: eventPlaysMatches(event),
     isTestData: isTestEvent(slots),
-    slots: slots.map((slot) => mapSportLeagueSeasonSlotToDto(slot, { yearClosed })),
+    slots: slots.map((slot) => mapSportLeagueSeasonSlotToDto(slot, slotStatusMovesOf(slotStatusMoves, slot.id))),
     autoLifecycleEnabled: event.autoLifecycleEnabled,
     tierCount,
     tieredRosterChoices: tieredRosterChoices(tierSizes),
@@ -120,8 +111,7 @@ function eventFieldsOf({
     releaseConsequence: releaseConsequence == null ? null : toEventReleaseConsequenceDto(releaseConsequence),
     nameSetBy: nameSetBy ?? null,
     factEntries: factEntries ?? null,
-    // A sync of a closed championship year would write nothing (#4017).
-    syncKinds: yearClosed === true ? [] : eventSyncKindsOf(sync, now),
+    syncKinds,
     createdAt: event.createdAt.toISOString(),
     updatedAt: event.updatedAt.toISOString(),
   };
