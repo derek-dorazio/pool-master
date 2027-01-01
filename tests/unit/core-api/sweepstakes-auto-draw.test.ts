@@ -4,7 +4,7 @@
  * itself deals is `selection-service.test.ts`'s; here, what the sweep asks for and what each
  * outcome leaves on the job.
  */
-import { BackgroundJobStatus, BackgroundJobType, JobErrorType, ProviderSyncFindingKind, ProviderSyncFindingSeverity } from '@poolmaster/shared/domain';
+import { JobSchedule, JobStartedAs, BackgroundJobStatus, BackgroundJobType, JobErrorType, ProviderSyncFindingKind, ProviderSyncFindingSeverity } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
 import { SweepstakesAutoDrawScheduler } from '../../../packages/core-api/src/modules/selections/sweepstakes-auto-draw-scheduler';
 import { drawSweepstakesJobHandler } from '../../../packages/core-api/src/modules/selections/sweepstakes-draw-job-handler';
@@ -18,6 +18,7 @@ import { runnableSweep } from '../../support/runnable-sweep';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { TEST_JOB_RUNNER_TUNING, TEST_TUNING } from '../../support/system-config';
+import { scheduleDoorOf } from '../../support/job-schedule-doors';
 
 const NOW = new Date('2027-04-08T11:00:00.000Z');
 const EVENT = { id: 'masters-2027', sportLeagueId: 'pga-tour' } as SportEventRow;
@@ -30,7 +31,7 @@ function autoDraws(due: string[], drawWhenDue: (contestId: string) => Promise<Sw
   const scheduler = runnableSweep((sweeps) => new SweepstakesAutoDrawScheduler({ intervalMs: TEST_TUNING.checkEvery.fastMs, sweeps,
     unitOfWork: passThroughUnitOfWork,
     contests: { findSweepstakesDueForDraw },
-    jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
+    jobs: scheduleDoorOf(new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }), JobSchedule.SWEEPSTAKES_AUTO_DRAW),
     jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
     now: () => NOW,
   }));
@@ -63,7 +64,7 @@ describe('SweepstakesAutoDrawScheduler', () => {
       const scheduler = runnableSweep((sweeps) => new SweepstakesAutoDrawScheduler({ intervalMs: TEST_TUNING.checkEvery.fastMs, sweeps, now: () => new Date(),
         unitOfWork: passThroughUnitOfWork,
         contests: { findSweepstakesDueForDraw },
-        jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }),
+        jobs: scheduleDoorOf(new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }), JobSchedule.SWEEPSTAKES_AUTO_DRAW),
         jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
         logger,
       }));
@@ -84,7 +85,7 @@ describe('SweepstakesAutoDrawScheduler', () => {
     const scheduler = runnableSweep((sweeps) => new SweepstakesAutoDrawScheduler({ intervalMs: TEST_TUNING.checkEvery.fastMs, sweeps, now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
       contests: { findSweepstakesDueForDraw },
-      jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }),
+      jobs: scheduleDoorOf(new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }), JobSchedule.SWEEPSTAKES_AUTO_DRAW),
       jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
     }));
     const before = Date.now();

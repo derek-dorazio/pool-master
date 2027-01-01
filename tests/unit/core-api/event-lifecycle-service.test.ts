@@ -3,6 +3,7 @@ import { activateEventContestsJob } from '../../../packages/core-api/src/modules
 import { DISCARD_BACKGROUND_JOB, RunAgainLater, type BackgroundJobAnswer } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import type { ContestRepository, ContestStatusMoveWrite } from '@poolmaster/shared/db';
 import {
+  JobStartedAs,
   BackgroundJobType,
   ContestStatus,
   MatchFormat,
@@ -94,7 +95,7 @@ const jobTables = new WeakMap<BackgroundJobQueue, ReturnType<typeof inMemoryBack
 
 function startedJobs() {
   const table = inMemoryBackgroundJobs();
-  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: table, currentStart: testCurrentJobStart });
+  const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: table, currentStart: testCurrentJobStart });
   jest.spyOn(queue, 'queued');
   jobTables.set(queue, table);
   return queue;
@@ -116,7 +117,7 @@ function lifecycleService(
   contests: ContestPorts,
   sportEvents: ConstructorParameters<typeof EventLifecycleService>[1],
   logger: ReturnType<typeof fakeLogger>,
-  jobs?: BackgroundJobQueue,
+  jobs?: BackgroundJobQueue<typeof JobStartedAs.FOLLOW_UP>,
   settlement?: FinishedSportEventSettlement,
   notice?: SportEventChangedNotice,
   slotStatus: SeasonSlotStatus = SeasonSlotStatus.COMPLETED,
@@ -148,7 +149,7 @@ function startedEmailsJob(contestId: string) {
     payload: { contestId, sportEventId: 'sport-event-1' },
     sportEventId: 'sport-event-1',
     runAt: undefined,
-    start: SYSTEM_START,
+    start: SYSTEM_START, startedAs: JobStartedAs.FOLLOW_UP,
     dedupeKey: `CONTEST_STARTED_EMAILS:${contestId}`,
     subject: { kind: BackgroundJobSubjectKind.CONTEST, id: contestId },
   };
@@ -160,7 +161,7 @@ const activateJob = {
   payload: { sportEventId: 'sport-event-1' },
   sportEventId: 'sport-event-1',
   runAt: undefined,
-  start: SYSTEM_START,
+  start: SYSTEM_START, startedAs: JobStartedAs.FOLLOW_UP,
   dedupeKey: 'ACTIVATE_EVENT_CONTESTS:sport-event-1',
   subject: { kind: BackgroundJobSubjectKind.SPORT_EVENT, id: 'sport-event-1' },
 };

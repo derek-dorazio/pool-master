@@ -4,7 +4,7 @@
  * league world is in memory; the email service is the real one over an in-memory outbox, so the
  * tests assert on the emails recorded.
  */
-import { LeagueStatus, BackgroundJobStatus, BackgroundJobType, LeaguePlan, LeaguePlanChangeReason, LeagueRole, type League, type User } from '@poolmaster/shared/domain';
+import { JobSchedule, JobStartedAs, LeagueStatus, BackgroundJobStatus, BackgroundJobType, LeaguePlan, LeaguePlanChangeReason, LeagueRole, type League, type User } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue, BackgroundJobRunner, DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs';
 import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, testJobStarts, calledVia, viaSweep } from '../../support/in-memory-background-jobs';
 import { EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
@@ -25,6 +25,7 @@ import { TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
 import { createPlanEntitlements } from '../../../packages/core-api/src/modules/plans/wiring';
 import { PLAN_DEFINITION_PORTS } from '../../support/plan-entitlements';
 import { emailTemplateDefinitions } from '../../support/email-template-definitions';
+import { scheduleDoorOf } from '../../support/job-schedule-doors';
 
 /** 2:30pm US Eastern (daylight time) on Saturday 2027-04-24: the preview period ends. */
 const ENDS_AT = new Date('2027-04-24T18:30:00.000Z');
@@ -71,7 +72,7 @@ describe('PlanPreviewNotices', () => {
       leagues,
       email,
       readConfig,
-      jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
+      jobs: scheduleDoorOf(new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }), JobSchedule.PLAN_PREVIEW_NOTICES),
     }), viaSweep);
     const plans = new LeaguePlanService({ now: () => new Date(), leagues: world.leagues, planEntitlements });
     /** Runs every job queued, at `now`. */

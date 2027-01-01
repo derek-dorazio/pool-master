@@ -2,7 +2,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
 import type { ProviderDefinitionMappingCounts, SportLeagueParticipantRepository, RemapGameMappingWrite, RemapPlayer, RemapProviderMapping, SportEventRepository } from '@poolmaster/shared/db';
 import { CodedError, AdminOverrideFact, providerRowOf, syncMappingsOf, syncProviderOf, ProviderSyncKind, type RemapKickoffAgreement, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise, type SportLeagueSyncProviders, type SportLeagueProviderMapping, soleItem } from '@poolmaster/shared/domain';
-import type { JobRequests } from '../../background-jobs/background-job-queue';
+import type { OwnRequestJobs } from '../../background-jobs/background-job-queue';
 import type { ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
 import type { ProviderRosterPlayer, ProviderSeasonGame } from '../core/provider-interface';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
@@ -35,7 +35,7 @@ export interface ProviderRemapServiceDeps {
   /** The lock of the players the switch maps. */
   participants: Pick<SportLeagueParticipantRepository, 'lockForFacts'>;
   /** Builds a root admin's re-map, which its route starts (#3152). */
-  jobs: JobRequests;
+  ownRequestJobs: OwnRequestJobs;
   logger?: FastifyBaseLogger;
   now: Clock;
 }
@@ -168,7 +168,7 @@ export class ProviderRemapService {
     const to = await this.deps.remap.findMappingOfProviderLeague(league.id, input.syncProviderLeagueId);
     if (to === null) throw new CodedError('PROVIDER_LEAGUE_NOT_FOUND', `${league.name} is not mapped to provider league ${input.syncProviderLeagueId}.`);
     // Its start is the request's: ADMIN, with the root admin who asked.
-    return remapProviderJob(this.deps.jobs, { sportLeagueId: league.id, sportLeagueProviderMappingId: to.id, fromSportLeagueProviderMappingId: current.id }, {});
+    return remapProviderJob(this.deps.ownRequestJobs, { sportLeagueId: league.id, sportLeagueProviderMappingId: to.id, fromSportLeagueProviderMappingId: current.id }, {});
   }
 
   /**

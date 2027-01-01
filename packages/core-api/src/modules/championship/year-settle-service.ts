@@ -17,13 +17,13 @@ import { championshipYearSettlesAt } from '@poolmaster/shared/domain';
 import { JobLockKey, type JobLock } from '../../core/job-lock';
 import type { Sweep, SweepFactory } from '../../core/locked-sweep';
 import type { SettleSeasons } from './settle-seasons';
-import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
+import type { ScheduleRunJobs } from '../background-jobs/background-job-queue';
 import { checkChampionshipYearJob } from './year-check-job-requests';
 
 export interface ChampionshipYearSettleSchedulerOptions {
   years: Pick<ChampionshipYearRepository, 'findUnsettledYears'>;
   settleSeasons: Pick<SettleSeasons, 'readSettleSeasons'>;
-  jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
+  jobs: ScheduleRunJobs;
   /** Keeps the check to one server task. */
   /** Makes its sweep: `lockedSweeps` in the app. */
   sweeps: SweepFactory;

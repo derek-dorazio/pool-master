@@ -12,7 +12,7 @@ import type { LeagueMembershipRepository } from '@poolmaster/shared/db';
 import type { LeagueMembership } from '@poolmaster/shared/domain';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { EmailService } from '../email';
-import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
+import type { ScheduleRunJobs } from '../background-jobs/background-job-queue';
 import type { DueNotifications } from './due-notifications-scheduler';
 import { dayBefore, easternDayBounds, easternDayOf } from './overnight-day';
 import { untoldJoins } from './member-joined-notices';
@@ -24,7 +24,7 @@ export interface MemberJoinedNoticesSweepDeps {
   /** The next day's email goes at the overnight hour every scheduled league email uses. */
   readConfig: () => Pick<EmailConfig, 'weeklyDigestHour'>;
   /** The sweep's timer starts each league's next day email (#3152). */
-  jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
+  jobs: ScheduleRunJobs;
 }
 
 export class MemberJoinedNoticesSweep implements DueNotifications {

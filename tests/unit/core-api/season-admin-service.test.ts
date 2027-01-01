@@ -6,7 +6,7 @@ import { mockFn } from '../../support/mock-fn';
 import { inMemoryBackgroundJobs, calledVia, viaAdmin, TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import type { DomainEvents } from '../../../packages/core-api/src/modules/domain-events';
-import { BackgroundJobType, ProviderSyncStart, type MappedProviderLeague } from '@poolmaster/shared/domain';
+import { JobStartedAs, BackgroundJobType, ProviderSyncStart, type MappedProviderLeague } from '@poolmaster/shared/domain';
 import { buildProviderMapping } from '../../factories';
 import { instanceOf } from '../../support/narrow';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
@@ -62,7 +62,7 @@ function build(options: { seasons?: NextSeasonFactsSeason[]; synced?: boolean; f
   } satisfies Pick<SportLeagueSeasonRepository, 'findNextSeasonFacts' | 'findCurrentSeasonFactsOfLeague' | 'createNextSeason' | 'findSeasonProviderIdFacts' | 'addSeasonProviderId'>;
   const queued = jest.fn();
   // The job the fake handler map answers is the test's own.
-  const job = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: () => TEST_JOB_START }).request(BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: '00000000-0000-4000-8000-000000000001' }, { dedupeKey: null });
+  const job = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: () => TEST_JOB_START }).request(BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: '00000000-0000-4000-8000-000000000001' }, { dedupeKey: null });
   const domainEvents = { collect: mockFn<DomainEvents['collect']>(async () => ({ jobs: [job], queued })) };
   const logger = fakeLogger();
   const service = calledVia(new SeasonAdminService({
