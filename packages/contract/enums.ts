@@ -3651,6 +3651,20 @@ export const LeaguePlanOrder = explicitOrder<LeaguePlan>({
 export const LEAGUE_PLANS: readonly LeaguePlan[] = explicitOrderValues(LeaguePlanOrder);
 
 /**
+ * What a plan costs a league now (#4510), as a kind and never an amount: no plan has a price yet.
+ * A plan that is charged for gets its own value when charging for plans is built.
+ */
+export const LeaguePlanPricing = {
+  /** The plan has no charge, now or later. */
+  FREE: 'FREE',
+  /** The plan will have a price, and is not charged for yet. */
+  FREE_FOR_NOW: 'FREE_FOR_NOW',
+} as const;
+export type LeaguePlanPricing = (typeof LeaguePlanPricing)[keyof typeof LeaguePlanPricing];
+/** No natural order: A to Z by its display strings. */
+export const LeaguePlanPricingOrder = alphabeticalOrder('LeaguePlanPricing');
+
+/**
  * What a plan can switch on or off (#944), each with the first plan that gets it in
  * PLAN_CONFIG. One per optional email and one per championship or history view.
  * What every league always has (account, security and membership

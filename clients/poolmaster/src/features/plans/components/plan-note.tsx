@@ -1,33 +1,21 @@
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
-import type { PlanFeature } from '@poolmaster/contract';
+import type { LeaguePlan } from '@poolmaster/contract';
 import { pathTo } from '@/features/app-shell/navigation/pages';
-import { LinkButton, loadingText, Row, Text } from '@/features/shared/ui';
-import { lowestPlanIncluding } from '../plan-features';
-import { useLeaguePlansQuery } from '../use-league-plans-query';
+import { LinkButton, Row, Text } from '@/features/shared/ui';
 
-/**
- * "Included with Premium.": the lowest plan with any of `features`, for what the league's plan
- * leaves out. Drawn only beside something locked, so the plans are read only then. A loading line
- * holds its place until they arrive, so it never changes its mind; if they can't be read, or no
- * plan has it, it says only that this plan leaves it out.
- */
-export function IncludedWithPlan({ features }: { features: readonly PlanFeature[] }) {
-  const plansQuery = useLeaguePlansQuery();
-  if (plansQuery.isPending) {
-    return <>{loadingText()}</>;
-  }
-  const plan = plansQuery.data ? lowestPlanIncluding(plansQuery.data.plans, features) : null;
-  return <>{plan ? displayString('page.leagues.settingsIncludedWith', { plan: enumLabel('LeaguePlan', plan) }) : displayString('page.leagues.settingsNotIncluded')}</>;
+/** "Included with Premium.": the plan the API says unlocks what the league's plan leaves out. */
+export function IncludedWithPlan({ plan }: { plan: LeaguePlan }) {
+  return <>{displayString('page.leagues.settingsIncludedWith', { plan: enumLabel('LeaguePlan', plan) })}</>;
 }
 
 /**
  * The line beside a commissioner's setting the league's plan leaves out (#4123): the setting stays,
- * disabled, and this names the lowest plan with it and links to the plans.
+ * disabled, and this names the plan that unlocks it and links to the plans.
  */
-export function PlanNote({ features, leagueCode, testId }: { features: readonly PlanFeature[]; leagueCode: string; testId: string }) {
+export function PlanNote({ leagueCode, plan, testId }: { leagueCode: string; plan: LeaguePlan; testId: string }) {
   return (
     <Row testId={testId}>
-      <Text variant="meta"><IncludedWithPlan features={features} /></Text>
+      <Text variant="meta"><IncludedWithPlan plan={plan} /></Text>
       <LinkButton size="xs" to={pathTo('leaguePlan', { leagueCode })} variant="link">{displayString('page.shared.lockedSeePlans')}</LinkButton>
     </Row>
   );

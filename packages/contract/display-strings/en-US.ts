@@ -1149,6 +1149,10 @@ export const enUS = {
       CHAMPIONSHIPS: 'Championships',
       HISTORY: 'History',
     },
+    LeaguePlanPricing: {
+      FREE: '$0',
+      FREE_FOR_NOW: 'Free',
+    },
     LeaguePlanChangeReason: {
       CHOSEN: 'Chosen',
       PREVIEW_ENDED: 'Preview ended',
@@ -2980,7 +2984,6 @@ export const enUS = {
       leaguePlanWeCouldnT3: "We couldn't load what the league uses now.",
       leaguePlanYourLeagueNow: 'Your league now',
       leaguePlanTheyComeBack: 'They come back as they were when you move up again.',
-      planCardsFree: 'Free',
       planCardsForNow: 'for now',
       planCardsExpandingIsFree: 'Expanding is free for now.',
       planCardsIncluded: 'Included',

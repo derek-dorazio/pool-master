@@ -1,16 +1,38 @@
-import { LeaguePlan, PlanFeature, PlanFeatureGroup } from '@poolmaster/contract';
-import type { LeaguePlanListResponse, PlanEntitlementsDto, PlanFeatureGroupDto } from '@/lib/api';
+import { LeaguePlan, LeaguePlanPricing, PlanCap, PlanFeature, PlanFeatureGroup } from '@poolmaster/contract';
+import type { ComparedPlanDto, LeaguePlanListResponse, PlanEntitlementsDto, PlanFeatureGroupDto } from '@/lib/api';
 
-/** A plan as the API returns it; by default Platinum with no limit set, every feature, and not offered to commissioners. */
+/**
+ * A plan as the API returns it; by default Platinum with no limit set, every feature, and not offered
+ * to commissioners. What `features` leaves out is locked until Platinum, unless a test says otherwise.
+ */
 export function buildPlanEntitlements(overrides: Partial<PlanEntitlementsDto> = {}): PlanEntitlementsDto {
+  const inPlan = [...overrides.features ?? Object.values(PlanFeature), ...overrides.switchedOff ?? []];
+  const hasEventEmail = inPlan.includes(PlanFeature.EMAIL_EVENT_COMING_UP) || inPlan.includes(PlanFeature.EMAIL_EVENT_READY_FOR_CONTESTS);
   return {
     plan: LeaguePlan.PLATINUM,
     caps: { ENTRIES_PER_CONTEST: null, SPORTS_LEAGUES_PER_YEAR: null },
     features: Object.values(PlanFeature),
     switchedOff: [],
     commissionerSelectable: false,
-    favoriteSportEmailFeatures: [PlanFeature.EMAIL_EVENT_COMING_UP, PlanFeature.EMAIL_EVENT_READY_FOR_CONTESTS],
+    lockedFeatures: Object.values(PlanFeature).filter((feature) => !inPlan.includes(feature)).map((feature) => ({ feature, unlockedBy: LeaguePlan.PLATINUM })),
+    favoriteSportEmailsUnlockedBy: hasEventEmail ? null : LeaguePlan.PLATINUM,
     ...overrides,
+  };
+}
+
+/** A plan as the plan list returns it: `plan` beside the one below it, the lowest as free and every other as free for now. */
+function buildComparedPlan({ plan, caps, features, commissionerSelectable }: PlanEntitlementsDto, below: PlanEntitlementsDto | undefined): ComparedPlanDto {
+  return {
+    plan,
+    caps,
+    features,
+    commissionerSelectable,
+    pricing: below === undefined ? LeaguePlanPricing.FREE : LeaguePlanPricing.FREE_FOR_NOW,
+    adds: {
+      comparedWith: below?.plan ?? null,
+      caps: Object.values(PlanCap).filter((cap) => below?.caps[cap] !== caps[cap]).map((cap) => ({ cap, limit: caps[cap] })),
+      features: features.filter((feature) => !below?.features.includes(feature)),
+    },
   };
 }
 
@@ -50,7 +72,7 @@ export function buildPlanListResponse(
 ): LeaguePlanListResponse {
   const band = (entriesPerContest: number, dollars: number) => ({ entriesPerContest, priceCents: dollars * 100 });
   return {
-    plans,
+    plans: plans.map((plan, index) => buildComparedPlan(plan, plans[index - 1])),
     featureGroups: buildPlanFeatureGroups(plans),
     previewPeriodMonths: 6,
     previewPlan: LeaguePlan.PREMIUM,

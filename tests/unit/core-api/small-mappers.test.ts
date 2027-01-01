@@ -360,7 +360,7 @@ describe('toPlanFeatureGroupDtos', () => {
 
   it('counts how many of a group\'s features each plan has, and how many the group has', () => {
     const plan = (name: LeaguePlan, features: PlanFeature[]): PlanEntitlements => ({
-      plan: name, caps: { ENTRIES_PER_CONTEST: null, SPORTS_LEAGUES_PER_YEAR: null }, features: new Set(features), switchedOff: new Set(), commissionerSelectable: true, favoriteSportEmailFeatures: [],
+      plan: name, caps: { ENTRIES_PER_CONTEST: null, SPORTS_LEAGUES_PER_YEAR: null }, features: new Set(features), switchedOff: new Set(), commissionerSelectable: true, lockedFeatures: [], favoriteSportEmailsUnlockedBy: null,
     });
     const history = toPlanFeatureGroupDtos(platinumEntitlements().featureGroups([
       plan(LeaguePlan.FREE, [PlanFeature.EMAIL_CONTEST_OPENED]),
@@ -378,7 +378,7 @@ describe('toLeagueDto', () => {
     caps: { [PlanCap.ENTRIES_PER_CONTEST]: 5, [PlanCap.SPORTS_LEAGUES_PER_YEAR]: null },
     features: new Set([PlanFeature.EMAIL_CONTEST_RESULTS, PlanFeature.EMAIL_CONTEST_OPENED]),
     switchedOff: new Set([PlanFeature.CUP_STANDINGS]),
-    commissionerSelectable: true, favoriteSportEmailFeatures: [],
+    commissionerSelectable: true, lockedFeatures: [{ feature: PlanFeature.RECORD_BOOK, unlockedBy: LeaguePlan.PREMIUM }], favoriteSportEmailsUnlockedBy: LeaguePlan.PREMIUM,
   };
   const league = (description: string | undefined) => buildLeague({
     leagueCode: 'ABC',
@@ -388,7 +388,7 @@ describe('toLeagueDto', () => {
     planRenewsAt: AT,
   });
 
-  it('sends the plan\'s features and switched-off features in the published order, and the league\'s switches', () => {
+  it('sends the plan\'s features and switched-off features in the published order, what it leaves out with the plan that unlocks it, and the league\'s switches', () => {
     const dto = toLeagueDto(league('Our pool'), entitlements, AT);
 
     expect(dto.planEntitlements).toEqual({
@@ -396,7 +396,7 @@ describe('toLeagueDto', () => {
       caps: { [PlanCap.ENTRIES_PER_CONTEST]: 5, [PlanCap.SPORTS_LEAGUES_PER_YEAR]: null },
       features: [PlanFeature.EMAIL_CONTEST_OPENED, PlanFeature.EMAIL_CONTEST_RESULTS],
       switchedOff: [PlanFeature.CUP_STANDINGS],
-      commissionerSelectable: true, favoriteSportEmailFeatures: [],
+      commissionerSelectable: true, lockedFeatures: [{ feature: PlanFeature.RECORD_BOOK, unlockedBy: LeaguePlan.PREMIUM }], favoriteSportEmailsUnlockedBy: LeaguePlan.PREMIUM,
     });
     expect(dto).toEqual(expect.objectContaining({ championshipSwitch: 'ON', cupsSwitch: 'ON' }));
     expect(dto).toEqual(expect.objectContaining({ description: 'Our pool', planRenewsAt: ISO, giftEndsAt: ISO }));
@@ -652,7 +652,7 @@ describe('toLeaguePlanUsageResponse', () => {
         sportLeaguesOver: { championshipYear: 2026, sportLeagueIds: ['sl-1', 'sl-2'], limit: 1 },
         hiddenFeatures: [PlanFeature.CHAMPIONSHIP],
       }],
-      [{ plan: LeaguePlan.FREE, caps: { ENTRIES_PER_CONTEST: 20, SPORTS_LEAGUES_PER_YEAR: 5 }, features: new Set(), switchedOff: new Set(), commissionerSelectable: true, favoriteSportEmailFeatures: [] }],
+      [{ plan: LeaguePlan.FREE, caps: { ENTRIES_PER_CONTEST: 20, SPORTS_LEAGUES_PER_YEAR: 5 }, features: new Set(), switchedOff: new Set(), commissionerSelectable: true, lockedFeatures: [], favoriteSportEmailsUnlockedBy: null }],
     );
     expect(dto.plansBelowUse).toEqual({ ENTRIES_PER_CONTEST: [LeaguePlan.FREE], SPORTS_LEAGUES_PER_YEAR: [] });
     expect(dto.fullestOpenContest).toEqual(over);

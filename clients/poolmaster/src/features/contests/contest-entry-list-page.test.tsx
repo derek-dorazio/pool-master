@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LineupValue, type ContestEntryRefusal } from '@poolmaster/contract';
 import type { ContestDetailDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
-import { buildPlanEntitlements, buildPlanListResponse } from '@/features/plans/test/fixtures';
+import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 import { ContestEntryListPage } from './contest-entry-list-page';
 import { NFL_TEAMS, eventFieldTeamsFixture, pickEmWeekFixture, survivorWeekFixture, week1Games, weekPick } from './test/pick-em-fixtures';
 import { squaresBoardFixture } from './test/squares-fixtures';
@@ -16,7 +16,6 @@ import { squaresBoardFixture } from './test/squares-fixtures';
 const {
   enterContestMock,
   sendContestEntryReminderMock,
-  listLeaguePlansMock,
   getContestMock,
   getContestStatusMock,
   getEventMock,
@@ -47,7 +46,6 @@ const {
   return {
     enterContestMock: vi.fn(),
     sendContestEntryReminderMock: vi.fn(),
-    listLeaguePlansMock: vi.fn(),
     getContestMock: vi.fn(),
     getContestStatusMock: vi.fn(),
     getEventMock: vi.fn(),
@@ -69,7 +67,6 @@ const {
 bindApiMocks({
   enterContest: enterContestMock,
   sendContestEntryReminder: sendContestEntryReminderMock,
-  listLeaguePlans: listLeaguePlansMock,
   getContest: getContestMock,
   getContestStatus: getContestStatusMock,
   getContestEntry: getContestEntryMock,
@@ -1120,7 +1117,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
 
   // A commissioner's reminder to the teams not entered (4109), offered by the contest read alone.
   describe('Send reminder', () => {
-    const allowed = { block: null, availableAgainAt: null };
+    const allowed = { block: null, availableAgainAt: null, unlockedBy: null };
 
     it('asks first, sends one reminder on confirm, says how many people it went to, and reads the contest again', async () => {
       primeMocks({ entries: [THEIRS], role: 'COMMISSIONER', entryReminder: allowed });
@@ -1153,7 +1150,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
     });
 
     it('is disabled just after one was sent, with when the next may go as the API says it', async () => {
-      primeMocks({ entries: [THEIRS], role: 'COMMISSIONER', entryReminder: { block: 'SENT_RECENTLY', availableAgainAt: '2099-04-02T16:00:00.000Z' } });
+      primeMocks({ entries: [THEIRS], role: 'COMMISSIONER', entryReminder: { block: 'SENT_RECENTLY', availableAgainAt: '2099-04-02T16:00:00.000Z', unlockedBy: null } });
       renderContestBoard();
 
       expect(await screen.findByTestId('contest-board-send-reminder')).toBeDisabled();
@@ -1161,8 +1158,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
     });
 
     it('is disabled on a plan without entry reminders, with the plan note beside it', async () => {
-      primeMocks({ entries: [THEIRS], role: 'COMMISSIONER', entryReminder: { block: 'NOT_IN_PLAN', availableAgainAt: null } });
-      listLeaguePlansMock.mockResolvedValue({ data: buildPlanListResponse([buildPlanEntitlements({ plan: 'FREE', features: [] }), buildPlanEntitlements({ plan: 'PRO', features: ['EMAIL_CONTEST_ENTRY_REMINDER'] })]) });
+      primeMocks({ entries: [THEIRS], role: 'COMMISSIONER', entryReminder: { block: 'NOT_IN_PLAN', availableAgainAt: null, unlockedBy: 'PRO' } });
       renderContestBoard();
 
       expect(await screen.findByTestId('contest-board-send-reminder')).toBeDisabled();
@@ -1176,7 +1172,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
       expect(screen.queryByTestId('contest-board-send-reminder')).not.toBeInTheDocument();
       unmount();
 
-      primeMocks({ entries: [THEIRS], role: 'COMMISSIONER', entryReminder: { block: 'ENTRIES_CLOSED', availableAgainAt: null } });
+      primeMocks({ entries: [THEIRS], role: 'COMMISSIONER', entryReminder: { block: 'ENTRIES_CLOSED', availableAgainAt: null, unlockedBy: null } });
       renderContestBoard();
       expect(await screen.findByTestId('contest-board-members-entered')).toBeInTheDocument();
       expect(screen.queryByTestId('contest-board-send-reminder')).not.toBeInTheDocument();

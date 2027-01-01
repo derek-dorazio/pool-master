@@ -198,9 +198,9 @@ describe('toContestResponse', () => {
     const availableAgainAt = new Date('2026-04-08T12:00:00.000Z');
     const contest = buildContest({ id: 'contest-1' });
 
-    expect(answerOf(detail(contest), { block: EntryReminderBlock.SENT_RECENTLY, availableAgainAt }).contest.entryReminder)
-      .toEqual({ block: 'SENT_RECENTLY', availableAgainAt: '2026-04-08T12:00:00.000Z' });
-    expect(answerOf(detail(contest), { block: null, availableAgainAt: null }).contest.entryReminder).toEqual({ block: null, availableAgainAt: null });
+    expect(answerOf(detail(contest), { block: EntryReminderBlock.SENT_RECENTLY, availableAgainAt, unlockedBy: null }).contest.entryReminder)
+      .toEqual({ block: 'SENT_RECENTLY', availableAgainAt: '2026-04-08T12:00:00.000Z', unlockedBy: null });
+    expect(answerOf(detail(contest), { block: null, availableAgainAt: null, unlockedBy: null }).contest.entryReminder).toEqual({ block: null, availableAgainAt: null, unlockedBy: null });
     expect(answerOf(detail(contest)).contest.entryReminder).toBeNull();
   });
 
