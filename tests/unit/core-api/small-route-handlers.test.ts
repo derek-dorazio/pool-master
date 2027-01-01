@@ -6,11 +6,10 @@
 import { TEST_TUNING } from '../../support/system-config';
 import { legacyMatch } from '../../support/match-sides';
 import { expect } from '@jest/globals';
-import { ContestEntryStatus, LeagueDeleteRefusal, PicksSubmitRefusal, ContestStatus, ContestType, PeriodUnit, SelectionStatus, Sport } from '@poolmaster/shared/domain';
+import { CodedError, ContestEntryStatus, LeagueDeleteRefusal, PicksSubmitRefusal, ContestStatus, ContestType, PeriodUnit, SelectionStatus, Sport } from '@poolmaster/shared/domain';
 import { ReadCache, type KeptRead } from '../../../packages/core-api/src/core/read-cache';
 import { ChampionshipCalendarService } from '../../../packages/core-api/src/modules/championship/calendar-service';
 import { createChampionshipHandlers } from '../../../packages/core-api/src/modules/championship/handler';
-import { ChampionshipLeagueNotFoundError } from '../../../packages/core-api/src/modules/championship/championship-views';
 import { ChampionshipService } from '../../../packages/core-api/src/modules/championship/service';
 import { createContestConfigTemplateHandlers } from '../../../packages/core-api/src/modules/contest-config-templates/handler';
 import {
@@ -26,7 +25,6 @@ import { EventPageNotFoundError, EventPageService, type EventPageReadView, type 
 import { createLeagueEventEmailSettingsHandlers } from '../../../packages/core-api/src/modules/leagues/event-email-settings-handler';
 import { LeagueEventEmailSettingsService } from '../../../packages/core-api/src/modules/leagues/event-email-settings-service';
 import { LeagueSettingsService } from '../../../packages/core-api/src/modules/leagues/league-settings-service';
-import { LeagueNotFoundError, LeagueOperationError } from '../../../packages/core-api/src/modules/leagues/service';
 import { createSelectionHandlers } from '../../../packages/core-api/src/modules/selections/handler';
 import { EntryPickChangeService } from '../../../packages/core-api/src/modules/selections/entry-pick-change-service';
 import { PredictionService, type GamePicksView } from '../../../packages/core-api/src/modules/selections/prediction-service';
@@ -41,6 +39,7 @@ import { platinumEntitlements } from '../../support/plan-entitlements';
 import { CUP_CONTESTS_PROFILE, FIELD_BEATEN_PROFILE, TOP_TEN_PROFILE } from '../../support/points-profiles';
 import { weekRoundSlot } from '../../support/round-slots';
 import { stubInstance } from '../../support/stub-instance';
+import { leagueNotFoundError } from '../../../packages/core-api/src/modules/leagues/service';
 
 const boom = new Error('database down');
 
@@ -80,12 +79,11 @@ describe('championship handlers', () => {
     expect(reply).toMatchObject({ statusCode: 200, body: { championship: { leagueId: 'league-1', year: 2026, contestsToGo: 1 } } });
   });
 
-  it('answers a championship year of a league that does not exist with 404 LEAGUE_NOT_FOUND', async () => {
-    const handlers = createChampionshipHandlers(service(() => Promise.reject(new ChampionshipLeagueNotFoundError('League not found'))), calendar);
+  it('passes the service\'s refusal of a league that does not exist on to the error handler when reading a championship year', async () => {
+    const refused = new CodedError('LEAGUE_NOT_FOUND', 'League not found');
+    const handlers = createChampionshipHandlers(service(() => Promise.reject(refused)), calendar);
 
-    const reply = await callHandler(handlers.getChampionship, stubRequest({ params: { id: 'league-1', year: 2026 } }));
-
-    expect(reply).toMatchObject({ statusCode: 404, body: { error: { code: 'LEAGUE_NOT_FOUND' } } });
+    await expect(callHandler(handlers.getChampionship, stubRequest({ params: { id: 'league-1', year: 2026 } }))).rejects.toBe(refused);
   });
 
   const profilesService = (listProfiles: ChampionshipService['listProfiles']) => stubInstance(ChampionshipService, { listProfiles });
@@ -108,12 +106,11 @@ describe('championship handlers', () => {
     });
   });
 
-  it('answers the championship profiles of a league that does not exist with 404 LEAGUE_NOT_FOUND', async () => {
-    const handlers = createChampionshipHandlers(profilesService(() => Promise.reject(new ChampionshipLeagueNotFoundError('League not found'))), calendar);
+  it('passes the service\'s refusal of a league that does not exist on to the error handler when reading the championship profiles', async () => {
+    const refused = new CodedError('LEAGUE_NOT_FOUND', 'League not found');
+    const handlers = createChampionshipHandlers(profilesService(() => Promise.reject(refused)), calendar);
 
-    const reply = await callHandler(handlers.listChampionshipProfiles, stubRequest({ params: { id: 'league-1' }, query: { year: 2026 } }));
-
-    expect(reply).toMatchObject({ statusCode: 404, body: { error: { code: 'LEAGUE_NOT_FOUND' } } });
+    await expect(callHandler(handlers.listChampionshipProfiles, stubRequest({ params: { id: 'league-1' }, query: { year: 2026 } }))).rejects.toBe(refused);
   });
 
   it('passes any other failure reading the championship profiles on to the global error handler', async () => {
@@ -147,14 +144,14 @@ describe('league event email settings handler', () => {
     expect(reply).toMatchObject({ statusCode: 200, body: { league: { id: 'league-1' }, favoriteSportLeagueIds: ['sl-pga'] } });
   });
 
-  it('leaves a missing league, with its own 404 LEAGUE_NOT_FOUND, to the global error handler', async () => {
-    await expect(callHandler(handlerWith(() => Promise.reject(new LeagueNotFoundError('league-1'))), request()))
-      .rejects.toMatchObject({ statusCode: 404, code: 'LEAGUE_NOT_FOUND' });
+  it('leaves a missing league, LEAGUE_NOT_FOUND, to the global error handler', async () => {
+    await expect(callHandler(handlerWith(() => Promise.reject(leagueNotFoundError('league-1'))), request()))
+      .rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND' });
   });
 
-  it('leaves a refused setting, with the error\'s own status and code, to the global error handler', async () => {
-    await expect(callHandler(handlerWith(() => Promise.reject(new LeagueOperationError('Not allowed', 'PLAN_FEATURE_NOT_INCLUDED', 403))), request()))
-      .rejects.toMatchObject({ statusCode: 403, code: 'PLAN_FEATURE_NOT_INCLUDED' });
+  it('leaves a refused setting, with its own code, to the global error handler', async () => {
+    await expect(callHandler(handlerWith(() => Promise.reject(new CodedError('CHAMPIONSHIP_PROFILE_NOT_FOUND', 'Not allowed'))), request()))
+      .rejects.toMatchObject({ code: 'CHAMPIONSHIP_PROFILE_NOT_FOUND' });
   });
 
   it('passes an unexpected failure on to the global error handler', async () => {

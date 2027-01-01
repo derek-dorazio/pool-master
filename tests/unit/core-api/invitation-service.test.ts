@@ -5,8 +5,6 @@ import { UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken'
 import { expect } from '@jest/globals';
 import {
   InvitationService,
-  InvitationNotFoundError,
-  InvitationInvalidError,
   type InvitationServiceDeps,
 } from '../../../packages/core-api/src/modules/leagues/invitation-service';
 import type {
@@ -17,6 +15,7 @@ import type {
   SquadRepository,
 } from '@poolmaster/shared/db';
 import {
+  CodedError,
   InvitationStatus,
   InviteType,
   LeagueMembershipStatus,
@@ -321,7 +320,7 @@ describe('InvitationService', () => {
         leagueId: 'missing-league',
         emails: ['alice@example.com'],
         invitedBy: 'owner-1',
-      })).rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND', statusCode: 404 });
+      })).rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND' });
       expect(invitationRepo.create).not.toHaveBeenCalled();
     });
 
@@ -590,9 +589,7 @@ describe('InvitationService', () => {
       async (status) => {
         const { invitationRepo, service } = createResendService(buildInvitation({ id: 'invite-1', status }));
 
-        await expect(service.resendEmailInvitation('league-1', 'invite-1', 'owner-1')).rejects.toBeInstanceOf(
-          InvitationInvalidError,
-        );
+        await expect(service.resendEmailInvitation('league-1', 'invite-1', 'owner-1')).rejects.toMatchObject({ code: 'LEAGUE_INVITATION_NOT_RESENDABLE' });
         expect(invitationRepo.renewPending).not.toHaveBeenCalled();
       },
     );
@@ -615,9 +612,7 @@ describe('InvitationService', () => {
     it('reports an invitation from another league as not found', async () => {
       const { service } = createResendService(buildInvitation({ id: 'invite-1', leagueId: 'other-league' }));
 
-      await expect(service.resendEmailInvitation('league-1', 'invite-1', 'owner-1')).rejects.toBeInstanceOf(
-        InvitationNotFoundError,
-      );
+      await expect(service.resendEmailInvitation('league-1', 'invite-1', 'owner-1')).rejects.toMatchObject({ code: 'LEAGUE_INVITATION_NOT_FOUND' });
     });
 
     it('queues a new email for each resend, since each one carries a new link', async () => {
@@ -694,7 +689,7 @@ describe('InvitationService', () => {
       });
     });
 
-    it('throws InvitationNotFoundError for unknown code', async () => {
+    it('throws LEAGUE_INVITATION_NOT_FOUND for unknown code', async () => {
       const service = calledVia(new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: createMockInvitationRepo(),
         memberships: createMockMembershipRepo(),
@@ -703,12 +698,10 @@ describe('InvitationService', () => {
         contests: NO_CONTESTS,
         domainEvents: testDomainEvents(),
       })), viaMemberRequest);
-      await expect(service.revokeInviteLink('league-1', 'nope')).rejects.toThrow(
-        InvitationNotFoundError,
-      );
+      await expect(service.revokeInviteLink('league-1', 'nope')).rejects.toMatchObject({ code: 'LEAGUE_INVITATION_NOT_FOUND' });
     });
 
-    it('throws InvitationNotFoundError when league does not match', async () => {
+    it('throws LEAGUE_INVITATION_NOT_FOUND when league does not match', async () => {
       const invitation = buildInvitation({ leagueId: 'other-league', inviteCode: 'abc123' });
       const invitationRepo = createMockInvitationRepo({
         findByCode: jest.fn().mockResolvedValue(invitation),
@@ -721,9 +714,7 @@ describe('InvitationService', () => {
         contests: NO_CONTESTS,
         domainEvents: testDomainEvents(),
       })), viaMemberRequest);
-      await expect(service.revokeInviteLink('league-1', 'abc123')).rejects.toThrow(
-        InvitationNotFoundError,
-      );
+      await expect(service.revokeInviteLink('league-1', 'abc123')).rejects.toMatchObject({ code: 'LEAGUE_INVITATION_NOT_FOUND' });
     });
   });
 
@@ -963,9 +954,7 @@ describe('InvitationService', () => {
         domainEvents: testDomainEvents(),
       })), viaMemberRequest);
 
-      await expect(service.acceptInvitation('valid-code', 'existing-user')).rejects.toThrow(
-        InvitationInvalidError,
-      );
+      await expect(service.acceptInvitation('valid-code', 'existing-user')).rejects.toBeInstanceOf(CodedError);
       await deliverQueuedEmail();
       expect(mailDelivery.send).not.toHaveBeenCalled();
     });
@@ -1100,7 +1089,7 @@ describe('InvitationService', () => {
       expect(squadMembershipRepo.reactivate).not.toHaveBeenCalled();
     });
 
-    it('throws InvitationNotFoundError for unknown code', async () => {
+    it('throws LEAGUE_INVITATION_NOT_FOUND for unknown code', async () => {
       const service = calledVia(new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: createMockInvitationRepo(),
         memberships: createMockMembershipRepo(),
@@ -1109,12 +1098,10 @@ describe('InvitationService', () => {
         contests: NO_CONTESTS,
         domainEvents: testDomainEvents(),
       })), viaMemberRequest);
-      await expect(service.acceptInvitation('unknown', 'user-1')).rejects.toThrow(
-        InvitationNotFoundError,
-      );
+      await expect(service.acceptInvitation('unknown', 'user-1')).rejects.toMatchObject({ code: 'LEAGUE_INVITATION_NOT_FOUND' });
     });
 
-    it('throws InvitationInvalidError for already accepted invitation', async () => {
+    it('refuses with its own code for already accepted invitation', async () => {
       const invitation = buildInvitation({ status: InvitationStatus.ACCEPTED });
       const invitationRepo = createMockInvitationRepo({
         findByCode: jest.fn().mockResolvedValue(invitation),
@@ -1127,12 +1114,10 @@ describe('InvitationService', () => {
         contests: NO_CONTESTS,
         domainEvents: testDomainEvents(),
       })), viaMemberRequest);
-      await expect(service.acceptInvitation('code', 'user-1')).rejects.toThrow(
-        InvitationInvalidError,
-      );
+      await expect(service.acceptInvitation('code', 'user-1')).rejects.toMatchObject({ code: 'LEAGUE_INVITATION_ALREADY_ACCEPTED' });
     });
 
-    it('throws InvitationInvalidError for expired invitation', async () => {
+    it('refuses with its own code for expired invitation', async () => {
       const invitation = buildInvitation({
         status: InvitationStatus.PENDING,
         expiresAt: new Date('2020-01-01'),
@@ -1148,9 +1133,7 @@ describe('InvitationService', () => {
         contests: NO_CONTESTS,
         domainEvents: testDomainEvents(),
       })), viaMemberRequest);
-      await expect(service.acceptInvitation('code', 'user-1')).rejects.toThrow(
-        InvitationInvalidError,
-      );
+      await expect(service.acceptInvitation('code', 'user-1')).rejects.toMatchObject({ code: 'LEAGUE_INVITATION_EXPIRED' });
     });
 
     it('refuses someone already in the league with LEAGUE_ALREADY_MEMBER, offering them the way to it', async () => {
@@ -1180,7 +1163,7 @@ describe('InvitationService', () => {
       });
     });
 
-    it('throws InvitationInvalidError when max uses exceeded', async () => {
+    it('refuses with its own code when max uses exceeded', async () => {
       const invitation = buildInvitation({
         status: InvitationStatus.PENDING,
         expiresAt: new Date('2099-01-01'),
@@ -1198,9 +1181,7 @@ describe('InvitationService', () => {
         contests: NO_CONTESTS,
         domainEvents: testDomainEvents(),
       })), viaMemberRequest);
-      await expect(service.acceptInvitation('code', 'user-1')).rejects.toThrow(
-        InvitationInvalidError,
-      );
+      await expect(service.acceptInvitation('code', 'user-1')).rejects.toMatchObject({ code: 'LEAGUE_INVITATION_EXHAUSTED' });
     });
 
     it('marks a single-use invitation as accepted after it is consumed', async () => {

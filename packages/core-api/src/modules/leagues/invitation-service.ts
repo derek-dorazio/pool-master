@@ -22,6 +22,7 @@ import type {
 } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import {
+  CodedError,
   isActiveMembership,
   isActiveLeague,
   EmailSubjectKind,
@@ -38,12 +39,15 @@ import {
   RefusalOffer,
   itemAt,
   isLeagueReadOnly,
+  acceptRefusalOf,
+  inviteEmailRefusal,
+  normalizeInviteEmail,
 } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
 import { answeringAsRepeat } from '../../core/pending-invitation-race';
 import { ensureDefaultSquadForLeagueMember } from '../squads/default-squad';
 import { chosenSquadName, editSquadDetails } from '../squads/squad-name';
-import { LeagueNotFoundError } from './service';
+import { leagueNotFoundError } from './service';
 import {
   emailRecipientOf,
   type EmailRecipient,
@@ -54,17 +58,9 @@ import {
   type EmailSendInput,
   type EmailService,
 } from '../email';
-import type { ApiErrorCode, ApiErrorDetails, PlainErrorCode } from '@poolmaster/contract';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
-import {
-  acceptRefusalOf,
-  daysAfter,
-  freshInviteTerms,
-  inviteEmailRefusal,
-  newInviteCode,
-  normalizeInviteEmail,
-} from '../invitations/invitation-lifecycle';
+import { daysAfter, freshInviteTerms, newInviteCode } from '../invitations/invitation-lifecycle';
 
 export interface SendInvitationsInput {
   leagueId: string;
@@ -187,7 +183,7 @@ export class InvitationService {
       this.findActiveMemberEmails(input.leagueId),
     ]);
     // The commissioner guard has found the league already; its name and code are the email's sender.
-    if (!league) throw new LeagueNotFoundError(input.leagueId);
+    if (!league) throw leagueNotFoundError(input.leagueId);
     this.requireActiveLeague(league, 'sendEmail');
     const skippedMembers: string[] = [];
     const skippedDuplicates: string[] = [];
@@ -311,10 +307,7 @@ export class InvitationService {
       action: `leagueInvitation.${operation}.leagueInactive`,
       data: { leagueId: league.id },
     }, 'Rejected invitation operation for inactive league');
-    throw new InvitationInvalidError(
-      'This league is inactive. Reactivate it before inviting or adding members.',
-      'LEAGUE_INACTIVE',
-    );
+    throw new CodedError('LEAGUE_INACTIVE', 'This league is inactive. Reactivate it before inviting or adding members.');
   }
 
   /** The inviter by the one person-name rule; an inviter whose account is gone signs as the league's commissioner. */
@@ -412,7 +405,7 @@ export class InvitationService {
         action: 'leagueInvitation.resend.notFound',
         data: { leagueId, invitationId },
       }, 'Cannot resend missing league invitation');
-      throw new InvitationNotFoundError(invitationId);
+      throw invitationNotFoundError(invitationId);
     }
     if (!invitation.email || !canResendInvitation(invitationStateOf(invitation, this.deps.now()), invitation.inviteType)) {
       this.logger?.warn({
@@ -431,7 +424,7 @@ export class InvitationService {
       this.resolveInviterName(resentBy),
     ]);
     // The commissioner guard has found the league already; its name and code are the email's sender.
-    if (!league) throw new LeagueNotFoundError(leagueId);
+    if (!league) throw leagueNotFoundError(leagueId);
     this.requireActiveLeague(league, 'resend');
     const terms = freshInviteTerms(this.deps.now());
     // Renewed only while still PENDING (#2981): an acceptance or revoke that committed since the
@@ -476,7 +469,7 @@ export class InvitationService {
         action: 'leagueInvitation.revoke.notFound',
         data: { leagueId, inviteCodeLength: inviteCode.length },
       }, 'Cannot revoke missing league invite link');
-      throw new InvitationNotFoundError(inviteCode);
+      throw invitationNotFoundError(inviteCode);
     }
     if (!canRevokeInvitation(invitationStateOf(invitation, this.deps.now()))) {
       this.logger?.warn({
@@ -527,7 +520,7 @@ export class InvitationService {
         action: 'leagueInvitation.accept.notFound',
         data: { userId, inviteCodeLength: inviteCode.length },
       }, 'Cannot accept missing invitation');
-      throw new InvitationNotFoundError(inviteCode);
+      throw invitationNotFoundError(inviteCode);
     }
     // An emailed invitation is for one person; anyone may use a shared link, which is what it is for.
     const invitedEmail = invitation.inviteType === InviteType.EMAIL ? invitation.email ?? null : null;
@@ -550,7 +543,7 @@ export class InvitationService {
         action: 'leagueInvitation.accept.leagueMissing',
         data: { userId, invitationId: invitation.id, leagueId: invitation.leagueId },
       }, 'Cannot accept invitation for missing league');
-      throw new InvitationInvalidError('League no longer exists', 'LEAGUE_NOT_FOUND');
+      throw new CodedError('LEAGUE_NOT_FOUND', 'League no longer exists');
     }
     this.requireActiveLeague(league, 'accept');
     const joiner = await this.deps.users.findById(userId);
@@ -711,7 +704,7 @@ export class InvitationService {
         action: 'leagueInvitation.preview.notFound',
         data: { inviteCodeLength: inviteCode.length },
       }, 'Cannot preview missing invitation');
-      throw new InvitationNotFoundError(inviteCode);
+      throw invitationNotFoundError(inviteCode);
     }
 
     const league = await this.deps.leagues.findById(invitation.leagueId);
@@ -720,7 +713,7 @@ export class InvitationService {
         action: 'leagueInvitation.preview.leagueMissing',
         data: { invitationId: invitation.id, leagueId: invitation.leagueId },
       }, 'Cannot preview invitation for missing league');
-      throw new InvitationInvalidError('League no longer exists', 'LEAGUE_NOT_FOUND');
+      throw new CodedError('LEAGUE_NOT_FOUND', 'League no longer exists');
     }
 
     const status = invitationStateOf(invitation, this.deps.now());
@@ -742,68 +735,39 @@ export class InvitationService {
   }
 }
 
-export class InvitationNotFoundError extends Error {
-  readonly code: ApiErrorCode = 'LEAGUE_INVITATION_NOT_FOUND';
-  readonly statusCode = 404;
-
-  constructor(code: string) {
-    super(`Invitation not found: ${code}`);
-    this.name = 'InvitationNotFoundError';
-  }
-}
-
-export class InvitationInvalidError extends Error {
-  readonly code: PlainErrorCode;
-
-  constructor(reason: string, code: PlainErrorCode) {
-    super(reason);
-    this.name = 'InvitationInvalidError';
-    this.code = code;
-  }
-}
-
-/** The person joining is in the league already, so the refusal offers them the way to it (#4242). */
-export class AlreadyLeagueMemberError extends Error {
-  readonly code = 'LEAGUE_ALREADY_MEMBER';
-  readonly details: ApiErrorDetails<'LEAGUE_ALREADY_MEMBER'> = { offers: RefusalOffer.GO_TO_LEAGUE };
-
-  constructor() {
-    super('You are already a member of this league');
-    this.name = 'AlreadyLeagueMemberError';
-  }
+/** 404 LEAGUE_INVITATION_NOT_FOUND: no invitation of the league has the id or code. */
+function invitationNotFoundError(code: string): CodedError<'LEAGUE_INVITATION_NOT_FOUND'> {
+  return new CodedError('LEAGUE_INVITATION_NOT_FOUND', `Invitation not found: ${code}`);
 }
 
 /** They are a member already, at the read behind the lock or by the time a former member's rejoin is written. */
 function alreadyMemberError(): never {
-  throw new AlreadyLeagueMemberError();
+  throw new CodedError('LEAGUE_ALREADY_MEMBER', 'You are already a member of this league', { offers: RefusalOffer.GO_TO_LEAGUE });
 }
 
 /** Resend refused: the invitation is no longer an outstanding email invitation. */
-function notResendableError(): InvitationInvalidError {
-  return new InvitationInvalidError('Only an outstanding email invitation can be resent.', 'LEAGUE_INVITATION_NOT_RESENDABLE');
+function notResendableError(): CodedError {
+  return new CodedError('LEAGUE_INVITATION_NOT_RESENDABLE', 'Only an outstanding email invitation can be resent.');
 }
 
 /** Cancel refused: the invitation is no longer outstanding. */
-function notCancellableError(): InvitationInvalidError {
-  return new InvitationInvalidError('Only an outstanding invitation can be cancelled.', 'LEAGUE_INVITATION_NOT_CANCELLABLE');
+function notCancellableError(): CodedError {
+  return new CodedError('LEAGUE_INVITATION_NOT_CANCELLABLE', 'Only an outstanding invitation can be cancelled.');
 }
 
 /** A refusal from the shared accept guard, as this module's error. */
-function refusedInvitationError(refusal: InvitationRefusal): InvitationInvalidError {
+function refusedInvitationError(refusal: InvitationRefusal): CodedError {
   switch (refusal) {
     case InvitationRefusal.ACCEPTED:
-      return new InvitationInvalidError('Invitation is accepted', 'LEAGUE_INVITATION_ALREADY_ACCEPTED');
+      return new CodedError('LEAGUE_INVITATION_ALREADY_ACCEPTED', 'Invitation is accepted');
     case InvitationRefusal.REVOKED:
-      return new InvitationInvalidError('Invitation is revoked', 'LEAGUE_INVITATION_REVOKED');
+      return new CodedError('LEAGUE_INVITATION_REVOKED', 'Invitation is revoked');
     case InvitationRefusal.EXPIRED:
-      return new InvitationInvalidError('Invitation has expired', 'LEAGUE_INVITATION_EXPIRED');
+      return new CodedError('LEAGUE_INVITATION_EXPIRED', 'Invitation has expired');
     case InvitationRefusal.EXHAUSTED:
-      return new InvitationInvalidError('Invitation has reached maximum uses', 'LEAGUE_INVITATION_EXHAUSTED');
+      return new CodedError('LEAGUE_INVITATION_EXHAUSTED', 'Invitation has reached maximum uses');
     case InvitationRefusal.EMAIL_MISMATCH:
-      return new InvitationInvalidError(
-        'This invitation was sent to a different email address. Sign in with that address to accept it.',
-        'LEAGUE_INVITATION_EMAIL_MISMATCH',
-      );
+      return new CodedError('LEAGUE_INVITATION_EMAIL_MISMATCH', 'This invitation was sent to a different email address. Sign in with that address to accept it.');
     default:
       return assertNever(refusal, 'invitation refusal');
   }

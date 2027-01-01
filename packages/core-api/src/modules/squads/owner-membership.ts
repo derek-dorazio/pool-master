@@ -4,13 +4,7 @@ import type {
   SquadRepository,
 } from '@poolmaster/shared/db';
 import type { FastifyBaseLogger } from 'fastify';
-import { CodedError, isActiveSquadMembership, SquadStatus, type SquadMembership } from '@poolmaster/shared/domain';
-
-/**
- * What ending a seat does to a team its last owner leaves: INACTIVATE_TEAM, or KEEP_TEAM when the
- * team is being handed on to a new owner and stays active with none until they accept.
- */
-export type WhenLastOwnerLeaves = 'INACTIVATE_TEAM' | 'KEEP_TEAM';
+import { type IfTeamInactive, type WhenLastOwnerLeaves, CodedError, isActiveSquadMembership, SquadStatus, type SquadMembership } from '@poolmaster/shared/domain';
 
 interface EndSeatInput {
   leagueId: string;
@@ -69,13 +63,6 @@ export async function endSeat(input: EndSeatInput): Promise<string | null> {
   }, 'Deactivated squad membership for league member');
   return null;
 }
-
-/**
- * What seating an owner does with a team that is inactive behind its row lock: ACTIVATE it (an
- * owner coming back brings it back), or REFUSE with SQUAD_INACTIVE, writing nothing (an invitation
- * onto a team a commissioner has ended).
- */
-type IfTeamInactive = 'ACTIVATE' | 'REFUSE';
 
 interface SeatOwnerInput {
   leagueId: string;

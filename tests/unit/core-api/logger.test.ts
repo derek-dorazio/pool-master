@@ -6,10 +6,10 @@ import {
   createFastifyLoggerOptions,
 } from '../../../packages/core-api/src/core/logger';
 import { globalErrorHandler } from '../../../packages/core-api/src/core/error-handler';
-import { LeagueNotFoundError } from '../../../packages/core-api/src/modules/leagues/service';
 import { buildTestFastify } from '../../support/test-fastify';
 import { fakeLogger } from '../../support/fake-logger';
 import { asFastifyReply, asFastifyRequest } from '../../support/fastify-doubles';
+import { leagueNotFoundError } from '../../../packages/core-api/src/modules/leagues/service';
 
 describe('core-api logging foundation', () => {
   describe('createFastifyLoggerOptions', () => {
@@ -109,7 +109,7 @@ describe('core-api logging foundation', () => {
         send: jest.fn(),
       });
       // A domain not-found error carries its code; the handler answers its kind's status.
-      const missingLeagueError = new LeagueNotFoundError('missing');
+      const missingLeagueError = leagueNotFoundError('missing');
 
       globalErrorHandler(missingLeagueError, request, reply);
 

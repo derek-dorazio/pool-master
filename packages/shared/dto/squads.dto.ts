@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
-import { LeagueRole, SquadChangeRefusal, SquadStatus, TeamIconKey as TeamIconKeyEnum, type TeamIconKey } from '@poolmaster/shared/domain';
+import { NAME_MAX_LENGTH, LeagueRole, SquadChangeRefusal, SquadStatus, TeamIconKey as TeamIconKeyEnum, type TeamIconKey } from '@poolmaster/shared/domain';
 import { DateTimeSchema } from './common.dto';
 import { MemberUserDtoSchema } from './users.dto';
 
@@ -8,13 +8,13 @@ const TeamIconKeyValues = Object.values(TeamIconKeyEnum) as [TeamIconKey, ...Tea
 const SquadStatusValues = Object.values(SquadStatus) as [SquadStatus, ...SquadStatus[]];
 
 export const CreateSquadRequestSchema = z.object({
-  name: z.string().min(1).max(100).optional().describe('Squad display name.'),
+  name: z.string().min(1).max(NAME_MAX_LENGTH).optional().describe('Squad display name.'),
   iconKey: z.enum(TeamIconKeyValues).optional().describe('Selected built-in team icon key from the curated PoolMaster team icon catalog.'),
 }).describe('Request payload for creating a squad within a league.');
 export type CreateSquadRequest = z.infer<typeof CreateSquadRequestSchema>;
 
 export const UpdateSquadRequestSchema = z.object({
-  name: z.string().min(1).max(100).optional().describe('Updated squad display name.'),
+  name: z.string().min(1).max(NAME_MAX_LENGTH).optional().describe('Updated squad display name.'),
   iconKey: z.enum(TeamIconKeyValues).optional().describe('Updated built-in team icon key from the curated PoolMaster team icon catalog.'),
 }).describe('Patch payload for updating a squad.');
 export type UpdateSquadRequest = z.infer<typeof UpdateSquadRequestSchema>;

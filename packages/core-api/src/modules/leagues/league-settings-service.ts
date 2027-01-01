@@ -1,6 +1,6 @@
 import type { LeagueFavoriteSportLeagueRepository, LeagueMembershipRepository, LeagueRepository, NamedPerson } from '@poolmaster/shared/db';
 import { leagueDeleteRefusal, type LeagueDeleteRefusal } from '@poolmaster/shared/domain';
-import { LeagueNotFoundError } from './service';
+import { leagueNotFoundError } from './service';
 
 /** What the League settings pages show a commissioner beyond the league itself. */
 export interface LeagueSettings {
@@ -34,7 +34,7 @@ export class LeagueSettingsService {
       this.deps.memberships.findCommissionerNames(leagueId),
       this.deps.favorites.findByLeague(leagueId),
     ]);
-    if (!league) throw new LeagueNotFoundError(leagueId);
+    if (!league) throw leagueNotFoundError(leagueId);
     return { commissioners, favoriteSportLeagueIds, deleteRefusal: leagueDeleteRefusal(league) };
   }
 }

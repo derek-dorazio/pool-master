@@ -216,7 +216,7 @@ describe('password reset request (#847)', () => {
 
     const [first, second] = mail.to(user.email).map(tokenFrom);
     await expect(service.confirmReset(expectDefined(first), 'NewPass-1234'))
-      .rejects.toMatchObject({ code: 'PASSWORD_RESET_LINK_INVALID', statusCode: 400 });
+      .rejects.toMatchObject({ code: 'PASSWORD_RESET_LINK_INVALID' });
     await expect(service.confirmReset(expectDefined(second), 'NewPass-1234')).resolves.toBeUndefined();
   });
 
@@ -290,7 +290,7 @@ describe('password reset confirm (#847)', () => {
     await service.confirmReset(token, 'NewPass-1234');
 
     await expect(service.confirmReset(token, 'Other-Pass-99'))
-      .rejects.toMatchObject({ code: 'PASSWORD_RESET_LINK_INVALID', statusCode: 400 });
+      .rejects.toMatchObject({ code: 'PASSWORD_RESET_LINK_INVALID' });
   });
 
   it('lets exactly one of two simultaneous clicks on the same link set a password', async () => {
@@ -327,7 +327,7 @@ describe('password reset confirm (#847)', () => {
     const { service } = buildService();
 
     await expect(service.confirmReset('not-a-real-token', 'NewPass-1234'))
-      .rejects.toMatchObject({ code: 'PASSWORD_RESET_LINK_INVALID', statusCode: 400 });
+      .rejects.toMatchObject({ code: 'PASSWORD_RESET_LINK_INVALID' });
   });
 });
 

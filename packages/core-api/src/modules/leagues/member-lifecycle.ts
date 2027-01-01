@@ -4,9 +4,8 @@ import type {
   SquadMembershipRepository,
   SquadRepository,
 } from '@poolmaster/shared/db';
-import { isActiveMembership } from '@poolmaster/shared/domain';
-import { endSeat, type WhenLastOwnerLeaves } from '../squads/owner-membership';
-import type { ApiErrorCode } from '@poolmaster/contract';
+import { type WhenLastOwnerLeaves, CodedError, isActiveMembership } from '@poolmaster/shared/domain';
+import { endSeat } from '../squads/owner-membership';
 
 interface InactivateLeagueMemberUnitInput {
   leagueId: string;
@@ -111,16 +110,5 @@ export async function requireCommissionerLeft(input: {
     action: 'leagueMemberLifecycle.ensureCommissioner.missingReplacement',
     data: { leagueId: input.leagueId, leavingUserIds: [...leaving] },
   }, 'Rejected operation because it would remove the last active commissioner');
-  throw new LastCommissionerError();
-}
-
-/** Thrown when an operation would leave a league with no active commissioner. */
-class LastCommissionerError extends Error {
-  readonly code: ApiErrorCode = 'LEAGUE_LAST_COMMISSIONER_REQUIRED';
-  readonly statusCode = 400;
-
-  constructor() {
-    super('Appoint another active commissioner before removing or demoting the last commissioner.');
-    this.name = 'LastCommissionerError';
-  }
+  throw new CodedError('LEAGUE_LAST_COMMISSIONER_REQUIRED', 'Appoint another active commissioner before removing or demoting the last commissioner.');
 }

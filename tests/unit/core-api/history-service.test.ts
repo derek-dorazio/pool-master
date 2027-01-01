@@ -27,7 +27,7 @@ import type { OpenYears } from '../../../packages/core-api/src/modules/champions
 import type { CrownedCupStandingsView, CupChampionsView, CupPlaceView, SquadCupView } from '../../../packages/core-api/src/modules/cups/cup-views';
 import { ClosedHistoryReader, type ClosedHistoryReaderDeps } from '../../../packages/core-api/src/modules/history/closed-history-reader';
 import { OpenHistoryReader, type OpenHistoryReaderDeps } from '../../../packages/core-api/src/modules/history/open-history-reader';
-import { HistoryService, type HistoryServiceDeps, HistorySquadNotFoundError } from '../../../packages/core-api/src/modules/history/service';
+import { HistoryService, type HistoryServiceDeps } from '../../../packages/core-api/src/modules/history/service';
 import { InMemoryChampionship, buildHistoryContest, type InMemoryFinalContest } from '../../support/in-memory-championship';
 import { InMemoryClosedYears, closeInMemoryYear } from '../../support/in-memory-closed-years';
 import { fakeLeagueRepo, fakeSquadRepo } from '../../support/repo-fakes';
@@ -560,8 +560,8 @@ describe('HistoryService (#837)', () => {
       const withYear = build();
       entered(withYear, 'jan', '2026-01-10T00:00:00.000Z', 2026);
 
-      await expect(empty.service.listSquadLatestContests(LEAGUE, 'elsewhere')).rejects.toBeInstanceOf(HistorySquadNotFoundError);
-      await expect(withYear.service.listSquadLatestContests(LEAGUE, 'elsewhere')).rejects.toBeInstanceOf(HistorySquadNotFoundError);
+      await expect(empty.service.listSquadLatestContests(LEAGUE, 'elsewhere')).rejects.toMatchObject({ code: 'SQUAD_NOT_FOUND' });
+      await expect(withYear.service.listSquadLatestContests(LEAGUE, 'elsewhere')).rejects.toMatchObject({ code: 'SQUAD_NOT_FOUND' });
     });
   });
 
@@ -642,9 +642,9 @@ describe('HistoryService (#837)', () => {
   it('refuses a squad of another league as not found, so a league never lists another\'s squad', async () => {
     const { service } = build();
 
-    await expect(service.listSquadCountedContests(LEAGUE, 'elsewhere', 2026, null)).rejects.toBeInstanceOf(HistorySquadNotFoundError);
-    await expect(service.listSquadEnteredContests(LEAGUE, 'elsewhere', 2026)).rejects.toBeInstanceOf(HistorySquadNotFoundError);
-    await expect(service.listRecentlyFinal(LEAGUE, 'elsewhere')).rejects.toBeInstanceOf(HistorySquadNotFoundError);
+    await expect(service.listSquadCountedContests(LEAGUE, 'elsewhere', 2026, null)).rejects.toMatchObject({ code: 'SQUAD_NOT_FOUND' });
+    await expect(service.listSquadEnteredContests(LEAGUE, 'elsewhere', 2026)).rejects.toMatchObject({ code: 'SQUAD_NOT_FOUND' });
+    await expect(service.listRecentlyFinal(LEAGUE, 'elsewhere')).rejects.toMatchObject({ code: 'SQUAD_NOT_FOUND' });
   });
 
   it('marks a contest the championship profile does not count as not counted, keeps its finishes, and leaves it out of a squad\'s counted list', async () => {
@@ -986,7 +986,7 @@ describe('HistoryService squad year (#872)', () => {
   it('refuses a squad of another league with SQUAD_NOT_FOUND', async () => {
     const { service } = buildSquadYear([], []);
 
-    await expect(service.getSquadYearHistory(LEAGUE, 'elsewhere', 2026, EVERY_FEATURE)).rejects.toBeInstanceOf(HistorySquadNotFoundError);
+    await expect(service.getSquadYearHistory(LEAGUE, 'elsewhere', 2026, EVERY_FEATURE)).rejects.toMatchObject({ code: 'SQUAD_NOT_FOUND' });
   });
 });
 
@@ -1040,6 +1040,18 @@ describe('HistoryService squad history (#872)', () => {
       closedYears,
     });
   }
+
+  it('answers a year line with only the rows the squad placed in: no championship row with nothing played, no cup with nothing counted, and no year with neither', async () => {
+    const unplayed = { ...standingRow(EAGLES, 2, 0), played: 0 };
+    const service = buildHistory({
+      2025: { isOver: true, standings: [unplayed], cups: [rankedCup('PGA Tour', 2025, CupStatus.CROWNED, [[EAGLES, 1, 1200, CupTrophy.CHAMPION]]), rankedCup('NFL', 2025, CupStatus.CROWNED, [[EAGLES, 2, 0, null]], 0)] },
+      2024: { isOver: true, standings: [unplayed], cups: [] },
+    });
+
+    const history = await service.getSquadAllTimeHistory(LEAGUE, 'eagles', EVERY_FEATURE);
+
+    expect(history.years.placed.map((year) => [year.year, year.championship, year.cups.map((row) => row.cup.sportLeagueName)])).toEqual([[2025, null, ['PGA Tour']]]);
+  });
 
   it('reads the squad\'s year for every league year newest first, and shelves its championship podiums of years over and its crowned cups\' trophies', async () => {
     const service = buildHistory({
@@ -1113,6 +1125,6 @@ describe('HistoryService squad history (#872)', () => {
   });
 
   it('refuses a squad of another league with SQUAD_NOT_FOUND', async () => {
-    await expect(buildHistory({}).getSquadAllTimeHistory(LEAGUE, 'elsewhere', EVERY_FEATURE)).rejects.toBeInstanceOf(HistorySquadNotFoundError);
+    await expect(buildHistory({}).getSquadAllTimeHistory(LEAGUE, 'elsewhere', EVERY_FEATURE)).rejects.toMatchObject({ code: 'SQUAD_NOT_FOUND' });
   });
 });

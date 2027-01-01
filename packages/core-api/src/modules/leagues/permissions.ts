@@ -37,6 +37,7 @@ import type {
   SquadRepository,
 } from '@poolmaster/shared/db';
 import {
+  SquadActorRole,
   isActiveSquadMembership,
   isActiveMembership,
   JobTrigger,
@@ -49,7 +50,7 @@ import { sendError } from '../../core/error-handler';
 import { requireAuthUser } from '../../plugins/auth-guard';
 import { AccessRole, ScopeKind, type AccessScope } from '../../plugins/route-access';
 import { actsAs } from '../../plugins/request-job-start';
-import { SquadActorRole, type SquadActor } from '../squads/squad-actor';
+import type { SquadActor } from '../squads/squad-actor';
 
 declare module 'fastify' {
   interface FastifyRequest {

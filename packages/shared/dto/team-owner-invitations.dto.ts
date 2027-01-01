@@ -4,9 +4,10 @@ import {
   LeagueRole,
   TeamIconKey as TeamIconKeyEnum,
   type TeamIconKey,
+  NAME_MAX_LENGTH,
 } from '@poolmaster/shared/domain';
 import { InvitationStateSchema } from './leagues.dto';
-import { DateTimeSchema, EmailInputSchema, SignupLocaleInputSchema, SignupTimeZoneInputSchema } from './common.dto';
+import { DateTimeSchema, EmailInputSchema, SignupLocaleInputSchema, SignupTimeZoneInputSchema, NewPasswordInputSchema, UsernameInputSchema } from './common.dto';
 
 const TeamIconKeyValues = Object.values(TeamIconKeyEnum) as [TeamIconKey, ...TeamIconKey[]];
 
@@ -102,27 +103,19 @@ export type TeamOwnerInvitationPreviewResponse = z.infer<
  */
 export const RegisterWithTeamOwnerInvitationRequestSchema = z.object({
   inviteCode: z.string().min(1).describe('Invite code from the team-owner invitation URL.'),
-  username: z
-    .string()
-    .trim()
-    .min(3)
-    .max(100)
-    .regex(/^\S+$/, 'Username cannot contain spaces')
+  username: UsernameInputSchema
     .describe('Unique login identifier chosen by the invitee. The account email is not chosen here — it is the address the invitation was sent to.'),
-  password: z
-    .string()
-    .min(8)
-    .max(128)
+  password: NewPasswordInputSchema
     .describe('Plaintext password chosen during registration.'),
   firstName: z
     .string()
     .min(1)
-    .max(100)
+    .max(NAME_MAX_LENGTH)
     .describe('First name captured for the account profile. Also names the invitee on the squad roster.'),
   lastName: z
     .string()
     .min(1)
-    .max(100)
+    .max(NAME_MAX_LENGTH)
     .describe('Last name captured for the account profile.'),
   timezone: SignupTimeZoneInputSchema,
   locale: SignupLocaleInputSchema,

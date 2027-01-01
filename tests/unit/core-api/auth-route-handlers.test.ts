@@ -5,7 +5,7 @@
  * the global error handler unchanged.
  */
 import { expect } from '@jest/globals';
-import { AuthError, AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
+import { AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
 import { SignInRateLimit } from '../../../packages/core-api/src/modules/auth/sign-in-rate-limit';
 import { EmailChangeUndoService } from '../../../packages/core-api/src/modules/auth/email-change-undo-service';
 import { createAuthHandlers } from '../../../packages/core-api/src/modules/auth/handler';
@@ -15,12 +15,13 @@ import { callHandler, stubRequest } from '../../support/handler-call';
 import { refusal } from '../../support/refusal';
 import { stubInstance } from '../../support/stub-instance';
 import { TEST_SIGN_IN_LIMITS } from '../../support/system-config';
+import { CodedError } from '@poolmaster/shared/domain';
 
 const boom = new Error('database down');
 const tokens = { accessToken: 'a', refreshToken: 'r', csrfToken: 'c', accessTokenSeconds: 900, refreshTokenSeconds: 604_800, sessionId: 's' };
 const session = { user: buildUser({ id: 'user-1' }), tokens };
 const cookie = 'poolmaster_refresh=cookie-token';
-const rejected = new AuthError('Wrong password', 'INVALID_CREDENTIALS');
+const rejected = new CodedError('INVALID_CREDENTIALS', 'Wrong password');
 
 function auth(overrides: Partial<AuthService> = {}) {
   return {
@@ -84,7 +85,7 @@ describe('register and login handlers', () => {
     const refused = handlersOver(auth({ [method]: () => Promise.reject(rejected) }));
     const broken = handlersOver(auth({ [method]: () => Promise.reject(boom) }));
 
-    await expect(callHandler(refused[handler], request())).rejects.toMatchObject({ statusCode: 401, code: 'INVALID_CREDENTIALS' });
+    await expect(callHandler(refused[handler], request())).rejects.toBe(rejected);
     await expect(callHandler(broken[handler], request())).rejects.toBe(boom);
   });
 });
@@ -112,12 +113,13 @@ describe('refresh and logout handlers', () => {
     expect(fake.refresh).not.toHaveBeenCalled();
   });
 
-  it('answers a refused refresh with its own status and code, and passes anything else on', async () => {
+  it('passes a refused refresh on to the error handler, and anything else too', async () => {
     const request = () => stubRequest({ body: { refreshToken: 'stale' } });
-    const refused = handlersOver(auth({ refresh: () => Promise.reject(new AuthError('Revoked', 'INVALID_REFRESH_TOKEN')) }));
+    const revoked = new CodedError('INVALID_REFRESH_TOKEN', 'Revoked');
+    const refused = handlersOver(auth({ refresh: () => Promise.reject(revoked) }));
     const broken = handlersOver(auth({ refresh: () => Promise.reject(boom) }));
 
-    await expect(callHandler(refused.refresh, request())).rejects.toMatchObject({ statusCode: 401, code: 'INVALID_REFRESH_TOKEN' });
+    await expect(callHandler(refused.refresh, request())).rejects.toBe(revoked);
     await expect(callHandler(broken.refresh, request())).rejects.toBe(boom);
   });
 

@@ -3,7 +3,7 @@
  */
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
-import { CUSTOM_POINTS_MAX, CUSTOM_POINTS_MAX_PLACES, INVITE_LINK_EXPIRY_DAYS_MAX, NOTE_MAX_LENGTH } from '@poolmaster/shared/domain';
+import { FAVORITE_SPORT_LEAGUES_MAX, INVITE_EMAILS_PER_SEND_MAX, NAME_MAX_LENGTH, CUSTOM_POINTS_MAX, CUSTOM_POINTS_MAX_PLACES, INVITE_LINK_EXPIRY_DAYS_MAX, NOTE_MAX_LENGTH } from '@poolmaster/shared/domain';
 import {
   EmailMessageStatus,
   EmailSkipReason,
@@ -59,12 +59,12 @@ const LeagueIconKeySchema = z.enum([
 // --- Requests ---
 
 const CreateLeagueRequestSchema = z.object({
-  name: z.string().min(1).max(100).describe('Primary league name shown in selectors, invites, and league home.'),
+  name: z.string().min(1).max(NAME_MAX_LENGTH).describe('Primary league name shown in selectors, invites, and league home.'),
   leagueCode: z
     .string()
     .regex(/^[A-Z0-9]{3,16}$/)
     .describe('Required unique league route code used in bookmarkable URLs such as `/league/<leagueCode>`.'),
-  description: z.string().max(500).optional().describe('Optional short description or commissioner-facing summary for the league.'),
+  description: z.string().max(NOTE_MAX_LENGTH).optional().describe('Optional short description or commissioner-facing summary for the league.'),
 }).describe('Commissioner request payload for creating a new private league.');
 export type CreateLeagueRequest = z.infer<typeof CreateLeagueRequestSchema>;
 
@@ -81,12 +81,12 @@ const UpdateLeagueDetailsRequestSchema = z.object({
     .string()
     .trim()
     .min(1)
-    .max(100)
+    .max(NAME_MAX_LENGTH)
     .describe('Updated primary league name shown in selectors, tiles, and league home.'),
   description: z
     .string()
     .trim()
-    .max(500)
+    .max(NOTE_MAX_LENGTH)
     .optional()
     .describe('Optional updated commissioner-facing league description. Omit or send an empty value to clear it.'),
   iconKey: LeagueIconKeySchema
@@ -101,7 +101,7 @@ const UpdateLeagueChampionshipSettingsRequestSchema = z.object({
     .string()
     .trim()
     .min(1)
-    .max(100)
+    .max(NAME_MAX_LENGTH)
     .describe('The league championship\'s name, shown after its year.'),
   platformPointsProfileId: z.uuid().nullable().describe('The points profile to pick: a platform one, or the league\'s own custom points, from the championship profiles list. Null when sending `customPoints`. Another league\'s profile or an unknown id is 422 POINTS_PROFILE_NOT_ALLOWED.'),
   customPoints: z
@@ -117,7 +117,7 @@ export type UpdateLeagueChampionshipSettingsRequest = z.infer<typeof UpdateLeagu
 const UpdateLeagueEventEmailSettingsRequestSchema = z.object({
   favoriteSportLeagueIds: z
     .array(z.uuid())
-    .max(200)
+    .max(FAVORITE_SPORT_LEAGUES_MAX)
     .describe('The league\'s favorite sport leagues (#2709), replaced whole: its commissioners are emailed about favorites only, and [] (no favorites) hears about every sport league. Favorites never restrict what the league can do. A repeated id counts once. 404 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league.'),
   eventEmailDelivery: z.enum(EventEmailDelivery).describe('PER_EVENT for a "Coming up soon" and a "Ready for contests" email about each event; WEEKLY_DIGEST for one Monday email listing the next two weeks\' events instead.'),
 }).describe('Commissioner request payload for the league\'s favorite sports and how its commissioners hear about upcoming events (#851, #2709): which sport leagues, and one email per event or a weekly digest, replaced together.');
@@ -132,7 +132,7 @@ export type LeagueSettingsResponse = z.infer<typeof LeagueSettingsResponseSchema
 export type LeagueEventEmailSettingsResponse = z.infer<typeof LeagueEventEmailSettingsResponseSchema>;
 
 export const SendLeagueInvitationsRequestSchema = z.object({
-  emails: z.array(EmailInputSchema).min(1).max(50).describe('Email recipients to invite into the league.'),
+  emails: z.array(EmailInputSchema).min(1).max(INVITE_EMAILS_PER_SEND_MAX).describe('Email recipients to invite into the league.'),
   message: z.string().max(NOTE_MAX_LENGTH).optional().describe('Optional commissioner note included with the invitation email.'),
 }).describe('Commissioner request payload for sending direct email invites.');
 export type SendLeagueInvitationsRequest = z.infer<typeof SendLeagueInvitationsRequestSchema>;

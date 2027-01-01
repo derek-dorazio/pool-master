@@ -1,16 +1,11 @@
 /**
- * The league invitation route handlers (#1482), called with a stand-in invitation service: the
- * status each refusal is sent with (a resend or a revoke of a settled invitation is a conflict;
- * anything else invalid is a bad request), and that an error the handler does not own reaches
- * the global error handler unchanged.
+ * The league invitation route handlers (#1482), called with a stand-in invitation service: what
+ * each answers, and that a refusal or any other error reaches the global error handler unchanged.
  */
 import { expect } from '@jest/globals';
-import { CodedError, InvitationState } from '@poolmaster/shared/domain';
+import { CodedError, InvitationState, RefusalOffer } from '@poolmaster/shared/domain';
 import { createInvitationHandlers } from '../../../packages/core-api/src/modules/leagues/invitation-handler';
 import {
-  AlreadyLeagueMemberError,
-  InvitationInvalidError,
-  InvitationNotFoundError,
   InvitationService,
 } from '../../../packages/core-api/src/modules/leagues/invitation-service';
 import { buildInvitation, buildLeague, buildMembership, buildUser } from '../../factories';
@@ -142,30 +137,17 @@ describe('league invitation handlers: success', () => {
 });
 
 describe('league invitation handlers: refusals', () => {
-  it.each([
-    ['resendInvitation'], ['revokeInviteLink'], ['acceptInvitation'], ['getInvitationPreview'],
-  ] as const)('%s answers a missing invitation with 404 LEAGUE_INVITATION_NOT_FOUND', async (handler) => {
-    const handlers = handlersOver(service({ [methodOf[handler]]: () => Promise.reject(new InvitationNotFoundError('JOIN123')) }));
+  const refusals = [
+    new CodedError('LEAGUE_INVITATION_NOT_FOUND', 'Missing'),
+    new CodedError('LEAGUE_INVITATION_EXPIRED', 'Expired'),
+    new CodedError('LEAGUE_ALREADY_MEMBER', 'Already a member', { offers: RefusalOffer.GO_TO_LEAGUE }),
+  ];
 
-    expect(await callHandler(handlers[handler], requests[handler]())).toMatchObject({ statusCode: 404, body: { error: { code: 'LEAGUE_INVITATION_NOT_FOUND' } } });
-  });
-
-  it.each([
-    ['sendInvitations'], ['generateInviteLink'], ['acceptInvitation'], ['getInvitationPreview'],
-    ['resendInvitation'], ['revokeInviteLink'],
-  ] as const)('%s answers an expired invitation with 400 and its own code', async (handler) => {
-    const handlers = handlersOver(service({ [methodOf[handler]]: () => Promise.reject(new InvitationInvalidError('Expired', 'LEAGUE_INVITATION_EXPIRED')) }));
-
-    expect(await callHandler(handlers[handler], requests[handler]())).toMatchObject({ statusCode: 400, body: { error: { code: 'LEAGUE_INVITATION_EXPIRED' } } });
-  });
-
-  it('acceptInvitation answers someone already in the league with 409 LEAGUE_ALREADY_MEMBER, offering them the way to it', async () => {
-    const handlers = handlersOver(service({ acceptInvitation: () => Promise.reject(new AlreadyLeagueMemberError()) }));
-
-    expect(await callHandler(handlers.acceptInvitation, requests.acceptInvitation())).toMatchObject({
-      statusCode: 409,
-      body: { error: { code: 'LEAGUE_ALREADY_MEMBER', details: { offers: 'GO_TO_LEAGUE' } } },
-    });
+  it.each(Object.keys(methodOf) as Array<keyof typeof methodOf>)('%s passes each refusal on unchanged, for the app\'s error handler to answer from its code', async (handler) => {
+    for (const refused of refusals) {
+      const handlers = handlersOver(service({ [methodOf[handler]]: () => Promise.reject(refused) }));
+      await expect(callHandler(handlers[handler], requests[handler]())).rejects.toBe(refused);
+    }
   });
 
   it.each(Object.keys(methodOf) as Array<keyof typeof methodOf>)('%s passes an unexpected failure on to the global error handler', async (handler) => {

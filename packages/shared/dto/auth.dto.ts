@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { registerSchema } from './schema-registry';
 import { AccountIdentifierInputSchema, EmailInputSchema, NewPasswordInputSchema, SignupLocaleInputSchema, SignupTimeZoneInputSchema, UsernameInputSchema } from './common.dto';
 import { UserDtoSchema } from './users.dto';
+import { NAME_MAX_LENGTH } from '@poolmaster/shared/domain';
 
 // --- Requests ---
 
@@ -16,12 +17,12 @@ const RegisterRequestSchema = z.object({
   firstName: z
     .string()
     .min(1)
-    .max(100)
+    .max(NAME_MAX_LENGTH)
     .describe('First name captured for the account profile.'),
   lastName: z
     .string()
     .min(1)
-    .max(100)
+    .max(NAME_MAX_LENGTH)
     .describe('Last name captured for the account profile.'),
   timezone: SignupTimeZoneInputSchema,
   locale: SignupLocaleInputSchema,

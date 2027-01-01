@@ -8,7 +8,7 @@
 import { Credential } from '../../../packages/core-api/src/core/config';
 import { expect } from '@jest/globals';
 import bcrypt from 'bcryptjs';
-import { type AuthError, AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
+import { AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
 import { hashRefreshToken } from '../../../packages/core-api/src/modules/auth/refresh-token-hash';
 import type { FastifyBaseLogger } from 'fastify';
 import type { UserRepository } from '@poolmaster/shared/db';
@@ -125,10 +125,10 @@ describe('AuthService', () => {
 
       await expect(
         service.register('newuser', 'new@example.com', 'Password123!', 'New', 'User', { timezone: 'Mars/Olympus' }),
-      ).rejects.toMatchObject({ code: 'TIME_ZONE_UNKNOWN', statusCode: 400 } satisfies Partial<AuthError>);
+      ).rejects.toMatchObject({ code: 'TIME_ZONE_UNKNOWN' });
       await expect(
         service.register('newuser', 'new@example.com', 'Password123!', 'New', 'User', { locale: 'not a locale' }),
-      ).rejects.toMatchObject({ code: 'LOCALE_UNKNOWN', statusCode: 400 } satisfies Partial<AuthError>);
+      ).rejects.toMatchObject({ code: 'LOCALE_UNKNOWN' });
       expect(users.create).not.toHaveBeenCalled();
     });
 
@@ -142,8 +142,7 @@ describe('AuthService', () => {
         service.register('NewUser', 'user@example.com', 'Password123!', 'New', 'User'),
       ).rejects.toMatchObject({
         code: 'ACCOUNT_EMAIL_TAKEN',
-        statusCode: 409,
-      } satisfies Partial<AuthError>);
+      });
       expect(users.create).not.toHaveBeenCalled();
     });
 
@@ -160,8 +159,7 @@ describe('AuthService', () => {
         service.register('TakenUser', 'new@example.com', 'Password123!', 'New', 'User'),
       ).rejects.toMatchObject({
         code: 'ACCOUNT_USERNAME_TAKEN',
-        statusCode: 409,
-      } satisfies Partial<AuthError>);
+      });
       expect(users.create).not.toHaveBeenCalled();
     });
 
@@ -173,7 +171,7 @@ describe('AuthService', () => {
       const service = authServiceOver(users);
 
       await expect(service.register('newuser', 'new@example.com', 'Password123!', 'New', 'User'))
-        .rejects.toMatchObject({ code, statusCode: 409 } satisfies Partial<AuthError>);
+        .rejects.toMatchObject({ code });
     });
 
     it('lets any other failure of the account write go on as it was', async () => {
@@ -286,7 +284,7 @@ describe('AuthService', () => {
         .resolves.toMatchObject({ user: { id: 'user-1' } });
       await expect(service.login('userone', 'WrongPassword123!')).rejects.toMatchObject({
         code: 'INVALID_CREDENTIALS',
-      } satisfies Partial<AuthError>);
+      });
     });
 
     it('signs in an inactive account, because the user must be able to reactivate it (A9)', async () => {
@@ -311,8 +309,7 @@ describe('AuthService', () => {
 
       await expect(service.login('user@example.com', 'WrongPassword123!')).rejects.toMatchObject({
         code: 'INVALID_CREDENTIALS',
-        statusCode: 401,
-      } satisfies Partial<AuthError>);
+      });
     });
 
     it('refuses a suspended account the right password with 403 ACCOUNT_SUSPENDED, issuing no session', async () => {
@@ -325,8 +322,7 @@ describe('AuthService', () => {
 
       await expect(service.login('user@example.com', 'Password123!')).rejects.toMatchObject({
         code: 'ACCOUNT_SUSPENDED',
-        statusCode: 403,
-      } satisfies Partial<AuthError>);
+      });
       expect(ports.issue).not.toHaveBeenCalled();
     });
 
@@ -339,8 +335,7 @@ describe('AuthService', () => {
 
       await expect(service.login('user@example.com', 'WrongPassword123!')).rejects.toMatchObject({
         code: 'INVALID_CREDENTIALS',
-        statusCode: 401,
-      } satisfies Partial<AuthError>);
+      });
     });
 
     it('rejects a wrong password', async () => {
@@ -350,8 +345,7 @@ describe('AuthService', () => {
 
       await expect(service.login('userone', 'WrongPassword123!')).rejects.toMatchObject({
         code: 'INVALID_CREDENTIALS',
-        statusCode: 401,
-      } satisfies Partial<AuthError>);
+      });
     });
 
     it('rejects a passwordless account without revealing that it exists', async () => {
@@ -360,8 +354,7 @@ describe('AuthService', () => {
 
       await expect(service.login('userone', 'Password123!')).rejects.toMatchObject({
         code: 'INVALID_CREDENTIALS',
-        statusCode: 401,
-      } satisfies Partial<AuthError>);
+      });
     });
   });
 
@@ -495,8 +488,7 @@ describe('AuthService', () => {
 
       await expect(service.refresh('refresh-token')).rejects.toMatchObject({
         code: 'ACCOUNT_SUSPENDED',
-        statusCode: 403,
-      } satisfies Partial<AuthError>);
+      });
       expect(ports.rotate).not.toHaveBeenCalled();
       expect(ports.issue).not.toHaveBeenCalled();
     });
@@ -512,7 +504,7 @@ describe('AuthService', () => {
       });
       const service = authServiceOver(fakeUserRepo({ findById: jest.fn().mockResolvedValue(null) }), ports);
 
-      await expect(service.refresh('refresh-token')).rejects.toMatchObject({ code: 'INVALID_REFRESH_TOKEN', statusCode: 401 });
+      await expect(service.refresh('refresh-token')).rejects.toMatchObject({ code: 'INVALID_REFRESH_TOKEN' });
       expect(ports.rotate).not.toHaveBeenCalled();
       expect(ports.issue).not.toHaveBeenCalled();
     });
@@ -533,12 +525,10 @@ describe('AuthService', () => {
 
       await expect(service.refresh('missing-token')).rejects.toMatchObject({
         code: 'INVALID_REFRESH_TOKEN',
-        statusCode: 401,
-      } satisfies Partial<AuthError>);
+      });
       await expect(service.refresh('expired-token')).rejects.toMatchObject({
         code: 'INVALID_REFRESH_TOKEN',
-        statusCode: 401,
-      } satisfies Partial<AuthError>);
+      });
     });
 
     it('ends the whole session when a rotated token comes back after the grace window, and issues nothing', async () => {
@@ -553,7 +543,7 @@ describe('AuthService', () => {
       });
       const service = authServiceOver(signedInAs('ACTIVE'), ports);
 
-      await expect(service.refresh('stolen-token')).rejects.toMatchObject({ code: 'INVALID_REFRESH_TOKEN', statusCode: 401 });
+      await expect(service.refresh('stolen-token')).rejects.toMatchObject({ code: 'INVALID_REFRESH_TOKEN' });
 
       expect(ports.revokeSession).toHaveBeenCalledWith('user-1', 'session-1', expect.any(Date));
       expect(ports.issue).not.toHaveBeenCalled();
@@ -571,7 +561,7 @@ describe('AuthService', () => {
       });
       const service = authServiceOver(signedInAs('ACTIVE'), ports);
 
-      await expect(service.refresh('refresh-token')).rejects.toMatchObject({ code: 'INVALID_REFRESH_TOKEN', statusCode: 401 });
+      await expect(service.refresh('refresh-token')).rejects.toMatchObject({ code: 'INVALID_REFRESH_TOKEN' });
       expect(ports.issue).not.toHaveBeenCalled();
     });
   });
@@ -602,8 +592,7 @@ describe('AuthService', () => {
 
       await expect(service.issueSessionForUser('user-1')).rejects.toMatchObject({
         code: 'ACCOUNT_SUSPENDED',
-        statusCode: 403,
-      } satisfies Partial<AuthError>);
+      });
     });
 
     it('refuses to issue a session for a user who does not exist', async () => {
@@ -611,8 +600,7 @@ describe('AuthService', () => {
 
       await expect(service.issueSessionForUser('missing-user')).rejects.toMatchObject({
         code: 'USER_NOT_FOUND',
-        statusCode: 404,
-      } satisfies Partial<AuthError>);
+      });
     });
   });
 });
