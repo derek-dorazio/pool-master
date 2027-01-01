@@ -5609,6 +5609,156 @@
       "key": "StrokePlayResultError",
       "now": 0,
       "reason": "retired by #4454"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "OutboundCallInUnitOfWorkError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "WriteOutsideUnitOfWorkError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ActivityWindowError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ActivityJobNotFoundError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ActivityJobNotFailedError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "AdminOverrideError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ClientLogBatchTooLargeError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ClientLogRateLimitError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "LeagueProviderNotResolvedError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ProviderSyncFindingError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SportProviderNotFoundError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ProviderSyncRunNotFoundError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SportEventNotSyncedError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ProviderDocumentReadError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ProviderDocumentError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ProviderIdentityMappingError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ProviderRemapError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SettingsConflictError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SettingsGroupNotFoundError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SettingsKeyMismatchError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ProfileError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "RateLimitedError",
+      "now": 0,
+      "reason": "retired by #4455"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SportEventError",
+      "now": 0,
+      "reason": "retired by #4454"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SportCatalogError",
+      "now": 0,
+      "reason": "retired by #4454"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SelectionError",
+      "now": 0,
+      "reason": "retired by #4453"
     }
   ]
 }

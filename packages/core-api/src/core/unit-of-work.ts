@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { Prisma, type PrismaClient } from '@prisma/client';
 import { outsideQueryUsage } from './request-query-usage';
 import { readMemoMark } from './request-read-memo';
+import { CodedError } from '@poolmaster/shared/domain';
 
 /**
  * One unit of work: every write a request or a job makes commits together or not at all (#3005,
@@ -11,7 +12,7 @@ import { readMemoMark } from './request-read-memo';
  * are built once with the app's client; that client is `unitOfWorkClient(...)`, which hands each
  * model call to the transaction of the unit of work that is open, so no service passes a
  * transaction around. Outside a unit of work reads go to the plain client, and a write throws
- * `WriteOutsideUnitOfWorkError`: a GET that writes, or a timer that forgot its unit of work, is a
+ * WRITE_OUTSIDE_UNIT_OF_WORK: a GET that writes, or a timer that forgot its unit of work, is a
  * programming error and fails loudly instead of committing half of something.
  *
  * Nothing that leaves the process runs inside a unit of work: a CDN purge or a job runner kick is
@@ -284,22 +285,6 @@ function isBusy(error: unknown, started: boolean): boolean {
 }
 
 /**
- * A write made with no unit of work open: a GET that writes, or work that forgot to open one
- * (#3005). A programming error, so a 500. Its code is listed, so the answer names it and the route
- * table asserts no read ever answers it; `model` and `operation` (the Prisma model, or `$raw` for a
- * raw statement, and the method) go to the request's log with the route, and stay out of the answer.
- */
-class WriteOutsideUnitOfWorkError extends Error {
-  readonly statusCode = 500;
-  readonly code = 'WRITE_OUTSIDE_UNIT_OF_WORK';
-
-  constructor(readonly model: string, readonly operation: string) {
-    super('A write ran outside a unit of work. Writes run only inside a write route, a job, or unitOfWork(): see rules/architecture-rules.md §5.');
-    this.name = 'WriteOutsideUnitOfWorkError';
-  }
-}
-
-/**
  * Refuses a write made with no unit of work open: reports it, then throws (#3697). The report goes
  * to the one sink (`logUnitOfWorkFailuresTo`) before the throw, in every environment, so a caller
  * whose `catch` absorbs the error (a best-effort side effect, a sweep that must keep its timer)
@@ -307,7 +292,7 @@ class WriteOutsideUnitOfWorkError extends Error {
  * integration harness fails the test during which it fired.
  */
 function refuseWrite(model: string, operation: string): never {
-  const refused = new WriteOutsideUnitOfWorkError(model, operation);
+  const refused = new CodedError('WRITE_OUTSIDE_UNIT_OF_WORK', `A write ran outside a unit of work (${model}.${operation}). Writes run only inside a write route, a job, or unitOfWork(): see rules/architecture-rules.md §5.`);
   failureLog.error({ action: 'unitOfWork.writeOutside', err: refused }, 'A write was refused because no unit of work was open');
   throw refused;
 }

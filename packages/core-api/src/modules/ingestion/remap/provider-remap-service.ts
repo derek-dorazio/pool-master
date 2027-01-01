@@ -1,8 +1,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
 import type { ProviderDefinitionMappingCounts, SportLeagueParticipantRepository, RemapGameMappingWrite, RemapPlayer, RemapProviderMapping, SportEventRepository } from '@poolmaster/shared/db';
-import { AdminOverrideFact, providerRowOf, syncMappingsOf, syncProviderOf, ProviderSyncKind, type RemapKickoffAgreement, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise, type SportLeagueSyncProviders, type SportLeagueProviderMapping, soleItem } from '@poolmaster/shared/domain';
-import type { ApiErrorCode } from '@poolmaster/contract';
+import { CodedError, AdminOverrideFact, providerRowOf, syncMappingsOf, syncProviderOf, ProviderSyncKind, type RemapKickoffAgreement, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise, type SportLeagueSyncProviders, type SportLeagueProviderMapping, soleItem } from '@poolmaster/shared/domain';
 import type { JobRequests } from '../../background-jobs/background-job-queue';
 import type { ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
 import type { ProviderRosterPlayer, ProviderSeasonGame } from '../core/provider-interface';
@@ -39,13 +38,6 @@ export interface ProviderRemapServiceDeps {
   jobs: JobRequests;
   logger?: FastifyBaseLogger;
   now: Clock;
-}
-
-class ProviderRemapError extends Error {
-  constructor(message: string, readonly code: ApiErrorCode, readonly statusCode: number) {
-    super(message);
-    this.name = 'ProviderRemapError';
-  }
 }
 
 /**
@@ -161,20 +153,20 @@ export class ProviderRemapService {
    */
   async remapJob(input: { sportLeagueId: string; syncProviderLeagueId: string; syncKinds?: readonly ProviderSyncKind[] }): Promise<BackgroundJobRequest> {
     const league = await this.deps.sportLeagues.findSyncProvidersOf(input.sportLeagueId);
-    if (league === null) throw new ProviderRemapError(`Sport league ${input.sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
+    if (league === null) throw new CodedError('SPORT_LEAGUE_NOT_FOUND', `Sport league ${input.sportLeagueId} was not found.`);
     const syncKinds = Object.values(ProviderSyncKind).filter((kind) => (input.syncKinds === undefined ? syncProviderOf(league, kind) !== null : input.syncKinds.includes(kind)));
     const current = this.currentMappingOf(league, syncKinds);
     if (current === 'DIFFER') {
-      throw new ProviderRemapError(`${league.name}'s ${syncKinds.join(', ')} read different provider leagues now: re-map them one provider league at a time.`, 'PROVIDER_REMAP_KINDS_DIFFER', 422);
+      throw new CodedError('PROVIDER_REMAP_KINDS_DIFFER', `${league.name}'s ${syncKinds.join(', ')} read different provider leagues now: re-map them one provider league at a time.`);
     }
     if (current === null || syncKinds.length === 0 || !isRemapTarget({ currentProviderLeagueId: current.providerLeagueId, providerLeagueId: input.syncProviderLeagueId })) {
-      throw new ProviderRemapError(`${league.name} does not sync ${syncKinds.join(', ')} from another provider league than ${input.syncProviderLeagueId}, so there is nothing to re-map.`, 'PROVIDER_REMAP_NOT_A_SWITCH', 422);
+      throw new CodedError('PROVIDER_REMAP_NOT_A_SWITCH', `${league.name} does not sync ${syncKinds.join(', ')} from another provider league than ${input.syncProviderLeagueId}, so there is nothing to re-map.`);
     }
     // The re-map is the first step of preparing a provider league for the league: it maps the league
     // to it when it is not yet, refused as choosing it for a sync is (#3288). It selects no sync.
     await this.deps.providerLeagues.mapForRemap(league, input.syncProviderLeagueId);
     const to = await this.deps.remap.findMappingOfProviderLeague(league.id, input.syncProviderLeagueId);
-    if (to === null) throw new ProviderRemapError(`${league.name} is not mapped to provider league ${input.syncProviderLeagueId}.`, 'PROVIDER_LEAGUE_NOT_FOUND', 404);
+    if (to === null) throw new CodedError('PROVIDER_LEAGUE_NOT_FOUND', `${league.name} is not mapped to provider league ${input.syncProviderLeagueId}.`);
     // Its start is the request's: ADMIN, with the root admin who asked.
     return remapProviderJob(this.deps.jobs, { sportLeagueId: league.id, sportLeagueProviderMappingId: to.id, fromSportLeagueProviderMappingId: current.id }, {});
   }

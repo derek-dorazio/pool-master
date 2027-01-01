@@ -385,7 +385,7 @@ describe('SMTP mail delivery provider', () => {
     const { transport, sendMail } = smtpTransport(async () => sentInfo('<smtp-1@mailpit>'));
     const provider = new SmtpMailDeliveryProvider(smtp, transport);
 
-    await expect(insideUnitOfWork(() => provider.send(message))).rejects.toMatchObject({ code: 'OUTBOUND_CALL_IN_UNIT_OF_WORK', what: 'smtp.sendMail' });
+    await expect(insideUnitOfWork(() => provider.send(message))).rejects.toMatchObject({ code: 'OUTBOUND_CALL_IN_UNIT_OF_WORK', message: expect.stringContaining('(smtp.sendMail)') as unknown });
     expect(sendMail).not.toHaveBeenCalled();
   });
 
@@ -393,7 +393,7 @@ describe('SMTP mail delivery provider', () => {
     const send = jest.fn(() => Promise.resolve({ MessageId: 'ses-message-1', $metadata: {} }));
     const provider = new SesMailDeliveryProvider({ provider: 'ses', fromEmail: 'noreply@example.com', ses: { region: 'us-east-2' } }, { send });
 
-    await expect(insideUnitOfWork(() => provider.send(message, NOT_CUT_OFF))).rejects.toMatchObject({ code: 'OUTBOUND_CALL_IN_UNIT_OF_WORK', what: 'ses.sendEmail' });
+    await expect(insideUnitOfWork(() => provider.send(message, NOT_CUT_OFF))).rejects.toMatchObject({ code: 'OUTBOUND_CALL_IN_UNIT_OF_WORK', message: expect.stringContaining('(ses.sendEmail)') as unknown });
     expect(send).not.toHaveBeenCalled();
   });
 

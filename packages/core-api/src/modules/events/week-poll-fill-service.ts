@@ -27,7 +27,6 @@ import {
 } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import { decideAdminEntry, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
-import { AdminOverrideError } from '../admin-overrides/admin-override-actions';
 import { ADMIN_OVERRIDE_FACT_POLICIES, weekPollInOrder, type WeekPollRank } from '../admin-overrides/fact-policies';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import type { LeaguePollSizes } from '../sport-catalog/league-poll-sizes';
@@ -172,7 +171,7 @@ export class WeekPollFillService {
       if (sportEventId !== null) await this.deps.eventRows.lockForWrite([sportEventId]);
       await this.deps.rankedContests.lockRankedContestsOfWeek(where);
       if ((await this.deps.rankedContests.findRankedWeeksPastRemoval([where], this.deps.now())).has(where.seasonSlotId)) {
-        throw new AdminOverrideError(`A ranked contest on week ${where.seasonSlotId} has locked or holds an entry, so its poll fill can no longer be removed.`, 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED', 409);
+        throw new CodedError('ADMIN_OVERRIDE_ACTION_NOT_OFFERED', `A ranked contest on week ${where.seasonSlotId} has locked or holds an entry, so its poll fill can no longer be removed.`);
       }
       await this.deps.writer.clearWeekPoll(where.seasonSlotId);
       if (sportEventId !== null) await this.deps.derivations.afterWrite([sportEventId], [EventWrite.POLL_WRITTEN]);

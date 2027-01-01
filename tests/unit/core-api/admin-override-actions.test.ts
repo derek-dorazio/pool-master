@@ -423,7 +423,7 @@ describe('AdminOverrideActions', () => {
     const view = await actions.get('override-1');
 
     expect(view.consequences.map(({ action }) => action)).not.toContain(ProviderSyncFindingAction.REMOVE_OVERRIDE);
-    await expect(actions.remove('override-1', ADMIN)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED', statusCode: 409 });
+    await expect(actions.remove('override-1', ADMIN)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED'});
     expect(calls).toEqual([]);
   });
 
@@ -465,7 +465,7 @@ describe('AdminOverrideActions', () => {
         const view = await actions.get('override-1');
 
         expect(view.consequences.map(({ action }) => action)).not.toContain(ProviderSyncFindingAction.REMOVE_OVERRIDE);
-        await expect(actions.remove('override-1', ADMIN)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED', statusCode: 409 });
+        await expect(actions.remove('override-1', ADMIN)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED'});
         expect(calls.filter(([call]) => call === 'queueLeagueEventsSync')).toEqual([]);
       }
     });
@@ -493,7 +493,7 @@ describe('AdminOverrideActions', () => {
         const view = await actions.get('override-1');
 
         expect(view.consequences.map(({ action }) => action)).not.toContain(ProviderSyncFindingAction.REMOVE_OVERRIDE);
-        await expect(actions.remove('override-1', ADMIN)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED', statusCode: 409 });
+        await expect(actions.remove('override-1', ADMIN)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED'});
         expect(calls.filter(([call]) => call.startsWith('game status.') && call !== 'game status.readValues')).toEqual([]);
       }
     });
@@ -536,7 +536,7 @@ describe('AdminOverrideActions', () => {
       const view = await actions.get('override-1');
 
       expect(view.consequences.map(({ action }) => action)).not.toContain(ProviderSyncFindingAction.REMOVE_OVERRIDE);
-      await expect(actions.remove('override-1', ADMIN)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED', statusCode: 409 });
+      await expect(actions.remove('override-1', ADMIN)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED'});
       expect(calls.filter(([call]) => call !== 'name.readValues')).toEqual([]);
     });
   });
@@ -611,7 +611,7 @@ describe('AdminOverrideActions', () => {
     it('answers 404 ADMIN_OVERRIDE_ROW_NOT_FOUND for a row with nothing to act on', async () => {
       const { actions } = setup(null);
 
-      await expect(actions.subjectRow(SIDE_ROW)).rejects.toMatchObject({ statusCode: 404, code: 'ADMIN_OVERRIDE_ROW_NOT_FOUND' });
+      await expect(actions.subjectRow(SIDE_ROW)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_ROW_NOT_FOUND' });
     });
 
     it.each([
@@ -620,8 +620,8 @@ describe('AdminOverrideActions', () => {
     ] as const)('refuses %s together 409 ADMIN_OVERRIDE_ROW_CHANGED when the values that offer it under the row\'s lock are not exactly those named, and changes nothing', async (_action, act) => {
       const { actions, calls, locked } = setup(held, { periods: quarters(7), openFinding: true, subjectRow: [{ override: held, openFindingId: 'finding-1' }] });
 
-      await expect(act(actions, ['override-1', 'override-gone'])).rejects.toMatchObject({ statusCode: 409, code: 'ADMIN_OVERRIDE_ROW_CHANGED' });
-      await expect(act(actions, [])).rejects.toMatchObject({ statusCode: 409, code: 'ADMIN_OVERRIDE_ROW_CHANGED' });
+      await expect(act(actions, ['override-1', 'override-gone'])).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_ROW_CHANGED' });
+      await expect(act(actions, [])).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_ROW_CHANGED' });
 
       expect(locked.map(({ scope }) => scope)).toEqual([{ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: 'event-1' }, { kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: 'event-1' }]);
       expect(calls.filter(([call]) => call === 'closeByAdmin' || call === 'keepOverFeed' || call === 'sync' || call === 'resolve')).toEqual([]);
@@ -670,8 +670,8 @@ describe('AdminOverrideActions', () => {
 
     expect(view).toMatchObject({ yearClosed: true, consequences: [{ action: ProviderSyncFindingAction.KEEP_OVERRIDE }] });
     expect(replacedView).toMatchObject({ yearClosed: true, consequences: [{ action: ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL }] });
-    await expect(correction.actions.remove('override-1', ADMIN)).rejects.toMatchObject({ statusCode: 409, code: 'CHAMPIONSHIP_YEAR_CLOSED' });
-    await expect(replaced.actions.putBack('override-1', { userId: 'admin-2', note: 'No.' })).rejects.toMatchObject({ statusCode: 409, code: 'CHAMPIONSHIP_YEAR_CLOSED' });
+    await expect(correction.actions.remove('override-1', ADMIN)).rejects.toMatchObject({ code: 'CHAMPIONSHIP_YEAR_CLOSED' });
+    await expect(replaced.actions.putBack('override-1', { userId: 'admin-2', note: 'No.' })).rejects.toMatchObject({ code: 'CHAMPIONSHIP_YEAR_CLOSED' });
     expect([...correction.calls, ...replaced.calls].filter(([name]) => name !== 'automaticResettleOf')).toEqual([]);
   });
 
@@ -700,7 +700,7 @@ describe('AdminOverrideActions', () => {
       ['resolve', ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, 'override-1', 'admin-2'],
     ]);
     for (const { actions, calls } of [notHeld, alreadyKept]) {
-      await expect(actions.keep('override-1', { userId: 'admin-2', note: 'No.' })).rejects.toMatchObject({ statusCode: 409, code: 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED' });
+      await expect(actions.keep('override-1', { userId: 'admin-2', note: 'No.' })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED' });
       expect(calls).toEqual([]);
     }
   });
@@ -731,7 +731,7 @@ describe('AdminOverrideActions', () => {
     ]);
     for (const state of [{ periods: quarters(3), openFinding: false }, { periods: quarters(3), openFinding: true, standingNow: true }, { periods: quarters(7, 3, 14), openFinding: true }]) {
       const { actions, calls } = setup(replaced, state);
-      await expect(actions.putBack('override-1', { userId: 'admin-2', note: 'No.' })).rejects.toMatchObject({ statusCode: 409, code: 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED' });
+      await expect(actions.putBack('override-1', { userId: 'admin-2', note: 'No.' })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED' });
       expect(calls).toEqual([]);
     }
   });
@@ -752,7 +752,7 @@ describe('AdminOverrideActions', () => {
     const { actions, calls } = setup(replaced, { ranking: 3, openFinding: true });
 
     const view = await actions.get('override-1');
-    await expect(actions.putBack('override-1', { userId: 'admin-2', note: 'Mine was right.' })).rejects.toMatchObject({ statusCode: 409, code: 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED' });
+    await expect(actions.putBack('override-1', { userId: 'admin-2', note: 'Mine was right.' })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED' });
     await actions.acknowledge('override-1', { userId: 'admin-2' });
 
     expect(view.consequences).toEqual([{ action: ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL }]);
@@ -778,7 +778,7 @@ describe('AdminOverrideActions', () => {
       const { actions } = setup(record({ status: AdminOverrideStatus.CLOSED, closeReason, closedValue: closeReason === AdminOverrideCloseReason.FEED_AGREED ? null : stored(7) }), { periods: quarters(3), openFinding: true });
       await expect(actions.get('override-1')).resolves.toMatchObject({ consequences: [] });
     }
-    await expect(setup(null).actions.get('override-9')).rejects.toMatchObject({ statusCode: 404, code: 'ADMIN_OVERRIDE_NOT_FOUND' });
+    await expect(setup(null).actions.get('override-9')).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOT_FOUND' });
   });
 });
 

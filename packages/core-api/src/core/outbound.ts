@@ -12,26 +12,13 @@
  */
 
 import { inUnitOfWork } from './unit-of-work';
-
-/**
- * A call that leaves the process, made inside an open unit of work: a programming error, so a 500.
- * `what` names the call (`balldontlie.get`, `ses.send`) and goes to the log, not the answer.
- */
-class OutboundCallInUnitOfWorkError extends Error {
-  readonly statusCode = 500;
-  readonly code = 'OUTBOUND_CALL_IN_UNIT_OF_WORK';
-
-  constructor(readonly what: string) {
-    super('A call that leaves the process ran inside a unit of work. Call it before the unit opens, after it commits, or queue it as a job: see rules/architecture-rules.md §5.');
-    this.name = 'OutboundCallInUnitOfWorkError';
-  }
-}
+import { CodedError } from '@poolmaster/shared/domain';
 
 /**
  * Runs `call`, which leaves the process, only when no unit of work is open; throws
- * `OutboundCallInUnitOfWorkError` naming `what` otherwise, before `call` starts.
+ * `OUTBOUND_CALL_IN_UNIT_OF_WORK`, naming `what` in the log, otherwise, before `call` starts.
  */
 export function leavingTheProcess<T>(what: string, call: () => T): T {
-  if (inUnitOfWork()) throw new OutboundCallInUnitOfWorkError(what);
+  if (inUnitOfWork()) throw new CodedError('OUTBOUND_CALL_IN_UNIT_OF_WORK', `A call that leaves the process ran inside a unit of work (${what}). Call it before the unit opens, after it commits, or queue it as a job: see rules/architecture-rules.md §5.`);
   return call();
 }

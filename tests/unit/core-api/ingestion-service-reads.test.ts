@@ -3,7 +3,6 @@ import { SCHEDULED_SCORES_RUN } from '../../support/sync-run-fixtures';
 import { expect } from '@jest/globals';
 import {
   IngestionService,
-  ProviderSyncRunNotFoundError,
   type IngestionServiceDependencies,
 } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
 import type { ProviderSyncRunRepository } from '../../../packages/shared/db';
@@ -230,7 +229,7 @@ describe('IngestionService.getSyncRun', () => {
     const runs = syncRuns();
 
     await expect(service({ registry: registryWith(null), syncRuns: runs }).getSyncRun('missing'))
-      .rejects.toBeInstanceOf(ProviderSyncRunNotFoundError);
+      .rejects.toMatchObject({ code: 'SYNC_RUN_NOT_FOUND' });
   });
 });
 
@@ -246,7 +245,7 @@ describe('IngestionService.syncSportEvent refusals', () => {
     const runs = syncRuns();
 
     await expect(service({ registry: registryWith(null), syncRuns: runs, sportEvents: sportEvents() }).syncSportEvent(EVENT_ID, ['SCORES'], 'admin', 'a@x.test'))
-      .rejects.toMatchObject({ name: 'SportProviderNotFoundError', message: `Provider BALLDONTLIE, which syncs this ${Sport.GOLF} event, is not running here` });
+      .rejects.toMatchObject({ code: 'SPORT_PROVIDER_NOT_FOUND', message: `Provider BALLDONTLIE, which syncs this ${Sport.GOLF} event, is not running here` });
     expect(runs.createWithJob).not.toHaveBeenCalled();
   });
 
@@ -255,7 +254,7 @@ describe('IngestionService.syncSportEvent refusals', () => {
 
     await expect(service({ registry: registryWith(fakeSportDataProvider({ providerCode: ProviderCode.BALLDONTLIE })), syncRuns: runs, sportEvents: sportEvents() })
       .syncSportEvent(EVENT_ID, ['SCORES'], 'admin', 'a@x.test'))
-      .rejects.toMatchObject({ name: 'SportProviderNotFoundError' });
+      .rejects.toMatchObject({ code: 'SPORT_PROVIDER_NOT_FOUND' });
     expect(runs.createWithJob).not.toHaveBeenCalled();
   });
 
@@ -265,7 +264,7 @@ describe('IngestionService.syncSportEvent refusals', () => {
 
     await expect(ingestion.eventSyncCheckOf(event, ['SCORES'])).resolves.toEqual({ runs: false, refusal: 'PROVIDER_NOT_RUNNING', providerCode: ProviderCode.BALLDONTLIE });
     await expect(ingestion.eventSyncCheckOf({ ...event, status: SportEventStatus.COMPLETED, endsBy: new Date('2020-01-01T00:00:00Z'), syncCorrectionHours: 1 }, ['SCORES']))
-      .resolves.toMatchObject({ runs: false, refusal: { code: 'EVENT_SYNC_KIND_UNAVAILABLE', statusCode: 422 } });
+      .resolves.toMatchObject({ runs: false, refusal: { code: 'EVENT_SYNC_KIND_UNAVAILABLE'} });
     expect(runs.createWithJob).not.toHaveBeenCalled();
   });
 });

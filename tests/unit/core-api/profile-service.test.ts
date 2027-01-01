@@ -91,9 +91,9 @@ describe('ProfileService — tier profiles', () => {
     const { service, rows } = tierService();
 
     await expect(service.create({ ...SIX_OF_TEN, lastTier: PlatformTierProfileLastTier.CAPPED }))
-      .rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_INVALID', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_INVALID'});
     await expect(service.create({ ...SIX_OF_TEN, lastTierMax: 12 }))
-      .rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_INVALID', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_INVALID'});
     expect(rows).toEqual([]);
   });
 
@@ -101,7 +101,7 @@ describe('ProfileService — tier profiles', () => {
     const { service, rows } = tierService();
     await service.create(SIX_OF_TEN);
 
-    await expect(service.create({ ...SIX_OF_TEN, code: 'TIERS_6_OF_8', tierSize: 8 })).rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_NAME_TAKEN', statusCode: 409 });
+    await expect(service.create({ ...SIX_OF_TEN, code: 'TIERS_6_OF_8', tierSize: 8 })).rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_NAME_TAKEN'});
     expect(rows).toHaveLength(1);
   });
 
@@ -110,7 +110,7 @@ describe('ProfileService — tier profiles', () => {
     await service.create(SIX_OF_TEN);
     await service.create({ ...SIX_OF_TEN, code: 'TIERS_6_OF_8', name: '6 tiers of 8', description: 'A profile for this test.', tierSize: 8 });
 
-    await expect(service.create({ ...SIX_OF_TEN, name: 'Another name' })).rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_CODE_TAKEN', statusCode: 409 });
+    await expect(service.create({ ...SIX_OF_TEN, name: 'Another name' })).rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_CODE_TAKEN'});
     expect(rows.map((row) => row.code)).toEqual(['TIERS_6_OF_10', 'TIERS_6_OF_8']);
   });
 
@@ -128,7 +128,7 @@ describe('ProfileService — tier profiles', () => {
     const ranges = [{ tierNumber: 1, fromValue: 1, toValue: 1 }, { tierNumber: 2, fromValue: 3, toValue: null }];
 
     await expect(service.create({ code: 'GAPPED', name: 'Gapped', description: 'A profile for this test.', sources: SEED_FIRST, type: TierProfileType.RANGES, ranges }))
-      .rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_INVALID', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_INVALID'});
     expect(rows).toEqual([]);
   });
 
@@ -148,7 +148,7 @@ describe('ProfileService — tier profiles', () => {
     uses.set(profile.id, 2);
 
     await expect(service.delete(profile.id)).rejects.toMatchObject({
-      code: 'PLATFORM_TIER_PROFILE_IN_USE', statusCode: 409, message: expect.stringContaining('named by 2 sport leagues'),
+      code: 'PLATFORM_TIER_PROFILE_IN_USE', message: expect.stringContaining('named by 2 sport leagues'),
     });
     uses.set(profile.id, 1);
     await expect(service.delete(profile.id)).rejects.toMatchObject({ message: expect.stringContaining('named by 1 sport league or event tier set,') });
@@ -160,16 +160,16 @@ describe('ProfileService — tier profiles', () => {
     const { profile } = await service.create(SIX_OF_TEN);
     slotUses.set(profile.id, 1);
 
-    await expect(service.delete(profile.id)).rejects.toMatchObject({ statusCode: 409, message: expect.stringContaining('named by 1 sport league or event tier set,') });
+    await expect(service.delete(profile.id)).rejects.toMatchObject({ message: expect.stringContaining('named by 1 sport league or event tier set,') });
     uses.set(profile.id, 2);
-    await expect(service.delete(profile.id)).rejects.toMatchObject({ statusCode: 409, message: expect.stringContaining('named by 3 sport leagues or event tier sets,') });
+    await expect(service.delete(profile.id)).rejects.toMatchObject({ message: expect.stringContaining('named by 3 sport leagues or event tier sets,') });
     expect(rows).toHaveLength(1);
   });
 
   it('answers a delete of an unknown profile with 404 PLATFORM_TIER_PROFILE_NOT_FOUND', async () => {
     const { service } = tierService();
 
-    await expect(service.delete('profile-gone')).rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_NOT_FOUND', statusCode: 404 });
+    await expect(service.delete('profile-gone')).rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_NOT_FOUND'});
   });
 });
 
@@ -179,7 +179,7 @@ describe('ProfileService — pricing profiles', () => {
 
     await expect(service.create(STANDARD)).resolves.toMatchObject({ profile: STANDARD, sportLeagueCount: 0 });
     await expect(service.create({ ...STANDARD, name: 'Upside down', floorSharePercent: 30 }))
-      .rejects.toMatchObject({ code: 'PLATFORM_PRICING_PROFILE_INVALID', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'PLATFORM_PRICING_PROFILE_INVALID'});
     expect(rows).toHaveLength(1);
   });
 
@@ -188,10 +188,10 @@ describe('ProfileService — pricing profiles', () => {
     const { profile } = await service.create(STANDARD);
     uses.set(profile.id, 1);
 
-    await expect(service.create({ ...STANDARD, code: 'STANDARD_2' })).rejects.toMatchObject({ code: 'PLATFORM_PRICING_PROFILE_NAME_TAKEN', statusCode: 409 });
-    await expect(service.create({ ...STANDARD, name: 'Standard 2' })).rejects.toMatchObject({ code: 'PLATFORM_PRICING_PROFILE_CODE_TAKEN', statusCode: 409 });
-    await expect(service.delete('profile-gone')).rejects.toMatchObject({ code: 'PLATFORM_PRICING_PROFILE_NOT_FOUND', statusCode: 404 });
-    await expect(service.delete(profile.id)).rejects.toMatchObject({ code: 'PLATFORM_PRICING_PROFILE_IN_USE', statusCode: 409 });
+    await expect(service.create({ ...STANDARD, code: 'STANDARD_2' })).rejects.toMatchObject({ code: 'PLATFORM_PRICING_PROFILE_NAME_TAKEN'});
+    await expect(service.create({ ...STANDARD, name: 'Standard 2' })).rejects.toMatchObject({ code: 'PLATFORM_PRICING_PROFILE_CODE_TAKEN'});
+    await expect(service.delete('profile-gone')).rejects.toMatchObject({ code: 'PLATFORM_PRICING_PROFILE_NOT_FOUND'});
+    await expect(service.delete(profile.id)).rejects.toMatchObject({ code: 'PLATFORM_PRICING_PROFILE_IN_USE'});
   });
 
 });

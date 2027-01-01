@@ -27,7 +27,7 @@ describe('SNS message verifier', () => {
     const verifier = new SnsMessageVerifier({ now: () => new Date(), fetchCertificate });
 
     await expect(insideUnitOfWork(() => verifier.verify(signer.sign({ Type: 'Notification', Message: '{}' }))))
-      .rejects.toMatchObject({ code: 'OUTBOUND_CALL_IN_UNIT_OF_WORK', what: 'sns.fetchCertificate' });
+      .rejects.toMatchObject({ code: 'OUTBOUND_CALL_IN_UNIT_OF_WORK', message: expect.stringContaining('(sns.fetchCertificate)') as unknown });
     expect(fetchCertificate).not.toHaveBeenCalled();
   });
 
@@ -116,7 +116,7 @@ describe('SNS subscription confirmation', () => {
     const fetchUrl = jest.fn<Promise<Response>, Parameters<typeof fetch>>(() => Promise.resolve(new Response(null, { status: 200 })));
 
     await expect(insideUnitOfWork(() => visitSubscribeUrl(subscribeUrl, fetchUrl)))
-      .rejects.toMatchObject({ code: 'OUTBOUND_CALL_IN_UNIT_OF_WORK', what: 'sns.confirmSubscription' });
+      .rejects.toMatchObject({ code: 'OUTBOUND_CALL_IN_UNIT_OF_WORK', message: expect.stringContaining('(sns.confirmSubscription)') as unknown });
     expect(fetchUrl).not.toHaveBeenCalled();
 
     await visitSubscribeUrl(subscribeUrl, fetchUrl);

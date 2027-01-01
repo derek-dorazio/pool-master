@@ -24,9 +24,9 @@
 import rateLimit from '@fastify/rate-limit';
 import fp from 'fastify-plugin';
 import type { FastifyInstance, FastifyRequest, RouteOptions } from 'fastify';
-import type { ApiErrorCode } from '@poolmaster/contract';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { admitsWithoutSession, REQUEST_LIMITS, type RequestLimit, type RouteAccess } from './route-access';
+import { CodedError } from '@poolmaster/shared/domain';
 
 const MINUTE_MS = 60_000;
 
@@ -43,17 +43,6 @@ function routeLimit(access: RouteAccess, route: string): RequestLimit {
     throw new Error(`${route} declares ${String(access.limit.perMinute)} requests a minute, looser than its role's ${String(fromRoles.perMinute)}: a route may only tighten its limit`);
   }
   return access.limit;
-}
-
-/** A caller over a route's requests for the minute. */
-class RateLimitedError extends Error {
-  readonly statusCode = 429;
-  readonly code: ApiErrorCode = 'RATE_LIMITED';
-
-  constructor() {
-    super('Too many requests; try again in a minute.');
-    this.name = 'RateLimitedError';
-  }
 }
 
 /** A session role's caller is the signed-in user the guard admitted; anyone else, the address. */
@@ -99,6 +88,6 @@ export const requestLimitPlugin = fp(async (fastify: FastifyInstance) => {
   await fastify.register(rateLimit, {
     global: false,
     hook: 'preHandler',
-    errorResponseBuilder: () => new RateLimitedError(),
+    errorResponseBuilder: () => new CodedError('RATE_LIMITED', 'Too many requests; try again in a minute.'),
   });
 }, { name: 'request-limit', dependencies: ['auth-guard'] });

@@ -10,7 +10,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
 import type { BackgroundJobRepository, ProviderSettingsRepository, ProviderSyncFindingActionDefinitionReader, ProviderSyncFindingKindDefinitionReader, ProviderSyncFindingLeagueCount, ProviderSyncFindingRepository, ProviderSyncFindingSubjectCounts, SlotNamePatternChoice, ProviderDefinitionMappingRepository, SlotDefinitionReader } from '@poolmaster/shared/db';
 import {
-  syncMappingsOf,
+  CodedError, syncMappingsOf,
   ACTION_NEEDED_SYNC_FINDING_SEVERITIES,
   compareByEnumOrder,
   ProviderSyncFindingAction,
@@ -35,7 +35,6 @@ import {
   type SportLeagueSyncProviders,
   groupFindingsIntoRows,
 } from '@poolmaster/shared/domain';
-import type { ApiErrorCode } from '@poolmaster/contract';
 import type { ParticipantService } from '../../participants/service';
 import type { JobRequests } from '../../background-jobs/background-job-queue';
 import { rateLeaguePlayersRequest } from '../../player-ratings/rate-league-players-job';
@@ -43,13 +42,6 @@ import type { ResolveMappedParticipantFindingsJobPayload } from './mapped-partic
 import { DomainEventType, type DomainEvents, type SettledSlotCorrected } from '../../domain-events';
 import type { AdminOverrideOffers, FindingKickoffGame, FindingSlotStart } from '../../admin-overrides/admin-override-offers';
 import { queuedResettlesOf } from '../../events/slot-resettle-job-requests';
-
-class ProviderSyncFindingError extends Error {
-  constructor(message: string, readonly code: ApiErrorCode, readonly statusCode: number) {
-    super(message);
-    this.name = 'ProviderSyncFindingError';
-  }
-}
 
 /** A raise whose own-row subject columns do not fit its kind (#2347): a bug in the code raising it. */
 class ProviderSyncFindingSubjectError extends Error {
@@ -809,7 +801,7 @@ export class ProviderSyncFindingService {
     const status = this.deps.actionDefinitions.definitionOf(input.action).setsStatus;
     const waiveNote = input.waiveNote?.trim() ?? '';
     if (status === ProviderSyncFindingStatus.WAIVED && waiveNote === '') {
-      throw new ProviderSyncFindingError('Say why the finding is waived.', 'SYNC_FINDING_WAIVE_NOTE_REQUIRED', 422);
+      throw new CodedError('SYNC_FINDING_WAIVE_NOTE_REQUIRED', 'Say why the finding is waived.');
     }
     const saved = await this.setStatusFrom(finding, {
       status,
@@ -835,10 +827,10 @@ export class ProviderSyncFindingService {
     this.assertOffered(finding, ProviderSyncFindingAction.MAP_PARTICIPANT);
     const participant = await this.deps.participants.findById(input.participantId);
     if (participant === null) {
-      throw new ProviderSyncFindingError(`Participant ${input.participantId} was not found.`, 'PARTICIPANT_NOT_FOUND', 404);
+      throw new CodedError('PARTICIPANT_NOT_FOUND', `Participant ${input.participantId} was not found.`);
     }
     if (participant.sportLeagueId !== finding.sportLeague.id) {
-      throw new ProviderSyncFindingError(`${participant.name} is not in ${finding.sportLeague.name}.`, 'SYNC_FINDING_PARTICIPANT_OTHER_LEAGUE', 422);
+      throw new CodedError('SYNC_FINDING_PARTICIPANT_OTHER_LEAGUE', `${participant.name} is not in ${finding.sportLeague.name}.`);
     }
     const source = this.mappingSourceOf(finding);
     await this.deps.participants.bindProviderMapping(participant.id, source.providerId, source.externalId);
@@ -896,7 +888,7 @@ export class ProviderSyncFindingService {
     this.assertOffered(finding, ProviderSyncFindingAction.LINK_SLOT);
     const choices = await this.patternChoicesOf(finding);
     if (choices === null || !choices.slots.some((slot) => slot.slotDefinitionId === input.slotDefinitionId)) {
-      throw new ProviderSyncFindingError(`Slot ${input.slotDefinitionId} is not one ${finding.sportLeague.name} matches tournaments to by name.`, 'SLOT_DEFINITION_NOT_FOUND', 404);
+      throw new CodedError('SLOT_DEFINITION_NOT_FOUND', `Slot ${input.slotDefinitionId} is not one ${finding.sportLeague.name} matches tournaments to by name.`);
     }
     const pattern = this.mappingSourceOf(finding).externalId;
     const added = await this.deps.slotNamePatterns.addSlotNamePattern({
@@ -906,7 +898,7 @@ export class ProviderSyncFindingService {
       pattern,
     });
     if (added === 'TAKEN') {
-      throw new ProviderSyncFindingError(`"${pattern}" already places a tournament on a slot of ${finding.sportLeague.name}.`, 'SLOT_NAME_PATTERN_TAKEN', 409);
+      throw new CodedError('SLOT_NAME_PATTERN_TAKEN', `"${pattern}" already places a tournament on a slot of ${finding.sportLeague.name}.`);
     }
     const saved = await this.setStatusFrom(finding, {
       status: ProviderSyncFindingStatus.RESOLVED,
@@ -947,11 +939,7 @@ export class ProviderSyncFindingService {
 
   private assertOffered(finding: ProviderSyncFinding, action: ProviderSyncFindingAction): void {
     if (!providerSyncFindingActions(finding).includes(action)) {
-      throw new ProviderSyncFindingError(
-        `A ${finding.status} ${finding.kind} finding does not offer ${action}.`,
-        'SYNC_FINDING_ACTION_NOT_OFFERED',
-        409,
-      );
+      throw new CodedError('SYNC_FINDING_ACTION_NOT_OFFERED', `A ${finding.status} ${finding.kind} finding does not offer ${action}.`);
     }
   }
 
@@ -968,10 +956,10 @@ export class ProviderSyncFindingService {
 
 }
 
-function statusChanged(finding: ProviderSyncFinding): ProviderSyncFindingError {
-  return new ProviderSyncFindingError(`Sync finding ${finding.id} is ${finding.status} now; reload it to see what changed.`, 'SYNC_FINDING_STATUS_CHANGED', 409);
+function statusChanged(finding: ProviderSyncFinding): CodedError {
+  return new CodedError('SYNC_FINDING_STATUS_CHANGED', `Sync finding ${finding.id} is ${finding.status} now; reload it to see what changed.`);
 }
 
-function notFound(findingId: string): ProviderSyncFindingError {
-  return new ProviderSyncFindingError(`Sync finding ${findingId} was not found.`, 'SYNC_FINDING_NOT_FOUND', 404);
+function notFound(findingId: string): CodedError {
+  return new CodedError('SYNC_FINDING_NOT_FOUND', `Sync finding ${findingId} was not found.`);
 }

@@ -82,7 +82,7 @@ describe('IngestionService manual sync submission', () => {
 
       await expect(withSeason.service.syncSportEvent(EVENT_ID, ['FIELD'], 'admin-1', 'admin@example.com')).resolves.toMatchObject({ eventId: '2026' });
       await expect(withoutSeason.service.syncSportEvent(EVENT_ID, ['FIELD'], 'admin-1', 'admin@example.com'))
-        .rejects.toMatchObject({ code: 'EVENT_NOT_LINKED', statusCode: 409 });
+        .rejects.toMatchObject({ code: 'EVENT_NOT_LINKED'});
       expect(withoutSeason.syncRuns.rows).toEqual([]);
     });
 
@@ -91,7 +91,7 @@ describe('IngestionService manual sync submission', () => {
       const scope = { providerLeague: { ...on, provider: { ...on.provider, isEnabled: false } }, providerSeasonId: null, eventGrouping: 'ONE_EVENT', slotPlaces: [] };
       const { service, syncRuns } = buildEventSyncService(jest.fn().mockResolvedValue(event()), jest.fn().mockResolvedValue(scope));
 
-      await expect(service.syncSportEvent(EVENT_ID, ['FIELD'], 'admin-1', 'admin@example.com')).rejects.toMatchObject({ name: 'SportProviderNotFoundError' });
+      await expect(service.syncSportEvent(EVENT_ID, ['FIELD'], 'admin-1', 'admin@example.com')).rejects.toMatchObject({ code: 'SPORT_PROVIDER_NOT_FOUND' });
       expect(syncRuns.rows).toEqual([]);
     });
 
@@ -100,11 +100,11 @@ describe('IngestionService manual sync submission', () => {
       const missing = buildEventSyncService(jest.fn().mockResolvedValue(null));
 
       await expect(testEvent.service.syncSportEvent(EVENT_ID, ['SCORES'], 'admin-1', 'admin@example.com'))
-        .rejects.toMatchObject({ code: 'EVENT_NOT_LINKED', statusCode: 409 });
+        .rejects.toMatchObject({ code: 'EVENT_NOT_LINKED'});
       await expect(testEvent.service.syncSportEvent(EVENT_ID, ['SCORES'], 'admin-1', 'admin@example.com'))
-        .rejects.toMatchObject({ code: 'EVENT_NOT_LINKED', statusCode: 409 });
+        .rejects.toMatchObject({ code: 'EVENT_NOT_LINKED'});
       await expect(missing.service.syncSportEvent(EVENT_ID, ['SCORES'], 'admin-1', 'admin@example.com'))
-        .rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+        .rejects.toMatchObject({ code: 'EVENT_NOT_FOUND'});
       expect([...testEvent.syncRuns.rows, ...missing.syncRuns.rows]).toEqual([]);
     });
 
@@ -113,7 +113,7 @@ describe('IngestionService manual sync submission', () => {
       const { service, syncRuns } = buildEventSyncService(jest.fn().mockResolvedValue(split));
 
       await expect(service.syncSportEvent(EVENT_ID, ['FIELD', 'SCORES'], 'admin-1', 'admin@example.com'))
-        .rejects.toMatchObject({ code: 'EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS', statusCode: 422 });
+        .rejects.toMatchObject({ code: 'EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS'});
       expect(syncRuns.rows).toEqual([]);
       await expect(service.syncSportEvent(EVENT_ID, ['SCORES'], 'admin-1', 'admin@example.com')).resolves.toMatchObject({ requestedKinds: ['SCORES'] });
     });
@@ -122,7 +122,7 @@ describe('IngestionService manual sync submission', () => {
       const scoresOnly = event({ kindSyncProviders: [{ syncKind: ProviderSyncKind.SCORES, providerCode: ProviderCode.BALLDONTLIE, syncStart: ProviderSyncStart.SCHEDULED }] });
       const { service, syncRuns } = buildEventSyncService(jest.fn().mockResolvedValue(scoresOnly));
 
-      await expect(service.syncSportEvent(EVENT_ID, ['FIELD'], 'admin-1', 'admin@example.com')).rejects.toMatchObject({ code: 'EVENT_NOT_LINKED', statusCode: 409 });
+      await expect(service.syncSportEvent(EVENT_ID, ['FIELD'], 'admin-1', 'admin@example.com')).rejects.toMatchObject({ code: 'EVENT_NOT_LINKED'});
       expect(syncRuns.rows).toEqual([]);
     });
 
@@ -130,7 +130,7 @@ describe('IngestionService manual sync submission', () => {
       const { service, syncRuns } = buildEventSyncService(jest.fn().mockResolvedValue(event({ status: 'CANCELLED' })));
 
       await expect(service.syncSportEvent(EVENT_ID, ['FIELD', 'SCORES'], 'admin-1', 'admin@example.com'))
-        .rejects.toMatchObject({ code: 'EVENT_SYNC_KIND_UNAVAILABLE', statusCode: 422 });
+        .rejects.toMatchObject({ code: 'EVENT_SYNC_KIND_UNAVAILABLE'});
       expect(syncRuns.rows).toEqual([]);
     });
 
@@ -147,7 +147,7 @@ describe('IngestionService manual sync submission', () => {
       const { service, syncRuns } = buildEventSyncService(jest.fn().mockResolvedValue(draftBracket));
 
       await expect(service.syncSportEvent(EVENT_ID, ['SCORES'], 'admin-1', 'admin@example.com'))
-        .rejects.toMatchObject({ code: 'EVENT_SYNC_KIND_UNAVAILABLE', statusCode: 422 });
+        .rejects.toMatchObject({ code: 'EVENT_SYNC_KIND_UNAVAILABLE'});
       expect(syncRuns.rows).toEqual([]);
     });
 

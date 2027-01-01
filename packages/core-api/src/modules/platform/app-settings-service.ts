@@ -16,6 +16,7 @@ import type { SettingsEnvironment, SettingsGroup } from './settings-group';
 import type { JobsForWrite } from '../background-jobs/background-job-queue';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import { afterCommit } from '../../core/unit-of-work';
+import { CodedError } from '@poolmaster/shared/domain';
 
 export const SETTINGS_REFRESH_INTERVAL_MS = 30_000;
 
@@ -34,7 +35,7 @@ export interface SaveSettingsOptions {
   changedById: string;
   /**
    * The `updatedAt` the caller last read (`null` for "nothing stored"). When another save has
-   * landed since, the save is refused with `SettingsConflictError`. Omitted, the save does not
+   * landed since, the save is refused with SETTINGS_CONFLICT. Omitted, the save does not
    * check.
    */
   expectedUpdatedAt?: Date | null;
@@ -43,16 +44,6 @@ export interface SaveSettingsOptions {
    * save's transaction when the group's `changed` finds the value differs from the one replaced.
    */
   followUps?: JobsForWrite;
-}
-
-export class SettingsConflictError extends Error {
-  readonly statusCode = 409;
-  readonly code: ApiErrorCode = 'SETTINGS_CONFLICT';
-
-  constructor(key: string) {
-    super(`Settings group ${key} was changed by someone else; reload and try again.`);
-    this.name = 'SettingsConflictError';
-  }
 }
 
 export class SettingsValidationError extends Error {
@@ -247,7 +238,7 @@ export class AppSettingsService {
         action: 'appSettings.save.conflict',
         data: { key: group.key },
       }, 'Settings group was saved by someone else first');
-      throw new SettingsConflictError(group.key);
+      throw new CodedError('SETTINGS_CONFLICT', `Settings group ${group.key} was changed by someone else; reload and try again.`);
     }
 
     const saved = result.config;
@@ -275,7 +266,7 @@ export class AppSettingsService {
           expectedUpdatedAt: current.updatedAt,
         });
       } catch (error) {
-        if (!(error instanceof SettingsConflictError) || attempt >= 2) {
+        if (!((error instanceof CodedError && error.code === 'SETTINGS_CONFLICT')) || attempt >= 2) {
           throw error;
         }
       }

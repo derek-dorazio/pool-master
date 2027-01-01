@@ -20,7 +20,7 @@ import type {
   SportLeagueRepository,
 } from '@poolmaster/shared/db';
 import {
-  activityAttention,
+  CodedError, activityAttention,
   backgroundJobTypesNeedingAdmin,
   canCloseBackgroundJob,
   canRetryBackgroundJob,
@@ -31,47 +31,10 @@ import {
   type EventNameFields,
   onlyOne,
 } from '@poolmaster/shared/domain';
-import type { ApiErrorCode } from '@poolmaster/contract';
 
 const HOUR_MS = 60 * 60_000;
 /** The unnarrowed grid's window: the last day. */
 export const ACTIVITY_DEFAULT_WINDOW_HOURS = 24;
-
-/** A window that ends before it starts: it could only ever answer nothing, so it is refused. */
-export class ActivityWindowError extends Error {
-  readonly statusCode = 400;
-  readonly code: ApiErrorCode = 'ACTIVITY_WINDOW_INVALID';
-
-  constructor() {
-    super('The Activity window\'s `from` is after its `to`.');
-    this.name = 'ActivityWindowError';
-  }
-}
-
-/** A retry of a job that does not exist (#2432). */
-class ActivityJobNotFoundError extends Error {
-  readonly statusCode = 404;
-  readonly code: ApiErrorCode = 'ACTIVITY_JOB_NOT_FOUND';
-
-  constructor(jobId: string) {
-    super(`Background job ${jobId} does not exist.`);
-    this.name = 'ActivityJobNotFoundError';
-  }
-}
-
-/**
- * A retry or a close of a job that is not FAILED: it is waiting, running, done or closed, so it is
- * not run again (#2432) or closed (#3309).
- */
-class ActivityJobNotFailedError extends Error {
-  readonly statusCode = 409;
-  readonly code: ApiErrorCode = 'ACTIVITY_JOB_NOT_FAILED';
-
-  constructor(jobId: string, refused: 'run again' | 'closed') {
-    super(`Background job ${jobId} is not FAILED, so it is not ${refused}.`);
-    this.name = 'ActivityJobNotFailedError';
-  }
-}
 
 export interface ActivityFilters {
   sportLeagueId?: string;
@@ -171,8 +134,8 @@ export class ActivityService {
    */
   async close(jobId: string, closedByUserId: string): Promise<ActivityJob> {
     const closed: BackgroundJobClose = await this.deps.jobs.closeFailed(jobId, { closedByUserId, now: this.deps.now() });
-    if (closed.outcome === 'NOT_FOUND') throw new ActivityJobNotFoundError(jobId);
-    if (closed.outcome === 'NOT_FAILED') throw new ActivityJobNotFailedError(jobId, 'closed');
+    if (closed.outcome === 'NOT_FOUND') throw new CodedError('ACTIVITY_JOB_NOT_FOUND', `Background job ${jobId} does not exist.`);
+    if (closed.outcome === 'NOT_FAILED') throw new CodedError('ACTIVITY_JOB_NOT_FAILED', `Background job ${jobId} is not FAILED, so it is not closed.`);
     return onlyOne(await this.present([closed.job]), 'presented job');
   }
 
@@ -186,7 +149,7 @@ export class ActivityService {
     const narrowed = filters.sportLeagueId !== undefined || filters.sportEventId !== undefined;
     const windowHours = narrowed ? this.deps.finishedJobsKeptDays * 24 : ACTIVITY_DEFAULT_WINDOW_HOURS;
     const createdFrom = filters.from ?? new Date(createdTo.getTime() - windowHours * HOUR_MS);
-    if (createdFrom > createdTo) throw new ActivityWindowError();
+    if (createdFrom > createdTo) throw new CodedError('ACTIVITY_WINDOW_INVALID', 'The Activity window\'s `from` is after its `to`.');
     const { sportLeagueId, sportEventId } = filters;
     const sportLeague = sportLeagueId === undefined ? undefined : { id: sportLeagueId, sportEventIds: await this.deps.sportEvents.findIdsOfSportLeague(sportLeagueId) };
     return { sportLeague, sportEventId, createdFrom, createdTo };
@@ -198,8 +161,8 @@ export class ActivityService {
    * not FAILED (409) or does not exist (404).
    */
   async retried(jobId: string, requeue: BackgroundJobRequeue): Promise<ActivityJob> {
-    if (requeue.outcome === 'NOT_FOUND') throw new ActivityJobNotFoundError(jobId);
-    if (requeue.outcome === 'NOT_FAILED') throw new ActivityJobNotFailedError(jobId, 'run again');
+    if (requeue.outcome === 'NOT_FOUND') throw new CodedError('ACTIVITY_JOB_NOT_FOUND', `Background job ${jobId} does not exist.`);
+    if (requeue.outcome === 'NOT_FAILED') throw new CodedError('ACTIVITY_JOB_NOT_FAILED', `Background job ${jobId} is not FAILED, so it is not run again.`);
     return onlyOne(await this.present([requeue.job]), 'presented job');
   }
 

@@ -10,10 +10,9 @@ import {
   PROVIDER_POLL_MINUTES_RANGE,
   PROVIDER_REQUESTS_PER_MINUTE_RANGE,
 } from '../../../packages/shared/domain';
-import { ProviderCode, ProviderSyncRunStatus, Sport } from '@poolmaster/shared/domain';
+import { CodedError, ProviderCode, ProviderSyncRunStatus, Sport } from '@poolmaster/shared/domain';
 import { createIngestionHandlers } from '../../../packages/core-api/src/modules/ingestion/handler';
 import {
-  ProviderSyncRunNotFoundError,
   IngestionService,
   type ProviderSummary,
 } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
@@ -87,7 +86,7 @@ describe('ingestion provider and run handlers', () => {
     const request = () => stubRequest({ params: { providerId: 'p1' }, body: { webhooksEnabled: true } });
 
     await expect(callHandler(handlersOver(service(), refused).updateProvider, request()))
-      .rejects.toMatchObject({ statusCode: 422, code: 'PROVIDER_WEBHOOK_SECRET_MISSING' });
+      .rejects.toMatchObject({ code: 'PROVIDER_WEBHOOK_SECRET_MISSING' });
     await expect(callHandler(handlersOver(service(), failing).updateProvider, request())).rejects.toBe(boom);
   });
 
@@ -101,7 +100,7 @@ describe('ingestion provider and run handlers', () => {
     expect(settings.updateLeague).toHaveBeenCalledWith('p1', 'l1', { typicalGameMinutes: 200 });
     expect(saved.body).toMatchObject({ league: { code: 'pga', name: 'PGA TOUR' } });
     await expect(callHandler(handlersOver(service(), missing).updateProviderLeague, request()))
-      .rejects.toMatchObject({ statusCode: 404, code: 'PROVIDER_LEAGUE_NOT_FOUND' });
+      .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_NOT_FOUND' });
   });
 
   it('passes any other failure saving a provider league on to the global error handler', async () => {
@@ -139,7 +138,7 @@ describe('ingestion provider and run handlers', () => {
     expect(settings.createLeague).toHaveBeenCalledWith('p1', body);
     expect(added).toMatchObject({ statusCode: 201, body: { league: { code: 'pga', name: 'PGA TOUR' } } });
     await expect(callHandler(handlersOver(service(), refused).createProviderLeague, request()))
-      .rejects.toMatchObject({ statusCode: 409, code: 'PROVIDER_LEAGUE_CODE_TAKEN' });
+      .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_CODE_TAKEN' });
   });
 
   it('loads a document that fits its kind: the decoded document and the caller go to the load, and its answer is sent with 202', async () => {
@@ -185,22 +184,22 @@ describe('ingestion provider and run handlers', () => {
     const eventless = { ...eventsDocumentWire(), events: undefined };
 
     await expect(callHandler(handlers.loadProviderDocument, stubRequest({ body: { ...eventless, shapeVersion: 2 }, authUser: authUser() })))
-      .rejects.toMatchObject({ statusCode: 422, code: 'PROVIDER_DOCUMENT_SHAPE_VERSION' });
+      .rejects.toMatchObject({ code: 'PROVIDER_DOCUMENT_SHAPE_VERSION' });
     const unfit = await callHandler(handlers.loadProviderDocument, stubRequest({ body: eventless, authUser: authUser() }));
 
     expect(unfit).toMatchObject({ statusCode: 400, body: { error: { code: 'FST_ERR_VALIDATION', details: [{ path: ['events'] }] } } });
     expect(documents.load).not.toHaveBeenCalled();
   });
 
-  it('answers a run with its details, and a missing run with 404 SYNC_RUN_NOT_FOUND', async () => {
+  it('answers a run with its details, and refuses a missing run with SYNC_RUN_NOT_FOUND', async () => {
     const found = await callHandler(handlersOver(service()).getSyncRun, stubRequest({ params: { syncRunId: 'run-1' } }));
-    const missing = await callHandler(
-      handlersOver(service({ getSyncRun: () => Promise.reject(new ProviderSyncRunNotFoundError('run-9')) })).getSyncRun,
+    const missing = callHandler(
+      handlersOver(service({ getSyncRun: () => Promise.reject(new CodedError('SYNC_RUN_NOT_FOUND', 'No sync run')) })).getSyncRun,
       stubRequest({ params: { syncRunId: 'run-9' } }),
     );
 
     expect(found.body).toMatchObject({ id: 'run-1', details: null });
-    expect(missing).toMatchObject({ statusCode: 404, body: { error: { code: 'SYNC_RUN_NOT_FOUND' } } });
+    await expect(missing).rejects.toMatchObject({ code: 'SYNC_RUN_NOT_FOUND' });
   });
 
   it('passes any other failure reading a run on to the global error handler', async () => {
@@ -245,6 +244,6 @@ describe('manual event sync handler', () => {
 
   it('refuses a sync with no session with 401 AUTH_SESSION_REQUIRED', async () => {
     await expect(callHandler(handlersOver(service()).submitEventSync, stubRequest({ params, body: { kinds: ['SCORES'] } })))
-      .rejects.toMatchObject({ statusCode: 401, code: 'AUTH_SESSION_REQUIRED' });
+      .rejects.toMatchObject({ code: 'AUTH_SESSION_REQUIRED' });
   });
 });

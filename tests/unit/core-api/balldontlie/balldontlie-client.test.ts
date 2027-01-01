@@ -91,7 +91,7 @@ describe('BalldontlieClient', () => {
     restore = harness.restore;
 
     await expect(insideUnitOfWork(() => harness.client.get('/pga/v2/tournaments', {}, rowsSchema)))
-      .rejects.toMatchObject({ code: 'OUTBOUND_CALL_IN_UNIT_OF_WORK', what: 'balldontlie.get' });
+      .rejects.toMatchObject({ code: 'OUTBOUND_CALL_IN_UNIT_OF_WORK', message: expect.stringContaining('(balldontlie.get)') as unknown });
     expect(harness.sent).toHaveLength(0);
 
     await harness.client.get('/pga/v2/tournaments', {}, rowsSchema);

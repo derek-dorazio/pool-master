@@ -10,9 +10,8 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, ListedStandingAdminOverride, EventSlotState, ProviderSyncFindingActionDefinitionReader, SportEventRepository, SubjectAdminOverride } from '@poolmaster/shared/db';
-import type { ApiErrorCode } from '@poolmaster/contract';
 import {
-  AdminOverrideCloseReason,
+  CodedError, AdminOverrideCloseReason,
   adminOverrideFactsOfSubject,
   adminOverrideSubjectRefOf,
   adminOverrideKeyOf,
@@ -53,13 +52,6 @@ import { eachFactRead } from './each-fact-read';
 import { ChampionshipYearClosedError } from '../championship/year-open';
 import { lockScopeOfFacts } from './scope-locks';
 import { valueRemovalWrites } from './admin-entry';
-
-export class AdminOverrideError extends Error {
-  constructor(message: string, readonly code: ApiErrorCode, readonly statusCode: number) {
-    super(message);
-    this.name = 'AdminOverrideError';
-  }
-}
 
 type AdminSource = Extract<FactSource, { kind: 'ADMIN' }>;
 
@@ -638,7 +630,7 @@ export class AdminOverrideActions {
 
   private async require(overrideId: string): Promise<AdminOverrideRecord> {
     const override = await this.deps.overrides.find(overrideId);
-    if (override === null) throw new AdminOverrideError(`Admin override ${overrideId} was not found.`, 'ADMIN_OVERRIDE_NOT_FOUND', 404);
+    if (override === null) throw new CodedError('ADMIN_OVERRIDE_NOT_FOUND', `Admin override ${overrideId} was not found.`);
     return override;
   }
 
@@ -671,7 +663,7 @@ export class AdminOverrideActions {
     const named = new Set(adminOverrideIds);
     const offering = views.filter((view) => view.consequences.some((each) => each.action === action));
     if (offering.length !== named.size || offering.some((view) => !named.has(view.override.id))) {
-      throw new AdminOverrideError(`The overrides of ${row.subject} ${row.subjectId} that offer ${action} are no longer the ones named: read the row again.`, 'ADMIN_OVERRIDE_ROW_CHANGED', 409);
+      throw new CodedError('ADMIN_OVERRIDE_ROW_CHANGED', `The overrides of ${row.subject} ${row.subjectId} that offer ${action} are no longer the ones named: read the row again.`);
     }
     return offering.map((view) => offeredIn(view, definition, action));
   }
@@ -686,7 +678,7 @@ export class AdminOverrideActions {
   private async requireRow(row: AdminOverrideSubjectRef): Promise<[SubjectAdminOverride, ...SubjectAdminOverride[]]> {
     const listed = adminOverrideFactsOfSubject(row.subject).length === 0 ? [] : await this.deps.overrides.subjectOverrides(row);
     const [first, ...rest] = listed;
-    if (first === undefined) throw new AdminOverrideError(`No override of ${row.subject} ${row.subjectId} offers anything.`, 'ADMIN_OVERRIDE_ROW_NOT_FOUND', 404);
+    if (first === undefined) throw new CodedError('ADMIN_OVERRIDE_ROW_NOT_FOUND', `No override of ${row.subject} ${row.subjectId} offers anything.`);
     return [first, ...rest];
   }
 
@@ -843,8 +835,8 @@ function recalculationOf<Fact extends AdminOverrideFact>(fact: StoredFactAccess<
   return fact.afterRemoval;
 }
 
-function notOffered(override: AdminOverrideRecord, action: AdminOverrideAction): AdminOverrideError {
-  return new AdminOverrideError(`Admin override ${override.id} does not offer ${action} now.`, 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED', 409);
+function notOffered(override: AdminOverrideRecord, action: AdminOverrideAction): CodedError {
+  return new CodedError('ADMIN_OVERRIDE_ACTION_NOT_OFFERED', `Admin override ${override.id} does not offer ${action} now.`);
 }
 
 /** The event whose sync brings a removed correction's feed value back: only an event's fact is synced back, so any other place is a mistake. */

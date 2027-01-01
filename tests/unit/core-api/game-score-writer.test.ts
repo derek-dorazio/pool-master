@@ -132,7 +132,7 @@ type FedAnswer = { written: { after: SportEventRoundMatchResults[]; wrote: Event
 
 function writer(matches: SportEventRoundMatchResults[], unmappedTeams: readonly string[] = [], elsewhere: readonly ProviderMappedGame[] = [], standing: readonly StandingAdminOverride[] = []) {
   // Each final the sync's one batch (#3800) writes, as `[event, place, input, facts]`, read off its
-  // match as the results before it in the batch answered it. A SportEventError a test queues
+  // match as the results before it in the batch answered it. A coded refusal a test queues
   // refuses that final, as the service answers it; any other error fails the batch.
   const recordResult = jest.fn<Promise<SportEventRoundMatchResults[]>, [string, MatchPlace, MatchResultInput, FedFactsWrite]>().mockResolvedValue([]);
   // What the batch's results report writing, beyond the result itself: a test sets a filled side (#3913).
