@@ -166,7 +166,7 @@ describe('LeaguePlanService', () => {
     const { world, service, rootAdmin } = setup();
     const league = world.addLeague({ planRenewsAt: new Date('2027-01-10T00:00:00.000Z') });
 
-    const updated = await service.extendRenewal(league.id, 6, rootAdmin.userId);
+    const updated = await service.saveAsRootAdmin(league.id, { extendRenewalMonths: 6 }, rootAdmin.userId);
 
     expect(updated.planRenewsAt).toEqual(new Date('2027-04-24T15:00:00.000Z'));
     expect(updated.plan).toBe(LeaguePlan.PLATINUM);
@@ -182,7 +182,7 @@ describe('LeaguePlanService', () => {
     const { world, service, rootAdmin } = setup();
     const league = world.addLeague({ planRenewsAt: new Date('2028-01-01T00:00:00.000Z') });
 
-    const updated = await service.extendRenewal(league.id, 1, rootAdmin.userId);
+    const updated = await service.saveAsRootAdmin(league.id, { extendRenewalMonths: 1 }, rootAdmin.userId);
 
     expect(updated.planRenewsAt).toEqual(new Date('2028-01-01T00:00:00.000Z'));
     expect(world.planRenewalChanges).toEqual([]);
@@ -195,7 +195,7 @@ describe('LeaguePlanService', () => {
     });
     const league = world.addLeague({ planRenewsAt: new Date('2026-09-01T00:00:00.000Z') });
 
-    const updated = await service.extendRenewal(league.id, 6, world.addUser().id);
+    const updated = await service.saveAsRootAdmin(league.id, { extendRenewalMonths: 6 }, world.addUser().id);
 
     expect(updated.planRenewsAt).toEqual(new Date('2027-02-28T15:00:00.000Z'));
   });
@@ -203,7 +203,7 @@ describe('LeaguePlanService', () => {
   it('refuses to extend the gift of a league that does not exist', async () => {
     const { service, rootAdmin } = setup();
 
-    await expect(service.extendRenewal('missing-league', 3, rootAdmin.userId)).rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND' });
+    await expect(service.saveAsRootAdmin('missing-league', { extendRenewalMonths: 3 }, rootAdmin.userId)).rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND' });
   });
 
   it('extends every gift that still runs and ends sooner, leaving ended gifts, later ones and leagues moved off the gift plan alone', async () => {
@@ -259,7 +259,7 @@ describe('LeaguePlanService', () => {
     const league = world.addLeague({ plan: LeaguePlan.PREMIUM, planRenewsAt: new Date('2026-10-24T14:00:00.000Z') });
     await service.moveEndedToFree(NOW);
 
-    const updated = await service.extendRenewal(league.id, 3, rootAdmin.userId);
+    const updated = await service.saveAsRootAdmin(league.id, { extendRenewalMonths: 3 }, rootAdmin.userId);
 
     expect(updated.plan).toBe(LeaguePlan.PREMIUM);
     expect(world.planChanges.at(-1)).toEqual({
@@ -273,7 +273,7 @@ describe('LeaguePlanService', () => {
     await service.moveEndedToFree(NOW);
     await service.changePlan(league.id, LeaguePlan.PRO, commissioner);
 
-    const updated = await service.extendRenewal(league.id, 3, rootAdmin.userId);
+    const updated = await service.saveAsRootAdmin(league.id, { extendRenewalMonths: 3 }, rootAdmin.userId);
 
     expect(updated.plan).toBe(LeaguePlan.PREMIUM);
     expect(world.planChanges.at(-1)).toEqual({
@@ -286,7 +286,7 @@ describe('LeaguePlanService', () => {
     const league = world.addLeague({ plan: LeaguePlan.PREMIUM });
     await service.changePlan(league.id, LeaguePlan.FREE, commissioner);
 
-    const updated = await service.extendRenewal(league.id, 12, rootAdmin.userId);
+    const updated = await service.saveAsRootAdmin(league.id, { extendRenewalMonths: 12 }, rootAdmin.userId);
 
     expect(updated.plan).toBe(LeaguePlan.PREMIUM);
   });
@@ -296,7 +296,7 @@ describe('LeaguePlanService', () => {
     const league = world.addLeague({ plan: LeaguePlan.PREMIUM, planRenewsAt: new Date('2027-06-01T00:00:00.000Z') });
     await service.changePlan(league.id, LeaguePlan.FREE, commissioner);
 
-    const updated = await service.extendRenewal(league.id, 3, rootAdmin.userId);
+    const updated = await service.saveAsRootAdmin(league.id, { extendRenewalMonths: 3 }, rootAdmin.userId);
 
     expect(updated.plan).toBe(LeaguePlan.PREMIUM);
     expect(updated.planRenewsAt).toEqual(new Date('2027-06-01T00:00:00.000Z'));
@@ -310,7 +310,7 @@ describe('LeaguePlanService', () => {
     const { world, service, rootAdmin } = setup();
     const league = world.addLeague({ plan: LeaguePlan.PLATINUM, planRenewsAt: new Date('2026-10-24T14:00:00.000Z') });
 
-    const updated = await service.extendRenewal(league.id, 3, rootAdmin.userId);
+    const updated = await service.saveAsRootAdmin(league.id, { extendRenewalMonths: 3 }, rootAdmin.userId);
 
     expect(updated.plan).toBe(LeaguePlan.PLATINUM);
     expect(world.planChanges).toHaveLength(0);

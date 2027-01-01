@@ -234,33 +234,13 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
     handler: league.extendRunningPlanRenewals,
   });
 
-  fastify.post('/:id/plan-renewal/extend', {
-    schema: {
-      tags: ['Leagues'],
-      summary: 'Extend the league\'s gifted plan',
-      description:
-        'Root admin only (#986). Moves the league\'s renewal date out to `months` from now, logged with who made it, from which date and to which; a date already later is kept and nothing is logged. A league below the gifted plan (`previewPlan` on listLeaguePlans) moves up to it, logged as a GIFT_RESTORED plan change (#2417); one at or above it keeps its plan. Returns the league with its new `planRenewsAt` and `giftEndsAt`. 404 LEAGUE_NOT_FOUND for a missing league.',
-      operationId: 'extendLeaguePlanRenewal',
-      body: schemaRef('ExtendPlanRenewalRequest'),
-      response: {
-        200: schemaRef('LeagueResponse'),
-        400: schemaRef('ErrorEnvelope'),
-        401: schemaRef('ErrorEnvelope'),
-        403: schemaRef('ErrorEnvelope'),
-        404: schemaRef('ErrorEnvelope'),
-      },
-    },
-    access: { roles: [AccessRole.ROOT_ADMIN] },
-    handler: league.extendLeaguePlanRenewal,
-  });
-
   fastify.put('/:id/customer-plan', {
     access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {
       tags: ['Leagues'],
       summary: 'Save a league\'s plan and gifted plan end as root admin',
       description:
-        'Root admin only: the one save of a league on Customers › Leagues (#3132). Moves the league to `plan` as updateLeaguePlan does (any plan, `commissionerSelectable` or not), then extends its gifted plan to `extendRenewalMonths` from now as extendLeaguePlanRenewal does, each only when sent, in one transaction: a refused part leaves the league as it was. Returns the league as the save leaves it. 409 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE when a plan is sent for an inactive league; 404 LEAGUE_NOT_FOUND; 409 LEAGUE_PLAN_CHANGED when someone else changed the plan during this save.',
+        'Root admin only: the one save of a league on Customers › Leagues (#3132). Moves the league to `plan` as updateLeaguePlan does (any plan, `commissionerSelectable` or not), then moves its renewal date out to `extendRenewalMonths` from now, logged with who made it; a date already later is kept and not logged, and a league below the gifted plan (`previewPlan` on listLeaguePlans) moves up to it, logged as a GIFT_RESTORED plan change (#2417). Each only when sent, in one transaction: a refused part leaves the league as it was. Returns the league as the save leaves it. 409 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE when a plan is sent for an inactive league, whose gift can still be extended; 404 LEAGUE_NOT_FOUND; 409 LEAGUE_PLAN_CHANGED when someone else changed the plan during this save.',
       operationId: 'updateCustomerLeaguePlan',
       body: schemaRef('UpdateCustomerLeaguePlanRequest'),
       response: {

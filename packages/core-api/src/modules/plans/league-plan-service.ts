@@ -93,9 +93,9 @@ export class LeaguePlanService {
   /**
    * Moves one league's renewal date out to `months` from now, unless it is already later. A league
    * below the gift plan moves up to it, as the gift runs again (#1026, #2417); one at or above it
-   * keeps its plan. Root admin only.
+   * keeps its plan.
    */
-  async extendRenewal(leagueId: string, months: number, changedById: string): Promise<League> {
+  private async extendRenewal(leagueId: string, months: number, changedById: string): Promise<League> {
     const { leagues, logger } = this.deps;
     const renewsAt = addCalendarMonths(this.now(), months);
     logger?.debug({ action: 'leaguePlan.extend.enter', data: { leagueId, months } }, 'Extending league plan renewal');
