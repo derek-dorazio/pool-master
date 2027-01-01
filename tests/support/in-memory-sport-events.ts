@@ -101,13 +101,13 @@ import type {
 import { sportRowKeys } from './sport-rows';
 import { OPEN_CHAMPIONSHIP_YEARS } from './open-championship-years';
 import type { EventReleaseFactsReads } from '../../packages/core-api/src/modules/events/event-release-facts-reader';
-import { slotKindDefinitions } from './slot-kind-definitions';
+import { ofKind, slotKindDefinitions } from './slot-kind-definitions';
 
 const T0 = new Date('2026-01-01T00:00:00.000Z');
 
 /** A round's slot as the round read gives it (#2006). */
 function roundSlotOf({ id, slotDefinitionId, name, slotKind, weekNumber, seriesGames, seriesFormat, pairing }: SportLeagueSeasonSlot, periods: SlotPeriods | null, isNeutralSite: boolean): SportEventRoundSlot {
-  return { seasonSlotId: id, slotDefinitionId, name, slotKind, weekNumber, seriesGames, seriesFormat, pairing, canEndTied: false, isNeutralSite, squaresEligible: true, periods, tiebreakerMatchId: null };
+  return { seasonSlotId: id, slotDefinitionId, name, ...ofKind(slotKind), weekNumber, seriesGames, seriesFormat, pairing, canEndTied: false, isNeutralSite, squaresEligible: true, periods, tiebreakerMatchId: null };
 }
 
 /** A Game read back, as a database hands it: a copy, its side results in side order. */
@@ -488,8 +488,8 @@ export class InMemorySportEvents {
         .filter((slot) => slot.status === SeasonSlotStatus.SCHEDULED && slot.startsAt !== null)
         .map(({ status, startsAt, startsAtPrecision, linkedCode, providerPlace }) => ({ status, startsAt, startsAtPrecision, linkedCode, providerPlace })),
       findWeekPollSlots: async (...at) => [...await reads.findSyncSlots(...at), ...await reads.findTestSyncSlots(...at)]
-        .filter((slot) => slot.slotKind === SlotKind.WEEK)
-        .map(({ seasonSlotId, slotKind, status, startsAt, providerPlace, sportEventId, datedByGames }) => ({ seasonSlotId, slotKind, status, startsAt, providerPlace, sportEventId, datedByGames })),
+        .filter((slot) => slotKindDefinitions.definitionOf(slot.slotKind).takesPoll)
+        .map(({ seasonSlotId, slotKind, status, startsAt, providerPlace, sportEventId, datedByGames }) => ({ seasonSlotId, kindDefinition: slotKindDefinitions.definitionOf(slotKind), status, startsAt, providerPlace, sportEventId, datedByGames })),
     };
   }
 

@@ -13,6 +13,7 @@ import type {
   SportEventSyncDetail,
   SportEventWithRoundCount,
   EventPageNextSlot,
+  SlotKindDefinition,
   SportEventSlotDefinition,
   ContestStatus,
   PlatformLockProfile,
@@ -678,7 +679,7 @@ export interface LiveScoreTargetRead {
   /** SEATS when any of its slots' competitions takes its field from its seats (10h.2d); an event never crosses competitions. */
   fieldSource: CompetitionFieldSource;
   /** Each slot it covers, by kind and match format: a draft takes scores when it plays only rounds of games (`eventTakesScores`, #3278). */
-  slotDefinitions: Array<Pick<SportEventSlotDefinition, 'slotKind' | 'matchFormat'>>;
+  slotDefinitions: Array<Pick<SportEventSlotDefinition, 'kindDefinition' | 'matchFormat'>>;
 }
 
 /** A DRAFT event the automatic release sweep may try (#1823). */
@@ -2993,7 +2994,7 @@ export interface SportLeagueSeasonRepository {
    */
   findTimedStartSlotRows(sportLeagueSeasonId: string, sportLeagueProviderMappingId: string): Promise<TimedStartSlotRow[]>;
   /**
-   * The Season's slots of a kind that takes a weekly poll (`kindTakesPoll`, #2165), each with its
+   * The Season's slots of a kind that takes a weekly poll (`SlotKindDefinition.takesPoll`, #2165), each with its
    * status and start, the test slots last: a test slot only where the provider mapping's provider
    * names our own keys (#3290), as for `findTestSyncSlotRows`. One read.
    * Called by: `SyncSlotsReader.findWeekPollSlots`.
@@ -3431,8 +3432,10 @@ export interface TimedStartSlotRow extends Pick<SyncSeasonSlot, 'status' | 'star
 }
 
 /** A Season slot whose kind takes a weekly poll (`SportLeagueSeasonRepository.findWeekPollSlotRows`). */
-export interface WeekPollSlotRow extends Pick<SyncSeasonSlot, 'seasonSlotId' | 'slotKind' | 'status' | 'startsAt' | 'testSlot'> {
+export interface WeekPollSlotRow extends Pick<SyncSeasonSlot, 'seasonSlotId' | 'status' | 'startsAt' | 'testSlot'> {
   slotDefinitionId: string;
+  /** What the slot's kind is, attached by the adapter (#4515). */
+  kindDefinition: SlotKindDefinition;
 }
 
 /** What deleting a test slot checks of it first. */
@@ -3470,7 +3473,8 @@ export interface SetChoiceSeasonSlot {
 export interface SeasonSlotLockKind {
   /** The Season slot's lock (#3078); null while none is set. */
   lockTime: Date | null;
-  slotKind: SlotKind;
+  /** What the slot's kind is, attached by the adapter (#4515). */
+  kindDefinition: SlotKindDefinition;
   sportLeagueId: string;
 }
 

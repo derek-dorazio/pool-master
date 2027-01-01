@@ -5423,6 +5423,12 @@
       "key": "PERMANENT_SOURCE_ERRORS",
       "now": 0,
       "reason": "retired by #4434"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "kindTakesPoll",
+      "now": 0,
+      "reason": "retired by #4515"
     }
   ]
 }

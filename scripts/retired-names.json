@@ -876,7 +876,8 @@
     "STORES_GOLF_ROUND_SCORES": "epic #4418: #4420: ScoringFamilyDefinition.storesGolfRoundScores",
     "STORES_RACE_RESULTS": "epic #4418: #4420: ScoringFamilyDefinition.storesRaceResults",
     "inferStatusCode": "epic #4437: #4434: the code's kind on ApiErrorDefinition, and HTTP_STATUS_BY_KIND in core/error-handler.ts",
-    "PERMANENT_SOURCE_ERRORS": "epic #4437: #4434: ApiErrorDefinition.retryable, read through ApiErrorDefinitionReader"
+    "PERMANENT_SOURCE_ERRORS": "epic #4437: #4434: ApiErrorDefinition.retryable, read through ApiErrorDefinitionReader",
+    "kindTakesPoll": "epic #4418: #4515: SlotKindDefinition.takesPoll"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1753,5 +1754,6 @@
   "STORES_GOLF_ROUND_SCORES": 0,
   "STORES_RACE_RESULTS": 0,
   "inferStatusCode": 0,
-  "PERMANENT_SOURCE_ERRORS": 0
+  "PERMANENT_SOURCE_ERRORS": 0,
+  "kindTakesPoll": 0
 }

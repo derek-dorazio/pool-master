@@ -10,6 +10,7 @@ import type { SportEventSummary } from '../../../packages/core-api/src/modules/e
 import { inMemoryStandardPricing } from '../../support/budget-pricing';
 import { roundSlot } from '../../support/round-slots';
 import type { WholeSportEvent } from '../../support/sport-event-reads';
+import { ofKind } from '../../support/slot-kind-definitions';
 
 function event(overrides: Partial<WholeSportEvent> = {}): WholeSportEvent {
   return {
@@ -158,7 +159,7 @@ describe('SportEvent readiness on the wire', () => {
 
   // The Season and the sport league are always present: an event has exactly one of each (#2010).
   it('carries the event\'s slot definitions in play order, its Season with that Season\'s championship year, and its sport league', () => {
-    const slotted = event({ slotDefinitions: [{ id: 'afc-championship', slotKind: SlotKind.SEMIFINAL, canEndTied: false, periods: null, matchFormat: MatchFormat.HEAD_TO_HEAD }, { id: 'nfc-championship', slotKind: SlotKind.SEMIFINAL, canEndTied: false, periods: null, matchFormat: MatchFormat.HEAD_TO_HEAD }] });
+    const slotted = event({ slotDefinitions: [{ id: 'afc-championship', ...ofKind(SlotKind.SEMIFINAL), canEndTied: false, periods: null, matchFormat: MatchFormat.HEAD_TO_HEAD }, { id: 'nfc-championship', ...ofKind(SlotKind.SEMIFINAL), canEndTied: false, periods: null, matchFormat: MatchFormat.HEAD_TO_HEAD }] });
     expect(mapSportEventToDto(summary(slotted, 1), new Date())).toMatchObject({
       slotDefinitionIds: ['afc-championship', 'nfc-championship'],
       sportLeagueSeasonId: 'season-2026',
@@ -168,7 +169,7 @@ describe('SportEvent readiness on the wire', () => {
   });
 
   it('says the event plays matches when one of its slots is HEAD_TO_HEAD, and not when its slots are all FIELD (#2008)', () => {
-    const slot = (id: string, matchFormat: MatchFormat) => ({ id, slotKind: SlotKind.TOURNAMENT, canEndTied: true, periods: null, matchFormat });
+    const slot = (id: string, matchFormat: MatchFormat) => ({ id, ...ofKind(SlotKind.TOURNAMENT), canEndTied: true, periods: null, matchFormat });
     expect(mapSportEventToDto(summary(event({ slotDefinitions: [slot('final', MatchFormat.HEAD_TO_HEAD)] }), 1), new Date()).playsMatches).toBe(true);
     expect(mapSportEventToDto(summary(event({ slotDefinitions: [slot('masters', MatchFormat.FIELD)] }), 1), new Date()).playsMatches).toBe(false);
   });

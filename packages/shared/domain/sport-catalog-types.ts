@@ -11,6 +11,7 @@ import type { DomainEntity } from './types';
 import type { ProviderLeagueWithProvider } from './provider-settings';
 import type { SlotPricing } from './budget-pricing';
 import type { SlotTierLayout, SlotTierSettings } from './tier-profiles';
+import type { SlotKindDefinition } from './slot-kind-definition';
 import type { SlotPeriods } from './slot-periods';
 
 /**
@@ -240,6 +241,8 @@ export interface SportEventRoundSlot {
   /** The definition's proper name; null when screens show the word for its kind. */
   name: string | null;
   slotKind: SlotKind;
+  /** What the slot's kind is, attached by the adapter (#4515). */
+  kindDefinition: SlotKindDefinition;
   /** A WEEK slot's week number; null for every other kind. */
   weekNumber: number | null;
   /** How many games a match of the slot is played over, copied to the Season slot from its definition. */

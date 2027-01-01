@@ -4714,7 +4714,7 @@ model ContestScoringGamePoints {
   /// Source: MIGRATION (template) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
   upsetBonusPerSeed       Int                     @map("upset_bonus_per_seed")
   /// What a win scores in a covered slot played before any knockout round (a week of a regular
-  /// season, a tournament's group matchday; `playsBeforeKnockoutRounds`), at least 1 (#2971). Null,
+  /// season, a tournament's group matchday; `SlotKindDefinition.playsBeforeKnockoutRounds`), at least 1 (#2971). Null,
   /// such a slot scores nothing. Either way the first covered knockout round scores pointsPerWin,
   /// and a third-place play-off scores nothing. Always null for a correct pick (database check).
   /// Source: MIGRATION (template) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.

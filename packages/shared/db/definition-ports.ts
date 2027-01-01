@@ -125,9 +125,10 @@ export type ProviderSyncFindingKindDefinitionReader = DefinitionReader<ProviderS
 export type ProviderSyncFindingActionDefinitionReader = DefinitionReader<ProviderSyncFindingAction, ListedProviderSyncFindingActionDefinition>;
 
 /**
- * What each kind of competition slot is (#4424): whether a bracket chains it and who plays its
- * match. The bracket seat adapter asks it to attach `kindDefinition` to a slot's seats; a service
- * asks it when it holds only a slot's kind.
+ * What each kind of competition slot is (#4424, #4515): whether a bracket chains it, who plays its
+ * match, whether it plays knockout rounds and whether it takes a weekly poll. The event, match,
+ * Season and bracket seat adapters ask it to attach `kindDefinition` to a slot they answer; a
+ * service asks it when it holds only a slot's kind.
  * Don't use for: a league's own slot (`SlotDefinitionReader`), or a Season slot's status.
  */
 export type SlotKindDefinitionReader = DefinitionReader<SlotKind, SlotKindDefinition>;

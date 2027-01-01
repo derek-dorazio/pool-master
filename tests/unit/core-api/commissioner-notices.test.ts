@@ -46,6 +46,7 @@ import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import type { WholeSportEvent } from '../../support/sport-event-reads';
 import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
+import { ofKind } from '../../support/slot-kind-definitions';
 
 /** The tests' clock, a day after the world's contests were created. */
 const NOW = new Date('2026-04-02T12:00:00.000Z');
@@ -310,7 +311,7 @@ describe('CommissionerNotices', () => {
   /** An event in its own tournament slot, a definition per name: last year's edition of a name shares it (#2010). */
   function event(overrides: Partial<WholeSportEvent> & { startDate: Date }): WholeSportEvent {
     return world.addSportEvent({
-      slotDefinitions: [{ id: slotOf(overrides.name ?? 'Open'), slotKind: SlotKind.TOURNAMENT, canEndTied: false, periods: null, matchFormat: MatchFormat.FIELD }],
+      slotDefinitions: [{ id: slotOf(overrides.name ?? 'Open'), ...ofKind(SlotKind.TOURNAMENT), canEndTied: false, periods: null, matchFormat: MatchFormat.FIELD }],
       sportLeagueId: 'pga-tour',
       sportLeagueSeasonId: 'season-2026',
       championshipYear: 2026,
@@ -326,7 +327,7 @@ describe('CommissionerNotices', () => {
       name,
       sport: Sport.FOOTBALL,
       roundCount: 1,
-      slotDefinitions: [{ id: slotOf(name), slotKind: SlotKind.WEEK, canEndTied: false, periods: null, matchFormat: MatchFormat.HEAD_TO_HEAD }],
+      slotDefinitions: [{ id: slotOf(name), ...ofKind(SlotKind.WEEK), canEndTied: false, periods: null, matchFormat: MatchFormat.HEAD_TO_HEAD }],
       sportLeagueId: 'nfl',
       sportLeagueSeasonId: 'season-2026',
       championshipYear: 2026,
@@ -790,8 +791,8 @@ describe('CommissionerNotices', () => {
      * championships in 5 days and the Super Bowl in 6. Two default setups list both slots.
      */
     function playoffs(setups: Array<Partial<ContestConfigTemplate> & { id: string; name: string }>) {
-      const conference = { id: 'definition-conference', slotKind: SlotKind.SEMIFINAL, canEndTied: false, periods: null, matchFormat: MatchFormat.HEAD_TO_HEAD };
-      const superBowl = { id: 'definition-super-bowl', slotKind: SlotKind.FINAL, canEndTied: false, periods: null, matchFormat: MatchFormat.HEAD_TO_HEAD };
+      const conference = { id: 'definition-conference', ...ofKind(SlotKind.SEMIFINAL), canEndTied: false, periods: null, matchFormat: MatchFormat.HEAD_TO_HEAD };
+      const superBowl = { id: 'definition-super-bowl', ...ofKind(SlotKind.FINAL), canEndTied: false, periods: null, matchFormat: MatchFormat.HEAD_TO_HEAD };
       slotNames.set(conference.id, 'Conference Championships');
       slotNames.set(superBowl.id, 'Super Bowl');
       const postseason = event({

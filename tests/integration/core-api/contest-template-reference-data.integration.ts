@@ -52,6 +52,7 @@ import { roundSlot } from '../../support/round-slots';
 import { legacyMatch, MatchSide } from '../../support/match-sides';
 import { newTemplateScoringConfigurationId } from '../../support/scoring-configuration';
 import { copiedTemplateRulesConfigurationId, newTemplateRulesConfigurationId, testRules, type TemplateRules } from '../../support/rules-configuration';
+import { kindDefinitionOf } from '../../support/slot-kind-definitions';
 
 /** A seeded league's knockout slot definitions, in play order: each one's name (null for its kind's word), kind and pairing (#2006). */
 /** A league's postseason knockout rounds: its conference tournaments (a POSTSEASON_CONFERENCE phase) are read elsewhere. */
@@ -1479,7 +1480,7 @@ describe('Seeded template coverage (#2010)', () => {
     const leagues = new Map((await getPrisma().sportLeague.findMany({ select: { id: true, isActive: true } })).map((league) => [league.id, league.isActive]));
     const all = await everyTemplate();
     const problems = all.flatMap((template) => {
-      const problem = templateCoverageProblem(template, template.slots);
+      const problem = templateCoverageProblem(template, template.slots.map((slot) => ({ ...slot, kindDefinition: kindDefinitionOf(slot.slotKind) })));
       return problem === null ? [] : [`${template.templateKey}: ${problem}`];
     });
 
