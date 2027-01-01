@@ -2,7 +2,23 @@ import { formText } from '@/features/shared/ui';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import { formatTiebreakerGuess } from '@poolmaster/contract';
 import type { ContestTiebreakerDto } from '@/lib/api';
-import type { EntryTiebreakerUi } from './scoring-family-ui/types';
+
+/**
+ * The prediction an entry makes to break a tie (#606): what it asks for, the values on offer and
+ * how one reads. A family with no prediction to make has none, and its entries submit without one.
+ */
+export interface EntryTiebreakerUi {
+  /** The question, as the field's label: "Winning Score Relative to Par". */
+  label: string;
+  /** The empty choice: "Select score". */
+  placeholder: string;
+  /** The values an entry may choose, in the order offered. */
+  options: readonly number[];
+  /** How one value reads: "-12", "E". */
+  format: (value: number) => string;
+  /** A saved prediction in a sentence: "Winning score relative to par: -12". */
+  describe: (value: number) => string;
+}
 
 /** The range a guess must fall in, as the API sends it on the contest's tiebreaker. */
 export type TiebreakerRange = Pick<ContestTiebreakerDto, 'min' | 'max'>;

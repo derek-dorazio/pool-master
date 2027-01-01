@@ -31,7 +31,7 @@ describe("ChoiceCard", () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
-  it("names a card by its bold label and reads its description after it", () => {
+  it("names a card by its label and reads its description after it", () => {
     render(
       <ChoiceCard isSelected onSelect={() => undefined} testId="choice-tiered">
         <ChoiceCardText description="Pick one golfer from each tier." label="Tiered picks" />
@@ -39,7 +39,6 @@ describe("ChoiceCard", () => {
     );
 
     expect(screen.getByRole("radio", { name: /^Tiered picks\s*Pick one golfer from each tier\.$/ })).toBeChecked();
-    expect(screen.getByText("Tiered picks")).toHaveClass("font-semibold");
   });
 
   it("draws an icon before the label without adding to the card's name", () => {

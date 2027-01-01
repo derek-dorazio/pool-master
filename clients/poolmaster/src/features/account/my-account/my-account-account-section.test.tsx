@@ -37,7 +37,7 @@ describe('My account › Account', () => {
 
     await waitFor(() => expect(mockApi.disableUser).toHaveBeenCalledTimes(1));
     expect(await screen.findByText('Account inactivated')).toBeVisible();
-    expect(await screen.findByTestId('my-account-inactive-status')).toBeVisible();
+    expect(await screen.findByTestId('my-account-header-status')).toBeVisible();
     expect(screen.getByTestId('my-account-lifecycle')).toHaveTextContent(displayString('page.account.accountShowMeInLeagues'));
     expect(queryClient.getQueryData<AuthSessionEntry>(getUserQueryKey(AUTH_ME_READ))?.user).toMatchObject({ status: 'INACTIVE' });
   });
@@ -54,7 +54,7 @@ describe('My account › Account', () => {
     fireEvent.click(screen.getByTestId('my-account-reactivate'));
 
     expect(await screen.findByText('Account reactivated')).toBeVisible();
-    await waitFor(() => expect(screen.queryByTestId('my-account-inactive-status')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByTestId('my-account-header-status')).not.toBeInTheDocument());
   });
 
   it('shows the server reason and keeps the account active when inactivating fails', async () => {
@@ -70,7 +70,7 @@ describe('My account › Account', () => {
     fireEvent.click(screen.getByTestId('my-account-inactivate'));
 
     expect(await within(dialog).findByText('Something went wrong. Please try again.')).toBeVisible();
-    expect(screen.queryByTestId('my-account-inactive-status')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('my-account-header-status')).not.toBeInTheDocument();
   });
 
   it('shows the server reason and keeps the account inactive when reactivating fails, and starts clean next time', async () => {
@@ -86,7 +86,7 @@ describe('My account › Account', () => {
     fireEvent.click(screen.getByTestId('my-account-reactivate'));
 
     expect(await within(dialog).findByText('Something went wrong. Please try again.')).toBeVisible();
-    expect(screen.getByTestId('my-account-inactive-status')).toBeVisible();
+    expect(screen.getByTestId('my-account-header-status')).toBeVisible();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByTestId('my-account-lifecycle-dialog')).not.toBeInTheDocument());
     fireEvent.click(screen.getByTestId('my-account-lifecycle-open'));

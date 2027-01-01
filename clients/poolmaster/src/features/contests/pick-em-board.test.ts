@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { logger } from '@/lib/logger';
-import { pickEmBoardGames, pickLabel, reportMissingTeam, teamNameIn, teamNamesOf, teamNamesOfGames } from './pick-em-board';
-import { NFL_TEAMS, eventFieldTeamsFixture, week2BoardGamesFixture } from './test/pick-em-fixtures';
+import { pickEmBoardGames, pickLabel, reportMissingTeam, teamNameIn } from './pick-em-board';
+import { teamLabel, teamNamesByFieldRow } from '@/lib/game-names';
+import { eventFieldTeamsFixture, week2BoardGamesFixture } from './test/pick-em-fixtures';
 
-const teamName = teamNameIn(teamNamesOf(eventFieldTeamsFixture()));
+const teamName = teamNameIn(teamNamesByFieldRow(eventFieldTeamsFixture(), teamLabel));
 const kickoff = (startsAt: string) => `kicks off ${startsAt}`;
 
 describe('pickEmBoardGames', () => {
@@ -41,16 +42,11 @@ describe('pickEmBoardGames', () => {
     const [shown] = pickEmBoardGames([{
       ...game,
       kickoffScheduled: false,
+      isNeutralSite: true,
       sides: game.sides.map((side) => ({ ...side, homeAway: 'NONE' as const, team: side.sideNumber === 2 ? null : side.team })),
     }], kickoff);
 
     expect(shown).toMatchObject({ matchup: 'CHI vs To be decided', progress: 'Time to be set' });
-  });
-});
-
-describe('teamNamesOfGames', () => {
-  it('names each team of the week\'s games by its field row, by its short name, for the picks on them', () => {
-    expect(teamNamesOfGames(week2BoardGamesFixture()).get(NFL_TEAMS.packers.sportEventParticipantId)).toBe('GB');
   });
 });
 

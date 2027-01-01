@@ -18,6 +18,7 @@ import { cn } from "./class-names";
 import { InputFrame } from "./form-field";
 import { InfoPopover } from "./info-popover";
 import { InlinePair, Row } from "./layout";
+import { OnlyMineSwitch, type OnlyMineSwitchProps } from "./only-mine-switch";
 import { ReadStates } from "./read-states";
 import type { RowNoun } from "./row-count-text";
 import { Tile } from "./tile";
@@ -172,10 +173,11 @@ export type DataGridProps<TData> = {
    */
   waits?: DataGridWaits;
   /**
-   * A control for the whole list drawn at the right end of the search row, such as a
-   * leaderboard's "My entries" switch. The caller narrows `data` itself.
+   * The "My entries" switch at the right end of the search row, for a list whose read takes "only
+   * mine": the page holds the choice and hands it to its read, and the API answers the narrowed
+   * rows. The page never narrows them. Give it only while the list holds something of the viewer's.
    */
-  toolbarEnd?: ReactNode;
+  onlyMine?: OnlyMineSwitchProps;
   /**
    * The rows drawn under a row, such as an opened leaderboard entry's games; none while it is
    * closed. The caller decides which rows are open.
@@ -320,6 +322,11 @@ function sameState(left: GridUrlState, right: GridUrlState): boolean {
   return encodeGridState(left) === encodeGridState(right);
 }
 
+/** The screens a column is left on, as a cell says it: a column that folds under the name stands alone on a wide screen only. */
+function screenOf(screen: keyof typeof SCREEN_CELL | undefined): "wide" | "phone" | undefined {
+  return screen === "foldsUnderName" ? "wide" : screen;
+}
+
 /** What a header tells a screen reader about its column's sort. */
 const ARIA_SORT: Record<string, "ascending" | "descending" | undefined> = { asc: "ascending", desc: "descending" };
 
@@ -335,7 +342,8 @@ type GridUrlBinding = { value: string | null; write: (next: string | null) => vo
  *   string with `_one` / `_other` forms; add one there for a new kind of row); `search` (one box
  *   over every text column and all of a name's words) or the header's `searchTerm`; `views` (the
  *   list switch in the card's header, see *The list switch*), `viewFilter` (a `FilterPicker`'s
- *   props, beside the views, for the chosen one) and `waits` (where the rows' read
+ *   props, beside the views, for the chosen one), `onlyMine` (the "My entries" switch at the end of
+ *   the search row, for a read that takes it) and `waits` (where the rows' read
  *   stands, which `ListPage` and `ListSection` give); `showColumnFilters` (on by default: each filterable header
  *   shows a funnel). A list that can grow to hundreds of rows uses `search`. Each column states
  *   its type in `meta.type` (`DataGridColumnType`): `text`, `enum`, `boolean` (`nullable` adds
@@ -455,7 +463,7 @@ function DataGridBody<TData>({
   viewFilter,
   viewSwitch,
   waits,
-  toolbarEnd,
+  onlyMine,
   detailRows,
   landOnRowId = null,
   onFiltersChange,
@@ -627,15 +635,17 @@ function DataGridBody<TData>({
     </Button>
   ) : null;
 
+  const onlyMineSwitch = onlyMine ? <OnlyMineSwitch {...onlyMine} /> : null;
+
   return (
     <div className="grid gap-3">
-      {!viewSwitch && (search || canJump || toolbarEnd) ? (
+      {!viewSwitch && (search || canJump || onlyMineSwitch) ? (
         <Row gap="normal" justify="between">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
             {searchBox}
             {jumpButton}
           </div>
-          {toolbarEnd}
+          {onlyMineSwitch}
         </Row>
       ) : null}
       <DataGridFilterSummary
@@ -655,11 +665,11 @@ function DataGridBody<TData>({
               {viewSwitch}
               {viewFilter ? <FilterPicker {...viewFilter} /> : null}
             </div>
-            {searchBox || jumpButton || toolbarEnd ? (
+            {searchBox || jumpButton || onlyMineSwitch ? (
               <div className="flex w-full items-center gap-2 sm:w-auto">
                 {searchBox ? <div className="min-w-0 flex-1 sm:w-64 sm:flex-none">{searchBox}</div> : null}
                 {jumpButton}
-                {toolbarEnd}
+                {onlyMineSwitch}
               </div>
             ) : null}
           </div>
@@ -712,6 +722,8 @@ function DataGridBody<TData>({
                             column.columnDef.meta?.pinned === "start" && [PINNED_START_CELL, pinnedHeaderSurface],
                             screenCellClass(column.columnDef.meta?.screen),
                           )}
+                          data-pinned={column.columnDef.meta?.pinned}
+                          data-screen={screenOf(column.columnDef.meta?.screen)}
                           key={header.id}
                         >
                           {header.isPlaceholder ? null : (
@@ -746,7 +758,7 @@ function DataGridBody<TData>({
                       );
                     })}
                     {hasEndColumn ? (
-                      <th className={cn(PINNED_END_CELL, "w-px px-2 py-3", pinnedHeaderSurface)} key="row-actions">
+                      <th className={cn(PINNED_END_CELL, "w-px px-2 py-3", pinnedHeaderSurface)} data-pinned="end" key="row-actions">
                         <span className="sr-only">{rowActions ? displayString('page.shared.dataGridActions') : displayString('page.shared.dataGridOpen')}</span>
                       </th>
                     ) : null}
@@ -783,6 +795,8 @@ function DataGridBody<TData>({
                                 cell.column.columnDef.meta?.pinned === "start" && [PINNED_START_CELL, PINNED_BODY_SURFACE],
                                 screenCellClass(cell.column.columnDef.meta?.screen),
                               )}
+                              data-pinned={cell.column.columnDef.meta?.pinned}
+                              data-screen={screenOf(cell.column.columnDef.meta?.screen)}
                               key={cell.id}
                             >
                               <DataGridCell
@@ -798,6 +812,7 @@ function DataGridBody<TData>({
                                 PINNED_END_CELL,
                                 "w-px bg-card px-2 py-3 group-hover:[background-image:linear-gradient(var(--table-row-hover-surface),var(--table-row-hover-surface))]",
                               )}
+                              data-pinned="end"
                               data-testid="data-grid-row-actions"
                             >
                               <span className="inline-flex items-center justify-end gap-1">
@@ -839,12 +854,14 @@ function DataGridBody<TData>({
                                   screenCellClass(column.columnDef.meta?.screen),
                                 )}
                                 colSpan={colSpan}
+                                data-pinned={column.columnDef.meta?.pinned}
+                                data-screen={screenOf(column.columnDef.meta?.screen)}
                                 key={column.id}
                               >
                                 {detail.span?.fromColumnId === column.id ? detail.span.content : detail.cells[column.id]}
                               </td>
                             ))}
-                            {hasEndColumn ? <td className={cn(PINNED_END_CELL, "bg-card")} /> : null}
+                            {hasEndColumn ? <td className={cn(PINNED_END_CELL, "bg-card")} data-pinned="end" /> : null}
                           </tr>
                         ))}
                       </Fragment>

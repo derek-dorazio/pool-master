@@ -1,5 +1,6 @@
 import { forwardRef, memo, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
 import { describe, expect, it } from "vitest";
+import * as contestPieces from "@/features/contests/components";
 import * as eventPagePieces from "@/features/event-pages/components";
 import * as sharedPieces from "./index";
 
@@ -65,7 +66,8 @@ describe("shared pieces and page styling", () => {
 
   it("compiles only while no product piece takes a class or a style, in every feature's components folder", () => {
     // A new folder's index is imported above and added here; the last line fails until it is.
-    const held = { "event-pages": takesNoStyling(eventPagePieces) };
+    const held = { contests: takesNoStyling(contestPieces), "event-pages": takesNoStyling(eventPagePieces) };
+    expect(held.contests).toContain("Leaderboard");
     expect(held["event-pages"]).toContain("LandingSection");
 
     const folders = Object.keys(import.meta.glob("/src/features/*/components/index.ts")).map((path) => path.split("/")[3]);
