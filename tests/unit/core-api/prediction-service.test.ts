@@ -1064,6 +1064,12 @@ describe('PredictionService — after the week\'s first kickoff', () => {
     }
   });
 
+  it('refuses a guess on a week whose games have no lock yet by saying its game is not set, never that it has started', async () => {
+    const context = setup();
+    takeLocksAway(context);
+    await expect(context.service.saveGamePicks({ ...context.input, picks: [], tiebreakerValue: 30 })).rejects.toThrow(/not set yet/);
+  });
+
   it('calls the tiebreaker of a finished week locked, not still to open, though its game never got a lock', async () => {
     const context = setup();
     await submitFullWeek(context);

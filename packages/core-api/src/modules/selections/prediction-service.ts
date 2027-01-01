@@ -1240,19 +1240,21 @@ export class PredictionService {
    */
   private assertTiebreakerTaken(context: PickWindowWeek, guess: number | null): void {
     const tiebreaker = context.configuration?.tiebreaker ?? null;
+    const issue = tiebreakerGuessIssue(tiebreaker, guess);
     switch (this.tiebreakerRefusal(context)) {
       case TiebreakerGuessRefusal.NO_TIEBREAKER:
-        if (guess !== null) throw selectionErrors.tiebreakerNotTaken(context.entry.id);
+        if (issue === 'NOT_TAKEN') throw selectionErrors.tiebreakerNotTaken(context.entry.id);
         return;
       case TiebreakerGuessRefusal.PICKS_CLOSED:
         // The week's own refusal says more than the tiebreaker's.
         this.assertWeekTakesChanges(context);
         return;
       case TiebreakerGuessRefusal.GAME_NOT_SET:
+        throw selectionErrors.tiebreakerGameNotSet(context.entry.id);
       case TiebreakerGuessRefusal.LOCKED:
         throw selectionErrors.tiebreakerLocked(context.entry.id);
       case null:
-        if (tiebreaker !== null && tiebreakerGuessIssue(tiebreaker, guess) === 'OUT_OF_RANGE') throw selectionErrors.tiebreakerOutOfRange(context.entry.id, tiebreaker);
+        if (issue === 'OUT_OF_RANGE' && tiebreaker !== null) throw selectionErrors.tiebreakerOutOfRange(context.entry.id, tiebreaker);
     }
   }
 
