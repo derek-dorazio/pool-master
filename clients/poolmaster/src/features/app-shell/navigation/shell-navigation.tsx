@@ -72,7 +72,7 @@ function LeagueNavigation({ leagueCode, on }: { leagueCode: string; on: OnPage }
   const recordRead = useRecordRead(LEAGUE_MENU, on);
   const { bar, endLink, record } = resolveMenu(LEAGUE_MENU, on.page, { ...on.params, year: year ?? undefined }, menuViewer, recordRead);
   usePageHead(on.page, record?.name?.(recordRead));
-  return <NavigationBar {...bar} {...(endLink === undefined ? {} : { endLink })} mode="league" />;
+  return <NavigationBar {...bar} {...(endLink === undefined ? {} : { endLink })} mode="light" />;
 }
 
 /** Commissioner tools' bar and its rows, from the tools menu and the page, for those the API says manage the league. */

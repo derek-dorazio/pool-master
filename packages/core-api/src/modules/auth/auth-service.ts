@@ -490,13 +490,13 @@ export class AuthService {
 }
 
 /** The refusal of a sign-up whose email address an account already holds. */
-function emailTakenError(): CodedError {
-  return new CodedError('ACCOUNT_EMAIL_TAKEN', 'Email is already in use');
+function emailTakenError(): CodedError<'ACCOUNT_EMAIL_TAKEN'> {
+  return new CodedError('ACCOUNT_EMAIL_TAKEN', 'Email is already in use', { field: 'email' });
 }
 
 /** The refusal of a sign-up whose username an account already holds. */
-function usernameTakenError(): CodedError {
-  return new CodedError('ACCOUNT_USERNAME_TAKEN', 'Username is already in use');
+function usernameTakenError(): CodedError<'ACCOUNT_USERNAME_TAKEN'> {
+  return new CodedError('ACCOUNT_USERNAME_TAKEN', 'Username is already in use', { field: 'username' });
 }
 
 // ---------------------------------------------------------------------------
