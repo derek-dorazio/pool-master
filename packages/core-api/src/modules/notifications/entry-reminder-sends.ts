@@ -11,7 +11,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { ContestEntryReminderSendRepository, ContestRepository } from '@poolmaster/shared/db';
 import type { EmailConfig } from '@poolmaster/shared/dto';
-import { EntryReminderBlock, PlanFeature, type ContestWithCoverage, isLeagueReadOnly, type LeaguePlan } from '@poolmaster/shared/domain';
+import { EntryReminderBlock, PlanFeature, type ContestWithCoverage, isLeagueReadOnly, type LeaguePlan, HOUR_MS } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import type { DomainEvents } from '../domain-events';
 import { DomainEventType } from '../domain-events/domain-event';
@@ -20,7 +20,6 @@ import { PlanFeatureNotIncludedError } from '../plans/plan-feature-error';
 import { planUnlocking, type PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { manualReminderSlotOf, type EntryReminders } from './entry-reminders';
 
-const HOUR_MS = 60 * 60_000;
 
 /** Whether a commissioner may send a contest's entry reminder now, and if not, why and from when. */
 export interface EntryReminderOffer {

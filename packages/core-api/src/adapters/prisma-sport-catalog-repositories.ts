@@ -134,7 +134,7 @@ import type {
   SetTemplateListing,
   PricingProfile,
 } from '@poolmaster/shared/domain';
-import { AutoReleaseCheckOutcome, hasSeasonSlotStarted, NOT_OVER_SPORT_EVENT_STATUSES, CompetitionFieldSource, eventNameOf, choosePlayerSetSlots, duePlayerSetSlots, CURRENT_SPORT_EVENT_STATUSES, tierSetContestTypes, TierSetKind, compareInPlayOrder, isTestEvent, EventGrouping, nextSlotToStart, ProviderSyncKind, slotPeriodsOf, SportEventParticipantStatus, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, soleItem, onlyOne, itemAt, sportEventEndsBy, StartPrecision, AdminOverrideFact, isRoundOfMatchesCalledOff, IN_FIELD_STATUS, DECIDED_MATCH_STATUSES, calendarWeek, SlotProviderMatchType, compareByEnumOrder, ProviderSeasonTypeOrder, FINISHED_SPORT_EVENT_STATUSES } from '@poolmaster/shared/domain';
+import { AutoReleaseCheckOutcome, hasSeasonSlotStarted, NOT_OVER_SPORT_EVENT_STATUSES, CompetitionFieldSource, eventNameOf, choosePlayerSetSlots, duePlayerSetSlots, CURRENT_SPORT_EVENT_STATUSES, TierSetKind, compareInPlayOrder, isTestEvent, EventGrouping, nextSlotToStart, ProviderSyncKind, slotPeriodsOf, SportEventParticipantStatus, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, soleItem, onlyOne, itemAt, sportEventEndsBy, StartPrecision, AdminOverrideFact, isRoundOfMatchesCalledOff, IN_FIELD_STATUS, DECIDED_MATCH_STATUSES, calendarWeek, SlotProviderMatchType, compareByEnumOrder, ProviderSeasonTypeOrder, FINISHED_SPORT_EVENT_STATUSES } from '@poolmaster/shared/domain';
 import { forgettingReads, fromWiderRead, manyFromWiderReads, memoizedRead, memoizedReadGroups, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
 import { GAME_SIDE_RESULTS_INCLUDE, toGameSideResult } from './prisma-match-repositories';
 import { mapToSportLeagueParticipant, COMPETITOR_SELECT, COMPETITOR_NAME_ORDER, COMPETITOR_NAME_SELECT, competitorNameOf } from './prisma-sport-league-participant-repository';
@@ -532,14 +532,13 @@ const PLAYER_SET_DUE_SLOT_SELECT = {
 /** A slot of `PLAYER_SET_DUE_SLOT_SELECT` with its place in play, its player-pick listings and whether its set was built. */
 function toPlayerSetDueCandidate({ id, tiers, seasonSlot }: Prisma.SportEventSlotGetPayload<{ select: typeof PLAYER_SET_DUE_SLOT_SELECT }>, listings: ReadonlyMap<string, readonly SetTemplateListing[]>) {
   const { seasonSlot: slot, place } = placedSeasonSlot(seasonSlot);
-  const playerPicking: readonly string[] = tierSetContestTypes(TierSetKind.PLAYER);
   return {
     id,
     seasonSlotId: slot.id,
     seasonSlotStatus: slot.status,
     locksAt: slot.locksAt,
     isBuilt: tiers.length > 0,
-    playerSetTemplates: (listings.get(slot.slotDefinitionId) ?? []).filter(({ contestType }) => playerPicking.includes(contestType)).map(({ templateId, coverageMode }) => ({ templateId, coverageMode })),
+    playerSetTemplates: (listings.get(slot.slotDefinitionId) ?? []).filter(({ typeDefinition }) => typeDefinition.tierSetKind === TierSetKind.PLAYER).map(({ templateId, coverageMode }) => ({ templateId, coverageMode })),
     place,
   };
 }

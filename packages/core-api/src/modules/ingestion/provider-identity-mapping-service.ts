@@ -26,27 +26,9 @@ import type {
   SportLeagueSeasonRepository,
   ProviderSyncFindingKindDefinitionReader,
 } from '@poolmaster/shared/db';
-import { isIdentityMappedValueKind, ProviderSyncFindingKind, SlotProviderMatchType, type IdentityMappedValueKind, providerRowOf, type ProviderRowRef } from '@poolmaster/shared/domain';
+import { CodedError, isIdentityMappedValueKind, ProviderSyncFindingKind, SlotProviderMatchType, type IdentityMappedValueKind, providerRowOf, type ProviderRowRef } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingService } from './findings/provider-sync-finding-service';
 import type { SportLeagueSyncReads } from '../sport-catalog/sport-league-sync-reader';
-
-type ProviderIdentityMappingErrorCode = 'SPORT_LEAGUE_NOT_FOUND' | 'SPORT_LEAGUE_NOT_SYNCED' | 'PROVIDER_NAMES_ITS_OWN_VALUES';
-
-const STATUS_BY_CODE: Record<ProviderIdentityMappingErrorCode, number> = {
-  SPORT_LEAGUE_NOT_FOUND: 404,
-  SPORT_LEAGUE_NOT_SYNCED: 422,
-  PROVIDER_NAMES_ITS_OWN_VALUES: 422,
-};
-
-class ProviderIdentityMappingError extends Error {
-  readonly statusCode: number;
-
-  constructor(message: string, readonly code: ProviderIdentityMappingErrorCode) {
-    super(message);
-    this.name = 'ProviderIdentityMappingError';
-    this.statusCode = STATUS_BY_CODE[code];
-  }
-}
 
 /** How many rows of each kind the action added: the definitions', and the ids of the league's events, participants, Games and Seasons. */
 export type ProviderIdentityMappingCounts = ProviderDefinitionMappingCounts & { readonly events: number; readonly participants: number; readonly games: number; readonly seasons: number };
@@ -83,18 +65,15 @@ export class ProviderIdentityMappingService {
    */
   async apply(sportLeagueId: string): Promise<ProviderIdentityMappingCounts> {
     const league = await this.deps.sportLeagues.findMappingDefinitions(sportLeagueId);
-    if (league === null) throw new ProviderIdentityMappingError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND');
+    if (league === null) throw new CodedError('SPORT_LEAGUE_NOT_FOUND', `Sport league ${sportLeagueId} was not found.`);
     if (league.syncMappings.length === 0) {
-      throw new ProviderIdentityMappingError(`${league.sportLeagueName} syncs from no provider, so there is nothing to map its definitions to.`, 'SPORT_LEAGUE_NOT_SYNCED');
+      throw new CodedError('SPORT_LEAGUE_NOT_SYNCED', `${league.sportLeagueName} syncs from no provider, so there is nothing to map its definitions to.`);
     }
     // Each provider is read with the league, so a provider another task made seconds ago is judged as its row reads.
     const ourKeys = league.syncMappings.filter((mapping) => mapping.provider.namesOurKeys);
     if (ourKeys.length === 0) {
       const names = [...new Set(league.syncMappings.map((mapping) => mapping.provider.name))].join(' and ');
-      throw new ProviderIdentityMappingError(
-        `${league.sportLeagueName} syncs from ${names}, whose slot, position, conference, division, seed group and event values are its own, so they cannot be written from the league's definitions.`,
-        'PROVIDER_NAMES_ITS_OWN_VALUES',
-      );
+      throw new CodedError('PROVIDER_NAMES_ITS_OWN_VALUES', `${league.sportLeagueName} syncs from ${names}, whose slot, position, conference, division, seed group and event values are its own, so they cannot be written from the league's definitions.`);
     }
     return this.write(league, ourKeys.map((mapping) => ({ sportLeagueProviderMappingId: mapping.id, providerRowId: mapping.provider.id, providerCode: mapping.provider.code })));
   }

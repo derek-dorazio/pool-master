@@ -4,6 +4,7 @@
  * choices are the Season's own feed games, and the slot's window only proposes them.
  */
 import { z } from 'zod';
+import { SLOT_GAMES_MAX } from '../domain/slot-matching';
 import { registerSchema } from './schema-registry';
 import { ProviderSyncFindingDtoSchema } from './sync-findings.dto';
 
@@ -37,7 +38,7 @@ export const SeasonSlotGamesResponseSchema = z.object({
 export type SeasonSlotGamesResponse = z.infer<typeof SeasonSlotGamesResponseSchema>;
 
 const SetSeasonSlotGamesRequestSchema = z.object({
-  gameIds: z.array(z.string().min(1).max(200)).max(200).describe('Every game the slot holds, by the provider\'s id (SeasonSlotGameDto.gameId): the slot keeps exactly these, and one confirmed on another slot moves here. Empty takes every game off it.'),
+  gameIds: z.array(z.string().min(1).max(200)).max(SLOT_GAMES_MAX).describe('Every game the slot holds, by the provider\'s id (SeasonSlotGameDto.gameId): the slot keeps exactly these, and one confirmed on another slot moves here. Empty takes every game off it.'),
 });
 export type SetSeasonSlotGamesRequest = z.infer<typeof SetSeasonSlotGamesRequestSchema>;
 

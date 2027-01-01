@@ -17,6 +17,7 @@ import {
   type OfferedTemplate,
   type ContestOpeningReason,
   type ContestType,
+  type ContestTypeDefinition,
   type CoverableSeasonSlot,
   type PickPreviewRefusal,
   type SportLeagueSeasonSlot,
@@ -51,6 +52,8 @@ export interface OfferableEvent extends EventOpeningState {
 export interface ContestOffering {
   templateId: string;
   contestType: ContestType;
+  /** What its contest type is, its template's (#4419); not sent. */
+  typeDefinition: ContestTypeDefinition;
   sportLeagueId: string;
   sportLeagueSeasonId: string;
   /** The event a contest of the offering is made on: its first covered slot's. */
@@ -96,7 +99,7 @@ export interface OfferingTierSet {
 export interface SetUpOffering extends CountedOffering {
   /** Whether Set up starts from it when its contest type is chosen: one open offering per contest type. */
   isDefault: boolean;
-  /** Whether a contest of it is created on a game the commissioner chooses (`needsGameChosen`). */
+  /** Whether a contest of it is created on a game the commissioner chooses (`ContestTypeDefinition.needsGameChosen`). */
   needsGame: boolean;
   /** Why its picks cannot be previewed (`pickPreviewRefusal`); null when they can. */
   previewRefusal: PickPreviewRefusal | null;
@@ -265,7 +268,7 @@ export function eventLevelOfferingsOf(
       });
       // Judged by the window of the slots it would cover (#2639): a play-in under way leaves the round after it open.
       const window = slotsWindow(event, covered.map((row) => row.slot));
-      const opening = eventOpening(event, template.contestType, now, window);
+      const opening = eventOpening(event, template.typeDefinition, now, window);
       if (opening.opening === ContestOpening.CLOSED) return [];
       const startRow = slotsById.get(start.id);
       if (startRow === undefined) return [];
@@ -273,6 +276,7 @@ export function eventLevelOfferingsOf(
       const offering: ContestOffering = {
         templateId: template.id,
         contestType: template.contestType,
+        typeDefinition: template.typeDefinition,
         sportLeagueId: template.sportLeagueId,
         sportLeagueSeasonId: startRow.sportLeagueSeasonId,
         sportEventId,

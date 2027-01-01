@@ -27,6 +27,7 @@ import {
   type ScoringFamily,
   type SportStat,
   itemAt,
+  type ContestScoringResolutionFailure,
 } from '@poolmaster/shared/domain';
 import type { RosterPickPool, SettledSlotPick } from '@poolmaster/shared/db';
 import type {
@@ -198,8 +199,6 @@ export type ContestScoringResolution =
     rosterPickPool: RosterPickPool;
   }
   | { ok: false; reason: ContestScoringResolutionFailure };
-
-export type ContestScoringResolutionFailure = 'CONFIGURATION_MISSING' | 'NOT_PARTICIPANT_SCORED';
 
 /**
  * The participant scoring definition a roster contest uses, with the rounds it covers and the

@@ -1,6 +1,6 @@
 /**
  * Squares handlers (#711) — the caller and the box off the request, and the DTO the route sends.
- * A `SelectionError` carries its own code and status, so errors propagate to the global handler,
+ * A refusal is a `CodedError`, so errors propagate to the global handler,
  * as in `handler.ts`.
  */
 

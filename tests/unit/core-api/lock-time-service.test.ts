@@ -406,15 +406,15 @@ describe('LockTimeService root admin lock moves (#3080)', () => {
   it('refuses a lock that has passed with 409 LOCK_PASSED, and writes nothing', async () => {
     const { service, written } = serviceOver(week5(), at('2027-10-08T00:11:00Z'));
 
-    await expect(service.setAdminLock('event-week-5', { seasonSlotId: 'week-5' }, at('2027-10-08T00:30:00Z'), ACTOR)).rejects.toMatchObject({ code: 'LOCK_PASSED', statusCode: 409 });
+    await expect(service.setAdminLock('event-week-5', { seasonSlotId: 'week-5' }, at('2027-10-08T00:30:00Z'), ACTOR)).rejects.toMatchObject({ code: 'LOCK_PASSED' });
     expect(written).toEqual([]);
   });
 
   it('refuses a time not ahead with 422 LOCK_NOT_AHEAD, and one after its start\'s lock with 422 LOCK_AFTER_START, since the start\'s earlier lock would win', async () => {
     const { service, written } = serviceOver(week5(), at('2027-10-06T12:00:00Z'));
 
-    await expect(service.setAdminLock('event-week-5', { seasonSlotId: 'week-5' }, at('2027-10-06T12:00:00Z'), ACTOR)).rejects.toMatchObject({ code: 'LOCK_NOT_AHEAD', statusCode: 422 });
-    await expect(service.setAdminLock('event-week-5', { gameId: 'game-thu' }, at('2027-10-08T00:11:00Z'), ACTOR)).rejects.toMatchObject({ code: 'LOCK_AFTER_START', statusCode: 422 });
+    await expect(service.setAdminLock('event-week-5', { seasonSlotId: 'week-5' }, at('2027-10-06T12:00:00Z'), ACTOR)).rejects.toMatchObject({ code: 'LOCK_NOT_AHEAD' });
+    await expect(service.setAdminLock('event-week-5', { gameId: 'game-thu' }, at('2027-10-08T00:11:00Z'), ACTOR)).rejects.toMatchObject({ code: 'LOCK_AFTER_START' });
     expect(written).toEqual([]);
   });
 
@@ -425,12 +425,12 @@ describe('LockTimeService root admin lock moves (#3080)', () => {
       ...week5(),
     ]);
 
-    await expect(service.setAdminLock('event-1', { seasonSlotId: 'cancelled' }, at('2027-10-07T00:00:00Z'), ACTOR)).rejects.toMatchObject({ code: 'LOCK_NOT_TAKEN', statusCode: 409 });
-    await expect(service.setAdminLock('event-1', { gameId: 'game-off' }, at('2027-10-07T00:00:00Z'), ACTOR)).rejects.toMatchObject({ code: 'LOCK_NOT_TAKEN', statusCode: 409 });
-    await expect(service.clearAdminLock('event-1', { seasonSlotId: 'elsewhere' }, ACTOR)).rejects.toMatchObject({ code: 'LOCK_SLOT_NOT_FOUND', statusCode: 404 });
-    await expect(service.clearAdminLock('event-1', { gameId: 'elsewhere' }, ACTOR)).rejects.toMatchObject({ code: 'LOCK_GAME_NOT_FOUND', statusCode: 404 });
-    await expect(service.clearAdminLock('event-1', { seasonSlotId: 'week-5' }, ACTOR)).rejects.toMatchObject({ code: 'LOCK_NOT_SET_BY_ADMIN', statusCode: 409 });
-    await expect(service.clearAdminLock('event-1', { seasonSlotId: 'round-2' }, ACTOR)).rejects.toMatchObject({ code: 'LOCK_NOT_COMPUTED', statusCode: 409 });
+    await expect(service.setAdminLock('event-1', { seasonSlotId: 'cancelled' }, at('2027-10-07T00:00:00Z'), ACTOR)).rejects.toMatchObject({ code: 'LOCK_NOT_TAKEN' });
+    await expect(service.setAdminLock('event-1', { gameId: 'game-off' }, at('2027-10-07T00:00:00Z'), ACTOR)).rejects.toMatchObject({ code: 'LOCK_NOT_TAKEN' });
+    await expect(service.clearAdminLock('event-1', { seasonSlotId: 'elsewhere' }, ACTOR)).rejects.toMatchObject({ code: 'LOCK_SLOT_NOT_FOUND' });
+    await expect(service.clearAdminLock('event-1', { gameId: 'elsewhere' }, ACTOR)).rejects.toMatchObject({ code: 'LOCK_GAME_NOT_FOUND' });
+    await expect(service.clearAdminLock('event-1', { seasonSlotId: 'week-5' }, ACTOR)).rejects.toMatchObject({ code: 'LOCK_NOT_SET_BY_ADMIN' });
+    await expect(service.clearAdminLock('event-1', { seasonSlotId: 'round-2' }, ACTOR)).rejects.toMatchObject({ code: 'LOCK_NOT_COMPUTED' });
     expect(written).toEqual([]);
   });
 
@@ -449,7 +449,7 @@ describe('LockTimeService root admin lock moves (#3080)', () => {
   it('refuses an event that is gone with 404 EVENT_NOT_FOUND', async () => {
     const { service } = serviceOver(null);
 
-    await expect(service.clearAdminLock('event-gone', { seasonSlotId: 'week-5' }, ACTOR)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+    await expect(service.clearAdminLock('event-gone', { seasonSlotId: 'week-5' }, ACTOR)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND' });
   });
 });
 

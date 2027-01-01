@@ -9,17 +9,15 @@
  * have their teams. A team picked in one round is used for every other.
  */
 
-import { GamePickBasis, PickEmMode, ContestType } from '@poolmaster/shared/domain';
+import { GamePickBasis, PickEmMode, ContestType, PickWindow, PredictionIssueKind } from '@poolmaster/shared/domain';
 import { predictedSideOf, realSides } from '../../scoring-families/head-to-head/bracket-picks';
 import { holderOf } from '../../scoring-families/head-to-head/pick-holder';
-import { PickWindow } from '../../contests/entry-window';
 import { scoreGamePicks } from '../../scoring-families/head-to-head/game-picks';
-import { byKickoffThenPlace, PredictionIssueKind, type PredictionEngine, type PickIssue } from './prediction-engine';
+import { byKickoffThenPlace, type PredictionEngine, type PickIssue } from './prediction-engine';
 
 export const survivorPredictionEngine: PredictionEngine = {
   contestType: ContestType.SURVIVOR,
   pickWindow: PickWindow.UNTIL_MATCH_START,
-  onePickPerRound: true,
   readsEarlierWeeks: true,
   voidsPicksOfUnplayedGames: true,
   compareGames: byKickoffThenPlace,

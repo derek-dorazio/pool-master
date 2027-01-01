@@ -10,12 +10,9 @@ import type { BracketSeatTeam } from '@poolmaster/shared/db';
 import type { EventBracketSeats } from './event-bracket-seats-reader';
 import type { SeasonSeatTeam, SeasonSlotBracketSeats } from './season-slot-seats-reader';
 import type { ApiErrorCode } from '@poolmaster/contract';
-import { bracketFromSeats, HomeAway, PlayInLinkTargetKind, reseededByes, type BracketSeat, type BracketShapeProblem, soleItem } from '@poolmaster/shared/domain';
+import { bracketFromSeats, HomeAway, PlayInLinkTargetKind, reseededByes, type BracketSeat, type BracketShapeProblem, soleItem, BETTER_SEED_SIDE_NUMBER } from '@poolmaster/shared/domain';
 import type { ReseedBye } from './bracket-reseed';
 import type { BracketMatchInput } from './sport-event-bracket-service';
-
-/** The side a seeded match's better seed starts on, as the seats are set (#2182). */
-const BETTER_SEED_SIDE = 1;
 
 /** One field row as the seats read it: its team, and the seed it holds. */
 export interface SeatFieldRow {
@@ -265,7 +262,7 @@ export function seededBracketOf(
           return {
             sideNumber: side.sideNumber,
             sportEventParticipantId,
-            homeAway: neutral ? HomeAway.NONE : side.sideNumber === BETTER_SEED_SIDE ? HomeAway.HOME : HomeAway.AWAY,
+            homeAway: neutral ? HomeAway.NONE : side.sideNumber === BETTER_SEED_SIDE_NUMBER ? HomeAway.HOME : HomeAway.AWAY,
             // The side's team was set when its seat's was (10h.2d), never when the bracket loads.
             teamSetAt: sportEventParticipantId === null ? null : side.seat?.teamSetAt ?? null,
           };

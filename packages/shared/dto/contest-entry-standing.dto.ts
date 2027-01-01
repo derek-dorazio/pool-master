@@ -21,7 +21,7 @@ import {
   SportStat,
   SurvivorWeekOutcome,
 } from '@poolmaster/contract';
-import { SURVIVOR_LIVES_MAX } from '../domain/contest-rules';
+import { SURVIVOR_RULES_LIMITS } from '../domain/contest-rules';
 import { registerSchema } from './schema-registry';
 import { detailSchema, LoadedKind, namedRef, summarySchema } from './summary-detail';
 import { SportEventRoundSlotDtoSchema } from './bracket.dto';
@@ -44,7 +44,7 @@ const RowByTypeDtoSchema = z.discriminatedUnion('kind', [
     kind: z.literal(LeaderboardKind.SURVIVOR),
     alive: z.boolean().describe('Whether the entry is still in.'),
     eliminatedInSlotId: z.uuid().nullable().describe('The week that put the entry out, by its covered slot (#2634); null while it is in.'),
-    livesLeft: z.number().int().min(0).max(SURVIVOR_LIVES_MAX).nullable().describe('The lives the entry has left: the contest\'s lives less the weeks it lost, 0 once it is out. Null once the contest is COMPLETED, when there is no week left to lose one in.'),
+    livesLeft: z.number().int().min(0).max(SURVIVOR_RULES_LIMITS.livesMax).nullable().describe('The lives the entry has left: the contest\'s lives less the weeks it lost, 0 once it is out. Null once the contest is COMPLETED, when there is no week left to lose one in.'),
     currentWeekPick: z.object({
       team: z.string().describe('The team picked.'),
       teamShortName: z.string().nullable().describe('The team\'s short name ("KC") where it has one.'),

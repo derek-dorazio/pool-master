@@ -289,7 +289,7 @@ describe('a Game\'s kickoff, for the override actions', () => {
 
     expect((await kickoff.read(atGame())).value).toEqual({ at: KICKOFF, precision: StartPrecision.DATE_TIME });
     expect((await kickoff.read(atGame('game-2'))).value).toBeNull();
-    await expect(kickoff.read(atGame('no-such-game'))).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
+    await expect(kickoff.read(atGame('no-such-game'))).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND' });
   });
 
   it('reads many overrides\' kickoffs by override id in one read of the Games they name, none read for no overrides, and fails on an override whose Game is gone, naming it', async () => {
@@ -489,7 +489,7 @@ describe('a Game\'s status, for the override actions (#3284)', () => {
     expect((await status.read(atGameStatus())).value).toBe(match.status);
     expect([...values]).toEqual([['override-1', match.status], ['override-2', match.status]]);
     expect(gameReads).toBe(1);
-    await expect(status.read(atGameStatus('no-such-game'))).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
+    await expect(status.read(atGameStatus('no-such-game'))).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND' });
   });
 
   it('reads a field round\'s FIELD Game status beside the bracket\'s, asked for by its Game id, and settles by the round\'s slot (#3700)', async () => {

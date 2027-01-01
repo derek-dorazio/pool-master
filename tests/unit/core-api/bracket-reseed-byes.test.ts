@@ -1,13 +1,5 @@
 import { expect } from '@jest/globals';
-import {
-  bracketFromSeats,
-  MatchStatus,
-  SlotKind,
-  SlotPairing,
-  type BracketSeat,
-  type BracketSlot,
-  type SportEventRoundMatchResults,
-} from '@poolmaster/shared/domain';
+import { bracketFromSeats, MatchStatus, SlotKind, SlotPairing, type BracketSeat, type BracketSlot, type SportEventRoundMatchResults, PickHolderKind } from '@poolmaster/shared/domain';
 import type { EventBracketSeats } from '../../../packages/core-api/src/modules/events/event-bracket-seats-reader';
 import {
   findReseededPlaceGaps,
@@ -24,7 +16,7 @@ import {
   resolveBracketPicks,
   type BracketPick,
 } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/bracket-picks';
-import { PickHolderKind, type PickHolder } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/pick-holder';
+import { type PickHolder } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/pick-holder';
 import { legacyMatch, MatchSide, withHomeAway } from '../../support/match-sides';
 import { bracketRoundSlots } from '../../support/round-slots';
 import { kindDefinitionOf } from '../../support/slot-kind-definitions';

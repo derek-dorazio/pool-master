@@ -164,7 +164,7 @@ describe('play-in links (10h.2f.2)', () => {
     // The play-in is decided, as its result is written: the state the refusal guards.
     await decideMatches(getPrisma(), [first.id]);
     await expect(asRootAdminRequest(() => seats.setPlayInLinks(fixture.playIn.id, [toSeat(1, fixture.seedSeat[4]), toSeat(2, fixture.seedSeat[3])], 'root-admin')))
-      .rejects.toMatchObject({ code: 'PLAY_IN_DECIDED', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'PLAY_IN_DECIDED' });
     expect((await bracketOf(fixture.event.id)).slice(0, 2).map((match) => match.to)).toEqual(['2#2/2', '2#1/2']);
     expect(await getPrisma().sportLeagueSeasonCompetitionPlayInLink.count({ where: { seasonSlotId: fixture.playIn.id, toSeasonSeatId: fixture.seedSeat[3], matchNumber: 1 } })).toBe(1);
   });
@@ -225,7 +225,7 @@ describe('play-in links (10h.2f.2)', () => {
     await asRootAdminRequest(() => seats.setPlayInLinks(fixture.playIn.id, [toSeat(1, fixture.seedSeat[4])], 'root-admin'));
 
     await expect(seats.setSeasonSlotSeats(fixture.semifinal.id, [{ seatId: fixture.seedSeat[4], participantId: fixture.playInTeams[0].participantId, seedGroupId: null }], 'root-admin'))
-      .rejects.toMatchObject({ code: 'BRACKET_SEAT_FED_BY_PLAY_IN', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'BRACKET_SEAT_FED_BY_PLAY_IN' });
   });
 
   it('refuses each link the rule cannot place, with its code, and writes none of them', async () => {
@@ -233,7 +233,7 @@ describe('play-in links (10h.2f.2)', () => {
     const other = await playInPlayoff();
     const { seats } = integrationSportEventServices();
     const refused = async (links: Parameters<typeof seats.setPlayInLinks>[1], code: string, seasonSlotId = fixture.playIn.id) => {
-      await expect(asRootAdminRequest(() => seats.setPlayInLinks(seasonSlotId, links, 'root-admin'))).rejects.toMatchObject({ code, statusCode: 422 });
+      await expect(asRootAdminRequest(() => seats.setPlayInLinks(seasonSlotId, links, 'root-admin'))).rejects.toMatchObject({ code });
     };
 
     await refused([toSeat(1, fixture.seedSeat[4])], 'PLAY_IN_LINK_SLOT_NOT_PLAY_IN', fixture.semifinal.id);
@@ -288,7 +288,7 @@ describe('play-in links (10h.2f.2)', () => {
     // A second test event takes the reused semifinal slot and the other play-in slot.
     await testEvent('Test copy 2', [secondPlayIn.id, semifinal.id]);
 
-    await expect(asRootAdminRequest(() => seats.setPlayInLinks(secondPlayIn.id, [toSeat(1, seat4)], 'root-admin'))).rejects.toMatchObject({ code: 'PLAY_IN_LINK_TARGET_TAKEN', statusCode: 422 });
+    await expect(asRootAdminRequest(() => seats.setPlayInLinks(secondPlayIn.id, [toSeat(1, seat4)], 'root-admin'))).rejects.toMatchObject({ code: 'PLAY_IN_LINK_TARGET_TAKEN' });
     expect(await prisma.sportLeagueSeasonCompetitionPlayInLink.count({ where: { toSeasonSeatId: seat4 } })).toBe(1);
     expect(await prisma.sportLeagueSeasonCompetitionPlayInLink.count({ where: { seasonSlotId: secondPlayIn.id } })).toBe(0);
   });

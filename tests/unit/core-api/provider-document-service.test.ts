@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import type { ApiErrorCode } from '@poolmaster/contract';
+import { statusOf } from '../../support/api-error-definitions';
 import type { GameNamedAtProvider, ProviderDocumentWrite, SportEventReadBy } from '@poolmaster/shared/db';
 import {
   JobStartedAs,
@@ -154,7 +156,7 @@ describe('ProviderDocumentService.load', () => {
   it('refuses a document for a provider league that is switched off (409 PROVIDER_LEAGUE_DISABLED), storing nothing and reading no target', async () => {
     const { load, stored, findSeasons } = setup({ providers: [{ ...POOLMASTER, leagues: [{ ...LEAGUE, isEnabled: false }] }] });
 
-    await expect(load(eventsDocumentWire())).rejects.toMatchObject({ statusCode: 422, code: 'PROVIDER_LEAGUE_DISABLED', message: expect.stringContaining(LEAGUE.name) as unknown });
+    await expect(load(eventsDocumentWire())).rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_DISABLED', message: expect.stringContaining(LEAGUE.name) as unknown });
     expect(stored).toEqual([]);
     expect(findSeasons).not.toHaveBeenCalled();
   });
@@ -193,7 +195,7 @@ describe('ProviderDocumentService.load', () => {
   it('asks for no event and no Season when no league syncs the kind from the provider league, and refuses the document', async () => {
     const { load, stored, findSeasons, findReadBy } = setup({ events: [syncedEvent()], mappingIds: [] });
 
-    await expect(load(fieldDocumentWire())).rejects.toMatchObject({ statusCode: 422 });
+    await expect(load(fieldDocumentWire())).rejects.toMatchObject({ code: 'PROVIDER_DOCUMENT_SCOPE_UNKNOWN' });
 
     expect(findSeasons).not.toHaveBeenCalled();
     expect(findReadBy).not.toHaveBeenCalled();
@@ -235,7 +237,7 @@ describe('ProviderDocumentService.load', () => {
     const unknown = setup({ providers: [{ ...POOLMASTER, leagues: [] }] });
 
     await expect(found.load(eventsDocumentWire())).resolves.toEqual({ providerDocumentId: 'doc-1', syncsQueued: 1, gamesNotHeld: [] });
-    await expect(unknown.load(eventsDocumentWire())).rejects.toMatchObject({ statusCode: 404, code: 'PROVIDER_LEAGUE_NOT_FOUND' });
+    await expect(unknown.load(eventsDocumentWire())).rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_NOT_FOUND' });
 
     expect(found.findLeagueByCode).toHaveBeenCalledTimes(1);
     expect(found.findRowByCode).not.toHaveBeenCalled();
@@ -291,7 +293,7 @@ describe('ProviderDocumentService.load', () => {
     it('is refused with 403 TEST_DATA_NOT_ALLOWED where it does not, storing nothing, queueing nothing and resolving nothing', async () => {
       const { load, stored, wake, findSeasons, resolveLoadOverdueOfLoad } = setup({ providers: [TEST_DATA], seasons, allowsTestData: false });
 
-      await expect(load(eventsDocumentWire({ providerCode: 'TEST_DATA' }))).rejects.toMatchObject({ name: 'ProviderDocumentError', statusCode: 403, code: 'TEST_DATA_NOT_ALLOWED' });
+      await expect(load(eventsDocumentWire({ providerCode: 'TEST_DATA' }))).rejects.toMatchObject({ code: 'TEST_DATA_NOT_ALLOWED' });
       expect(stored).toEqual([]);
       expect(wake).not.toHaveBeenCalled();
       expect(findSeasons).not.toHaveBeenCalled();
@@ -322,7 +324,8 @@ describe('ProviderDocumentService.load', () => {
     it.each(refusals)('refuses a document for %s, saying which', async (_what, world, wire, statusCode, code, message) => {
       const { load, stored, wake, resolveLoadOverdueOfLoad } = setup({ providers: [POOLMASTER, balldontlieTestProvider()], ...world });
 
-      await expect(load(wire)).rejects.toMatchObject({ name: 'ProviderDocumentError', statusCode, code, message });
+      await expect(load(wire)).rejects.toMatchObject({ code, message });
+      expect(statusOf(code as ApiErrorCode)).toBe(statusCode);
       expect(stored).toEqual([]);
       expect(wake).not.toHaveBeenCalled();
       expect(resolveLoadOverdueOfLoad).not.toHaveBeenCalled();
@@ -339,7 +342,7 @@ describe('ProviderDocumentService.load of a sample (#3283)', () => {
   it.each(Object.values(ProviderSyncKind))('refuses a %s sample sent back with its body unchanged (422 PROVIDER_DOCUMENT_IS_THE_SAMPLE), storing nothing and reading nothing', async (kind) => {
     const { load, stored, findLeagueByCode } = setup();
 
-    await expect(load(sampleOf(kind))).rejects.toMatchObject({ statusCode: 422, code: 'PROVIDER_DOCUMENT_IS_THE_SAMPLE' });
+    await expect(load(sampleOf(kind))).rejects.toMatchObject({ code: 'PROVIDER_DOCUMENT_IS_THE_SAMPLE' });
 
     expect(findLeagueByCode).not.toHaveBeenCalled();
     expect(stored).toEqual([]);
@@ -380,7 +383,6 @@ describe('requireCurrentShapeVersion', () => {
     };
 
     expect(refused()).toMatchObject({
-      statusCode: 422,
       code: 'PROVIDER_DOCUMENT_SHAPE_VERSION',
       message: 'FIELD documents are shape version 4, and this one is written in version 3.',
     });

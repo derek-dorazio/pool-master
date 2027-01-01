@@ -6,11 +6,13 @@
  */
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { PlatformScoringProfileRepository, SportEventRepository, SportLeagueScoringProfile } from '@poolmaster/shared/db';
+import type { ContestTypeDefinitionReader, PlatformScoringProfileRepository, SportEventRepository, SportLeagueScoringProfile } from '@poolmaster/shared/db';
 import type { ClutchCardOfferingReader } from '../sport-catalog/clutch-card-offering-reader';
 import {
-  ContestOpening,
+  CodedError, ContestOpening,
   coveredSlotDefinitionsFrom,
+  contestRulesLimits,
+  type ContestRulesLimits,
   type ContestType,
   offeredTemplates,
   playerPickLeagueIds,
@@ -28,15 +30,6 @@ import type { ContestOpeningSetup, ContestOpeningWindow } from '../contest-manag
 
 type EventPageLogger = Pick<FastifyBaseLogger, 'debug' | 'info' | 'warn'>;
 
-export class EventPageNotFoundError extends Error {
-  readonly code = 'EVENT_PAGE_NOT_FOUND';
-
-  constructor(message: string) {
-    super(message);
-    this.name = 'EventPageNotFoundError';
-  }
-}
-
 /** An offer as the page shows it: with its next Season slot and whether it opens now. */
 export interface EventPageOfferView {
   offer: EventPageOffer;
@@ -46,12 +39,12 @@ export interface EventPageOfferView {
   closesAt: Date | null;
   /** The composite a setup scoring players by one (a Clutch Card) scores by: its league's; null for any other setup (#2507). */
   scoringProfile: SportLeagueScoringProfile | null;
-  /** How many teams the setup's league's weekly poll ranks, which bounds a ranked pick'em (#2165); null with no poll. */
-  pollRankCount: number | null;
+  /** What the setup's rules are limited to in its league (`contestRulesLimits`), its weekly poll's size among them (#2165). */
+  rulesLimits: ContestRulesLimits;
 }
 
 /** An offer with its next Season slot, before what its page shows of its rules is read. */
-type PlacedOffer = Omit<EventPageOfferView, 'scoringProfile' | 'pollRankCount'>;
+type PlacedOffer = Omit<EventPageOfferView, 'scoringProfile' | 'rulesLimits'>;
 
 export interface EventPageView {
   page: EventPage;
@@ -90,6 +83,8 @@ export interface EventPageServiceDeps {
   scoringProfiles: Pick<PlatformScoringProfileRepository, 'findBySportLeague'>;
   /** How many teams each league's weekly poll ranks (#2165), for the offers' rules bounds. */
   pollSizes: Pick<LeaguePollSizes, 'ofLeagues'>;
+  /** Every contest type's definition, for the limits the rules of each are held to (#4419). */
+  contestTypeDefinitions: Pick<ContestTypeDefinitionReader, 'allDefinitions'>;
   /** The clock a slot is started or not by (#2623). */
   now: Clock;
   logger?: EventPageLogger;
@@ -103,6 +98,7 @@ export class EventPageService {
   private readonly clutchCardOffering: Pick<ClutchCardOfferingReader, 'findOfferingLeagueIds'>;
   private readonly scoringProfiles: EventPageServiceDeps['scoringProfiles'];
   private readonly pollSizes: EventPageServiceDeps['pollSizes'];
+  private readonly contestTypeDefinitions: EventPageServiceDeps['contestTypeDefinitions'];
   private readonly now: Clock;
   private readonly logger: EventPageLogger | undefined;
 
@@ -113,6 +109,7 @@ export class EventPageService {
     this.clutchCardOffering = deps.clutchCardOffering;
     this.scoringProfiles = deps.scoringProfiles;
     this.pollSizes = deps.pollSizes;
+    this.contestTypeDefinitions = deps.contestTypeDefinitions;
     this.now = deps.now;
     this.logger = deps.logger;
   }
@@ -127,7 +124,7 @@ export class EventPageService {
     const page = await this.pages.findByUrlSegments(lookup);
     if (page === null) {
       this.logger?.info({ action: 'eventPages.get.notFound', ...lookup }, 'Event page not found');
-      throw new EventPageNotFoundError('There is no event page at that address.');
+      throw new CodedError('EVENT_PAGE_NOT_FOUND', 'There is no event page at that address.');
     }
     if (!page.isActive) {
       return { page, offers: [], nextUp: null };
@@ -217,7 +214,7 @@ export class EventPageService {
     ]);
     return placed.map((view) => ({
       ...view,
-      pollRankCount: pollRankCounts.get(view.offer.template.sportLeagueId) ?? null,
+      rulesLimits: contestRulesLimits(this.contestTypeDefinitions.allDefinitions(), pollRankCounts.get(view.offer.template.sportLeagueId) ?? null),
       scoringProfile: view.offer.template.scoring.scoringDefinition === ScoringDefinition.COMPOSITE_TOTAL
         ? profiles.get(view.offer.template.sportLeagueId) ?? null
         : null,

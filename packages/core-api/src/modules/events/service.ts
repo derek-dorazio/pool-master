@@ -40,6 +40,7 @@ import type {
   SportEventContestReader,
 } from '@poolmaster/shared/db';
 import {
+  CodedError,
   AdminOverrideFact,
   type ProviderCode,
   type AutoReleaseCheck,
@@ -72,7 +73,7 @@ import {
   type ReleaseCheckKey,
   type SportEvent,
   SportEventStatus,
-  type ContestType,
+  type ContestTypeDefinition,
   type SportEventShownTierSlot,
   type SportEventTierSlot,
   tierSetSlotOf,
@@ -111,22 +112,32 @@ import {
   onlyOne,
   type SportEventSyncDetail,
   type SportEventWithRoundCount,
+  type EventOwnFact,
+  EVENT_OWN_FACTS,
+  AutoWriteDecision,
 } from '@poolmaster/shared/domain';
-import { SportEventError } from './errors';
+import { eventViewOf, type SportEventView } from './event-standing';
 import { eventFactEntryOffersOf, type EventFactAdmin, type EventFactEntries } from './event-fact-entries';
 import type { PlayedSessionsReads } from '../sport-catalog/played-sessions-reader';
 import type { SeasonSlotDatesService, SeasonSlotDatesWrite } from './season-slot-dates-service';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
 import { fedSlotStarts, fedSlotStartsWritten, type FedSlotStart, type FedSlotStarts } from './season-slot-start-service';
-import { AutoWriteDecision, decideAutoWrite, type AutoWriteOutcome } from '../admin-overrides/decide-auto-write';
+import { decideAutoWrite, type AutoWriteOutcome } from '../admin-overrides/decide-auto-write';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import { EventWrite, type EventDerivations } from './event-derivations';
 import { describeFailedReleaseCheck, evaluateReleaseChecks, failedReleaseChecks, manualReleaseBlockers } from './release-checks';
 import type { EventLifecycleService, SportEventStatusTransitionActor } from './event-lifecycle-service';
 import type { BracketSeatService } from './bracket-seat-service';
 import type { SportEventBracketService } from './sport-event-bracket-service';
-import { dailyRoundSchedule, roundsInSlots, slotRoundSchedule, statedRoundCountOf, statedRoundsFitSlots, type SportEventRoundService } from './sport-event-round-service';
+import {
+  dailyRoundSchedule,
+  roundsInSlots,
+  slotRoundSchedule,
+  statedRoundCountOf,
+  statedRoundsFitSlots,
+  type SportEventRoundService,
+} from './sport-event-round-service';
 import type { SportEventTierService } from './sport-event-tier-service';
 import type { RescheduleNoticeGap } from './reschedule-notice-gap';
 import type { SyncSlotsReads } from './sync-slots-reader';
@@ -178,7 +189,7 @@ export interface SportEventSummary {
   /** The Season slots it covers (#2004), in play order; empty for an event with none yet. */
   slots: SportLeagueSeasonSlot[];
   /** The contest types its sport league's active templates offer, in the league's order (#2020). */
-  offeredContestTypes: ContestType[];
+  offeredContestTypes: ContestTypeDefinition[];
   /** Null unless the read asked for them: see `SportEventAdminCounts`. */
   adminCounts: SportEventAdminCounts | null;
   /**
@@ -218,7 +229,7 @@ export interface SportEventReleaseResult {
 }
 
 /** A new event's summary, built from what was written: its sync detail is not read for it. */
-type CreatedEventSummary = Omit<SportEventAdminSummary, 'sync'>;
+type CreatedEventSummary = Omit<SportEventSummary & { adminCounts: SportEventAdminCounts }, 'sync'>;
 
 /** Who an event's tier-set slot's set leaves out, and its empty tiers. */
 type TierSetGaps = Omit<SportEventAdminCounts, 'contestCount'>;
@@ -230,7 +241,7 @@ type ReleaseSubject = Pick<SportEventSummary, 'event' | 'sync' | 'slots' | 'part
 };
 
 /** An event summary with the root admin's counts filled in. */
-export type SportEventAdminSummary = SportEventSummary & { adminCounts: SportEventAdminCounts };
+export type SportEventAdminSummary = SportEventView & { adminCounts: SportEventAdminCounts };
 
 /** A test event (#2004): made by hand on a free test slot of its league's current Season. */
 export interface CreateSportEventInput {
@@ -436,10 +447,6 @@ const PROVIDER_DETAILS_BY_STATUS: Readonly<Record<SportEventStatus, ReadonlyArra
 
 /** Every detail the events sync keeps current, in the order its change rows list them. */
 const PROVIDER_DETAIL_FIELDS = ['name', 'venue', 'location', 'startDate', 'end', 'format'] as const satisfies ReadonlyArray<ProviderEventDetailsChange['changed'][number]>;
-
-/** An event's own facts a root admin may correct (#3285, #3710): its name, venue and location. */
-const EVENT_OWN_FACTS = [AdminOverrideFact.EVENT_NAME, AdminOverrideFact.EVENT_VENUE, AdminOverrideFact.EVENT_LOCATION] as const;
-type EventOwnFact = (typeof EVENT_OWN_FACTS)[number];
 
 /**
  * The feed's own name, venue and location for a linked event (#3285, #3710): its name undefined where the model
@@ -1152,7 +1159,7 @@ export class SportEventService {
       } catch (error) {
         // One event's update a domain rule refuses is rolled back alone and must not hold back the
         // rest; the next sweep tries it again. Any other failure fails the sync (#3069).
-        if (!(error instanceof SportEventError)) throw error;
+        if (!(error instanceof CodedError)) throw error;
         this.deps.logger?.error(
           { sportLeagueId: input.sportLeagueId, sportEventId: event.id, externalId, changed, error: error instanceof Error ? error.message : String(error) },
           'Could not keep a synced event current with its provider',
@@ -1365,11 +1372,7 @@ export class SportEventService {
     const event = await this.requireSummaryEvent(sportEventId, { released: false });
     if (isEventReleased(event)) {
       this.deps.logger?.warn({ sportEventId, status: event.status }, 'Refused to release a sport event that is not a draft');
-      throw new SportEventError(
-        `Sport event ${sportEventId} has already been released.`,
-        'SPORT_EVENT_NOT_DRAFT',
-        409,
-      );
+      throw new CodedError('SPORT_EVENT_NOT_DRAFT', `Sport event ${sportEventId} has already been released.`);
     }
     // The checks only the automatic release waits for, and warnings, leave the root admin's judgement alone.
     const subject = await this.releaseSubjectOf(event);
@@ -1381,11 +1384,7 @@ export class SportEventService {
         { sportEventId, failedChecks: failed.map((check) => ({ key: check.key, value: check.value })) },
         'Refused to release a sport event that is not ready',
       );
-      throw new SportEventError(
-        `Sport event ${sportEventId} is not ready to release: ${this.describeFailed(event, failed).join('; ')}.`,
-        'SPORT_EVENT_NOT_READY',
-        422,
-      );
+      throw new CodedError('SPORT_EVENT_NOT_READY', `Sport event ${sportEventId} is not ready to release: ${this.describeFailed(event, failed).join('; ')}.`);
     }
     // The admin's judgement replaces the automatic one: no stored hold outlives the release, which
     // clears it with the status. A release moves the status and then its event follows its slots in
@@ -1504,11 +1503,7 @@ export class SportEventService {
     await this.requireEvent(sportEventId);
     const contests = await this.deps.eventContests.countAllOnEvent(sportEventId);
     if (contests > 0) {
-      throw new SportEventError(
-        `Sport event ${sportEventId} has ${contests} contest(s) and cannot be deleted.`,
-        'EVENT_HAS_CONTESTS',
-        409,
-      );
+      throw new CodedError('EVENT_HAS_CONTESTS', `Sport event ${sportEventId} has ${contests} contest(s) and cannot be deleted.`);
     }
     const deleted = await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_DELETED, sportEventId });
     await this.deps.sportEvents.delete(sportEventId, deleted.jobs);
@@ -1608,7 +1603,7 @@ export class SportEventService {
   }
 
   /** A released event with the counts a reader of it needs: a DRAFT is not found, as only a root admin sees drafts (#431). */
-  async requireReleasedSummary(sportEventId: string): Promise<SportEventSummary> {
+  async requireReleasedSummary(sportEventId: string): Promise<SportEventView> {
     return onlyOne(await this.summarize([await this.requireSummaryEvent(sportEventId, { released: true })]), 'event summary');
   }
 
@@ -1617,20 +1612,20 @@ export class SportEventService {
    * reads (#431). Its release and its facts' entries are not offered once its championship year is
    * closing or settled (#4017).
    */
-  async requireAdminSummaryWithReleaseChecks(sportEventId: string): Promise<SportEventSummary> {
+  async requireAdminSummaryWithReleaseChecks(sportEventId: string): Promise<SportEventView> {
     const [summary, nameSource, yearClosed] = await Promise.all([
       this.requireAdminSummary(sportEventId),
       this.deps.eventFacts.nameSourceOf(sportEventId),
       this.deps.years.isFrozen({ sportEventId }),
     ]);
     const checked = await this.withReleaseChecks(summary);
-    return {
+    return eventViewOf({
       ...checked,
       ...(yearClosed && { releaseConsequence: null }),
       yearClosed,
       nameSetBy: nameSource?.setBy ?? null,
       factEntries: nameSource === null ? null : eventFactEntryOffersOf(nameSource, { yearClosed }),
-    };
+    }, this.now());
   }
 
   /** The event with a root admin's counts: what every admin action answers with. */
@@ -1753,7 +1748,7 @@ export class SportEventService {
   /** What the league's new events start with; 404 SPORT_LEAGUE_NOT_FOUND. */
   private async requireEventDefaults(sportLeagueId: string): Promise<SportLeagueEventDefaults> {
     const defaults = await this.deps.sportLeagues.findEventDefaults(sportLeagueId);
-    if (defaults === null) throw new SportEventError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
+    if (defaults === null) throw new CodedError('SPORT_LEAGUE_NOT_FOUND', `Sport league ${sportLeagueId} was not found.`);
     return defaults;
   }
 
@@ -1765,7 +1760,7 @@ export class SportEventService {
    * The counts every reader of an event needs, its slots and its slots' tier sets (#2044): a fixed
    * number of reads for the whole list.
    */
-  private async summarize(events: SportEventWithRoundCount[]): Promise<SportEventSummary[]> {
+  private async summarize(events: SportEventWithRoundCount[]): Promise<SportEventView[]> {
     const ids = events.map((event) => event.id);
     const [syncDetails, participants, { slots, holdingSlots }, offered] = await Promise.all([
       this.deps.sportEvents.findSyncDetails(ids).then((details) => new Map(details.map((detail) => [detail.id, detail]))),
@@ -1790,13 +1785,14 @@ export class SportEventService {
     ], counts);
     const tierSizes = sizes.get(TierSetKind.FIELD) ?? new Map<string, number[]>();
     const playerTierSizes = sizes.get(TierSetKind.PLAYER) ?? new Map<string, number[]>();
+    const now = this.now();
     return events.flatMap((event) => {
       const sync = syncDetails.get(event.id);
       // An event deleted between the two reads is gone from the list.
       if (sync === undefined) return [];
       const holding = holdingSlots.get(event.id) ?? { field: [], player: [] };
       const tierSetSlot = tierSetSlots.get(event.id) ?? null;
-      return [{
+      return [eventViewOf({
         event,
         sync,
         participantCount: participants.get(event.id) ?? 0,
@@ -1810,7 +1806,7 @@ export class SportEventService {
         slots: slots.get(event.id) ?? [],
         offeredContestTypes: offered.get(event.sportLeagueId) ?? [],
         adminCounts: null,
-      }];
+      }, now)];
     });
   }
 
@@ -2029,8 +2025,8 @@ function sameCheckKeys(left: readonly ReleaseCheckKey[], right: readonly Release
   return left.length === right.length && left.every((key) => right.includes(key));
 }
 
-function eventNotFound(sportEventId: string): SportEventError {
-  return new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
+function eventNotFound(sportEventId: string): CodedError {
+  return new CodedError('EVENT_NOT_FOUND', `Sport event ${sportEventId} was not found.`);
 }
 
 /** Whether an edit sends any value other than the event's own (#3113): an edit that sends them all as they were changes nothing. */

@@ -13,7 +13,6 @@ import {
   isOutBeforeSlot,
   isPredictionContestType,
   isSportEventStatusFinished,
-  picksSlotBySlot,
   PickWindowScope,
   survivorLivesOf,
   type ContestCoveredSlot,
@@ -21,12 +20,21 @@ import {
   type ContestRoundCoverage,
   type ContestWithDraw,
   type SportEvent,
+  PickWindow,
 } from '@poolmaster/shared/domain';
 import type { ContestConfigurationRepository } from '@poolmaster/shared/db';
 import type { EventGamesReads } from '../events/event-games-reader';
 import { contestPickedGames, getPredictionEngine } from '../selections/prediction-engines/registry';
 import type { PredictionEngine } from '../selections/prediction-engines/prediction-engine';
-import { contestCutoff, lockedOnlyPick, PickWindow, slotPicksRefusal, slotPickWindow, slotWindowNeedsMatchups, type EventTiming, type SlotPicksEntry } from './entry-window';
+import {
+  contestCutoff,
+  lockedOnlyPick,
+  slotPicksRefusal,
+  slotPickWindow,
+  slotWindowNeedsMatchups,
+  type EventTiming,
+  type SlotPicksEntry,
+} from './entry-window';
 import { slotsTakingPicks, type SlotsTakingPicksDeps } from './slots-taking-picks';
 import { loadSurvivorRecordsByContests, survivorRunOf, survivorWeekStarted, type SurvivorRecordsReadDeps } from './survivor-standings';
 
@@ -107,7 +115,7 @@ export async function openPickSlots(
 /** The live contests picked slot by slot, each with the slots worth asking for, from one read of which matchups are known. */
 async function askedContests(deps: OpenPickSlotsDeps, asked: readonly OpenPickSlotsAsked[], eventsById: ReadonlyMap<string, SportEvent>, now: Date): Promise<AskedContest[]> {
   const weekly = asked.flatMap(({ contest, entries }) => {
-    if (contest.status !== ContestStatus.ACTIVE || !picksSlotBySlot(contest) || !isPredictionContestType(contest.typeDefinition)) return [];
+    if (contest.status !== ContestStatus.ACTIVE || !contest.typeDefinition.picksSlotBySlot || !isPredictionContestType(contest.typeDefinition)) return [];
     // A contest picked slot by slot is never squares, so its cutoff needs no rules and no Game's lock.
     const slots = contest.coveredSlots.flatMap((slot) => {
       const sportEvent = slot.sportEventId === null ? undefined : eventsById.get(slot.sportEventId);

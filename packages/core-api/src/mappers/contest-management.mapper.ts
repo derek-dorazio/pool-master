@@ -1,9 +1,8 @@
 import type { ContestConfigTemplateDto, ContestEventListResponse, CreateContestMenuResponse, ContestOfferingDto, ContestOfferingListResponse, ContestOfferingParticipantListResponse, ContestStartDto, ContestTemplateConfigurationDto, ContestConfigTemplateChoiceDto, ContestTypesCatalogResponse, EffectiveTierDto, HowToPlayCatalogResponse } from '@poolmaster/shared/dto';
 import {
   byeCountsAsWin,
-  contestRulesLimits,
-  fixedEntryLimitOf,
   contestScoringBounds,
+  type ContestRulesLimits,
   ContestType,
   ContestEventGroupOrder,
   explicitOrderValues,
@@ -25,17 +24,6 @@ import type { ContestStart, LeagueContestEventList, OfferingsEvent } from '../mo
 import type { CreateContestMenu } from '../modules/contest-management/create-contest-menu';
 import type { ContestTypeCatalogSport, ContestTypeCatalogTile } from '../modules/contest-config-templates/service';
 
-/**
- * A stored scoring its contest type cannot take (#3379): every write pairs them (the template's
- * update and a contest's create and rules change refuse any other), so this is a data defect. It
- * names the template or contest and fails the read, never answering a guess.
- */
-class ScoringNotOfContestTypeError extends Error {
-  constructor(owner: string, contestType: ContestType, scoringDefinition: ScoringDefinition) {
-    super(`${owner} is a ${contestType} contest but stores ${scoringDefinition} scoring it cannot take`);
-    this.name = 'ScoringNotOfContestTypeError';
-  }
-}
 
 /** Each contest type's rules with the scoring it takes (#3379), before the entry limit or row ids. */
 type RulesWithScoring = ContestTemplateConfigurationDto extends infer Each
@@ -48,7 +36,7 @@ type RulesWithScoring = ContestTemplateConfigurationDto extends infer Each
  */
 export function withScoringOfType(rules: ContestRules, scoring: ContestScoring, owner: string): RulesWithScoring {
   const refuse = (): never => {
-    throw new ScoringNotOfContestTypeError(owner, rules.contestType, scoring.scoringDefinition);
+    throw new Error(`${owner} is a ${rules.contestType} contest but stores ${scoring.scoringDefinition} scoring it cannot take`);
   };
   switch (rules.contestType) {
     case ContestType.TIERED:
@@ -72,18 +60,18 @@ export function withScoringOfType(rules: ContestRules, scoring: ContestScoring, 
   }
 }
 
-/** A template as the API answers it; `pollRankCount` is its league's weekly poll size (#2165), null with no poll. */
+/** A template as the API answers it; `rulesLimits` are its league's (`contestRulesLimits`). */
 export function mapContestConfigTemplateDto(
   template: ContestConfigTemplate,
-  pollRankCount: number | null,
+  rulesLimits: ContestRulesLimits,
 ): ContestConfigTemplateDto {
-  return { ...mapContestTemplateChoiceDto(template, pollRankCount), slots: template.slots.map((slot) => ({ ...slot })) };
+  return { ...mapContestTemplateChoiceDto(template, rulesLimits), slots: template.slots.map((slot) => ({ ...slot })) };
 }
 
 /** A template as Create contest's choices send it (#3977): everything a whole template has but its slots. */
 export function mapContestTemplateChoiceDto(
   template: TemplateChoice,
-  pollRankCount: number | null,
+  rulesLimits: ContestRulesLimits,
 ): ContestConfigTemplateChoiceDto {
   return {
     id: template.id,
@@ -98,8 +86,8 @@ export function mapContestTemplateChoiceDto(
     isDefault: template.isDefault,
     active: template.active,
     configuration: { ...withScoringOfType(template.rules, template.scoring, `Contest template ${template.id}`), maxEntriesPerSquad: template.maxEntriesPerSquad },
-    rulesLimits: contestRulesLimits(pollRankCount),
-    fixedEntryLimit: fixedEntryLimitOf(template.contestType),
+    rulesLimits,
+    fixedEntryLimit: template.typeDefinition.fixedEntryLimit,
     scoringBounds: contestScoringBounds(),
     byeCountsAsWin: byeCountsAsWin(template.typeDefinition),
     tiebreaker: template.tiebreaker,

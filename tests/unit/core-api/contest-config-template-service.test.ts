@@ -4,19 +4,11 @@
  */
 import type { ContestCatalogEntry, ContestSetupRepository } from '@poolmaster/shared/db';
 import type { ContestConfigTemplate, ContestTemplateSlot } from '@poolmaster/shared/domain';
-import { GamePickBasis, LeaguePhase, MatchFormat, ContestType, PickEmMode, SlotKind, ScoringDefinition, Sport, TemplateCoverageMode } from '@poolmaster/shared/domain';
-import {
-  ContestConfigTemplateCoverageError,
-  ContestConfigTemplateNotFoundError,
-  ContestConfigTemplateRankedTopNError,
-  ContestConfigTemplateRulesMismatchError,
-  ContestConfigTemplateScoringMismatchError,
-  ContestConfigTemplateService,
-  ContestConfigTemplateRulesProblemError,
-} from '../../../packages/core-api/src/modules/contest-config-templates/service';
+import { CodedError, GamePickBasis, LeaguePhase, MatchFormat, ContestType, PickEmMode, SlotKind, ScoringDefinition, Sport, TemplateCoverageMode } from '@poolmaster/shared/domain';
+import { ContestConfigTemplateService } from '../../../packages/core-api/src/modules/contest-config-templates/service';
 import { PICK_EM_SCORING, SQUARES_SCORING, TEST_SCORING } from '../../support/scoring-fixtures';
 import { leaguePollSizesOf } from '../../support/week-polls';
-import { withTypeDefinition } from '../../support/contest-type-definitions';
+import { contestTypeDefinitions, withTypeDefinition } from '../../support/contest-type-definitions';
 import { slotKindDefinitions } from '../../support/slot-kind-definitions';
 
 /** A slot definition of the PGA TOUR's regular season: a tournament of its own. */
@@ -35,7 +27,7 @@ const LEAGUE_SPORTS: Readonly<Record<string, Sport>> = { 'nfl-league': Sport.FOO
 function catalogEntryOf(row: ContestConfigTemplate): ContestCatalogEntry {
   const sport = LEAGUE_SPORTS[row.sportLeagueId] ?? Sport.GOLF;
   return {
-    id: row.id, templateKey: row.templateKey, name: row.name, description: row.description, contestType: row.contestType,
+    id: row.id, templateKey: row.templateKey, name: row.name, description: row.description, contestType: row.contestType, typeDefinition: row.typeDefinition,
     sportLeagueId: row.sportLeagueId, sportLeagueName: row.sportLeagueId.toUpperCase(), sportLeagueUrlSegment: row.sportLeagueId,
     sport, sportUrlSegment: sport.toLowerCase(),
   };
@@ -118,7 +110,7 @@ function templateStore(rows: ContestConfigTemplate[], definitions: Record<string
     findOfSportLeague: async (sportLeagueId, ids) => (definitions[sportLeagueId] ?? []).filter((definition) => ids.includes(definition.id)),
   }, {
     findOfferingLeagueIds: async (ids) => new Set(ids.filter((id) => clutchCardLeagueIds === undefined || clutchCardLeagueIds.includes(id))),
-  }, leaguePollSizesOf(pollRankCounts), slotKindDefinitions) };
+  }, leaguePollSizesOf(pollRankCounts), contestTypeDefinitions, slotKindDefinitions) };
 }
 
 describe('ContestConfigTemplateService.listChoices', () => {
@@ -325,20 +317,20 @@ describe('ContestConfigTemplateService.updateTemplate', () => {
     expect(store.get('live-default')?.isDefault).toBe(true);
   });
 
-  it('answers ContestConfigTemplateNotFoundError for an unknown template', async () => {
+  it('answers CONTEST_CONFIG_TEMPLATE_NOT_FOUND for an unknown template', async () => {
     const { service } = templateStore([]);
 
     await expect(service.updateTemplate('missing', { name: 'x' }))
-      .rejects.toBeInstanceOf(ContestConfigTemplateNotFoundError);
+      .rejects.toMatchObject({ code: 'CONTEST_CONFIG_TEMPLATE_NOT_FOUND' });
   });
 
-  it('refuses rules of another contest type with ContestConfigTemplateRulesMismatchError, naming both, and stores nothing', async () => {
+  it('refuses rules of another contest type with CONTEST_CONFIG_TEMPLATE_RULES_MISMATCH, naming both, and stores nothing', async () => {
     const { store, service } = templateStore([template({ id: 't1' })]);
     const budgetRules: ContestConfigTemplate['rules'] = { contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 4 };
 
     const failure = service.updateTemplate('t1', { configuration: { ...budgetRules, maxEntriesPerSquad: null } });
 
-    await expect(failure).rejects.toBeInstanceOf(ContestConfigTemplateRulesMismatchError);
+    await expect(failure).rejects.toMatchObject({ code: 'CONTEST_CONFIG_TEMPLATE_RULES_MISMATCH' });
     await expect(failure).rejects.toThrow('This template is TIERED, so its configuration must be TIERED rules, not BUDGET_PICK.');
     expect(store.get('t1')?.rules).toEqual(template({}).rules);
   });
@@ -363,7 +355,7 @@ describe('ContestConfigTemplateService.updateTemplate', () => {
 
       const failure = service.updateTemplate('t1', { slotDefinitionIds: ['masters', 'week-1'] });
 
-      await expect(failure).rejects.toBeInstanceOf(ContestConfigTemplateCoverageError);
+      await expect(failure).rejects.toBeInstanceOf(CodedError);
       await expect(failure).rejects.toMatchObject({ code: 'CONTEST_CONFIG_TEMPLATE_UNKNOWN_SLOT' });
       expect(store.get('t1')?.slots.map((covered) => covered.id)).toEqual(['masters']);
     });
@@ -419,7 +411,7 @@ describe('ContestConfigTemplateService.updateTemplate', () => {
 
       const failure = service.updateTemplate('sq', { coverageMode: TemplateCoverageMode.SEASON });
 
-      await expect(failure).rejects.toBeInstanceOf(ContestConfigTemplateCoverageError);
+      await expect(failure).rejects.toBeInstanceOf(CodedError);
       await expect(failure).rejects.toMatchObject({ code: 'CONTEST_CONFIG_TEMPLATE_SEASON_NOT_ALLOWED' });
       expect(store.get('sq')?.coverageMode).toBe(TemplateCoverageMode.ONE_SLOT);
     });
@@ -500,7 +492,7 @@ describe('ContestConfigTemplateService.updateTemplate', () => {
         const finish = { scoringDefinition: ScoringDefinition.FINISH_POSITION_POINTS, settings: { places: [{ place: 1, points: 5 }], didNotFinishPoints: 0 } };
 
         await expect(service.updateTemplate('draw', { configuration: { ...rules, maxEntriesPerSquad: null, scoring: finish } }))
-          .rejects.toBeInstanceOf(ContestConfigTemplateScoringMismatchError);
+          .rejects.toMatchObject({ code: 'CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH' });
         expect(store.get('draw')?.scoring).toEqual(draw().scoring);
       });
 
@@ -509,7 +501,7 @@ describe('ContestConfigTemplateService.updateTemplate', () => {
 
         const failure = service.updateTemplate('draw', { configuration: { ...rules, maxEntriesPerSquad: null, countedScores: 2 } });
 
-        await expect(failure).rejects.toBeInstanceOf(ContestConfigTemplateRulesProblemError);
+        await expect(failure).rejects.toBeInstanceOf(CodedError);
         await expect(failure).rejects.toMatchObject({ code: 'CONTEST_DRAW_FIELD_OUT_OF_RANGE' });
         expect(store.get('draw')?.rules).toEqual(draw().rules);
       });
@@ -533,7 +525,7 @@ describe('ContestConfigTemplateService.updateTemplate', () => {
         const pickEmSettings = { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: { pointsPerWin: 1, pickBasis: GamePickBasis.STRAIGHT_UP } };
 
         await expect(service.updateTemplate('survivor', { configuration: { ...survivorRules, maxEntriesPerSquad: null, scoring: pickEmSettings } }))
-          .rejects.toBeInstanceOf(ContestConfigTemplateScoringMismatchError);
+          .rejects.toMatchObject({ code: 'CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH' });
         expect(store.get('survivor')?.scoring).toEqual(survivor().scoring);
       });
     });
@@ -565,7 +557,7 @@ describe('ContestConfigTemplateService ranked pick\'em top N (#2165)', () => {
   it('refuses a top N on a league with no poll, or above its poll size, with 422 PICK_EM_RANKED_TOP_N_UNAVAILABLE, and stores nothing', async () => {
     const { store, service } = templateStore([pickEm('ncaaf'), pickEm('nfl')], {}, undefined, { ncaaf: 25 });
 
-    await expect(service.updateTemplate('nfl-pick-em', { configuration: ranked(10) })).rejects.toBeInstanceOf(ContestConfigTemplateRankedTopNError);
+    await expect(service.updateTemplate('nfl-pick-em', { configuration: ranked(10) })).rejects.toMatchObject({ code: 'PICK_EM_RANKED_TOP_N_UNAVAILABLE' });
     await expect(service.updateTemplate('ncaaf-pick-em', { configuration: ranked(26) })).rejects.toMatchObject({ code: 'PICK_EM_RANKED_TOP_N_UNAVAILABLE' });
     expect(store.get('nfl-pick-em')?.rules).toEqual(pickEm('nfl').rules);
     expect(store.get('ncaaf-pick-em')?.rules).toEqual(pickEm('ncaaf').rules);

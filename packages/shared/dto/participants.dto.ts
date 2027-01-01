@@ -2,6 +2,7 @@
  * Participant DTOs — request/response schemas for participant endpoints.
  */
 import { z } from 'zod';
+import { NAME_MAX_LENGTH, NOTE_MAX_LENGTH } from '../domain/text-lengths';
 import { registerSchema } from './schema-registry';
 import {
   ParticipantStatus,
@@ -51,11 +52,11 @@ const UpdateParticipantRequestSchema = z.object({
   name: z.string().min(1).max(500).optional().describe('Primary participant display name.'),
   firstName: z.string().max(255).optional().describe('First name when the participant is a person.'),
   lastName: z.string().max(255).optional().describe('Last name when the participant is a person.'),
-  shortName: z.string().max(100).optional().describe('Short-form display name for compact UI surfaces.'),
+  shortName: z.string().max(NAME_MAX_LENGTH).optional().describe('Short-form display name for compact UI surfaces.'),
   nationality: z.string().max(10).optional().describe('Participant nationality or country code.'),
   status: ParticipantStatusDtoSchema.optional().describe('Participant lifecycle or availability status.'),
   ranking: z.number().int().nullable().optional().describe('Rank in the sport league; null unranks.'),
-  note: z.string().trim().min(1).max(500).optional().describe('Why the name, nationality or status is corrected (#3285): required when any of them is sent, as each is a root admin\'s correction of the fed value, held over the feed until it agrees or the correction is removed.'),
+  note: z.string().trim().min(1).max(NOTE_MAX_LENGTH).optional().describe('Why the name, nationality or status is corrected (#3285): required when any of them is sent, as each is a root admin\'s correction of the fed value, held over the feed until it agrees or the correction is removed.'),
 }).describe('Fields to change on a participant. Omitted fields keep their current values. A name, nationality or status sent is a root admin\'s correction (an AdminOverride) of what the feed writes, with the note saying why.');
 export type UpdateParticipantRequest = z.infer<typeof UpdateParticipantRequestSchema>;
 

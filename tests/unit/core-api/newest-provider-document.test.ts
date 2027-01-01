@@ -89,14 +89,14 @@ describe('NewestProviderDocumentReader.read', () => {
   });
 
   it('answers 404 SPORT_LEAGUE_NOT_FOUND for a league that does not exist and 409 SPORT_LEAGUE_NOT_SYNCED for one that syncs from no provider', async () => {
-    await expect(readerOver({ league: null }).reader.read(asked())).rejects.toMatchObject({ statusCode: 404, code: 'SPORT_LEAGUE_NOT_FOUND' });
-    await expect(readerOver({ league: buildSportLeague() }).reader.read(asked())).rejects.toMatchObject({ statusCode: 422, code: 'SPORT_LEAGUE_NOT_SYNCED' });
+    await expect(readerOver({ league: null }).reader.read(asked())).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND' });
+    await expect(readerOver({ league: buildSportLeague() }).reader.read(asked())).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_SYNCED' });
   });
 
   it('answers 422 PROVIDER_DOCUMENT_EVENT_REQUIRED for an event\'s kind asked with no event, and reads nothing', async () => {
     const { deps, reader } = readerOver();
 
-    await expect(reader.read(asked({ kind: ProviderSyncKind.SCORES }))).rejects.toMatchObject({ statusCode: 422, code: 'PROVIDER_DOCUMENT_EVENT_REQUIRED' });
+    await expect(reader.read(asked({ kind: ProviderSyncKind.SCORES }))).rejects.toMatchObject({ code: 'PROVIDER_DOCUMENT_EVENT_REQUIRED' });
 
     expect(deps.documents.findNewest).not.toHaveBeenCalled();
   });
@@ -104,18 +104,18 @@ describe('NewestProviderDocumentReader.read', () => {
   it('answers 404 SPORT_EVENT_NOT_FOUND for an event that does not exist and for one of another league', async () => {
     const query = asked({ kind: ProviderSyncKind.FIELD, sportEventId: 'event-x' });
 
-    await expect(readerOver({ event: null }).reader.read(query)).rejects.toMatchObject({ statusCode: 404, code: 'SPORT_EVENT_NOT_FOUND' });
+    await expect(readerOver({ event: null }).reader.read(query)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_FOUND' });
     await expect(readerOver({ event: buildSportEvent({ sportLeagueId: 'another-league' }) }).reader.read(query))
-      .rejects.toMatchObject({ statusCode: 404, code: 'SPORT_EVENT_NOT_FOUND' });
+      .rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_FOUND' });
   });
 
   it('answers 404 SPORT_LEAGUE_SEASON_NOT_FOUND for a Season that is not the league\'s', async () => {
     await expect(readerOver().reader.read(asked({ sportLeagueSeasonId: 'season-elsewhere' })))
-      .rejects.toMatchObject({ statusCode: 404, code: 'SPORT_LEAGUE_SEASON_NOT_FOUND' });
+      .rejects.toMatchObject({ code: 'SPORT_LEAGUE_SEASON_NOT_FOUND' });
   });
 
   it('answers 404 PROVIDER_DOCUMENT_NOT_LOADED when nothing was loaded for the scope', async () => {
-    await expect(readerOver().reader.read(asked())).rejects.toMatchObject({ statusCode: 404, code: 'PROVIDER_DOCUMENT_NOT_LOADED' });
+    await expect(readerOver().reader.read(asked())).rejects.toMatchObject({ code: 'PROVIDER_DOCUMENT_NOT_LOADED' });
   });
 
   it('answers 404 PROVIDER_DOCUMENT_NOT_LOADED without reading documents for a Season or an event its provider has no id for, and for an event no provider syncs', async () => {
@@ -136,7 +136,7 @@ describe('NewestProviderDocumentReader.read', () => {
   it('answers 404 PROVIDER_DOCUMENT_NOT_LOADED for a league with no current Season when no Season is asked for', async () => {
     const { reader } = readerOver({ league: { ...LEAGUE, currentSeasonId: null } });
 
-    await expect(reader.read(asked())).rejects.toMatchObject({ statusCode: 404, code: 'PROVIDER_DOCUMENT_NOT_LOADED' });
+    await expect(reader.read(asked())).rejects.toMatchObject({ code: 'PROVIDER_DOCUMENT_NOT_LOADED' });
   });
 
   it('answers 409 PROVIDER_DOCUMENT_UNREADABLE for a document stored in another shape version, and passes on an error that is not about the document', async () => {
@@ -144,7 +144,7 @@ describe('NewestProviderDocumentReader.read', () => {
     const boom = new Error('database down');
     failing.deps.documents.findNewest.mockRejectedValue(boom);
 
-    await expect(readerOver({ newest: stored(eventsDocumentWire(), 0) }).reader.read(asked())).rejects.toMatchObject({ statusCode: 422, code: 'PROVIDER_DOCUMENT_UNREADABLE' });
+    await expect(readerOver({ newest: stored(eventsDocumentWire(), 0) }).reader.read(asked())).rejects.toMatchObject({ code: 'PROVIDER_DOCUMENT_UNREADABLE' });
     await expect(failing.reader.read(asked())).rejects.toBe(boom);
   });
 });

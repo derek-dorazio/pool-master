@@ -1,7 +1,6 @@
 import type { NextSeasonCreate, NextSeasonFacts, NextSeasonFactsSeason, SeasonProviderIdAdd, SeasonProviderIdAddOutcome, SeasonProviderIdFacts, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import { SeasonAdminService, type NextSeasonInput } from '../../../packages/core-api/src/modules/sport-catalog/season-admin-service';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events/domain-event';
-import { SportCatalogError } from '../../../packages/core-api/src/modules/sport-catalog/errors';
 import { fakeLogger } from '../../support/fake-logger';
 import { mockFn } from '../../support/mock-fn';
 import { inMemoryBackgroundJobs, calledVia, viaAdmin, TEST_JOB_START } from '../../support/in-memory-background-jobs';
@@ -11,6 +10,8 @@ import { JobStartedAs, BackgroundJobType, ProviderSyncStart, type MappedProvider
 import { buildProviderMapping } from '../../factories';
 import { instanceOf } from '../../support/narrow';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
+import { CodedError } from '@poolmaster/shared/domain';
+import { statusOf } from '../../support/api-error-definitions';
 
 // The next Season a root admin adds (#1995): what the form is prefilled with, which entries are
 // refused before anything is written, and that the write carries the follow-up sync, the current
@@ -99,8 +100,8 @@ const NEXT: NextSeasonInput = {
 
 async function refusal(promise: Promise<unknown>): Promise<{ code: string; statusCode: number }> {
   const error = await promise.then(() => null, (thrown: unknown) => thrown);
-  const { code, statusCode } = instanceOf(error, SportCatalogError);
-  return { code, statusCode };
+  const { code } = instanceOf(error, CodedError);
+  return { code, statusCode: statusOf(code) };
 }
 
 describe('SeasonAdminService.propose', () => {
@@ -184,7 +185,7 @@ describe('SeasonAdminService.create', () => {
   it('refuses a league with no feed with 409 SPORT_LEAGUE_NOT_SYNCED, since a Season is read only through its provider', async () => {
     const { service, repo } = build({ synced: false });
 
-    expect(await refusal(service.create(LEAGUE_ID, NEXT, 'admin-1'))).toEqual({ code: 'SPORT_LEAGUE_NOT_SYNCED', statusCode: 422 });
+    expect(await refusal(service.create(LEAGUE_ID, NEXT, 'admin-1'))).toEqual({ code: 'SPORT_LEAGUE_NOT_SYNCED', statusCode: 409 });
     expect(repo.createNextSeason).not.toHaveBeenCalled();
   });
 

@@ -3,9 +3,9 @@
  */
 
 import {
-  MatchStatus,
   gameKickoffOf,
   gameScheduleNaming,
+  isMatchFinal,
   isMatchUnplayed,
   matchCompletedAt,
   matchScheduleNaming,
@@ -33,7 +33,7 @@ export function mapSportEventRoundMatchToDto(match: SportEventRoundMatchSchedule
     isNeutralSite,
     scheduledDate: match.scheduledDate?.toISOString() ?? null,
     status: match.status,
-    isFinal: match.status === MatchStatus.COMPLETED,
+    isFinal: isMatchFinal(match.status),
     isUnplayed: isMatchUnplayed(match.status),
     ending: match.ending,
     completedAt: matchCompletedAt(match)?.toISOString() ?? null,
@@ -53,7 +53,7 @@ export function mapSportEventRoundMatchToDto(match: SportEventRoundMatchSchedule
       id: game.id,
       gameNumber: game.gameNumber,
       status: game.status,
-      isFinal: game.status === MatchStatus.COMPLETED,
+      isFinal: isMatchFinal(game.status),
       // Game 1's kickoff is its match's (`gameKickoffOf`).
       scheduledDate: gameKickoffOf(game, match)?.toISOString() ?? null,
       sides: gameScheduleNaming(game, match.sides).sides.map(({ sideNumber }) => ({ sideNumber, homeAway: homeAwayOf(game, sideNumber) })),
@@ -68,7 +68,7 @@ export function mapMatchGameToDto(game: SportEventRoundMatchGame, match: Pick<Sp
     id: game.id,
     gameNumber: game.gameNumber,
     status: game.status,
-    isFinal: game.status === MatchStatus.COMPLETED,
+    isFinal: isMatchFinal(game.status),
     // Game 1's kickoff is its match's (`gameKickoffOf`).
     scheduledDate: gameKickoffOf(game, match)?.toISOString() ?? null,
     isNeutralSite,

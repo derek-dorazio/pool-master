@@ -1,5 +1,4 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import type { Clock } from '../../core/clock';
 import type {
   SportEventTiersReplacePreviewQuery,
   SportEventTiersReplacePreviewResponse,
@@ -43,7 +42,7 @@ import type {
   SetMatchSpreadRequest,
 } from '@poolmaster/shared/dto/bracket.dto';
 import type { CallOffEventRoundRequest, CallOffEventRoundResponse, RoundCallOffResponse } from '@poolmaster/shared/dto/round-call-off.dto';
-import { ProviderSyncKind, matchPlaceOf, type MatchPlace } from '@poolmaster/shared/domain';
+import { CodedError, ProviderSyncKind, matchPlaceOf, type MatchPlace } from '@poolmaster/shared/domain';
 import {
   mapSportEventRoundMatchToDto,
   toGameResultDto,
@@ -61,7 +60,6 @@ import {
   toTiersReplacePreviewResponse,
 } from '../../mappers';
 import type { IngestionService } from '../ingestion/ingestion-service';
-import { SportEventError } from './errors';
 import type { SportEventServices } from './wiring';
 import type { LockTimeService } from './lock-time-service';
 import type { SlotTiebreakerService } from './slot-tiebreaker-service';
@@ -118,8 +116,6 @@ export interface EventHandlerDeps {
   slotResettles: Pick<SlotResettleService, 'preview' | 'resettleJob'>;
   /** Starts the Re-settle's job (#3152); the service only builds it. */
   jobs: Pick<JobStarter, 'enqueueAll'>;
-  /** The moment an answer's readiness and sync kinds are read as of (#3082). */
-  now: Clock;
 }
 
 /**
@@ -127,7 +123,7 @@ export interface EventHandlerDeps {
  * contract code and status and reaches the caller through the global error handler; only
  * the provider-sync errors, which carry neither, are mapped here.
  */
-export function createEventHandlers({ services, ingestion, eventOverviews, slotTiebreakers, slotStatuses, slotGames, unplacedGames, slotWindows, slotResettles, lockTimes, jobs, now }: EventHandlerDeps) {
+export function createEventHandlers({ services, ingestion, eventOverviews, slotTiebreakers, slotStatuses, slotGames, unplacedGames, slotWindows, slotResettles, lockTimes, jobs }: EventHandlerDeps) {
   const { sportEvents, rounds, field, tiers, sideLineEntries, golfRoundEntries, raceResultEntries, placeEntries, kickoffEntries, gameStatusEntries, roundCallOffs, seasonSlotStarts, weekPollFills, bracket, contests } = services;
 
   /** The event a read names: a draft is a 404 to anyone but a root admin (#431). */
@@ -164,13 +160,13 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       const summary = isRootAdmin(request)
         ? await sportEvents.requireAdminSummaryWithReleaseChecks(request.params.eventId)
         : await sportEvents.requireReleasedSummary(request.params.eventId);
-      return { event: mapSportEventToDto(summary, now()) };
+      return { event: mapSportEventToDto(summary) };
     },
 
     updateEvent: async (request: FastifyRequest<EventParams & { Body: UpdateSportEventRequest }>): Promise<SportEventResponse> => {
       const { note, ...updates } = request.body;
       const updated = await sportEvents.updateEvent(request.params.eventId, updates, { userId: request.authUser?.userId ?? '', note: note ?? null });
-      return { event: mapSportEventToDto(updated, now()) };
+      return { event: mapSportEventToDto(updated) };
     },
 
     deleteEvent: async (request: FastifyRequest<EventParams>, reply: FastifyReply) => {
@@ -208,13 +204,13 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
 
     getEventOverview: async (request: FastifyRequest<EventParams>): Promise<SportEventOverviewResponse> => {
       const overview = await eventOverviews.getEventOverview(request.params.eventId);
-      if (overview === null) throw new SportEventError(`Sport event ${request.params.eventId} was not found.`, 'EVENT_NOT_FOUND', 404);
+      if (overview === null) throw new CodedError('EVENT_NOT_FOUND', `Sport event ${request.params.eventId} was not found.`);
       return { overview: mapSportEventOverviewToDto(overview) };
     },
 
     listEventPlayerField: async (request: FastifyRequest<EventParams & { Querystring: SportEventPlayerFieldQuery }>): Promise<SportEventPlayerFieldListResponse> => {
       const players = await eventOverviews.listEventPlayerField(request.params.eventId, request.query.seasonSlotId);
-      if (players === null) throw new SportEventError(`Sport event ${request.params.eventId} was not found.`, 'EVENT_NOT_FOUND', 404);
+      if (players === null) throw new CodedError('EVENT_NOT_FOUND', `Sport event ${request.params.eventId} was not found.`);
       return { players: players.map(mapSportEventPlayerFieldRowToDto) };
     },
 

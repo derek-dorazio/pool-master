@@ -977,7 +977,8 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
       rules: { contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: true },
       standsLevel: false,
       currentWeekId: weekIds.length === 0 ? null : slotOf(world, contestId, expectDefined(weekIds[0])),
-      currentWeekLive: false,
+      liveWeekId: null,
+      isFinal: false,
       weeks: weekIds.map((sportEventId, index) => ({
         contestSeasonSlotId: slotOf(world, contestId, sportEventId),
         name: `Week ${String(index + 1)}`,

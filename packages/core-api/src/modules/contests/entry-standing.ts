@@ -17,6 +17,7 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import {
+  CodedError,
   ContestStatus,
   LeaderboardKind,
   LineupValue,
@@ -43,6 +44,7 @@ import {
   type ContestWithDraw,
   type SportEvent,
   boardCheckTimesOf,
+  PickWindow,
 } from '@poolmaster/shared/domain';
 import {
   RosterPickPool,
@@ -105,10 +107,10 @@ import {
   type ContestLeaderboardReadDeps,
 } from './contest-leaderboard-reads';
 import { lineupValueShown, shownPickValue } from './entry-lineup';
-import { PickWindow, areMatchPicksRevealed } from './entry-window';
+import { areMatchPicksRevealed } from './entry-window';
 import { DEFAULT_BOARD, leaderboardKindOf } from './leaderboard-kinds';
 import type { LeaderboardRow } from './leaderboard-narrowing';
-import { ContestEntryNotFoundError, ContestNotFoundError, ContestOperationError, leaderboardScoringRefusal, type ContestService, type KeptBoard, type StoredBoardOf } from './service';
+import { leaderboardScoringRefusal, type ContestService, type KeptBoard, type StoredBoardOf } from './service';
 import { toSettledStanding } from './settled-contest-checks';
 import type { GamePicks } from '../contest-entry-picks/game-picks';
 
@@ -167,15 +169,15 @@ export class ContestEntryStandingService {
     const { contestId, entryId, contestSeasonSlotId, viewerUserId } = request;
     this.deps.logger.debug({ contestId, entryId, contestSeasonSlotId }, 'contest entry standing start');
     const contest = await this.deps.contests.findWithDrawById(contestId);
-    if (contest === null) throw new ContestNotFoundError(contestId);
+    if (contest === null) throw new CodedError('CONTEST_NOT_FOUND', `Contest not found: ${contestId}`);
     const kind = leaderboardKindOf(contest);
     if (kind === null) {
-      throw new ContestOperationError('A squares contest\'s entries claim boxes: its grid is its leaderboard, and has no rows to open.', 'CONTEST_FORMAT_MISMATCH');
+      throw new CodedError('CONTEST_FORMAT_MISMATCH', 'A squares contest\'s entries claim boxes: its grid is its leaderboard, and has no rows to open.');
     }
     const slot = contest.coveredSlots.find((covered) => covered.contestSeasonSlotId === contestSeasonSlotId);
-    if (slot === undefined) throw new ContestOperationError('That slot is not one this contest covers.', 'CONTEST_SLOT_NOT_IN_CONTEST');
+    if (slot === undefined) throw new CodedError('CONTEST_SLOT_NOT_IN_CONTEST', 'That slot is not one this contest covers.');
     const entry = await this.deps.entriesWithSquads.findByIdWithSquad(entryId);
-    if (entry?.contestId !== contestId) throw new ContestEntryNotFoundError(contestId, entryId);
+    if (entry?.contestId !== contestId) throw new CodedError('CONTEST_ENTRY_NOT_FOUND', `Contest entry not found for contest ${contestId} and squad ${entryId}`);
 
     const opened: OpenedRow = { contest, entry, slot, completed: contest.status === ContestStatus.COMPLETED && countedForContest(contest) };
     const { row, shown, settled } = await this.open(kind, opened, viewerUserId);
@@ -335,7 +337,7 @@ export class ContestEntryStandingService {
     const lineupValue = lineupValueShown(contest.contestType);
     const values = lineupValue === null || picks.length === 0
       ? null
-      : await this.deps.tiers.pickValuesOfRows(sportEventId, contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds), picks.map((pick) => pick.sportEventParticipantId));
+      : await this.deps.tiers.pickValuesOfRows(sportEventId, contestSetChoice(contest.typeDefinition, contestRoundCoverage(contest).slotDefinitionIds), picks.map((pick) => pick.sportEventParticipantId));
     const shown = picks.map((pick) => toEntryStandingPick(pick, participantOf(pick.sportEventParticipantId), shownPickValue(lineupValue, values ?? undefined, pick.sportEventParticipantId), opponentOf));
     return {
       lineupValue,
@@ -513,7 +515,7 @@ export class ContestEntryStandingService {
       return { position, displayPosition, podiumPlace: contestPodiumPlace(contest, position), tied: position !== null && displayPosition !== scoreRankOf(position, false).displayPosition, ...ofStanding(standing) };
     }
     if (slotStanding !== null) throw new Error(`Completed contest ${contest.id} saved no standing for entry ${entry.id}.`);
-    if (!hasSubmittedSlot(entry)) throw new ContestEntryNotFoundError(contest.id, entry.id);
+    if (!hasSubmittedSlot(entry)) throw new CodedError('CONTEST_ENTRY_NOT_FOUND', `Contest entry not found for contest ${contest.id} and squad ${entry.id}`);
     return { position: null, displayPosition: null, podiumPlace: null, tied: false, totalText: null, standing: unranked };
   }
 
@@ -532,14 +534,14 @@ export class ContestEntryStandingService {
 
 /** The event playing a covered slot. A slot nothing plays yet has no picks to show. */
 function eventOf(slot: ContestCoveredSlot): string {
-  if (slot.sportEventId === null) throw new ContestOperationError('No event plays that slot yet, so it has no picks to show.', 'CONTEST_LEADERBOARD_PICKS_HIDDEN');
+  if (slot.sportEventId === null) throw new CodedError('CONTEST_LEADERBOARD_PICKS_HIDDEN', 'No event plays that slot yet, so it has no picks to show.');
   return slot.sportEventId;
 }
 
 /** The entry's row on a kept board; an entry with none has not submitted, so it has no row to open. */
 function boardRowOf<Row extends LeaderboardRow>(contestId: string, board: { entries: readonly Row[] }, entry: Pick<ContestEntryWithSquad, 'id'>): Row {
   const row = board.entries.find((each) => each.id === entry.id);
-  if (row === undefined) throw new ContestEntryNotFoundError(contestId, entry.id);
+  if (row === undefined) throw new CodedError('CONTEST_ENTRY_NOT_FOUND', `Contest entry not found for contest ${contestId} and squad ${entry.id}`);
   return row;
 }
 

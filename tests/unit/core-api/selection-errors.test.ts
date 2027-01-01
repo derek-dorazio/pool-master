@@ -10,19 +10,17 @@ describe('selection room refusals', () => {
     expect(selectionErrors.eventNotInContest('event-1', 'contest-1')).toMatchObject({
       message: 'Event event-1 is not one contest contest-1 covers',
       code: 'CONTEST_EVENT_NOT_IN_CONTEST',
-      statusCode: 404,
     });
   });
 
   it('answers 409 CONTEST_EVENT_REQUIRED when the contest covers no event yet', () => {
-    expect(selectionErrors.contestHasNoEvent('contest-1')).toMatchObject({ code: 'CONTEST_EVENT_REQUIRED', statusCode: 409 });
+    expect(selectionErrors.contestHasNoEvent('contest-1')).toMatchObject({ code: 'CONTEST_EVENT_REQUIRED' });
   });
 
   it('answers 422 CONTEST_FORMAT_MISMATCH saying a roster contest picks a lineup when game picks are sent to it', () => {
     expect(selectionErrors.contestTakesRosterPicks('contest-1')).toMatchObject({
       message: 'Contest contest-1 is a roster contest; its entries pick a lineup, not the winners of games',
       code: 'CONTEST_FORMAT_MISMATCH',
-      statusCode: 409,
     });
   });
 
@@ -30,7 +28,6 @@ describe('selection room refusals', () => {
     expect(selectionErrors.participantUnavailable('sep-1', SportEventParticipantStatus.WITHDRAWN)).toMatchObject({
       message: 'SportEventParticipant sep-1 is unavailable with status WITHDRAWN',
       code: 'PARTICIPANT_UNAVAILABLE',
-      statusCode: 400,
     });
   });
 });

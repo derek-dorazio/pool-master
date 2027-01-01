@@ -97,7 +97,7 @@ describe('GameStatusEntry', () => {
   it('refuses a Game of another event with 404 BRACKET_MATCH_NOT_FOUND, writing nothing', async () => {
     const { statusEntry, gameOneId, enterGameStatus, opened } = entry();
 
-    await expect(statusEntry.enter('event-other', gameOneId, MatchStatus.CANCELLED, ADMIN)).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
+    await expect(statusEntry.enter('event-other', gameOneId, MatchStatus.CANCELLED, ADMIN)).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND' });
 
     expect([enterGameStatus.mock.calls.length, opened.length]).toEqual([0, 0]);
   });
@@ -106,7 +106,7 @@ describe('GameStatusEntry', () => {
     const { statusEntry, gameOneId, enterGameStatus, opened, locked } = entry();
 
     for (const status of [MatchStatus.SCHEDULED, MatchStatus.IN_PROGRESS, MatchStatus.COMPLETED, MatchStatus.POSTPONED]) {
-      await expect(statusEntry.enter(EVENT_ID, gameOneId, status, ADMIN)).rejects.toMatchObject({ code: 'GAME_STATUS_INVALID', statusCode: 422 });
+      await expect(statusEntry.enter(EVENT_ID, gameOneId, status, ADMIN)).rejects.toMatchObject({ code: 'GAME_STATUS_INVALID' });
     }
 
     expect([enterGameStatus.mock.calls.length, opened.length, locked.length]).toEqual([0, 0, 0]);
@@ -115,7 +115,7 @@ describe('GameStatusEntry', () => {
   it('refuses a synced game already cancelled with 409 ADMIN_OVERRIDE_SAME_AS_FEED, writing nothing', async () => {
     const { statusEntry, gameOneId, enterGameStatus, opened } = entry({ status: MatchStatus.CANCELLED });
 
-    await expect(statusEntry.enter(EVENT_ID, gameOneId, MatchStatus.CANCELLED, ADMIN)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_SAME_AS_FEED', statusCode: 409 });
+    await expect(statusEntry.enter(EVENT_ID, gameOneId, MatchStatus.CANCELLED, ADMIN)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_SAME_AS_FEED' });
 
     expect([enterGameStatus.mock.calls.length, opened.length]).toEqual([0, 0]);
   });
@@ -123,7 +123,7 @@ describe('GameStatusEntry', () => {
   it('refuses a synced game\'s status with no note with 422 ADMIN_OVERRIDE_NOTE_REQUIRED, writing nothing', async () => {
     const { statusEntry, gameOneId, enterGameStatus } = entry();
 
-    await expect(statusEntry.enter(EVENT_ID, gameOneId, MatchStatus.CANCELLED, { userId: 'admin-1', note: null })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
+    await expect(statusEntry.enter(EVENT_ID, gameOneId, MatchStatus.CANCELLED, { userId: 'admin-1', note: null })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED' });
 
     expect(enterGameStatus).not.toHaveBeenCalled();
   });
@@ -132,7 +132,7 @@ describe('GameStatusEntry', () => {
     const test = entry({ isTest: true });
     const synced = entry();
 
-    await expect(test.statusEntry.enter(EVENT_ID, test.gameOneId, MatchStatus.CANCELLED, { userId: 'admin-1', note: null })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
+    await expect(test.statusEntry.enter(EVENT_ID, test.gameOneId, MatchStatus.CANCELLED, { userId: 'admin-1', note: null })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED' });
     const [testAnswer, syncedAnswer] = [await test.statusEntry.enter(EVENT_ID, test.gameOneId, MatchStatus.CANCELLED, ADMIN), await synced.statusEntry.enter(EVENT_ID, synced.gameOneId, MatchStatus.CANCELLED, ADMIN)];
 
     expect(testAnswer.entry).toEqual(syncedAnswer.entry);
@@ -144,8 +144,8 @@ describe('GameStatusEntry', () => {
     const synced = entry();
     const missing = entry({ isTest: null });
 
-    await expect(synced.statusEntry.enter(EVENT_ID, 'no-such-game', MatchStatus.CANCELLED, ADMIN)).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
-    await expect(missing.statusEntry.enter(EVENT_ID, missing.gameOneId, MatchStatus.CANCELLED, ADMIN)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+    await expect(synced.statusEntry.enter(EVENT_ID, 'no-such-game', MatchStatus.CANCELLED, ADMIN)).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND' });
+    await expect(missing.statusEntry.enter(EVENT_ID, missing.gameOneId, MatchStatus.CANCELLED, ADMIN)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND' });
 
     expect([synced.enterGameStatus.mock.calls.length, synced.opened.length, missing.enterGameStatus.mock.calls.length]).toEqual([0, 0, 0]);
   });

@@ -74,6 +74,7 @@ import { enqueueOne } from '../../support/enqueue-one';
 import { standingsEmailPositionHeldOpen } from '../../support/unreachable-states';
 import { TEST_TUNING } from '../../support/system-config';
 import { scheduleDoorOf } from '../../support/job-schedule-doors';
+import { typeDefinitionOf } from '../../support/contest-type-definitions';
 
 // The contest-cluster ports (#247) against real Postgres: what each read returns and in what
 // order, what each write leaves behind, and that deleting a contest takes everything under it.
@@ -1699,7 +1700,7 @@ describe('ContestSetupRepository', () => {
 
     const offered = await asWriteRouteCalls(integrationAdapters().contestSetups).findContestTypesOfSetups([pga.id, lpga.id]);
 
-    expect(offered.get(pga.id)).toEqual([ContestType.PICK_EM, ContestType.TIERED]);
+    expect(offered.get(pga.id)).toEqual([typeDefinitionOf(ContestType.PICK_EM), typeDefinitionOf(ContestType.TIERED)]);
     expect(offered.has(lpga.id)).toBe(false);
   });
 
@@ -1758,7 +1759,7 @@ describe('ContestSetupRepository', () => {
     const { id, sportUrlSegment, ...named } = ours(entries)[0];
     expect([typeof id, typeof sportUrlSegment]).toEqual(['string', 'string']);
     expect(named).toEqual({
-      templateKey: `${prefix}pga-default`, name: 'Template pga-default', description: 'Integration template', contestType: ContestType.TIERED,
+      templateKey: `${prefix}pga-default`, name: 'Template pga-default', description: 'Integration template', contestType: ContestType.TIERED, typeDefinition: typeDefinitionOf(ContestType.TIERED),
       sportLeagueId: pga.id, sportLeagueName: pga.name, sportLeagueUrlSegment: pga.urlSegment, sport: Sport.GOLF,
     });
   });

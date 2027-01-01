@@ -20,10 +20,9 @@
  */
 import type { AdminOverrideRepository, BracketSeatRepository, EventSlotKickoffs, EventSlotTake, SeasonSlotDates, SlotPlayReader, SlotPlayWriter, SportLeagueSeasonRepository, SyncedSlotsRecord, SyncedSlotsWritten } from '@poolmaster/shared/db';
 import { DomainEventType, type DomainEvents } from '../domain-events';
-import { AdminOverrideFact, AdminOverrideSubject, slotDatesChange, slotDatesFromKickoffs, type BackgroundJobOutcome } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideSubject, slotDatesChange, slotDatesFromKickoffs, type BackgroundJobOutcome, AutoWriteDecision } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
-import { AutoWriteDecision } from '../admin-overrides/decide-auto-write';
 import { fedSlotStarts, fedSlotStartsWritten } from './season-slot-start-service';
 
 export interface SeasonSlotDatesServiceDeps {

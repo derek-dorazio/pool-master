@@ -62,6 +62,8 @@ function preview(overrides: Partial<GamePickPreviewResponse> = {}): GamePickPrev
   return {
     sportEventId: 'event-1',
     contestType: 'PICK_EM',
+    entryMethod: 'GAME_PICKS',
+    onePickPerRound: false,
     mode: 'STRAIGHT_UP',
     againstTheSpread: false,
     slate: null,
@@ -103,20 +105,17 @@ describe('previewRulesFor', () => {
     expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'BUDGET_PICK', rosterSize: 6, countedScores: 4 }, null)?.kind).toBe('roster');
     expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'PICK_EM', mode: 'CONFIDENCE', rankedTopN: null }, ATS_PICK_EM)).toEqual({
       kind: 'games',
-      screen: 'eachGame',
       rules: { contestType: 'PICK_EM', mode: 'CONFIDENCE', rankedTopN: null },
       pickBasis: 'AGAINST_THE_SPREAD',
     });
     expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'PICK_EM', mode: 'STRAIGHT_UP', rankedTopN: null }, STRAIGHT_UP_PICK_EM)).toMatchObject({ pickBasis: 'STRAIGHT_UP' });
     expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'BRACKET' }, { scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 } })).toEqual({
       kind: 'games',
-      screen: 'bracket',
       rules: { contestType: 'BRACKET' },
       pickBasis: undefined,
     });
     expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'SURVIVOR', lives: 2, reuseTeamsOnceAllUsed: false }, { scoringDefinition: 'CORRECT_PICK' })).toEqual({
       kind: 'games',
-      screen: 'onePick',
       rules: { contestType: 'SURVIVOR', lives: 2, reuseTeamsOnceAllUsed: false },
       pickBasis: undefined,
     });
@@ -125,7 +124,6 @@ describe('previewRulesFor', () => {
   it('sends no pick basis while the setup has no scoring yet, leaving it to the server', () => {
     expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'PICK_EM', mode: 'STRAIGHT_UP', rankedTopN: null }, null)).toEqual({
       kind: 'games',
-      screen: 'eachGame',
       rules: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', rankedTopN: null },
       pickBasis: undefined,
     });

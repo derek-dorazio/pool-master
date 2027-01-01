@@ -2,6 +2,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { ContestType, LeaguePhase, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, StartPrecision, PlatformTierProfileLastTier, SportEventStatus, TemplateCoverageMode, TierProfileType, TierSetKind, TierSpread, type TierProfileLayout, type SetTemplateListing, type SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
 import type { SetChoiceSeasonSlot, SportEventSetSlot } from '@poolmaster/shared/db';
 import { EventSetSlotReader } from '../../../packages/core-api/src/modules/events/event-set-slot-reader';
+import { typeDefinitionOf } from '../../support/contest-type-definitions';
 
 // Which of an event's slots hold a tier set (#2044), joined by id from its owners' answers (#3975).
 // Each owner's own read is proved in its repository test, and the rule in tier-sets.test.
@@ -26,8 +27,8 @@ function setSlot(id: string, seasonSlotId: string, over: Partial<SportEventSetSl
   return { id, sportEventId: 'event-1', seasonSlotId, eventStatus: SportEventStatus.DRAFT, tierSettings: null, salaryCap: null, ...over };
 }
 
-const TIERED: SetTemplateListing = { templateId: 'tiered', coverageMode: TemplateCoverageMode.ONE_SLOT, contestType: ContestType.TIERED };
-const CARD_WEEK_1: SetTemplateListing = { templateId: 'card', coverageMode: TemplateCoverageMode.ONE_SLOT, contestType: ContestType.CLUTCH_CARD };
+const TIERED: SetTemplateListing = { templateId: 'tiered', coverageMode: TemplateCoverageMode.ONE_SLOT, typeDefinition: typeDefinitionOf(ContestType.TIERED) };
+const CARD_WEEK_1: SetTemplateListing = { templateId: 'card', coverageMode: TemplateCoverageMode.ONE_SLOT, typeDefinition: typeDefinitionOf(ContestType.CLUTCH_CARD) };
 const SALARY_CAP = 50_000;
 const PROFILE: TierProfileLayout = { id: 'profile', type: TierProfileType.EQUAL_GROUPS, tierCount: 6, tierSize: 10, lastTier: PlatformTierProfileLastTier.ALL_REMAINING, lastTierMax: null };
 

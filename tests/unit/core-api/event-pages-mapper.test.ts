@@ -4,9 +4,9 @@
  * readers on to.
  */
 import { TEST_SCORING } from '../../support/scoring-fixtures';
-import { EventPageOfferState, ContestType, Sport, SportStat, type EventPage, type EventPageOffer, TemplateCoverageMode } from '@poolmaster/shared/domain';
+import { contestRulesLimits, EventPageOfferState, ContestType, Sport, SportStat, type EventPage, type EventPageOffer, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import { toEventPageDto } from '../../../packages/core-api/src/mappers/event-pages.mapper';
-import { withTypeDefinition } from '../../support/contest-type-definitions';
+import { contestTypeDefinitions, withTypeDefinition } from '../../support/contest-type-definitions';
 
 const STAMP = new Date('2026-10-01T00:00:00.000Z');
 const CURRENT: EventPage = { id: 'page-cw', sport: Sport.FOOTBALL, sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend', displayOrder: 20, isActive: true, redirectTo: null, sportLeagueId: 'cw', sportLeagueName: 'Championship Weekend', sportLeagueCompetitionSlotId: 'conference-championships' };
@@ -41,15 +41,18 @@ const OFFER: EventPageOffer = {
   isPrimary: true,
 };
 
+/** The limits of a league with no weekly poll, as the page's service gives them. */
+const RULES_LIMITS = contestRulesLimits(contestTypeDefinitions.allDefinitions(), null);
+
 describe('toEventPageDto (#2042)', () => {
   it('answers a page with its stored segments and the path built from them, its sport\'s name, its sport league (#2050), and each offer\'s next slot with its own dates (null while undated) and whether it has started (#2623)', () => {
     const dto = toEventPageDto({
       page: CURRENT,
       offers: [{
-        offer: OFFER, state: EventPageOfferState.OPEN, closesAt: STAMP, scoringProfile: null, pollRankCount: null,
+        offer: OFFER, state: EventPageOfferState.OPEN, closesAt: STAMP, scoringProfile: null, rulesLimits: RULES_LIMITS,
         nextSlot: { seasonSlotId: 'cw-slot-2027', sportEventId: 'cw-2027', name: 'Conference Championships', weekName: null, championshipYear: 2027, startDate: STAMP, endDate: new Date('2026-10-02T00:00:00.000Z'), hasStarted: true },
       }, {
-        offer: { ...OFFER, id: 'tiered-open-ended' }, state: EventPageOfferState.NOT_YET, closesAt: STAMP, scoringProfile: null, pollRankCount: null,
+        offer: { ...OFFER, id: 'tiered-open-ended' }, state: EventPageOfferState.NOT_YET, closesAt: STAMP, scoringProfile: null, rulesLimits: RULES_LIMITS,
         nextSlot: { seasonSlotId: 'cw-slot-2028', sportEventId: 'cw-2028', name: 'Conference Championships', weekName: null, championshipYear: 2028, startDate: null, endDate: null, hasStarted: false },
       }],
     });
@@ -66,8 +69,8 @@ describe('toEventPageDto (#2042)', () => {
     const dto = toEventPageDto({
       page: CURRENT,
       offers: [
-        { offer: OFFER, state: EventPageOfferState.OPEN, closesAt, scoringProfile: profile, pollRankCount: null, nextSlot },
-        { offer: { ...OFFER, id: 'plain' }, state: EventPageOfferState.OPEN, closesAt, scoringProfile: null, pollRankCount: null, nextSlot },
+        { offer: OFFER, state: EventPageOfferState.OPEN, closesAt, scoringProfile: profile, rulesLimits: RULES_LIMITS, nextSlot },
+        { offer: { ...OFFER, id: 'plain' }, state: EventPageOfferState.OPEN, closesAt, scoringProfile: null, rulesLimits: RULES_LIMITS, nextSlot },
       ],
     });
 

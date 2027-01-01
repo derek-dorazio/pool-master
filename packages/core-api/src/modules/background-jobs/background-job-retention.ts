@@ -9,10 +9,9 @@
  */
 
 import type { BackgroundJobPageCursor, BackgroundJobRepository, BackgroundJobTypeDefinitionReader } from '@poolmaster/shared/db';
-import { BackgroundJobStatus, backgroundJobTypesNeedingAdmin, backgroundJobTypesReplacedByNextRun } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, backgroundJobTypesNeedingAdmin, backgroundJobTypesReplacedByNextRun, DAY_MS } from '@poolmaster/shared/domain';
 import { deleteInBatches, deleteInPages, type NightlyCleanupStep } from '../../core/nightly-cleanup';
 
-const DAY_MS = 24 * 60 * 60_000;
 
 /** The nightly step that deletes finished background jobs past their retention. */
 export class BackgroundJobRetention implements NightlyCleanupStep {

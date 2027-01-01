@@ -4,15 +4,13 @@
 
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { ParticipantService } from './service';
-import { ParticipantNotFoundError } from './service';
 import type {
   SportLeagueProviderMappingListQuery,
   UpdateParticipantRequest,
 } from '@poolmaster/shared/dto/participants.dto';
 import { mapSportLeagueParticipantProviderMappingToDto, mapSportLeagueParticipantToDto } from '../../mappers';
-import { sendError } from '../../core/error-handler';
 import { requireAuthUser } from '../../plugins/auth-guard';
-import { ParticipantFactEntryError } from './participant-fact-entries';
+import { CodedError } from '@poolmaster/shared/domain';
 
 /** The participant route handlers; each calls `ParticipantService`. */
 export function createParticipantHandlers(participantService: ParticipantService) {
@@ -26,11 +24,10 @@ export function createParticipantHandlers(participantService: ParticipantService
 
   async function listProviderMappings(
     request: FastifyRequest<{ Params: { id: string } }>,
-    reply: FastifyReply,
   ) {
     const participant = await participantService.findById(request.params.id);
     if (!participant) {
-      return sendError(reply, 404, 'PARTICIPANT_NOT_FOUND', `Participant ${request.params.id} was not found.`);
+      throw new CodedError('PARTICIPANT_NOT_FOUND', `Participant ${request.params.id} was not found.`);
     }
     const providerMappings = await participantService.getProviderMappings(request.params.id);
     return { providerMappings: providerMappings.map(mapSportLeagueParticipantProviderMappingToDto) };
@@ -51,7 +48,6 @@ export function createParticipantHandlers(participantService: ParticipantService
 
   async function getParticipant(
     request: FastifyRequest<{ Params: { id: string } }>,
-    reply: FastifyReply,
   ) {
     const logger = request.contextLogger;
 
@@ -88,7 +84,7 @@ export function createParticipantHandlers(participantService: ParticipantService
         },
         'Participant detail target not found',
       );
-      return sendError(reply, 404, 'PARTICIPANT_NOT_FOUND', 'Participant not found');
+      throw new CodedError('PARTICIPANT_NOT_FOUND', 'Participant not found');
     }
 
     logger.info(
@@ -109,7 +105,6 @@ export function createParticipantHandlers(participantService: ParticipantService
       Params: { id: string };
       Body: UpdateParticipantRequest;
     }>,
-    reply: FastifyReply,
   ) {
     const logger = request.contextLogger;
 
@@ -124,49 +119,18 @@ export function createParticipantHandlers(participantService: ParticipantService
       'Handling participant update request',
     );
 
-    try {
-      const { note, ...edit } = request.body;
-      const participant = await participantService.update(request.params.id, edit, { userId: requireAuthUser(request).userId, note: note ?? null });
-      logger.info(
-        {
-          action: 'participants.route.update.success',
-          data: {
-            participantId: request.params.id,
-          },
+    const { note, ...edit } = request.body;
+    const participant = await participantService.update(request.params.id, edit, { userId: requireAuthUser(request).userId, note: note ?? null });
+    logger.info(
+      {
+        action: 'participants.route.update.success',
+        data: {
+          participantId: request.params.id,
         },
-        'Participant update succeeded',
-      );
-      return { participant: mapSportLeagueParticipantToDto(participant) };
-    } catch (err) {
-      if (err instanceof ParticipantFactEntryError) {
-        logger.warn({ action: 'participants.route.update.refused', data: { participantId: request.params.id, code: err.code } }, 'A participant correction was refused');
-        return sendError(reply, err.statusCode, err.code, err.message);
-      }
-      if (err instanceof ParticipantNotFoundError) {
-        logger.warn(
-          {
-            action: 'participants.route.update.not_found',
-            data: {
-              participantId: request.params.id,
-            },
-          },
-          'Participant update target not found',
-        );
-        return sendError(reply, 404, 'PARTICIPANT_NOT_FOUND', err.message);
-      }
-      logger.error(
-        {
-          action: 'participants.route.update.failed',
-          err,
-          data: {
-            participantId: request.params.id,
-            updatedFields: Object.keys(request.body),
-          },
-        },
-        'Participant update request failed',
-      );
-      throw err;
-    }
+      },
+      'Participant update succeeded',
+    );
+    return { participant: mapSportLeagueParticipantToDto(participant) };
   }
 
 }

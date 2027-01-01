@@ -28,9 +28,8 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import { ServerBusyError } from '../../core/unit-of-work';
 import type { BracketSeatRepository, BracketSeatTeam, SeasonSeatGroup, SeasonSeedGroup, SeasonSeedGroupName, SeatPickVoidWriter, SlotPlayWriter, SportEventParticipantRepository, SportEventRepository, UnitOfWork } from '@poolmaster/shared/db';
-import { BracketShapeProblemKind, CompetitionFieldSource, ProviderPlayoffSeeds, ProviderSyncFindingKind, ProviderSyncFindingSeverity, seatsHoldingRelease, seatsRefedBy, type PlayInLink, type SportEvent } from '@poolmaster/shared/domain';
+import { CodedError, BracketShapeProblemKind, CompetitionFieldSource, ProviderPlayoffSeeds, ProviderSyncFindingKind, ProviderSyncFindingSeverity, seatsHoldingRelease, seatsRefedBy, type PlayInLink, type SportEvent } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
-import { SportEventError } from './errors';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { NO_JOBS_FOR_WRITE } from '../background-jobs/background-job-queue';
 import type { EventBracketSeats, EventBracketSeatsReads } from './event-bracket-seats-reader';
@@ -211,7 +210,7 @@ export class BracketSeatService {
     // A stated announcement is a past bracket's (10h.2d): one in the future would hold back every game until then.
     const now = this.deps.now();
     if (teamsSetAt !== undefined && teamsSetAt > now) {
-      throw new SportEventError(`Season slot ${seasonSlotId}'s seats cannot have been set at ${teamsSetAt.toISOString()}, which is in the future.`, 'BRACKET_SEATS_SET_IN_FUTURE', 422);
+      throw new CodedError('BRACKET_SEATS_SET_IN_FUTURE', `Season slot ${seasonSlotId}'s seats cannot have been set at ${teamsSetAt.toISOString()}, which is in the future.`);
     }
     const data = await this.readEditableSeasonSlot(seasonSlotId);
     const view = await this.writeSeasonSlotSeats(data, changes, teamsSetAt ?? now);
@@ -239,7 +238,7 @@ export class BracketSeatService {
     const problem = seedGroupNameProblem(data.seedGroups, names);
     if (problem !== null) {
       this.deps.logger?.warn({ seasonSlotId, problem }, 'Refused a root admin\'s Season seed group names');
-      throw new SportEventError(problem.message, problem.code, 422);
+      throw new CodedError(problem.code, problem.message);
     }
     // A name a board shows (a bracket's or pick'em's region): each event of the Season competition
     // gets a new schedule version with the write (#3914), its row locked first in id order, as
@@ -315,10 +314,10 @@ export class BracketSeatService {
   private async readSeedableSeasonSlot(seasonSlotId: string): Promise<{ data: SeasonSlotBracketSeats; providerSeasonId: string }> {
     const data = await this.readEditableSeasonSlot(seasonSlotId);
     if (data.providerSeeds !== ProviderPlayoffSeeds.SENT) {
-      throw new SportEventError(`Season slot ${seasonSlotId}'s league's provider sends no playoff seeds.`, 'PROVIDER_PLAYOFF_SEEDS_NOT_SENT', 422);
+      throw new CodedError('PROVIDER_PLAYOFF_SEEDS_NOT_SENT', `Season slot ${seasonSlotId}'s league's provider sends no playoff seeds.`);
     }
     if (data.providerSeasonId === null) {
-      throw new SportEventError(`Season slot ${seasonSlotId}'s Season has no id at the league's provider.`, 'SPORT_LEAGUE_SEASON_NOT_MAPPED', 422);
+      throw new CodedError('SPORT_LEAGUE_SEASON_NOT_MAPPED', `Season slot ${seasonSlotId}'s Season has no id at the league's provider.`);
     }
     return { data, providerSeasonId: data.providerSeasonId };
   }
@@ -357,9 +356,9 @@ export class BracketSeatService {
     );
     if (!Array.isArray(advances)) {
       if (advances.kind === 'DECIDED') {
-        throw new SportEventError(`Play-in match ${String(advances.matchNumber)} has a result, so where its teams go cannot change.`, 'PLAY_IN_DECIDED', 422);
+        throw new CodedError('PLAY_IN_DECIDED', `Play-in match ${String(advances.matchNumber)} has a result, so where its teams go cannot change.`);
       }
-      throw new SportEventError(`Sport event ${event?.id ?? ''} has been released and its bracket has no match for play-in match ${String(advances.matchNumber)}'s new link to fill.`, 'SPORT_EVENT_BRACKET_LOCKED', 409);
+      throw new CodedError('SPORT_EVENT_BRACKET_LOCKED', `Sport event ${event?.id ?? ''} has been released and its bracket has no match for play-in match ${String(advances.matchNumber)}'s new link to fill.`);
     }
     const playInLinks = [...data.playInLinks.filter((link) => link.slotId !== seasonSlotId), ...links];
     // A seat a correction re-points was picked for other teams: its picks are voided (10h.2f.2).
@@ -381,9 +380,9 @@ export class BracketSeatService {
     return seasonViewOf({ ...data, playInLinks });
   }
 
-  private refuseLinks(seasonSlotId: string, problem: { code: ApiErrorCode; message: string }): SportEventError {
+  private refuseLinks(seasonSlotId: string, problem: { code: ApiErrorCode; message: string }): CodedError {
     this.deps.logger?.warn({ seasonSlotId, problem }, 'Refused a root admin\'s Season play-in links');
-    return new SportEventError(problem.message, problem.code, 422);
+    return new CodedError(problem.code, problem.message);
   }
 
   /**
@@ -394,7 +393,7 @@ export class BracketSeatService {
     const data = await this.readSeasonSlot(seasonSlotId);
     await requireYearOpen(this.deps.years, { seasonSlotId });
     if (data.event !== null && !data.event.isDraft) {
-      throw new SportEventError(`Sport event ${data.event.id} has been released, so its bracket seats are locked.`, 'SPORT_EVENT_BRACKET_LOCKED', 409);
+      throw new CodedError('SPORT_EVENT_BRACKET_LOCKED', `Sport event ${data.event.id} has been released, so its bracket seats are locked.`);
     }
     return data;
   }
@@ -410,7 +409,7 @@ export class BracketSeatService {
     const problem = seasonSeatChangeProblem(data, changes);
     if (problem !== null) {
       this.deps.logger?.warn({ seasonSlotId: data.seasonSlotId, problem }, 'Refused a root admin\'s Season bracket seats');
-      throw new SportEventError(problem.message, problem.code, 422);
+      throw new CodedError(problem.code, problem.message);
     }
     const teams: BracketSeatTeam[] = changes
       .filter((change) => data.seats.find((seat) => seat.seatId === change.seatId)?.participantId !== change.participantId)
@@ -442,7 +441,7 @@ export class BracketSeatService {
 
   private async readSeasonSlot(seasonSlotId: string): Promise<SeasonSlotBracketSeats> {
     const data = await this.deps.slotSeats.findForSeasonSlot(seasonSlotId);
-    if (data === null) throw new SportEventError(`Season slot ${seasonSlotId} was not found.`, 'SEASON_SLOT_NOT_FOUND', 404);
+    if (data === null) throw new CodedError('SEASON_SLOT_NOT_FOUND', `Season slot ${seasonSlotId} was not found.`);
     return data;
   }
 

@@ -1,46 +1,22 @@
 import { SeasonSlotStatus, ContestType, type SportEventStatus, TemplateCoverageMode, TierSetKind } from '@poolmaster/contract';
 import { isEventReleased, CURRENT_SPORT_EVENT_STATUSES } from './sport-event-status';
 import { isLocked } from './lock-time';
+import type { ContestTypeDefinition } from './contest-type-definition';
 import type { SportEventTierSlot } from './sport-catalog-types';
 
 /**
- * Which tier set a contest of each contest type picks from (#2044, #2030): a tiered roster by tier
- * and a budget pick by price from its slot's FIELD set (teams, or individuals), a Clutch Card one
- * player a tier from its slot's PLAYER set. Null for a type that reads no tiers or prices.
- */
-const TIER_SET_KIND_BY_CONTEST_TYPE = {
-  [ContestType.TIERED]: TierSetKind.FIELD,
-  [ContestType.BUDGET_PICK]: TierSetKind.FIELD,
-  [ContestType.RANDOM_DRAW]: null,
-  [ContestType.PICK_EM]: null,
-  [ContestType.BRACKET]: null,
-  [ContestType.SURVIVOR]: null,
-  [ContestType.SQUARES]: null,
-  [ContestType.CLUTCH_CARD]: TierSetKind.PLAYER,
-} as const satisfies Readonly<Record<ContestType, TierSetKind | null>>;
-
-/** The kind of tier set a contest of `contestType` picks from (`TIER_SET_KIND_BY_CONTEST_TYPE`), or null for one that reads none. */
-export function tierSetKindOf(contestType: ContestType): TierSetKind | null {
-  return TIER_SET_KIND_BY_CONTEST_TYPE[contestType];
-}
-
-/**
- * The set a contest of `contestType` covering `coveredSlotDefinitionIds` picks from (#2044, #2030):
- * a Clutch Card's player set, a tiered or budget contest's team set (`tierSetKindOf`). Null for a
+ * The set a contest covering `coveredSlotDefinitionIds` picks from (#2044, #2030), by its type's
+ * `tierSetKind`: a Clutch Card's player set, a tiered or budget contest's team set. Null for a
  * contest type that picks from no set: its readers read none (#4080).
  */
-export function contestSetChoice(contestType: ContestType, coveredSlotDefinitionIds: readonly string[]): { coveredSlotDefinitionIds: readonly string[]; setKind: TierSetKind } | null {
-  const setKind = tierSetKindOf(contestType);
-  return setKind === null ? null : { coveredSlotDefinitionIds, setKind };
+export function contestSetChoice({ tierSetKind }: Pick<ContestTypeDefinition, 'tierSetKind'>, coveredSlotDefinitionIds: readonly string[]): { coveredSlotDefinitionIds: readonly string[]; setKind: TierSetKind } | null {
+  return tierSetKind === null ? null : { coveredSlotDefinitionIds, setKind: tierSetKind };
 }
 
-/** The contest types whose contests pick from a tier set of `kind`, from `TIER_SET_KIND_BY_CONTEST_TYPE`. */
-export function tierSetContestTypes(kind: TierSetKind): ContestType[] {
-  return Object.values(ContestType).filter((contestType) => TIER_SET_KIND_BY_CONTEST_TYPE[contestType] === kind);
+/** The contest types whose templates give a slot a set, of either kind (#2044, #2030), for a query that reads their rows by type; `definitions` is every contest type's (`allDefinitions()`). */
+export function setReadingContestTypes(definitions: readonly Pick<ContestTypeDefinition, 'code' | 'tierSetKind'>[]): ContestType[] {
+  return definitions.filter((definition) => definition.tierSetKind !== null).map((definition) => definition.code);
 }
-
-/** The contest types whose templates give a slot a set, of either kind (#2044, #2030). */
-export const SET_READING_CONTEST_TYPES: readonly ContestType[] = [...tierSetContestTypes(TierSetKind.FIELD), ...tierSetContestTypes(TierSetKind.PLAYER)];
 
 /**
  * Whether a contest of a template with each coverage may start at any slot the template lists
@@ -56,7 +32,7 @@ const STARTS_AT_EACH_LISTED_SLOT_BY_COVERAGE = {
   [TemplateCoverageMode.SEASON]: false,
 } as const satisfies Readonly<Record<TemplateCoverageMode, boolean>>;
 
-/** An active template that lists a slot and picks from one of its tier sets (`tierSetContestTypes`), as the tier-set rules read it. */
+/** An active template that lists a slot and picks from one of its tier sets (`ContestTypeDefinition.tierSetKind`), as the tier-set rules read it. */
 export interface TierSetTemplateListing {
   templateId: string;
   coverageMode: TemplateCoverageMode;
@@ -101,7 +77,7 @@ interface PlayerSetSlotChoice {
 
 /**
  * Which of an event's slots, in play order, hold a player tier set (#2030): every slot a contest of
- * an active template picking players from a set (`tierSetContestTypes(PLAYER)`) may start at
+ * an active template picking players from a set (`tierSetKind` PLAYER) may start at
  * (`startingSlots`). Unlike a FIELD set there is no fallback slot: a player set is built only for a
  * template that reads it. The one rule for which slots hold a player set.
  */
@@ -157,14 +133,14 @@ function chooseTierSetSlot<Slot extends TierSetSlotChoice>(slotsInPlayOrder: rea
   return tierSetChoice(slotsInPlayOrder, event).slot;
 }
 
-/** An active template that lists a slot, with its contest type, which says the kind of set it picks from. */
+/** An active template that lists a slot, with what its contest type is, which says the kind of set it picks from. */
 export interface SetTemplateListing extends TierSetTemplateListing {
-  contestType: ContestType;
+  typeDefinition: Pick<ContestTypeDefinition, 'tierSetKind'>;
 }
 
 /** An event slot as the rules for its sets read it (`eventSlotSets`): the templates that list it, and whether a set was built for it. */
 interface EventSlotSetFacts {
-  /** The active templates that list the slot and pick from a set, of either kind (`SET_READING_CONTEST_TYPES`). */
+  /** The active templates that list the slot and pick from a set, of either kind (`setReadingContestTypes`). */
   templates: readonly SetTemplateListing[];
   storesSet: boolean;
 }
@@ -183,7 +159,7 @@ interface EventSlotSets<Slot> {
  * are asked of an event's slots, by every reader of them.
  */
 export function eventSlotSets<Slot extends EventSlotSetFacts>(slotsInPlayOrder: readonly Slot[], event: { status: SportEventStatus }): EventSlotSets<Slot>[] {
-  const listingsOf = (slot: Slot, kind: TierSetKind) => slot.templates.filter((template) => tierSetKindOf(template.contestType) === kind);
+  const listingsOf = (slot: Slot, kind: TierSetKind) => slot.templates.filter((template) => template.typeDefinition.tierSetKind === kind);
   const ordered = slotsInPlayOrder.map((slot) => ({ slot, storesSet: slot.storesSet, tierSetTemplates: listingsOf(slot, TierSetKind.FIELD), playerSetTemplates: listingsOf(slot, TierSetKind.PLAYER) }));
   const holding = chooseTierSetSlots(ordered, event);
   const tierSetSlot = chooseTierSetSlot(ordered, event);

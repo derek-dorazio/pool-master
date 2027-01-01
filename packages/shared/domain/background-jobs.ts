@@ -279,3 +279,6 @@ export function activityAttention(definitions: readonly BackgroundJobTypeDefinit
     triggers: [JobTrigger.ADMIN, JobTrigger.COMMISSIONER] satisfies readonly PersonJobTrigger[],
   };
 }
+
+/** The unnarrowed grid's window: the last day. */
+export const ACTIVITY_DEFAULT_WINDOW_HOURS = 24;

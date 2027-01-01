@@ -826,7 +826,7 @@ In each field load's unit of work, after the field, `ProviderGameSlateService.sy
 two teams. The run reads the event's stored games once, as their schedule and never a score
 (`EventGamesReader.gameSchedules`, #4035), and again only after a step that wrote them. Nothing
 loads while a team is missing from the field. A load a domain rule refuses (a
-`SportEventError`, such as `BRACKET_INVALID`) undoes only its own writes and raises a
+`CodedError`, such as `BRACKET_INVALID`) undoes only its own writes and raises a
 `GAMES_NOT_SYNCED` finding on the event in the same commit as the field (resolved once a later
 load is not refused). The sync's run keeps the refusal as a `GAMES_NOT_SYNCED` warning whose
 `reasonCode` is the refusal's `ApiErrorCode` (#3433; its `message` is audit text only), with the
@@ -972,7 +972,7 @@ league's box scores for the Games it is given, by each Game's provider id, and t
   Cup's goals, assists and shots on target. A stat sent as null has no row. PGA TOUR and Formula 1
   have none.
 
-- **Settling on final box scores** (#2670). A contest picking players (`PLAYER_PICK_CONTEST_TYPES`)
+- **Settling on final box scores** (#2670). A contest picking players (`ContestTypeDefinition.picksPlayers`)
   settles only once every final Game of its covered slots has had a box score read begun after
   the Game was final, written and its players scored: the composite score writer stamps
   `SportEventRoundMatchGame.finalBoxScoreAt` once, in the same write as the scores (the box score
@@ -992,7 +992,7 @@ league's box scores for the Games it is given, by each Game's provider id, and t
 
 **Which Games are read, and when** (#2026 part B, `ProviderSyncKind.BOX_SCORES`). The sync tick
 reads box scores only for leagues with an active template of a contest type that picks players
-(`PLAYER_PICK_CONTEST_TYPES`, the Clutch Card today), and in them only the Games in play or final
+(`ContestTypeDefinition.picksPlayers`, the Clutch Card today), and in them only the Games in play or final
 of a slot such a contest covers (`SyncDueWorkReader.findBoxScoreGames`) while it is open or live,
 or settled within its provider league's **stat correction window** (`ProviderLeague.statCorrectionHours`,
 five days to start, edited on the Providers page; a contest's `endsAt` is when it settled). A final

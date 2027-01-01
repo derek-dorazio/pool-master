@@ -3,9 +3,9 @@
  * decision: `entryOfferOf` is the part of `decideAdminEntry` no value decides, so for every policy,
  * standing override and stored value, the offer refuses exactly where the entry of a new value does.
  */
-import { AdminOverrideFact, AdminOverrideKind } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverridePolicy } from '@poolmaster/shared/domain';
 import { decideAdminEntry, entryOfferOf } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
-import { ADMIN_OVERRIDE_FACT_POLICIES, AdminOverridePolicy, type AdminOverrideFactPolicy } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
+import { ADMIN_OVERRIDE_FACT_POLICIES, type AdminOverrideFactPolicy } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
 import { factAt, standingOverrideOn } from '../../support/standing-overrides';
 
 /** The odds fact under `policy`: a number full once stored, as a field row's ranking, seed and odds are. */

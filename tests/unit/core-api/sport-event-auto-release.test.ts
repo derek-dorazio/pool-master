@@ -242,7 +242,7 @@ describe('SportEventService ready checks on a root admin\'s read (#1823)', () =>
     const event = await readySyncedDraft(store, sportLeague.id, 3);
 
     expect((await service.requireAdminSummaryWithReleaseChecks(event.id)).releaseChecks).toHaveLength(6);
-    await expect(service.requireReleasedSummary(event.id)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+    await expect(service.requireReleasedSummary(event.id)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND' });
     await service.releaseEvent(event.id);
     expect((await service.requireAdminSummaryWithReleaseChecks(event.id)).releaseChecks).toBeUndefined();
     expect((await service.requireReleasedSummary(event.id)).releaseChecks).toBeUndefined();
@@ -275,7 +275,7 @@ describe('SportEventService ready checks on a root admin\'s read (#1823)', () =>
     const event = await readySyncedDraft(store, sportLeague.id, 3);
     store.addToField(event.id, 'participant-untiered');
 
-    await expect(service.releaseEvent(event.id)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_READY', statusCode: 422, message: expect.stringContaining('have no tier') });
+    await expect(service.releaseEvent(event.id)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_READY', message: expect.stringContaining('have no tier') });
   });
 
   it('refuses every release of a draft whose feed names a format its provider does not score, and releases one of a scored format (#2430)', async () => {
@@ -284,7 +284,7 @@ describe('SportEventService ready checks on a root admin\'s read (#1823)', () =>
     const team = await readySyncedDraft(store, sportLeague.id, 3, { format: CompetitionFormat.TEAM_SCORE });
     const individual = await readySyncedDraft(store, sportLeague.id, 4, { format: CompetitionFormat.INDIVIDUAL_SCORE });
 
-    await expect(service.releaseEvent(team.id)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_READY', statusCode: 422, message: expect.stringContaining('its provider does not score team stroke play') });
+    await expect(service.releaseEvent(team.id)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_READY', message: expect.stringContaining('its provider does not score team stroke play') });
     await expect(service.autoReleaseEvent(team.id)).resolves.toMatchObject({ outcome: ReleaseAttemptOutcome.HELD });
     await expect(service.releaseEvent(individual.id)).resolves.toMatchObject({ consequence: { eventBecomes: SportEventStatus.SCHEDULED } });
   });
@@ -297,7 +297,7 @@ describe('SportEventService ready checks on a root admin\'s read (#1823)', () =>
     store.emptySeatCounts.set(early.id, 1);
 
     await expect(service.autoReleaseEvent(inWindow.id)).resolves.toMatchObject({ outcome: ReleaseAttemptOutcome.HELD });
-    await expect(service.releaseEvent(inWindow.id)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_READY', statusCode: 422, message: expect.stringContaining('1 bracket seat(s) have no team') });
+    await expect(service.releaseEvent(inWindow.id)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_READY', message: expect.stringContaining('1 bracket seat(s) have no team') });
     const earlyChecks = (await service.requireAdminSummaryWithReleaseChecks(early.id)).releaseChecks;
     expect(earlyChecks).toContainEqual({ key: ReleaseCheckKey.SEATS_FILLED, passed: false, holds: ReleaseCheckHold.NOTHING, value: { emptySeats: 1, unnamedSeedGroups: [] } });
     await expect(service.releaseEvent(early.id)).resolves.toMatchObject({ consequence: { eventBecomes: SportEventStatus.SCHEDULED } });

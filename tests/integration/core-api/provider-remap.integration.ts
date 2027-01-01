@@ -228,7 +228,7 @@ describe('Provider switch (#2032)', () => {
     })]);
     const settings = integrationSportEventServices(getAppPrisma(), providerLookup()).sportLeagues;
     await expect(asWriteRoute(() => settings.selectSyncProviders(league.id, { providerLeagueId: league.nextProviderLeagueId })))
-      .rejects.toMatchObject({ code: 'PROVIDER_SWITCH_NOT_READY', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'PROVIDER_SWITCH_NOT_READY' });
 
     await getPrisma().sportLeaguePositionProviderMapping.create({ data: { sportLeagueId: league.id, meaning: PositionProviderCodeMeaning.NAMES_POSITION, sportLeaguePositionId: kicker, sportLeagueProviderMappingId: league.nextMappingId, providerCode: 'K' } });
     await runRemapJob(league, () => new Date(NOW.getTime() + 60_000));
@@ -249,7 +249,7 @@ describe('Provider switch (#2032)', () => {
 
     const settings = integrationSportEventServices(getAppPrisma(), providerLookup()).sportLeagues;
     await expect(asWriteRoute(() => settings.selectSyncProviders(league.id, { providerLeagueId: league.nextProviderLeagueId })))
-      .rejects.toMatchObject({ code: 'PROVIDER_SWITCH_NOT_READY', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'PROVIDER_SWITCH_NOT_READY' });
     expect(await syncMappingIdOf(getPrisma(), league.id)).toBe(league.currentMappingId);
 
     await runRemapJob(league);
@@ -303,7 +303,7 @@ describe('Provider switch (#2032)', () => {
 
     const settings = integrationSportEventServices(getAppPrisma(), providerLookup()).sportLeagues;
     const refusal = asWriteRoute(() => settings.selectSyncProviders(league.id, { providerLeagueId: league.nextProviderLeagueId }));
-    await expect(refusal).rejects.toMatchObject({ code: 'PROVIDER_SWITCH_NOT_READY', statusCode: 409 });
+    await expect(refusal).rejects.toMatchObject({ code: 'PROVIDER_SWITCH_NOT_READY' });
     await expect(refusal).rejects.toThrow(/Bowl Week Top 10 \(top 10\), Top 25 Saturdays \(top 25\)/);
     await expect(refusal).rejects.not.toThrow(/Every Game Saturdays/);
     expect(await syncMappingIdOf(getPrisma(), league.id)).toBe(league.currentMappingId);
@@ -336,7 +336,7 @@ describe('Provider switch (#2032)', () => {
     })]);
     const settings = integrationSportEventServices(getAppPrisma(), providerLookup()).sportLeagues;
     await expect(asWriteRoute(() => settings.selectSyncProviders(league.id, { providerLeagueId: league.nextProviderLeagueId })))
-      .rejects.toMatchObject({ code: 'PROVIDER_SWITCH_NOT_READY', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'PROVIDER_SWITCH_NOT_READY' });
 
     const admin = await createTestUser({ isRootAdmin: true });
     const setId = () => getApp().inject({
@@ -740,7 +740,7 @@ describe('REMAP_PROVIDER job', () => {
 
     const latest = await eachCallAsWriteRoute(integrationAdapters().providerRemap, ['writePlayerMappings', 'writeGameMappings']).findLatestRemap(league.id, league.nextProviderLeagueId);
     expect(latest?.status).not.toBe(BackgroundJobStatus.SUCCEEDED);
-    await expect(switchToNext()).rejects.toMatchObject({ code: 'PROVIDER_SWITCH_NOT_READY', statusCode: 409 });
+    await expect(switchToNext()).rejects.toMatchObject({ code: 'PROVIDER_SWITCH_NOT_READY' });
     expect(await syncMappingIdOf(prisma, league.id)).toBe(league.currentMappingId);
 
     await runRemapJob(league, () => new Date(NOW.getTime() + 60_000));

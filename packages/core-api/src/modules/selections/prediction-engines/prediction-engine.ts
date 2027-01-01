@@ -9,16 +9,7 @@
  * be submitted.
  */
 
-import {
-  compareMatchPlaces,
-  type ContestScoring,
-  type ContestRules,
-  type PredictionContestType,
-  type SportEventRoundMatchResults,
-  type SportEventRoundMatchStructure,
-  type SurvivorWeekOutcome,
-} from '@poolmaster/shared/domain';
-import type { PickWindow } from '../../contests/entry-window';
+import { compareMatchPlaces, type ContestScoring, type ContestRules, type PredictionContestType, type SportEventRoundMatchResults, type SportEventRoundMatchStructure, type SurvivorWeekOutcome, type PickWindow, type PredictionIssueKind } from '@poolmaster/shared/domain';
 import type { BracketScore, FedSeat, PredictedSides } from '../../scoring-families/head-to-head/bracket-picks';
 import type { ReseedBye } from '../../events/bracket-reseed';
 
@@ -37,25 +28,6 @@ export function byBracketPlace(left: PickScreenGameOrder, right: PickScreenGameO
 export function byKickoffThenPlace(left: PickScreenGameOrder, right: PickScreenGameOrder): number {
   return left.kickoff.getTime() - right.kickoff.getTime() || compareMatchPlaces(left.match, right.match);
 }
-
-/** What stops a week's picks being submitted. */
-export const PredictionIssueKind = {
-  /** A game of the week has no pick. */
-  WEEK_INCOMPLETE: 'WEEK_INCOMPLETE',
-  /** A confidence pool's pick holds no value. */
-  CONFIDENCE_MISSING: 'CONFIDENCE_MISSING',
-  /** A confidence pool's picks all hold a value, but not 1 to the week's game count, each used once. */
-  CONFIDENCE_INVALID: 'CONFIDENCE_INVALID',
-  /** No guess of the tiebreaker game's total points: a bracket's final (#721), a week's last game (#717). */
-  TIEBREAKER_MISSING: 'TIEBREAKER_MISSING',
-  /** A survivor week (#719) has other than one pick: the event's first round needs one, and any round holds at most one. */
-  ONE_PICK_REQUIRED: 'ONE_PICK_REQUIRED',
-  /** A survivor pick names a team the entry picked in another week or round. */
-  TEAM_ALREADY_USED: 'TEAM_ALREADY_USED',
-  /** A survivor entry is out, so it plays no later week. */
-  ENTRY_ELIMINATED: 'ENTRY_ELIMINATED',
-} as const;
-export type PredictionIssueKind = (typeof PredictionIssueKind)[keyof typeof PredictionIssueKind];
 
 export type PredictionIssue =
   | { kind: typeof PredictionIssueKind.WEEK_INCOMPLETE; pickedCount: number; gameCount: number }
@@ -127,8 +99,6 @@ export interface PredictionEngine {
   readonly contestType: PredictionContestType;
   /** When a pick closes and is revealed to the league: at its game's kickoff, or at the event's start. */
   readonly pickWindow: PickWindow;
-  /** One pick per round of the event (survivor: a week, or a playoff round) rather than one per game: a new pick replaces the entry's other one in its round. */
-  readonly onePickPerRound: boolean;
   /** Whether the week's rules read the entry's earlier weeks of the contest (survivor's used teams and elimination). */
   readonly readsEarlierWeeks: boolean;
   /**

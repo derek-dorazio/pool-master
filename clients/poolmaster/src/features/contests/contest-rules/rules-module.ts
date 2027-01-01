@@ -189,13 +189,10 @@ export type RulesInputsProps = RulesContext & {
   values: ContestRulesValues;
 };
 
-/** Which screen a game setup's picks are made on: a list with a pick on each game, a list with one pick among them, or a bracket. */
-export type GamePreviewScreen = 'eachGame' | 'onePick' | 'bracket';
-
 /** The setup's rules as a pick preview reads them: a roster setup's, or a game setup's. */
 export type PreviewRules =
   | { kind: 'roster'; rules: RosterPickPreviewRequest['rules'] }
-  | { kind: 'games'; screen: GamePreviewScreen; rules: GamePickPreviewRequest['rules']; pickBasis: GamePickPreviewRequest['pickBasis'] };
+  | { kind: 'games'; rules: GamePickPreviewRequest['rules']; pickBasis: GamePickPreviewRequest['pickBasis'] };
 
 /**
  * Everything the web does with one variant of the contest rules. The table gives the module for a

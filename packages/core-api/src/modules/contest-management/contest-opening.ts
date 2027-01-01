@@ -21,13 +21,13 @@ import {
   SportEventStatus,
   picksByPrice,
   TierSetKind,
-  tierSetKindOf,
   type SportLeagueEvent,
   type SportLeagueSeasonSlot,
   type SportEvent,
+  ContestCutoffKind,
 } from '@poolmaster/shared/domain';
 import { evaluateEventOperationalState } from '../events/operational-timing';
-import { ContestCutoffKind, cutoffTiming, slotWaitsForFeedingGames, type EventTiming } from '../contests/entry-window';
+import { cutoffTiming, slotWaitsForFeedingGames, type EventTiming } from '../contests/entry-window';
 import type { ContestCreateSportEventReader, ContestCreateSportEventState } from './service';
 import { picksWeekByWeek, weeklyGamesWait } from './event-games';
 
@@ -83,7 +83,7 @@ export type EventOpeningReason = typeof ContestOpeningReason.EVENT_NOT_RELEASED 
 export interface EventContestOpening {
   contestType: ContestType;
   opening: ContestOpening;
-  /** Which of a slot's sets a contest of the type picks from (`tierSetKindOf`, #2054); null for none. */
+  /** Which of a slot's sets a contest of the type picks from (`ContestTypeDefinition.tierSetKind`, #2054); null for none. */
   tierSetKind: TierSetKind | null;
   /** Why it is NOT_YET or CLOSED; null when OPEN. */
   reason: EventOpeningReason | null;
@@ -114,7 +114,8 @@ export function slotsWindow(event: EventTiming & { id: string }, slots: readonly
  * its own game's kickoff (#711). Otherwise a started window is closed, and an event not started
  * waits to be released, then for its field.
  */
-export function eventOpening(event: EventOpeningState, contestType: ContestType, now: Date, startWindow?: EventTiming): EventContestOpening {
+export function eventOpening(event: EventOpeningState, typeDefinition: Pick<ContestTypeDefinition, 'code' | 'tierSetKind'>, now: Date, startWindow?: EventTiming): EventContestOpening {
+  const { code: contestType } = typeDefinition;
   const eventReasons = evaluateEventOperationalState({
     status: event.status,
     startDate: event.startDate,
@@ -128,13 +129,13 @@ export function eventOpening(event: EventOpeningState, contestType: ContestType,
     && event.status === SportEventStatus.IN_PROGRESS
     && eventReasons.every((reason) => reason === 'EVENT_STARTED');
   if (readinessReasons.length === 0 || (knockoutUnderWay && contestType === ContestType.SQUARES)) {
-    return { contestType, opening: ContestOpening.OPEN, tierSetKind: tierSetKindOf(contestType), reason: null };
+    return { contestType, opening: ContestOpening.OPEN, tierSetKind: typeDefinition.tierSetKind, reason: null };
   }
   if (readinessReasons.includes('EVENT_STARTED')) {
-    return { contestType, opening: ContestOpening.CLOSED, tierSetKind: tierSetKindOf(contestType), reason: ContestOpeningReason.EVENT_STARTED };
+    return { contestType, opening: ContestOpening.CLOSED, tierSetKind: typeDefinition.tierSetKind, reason: ContestOpeningReason.EVENT_STARTED };
   }
   const reason = readinessReasons.includes('EVENT_NOT_RELEASED') ? ContestOpeningReason.EVENT_NOT_RELEASED : ContestOpeningReason.FIELD_NOT_LOADED;
-  return { contestType, opening: ContestOpening.NOT_YET, tierSetKind: tierSetKindOf(contestType), reason };
+  return { contestType, opening: ContestOpening.NOT_YET, tierSetKind: typeDefinition.tierSetKind, reason };
 }
 
 /**
@@ -169,7 +170,7 @@ export async function contestOpening(
     ? undefined
     : (await reader.findSlots([sportEvent.id])).get(sportEvent.id)?.find((slot) => slot.id === setup.startSlot?.seasonSlotId);
   const window = startSlot === undefined ? undefined : slotsWindow(sportEvent, [startSlot]);
-  const eventRow = eventOpening(sportEvent, setup.contestType, now, window);
+  const eventRow = eventOpening(sportEvent, setup.typeDefinition, now, window);
   if (eventRow.opening === ContestOpening.CLOSED) {
     return { opening: ContestOpening.CLOSED, reason: eventRow.reason, closesAt: null };
   }
@@ -214,7 +215,7 @@ export async function contestOpening(
   }
   // A contest picking players waits for the player tier set of the slot it starts at (#2030); with
   // no start slot it has no set to pick from yet.
-  if (tierSetKindOf(setup.contestType) === TierSetKind.PLAYER
+  if (setup.typeDefinition.tierSetKind === TierSetKind.PLAYER
     && (setup.startSlot === undefined || !await reader.isPlayerSetBuilt(sportEvent.id, setup.startSlot.seasonSlotId))) {
     return { opening: ContestOpening.NOT_YET, reason: ContestOpeningReason.PICKS_NOT_TIERED, closesAt };
   }
@@ -268,9 +269,9 @@ export interface EventOpeningFacts extends SportLeagueEvent, Pick<SportEvent, 's
  * lock (`slotToLockNext`, #3078), so that slot's window is the one judged (#2639); with none ahead, the
  * event's own. Create contest checks the chosen slots' and game's own cutoff when it takes the contest.
  */
-export function eventContestOpenings(event: EventOpeningFacts, offeredContestTypes: readonly ContestType[], now: Date): EventContestOpening[] {
+export function eventContestOpenings(event: EventOpeningFacts, offeredContestTypes: readonly ContestTypeDefinition[], now: Date): EventContestOpening[] {
   const state: EventOpeningState = { ...event, playsMatches: eventPlaysMatches(event) };
   const next = slotToLockNext(event.slots, now);
   const window = next === null ? undefined : slotsWindow(event, [next]);
-  return offeredContestTypes.map((contestType) => eventOpening(state, contestType, now, window));
+  return offeredContestTypes.map((typeDefinition) => eventOpening(state, typeDefinition, now, window));
 }

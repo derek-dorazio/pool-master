@@ -186,9 +186,9 @@ describe('ProviderSeasonScheduleReader tour reads', () => {
     const unsynced = await createTourLeague(null);
 
     await expect(service().listSeasonEvents(randomUUID(), '2027'))
-      .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
+      .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND' });
     await expect(service().listSeasonEvents(unsynced.id, '2027'))
-      .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_SYNCED', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_SYNCED' });
   });
 
   it('reads one league\'s Season in the same statements however many other leagues are synced, since it asks for its own league alone', async () => {

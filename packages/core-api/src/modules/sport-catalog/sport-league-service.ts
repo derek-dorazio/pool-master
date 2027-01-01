@@ -39,7 +39,7 @@ import type { ProviderRemapRows } from '../ingestion/remap/provider-remap-rows';
 import type { ClutchCardOfferingReader, UnfinishedPlayerPickContests } from './clutch-card-offering-reader';
 import { SyncSwitchNewProviderValue, type PricingProfile, type SyncSwitchOverrideOutcome } from '@poolmaster/contract';
 import {
-  ProviderSyncKind,
+  CodedError, ProviderSyncKind,
   hasSwitchOnProvider,
   syncProviderOf,
   syncKindsOffered,
@@ -71,8 +71,9 @@ import {
   CLUTCH_CARD_SYNCS,
   type LockProfileChangeConsequence,
   type StartWithPrecision,
+  offeredSlotStatusMoves,
+  type AdminSlotStatusTarget,
 } from '@poolmaster/shared/domain';
-import { SportCatalogError } from './errors';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import type { JobsForWrite } from '../background-jobs/background-job-queue';
 import type { LockTimeService } from '../events/lock-time-service';
@@ -318,34 +319,34 @@ export class SportLeagueService {
   async createTestSlot(
     sportLeagueId: string,
     input: { slotDefinitionId: string; label: string; start: StartWithPrecision; end: StartWithPrecision | null },
-  ): Promise<SportLeagueSeasonSlot> {
+  ): Promise<{ slot: SportLeagueSeasonSlot; allowedStatusMoves: readonly AdminSlotStatusTarget[] }> {
     if (!this.deps.allowsTestData) {
       this.deps.logger?.warn({ action: 'sportLeagues.testSlotRefused', sportLeagueId }, 'Refused to make a test slot where test data is not allowed');
-      throw new SportCatalogError('This environment allows no test data, so no test slot can be made here.', 'TEST_DATA_NOT_ALLOWED', 403);
+      throw new CodedError('TEST_DATA_NOT_ALLOWED', 'This environment allows no test data, so no test slot can be made here.');
     }
     const sportLeague = await this.deps.sportLeagues.findCurrentSeason(sportLeagueId);
-    if (!sportLeague) throw new SportCatalogError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
+    if (!sportLeague) throw new CodedError('SPORT_LEAGUE_NOT_FOUND', `Sport league ${sportLeagueId} was not found.`);
     if (sportLeague.currentSeasonId === null) {
-      throw new SportCatalogError(`${sportLeague.name} has no current Season.`, 'SPORT_LEAGUE_HAS_NO_SEASON', 422);
+      throw new CodedError('SPORT_LEAGUE_HAS_NO_SEASON', `${sportLeague.name} has no current Season.`);
     }
     // A slot of one game ends when it starts, as the model allows a synced one to (#3290).
     if (input.end !== null && input.end.at.getTime() < input.start.at.getTime()) {
-      throw new SportCatalogError('A test slot must not end before it starts.', 'TEST_SLOT_ENDS_BEFORE_START', 422);
+      throw new CodedError('TEST_SLOT_ENDS_BEFORE_START', 'A test slot must not end before it starts.');
     }
     await requireYearOpen(this.deps.years, { sportLeagueSeasonId: sportLeague.currentSeasonId });
     const created = await this.deps.seasons.createTestSlot({ ...input, sportLeagueId, sportLeagueSeasonId: sportLeague.currentSeasonId });
     if (created.outcome === 'LABEL_TAKEN') {
-      throw new SportCatalogError(`The current Season already has a test slot labelled "${input.label}" on that definition.`, 'TEST_SLOT_LABEL_TAKEN', 409);
+      throw new CodedError('TEST_SLOT_LABEL_TAKEN', `The current Season already has a test slot labelled "${input.label}" on that definition.`);
     }
     if (created.outcome === 'DEFINITION_NOT_FOUND') {
-      throw new SportCatalogError(`Slot definition ${input.slotDefinitionId} is not one of ${sportLeague.name}'s.`, 'SLOT_DEFINITION_NOT_FOUND', 404);
+      throw new CodedError('SLOT_DEFINITION_NOT_FOUND', `Slot definition ${input.slotDefinitionId} is not one of ${sportLeague.name}'s.`);
     }
     if (created.outcome === 'COMPETITION_NOT_IN_SEASON') {
-      throw new SportCatalogError(`${sportLeague.name}'s current Season does not have the competition slot definition ${input.slotDefinitionId} is in.`, 'SLOT_COMPETITION_NOT_IN_SEASON', 422);
+      throw new CodedError('SLOT_COMPETITION_NOT_IN_SEASON', `${sportLeague.name}'s current Season does not have the competition slot definition ${input.slotDefinitionId} is in.`);
     }
     const { slot } = created;
     this.deps.logger?.info({ sportLeagueId, sportLeagueSeasonId: sportLeague.currentSeasonId, seasonSlotId: slot.id, label: input.label }, 'Created test slot');
-    return slot;
+    return { slot, allowedStatusMoves: offeredSlotStatusMoves(slot.status, { yearClosed: false }) };
   }
 
   /**
@@ -359,17 +360,17 @@ export class SportLeagueService {
   async deleteTestSlot(sportLeagueId: string, seasonSlotId: string): Promise<void> {
     const found = await this.deps.seasons.findTestSlotFacts(seasonSlotId);
     if (found === null || found.sportLeagueId !== sportLeagueId) {
-      throw new SportCatalogError(`Season slot ${seasonSlotId} is not one of sport league ${sportLeagueId}'s.`, 'SEASON_SLOT_NOT_FOUND', 404);
+      throw new CodedError('SEASON_SLOT_NOT_FOUND', `Season slot ${seasonSlotId} is not one of sport league ${sportLeagueId}'s.`);
     }
     if (!found.isTestData) {
-      throw new SportCatalogError('Only a test slot can be removed; the sync keeps every other.', 'SEASON_SLOT_NOT_TEST', 422);
+      throw new CodedError('SEASON_SLOT_NOT_TEST', 'Only a test slot can be removed; the sync keeps every other.');
     }
     await requireYearOpen(this.deps.years, { seasonSlotId });
     const sportEventId = await this.deps.slotPlays.findEventIdOnSlot(seasonSlotId);
     if (sportEventId !== null) {
       const contests = await this.deps.sportEventContests.countAllOnEvent(sportEventId);
       if (contests > 0) {
-        throw new SportCatalogError(`The test slot's event has ${contests} contest(s); remove them first.`, 'EVENT_HAS_CONTESTS', 409);
+        throw new CodedError('EVENT_HAS_CONTESTS', `The test slot's event has ${contests} contest(s); remove them first.`);
       }
     }
     // The event first, its owner's delete, then the slot it stood on: the route's one unit of work.
@@ -462,7 +463,7 @@ export class SportLeagueService {
   private async lockProfileChangeOf(sportLeague: SportLeague, platformLockProfileId: string | undefined): Promise<{ consequence: LockProfileChangeConsequence; followUps: JobsForWrite } | null> {
     if (platformLockProfileId === undefined || platformLockProfileId === sportLeague.platformLockProfileId) return null;
     const profile = await this.deps.platformLockProfiles.findById(platformLockProfileId);
-    if (profile === null) throw new SportCatalogError(`Lock profile ${platformLockProfileId} was not found.`, 'PLATFORM_LOCK_PROFILE_NOT_FOUND', 404);
+    if (profile === null) throw new CodedError('PLATFORM_LOCK_PROFILE_NOT_FOUND', `Lock profile ${platformLockProfileId} was not found.`);
     const change = await this.deps.lockTimes.lockProfileChange(sportLeague.id, profile);
     const followUps = await this.deps.domainEvents.collect({
       type: DomainEventType.SPORT_LEAGUE_LOCK_PROFILE_CHANGED,
@@ -495,12 +496,7 @@ export class SportLeagueService {
     const sportLeague = await this.requireLeagueWithSyncs(sportLeagueId);
     const change = await this.syncProviderChangeOf(sportLeague, request, () => Promise.resolve(held));
     if (change.state !== SyncProviderChangeState.READY) {
-      throw new SportCatalogError(
-        `${sportLeague.name} cannot change the provider of ${change.syncKinds.join(', ')} yet: ${change.state === SyncProviderChangeState.CHECKING ? 'its re-map is still running' : change.blockers.join(', ')}${strandedText(change)}.`,
-        'PROVIDER_SWITCH_NOT_READY',
-        409,
-        toProviderSwitchNotReadyDetails(change),
-      );
+      throw new CodedError('PROVIDER_SWITCH_NOT_READY', `${sportLeague.name} cannot change the provider of ${change.syncKinds.join(', ')} yet: ${change.state === SyncProviderChangeState.CHECKING ? 'its re-map is still running' : change.blockers.join(', ')}${strandedText(change)}.`, toProviderSwitchNotReadyDetails(change));
     }
     await this.deps.sportLeagues.setSyncProviders(sportLeague.id, { syncKinds: change.syncKinds, providerLeagueId: request.providerLeagueId });
     if (change.providersLeft.length > 0) {
@@ -565,7 +561,7 @@ export class SportLeagueService {
       const offered = syncKindsOffered({ namesPositions, offersPlayerPicks });
       const notOffered = (asked ?? []).filter((kind) => !offered.includes(kind));
       if (notOffered.length > 0) {
-        throw new SportCatalogError(`Provider league ${providerLeagueId} does not offer ${notOffered.join(', ')} for ${sportLeague.name}.`, 'SYNC_KIND_NOT_OFFERED', 422);
+        throw new CodedError('SYNC_KIND_NOT_OFFERED', `Provider league ${providerLeagueId} does not offer ${notOffered.join(', ')} for ${sportLeague.name}.`);
       }
       syncKinds = asked ?? offered;
     }
@@ -573,7 +569,7 @@ export class SportLeagueService {
     const covered = kindOrder.filter(readsAfter);
     const uncovered = kindOrder.filter((kind) => !readsAfter(kind));
     if (!readsAfter(ProviderSyncKind.EVENTS) && covered.length > 0) {
-      throw new SportCatalogError(`${sportLeague.name} has no events provider, and its other syncs need one: choose its events provider first.`, 'SYNC_PROVIDER_EVENTS_REQUIRED', 422);
+      throw new CodedError('SYNC_PROVIDER_EVENTS_REQUIRED', `${sportLeague.name} has no events provider, and its other syncs need one: choose its events provider first.`);
     }
     if (sportLeague.isActive) this.assertActiveLeagueSynced(sportLeague, { hasEvents: readsAfter(ProviderSyncKind.EVENTS) });
     const switching = providerLeagueId === null ? [] : syncKinds.filter((kind) => {
@@ -651,11 +647,7 @@ export class SportLeagueService {
   private assertActiveLeagueSynced(sportLeague: Pick<SportLeague, 'id' | 'name'>, after: { hasEvents: boolean }): void {
     if (after.hasEvents) return;
     this.deps.logger?.warn({ sportLeagueId: sportLeague.id }, 'Refused leaving an active sport league with no feed');
-    throw new SportCatalogError(
-      `${sportLeague.name} would be active with no feed. Choose its events provider to turn it on, or turn it off to stop its sync.`,
-      'SPORT_LEAGUE_NOT_SYNCED',
-      422,
-    );
+    throw new CodedError('SPORT_LEAGUE_NOT_SYNCED', `${sportLeague.name} would be active with no feed. Choose its events provider to turn it on, or turn it off to stop its sync.`);
   }
 
   /**
@@ -673,23 +665,15 @@ export class SportLeagueService {
   private async assertEventSyncFits(sportLeague: Pick<SportLeague, 'id' | 'name' | 'sportId'>, providerLeagueId: string): Promise<SyncProviderLeagueCandidate> {
     const found = await this.deps.providers.findLeague(providerLeagueId);
     if (found === null) {
-      throw new SportCatalogError(`Provider league ${providerLeagueId} was not found.`, 'PROVIDER_LEAGUE_NOT_FOUND', 404);
+      throw new CodedError('PROVIDER_LEAGUE_NOT_FOUND', `Provider league ${providerLeagueId} was not found.`);
     }
     const sportRow = await this.deps.sports.findById(sportLeague.sportId);
     const refusal = this.syncRefusal(sportRow?.sport ?? null, found);
     if (refusal === 'PROVIDER_SPORT_MISMATCH') {
-      throw new SportCatalogError(
-        `${found.provider.name}'s ${found.league.code} plays ${found.league.sport}, so it cannot sync ${sportLeague.name}.`,
-        'PROVIDER_SPORT_MISMATCH',
-        422,
-      );
+      throw new CodedError('PROVIDER_SPORT_MISMATCH', `${found.provider.name}'s ${found.league.code} plays ${found.league.sport}, so it cannot sync ${sportLeague.name}.`);
     }
     if (refusal === 'PROVIDER_NOT_RUNNING') {
-      throw new SportCatalogError(
-        `${found.provider.name}'s ${found.league.code} is switched off or not running, so it cannot sync ${sportLeague.name}.`,
-        'PROVIDER_NOT_RUNNING',
-        422,
-      );
+      throw new CodedError('PROVIDER_NOT_RUNNING', `${found.provider.name}'s ${found.league.code} is switched off or not running, so it cannot sync ${sportLeague.name}.`);
     }
     return found;
   }
@@ -716,7 +700,7 @@ export class SportLeagueService {
   async listSyncableProviderLeagues(sportLeagueId: string): Promise<SyncableProviderLeague[]> {
     const sportLeague = await this.deps.sportLeagueSyncs.findSyncProvidersOf(sportLeagueId);
     if (sportLeague === null) {
-      throw new SportCatalogError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
+      throw new CodedError('SPORT_LEAGUE_NOT_FOUND', `Sport league ${sportLeagueId} was not found.`);
     }
     const sport = (await this.deps.sports.findById(sportLeague.sportId))?.sport ?? null;
     // An unsynced league has nothing to switch from, so it re-maps onto none (PROVIDER_REMAP_NOT_A_SWITCH).
@@ -748,11 +732,7 @@ export class SportLeagueService {
         action: 'sportLeagueService.deleteSportLeague.inUse',
         data: { sportLeagueId, ...uses },
       }, 'Refused to delete a sport league that is still in use');
-      throw new SportCatalogError(
-        `${name} still has ${inUse.join(', ')}, so it cannot be deleted.`,
-        'SPORT_LEAGUE_IN_USE',
-        409,
-      );
+      throw new CodedError('SPORT_LEAGUE_IN_USE', `${name} still has ${inUse.join(', ')}, so it cannot be deleted.`);
     }
     await this.deps.overrides.deleteOfSportLeague(sportLeagueId);
     await this.deps.sportLeagues.delete(sportLeagueId);
@@ -775,7 +755,7 @@ export class SportLeagueService {
   private async assertScoringProfileExists(platformScoringProfileId: string | null | undefined): Promise<void> {
     if (platformScoringProfileId === undefined || platformScoringProfileId === null) return;
     if (!(await this.deps.platformScoringProfiles.exists(platformScoringProfileId))) {
-      throw new SportCatalogError(`Scoring profile ${platformScoringProfileId} was not found.`, 'PLATFORM_SCORING_PROFILE_NOT_FOUND', 404);
+      throw new CodedError('PLATFORM_SCORING_PROFILE_NOT_FOUND', `Scoring profile ${platformScoringProfileId} was not found.`);
     }
   }
   /**
@@ -787,18 +767,18 @@ export class SportLeagueService {
     if (playerPlatformTierProfileId === undefined || playerPlatformTierProfileId === null) return;
     const profile = await this.deps.platformTierProfiles.findById(playerPlatformTierProfileId);
     if (profile === null) {
-      throw new SportCatalogError(`Tier profile ${playerPlatformTierProfileId} was not found.`, 'PLATFORM_TIER_PROFILE_NOT_FOUND', 404);
+      throw new CodedError('PLATFORM_TIER_PROFILE_NOT_FOUND', `Tier profile ${playerPlatformTierProfileId} was not found.`);
     }
     const [firstSource] = profile.sources;
     if (firstSource !== FieldOrderBasis.RATING) {
       this.deps.logger?.warn({ playerPlatformTierProfileId, sources: profile.sources }, 'Refused a player tier profile that does not order by rating first');
-      throw new SportCatalogError(`Tier profile ${playerPlatformTierProfileId} does not order players by rating first.`, 'PLAYER_TIER_PROFILE_NOT_BY_RATING', 422);
+      throw new CodedError('PLAYER_TIER_PROFILE_NOT_BY_RATING', `Tier profile ${playerPlatformTierProfileId} does not order players by rating first.`);
     }
   }
   private async assertRatingProfileExists(platformRatingProfileId: string | null | undefined): Promise<void> {
     if (platformRatingProfileId === undefined || platformRatingProfileId === null) return;
     if (!(await this.deps.platformRatingProfiles.exists(platformRatingProfileId))) {
-      throw new SportCatalogError(`Rating profile ${platformRatingProfileId} was not found.`, 'PLATFORM_RATING_PROFILE_NOT_FOUND', 404);
+      throw new CodedError('PLATFORM_RATING_PROFILE_NOT_FOUND', `Rating profile ${platformRatingProfileId} was not found.`);
     }
   }
 
@@ -814,12 +794,7 @@ export class SportLeagueService {
   ): void {
     if (unfinished.total === 0 || !changeTakesClutchCardAway(sportLeague, { profiles: updates })) return;
     this.deps.logger?.warn({ sportLeagueId: sportLeague.id, contestIds: unfinished.contests.map((contest) => contest.id), unfinishedTotal: unfinished.total }, 'Refused a sport league profile edit that would strand its running Clutch Cards');
-    throw new SportCatalogError(
-      `${sportLeague.name} would no longer offer the Clutch Card, which ${namedContests(unfinished)} still ${unfinished.total === 1 ? 'needs' : 'need'}: keep its scoring, rating and player tier profiles until those contests finish.`,
-      'SPORT_LEAGUE_CLUTCH_CARD_RUNNING',
-      409,
-      toStrandedClutchCards(unfinished),
-    );
+    throw new CodedError('SPORT_LEAGUE_CLUTCH_CARD_RUNNING', `${sportLeague.name} would no longer offer the Clutch Card, which ${namedContests(unfinished)} still ${unfinished.total === 1 ? 'needs' : 'need'}: keep its scoring, rating and player tier profiles until those contests finish.`, toStrandedClutchCards(unfinished));
   }
 
   /**
@@ -834,18 +809,14 @@ export class SportLeagueService {
       ? this.deps.platformTierProfiles.findBySportLeague(sportLeague.id)
       : this.deps.platformTierProfiles.findById(named.platformTierProfileId));
     if (platformTierProfile === null) {
-      throw new SportCatalogError(`Tier profile ${named.platformTierProfileId} was not found.`, 'PLATFORM_TIER_PROFILE_NOT_FOUND', 404);
+      throw new CodedError('PLATFORM_TIER_PROFILE_NOT_FOUND', `Tier profile ${named.platformTierProfileId} was not found.`);
     }
     const pricingProfile = this.deps.pricingProfileDefinitions.definitionOf(named.pricingProfile ?? sportLeague.pricingProfile);
     const [tierFirst] = platformTierProfile.sources;
     const [pricingFirst] = pricingProfile.sources;
     if (tierFirst !== pricingFirst) {
       this.deps.logger?.warn({ sportLeagueId: sportLeague.id, platformTierProfileId: platformTierProfile.id, pricingProfile: pricingProfile.code, tierFirst, pricingFirst }, 'Refused sport league profiles that start with different sources');
-      throw new SportCatalogError(
-        `Tier profile ${platformTierProfile.name} starts with ${tierFirst} and pricing profile ${pricingProfile.code} starts with ${pricingFirst}. A league's two profiles start with the same source.`,
-        'PROFILE_FIRST_SOURCES_DIFFER',
-        422,
-      );
+      throw new CodedError('PROFILE_FIRST_SOURCES_DIFFER', `Tier profile ${platformTierProfile.name} starts with ${tierFirst} and pricing profile ${pricingProfile.code} starts with ${pricingFirst}. A league's two profiles start with the same source.`);
     }
     if (named.platformTierProfileId !== undefined) await this.assertPlayoffTiersFilled(sportLeague, platformTierProfile);
   }
@@ -862,12 +833,7 @@ export class SportLeagueService {
       const thin = findThinPlayoffTier(platformTierProfile, seats);
       if (thin === null) continue;
       this.deps.logger?.warn({ sportLeagueId: sportLeague.id, platformTierProfileId: platformTierProfile.id, ...thin }, 'Refused a tier profile that leaves a playoff tier with too few teams');
-      throw new SportCatalogError(
-        `A playoff tier holds at least ${PLAYOFF_TIER_TEAMS_MIN} teams; tier profile ${platformTierProfile.name} would leave tier ${thin.tierNumber} of ${sportLeague.name}'s playoff with ${thin.teamCount}.`,
-        'PLATFORM_TIER_PROFILE_TIER_TOO_SMALL',
-        422,
-        { ...thin, minTeamCount: PLAYOFF_TIER_TEAMS_MIN },
-      );
+      throw new CodedError('PLATFORM_TIER_PROFILE_TIER_TOO_SMALL', `A playoff tier holds at least ${PLAYOFF_TIER_TEAMS_MIN} teams; tier profile ${platformTierProfile.name} would leave tier ${thin.tierNumber} of ${sportLeague.name}'s playoff with ${thin.teamCount}.`, { ...thin, minTeamCount: PLAYOFF_TIER_TEAMS_MIN });
     }
   }
 
@@ -924,7 +890,7 @@ export class SportLeagueService {
         sportDisplayOrder: sportRow.displayOrder,
         participantCount: participantCounts.get(sportLeague.id) ?? 0,
         sportEventCount: eventCounts.get(sportLeague.id) ?? 0,
-        contestTypes: offered.get(sportLeague.id) ?? [],
+        contestTypes: (offered.get(sportLeague.id) ?? []).map((definition) => definition.code),
       };
     });
   }
@@ -939,8 +905,8 @@ function requireSportOf(sportsById: ReadonlyMap<string, SportConfig>, sportLeagu
   return sportRow;
 }
 
-function sportLeagueNotFound(sportLeagueId: string): SportCatalogError {
-  return new SportCatalogError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
+function sportLeagueNotFound(sportLeagueId: string): CodedError {
+  return new CodedError('SPORT_LEAGUE_NOT_FOUND', `Sport league ${sportLeagueId} was not found.`);
 }
 
 /** What a refusal names: "2 events, 1 contest setup". Empty when nothing uses the sport league. */

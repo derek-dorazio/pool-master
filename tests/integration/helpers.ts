@@ -532,6 +532,7 @@ export function integrationEventPages(prisma: AppDatabase = getAppPrisma(), adap
     openingReader: () => createContestOpeningReader(integrationAdapters(prisma)),
     clutchCardOffering: adapters.clutchCardOfferings,
     pollSizes: adapters.leaguePollSizes,
+    contestTypeDefinitions: adapters.contestTypeDefinitions,
     scoringProfiles: adapters.platformScoringProfiles,
   });
 }

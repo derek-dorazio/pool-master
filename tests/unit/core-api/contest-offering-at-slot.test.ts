@@ -54,7 +54,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { routeUnitOfWorkOverADouble } from '../../support/unit-of-work';
 import type { ContestEventList } from '../../../packages/core-api/src/modules/contest-management/event-list';
 import { NO_POLL_SIZES } from '../../support/week-polls';
-import { withTypeDefinition } from '../../support/contest-type-definitions';
+import { contestTypeDefinitions, withTypeDefinition } from '../../support/contest-type-definitions';
 
 const NOW = new Date('2027-01-05T12:00:00.000Z');
 const NFL = 'sport-league-nfl';
@@ -261,6 +261,7 @@ function service(leagueContests: RunningContestShape[], templates: ContestConfig
       findWithSportById: jest.fn(async (_id: string) => options.found ?? null),
       findSportLeagueIdsByYear: jest.fn(async (_leagueId: string, _championshipYear: number) => options.sportLeaguesUsed ?? []),
     }),
+    contestTypeDefinitions,
     contestSetups: fakeContestSetupRepo({
       findSetupById: jest.fn(async (id: string) => templates.find((each) => each.id === id) ?? null),
       findActiveSetupsOfLeagues: jest.fn(async (_sportLeagueIds: readonly string[]) => templates),
@@ -458,7 +459,7 @@ describe('ContestManagementService.listContestStarts', () => {
     for (const found of [null, moving({ leagueId: 'league-2' })]) {
       const { service: management } = service([], [FROM_ROUND_CARD], { found });
 
-      await expect(management.listContestStarts('league-1', 'contest-moving')).rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND', statusCode: 404 });
+      await expect(management.listContestStarts('league-1', 'contest-moving')).rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND' });
     }
   });
 });
@@ -555,6 +556,6 @@ describe('ContestManagementService.listOfferingParticipants', () => {
     const management = new ContestManagementService({ ...deps, sportEventReader: { ...deps.sportEventReader, findById: async () => null } });
 
     await expect(management.listOfferingParticipants('league-1', { sportEventId: 'event-gone', seasonSlotIds: ['slot-super-bowl'] }))
-      .rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_FOUND', statusCode: 404 });
+      .rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_FOUND' });
   });
 });

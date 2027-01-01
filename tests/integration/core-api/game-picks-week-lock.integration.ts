@@ -61,6 +61,7 @@ function predictionService(before: () => Promise<void> = async () => {}) {
   };
   // A member's pick requests (#3414).
   return calledVia(new PredictionService({ entryDetails: integrationContestService(), eventResults: integrationEventResults(getAppPrisma()), eventRows: integrationAdapters(getAppPrisma()).sportEvents,
+    contestTypeDefinitions: integrationAdapters().contestTypeDefinitions,
     now: () => new Date(),
     seats: integrationAdapters().eventBracketSeats,
     polls: integrationOwners(getAppPrisma()).events.weekPolls,

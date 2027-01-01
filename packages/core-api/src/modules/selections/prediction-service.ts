@@ -38,41 +38,20 @@ import {
   LeagueStatus,
   ContestEntryStatus,
   contestEntryStatusMoveTo,
-  type ContestEntryStatusMove,
   ContestStatus,
   PickEmMode,
   PickOutcome,
   PredictionVoidReason,
-  type SportEventRoundSlot,
   ContestType,
   contestEntrySlotStatus, isEntrySubmittedOn,
   contestEntrySlotTiebreaker,
   entrySlotScope,
   entrySlotOfCoveredSlot,
   coversMatchRound,
-  type EntrySlotScope,
   hasEntered,
   isPredictionContestType,
-  type BracketContestRules,
-  type Contest,
-  type ContestWithCoverage,
-  type ContestWithDraw,
-  type ContestGamePickRules,
-  type ContestScoringSetup,
-  type ContestEntry,
-  type ContestEntryRoundMatchPrediction,
-  type PickEmContestRules,
-  type PredictionContestType,
-  type SportEvent,
   isActiveSquadMembership,
-  type SquadMembership,
-  type SportEventRoundMatchResults,
-  type SportEventRoundMatchSchedule,
-  type SportEventRoundMatchStructure,
-  type SportEventParticipant,
   survivorLivesOf,
-  type SurvivorContestRules,
-  type SurvivorWeekOutcome,
   bracketFinal,
   currentRoundNumber,
   hasSportEventStarted,
@@ -80,18 +59,17 @@ import {
   hasMissedCoveredSlot,
   isOutBeforeSlot,
   isEventVisibleTo,
-  type ContestTiebreaker,
   tiebreakerGuessIssue,
   GamePickBasis,
   isPickEmScoring,
-  type ContestScoring,
   pollRankOf,
   pollsBySeasonSlot,
   rankedSlate,
-  type SeasonSlotPoll,
   MatchStatus,
   picksCheckTimesOf,
-  type CheckTimes,
+  PickWindow,
+  PredictionIssueKind,
+  PickHolderKind,
 } from '@poolmaster/shared/domain';
 import { slotLabel } from '@poolmaster/shared/display-strings';
 import { gamePickTeamOf, teamByFieldRow, weekGameKickoff, weekGameSidesOf, type GamePickTeam, type WeekGameSide } from './week-games';
@@ -114,18 +92,37 @@ import type {
   SportEventRow,
   SquadMembershipRepository,
   SquadRepository,
+  ContestTypeDefinitionReader,
 } from '@poolmaster/shared/db';
 import type { EventResults } from '../events/event-derivations';
 import { gamesTakingChanges } from '../contests/slots-taking-picks';
-import { areMatchPicksOpen, areMatchPicksRevealed, contestCutoff, cutoffTiming, hasGameToLock, lockedOnlyPick, matchPickLocksAt, PickWindow, slotPicksRefusal, type EventTiming } from '../contests/entry-window';
+import {
+  areMatchPicksOpen,
+  areMatchPicksRevealed,
+  contestCutoff,
+  cutoffTiming,
+  hasGameToLock,
+  lockedOnlyPick,
+  matchPickLocksAt,
+  slotPicksRefusal,
+  type EventTiming,
+} from '../contests/entry-window';
 import { knockoutSeeds, withdrawnRowIds } from '../scoring-families/head-to-head/score-team';
-import { fedSeatsOf, pickedTeamOf, predictedOn, predictedSideOf, realSides, type FedSeat, type PredictedSides, type ScoredBracketPick } from '../scoring-families/head-to-head/bracket-picks';
-import { holderIdOf, holderOf, PickHolderKind, type PickTeamColumns } from '../scoring-families/head-to-head/pick-holder';
+import {
+  fedSeatsOf,
+  pickedTeamOf,
+  predictedOn,
+  predictedSideOf,
+  realSides,
+  type FedSeat,
+  type PredictedSides,
+  type ScoredBracketPick,
+} from '../scoring-families/head-to-head/bracket-picks';
+import { holderIdOf, holderOf, type PickTeamColumns } from '../scoring-families/head-to-head/pick-holder';
 import { reseedByesOf } from '../events/seeded-bracket';
 import type { ReseedBye } from '../events/bracket-reseed';
 import { VOIDING_CONTEST_TYPES, contestConfidenceGames, contestPickedGames, getPredictionEngine } from './prediction-engines/registry';
 import {
-  PredictionIssueKind,
   type PredictionEngine,
   type PickIssue,
   type PicksScore,
@@ -134,17 +131,52 @@ import {
   type SurvivorSlotWeek,
   type WeekPrediction,
 } from './prediction-engines/prediction-engine';
-import { selectionErrors, type SelectionError } from './selection-errors';
+import { selectionErrors } from './selection-errors';
 import { saveEntryDetails, type EntryDetailsOwner } from './entry-details-save';
 import type { GamePicksReceiptNotice } from '../notifications/entry-receipts';
 import { PickEmRulesMissingError } from '../contests/pick-em-standings';
-import { loadSurvivorRecords, openWeekShapes, survivorPicksByEntry, survivorWeeksOf, type OpenSurvivorWeek, type SurvivorRecords, type SurvivorRecordsReadDeps } from '../contests/survivor-standings';
+import {
+  loadSurvivorRecords,
+  openWeekShapes,
+  survivorPicksByEntry,
+  survivorWeeksOf,
+  type OpenSurvivorWeek,
+  type SurvivorRecords,
+  type SurvivorRecordsReadDeps,
+} from '../contests/survivor-standings';
 import type { EventGamesReads } from '../events/event-games-reader';
 import type { GameResultsReads } from '../events/game-results-reader';
 import { survivorRun, survivorTeamsUsedInCycle } from '../scoring-families/head-to-head/survivor';
 import type { JobsForWrite } from '../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { picksOfEvent, type GamePicks } from '../contest-entry-picks/game-picks';
+import type { CodedError,
+  ContestEntryStatusMove,
+  SportEventRoundSlot,
+  EntrySlotScope,
+  BracketContestRules,
+  Contest,
+  ContestWithCoverage,
+  ContestWithDraw,
+  ContestGamePickRules,
+  ContestScoringSetup,
+  ContestEntry,
+  ContestEntryRoundMatchPrediction,
+  PickEmContestRules,
+  PredictionContestType,
+  SportEvent,
+  SquadMembership,
+  SportEventRoundMatchResults,
+  SportEventRoundMatchSchedule,
+  SportEventRoundMatchStructure,
+  SportEventParticipant,
+  SurvivorContestRules,
+  SurvivorWeekOutcome,
+  ContestTiebreaker,
+  ContestScoring,
+  SeasonSlotPoll,
+  CheckTimes,
+  ContestEntryMethod } from '@poolmaster/shared/domain';
 
 export interface PredictionServiceDeps {
   contests: Pick<ContestRepository, 'findWithCoverageById' | 'findWithDrawById'>;
@@ -170,6 +202,8 @@ export interface PredictionServiceDeps {
   field: Pick<SportEventParticipantRepository, 'findBySportEvent' | 'countDistinctParticipants'>;
   participants: Pick<SportLeagueParticipantRepository, 'findByIds'>;
   predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntryAndEvent' | 'findContestsToVoid' | 'voidOnMatches' | 'findVoidedOnMatches'>;
+  /** What a setup's contest type is, for a preview only: it has no contest to carry the definition. */
+  contestTypeDefinitions: Pick<ContestTypeDefinitionReader, 'definitionOf'>;
   /** An entry's picks across a survivor season, and the one write of its picks. */
   gamePicks: SurvivorRecordsReadDeps['gamePicks'] & Pick<GamePicks, 'save'>;
   /** A bracket's seats and play-in links, for its play-in-fed seats (10h.2f.2); read only for a bracket. */
@@ -436,6 +470,9 @@ export interface GamePreview extends Omit<GamePickGame, 'revealed' | 'pick' | 'p
 export interface GamesPreview {
   sportEventId: string;
   contestType: PredictionContestType;
+  /** The contest type definition's two facts that say how the screen is drawn. */
+  entryMethod: ContestEntryMethod;
+  onePickPerRound: boolean;
   mode: PickEmMode | null;
   againstTheSpread: boolean;
   slate: GamePicksSlate | null;
@@ -884,7 +921,7 @@ export class PredictionService {
     if (input.tiebreakerValue !== undefined) this.assertTiebreakerTaken(context, input.tiebreakerValue);
 
     const gamesById = new Map(context.games.map((game) => [game.id, game]));
-    if (context.engine.onePickPerRound) {
+    if (context.contest.typeDefinition.onePickPerRound) {
       const perRound = new Map<number, number>();
       for (const pick of input.picks) {
         const round = gamesById.get(pick.sportEventRoundMatchId)?.roundNumber ?? 0;
@@ -1202,7 +1239,7 @@ export class PredictionService {
   }
 
   /** The refusal for the first thing stopping a week's picks from passing. */
-  private weekIssueError(context: WeekRefusalFacts, issue: PredictionIssue): SelectionError {
+  private weekIssueError(context: WeekRefusalFacts, issue: PredictionIssue): CodedError {
     switch (issue.kind) {
       case PredictionIssueKind.WEEK_INCOMPLETE:
         return selectionErrors.weekIncomplete(context.entry.id, issue.pickedCount, issue.gameCount);
@@ -1307,7 +1344,7 @@ export class PredictionService {
    * (409 PREDICTION_SLATE_NOT_SET), a week game outside the slate is not in play (422
    * PREDICTION_GAME_NOT_IN_SLATE, #2165), and any other is not the week's (404).
    */
-  private gameNotPickedError(context: Pick<WeekRules, 'slate' | 'weekGames' | 'sportEvent'>, sportEventRoundMatchId: string): SelectionError {
+  private gameNotPickedError(context: Pick<WeekRules, 'slate' | 'weekGames' | 'sportEvent'>, sportEventRoundMatchId: string): CodedError {
     const { slate } = context;
     if (slate !== null && context.weekGames.some((game) => game.id === sportEventRoundMatchId)) {
       return slate.waiting ? selectionErrors.slateNotSet(context.sportEvent.id) : selectionErrors.gameNotInSlate(sportEventRoundMatchId, slate.rankedTopN);
@@ -1355,8 +1392,8 @@ export class PredictionService {
   }
 
   /** The week's one pick once its game has locked; null while it can change, and in a pool that picks every game. */
-  private lockedOnlyPick({ engine, contest, window, weekGames, predictions, now }: PickWindowWeek): WeekPrediction | null {
-    return engine.onePickPerRound ? lockedOnlyPick(contest, window, weekGames, predictions, now) : null;
+  private lockedOnlyPick({ contest, window, weekGames, predictions, now }: PickWindowWeek): WeekPrediction | null {
+    return contest.typeDefinition.onePickPerRound ? lockedOnlyPick(contest, window, weekGames, predictions, now) : null;
   }
 
   /**
@@ -1383,7 +1420,7 @@ export class PredictionService {
    * have locked is refused by the game asked for, once it is known to be the week's
    * (`assertGameOpen`), so the answer names it.
    */
-  private weekClosedError(context: PickWindowWeek): SelectionError | null {
+  private weekClosedError(context: PickWindowWeek): CodedError | null {
     const { contest, entry, season } = context;
     const refusal = this.weekPicksRefusal(context);
     switch (refusal) {
@@ -1431,7 +1468,7 @@ export class PredictionService {
     const entry = this.entryOfContest(await this.deps.entries.findById(input.entryId), input);
     const [shown, ownEntry] = await Promise.all([this.shownWeekOf(week, entry), this.ownsEntry(entry, input.actorUserId)]);
     // A squares contest has no game picks, so no entry here enters by a box.
-    if (!ownEntry && !hasEntered(week.contest.contestType, { slots: entry.slots, holdsABox: false })) throw selectionErrors.entryNotFound(entry.id, input.contestId);
+    if (!ownEntry && !hasEntered(week.contest.typeDefinition, { slots: entry.slots, holdsABox: false })) throw selectionErrors.entryNotFound(entry.id, input.contestId);
     return { ...shown, entry, ownEntry };
   }
 
@@ -1868,9 +1905,13 @@ export class PredictionService {
       pick: pickByMatchId.get(match.id) ?? null,
     })).sort(engine.compareGames);
 
+    const { entryMethod, onePickPerRound } = this.deps.contestTypeDefinitions.definitionOf(setup.contestType);
+
     return {
       sportEventId: sportEvent.id,
       contestType: setup.contestType,
+      entryMethod,
+      onePickPerRound,
       mode: setup.mode,
       againstTheSpread: setup.againstTheSpread,
       slate: slateView(setup.slate),

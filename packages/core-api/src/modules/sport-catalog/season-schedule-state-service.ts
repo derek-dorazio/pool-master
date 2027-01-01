@@ -15,15 +15,14 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, CupRepository, SeasonScheduleStateFacts, SportLeagueSeasonRepository, UnitOfWork } from '@poolmaster/shared/db';
-import { AdminEntryReach, AdminOverrideFact, SeasonScheduleState, type AdminOverrideSeasonLocation, type AdminOverrideSyncEffect, type EnterableFactsWrite, type FactSource, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import { CodedError, AdminEntryReach, AdminOverrideFact, SeasonScheduleState, type AdminOverrideSeasonLocation, type AdminOverrideSyncEffect, type EnterableFactsWrite, type FactSource, type StandingAdminOverride, AdminEntryRefusal, AutoWriteDecision } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
-import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
+import { decideAdminEntry, refusalError, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import type { SeasonScheduleCompleteConsequence, SeasonScheduleEntryConsequence } from '../admin-overrides/admin-entry-consequence';
-import { AutoWriteDecision, decideAutoWrite, type AutoWriteOutcome } from '../admin-overrides/decide-auto-write';
+import { decideAutoWrite, type AutoWriteOutcome } from '../admin-overrides/decide-auto-write';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
 import { DomainEventType, type DomainEvents } from '../domain-events';
-import { SportCatalogError } from './errors';
 import type { ChampionshipYearFrozenRead } from '../championship/year-open';
 
 const SCHEDULE_STATE = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.SEASON_SCHEDULE_STATE];
@@ -102,9 +101,9 @@ export class SeasonScheduleStateService {
     const decision = entryOf(await this.standingOf(sportLeagueSeasonId), season);
     if (decision.refused !== null) {
       throw refusalError(decision.refused, {
-        [AdminEntryRefusal.FEED_STATES_IT]: () => new SportCatalogError(`The feed states ${season.name}'s schedule is not complete: change it through the feed's document.`, 'SEASON_SCHEDULE_STATE_FED', 409),
-        [AdminEntryRefusal.SAME_VALUE]: () => new SportCatalogError(`${season.name}'s schedule is complete already.`, 'ADMIN_OVERRIDE_SAME_AS_FEED', 409),
-        [AdminEntryRefusal.REMOVE_TO_RESTORE]: () => new SportCatalogError(`${season.name}'s schedule entered is what removing its standing entry writes: remove the entry instead.`, 'ADMIN_OVERRIDE_REMOVE_TO_RESTORE', 409),
+        [AdminEntryRefusal.FEED_STATES_IT]: () => new CodedError('SEASON_SCHEDULE_STATE_FED', `The feed states ${season.name}'s schedule is not complete: change it through the feed's document.`),
+        [AdminEntryRefusal.SAME_VALUE]: () => new CodedError('ADMIN_OVERRIDE_SAME_AS_FEED', `${season.name}'s schedule is complete already.`),
+        [AdminEntryRefusal.REMOVE_TO_RESTORE]: () => new CodedError('ADMIN_OVERRIDE_REMOVE_TO_RESTORE', `${season.name}'s schedule entered is what removing its standing entry writes: remove the entry instead.`),
       });
     }
     const consequence = await this.consequenceOf(sportLeagueSeasonId, season);
@@ -132,7 +131,7 @@ export class SeasonScheduleStateService {
     return this.deps.unitOfWork.run(async () => {
       const [standing = null] = await standingOverridesToWrite(this.deps.overrides, [AdminOverrideFact.SEASON_SCHEDULE_STATE], { sportLeagueSeasonId });
       const from = (await this.deps.seasons.findScheduleStates([sportLeagueSeasonId])).get(sportLeagueSeasonId);
-      if (from === undefined) throw new SportCatalogError(`Season ${sportLeagueSeasonId} was not found.`, 'SPORT_LEAGUE_SEASON_NOT_FOUND', 404);
+      if (from === undefined) throw new CodedError('SPORT_LEAGUE_SEASON_NOT_FOUND', `Season ${sportLeagueSeasonId} was not found.`);
       const outcome = decideAutoWrite(SCHEDULE_STATE, standing, from, incoming);
       const effects = outcome.effect === null ? [] : [outcome.effect];
       const writes = outcome.decision === AutoWriteDecision.CLOSE_ENTRY_AND_WRITE || (outcome.decision === AutoWriteDecision.WRITE && from !== incoming);
@@ -150,7 +149,7 @@ export class SeasonScheduleStateService {
   async writeByAdmin(where: AdminOverrideSeasonLocation, value: SeasonScheduleState | null, source: AdminSource, at: Date): Promise<void> {
     const states = await this.deps.seasons.findScheduleStates([where.sportLeagueSeasonId]);
     const from = states.get(where.sportLeagueSeasonId);
-    if (from === undefined) throw new SportCatalogError(`Season ${where.sportLeagueSeasonId} was not found.`, 'SPORT_LEAGUE_SEASON_NOT_FOUND', 404);
+    if (from === undefined) throw new CodedError('SPORT_LEAGUE_SEASON_NOT_FOUND', `Season ${where.sportLeagueSeasonId} was not found.`);
     if (from === value) return;
     await this.write(where, from, value, source, at);
   }
@@ -182,8 +181,8 @@ export class SeasonScheduleStateService {
 
   private async requireSeason(sportLeagueId: string, sportLeagueSeasonId: string): Promise<NonNullable<SeasonScheduleStateFacts['season']>> {
     const facts = await this.deps.seasons.findScheduleStateFacts(sportLeagueId, sportLeagueSeasonId);
-    if (facts === null) throw new SportCatalogError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
-    if (facts.season === null) throw new SportCatalogError(`Sport league ${sportLeagueId} has no Season ${sportLeagueSeasonId}.`, 'SPORT_LEAGUE_SEASON_NOT_FOUND', 404);
+    if (facts === null) throw new CodedError('SPORT_LEAGUE_NOT_FOUND', `Sport league ${sportLeagueId} was not found.`);
+    if (facts.season === null) throw new CodedError('SPORT_LEAGUE_SEASON_NOT_FOUND', `Sport league ${sportLeagueId} has no Season ${sportLeagueSeasonId}.`);
     return facts.season;
   }
 }

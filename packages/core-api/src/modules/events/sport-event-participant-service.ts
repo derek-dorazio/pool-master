@@ -34,6 +34,7 @@ import type {
 import { OWN_TEAM_SET, type EventSetSlotReads } from './event-set-slot-reader';
 import type { EventGamesReads } from './event-games-reader';
 import {
+  CodedError,
   AdminOverrideFact,
   AdminOverrideSubject,
   areEventSeedsLocked,
@@ -56,20 +57,28 @@ import {
   CONTEST_RESULTS_SHOWN_IN,
   isInField,
   isEventReleased,
+  VALUATION_FACTS,
+  FIELD_ROW_FACTS,
+  AdminEntryRefusal,
+  AutoWriteFlag,
 } from '@poolmaster/shared/domain';
 import { EventFieldVersions, type EventDerivations } from './event-derivations';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { NO_JOBS_FOR_WRITE, type JobsForWrite } from '../background-jobs/background-job-queue';
-import { notInFieldError, notOnFieldError, SportEventError } from './errors';
+import { notInFieldError, notOnFieldError } from './errors';
 import { fieldReadEventOf } from './event-field-reader';
 import { assertTierSetEditable, requireTierSetSlot } from './sport-event-tier-service';
-import { AdminEntryRefusal, decideAdminEntry, entryOfferOf, refusalError, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
+import {
+  decideAdminEntry,
+  entryOfferOf,
+  refusalError,
+  type AdminEntryDecision,
+  type AdminOverrideEntries,
+} from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
-import { FIELD_ROW_FACTS, FIELD_ROW_NUMBER_COLUMNS, FIELD_ROW_NUMBER_FACTS, type FieldRowNumberColumn } from './field-row-facts';
+import { FIELD_ROW_NUMBER_COLUMNS, FIELD_ROW_NUMBER_FACTS, type FieldRowNumberColumn } from './field-row-facts';
 import { HAND_ENTRY_NOTE_REQUIRED, handFactSourceOf } from './admin-entry-source';
-import { VALUATION_FACTS } from './valuation-overrides';
 import { fieldRowsHeldByOverrides } from '../admin-overrides/held-rows';
-import { AutoWriteFlag } from '../admin-overrides/decide-auto-write';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
 
@@ -232,7 +241,7 @@ export class SportEventParticipantService {
    */
   async fieldTeams(sportEventId: string): Promise<FieldTeam[]> {
     const teams = await this.deps.field.findFieldTeams(sportEventId);
-    if (teams === null) throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
+    if (teams === null) throw new CodedError('EVENT_NOT_FOUND', `Sport event ${sportEventId} was not found.`);
     return teams;
   }
 
@@ -258,11 +267,7 @@ export class SportEventParticipantService {
     const event = await this.requireEvent(sportEventId);
     const row = await this.deps.field.findFieldRow(fieldReadEventOf(event), sportEventParticipantId, await this.tierSetSlotOf(sportEventId));
     if (!row) {
-      throw new SportEventError(
-        `Field row ${sportEventParticipantId} is not on sport event ${sportEventId}.`,
-        'EVENT_PARTICIPANT_NOT_FOUND',
-        404,
-      );
+      throw new CodedError('EVENT_PARTICIPANT_NOT_FOUND', `Field row ${sportEventParticipantId} is not on sport event ${sportEventId}.`);
     }
     return row;
   }
@@ -302,11 +307,7 @@ export class SportEventParticipantService {
     const onField = new Set(field.map((entry) => entry.id));
     const notOnField = updates.filter((update) => !onField.has(update.sportEventParticipantId));
     if (notOnField.length > 0) {
-      throw new SportEventError(
-        `Not on sport event ${sportEventId}'s field: ${notOnField.map((update) => update.sportEventParticipantId).join(', ')}.`,
-        'EVENT_PARTICIPANT_NOT_FOUND',
-        404,
-      );
+      throw new CodedError('EVENT_PARTICIPANT_NOT_FOUND', `Not on sport event ${sportEventId}'s field: ${notOnField.map((update) => update.sportEventParticipantId).join(', ')}.`);
     }
     // Only the values that change are written, so a grid saved with most rows untouched writes
     // little: the adapter writes one statement per distinct new value (#1252).
@@ -398,7 +399,7 @@ export class SportEventParticipantService {
     return changes.map((change) => {
       const held = standing.find((override) => override.fact === change.fact && override.subjectId === change.valuationId) ?? null;
       if (change.fact === AdminOverrideFact.SLOT_VALUATION_PRICE && change.entered === null) {
-        throw new SportEventError(`Field row ${change.rowId}'s price is calculated or entered: remove its override to clear it.`, 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR', 409);
+        throw new CodedError('ADMIN_OVERRIDE_REMOVE_TO_CLEAR', `Field row ${change.rowId}'s price is calculated or entered: remove its override to clear it.`);
       }
       const decision = change.fact === AdminOverrideFact.SLOT_VALUATION_PRICE
         ? decideAdminEntry(ADMIN_OVERRIDE_FACT_POLICIES[change.fact], held, change.stored, change.entered as number, null)
@@ -421,12 +422,12 @@ export class SportEventParticipantService {
       const { entered } = entry;
       // FIELD_ROW_VALUE_CLEARABLE states this refusal for the offers: a clearing entry would need an
       // empty fill, which no field row fact has.
-      if (entered === null) throw new SportEventError(`Field row ${entry.rowId}'s ${entry.column} is the feed's or an entered value: remove its override to clear it.`, 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR', 409);
+      if (entered === null) throw new CodedError('ADMIN_OVERRIDE_REMOVE_TO_CLEAR', `Field row ${entry.rowId}'s ${entry.column} is the feed's or an entered value: remove its override to clear it.`);
       // A ranking, seed or odds can be empty, so it has no unstated value.
       const decision = decideAdminEntry(ADMIN_OVERRIDE_FACT_POLICIES[fact], standing.find((override) => override.fact === fact && override.subjectId === entry.rowId) ?? null, entry.stored, entered, null);
       if (decision.refused !== null) {
         throw refusalError(decision.refused, {
-          [AdminEntryRefusal.FEED_STATES_IT]: () => new SportEventError(`Field row ${entry.rowId}'s ${entry.column} comes from its feed.`, FIELD_ROW_FEED_REFUSAL, 409),
+          [AdminEntryRefusal.FEED_STATES_IT]: () => new CodedError(FIELD_ROW_FEED_REFUSAL, `Field row ${entry.rowId}'s ${entry.column} comes from its feed.`),
           [AdminEntryRefusal.REMOVE_TO_RESTORE]: () => removeToRestore(`Field row ${entry.rowId}'s ${entry.column}`),
           // The save writes only values that change, so an entry is never the value the row holds.
           [AdminEntryRefusal.SAME_VALUE]: () => new Error(`Field row ${entry.rowId}'s ${entry.column} was entered unchanged.`),
@@ -607,7 +608,7 @@ export class SportEventParticipantService {
     const unknownKeys = tierKeys.filter((key) => !tierIdByKey.has(key));
     if (unknownKeys.length > 0) {
       this.deps.logger?.warn({ sportEventId, unknownKeys }, 'Refused a move into a tier the event does not have');
-      throw new SportEventError(`Unknown tier key(s): ${unknownKeys.join(', ')}.`, 'UNKNOWN_TIER_KEY', 422);
+      throw new CodedError('UNKNOWN_TIER_KEY', `Unknown tier key(s): ${unknownKeys.join(', ')}.`);
     }
     const lastPlaces = await this.deps.valuations.findLastPlaces([...tierIdByKey.values()], moves.map((move) => move.sportEventParticipantId));
     const nextPlace = new Map([...lastPlaces].map(([tierId, place]) => [tierId, place + 1]));
@@ -631,27 +632,15 @@ export class SportEventParticipantService {
     await requireYearOpen(this.deps.years, { sportEventId });
     const entry = await this.deps.field.findById(sportEventParticipantId);
     if (!entry || entry.sportEventId !== sportEventId) {
-      throw new SportEventError(
-        `Field row ${sportEventParticipantId} is not on sport event ${sportEventId}.`,
-        'EVENT_PARTICIPANT_NOT_FOUND',
-        404,
-      );
+      throw new CodedError('EVENT_PARTICIPANT_NOT_FOUND', `Field row ${sportEventParticipantId} is not on sport event ${sportEventId}.`);
     }
     const picks = await this.deps.eventContests.countPicksOfRow(sportEventParticipantId);
     if (picks > 0) {
-      throw new SportEventError(
-        `Field row ${sportEventParticipantId} has ${picks} contest entry pick(s) and cannot be removed — withdraw it instead.`,
-        'EVENT_PARTICIPANT_HAS_PICKS',
-        409,
-      );
+      throw new CodedError('EVENT_PARTICIPANT_HAS_PICKS', `Field row ${sportEventParticipantId} has ${picks} contest entry pick(s) and cannot be removed — withdraw it instead.`);
     }
     const inBracket = (await this.deps.eventGames.seatedFieldRows(sportEventId, [sportEventParticipantId])).has(sportEventParticipantId);
     if (inBracket) {
-      throw new SportEventError(
-        `Field row ${sportEventParticipantId} is in the event's bracket and cannot be removed — take it out of its match first.`,
-        'EVENT_PARTICIPANT_IN_BRACKET',
-        409,
-      );
+      throw new CodedError('EVENT_PARTICIPANT_IN_BRACKET', `Field row ${sportEventParticipantId} is in the event's bracket and cannot be removed — take it out of its match first.`);
     }
     const fieldChanged = await this.fieldChanged(sportEventId);
     await this.deps.field.delete(sportEventParticipantId, fieldChanged.jobs);
@@ -751,7 +740,7 @@ export class SportEventParticipantService {
   async requireEvent(sportEventId: string): Promise<SportEventWithMatchFormats> {
     const event = await this.deps.sportEvents.findWithMatchFormats(sportEventId);
     if (!event) {
-      throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
+      throw new CodedError('EVENT_NOT_FOUND', `Sport event ${sportEventId} was not found.`);
     }
     return event;
   }
@@ -763,8 +752,8 @@ function statusDecision(standing: StandingAdminOverride | null, fromStatus: Spor
   return decideAdminEntry(STATUS, standing, fromStatus, toStatus, SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS);
 }
 
-function removeToRestore(what: string): SportEventError {
-  return new SportEventError(`${what} entered is what removing its standing override writes: remove the override instead.`, 'ADMIN_OVERRIDE_REMOVE_TO_RESTORE', 409);
+function removeToRestore(what: string): CodedError {
+  return new CodedError('ADMIN_OVERRIDE_REMOVE_TO_RESTORE', `${what} entered is what removing its standing override writes: remove the override instead.`);
 }
 
 /** The code a field row's entry of a value its feed states is refused with: what the save answers and the row's entry offer names. */
@@ -781,7 +770,7 @@ const FIELD_ROW_VALUE_CLEARABLE = false as const;
 type SeedRefusal = Extract<AdminFactEntryRefusalCode, 'SPORT_EVENT_SEEDS_FROM_SEATS' | 'SPORT_EVENT_SEEDS_LOCKED'>;
 
 /** The error a save that changes a seed answers, by why the event takes none. */
-const SEED_REFUSAL_ERRORS: { readonly [Refusal in SeedRefusal]: (sportEventId: string) => SportEventError } = {
-  SPORT_EVENT_SEEDS_FROM_SEATS: (sportEventId) => new SportEventError(`Sport event ${sportEventId} takes its seeds from its Season bracket seats; set them there.`, 'SPORT_EVENT_SEEDS_FROM_SEATS', 409),
-  SPORT_EVENT_SEEDS_LOCKED: (sportEventId) => new SportEventError(`Sport event ${sportEventId} has been released for contests, so its seeds are locked.`, 'SPORT_EVENT_SEEDS_LOCKED', 409),
+const SEED_REFUSAL_ERRORS: { readonly [Refusal in SeedRefusal]: (sportEventId: string) => CodedError } = {
+  SPORT_EVENT_SEEDS_FROM_SEATS: (sportEventId) => new CodedError('SPORT_EVENT_SEEDS_FROM_SEATS', `Sport event ${sportEventId} takes its seeds from its Season bracket seats; set them there.`),
+  SPORT_EVENT_SEEDS_LOCKED: (sportEventId) => new CodedError('SPORT_EVENT_SEEDS_LOCKED', `Sport event ${sportEventId} has been released for contests, so its seeds are locked.`),
 };

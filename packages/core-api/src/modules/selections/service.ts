@@ -30,7 +30,7 @@ import type { Clock } from '../../core/clock';
 import { randomBytes } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import {
-  ContestEntryStatus,
+  CodedError, ContestEntryStatus,
   ContestStatus,
   ContestType,
   contestEntrySlotStatus, doesContestTakePicks, isContestVisibleToMembers, isEntrySubmittedOn,
@@ -49,7 +49,6 @@ import {
   type SportEventParticipant,
   type TieredContestRules,
   contestSetChoice,
-  tierSetKindOf,
   TierSetKind,
   hasSportEventStarted,
   isEventVisibleTo,
@@ -79,14 +78,12 @@ import type {
   SquadRepository,
 } from '@poolmaster/shared/db';
 import {
-  ContestDrawAlreadyRunError,
-  ContestDrawEntriesChangedError,
   type ContestEntryPickService,
 } from '../contest-entry-picks';
 import type { ContestService, EntrySubmittedReceiptInput } from '../contests/service';
 import { areEventPicksOpen, areEventPicksRevealed, contestEventWindow } from '../contests/entry-window';
 import type { PickSet, SportEventTierService } from '../events/sport-event-tier-service';
-import { selectionErrors, type SelectionError } from './selection-errors';
+import { selectionErrors } from './selection-errors';
 import { saveEntryDetails, type EntryDetailsOwner } from './entry-details-save';
 import {
   buildAvailableParticipantIds,
@@ -593,8 +590,8 @@ export class SelectionService {
         jobs: followUps.jobs,
       }));
     } catch (error) {
-      if (error instanceof ContestDrawAlreadyRunError) return { outcome: 'alreadyDrawn' };
-      if (error instanceof ContestDrawEntriesChangedError) throw selectionErrors.drawEntriesChanged(contestId);
+      if (error instanceof CodedError && error.code === 'CONTEST_DRAW_ALREADY_RUN') return { outcome: 'alreadyDrawn' };
+      if (error instanceof CodedError && error.code === 'CONTEST_DRAW_ENTRIES_CHANGED') throw selectionErrors.drawEntriesChanged(contestId);
       throw error;
     }
     followUps.queued();
@@ -639,7 +636,7 @@ export class SelectionService {
    * so the room never loads the other teams' picks it hides.
    */
   private async readRoomPicks(
-    context: Pick<SelectionContext, 'contestType' | 'sportEvent' | 'entries' | 'picksRevealed' | 'pool' | 'selectionParticipants'>,
+    context: Pick<SelectionContext, 'contest' | 'contestType' | 'sportEvent' | 'entries' | 'picksRevealed' | 'pool' | 'selectionParticipants'>,
     actorEntryIds: ReadonlySet<string>,
   ): Promise<RoomPicks> {
     const room = roomFieldOf(context);
@@ -822,7 +819,7 @@ export class SelectionService {
       this.deps.configurations.findPickSetupByContest(contestId),
       this.deps.entries.findByContest(contestId),
       // A contest picking players picks from the event's player rows, which the field leaves out (#2030).
-      tierSetKindOf(contestType) === TierSetKind.PLAYER ? this.deps.field.findPlayersBySportEvent(sportEvent.id) : this.deps.field.findBySportEvent(sportEvent.id),
+      contest.typeDefinition.tierSetKind === TierSetKind.PLAYER ? this.deps.field.findPlayersBySportEvent(sportEvent.id) : this.deps.field.findBySportEvent(sportEvent.id),
       // A random draw on a seated event deals only its seated teams (#2971).
       contestType === ContestType.RANDOM_DRAW ? this.deps.field.findSeatedTeams(sportEvent.id) : Promise.resolve(null),
     ]);
@@ -836,7 +833,7 @@ export class SelectionService {
     const [squadMemberships, { selectionParticipants, tierGroups, valuations, salaryCap }] = await Promise.all([
       this.deps.squadMemberships.findBySquads(squadIds),
       // The set the contest picks from: the first slot it covers holding one (#2044).
-      this.readEventField(sportEvent, field, this.deps.tiers.roomPickSet(sportEvent.id, field, contestSetChoice(contestType, contestRoundCoverage(contest).slotDefinitionIds))),
+      this.readEventField(sportEvent, field, this.deps.tiers.roomPickSet(sportEvent.id, field, contestSetChoice(contest.typeDefinition, contestRoundCoverage(contest).slotDefinitionIds))),
     ]);
 
     return {
@@ -1032,12 +1029,12 @@ function actorEntryIdsOf(context: Pick<SelectionContext, 'entries' | 'squadMembe
  * contest's entry list goes by (`hasEntered`), so a draft shows to its own team alone (#1739).
  */
 function listedEntriesOf(
-  { contestType, entries, picksRevealed }: Pick<SelectionContext, 'contestType' | 'entries' | 'picksRevealed'>,
+  { contest, entries, picksRevealed }: Pick<SelectionContext, 'contest' | 'entries' | 'picksRevealed'>,
   actorEntryIds: ReadonlySet<string>,
 ): ContestEntry[] {
   if (picksRevealed) return entries;
   // A squares contest has no room, so no entry here enters by a box.
-  return entries.filter((entry) => actorEntryIds.has(entry.id) || hasEntered(contestType, { slots: entry.slots, holdsABox: false }));
+  return entries.filter((entry) => actorEntryIds.has(entry.id) || hasEntered(contest.typeDefinition, { slots: entry.slots, holdsABox: false }));
 }
 
 /** The event's field as the room holds it, with every name: what its picks are joined with, so they ask for neither again. */
@@ -1140,7 +1137,7 @@ function withEntry(context: SelectionContext, updated: ContestEntry): SelectionC
  * before its event's start, and have at least one entry. Whether the field can deal every entry
  * is the deal's own refusal, found only when the draw runs.
  */
-function randomDrawRefusal(context: Pick<DrawContext, 'contest' | 'acceptsPicks' | 'entries'>): SelectionError | null {
+function randomDrawRefusal(context: Pick<DrawContext, 'contest' | 'acceptsPicks' | 'entries'>): CodedError | null {
   const { contest } = context;
   if (contest.contestType !== ContestType.RANDOM_DRAW) return selectionErrors.notRandomDraw(contest.id, contest.contestType);
   if (contest.drawnAt) return selectionErrors.drawAlreadyRun(contest.id);

@@ -14,8 +14,8 @@
 
 import type { GamePlayerStatRepository, SportEventRepository, SportLeagueParticipantProviderMappingRepository } from '@poolmaster/shared/db';
 import type { Clock } from '../../../core/clock';
-import { SyncWriteDisposition, SyncWriteSubject, syncProviderOf, ProviderSyncKind, eventFeedRef, feedEventIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, providerRowOf, type ProviderRowRef } from '@poolmaster/shared/domain';
-import { ProviderSeasonScheduleError, type ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
+import { CodedError, SyncWriteDisposition, SyncWriteSubject, syncProviderOf, ProviderSyncKind, eventFeedRef, feedEventIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, providerRowOf, type ProviderRowRef } from '@poolmaster/shared/domain';
+import { type ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
 import type { ProviderPlayerGameStats } from '../core/provider-interface';
 import type { ChampionshipYearFrozenRead } from '../../championship/year-open';
 import { summarizeSyncWriteRows } from '../core/sync-write-diagnostics';
@@ -122,7 +122,7 @@ export class GameBoxScoreSync {
       const lines = await this.options.boxScoreSource.listBoxScores(sportLeagueId, eventReadId, providerGameIds);
       return { planHasStats: true, provider, sportLeagueId, sportEventId, sportEventRoundMatchGameIds, lines, readStartedAt };
     } catch (error) {
-      if (error instanceof ProviderSeasonScheduleError && error.code === 'PROVIDER_LEAGUE_REFUSED') return { planHasStats: false, provider, sportLeagueId };
+      if (error instanceof CodedError && error.code === 'PROVIDER_LEAGUE_REFUSED') return { planHasStats: false, provider, sportLeagueId };
       throw error;
     }
   }

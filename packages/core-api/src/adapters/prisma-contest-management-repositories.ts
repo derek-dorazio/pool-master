@@ -1,5 +1,5 @@
 import { BY_SPORT_LEAGUE_ORDER } from './sport-league-order';
-import { BOX_SCORES_SYNC_RUNS_WHERE } from './prisma-sync-kinds-run';
+import { boxScoresSyncRunsWhere } from './prisma-sync-kinds-run';
 import type { Prisma } from '@prisma/client';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
 import { mapTemplateSlot, TEMPLATE_SLOT_DEFINITION_SELECT, type TemplateSlotDefinitionRow } from './template-slot-select';
@@ -16,6 +16,7 @@ import type {
   EventSetupCounts,
 } from '@poolmaster/shared/db';
 import type {
+  ContestTypeDefinition,
   ContestConfigTemplate,
   OfferedTemplate,
   TemplateChoice,
@@ -32,7 +33,7 @@ import type {
   ScoringDefinition,
   TemplateCoverageMode,
 } from '@poolmaster/shared/domain';
-import { compareCoveredSlots, ContestType, TierSetKind, tierSetContestTypes } from '@poolmaster/shared/domain';
+import { compareCoveredSlots, ContestType, TierSetKind } from '@poolmaster/shared/domain';
 import {
   mapScoring,
   mapTiebreaker,
@@ -253,8 +254,7 @@ export class PrismaContestSetupRepository
       select: { contestType: true, _count: { select: { slots: { where: { sportLeagueCompetitionSlotId: { in: [...slotDefinitionIds] } } } } } },
     });
     // Those that pick from its tiers or under its price cap: tiered and budget, over one of its slots.
-    const rosterTypes: readonly string[] = tierSetContestTypes(TierSetKind.FIELD);
-    return { contestSetupCount: setups.length, rosterSetupCount: setups.filter((setup) => rosterTypes.includes(setup.contestType) && setup._count.slots > 0).length };
+    return { contestSetupCount: setups.length, rosterSetupCount: setups.filter((setup) => this.typeDefinitions.definitionOf(setup.contestType).tierSetKind === TierSetKind.FIELD && setup._count.slots > 0).length };
   }
 
   async findSetupById(id: string): Promise<ContestConfigTemplate | null> {
@@ -282,13 +282,13 @@ export class PrismaContestSetupRepository
   }
 
   async findPlayerPickLeagueIds(): Promise<Set<string>> {
-    const rows = await this.prisma.contestConfigTemplate.groupBy({ by: ['sportLeagueId'], where: BOX_SCORES_SYNC_RUNS_WHERE });
+    const rows = await this.prisma.contestConfigTemplate.groupBy({ by: ['sportLeagueId'], where: boxScoresSyncRunsWhere(this.typeDefinitions) });
     return new Set(rows.map((row) => row.sportLeagueId));
   }
 
   async findPlayerPickLeagueIdsOf(sportLeagueIds: readonly string[]): Promise<Set<string>> {
     if (sportLeagueIds.length === 0) return new Set();
-    const rows = await this.prisma.contestConfigTemplate.groupBy({ by: ['sportLeagueId'], where: { ...BOX_SCORES_SYNC_RUNS_WHERE, sportLeagueId: { in: [...sportLeagueIds] } } });
+    const rows = await this.prisma.contestConfigTemplate.groupBy({ by: ['sportLeagueId'], where: { ...boxScoresSyncRunsWhere(this.typeDefinitions), sportLeagueId: { in: [...sportLeagueIds] } } });
     return new Set(rows.map((row) => row.sportLeagueId));
   }
 
@@ -303,13 +303,13 @@ export class PrismaContestSetupRepository
 
   async hasSetupPickingPlayers(sportLeagueId: string): Promise<boolean> {
     const row = await this.prisma.contestConfigTemplate.findFirst({
-      where: { sportLeagueId, ...BOX_SCORES_SYNC_RUNS_WHERE },
+      where: { sportLeagueId, ...boxScoresSyncRunsWhere(this.typeDefinitions) },
       select: { id: true },
     });
     return row !== null;
   }
 
-  async findContestTypesOfSetups(sportLeagueIds: readonly string[]): Promise<Map<string, ContestType[]>> {
+  async findContestTypesOfSetups(sportLeagueIds: readonly string[]): Promise<Map<string, ContestTypeDefinition[]>> {
     if (sportLeagueIds.length === 0) return new Map();
     const rows = await this.prisma.contestConfigTemplate.findMany({
       where: { sportLeagueId: { in: [...new Set(sportLeagueIds)] }, active: true },
@@ -317,11 +317,11 @@ export class PrismaContestSetupRepository
       // The catalog's template order (#3140): a format sits where its default does.
       orderBy: [{ isDefault: 'desc' }, { sortOrder: 'asc' }, { name: 'asc' }, { templateKey: 'asc' }],
     });
-    const offered = new Map<string, ContestType[]>();
+    const offered = new Map<string, ContestTypeDefinition[]>();
     for (const row of rows) {
       const types = offered.get(row.sportLeagueId) ?? [];
-      const { contestType } = row;
-      if (!types.includes(contestType)) types.push(contestType);
+      const typeDefinition = this.typeDefinitions.definitionOf(row.contestType);
+      if (!types.includes(typeDefinition)) types.push(typeDefinition);
       offered.set(row.sportLeagueId, types);
     }
     return offered;
@@ -353,6 +353,7 @@ export class PrismaContestSetupRepository
       name: row.name,
       description: row.description,
       contestType: row.contestType,
+      typeDefinition: this.typeDefinitions.definitionOf(row.contestType),
       sportLeagueId: row.sportLeagueId,
       sportLeagueName: row.sportLeague.name,
       sportLeagueUrlSegment: row.sportLeague.urlSegment,

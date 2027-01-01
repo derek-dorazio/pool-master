@@ -7,7 +7,6 @@
 import {
   ContestOpening,
   contestSetChoice,
-  needsGameChosen,
   pickPreviewRefusal,
   picksByTier,
   previewsFromTeamSet,
@@ -38,11 +37,11 @@ const NO_SET: ContestSet = { tierSizes: [], isPriced: false };
 export function setUpSetAsks(sportEventId: string, offerings: readonly ContestOffering[]): SetUpSetAsk[] {
   const covered = offerings.flatMap((offering) => {
     const choice = picksByTier(offering.contestType)
-      ? contestSetChoice(offering.contestType, offering.coveredSlotDefinitionIds)
+      ? contestSetChoice(offering.typeDefinition, offering.coveredSlotDefinitionIds)
       : null;
     return choice === null ? [] : [{ sportEventId, ...choice, offering }];
   });
-  const previewed = offerings.some((offering) => previewsFromTeamSet(offering.contestType));
+  const previewed = offerings.some((offering) => previewsFromTeamSet(offering.typeDefinition));
   return previewed ? [...covered, { sportEventId, ...OWN_TEAM_SET, offering: null }] : covered;
 }
 
@@ -60,8 +59,8 @@ export function setUpOfferingsOf(
     return {
       ...offering,
       isDefault: defaults.has(offering),
-      needsGame: needsGameChosen(offering.contestType),
-      previewRefusal: pickPreviewRefusal(offering.contestType, { status: event.status, participantCount: event.participantCount, ownTeamSet }),
+      needsGame: offering.typeDefinition.needsGameChosen,
+      previewRefusal: pickPreviewRefusal(offering.typeDefinition, { status: event.status, participantCount: event.participantCount, ownTeamSet }),
       tierSet: picksByTier(offering.contestType) ? { tierCount: tierSizes.length, tieredRosterChoices: tieredRosterChoices(tierSizes) } : null,
     };
   });

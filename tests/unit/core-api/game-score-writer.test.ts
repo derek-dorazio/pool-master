@@ -1,16 +1,49 @@
-import type { FedFinalRefusalCode, FedGameStatusMove, FedGameStatusOutcome, MatchResultInput, MatchResultRecorded } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
+import type {
+  FedFinalRefusalCode,
+  FedGameStatusMove,
+  FedGameStatusOutcome,
+  MatchResultInput,
+  MatchResultRecorded,
+} from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { viaJobHandler, SYSTEM_START } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
-import { BackgroundJobType, CompetitionFieldSource, ProviderSyncFindingKind, ProviderSyncFindingReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, AdminOverrideSubject, HomeAway, MatchStatus, PeriodKind, ProviderCode, ProviderGameState, SeriesFormat, SyncWriteSubject, type AdminOverrideScope, type BackgroundJobRequest, type SportEventRoundMatchResults, type StandingAdminOverride, type MatchPlace, type FedFactsWrite } from '@poolmaster/shared/domain';
+import {
+  CodedError,
+  BackgroundJobType,
+  CompetitionFieldSource,
+  ProviderSyncFindingKind,
+  ProviderSyncFindingReason,
+  AdminOverrideFact,
+  AdminOverrideKind,
+  AdminOverrideLockScope,
+  AdminOverrideSubject,
+  HomeAway,
+  MatchStatus,
+  PeriodKind,
+  ProviderCode,
+  ProviderGameState,
+  SeriesFormat,
+  SyncWriteSubject,
+  type AdminOverrideScope,
+  type BackgroundJobRequest,
+  type SportEventRoundMatchResults,
+  type StandingAdminOverride,
+  type MatchPlace,
+  type FedFactsWrite,
+  isCodedError,
+  AutoWriteFlag,
+} from '@poolmaster/shared/domain';
 import type { GamePeriodScoreUpdate, GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { MatchStatusWrite, ProviderMappedGame, SportEventRoundMatchGameScoreWrite, SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
-import { countGameResultsDiffering, writeGameScores as writeScores, type GameScoreWriterDeps } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/game-score-writer';
-import { isSportEventError, SportEventError } from '../../../packages/core-api/src/modules/events/errors';
+import {
+  countGameResultsDiffering,
+  writeGameScores as writeScores,
+  type GameScoreWriterDeps,
+} from '../../../packages/core-api/src/modules/scoring-families/head-to-head/game-score-writer';
 import { bracketMatches } from '../../support/bracket-fixtures';
 import { bracketRoundSlots } from '../../support/round-slots';
 import { expectDefined } from '../../support/expect-defined';
-import { AutoWriteFlag } from '../../../packages/core-api/src/modules/admin-overrides/decide-auto-write';
 import { OVERRIDE_EVENT_ID, standingOverrideOn } from '../../support/standing-overrides';
 import { fakeLogger } from '../../support/fake-logger';
 import { testDomainEvents } from '../../support/domain-events';
@@ -95,11 +128,11 @@ function isFedFinalRefusal(code: string): code is FedFinalRefusalCode {
 }
 
 /** What the status owner answers for one move, apart from the move itself. */
-type FedAnswer = { written: { after: SportEventRoundMatchResults[]; wrote: EventWrite[]; decided: boolean } } | { refused: SportEventError };
+type FedAnswer = { written: { after: SportEventRoundMatchResults[]; wrote: EventWrite[]; decided: boolean } } | { refused: CodedError };
 
 function writer(matches: SportEventRoundMatchResults[], unmappedTeams: readonly string[] = [], elsewhere: readonly ProviderMappedGame[] = [], standing: readonly StandingAdminOverride[] = []) {
   // Each final the sync's one batch (#3800) writes, as `[event, place, input, facts]`, read off its
-  // match as the results before it in the batch answered it. A SportEventError a test queues
+  // match as the results before it in the batch answered it. A coded refusal a test queues
   // refuses that final, as the service answers it; any other error fails the batch.
   const recordResult = jest.fn<Promise<SportEventRoundMatchResults[]>, [string, MatchPlace, MatchResultInput, FedFactsWrite]>().mockResolvedValue([]);
   // What the batch's results report writing, beyond the result itself: a test sets a filled side (#3913).
@@ -118,8 +151,8 @@ function writer(matches: SportEventRoundMatchResults[], unmappedTeams: readonly 
         for (const each of await recordResult(sportEventId, place, resolved.input, resolved.facts)) current.set(each.id, each);
         recorded.push({ outcome: 'WRITTEN' });
       } catch (error) {
-        if (!isSportEventError(error) || !isFedFinalRefusal(error.code)) throw error;
-        recorded.push({ outcome: 'REFUSED', refusal: new SportEventError(error.message, error.code, error.statusCode) });
+        if (!isCodedError(error) || !isFedFinalRefusal(error.code)) throw error;
+        recorded.push({ outcome: 'REFUSED', refusal: new CodedError(error.code, error.message) });
       }
     }
     return { bracket: [...current.values()], recorded, wrote: [...resultsWrote] };
@@ -358,7 +391,7 @@ describe('writeGameScores', () => {
   it('leaves a single game the provider cancels as it was, warning, when its status owner refuses the cancel, as it refuses a bracket\'s game (#3748)', async () => {
     const matches = bracket();
     const { deps, applyStatuses, fed, logger } = writer(matches);
-    fed.answers.push(() => ({ refused: new SportEventError('A bracket cannot lose a game.', 'MATCH_IN_BRACKET', 422) }));
+    fed.answers.push(() => ({ refused: new CodedError('MATCH_IN_BRACKET', 'A bracket cannot lose a game.') }));
 
     const result = await writeGameScores(deps, EVENT, [game('g2', 'PHI', 'DAL', null, null, ProviderGameState.CANCELLED)]);
 
@@ -722,7 +755,7 @@ describe('writeGameScores', () => {
   it('skips with a warning a final the match refuses, such as one locked by the next round\'s result, names it refused on its match with why, and writes the rest as applied', async () => {
     const matches = bracket();
     const { deps, recordResult, logger } = writer(matches);
-    recordResult.mockRejectedValueOnce(new SportEventError('locked', 'SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED', 409));
+    recordResult.mockRejectedValueOnce(new CodedError('SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED', 'locked'));
 
     const result = await writeGameScores(deps, EVENT, [game('g1', 'KC', 'BUF', 27, 24), game('g2', 'PHI', 'DAL', 30, 10)]);
 
@@ -741,8 +774,8 @@ describe('writeGameScores', () => {
   it('names no final refused for a refusal that is not a fed result standing against a stored one: no match at its place, or an event that takes no scores now (#3833)', async () => {
     const { deps, recordResult } = writer(bracket());
     recordResult
-      .mockRejectedValueOnce(new SportEventError('no match', 'BRACKET_MATCH_NOT_FOUND', 404))
-      .mockRejectedValueOnce(new SportEventError('past the window', 'SPORT_EVENT_TAKES_NO_SCORES', 409));
+      .mockRejectedValueOnce(new CodedError('BRACKET_MATCH_NOT_FOUND', 'no match'))
+      .mockRejectedValueOnce(new CodedError('SPORT_EVENT_TAKES_NO_SCORES', 'past the window'));
 
     const result = await writeGameScores(deps, EVENT, [game('g1', 'KC', 'BUF', 27, 24), game('g2', 'PHI', 'DAL', 30, 10)]);
 
@@ -1239,7 +1272,7 @@ describe('writeGameScores: a game\'s periods from the feed (#2476)', () => {
       matches[0] = linked(matches[0], 'g1', { status: MatchStatus.IN_PROGRESS, homeScore: 24, awayScore: 24 });
       const { deps, recordResult, applySync } = writer(matches, [], [], [correctionOf(HOME_SIDE)]);
       // The admin's level score leaves the single game with no winner, which the match refuses.
-      recordResult.mockRejectedValueOnce(new SportEventError('A single game needs a winner.', 'MATCH_RESULT_INVALID', 422));
+      recordResult.mockRejectedValueOnce(new CodedError('MATCH_RESULT_INVALID', 'A single game needs a winner.'));
 
       const result = await writeGameScores(deps, EVENT, [game('g1', 'KC', 'BUF', 27, 24)]);
 
