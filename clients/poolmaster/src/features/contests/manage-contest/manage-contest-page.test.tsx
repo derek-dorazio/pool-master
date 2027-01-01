@@ -76,6 +76,15 @@ describe('Commissioner tools › Contests › one contest', () => {
     expect(await screen.findByTestId('manage-contest-not-found')).toHaveTextContent("This contest isn't in this league");
   });
 
+  it('is named by the first event the contest has while its first slot still waits for one', async () => {
+    const contest = buildContest();
+    primeMocks({ contest: { ...contest, coveredSlots: contest.coveredSlots.map((slot) => ({ ...slot, sportEventId: null })) } });
+
+    renderAt('/league/BIGDAWGS/admin/contests/contest-1');
+
+    expect(await screen.findByTestId('manage-contest-page-header')).toHaveTextContent('The Masters');
+  });
+
   it('reads the one contest by id, never the league\'s contest list', async () => {
     primeMocks();
 

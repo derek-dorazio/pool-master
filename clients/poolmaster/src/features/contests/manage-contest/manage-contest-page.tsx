@@ -45,8 +45,9 @@ export function ManageContestPage() {
       wayBack={{ contest: contestGone, managed: contestGone }}
     >
       {({ contest, managed }) => (
-        // The first event names the page, and its field and tiers are what the contest is picked from.
-        <PageByRead {...waiting} reads={sportEventQueryOptions(eventOfFirstSlot(contest)?.sportEventId ?? '')} wayBack={contestGone}>
+        // The first event names the page, and its field and tiers are what the contest is picked from. A
+        // season contest's first slot can wait for its event, and every contest is made on at least one.
+        <PageByRead {...waiting} reads={sportEventQueryOptions((eventOfFirstSlot(contest) ?? managed.sportEvents.at(0))?.sportEventId ?? '')} wayBack={contestGone}>
           {(event) => <OneContest asOf={asOf} canGrant={viewer.isRootAdmin} changeRefusal={refusalOf('LeagueChangeRefusal', changeRefusal)} contest={contest} event={event} league={league} managed={managed} />}
         </PageByRead>
       )}
