@@ -116,12 +116,12 @@ export async function openPickSlots(
 async function askedContests(deps: OpenPickSlotsDeps, asked: readonly OpenPickSlotsAsked[], eventsById: ReadonlyMap<string, SportEvent>, now: Date): Promise<AskedContest[]> {
   const weekly = asked.flatMap(({ contest, entries }) => {
     if (contest.status !== ContestStatus.ACTIVE || !contest.typeDefinition.picksSlotBySlot || !isPredictionContestType(contest.typeDefinition)) return [];
-    // A contest picked slot by slot is never squares, so its cutoff needs no rules and no Game's lock.
+    // A contest picked slot by slot is never played on one Game, so its cutoff needs no Game's lock.
     const slots = contest.coveredSlots.flatMap((slot) => {
       const sportEvent = slot.sportEventId === null ? undefined : eventsById.get(slot.sportEventId);
       return sportEvent === undefined || isSportEventStatusFinished(sportEvent.status) ? [] : [{ slot, sportEvent }];
     });
-    return [{ contest, entries, engine: getPredictionEngine(contest.typeDefinition.code), cutoff: contestCutoff(undefined, contest), slots }];
+    return [{ contest, entries, engine: getPredictionEngine(contest.typeDefinition.code), cutoff: contestCutoff(contest), slots }];
   });
   const waiting = weekly.flatMap(({ contest, cutoff, slots }) => slots
     .filter(({ slot, sportEvent }) => slotWindowNeedsMatchups(contest, cutoff, slot, sportEvent, [], now, PickWindowScope.SLOT)));
@@ -165,7 +165,7 @@ async function survivorStandings(
     loadSurvivorRecordsByContests(deps, asked.map(({ contest, entries }) => ({ contest, entryIds: entries.map((entry) => entry.id) })), eventsById, now, (weeks) => (
       deps.eventGames.slotSchedules([...new Set(weeks.map((week) => week.sportEventId))], [...new Set(weeks.map((week) => week.seasonSlotId))]))),
   ]);
-  const standings = new Map(asked.flatMap(({ contest, engine, entries, slots }) => {
+  const standings = new Map(asked.flatMap(({ contest, entries, slots }) => {
     const ofContest = rules.get(contest.id);
     const records = recordsOf.get(contest.id);
     if (ofContest?.contestType !== ContestType.SURVIVOR || records === undefined) throw new Error(`Survivor contest ${contest.id} has no survivor rules.`);
@@ -173,7 +173,7 @@ async function survivorStandings(
       const { eliminatedInSlotId } = survivorRunOf(entry, records, survivorLivesOf(ofContest));
       const locked = new Set(slots.filter(({ slot, window, coverage }) => {
         const pick = records.picksByEntry.get(entry.id)?.get(slot.contestSeasonSlotId);
-        const games = contestPickedGames(engine.contestType, records.weeks.find((week) => week.contestSeasonSlotId === slot.contestSeasonSlotId)?.games ?? [], coverage);
+        const games = contestPickedGames(contest.typeDefinition, records.weeks.find((week) => week.contestSeasonSlotId === slot.contestSeasonSlotId)?.games ?? [], coverage);
         return lockedOnlyPick(contest, window, games, pick === undefined || pick.void !== null ? [] : [pick], now) !== null;
       }).map(({ slot }) => slot.contestSeasonSlotId));
       return [entry.id, (contestSeasonSlotId: string) => ({ out: isOutBeforeSlot(contest, eliminatedInSlotId, contestSeasonSlotId), onlyPickLocked: locked.has(contestSeasonSlotId) })] as const;

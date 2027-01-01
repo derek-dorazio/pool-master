@@ -31,7 +31,7 @@ import { BackgroundJobQueue, PermanentBackgroundJobError } from '../../../packag
 import { inMemoryBackgroundJobs, SYSTEM_START, testCurrentJobStart, calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { buildContest, buildCoveredSlot } from '../../factories';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
-import { fakeContestConfigurationRepo, fakeContestRepo } from '../../support/repo-fakes';
+import { fakeContestRepo } from '../../support/repo-fakes';
 import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger } from '../../support/fake-logger';
 import { mockFn } from '../../support/mock-fn';
@@ -83,7 +83,6 @@ function contestDeps(options: { startedContest?: boolean; transitioned?: boolean
       findBySportEvent: jest.fn().mockResolvedValue(options.startedContest ? [STARTED_CONTEST] : []),
       moveStatus: guardedMove(options.written ?? [], (ids) => (options.transitioned ?? true ? [...ids] : [])),
     }),
-    configurations: fakeContestConfigurationRepo(),
     eventGames: { gameLocks: jest.fn().mockResolvedValue([]), slotShapes: jest.fn().mockResolvedValue([]) },
     findings: { raise: jest.fn(), resolveOfEvent: jest.fn(async () => 0) },
   };
@@ -692,9 +691,6 @@ describe('EventLifecycleService taking contests live', () => {
     const written: unknown[] = [];
     const contests = contestDeps();
     contests.contests.findBySportEvent = jest.fn().mockResolvedValue([atStart, squares]);
-    contests.configurations = fakeContestConfigurationRepo({
-      findRulesByContests: jest.fn().mockResolvedValue(new Map([[squares.id, { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }]])),
-    });
     contests.eventGames = {
       slotShapes: jest.fn().mockResolvedValue([]),
       gameLocks: jest.fn().mockResolvedValue(locksOf([
@@ -730,9 +726,6 @@ describe('EventLifecycleService taking contests live', () => {
     const written: unknown[] = [];
     const contests = contestDeps();
     contests.contests.findBySportEvent = jest.fn().mockResolvedValue([atStart, squares]);
-    contests.configurations = fakeContestConfigurationRepo({
-      findRulesByContests: jest.fn().mockResolvedValue(new Map([[squares.id, { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }]])),
-    });
     contests.eventGames = {
       slotShapes: jest.fn().mockResolvedValue([]),
       gameLocks: jest.fn().mockResolvedValue(locksOf([
@@ -761,9 +754,6 @@ describe('EventLifecycleService taking contests live', () => {
     const written: unknown[] = [];
     const contests = contestDeps();
     contests.contests.findBySportEvent = jest.fn().mockResolvedValue([squares]);
-    contests.configurations = fakeContestConfigurationRepo({
-      findRulesByContests: jest.fn().mockResolvedValue(new Map([[squares.id, { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }]])),
-    });
     contests.eventGames = {
       slotShapes: jest.fn().mockResolvedValue([]),
       gameLocks: jest.fn().mockResolvedValue(locksOf([

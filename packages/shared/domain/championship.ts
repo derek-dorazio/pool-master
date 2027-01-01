@@ -3,8 +3,9 @@
  * championship year (#2021). Pure, so the championship service and the pages read alike.
  */
 import { podiumPlaceFor } from './podium';
-import { assertNever, ChampionshipCounting, ChampionshipTile, ContestResultCount, ContestType, RecordType, type SquadStatus } from '@poolmaster/contract';
+import { assertNever, ChampionshipCounting, ChampionshipTile, ContestResultCount, type ContestType, RecordType, type SquadStatus } from '@poolmaster/contract';
 import { pointsOf, rankTallies, type PointsProfile, type Ranked } from './cup-points';
+import type { ContestTypeDefinition } from './contest-type-definition';
 import type { ContestSquadFinish } from './types';
 import { itemAt } from './list-picks';
 import { isActiveSquad } from './squad-status';
@@ -60,14 +61,19 @@ export function countsInChampionship(profile: ChampionshipProfile, contestId: st
   }
 }
 
+/** The contest types whose final contests rank their entries (`ranksEntries`), and so have finishes: what a read of contests by who placed is narrowed to. */
+export function rankingContestTypes(definitions: readonly Pick<ContestTypeDefinition, 'code' | 'ranksEntries'>[]): ContestType[] {
+  return definitions.filter((definition) => definition.ranksEntries).map((definition) => definition.code);
+}
+
 /**
- * How a final contest counts in its championship year (#837, #2022, #2035): a squares contest
- * never does (it has winners but no finishing order); one nobody placed in has no result; any
+ * How a final contest counts in its championship year (#837, #2022, #2035): a contest whose
+ * type ranks no entries never does (squares, which has winners but no finishing order); one nobody placed in has no result; any
  * other counts when the year's championship profile counts it (`countsInChampionship`). The one
  * computation, read by a year's contest list and saved by the year close.
  */
-export function contestResultCountOf(contest: { contestType: ContestType; finishCount: number; counted: boolean }): ContestResultCount {
-  if (contest.contestType === ContestType.SQUARES) return ContestResultCount.NOT_IN_CHAMPIONSHIP;
+export function contestResultCountOf(contest: { typeDefinition: Pick<ContestTypeDefinition, 'ranksEntries'>; finishCount: number; counted: boolean }): ContestResultCount {
+  if (!contest.typeDefinition.ranksEntries) return ContestResultCount.NOT_IN_CHAMPIONSHIP;
   if (contest.finishCount === 0) return ContestResultCount.NO_RESULT;
   return contest.counted ? ContestResultCount.COUNTED : ContestResultCount.NOT_COUNTED;
 }

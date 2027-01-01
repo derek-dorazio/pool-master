@@ -16,7 +16,7 @@
  * (`packages/core-api/src/composition/definitions.ts`); everything else asks the reader, and may
  * `import type` this file to derive a compile-time type from the list with `typeof`.
  */
-import { ScoringFamily } from '@poolmaster/contract';
+import { ScoringFamily, TiebreakerKind } from '@poolmaster/contract';
 import type { ScoringFamilyDefinition } from '../scoring-family-definition';
 
 export const SCORING_FAMILY_DEFINITIONS = {
@@ -26,6 +26,7 @@ export const SCORING_FAMILY_DEFINITIONS = {
     feedStatesPlace: true,
     storesGolfRoundScores: true,
     storesRaceResults: false,
+    tiebreakerKind: TiebreakerKind.WINNING_SCORE_TO_PAR,
   },
   [ScoringFamily.FINISH_POSITION]: {
     code: ScoringFamily.FINISH_POSITION,
@@ -33,6 +34,7 @@ export const SCORING_FAMILY_DEFINITIONS = {
     feedStatesPlace: false,
     storesGolfRoundScores: false,
     storesRaceResults: true,
+    tiebreakerKind: null,
   },
   [ScoringFamily.HEAD_TO_HEAD]: {
     code: ScoringFamily.HEAD_TO_HEAD,
@@ -40,5 +42,6 @@ export const SCORING_FAMILY_DEFINITIONS = {
     feedStatesPlace: false,
     storesGolfRoundScores: false,
     storesRaceResults: false,
+    tiebreakerKind: TiebreakerKind.GAME_TOTAL_POINTS,
   },
 } as const satisfies Record<ScoringFamily, ScoringFamilyDefinition>;

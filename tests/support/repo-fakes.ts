@@ -744,25 +744,25 @@ export function withDrawOf(contest: ContestWithDraw | null): ContestWithDraw | n
 /** The contest as `findStatusSourceById` reads it: its type, draw and squares Game, and its covered slots' times. */
 export function statusSourceOf(contest: ContestWithDraw | null): ContestStatusSource | null {
   if (contest === null) return null;
-  const { contestType, drawnAt, squaresGame } = contest;
+  const { typeDefinition, drawnAt, squaresGame } = contest;
   const coveredSlots = contest.coveredSlots.map(({ seasonSlotId, sportEventId, status: slotStatus, startsAt, locksAt, playOrder }) => ({ seasonSlotId, sportEventId, status: slotStatus, startsAt, locksAt, playOrder }));
-  return { contestType, drawnAt, squaresGame, coveredSlots };
+  return { typeDefinition, drawnAt, squaresGame, coveredSlots };
 }
 
 /** The contest as `findCurrentByLeague` reads it for the league's list: what a row shows, and its slots' own facts. */
 export function listedOf(contest: ContestWithSport): ListedContest {
-  const { leagueId, championshipYear, typeDefinition, sport, sportUrlSegment, seasonName, sportLeagueName, coverageMode } = contest;
+  const { contestType, leagueId, championshipYear, typeDefinition, sport, sportUrlSegment, seasonName, sportLeagueName, coverageMode } = contest;
   return {
-    ...openWindowOf(contest), leagueId, championshipYear, typeDefinition, sport, sportUrlSegment, seasonName, sportLeagueName, coverageMode,
+    ...openWindowOf(contest), contestType, leagueId, championshipYear, typeDefinition, sport, sportUrlSegment, seasonName, sportLeagueName, coverageMode,
     coveredSlots: contest.coveredSlots.map(({ seasonSlotId, sportEventId, status: slotStatus, startsAt, locksAt, slotKind, weekNumber, playOrder }) => ({ seasonSlotId, sportEventId, status: slotStatus, startsAt, locksAt, slotKind, weekNumber, playOrder })),
   };
 }
 
 /** The contest as `findOpenWindowsByLeague` reads it: its name, and what decides whether it takes entries now. */
 export function openWindowOf(contest: ContestWithDraw): OpenContestWindow {
-  const { id, name, status, contestType, leagueStatus, drawnAt, squaresGame, sportEventIds, coveredSlots } = contest;
+  const { id, name, status, typeDefinition, leagueStatus, drawnAt, squaresGame, sportEventIds, coveredSlots } = contest;
   return {
-    id, name, status, contestType, leagueStatus, drawnAt, squaresGame, sportEventIds,
+    id, name, status, typeDefinition, leagueStatus, drawnAt, squaresGame, sportEventIds,
     coveredSlots: coveredSlots.map(({ seasonSlotId, sportEventId, status: slotStatus, locksAt }) => ({ seasonSlotId, sportEventId, status: slotStatus, locksAt })),
   };
 }

@@ -399,7 +399,7 @@ export type ContestWithSport = ContestWithDraw & Pick<Contest, 'sport' | 'sportU
  * (`ContestRow`), read for each request.
  * Don't use for: showing a contest or one of its slots (`ContestWithSport`), or any other rule.
  */
-export type ContestStatusSource = Pick<Contest, 'contestType' | 'drawnAt' | 'squaresGame'> & {
+export type ContestStatusSource = Pick<Contest, 'typeDefinition' | 'drawnAt' | 'squaresGame'> & {
   coveredSlots: Pick<ContestCoveredSlot, 'seasonSlotId' | 'sportEventId' | 'status' | 'startsAt' | 'locksAt' | 'playOrder'>[];
 };
 
@@ -410,7 +410,7 @@ export type ContestStatusSource = Pick<Contest, 'contestType' | 'drawnAt' | 'squ
  * Its slots come in no order and say none, so nothing here answers where the contest starts.
  * Don't use for: its picks or its pages (`ContestWithDraw`).
  */
-export type ContestEntryWindow = Pick<Contest, 'id' | 'status' | 'contestType' | 'leagueStatus' | 'drawnAt' | 'squaresGame' | 'sportEventIds'>
+export type ContestEntryWindow = Pick<Contest, 'id' | 'status' | 'typeDefinition' | 'leagueStatus' | 'drawnAt' | 'squaresGame' | 'sportEventIds'>
   & { coveredSlots: Pick<ContestCoveredSlot, 'seasonSlotId' | 'sportEventId' | 'status' | 'locksAt'>[] };
 
 /**
@@ -421,7 +421,7 @@ export type ContestEntryWindow = Pick<Contest, 'id' | 'status' | 'contestType' |
  * (`ContestCoveredSlot`).
  */
 export type ListedContest = Omit<ContestEntryWindow, 'coveredSlots'>
-  & Pick<Contest, 'name' | 'leagueId' | 'championshipYear' | 'typeDefinition' | 'sport' | 'sportUrlSegment' | 'seasonName' | 'sportLeagueName' | 'coverageMode'>
+  & Pick<Contest, 'name' | 'contestType' | 'leagueId' | 'championshipYear' | 'sport' | 'sportUrlSegment' | 'seasonName' | 'sportLeagueName' | 'coverageMode'>
   & { coveredSlots: Pick<ContestCoveredSlot, 'seasonSlotId' | 'sportEventId' | 'status' | 'startsAt' | 'locksAt' | 'slotKind' | 'weekNumber' | 'playOrder'>[] };
 
 /** An open contest as the plan usage names it (#3978): its entry window and its name. */

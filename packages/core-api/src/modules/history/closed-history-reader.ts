@@ -102,7 +102,7 @@ function resultView(contest: ClosedYearContest, squadFinish: ContestResultSquadF
     sportLeagueName: contest.sportLeagueName,
     contestType: contest.contestType,
     completedAt: contest.completedAt,
-    rankedEntryCount: entriesShown(contest.contestType, contest.entryCount, contest.rankedEntryCount),
+    rankedEntryCount: entriesShown(contest.typeDefinition, contest.entryCount, contest.rankedEntryCount),
     count: contest.championshipCount,
     winners: namedSquads(contest.winnerSquadIds, squadById),
     squadFinish,
