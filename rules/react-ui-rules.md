@@ -534,10 +534,14 @@ alike (owner 2026-12-30, #4236 and 2026-12-31, #4368; decisions log #3260).
   2. *a new shared component*;
   3. *an exception* to do it in the page.
 
-  Each gets a UX review and the owner's approval before it is built. An enhancement or a new
-  component also has its spec (what it is for, when to use it, when not and what to use
-  instead) approved by the architecture review before the build (`workflow-rules.md` §2
-  *Architecture review before a cross-cutting change*). It is then built in `shared/ui` first,
+  Each gets a UX review before it is built. An enhancement or a new component also has its
+  spec (what it is for, when to use it, when not and what to use instead) approved by the
+  architecture review before the build (`workflow-rules.md` §2 *Architecture review before a
+  cross-cutting change*). When both reviews approve an enhancement or a new component that
+  follows the specs the owner has already approved, that is its approval (owner 2027-01-01);
+  the ticket links both verdicts. The owner still decides a real product choice, a new look
+  and every exception to do it in the page, and a visible change is listed to him when it
+  merges. It is then built in `shared/ui` first,
   with its story, its tests and its entry, and the page uses it after it has merged. A missing
   kind of form field is such a gap: the plan names it and it is added to the shared form.
 - **An approved exception is built only from what `shared/ui` exports.** It does not reopen
