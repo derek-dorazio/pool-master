@@ -108,7 +108,7 @@ export function ExpandableTile({ actions, anchor, children, choice, face, isOpen
         ) : null}
       </button>
       {hasActions(actions) && !isOpen ? (
-        <div className="-mt-2 flex justify-end px-2 pb-2" data-testid={`${testId}-actions`} onClickCapture={() => { wasActionPressed.current = true; }}>
+        <div className="-mt-2 flex flex-1 items-end justify-end px-2 pb-2" data-testid={`${testId}-actions`} onClickCapture={() => { wasActionPressed.current = true; }}>
           <ActionSlot actions={actions} place="tile" testId={`${testId}-actions`} />
         </div>
       ) : null}
