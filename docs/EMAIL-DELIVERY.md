@@ -832,7 +832,8 @@ accepting a league invitation, or as a squad's co-owner (added straight away, or
 co-owner invitation). It says who joined, their squad, how many members the league has now, and
 links to Members and owners. The first three joins of a league's day (US Eastern) are each told
 at once by a `LEAGUE_MEMBER_JOINED_EMAIL` job the join queues in its own transaction (#3446),
-so a failed email fails that job alone, which the runner tries again, and never the join. The rest of a
+so a failed email fails that job alone, which the runner tries again, and never the join. One that fails for good is a row on Findings
+until a root admin runs it again or closes it (#4500): no later run sends it. The rest of a
 busy day go together in one email the next day once `weeklyDigestHour` (3am Eastern by default)
 has come, listing in the order they joined every join of the day with no at-once email in the
 outbox, so someone leaving later that day or two joins committing out of order never drops or

@@ -322,7 +322,8 @@ const BACKGROUND_JOB_SUBJECTS: {
   // One office league's day of joins: no later job covers that day.
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS]: nothing,
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAIL]: null,
-  [BackgroundJobType.LEAGUE_JOIN_SUCCESS_EMAIL]: null,
+  // One invitation and one joiner: no later job sends it.
+  [BackgroundJobType.LEAGUE_JOIN_SUCCESS_EMAIL]: nothing,
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES]: null,
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICE]: null,
   [BackgroundJobType.COMMISSIONER_NOTICES_PAGE]: null,

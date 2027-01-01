@@ -409,8 +409,8 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     description: 'Sends one joiner the welcome email of the league invitation they accepted: queued by the join, in its transaction.',
     kind: BackgroundJobKind.EMAIL,
     recordsSyncRuns: false,
-    // Wrong, and carried over as it was (#4500): no later run sends a joiner's welcome.
-    finalFailure: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+    // Queued once, by the join: no later run looks for a joiner who was never welcomed.
+    finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
   },
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES]: {
     code: BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES,
