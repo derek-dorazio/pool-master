@@ -209,7 +209,7 @@ export function finishedContestView({ entryCount, rankedEntryCount, typeDefiniti
   return { ...contest, rankedEntryCount: entriesShown(typeDefinition, entryCount, rankedEntryCount) };
 }
 
-/** The entries a list shows of a final contest: the ranked ones, or for a contest entered by holding a box, every entry holding one. */
+/** The entries a list shows of a final contest: the ranked ones, or for a contest entered by holding a box, which ranks none, every entry in it. */
 export function entriesShown({ enteredBy }: Pick<ContestTypeDefinition, 'enteredBy'>, entryCount: number, rankedEntryCount: number): number {
   return enteredBy === EnteredBy.HOLDING_A_BOX ? entryCount : rankedEntryCount;
 }

@@ -6161,6 +6161,18 @@
       "key": "STILL_IN_PLAY_CANDIDATES",
       "now": 0,
       "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "picksByTier(",
+      "now": 0,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "lineupValueShown(",
+      "now": 0,
+      "reason": "retired by #4419"
     }
   ]
 }

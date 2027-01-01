@@ -77,7 +77,7 @@ export interface ContestNoticeDeps extends ContestSummaryDeps {
   sportEvents: Pick<SportEventRepository, 'findContestEvents' | 'findRowById' | 'findRowsByIds' | 'findNames'>;
   /** How many games an event has, for the email that says how it plays, and the lock of the Game a squares contest closes at. */
   eventGames: Pick<EventGamesReads, 'gameCounts' | 'gameLocks'>;
-  /** A contest's rules, and several contests' in one read: a moved lock reads those of every contest on the event (#3440). */
+  /** What a contest's opening email says of its settings. */
   configurations: ContestSummaryDeps['configurations'];
   contests: Pick<ContestRepository, 'findWithDrawById' | 'findBySportEvent' | 'findCoveringEvent'>;
   leagues: Pick<LeagueRepository, 'findById'>;

@@ -1000,9 +1000,11 @@
     "PICKS_BY_TIER_CONTEST_TYPES": "epic #4418: #4419: ContestTypeDefinition.picksBy",
     "picksByPrice": "epic #4418: #4419: ContestTypeDefinition.picksBy",
     "VOIDING_CONTEST_TYPES": "epic #4418: #4419: ContestTypeDefinition.voidsPicksOfUnplayedGames",
-    "picksWeekByWeek": "epic #4418: #4419: picksGamesByWeek (packages/core-api contests/entry-window.ts), over ContestTypeDefinition.entryMethod",
-    "countSquaresEntries": "epic #4418: #4419: countBoxHolders, over ContestTypeDefinition.enteredBy",
-    "STILL_IN_PLAY_CANDIDATES": "epic #4418: #4419: ContestTypeDefinition.playedOnOneGame"
+    "picksWeekByWeek": "epic #4418: #4419: picksGamesByWeek (contest-management/event-games.ts), over ContestTypeDefinition.entryMethod",
+    "countSquaresEntries": "epic #4418: #4419: countEntriesOfBoxContests, over ContestTypeDefinition.enteredBy",
+    "STILL_IN_PLAY_CANDIDATES": "epic #4418: #4419: ContestTypeDefinition.playedOnOneGame",
+    "picksByTier(": "epic #4418: #4419: ContestTypeDefinition.picksBy",
+    "lineupValueShown(": "epic #4418: #4419: ContestTypeDefinition.lineupValueShown"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -2005,5 +2007,7 @@
   "VOIDING_CONTEST_TYPES": 0,
   "picksWeekByWeek": 0,
   "countSquaresEntries": 0,
-  "STILL_IN_PLAY_CANDIDATES": 0
+  "STILL_IN_PLAY_CANDIDATES": 0,
+  "picksByTier(": 0,
+  "lineupValueShown(": 0
 }

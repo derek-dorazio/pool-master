@@ -123,7 +123,7 @@ export class OpenHistoryReader {
       this.readSeasons(contests),
       this.deps.finishes.findWinnersAndSquadFinishes(contests.map((contest) => contest.id), squadId),
       this.deps.leagues.findById(leagueId),
-      this.countBoxHolders(contests),
+      this.countEntriesOfBoxContests(contests),
     ]);
     // The route has checked membership, so the league is there; the championship's own error if it is gone.
     if (league === null) throw new CodedError('LEAGUE_NOT_FOUND', `League ${leagueId} was not found.`);
@@ -133,12 +133,12 @@ export class OpenHistoryReader {
 
   /** The same views from the finishes and scoring a page has already loaded. */
   private async loadedYearViews(openYear: OpenYears, contests: readonly FinalContest[], squadId: string): Promise<ContestResultView[]> {
-    const [seasons, entryCounts] = await Promise.all([this.readSeasons(contests), this.countBoxHolders(contests)]);
+    const [seasons, entryCounts] = await Promise.all([this.readSeasons(contests), this.countEntriesOfBoxContests(contests)]);
     return resultViewsOf(contests, { seasons, finishes: openYear.finishes, scoring: openYear, entryCounts }, squadId, new Map(openYear.leagueSquads.map((squad) => [squad.id, squad])));
   }
 
-  /** A contest entered by holding a box lists with how many hold one (`entriesShown`), its entry count; its own page shows the winning boxes. */
-  private async countBoxHolders(contests: readonly FinalContest[]): Promise<ReadonlyMap<string, number>> {
+  /** A contest entered by holding a box ranks no entries, so it lists with every entry in it (`entriesShown`); its own page shows the winning boxes. */
+  private async countEntriesOfBoxContests(contests: readonly FinalContest[]): Promise<ReadonlyMap<string, number>> {
     const boxContestIds = contests.filter((contest) => contest.typeDefinition.enteredBy === EnteredBy.HOLDING_A_BOX).map((contest) => contest.id);
     return boxContestIds.length === 0 ? new Map() : this.deps.contests.countEntries(boxContestIds);
   }

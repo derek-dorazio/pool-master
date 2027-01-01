@@ -689,6 +689,14 @@ describe('#324 SelectionService.getSelectionState', () => {
     expect(view.picks.map((row) => row.price)).toEqual([undefined]);
   });
 
+  it('reads which teams hold a bracket seat only for a draw that deals them, never for a room whose members pick', async () => {
+    const { service, deps } = setup();
+
+    await service.getSelectionState({ contestId: CONTEST_ID, actorUserId: OWNER_USER_ID });
+
+    expect(deps.field.findSeatedTeams).not.toHaveBeenCalled();
+  });
+
   it('sends each golfer\'s salary in a budget room, on its field rows and its pick history', async () => {
     const { service } = setup({
       contest: { contestType: ContestType.BUDGET_PICK },

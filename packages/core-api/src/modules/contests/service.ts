@@ -576,8 +576,8 @@ export class ContestService {
    * Returns: the contest's own row with its sport, its two times and that one answer. No entry is
    * counted and no cap, progress, pick window or viewer fact is read.
    * Loads: the starting event's own row of every listed contest and every event's of an OPEN one (which
-   * `areContestEntriesOpen` judges), a squares contest's rules and its Game's times: three reads
-   * however many contests, and none of them is added by `entriesOpen`. With no contest to list, whether
+   * `areContestEntriesOpen` judges), and the times of the Game a squares contest is played on: two reads
+   * however many contests, and neither is added by `entriesOpen`. With no contest to list, whether
    * the league has any at all, in one exists read; with one listed that is known, and not asked. That
    * counts a contest still being set up for every viewer, also a member whose list leaves it out.
    * Don't use for: one contest whole (`getContestDetail`), or the viewer's entries (`listMyLeagueEntries`).
@@ -960,7 +960,7 @@ export class ContestService {
    * Why the viewer's team cannot add another entry to each of the contests it has entered (#4445),
    * by contest id: `teamEntryRefusal`, the create's own rule but for whether the contest is full,
    * which takes a count of everyone's entries. Reads only for the contests taking entries, in the
-   * same few statements however many: their events, a squares grid's rules and Game, and their
+   * same few statements however many: their events, a squares grid's Game, and their
    * entry limits.
    * Don't use for: a contest's own page, or a viewer with no team (`findEntryRefusal`).
    */

@@ -408,6 +408,8 @@ describe('HistoryService (#837)', () => {
     expect(await entered('eagles')).toEqual([['open', 1], ['masters', 1]]);
     expect(await entered('birdies')).toEqual([['masters', null]]);
     expect(await entered('bogeys')).toEqual([]);
+    // A lineup contest lists with the six entries its finishes say were ranked, never a count of its entries.
+    expect((await service.listSquadEnteredContests(LEAGUE, 'eagles', 2026)).map((row) => row.rankedEntryCount)).toEqual([6, 6]);
   });
 
   it('names a year\'s finished contests newest first and level ones by name, squares by its whole field and the rest by the entries ranked, reading no squad, league or profile for winners it does not answer', async () => {

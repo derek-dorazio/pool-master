@@ -745,6 +745,23 @@ describe('PredictionService.voidUnplayedGamePicks — a game postponed or moved 
     expect(view.confidenceValues).toEqual([3, 1]);
   });
 
+  it('voids a pick\'em pick on a postponed game and leaves a bracket\'s pick on the same game standing, as its game is still to be played', async () => {
+    const { service, input, games, sportEvent, tap, week, world, contest } = setup();
+    await service.saveGamePicks({ ...input, picks: [tap(games.monday)] });
+    const bracket = world.addContest(contest.leagueId, { name: 'Bracket pool', status: ContestStatus.OPEN, contestType: ContestType.BRACKET, sportEventIds: [sportEvent.id] });
+    world.entries.set('entry-bracket', { ...expectDefined(world.entries.get(input.entryId)), id: 'entry-bracket', contestId: bracket.id });
+    const [pickEmPick] = week.predictions.values();
+    week.predictions.set('bracket-pick', { ...pickEmPick, id: 'bracket-pick', contestEntryId: 'entry-bracket' });
+    week.putMatches([{ ...expectDefined(week.matches.get(games.monday.id)), status: MatchStatus.POSTPONED }]);
+
+    expect(await service.voidUnplayedGamePicks(sportEvent.id)).toEqual({ voidedCount: 1, contestCount: 1 });
+
+    expect([...week.predictions.values()].map((row) => [row.contestEntryId, row.void?.reason ?? null])).toEqual([
+      [input.entryId, PredictionVoidReason.GAME_POSTPONED],
+      ['entry-bracket', null],
+    ]);
+  });
+
   it('takes a change after the first kickoff on a week whose game was postponed: its values stay in range, and the postponed game\'s value stays its own', async () => {
     const context = setup();
     const { service, input, games, sportEvent, pick } = context;
