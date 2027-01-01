@@ -89,7 +89,7 @@ export { FormDialog } from "./form-dialog";
 export { FormPage } from "./form-page";
 export type { FormFieldBuilder } from "./form";
 export { formText } from "./form-text";
-export { requestMaxItems, requestMaxLength, requestMinLength, requestNumberRange, requestWholeNumbers } from "./request-bounds";
+export { requestMaxItems, requestMaxLength, requestMinLength, requestNumberRange } from "./request-bounds";
 export { HandWiredFormPage, FormPageRefusal } from "./hand-wired-form-page";
 export { IconAvatar, type IconAvatarTheme } from "./icon-avatar";
 export { IconPalette } from "./icon-palette";

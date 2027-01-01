@@ -3072,8 +3072,6 @@ export const enUS = {
       planLabelsUnlimitedEntriesPer: 'Unlimited entries per contest',
       planLabelsEverySportsLeague: 'Every sports league, every year',
       leaguePlanSportLeaguesIn: 'Sports leagues in {{year}}',
-      previewExtendMonthsFromToday_one: '{{count}} month from today',
-      previewExtendMonthsFromToday_other: '{{count}} months from today',
       everyContestType: 'Every contest type',
       everyPlanMembersLabel: 'Members and invites',
       everyPlanMembersDescription: 'Invite as many people as you like.',
