@@ -1,10 +1,13 @@
-import { BRAND_COLORS, EmailTemplateKey } from '@poolmaster/shared/domain';
 import {
+  BRAND_COLORS,
+  EmailTemplateKey,
   ContestResultsKind,
   EntryReceiptKind,
   EntryReminderKind,
   MemberJoinedTiming,
   StandingsMomentKind,
+} from '@poolmaster/shared/domain';
+import {
   renderSystemEmailTemplate,
 } from '../../../packages/core-api/src/modules/email';
 import { displayString, enumLabel } from '@poolmaster/shared/display-strings';
@@ -364,6 +367,7 @@ describe('pool-master-98i system email templates', () => {
       ...REMINDER_CARD,
       closesAt: new Date('2026-04-09T11:40:00.000Z'),
       hoursBefore: 3,
+      closingTimeGivenWithinHours: 24,
       openedSlotName: null,
       sentByCommissioner: false,
       standing: { kind: EntryReminderKind.NOT_ENTERED },
@@ -387,6 +391,7 @@ describe('pool-master-98i system email templates', () => {
       ...REMINDER_CARD,
       closesAt: new Date('2026-12-13T18:00:00.000Z'),
       hoursBefore: 80,
+      closingTimeGivenWithinHours: 24,
       openedSlotName: 'Week 15',
       sentByCommissioner: false,
       standing: { kind: EntryReminderKind.DRAFT, drafts: 1 },
@@ -408,6 +413,7 @@ describe('pool-master-98i system email templates', () => {
       ...REMINDER_CARD,
       closesAt: new Date('2026-04-09T11:40:00.000Z'),
       hoursBefore: 3,
+      closingTimeGivenWithinHours: 24,
       openedSlotName: null,
       sentByCommissioner: false,
       standing: { kind: EntryReminderKind.NOT_ENTERED },
@@ -426,6 +432,7 @@ describe('pool-master-98i system email templates', () => {
       ...REMINDER_CARD,
       closesAt: new Date('2026-04-09T11:40:00.000Z'),
       hoursBefore: 24,
+      closingTimeGivenWithinHours: 24,
       openedSlotName: null,
       sentByCommissioner: false,
       standing: { kind: EntryReminderKind.NOT_ENTERED },
@@ -479,6 +486,7 @@ describe('pool-master-98i system email templates', () => {
       ...REMINDER_CARD,
       closesAt: new Date('2026-10-22T00:15:00.000Z'),
       hoursBefore: 3,
+      closingTimeGivenWithinHours: 24,
       openedSlotName: null,
       sentByCommissioner: false,
       standing: { kind: EntryReminderKind.DRAFT, drafts: 1 },
@@ -736,6 +744,7 @@ describe('pool-master-98i system email templates', () => {
       ...REMINDER_CARD,
       closesAt: new Date('2026-04-09T11:40:00.000Z'),
       hoursBefore: 3,
+      closingTimeGivenWithinHours: 24,
       openedSlotName: null,
       sentByCommissioner: false,
       contestUrl: 'https://app.example.test/league/OFFICE24/contests/contest-1',

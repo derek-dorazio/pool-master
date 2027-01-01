@@ -9,6 +9,7 @@ export * from '@poolmaster/contract';
 export * from './user-status';
 export * from './membership-status';
 export * from './squad-status';
+export * from './league-code';
 export * from './league-status';
 export * from './league-viewer';
 export * from './invitation-status';

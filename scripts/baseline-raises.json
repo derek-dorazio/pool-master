@@ -6125,6 +6125,30 @@
       "key": "EMAIL_CONTEST_EVENT_CHANGED",
       "now": 0,
       "reason": "retired by #4545"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "EmailUnsubscribeLinkInvalidError",
+      "now": 0,
+      "reason": "retired by #4456"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SystemEmailNotSentError",
+      "now": 0,
+      "reason": "retired by #4456"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SystemEmailRequesterNotFoundError",
+      "now": 0,
+      "reason": "retired by #4456"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "EntryReminderSendError",
+      "now": 0,
+      "reason": "retired by #4456"
     }
   ]
 }

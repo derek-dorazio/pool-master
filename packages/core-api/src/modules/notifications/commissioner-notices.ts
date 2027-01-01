@@ -53,6 +53,7 @@ import {
   emailSlotSet,
   onlyOne,
   DAY_MS,
+  type EventNoticeKey,
 } from '@poolmaster/shared/domain';
 import type { EventPageService } from '../event-pages/service';
 import {
@@ -83,7 +84,6 @@ import {
   type CommissionerNoticesDueDeps,
   type ContestNotOpenDue,
   type DueRun,
-  type EventNoticeKey,
   type SlotSet,
 } from './commissioner-notices-due';
 

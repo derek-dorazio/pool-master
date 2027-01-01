@@ -7,7 +7,7 @@
  * confirms. It is a POST so that a link scanner fetching the URL unsubscribes nobody.
  */
 
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { EmailUnsubscribeQuery } from '@poolmaster/shared/dto';
 // Registers ErrorEnvelope, which this module's responses $ref (#192).
 import '@poolmaster/shared/dto/errors.dto';
@@ -15,8 +15,7 @@ import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
 // Registers the named components this module's routes $ref (#192).
 import '@poolmaster/shared/dto/email-preferences.dto';
-import { sendError } from '../../core/error-handler';
-import { EmailUnsubscribeLinkInvalidError, type EmailPreferencesService } from './email-preferences-service';
+import type { EmailPreferencesService } from './email-preferences-service';
 import { AccessRole, PublicReason } from '../../plugins/route-access';
 
 export interface EmailUnsubscribeModuleOptions {
@@ -46,16 +45,8 @@ export function emailUnsubscribeModule(fastify: FastifyInstance, opts: EmailUnsu
         400: schemaRef('ErrorEnvelope'),
       },
     },
-  }, async (request: FastifyRequest<{ Querystring: EmailUnsubscribeQuery }>, reply: FastifyReply) => {
-    const logger = request.contextLogger;
-    try {
-      const category = await opts.preferences.unsubscribe(request.query.token, logger);
-      return { category };
-    } catch (err) {
-      if (err instanceof EmailUnsubscribeLinkInvalidError) {
-        return sendError(reply, 400, err.code, err.message);
-      }
-      throw err;
-    }
+  }, async (request: FastifyRequest<{ Querystring: EmailUnsubscribeQuery }>) => {
+    const category = await opts.preferences.unsubscribe(request.query.token, request.contextLogger);
+    return { category };
   });
 }

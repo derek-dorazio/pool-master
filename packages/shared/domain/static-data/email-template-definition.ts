@@ -97,6 +97,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS = {
     scope: EmailTemplateScope.LEAGUE,
     graceMinutes: 60,
     quietHoursAfterOpened: 6,
+    closingTimeGivenWithinHours: 24,
   },
   // The same email as the automatic reminder (one renderer, one category, so a member's one switch
   // covers both), on a plan feature of its own.

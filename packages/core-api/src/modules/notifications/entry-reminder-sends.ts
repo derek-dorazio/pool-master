@@ -8,10 +8,9 @@
 
 import { randomUUID } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
-import type { ApiErrorCode } from '@poolmaster/contract';
 import type { ContestEntryReminderSendRepository, ContestRepository } from '@poolmaster/shared/db';
 import type { EmailConfig } from '@poolmaster/shared/dto';
-import { EntryReminderBlock, PlanFeature, type ContestWithCoverage, isLeagueReadOnly, type LeaguePlan, HOUR_MS } from '@poolmaster/shared/domain';
+import { EntryReminderBlock, PlanFeature, type ContestWithCoverage, isLeagueReadOnly, type LeaguePlan, HOUR_MS, CodedError } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import type { DomainEvents } from '../domain-events';
 import { DomainEventType } from '../domain-events/domain-event';
@@ -35,14 +34,6 @@ export interface EntryReminderOffer {
 export interface EntryReminderSent {
   id: string;
   peopleCount: number;
-}
-
-/** A manual entry reminder refused: `statusCode` and `code` are what the API answers. */
-class EntryReminderSendError extends Error {
-  constructor(message: string, readonly code: ApiErrorCode, readonly statusCode: number) {
-    super(message);
-    this.name = 'EntryReminderSendError';
-  }
 }
 
 export interface EntryReminderSendsDeps {
@@ -77,11 +68,11 @@ export class EntryReminderSends {
     await this.deps.sends.lockContest(contestId);
     const contest = await this.deps.contests.findWithDrawById(contestId);
     // The route's gate proves the caller commissions `leagueId`; a contest elsewhere answers as missing.
-    if (contest === null || contest.leagueId !== leagueId) throw new EntryReminderSendError('Contest not found', 'CONTEST_NOT_FOUND', 404);
+    if (contest === null || contest.leagueId !== leagueId) throw new CodedError('CONTEST_NOT_FOUND', 'Contest not found');
     // An inactive league is read-only (#2692), by the league status the contest was read with.
     if (isLeagueReadOnly({ status: contest.leagueStatus })) {
       this.deps.logger?.warn({ action: 'email.entryReminderSend.leagueReadOnly', data: { contestId, leagueId } }, 'Refused a manual entry reminder in an inactive league');
-      throw new EntryReminderSendError(LEAGUE_READ_ONLY.message, LEAGUE_READ_ONLY.code, LEAGUE_READ_ONLY.statusCode);
+      throw new CodedError(LEAGUE_READ_ONLY.code, LEAGUE_READ_ONLY.message);
     }
     const now = this.deps.now();
     const reminder = await this.deps.reminders.findManual(contest, now);
@@ -90,7 +81,7 @@ export class EntryReminderSends {
     const peopleCount = await reminder.countPeople();
     if (peopleCount === 0) {
       this.deps.logger?.warn({ action: 'email.entryReminderSend.nobodyLeft', data: { contestId, leagueId } }, 'Refused a manual entry reminder: nobody is left to remind');
-      throw new EntryReminderSendError('Nobody is left to remind', 'CONTEST_ENTRY_REMINDER_NOBODY_LEFT', 409);
+      throw new CodedError('CONTEST_ENTRY_REMINDER_NOBODY_LEFT', 'Nobody is left to remind');
     }
     const id = randomUUID();
     const followUps = await this.deps.domainEvents.collect({ type: DomainEventType.CONTEST_ENTRY_REMINDER_SENT, contestEntryReminderSendId: id });
@@ -117,11 +108,11 @@ export class EntryReminderSends {
     this.deps.logger?.warn({ action: 'email.entryReminderSend.refused', data: { contestId, block } }, 'Refused a manual entry reminder');
     switch (block) {
       case EntryReminderBlock.ENTRIES_CLOSED:
-        return new EntryReminderSendError('The contest takes no entries', 'CONTEST_ENTRY_REMINDER_ENTRIES_CLOSED', 409);
+        return new CodedError('CONTEST_ENTRY_REMINDER_ENTRIES_CLOSED', 'The contest takes no entries');
       case EntryReminderBlock.NOT_IN_PLAN:
         return planFeatureNotIncludedError(PlanFeature.EMAIL_CONTEST_ENTRY_REMINDER_SEND);
       case EntryReminderBlock.SENT_RECENTLY:
-        return new EntryReminderSendError('A reminder was sent recently', 'CONTEST_ENTRY_REMINDER_SENT_RECENTLY', 409);
+        return new CodedError('CONTEST_ENTRY_REMINDER_SENT_RECENTLY', 'A reminder was sent recently');
     }
   }
 }

@@ -996,7 +996,11 @@
     "SelectionError": "epic #4437: #4453: CodedError with its code's ApiErrorDefinition",
     "ContestExpansionError": "epic #4437: #4449: CodedError with its code's ApiErrorDefinition",
     "PlanFeatureNotIncludedError": "epic #4437: #4449: CodedError with its code's ApiErrorDefinition",
-    "EMAIL_CONTEST_EVENT_CHANGED": "epic #4543: #4545: none; CONTEST_EVENT_CHANGED's EmailTemplateDefinition has no plan feature, so every league gets it"
+    "EMAIL_CONTEST_EVENT_CHANGED": "epic #4543: #4545: none; CONTEST_EVENT_CHANGED's EmailTemplateDefinition has no plan feature, so every league gets it",
+    "EmailUnsubscribeLinkInvalidError": "epic #4437: #4456: CodedError with its code's ApiErrorDefinition",
+    "SystemEmailNotSentError": "epic #4437: #4456: CodedError with its code's ApiErrorDefinition",
+    "SystemEmailRequesterNotFoundError": "epic #4437: #4456: CodedError with its code's ApiErrorDefinition",
+    "EntryReminderSendError": "epic #4437: #4456: CodedError with its code's ApiErrorDefinition"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1993,5 +1997,9 @@
   "SelectionError": 0,
   "ContestExpansionError": 0,
   "PlanFeatureNotIncludedError": 0,
-  "EMAIL_CONTEST_EVENT_CHANGED": 0
+  "EMAIL_CONTEST_EVENT_CHANGED": 0,
+  "EmailUnsubscribeLinkInvalidError": 0,
+  "SystemEmailNotSentError": 0,
+  "SystemEmailRequesterNotFoundError": 0,
+  "EntryReminderSendError": 0
 }
