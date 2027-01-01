@@ -7,10 +7,11 @@
  *
  * Test builders read the same readers from here, so no test writes a definition by hand.
  */
-import { ApiErrorCodeOrder, BackgroundJobTypeOrder, ContestTypeOrder, EmailTemplateKeyOrder, LeaguePaymentKindOrder, LeaguePlanOrder, PlanFeatureOrder, PricingProfileOrder, ProviderSyncFindingActionOrder, ProviderSyncFindingKindOrder, ScoringFamilyOrder, SlotKindOrder } from '@poolmaster/contract';
+import { ApiErrorCodeOrder, BackgroundJobTypeOrder, JobScheduleOrder, ContestTypeOrder, EmailTemplateKeyOrder, LeaguePaymentKindOrder, LeaguePlanOrder, PlanFeatureOrder, PricingProfileOrder, ProviderSyncFindingActionOrder, ProviderSyncFindingKindOrder, ScoringFamilyOrder, SlotKindOrder } from '@poolmaster/contract';
 import type {
   ApiErrorDefinitionReader,
   BackgroundJobTypeDefinitionReader,
+  JobScheduleDefinitionReader,
   ContestTypeDefinitionReader,
   EmailTemplateDefinitionReader,
   LeaguePaymentKindDefinitionReader,
@@ -23,6 +24,7 @@ import type {
   SlotKindDefinitionReader,
 } from '@poolmaster/shared/db';
 import { BACKGROUND_JOB_TYPE_DEFINITIONS } from '@poolmaster/shared/domain/static-data/background-job-type-definition';
+import { JOB_SCHEDULE_DEFINITIONS } from '@poolmaster/shared/domain/static-data/job-schedule-definition';
 import { API_ERROR_DEFINITIONS } from '@poolmaster/shared/domain/static-data/api-error-definition';
 import { CONTEST_TYPE_DEFINITIONS } from '@poolmaster/shared/domain/static-data/contest-type-definition';
 import { EMAIL_TEMPLATE_DEFINITIONS } from '@poolmaster/shared/domain/static-data/email-template-definition';
@@ -41,6 +43,9 @@ export const contestTypeDefinitions: ContestTypeDefinitionReader = staticDefinit
 
 /** What each background job type is (#4422). */
 export const backgroundJobTypeDefinitions: BackgroundJobTypeDefinitionReader = staticDefinitionReader(BACKGROUND_JOB_TYPE_DEFINITIONS, BackgroundJobTypeOrder);
+
+/** What each job schedule is (#4529): the job types it queues. */
+export const jobScheduleDefinitions: JobScheduleDefinitionReader = staticDefinitionReader(JOB_SCHEDULE_DEFINITIONS, JobScheduleOrder);
 
 /** What each scoring family is (#4420). */
 export const scoringFamilyDefinitions: ScoringFamilyDefinitionReader = staticDefinitionReader(SCORING_FAMILY_DEFINITIONS, ScoringFamilyOrder);

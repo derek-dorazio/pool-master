@@ -10,6 +10,7 @@ import { boxScoresAnswering, fetchThenWrite } from '../../support/fetch-then-wri
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import {
+  JobStartedAs,
   BackgroundJobStatus,
   BackgroundJobType,
   MatchStatus,
@@ -469,7 +470,7 @@ async function backfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>>) {
   const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } });
   const asked: string[][] = [];
   const leaseRenewals: number[] = [];
-  const jobs = new BackgroundJobQueue({ now: () => new Date(), jobs: integrationOwners().jobQueue.backgroundJobs, currentStart: testCurrentJobStart });
+  const jobs = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: integrationOwners().jobQueue.backgroundJobs, currentStart: testCurrentJobStart });
   const deps: RatingBoxScoreBackfillDeps = {
     now: () => new Date(),
     recheckMs: TEST_TUNING.checkEvery.fastMs,
@@ -523,7 +524,7 @@ describe('the box score backfill of rating windows', () => {
     const fixture = await ratedLeague({ teams: 2, playersPerTeam: 1, weeks: 1 });
     const run = await backfillOf(fixture);
     const dueSync = await getPrisma().backgroundJob.create({
-      data: { type: BackgroundJobType.SYNC_EVENT_SCORES, payload: { sportEventId: fixture.sportEventIdOf(1) }, runAt: new Date(Date.now() - 60_000), trigger: 'SCHEDULE' },
+      data: { type: BackgroundJobType.SYNC_EVENT_SCORES, payload: { sportEventId: fixture.sportEventIdOf(1) }, runAt: new Date(Date.now() - 60_000), trigger: 'SCHEDULE', startedAs: 'FOLLOW_UP' },
     });
     const payload = { sportLeagueId: fixture.league.id, askedGameIds: [] };
 

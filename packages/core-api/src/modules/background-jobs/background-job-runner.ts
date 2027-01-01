@@ -568,7 +568,7 @@ export class BackgroundJobRunner {
    */
   private failureMark(job: BackgroundJob, failed: { error: string; errorType: JobErrorType; cause: unknown; itemErrors?: { result: Record<string, unknown>; itemErrorCount: number } }): FailureMark {
     const { error, errorType, cause } = failed;
-    const rerunBy = whoRerunsFailedJob(this.options.backgroundJobTypeDefinitions.definitionOf(job.type), job.trigger);
+    const rerunBy = whoRerunsFailedJob(this.options.backgroundJobTypeDefinitions.definitionOf(job.type), job.startedAs);
     const refs = { jobId: job.id, type: job.type, attempt: job.attempts, error, errorType, rerunBy, itemErrorCount: failed.itemErrors?.itemErrorCount ?? 0 };
     const permanent = cause instanceof PermanentBackgroundJobError;
     const deferUntil = permanent ? null : jobDeferredUntilOf(cause);

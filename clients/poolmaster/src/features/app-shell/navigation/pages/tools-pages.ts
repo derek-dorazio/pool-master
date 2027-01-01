@@ -20,7 +20,12 @@ export const TOOLS_PAGES = {
   manageTeam: { path: `${TOOLS}/teams/:teamId`, guard: 'commissioner', title: 'page.pageNames.manageTeam' },
   manageTeamEdit: { path: `${TOOLS}/teams/:teamId/edit`, guard: 'commissioner', title: 'page.pageNames.manageTeamEdit' },
   invites: { path: `${TOOLS}/invites`, guard: 'commissioner', title: 'page.pageNames.invites' },
-  manageContests: { path: `${TOOLS}/contests`, guard: 'commissioner', title: 'page.pageNames.manageContests' },
+  manageContests: {
+    path: `${TOOLS}/contests`,
+    guard: 'commissioner',
+    title: 'page.pageNames.manageContests',
+    purpose: "Every contest the league runs or has finished, where a commissioner opens one to manage it, creates one, opens one to the league or deletes one still in setup.",
+  },
   createContest: { path: `${TOOLS}/contests/new`, guard: 'commissioner', title: 'page.pageNames.createContest' },
   setUpContest: { path: `${TOOLS}/contests/new/:sportEventId`, guard: 'commissioner', title: 'page.pageNames.setUpContest' },
   contestTypes: { path: `${TOOLS}/contest-types`, guard: 'commissioner', title: 'page.pageNames.contestTypes' },

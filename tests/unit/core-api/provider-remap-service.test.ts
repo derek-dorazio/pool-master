@@ -3,7 +3,7 @@
  * raises. The Prisma reads are the integration suite's.
  */
 import type { RemapConfirmedSlotGame, RemapGameMappingWrite, RemapKickoffOverride, RemapMissingMapping, RemapPlayers, RemapProviderMapping, RemapSeasonGames, RemapUnmappedEvent } from '@poolmaster/shared/db';
-import { AdminOverrideLockScope, BackgroundJobType, JobTrigger, ProviderCode, ProviderSeasonType, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, ProviderSyncKind, Sport, StartPrecision, type SportLeagueSyncKindProvider, type SportLeagueSyncProviders } from '@poolmaster/shared/domain';
+import { JobStartedAs, AdminOverrideLockScope, BackgroundJobType, JobTrigger, ProviderCode, ProviderSeasonType, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, ProviderSyncKind, Sport, StartPrecision, type SportLeagueSyncKindProvider, type SportLeagueSyncProviders } from '@poolmaster/shared/domain';
 import type { ProviderRosterPlayer, ProviderSeasonGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { balldontlieLeague } from '../../support/balldontlie-provider-rows';
 import { feedMappingOf, syncedBy } from '../../support/selected-mapping';
@@ -106,8 +106,9 @@ function harness({ missing = [], seasons = [], feedBySeason = {}, unmappedEvents
     eventRows: { lockForWrite: (ids) => { locks.push({ kind: AdminOverrideLockScope.SPORT_EVENT, ids: [...ids] }); return Promise.resolve(); } },
     participants: { lockForFacts: (ids) => { locks.push({ kind: AdminOverrideLockScope.PARTICIPANT, ids: [...ids] }); return Promise.resolve(); } },
     identity: { applyAt: (sportLeagueId, target) => { identityWrites.push({ sportLeagueId, ...target }); return Promise.resolve(IDENTITY_ADDED); } },
-    jobs: {
-      request: (type, payload, options) => ({ type, payload, dedupeKey: options.dedupeKey ?? undefined, runAt: options.runAt, start: { trigger: JobTrigger.SCHEDULE } }),
+    ownRequestJobs: {
+      startedAs: JobStartedAs.OWN_REQUEST,
+      request: (type, payload, options) => ({ type, payload, dedupeKey: options.dedupeKey ?? undefined, runAt: options.runAt, start: { trigger: JobTrigger.SCHEDULE }, startedAs: JobStartedAs.FOLLOW_UP }),
     },
     now: () => RUN_STARTED,
   });

@@ -1,4 +1,4 @@
-import { AdminEntryReach } from '@poolmaster/shared/domain';
+import { JobStartedAs, AdminEntryReach } from '@poolmaster/shared/domain';
 /**
  * A Season's stated schedule against Postgres (#2644): the root admin routes that read and state it,
  * the override that holds a root admin's statement, its removal, and the repository reads behind them.
@@ -300,7 +300,7 @@ describe('a Season\'s SEASON_SCHEDULE_NOT_COMPLETE finding and a statement that 
       { dedupeKey: `${BackgroundJobType.CROWN_DUE_CUPS}:${CrownDueCupsOf.SEASON}:${season.sportLeagueSeasonId}` },
     );
     // Started by a person who is not there: the job's insert breaks its key, last in the write.
-    const unqueueable = { ...crown, start: { trigger: JobTrigger.ADMIN, startedByUserId: randomUUID() } };
+    const unqueueable = { ...crown, start: { trigger: JobTrigger.ADMIN, startedByUserId: randomUUID() }, startedAs: JobStartedAs.FOLLOW_UP };
 
     await expect(asWriteRoute(() => integrationAdapters().sportLeagueSeasons.writeScheduleState({
       sportLeagueSeasonId: season.sportLeagueSeasonId,

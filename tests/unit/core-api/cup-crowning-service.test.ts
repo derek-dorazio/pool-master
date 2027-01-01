@@ -4,7 +4,7 @@
  * FLAG_CROWNED_CUP_CORRECTION job raises a finding for a Re-settle a crowned cup counts. A cup whose
  * slots have finished but whose contest has not raises CUP_WAITING_ON_CONTEST after a grace period.
  */
-import { BackgroundJobType, CUP_CROWNING_GRACE_MS, CupStatus, JobTrigger, ProviderSyncFindingKind, type BackgroundJobRequest, type Cup } from '@poolmaster/shared/domain';
+import { JobStartedAs, BackgroundJobType, CUP_CROWNING_GRACE_MS, CupStatus, JobTrigger, ProviderSyncFindingKind, type BackgroundJobRequest, type Cup } from '@poolmaster/shared/domain';
 import { CupCrowningService, type CupCrowningServiceDeps } from '../../../packages/core-api/src/modules/cups/cup-crowning-service';
 import { DISCARD_BACKGROUND_JOB, RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { CrownDueCupsOf } from '../../../packages/core-api/src/modules/cups/cup-crowning-job-requests';
@@ -69,7 +69,7 @@ function build({ counting = [], covering = [], ofSeason = [], stored = [], due =
       raise: async (findings) => { raised.push(...findings); },
       resolveOfCup: async ({ cupId }) => { resolved.push(cupId); return 1; },
     },
-    jobs: { request: (type, payload, options) => ({ type, payload, dedupeKey: options.dedupeKey ?? undefined, start: { trigger: JobTrigger.SCHEDULE } }) },
+    jobs: { request: (type, payload, options) => ({ type, payload, dedupeKey: options.dedupeKey ?? undefined, start: { trigger: JobTrigger.SCHEDULE }, startedAs: JobStartedAs.FOLLOW_UP }) },
     now: () => now,
   };
   const service = new CupCrowningService(deps);
@@ -143,8 +143,8 @@ describe('crowning the cups a finished slot covers (#2036)', () => {
     await expect(service.crownDueCups(SLOT_RUN)).resolves.toEqual({ changedCount: 2 });
     expect(crowned).toEqual([]);
     expect(queued).toEqual([[
-      { type: BackgroundJobType.CROWN_DUE_CUPS, payload: { of: CrownDueCupsOf.CUP, sportLeagueId: 'pga', cupId: 'ours' }, dedupeKey: 'CROWN_DUE_CUPS:CUP:ours', start: { trigger: JobTrigger.SCHEDULE } },
-      { type: BackgroundJobType.CROWN_DUE_CUPS, payload: { of: CrownDueCupsOf.CUP, sportLeagueId: 'pga', cupId: 'theirs' }, dedupeKey: 'CROWN_DUE_CUPS:CUP:theirs', start: { trigger: JobTrigger.SCHEDULE } },
+      { type: BackgroundJobType.CROWN_DUE_CUPS, payload: { of: CrownDueCupsOf.CUP, sportLeagueId: 'pga', cupId: 'ours' }, dedupeKey: 'CROWN_DUE_CUPS:CUP:ours', start: { trigger: JobTrigger.SCHEDULE }, startedAs: JobStartedAs.FOLLOW_UP },
+      { type: BackgroundJobType.CROWN_DUE_CUPS, payload: { of: CrownDueCupsOf.CUP, sportLeagueId: 'pga', cupId: 'theirs' }, dedupeKey: 'CROWN_DUE_CUPS:CUP:theirs', start: { trigger: JobTrigger.SCHEDULE }, startedAs: JobStartedAs.FOLLOW_UP },
     ]]);
   });
 
@@ -165,8 +165,8 @@ describe('crowning the all-slots cups of a Season stated complete (#2644)', () =
     await expect(service.crownDueCups(SEASON_RUN)).resolves.toEqual({ changedCount: 2 });
     expect(crowned).toEqual([]);
     expect(queued).toEqual([[
-      { type: BackgroundJobType.CROWN_DUE_CUPS, payload: { of: CrownDueCupsOf.CUP, sportLeagueId: 'pga', cupId: 'ours' }, dedupeKey: 'CROWN_DUE_CUPS:CUP:ours', start: { trigger: JobTrigger.SCHEDULE } },
-      { type: BackgroundJobType.CROWN_DUE_CUPS, payload: { of: CrownDueCupsOf.CUP, sportLeagueId: 'pga', cupId: 'theirs' }, dedupeKey: 'CROWN_DUE_CUPS:CUP:theirs', start: { trigger: JobTrigger.SCHEDULE } },
+      { type: BackgroundJobType.CROWN_DUE_CUPS, payload: { of: CrownDueCupsOf.CUP, sportLeagueId: 'pga', cupId: 'ours' }, dedupeKey: 'CROWN_DUE_CUPS:CUP:ours', start: { trigger: JobTrigger.SCHEDULE }, startedAs: JobStartedAs.FOLLOW_UP },
+      { type: BackgroundJobType.CROWN_DUE_CUPS, payload: { of: CrownDueCupsOf.CUP, sportLeagueId: 'pga', cupId: 'theirs' }, dedupeKey: 'CROWN_DUE_CUPS:CUP:theirs', start: { trigger: JobTrigger.SCHEDULE }, startedAs: JobStartedAs.FOLLOW_UP },
     ]]);
   });
 
