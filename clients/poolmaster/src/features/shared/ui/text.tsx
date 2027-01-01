@@ -191,6 +191,7 @@ export function Text({
   const Element = asChild ? Slot : as;
   return (
     <Element
+      data-tone={tone ?? undefined}
       className={cn(
         textVariants({
           align,

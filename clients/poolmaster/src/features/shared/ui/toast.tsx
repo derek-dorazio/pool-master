@@ -59,6 +59,7 @@ export function Toast({
 }: ToastProps) {
   return (
     <ToastPrimitive.Root
+      data-tone={tone}
       className={cn(
         "rounded-2xl border bg-card p-4 text-sm shadow-xl",
         toastToneClassName(tone),
