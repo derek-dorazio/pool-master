@@ -1,47 +1,85 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { PlanFeature, PlanFeatureGroup } from '@poolmaster/contract';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { LeaguePlan, PlanFeature, PlanFeatureGroup } from '@poolmaster/contract';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { bindApiMocks } from '@/test/msw-api';
-import { buildPlanEntitlements, buildPlanFeatureGroups, buildPlanListResponse } from '../test/fixtures';
-import { IncludedWithPlan, PlanCards, PlanComparisonTable, PlanLockedNotice, PlanNote, type PlanCard } from './index';
-
-const listLeaguePlansMock = vi.fn();
-bindApiMocks({ listLeaguePlans: listLeaguePlansMock });
+import { describe, expect, it, vi } from 'vitest';
+import { buildPlanEntitlements, buildPlanFeatureGroups } from '../test/fixtures';
+import { PlanCards, PlanComparisonTable, PlanLockedNotice, PlanNote, type PlanCard } from './index';
 
 function inApp(children: ReactNode) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}><MemoryRouter>{children}</MemoryRouter></QueryClientProvider>);
+  return render(<MemoryRouter>{children}</MemoryRouter>);
 }
 
-const FREE: PlanCard = { plan: 'FREE', price: { words: '$0' }, action: null, adds: null, lines: ['Every contest type'] };
+const FREE_EMAILS = [
+  PlanFeature.EMAIL_CONTEST_OPENED,
+  PlanFeature.EMAIL_CONTEST_ENTRY_COMPLETED,
+  PlanFeature.EMAIL_CONTEST_RESULTS,
+  PlanFeature.EMAIL_CONTEST_EVENT_CHANGED,
+];
+const groups = buildPlanFeatureGroups();
+const FREE: PlanCard = {
+  plan: {
+    plan: LeaguePlan.FREE,
+    pricing: 'FREE',
+    adds: { comparedWith: null, caps: [{ cap: 'ENTRIES_PER_CONTEST', limit: 20 }, { cap: 'SPORTS_LEAGUES_PER_YEAR', limit: 1 }], features: [...FREE_EMAILS, PlanFeature.PAST_YEARS] },
+  },
+  action: null,
+};
+const PRO: PlanCard = {
+  plan: {
+    plan: LeaguePlan.PRO,
+    pricing: 'FREE_FOR_NOW',
+    adds: { comparedWith: LeaguePlan.FREE, caps: [{ cap: 'ENTRIES_PER_CONTEST', limit: null }], features: [PlanFeature.EMAIL_CONTEST_STANDINGS, PlanFeature.CHAMPIONSHIP, PlanFeature.EMAIL_CONTEST_ENTRY_REMINDER] },
+  },
+  action: null,
+};
+const on = (plan: LeaguePlan, action: PlanCard['action']): PlanCard => ({ plan: { ...PRO.plan, plan }, action });
+/** The lines a card lists, in the order drawn. */
+const linesOn = (plan: LeaguePlan) => within(screen.getByTestId(`plan-card-${plan}-highlights-items`)).getAllByRole('listitem').map((line) => line.textContent);
 
 describe('PlanCards', () => {
-  it('draws each card in the order given with the price, lines and bigger contest words it is handed', () => {
-    inApp(<PlanCards cards={[
-      { ...FREE, plan: 'PRO', price: { words: 'Free', note: 'for now' }, adds: 'FREE', lines: ['8 more emails'], biggerContests: { words: 'Bigger contests: 50 entries $10', note: 'Expanding is free for now.' } },
-      FREE,
-    ]} />);
+  it('draws each card in the order given with the bigger contest words it is handed', () => {
+    inApp(<PlanCards cards={[{ ...PRO, biggerContests: { words: 'Bigger contests: 50 entries $10', note: 'Expanding is free for now.' } }, FREE]} featureGroups={groups} />);
 
     expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(['Pro', 'Free']);
-    expect(screen.getByTestId('plan-card-PRO-price')).toHaveTextContent(/^Freefor now$/);
-    expect(screen.getByTestId('plan-card-PRO-highlights-label')).toHaveTextContent('Everything in Free, plus');
-    expect(screen.getByTestId('plan-card-PRO-highlights-items')).toHaveTextContent('8 more emails');
     expect(screen.getByTestId('plan-card-PRO-expansion')).toHaveTextContent('Bigger contests: 50 entries $10Expanding is free for now.');
-    expect(screen.getByTestId('plan-card-FREE-price')).toHaveTextContent(/^\$0$/);
     expect(screen.queryByTestId('plan-card-FREE-expansion')).not.toBeInTheDocument();
+  });
+
+  it('words each kind of price the API sends, whichever plan has it: $0, or free for now', () => {
+    inApp(<PlanCards cards={[{ ...FREE, plan: { ...FREE.plan, pricing: 'FREE_FOR_NOW' } }, { ...PRO, plan: { ...PRO.plan, pricing: 'FREE' } }]} featureGroups={groups} />);
+
+    expect(screen.getByTestId('plan-card-FREE-price')).toHaveTextContent(/^Freefor now$/);
+    expect(screen.getByTestId('plan-card-PRO-price')).toHaveTextContent(/^\$0$/);
+  });
+
+  it('lists everything the lowest plan has: its limits, every contest type, and three or more emails as one counted line', () => {
+    inApp(<PlanCards cards={[FREE]} featureGroups={groups} />);
+
+    expect(linesOn(LeaguePlan.FREE)).toEqual(['Up to 20 entries per contest', '1 sports league a year', 'Every contest type', '4 emails', 'Past years']);
+  });
+
+  it('lists on a higher plan only what the API says it adds, under the plan it is compared with, fewer than three of a group by name', () => {
+    inApp(<PlanCards cards={[PRO]} featureGroups={groups} />);
+
+    expect(screen.getByTestId('plan-card-PRO-highlights-label')).toHaveTextContent('Everything in Free, plus');
+    expect(linesOn(LeaguePlan.PRO)).toEqual(['Unlimited entries per contest', 'Entry reminder email', 'Standings email', 'League championship']);
+  });
+
+  it('counts the emails a higher plan adds as more of them', () => {
+    inApp(<PlanCards cards={[{ ...PRO, plan: { ...PRO.plan, adds: { ...PRO.plan.adds, caps: [], features: FREE_EMAILS } } }]} featureGroups={groups} />);
+
+    expect(linesOn(LeaguePlan.PRO)).toEqual(['4 more emails']);
   });
 
   it('draws each kind of action: a mark with no button, a link to its page, and a button that opens what the page holds', () => {
     const opens = vi.fn();
     inApp(<PlanCards cards={[
-      { ...FREE, action: { kind: 'mark', words: 'Your plan', isCurrent: true, testId: 'mark' } },
-      { ...FREE, plan: 'PRO', action: { kind: 'goes', label: 'Start free', to: '/start', testId: 'goes' } },
-      { ...FREE, plan: 'PREMIUM', action: { kind: 'opens', label: 'Move up to Premium', isMain: true, isHeld: false, opens, testId: 'opens' } },
-      { ...FREE, plan: 'PLATINUM', action: { kind: 'opens', label: 'Move to Platinum', isMain: false, isHeld: true, opens, testId: 'held' } },
-    ]} />);
+      on(LeaguePlan.FREE, { kind: 'mark', words: 'Your plan', isCurrent: true, testId: 'mark' }),
+      on(LeaguePlan.PRO, { kind: 'goes', label: 'Start free', to: '/start', testId: 'goes' }),
+      on(LeaguePlan.PREMIUM, { kind: 'opens', label: 'Move up to Premium', isMain: true, isHeld: false, opens, testId: 'opens' }),
+      on(LeaguePlan.PLATINUM, { kind: 'opens', label: 'Move to Platinum', isMain: false, isHeld: true, opens, testId: 'held' }),
+    ]} featureGroups={groups} />);
 
     expect(within(screen.getByTestId('plan-card-FREE')).queryByRole('button')).not.toBeInTheDocument();
     expect(screen.getByTestId('mark')).toHaveTextContent('Your plan');
@@ -103,27 +141,11 @@ describe('PlanLockedNotice', () => {
   });
 });
 
-describe('PlanNote and IncludedWithPlan', () => {
-  beforeEach(() => {
-    listLeaguePlansMock.mockReset();
-  });
+describe('PlanNote', () => {
+  it('names the plan it is given and links to the league\'s plans', () => {
+    inApp(<PlanNote leagueCode="BIGDAWGS" plan={LeaguePlan.PRO} testId="note" />);
 
-  it('names the first plan the API lists with the feature, and links to the plans', async () => {
-    listLeaguePlansMock.mockResolvedValue({ data: buildPlanListResponse([
-      buildPlanEntitlements({ plan: 'FREE', features: [] }),
-      buildPlanEntitlements({ plan: 'PRO', features: [PlanFeature.RECORD_BOOK] }),
-      buildPlanEntitlements(),
-    ]) });
-    inApp(<PlanNote features={[PlanFeature.RECORD_BOOK]} leagueCode="BIGDAWGS" testId="note" />);
-
-    expect(await screen.findByText('Included with Pro.')).toBeInTheDocument();
+    expect(screen.getByTestId('note')).toHaveTextContent('Included with Pro.');
     expect(within(screen.getByTestId('note')).getByRole('link')).toHaveAttribute('href', '/league/BIGDAWGS/admin/plan');
-  });
-
-  it('names no plan when the plans cannot be read', async () => {
-    listLeaguePlansMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Plans are down.' } }, status: 500 });
-    inApp(<div data-testid="words"><IncludedWithPlan features={[PlanFeature.RECORD_BOOK]} /></div>);
-
-    await vi.waitFor(() => expect(screen.getByTestId('words')).toHaveTextContent(/not included/i));
   });
 });

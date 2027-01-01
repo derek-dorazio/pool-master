@@ -1,5 +1,5 @@
 import type { LeaguePlan, PlanFeature } from '@poolmaster/contract';
-import type { LeagueDto, LeaguePlanListResponse } from '@/lib/api';
+import type { LeagueDto } from '@/lib/api';
 
 /**
  * Whether the league's plan has `feature` (#948), read from the entitlements the league carries.
@@ -11,20 +11,10 @@ export function hasPlanFeature(league: Pick<LeagueDto, 'planEntitlements'> | und
 }
 
 /**
- * Whether the league's plan has `feature` at all, on or switched off by its commissioners (#2667):
- * what a settings page asks before it greys a setting. Not what shows now: ask `hasPlanFeature`.
+ * The plan that unlocks `feature` for a league whose plan leaves it out (#4510), as the API names it;
+ * null when the league's plan has it, on or switched off by its commissioners (#2667). What a
+ * settings page asks before it greys a setting. Not what shows now: ask `hasPlanFeature`.
  */
-export function isFeatureInPlan(league: Pick<LeagueDto, 'planEntitlements'>, feature: PlanFeature): boolean {
-  return hasPlanFeature(league, feature) || league.planEntitlements.switchedOff.includes(feature);
-}
-
-/**
- * The lowest plan that includes any of `features`, for a locked section's "Included with …" line.
- * `plans` comes lowest first, as the plan list answers; null when no plan includes them.
- */
-export function lowestPlanIncluding(
-  plans: readonly Pick<LeaguePlanListResponse['plans'][number], 'features' | 'plan'>[],
-  features: readonly PlanFeature[],
-): LeaguePlan | null {
-  return plans.find((plan) => features.some((feature) => plan.features.includes(feature)))?.plan ?? null;
+export function planUnlocking(league: Pick<LeagueDto, 'planEntitlements'>, feature: PlanFeature): LeaguePlan | null {
+  return league.planEntitlements.lockedFeatures.find((locked) => locked.feature === feature)?.unlockedBy ?? null;
 }

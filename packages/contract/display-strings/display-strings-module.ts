@@ -174,6 +174,7 @@ export type SharedEnums = {
   RefusalOffer: Enums.RefusalOffer;
   ApiErrorKind: Enums.ApiErrorKind;
   LeaguePlanChangeReason: Enums.LeaguePlanChangeReason;
+  LeaguePlanPricing: Enums.LeaguePlanPricing;
   LeaguePaymentKind: Enums.LeaguePaymentKind;
   PlanCap: Enums.PlanCap;
   EmailTemplateKey: Enums.EmailTemplateKey;

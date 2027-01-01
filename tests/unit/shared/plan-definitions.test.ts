@@ -3,7 +3,7 @@
  * app builds.
  */
 import { describe, expect, it } from '@jest/globals';
-import { LeaguePaymentKind, LeaguePlan, PlanFeature, PlanFeatureGroup } from '@poolmaster/shared/domain';
+import { LeaguePaymentKind, LeaguePlan, LeaguePlanPricing, PlanFeature, PlanFeatureGroup } from '@poolmaster/shared/domain';
 import { leaguePaymentKindDefinitions, leaguePlanDefinitions, planFeatureDefinitions } from '../../../packages/core-api/src/composition/definitions';
 
 const features = planFeatureDefinitions.allDefinitions();
@@ -32,6 +32,10 @@ describe('plan feature definitions', () => {
 describe('league plan definitions', () => {
   it('offers commissioners every plan but Platinum', () => {
     expect(leaguePlanDefinitions.allDefinitions().filter((plan) => !plan.commissionerSelectable).map((plan) => plan.code)).toEqual([LeaguePlan.PLATINUM]);
+  });
+
+  it('prices Free as free, and every other plan as not charged for yet', () => {
+    expect(leaguePlanDefinitions.allDefinitions().filter((plan) => plan.pricing === LeaguePlanPricing.FREE).map((plan) => plan.code)).toEqual([LeaguePlan.FREE]);
   });
 
   it('gifts Premium for six months, and no other plan', () => {

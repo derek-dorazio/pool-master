@@ -792,7 +792,6 @@ describe('Championship settings', () => {
     ['a plan with none', ['EMAIL_CONTEST_OPENED' as const]],
   ])('shows one Championships row on League settings on %s, opening Championship settings, and reads nothing about championships', async (_plan, features) => {
     primeMocks(features ? { league: { planEntitlements: buildPlanEntitlements({ features }) } } : undefined);
-    primeLockedPlanList();
 
     renderCommissionerTools();
 
@@ -976,40 +975,24 @@ describe('Championship settings', () => {
     expect(listLeaguePlansMock).not.toHaveBeenCalled();
   });
 
-  it('holds a loading line in a locked section until the plans arrive, never saying first that no plan names it', async () => {
-    primeMocks({ league: { planEntitlements: buildPlanEntitlements({ features: ['EMAIL_CONTEST_OPENED'] }) } });
-    let answer: (value: unknown) => void = () => undefined;
-    listLeaguePlansMock.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
-
-    renderCommissionerTools();
-
-    const eventEmails = within(await screen.findByTestId('league-settings-event-email-plans'));
-    expect(eventEmails.getByText('Loading...')).toBeInTheDocument();
-    expect(eventEmails.queryByText('Not included in your league\'s plan.')).not.toBeInTheDocument();
-    answer(lockedPlanList());
-
-    expect(await eventEmails.findByText('Included with Pro.')).toBeInTheDocument();
-  });
-
-  it('says only that the plan leaves Event emails out when the plans cannot be read', async () => {
-    primeMocks({ league: { planEntitlements: buildPlanEntitlements({ features: ['EMAIL_CONTEST_OPENED'] }) } });
-    listLeaguePlansMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } } });
-
-    renderCommissionerTools();
-
-    const eventEmails = within(await screen.findByTestId('league-settings-event-email-plans'));
-    expect(await eventEmails.findByText('Not included in your league\'s plan.')).toBeInTheDocument();
-    expect(eventEmails.getByRole('link', { name: /See plans/ })).toBeInTheDocument();
-  });
-
   it('opens on a plan with no championship features with every setting shown greyed beside the lowest plan that has it, and saves them as they stand', async () => {
     const own = buildCustomPointsProfile([5, 2]);
     const profiles = buildChampionshipProfiles();
     primeMocks({
-      league: { platformPointsProfileId: own.id, planEntitlements: buildPlanEntitlements({ features: ['EMAIL_CONTEST_OPENED'] }) },
+      league: {
+        platformPointsProfileId: own.id,
+        planEntitlements: buildPlanEntitlements({
+          features: ['EMAIL_CONTEST_OPENED'],
+          lockedFeatures: [
+            { feature: 'CUP_STANDINGS', unlockedBy: 'PLATINUM' },
+            { feature: 'CHAMPIONSHIP', unlockedBy: 'PLATINUM' },
+            { feature: 'CUP_SETTINGS', unlockedBy: 'PREMIUM' },
+            { feature: 'RECORD_BOOK', unlockedBy: 'PLATINUM' },
+          ],
+        }),
+      },
       profiles: { ...profiles, pointsProfiles: [...profiles.pointsProfiles, own] },
     });
-    primeLockedPlanList();
     updateLeagueChampionshipSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague())));
 
     renderCommissionerTools('/league/BIGDAWGS/admin/championships/edit');
@@ -1039,7 +1022,6 @@ describe('Championship settings', () => {
 
   it('greys only the Hall of Lame without the record book, and saves it as it stands', async () => {
     primeMocks({ league: { hallOfLameVisible: false, planEntitlements: buildPlanEntitlements({ features: ['CHAMPIONSHIP', 'CUP_STANDINGS', 'CUP_SETTINGS'] }) } });
-    primeLockedPlanList();
     updateLeagueChampionshipSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague({ hallOfLameVisible: false }))));
 
     renderCommissionerTools('/league/BIGDAWGS/admin/championships/edit');
@@ -1151,20 +1133,6 @@ function primeUsage(overrides: Partial<LeaguePlanUsageResponse> = {}) {
 
 /** No contest taking entries. */
 const NO_OPEN_CONTESTS: Partial<LeaguePlanUsageResponse> = { openContests: [], fullestOpenContest: null, capUsage: { ENTRIES_PER_CONTEST: 0, SPORTS_LEAGUES_PER_YEAR: 2 }, plansBelowUse: { ENTRIES_PER_CONTEST: [], SPORTS_LEAGUES_PER_YEAR: ['FREE'] } };
-
-/** Plans where Pro first sends "Ready for contests" and Premium first has championship settings. */
-function lockedPlanList() {
-  return apiSuccess(buildPlanListResponse([
-    buildPlanEntitlements({ plan: 'FREE', features: ['EMAIL_CONTEST_OPENED'] }),
-    buildPlanEntitlements({ plan: 'PRO', features: ['EMAIL_CONTEST_OPENED', 'EMAIL_EVENT_READY_FOR_CONTESTS'] }),
-    buildPlanEntitlements({ plan: 'PREMIUM', features: ['EMAIL_CONTEST_OPENED', 'EMAIL_EVENT_READY_FOR_CONTESTS', 'CUP_SETTINGS'] }),
-    buildPlanEntitlements(),
-  ]));
-}
-
-function primeLockedPlanList() {
-  listLeaguePlansMock.mockResolvedValue(lockedPlanList());
-}
 
 function primePlanList(overrides: Parameters<typeof buildPlanListResponse>[1] = {}) {
   listLeaguePlansMock.mockResolvedValue(apiSuccess(buildPlanListResponse([
@@ -1717,7 +1685,6 @@ describe('Favorite sports and event emails', () => {
 
   it('greys the delivery choice with the plan that has it on a plan without "Coming up soon", and saves an email for each event even if the digest was chosen before', async () => {
     primeMocks({ league: { eventEmailDelivery: 'WEEKLY_DIGEST', planEntitlements: buildPlanEntitlements({ features: ['EMAIL_EVENT_READY_FOR_CONTESTS'] }) } });
-    primeLockedPlanList();
     updateLeagueEventEmailSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague())));
 
     const view = renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
@@ -1775,14 +1742,14 @@ describe('Favorite sports and event emails', () => {
   });
 
   it('keeps Favorite sports on every plan, and shows Event emails as a locked section naming the lowest plan with either email, linking to the plans', async () => {
-    primeMocks({ league: { planEntitlements: buildPlanEntitlements({ features: ['EMAIL_CONTEST_OPENED'] }) } });
-    primeLockedPlanList();
+    primeMocks({ league: { planEntitlements: buildPlanEntitlements({ features: ['EMAIL_CONTEST_OPENED'], favoriteSportEmailsUnlockedBy: 'PRO' }) } });
 
     const view = renderCommissionerTools();
 
     const eventEmails = within(await screen.findByTestId('league-settings-event-email-plans'));
     expect(await eventEmails.findByText('Included with Pro.')).toBeInTheDocument();
     expect(eventEmails.getByRole('link', { name: /See plans/ })).toHaveAttribute('href', '/league/BIGDAWGS/admin/plan');
+    expect(listLeaguePlansMock).not.toHaveBeenCalled();
     const favorites = within(screen.getByTestId('league-settings-event-emails'));
     expect(favorites.getByRole('link', { name: 'Edit' })).toHaveAttribute('href', '/league/BIGDAWGS/admin/event-emails/edit');
     fireEvent.click(screen.getByTestId('league-settings-event-emails-help'));

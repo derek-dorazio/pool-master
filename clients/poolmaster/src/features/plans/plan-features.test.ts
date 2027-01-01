@@ -1,24 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { LeaguePlan, PlanFeature } from '@poolmaster/contract';
-import { hasPlanFeature, lowestPlanIncluding } from './plan-features';
+import { hasPlanFeature, planUnlocking } from './plan-features';
+import { buildPlanEntitlements } from './test/fixtures';
 
-const PLANS = [
-  { plan: LeaguePlan.FREE, features: [] },
-  { plan: LeaguePlan.PRO, features: [PlanFeature.EMAIL_EVENT_READY_FOR_CONTESTS] },
-  { plan: LeaguePlan.PREMIUM, features: [PlanFeature.EMAIL_EVENT_READY_FOR_CONTESTS, PlanFeature.CUP_SETTINGS] },
-];
+describe('planUnlocking', () => {
+  const league = { planEntitlements: buildPlanEntitlements({
+    features: [PlanFeature.PAST_YEARS],
+    switchedOff: [PlanFeature.CHAMPIONSHIP],
+    lockedFeatures: [{ feature: PlanFeature.RECORD_BOOK, unlockedBy: LeaguePlan.PREMIUM }],
+  }) };
 
-describe('lowestPlanIncluding', () => {
-  it('names the first plan, lowest first, that includes the feature', () => {
-    expect(lowestPlanIncluding(PLANS, [PlanFeature.CUP_SETTINGS])).toBe(LeaguePlan.PREMIUM);
+  it('names the plan the API says unlocks a feature the league\'s plan leaves out', () => {
+    expect(planUnlocking(league, PlanFeature.RECORD_BOOK)).toBe(LeaguePlan.PREMIUM);
   });
 
-  it('names the first plan that includes any one of several features', () => {
-    expect(lowestPlanIncluding(PLANS, [PlanFeature.CUP_SETTINGS, PlanFeature.EMAIL_EVENT_READY_FOR_CONTESTS])).toBe(LeaguePlan.PRO);
-  });
-
-  it('answers null when no plan includes the feature', () => {
-    expect(lowestPlanIncluding(PLANS, [PlanFeature.RECORD_BOOK])).toBeNull();
+  it('answers null for a feature the plan has, on or switched off, so its setting is not greyed', () => {
+    expect(planUnlocking(league, PlanFeature.PAST_YEARS)).toBeNull();
+    expect(planUnlocking(league, PlanFeature.CHAMPIONSHIP)).toBeNull();
   });
 });
 
