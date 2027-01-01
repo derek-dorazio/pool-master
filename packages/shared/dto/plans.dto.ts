@@ -5,7 +5,7 @@
  */
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
-import { LeaguePlan, PlanFeature, PlanFeatureGroup, type PlanCap } from '@poolmaster/contract';
+import { LeaguePlan, LeaguePlanPricing, PlanCap, PlanFeature, PlanFeatureGroup } from '@poolmaster/contract';
 import { BillingConfigSchema } from './config.dto';
 
 const PlanLimitSchema = z.number().int().nullable().describe('The most the plan allows, or null for unlimited.');
@@ -18,23 +18,47 @@ export const PlanCapsDtoSchema = z.object({
 } satisfies Record<PlanCap, typeof PlanLimitSchema>).describe('Each cap\'s limit on one plan.');
 export type PlanCapsDto = z.infer<typeof PlanCapsDtoSchema>;
 
-export const PlanEntitlementsDtoSchema = z.object({
+/** What one plan allows, the same on a league's entitlements and on the plan list. */
+const PlanTermsShape = {
   plan: z.enum(LeaguePlan).describe('The plan, lowest first: FREE, PRO, PREMIUM, PLATINUM.'),
   caps: PlanCapsDtoSchema,
   features: z.array(z.enum(PlanFeature)).describe(
     'Every feature the plan has, in `PlanFeature` order. A feature a plan lacks is locked, never deleted.',
   ),
-  switchedOff: z.array(z.enum(PlanFeature)).describe(
-    'The plan\'s features a commissioner switched off for the league (#2667), in `PlanFeature` order: left out of `features`, so a screen can say they are off rather than not in the plan. Empty for a plan read on its own.',
-  ),
   commissionerSelectable: z.boolean().describe(
     'Whether a commissioner may move a league to the plan now. False for a plan not offered yet (PLATINUM), which only a root admin may set.',
   ),
-  favoriteSportEmailFeatures: z.array(z.enum(PlanFeature)).describe(
-    'Every feature that emails about the events of the league\'s favorite sports (#851), whether or not the plan has it, in `PlanFeature` order. The same on every plan.',
+};
+
+export const PlanEntitlementsDtoSchema = z.object({
+  ...PlanTermsShape,
+  switchedOff: z.array(z.enum(PlanFeature)).describe(
+    'The plan\'s features a commissioner switched off for the league (#2667), in `PlanFeature` order: left out of `features`, so a screen can say they are off rather than not in the plan. Empty for a plan read on its own.',
+  ),
+  lockedFeatures: z.array(z.object({
+    feature: z.enum(PlanFeature),
+    unlockedBy: z.enum(LeaguePlan).describe('The lowest plan that has the feature.'),
+  })).describe(
+    'Every feature the plan leaves out, each with the plan that unlocks it (#4510), in `PlanFeature` order: what a locked setting\'s "Included with Pro." names. A feature switched off is in the plan, so it is in `switchedOff` and not here.',
+  ),
+  favoriteSportEmailsUnlockedBy: z.enum(LeaguePlan).nullable().describe(
+    'The lowest plan with an email about the events of the league\'s favorite sports (#851), or null when the league\'s plan already has one.',
   ),
 }).describe('What a league on one plan may do, from the current plan settings.');
 export type PlanEntitlementsDto = z.infer<typeof PlanEntitlementsDtoSchema>;
+
+const PlanAdditionsDtoSchema = z.object({
+  comparedWith: z.enum(LeaguePlan).nullable().describe('The plan below, which this one adds to, or null for the lowest plan, which lists everything it has.'),
+  caps: z.array(z.object({ cap: z.enum(PlanCap), limit: PlanLimitSchema })).describe('Each cap whose limit differs from the plan below\'s, with this plan\'s limit, in `PlanCap` order.'),
+  features: z.array(z.enum(PlanFeature)).describe('The features this plan has and the plan below lacks, in `PlanFeature` order.'),
+}).describe('What a plan adds to the plan below it (#4510): what its card lists.');
+
+const ComparedPlanDtoSchema = z.object({
+  ...PlanTermsShape,
+  pricing: z.enum(LeaguePlanPricing).describe('What the plan costs now, as a kind: FREE, or FREE_FOR_NOW for a plan that will have a price and is not charged for yet. There are no amounts yet.'),
+  adds: PlanAdditionsDtoSchema,
+}).describe('One plan as the plan list compares it: what it allows, what kind of price it has and what it adds to the plan below.');
+export type ComparedPlanDto = z.infer<typeof ComparedPlanDtoSchema>;
 
 const PlanFeatureGroupDtoSchema = z.object({
   group: z.enum(PlanFeatureGroup),
@@ -48,7 +72,7 @@ const PlanFeatureGroupDtoSchema = z.object({
 export type PlanFeatureGroupDto = z.infer<typeof PlanFeatureGroupDtoSchema>;
 
 export const LeaguePlanListResponseSchema = z.object({
-  plans: z.array(PlanEntitlementsDtoSchema).describe('Every plan, lowest first, for comparing them.'),
+  plans: z.array(ComparedPlanDtoSchema).describe('Every plan, lowest first, for comparing them.'),
   featureGroups: z.array(PlanFeatureGroupDtoSchema).describe('Every feature group that has features, in `PlanFeatureGroupOrder` (emails, championships, history): which group each feature is in, so the app never keeps that list itself.'),
   previewPeriodMonths: z.number().int().min(1).describe(
     'How many months of Premium every new league is gifted from signup (#986), before it moves to Free.',
@@ -136,6 +160,8 @@ export type PlanChangeDto = z.infer<typeof PlanChangeDtoSchema>;
 registerSchema('PlanCapsDto', PlanCapsDtoSchema);
 registerSchema('YearSportLeagueUsageDto', YearSportLeagueUsageDtoSchema);
 registerSchema('PlanEntitlementsDto', PlanEntitlementsDtoSchema);
+registerSchema('PlanAdditionsDto', PlanAdditionsDtoSchema);
+registerSchema('ComparedPlanDto', ComparedPlanDtoSchema);
 registerSchema('PlanFeatureGroupDto', PlanFeatureGroupDtoSchema);
 registerSchema('LeaguePlanListResponse', LeaguePlanListResponseSchema);
 registerSchema('UpdateLeaguePlanRequest', UpdateLeaguePlanRequestSchema);

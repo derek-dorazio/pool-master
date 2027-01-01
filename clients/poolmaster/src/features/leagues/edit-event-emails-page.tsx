@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useMemo, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
-import { EventEmailDelivery, LeagueStatus, PlanFeature } from '@poolmaster/contract';
+import { EventEmailDelivery, LeagueStatus } from '@poolmaster/contract';
 import { Star } from 'lucide-react';
 import { updateLeagueEventEmailSettingsMutation, type LeagueDto } from '@/lib/api';
 import { apiWrite, useWrite } from '@/lib/api-writes';
@@ -26,7 +26,7 @@ import {
   EVENT_EMAIL_DELIVERY_COPY,
   describeFavoriteSportsPage,
   groupEventEmailSportLeagues,
-  hasWeeklyDigest,
+  weeklyDigestUnlockedBy,
   type EventEmailSport,
 } from './event-emails-view';
 import { PlanNote } from '@/features/plans/components';
@@ -103,7 +103,8 @@ function FavoriteSportsForm({ comingUpEmailLeadDays, favoriteSportLeagueIds, lea
   const settingsPath = buildLeagueAdminPath(league.leagueCode);
   // A favorite no longer listed (its sport league is not active) stays a favorite: the save sends it back.
   const [favorites, setFavorites] = useState(() => new Set(favoriteSportLeagueIds));
-  const offersDigest = hasWeeklyDigest(league);
+  const digestUnlockedBy = weeklyDigestUnlockedBy(league);
+  const offersDigest = digestUnlockedBy === null;
   // On a plan without the digest, a saved digest choice goes back to an email for each event.
   const [delivery, setDelivery] = useState<EventEmailDelivery>(() => (offersDigest ? league.eventEmailDelivery : EventEmailDelivery.PER_EVENT));
 
@@ -208,7 +209,7 @@ function FavoriteSportsForm({ comingUpEmailLeadDays, favoriteSportLeagueIds, lea
       </FormSection>
 
       <FormSection testId="edit-event-emails-delivery" title={displayString('page.leagues.editEventHowYouGet')}>
-        {offersDigest ? null : <PlanNote features={[PlanFeature.EMAIL_EVENT_COMING_UP]} leagueCode={league.leagueCode} testId="edit-event-emails-delivery-plan" />}
+        {digestUnlockedBy === null ? null : <PlanNote leagueCode={league.leagueCode} plan={digestUnlockedBy} testId="edit-event-emails-delivery-plan" />}
         <div aria-label={displayString('page.leagues.editEventHowYouGet')} className="grid gap-2" role="radiogroup">
           {EVENT_EMAIL_DELIVERIES.map((option) => (
             <ChoiceCard

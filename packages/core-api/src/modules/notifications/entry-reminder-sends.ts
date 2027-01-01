@@ -11,13 +11,13 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { ContestEntryReminderSendRepository, ContestRepository } from '@poolmaster/shared/db';
 import type { EmailConfig } from '@poolmaster/shared/dto';
-import { EntryReminderBlock, PlanFeature, type ContestWithCoverage, isLeagueReadOnly } from '@poolmaster/shared/domain';
+import { EntryReminderBlock, PlanFeature, type ContestWithCoverage, isLeagueReadOnly, type LeaguePlan } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import type { DomainEvents } from '../domain-events';
 import { DomainEventType } from '../domain-events/domain-event';
 import { LEAGUE_READ_ONLY } from '../leagues/league-read-only';
 import { PlanFeatureNotIncludedError } from '../plans/plan-feature-error';
-import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
+import { planUnlocking, type PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { manualReminderSlotOf, type EntryReminders } from './entry-reminders';
 
 const HOUR_MS = 60 * 60_000;
@@ -28,6 +28,8 @@ export interface EntryReminderOffer {
   block: EntryReminderBlock | null;
   /** When the wait after the last send ends, while it is the reason; else null. */
   availableAgainAt: Date | null;
+  /** The lowest plan with entry reminders, while the league's plan leaving them out is the reason; else null. */
+  unlockedBy: LeaguePlan | null;
 }
 
 /** One send: its row's id, and how many people it was for as it was pressed. */
@@ -101,13 +103,15 @@ export class EntryReminderSends {
 
   /** The one rule of whether a reminder may be sent now; `contestSeasonSlotId` is null while the contest takes no entries. */
   private async offerFor(contest: ContestWithCoverage, contestSeasonSlotId: string | null): Promise<EntryReminderOffer> {
-    if (contestSeasonSlotId === null) return { block: EntryReminderBlock.ENTRIES_CLOSED, availableAgainAt: null };
-    const { features } = await this.deps.planEntitlements.forLeague(contest.leagueId);
-    if (!features.has(PlanFeature.EMAIL_CONTEST_ENTRY_REMINDER)) return { block: EntryReminderBlock.NOT_IN_PLAN, availableAgainAt: null };
+    if (contestSeasonSlotId === null) return { block: EntryReminderBlock.ENTRIES_CLOSED, availableAgainAt: null, unlockedBy: null };
+    const entitlements = await this.deps.planEntitlements.forLeague(contest.leagueId);
+    if (!entitlements.features.has(PlanFeature.EMAIL_CONTEST_ENTRY_REMINDER)) {
+      return { block: EntryReminderBlock.NOT_IN_PLAN, availableAgainAt: null, unlockedBy: planUnlocking(entitlements, PlanFeature.EMAIL_CONTEST_ENTRY_REMINDER) };
+    }
     const lastSentAt = await this.deps.sends.findNewestSentAt(contest.id, contestSeasonSlotId);
-    if (lastSentAt === null) return { block: null, availableAgainAt: null };
+    if (lastSentAt === null) return { block: null, availableAgainAt: null, unlockedBy: null };
     const availableAgainAt = new Date(lastSentAt.getTime() + this.deps.readConfig().manualEntryReminderWaitHours * HOUR_MS);
-    return availableAgainAt > this.deps.now() ? { block: EntryReminderBlock.SENT_RECENTLY, availableAgainAt } : { block: null, availableAgainAt: null };
+    return availableAgainAt > this.deps.now() ? { block: EntryReminderBlock.SENT_RECENTLY, availableAgainAt, unlockedBy: null } : { block: null, availableAgainAt: null, unlockedBy: null };
   }
 
   private refused(contestId: string, block: EntryReminderBlock): Error {

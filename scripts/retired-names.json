@@ -817,6 +817,11 @@
     "useMutationActionWorkflow": "epic #4236: #4233: apiWrite, given to a shared form, dialog or button (also leaves with #4266 and #4256)",
     "finishSteps": "epic #4236: #4313: one submit or one save carries the name and tiebreaker (`useGamePicks` `card`)",
     "renameEntryWrite": "epic #4236: #4313: the name goes with the submit or the picks save, `entryName`",
+    "favoriteSportEmailFeatures": "epic #4236: #4510: planEntitlements.favoriteSportEmailsUnlockedBy",
+    "everyPlanIncludes": "epic #4236: #4510: the plan comparison piece owns those rows' words",
+    "lowestPlanIncluding": "epic #4236: #4510: planUnlocking, which reads planEntitlements.lockedFeatures",
+    "isFeatureInPlan": "epic #4236: #4510: planUnlocking, which reads planEntitlements.lockedFeatures",
+    "buildPlanCards": "epic #4236: #4510: PlanCards draws each plan's `pricing` and `adds` from the plans answer",
     "PREDICTION_TIEBREAKER_MISSING": "epic #4236: #4323: CONTEST_TIEBREAKER_MISSING, one code for every contest type",
     "canSubmit": "epic #4236: #4323: submitRefusal === null on the game picks read",
     "submitBlockedReason": "epic #4236: #4364: submitRefusal on the selection state and the pick answer",
@@ -1789,5 +1794,10 @@
   "PLAYER_PICK_CONTEST_TYPES": 0,
   "SET_READING_CONTEST_TYPES": 0,
   "tierSetKindOf": 0,
-  "fixedEntryLimitOf": 0
+  "fixedEntryLimitOf": 0,
+  "favoriteSportEmailFeatures": 0,
+  "everyPlanIncludes": 0,
+  "lowestPlanIncluding": 0,
+  "isFeatureInPlan": 0,
+  "buildPlanCards": 0
 }

@@ -9,8 +9,7 @@ import { useSportLeaguesQuery } from '@/features/contest-types/use-sport-leagues
 import { leagueReads } from '@/features/leagues/league-cache';
 import { ActiveLeaguePage } from '@/features/leagues/active-league-page';
 import { Notice, Button, ErrorState, FactList, formatDateDisplay, formatNumber, LoadingState, PageHeader, SectionBody, SectionCard, SectionNote, SectionRow, SectionRows, useDisplayPreferences } from '@/features/shared/ui';
-import { FeatureList, PlanCards, PlanComparisonTable, type PlanCardAction } from './components';
-import { buildFeatureLines, buildPlanCards } from './plan-highlights';
+import { FeatureList, PlanCards, planFeatureLines, PlanComparisonTable, type PlanCardAction } from './components';
 import { leaguePlanUsageReads, useLeaguePlanUsageQuery } from './use-league-plan-usage-query';
 import { useLeaguePlansQuery } from './use-league-plans-query';
 import { customerLeagueReads } from '@/features/root-admin/use-customers-query';
@@ -65,6 +64,30 @@ function LeaguePlanView({ league }: { league: LeagueDto }) {
   const choose = (plan: LeaguePlan) => {
     save.reset();
     setChoice(plan);
+  };
+
+  /** What one plan's card offers: a mark on the league's own plan or one not offered yet, else the move. */
+  const actionFor = (plan: LeaguePlan): PlanCardAction | null => {
+    if (plan === current.plan) {
+      return { kind: 'mark', words: displayString('page.plans.leaguePlanYourPlan'), isCurrent: true, testId: `league-plan-card-${plan}-current` };
+    }
+    const change = planChanges.find((each) => each.plan === plan);
+    // Until the league's usage loads, no move is offered: what it would do is not known yet.
+    if (!change) {
+      return null;
+    }
+    // A plan not offered yet (Platinum) only a root admin may set; the API says which.
+    if (!change.selectable) {
+      return { kind: 'mark', words: displayString('page.plans.leaguePlanComingSoon'), testId: `league-plan-card-${plan}-coming-soon` };
+    }
+    return {
+      kind: 'opens',
+      label: change.isUpgrade ? displayString('page.plans.leaguePlanMoveUpTo', { plan: enumLabel('LeaguePlan', plan) }) : displayString('page.plans.leaguePlanMoveTo', { plan: enumLabel('LeaguePlan', plan) }),
+      opens: () => choose(plan),
+      isMain: change.isUpgrade,
+      isHeld: save.isPending,
+      testId: `league-plan-card-${plan}-move`,
+    };
   };
 
   return (
@@ -133,33 +156,8 @@ function LeaguePlanView({ league }: { league: LeagueDto }) {
           ) : null}
 
           <PlanCards
-            cards={buildPlanCards({
-              actionFor: (plan): PlanCardAction | null => {
-                if (plan === current.plan) {
-                  return { kind: 'mark', words: displayString('page.plans.leaguePlanYourPlan'), isCurrent: true, testId: `league-plan-card-${plan}-current` };
-                }
-                const change = planChanges.find((each) => each.plan === plan);
-                // Until the league's usage loads, no move is offered: what it would do is not known yet.
-                if (!change) {
-                  return null;
-                }
-                // A plan not offered yet (Platinum) only a root admin may set; the API says which.
-                if (!change.selectable) {
-                  return { kind: 'mark', words: displayString('page.plans.leaguePlanComingSoon'), testId: `league-plan-card-${plan}-coming-soon` };
-                }
-                return {
-                  kind: 'opens',
-                  label: change.isUpgrade ? displayString('page.plans.leaguePlanMoveUpTo', { plan: enumLabel('LeaguePlan', plan) }) : displayString('page.plans.leaguePlanMoveTo', { plan: enumLabel('LeaguePlan', plan) }),
-                  opens: () => choose(plan),
-                  isMain: change.isUpgrade,
-                  isHeld: save.isPending,
-                  testId: `league-plan-card-${plan}-move`,
-                };
-              },
-              featureGroups,
-              locale: displayPreferences.locale,
-              plans,
-            })}
+            cards={plans.map((compared) => ({ plan: compared, action: actionFor(compared.plan) }))}
+            featureGroups={featureGroups}
           />
 
           <SectionCard bare help={displayString('page.plans.leaguePlanYourPlanIs')} testId="league-plan-compare" title={displayString('page.plans.leaguePlanComparePlans')}>
@@ -304,7 +302,7 @@ function PlanChangeWarnings({
       ) : null}
       {effects.hiddenFeatures.length ? (
         <FeatureList
-          features={buildFeatureLines(effects.hiddenFeatures, featureGroups, false)}
+          features={planFeatureLines(effects.hiddenFeatures, featureGroups, false)}
           label={displayString('page.plans.leaguePlanLockedOn', { plan: label })}
           labelHelp={{ about: displayString('page.plans.leaguePlanAboutLockedOn', { plan: label }), text: displayString('page.plans.leaguePlanTheyComeBack') }}
           removed
