@@ -522,8 +522,27 @@ resource "aws_secretsmanager_secret_version" "first_root_admin_password" {
   secret_string = var.first_root_admin_password
 }
 
-# Allow the ECS execution role to read this specific secret at task
-# startup. Scoped to a single ARN; AmazonECSTaskExecutionRolePolicy
+# #4468 — the whole connection string, since the master password is part of it. A task definition
+# shows its plain environment to anyone who may describe it, in every old revision too, so core-api and
+# the migrate task get this as a secret. A task reads it as it starts, so a new password reaches a
+# running service only when its tasks are replaced.
+resource "aws_secretsmanager_secret" "database_url" {
+  name        = "${local.name_prefix}-database-url"
+  description = "PostgreSQL connection string, master password included, for ${local.name_prefix} core-api and its migrate task (#4468)."
+
+  tags = {
+    Service = "core-api"
+    Purpose = "database-connection"
+  }
+}
+
+resource "aws_secretsmanager_secret_version" "database_url" {
+  secret_id     = aws_secretsmanager_secret.database_url.id
+  secret_string = local.db_url
+}
+
+# Allow the ECS execution role to read these specific secrets at task
+# startup. Scoped to their ARNs; AmazonECSTaskExecutionRolePolicy
 # (attached above) does not grant secretsmanager:GetSecretValue.
 resource "aws_iam_role_policy" "ecs_execution_jwt_secret" {
   name = "${local.name_prefix}-ecs-execution-jwt-secret"
@@ -534,7 +553,7 @@ resource "aws_iam_role_policy" "ecs_execution_jwt_secret" {
     Statement = [{
       Effect   = "Allow"
       Action   = ["secretsmanager:GetSecretValue"]
-      Resource = concat([aws_secretsmanager_secret.jwt_secret.arn, aws_secretsmanager_secret.first_root_admin_password.arn], aws_secretsmanager_secret.balldontlie_api_key[*].arn, aws_secretsmanager_secret.balldontlie_webhook_secret[*].arn)
+      Resource = concat([aws_secretsmanager_secret.jwt_secret.arn, aws_secretsmanager_secret.first_root_admin_password.arn, aws_secretsmanager_secret.database_url.arn], aws_secretsmanager_secret.balldontlie_api_key[*].arn, aws_secretsmanager_secret.balldontlie_webhook_secret[*].arn)
     }]
   })
 }
@@ -825,6 +844,7 @@ resource "aws_cloudwatch_log_group" "services" {
 # =============================================================================
 
 locals {
+  # Holds the master password, so it reaches a task only through aws_secretsmanager_secret.database_url.
   # #1160: Prisma's pool is sized explicitly rather than from the CPUs the container reports
   # (README, Database Connection Pool).
   db_url = "postgresql://${var.db_username}:${var.db_password}@${aws_db_instance.postgres.endpoint}/${var.db_name}?connection_limit=${var.db_connection_limit}&pool_timeout=${var.db_pool_timeout_seconds}"
@@ -835,7 +855,6 @@ locals {
     { name = "NODE_ENV", value = "production" },
     { name = "POOLMASTER_ENVIRONMENT", value = var.environment },
     { name = "LOG_LEVEL", value = var.core_api_log_level },
-    { name = "DATABASE_URL", value = local.db_url },
   ]
 }
 
@@ -883,6 +902,7 @@ resource "aws_ecs_task_definition" "core_api" {
     # ECS resolves the ARN at task start and exposes the value in the
     # container's process.env. The core-api bootstrap throws if unset.
     secrets = concat(
+      [{ name = "DATABASE_URL", valueFrom = aws_secretsmanager_secret.database_url.arn }],
       [{ name = "JWT_SECRET", valueFrom = aws_secretsmanager_secret.jwt_secret.arn }],
       [{ name = "FIRST_ROOT_ADMIN_PASSWORD", valueFrom = aws_secretsmanager_secret.first_root_admin_password.arn }],
       [for secret in aws_secretsmanager_secret.balldontlie_api_key : { name = "BALLDONTLIE_API_KEY", valueFrom = secret.arn }],
@@ -922,9 +942,7 @@ resource "aws_ecs_task_definition" "migrate" {
     image     = "${aws_ecr_repository.services["core-api"].repository_url}:${var.core_api_bootstrap_image_tag}"
     essential = true
     command   = ["node", "scripts/run-migrations.mjs"]
-    environment = [
-      { name = "DATABASE_URL", value = local.db_url },
-    ]
+    secrets   = [{ name = "DATABASE_URL", valueFrom = aws_secretsmanager_secret.database_url.arn }]
     logConfiguration = {
       logDriver = "awslogs"
       options = {

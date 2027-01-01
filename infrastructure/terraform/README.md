@@ -71,7 +71,8 @@ CI deploys every image. The deploy builds each new core-api revision from the fa
 revision and overrides only the image, `NODE_ENV`, `LOG_LEVEL` and `POOLMASTER_ENVIRONMENT`. So a
 `terraform apply` that changes core-api's env (for example the SES or `TRUSTED_PROXY_*`
 variables) registers a newer revision, and the next deploy (any merge to `main`) carries that env
-to the running service. Nothing reaches the service until that deploy.
+to the running service. Nothing reaches the service until that deploy. A secret is different: the
+revision names where it is kept, and each task reads its value as it starts.
 
 ## Public API Reads at CloudFront
 
@@ -231,7 +232,8 @@ grant never needs refreshing. `default_transaction_read_only` is just a default 
 switch off; the role is read-only because it has no write privileges. It can still read every
 table, password hashes and reset and refresh tokens included, so treat its password like the
 master's. The master user's password is the `db_password` Terraform variable; it is also part
-of `DATABASE_URL` in the core-api task definition.
+of `DATABASE_URL`, which the core-api and migrate tasks get from Secrets Manager
+(`poolmaster-<env>-database-url`), never from their plain environment.
 
 `db_publicly_accessible` and `db_allowed_cidr_blocks` remain for a future environment with
 public subnets for its database. Leave both off.
