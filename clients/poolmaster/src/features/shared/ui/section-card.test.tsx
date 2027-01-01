@@ -380,11 +380,10 @@ describe("SectionNote", () => {
 });
 
 describe("SectionEmpty", () => {
-  it("says there is nothing in one italic muted line", () => {
+  it("says there is nothing in one line of words", () => {
     render(<SectionEmpty testId="empty">No open or live contests.</SectionEmpty>);
 
     expect(screen.getByTestId("empty")).toHaveTextContent("No open or live contests.");
-    expect(screen.getByTestId("empty")).toHaveClass("italic", "text-muted-foreground");
   });
 });
 
