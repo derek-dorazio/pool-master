@@ -4,6 +4,7 @@ import type {
   AdminOverrideRepository,
   AdminOverrideSyncEffectWriter,
   BackgroundJobRepository,
+  JobRunnerDelivery,
   BracketSeatRepository,
   ChampionshipEventReader,
   ChampionshipProfileRepository,
@@ -323,13 +324,19 @@ function buildEmailOwner(client: ClientFor<'email'>, claims: DueRowClaims) {
 }
 
 /**
- * The job queue owner: the queued jobs the runner claims, and what each job type is (#4422).
+ * The job queue owner: the queued jobs the runner claims, and what each job type is (#4422). It
+ * answers the job table's two ports apart (#4552): the record port for application code and the
+ * delivery port for the job runner.
  * Another owner's writer is handed `enqueueAll` alone, which queues a job in the unit of work of
  * the change that caused it.
  */
 function buildJobQueueOwner(client: ClientFor<'jobQueue'>, claims: DueRowClaims, tuning: SystemTuning) {
-  const backgroundJobs: BackgroundJobRepository = new PrismaBackgroundJobRepository(client, claims, { errorMaxChars: tuning.jobs.errorMaxChars }, backgroundJobTypeDefinitions);
-  return { backgroundJobs, backgroundJobTypeDefinitions };
+  const adapter = new PrismaBackgroundJobRepository(client, claims, { errorMaxChars: tuning.jobs.errorMaxChars }, backgroundJobTypeDefinitions);
+  // The record port: what every service, handler, route and sweep is handed.
+  const backgroundJobs: BackgroundJobRepository = adapter;
+  // The delivery port (#4552): `index.ts` hands it to the job runner and to nothing else.
+  const jobDelivery: JobRunnerDelivery = adapter;
+  return { backgroundJobs, jobDelivery, backgroundJobTypeDefinitions };
 }
 
 /**

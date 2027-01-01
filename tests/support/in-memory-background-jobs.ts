@@ -1,17 +1,17 @@
 /**
- * An in-memory BackgroundJobRepository (#1439), for runner and queue tests that assert what the
+ * An in-memory job table (#1439): its record port and its delivery port (#4552), for runner and queue tests that assert what the
  * job table holds rather than which repository calls were made. Its reads and fenced writes pass
  * the same contract cases as the Prisma adapter (contracts/background-jobs.contract.integration).
  */
 
 import { unexercised } from './unexercised';
-import type { BackgroundJobClaim, BackgroundJobRepository } from '@poolmaster/shared/db';
+import type { BackgroundJobClaim, BackgroundJobDelivery, BackgroundJobRepository } from '@poolmaster/shared/db';
 import { backgroundJobTypeDefinitions } from './background-job-type-definitions';
 import { BackgroundJobStatus, BackgroundJobType, canCloseBackgroundJob, canRetryBackgroundJob, JobTrigger, providerSyncJobTypes, type BackgroundJob, type BackgroundJobRequest, type JobStart } from '@poolmaster/shared/domain';
 import { JobStartMissingError, JobStarts, WEBHOOK_START } from '../../packages/core-api/src/core/job-start';
 import type { BackgroundJobHandlers } from '../../packages/core-api/src/modules/background-jobs';
 
-export interface InMemoryBackgroundJobs extends BackgroundJobRepository {
+export interface InMemoryBackgroundJobs extends BackgroundJobRepository, BackgroundJobDelivery {
   /** Every job, in the order queued, with the starter's id as queued (the adapter reads the person). */
   rows: (BackgroundJob & { dedupeKey?: string; startedByUserId?: string })[];
   /** The `limit` of every claim, in order. */

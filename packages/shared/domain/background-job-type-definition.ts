@@ -1,4 +1,4 @@
-import type { BackgroundJobFinalFailure, BackgroundJobItemKind, BackgroundJobKind, BackgroundJobRerunBy, BackgroundJobType, JobSchedule } from '@poolmaster/contract';
+import type { BackgroundJobFinalFailure, JobItemKind, BackgroundJobKind, BackgroundJobRerunBy, BackgroundJobType, JobSchedule } from '@poolmaster/contract';
 import type { JobScheduleQueueing } from './job-schedule-definition';
 // Type only: the list's value is the static adapter's to load (`static-data/README.md`).
 import type { BACKGROUND_JOB_TYPE_DEFINITIONS } from './static-data/background-job-type-definition';
@@ -49,7 +49,7 @@ export interface BackgroundJobTypeDefinition {
    * cannot: its handler's outcome type, taken from here (`BackgroundJobTypeWithItems`), has no
    * `itemErrors`, so answering them does not compile.
    */
-  readonly items: BackgroundJobItemKind;
+  readonly items: JobItemKind;
   /**
    * Who runs a job of the type again after it FAILED (#4476): the queue, its schedule, or the person
    * who started it. The job runner reads it (`whoRerunsFailedJob`) and tries a failed job again only
@@ -87,7 +87,7 @@ export interface BackgroundJobTypeDefinition {
 
 /** The job types whose definition names items, read from the list's type: only these handlers may answer item errors. */
 export type BackgroundJobTypeWithItems = {
-  [Type in BackgroundJobType]: (typeof BACKGROUND_JOB_TYPE_DEFINITIONS)[Type]['items'] extends typeof BackgroundJobItemKind.NONE ? never : Type
+  [Type in BackgroundJobType]: (typeof BACKGROUND_JOB_TYPE_DEFINITIONS)[Type]['items'] extends typeof JobItemKind.NONE ? never : Type
 }[BackgroundJobType];
 
 /** The job types whose definition says one try commits more than once, read from the list's type: the types an `InParts` handler may run. */

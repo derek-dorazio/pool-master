@@ -1,9 +1,10 @@
 /**
- * Prisma adapter for BackgroundJobRepository: the background job table (#1439).
+ * Prisma adapter for the background job table (#1439): its record port (`BackgroundJobRepository`)
+ * and its delivery port (`BackgroundJobDelivery`), which only the job runner is handed (#4552).
  */
 
 import type { BackgroundJob as BackgroundJobRow, Prisma, User } from '@prisma/client';
-import type { BackgroundJobClaim, BackgroundJobClose, BackgroundJobPageCursor, BackgroundJobRepository, BackgroundJobRequeue, BackgroundJobScopeCount, BackgroundJobTypeDefinitionReader } from '@poolmaster/shared/db';
+import type { BackgroundJobClaim, BackgroundJobClose, BackgroundJobDelivery, BackgroundJobFailedWith, BackgroundJobPageCursor, BackgroundJobRepository, BackgroundJobRequeue, BackgroundJobScopeCount, BackgroundJobTypeDefinitionReader } from '@poolmaster/shared/db';
 import {
   BACKGROUND_JOB_INITIAL_STATUS,
   BackgroundJobStatus,
@@ -41,7 +42,7 @@ type StartedByRow = Pick<User, keyof typeof STARTED_BY_SELECT>;
 /** Activity's order: newest first, ties by id. */
 const ACTIVITY_ORDER: Prisma.BackgroundJobOrderByWithRelationInput[] = [{ createdAt: 'desc' }, { id: 'desc' }];
 
-export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
+export class PrismaBackgroundJobRepository implements BackgroundJobRepository, BackgroundJobDelivery {
   constructor(
     private readonly prisma: ClientFor<'jobQueue'>,
     private readonly claims: DueRowClaims,
@@ -309,7 +310,7 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
     return count === 1;
   }
 
-  async markFailed(claim: BackgroundJobClaim, failed: { error: string; errorType: JobErrorType; completedAt: Date; result?: BackgroundJobResult; itemErrorCount?: number }): Promise<boolean> {
+  async markFailed(claim: BackgroundJobClaim, failed: { error: string; errorType: JobErrorType; completedAt: Date } & BackgroundJobFailedWith): Promise<boolean> {
     return this.markClaimed(claim, FAIL, {
       completedAt: failed.completedAt,
       leaseUntil: null,

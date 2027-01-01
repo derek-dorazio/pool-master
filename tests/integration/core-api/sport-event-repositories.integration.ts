@@ -1334,7 +1334,7 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
   it('queues one job per event, scoped to that event, however often it sweeps, until a worker claims it, then the next sweep queues a fresh try', async () => {
     const league = await syncedLeague(true);
     const event = await draftIn(league.id, 3);
-    const { scheduler, jobs } = sweeper();
+    const { scheduler } = sweeper();
 
     await scheduler.runSweep();
     await scheduler.runSweep();
@@ -1342,7 +1342,7 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
 
     // A job is due from when it was written, on the real clock.
     const claimedAt = new Date();
-    await jobs.claimDue({ now: claimedAt, limit: 5, leaseUntil: new Date(claimedAt.getTime() + 5 * 60 * 1000) });
+    await integrationOwners().jobQueue.jobDelivery.claimDue({ now: claimedAt, limit: 5, leaseUntil: new Date(claimedAt.getTime() + 5 * 60 * 1000) });
     await scheduler.runSweep();
 
     const queued = await releaseJobs();

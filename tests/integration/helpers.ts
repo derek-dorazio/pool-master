@@ -536,7 +536,7 @@ export function integrationBackgroundJobs(prisma: AppDatabase = getAppPrisma()):
       // A real unit of work, as index.ts wires it: a handler that throws rolls its writes back.
       const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
         unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
-        jobs: adapters.backgroundJobs,
+        jobs: integrationOwners(prisma).jobQueue.jobDelivery,
         handlers: jobHandlers(handlers),
         abandonedRuns: { failRunsOfJob: (job) => abandonedRuns.failAbandonedRunsOfJob(job.id, submittedSyncRunIdsOf(job)) },
       });
@@ -946,7 +946,6 @@ async function buildTestApp(prisma: AppDatabase): Promise<FastifyInstance> {
     done();
   });
   const now = (): Date => new Date();
-  const adapters = integrationAdapters(prisma);
   const parts = composeApp(testApp, integrationOwners(prisma), {
     prisma,
     now,
@@ -977,11 +976,13 @@ async function buildTestApp(prisma: AppDatabase): Promise<FastifyInstance> {
   // deliverQueuedIntegrationEmail() waits for it to reach the sink.
   emailSender = parts.emailSender;
   // The job runner has no timer here: a queued job wakes it, as in the app, unless a test holds it.
+  // The delivery port (#4552): handed to the job runners alone, as index.ts hands it.
+  const { jobDelivery } = integrationOwners(prisma).jobQueue;
   const expected: Partial<BackgroundJobHandlers> = Object.fromEntries(TEST_APP_JOB_TYPES.map((type) => [type, parts.jobHandlers[type]]));
   const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, 
     now,
     unitOfWork: parts.jobUnitOfWork,
-    jobs: adapters.backgroundJobs,
+    jobs: jobDelivery,
     handlers: jobHandlers(expected),
     // A job given up after its leases kept lapsing fails the sync runs it left in progress (#1828).
     abandonedRuns: { failRunsOfJob: (job) => parts.providerSyncRunLedger.failAbandonedRunsOfJob(job.id, submittedSyncRunIdsOf(job)) },
@@ -991,7 +992,7 @@ async function buildTestApp(prisma: AppDatabase): Promise<FastifyInstance> {
   everyJobRunner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, 
     now,
     unitOfWork: parts.jobUnitOfWork,
-    jobs: adapters.backgroundJobs,
+    jobs: jobDelivery,
     handlers: parts.jobHandlers,
     abandonedRuns: { failRunsOfJob: (job) => parts.providerSyncRunLedger.failAbandonedRunsOfJob(job.id, submittedSyncRunIdsOf(job)) },
   });

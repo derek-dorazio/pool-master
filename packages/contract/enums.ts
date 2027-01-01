@@ -4287,17 +4287,17 @@ export const BackgroundJobStatusOrder = explicitOrder<BackgroundJobStatus>({
  * (`BackgroundJobTypeDefinition.items`). A type with items answers the ones that failed as item
  * errors; a type with none cannot.
  */
-export const BackgroundJobItemKind = {
+export const JobItemKind = {
   /** The job does one thing: it is done or it failed, and it answers no item errors. */
   NONE: 'NONE',
   /** The job's own parts, each committed apart from the others (an `InParts` job): one Season of a league's events. */
   PART: 'PART',
 } as const;
-export type BackgroundJobItemKind = (typeof BackgroundJobItemKind)[keyof typeof BackgroundJobItemKind];
+export type JobItemKind = (typeof JobItemKind)[keyof typeof JobItemKind];
 /** The order the values are declared in. */
-export const BackgroundJobItemKindOrder = explicitOrder<BackgroundJobItemKind>({
-  [BackgroundJobItemKind.NONE]: 0,
-  [BackgroundJobItemKind.PART]: 1,
+export const JobItemKindOrder = explicitOrder<JobItemKind>({
+  [JobItemKind.NONE]: 0,
+  [JobItemKind.PART]: 1,
 });
 
 /**

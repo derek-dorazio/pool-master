@@ -3,7 +3,7 @@ import { BackgroundJobTypeOrder, compareByEnumOrder } from '@poolmaster/contract
 import {
   activityAttention,
   BackgroundJobFinalFailure,
-  BackgroundJobItemKind,
+  JobItemKind,
   BackgroundJobKind,
   BackgroundJobRerunBy,
   BackgroundJobStatus,
@@ -104,7 +104,7 @@ describe('what each job type says of its items and of running it again (#4476)',
   });
 
   it('gives items to a league\'s events sync, whose parts each answer for a Season, and to no other type yet', () => {
-    expect(codes((definition) => definition.items !== BackgroundJobItemKind.NONE)).toEqual([BackgroundJobType.SYNC_LEAGUE_EVENTS]);
+    expect(codes((definition) => definition.items !== JobItemKind.NONE)).toEqual([BackgroundJobType.SYNC_LEAGUE_EVENTS]);
   });
 
   it('has the three types that run in parts, and no other, commit more than once', () => {
@@ -116,7 +116,7 @@ describe('what each job type says of its items and of running it again (#4476)',
   });
 
   it('gives every type with items more than one commit, so an item that failed leaves the others saved', () => {
-    expect(DEFINITIONS.filter((definition) => definition.items !== BackgroundJobItemKind.NONE && !definition.commitsMoreThanOnce)).toEqual([]);
+    expect(DEFINITIONS.filter((definition) => definition.items !== JobItemKind.NONE && !definition.commitsMoreThanOnce)).toEqual([]);
   });
 
   it('has a person run a failed remap again, a schedule run again the work its next pass still finds, and the queue retry the rest', () => {

@@ -43,6 +43,95 @@ export type BackgroundJobRequeue =
   | { outcome: 'NOT_FAILED' }
   | { outcome: 'NOT_FOUND' };
 
+/**
+ * The two ports of the job table (#4552). Application code is handed the **record port**
+ * (`BackgroundJobRepository`): ask for a job, and read jobs for Activity, Findings and Retry. It
+ * has no method that claims, leases or ends a try. The job runner alone is handed the **delivery
+ * port** (`BackgroundJobDelivery`): claim what is due, hold and renew a lease, record how a try
+ * ended. The composition root hands the delivery port to nothing else, so a service or a handler
+ * that tries to claim or end a job does not compile. One adapter implements both for now; a
+ * different queue would replace the delivery port only, and the rows stay the record.
+ */
+
+/**
+ * What ends one try, for anything claimed and tried: a job, and a job's item. The one mechanism
+ * around a try (`JobTries`) writes through it, so a job and an item are retried, deferred, left
+ * waiting and failed by the same code.
+ */
+export interface TryDelivery<Claim> {
+  /*
+   * Each mark is fenced to the claim that ran the try: it writes only while the job is still
+   * RUNNING on that attempt, and resolves to whether it did. A try that outran its lease was
+   * claimed again elsewhere, so its late mark writes nothing over the newer attempt's.
+   */
+  /**
+   * Holds a long try's claim until `leaseUntil` (#1819), so no other task claims the job while
+   * it is still working; false when the claim is no longer this try's.
+   */
+  renewLease(claim: Claim, leaseUntil: Date): Promise<boolean>;
+  /** Back to QUEUED, due at `runAt`, keeping the error of the try that failed and its type (#1861). */
+  markRetry(claim: Claim, retry: { runAt: Date; error: string; errorType: JobErrorType }): Promise<boolean>;
+  /**
+   * Back to QUEUED, due at `runAt`, with the try handed back (league model slice 1c): the attempt
+   * the claim counted is taken off again, so a try a provider's rate limit ended never counts
+   * toward the job's attempts. Keeps the try's error and its type.
+   */
+  markDeferred(claim: Claim, deferred: { runAt: Date; error: string; errorType: JobErrorType }): Promise<boolean>;
+  /**
+   * Back to QUEUED, due at `runAt`, with the try handed back and no error (18.B): its handler is
+   * waiting on work not done yet, which is no failure.
+   */
+  markWaiting(claim: Claim, waiting: { runAt: Date }): Promise<boolean>;
+  /**
+   * FAILED at `completedAt`, with its error and its type (#1861). A job that failed because not one
+   * of its items was done (#4476) keeps them on its result, with how many.
+   */
+  markFailed(claim: Claim, failed: { error: string; errorType: JobErrorType; completedAt: Date }): Promise<boolean>;
+}
+
+/** What a job that failed because not one of its items was done keeps with its failure (#4476). */
+export interface BackgroundJobFailedWith {
+  result?: BackgroundJobResult;
+  itemErrorCount?: number;
+}
+
+/** The delivery port of jobs (#4552): what the job runner, and nothing else, is handed. */
+export interface BackgroundJobDelivery extends TryDelivery<BackgroundJobClaim> {
+  /** As `TryDelivery.markFailed`, and what a job that failed because not one of its items was done keeps with it. */
+  markFailed(claim: BackgroundJobClaim, failed: { error: string; errorType: JobErrorType; completedAt: Date } & BackgroundJobFailedWith): Promise<boolean>;
+  /**
+   * Claims up to `limit` due jobs, earliest due first: queued ones whose run time has come, and
+   * running ones whose lease ended (their task stopped mid-run). Each becomes RUNNING with one
+   * more attempt, started at `now` (#1861), leased until `leaseUntil`, and loses its dedupe key for good (a retry has none). Rows another task holds
+   * are passed over, so two tasks never claim one job.
+   * Due: a queued job's run time, or a running job's lease end, has come: the runner claims it.
+   */
+  claimDue(claim: { now: Date; limit: number; leaseUntil: Date }): Promise<BackgroundJob[]>;
+  /**
+   * SUCCEEDED at `completedAt`, with what its handler reported it did (#1819, #1861): the rows it
+   * changed, a hold, and its result. An earlier try's error type goes unless the outcome is a hold.
+   */
+  markSucceeded(claim: BackgroundJobClaim, completedAt: Date, outcome: BackgroundJobOutcome): Promise<boolean>;
+  /**
+   * COMPLETED_WITH_ITEM_ERRORS at `completedAt` (#4476): the handler finished, some of its items
+   * were done and `itemErrorCount` were not, each kept on its result. Called only by the job runner,
+   * when `endOfItems` says so: nothing else decides this end. Otherwise as `markSucceeded`.
+   */
+  markCompletedWithItemErrors(claim: BackgroundJobClaim, completedAt: Date, outcome: BackgroundJobOutcome & { result: BackgroundJobResult; itemErrorCount: number }): Promise<boolean>;
+  /**
+   * Deletes the job its try ran, leaving no row (#1865): for a try that did nothing worth showing
+   * in Activity, such as a release check that held an event for the same reason as before.
+   */
+  deleteClaimed(claim: BackgroundJobClaim): Promise<boolean>;
+}
+
+/**
+ * What the job runner is handed (#4552): the delivery port, and the record port's one method it
+ * writes a handler's answered jobs with, in the unit of work of the try that answered them.
+ */
+export type JobRunnerDelivery = BackgroundJobDelivery & Pick<BackgroundJobRepository, 'enqueueAll'>;
+
+/** The record port of jobs (#4552): what application code is handed. No method claims, leases or ends a try. */
 export interface BackgroundJobRepository {
   /**
    * Queues jobs in one write, each unless a job waiting for its first try holds its dedupe key;
@@ -56,14 +145,6 @@ export interface BackgroundJobRepository {
    * now, #1819). When a job waiting for its first try holds the dedupe key, answers that job.
    */
   enqueueReturning(request: BackgroundJobRequest): Promise<BackgroundJob>;
-  /**
-   * Claims up to `limit` due jobs, earliest due first: queued ones whose run time has come, and
-   * running ones whose lease ended (their task stopped mid-run). Each becomes RUNNING with one
-   * more attempt, started at `now` (#1861), leased until `leaseUntil`, and loses its dedupe key for good (a retry has none). Rows another task holds
-   * are passed over, so two tasks never claim one job.
-   * Due: a queued job's run time, or a running job's lease end, has come: the runner claims it.
-   */
-  claimDue(claim: { now: Date; limit: number; leaseUntil: Date }): Promise<BackgroundJob[]>;
   /**
    * Whether a queued provider sync (`providerSyncJobTypes`), of any provider, is due by
    * `now` (#2029, #3383): one read. A box score backfill for ratings gives way while one is.
@@ -90,50 +171,6 @@ export interface BackgroundJobRepository {
    * its key, so a claimed or finished one is never it. Due: the waiting job's run time, as queued.
    */
   queuedRunAtOf(dedupeKeys: readonly string[]): Promise<Map<string, Date>>;
-  /*
-   * Each mark is fenced to the claim that ran the try: it writes only while the job is still
-   * RUNNING on that attempt, and resolves to whether it did. A try that outran its lease was
-   * claimed again elsewhere, so its late mark writes nothing over the newer attempt's.
-   */
-  /**
-   * SUCCEEDED at `completedAt`, with what its handler reported it did (#1819, #1861): the rows it
-   * changed, a hold, and its result. An earlier try's error type goes unless the outcome is a hold.
-   */
-  markSucceeded(claim: BackgroundJobClaim, completedAt: Date, outcome: BackgroundJobOutcome): Promise<boolean>;
-  /**
-   * COMPLETED_WITH_ITEM_ERRORS at `completedAt` (#4476): the handler finished, some of its items
-   * were done and `itemErrorCount` were not, each kept on its result. Called only by the job runner,
-   * when `endOfItems` says so: nothing else decides this end. Otherwise as `markSucceeded`.
-   */
-  markCompletedWithItemErrors(claim: BackgroundJobClaim, completedAt: Date, outcome: BackgroundJobOutcome & { result: BackgroundJobResult; itemErrorCount: number }): Promise<boolean>;
-  /**
-   * Holds a long try's claim until `leaseUntil` (#1819), so no other task claims the job while
-   * it is still working; false when the claim is no longer this try's.
-   */
-  renewLease(claim: BackgroundJobClaim, leaseUntil: Date): Promise<boolean>;
-  /** Back to QUEUED, due at `runAt`, keeping the error of the try that failed and its type (#1861). */
-  markRetry(claim: BackgroundJobClaim, retry: { runAt: Date; error: string; errorType: JobErrorType }): Promise<boolean>;
-  /**
-   * Back to QUEUED, due at `runAt`, with the try handed back (league model slice 1c): the attempt
-   * the claim counted is taken off again, so a try a provider's rate limit ended never counts
-   * toward the job's attempts. Keeps the try's error and its type.
-   */
-  markDeferred(claim: BackgroundJobClaim, deferred: { runAt: Date; error: string; errorType: JobErrorType }): Promise<boolean>;
-  /**
-   * Back to QUEUED, due at `runAt`, with the try handed back and no error (18.B): its handler is
-   * waiting on work not done yet, which is no failure.
-   */
-  markWaiting(claim: BackgroundJobClaim, waiting: { runAt: Date }): Promise<boolean>;
-  /**
-   * Deletes the job its try ran, leaving no row (#1865): for a try that did nothing worth showing
-   * in Activity, such as a release check that held an event for the same reason as before.
-   */
-  deleteClaimed(claim: BackgroundJobClaim): Promise<boolean>;
-  /**
-   * FAILED at `completedAt`, with its error and its type (#1861). A job that failed because not one
-   * of its items was done (#4476) keeps them on its result, with how many.
-   */
-  markFailed(claim: BackgroundJobClaim, failed: { error: string; errorType: JobErrorType; completedAt: Date; result?: BackgroundJobResult; itemErrorCount?: number }): Promise<boolean>;
   /**
    * A root admin's retry of a FAILED job (#2432): back to QUEUED, due at `now`, with its attempts
    * reset and its lease and finish time cleared. Its payload, trigger and starter are untouched,

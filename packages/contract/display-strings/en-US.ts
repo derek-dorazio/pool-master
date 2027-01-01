@@ -1326,7 +1326,7 @@ export const enUS = {
       NEEDS_ADMIN: 'Needs a root admin',
       NEXT_RUN_REPLACES: 'The next run replaces it',
     },
-    BackgroundJobItemKind: {
+    JobItemKind: {
       NONE: 'No items',
       PART: 'Parts',
     },

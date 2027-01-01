@@ -189,7 +189,7 @@ export type SharedEnums = {
   BackgroundJobKind: Enums.BackgroundJobKind;
   BackgroundJobStatus: Enums.BackgroundJobStatus;
   BackgroundJobFinalFailure: Enums.BackgroundJobFinalFailure;
-  BackgroundJobItemKind: Enums.BackgroundJobItemKind;
+  JobItemKind: Enums.JobItemKind;
   BackgroundJobRerunBy: Enums.BackgroundJobRerunBy;
   JobStartedAs: Enums.JobStartedAs;
   JobSchedule: Enums.JobSchedule;
