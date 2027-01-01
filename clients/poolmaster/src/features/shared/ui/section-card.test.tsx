@@ -158,10 +158,12 @@ describe("SectionRow", () => {
       </SectionRows>,
     );
 
-    expect(within(screen.getByTestId("rows")).getByText("Live")).toBeInTheDocument();
+    const rows = within(screen.getByTestId("rows"));
+    for (const words of ["NFL Week 12", "Live · 14 entries", "You're 3rd", "Live"]) expect(rows.getByText(words)).toBeInTheDocument();
+    expect(rows.getByTestId("value")).toHaveTextContent("3rd");
   });
 
-  it("shades every other row", () => {
+  it("lists each row as its own item", () => {
     render(
       <SectionRows testId="rows">
         <SectionRow name="One" testId="one" />

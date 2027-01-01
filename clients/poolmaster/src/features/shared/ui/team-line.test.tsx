@@ -61,5 +61,8 @@ describe("TeamLine", () => {
     render(<TeamLine isMirrored name="Duke" seed={1} testId="line" />);
 
     expect(screen.getByTestId("line")).toHaveAttribute("data-mirrored", "true");
+
+    render(<TeamLine isMirrored name="Kansas" opens={() => undefined} testId="pressable" />);
+    expect(screen.getByTestId("pressable")).toHaveAttribute("data-mirrored", "true");
   });
 });

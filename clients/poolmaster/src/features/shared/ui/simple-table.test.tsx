@@ -96,7 +96,6 @@ describe("SimpleTable", () => {
     );
     const table = screen.getByRole("table");
     expect(table).toHaveAttribute("data-first-column", "stays");
-    expect(table).toHaveAttribute("data-first-column", "stays");
     expect(table).not.toHaveAttribute("data-scrolled");
 
     fireEvent.scroll(screen.getByTestId("plans-scroll"), { target: { scrollLeft: 40 } });

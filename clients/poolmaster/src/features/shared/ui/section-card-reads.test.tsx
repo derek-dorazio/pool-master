@@ -363,7 +363,7 @@ describe("SectionCard's title bar and footer around its reads", () => {
     expect(trailing).not.toHaveBeenCalled();
   });
 
-  it("pads a state line once: by itself in a plain card, by the body in a padded one, and in a card of its own when bare", () => {
+  it("puts a padded card's state line in its body, and a bare card's in a card of its own", () => {
     inApp(
       <>
         <SectionCard reads={readOf("a", standing("loading", []))} testId="rows" title="A">{() => null}</SectionCard>

@@ -18,7 +18,6 @@ describe("TrophyMark", () => {
 
     expect(svg).toHaveAttribute("data-out", "true");
     expect(svg).not.toHaveAttribute("data-metal");
-    expect(svg).toHaveAttribute("data-out", "true");
   });
 
   it("draws a 2nd place trophy silver and a 3rd place one bronze", () => {
@@ -31,8 +30,6 @@ describe("TrophyMark", () => {
     const [silver, bronze] = screen.getAllByTestId("trophy-mark");
 
     expect(silver).toHaveAttribute("data-metal", "silver");
-    expect(silver).toHaveAttribute("data-metal", "silver");
-    expect(bronze).toHaveAttribute("data-metal", "bronze");
     expect(bronze).toHaveAttribute("data-metal", "bronze");
   });
 });

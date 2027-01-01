@@ -27,7 +27,7 @@ describe('Text', () => {
 
     const link = screen.getByRole('link', { name: 'Casey Crushers' });
     expect(link).toHaveAttribute('href', '/teams/1');
-      });
+  });
 
   it('renders as the element asked for, such as a paragraph', () => {
     render(<Text as="p">A paragraph</Text>);
