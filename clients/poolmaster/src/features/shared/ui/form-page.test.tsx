@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Link, Route, Routes, useNavigate } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
+import { zUserProfileUpdateRequest } from "@poolmaster/contract/sdk/schemas";
 import { apiWrite } from "@/lib/api-writes";
 import { dismissAllToasts } from "@/lib/toast-store";
 import { DataMemoryRouter } from "@/test/data-memory-router";
@@ -18,7 +19,7 @@ const zCreateTeamRequest = z.object({ name: z.string().min(1).max(12).optional()
 const zUpdateTeamRequest = zCreateTeamRequest.required({ name: true });
 type Body = z.output<typeof zCreateTeamRequest>;
 type Request = { path: { id: string }; body: Body };
-type Answer = { team: { id: string } };
+type Answer = { team: { id: string; name?: string } };
 
 const log = { feature: "form-page-test", action: "team.save" };
 const ICONS = [{ key: "STAR", label: "Star" }, { key: "FLAG", label: "Flag" }] as const;
@@ -42,11 +43,12 @@ function TeamForm({ creates = false, send, stays = false, refusal }: { creates?:
         request={(values) => ({ path: { id: "team-1" }, body: values })}
         schema={creates ? zCreateTeamRequest : zUpdateTeamRequest}
         testId="team"
-        then={stays ? undefined : () => void navigate("/team")}
         title={creates ? "Create your team" : "Edit team"}
         refusal={refusal}
         values={{ name: creates ? "" : "Big Dawgs", iconKey: "STAR" }}
         write={write}
+        // A name the API kept as it was sent, or tidied.
+        {...(stays ? { savedValues: ({ team }: Answer) => ({ name: team.name ?? "", iconKey: "STAR" as const }) } : { then: () => void navigate("/team") })}
       />
     </>
   );
@@ -72,6 +74,60 @@ const typeName = (value: string) => fireEvent.change(screen.getByLabelText(/^Tea
 const save = () => screen.getByTestId("team-save");
 
 afterEach(() => dismissAllToasts());
+
+/** A form that stays, on a page whose read can answer again while it is open. */
+function Username({ send }: { send: (request: UsernameRequest) => Promise<UsernameRequest["body"]> }) {
+  const [onServer, setOnServer] = useState("derek");
+  const [write] = useState(() => apiWrite(() => ({ mutationFn: send }), { invalidates: () => [], log }));
+  return (
+    <>
+      <button onClick={() => setOnServer("renamed-elsewhere")} type="button">Read again</button>
+      <FormPage
+        cancelTo="/team"
+        fields={(field) => [field.text("username", { label: "Username" })]}
+        request={(body) => ({ path: { id: "user-1" }, body })}
+        savedValues={(saved) => saved}
+        schema={zUsernameRequest}
+        testId="user"
+        title="Username"
+        values={{ username: onServer }}
+        write={write}
+      />
+    </>
+  );
+}
+
+// The API's own rule for a username, and one this build has no words for.
+const zUsernameRequest = zUserProfileUpdateRequest.pick({ username: true }).required();
+type UsernameRequest = { path: { id: string }; body: z.output<typeof zUsernameRequest> };
+
+describe("a text the API takes with no spaces", () => {
+  function showUsername(send: (request: UsernameRequest) => Promise<UsernameRequest["body"]>) {
+    const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    render(<QueryClientProvider client={client}><DataMemoryRouter><Username send={send} /></DataMemoryRouter></QueryClientProvider>);
+    return { box: screen.getByLabelText(/^Username/), press: () => fireEvent.click(screen.getByTestId("user-save")) };
+  }
+
+  it("says so under its field when a space is typed, and sends nothing", async () => {
+    const send = vi.fn(({ body }: UsernameRequest) => Promise.resolve(body));
+    const { box, press } = showUsername(send);
+
+    fireEvent.change(box, { target: { value: "derek d" } });
+    press();
+
+    expect(await screen.findByText("Username can't contain spaces.")).toBeVisible();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("keeps what is being typed when the page's read answers again", () => {
+    const { box } = showUsername(vi.fn());
+
+    fireEvent.change(box, { target: { value: "typing" } });
+    fireEvent.click(screen.getByRole("button", { name: "Read again" }));
+
+    expect(box).toHaveValue("typing");
+  });
+});
 
 describe("FormPage", () => {
   it("heads the page with the form's title, trail and facts, outside the form itself", () => {
@@ -232,15 +288,16 @@ describe("FormPage", () => {
     expect(await screen.findByText("The standings")).toBeInTheDocument();
   });
 
-  it("starts again from what was saved on a form that stays on its page: Save is off until the next change, and leaving with that change asks", async () => {
-    const send = lands();
+  it("starts again from what the API says it saved on a form that stays on its page: Save is off until the next change, and leaving with that change asks", async () => {
+    // The API tidies the name, as it lower-cases an email.
+    const send = vi.fn(({ body }: Request) => Promise.resolve<Answer>({ team: { id: "team-1", name: body.name?.replace("MAD", "Mad") } }));
     show({ send, stays: true });
 
-    typeName("Mad Dawgs");
+    typeName(" MAD Dawgs ");
     fireEvent.click(save());
-    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(save()).toBeDisabled());
-    expect(screen.getByLabelText(/^Team name/)).toHaveValue("Mad Dawgs");
+    await waitFor(() => expect(screen.getByLabelText(/^Team name/)).toHaveValue("Mad Dawgs"));
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(save()).toBeDisabled();
     // Save went off under the keyboard, so the keyboard is given a place in the form.
     expect(screen.getByTestId("team-message")).toHaveFocus();
 

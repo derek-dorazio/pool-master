@@ -37,7 +37,7 @@ const meta = {
       },
     ],
   },
-  args: { mode: "league", label: "League", items: leagueItems, current: "home", endLink: item("tools", "Commissioner tools") },
+  args: { mode: "light", label: "League", items: leagueItems, current: "home", endLink: item("tools", "Commissioner tools") },
 } satisfies GalleryMeta<typeof NavigationBar>;
 
 export default meta;

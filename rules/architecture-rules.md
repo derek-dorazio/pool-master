@@ -1695,8 +1695,8 @@ that it was already there.
   Postgres refuses a new enum value inside the transaction that adds it.
 - Change it in a *later* migration, never by editing an applied one: Prisma records applied
   migrations by checksum, and an edited migration makes the next `migrate deploy` fail.
-- Every reference row that existed when the history was last squashed (2026-12-30) is in
-  `20271221000100_baseline_reference_data`: the sports, sport leagues, tier profiles,
+- Every reference row that existed when the history was last squashed (2027-01-01) is in
+  `20271222000100_baseline_reference_data`: the sports, sport leagues, tier profiles,
   contest config templates, event pages and their offers. Later reference data arrives in its own migrations after it.
 - A new sport needs code as well as a row, so its row arrives in the migration that adds its
   support — not in a list of every sport the `Sport` enum names.

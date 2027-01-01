@@ -176,6 +176,7 @@ describe("PublicInviteJoinPage", () => {
         request: (values) => ({ body: values }),
         schema: z.object({ code: z.string().min(1) }),
         testId: "team",
+        then: () => undefined,
         title: "Your team",
         values: { code: "ABC" },
         write,

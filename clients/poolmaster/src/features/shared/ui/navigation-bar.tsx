@@ -43,7 +43,8 @@ type NavigationLevels = {
 
 export type NavigationBarProps = NavigationLevels & (
   | {
-    mode: "league";
+    /** White with navy words: a member's own pages, in a league or outside one. */
+    mode: "light";
     /** Commissioner tools, held at the bar's right end for those the API says manage the league. */
     endLink?: NavigationItem;
   }
@@ -65,7 +66,7 @@ type Mode = NavigationBarProps["mode"];
 
 /** Each mode's colours: its bar, the lighter second row, the text on them and the pointer that joins them. */
 const MODE_LOOK: Record<Mode, { bar: string; row: string; chosen: string; quiet: string; divider: string; pointer: string }> = {
-  league: {
+  light: {
     bar: "bg-card",
     row: "bg-nav-row-league",
     chosen: "text-foreground",
@@ -151,7 +152,7 @@ function WayBack({ className, wayBack }: { className: string; wayBack: Navigatio
 
 /**
  * The bar under the app bar and its attached rows: where you are and where you can go. One bar in
- * three modes (the league, Commissioner tools, Manage), a second row attached under it in a
+ * three modes (light, for the league and the member's own account; Commissioner tools; Manage), a second row attached under it in a
  * lighter shade of the mode's colour, and a rare slim third row. A pointer under a chosen item
  * joins it to the row it opens, and a gold underline marks the chosen item of the last row.
  *
@@ -163,7 +164,7 @@ export function NavigationBar(props: NavigationBarProps) {
   const { beneath = false, current, items, label, mode, second, third } = props;
   const look = MODE_LOOK[mode];
   const shownThird = second ? third : undefined;
-  const ModeIcon = mode === "league" ? null : MODE_ICON[mode];
+  const ModeIcon = mode === "light" ? null : MODE_ICON[mode];
   const linkClassName = (isChosen: boolean, opensRow: boolean, type: string, pointer: string) => cn(
     LINK_CLASS_NAME,
     type,
@@ -173,10 +174,10 @@ export function NavigationBar(props: NavigationBarProps) {
 
   return (
     <nav aria-label={label} data-mode={mode} data-testid="navigation-bar">
-      <div className={cn(look.bar, mode === "league" && !second && "border-b border-border")} data-testid="navigation-bar-first">
+      <div className={cn(look.bar, mode === "light" && !second && "border-b border-border")} data-testid="navigation-bar-first">
         <div className={cn(FRAME_CLASS_NAME, "max-sm:gap-2")}>
           {/* The start of the bar is held outside the scrolling row: the way out and the mode's mark stay in view on a phone, and only the items scroll. */}
-          {props.mode === "league" || ModeIcon === null ? null : (
+          {props.mode === "light" || ModeIcon === null ? null : (
             <div className="flex flex-none items-center gap-3 max-sm:gap-1.5" data-testid="navigation-bar-start">
               {props.mode === "tools" ? (
               <WayBack
@@ -208,7 +209,7 @@ export function NavigationBar(props: NavigationBarProps) {
               </ChosenSlot>
             ))}
           </ScrollRow>
-          {props.mode === "league" && props.endLink ? (
+          {props.mode === "light" && props.endLink ? (
             <Link
               aria-label={props.endLink.label}
               className={cn(LINK_CLASS_NAME, BAR_TYPE_CLASS_NAME, look.quiet, "min-w-11 flex-none justify-center")}
@@ -223,7 +224,7 @@ export function NavigationBar(props: NavigationBarProps) {
         </div>
       </div>
       {second ? (
-        <div className={cn(look.row, mode === "league" && "border-b border-border")} data-testid="navigation-bar-second">
+        <div className={cn(look.row, mode === "light" && "border-b border-border")} data-testid="navigation-bar-second">
           <div className={cn(FRAME_CLASS_NAME, SECOND_ROW_CLASS_NAME)} data-testid="navigation-bar-second-frame">
             {second.wayBack ? (
               // With views beside it the way back takes at most half the row, so they stay in reach.
