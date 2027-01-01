@@ -195,3 +195,6 @@ export function formatEntryInitials(entries: readonly InitialsEntry[]): Readonly
   }
   return codes;
 }
+
+/** Stands for a value there is none of yet: an entry's place before anything is scored, a team not picked, an enum column's empty cell. */
+export const NOTHING_YET = "—";
