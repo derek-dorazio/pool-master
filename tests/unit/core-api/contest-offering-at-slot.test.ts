@@ -12,6 +12,7 @@ import {
   ContestStatus,
   ContestEventGroup,
   ContestType,
+  LeagueOfferRefusal,
   LeaguePhase,
   ParticipantType,
   ScoringFamily,
@@ -332,14 +333,25 @@ describe('ContestManagementService.offeringAtSlot', () => {
     const read = await management.offeringAtSlot({ leagueId: 'league-1', templateId: SUPER_BOWL_CARD.id, seasonSlotId: 'slot-super-bowl' });
 
     expect([read.existingContestId, read.sameFormatRunning]).toEqual([null, [{ contestId: 'contest-sb', templateId: 'template-other-card' }]]);
+    // Another preset's contest is warned of, never a reason the league cannot set this one up.
+    expect(read.setUpRefusal).toBeNull();
   });
 
   it('answers no offering and no contest for a template it cannot find or one with no offering on the slot, reading no contests', async () => {
     const { deps, service: management } = service([contest('contest-sb', ContestType.CLUTCH_CARD, ['slot-super-bowl'])]);
 
-    expect(await management.offeringAtSlot({ leagueId: 'league-1', templateId: 'template-gone', seasonSlotId: 'slot-super-bowl' })).toEqual({ offering: null, existingContestId: null, sameFormatRunning: [], overPlanCap: false });
-    expect(await management.offeringAtSlot({ leagueId: 'league-1', templateId: SUPER_BOWL_CARD.id, seasonSlotId: 'slot-wild-card' })).toEqual({ offering: null, existingContestId: null, sameFormatRunning: [], overPlanCap: false });
+    expect(await management.offeringAtSlot({ leagueId: 'league-1', templateId: 'template-gone', seasonSlotId: 'slot-super-bowl' })).toEqual({ offering: null, existingContestId: null, sameFormatRunning: [], setUpRefusal: null });
+    expect(await management.offeringAtSlot({ leagueId: 'league-1', templateId: SUPER_BOWL_CARD.id, seasonSlotId: 'slot-wild-card' })).toEqual({ offering: null, existingContestId: null, sameFormatRunning: [], setUpRefusal: null });
     expect(deps.contests.findRunningShapesByLeague).not.toHaveBeenCalled();
+  });
+
+  it('answers that the league already has the contest, before its plan\'s limit, when both would stop it', async () => {
+    const fifty = Array.from({ length: 50 }, (_, index) => `sport-league-${String(index)}`);
+    const { service: management } = service([contest('contest-sb', ContestType.CLUTCH_CARD, ['slot-super-bowl'], SUPER_BOWL_CARD.id)], undefined, { sportLeaguesUsed: fifty });
+
+    const read = await management.offeringAtSlot({ leagueId: 'league-1', templateId: SUPER_BOWL_CARD.id, seasonSlotId: 'slot-super-bowl' });
+
+    expect([read.setUpRefusal, read.existingContestId]).toEqual([LeagueOfferRefusal.ALREADY_RUNNING, 'contest-sb']);
   });
 
   it('answers that the plan has no room when the event\'s championship year already uses the plan\'s sports leagues a year in other leagues, as createContest refuses', async () => {
@@ -349,7 +361,7 @@ describe('ContestManagementService.offeringAtSlot', () => {
 
     const read = await management.offeringAtSlot({ leagueId: 'league-1', templateId: SUPER_BOWL_CARD.id, seasonSlotId: 'slot-super-bowl' });
 
-    expect(read.overPlanCap).toBe(true);
+    expect(read.setUpRefusal).toBe(LeagueOfferRefusal.SPORTS_LEAGUE_LIMIT_REACHED);
     expect(deps.contests.findSportLeagueIdsByYear).toHaveBeenCalledWith('league-1', 2026);
     // The year comes from the event the offerings were read with: the event is not read again.
     expect(deps.sportEventReader.findById).not.toHaveBeenCalled();
@@ -360,8 +372,8 @@ describe('ContestManagementService.offeringAtSlot', () => {
     const { service: atCap } = service([], undefined, { sportLeaguesUsed: usesNfl });
     const { service: roomy } = service([], undefined, { sportLeaguesUsed: ['sport-league-1'] });
 
-    expect((await atCap.offeringAtSlot({ leagueId: 'league-1', templateId: SUPER_BOWL_CARD.id, seasonSlotId: 'slot-super-bowl' })).overPlanCap).toBe(false);
-    expect((await roomy.offeringAtSlot({ leagueId: 'league-1', templateId: SUPER_BOWL_CARD.id, seasonSlotId: 'slot-super-bowl' })).overPlanCap).toBe(false);
+    expect((await atCap.offeringAtSlot({ leagueId: 'league-1', templateId: SUPER_BOWL_CARD.id, seasonSlotId: 'slot-super-bowl' })).setUpRefusal).toBeNull();
+    expect((await roomy.offeringAtSlot({ leagueId: 'league-1', templateId: SUPER_BOWL_CARD.id, seasonSlotId: 'slot-super-bowl' })).setUpRefusal).toBeNull();
   });
 });
 

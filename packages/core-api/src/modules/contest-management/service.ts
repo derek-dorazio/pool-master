@@ -112,8 +112,6 @@ import {
   type CheckTimes,
   CoverageChangeRefusal,
   ContestCutoffKind,
-} from '@poolmaster/shared/domain';
-import {
   CodedError,
   isContestInSetUp,
   contestRulesLimits,
@@ -143,6 +141,8 @@ import {
   isPickEmScoring,
   GamePickBasis,
   isOverSportLeagueCap,
+  leagueOfferRefusal,
+  type LeagueOfferRefusal,
   PlanCap,
   storedContestRules,
   contestRulesProblem,
@@ -672,27 +672,29 @@ export class ContestManagementService {
    * #3460, #3468: its contest type on exactly its slots, by preset, the rule Create contest checks by). A contest on
    * other slots of the same event is not it: a whole-playoff Clutch Card is not the Super Bowl's.
    * The offerings' event checks and games are read for this template's offerings on the slot alone
-   * (#3960). The template, the offerings' reads, and the league's current contests.
+   * (#3960). `setUpRefusal` is why this league cannot set it up, by the two reasons createContest
+   * refuses by (`leagueOfferRefusal`). The template, the offerings' reads, and the league's current contests.
    */
-  async offeringAtSlot(input: { leagueId: string; templateId: string; seasonSlotId: string }): Promise<{ offering: ContestOffering | null; overPlanCap: boolean } & OfferingRunning> {
+  async offeringAtSlot(input: { leagueId: string; templateId: string; seasonSlotId: string }): Promise<{ offering: ContestOffering | null; setUpRefusal: LeagueOfferRefusal | null } & OfferingRunning> {
     const template = await this.contestConfigTemplateRepo.findSetupById(input.templateId);
     if (template === null) {
       this.logger.debug({ ...input }, 'contest management offering at slot: no such template');
-      return { offering: null, overPlanCap: false, ...NOTHING_RUNNING };
+      return { offering: null, setUpRefusal: null, ...NOTHING_RUNNING };
     }
     const now = this.now();
     const { offerings, events } = await this.offeringsReader.ofTemplateAtSlot(template, input.seasonSlotId, now);
     const offering = offeringAtSlot(offerings, input.templateId, input.seasonSlotId);
     if (offering === null) {
       this.logger.debug({ ...input }, 'contest management offering at slot: none on the slot');
-      return { offering: null, overPlanCap: false, ...NOTHING_RUNNING };
+      return { offering: null, setUpRefusal: null, ...NOTHING_RUNNING };
     }
-    const [running, overPlanCap] = await Promise.all([
+    const [running, isOverPlanCap] = await Promise.all([
       this.contestRepo.findRunningShapesByLeague(input.leagueId, now).then((contests) => offeringRunning(contests, offering)),
       this.overPlanCap(input.leagueId, offering.sportLeagueId, events.find((event) => event.sportEventId === offering.sportEventId)?.championshipYear ?? null),
     ]);
-    this.logger.debug({ ...input, existingContestId: running.existingContestId, sameFormatCount: running.sameFormatRunning.length, overPlanCap }, 'contest management offering at slot read');
-    return { offering, overPlanCap, ...running };
+    const setUpRefusal = leagueOfferRefusal({ existingContestId: running.existingContestId, isOverPlanCap });
+    this.logger.debug({ ...input, existingContestId: running.existingContestId, sameFormatCount: running.sameFormatRunning.length, setUpRefusal }, 'contest management offering at slot read');
+    return { offering, setUpRefusal, ...running };
   }
 
   /**

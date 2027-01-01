@@ -502,7 +502,7 @@ no read says so with an empty list.
 (`workflow-rules.md` §1 *A slice ticket is a checklist*, **Pieces**):
 
 1. **Template**: the one page template it stands on. These are `Page`, `FormPage`, `ListPage` and
-   `StatusPage` in `features/shared/ui`, `PublicInviteJoinPage` beside them, and
+   `StatusPage` in `features/shared/ui`, `PublicInviteJoinPage` and `LandingPage` beside them, and
    `ContestPageFrame` and `ContestEntryFrame` in `features/contests`.
 2. **Pieces**: each section, and the composite that draws it.
 3. **Reads and writes**: the generated operation behind each.
@@ -989,8 +989,10 @@ Page shapes that are not a template of their own:
 - **League pages and administration areas** use `NavigationBar` (drawn by the app shell),
   `PageHeader`, settings tabs, a danger-zone `SectionCard` of `layout="action"` rows, and a form page for a
   full-page edit (`rules/ux-rules.md` §12 *League Pages and Commissioner Tools*).
-- **Public and landing pages** use `NumberedSteps` or `StepStrip`, `FaqList`,
-  `ExpandableTile`, `TimeUntil`, `StickyActionBar` and the event page kit in
+- **A public page someone arrives on from an ad, a link or a search** is a `LandingPage`: the page
+  gives its hero as data and states its one action once, and the frame draws it in the hero and in
+  the phone's bar. Inside it, and on the other public pages, go `NumberedSteps` or `StepStrip`,
+  `FaqList`, `ExpandableTile`, `TimeUntil` and the event page kit in
   `features/event-pages/components`.
 - **A card with an action** gives it to `Tile` or `PanelCard` as `foot`, as `actionOf` data. The card
   draws it at its bottom left, so the buttons of a `Grid`'s row line up; no page places it.

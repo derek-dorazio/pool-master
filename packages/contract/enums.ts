@@ -5328,3 +5328,31 @@ export const EventPageOfferStateOrder = explicitOrder<EventPageOfferState>({
   [EventPageOfferState.OPEN]: 0,
   [EventPageOfferState.NOT_YET]: 1,
 });
+
+/** Why an event page's offer cannot be set up as a contest now (#4566), as the event page reads answer it beside the offer's state. */
+export const EventPageOfferRefusal = {
+  /** Its slot has no lock yet, such as a playoff round whose game time is not set. */
+  GAME_TIME_NOT_SET: 'GAME_TIME_NOT_SET',
+  /** Its event is still to open: not released, its field not in, or a bracket's teams not set. */
+  NOT_OPEN_YET: 'NOT_OPEN_YET',
+} as const;
+export type EventPageOfferRefusal = (typeof EventPageOfferRefusal)[keyof typeof EventPageOfferRefusal];
+/** The order the reasons are checked in; the first that applies is the answer. */
+export const EventPageOfferRefusalOrder = explicitOrder<EventPageOfferRefusal>({
+  [EventPageOfferRefusal.GAME_TIME_NOT_SET]: 0,
+  [EventPageOfferRefusal.NOT_OPEN_YET]: 1,
+});
+
+/** Why one league cannot set up an offer it is asked about (#4566): what belongs to the league, as `getContestOfferingAtSlot` answers it and `createContest` refuses by. */
+export const LeagueOfferRefusal = {
+  /** The league runs a contest of the same type and setup on the same slots already. */
+  ALREADY_RUNNING: 'ALREADY_RUNNING',
+  /** The championship year uses all the sports leagues the league's plan allows, and the offer's is not one of them. */
+  SPORTS_LEAGUE_LIMIT_REACHED: 'SPORTS_LEAGUE_LIMIT_REACHED',
+} as const;
+export type LeagueOfferRefusal = (typeof LeagueOfferRefusal)[keyof typeof LeagueOfferRefusal];
+/** The order the reasons are checked in; the first that applies is the answer. */
+export const LeagueOfferRefusalOrder = explicitOrder<LeagueOfferRefusal>({
+  [LeagueOfferRefusal.ALREADY_RUNNING]: 0,
+  [LeagueOfferRefusal.SPORTS_LEAGUE_LIMIT_REACHED]: 1,
+});

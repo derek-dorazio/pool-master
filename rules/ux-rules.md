@@ -816,7 +816,7 @@ administration area (root admin included), reusing the same shared components.
     and the contest lifecycle panel's), the signed-out home's sign-in card,
     the invite join card (`PublicInviteJoinPage`) and the event pages' own
     panels: the photo hero (a `PanelCard` with `photo`, its title below the
-    picture), an event page's offer cards and next-up card,
+    picture, which `LandingPage` draws), an event page's offer cards and next-up card,
     and the Start page's card (#1638). The Coming up cards are content, on member pages
     too, and keep the content corner. `Tile` has no corner prop (#3163), so a
     panel is one a reviewer sees by name; a new panel is added to this list in
