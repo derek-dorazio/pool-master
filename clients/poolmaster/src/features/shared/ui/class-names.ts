@@ -32,7 +32,7 @@ export const TOP_EDGE_WHEN_REFUSED = "has-[[aria-disabled=true]+p]:items-start";
  * For an action slot at the right edge: an action held with its reason under it keeps to that edge,
  * its reason in lines short enough to leave room for what stands beside it, as a held `Switch` does.
  */
-export const HELD_AT_END = "[&>[data-held]]:max-w-56 [&>[data-held]]:items-end [&>[data-held]]:text-right sm:[&>[data-held]]:max-w-80";
+export const HELD_AT_END = "[&>[data-refused]]:max-w-56 [&>[data-refused]]:items-end [&>[data-refused]]:text-right sm:[&>[data-refused]]:max-w-80";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));

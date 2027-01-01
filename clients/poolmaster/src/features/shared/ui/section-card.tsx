@@ -541,9 +541,9 @@ export function SectionRow({
         <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2" data-testid={testId}>
           <div className="min-w-0"><Text as="div" variant="meta"><div className="flex min-w-0 items-center gap-1">{words}{tip}</div></Text></div>
           {/* On a phone an action held with its reason takes the line under the value. */}
-          <div className="ml-auto flex min-w-0 items-center justify-end gap-3 text-right max-sm:has-[[data-held]]:flex-wrap">
+          <div className="ml-auto flex min-w-0 items-center justify-end gap-3 text-right max-sm:has-[[data-refused]]:flex-wrap">
             {value !== undefined && value !== null ? <div className="min-w-0 break-words"><Text as="div" data-testid={valueTestId} variant="strong" weight="semibold">{value}</Text></div> : null}
-            {aside ? <span className={cn("flex flex-none items-center justify-end max-sm:has-[[data-held]]:basis-full", HELD_AT_END)}>{aside}</span> : null}
+            {aside ? <span className={cn("flex flex-none items-center justify-end max-sm:has-[[data-refused]]:basis-full", HELD_AT_END)}>{aside}</span> : null}
           </div>
         </div>
       </li>
