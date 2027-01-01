@@ -74,7 +74,7 @@ describe('ShellNavigation', () => {
     showShellAt('/league/BIGDAWGS/teams');
 
     const bar = await screen.findByRole('navigation', { name: 'League' });
-    expect(bar).toHaveAttribute('data-mode', 'league');
+    expect(bar).toHaveAttribute('data-mode', 'light');
     expect(within(bar).getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/league/BIGDAWGS');
     expect(within(bar).getByRole('link', { name: 'Members' })).toHaveAttribute('aria-current', 'page');
     expect(await within(bar).findByRole('link', { name: 'My team' })).toHaveAttribute('href', '/league/BIGDAWGS/team');

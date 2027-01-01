@@ -20,6 +20,7 @@ type SubmitRequest = { path: { entryId: string }; body: z.output<typeof zSubmitR
 type PickRequest = { path: { entryId: string }; body: { team: string } };
 type Picks = { team: string };
 type Entry = { entryId: string };
+const NAMED = { entryName: "Big Dawgs", tiebreakerValue: 41 };
 
 /** A pick's send the test settles itself. */
 function heldPick() {
@@ -64,7 +65,8 @@ function NameAndSubmit({ isSubmitted = false, sendPick = () => Promise.resolve({
         testId="finish"
         title="Name and submit"
         refusal={refusal}
-        values={{ entryName: "Big Dawgs", tiebreakerValue: 41 }}
+        savedValues={() => NAMED}
+        values={NAMED}
         write={isSubmitted ? writes.save : writes.submit}
       />
     </>

@@ -32,6 +32,8 @@ describe('errorDetailsOf', () => {
 
 describe('refusedFieldOf', () => {
   it.each([
+    ['ACCOUNT_EMAIL_TAKEN', 'email'],
+    ['ACCOUNT_USERNAME_TAKEN', 'username'],
     ['SQUAD_NAME_TAKEN', 'name'],
     ['SQUAD_NAME_TAKEN', 'teamName'],
     ['CONTEST_ENTRY_NAME_DUPLICATE', 'name'],

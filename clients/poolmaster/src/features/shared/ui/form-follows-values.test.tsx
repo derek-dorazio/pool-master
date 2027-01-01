@@ -19,6 +19,9 @@ const zEntryRequest = z.object({
 type Request = { path: { id: string }; body: z.output<typeof zEntryRequest> };
 type Answer = { id: string };
 
+/** The answer names only the entry, so the form starts again from what it began with. */
+const ENTRY = { entryName: "Big Dawgs", scoring: "STANDARD", topPoints: "" } as const;
+
 const SCORINGS = [{ value: "STANDARD", label: "Standard" }, { value: "CONFIDENCE", label: "Confidence points" }] as const;
 const log = { feature: "form-follows-values-test", action: "entry.save" };
 const lands = () => vi.fn((_request: Request) => Promise.resolve<Answer>({ id: "entry-1" }));
@@ -41,7 +44,8 @@ function EntrySection({ cancelTo, send }: { cancelTo?: string; send: (request: R
         schema={zEntryRequest}
         testId="entry"
         title="Your entry"
-        values={{ entryName: "Big Dawgs", scoring: "STANDARD", topPoints: "" }}
+        savedValues={() => ENTRY}
+        values={ENTRY}
         write={write}
       />
     </>
@@ -124,6 +128,7 @@ function RosterSection() {
       schema={zRosterRequest}
       testId="roster"
       title="Roster"
+      savedValues={() => ({ picksPerTier: 1, countedScores: 2 })}
       values={{ picksPerTier: 1, countedScores: 2 }}
       write={write}
     />

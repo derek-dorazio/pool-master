@@ -1,5 +1,6 @@
 -- Baseline: the whole migration history squashed on 2026-11-04 (#1429), again on 2026-11-11,
--- 2026-11-12, 2026-11-19, 2026-12-04, 2026-12-25 (#2033) and 2026-12-30 (#4197), each just before a QA reset.
+-- 2026-11-12, 2026-11-19, 2026-12-04, 2026-12-25 (#2033), 2026-12-30 (#4197)
+-- and 2027-01-01 (#4536), each just before a QA reset.
 -- The history before each squash is in git (at 7bff210, and at the parent of each later squash commit)
 -- under packages/core-api/prisma/migrations. Generated from schema.prisma with `prisma migrate diff
 -- --from-empty --to-schema-datamodel`, enum labels kept in the order the history added them, plus
@@ -63,7 +64,7 @@ CREATE TYPE "PrismaEmailMessageStatus" AS ENUM ('QUEUED', 'SENDING', 'SENT', 'FA
 CREATE TYPE "PrismaBackgroundJobType" AS ENUM ('SYNC_EVENT_FIELD', 'SYNC_EVENT_SCORES', 'CONTEST_STARTED_EMAILS', 'CONTEST_SETTLED_EMAILS', 'CONTEST_EVENT_CHANGED_EMAILS', 'SETTLE_GAME_CONTESTS', 'SYNC_LEAGUE_EVENTS', 'RELEASE_SPORT_EVENT', 'VALUE_SYNCED_FIELD', 'ACTIVATE_EVENT_CONTESTS', 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS', 'REFRESH_SLOT_TIEBREAKERS', 'SYNC_LEAGUE_ROSTER', 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR', 'YEAR_IN_REVIEW_EMAILS', 'SCORE_GAME_PLAYERS', 'SYNC_EVENT_BOX_SCORES', 'RATE_LEAGUE_PLAYERS', 'VOID_UNPLAYED_GAME_PICKS', 'BACKFILL_RATING_BOX_SCORES', 'SETTLE_SLOT_CONTESTS', 'SETTLE_CONTEST', 'RECHECK_EVENT_REMINDERS', 'RESETTLE_SLOT_CONTESTS', 'RESETTLE_CONTEST', 'CLOSE_RESETTLED_SLOT_FINDINGS', 'CONTEST_RESULTS_CORRECTED_EMAILS', 'BUILD_PLAYER_TIER_SETS', 'CROWN_DUE_CUPS', 'FLAG_CROWNED_CUP_CORRECTION', 'REMAP_PROVIDER', 'DRAW_SQUARES_BOARD', 'RECHECK_ALL_REMINDERS', 'REFRESH_SEASON_SLOT_DATES', 'SETTLE_GAME_CONTEST', 'DRAW_SWEEPSTAKES', 'CONTEST_ENTRY_REMINDERS', 'CHECK_CHAMPIONSHIP_YEAR', 'REOPEN_VOIDED_ENTRY_WEEKS', 'SWEEPSTAKES_DRAW_RECEIPTS', 'CHECK_PROVIDER_FINDINGS', 'LEAGUE_PLAN_PREVIEW_ENDING_EMAILS', 'LEAGUE_MEMBER_JOINED_EMAILS', 'LEAGUE_MEMBER_JOINED_EMAIL', 'LEAGUE_JOIN_SUCCESS_EMAIL', 'LEAGUE_COMMISSIONER_NOTICES', 'SPORT_EVENT_LIVE_STANDINGS', 'CONTEST_LIVE_STANDINGS', 'SPORT_EVENT_STILL_DRAFT_EMAILS', 'REFRESH_EVENT_LOCKS', 'TELL_SETTLED_EVENT_START', 'MOVE_ENDED_PLANS_TO_FREE', 'CONTEST_STANDINGS_MOMENT', 'LEAGUE_COMMISSIONER_NOTICE', 'CLEAR_EVENT_PAGES', 'RAISE_PARTICIPANT_EVENT_VERSIONS', 'COMMISSIONER_NOTICES_PAGE', 'SEND_CONTEST_ENTRY_REMINDER');
 
 -- CreateEnum
-CREATE TYPE "PrismaBackgroundJobStatus" AS ENUM ('QUEUED', 'RUNNING', 'SUCCEEDED', 'FAILED', 'CLOSED');
+CREATE TYPE "PrismaBackgroundJobStatus" AS ENUM ('QUEUED', 'RUNNING', 'SUCCEEDED', 'COMPLETED_WITH_ITEM_ERRORS', 'FAILED', 'CLOSED');
 
 -- CreateEnum
 CREATE TYPE "PrismaBackgroundJobSubjectKind" AS ENUM ('CONTEST', 'SEASON_SLOT', 'SPORT_EVENT', 'SPORT_LEAGUE', 'GAME', 'CUP', 'SPORT_LEAGUE_SEASON');
@@ -219,7 +220,7 @@ CREATE TYPE "PrismaCupTrophy" AS ENUM ('CHAMPION', 'RUNNER_UP', 'THIRD');
 CREATE TYPE "PrismaContestEntryStatus" AS ENUM ('DRAFT', 'SUBMITTED');
 
 -- CreateEnum
-CREATE TYPE "PrismaProviderSyncRunStatus" AS ENUM ('SUBMITTED', 'IN_PROGRESS', 'COMPLETED', 'FAILED', 'CANCELLED');
+CREATE TYPE "PrismaProviderSyncRunStatus" AS ENUM ('SUBMITTED', 'IN_PROGRESS', 'COMPLETED', 'COMPLETED_WITH_ITEM_ERRORS', 'FAILED', 'CANCELLED');
 
 -- CreateEnum
 CREATE TYPE "PrismaProviderSyncRunOutcomeCode" AS ENUM ('NOTHING_MAPPED', 'NO_PLAYER_STATS', 'INTERRUPTED');
@@ -237,7 +238,7 @@ CREATE TYPE "PrismaProviderSyncFindingReason" AS ENUM ('POSITION_NOT_AT_TARGET',
 CREATE TYPE "PrismaProviderSyncFindingStatus" AS ENUM ('OPEN', 'RESOLVED', 'WAIVED');
 
 -- CreateEnum
-CREATE TYPE "PrismaAdminOverrideFact" AS ENUM ('GAME_KICKOFF', 'GAME_PERIOD_SCORES', 'GAME_SIDE_SCORE', 'FIELD_ROW_RANKING', 'FIELD_ROW_SEED', 'FIELD_ROW_ODDS_TO_WIN', 'FIELD_ROW_STATUS', 'SEASON_SCHEDULE_STATE', 'PARTICIPANT_NAME', 'PARTICIPANT_NATIONALITY', 'PARTICIPANT_STATUS', 'STROKE_PLAY_ROUND', 'SLOT_VALUATION_TIER', 'SLOT_VALUATION_PRICE', 'EVENT_NAME', 'EVENT_VENUE', 'SEASON_SLOT_START', 'GAME_STATUS', 'RACE_RESULT', 'FIELD_ROW_PLACE', 'GAME_PLAYER_STAT', 'EVENT_LOCATION', 'WEEK_POLL');
+CREATE TYPE "PrismaAdminOverrideFact" AS ENUM ('GAME_KICKOFF', 'GAME_PERIOD_SCORES', 'GAME_SIDE_SCORE', 'FIELD_ROW_RANKING', 'FIELD_ROW_SEED', 'FIELD_ROW_ODDS_TO_WIN', 'FIELD_ROW_STATUS', 'SEASON_SCHEDULE_STATE', 'PARTICIPANT_NAME', 'PARTICIPANT_NATIONALITY', 'PARTICIPANT_STATUS', 'STROKE_PLAY_ROUND', 'SLOT_VALUATION_TIER', 'EVENT_NAME', 'EVENT_VENUE', 'SEASON_SLOT_START', 'GAME_STATUS', 'RACE_RESULT', 'FIELD_ROW_PLACE', 'GAME_PLAYER_STAT', 'EVENT_LOCATION', 'WEEK_POLL');
 
 -- CreateEnum
 CREATE TYPE "PrismaAdminOverrideKind" AS ENUM ('FILL', 'CORRECTION');
@@ -264,10 +265,13 @@ CREATE TYPE "PrismaReleaseCheckKey" AS ENUM ('ROUNDS_SCHEDULED', 'FIELD_LOADED',
 CREATE TYPE "PrismaJobTrigger" AS ENUM ('SCHEDULE', 'WEBHOOK', 'ADMIN', 'COMMISSIONER', 'SYSTEM');
 
 -- CreateEnum
-CREATE TYPE "PrismaJobErrorType" AS ENUM ('RATE_LIMITED', 'TIMEOUT', 'PROVIDER_ERROR', 'BAD_DATA', 'CHECK_FAILED', 'OTHER');
+CREATE TYPE "PrismaJobErrorType" AS ENUM ('RATE_LIMITED', 'TIMEOUT', 'PROVIDER_ERROR', 'BAD_DATA', 'CHECK_FAILED', 'NO_ITEM_DONE', 'OTHER');
 
 -- CreateEnum
 CREATE TYPE "PrismaTierSpread" AS ENUM ('FIXED_SIZE', 'EVEN');
+
+-- CreateEnum
+CREATE TYPE "PrismaPricingProfile" AS ENUM ('STANDARD', 'STANDARD_BY_SEED');
 
 -- CreateEnum
 CREATE TYPE "PrismaPlatformTierProfileLastTier" AS ENUM ('ALL_REMAINING', 'CAPPED');
@@ -995,7 +999,7 @@ CREATE TABLE "sport_leagues" (
     "time_zone" VARCHAR(64) NOT NULL,
     "is_active" BOOLEAN NOT NULL DEFAULT true,
     "platform_tier_profile_id" UUID NOT NULL,
-    "platform_pricing_profile_id" UUID NOT NULL,
+    "pricing_profile" "PrismaPricingProfile" NOT NULL,
     "platform_lock_profile_id" UUID NOT NULL,
     "platform_scoring_profile_id" UUID,
     "platform_rating_profile_id" UUID,
@@ -1047,23 +1051,6 @@ CREATE TABLE "platform_tier_profile_ranges" (
     "to_value" INTEGER,
 
     CONSTRAINT "platform_tier_profile_ranges_pkey" PRIMARY KEY ("id")
-);
-
--- CreateTable
-CREATE TABLE "platform_pricing_profiles" (
-    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
-    "code" VARCHAR(50) NOT NULL,
-    "name" VARCHAR(50) NOT NULL,
-    "description" VARCHAR(500) NOT NULL,
-    "salary_cap" INTEGER NOT NULL,
-    "unit" INTEGER NOT NULL,
-    "top_share_percent" DOUBLE PRECISION NOT NULL,
-    "floor_share_percent" DOUBLE PRECISION NOT NULL,
-    "steepness" DOUBLE PRECISION NOT NULL,
-    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updated_at" TIMESTAMPTZ NOT NULL,
-
-    CONSTRAINT "platform_pricing_profiles_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -1147,16 +1134,6 @@ CREATE TABLE "platform_scoring_profile_weights" (
     "order_index" INTEGER NOT NULL,
 
     CONSTRAINT "platform_scoring_profile_weights_pkey" PRIMARY KEY ("id")
-);
-
--- CreateTable
-CREATE TABLE "platform_pricing_profile_sources" (
-    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
-    "platform_pricing_profile_id" UUID NOT NULL,
-    "order_index" INTEGER NOT NULL,
-    "basis" "PrismaFieldOrderBasis" NOT NULL,
-
-    CONSTRAINT "platform_pricing_profile_sources_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -1835,8 +1812,6 @@ CREATE TABLE "contest_draws" (
     "entry_order" UUID[],
     "drawn_by_user_id" UUID,
     "drawn_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "receipts_pending_contest_season_slot_id" UUID,
-    "receipts_failed_attempts" INTEGER NOT NULL DEFAULT 0,
 
     CONSTRAINT "contest_draws_pkey" PRIMARY KEY ("id")
 );
@@ -2009,12 +1984,7 @@ CREATE TABLE "sport_event_slots" (
     "platform_tier_profile_id" UUID,
     "tier_size" INTEGER,
     "tier_spread" "PrismaTierSpread",
-    "platform_pricing_profile_id" UUID,
     "salary_cap" INTEGER,
-    "pricing_unit" INTEGER,
-    "top_share_percent" DOUBLE PRECISION,
-    "floor_share_percent" DOUBLE PRECISION,
-    "steepness" DOUBLE PRECISION,
     "feed_final_at" TIMESTAMPTZ,
     "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -2227,12 +2197,24 @@ CREATE TABLE "sport_event_slot_participant_valuations" (
     "sport_event_slot_tier_id" UUID,
     "tier_order_index" INTEGER,
     "tier_assigned_source" "ValuationSource",
-    "price" DECIMAL(10,2),
     "price_assigned_source" "ValuationSource",
     "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMPTZ NOT NULL,
 
     CONSTRAINT "sport_event_slot_participant_valuations_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "sport_event_slot_participant_prices" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "sport_event_slot_id" UUID NOT NULL,
+    "sport_event_participant_id" UUID NOT NULL,
+    "roster_size" INTEGER NOT NULL,
+    "price" INTEGER NOT NULL,
+    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ NOT NULL,
+
+    CONSTRAINT "sport_event_slot_participant_prices_pkey" PRIMARY KEY ("id")
 );
 
 -- CreateTable
@@ -2869,6 +2851,7 @@ CREATE TABLE "background_jobs" (
     "started_by_user_id" UUID,
     "started_at" TIMESTAMPTZ,
     "changed_count" INTEGER,
+    "item_error_count" INTEGER NOT NULL DEFAULT 0,
     "error_type" "PrismaJobErrorType",
     "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "completed_at" TIMESTAMPTZ,
@@ -3327,9 +3310,6 @@ CREATE UNIQUE INDEX "sport_leagues_url_segment_key" ON "sport_leagues"("url_segm
 CREATE INDEX "sport_leagues_platform_tier_profile_id_idx" ON "sport_leagues"("platform_tier_profile_id");
 
 -- CreateIndex
-CREATE INDEX "sport_leagues_platform_pricing_profile_id_idx" ON "sport_leagues"("platform_pricing_profile_id");
-
--- CreateIndex
 CREATE INDEX "sport_leagues_platform_scoring_profile_id_idx" ON "sport_leagues"("platform_scoring_profile_id");
 
 -- CreateIndex
@@ -3363,12 +3343,6 @@ CREATE UNIQUE INDEX "platform_tier_profile_sources_basis_key" ON "platform_tier_
 CREATE UNIQUE INDEX "platform_tier_profile_ranges_platform_tier_profile_id_tier__key" ON "platform_tier_profile_ranges"("platform_tier_profile_id", "tier_number");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "platform_pricing_profiles_code_key" ON "platform_pricing_profiles"("code");
-
--- CreateIndex
-CREATE UNIQUE INDEX "platform_pricing_profiles_name_key" ON "platform_pricing_profiles"("name");
-
--- CreateIndex
 CREATE UNIQUE INDEX "platform_points_profiles_code_key" ON "platform_points_profiles"("code");
 
 -- CreateIndex
@@ -3394,12 +3368,6 @@ CREATE UNIQUE INDEX "platform_scoring_profile_weights_stat_key" ON "platform_sco
 
 -- CreateIndex
 CREATE UNIQUE INDEX "platform_scoring_profile_weights_order_key" ON "platform_scoring_profile_weights"("platform_scoring_profile_id", "order_index");
-
--- CreateIndex
-CREATE UNIQUE INDEX "platform_pricing_profile_sources_order_key" ON "platform_pricing_profile_sources"("platform_pricing_profile_id", "order_index");
-
--- CreateIndex
-CREATE UNIQUE INDEX "platform_pricing_profile_sources_basis_key" ON "platform_pricing_profile_sources"("platform_pricing_profile_id", "basis");
 
 -- CreateIndex
 CREATE INDEX "sport_league_participants_sport_league_id_status_idx" ON "sport_league_participants"("sport_league_id", "status");
@@ -3762,9 +3730,6 @@ CREATE UNIQUE INDEX "contest_draws_contest_id_key" ON "contest_draws"("contest_i
 CREATE INDEX "contest_draws_drawn_by_user_id_idx" ON "contest_draws"("drawn_by_user_id");
 
 -- CreateIndex
-CREATE INDEX "contest_draws_receipts_pending_contest_season_slot_id_idx" ON "contest_draws"("receipts_pending_contest_season_slot_id");
-
--- CreateIndex
 CREATE INDEX "contest_entry_reminder_sends_contest_id_contest_season_slot_idx" ON "contest_entry_reminder_sends"("contest_id", "contest_season_slot_id", "sent_at");
 
 -- CreateIndex
@@ -3853,9 +3818,6 @@ CREATE INDEX "sport_event_slots_tiebreaker_game_chosen_by_user_id_idx" ON "sport
 
 -- CreateIndex
 CREATE INDEX "sport_event_slots_platform_tier_profile_id_idx" ON "sport_event_slots"("platform_tier_profile_id");
-
--- CreateIndex
-CREATE INDEX "sport_event_slots_platform_pricing_profile_id_idx" ON "sport_event_slots"("platform_pricing_profile_id");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "sport_event_slots_season_slot_key" ON "sport_event_slots"("sport_league_season_id", "sport_league_season_competition_slot_id");
@@ -3985,6 +3947,12 @@ CREATE INDEX "sport_event_slot_participant_valuations_sport_event_id_spor_idx" O
 
 -- CreateIndex
 CREATE UNIQUE INDEX "sport_event_slot_participant_valuations_sport_event_slot_id_key" ON "sport_event_slot_participant_valuations"("sport_event_slot_id", "sport_event_participant_id");
+
+-- CreateIndex
+CREATE INDEX "sport_event_slot_participant_prices_slot_size_idx" ON "sport_event_slot_participant_prices"("sport_event_slot_id", "roster_size", "price");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "sport_event_slot_participant_prices_row_size_key" ON "sport_event_slot_participant_prices"("sport_event_slot_id", "sport_event_participant_id", "roster_size");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "providers_code_key" ON "providers"("code");
@@ -4815,9 +4783,6 @@ ALTER TABLE "sport_leagues" ADD CONSTRAINT "sport_leagues_platform_tier_profile_
 ALTER TABLE "sport_leagues" ADD CONSTRAINT "sport_leagues_player_platform_tier_profile_id_fkey" FOREIGN KEY ("player_platform_tier_profile_id") REFERENCES "platform_tier_profiles"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "sport_leagues" ADD CONSTRAINT "sport_leagues_platform_pricing_profile_id_fkey" FOREIGN KEY ("platform_pricing_profile_id") REFERENCES "platform_pricing_profiles"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- AddForeignKey
 ALTER TABLE "sport_leagues" ADD CONSTRAINT "sport_leagues_platform_lock_profile_id_fkey" FOREIGN KEY ("platform_lock_profile_id") REFERENCES "platform_lock_profiles"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
@@ -4843,9 +4808,6 @@ ALTER TABLE "platform_points_profile_places" ADD CONSTRAINT "platform_points_pro
 
 -- AddForeignKey
 ALTER TABLE "platform_scoring_profile_weights" ADD CONSTRAINT "platform_scoring_profile_weights_platform_scoring_profile__fkey" FOREIGN KEY ("platform_scoring_profile_id") REFERENCES "platform_scoring_profiles"("id") ON DELETE CASCADE ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "platform_pricing_profile_sources" ADD CONSTRAINT "platform_pricing_profile_sources_platform_pricing_profile__fkey" FOREIGN KEY ("platform_pricing_profile_id") REFERENCES "platform_pricing_profiles"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "sport_league_participants" ADD CONSTRAINT "sport_league_participants_sport_league_id_fkey" FOREIGN KEY ("sport_league_id") REFERENCES "sport_leagues"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -5145,9 +5107,6 @@ ALTER TABLE "contest_draws" ADD CONSTRAINT "contest_draws_contest_id_fkey" FOREI
 ALTER TABLE "contest_draws" ADD CONSTRAINT "contest_draws_drawn_by_user_id_fkey" FOREIGN KEY ("drawn_by_user_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "contest_draws" ADD CONSTRAINT "contest_draws_receipts_pending_contest_season_slot_id_fkey" FOREIGN KEY ("receipts_pending_contest_season_slot_id") REFERENCES "contest_season_slots"("id") ON DELETE SET NULL ON UPDATE CASCADE;
-
--- AddForeignKey
 ALTER TABLE "contest_entry_reminder_sends" ADD CONSTRAINT "contest_entry_reminder_sends_contest_id_fkey" FOREIGN KEY ("contest_id") REFERENCES "contests"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
@@ -5236,9 +5195,6 @@ ALTER TABLE "sport_event_slots" ADD CONSTRAINT "sport_event_slots_tiebreaker_gam
 
 -- AddForeignKey
 ALTER TABLE "sport_event_slots" ADD CONSTRAINT "sport_event_slots_platform_tier_profile_id_fkey" FOREIGN KEY ("platform_tier_profile_id") REFERENCES "platform_tier_profiles"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "sport_event_slots" ADD CONSTRAINT "sport_event_slots_platform_pricing_profile_id_fkey" FOREIGN KEY ("platform_pricing_profile_id") REFERENCES "platform_pricing_profiles"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "sport_event_participants" ADD CONSTRAINT "sport_event_participants_sport_event_id_fkey" FOREIGN KEY ("sport_event_id") REFERENCES "sport_events"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -5332,6 +5288,9 @@ ALTER TABLE "sport_event_slot_participant_valuations" ADD CONSTRAINT "sport_even
 
 -- AddForeignKey
 ALTER TABLE "sport_event_slot_participant_valuations" ADD CONSTRAINT "sport_event_slot_valuations_tier_fkey" FOREIGN KEY ("sport_event_slot_id", "set_kind", "sport_event_slot_tier_id") REFERENCES "sport_event_slot_tiers"("sport_event_slot_id", "set_kind", "id") ON DELETE NO ACTION ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "sport_event_slot_participant_prices" ADD CONSTRAINT "sport_event_slot_participant_prices_valuation_fkey" FOREIGN KEY ("sport_event_slot_id", "sport_event_participant_id") REFERENCES "sport_event_slot_participant_valuations"("sport_event_slot_id", "sport_event_participant_id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "provider_leagues" ADD CONSTRAINT "provider_leagues_provider_id_fkey" FOREIGN KEY ("provider_id") REFERENCES "providers"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -5676,9 +5635,10 @@ ALTER TABLE admin_overrides ADD CONSTRAINT admin_overrides_player_stat_subject C
 ALTER TABLE admin_overrides ADD CONSTRAINT admin_overrides_season_slot_subject CHECK ((((fact)::text = ANY (ARRAY['SEASON_SLOT_START'::text, 'WEEK_POLL'::text])) = (season_slot_id IS NOT NULL)));
 ALTER TABLE admin_overrides ADD CONSTRAINT admin_overrides_season_subject CHECK ((((fact)::text = 'SEASON_SCHEDULE_STATE'::text) = (sport_league_season_id IS NOT NULL)));
 ALTER TABLE admin_overrides ADD CONSTRAINT admin_overrides_side_result_subject CHECK ((((fact)::text = ANY (ARRAY['GAME_PERIOD_SCORES'::text, 'GAME_SIDE_SCORE'::text, 'STROKE_PLAY_ROUND'::text, 'RACE_RESULT'::text])) = (sport_event_round_match_game_side_result_id IS NOT NULL)));
-ALTER TABLE admin_overrides ADD CONSTRAINT admin_overrides_valuation_subject CHECK ((((fact)::text = ANY (ARRAY['SLOT_VALUATION_TIER'::text, 'SLOT_VALUATION_PRICE'::text])) = (sport_event_slot_participant_valuation_id IS NOT NULL)));
+ALTER TABLE admin_overrides ADD CONSTRAINT admin_overrides_valuation_subject CHECK ((((fact)::text = 'SLOT_VALUATION_TIER'::text) = (sport_event_slot_participant_valuation_id IS NOT NULL)));
 ALTER TABLE background_jobs ADD CONSTRAINT background_jobs_closed_at_check CHECK ((((status)::text = 'CLOSED'::text) = (closed_at IS NOT NULL)));
-ALTER TABLE background_jobs ADD CONSTRAINT background_jobs_completed_when_finished CHECK (((status <> ALL (ARRAY['SUCCEEDED'::"PrismaBackgroundJobStatus", 'FAILED'::"PrismaBackgroundJobStatus"])) OR (completed_at IS NOT NULL)));
+ALTER TABLE background_jobs ADD CONSTRAINT background_jobs_completed_when_finished CHECK ((((status)::text <> ALL (ARRAY['SUCCEEDED'::text, 'COMPLETED_WITH_ITEM_ERRORS'::text, 'FAILED'::text])) OR (completed_at IS NOT NULL)));
+ALTER TABLE background_jobs ADD CONSTRAINT background_jobs_item_error_count_check CHECK ((item_error_count >= 0));
 ALTER TABLE background_jobs ADD CONSTRAINT background_jobs_leased_when_running CHECK (((status <> 'RUNNING'::"PrismaBackgroundJobStatus") OR (lease_until IS NOT NULL)));
 ALTER TABLE background_jobs ADD CONSTRAINT background_jobs_subject_check CHECK (((subject_kind IS NULL) = (subject_id IS NULL)));
 ALTER TABLE contest_config_templates ADD CONSTRAINT contest_config_templates_configuration_kind_check CHECK ((configuration_kind = 'TEMPLATE'::"PrismaContestConfigurationKind"));
@@ -5693,7 +5653,7 @@ ALTER TABLE contest_entry_round_match_predictions ADD CONSTRAINT contest_entry_r
 ALTER TABLE contest_entry_season_team_pick_results ADD CONSTRAINT contest_entry_season_team_pick_results_scored_value_check CHECK (((result = 'NOT_SCORED'::"PrismaRosterPickResult") = (scored_value IS NULL)));
 ALTER TABLE contest_entry_squares ADD CONSTRAINT contest_entry_squares_position_check CHECK (((row_index >= 0) AND (row_index <= 9) AND ((column_index >= 0) AND (column_index <= 9))));
 ALTER TABLE contest_expansions ADD CONSTRAINT contest_expansions_entries_per_contest_positive CHECK ((entries_per_contest >= 1));
-ALTER TABLE contest_rules_budget_picks ADD CONSTRAINT contest_rules_budget_picks_range_check CHECK (((roster_size >= 1) AND (roster_size <= 12) AND (counted_scores >= 1)));
+ALTER TABLE contest_rules_budget_picks ADD CONSTRAINT contest_rules_budget_picks_range_check CHECK (((roster_size >= 3) AND (roster_size <= 12) AND (counted_scores >= 1)));
 ALTER TABLE contest_rules_budget_picks ADD CONSTRAINT contest_rules_budget_picks_type_check CHECK ((contest_type = 'BUDGET_PICK'::"PrismaContestType"));
 ALTER TABLE contest_rules_pick_ems ADD CONSTRAINT contest_rules_pick_ems_ranked_top_n_check CHECK (((ranked_top_n IS NULL) OR (ranked_top_n >= 1)));
 ALTER TABLE contest_rules_pick_ems ADD CONSTRAINT contest_rules_pick_ems_type_check CHECK ((contest_type = 'PICK_EM'::"PrismaContestType"));
@@ -5766,9 +5726,6 @@ ALTER TABLE platform_lock_profiles ADD CONSTRAINT platform_lock_profiles_lead_mi
 ALTER TABLE platform_points_profile_places ADD CONSTRAINT platform_points_profile_places_range_check CHECK (((place >= 1) AND (points >= 0)));
 ALTER TABLE platform_points_profiles ADD CONSTRAINT platform_points_profiles_after_check CHECK ((points_after_table >= 0));
 ALTER TABLE platform_points_profiles ADD CONSTRAINT platform_points_profiles_owner_check CHECK (((owner_league_id IS NULL) = (code IS NOT NULL)));
-ALTER TABLE platform_pricing_profile_sources ADD CONSTRAINT platform_pricing_profile_sources_order_index CHECK ((order_index >= 0));
-ALTER TABLE platform_pricing_profiles ADD CONSTRAINT platform_pricing_profiles_code_format CHECK (((code)::text ~ '^[A-Z][A-Z0-9_]*$'::text));
-ALTER TABLE platform_pricing_profiles ADD CONSTRAINT platform_pricing_profiles_values_range CHECK (((salary_cap >= 1) AND (unit >= 1) AND (top_share_percent > (0)::double precision) AND (floor_share_percent > (0)::double precision) AND (floor_share_percent <= top_share_percent) AND (steepness > (0)::double precision)));
 ALTER TABLE platform_rating_profiles ADD CONSTRAINT platform_rating_profiles_baseline_fill_percent_check CHECK (((baseline_fill_percent >= 0) AND (baseline_fill_percent <= 100)));
 ALTER TABLE platform_rating_profiles ADD CONSTRAINT platform_rating_profiles_games_counted_check CHECK (((games_counted >= 1) AND (games_counted <= 20)));
 ALTER TABLE platform_rating_profiles ADD CONSTRAINT platform_rating_profiles_lowest_dropped_check CHECK (((lowest_dropped >= 0) AND (lowest_dropped < games_counted)));
@@ -5824,7 +5781,7 @@ ALTER TABLE sport_event_round_matches ADD CONSTRAINT sport_event_round_matches_l
 ALTER TABLE sport_event_round_matches ADD CONSTRAINT sport_event_round_matches_loser_advances_to_side_number_check CHECK ((((loser_advances_to_match_id IS NULL) = (loser_advances_to_side_number IS NULL)) AND ((loser_advances_to_side_number IS NULL) OR (loser_advances_to_side_number = ANY (ARRAY[1, 2])))));
 ALTER TABLE sport_event_round_matches ADD CONSTRAINT sport_event_round_matches_match_number_positive CHECK ((match_number >= 1));
 ALTER TABLE sport_event_round_matches ADD CONSTRAINT sport_event_round_matches_scheduled_date_precision_check CHECK (((scheduled_date IS NULL) = (scheduled_date_precision IS NULL)));
-ALTER TABLE sport_event_slots ADD CONSTRAINT sport_event_slots_pricing_together CHECK ((((platform_pricing_profile_id IS NULL) AND (salary_cap IS NULL) AND (pricing_unit IS NULL) AND (top_share_percent IS NULL) AND (floor_share_percent IS NULL) AND (steepness IS NULL)) OR ((platform_pricing_profile_id IS NOT NULL) AND (salary_cap IS NOT NULL) AND (pricing_unit IS NOT NULL) AND (top_share_percent IS NOT NULL) AND (floor_share_percent IS NOT NULL) AND (steepness IS NOT NULL))));
+ALTER TABLE sport_event_slot_participant_prices ADD CONSTRAINT sport_event_slot_participant_prices_price_check CHECK ((price > 0));
 ALTER TABLE sport_event_slots ADD CONSTRAINT sport_event_slots_tiebreaker_chooser_check CHECK (((tiebreaker_game_chosen_by_user_id IS NULL) OR (tiebreaker_game_chosen_at IS NOT NULL)));
 ALTER TABLE sport_event_slots ADD CONSTRAINT sport_event_slots_tier_size_with_profile CHECK (((tier_size IS NULL) OR (platform_tier_profile_id IS NOT NULL)));
 ALTER TABLE sport_events ADD CONSTRAINT sport_events_auto_release_check_complete CHECK (((auto_release_checked_at IS NULL) = (auto_release_outcome IS NULL)));
