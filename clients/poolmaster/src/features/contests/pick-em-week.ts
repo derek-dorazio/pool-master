@@ -133,32 +133,25 @@ export function confidenceOptions(gamePicks: Pick<PickEmWeek, 'confidenceValues'
   });
 }
 
-/** What still keeps a confidence week from submitting: picks with no value, and values used twice. */
-function confidenceHint(gamePicks: GamePicksResponse): string | null {
-  const values = gamePicks.games.flatMap((game) => (game.pick ? [game.pick.confidence] : []));
-  const missing = values.filter((value) => value === null).length;
-  if (missing > 0) {
-    return displayString('page.contests.weekRankEvery', { total: gamePicks.confidenceCount ?? gamePicks.gameCount, missing });
-  }
-  if (new Set(values).size < values.length) {
-    return displayString('page.contests.weekUseOnce', { total: gamePicks.confidenceCount ?? gamePicks.gameCount });
-  }
-  return null;
-}
-
-/** The words for the API's reason the week cannot be submitted: how many games or ranks are left where the page can say, else the reason's own. */
+/** The words for the API's reason the week cannot be submitted: with how many games or ranks are left where the reason is those, else the reason's own. */
 export function weekSubmitRefusalHint(gamePicks: GamePicksResponse, refusal: PicksSubmitRefusal): string {
   switch (refusal) {
     case PicksSubmitRefusal.PICKS_INCOMPLETE:
       return displayString('page.contests.weekPickEvery', { n: gamePicks.gameCount - gamePicks.pickedCount });
+    case PicksSubmitRefusal.CONFIDENCE_MISSING:
+      return displayString('page.contests.weekRankEvery', {
+        total: gamePicks.confidenceCount ?? gamePicks.gameCount,
+        missing: gamePicks.games.filter((game) => game.pick?.confidence === null).length,
+      });
     case PicksSubmitRefusal.CONFIDENCE_INVALID:
-      return confidenceHint(gamePicks) ?? enumLabel('PicksSubmitRefusal', refusal);
+      return displayString('page.contests.weekUseOnce', { total: gamePicks.confidenceCount ?? gamePicks.gameCount });
     case PicksSubmitRefusal.ONE_PICK_REQUIRED:
       return displayString('page.contests.weekPickOne');
     case PicksSubmitRefusal.PICKS_CLOSED:
     case PicksSubmitRefusal.ALREADY_SUBMITTED:
     case PicksSubmitRefusal.SLATE_NOT_SET:
     case PicksSubmitRefusal.TEAM_ALREADY_USED:
+    case PicksSubmitRefusal.OVER_BUDGET:
       return enumLabel('PicksSubmitRefusal', refusal);
   }
 }

@@ -5,7 +5,7 @@
  */
 import { legacyMatch } from '../../support/match-sides';
 import { expect } from '@jest/globals';
-import { ContestEntryStatus, ContestStatus, ContestType, PeriodUnit, SelectionStatus, Sport } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, PicksSubmitRefusal, ContestStatus, ContestType, PeriodUnit, SelectionStatus, Sport } from '@poolmaster/shared/domain';
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
 import { ChampionshipCalendarService } from '../../../packages/core-api/src/modules/championship/calendar-service';
 import { createChampionshipHandlers } from '../../../packages/core-api/src/modules/championship/handler';
@@ -349,12 +349,13 @@ describe('selection handlers', () => {
     selectedEntryId: null,
     askedEntryHidden: false,
     selectedEntryName: null,
+    submitRefusal: PicksSubmitRefusal.PICKS_CLOSED,
     tiebreakerValue: null,
     tiebreaker: null,
     isComplete: false,
     lineupSummary: null,
   };
-  const pickResult: SelectionPickResult = { contestId: 'c1', entryId: 'e1', sportEventId: 'ev1', entryStatus: ContestEntryStatus.DRAFT, returnedToDraft: false, picks: [], lineupSummary: null };
+  const pickResult: SelectionPickResult = { contestId: 'c1', entryId: 'e1', sportEventId: 'ev1', entryStatus: ContestEntryStatus.DRAFT, returnedToDraft: false, submitRefusal: PicksSubmitRefusal.PICKS_INCOMPLETE, picks: [], lineupSummary: null };
   const gamePicks: GamePicksView = {
     contestId: 'c1',
     entryId: 'e1',
@@ -422,7 +423,7 @@ describe('selection handlers', () => {
     const picked = await callHandler(handlers.selectContestPick, stubRequest({ params, authUser: authUser() }));
     await callHandler(handlers.unselectContestPick, stubRequest({ params }));
 
-    expect(picked.body).toEqual({ contestId: 'c1', entryId: 'e1', sportEventId: 'ev1', entryStatus: 'DRAFT', returnedToDraft: false, picks: [], lineupSummary: null });
+    expect(picked.body).toEqual({ contestId: 'c1', entryId: 'e1', sportEventId: 'ev1', entryStatus: 'DRAFT', returnedToDraft: false, submitRefusal: 'PICKS_INCOMPLETE', picks: [], lineupSummary: null });
     expect(pickChanges.selectPick).toHaveBeenCalledWith({ ...params, actorUserId: 'user-1' });
     expect(pickChanges.unselectPick).toHaveBeenCalledWith({ ...params, actorUserId: undefined });
   });
