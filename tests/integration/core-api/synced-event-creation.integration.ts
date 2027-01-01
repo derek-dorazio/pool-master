@@ -39,7 +39,7 @@ import { viaJobHandler } from '../../support/in-memory-background-jobs';
 import { RecordingCdnInvalidator } from '../../support/recording-cdn-invalidator';
 import { clearEventPagesJobHandler } from '../../../packages/core-api/src/modules/event-pages/clear-event-pages-job';
 import { PublicReadPath } from '../../../packages/core-api/src/core/public-cache';
-import { JOB_UNIT_OF_WORK, TEST_TUNING } from '../../support/system-config';
+import { JOB_UNIT_OF_WORK, TEST_TUNING, TEST_CDN_TUNING } from '../../support/system-config';
 
 // A synced sport league's events created by the sync tick (domain-model-concepts §1 *The sync owns events*, #1725, #2009) against real
 // Postgres: the tick queues one events sync job per synced league (#1819), the job runner runs
@@ -145,7 +145,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string
     // And it checks the provider's findings, which are not this test's either (#2921).
     CHECK_PROVIDER_FINDINGS: () => Promise.resolve(DISCARD_BACKGROUND_JOB),
     // A change an event page shows clears the pages, as the app's handler runs it (#3884).
-    CLEAR_EVENT_PAGES: clearEventPagesJobHandler(cdn, backgroundJobs.queue, clock),
+    CLEAR_EVENT_PAGES: clearEventPagesJobHandler(cdn, backgroundJobs.queue, clock, TEST_CDN_TUNING.settleMs),
   });
   const tick = runnableSweep((sweeps) => new SyncTick({ recheckMs: TEST_TUNING.checkEvery.fastMs, sweeps,
     unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
@@ -169,7 +169,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string
       await runner.drain();
     },
   };
-  return { scheduler, listSeasonEvents, leagueEventsSync, runner, notice, sportEvents, cdn, clearPages: clearEventPagesJobHandler(cdn, backgroundJobs.queue, clock) };
+  return { scheduler, listSeasonEvents, leagueEventsSync, runner, notice, sportEvents, cdn, clearPages: clearEventPagesJobHandler(cdn, backgroundJobs.queue, clock, TEST_CDN_TUNING.settleMs) };
 }
 
 describe('Synced event creation', () => {

@@ -15,6 +15,7 @@ import { JobStarts } from './core/job-start';
 import { readTaskRole, taskRolePlan } from './core/task-role';
 import { PostgresJobLock } from './core/job-lock';
 import { createCdnInvalidator } from './core/cdn-invalidator';
+import { cdnInvalidatorTuning } from './composition/cdn-tuning';
 import { systemClock } from './core/clock';
 import { LeagueMembershipCache } from './core/league-membership-cache';
 import { countingQueries } from './core/request-query-usage';
@@ -94,7 +95,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     signInRateLimit: new SignInRateLimit({ now: systemClock, logger: app.log }),
     jobLock,
     // Admin saves, and provider syncs that load an event's field, clear the public reads CloudFront keeps (#1181).
-    cdn: createCdnInvalidator(process.env, app.log, systemClock),
+    cdn: createCdnInvalidator(process.env, app.log, systemClock, cdnInvalidatorTuning(config.tuning)),
     emailEvents: { verifier: new SnsMessageVerifier({ now: systemClock, maxAgeMs: config.tuning.email.noticeMaxAgeMs }), topicArn: readSesEventsTopicArn(), confirmSubscription: visitSubscribeUrl },
     leagueMembershipCache,
   });

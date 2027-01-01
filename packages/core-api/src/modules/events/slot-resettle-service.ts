@@ -21,7 +21,7 @@
  * commissioners' "Results corrected" email, sent at most once per contest,
  * slot and US Eastern day, #3060),
  * those only when the settlement froze or rewrote something for the contest. The
- * close job looks every 10 minutes until every contest has been re-settled since the request, then
+ * close job looks at the regular check until every contest has been re-settled since the request, then
  * resolves the slot's findings last seen before it; past a day it gives up and leaves them open,
  * so a Re-settle whose contest job failed for good is seen and can be asked for again; for a
  * correction's Re-settle it then emails the root admins how it ended. The jobs'
@@ -303,7 +303,7 @@ export class SlotResettleService {
    * The CLOSE_RESETTLED_SLOT_FINDINGS job: once every contest covering the slot has been
    * settled again since the request, resolves the slot's findings last seen before it. When the
    * championship year began to close before all of them were, it ends there (`endUnchanged`, #4017).
-   * Until then it runs again in 10 minutes, which is no error; past `giveUpAt` it stops and leaves
+   * Until then it runs again at the regular check, which is no error; past `giveUpAt` it stops and leaves
    * them open, since a contest's job failed for good.
    */
   async closeResettledSlotFindings(payload: CloseResettledSlotFindingsJobPayload): Promise<BackgroundJobAnswer> {

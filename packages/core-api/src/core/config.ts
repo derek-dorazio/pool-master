@@ -195,6 +195,16 @@ const SYSTEM_TUNING = {
      */
     emailContentDays: wholeNumber(7, { min: 1, max: 366 }),
   },
+  /**
+   * What only the CDN invalidator can have: saves close together share one invalidation, since
+   * CloudFront takes only 15 wildcard invalidations at a time.
+   */
+  cdn: {
+    /** How long with no further save before the gathered paths are sent. */
+    gatherMs: wholeNumber(5_000, { min: 0, max: 60_000 }),
+    /** The longest a save waits while others keep arriving, as in a data load. */
+    maxGatherMs: wholeNumber(60_000, { min: 0, max: 10 * 60_000 }),
+  },
   /** What only email can have, so no shared profile fits. */
   email: {
     /** How soon an email the mail provider throttled is tried again; the try is not counted. */

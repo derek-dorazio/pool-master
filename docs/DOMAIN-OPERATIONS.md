@@ -491,13 +491,13 @@ saves something: `listEventPages`, `getEventPage`, `listSportLeagues`, `listCont
   participants' ranks) the sport league list and the event pages; a template
   update the templates and the event pages; a save or reset of `PLAN_CONFIG` or `BILLING_CONFIG`
   the Plans page. Writes share one CreateInvalidation once 5 seconds pass with no further write (at
-  most 60 seconds after the first, as in a data load), sent again 35 seconds later, once every API
-  task has caught up. One refused for too many invalidations in progress is sent once more a minute
-  later. A refused write clears nothing.
+  most 60 seconds after the first, as in a data load), sent again 95 seconds later, once every API
+  task has caught up. One refused for too many invalidations in progress is sent again 1, 5 and 30
+  minutes later, then logged as failed. A refused write clears nothing.
 - **Event pages.** Every change an event page shows (the list is `EventPagesRead` in
   `clear-event-pages-job.ts`) queues the `CLEAR_EVENT_PAGES` job with its write, one waiting at
   most. Its run awaits CloudFront and is tried again when refused, and queues the settled round as
-  its own next run 35 seconds later, so no job worker waits out the settle.
+  its own next run 95 seconds later, so no job worker waits out the settle.
 - **In each API task.** The same reads, and `listSports`, are kept for
   `cache.liveMs` (30 seconds unless set; the functional API and browser E2E lanes
   set 0). A write through the sport league or template routes clears that task's copy at once.
@@ -1685,7 +1685,7 @@ went with it.
 
 Runtime-tunable settings groups, one JSON document each: the ingestion schedule, email (`EMAIL_CONFIG`: whether system email is sent, per-email switches,
 the allow list; see `docs/EMAIL-DELIVERY.md`), and plans (`PLAN_CONFIG`, #944: each league plan's entries-per-contest and sports-leagues-a-year caps, Free 20 / 5, Pro 50 / 15, Premium 100 / 30, Platinum 500 / 50 (#986; a row saved before Platinum had caps loads with Platinum's defaults), and the plan each `PlanFeature` starts at; a save is refused when a cap falls as the plan rises; edited on the root admin Plans page, `/manage/plans`, #946; read only by the plan entitlements service). Every group is owned by `AppSettingsService` (#450): each core-api task
-refreshes them from the database every 30 seconds, and every save is recorded in
+refreshes them from the database every minute, and every save is recorded in
 `platform_runtime_config_history`. Which settings belong here and which stay in env is
 `rules/architecture-rules.md` §6 *Runtime settings live in the database, not in env*.
 

@@ -22,6 +22,7 @@ import { requestQueryUsage } from '../plugins/request-query-usage';
 import { globalErrorHandler } from '../core/error-handler';
 import { allowsTestData, readAppEnv, type SystemConfig } from '../core/config';
 import { lockedSweeps } from '../core/locked-sweep';
+import { cdnInvalidatorTuning } from './cdn-tuning';
 import { emailOutboxTuning } from './email-outbox-tuning';
 import { unitOfWorkLimits } from './unit-of-work-limits';
 import { NightlyCleanupScheduler } from '../core/nightly-cleanup';
@@ -1109,7 +1110,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     MOVE_ENDED_PLANS_TO_FREE: moveEndedPlansToFreeJobHandler(leaguePlanService, now),
     // A change an event page shows clears the pages at the CDN, awaited, so a failed clear is tried again (#3884),
     // and again once every task's own copy has run out, as the job's next run (audit E1).
-    CLEAR_EVENT_PAGES: clearEventPagesJobHandler(cdn, backgroundJobs, now),
+    CLEAR_EVENT_PAGES: clearEventPagesJobHandler(cdn, backgroundJobs, now, cdnInvalidatorTuning(tuning).settleMs),
     RAISE_PARTICIPANT_EVENT_VERSIONS: raiseParticipantEventVersionsJobHandler({ sportEvents: owners.events.sportEvents, eventRows: owners.events.sportEvents }),
     LEAGUE_MEMBER_JOINED_EMAILS: memberJoinedNextDayJobHandler(memberJoined),
     LEAGUE_MEMBER_JOINED_EMAIL: memberJoinedAtOnceJobHandler(memberJoined),

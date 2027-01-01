@@ -2,6 +2,7 @@ import { readSystemConfig, type SystemConfig } from '../../packages/core-api/src
 import { backgroundJobRunnerTuning } from '../../packages/core-api/src/composition/background-job-runner-tuning';
 import { unitOfWorkLimits } from '../../packages/core-api/src/composition/unit-of-work-limits';
 import { emailOutboxTuning } from '../../packages/core-api/src/composition/email-outbox-tuning';
+import { cdnInvalidatorTuning } from '../../packages/core-api/src/composition/cdn-tuning';
 
 /** The secret the suites sign their own access tokens with. */
 export const TEST_JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
@@ -28,6 +29,9 @@ export const TEST_JWT_CREDENTIAL = DEFAULTS.credentials.jwtSecret;
 
 /** The job runner's tuning, as the composition root hands it. */
 export const TEST_JOB_RUNNER_TUNING = backgroundJobRunnerTuning(TEST_TUNING);
+
+/** The CDN invalidator's tuning, as the composition root hands it. */
+export const TEST_CDN_TUNING = cdnInvalidatorTuning(TEST_TUNING);
 
 /** The email outbox's tuning, as the composition root hands it. */
 export const TEST_EMAIL_TUNING = emailOutboxTuning(TEST_TUNING);
