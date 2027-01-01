@@ -5,7 +5,7 @@
  * so any status may follow any other. Each has one writer in the core-api adapters, named on its
  * table.
  */
-import { GameSideStatus, ParticipantStandingStatus, ParticipantStatus, SportEventParticipantStatus } from '@poolmaster/contract';
+import { GameSideStatus, ParticipantPickRefusal, ParticipantStandingStatus, ParticipantStatus, SportEventParticipantStatus } from '@poolmaster/contract';
 import type { StatusMoves } from './status-moves';
 
 /** A league's player or team on its roster. Written by `prisma-sport-league-participant-repository.ts`. */
@@ -44,6 +44,27 @@ export const IN_FIELD_STATUS = SportEventParticipantStatus.ACTIVE;
 /** Whether the field row is in its event's field (`IN_FIELD_STATUS`): the one question every reader asks, never a comparison of its own. */
 export function isInField(row: { status: SportEventParticipantStatus }): boolean {
   return row.status === IN_FIELD_STATUS;
+}
+
+/** Why a field row in each status cannot be picked; null for the status it is in the field by. */
+const PICK_REFUSAL_BY_STATUS: Readonly<Record<SportEventParticipantStatus, ParticipantPickRefusal | null>> = {
+  [IN_FIELD_STATUS]: null,
+  [SportEventParticipantStatus.WITHDRAWN]: ParticipantPickRefusal.WITHDRAWN,
+  [SportEventParticipantStatus.ELIMINATED]: ParticipantPickRefusal.ELIMINATED,
+  [SportEventParticipantStatus.DISQUALIFIED]: ParticipantPickRefusal.DISQUALIFIED,
+};
+
+/**
+ * Why the participant of a field row cannot be added to an entry's picks now, or null when nothing
+ * about the participant stops it (#4404): the selection room answers it on each row the entry does
+ * not hold, and a pick is refused by it. `needsPrice` is whether the contest picks under a salary
+ * cap. A reason about the entry or the slot (a full roster, picks that have closed) is not here.
+ */
+export function participantPickRefusal(
+  row: { status: SportEventParticipantStatus; price?: number | null },
+  { needsPrice }: { needsPrice: boolean },
+): ParticipantPickRefusal | null {
+  return PICK_REFUSAL_BY_STATUS[row.status] ?? (needsPrice && row.price == null ? ParticipantPickRefusal.NO_PRICE : null);
 }
 
 /** How one side's part in a FIELD Game ended. Written by `match-status.ts`, with its Game. */

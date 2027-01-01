@@ -4184,12 +4184,11 @@ model ContestSeasonSlot {
   createdAt                          DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   /// The composite key keeps the slot's Season the contest's own.
-  contest             Contest                          @relation(fields: [contestId, sportLeagueSeasonId], references: [id, sportLeagueSeasonId], onDelete: Cascade, map: "contest_season_slots_contest_fkey")
-  seasonSlot          SportLeagueSeasonCompetitionSlot @relation(fields: [sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId], references: [sportLeagueSeasonId, id], onDelete: Restrict, map: "contest_season_slots_season_slot_fkey")
-  pendingDrawReceipts ContestDraw[]                    @relation("ContestDrawReceiptsPending")
-  entrySlots          ContestEntrySlot[]
-  entrySlotStandings  ContestEntrySlotStanding[]
-  survivorOuts        ContestEntrySurvivorStanding[]
+  contest            Contest                          @relation(fields: [contestId, sportLeagueSeasonId], references: [id, sportLeagueSeasonId], onDelete: Cascade, map: "contest_season_slots_contest_fkey")
+  seasonSlot         SportLeagueSeasonCompetitionSlot @relation(fields: [sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId], references: [sportLeagueSeasonId, id], onDelete: Restrict, map: "contest_season_slots_season_slot_fkey")
+  entrySlots         ContestEntrySlot[]
+  entrySlotStandings ContestEntrySlotStanding[]
+  survivorOuts       ContestEntrySurvivorStanding[]
 
   emailSubjectCountdowns   EmailSubjectContestSlotCountdown[]
   emailSubjectContestSlots EmailSubjectContestSlot[]
@@ -5149,34 +5148,24 @@ model ContestEntrySlotSurvivorStanding {
 /// presses racing from dealing twice.
 /// Definitive for: a random-draw contest's draw.
 model ContestDraw {
-  id                                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (Contest). Write: ONCE.
-  contestId                          String   @unique @map("contest_id") @db.Uuid
+  contestId     String   @unique @map("contest_id") @db.Uuid
   /// Source: SYSTEM (random, at the draw). Write: ONCE.
-  seed                               String   @db.VarChar(64)
+  seed          String   @db.VarChar(64)
   /// Source: COMPUTED (the seeded shuffle of the field). Write: ONCE.
-  fieldOrder                         String[] @map("field_order") @db.Uuid
+  fieldOrder    String[] @map("field_order") @db.Uuid
   /// Source: COMPUTED (the seeded shuffle of the entries). Write: ONCE.
-  entryOrder                         String[] @map("entry_order") @db.Uuid
+  entryOrder    String[] @map("entry_order") @db.Uuid
   /// Source: FK (User). Write: ONCE.
-  drawnByUserId                      String?  @map("drawn_by_user_id") @db.Uuid
+  drawnByUserId String?  @map("drawn_by_user_id") @db.Uuid
   /// Source: SYSTEM. Write: ONCE.
-  drawnAt                            DateTime @default(now()) @map("drawn_at") @db.Timestamptz
-  /// The covered slot whose dealt picks the entries' sweepstakes receipts are still to list (#1171,
-  /// #2014): the draw sets it, and the next lifecycle sweep sends them and clears it. Null once sent.
-  /// Source: FK (ContestSeasonSlot; set by the draw, cleared by the lifecycle sweep). Write: UPDATED.
-  receiptsPendingContestSeasonSlotId String?  @map("receipts_pending_contest_season_slot_id") @db.Uuid
-  /// How many receipts sweeps have failed to send this draw's receipts (#1361): past the most a draw
-  /// is given, the sweep stops trying and clears the mark with a warning.
-  /// Source: SYSTEM (the lifecycle sweep). Write: UPDATED.
-  receiptsFailedAttempts             Int      @default(0) @map("receipts_failed_attempts")
+  drawnAt       DateTime @default(now()) @map("drawn_at") @db.Timestamptz
 
-  contest                          Contest            @relation(fields: [contestId], references: [id], onDelete: Cascade)
-  drawnBy                          User?              @relation(fields: [drawnByUserId], references: [id], onDelete: SetNull)
-  receiptsPendingContestSeasonSlot ContestSeasonSlot? @relation("ContestDrawReceiptsPending", fields: [receiptsPendingContestSeasonSlotId], references: [id], onDelete: SetNull)
+  contest Contest @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  drawnBy User?   @relation(fields: [drawnByUserId], references: [id], onDelete: SetNull)
 
   @@index([drawnByUserId])
-  @@index([receiptsPendingContestSeasonSlotId])
   @@map("contest_draws")
 }
 

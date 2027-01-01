@@ -26,7 +26,6 @@ import {
   providerSyncFindingActions,
   providerSyncFindingSubjectMismatch,
   isResettleFindingKind,
-  RESOLVED_SYNC_FINDING_RETENTION_DAYS,
   SlotKind,
   Sport,
   type SportLeagueParticipant,
@@ -49,6 +48,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { syncedBy } from '../../support/selected-mapping';
 import { providerRowsReading } from '../../support/provider-rows-reading';
 import { syncFindingActionDefinitions, syncFindingKindDefinitions, withKindDefinition } from '../../support/sync-finding-definitions';
+import { TEST_TUNING } from '../../support/system-config';
 
 const NOW = new Date('2027-04-15T12:00:00.000Z');
 const DAY_MS = 24 * 60 * 60_000;
@@ -1316,12 +1316,12 @@ describe('sync finding retention', () => {
     const batches = [500, 3];
     const retention = calledVia(new SyncFindingRetention({
       deleteResolvedBatchBefore: async (before) => { befores.push(before); return batches.shift() ?? 0; },
-    }), viaSweep);
+    }, TEST_TUNING.kept.resolvedFindingsDays, TEST_TUNING.size.deleteBatch), viaSweep);
 
     const deleted = await retention.purge(NOW);
 
     expect(deleted).toBeGreaterThanOrEqual(3);
-    expect(befores[0]).toEqual(new Date(NOW.getTime() - RESOLVED_SYNC_FINDING_RETENTION_DAYS * DAY_MS));
+    expect(befores[0]).toEqual(new Date(NOW.getTime() - TEST_TUNING.kept.resolvedFindingsDays * DAY_MS));
     expect(retention.name).toBe('syncFindings');
   });
 });

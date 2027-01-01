@@ -100,7 +100,7 @@ export function platformModule(fastify: FastifyInstance, opts: PlatformModuleOpt
       tags: ['Platform'],
       summary: 'Save a settings group',
       description:
-        'Stores a whole new value for one settings group and records the change. Every core-api task uses it within 30 seconds. Refused with 409 SETTINGS_CONFLICT when `expectedUpdatedAt` is no longer the stored version, and with 400 when the value is invalid or `key` does not match the path.',
+        'Stores a whole new value for one settings group and records the change. Every core-api task uses it shortly after. Refused with 409 SETTINGS_CONFLICT when `expectedUpdatedAt` is no longer the stored version, and with 400 when the value is invalid or `key` does not match the path.',
       operationId: 'updateSettingsGroup',
       params: settingsKeyParams,
       body: schemaRef('SettingsGroupUpdateRequest'),

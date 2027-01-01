@@ -1,16 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { formatEventStartsIn, getContestReadinessChecks } from './contest-readiness';
+import { getContestReadinessChecks } from './contest-readiness';
 import { buildSportEvent } from './test/contest-admin-fixtures';
 
 const NOW = new Date('2026-04-03T12:00:00.000Z');
 const AS_OF = { answeredAt: NOW.toISOString(), receivedAt: 0 };
 
 describe('contest readiness', () => {
-  it('says when an event starts in whole days', () => {
-    expect(formatEventStartsIn('2026-04-09T12:00:00.000Z', NOW)).toBe('in 6 days');
-    expect(formatEventStartsIn('2026-04-04T09:00:00.000Z', NOW)).toBe('tomorrow');
-  });
-
   const CAN_OPEN = { openBlockedBy: null, locksAt: '2026-04-09T12:00:00.000Z' } as const;
 
   it('passes every check for a contest the API says can open: its field and tiers, and entries closing at the contest\'s own lock', () => {

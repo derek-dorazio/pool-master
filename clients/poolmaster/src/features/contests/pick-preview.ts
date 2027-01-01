@@ -1,11 +1,10 @@
-import { displayString } from '@poolmaster/contract/display-strings';
-import { ContestType, type SportNoun } from '@poolmaster/contract';
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
+import type { PickPreviewRefusal } from '@poolmaster/contract';
 import type { ContestScoringDto,
   ContestTiebreakerDto,
   GamePickPreviewRequest,
   GamePickPreviewResponse,
-  RosterPickPreviewResponse,
-  SportEventDto } from '@/lib/api';
+  RosterPickPreviewResponse } from '@/lib/api';
 import type { ContestRulesDraft, PreviewRules } from './contest-rules/rules-module';
 import { contestRulesOf } from './contest-type-table';
 import { isPickEmScoring } from './contest-scoring-settings';
@@ -35,49 +34,19 @@ export function previewRulesFor(configuration: ContestRulesDraft, scoring: Conte
   return contestRulesOf(configuration.contestType).preview(configuration, pickBasis);
 }
 
-/** The event facts that decide whether its pick screen can be shown yet. */
-export type PreviewEvent = Pick<SportEventDto, 'participantCount' | 'pricing'>;
-
 /**
- * Why the preview is off, in the words beside its button, or null when it can open: a format with
- * no pick screen, rules the form cannot read yet, or an event whose field, tiers or prices are not
- * there to pick from.
+ * Why the preview is off, in the words beside its button, or null when it can open: the API's own
+ * reason (`previewRefusal`, of the offering or the contest in Set up), no event chosen, or rules the
+ * form cannot read yet.
  */
-export function pickPreviewUnavailableReason({
-  event,
-  participant,
-  rulesError,
-  contestType,
-  tierCount,
-}: {
-  event: PreviewEvent | null;
-  participant: SportNoun;
+export function pickPreviewUnavailableReason({ hasEvent, previewRefusal, rulesError }: {
+  hasEvent: boolean;
+  previewRefusal: PickPreviewRefusal | null;
   rulesError: string | null;
-  contestType: ContestType;
-  tierCount: number;
 }): string | null {
-  if (contestType === ContestType.RANDOM_DRAW) {
-    return displayString('page.contests.previewSweepstake', { participants: participant.many });
-  }
-  if (contestType === ContestType.SQUARES) {
-    return displayString('page.contests.previewSquares');
-  }
-  if (event === null) {
-    return displayString('page.contests.previewChooseEvent');
-  }
-  if (rulesError !== null) {
-    return displayString('page.contests.previewFinishRules');
-  }
-  if (event.participantCount === 0) {
-    return displayString('page.contests.previewFieldNotLoaded', { participants: participant.many });
-  }
-  if (contestType === ContestType.TIERED && tierCount === 0) {
-    return displayString('page.contests.previewTiersNotSet', { participants: participant.many });
-  }
-  if (contestType === ContestType.BUDGET_PICK && event.pricing === null) {
-    return displayString('page.contests.previewNotPriced', { participants: participant.many });
-  }
-  return null;
+  if (!hasEvent) return displayString('page.contests.previewChooseEvent');
+  if (previewRefusal !== null) return enumLabel('PickPreviewRefusal', previewRefusal);
+  return rulesError === null ? null : displayString('page.contests.previewFinishRules');
 }
 
 /**
@@ -93,9 +62,7 @@ export function toPreviewWeek(preview: GamePickPreviewResponse, tiebreakerValue:
     confidenceValues: preview.confidenceValues,
     mode: preview.mode,
     ownEntry: true,
-    contestType: preview.contestType,
     slate: preview.slate,
-    survivor: null,
     tiebreakerMatchId: preview.tiebreakerMatchId,
     tiebreaker,
     tiebreakerValue,
@@ -133,17 +100,17 @@ function trialPickedAtById(trialIds: readonly string[]): Map<string, string> {
 }
 
 /**
- * The trial lineup after a tap on a field row, in tap order: a held row is dropped; a tiered setup
- * swaps a full tier's newest pick, and a full budget roster takes no one new.
+ * The trial lineup after a tap on a field row, in tap order: a held row is dropped; where the API sends
+ * a budget with the lineup a full roster takes no one new, and elsewhere a full tier swaps its newest pick.
  */
 export function nextTrialIds(
-  preview: Pick<RosterPickPreviewResponse, 'contestType'>,
+  preview: Pick<RosterPickPreviewResponse, 'lineupSummary'>,
   group: SelectionGroup,
   participantId: string,
   trialIds: readonly string[],
 ): string[] {
   const groupIds = new Set(group.participants.map((participant) => participant.sportEventParticipantId));
-  const nextGroupIds = preview.contestType === ContestType.BUDGET_PICK
+  const nextGroupIds = preview.lineupSummary !== null
     ? getNextBudgetSelectedParticipantIds(group, participantId)
     : getNextSelectedParticipantIds(group, participantId, trialPickedAtById(trialIds));
   const kept = trialIds.filter((id) => !groupIds.has(id) || nextGroupIds.includes(id));

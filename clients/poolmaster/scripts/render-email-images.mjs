@@ -15,12 +15,12 @@ import { loadAppModule } from './load-app-module.mjs';
  */
 const appRoot = path.resolve(import.meta.dirname, '..');
 const publicDir = path.join(appRoot, 'public');
-const { emailIllustrations } = await loadAppModule('/src/features/contest-types/email-illustrations.tsx');
+const { emailIllustrations } = await loadAppModule('/src/features/contest-types/components/email-illustrations.tsx');
 
 /** @param {string} imagePath */
 const hasPhoto = (imagePath) => imagePath.endsWith('.jpg') && existsSync(path.join(publicDir, imagePath.replace(/\.jpg$/, '.source.md')));
 
-/** @param {import('../src/features/contest-types/email-illustrations').EmailIllustration} illustration */
+/** @param {import('../src/features/contest-types/components/email-illustrations').EmailIllustration} illustration */
 function pageHtml(illustration) {
   return `<!doctype html>
 <html><head><meta charset="utf-8" />

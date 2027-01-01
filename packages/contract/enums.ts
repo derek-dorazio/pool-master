@@ -631,6 +631,14 @@ export const LeagueChangeRefusal = {
 export type LeagueChangeRefusal = (typeof LeagueChangeRefusal)[keyof typeof LeagueChangeRefusal];
 export const LeagueChangeRefusalOrder = alphabeticalOrder('LeagueChangeRefusal');
 
+/** Why a league cannot be permanently deleted now (#4404), as the League settings read answers it and the delete refuses by. */
+export const LeagueDeleteRefusal = {
+  /** The league is active: a league is inactivated before it is deleted. */
+  LEAGUE_ACTIVE: 'LEAGUE_ACTIVE',
+} as const;
+export type LeagueDeleteRefusal = (typeof LeagueDeleteRefusal)[keyof typeof LeagueDeleteRefusal];
+export const LeagueDeleteRefusalOrder = alphabeticalOrder('LeagueDeleteRefusal');
+
 /** Why a team takes no changes now (#4384), as every read of a team answers it and the team's own writes refuse by. The league's own reason is on the league. */
 export const SquadChangeRefusal = {
   /** Its last owner left, or a commissioner inactivated it. */
@@ -725,6 +733,28 @@ export type GameSidePickRefusal = (typeof GameSidePickRefusal)[keyof typeof Game
 export const GameSidePickRefusalOrder = explicitOrder<GameSidePickRefusal>({
   [GameSidePickRefusal.TEAM_WITHDRAWN]: 0,
   [GameSidePickRefusal.TEAM_USED]: 1,
+});
+
+/**
+ * Why a participant of a roster contest's field cannot be picked now (#4404): every reason that is
+ * about the participant, as the selection room answers it and the pick refuses by. A reason about
+ * the entry or the slot (a full roster, picks that have closed) is not one of these.
+ */
+export const ParticipantPickRefusal = {
+  /** Out of the event, and how: the field row's own status. */
+  WITHDRAWN: 'WITHDRAWN',
+  ELIMINATED: 'ELIMINATED',
+  DISQUALIFIED: 'DISQUALIFIED',
+  /** In a contest picked under a salary cap, with no price to spend against it. */
+  NO_PRICE: 'NO_PRICE',
+} as const;
+export type ParticipantPickRefusal = (typeof ParticipantPickRefusal)[keyof typeof ParticipantPickRefusal];
+/** The order they are checked in. */
+export const ParticipantPickRefusalOrder = explicitOrder<ParticipantPickRefusal>({
+  [ParticipantPickRefusal.WITHDRAWN]: 0,
+  [ParticipantPickRefusal.ELIMINATED]: 1,
+  [ParticipantPickRefusal.DISQUALIFIED]: 2,
+  [ParticipantPickRefusal.NO_PRICE]: 3,
 });
 
 /** Why a viewer cannot start an entry in a contest now, as the API's `getContest` answers it and the entry create refuses. */
@@ -3970,7 +4000,7 @@ export const BackgroundJobType = {
   RESETTLE_SLOT_CONTESTS: 'RESETTLE_SLOT_CONTESTS',
   /** Settles one contest again on the Season slot a root admin re-settled, and tells its commissioners (18.B). */
   RESETTLE_CONTEST: 'RESETTLE_CONTEST',
-  /** Resolves a re-settled slot's findings once every contest covering it has been settled again, checking again every 10 minutes until then (18.B). */
+  /** Resolves a re-settled slot's findings once every contest covering it has been settled again, checking again at the regular check until then (18.B). */
   CLOSE_RESETTLED_SLOT_FINDINGS: 'CLOSE_RESETTLED_SLOT_FINDINGS',
   /** Queues "Results corrected" to the commissioners of one contest a Re-settle changed (18.B). */
   CONTEST_RESULTS_CORRECTED_EMAILS: 'CONTEST_RESULTS_CORRECTED_EMAILS',
@@ -4028,7 +4058,7 @@ export const BackgroundJobType = {
   CONTEST_ENTRY_REMINDERS: 'CONTEST_ENTRY_REMINDERS',
   /** Sends one commissioner's manual entry reminder (#4109): queued by the press, in its transaction, one job per send. */
   SEND_CONTEST_ENTRY_REMINDER: 'SEND_CONTEST_ENTRY_REMINDER',
-  /** Sends one Sweepstakes draw's receipts (#2853): queued by the receipts sweep, one job per draw still owing them. */
+  /** Sends one Sweepstakes draw's receipts (#2853): queued by the draw, in its transaction. */
   SWEEPSTAKES_DRAW_RECEIPTS: 'SWEEPSTAKES_DRAW_RECEIPTS',
   /** Checks one OPEN championship year past its settle date (#2922): waits on its unfinished contests, queues its leagues' year ends, or settles it. Queued by the hourly year check, one job per due year. */
   CHECK_CHAMPIONSHIP_YEAR: 'CHECK_CHAMPIONSHIP_YEAR',

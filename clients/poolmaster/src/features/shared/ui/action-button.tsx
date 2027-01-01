@@ -5,6 +5,7 @@ import { placementClassName } from "./button-placement";
 import { HELD } from "./held-button";
 import { cn } from "./class-names";
 import { AskedQuestion } from "./modal-templates";
+import type { StatedRefusal } from "./refusal";
 import { useAskedWrite, type ButtonAction } from "./use-asked-write";
 
 export type { ButtonAction };
@@ -24,14 +25,12 @@ export type ButtonProps<TAnswer = never, TRequest = never, TShown = undefined> =
   | WritingButtonProps<TAnswer, TRequest, TShown>
 ) & {
   /**
-   * Why the button cannot be pressed now, in a sentence the person reads under it ("Entries
-   * closed at 1:00 PM"). The button stays in the tab order and says so to a screen reader. The
-   * words are a display string the page picks from a fact the API sent; where the API states the
-   * refusal itself, they come from a table keyed by that refusal, never an `if` in the page.
-   * Not with `asChild`: a link drawn as a button would still be followed.
+   * Why the button cannot be pressed now, as the API answered it (`refusalOf`): its words stand in
+   * a line under the button, which stays in the tab order and says so to a screen reader. Null is a
+   * live button. Not with `asChild`: a link drawn as a button would still be followed.
    */
-  unavailable?: string;
-} & ({ unavailable?: undefined } | { asChild?: false });
+  refusal?: StatedRefusal | null;
+} & ({ refusal?: null } | { asChild?: false });
 
 /**
  * The button. Three things a page can say, and nothing about how it looks while it works:
@@ -44,7 +43,7 @@ export type ButtonProps<TAnswer = never, TRequest = never, TShown = undefined> =
  *   write's definition says it asks, and says how it went in the app-level message: the write's
  *   confirmation, or the refusal in words, which stays until dismissed. While its question is
  *   open, a refusal shows inside the question.
- * - `unavailable`: it cannot be pressed now, and says why.
+ * - `refusal`: the API says it cannot be pressed now, and why.
  *
  * Use it for: one action that saves at once (Start entry, Send reminder, New join link), and any
  * action on the page. A one-way action (Withdraw, Inactivate, and Delete or Remove until
@@ -69,20 +68,20 @@ export type ButtonProps<TAnswer = never, TRequest = never, TShown = undefined> =
 export function Button<TAnswer = never, TRequest extends WriteRequest = never, TShown = undefined>(
   props: ButtonProps<TAnswer, TRequest, TShown>,
 ) {
-  if (props.unavailable !== undefined) return <UnavailableButton {...lookOf(props)} reason={props.unavailable} />;
+  if (props.refusal) return <RefusedButton {...lookOf(props)} refusal={props.refusal} />;
   if (props.action !== undefined) return <WritingButton {...(lookOf(props) as Omit<WritingButtonProps<TAnswer, TRequest, TShown>, "action">)} action={props.action} />;
   return <BaseButton {...lookOf(props)} />;
 }
 
 /** The props the drawn button takes: everything but what this file acts on itself. */
-function lookOf(props: ButtonLook & { action?: unknown; unavailable?: string }): ButtonLook {
-  const look: ButtonLook & { action?: unknown; unavailable?: string } = { ...props };
+function lookOf(props: ButtonLook & { action?: unknown; refusal?: unknown }): ButtonLook {
+  const look: ButtonLook & { action?: unknown; refusal?: unknown } = { ...props };
   delete look.action;
-  delete look.unavailable;
+  delete look.refusal;
   return look;
 }
 
-function UnavailableButton({ children, placement, reason, ...look }: ButtonLook & { reason: string }) {
+function RefusedButton({ children, placement, refusal, ...look }: ButtonLook & { refusal: StatedRefusal }) {
   const reasonId = useId();
   // The button and its reason sit where the button alone would: the pair takes the placement.
   return (
@@ -90,7 +89,7 @@ function UnavailableButton({ children, placement, reason, ...look }: ButtonLook 
       <BaseButton {...look} aria-describedby={reasonId} aria-disabled="true" disabled={false} isLoading={false} onClick={undefined} type="button">
         {children}
       </BaseButton>
-      <p className="text-xs [color:var(--button-reason-text)]" id={reasonId}>{reason}</p>
+      <p className="text-xs [color:var(--button-reason-text)]" id={reasonId}>{refusal.words}</p>
     </div>
   );
 }

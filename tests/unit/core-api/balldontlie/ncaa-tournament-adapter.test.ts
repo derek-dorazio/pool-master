@@ -1,3 +1,4 @@
+import { Credential } from '../../../../packages/core-api/src/core/config';
 import { StartPrecision } from '@poolmaster/shared/domain';
 import { z } from 'zod';
 import { ProviderEventIdKind, ProviderGameState, ProviderSeasonType, SlotProviderMatchType, Sport } from '../../../../packages/shared/domain';
@@ -8,6 +9,7 @@ import { ncaaFullBracket } from '../../../support/ncaa-full-bracket';
 import { feedScope } from '../../../support/balldontlie-feed-scope';
 import { balldontlieLeague } from '../../../support/balldontlie-provider-rows';
 import { mappedSeasonTypes, post } from '../../../support/provider-places';
+import { TEST_PROVIDER_CALL_TUNING } from '../../../support/system-config';
 
 /**
  * The adapter's NCAA basketball tournament reads, men's and women's, against a fake BALLDONTLIE
@@ -74,7 +76,8 @@ function setup(routes: Record<string, FakeRoute> = defaultRoutes, now = NOW): { 
   global.fetch = api.fetch;
   let clock = now;
   const adapter = new BalldontlieAdapter({
-    apiKey: API_KEY,
+    tuning: TEST_PROVIDER_CALL_TUNING,
+    apiKey: new Credential(API_KEY),
     now: () => new Date(clock),
     sleep: (ms) => { clock += ms; return Promise.resolve(); },
   });

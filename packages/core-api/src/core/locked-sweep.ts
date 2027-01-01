@@ -12,6 +12,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { UnitOfWork } from '@poolmaster/shared/db';
 import { errorMessage } from './error-message';
+import { firstRunAfterMsOf } from './first-run-offset';
 import { namingUnitsOfWork } from './unit-of-work';
 import type { JobLock, JobLockKey } from './job-lock';
 import type { JobStarts } from './job-start';
@@ -29,12 +30,6 @@ export interface LockedSweepOptions {
    * that fails waits the factory's `recheckMs` and tries again.
    */
   intervalMs: number | (() => Promise<number>);
-  /**
-   * How long after `start` the first run comes, after which it runs every `intervalMs`. Defaults
-   * to `intervalMs` when that is fixed, and to `recheckMs` when it is read. Sweeps
-   * started together use it to spread out, so they don't all hit the database on the same tick.
-   */
-  firstRunAfterMs?: number;
   /** Names the sweep in its log lines, such as "event lifecycle sweep". */
   label: string;
   logger?: FastifyBaseLogger;
@@ -57,7 +52,8 @@ export type SweepFactory = (options: LockedSweepOptions, work: () => Promise<voi
 
 /**
  * The app's sweeps, each a `LockedSweep` whose runs open the app's job start scope as SCHEDULE.
- * `recheckMs` is how soon one that reads its interval first runs, and tries again when that read fails.
+ * `recheckMs` is how soon one tries again when the read of its interval fails, and the span the
+ * sweeps' first runs are spread over (`firstRunAfterMsOf`).
  */
 export function lockedSweeps(starts: Pick<JobStarts, 'runSweep'>, { recheckMs }: { recheckMs: number }): SweepFactory {
   return (options, work) => new LockedSweep(options, work, starts, recheckMs);
@@ -78,10 +74,11 @@ class LockedSweep implements Sweep {
 
   start(): void {
     if (this.timer) return;
-    const { intervalMs, firstRunAfterMs } = this.options;
+    const { intervalMs, lockKey } = this.options;
+    const firstRunAfterMs = firstRunAfterMsOf(lockKey, this.recheckMs);
     if (typeof intervalMs === 'function') {
       this.generation += 1;
-      this.scheduleRead(intervalMs, this.generation, firstRunAfterMs ?? this.recheckMs);
+      this.scheduleRead(intervalMs, this.generation, firstRunAfterMs);
       return;
     }
     this.timer = setTimeout(() => {
@@ -90,7 +87,7 @@ class LockedSweep implements Sweep {
       }, intervalMs);
       this.timer.unref();
       void this.run();
-    }, firstRunAfterMs ?? intervalMs);
+    }, firstRunAfterMs);
     this.timer.unref();
   }
 

@@ -840,6 +840,14 @@ describe('Playoff survivor entry page', () => {
     expect(screen.getByTestId('pick-em-entry-page-header-meta')).toHaveTextContent(/^Not submitted · submit by /);
   });
 
+  it('offers a survivor\'s games as one set of choices, since one team is picked among them all', async () => {
+    primePlayoff();
+    renderPickEmEntry();
+
+    const set = await screen.findByRole('radiogroup', { name: 'Pick a winner' });
+    expect(set).toContainElement(team(2, 1, NFL_TEAMS.eagles.sportEventParticipantId));
+  });
+
   it('labels a playoff survivor\'s slot picker Round, as its button says Submit round, not Week', async () => {
     primePlayoff();
     renderPickEmEntry();

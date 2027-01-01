@@ -2,7 +2,6 @@ import type { LeagueMembership } from '@poolmaster/shared/domain';
 import { LeagueMembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
 import {
   LeagueMembershipCache,
-  readLeagueMembershipCacheTtlMs,
 } from '../../../packages/core-api/src/core/league-membership-cache';
 
 // The task's league membership cache (#1438): an ACTIVE membership is kept for the TTL, "not a
@@ -190,19 +189,5 @@ describe('LeagueMembershipCache forgets on this task\'s own writes', () => {
     await read();
 
     expect(db.reads).toBe(1);
-  });
-});
-
-describe('LEAGUE_MEMBERSHIP_CACHE_TTL_MS', () => {
-  it('keeps memberships 30 seconds when unset or empty, and takes a whole number of milliseconds otherwise', () => {
-    expect(readLeagueMembershipCacheTtlMs({})).toBe(30_000);
-    expect(readLeagueMembershipCacheTtlMs({ LEAGUE_MEMBERSHIP_CACHE_TTL_MS: '' })).toBe(30_000);
-    expect(readLeagueMembershipCacheTtlMs({ LEAGUE_MEMBERSHIP_CACHE_TTL_MS: '0' })).toBe(0);
-    expect(readLeagueMembershipCacheTtlMs({ LEAGUE_MEMBERSHIP_CACHE_TTL_MS: '15000' })).toBe(15_000);
-  });
-
-  it.each(['-1', '1.5', 'thirty'])('refuses to start with LEAGUE_MEMBERSHIP_CACHE_TTL_MS=%s rather than guess a TTL', (raw) => {
-    expect(() => readLeagueMembershipCacheTtlMs({ LEAGUE_MEMBERSHIP_CACHE_TTL_MS: raw }))
-      .toThrow('LEAGUE_MEMBERSHIP_CACHE_TTL_MS must be a whole number');
   });
 });

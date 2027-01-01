@@ -7,7 +7,7 @@ import {
   updateLeagueEventEmailSettings,
   updateLeaguePlan,
 } from '@poolmaster/contract/sdk';
-import { EventEmailDelivery, LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
+import { EventEmailDelivery, LeagueDeleteRefusal, LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
 import { LeagueEventEmailSettingsResponseSchema, LeagueSettingsResponseSchema } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
@@ -38,7 +38,7 @@ describe('SDK Functional: league favorite sports and event email settings (#851,
     const last = expectDefined(ordered.at(-1));
 
     const none = LeagueSettingsResponseSchema.parse(expectDefined((await getLeagueSettings({ client: commissioner.client, path: { id: league.id } })).data));
-    expect(none).toEqual({ commissioners: [{ id: commissioner.userId, name: 'Favorite Bell' }], favoriteSportLeagueIds: [] });
+    expect(none).toEqual({ commissioners: [{ id: commissioner.userId, name: 'Favorite Bell' }], favoriteSportLeagueIds: [], deleteRefusal: LeagueDeleteRefusal.LEAGUE_ACTIVE });
 
     const saved = await updateLeagueEventEmailSettings({
       throwOnError: false,

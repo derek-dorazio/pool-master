@@ -1437,7 +1437,7 @@ when it answers and roll back together when it throws, so no failure leaves half
   with a `RowLocks` read first.
 - **A unit that holds its transaction 3 seconds or longer is reported** (#3739). The unit of work
   times every unit, from its first statement to its commit or rollback, and logs a warning
-  (`unitOfWork.slow`) for one at or past `SLOW_UNIT_OF_WORK_MS`: one number for every route, job
+  (`unitOfWork.slow`) for one at or past the system config's `database.slowTransactionMs`: one number for every route, job
   and sweep, set below the 5 seconds a write route waits for a lock, because a unit that holds a
   row longer than that turns a person's write behind it into `BUSY_TRY_AGAIN`. The warning names
   the unit by what started it (`namingUnitsOfWork`, called by the write routes' plugin, the job
@@ -1591,8 +1591,12 @@ What this process is told by its environment lives in two places and no third (o
   names no value refuses to start. Terraform sets only what truly differs by environment.
 - **A credential comes only from the keystore**, through the ECS task's `secrets` block (locally, the
   developer's own `.env`), and is read by the same function. It is a `Credential`, which prints as
-  redacted and is opened with `reveal()` only where it is used. It has no default: a missing one
-  refuses to start.
+  redacted and is opened with `reveal()` only where it is used. It has no default, and each states in
+  the schema where it is required: a required one that is missing refuses to start, and an optional
+  one is `Credential | null`, never an empty secret. Settings that only work together (the mail
+  server's sign-in, the first root admin) are one group, and a part set group refuses to start.
+- **The AWS keys are the one exception.** The AWS SDK finds its own credentials, which deployed are
+  the task's role. No module reads an `AWS_*` key.
 - **What is neither.** A fixed identifier (a job lock key, a provider's error name) is code beside
   its owner. A value a root admin changes while the app runs is a platform setting (§6 *Runtime
   settings live in the database, not in env*).
@@ -1721,7 +1725,7 @@ code defaults that may depend on the environment) and added to `SETTINGS_GROUPS`
 - **Reads are synchronous and never write.** A missing row means the defaults; an invalid
   stored row is logged and served as the defaults, and left for an admin to fix. Nothing creates
   or rewrites a row except a save, so two tasks booting together cannot race.
-- **Every task converges within 30 seconds.** Production runs more than one core-api task; a
+- **Every task converges within the fast check.** Production runs more than one core-api task; a
   value cached once at boot is how a save on one task never reached the other. The cache is
   refreshed from one query on a timer, with no pub/sub.
 - **Stored payloads are read over the defaults, nested objects included, and unknown keys are

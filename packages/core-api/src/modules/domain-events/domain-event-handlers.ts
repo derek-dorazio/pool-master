@@ -36,6 +36,7 @@ import { refreshBracketWrittenSlotDatesHandler } from '../events/season-slot-dat
 import { refreshBracketWrittenSlotTiebreakersHandler } from '../events/slot-tiebreaker-job';
 import { resolveMappedParticipantFindingsHandler } from '../ingestion/findings/mapped-participant-findings-job';
 import { recheckAllRemindersHandler, recheckRemindersOnGameDecidedHandler, recheckRemindersOnGamesChangedHandler, recheckRemindersOnLocksMovedHandler } from '../notifications/recheck-reminders-job';
+import { sendSweepstakesDrawReceiptsHandler } from '../selections/draw-receipts-job';
 import { reopenVoidedEntryWeeksHandler, voidUnplayedGamePicksHandler } from '../selections/void-game-picks-job';
 import { tellLiveStandingsOnGameDecidedHandler, tellLiveStandingsOnResultsChangedHandler, tellLiveStandingsOnStandingsFrozenHandler } from '../notifications/live-standings-job-requests';
 import { crownContestCupsHandler, crownSeasonCupsHandler, crownSlotCupsHandler, flagCrownedCupCorrectionHandler } from '../cups/cup-crowning-job-requests';
@@ -135,6 +136,8 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.ENTRY_REMINDER_HOURS_CHANGED]: [recheckAllRemindersHandler],
   // A commissioner's manual entry reminder is emailed by a job of its own (#4109).
   [DomainEventType.CONTEST_ENTRY_REMINDER_SENT]: [sendContestEntryReminderHandler],
+  // A draw's entries are emailed the picks it dealt them (#867).
+  [DomainEventType.SWEEPSTAKES_DRAWN]: [sendSweepstakesDrawReceiptsHandler],
   // A closed year's review goes out by itself (#2666): no commissioner sends it.
   [DomainEventType.LEAGUE_CHAMPIONSHIP_YEAR_CLOSED]: [sendYearInReviewHandler],
   // A join's commissioners hear of it at once, if it is one of the day's first three (#3446).

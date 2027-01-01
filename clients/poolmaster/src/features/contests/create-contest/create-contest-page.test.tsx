@@ -9,12 +9,13 @@ import { z } from 'zod';
 import { bindApiMocks } from '@/test/msw-api';
 import { RULES_LIMITS, SCORING_BOUNDS, tieredChoices } from '@/test/rules-bounds';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
-import { FormatIllustration } from '@/features/contest-types/illustrations';
+import { FormatIllustration } from '@/features/contest-types/components';
 import { CreateContestPage } from './create-contest-page';
 import { eventRoundsResponse, roundSlot, TOURNAMENT_ROUND_SLOTS } from '../test/round-slots';
 import { homeAwayMatchFixture, type HomeAwayMatchFixture } from '../test/match-fixtures';
 import type { SportEventRoundSlotDto } from '@/lib/api';
-import { WEEK_SLOT_ID, eventServedFrom, offeringEventFixture, offeringFixture, offeringsServedFrom, openingsUnderWay, sportSlotId, templateSlotFixture } from '../test/contest-admin-fixtures';
+import { WEEK_SLOT_ID, eventServedFrom, offeringEventFixture,
+  OFFERINGS_ANSWERED, offeringFixture, offeringsServedFrom, openingsUnderWay, sportSlotId, templateSlotFixture } from '../test/contest-admin-fixtures';
 
 /** Every sport the API offers, as the sport league list's `sports` answers them. */
 const EVERY_SPORT = Object.values(Sport);
@@ -494,6 +495,28 @@ describe('Commissioner tools › Contests › Create contest', () => {
     expect(screen.getByTestId('create-contest-submit')).toHaveTextContent('Create contest');
   });
 
+  it('keeps Preview contest entry off with the reason the API gives for the chosen format, though the rest of the setup is ready', async () => {
+    primeCommonMocks();
+    const served = await offeringsServedFrom({
+      asked: { query: { sportEventId: 'event-1' } },
+      eventSource: listEventsMock.getMockImplementation(),
+      listTemplates: listContestConfigTemplatesMock.getMockImplementation(),
+      sports: EVERY_SPORT,
+    });
+    listContestOfferingsMock.mockResolvedValue({ data: {
+      ...served.data,
+      offerings: served.data.offerings.map((offering) => ({ ...offering, previewRefusal: 'PICKS_NOT_TIERED' as const })),
+    } });
+
+    renderCreateContestPage();
+
+    await chooseFormat(ContestType.TIERED);
+    await waitFor(() => expect(screen.getByTestId('create-contest-submit')).toBeEnabled());
+    expect(screen.getByRole('button', { name: 'Preview contest entry' })).toBeDisabled();
+    fireEvent.click(screen.getByTestId('pick-preview-unavailable'));
+    expect(await screen.findByTestId('pick-preview-unavailable-callout')).toHaveTextContent('You can preview the picks once every tier is filled.');
+  });
+
   it('tells the commissioner which championship year a contest on the event counts toward', async () => {
     primeCommonMocks();
 
@@ -527,6 +550,34 @@ describe('Commissioner tools › Contests › Create contest', () => {
     fireEvent.click(within(error).getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByRole('heading', { name: 'Masters Tournament' })).toBeInTheDocument();
+  });
+
+  it('reads the offerings again when the API says to, and keeps what the commissioner has typed when that read fails', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      primeCommonMocks();
+      listContestOfferingsMock.mockImplementation(async (asked: unknown) => {
+        const { data } = await offeringsServedFrom({
+          asked,
+          eventSource: listEventsMock.getMockImplementation(),
+          listTemplates: listContestConfigTemplatesMock.getMockImplementation(),
+          sports: EVERY_SPORT,
+        });
+        return { data: { ...data, answeredAt: '2026-04-01T12:00:00.000Z', checkAgainAt: '2026-04-01T13:00:00.000Z' } };
+      });
+      renderCreateContestPage();
+      await waitForStartingChoices();
+      fireEvent.change(screen.getByTestId('contest-name'), { target: { value: 'Office Masters' } });
+
+      listContestOfferingsMock.mockClear();
+      listContestOfferingsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } }, status: 500 });
+      await act(() => vi.advanceTimersByTimeAsync(3_630_000));
+      expect(listContestOfferingsMock.mock.calls.length).toBeGreaterThan(1);
+      expect(screen.queryByTestId('create-contest-page-error')).not.toBeInTheDocument();
+      expect(screen.getByTestId('contest-name')).toHaveValue('Office Masters');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('creates the contest from the chosen event, preset and rules, then lands on the new contest\'s page', async () => {
@@ -655,6 +706,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
     listContestConfigTemplatesMock.mockReturnValue(new Promise((resolve) => { releaseTemplates = resolve; }));
     const [event] = (singleEvent() as { data: { events: Array<{ id: string; name: string; weekName: null; startDate: string }> } }).data.events;
     listContestOfferingsMock.mockResolvedValue({ data: {
+      ...OFFERINGS_ANSWERED,
       offerings: [offeringFixture(event, { id: '44444444-4444-4444-8444-444444444444', contestType: 'TIERED', sportLeagueId: 'GOLF-league' })],
       event: offeringEventFixture(event.id, undefined, { name: event.name }),
     } });
@@ -1072,6 +1124,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
     getEventMock.mockResolvedValue({ error: { error: { code: 'SPORT_EVENT_NOT_FOUND', kind: 'NOT_FOUND', message: 'Event not found.' } }, status: 404 });
     const draft = { id: 'draft-1', name: 'The Open Championship', weekName: null, startDate: '2099-07-16T06:00:00.000Z' };
     listContestOfferingsMock.mockResolvedValue({ data: {
+      ...OFFERINGS_ANSWERED,
       offerings: [{ ...offeringFixture(draft, { id: '44444444-4444-4444-8444-444444444444', contestType: 'TIERED', sportLeagueId: 'GOLF-league' }), opening: 'NOT_YET', openingReason: 'EVENT_NOT_RELEASED' }],
       event: offeringEventFixture(draft.id, undefined, { name: draft.name, startDate: draft.startDate }),
     } });
@@ -1245,7 +1298,7 @@ describe('Commissioner tools › Contests › Create contest › Budget format (
     await waitForStartingChoices();
     const budget = screen.getByTestId('contest-format-BUDGET_PICK');
     expect(budget).toBeDisabled();
-    expect(budget).toHaveTextContent('This event’s golfers have no prices yet.');
+    expect(budget).toHaveTextContent('Not yet: Waiting for the field to be priced');
     fireEvent.click(budget);
     expect(screen.getByTestId('contest-format-TIERED')).toBeChecked();
   });
@@ -1848,6 +1901,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
     const squares = { id: NFL_SQUARES_TEMPLATE.id, contestType: 'SQUARES', sportLeagueId: NFL_SQUARES_TEMPLATE.sportLeagueId } as const;
     // The playoffs' squares setup can start at either slot still open; every other event is served as usual.
     listContestOfferingsMock.mockResolvedValue({ data: {
+      ...OFFERINGS_ANSWERED,
       offerings: [
         { ...offeringFixture(playoffs, squares), startingSlotId: 'slot-conference', seasonSlotIds: ['slot-conference'], label: 'Conference Championship', suggestedName: 'Conference Championship Squares', participantCount: 4 },
         { ...offeringFixture(playoffs, squares), startingSlotId: 'slot-super-bowl', seasonSlotIds: ['slot-super-bowl'], label: 'Super Bowl', suggestedName: 'Super Bowl Squares' },
@@ -1880,6 +1934,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
     const playoffs = { id: 'nfl-playoffs', name: 'NFL Playoffs', weekName: null, startDate: '2099-01-10T18:00:00.000Z' };
     const squares = { id: NFL_SQUARES_TEMPLATE.id, contestType: 'SQUARES', sportLeagueId: NFL_SQUARES_TEMPLATE.sportLeagueId } as const;
     listContestOfferingsMock.mockResolvedValue({ data: {
+      ...OFFERINGS_ANSWERED,
       offerings: [
         { ...offeringFixture(playoffs, squares), startingSlotId: 'slot-conference', seasonSlotIds: ['slot-conference'], label: 'Conference Championship', suggestedName: 'Conference Championship Squares' },
         { ...offeringFixture(playoffs, squares), startingSlotId: 'slot-super-bowl', seasonSlotIds: ['slot-super-bowl'], label: 'Super Bowl', suggestedName: 'Super Bowl Squares' },

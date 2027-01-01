@@ -10,6 +10,7 @@ import {
   type MyContestEntrySummaryDto,
 } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
+import { timedRead } from '@/lib/timed-read';
 import { contestReads } from './use-contest-query';
 import type { MyEntriesState } from './my-contest-entry';
 
@@ -75,7 +76,6 @@ export function useContestEntryQuery(contestId: string, entryId: string, enabled
 export type MyContestEntries = {
   /** The team's entries in the league's open and live contests, in the API's order: by contest, then entry number (#3317). */
   entries: readonly MyContestEntrySummaryDto[];
-  isError: boolean;
   isLoading: boolean;
   /** Whether the entries are known yet, as the rows that describe them read it. */
   state: MyEntriesState;
@@ -84,14 +84,14 @@ export type MyContestEntries = {
 /**
  * The viewer's team's entries across the league's open and live contests, each with the slot
  * waiting for its picks, in one read however many there are (#1197, #3317). The server answers
- * for the viewer's own team, never another's.
+ * for the viewer's own team, never another's. Read again when the API says to, as a slot locks or
+ * starts.
  */
 export function myContestEntriesQueryOptions(leagueId: string) {
   return queryOptions({
-    ...listMyContestEntriesOptions({ path: { id: leagueId } }),
+    ...timedRead(listMyContestEntriesOptions({ path: { id: leagueId } })),
     select: (answer) => answer.entries,
     enabled: Boolean(leagueId),
-    retry: false,
   });
 }
 
@@ -103,9 +103,9 @@ export function useMyContestEntries(leagueId: string, enabled: boolean): MyConte
   const query = useQuery({ ...myContestEntriesQueryOptions(leagueId), enabled: enabled && Boolean(leagueId) });
   return {
     entries: query.data ?? [],
-    isError: query.isError,
     isLoading: query.isLoading,
-    state: query.isError ? 'failed' : query.isLoading ? 'loading' : 'ready',
+    // A later read that fails keeps the entries already here.
+    state: query.isLoadingError ? 'failed' : query.isLoading ? 'loading' : 'ready',
   };
 }
 

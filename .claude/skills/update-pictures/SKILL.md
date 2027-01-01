@@ -41,7 +41,7 @@ email header and the event page hero through `sportHeaderImagePath`, so changing
    photographer, source link, licence and its terms, download date and crop, and what was
    checked. The note is what makes the file a photo rather than a drawing: the render script
    skips any sport that has one.
-6. From `clients/poolmaster`, run `npx vitest run src/features/contest-types/email-illustrations.test.ts`
+6. From `clients/poolmaster`, run `npx vitest run src/features/contest-types/components/email-illustrations.test.ts`
    and open the photo once more.
 
 ## A contest type picture

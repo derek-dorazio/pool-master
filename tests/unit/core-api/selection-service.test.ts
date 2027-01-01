@@ -1,7 +1,7 @@
 import { fakePickSheet, type FakePickSheet, type PickSheetFixtureTier } from '../../support/fake-pick-sheet';
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { sportEventSlots } from '../../support/sport-play';
-import { LeagueStatus, PicksSubmitRefusal, ContestEntryStatus, ContestStatus, ContestType, LeagueMembershipStatus, LeagueRole, SeasonSlotStatus, Sport, SportEventStatus, SportEventParticipantStatus, TierSetKind, TemplateCoverageMode, TiebreakerKind } from '@poolmaster/shared/domain';
+import { BackgroundJobType, LeagueStatus, PicksSubmitRefusal, ContestEntryStatus, ContestStatus, ContestType, LeagueMembershipStatus, LeagueRole, SeasonSlotStatus, Sport, SportEventStatus, SportEventParticipantStatus, TierSetKind, TemplateCoverageMode, TiebreakerKind } from '@poolmaster/shared/domain';
 import type {
   Contest,
   ContestConfiguration,
@@ -651,6 +651,18 @@ describe('#324 SelectionService.getSelectionState', () => {
     const view = await service.getSelectionState({ contestId: CONTEST_ID });
 
     expect(view.selectionGroups[0].participants.find((row) => row.sportEventParticipantId === 'sep-a')?.isAvailable).toBe(false);
+  });
+
+  it('answers why each row cannot be picked, and nothing for one that can or that the entry holds, withdrawn or not', async () => {
+    const { service } = setup({
+      field: [fieldRow('sep-a', 'p-a', false), fieldRow('sep-b', 'p-b', false), fieldRow('sep-c', 'p-c'), fieldRow('sep-d', 'p-d')],
+      picks: [pick('pick-b', 'p-b', 'sep-b')],
+    });
+
+    const view = await service.getSelectionState({ contestId: CONTEST_ID, actorUserId: OWNER_USER_ID });
+
+    expect(Object.fromEntries(view.selectionGroups.flatMap((group) => group.participants).map((row) => [row.sportEventParticipantId, row.pickRefusal])))
+      .toEqual({ 'sep-a': 'WITHDRAWN', 'sep-b': null, 'sep-c': null, 'sep-d': null });
   });
 
   it('places each pick in the room\'s history in its tier\'s round', async () => {
@@ -1537,6 +1549,21 @@ describe('SelectionService budget rooms (#93): the cap blocks submitting, never 
     expect(addPick).not.toHaveBeenCalled();
   });
 
+  it('answers NO_PRICE on a budget room\'s row with no price, the reason its pick is refused by', async () => {
+    const { service } = setup({
+      ...BUDGET,
+      valuations: VALUATIONS.map((valuation) =>
+        (valuation as { sportEventParticipantId: string }).sportEventParticipantId === 'sep-d'
+          ? { ...(valuation as object), price: null }
+          : valuation),
+    });
+
+    const view = await service.getSelectionState({ contestId: CONTEST_ID, actorUserId: OWNER_USER_ID });
+
+    expect(view.selectionGroups.flatMap((group) => group.participants).filter((row) => row.pickRefusal !== null).map((row) => [row.sportEventParticipantId, row.pickRefusal]))
+      .toEqual([['sep-d', 'NO_PRICE']]);
+  });
+
   it('sends a submitted entry back to DRAFT when a swap takes its full lineup over the cap', async () => {
     const { pickChanges, deps, writeStatus } = setup({ ...BUDGET, entries: [entry(ENTRY_ID, SQUAD_ID, 'Entry', 'SUBMITTED')] });
     (deps.picks.findByEntriesInEvent as jest.Mock)
@@ -1637,9 +1664,8 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
       fieldOrder: expected.fieldOrder,
       entryOrder: expected.entryOrder,
       drawnByUserId: 'user-commissioner',
-      receiptsContestSeasonSlotId: ENTRY_SLOT_ID,
       entries: expected.entries,
-      jobs: [],
+      jobs: [expect.objectContaining({ type: BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS, payload: { contestId: CONTEST_ID, sportEventId: EVENT_ID } })],
     });
     const dealt = expected.entries.flatMap((drawn) => drawn.dealtIds);
     expect(dealt).toHaveLength(4);
@@ -1966,7 +1992,7 @@ describe('SelectionService.drawWhenDue — the automatic draw deals a Sweepstake
   });
 });
 
-describe('SelectionService.sendDrawReceipts — the lifecycle sweep sends a drawn contest\'s receipts (#1171)', () => {
+describe('SelectionService.sendDrawReceipts — the receipts job sends a drawn contest\'s receipts (#1171)', () => {
   const DRAWN = {
     contest: { contestType: ContestType.RANDOM_DRAW, drawnAt: RECORDED_DRAW_AT },
     configuration: {
@@ -1986,7 +2012,7 @@ describe('SelectionService.sendDrawReceipts — the lifecycle sweep sends a draw
     const sendEntrySubmittedEmails = mockFn<ContestService['sendEntrySubmittedEmails']>(async () => undefined);
     deps.entryReceipts = { sendEntrySubmittedEmails };
 
-    await service.sendDrawReceipts({ contestId: CONTEST_ID, sportEventId: EVENT_ID });
+    expect(await service.sendDrawReceipts({ contestId: CONTEST_ID, sportEventId: EVENT_ID })).toBe('sent');
 
     expect(sendEntrySubmittedEmails).toHaveBeenCalledTimes(1);
     const [receipt] = expectDefined(sendEntrySubmittedEmails.mock.calls[0]);
@@ -2005,10 +2031,10 @@ describe('SelectionService.sendDrawReceipts — the lifecycle sweep sends a draw
     expect([receipt.valuations, receipt.salaryCap]).toEqual([[], null]);
   });
 
-  it('sends the receipts of the event the draw recorded, with its picks, when the sweep runs after that event started and a later event is next', async () => {
+  it('sends the receipts of the event the draw recorded, with its picks, when its job runs after that event started and a later event is next', async () => {
     const { service, deps, setEvents } = setup({ ...DRAWN, contest: { ...DRAWN.contest, sportEventIds: [EVENT_ID, 'event-2'] } });
     setEvents([
-      // The drawn event started just after the draw, before the sweep's clock.
+      // The drawn event started just after the draw, before the job's clock.
       { ...eventStarting(new Date('2026-04-01T12:01:00.000Z')), status: 'IN_PROGRESS' },
       { ...eventStarting(new Date('2099-01-01T00:00:00.000Z')), id: 'event-2' },
     ]);
@@ -2022,7 +2048,20 @@ describe('SelectionService.sendDrawReceipts — the lifecycle sweep sends a draw
     expect(receipt.picks.map((row) => row.id)).toEqual(['pick-1', 'pick-2']);
   });
 
-  it('throws when the receipts cannot be queued, so the sweep keeps the draw marked and tries again', async () => {
+  it('sends nothing and logs a warning once the event the draw dealt is no longer one of the contest\'s, since no retry could send it', async () => {
+    const { service, deps } = setup(DRAWN);
+    const sendEntrySubmittedEmails = mockFn<ContestService['sendEntrySubmittedEmails']>(async () => undefined);
+    deps.entryReceipts = { sendEntrySubmittedEmails };
+    const logger = fakeLogger();
+    deps.logger = logger;
+
+    expect(await service.sendDrawReceipts({ contestId: CONTEST_ID, sportEventId: 'event-gone' })).toBe('eventGone');
+
+    expect(sendEntrySubmittedEmails).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'email.drawReceipts.abandoned' }), expect.any(String));
+  });
+
+  it('throws when the receipts cannot be queued, so its job runs again', async () => {
     const { service, deps } = setup(DRAWN);
     deps.entryReceipts = { sendEntrySubmittedEmails: jest.fn().mockRejectedValue(new Error('database unavailable')) };
 
@@ -2247,8 +2286,8 @@ describe('SelectionService — what follows an entry that moves status, from the
     expect(reopened.wakes).not.toHaveBeenCalled();
   });
 
-  it('writes no job with a random draw, which submits every entry, and wakes nothing (#3114)', async () => {
-    const { service, writtenJobs, wakes } = setup({
+  it('writes only the receipts job with a random draw, though it submits every entry (#3114)', async () => {
+    const { service, writtenJobs } = setup({
       contest: { contestType: ContestType.RANDOM_DRAW },
       configuration: { rules: { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 2, countedScores: 1 } },
       entries: [entry(ENTRY_ID, SQUAD_ID), entry(OTHER_ENTRY_ID, 'squad-2')],
@@ -2256,8 +2295,7 @@ describe('SelectionService — what follows an entry that moves status, from the
 
     await service.runDraw({ contestId: CONTEST_ID, actorUserId: 'user-commissioner' });
 
-    expect(writtenJobs).toEqual([]);
-    expect(wakes).not.toHaveBeenCalled();
+    expect(writtenJobs).toEqual([expect.objectContaining({ type: BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS })]);
   });
 });
 

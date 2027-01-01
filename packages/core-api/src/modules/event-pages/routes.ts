@@ -42,13 +42,15 @@ export interface EventPagesModuleOptions {
   eventPageService: EventPageService;
   /** The lists and pages this container read lately (#1181), built by the composition root (#3244). */
   eventPageReadCaches: EventPageReadCaches;
+  /** How long a browser keeps a public answer, which also caps when it is asked for again (#4401). */
+  publicBrowserMs: number;
 }
 
 export function eventPagesModule(fastify: FastifyInstance, opts: EventPagesModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
   // No write reaches these caches: the pages are seeded by migration, and an offer's next slot and
   // whether it opens follow the events, so each task's copy is at most one TTL old (#1181).
-  const handlers = createEventPageHandlers(opts.eventPageService, opts.eventPageReadCaches, systemClock);
+  const handlers = createEventPageHandlers(opts.eventPageService, opts.eventPageReadCaches, systemClock, opts.publicBrowserMs);
 
   fastify.get('/', {
     // #1007 — migration-seeded event pages, identical for every viewer and tied to no league or user.

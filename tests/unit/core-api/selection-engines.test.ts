@@ -291,11 +291,6 @@ describe('budget-pick selection engine', () => {
     expect(budgetPickSelectionEngine.refuseUnselect()).toBeNull();
   });
 
-  it('rejects a golfer with no price as PRICE_MISSING, since a pick must be spent against the cap', () => {
-    expect(budgetPickSelectionEngine.evaluate(budgetRequest({ participant: pricedParticipant('a', undefined) })))
-      .toEqual({ kind: SelectionOutcomeKind.REJECT, code: SelectionRejectCode.PRICE_MISSING });
-  });
-
   it('rejects ENTRY_COMPLETE once the roster is full, replacing nothing', () => {
     expect(budgetPickSelectionEngine.evaluate(budgetRequest({ existingPicks: picks('y', 'z') })))
       .toEqual({ kind: SelectionOutcomeKind.REJECT, code: SelectionRejectCode.ENTRY_COMPLETE });

@@ -43,7 +43,7 @@ import { idsForPath, seedRouteTableWorld, type RouteTableLeague, type RouteTable
 import { requestFor, routeLabel, routeTable, type IdValues, type Route, type SampleValues } from '../route-table-requests';
 import { ROUTE_TABLE_EXCEPTIONS, type RouteTableCheck, type RouteTableException } from '../route-table-exceptions';
 import { ACCESS_REFUSALS, hasCallerOneRoleShort, heldRoleOf, holderOf, oneRoleShort, rolesOf, type RouteTableCallers } from '../route-table-gates';
-import { AccessRole, REQUEST_LIMITS } from '../../../packages/core-api/src/plugins/route-access';
+import { AccessRole, REQUEST_LIMIT_PROFILE, RequestLimitProfile } from '../../../packages/core-api/src/plugins/route-access';
 import { CREATE_BUILDER_OPERATIONS, CREATED_PROVIDER_LEAGUE_CODE_PREFIX, createCallFor, createdSportLeagueIds, sendCreate } from '../route-table-creates';
 import { appTables, tableSnapshots } from '../table-snapshots';
 import { deleteTestSportLeagues } from '../../support/test-slots';
@@ -349,9 +349,10 @@ describe('route table: a create sent twice at once writes what one send writes',
 describe('route table: every route has a request limit no looser than its role\'s', () => {
   test.each(ROUTES.map((route) => ({ name: routeLabel(route), route })))('$name documents its 429 and a limit no looser than its roles\' own, counted per user or per address as its roles need', ({ route }) => {
     const roles = rolesOf(route);
-    const ceiling = Math.min(...roles.map((role) => REQUEST_LIMITS[role].perMinute));
+    const strictness = (profile: RequestLimitProfile) => Object.values(RequestLimitProfile).indexOf(profile);
+    const ceiling = Math.max(...roles.map((role) => strictness(REQUEST_LIMIT_PROFILE[role])));
     const limit = route.operation['x-rate-limit'];
-    expect({ documents429: route.documented.includes(429), withinRole: limit.perMinute <= ceiling, per: limit.per })
+    expect({ documents429: route.documented.includes(429), withinRole: strictness(limit.profile) >= ceiling, per: limit.per })
       .toEqual({ documents429: true, withinRole: true, per: SESSION_ROUTES.includes(route) ? 'user' : 'address' });
   });
 });

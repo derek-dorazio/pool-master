@@ -6,11 +6,12 @@ import { getShownToasts } from '@/lib/toast-store';
 import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LineupValue, type ContestEntryRefusal } from '@poolmaster/contract';
-import type { ContestDetailDto } from '@/lib/api';
+import type { ContestDetailDto, ContestEntrySummaryDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { buildPlanEntitlements, buildPlanListResponse } from '@/features/plans/test/fixtures';
 import { ContestEntryListPage } from './contest-entry-list-page';
-import { NFL_TEAMS, eventFieldTeamsFixture, pickEmWeekFixture, survivorWeekFixture, week1Games, weekPick } from './test/pick-em-fixtures';
+import { FIXTURE_BOARD, FIXTURE_ENTRY_METHOD } from './test/contest-admin-fixtures';
+import { NFL_TEAMS, pickEmWeekFixture, week1Games, weekPick } from './test/pick-em-fixtures';
 import { squaresBoardFixture } from './test/squares-fixtures';
 
 const {
@@ -184,12 +185,14 @@ function buildEntry(overrides: Partial<{
   }> | undefined;
   spends: Array<{ sportEventId: string; spent: number; salaryCap: number | null }>;
   lineupValue: LineupValue | null;
+  currentPick: ContestEntrySummaryDto['currentPick'];
 }> = {}) {
   return {
     id: overrides.id ?? 'entry-1',
     contestId: 'contest-1',
     squad: { id: overrides.squadId ?? 'squad-1', name: overrides.squadName ?? 'Birdie Hunters' },
     name: overrides.name ?? 'Birdie Hunters Entry 1',
+    currentPick: overrides.currentPick ?? null,
     // A one-event contest: the entry's status on its event's entry slot (#713, #2016).
     slots: [{
       contestSeasonSlotId: 'contest-slot-event-1',
@@ -236,20 +239,22 @@ function primeMocks(opts?: {
   canManage?: boolean;
   /** The API's offer of the entry reminder to a commissioner; none, as for a member, unless given. */
   entryReminder?: ContestDetailDto['entryReminder'];
+  /** What the contest's one covered slot is called by; its event's name unless given. */
+  slot?: Pick<ContestDetailDto['coveredSlots'][number], 'name' | 'slotKind' | 'weekNumber'>;
 }) {
   const contestStatus = opts?.contestStatus ?? 'OPEN';
     const entries = opts?.entries ?? [];
   const myTeamId = opts?.myTeamId ?? 'squad-1';
   const myEntries = entries.filter((entry) => entry.squad.id === myTeamId);
 
-  getContestMock.mockResolvedValue({
-    data: {
-      contest: withCoverage({
+  const contest = withCoverage({
         id: 'contest-1',
         name: 'Masters Pick 6',
         status: contestStatus,
         contestFormat: opts?.contestType === 'PICK_EM' || opts?.contestType === 'BRACKET' || opts?.contestType === 'SURVIVOR' ? 'PREDICTION' : 'ROSTER',
         contestType: opts?.contestType ?? 'TIERED',
+        board: FIXTURE_BOARD[opts?.contestType ?? 'TIERED'],
+        entryMethod: FIXTURE_ENTRY_METHOD[opts?.contestType ?? 'TIERED'],
         membersPick: opts?.contestType !== 'RANDOM_DRAW',
         picksPlayers: false,
         leagueId: 'league-1',
@@ -282,8 +287,9 @@ function primeMocks(opts?: {
         startsAt: opts?.eventStartDate ?? '2099-04-09T12:40:00.000Z',
         locksAt: new Date(Date.parse(opts?.eventStartDate ?? '2099-04-09T12:40:00.000Z') - 5 * 60_000).toISOString(),
         ...(opts?.endsAt ? { endsAt: opts.endsAt } : {}),
-      }),
-    },
+  });
+  getContestMock.mockResolvedValue({
+    data: { contest: { ...contest, coveredSlots: contest.coveredSlots.map((slot) => ({ ...slot, ...opts?.slot })) } },
   });
 
   // The page reads nothing of the event's field, tiers or pricing for a lineup (#3140): the entries carry it.
@@ -295,7 +301,7 @@ function primeMocks(opts?: {
   // The list answers names alone (#4084); one entry whole is its own read, by id.
   listContestEntriesMock.mockResolvedValue({
     data: {
-      entries: entries.map(({ id, name, squad }) => ({ id, name, squad })),
+      entries: entries.map(({ id, name, squad, currentPick }) => ({ id, name, squad, currentPick })),
       enteredTeamCount: opts?.enteredTeamCount ?? new Set(entries.map((entry) => entry.squad.id)).size,
       leagueTeamCount: opts?.leagueTeamCount ?? 30,
     },
@@ -698,21 +704,26 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
     expect(screen.getByTestId('contest-board-entry-status-entry-1')).toHaveTextContent(/^Submitted$/);
   });
 
-  it('names the team on the status line of the viewer\'s own survivor entry, by the name of the week it is picked for (Week 5 in a contest from Week 5), and another team\'s pick nowhere', async () => {
-    primeMocks({ contestType: 'SURVIVOR', entries: [MINE, THEIRS] });
-    listEventFieldTeamsMock.mockResolvedValue({ data: { teams: eventFieldTeamsFixture() } });
-    getGamePicksMock.mockResolvedValue({ data: survivorWeekFixture({
-      status: 'SUBMITTED',
-      survivor: { eliminatedInSlotId: null, slotWeeks: [{ contestSeasonSlotId: 'contest-slot-week-1', weekNumber: 1, name: 'Week 5', roundOfEvent: false }] },
-      games: week1Games({ 3: { pick: weekPick(NFL_TEAMS.eagles) } }),
-    }) });
+  it('names the team on the status line of the viewer\'s own survivor entry, by the name of the week it is picked for (Week 5 in a contest from Week 5), from the entry list\'s own answer', async () => {
+    const mine = { ...MINE, currentPick: { contestSeasonSlotId: 'contest-slot-event-1', team: 'Eagles', teamShortName: 'PHI' } };
+    primeMocks({ contestType: 'SURVIVOR', entries: [mine, THEIRS], slot: { name: null, slotKind: 'WEEK', weekNumber: 5 } });
 
     renderContestBoard();
 
     await waitFor(() => expect(screen.getByTestId('contest-board-entry-status-entry-1')).toHaveTextContent(/^Submitted · Week 5: PHI$/));
     expect(screen.getByTestId('contest-board-edit-entry-entry-1')).toBeInTheDocument();
     expect(screen.queryByTestId('contest-board-entry-status-entry-3')).not.toBeInTheDocument();
-    expect(getGamePicksMock).toHaveBeenCalledTimes(1);
+    expect(getGamePicksMock).not.toHaveBeenCalled();
+  });
+
+  it('names a survivor pick\'s team whole where it has no short name, and nothing while there is no pick', async () => {
+    const named = { ...MINE, currentPick: { contestSeasonSlotId: 'contest-slot-event-1', team: 'Eagles', teamShortName: null } };
+    primeMocks({ contestType: 'SURVIVOR', entries: [named, MY_DRAFT], slot: { name: 'Divisional', slotKind: 'QUARTERFINAL', weekNumber: null } });
+
+    renderContestBoard();
+
+    await waitFor(() => expect(screen.getByTestId('contest-board-entry-status-entry-1')).toHaveTextContent(/^Submitted · Divisional: Eagles$/));
+    expect(screen.getByTestId('contest-board-entry-status-entry-2')).not.toHaveTextContent(':');
   });
 
   it('shows a squares contest\'s board as its entry list, with no Entries section below it, since every entry is on the board by its boxes', async () => {
@@ -1152,31 +1163,39 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
       expect(screen.getByTestId('contest-board-send-reminder-dialog')).toBeInTheDocument();
     });
 
-    it('is disabled just after one was sent, with when the next may go as the API says it', async () => {
+    it('is held just after one was sent, with when the next may go as the API says it', async () => {
       primeMocks({ entries: [THEIRS], role: 'COMMISSIONER', entryReminder: { block: 'SENT_RECENTLY', availableAgainAt: '2099-04-02T16:00:00.000Z' } });
       renderContestBoard();
 
-      expect(await screen.findByTestId('contest-board-send-reminder')).toBeDisabled();
-      expect(screen.getByTestId('contest-board-send-reminder-again')).toHaveTextContent(/^Reminder sent\. You can send another from Apr 2, 2099/);
+      const button = await screen.findByTestId('contest-board-send-reminder');
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(button).toHaveAccessibleDescription(/^Reminder sent\. You can send another from Apr 2, 2099/);
     });
 
-    it('is disabled on a plan without entry reminders, with the plan note beside it', async () => {
+    it('is held on a plan without entry reminders, with the API’s reason and the plan note beside it', async () => {
       primeMocks({ entries: [THEIRS], role: 'COMMISSIONER', entryReminder: { block: 'NOT_IN_PLAN', availableAgainAt: null } });
       listLeaguePlansMock.mockResolvedValue({ data: buildPlanListResponse([buildPlanEntitlements({ plan: 'FREE', features: [] }), buildPlanEntitlements({ plan: 'PRO', features: ['EMAIL_CONTEST_ENTRY_REMINDER'] })]) });
       renderContestBoard();
 
-      expect(await screen.findByTestId('contest-board-send-reminder')).toBeDisabled();
+      const button = await screen.findByTestId('contest-board-send-reminder');
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(button).toHaveAccessibleDescription('Your league’s plan doesn’t include entry reminders.');
       await waitFor(() => expect(screen.getByTestId('contest-board-send-reminder-plan')).toHaveTextContent(/^Included with Pro\..*See plans/));
     });
 
-    it('is not shown to a member, nor for a contest that takes no entries', async () => {
-      primeMocks({ entries: [THEIRS] });
-      const { unmount } = renderContestBoard();
-      expect(await screen.findByTestId('contest-board-members-entered')).toBeInTheDocument();
-      expect(screen.queryByTestId('contest-board-send-reminder')).not.toBeInTheDocument();
-      unmount();
-
+    it('is held with the reason, never hidden, once entries are closed, and a press opens no question', async () => {
       primeMocks({ entries: [THEIRS], role: 'COMMISSIONER', entryReminder: { block: 'ENTRIES_CLOSED', availableAgainAt: null } });
+      renderContestBoard();
+
+      const button = await screen.findByTestId('contest-board-send-reminder');
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(button).toHaveAccessibleDescription('Entries are closed, so there is nobody to remind.');
+      fireEvent.click(button);
+      expect(screen.queryByTestId('contest-board-send-reminder-dialog')).not.toBeInTheDocument();
+    });
+
+    it('is not shown to a member, whom the contest read answers no reminder', async () => {
+      primeMocks({ entries: [THEIRS] });
       renderContestBoard();
       expect(await screen.findByTestId('contest-board-members-entered')).toBeInTheDocument();
       expect(screen.queryByTestId('contest-board-send-reminder')).not.toBeInTheDocument();

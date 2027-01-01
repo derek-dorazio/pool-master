@@ -1,4 +1,5 @@
 import type { dataTagSymbol } from '@tanstack/react-query';
+import { isRefusal } from './errors';
 
 /**
  * How a page follows an answer whose truth changes with time (#4403): the API says when it answered
@@ -35,8 +36,16 @@ function nextCheckIn(check: CheckTimes | undefined): number | false {
 }
 
 /**
+ * Whether to ask at once for a read that failed: a page follows its answers, and with none there is
+ * no time to ask again at, so it would stay on its error. Not where the API refused.
+ */
+function isAskedAgainNow(failures: number, error: unknown): boolean {
+  return failures < 3 && !isRefusal(error);
+}
+
+/**
  * The generated options of a read whose answer carries `answeredAt` and `checkAgainAt`, asked again
- * when the answer says to and whenever the tab is looked at again. An answer that keeps them under
+ * when the answer says to, whenever the tab is looked at again, and at once when it fails. An answer that keeps them under
  * a key of its own names it: `timedRead(getContestStatusOptions(request), 'contestStatus')`. An
  * answer without them does not compile.
  */
@@ -47,12 +56,14 @@ export function timedRead(options: object, key?: string) {
     ...options,
     refetchInterval: ({ state: { data } }: ReadState<CheckTimes & Record<string, CheckTimes>>) => nextCheckIn(key === undefined ? data : data?.[key]),
     refetchOnWindowFocus: 'always',
+    retry: isAskedAgainNow,
   };
 }
 
 type TimedOptions<TAnswer> = {
   refetchInterval: (read: ReadState<TAnswer>) => number | false;
   refetchOnWindowFocus: 'always';
+  retry: (failures: number, error: unknown) => boolean;
 };
 
 /** A timed read's answer as `TimeUntil` counts from it: null until the read has answered. */

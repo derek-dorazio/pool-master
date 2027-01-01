@@ -20,7 +20,7 @@ export function StickyActionBar({ children, testId, watch }: {
     return null;
   }
   return (
-    <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-card p-3 md:hidden" data-testid={testId}>
+    <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-card p-3 md:hidden" data-screen="phone" data-testid={testId}>
       {children}
     </div>
   );

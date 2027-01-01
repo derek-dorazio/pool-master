@@ -11,6 +11,7 @@ import { ChampionshipYearSettleScheduler } from '../../../packages/core-api/src/
 import { fakeLogger } from '../../support/fake-logger';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
+import { TEST_TUNING } from '../../support/system-config';
 
 const NOW = new Date('2027-02-20T12:00:00.000Z');
 const ENDED = new Date('2027-02-15T04:00:00.000Z');
@@ -29,7 +30,7 @@ function build(years: Partial<SweepReads>, logger = fakeLogger()) {
     ])),
     ...years,
   };
-  const scheduler = runnableSweep((sweeps) => new ChampionshipYearSettleScheduler({ sweeps,
+  const scheduler = runnableSweep((sweeps) => new ChampionshipYearSettleScheduler({ intervalMs: TEST_TUNING.checkEvery.housekeepingMs, sweeps,
     unitOfWork: passThroughUnitOfWork,
     years: repo,
     settleSeasons: repo,
@@ -89,7 +90,7 @@ describe('ChampionshipYearSettleScheduler (#2666, #2922)', () => {
   });
 
   it('checks against the clock when no time is given: a year whose last slot ended long ago is due', async () => {
-    const scheduler = runnableSweep((sweeps) => new ChampionshipYearSettleScheduler({ sweeps, now: () => new Date(),
+    const scheduler = runnableSweep((sweeps) => new ChampionshipYearSettleScheduler({ intervalMs: TEST_TUNING.checkEvery.housekeepingMs, sweeps, now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
       years: { findUnsettledYears: async () => [2020] },
       settleSeasons: { readSettleSeasons: async () => new Map([[2020, [{ sportLeagueId: 'nfl', sportLeagueSeasonId: 'nfl-season', slotCount: 1, datedSlotCount: 1, latestEndsAt: new Date('2021-02-08T00:00:00.000Z'), statCorrectionHours: 48 }]]]) },

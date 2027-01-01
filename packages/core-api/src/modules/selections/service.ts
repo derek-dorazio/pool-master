@@ -37,7 +37,6 @@ import {
   contestEntrySlotTiebreaker,
   hasEntered,
   entryOnlySlotOf,
-  firstCoveredSlotOfEvent,
   contestRoundCoverage,
   isInField,
   isPredictionContestType,
@@ -59,6 +58,7 @@ import {
   LineupIssueKind,
   firstLineupIssue,
   rosterSubmitRefusal,
+  participantPickRefusal,
 } from '@poolmaster/shared/domain';
 import { RosterPickPool, rosterPickPoolOf } from '@poolmaster/shared/db';
 import type { EntryWithSquadReads } from '../contest-entries';
@@ -70,7 +70,6 @@ import type {
   ContestEntryRepository,
   ContestRepository,
   LeagueMembershipRepository,
-  PendingDrawReceipts,
   SportEventParticipantRepository,
   SportLeagueParticipantRepository,
   SportEventRepository,
@@ -120,6 +119,7 @@ import type {
   SelectionEntry,
   SelectionView,
   SelectionGroup,
+  SelectionParticipant,
 } from './types';
 import { errorMessage } from '../../core/error-message';
 import type { JobsForWrite } from '../background-jobs/background-job-queue';
@@ -493,8 +493,8 @@ export class SelectionService {
         break;
     }
     // The draw changed only what `recordDraw` wrote: the contest is drawn and every entry
-    // submitted at the draw's time (#1196). The receipts are not sent here: the draw is marked as
-    // owing them, and the next receipts sweep sends them (#1171, `sendDrawReceipts`).
+    // submitted at the draw's time (#1196). The receipts are sent by the job the draw queued
+    // with its write (#1171, `sendDrawReceipts`).
     const drawnRoom = withDraw(room, dealt.drawnAt, this.now());
     // A drawn contest's picks are revealed: every entry's, read once and counted from that read.
     const roomPicks = await this.readRoomPicks(drawnRoom, actorEntryIdsOf(drawnRoom, actorUserId));
@@ -572,11 +572,15 @@ export class SelectionService {
       picksPerEntry,
     });
 
-    // The draw submits every entry, so each entry's move to SUBMITTED is written with it (#1969).
-    const followUps = await this.deps.domainEvents.collectAll(draw.entries
-      .map((entry) => ({ entryId: entry.id, from: contestEntrySlotStatus(entry, draw.entrySlotId) }))
-      .filter(({ from }) => from !== ContestEntryStatus.SUBMITTED)
-      .map(({ entryId, from }) => this.entryStatusEvent(contestId, entryId, draw.entrySlotId, from, ContestEntryStatus.SUBMITTED)));
+    // The draw submits every entry, so each entry's move to SUBMITTED is written with it (#1969), as
+    // is the job that sends the entries their receipts.
+    const followUps = await this.deps.domainEvents.collectAll([
+      { type: DomainEventType.SWEEPSTAKES_DRAWN, contestId, sportEventId: draw.sportEvent.id },
+      ...draw.entries
+        .map((entry) => ({ entryId: entry.id, from: contestEntrySlotStatus(entry, draw.entrySlotId) }))
+        .filter(({ from }) => from !== ContestEntryStatus.SUBMITTED)
+        .map(({ entryId, from }) => this.entryStatusEvent(contestId, entryId, draw.entrySlotId, from, ContestEntryStatus.SUBMITTED)),
+    ]);
     let drawnAt: Date;
     try {
       ({ drawnAt } = await this.deps.pickWrites.recordDraw({
@@ -586,7 +590,6 @@ export class SelectionService {
         fieldOrder: deal.fieldOrder,
         entryOrder: deal.entryOrder,
         drawnByUserId,
-        receiptsContestSeasonSlotId: firstCoveredSlotOfEvent(draw.contest, draw.sportEvent.id),
         entries: deal.entries,
         jobs: followUps.jobs,
       }));
@@ -608,14 +611,26 @@ export class SelectionService {
   }
 
   /**
-   * Queues every entry of a drawn sweepstakes contest its receipt of the dealt picks (#867), for
-   * the receipts sweep once the draw has marked them owed (#1171). The receipts' room is read once
+   * Queues every entry of a drawn sweepstakes contest its receipt of the dealt picks (#867), by
+   * the job the draw queued (#1171). The receipts' room is read once
    * (`loadReceipts`), the entries' picks in one read, and the receipts go to the outbox in one
    * batch, so the reads do not grow with the entries. The event is the one the draw dealt, as it
-   * recorded it, even when the sweep runs after it started. A failure is thrown, so the sweep tries again.
+   * recorded it, even when the job runs after it started. A failure is thrown, so the job is run
+   * again. Two draws have nothing to send, and no retry would: one whose contest was deleted since,
+   * and one whose dealt event is no longer among its contest's events, which is logged.
    */
-  async sendDrawReceipts(pending: PendingDrawReceipts): Promise<void> {
-    await this.deps.entryReceipts?.sendEntrySubmittedEmails(await this.loadReceipts(pending.contestId, pending.sportEventId));
+  async sendDrawReceipts({ contestId, sportEventId }: { contestId: string; sportEventId: string }): Promise<'sent' | 'contestGone' | 'eventGone'> {
+    const contest = await this.deps.contests.findWithDrawById(contestId);
+    if (contest === null) return 'contestGone';
+    if (!contest.sportEventIds.includes(sportEventId)) {
+      this.deps.logger?.warn(
+        { action: 'email.drawReceipts.abandoned', data: { contestId, sportEventId } },
+        'Gave up on a sweepstakes draw\'s receipts: the event it dealt is no longer one of the contest\'s',
+      );
+      return 'eventGone';
+    }
+    await this.deps.entryReceipts?.sendEntrySubmittedEmails(await this.loadReceipts(requireRosterContest(contest), sportEventId));
+    return 'sent';
   }
 
   /**
@@ -716,10 +731,8 @@ export class SelectionService {
    * Use it for: `sendDrawReceipts` alone.
    * Don't use it for: showing the room (`loadRoom`), or a draw (`loadDraw`).
    */
-  private async loadReceipts(contestId: string, sportEventId: string): Promise<EntrySubmittedReceiptInput> {
-    const contest = await this.findRosterContest(contestId);
-    const drawnEventId = roomEventIdOf(contest, { requestedSportEventId: sportEventId, now: this.now() });
-    if (drawnEventId === undefined) throw selectionErrors.contestHasNoEvent(contestId);
+  private async loadReceipts(contest: RosterContest, sportEventId: string): Promise<EntrySubmittedReceiptInput> {
+    const contestId = contest.id;
     const entrySlotId = entryOnlySlotOf(contest);
     if (entrySlotId === null) throw selectionErrors.contestHasNoEvent(contestId);
     const [configuration, entries] = await Promise.all([
@@ -728,11 +741,11 @@ export class SelectionService {
     ]);
     const [squadMemberships, picks] = await Promise.all([
       this.deps.squadMemberships.findBySquads([...new Set(entries.map((entry) => entry.squadId))]),
-      this.findEventPicks({ sportEventId: drawnEventId, pool: rosterPickPoolOf(configuration?.coverageMode ?? null) }, entries.map((entry) => entry.id)),
+      this.findEventPicks({ sportEventId, pool: rosterPickPoolOf(configuration?.coverageMode ?? null) }, entries.map((entry) => entry.id)),
     ]);
     return {
       contest,
-      sportEventId: drawnEventId,
+      sportEventId,
       contestSeasonSlotId: entrySlotId,
       configuration,
       salaryCap: null,
@@ -788,9 +801,7 @@ export class SelectionService {
   private async findRosterContest(contestId: string): Promise<RosterContest> {
     const contest = await this.deps.contests.findWithDrawById(contestId);
     if (!contest) throw selectionErrors.contestNotFound(contestId);
-    if (contest.contestType === ContestType.SQUARES) throw selectionErrors.contestTakesSquares(contestId);
-    if (isPredictionContestType(contest.typeDefinition)) throw selectionErrors.contestTakesGamePicks(contestId);
-    return contest as RosterContest;
+    return requireRosterContest(contest);
   }
 
   /**
@@ -1062,11 +1073,16 @@ function buildSelectionGroups(
       participants: group.participants.map((participant) => ({
         ...participant,
         price: withPrice ? participant.price : undefined,
-        isSelected: selectedSportEventParticipantIds.has(participant.sportEventParticipantId),
+        ...pickStandingOf(participant, withPrice, selectedSportEventParticipantIds.has(participant.sportEventParticipantId)),
       })),
     }));
 }
 
+
+/** Whether the viewed lineup holds the row, and why it cannot be picked when it does not: a held one can always be given back (#4404). */
+function pickStandingOf(participant: SelectionParticipant, needsPrice: boolean, isSelected: boolean): Pick<SelectionGroup['participants'][number], 'isSelected' | 'pickRefusal'> {
+  return { isSelected, pickRefusal: isSelected ? null : participantPickRefusal(participant, { needsPrice }) };
+}
 
 /** What the commissioner's draw deals from, out of the room it read (`loadDrawRoom`): the room's available field. */
 function drawOfRoom(room: SelectionContext): DrawContext {
@@ -1082,6 +1098,13 @@ function drawOfRoom(room: SelectionContext): DrawContext {
     acceptsPicks: room.acceptsPicks,
     availableFieldIds: [...buildAvailableParticipantIds(room)],
   };
+}
+
+/** The contest as one whose entries pick a roster: 409 for squares and game-pick contests. */
+function requireRosterContest(contest: NonNullable<Awaited<ReturnType<ContestRepository['findWithDrawById']>>>): RosterContest {
+  if (contest.contestType === ContestType.SQUARES) throw selectionErrors.contestTakesSquares(contest.id);
+  if (isPredictionContestType(contest.typeDefinition)) throw selectionErrors.contestTakesGamePicks(contest.id);
+  return contest as RosterContest;
 }
 
 /**

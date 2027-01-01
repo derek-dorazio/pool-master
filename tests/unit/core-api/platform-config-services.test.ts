@@ -15,6 +15,7 @@ import { SETTINGS_GROUPS } from '../../../packages/core-api/src/modules/platform
 import { fakeLogger } from '../../support/fake-logger';
 import { inMemoryRuntimeConfigs } from '../../support/in-memory-runtime-configs';
 import type { InMemoryRuntimeConfigs } from '../../support/in-memory-runtime-configs';
+import { TEST_TUNING } from '../../support/system-config';
 
 const SampleSchema = z.object({
   enabled: z.boolean(),
@@ -40,7 +41,7 @@ function settingsFor(
   env: Record<string, string> = { POOLMASTER_ENVIRONMENT: 'prod' },
   logger = fakeLogger(),
 ) {
-  return new AppSettingsService({ repository, groups, env, logger });
+  return new AppSettingsService({ refreshIntervalMs: TEST_TUNING.checkEvery.fastMs, repository, groups, env, logger });
 }
 
 const asGroups = (...groups: SettingsGroup<Sample>[]): SettingsGroup<unknown>[] => groups;
@@ -252,7 +253,7 @@ describe('AppSettingsService', () => {
     });
     const repository = inMemoryRuntimeConfigs();
     repository.put('NESTED_CONFIG', { feed: { enabled: false } });
-    const settings = new AppSettingsService({ repository, groups: [group], env: {}, logger: fakeLogger() });
+    const settings = new AppSettingsService({ refreshIntervalMs: TEST_TUNING.checkEvery.fastMs, repository, groups: [group], env: {}, logger: fakeLogger() });
 
     await settings.load();
 

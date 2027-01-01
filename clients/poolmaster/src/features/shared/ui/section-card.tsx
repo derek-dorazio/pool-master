@@ -3,7 +3,7 @@ import { ChevronRight } from "lucide-react";
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
 import { Button } from "./button";
-import { cn, TOP_EDGE_WHEN_UNAVAILABLE } from "./class-names";
+import { cn, TOP_EDGE_WHEN_REFUSED } from "./class-names";
 import { FactValue } from "./fact-kinds";
 import { FilterPicker, type FilterPickerProps } from "./filter-picker";
 import { HeadingFrame } from "./heading";
@@ -91,7 +91,7 @@ export function SectionTitle({
           </HelpTip>
         ) : null}
       </span>
-      {trailing ? <div className={cn("ml-auto flex flex-wrap items-center gap-2 text-xs text-muted-foreground", TOP_EDGE_WHEN_UNAVAILABLE)}>{trailing}</div> : null}
+      {trailing ? <div className={cn("ml-auto flex flex-wrap items-center gap-2 text-xs text-muted-foreground", TOP_EDGE_WHEN_REFUSED)}>{trailing}</div> : null}
     </div>
   );
 }
@@ -343,6 +343,7 @@ function SectionCardFrame(
         !bare && (tone === "danger" ? "border-destructive/40" : "border-border"),
       )}
       data-surface={bare ? undefined : "default"}
+      data-tone={tone === "danger" ? tone : undefined}
       data-testid={testId}
     >
       <div className={cn("border-b", tone === "danger" ? "border-destructive/40" : "border-border", bare ? "pb-1" : "px-4 py-1")}>

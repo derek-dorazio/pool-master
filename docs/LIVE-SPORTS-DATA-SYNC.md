@@ -133,7 +133,7 @@ Secrets stay out of the database:
 
 | Setting | What it does |
 |---|---|
-| `BALLDONTLIE_API_KEY` | The vendor key, from Secrets Manager. A deployed task with an enabled row and no key fails to start. |
+| `BALLDONTLIE_API_KEY` | The vendor key, from Secrets Manager. A deployed task without it does not start; locally the feed is off. |
 | `BALLDONTLIE_WEBHOOK_SECRET` | The webhook signing secret. While unset the row's webhook switch is refused on the Providers page (409 `PROVIDER_WEBHOOK_SECRET_MISSING`), a switch already on is logged at startup, every delivery is refused (403), and live scores are polled. |
 
 Which providers run is never read from the environment: core-api builds one adapter per enabled
@@ -387,9 +387,10 @@ final); the policy is the only layer that retries.
 | What | Rule |
 |---|---|
 | Pacing | Each task starts a request at most every `60 s × jobs.maxTasks / requestsPerMinute`: an even share of the plan's limit for each task that can run background work. The limit comes with each request, from the Provider row the work that makes it read (its feed scope or feed source joins it), so a Providers page edit takes effect at the next piece of work without a restart, and pacing adds no database read of its own. Set `SYSTEM_CONFIG_JOBS_MAX_TASKS` (`jobs.maxTasks` in the system config) to the most such tasks a deploy or scale-out runs together (unset is 1, right for QA's one task). |
-| Retries | A 429, a 5xx or no answer is tried up to 3 more times. A 429's Retry-After (whole seconds) is honoured up to 30 s; otherwise the wait doubles from 1 s with half jitter, capped at 30 s. Any other status, or a body that breaks the contract, is not retried. |
-| Breaker | Five 429s in a row open the provider's circuit for 60 s; calls meanwhile are refused without reaching the provider. 5xx failures do not count toward it. |
-| RATE_LIMITED | A call the open circuit refuses, a 429 asking for more than 30 s, or a 429 still there after every retry throws `ProviderRateLimitedError`. The sync that made the call throws it on, and the job runner queues the job again for when the provider will answer (the circuit's reopening, or the Retry-After) without counting the try toward its attempts (`docs/BACKGROUND-JOBS.md`). A manual sync's feed it turned away is marked FAILED and the feeds still waiting run on the next try. A scheduled sweep stops at it and the next tick carries on. |
+| Retries | A 5xx or a dropped connection is tried again after each wait of the `failFast` profile (`retry.failFastMs`: 100, 200, then 400 ms), and the error that ends the call says which try it was. A try gets 10 s (`timeout.outboundCallMs`); one that times out is not tried again in the call, nor is any other status or a body that breaks the contract. |
+| Rate limit | A 429 is never tried again on the profile. One whose Retry-After (whole seconds) is within 30 s (`feed.rateLimitMaxWaitMs`) is waited out once in a whole call, whatever 5xxs come around it, and the call made again. |
+| Breaker | Five 429s in a row (`feed.breakerRefusals`) open the provider's circuit for 60 s (`feed.breakerOpenMs`); calls meanwhile are refused without reaching the provider. 5xx failures do not count toward it. |
+| RATE_LIMITED | A call the open circuit refuses, a 429 that names no wait or one over 30 s, or a 429 still there after the wait it asked for throws `ProviderRateLimitedError`. The sync that made the call throws it on, and the job runner queues the job again for when the provider will answer (the circuit's reopening, the Retry-After, or 60 s when it named none) without counting the try toward its attempts (`docs/BACKGROUND-JOBS.md`). A manual sync's feed it turned away is marked FAILED and the feeds still waiting run on the next try. A scheduled sweep stops at it and the next tick carries on. |
 
 A transient failure still there after the retries stays a provider error, and the job is
 retried on the usual 1, 5 and 30 minutes.

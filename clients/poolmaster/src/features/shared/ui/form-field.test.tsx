@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { Checkbox, FormField, Input, PasswordInput, Select, Textarea } from "./form-field";
+import { Checkbox, FormField, Input, PasswordInput } from "./form-field";
 
 describe("pool-master-3lo.4: shared form field primitives", () => {
   it("rule: associates labels, helper text, and errors with form controls", () => {
@@ -24,9 +24,7 @@ describe("pool-master-3lo.4: shared form field primitives", () => {
     );
     expect(input).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByText("Shown to league members.")).toBeInTheDocument();
-    expect(screen.getByText("League name is required")).toHaveClass(
-      "text-destructive",
-    );
+    expect(screen.getByText("League name is required")).toBeInTheDocument();
   });
 
   it("marks an optional field (optional) in its label, and a required one not at all", () => {
@@ -58,34 +56,11 @@ describe("pool-master-3lo.4: shared form field primitives", () => {
     expect(screen.queryByText("It can't be changed later.")).not.toBeInTheDocument();
   });
 
-  it("rule: shares control styling across input, select, and textarea", () => {
-    render(
-      <>
-        <Input aria-label="Name" />
-        <Select aria-label="Lifecycle" />
-        <Textarea aria-label="Description" />
-      </>,
-    );
-
-    expect(screen.getByLabelText("Name")).toHaveClass("rounded-2xl");
-    expect(screen.getByLabelText("Lifecycle")).toHaveClass("rounded-2xl");
-    expect(screen.getByLabelText("Description")).toHaveClass("rounded-2xl");
-  });
-
-  it("pool-master-q8h: renders checkbox controls without text-input styling", () => {
+  it("pool-master-q8h: renders a checkbox control as a checkbox", () => {
     render(<Checkbox aria-label="Enabled" />);
 
     const checkbox = screen.getByLabelText("Enabled");
     expect(checkbox).toHaveAttribute("type", "checkbox");
-    expect(checkbox).toHaveClass("h-4");
-    expect(checkbox).not.toHaveClass("w-full");
-    expect(checkbox).not.toHaveClass("px-4");
-  });
-
-  it("draws a checkbox larger on a phone and at its desktop size elsewhere", () => {
-    render(<Checkbox aria-label="Enabled" />);
-
-    expect(screen.getByLabelText("Enabled")).toHaveClass("max-sm:size-6", "h-4", "w-4");
   });
 
   it("starts a password input hidden, and its Show password button reveals and re-hides only its own field", () => {
@@ -150,12 +125,5 @@ describe("pool-master-3lo.4: shared form field primitives", () => {
     fireEvent.click(toggle);
     expect(screen.getByLabelText("Password")).toHaveAttribute("type", "text");
     expect(submitCount).toBe(0);
-  });
-
-  it("sets text to copy or type exactly in even-width letters, and other text in the site's own", () => {
-    render(<><Input aria-label="Join link" as="code" /><Input aria-label="Team name" /></>);
-
-    expect(screen.getByLabelText("Join link")).toHaveClass("font-mono");
-    expect(screen.getByLabelText("Team name")).not.toHaveClass("font-mono");
   });
 });

@@ -21,6 +21,7 @@ import { contestOnEvents, fixtureTemplateId } from '../../support/contest-rows';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { templateRulesConfigurationId } from '../../support/rules-configuration';
 import { moveEventStart } from '../../support/clock-passes';
+import { TEST_TUNING } from '../../support/system-config';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -94,7 +95,7 @@ async function seasonLongEvent(firstDaysAgo: number, secondInDays: number | null
 }
 
 function retention() {
-  return new AbandonedDraftRetention(integrationAdapters().contests, fakeLogger());
+  return new AbandonedDraftRetention(integrationAdapters().contests, TEST_TUNING.size.deleteBatch, fakeLogger());
 }
 
 async function remainingContestIds(): Promise<string[]> {

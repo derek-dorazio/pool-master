@@ -1,3 +1,4 @@
+import { Credential } from '../../../../packages/core-api/src/core/config';
 import { z } from 'zod';
 import { EventGrouping, ProviderGameState, Sport, type ProviderPlace } from '../../../../packages/shared/domain';
 import { BalldontlieAdapter } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
@@ -6,6 +7,7 @@ import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec
 import { balldontlieLeague } from '../../../support/balldontlie-provider-rows';
 import { feedScope } from '../../../support/balldontlie-feed-scope';
 import { post, reg, mappedSeasonTypes } from '../../../support/provider-places';
+import { TEST_PROVIDER_CALL_TUNING } from '../../../support/system-config';
 
 /**
  * The adapter's soccer reads, the Premier League and the FIFA World Cup, against a fake
@@ -71,7 +73,8 @@ function setup(routes: Record<string, FakeRoute> = defaultRoutes, now = NOW): { 
   global.fetch = api.fetch;
   let clock = now;
   const adapter = new BalldontlieAdapter({
-    apiKey: API_KEY,
+    tuning: TEST_PROVIDER_CALL_TUNING,
+    apiKey: new Credential(API_KEY),
     now: () => new Date(clock),
     sleep: (ms) => { clock += ms; return Promise.resolve(); },
   });

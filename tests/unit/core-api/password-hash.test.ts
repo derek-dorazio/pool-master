@@ -4,8 +4,8 @@ import bcrypt from 'bcryptjs';
 import { hashPassword, isPasswordOf } from '../../../packages/core-api/src/modules/auth/password-hash';
 
 describe('hashPassword', () => {
-  it('makes a cost 12 hash that only the same password matches, different each time', async () => {
-    const [hash, again] = await Promise.all([hashPassword('Password123!'), hashPassword('Password123!')]);
+  it('makes a hash at the cost it is given that only the same password matches, different each time', async () => {
+    const [hash, again] = await Promise.all([hashPassword('Password123!', 12), hashPassword('Password123!', 12)]);
 
     expect(bcrypt.getRounds(hash)).toBe(12);
     expect(again).not.toBe(hash);

@@ -13,9 +13,8 @@ import { schemaComponentsPlugin } from '../../plugins/schema-components';
 // Registers the named components this module's routes $ref (#192); the verifier reads its schema.
 import { SnsMessageSchema } from '@poolmaster/shared/dto/email-events.dto';
 import { sendError } from '../../core/error-handler';
-import { leavingTheProcess } from '../../core/outbound';
 import type { EmailDeliveryEvents } from './email-delivery-events';
-import { isSnsUrl, SNS_FETCH_TIMEOUT_MS, type SnsMessageVerifier } from './sns-message-verifier';
+import { isSnsUrl, type SnsMessageVerifier } from './sns-message-verifier';
 import { AccessRole, type DeliveryVerifier } from '../../plugins/route-access';
 
 export interface EmailEventsModuleOptions {
@@ -102,15 +101,4 @@ function snsDeliveryVerifier(opts: Pick<EmailEventsModuleOptions, 'topicArn' | '
       await sendError(reply, 403, 'EMAIL_EVENT_UNVERIFIED', 'This message is not from the SES events topic.');
     },
   };
-}
-
-/**
- * Confirms an SNS subscription by visiting its subscribe URL. Leaves the process, so it is refused
- * inside a unit of work (#3005); the route that calls it opens none. `fetchUrl` is the transport.
- */
-export function visitSubscribeUrl(subscribeUrl: string, fetchUrl: typeof fetch = fetch): Promise<void> {
-  return leavingTheProcess('sns.confirmSubscription', async () => {
-    const response = await fetchUrl(subscribeUrl, { signal: AbortSignal.timeout(SNS_FETCH_TIMEOUT_MS) });
-    if (!response.ok) throw new Error(`Confirming the SNS subscription answered ${String(response.status)}`);
-  });
 }

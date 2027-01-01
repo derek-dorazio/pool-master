@@ -129,14 +129,13 @@ describe('what each job type says of its items and of running it again (#4476)',
       BackgroundJobType.LEAGUE_PLAN_PREVIEW_ENDING_EMAILS,
       BackgroundJobType.MOVE_ENDED_PLANS_TO_FREE,
       BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS,
-      BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS,
       BackgroundJobType.SYNC_EVENT_BOX_SCORES,
       BackgroundJobType.SYNC_EVENT_FIELD,
       BackgroundJobType.SYNC_EVENT_SCORES,
       BackgroundJobType.SYNC_LEAGUE_EVENTS,
       BackgroundJobType.SYNC_LEAGUE_ROSTER,
     ].sort());
-    expect(codes((definition) => definition.rerunBy === BackgroundJobRerunBy.QUEUE)).toHaveLength(DEFINITIONS.length - 18);
+    expect(codes((definition) => definition.rerunBy === BackgroundJobRerunBy.QUEUE)).toHaveLength(DEFINITIONS.length - 17);
   });
 
   it('has every feed sync run again by its schedule, never by the queue', () => {

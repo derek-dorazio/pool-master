@@ -58,7 +58,7 @@ Every email is a row in `email_messages` (#844 slice 3), one per recipient:
   only while the email is still `SENDING` on the attempt its claim took (#3021): a slow sender
   whose claim lapsed and was taken again writes nothing over the newer claim's outcome, and logs
   `email.sender.claimLost`, so a late retry can never put a sent email back in the queue.
-  One transport send is cut off after a minute (`TRANSPORT_SEND_LIMIT_MS`, #3052), well inside
+  One transport send is cut off after a minute (`timeout.mailSendMs`, #3052), well inside
   the claim: the sender aborts the request and the try takes the retry path under its own claim.
   The claim is five times that minute, so a hung call never outlives its claim and overlaps the
   next claim's try of the same email. The SES client makes one attempt, with a connection time
@@ -294,13 +294,14 @@ content):
   (reputation metrics and bounce/complaint suppression). Terraform sets it.
 - `SES_EVENTS_TOPIC_ARN` is the SNS topic the configuration set publishes delivery events to; the
   events route accepts messages from it only. Terraform sets it.
-- `AWS_ENDPOINT`, `AWS_ACCESS_KEY_ID`, and `AWS_SECRET_ACCESS_KEY` are supported
-  for LocalStack/dev overrides.
+- `AWS_ENDPOINT` points the client at LocalStack locally.
+- No setting of ours holds an AWS key: the AWS SDK finds its own credentials, which are the task's
+  role when deployed and the developer's own locally.
 
 ## Switching Email Off
 
 Whether email is sent is the `EMAIL_CONFIG` app setting, which a root admin changes on the
-⚙ Email settings on the Notifications page (`/manage/notifications`); every core-api task picks a save up within 30 seconds. It
+⚙ Email settings on the Notifications page (`/manage/notifications`); every core-api task picks a save up within a minute. It
 holds:
 
 - `enabled`: whether any system email is sent. It defaults to off when `POOLMASTER_ENVIRONMENT=qa`
@@ -364,8 +365,8 @@ so the page says what happened: sent, being sent (another task claimed it), not 
 the provider's error (an address SES won't take in the sandbox, for example). It checks the
 setup, not the templates; the **Send email previews** workflow is for those.
 
-Each core-api task re-reads the settings every 30 seconds, so a test pressed right after saving
-can still run on the old settings on another task; the skip reason shows it. Wait half a minute
+Each core-api task re-reads the settings every minute, so a test pressed right after saving
+can still run on the old settings on another task; the skip reason shows it. Wait a minute
 after a save, or press again.
 
 ## Previewing and Resending From Admin
@@ -510,14 +511,11 @@ every entry holding a box its boxes with their numbers, the away team's digit fo
 the home team's for the column ("Your numbers"), whether the commissioner drew or the numbers
 were drawn automatically when the grid filled or at the game's lock (#1760, #3078). Claiming a
 box sends nothing, except the claim that fills the grid, which draws. A squares draw
-queues its receipts in one batch as it answers. A sweepstakes draw only marks itself as owing them,
-recording the event it dealt (`contest_draws.receipts_pending_sport_event_id`, #1171): the next
-receipts sweep (`DRAW_RECEIPTS`, a clock-driven email sweep), up to five minutes later, queues one
-`SWEEPSTAKES_DRAW_RECEIPTS` job per draw owing them (#2853), and each job queues every dealt
-entry's receipt for its draw's event in one batch, even once the event has started, and clears
-the mark. A job that cannot queue them keeps the mark and the next sweep tries again, for up to
-an hour of tries; the receipt's subject (the entry's submission for the event) keeps it from
-going twice.
+queues its receipts in one batch as it answers. A sweepstakes draw queues one
+`SWEEPSTAKES_DRAW_RECEIPTS` job in its own transaction, naming the event it dealt, and that job queues
+every dealt entry's receipt in one batch, even once the event has started. A job that fails runs
+again on the queue's own waits, and its last failure shows on the Findings page; the receipt's
+subject (the entry's submission for the event) keeps it from going twice.
 
 "New contest open" emails (#845) are queued when a commissioner opens a contest (`DRAFT` to
 `OPEN`), to every active league member: the contest's events, its rules in the same sentence
@@ -569,8 +567,9 @@ then (it already finished, #3112).
 Entry reminders ("Picks close soon", #845) are the first email sent on the clock rather than
 on an action. Each kind of clock-driven email sweeps every 5 minutes on a timer and job lock of
 its own (`DueNotificationsScheduler`), apart from the lifecycle sweep, so a slow kind never holds
-up another or a contest going live. The kinds' sweeps fall 30 seconds apart within each interval,
-after the lifecycle sweep's, so they don't all reach the database at once. The reminders' sweep queues the reminder whose time has come, at the `entryReminderHours` offsets before
+up another or a contest going live. Each sweep's first run falls
+within the first minute after start, at an offset taken from its job lock, so they don't all reach
+the database at once. The reminders' sweep queues the reminder whose time has come, at the `entryReminderHours` offsets before
 each event's cutoff (the contest's lock, or a squares Game's lock, #3078). Everyone gets a reminder at the same moment, one email per person however many
 squads they own. Only the latest reminder whose time has passed is sent, and none more than an
 hour late, so a contest opened after a reminder's time skips it, and none within 6 hours of the

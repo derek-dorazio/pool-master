@@ -8,6 +8,7 @@
  * The fake repository below answers the active root admins as the root admins' lock does, and the
  * service's own writes land in it, so each case reads as a sequence of real operations.
  */
+import { TEST_PASSWORD_HASH_COST } from '../../support/system-config';
 import { expect } from '@jest/globals';
 import type { UserRepository } from '@poolmaster/shared/db';
 import type { User } from '@poolmaster/shared/domain';
@@ -81,7 +82,7 @@ function createUserWorld(seed: User[]) {
   });
 
   return {
-    service: new UserService(users, fakeUserCredentialsRepo(), fakeRefreshTokenRepo(), fakePasswordResetTokenRepo(), quietNotifier(), quietEmailChanged(), { sendResetLink: jest.fn() }, () => new Date(), fakeUserDependents()),
+    service: new UserService(users, fakeUserCredentialsRepo(), fakeRefreshTokenRepo(), fakePasswordResetTokenRepo(), quietNotifier(), quietEmailChanged(), { sendResetLink: jest.fn() }, () => new Date(), fakeUserDependents(), TEST_PASSWORD_HASH_COST),
     row: (id: string) => rows.get(id),
   };
 }

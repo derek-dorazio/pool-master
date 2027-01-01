@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { ContestStatus } from '@poolmaster/contract';
+import { ContestStatus, type ApiErrorKind } from '@poolmaster/contract';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import type { ContestStatusDto } from '@/lib/api';
@@ -218,10 +218,10 @@ describe('useBracketLeaderboardQuery', () => {
   const renderFailingBoard = () => renderHook(() => useBracketLeaderboardQuery('contest-1'), {
     wrapper: wrapperOver(new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } })),
   });
-  const failure = (code: string, status: number) => ({ error: { error: { code, kind: 'CONFLICT', message: 'No.' } }, status });
+  const failure = (code: string, kind: ApiErrorKind) => ({ error: { error: { code, kind, message: 'No.' } } });
 
   it('asks again when its first read fails, so a live board does not stay in error', async () => {
-    getBracketLeaderboardMock.mockReset().mockResolvedValueOnce(failure('INTERNAL_ERROR', 500)).mockResolvedValue({ data: bracketLeaderboardFixture() });
+    getBracketLeaderboardMock.mockReset().mockResolvedValueOnce(failure('INTERNAL_ERROR', 'INTERNAL')).mockResolvedValue({ data: bracketLeaderboardFixture() });
     const { result } = renderFailingBoard();
 
     await waitFor(() => expect(result.current.data).toBeDefined());
@@ -229,7 +229,7 @@ describe('useBracketLeaderboardQuery', () => {
   });
 
   it('asks once for a board the API refuses, as the next answer would be the same', async () => {
-    getBracketLeaderboardMock.mockReset().mockResolvedValue(failure('CONTEST_LEADERBOARD_PICKS_HIDDEN', 409));
+    getBracketLeaderboardMock.mockReset().mockResolvedValue(failure('CONTEST_LEADERBOARD_PICKS_HIDDEN', 'CONFLICT'));
     const { result } = renderFailingBoard();
 
     await waitFor(() => expect(result.current.isError).toBe(true));

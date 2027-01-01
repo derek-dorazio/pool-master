@@ -1,9 +1,10 @@
 import { eventNameLabel, displayString } from '@poolmaster/contract/display-strings';
 import { CupContestCount, CupName, CupStatus } from '@poolmaster/contract';
 import type { CupContestRowDto, CupDto, CupProjectedStandingDto, CupProjectionDto, CupStandingRowDto } from '@/lib/api';
+import type { RaceSeries } from './components';
 import { formatAndList, formatCupPoints, formatDateDisplay, formatDayDisplay, formatPlace, type DisplayPreferences } from '@/features/shared/ui';
 
-/** How many squads the race chart draws. */
+/** How many lines fit the race chart: one per chart colour. Layout only; the API's order says which squads come first. */
 export const RACE_CHART_SQUADS = 5;
 
 export type Movement = { label: string; description: string; direction: 'up' | 'down' | 'none' };
@@ -95,11 +96,6 @@ export function nextContestToCount(cup: CupDto): CupContestRowDto | null {
     ?? cup.contests.find((contest) => contest.count === CupContestCount.OPEN)
     ?? null;
 }
-
-export type RaceSeries = Pick<CupStandingRowDto, 'squadId' | 'squadName'> & {
-  /** The running total before any contest (0), then after each counted contest. */
-  points: number[];
-};
 
 /** The race chart's lines: the top squads' running totals, from 0 before the first counted contest. */
 export function buildRaceSeries(cup: CupDto, squads = RACE_CHART_SQUADS): RaceSeries[] {

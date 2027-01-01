@@ -16,7 +16,7 @@ export interface EventPageReadCaches {
 }
 
 /** The event page route handlers; each calls `EventPageService`. */
-export function createEventPageHandlers(service: EventPageService, caches: EventPageReadCaches, clock: Clock) {
+export function createEventPageHandlers(service: EventPageService, caches: EventPageReadCaches, clock: Clock, publicBrowserMs: number) {
   return { listEventPages, getEventPage, getEventPageAtSportAddress };
 
   async function listEventPages(
@@ -30,7 +30,7 @@ export function createEventPageHandlers(service: EventPageService, caches: Event
     const { value: pages, changeAt } = await readCurrent(caches.lists, { key, changeAtOf: eventPagesChangeAt, compute: () => service.listUpcomingPages(sport, contestType) }, now);
     // One change moment for both: how long a copy is kept, and when a page asks again.
     keepPublicUntil(reply, changeAt);
-    return { eventPages: pages.map(toEventPageDto), ...toCheckTimes({ answeredAt: now, checkAgainAt: publicCheckAgainAt(request, changeAt, now) }) };
+    return { eventPages: pages.map(toEventPageDto), ...toCheckTimes({ answeredAt: now, checkAgainAt: publicCheckAgainAt(request, changeAt, now, publicBrowserMs) }) };
   }
 
   function getEventPage(

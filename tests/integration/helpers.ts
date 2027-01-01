@@ -42,7 +42,6 @@ import { buildAdminOverrideOffers,
   buildBackgroundJobQueue,
   buildChampionshipService,
   buildContestEntryPickService,
-  buildDrawReceipts,
   buildEventSyncJobs,
   buildLockTimeService,
   buildParticipantService,
@@ -67,7 +66,7 @@ import { buildAdminOverrideOffers,
 import { readTaskRole, taskRolePlan } from '../../packages/core-api/src/core/task-role';
 import { PostgresJobLock } from '../../packages/core-api/src/core/job-lock';
 import { countingQueries } from '../../packages/core-api/src/core/request-query-usage';
-import { LeagueMembershipCache, readLeagueMembershipCacheTtlMs } from '../../packages/core-api/src/core/league-membership-cache';
+import { LeagueMembershipCache } from '../../packages/core-api/src/core/league-membership-cache';
 import { createEventPageService } from '../../packages/core-api/src/modules/event-pages/wiring';
 import type { EventPageService } from '../../packages/core-api/src/modules/event-pages/service';
 import { createContestOpeningReader, createNoticeOfferingsReader } from '../../packages/core-api/src/modules/contest-management/wiring';
@@ -83,14 +82,13 @@ import {
   type EmailSender,
   type EmailService,
 } from '../../packages/core-api/src/modules/email';
-import { visitSubscribeUrl } from '../../packages/core-api/src/modules/email/email-events-routes';
+import { visitSubscribeUrl } from '../../packages/core-api/src/modules/email/sns-requests';
+import type { FinalBoxScoreWaitTuning } from '../../packages/core-api/src/modules/ingestion/stats/final-box-score-wait';
 import { emailServiceInto } from '../support/email-service';
 import { snsSigner, TEST_TOPIC_ARN } from '../support/sns-messages';
 import { ProviderCode, SeasonCompetitionStatus, seasonPhaseStatusOf, type Sport } from '@poolmaster/shared/domain';
-import { TEST_BALLDONTLIE_WEBHOOK_SECRET } from '../support/balldontlie-webhooks';
 import { createContestNotices } from '../../packages/core-api/src/modules/notifications/wiring';
 import { createDueNotificationSweeps, createEntryReceipts, createSlotResettleNotices, DueNotificationKind, type DueNotifications } from '../../packages/core-api/src/modules/notifications';
-import { DrawReceiptsSweep } from '../../packages/core-api/src/modules/selections/draw-receipts-sweep';
 import { jobHandlers, testCurrentJobStart, testJobStarts, calledVia, viaJobHandler, viaAdmin, type AsyncTestEntryPoint, viaMemberRequest, viaSweep } from '../support/in-memory-background-jobs';
 import { createEventGamesReader, createEventLifecycleService, createSlotTiebreakerReader } from '../../packages/core-api/src/modules/events/wiring';
 import type { EventGamesReader } from '../../packages/core-api/src/modules/events/event-games-reader';
@@ -120,7 +118,6 @@ import { writePlayerFieldRows } from '../../packages/core-api/src/modules/ingest
 import { type SelectionService } from '../../packages/core-api/src/modules/selections/service';
 import { type PredictionService } from '../../packages/core-api/src/modules/selections/prediction-service';
 import { type SquaresService } from '../../packages/core-api/src/modules/selections/squares-service';
-import { type DrawReceipts } from '../../packages/core-api/src/modules/selections/draw-receipts';
 import type { FastifyBaseLogger } from 'fastify';
 import type { ProviderSettingsRepository, SportEventRepository, UserRepository, SportEventReleaseFacts } from '@poolmaster/shared/db';
 import type { ContestService } from '../../packages/core-api/src/modules/contests/service';
@@ -153,7 +150,8 @@ import { OWN_TEAM_SET } from '../../packages/core-api/src/modules/events/event-s
 import type { CompetitionFormat } from '@poolmaster/shared/domain';
 import type { SystemConfig } from '../../packages/core-api/src/core/config';
 import { backgroundJobTypeDefinitions } from '../support/background-job-type-definitions';
-import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, TEST_JOB_RUNNER_TUNING, TEST_TUNING, TEST_JWT_CREDENTIAL, TEST_JWT_SECRET, testSystemConfig, type SystemConfigOverrides } from '../support/system-config';
+import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, TEST_JOB_RUNNER_TUNING, TEST_TUNING, TEST_DATABASE_CREDENTIAL, TEST_JWT_CREDENTIAL, TEST_JWT_SECRET, testSystemConfig, TEST_SIGN_IN_LIMITS, TEST_BOX_SCORE_WAIT, TEST_EMAIL_TUNING, type SystemConfigOverrides } from '../support/system-config';
+import { unitOfWorkLimits } from '../../packages/core-api/src/composition/unit-of-work-limits';
 
 const JWT_SECRET = TEST_JWT_SECRET;
 const INTEGRATION_TEST_EMAIL_DOMAIN = '@integration.test';
@@ -228,7 +226,7 @@ let backgroundJobsHeld = false;
  */
 /** Every adapter, as the app's composition root builds them, over the test client. */
 /** The test process's one league membership cache, as index.ts builds the app's: the test app and every adapter a test builds share it. */
-export const leagueMembershipCache = new LeagueMembershipCache(readLeagueMembershipCacheTtlMs(process.env), () => new Date());
+export const leagueMembershipCache = new LeagueMembershipCache(TEST_TUNING.cache.liveMs, () => new Date());
 
 /** Which actions an override offers now (#3349), over the test database: what a hand-built findings service is given. */
 export function integrationOverrideOffers(prisma: AppDatabase = getAppPrisma()) {
@@ -350,7 +348,7 @@ export function integrationAccountServices(prisma: AppDatabase, wiring: Pick<Int
   const now = wiring.now ?? (() => new Date());
   return buildAccountServices(
     { ...adapters, users: wiring.users ?? adapters.users },
-    { now, undoNow: wiring.undoNow ?? now, email: wiring.email, appBaseUrl: wiring.appBaseUrl, jwtSecret: TEST_JWT_CREDENTIAL, ...(wiring.logger && { logger: wiring.logger }) },
+    { now, undoNow: wiring.undoNow ?? now, email: wiring.email, appBaseUrl: wiring.appBaseUrl, jwtSecret: TEST_JWT_CREDENTIAL, tuning: TEST_TUNING, ...(wiring.logger && { logger: wiring.logger }) },
   );
 }
 
@@ -373,6 +371,7 @@ export function integrationContestService(prisma: AppDatabase = getAppPrisma(), 
   return createContestService(integrationAdapters(prisma), wiring.logger ?? fakeLogger(), {
     planEntitlements: wiring.planEntitlements ?? integrationPlanEntitlements(prisma),
     tiers: integrationTiers(prisma),
+    cache: systemConfig.tuning.cache,
     ...(wiring.email && { email: wiring.email }),
     ...(wiring.appBaseUrl !== undefined && { appBaseUrl: wiring.appBaseUrl }),
   });
@@ -402,11 +401,6 @@ export function integrationSelectionService(prisma: AppDatabase, wiring: Integra
   });
 }
 
-/** The draw receipts job's handler (#1171, #2853), as index.ts builds it. */
-export function integrationDrawReceipts(prisma: AppDatabase, wiring: IntegrationSelectionWiring): DrawReceipts {
-  return buildDrawReceipts(integrationAdapters(prisma), { selections: integrationSelectionService(prisma, wiring), logger: wiring.logger ?? fakeLogger() });
-}
-
 /**
  * Every clock-driven email's sweep (#845, #3415), by kind, as the app builds them: from their due
  * reads and the job starter only, apart from their job handlers.
@@ -418,10 +412,9 @@ export function integrationDueSweeps(prisma: AppDatabase, wiring: {
   logger?: FastifyBaseLogger;
 }): Record<DueNotificationKind, DueNotifications> {
   const adapters = integrationAdapters(prisma);
-  const sweeps = createDueNotificationSweeps(adapters, { ...wiring, offerings: integrationNoticeOfferings(prisma) });
-  const all = [...sweeps, { kind: DueNotificationKind.DRAW_RECEIPTS, notifications: new DrawReceiptsSweep({ contests: adapters.contests, jobs: wiring.jobs, logger: wiring.logger }) }];
+  const sweeps = createDueNotificationSweeps(adapters, { ...wiring, offerings: integrationNoticeOfferings(prisma), pageSize: TEST_TUNING.size.workPage });
   const of = (kind: DueNotificationKind): DueNotifications => {
-    const found = all.find((due) => due.kind === kind);
+    const found = sweeps.find((due) => due.kind === kind);
     if (found === undefined) throw new Error(`No ${kind} sweep was built`);
     // As the app's sweep loop runs it, in a sweep's job start scope (#3414).
     return calledVia(found.notifications, viaSweep);
@@ -432,7 +425,6 @@ export function integrationDueSweeps(prisma: AppDatabase, wiring: {
     [DueNotificationKind.DRAFT_EVENT_NOTICES]: of(DueNotificationKind.DRAFT_EVENT_NOTICES),
     [DueNotificationKind.MEMBER_JOINED_NOTICES]: of(DueNotificationKind.MEMBER_JOINED_NOTICES),
     [DueNotificationKind.PLAN_PREVIEW_NOTICES]: of(DueNotificationKind.PLAN_PREVIEW_NOTICES),
-    [DueNotificationKind.DRAW_RECEIPTS]: of(DueNotificationKind.DRAW_RECEIPTS),
   };
 }
 
@@ -522,7 +514,7 @@ export function integrationParticipantService(prisma: AppDatabase, domainEvents:
 
 /** The email outbox's ports and unit of work, as index.ts gives them (#3004). */
 export function integrationEmailOutboxDeps(prisma: AppDatabase = getAppPrisma()) {
-  return { ports: integrationAdapters(prisma), unitOfWork: new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK), senderTickMs: TEST_TUNING.checkEvery.queueMs, jwtSecret: TEST_JWT_CREDENTIAL };
+  return { ports: integrationAdapters(prisma), unitOfWork: new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK), tuning: TEST_EMAIL_TUNING, jwtSecret: TEST_JWT_CREDENTIAL, smtpLogin: null };
 }
 
 /** A league's championship standings (#863), as index.ts builds them. */
@@ -574,7 +566,7 @@ export function integrationBackgroundJobs(prisma: AppDatabase = getAppPrisma()):
  */
 export function integrationEventLifecycle(prisma: AppDatabase = getAppPrisma(), now?: () => Date): EventLifecycleService {
   const { queue } = integrationBackgroundJobs(prisma);
-  const lifecycle = createEventLifecycleService(integrationAdapters(prisma), { domainEvents: testDomainEvents({ queue }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(prisma), goLiveJobs: queue, now: now ?? (() => new Date()) });
+  const lifecycle = createEventLifecycleService(integrationAdapters(prisma), { domainEvents: testDomainEvents({ queue }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(prisma), goLiveJobs: queue, now: now ?? (() => new Date()), goLiveRecheckMs: TEST_TUNING.checkEvery.fastMs });
   // The go-live job, called directly, ends as the runner ends it: its next run is written to the job table.
   const answerGoLive = lifecycle.activateEventContests.bind(lifecycle);
   lifecycle.activateEventContests = (payload) => endJobAnswer(() => answerGoLive(payload));
@@ -605,6 +597,7 @@ export function integrationSlotResettles(
   const jobs = integrationBackgroundJobs(prisma).queue;
   const domainEvents = wiring.domainEvents ?? testDomainEvents({ queue: jobs });
   return buildSlotResettleService(integrationAdapters(prisma), {
+    recheckMs: TEST_TUNING.checkEvery.regularMs,
     now: () => new Date(),
     settlement: wiring.settlement ?? calledVia(createContestSettlementService(integrationAdapters(prisma), undefined, { domainEvents, ...integrationSettlementWiring(prisma) }), viaJobHandler),
     findings: integrationSyncFindings(prisma),
@@ -803,7 +796,7 @@ function fedAsTheSyncJobs(prisma: AppDatabase, services: SportEventServices): Sp
  */
 export function integrationProviderSettings(prisma: AppDatabase, registry: ProviderRegistry) {
   const adapters = integrationAdapters(prisma);
-  const webhooks = new ProviderWebhookSwitch(adapters.providerSettings, { [ProviderCode.BALLDONTLIE]: TEST_BALLDONTLIE_WEBHOOK_SECRET });
+  const webhooks = new ProviderWebhookSwitch(adapters.providerSettings, { [ProviderCode.BALLDONTLIE]: systemConfig.credentials.balldontlieWebhookSecret });
   return {
     /** The Provider table's reads, as the services that read rows each time are given them (#3383). */
     rows: adapters.providerSettings,
@@ -952,7 +945,7 @@ export async function requestQueryCount<Result>(call: () => Promise<Result>): Pr
 /**
  * The app as it ships, assembled by the one root function `index.ts` calls (`composeApp`), on
  * `prisma`. Only the edges are the tests' own: the provider registry a test registers its fakes
- * on, the test webhook secret, sign-in limits no suite reaches, a CDN that records its calls, the
+ * on, sign-in limits no suite reaches, a CDN that records its calls, the
  * SNS double, and a job runner that is woken rather than timed and runs `TEST_APP_JOB_TYPES`.
  * Nothing is started: no scheduler, no sender timer, no runner poll.
  */
@@ -972,17 +965,15 @@ async function buildTestApp(prisma: AppDatabase): Promise<FastifyInstance> {
     jobStarts: testJobStarts,
     role: taskRolePlan(readTaskRole(process.env)),
     providerRegistry,
-    // BALLDONTLIE's webhooks are signed with the test secret (#1498).
-    providerWebhookSecrets: { [ProviderCode.BALLDONTLIE]: TEST_BALLDONTLIE_WEBHOOK_SECRET },
     // Every suite signs in and signs up from one address; the limits' refusals have their own tests.
-    signInRateLimit: new SignInRateLimit({ now, signInsPerAddressPerMinute: 1_000_000, signInsPerIdentifierPerMinute: 1_000_000, signUpsPerAddressPerMinute: 1_000_000 }),
-    jobLock: new PostgresJobLock(process.env.DATABASE_URL, testApp.log),
+    signInRateLimit: new SignInRateLimit({ ...TEST_SIGN_IN_LIMITS, now, signInsPerAddressPerMinute: 1_000_000, signInsPerIdentifierPerMinute: 1_000_000, signUpsPerAddressPerMinute: 1_000_000 }),
+    jobLock: new PostgresJobLock(TEST_DATABASE_CREDENTIAL, testApp.log),
     cdn,
     emailEvents: {
-      verifier: new SnsMessageVerifier({ now, fetchCertificate: integrationSns.fetchCertificate }),
+      verifier: new SnsMessageVerifier({ now, maxAgeMs: TEST_TUNING.email.noticeMaxAgeMs, fetchCertificate: integrationSns.fetchCertificate }),
       topicArn: TEST_TOPIC_ARN,
       // The app's own confirmer over a stand-in transport, so a confirmation inside a unit of work is refused (#3005).
-      confirmSubscription: (subscribeUrl) => visitSubscribeUrl(subscribeUrl, () => {
+      confirmSubscription: (subscribeUrl) => visitSubscribeUrl(subscribeUrl, { retryWaitsMs: TEST_TUNING.retry.tryHardMs, timeoutMs: TEST_TUNING.timeout.outboundCallMs }, () => {
         confirmedSnsSubscriptions.push(subscribeUrl);
         return Promise.resolve(new Response(null, { status: 200 }));
       }),
@@ -1057,7 +1048,7 @@ export async function setupIntegrationTests(overrides: SystemConfigOverrides = {
   // unit of work open, as the API's does (#3005, #3697): a test writes as its real caller does.
   // It counts each request's queries against its route's limit, as the API's does (#4119).
   const appBase = countingQueries(separateRelationLoads(appClient));
-  appPrisma = unitOfWorkClient(appBase, systemConfig.tuning.timeout.requestTransaction);
+  appPrisma = unitOfWorkClient(appBase, unitOfWorkLimits(systemConfig.tuning).request);
   await Promise.all([prisma.$connect(), appBase.$connect()]);
   await cleanupTestData();
   await startIntegrationMailSink();
@@ -1713,6 +1704,6 @@ export function ensureSeasonCupDefinition(sportLeagueId: string, prisma: PrismaC
  * What settlement needs beyond its handler map (#2670): the queue its final box score reads go on,
  * and the sync findings, on the integration queue.
  */
-export function integrationSettlementWiring(prisma: AppDatabase = getAppPrisma()): { jobs: BackgroundJobQueue; findings: ProviderSyncFindingService; championship: ChampionshipService } {
-  return { jobs: integrationBackgroundJobs(prisma).queue, findings: integrationSyncFindings(prisma), championship: integrationChampionship(prisma) };
+export function integrationSettlementWiring(prisma: AppDatabase = getAppPrisma()): { jobs: BackgroundJobQueue; findings: ProviderSyncFindingService; boxScoreWait: FinalBoxScoreWaitTuning; championship: ChampionshipService } {
+  return { jobs: integrationBackgroundJobs(prisma).queue, findings: integrationSyncFindings(prisma), boxScoreWait: TEST_BOX_SCORE_WAIT, championship: integrationChampionship(prisma) };
 }

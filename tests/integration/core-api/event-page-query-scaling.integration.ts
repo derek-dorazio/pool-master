@@ -28,10 +28,8 @@ import { copiedTemplateScoringConfigurationId } from '../../support/scoring-conf
 /** The slugs this file's pages take, so they can be told from the seeded ones and removed. */
 const URL_SEGMENT_PREFIX = 'query-scaling';
 
-// Read once when the app is built: no copy of a page is kept, so each read below reaches the database.
-process.env['PUBLIC_READ_CACHE_TTL_MS'] = '0';
-
-beforeAll(() => setupIntegrationTests());
+// No copy of a page is kept, so each read below reaches the database.
+beforeAll(() => setupIntegrationTests({ SYSTEM_CONFIG_CACHE_LIVE_MS: '0' }));
 afterAll(async () => {
   await removeScalingPages();
   await cleanupTestData();

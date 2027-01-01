@@ -1329,23 +1329,6 @@ export interface SportLeagueParticipantProviderMappingRepository {
 
 // --- Contest ---
 
-/** A sweepstakes draw whose entries' receipts are still to send (#1171): its contest and the event it dealt. */
-export interface PendingDrawReceipts {
-  contestId: string;
-  sportEventId: string;
-}
-
-/**
- * A draw marked as owing its receipts, as the receipts sweep finds it (#1361): the event it dealt,
- * null when the dealt slot has since lost its event and so the receipts can never send, and how
- * many sweeps have failed to send them.
- */
-export interface DrawOwingReceipts {
-  contestId: string;
-  sportEventId: string | null;
-  failedAttempts: number;
-}
-
 /**
  * The one port for `Contest` (#247 merged the contest-management copy into it). `create` is
  * called by the one creation path, `ContestManagementService.createContest` (#245).
@@ -1698,21 +1681,6 @@ export interface ContestRepository {
    * Don't use for: a change to one event (`recheckRemindersOnEvent`).
    */
   recheckRemindersOfOpenContests(at: Date): Promise<void>;
-  /**
-   * The ids of the drawn sweepstakes contests whose entries' receipts are still to send (#1171),
-   * oldest draw first: the receipts sweep queues one job per contest (#2853).
-   */
-  findDrawReceiptsPendingIds(): Promise<string[]>;
-  /**
-   * The contest's draw, when its entries' receipts are still to send (#1171), with the event dealt
-   * and the tries failed so far (#1361): what one draw's receipts job reads (#2853). Null when the
-   * contest has no draw or its receipts are sent or given up on.
-   */
-  findDrawReceiptsPendingOf(contestId: string): Promise<DrawOwingReceipts | null>;
-  /** Marks the contests' draws as owing no receipts (#1171), sent or given up on, in one write. */
-  clearDrawReceiptsPending(contestIds: readonly string[]): Promise<void>;
-  /** Counts one more failed try on each of the contests' draws still owing receipts (#1361), in one write. */
-  recordDrawReceiptsFailed(contestIds: readonly string[]): Promise<void>;
   /**
    * Creates the contest unless the league's plan has no room for its sports league in its season
    * (#947), or the league already runs it (#3460, #3468): under the league's row lock, the championship

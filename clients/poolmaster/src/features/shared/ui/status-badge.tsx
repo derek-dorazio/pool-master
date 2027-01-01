@@ -10,27 +10,27 @@ const statusBadgeVariants = cva(
     variants: {
       tone: {
         active:
-          "border-[color:var(--status-active-border)] bg-[var(--status-active-surface)] [color:var(--status-active-text)]",
+          "border-[color:var(--badge-active-border)] bg-[var(--badge-active-surface)] [color:var(--badge-active-text)]",
         completed:
-          "border-[color:var(--status-completed-border)] bg-[var(--status-completed-surface)] [color:var(--status-completed-text)]",
+          "border-[color:var(--badge-completed-border)] bg-[var(--badge-completed-surface)] [color:var(--badge-completed-text)]",
         danger:
-          "border-[color:var(--status-danger-border)] bg-[var(--status-danger-surface)] [color:var(--status-danger-text)]",
+          "border-[color:var(--badge-danger-border)] bg-[var(--badge-danger-surface)] [color:var(--badge-danger-text)]",
         failed:
-          "border-[color:var(--status-danger-border)] bg-[var(--status-danger-surface)] [color:var(--status-danger-text)]",
+          "border-[color:var(--badge-danger-border)] bg-[var(--badge-danger-surface)] [color:var(--badge-danger-text)]",
         inactive:
-          "border-[color:var(--status-neutral-border)] bg-[var(--status-neutral-surface)] [color:var(--status-neutral-text)]",
+          "border-[color:var(--badge-neutral-border)] bg-[var(--badge-neutral-surface)] [color:var(--badge-neutral-text)]",
         final:
           "border-[color:var(--status-final-border)] bg-[var(--status-final-surface)] [color:var(--status-final-text)]",
-        info: "border-[color:var(--status-info-border)] bg-[var(--status-info-surface)] [color:var(--status-info-text)]",
-        live: "border-[color:var(--status-danger-border)] bg-[var(--status-danger-surface)] [color:var(--status-danger-text)] shadow-[var(--shadow-red-pulse)]",
+        info: "border-[color:var(--badge-info-border)] bg-[var(--badge-info-surface)] [color:var(--badge-info-text)]",
+        live: "border-[color:var(--badge-danger-border)] bg-[var(--badge-danger-surface)] [color:var(--badge-danger-text)] shadow-[var(--shadow-red-pulse)]",
         locked:
-          "border-[color:var(--status-neutral-border)] bg-[var(--status-neutral-surface)] [color:var(--status-completed-text)]",
+          "border-[color:var(--badge-neutral-border)] bg-[var(--badge-neutral-surface)] [color:var(--badge-completed-text)]",
         neutral:
-          "border-[color:var(--status-neutral-border)] bg-[var(--status-neutral-surface)] [color:var(--status-neutral-text)]",
+          "border-[color:var(--badge-neutral-border)] bg-[var(--badge-neutral-surface)] [color:var(--badge-neutral-text)]",
         success:
-          "border-[color:var(--status-active-border)] bg-[var(--status-active-surface)] [color:var(--status-active-text)]",
+          "border-[color:var(--badge-active-border)] bg-[var(--badge-active-surface)] [color:var(--badge-active-text)]",
         warning:
-          "border-[color:var(--status-warning-border)] bg-[var(--status-warning-surface)] [color:var(--status-warning-text)]",
+          "border-[color:var(--badge-warning-border)] bg-[var(--badge-warning-surface)] [color:var(--badge-warning-text)]",
         /** The filled gold pill, such as "New". */
         brand: "border-primary bg-primary font-semibold text-primary-foreground",
         /** An outlined pill in the display face, in the colour of the text around it or the caller's. */
@@ -38,9 +38,9 @@ const statusBadgeVariants = cva(
         /** The tagline pill in the header's dark band: gold, outlined, in the display face. */
         brandTagline: "border-current bg-transparent font-display font-bold tracking-normal text-primary",
         /** A gold-tinted pill for something open or on offer, such as a playable round. */
-        brandTint: "border-primary bg-primary/10 font-semibold text-foreground",
+        brandTint: "border-primary bg-primary/10 font-semibold [color:var(--badge-active-text)]",
         /** A dashed pill for something not here yet, such as a round still to come. */
-        placeholder: "border-dashed border-border bg-transparent font-normal text-muted-foreground",
+        placeholder: "border-dashed border-[color:var(--badge-placeholder-border)] bg-transparent font-normal [color:var(--badge-neutral-text)]",
       },
     },
     defaultVariants: {

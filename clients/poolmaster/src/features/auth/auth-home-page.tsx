@@ -20,7 +20,7 @@ import {
   PasswordInput,
   refetchFailed,
 } from "@/features/shared/ui";
-import { HowItWorksSteps } from "@/features/contest-types/how-it-works";
+import { HowItWorksSteps } from "@/features/contest-types/components";
 import {
   joinLeagueHeadline,
   joinTeamHeadline,
