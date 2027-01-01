@@ -42,6 +42,7 @@ import {
   type FactSource,
   unheldFactsWriteOf,
   isMatchStarted,
+  AutoWriteDecision,
 } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
@@ -67,7 +68,7 @@ import type { SyncWriteDetailRow, SyncWriteDiagnostics } from '../../ingestion/c
 import { emptySyncWriteDiagnostics, mergeSyncWriteDiagnostics, OVERRIDE_DISPOSITIONS, summarizeSyncWriteRows } from '../../ingestion/core/sync-write-diagnostics';
 import type { SettledSlotCorrections, SettledSlotsAsked } from '../settled-slot-corrections';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type FieldRowPlace, type StrokePlayRound } from '../../admin-overrides/fact-policies';
-import { AutoWriteDecision, decideAutoWrite, type AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
+import { decideAutoWrite, type AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
 import { standingOverridesToWrite } from '../../admin-overrides/scope-locks';
 import { DomainEventType, type ResultChange } from '../../domain-events';
 import type { RoundCallOffPlan } from '../round-call-off';

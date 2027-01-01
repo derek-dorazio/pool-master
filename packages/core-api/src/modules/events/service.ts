@@ -114,6 +114,7 @@ import {
   type SportEventWithRoundCount,
   type EventOwnFact,
   EVENT_OWN_FACTS,
+  AutoWriteDecision,
 } from '@poolmaster/shared/domain';
 import { eventViewOf, type SportEventView } from './event-standing';
 import { eventFactEntryOffersOf, type EventFactAdmin, type EventFactEntries } from './event-fact-entries';
@@ -122,7 +123,7 @@ import type { SeasonSlotDatesService, SeasonSlotDatesWrite } from './season-slot
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
 import { fedSlotStarts, fedSlotStartsWritten, type FedSlotStart, type FedSlotStarts } from './season-slot-start-service';
-import { AutoWriteDecision, decideAutoWrite, type AutoWriteOutcome } from '../admin-overrides/decide-auto-write';
+import { decideAutoWrite, type AutoWriteOutcome } from '../admin-overrides/decide-auto-write';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import { EventWrite, type EventDerivations } from './event-derivations';
 import { describeFailedReleaseCheck, evaluateReleaseChecks, failedReleaseChecks, manualReleaseBlockers } from './release-checks';

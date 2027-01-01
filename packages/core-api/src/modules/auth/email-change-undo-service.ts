@@ -31,14 +31,12 @@ import type {
 } from '@poolmaster/shared/db';
 import { type ApiErrorCode } from '@poolmaster/contract';
 import { EMAIL_CHANGE_UNDO_LINK_DAYS } from '@poolmaster/shared/dto';
-import { EmailSubjectKind, EmailMessageStatus, EmailTemplateKey, type User } from '@poolmaster/shared/domain';
+import { EmailSubjectKind, EmailMessageStatus, EmailTemplateKey, type User, DAY_MS, MINUTE_MS } from '@poolmaster/shared/domain';
 import { emailRecipientOf, type EmailChangedBy, type EmailService } from '../email';
 import { SlidingWindowRateLimiter } from '../../core/sliding-window-rate-limiter';
 import { hashPassword } from './password-hash';
 import { hashResetToken } from './password-reset-service';
 
-const MINUTE_MS = 60_000;
-const DAY_MS = 24 * 60 * MINUTE_MS;
 
 class EmailChangeUndoError extends Error {
   constructor(

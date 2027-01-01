@@ -11,9 +11,9 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, FieldGameRepository, FieldStanding, ScoringFamilyDefinitionReader, SportEventParticipantRepository, SportEventRepository } from '@poolmaster/shared/db';
-import { CodedError, AdminOverrideFact, scoreRankOf } from '@poolmaster/shared/domain';
+import { CodedError, AdminOverrideFact, scoreRankOf, AdminEntryRefusal } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
-import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
+import { decideAdminEntry, refusalError, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type FieldRowPlace } from '../admin-overrides/fact-policies';
 import { fieldRowPlaceOf, type StrokePlayResultService } from '../scoring-families/stroke-play/stroke-play-result-service';
 import type { ChampionshipYearFrozenRead } from '../championship/year-open';

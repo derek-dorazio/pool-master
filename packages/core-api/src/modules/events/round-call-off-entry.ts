@@ -15,9 +15,9 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, ContestRepository, SportEventRepository, SportEventRoundRepository } from '@poolmaster/shared/db';
-import { CodedError, AdminEntryReach, AdminOverrideFact, ContestStatus, MATCH_INITIAL_STATUS, MatchStatus, type RoundCallOffRefusalCode } from '@poolmaster/shared/domain';
+import { CodedError, AdminEntryReach, AdminOverrideFact, ContestStatus, MATCH_INITIAL_STATUS, MatchStatus, type RoundCallOffRefusalCode, AdminEntryRefusal } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
-import { AdminEntryRefusal, decideAdminEntry, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
+import { decideAdminEntry, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import type { RoundCalledOffEntryConsequence } from '../admin-overrides/admin-entry-consequence';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import type { RoundCallOffGame, RoundCallOffOwner, RoundCallOffOwners, RoundCallOffRefusal } from '../scoring-families/round-call-off';

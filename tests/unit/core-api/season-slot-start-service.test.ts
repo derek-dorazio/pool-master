@@ -14,9 +14,10 @@ import {
   type AdminOverrideStoredValue,
   type FactSource,
   type StandingAdminOverride,
+  AutoWriteDecision,
+  AutoWriteFlag,
 } from '@poolmaster/shared/domain';
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
-import { AutoWriteDecision, AutoWriteFlag } from '../../../packages/core-api/src/modules/admin-overrides/decide-auto-write';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { fedSlotStarts, SeasonSlotStartService } from '../../../packages/core-api/src/modules/events/season-slot-start-service';

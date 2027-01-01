@@ -9,8 +9,8 @@
 
 import type { RefreshTokenRepository } from '@poolmaster/shared/db';
 import { deleteInBatches, type NightlyCleanupStep } from '../../core/nightly-cleanup';
+import { DAY_MS } from '@poolmaster/shared/domain';
 
-const DAY_MS = 24 * 60 * 60_000;
 
 export class RefreshTokenRetention implements NightlyCleanupStep {
   readonly name = 'refreshTokens';

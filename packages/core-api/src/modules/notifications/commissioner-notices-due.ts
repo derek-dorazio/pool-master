@@ -29,6 +29,8 @@ import { isActiveLeague,
   itemAt,
   onlyOne,
   startingSlotOf,
+  DAY_MS,
+  HOUR_MS,
 } from '@poolmaster/shared/domain';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { EmailService } from '../email';
@@ -40,8 +42,6 @@ import { readCutoffLocks } from '../contests/cutoff-locks';
 import { contestCutoff, cutoffTiming } from '../contests/entry-window';
 import type { EventGamesReads } from '../events/event-games-reader';
 
-const HOUR_MS = 60 * 60_000;
-const DAY_MS = 24 * HOUR_MS;
 
 /** C1 goes this long before an event starts. */
 const COMING_UP_MS = 10 * DAY_MS;

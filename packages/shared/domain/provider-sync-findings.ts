@@ -236,3 +236,6 @@ export function isIdentityMappedValueKind(kindDefinition: ProviderSyncFindingKin
 export function isOverdueGameFindingKind(kindDefinition: ProviderSyncFindingKindDefinition): kindDefinition is ProviderSyncFindingKindDefinition & { readonly code: OverdueGameFindingKind } {
   return kindDefinition.isOverdueGame;
 }
+
+/** How long a Provider rate limits every call before its leagues get a WARNING: when a root admin is told, so a product rule and not system tuning. */
+export const PROVIDER_RATE_LIMITED_WARNING_AFTER_MS = 15 * 60_000;

@@ -17,9 +17,10 @@ import {
   type SportEventSlotParticipantValuation,
   type SportEventSlotTier,
   type StandingAdminOverride,
+  AutoWriteDecision,
 } from '@poolmaster/shared/domain';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
-import { AutoWriteDecision, decideAutoWrite, type AdminOverrideFlagRaise } from '../admin-overrides/decide-auto-write';
+import { decideAutoWrite, type AdminOverrideFlagRaise } from '../admin-overrides/decide-auto-write';
 
 const TIER = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.SLOT_VALUATION_TIER];
 const PRICE = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.SLOT_VALUATION_PRICE];

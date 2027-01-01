@@ -13,9 +13,9 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, GamePlayerStatRepository, SportEventRepository, SportLeagueParticipantRepository, StatGame } from '@poolmaster/shared/db';
-import { CodedError, adminOverrideKeyOf, AdminOverrideFact, ProviderSyncKind, SportStatOrder, syncProviderOf, type FactSource, type ProviderCode, type SportStat } from '@poolmaster/shared/domain';
+import { CodedError, adminOverrideKeyOf, AdminOverrideFact, ProviderSyncKind, SportStatOrder, syncProviderOf, type FactSource, type ProviderCode, type SportStat, AdminEntryRefusal } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
-import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
+import { decideAdminEntry, refusalError, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import type { AdminEntryConsequences, SettledResultEntryConsequence } from '../admin-overrides/admin-entry-consequence';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import { standingOverridesToWrite } from '../admin-overrides/scope-locks';

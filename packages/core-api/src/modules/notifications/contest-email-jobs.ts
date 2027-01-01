@@ -14,7 +14,7 @@ import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { ContestConfigurationRepository, ContestRepository, EmailMessageRepository, SlotTiebreakerRepository, SportEventNotice, SportEventRepository } from '@poolmaster/shared/db';
 import type { EmailConfig } from '@poolmaster/shared/dto';
-import { ACTIVE_LEAGUE_CONTEST_STATUSES, ContestEventChangeKind, ContestStatus, PickWindowScope, SportEventStatus, isSportEventStatusFinished, type BackgroundJobOutcome, type ContestWithDraw } from '@poolmaster/shared/domain';
+import { ACTIVE_LEAGUE_CONTEST_STATUSES, ContestEventChangeKind, ContestStatus, PickWindowScope, SportEventStatus, isSportEventStatusFinished, type BackgroundJobOutcome, type ContestWithDraw, HOUR_MS } from '@poolmaster/shared/domain';
 import { RunAgainLater, type BackgroundJobEnd } from '../background-jobs/background-job-outcome';
 import { readCutoffLocks } from '../contests/cutoff-locks';
 import type { EventGamesReads } from '../events/event-games-reader';
@@ -56,7 +56,6 @@ export interface ContestEmailJobDeps {
 /** A job that found nothing to send. */
 const NOTHING_SENT: BackgroundJobOutcome = { changedCount: 0 };
 
-const HOUR_MS = 60 * 60 * 1000;
 
 /** The handlers of the contest email jobs ("Contest is live" and "Final results"). */
 export class ContestEmailJobs {

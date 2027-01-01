@@ -53,3 +53,18 @@ export function giftEndsAt(league: { plan: LeaguePlan; planRenewsAt: Date }, gif
 export function planOnGiftExtended(plan: LeaguePlan, giftPlan: LeaguePlan): LeaguePlan | null {
   return LeaguePlanOrder.orderIndex[plan] < LeaguePlanOrder.orderIndex[giftPlan] ? giftPlan : null;
 }
+
+/** The most a plan's limit on a cap may be set to (#944); no limit at all is null. */
+export const PLAN_CAP_LIMIT_MAX = 100_000;
+
+/** The most entries an expansion band may take a contest to (#980). */
+export const EXPANSION_ENTRIES_MAX = 100_000;
+
+/** The most an expansion band may cost, in US cents (#980). */
+export const EXPANSION_PRICE_CENTS_MAX = 1_000_000;
+
+/** The most expansion bands one plan may list (#980). */
+export const EXPANSION_BANDS_MAX = 10;
+
+/** The most a plan's year or month may cost, in US cents (#1885). */
+export const SUBSCRIPTION_CENTS_MAX = 1_000_000;

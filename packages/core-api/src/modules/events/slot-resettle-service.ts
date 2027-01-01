@@ -31,7 +31,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { BackgroundJobRepository, ContestResettleRepository, LeagueRepository, ResettleCandidate, ResettleCandidateFilter, SlotPlayReader, SlotStatusRepository, EventSlotState, SportEventRepository } from '@poolmaster/shared/db';
-import { CodedError, ContestStatus, ContestType, isSlotChangedAfterCompleted, SeasonSlotStatus, type BackgroundJobOutcome, type AutomaticResettle, type BackgroundJobRequest, type QueuedResettle, type SlotResettleConsequence, type SlotResettleRefusal } from '@poolmaster/shared/domain';
+import { CodedError, ContestStatus, ContestType, isSlotChangedAfterCompleted, SeasonSlotStatus, type BackgroundJobOutcome, type AutomaticResettle, type BackgroundJobRequest, type QueuedResettle, type SlotResettleConsequence, type SlotResettleRefusal, RESETTLE_GIVE_UP_AFTER_MS } from '@poolmaster/shared/domain';
 import type { JobRequests } from '../background-jobs/background-job-queue';
 import { QueuesJobs, RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import type { BackgroundJobContext } from '../background-jobs/background-job-runner';
@@ -42,7 +42,6 @@ import type { ProviderSyncFindingService } from '../ingestion/findings/provider-
 import type { SlotResettleNotices } from '../notifications/slot-resettle-notices';
 import type { SlotResettleContestLine } from '../email/system-email-templates';
 import {
-  RESETTLE_GIVE_UP_AFTER_MS,
   ResettleOf,
   closeResettledSlotFindingsJob,
   resettleContestJob,

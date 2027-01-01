@@ -20,9 +20,9 @@ import {
   type SportEventStatus,
   type StartWatchAction,
   type StartWatchState,
+  MINUTE_MS,
 } from '@poolmaster/shared/domain';
 
-const MINUTE_MS = 60 * 1000;
 
 /** Where a row stands at the read's moment. */
 interface StartWatchRow {

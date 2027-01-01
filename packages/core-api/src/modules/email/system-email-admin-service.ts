@@ -16,6 +16,7 @@ import {
   type EmailMessage,
   type LeaguePlan,
   type PlanFeature,
+  DAY_MS,
 } from '@poolmaster/shared/domain';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { emailRecipientOf, type EmailService } from './email-service';
@@ -24,7 +25,6 @@ import { EMAIL_TEMPLATES, hasSettingsSwitch, type SystemEmailTemplateKey } from 
 
 /** How far back the sent counts and the latest send look: as long as the outbox keeps a row. */
 export const SENT_WINDOW_DAYS = 30;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** One system email as the Notifications page lists it. */
 export interface SystemEmailSummary {

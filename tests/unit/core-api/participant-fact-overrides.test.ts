@@ -5,8 +5,8 @@ import {
   AdminOverrideLockScope,
   ParticipantStatus,
   ProviderCode,
+  AutoWriteFlag,
 } from '@poolmaster/shared/domain';
-import { AutoWriteFlag } from '../../../packages/core-api/src/modules/admin-overrides/decide-auto-write';
 import { ParticipantOverrides, participantFactsToWrite } from '../../../packages/core-api/src/modules/participants/participant-fact-overrides';
 import { buildParticipant } from '../../factories';
 import { factAt, standingOverrideOn } from '../../support/standing-overrides';

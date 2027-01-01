@@ -22,8 +22,8 @@ import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import { SlidingWindowRateLimiter } from '../../core/sliding-window-rate-limiter';
 import { AuthError, normalizeIdentifier } from './auth-service';
+import { MINUTE_MS } from '@poolmaster/shared/domain';
 
-const MINUTE_MS = 60_000;
 
 /** The one limit a whole core-api process shares, handed to every module with a sign-in or sign-up route. */
 export interface SignInRateLimitModuleOptions {

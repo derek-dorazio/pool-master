@@ -7,7 +7,7 @@
  * an all-star game's week) is not synced, and the sync raises a finding for it.
  */
 
-import { earliestStart, latestStart, ProviderSeasonType, samePlace, seasonPlace, type ProviderDateSpan, type ProviderPlace, type ProviderSlotPlay, soleItem, type StartWithPrecision } from '@poolmaster/shared/domain';
+import { earliestStart, latestStart, ProviderSeasonType, samePlace, seasonPlace, type ProviderDateSpan, type ProviderPlace, type ProviderSlotPlay, soleItem, type StartWithPrecision, DAY_MS } from '@poolmaster/shared/domain';
 import type { z } from 'zod';
 import type { BalldontlieClient, BalldontliePage, BalldontlieQuery } from './balldontlie-client';
 
@@ -194,7 +194,6 @@ export type DateSpanRequest =
 /** The vendor's `start_date` and `end_date`, where a league's games endpoint takes a range of days. */
 export const START_END_DATE_REQUEST: DateSpanRequest = { kind: 'RANGE', start: 'start_date', end: 'end_date' };
 
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 /** A moment's calendar day, as the vendor's date parameters take it (UTC). */
 export function calendarDate(moment: Date): string {
@@ -211,7 +210,7 @@ export function dateSpanQuery(request: DateSpanRequest, span: ProviderDateSpan):
   const last = calendarDate(new Date(span.endsAt.getTime() - 1));
   if (request.kind === 'RANGE') return { [request.start]: first, [request.end]: last };
   const days: string[] = [];
-  for (let day = Date.parse(first); day <= Date.parse(last); day += MS_PER_DAY) days.push(calendarDate(new Date(day)));
+  for (let day = Date.parse(first); day <= Date.parse(last); day += DAY_MS) days.push(calendarDate(new Date(day)));
   return { [request.param]: days };
 }
 

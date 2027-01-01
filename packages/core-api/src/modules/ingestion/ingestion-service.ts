@@ -20,7 +20,10 @@ import { CodedError, type ProviderCode,
   type ProviderSyncRun,
   type ProviderSyncRunWithDetails,
   type ProviderSettings,
-  providerHealthOfRuns, itemAt } from '@poolmaster/shared/domain';
+  providerHealthOfRuns, itemAt,
+  DAY_MS,
+  HOUR_MS,
+} from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type {
@@ -41,8 +44,6 @@ import { ChampionshipYearClosedError, type ChampionshipYearFrozenRead } from '..
 import type { SportLeagueSyncReads } from '../sport-catalog/sport-league-sync-reader';
 
 /** The window the provider list counts rate-limited jobs over (#1881). */
-const HOUR_MS = 3_600_000;
-const DAY_MS = 24 * HOUR_MS;
 
 // ---------------------------------------------------------------------------
 // Types

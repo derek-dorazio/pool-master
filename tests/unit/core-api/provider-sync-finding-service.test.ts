@@ -34,8 +34,8 @@ import {
   type ProviderSyncFindingRaise,
   ProviderCode,
   type ProviderRowRef,
+  AutoWriteFlag,
 } from '@poolmaster/shared/domain';
-import { AutoWriteFlag } from '../../../packages/core-api/src/modules/admin-overrides/decide-auto-write';
 import { ResettleOf } from '../../../packages/core-api/src/modules/events/slot-resettle-job-requests';
 import {
   ProviderSyncFindingService,

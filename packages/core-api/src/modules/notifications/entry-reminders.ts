@@ -78,6 +78,7 @@ import {
   EmailSubjectKind,
   soleItem,
   PickWindowScope,
+  HOUR_MS,
 } from '@poolmaster/shared/domain';
 import {
   areContestEntriesOpen,
@@ -116,7 +117,6 @@ import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-
  */
 const ENTRY_REMINDER_GRACE_MS = 60 * 60_000;
 
-const HOUR_MS = 60 * 60_000;
 
 /**
  * No reminder lands this soon after the "New contest open" email (D1): a contest opened the day

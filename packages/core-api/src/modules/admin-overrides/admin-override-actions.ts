@@ -40,12 +40,13 @@ import {
   type ProviderCode,
   type QueuedResettle,
   type SportEventSyncDetail,
+  type AdminOverridePolicy,
 } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import type { IngestionService } from '../ingestion/ingestion-service';
 import type { SlotResettleService } from '../events/slot-resettle-service';
-import { ADMIN_OVERRIDE_FACT_POLICIES, type AdminOverridePolicy, type AdminOverrideFactPolicy, type AdminOverrideFactValues } from './fact-policies';
+import { ADMIN_OVERRIDE_FACT_POLICIES, type AdminOverrideFactPolicy, type AdminOverrideFactValues } from './fact-policies';
 import { isReplacedFill, type AdminOverrideOffers, type OverrideOfferInput } from './admin-override-offers';
 import type { AdminOverridePlaces, PlacedAdminOverride } from './admin-override-places';
 import { eachFactRead } from './each-fact-read';

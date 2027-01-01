@@ -276,3 +276,11 @@ export function providerHealthOfRuns(counts: Pick<ProviderSyncRunCounts, 'finish
 
 /** The states of a provider's game that carry a score. */
 export const SCORED_STATES: ReadonlySet<ProviderGameState> = new Set([ProviderGameState.FINAL, ProviderGameState.IN_PROGRESS]);
+
+/**
+ * The syncs that send a sport league's participants (#3285): an event's field, a Season's teams
+ * with its events, and the roster's players. Each writes a participant's name, nationality and
+ * status as its feed states them, under the participants' own row locks, as nothing else is
+ * common to the three.
+ */
+export const PARTICIPANT_SYNC_KINDS = [ProviderSyncKind.FIELD, ProviderSyncKind.EVENTS, ProviderSyncKind.ROSTER] as const;

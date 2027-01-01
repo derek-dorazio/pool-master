@@ -12,9 +12,9 @@
  * unit of work. A root admin's entry takes the same row's lock first.
  */
 import type { AdminOverrideRepository, ParticipantFactValues, SportLeagueParticipantRepository } from '@poolmaster/shared/db';
-import { AdminOverrideFact, SyncWriteSubject, type AdminOverrideSyncEffect, type SportLeagueParticipant, type ParticipantStatus, type ProviderCode, type StandingAdminOverride, PARTICIPANT_FACTS } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, SyncWriteSubject, type AdminOverrideSyncEffect, type SportLeagueParticipant, type ParticipantStatus, type ProviderCode, type StandingAdminOverride, PARTICIPANT_FACTS, AutoWriteDecision } from '@poolmaster/shared/domain';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type AdminOverrideFactPolicy, type AdminOverrideFactValues, type ParticipantName } from '../admin-overrides/fact-policies';
-import { AutoWriteDecision, decideAutoWrite, type AdminOverrideFlagRaise, type AutoWriteOutcome } from '../admin-overrides/decide-auto-write';
+import { decideAutoWrite, type AdminOverrideFlagRaise, type AutoWriteOutcome } from '../admin-overrides/decide-auto-write';
 import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
 import { OVERRIDE_DISPOSITIONS, type SyncWriteDetailRow } from '../ingestion/core/sync-write-diagnostics';
 

@@ -17,13 +17,14 @@ import {
   RATING_PROFILE_LOWEST_DROPPED_RANGE,
   SportStat,
   TierRangeSchema,
+  CODE_MAX_LENGTH,
 } from '@poolmaster/shared/domain';
 import { PointsProfilePlaceDtoSchema } from './championship.dto';
 import { DateTimeSchema } from './common.dto';
 import { registerSchema } from './schema-registry';
 
 const ProfileNameSchema = z.string().trim().min(1).max(50).describe('The root admin\'s name for the profile, unique among its kind: "6 tiers of 10", "Standard". Screens read the display strings keyed by the code, and show this only for a profile whose strings are not seeded yet.');
-const ProfileCodeSchema = z.string().trim().min(1).max(50).regex(/^[A-Z][A-Z0-9_]*$/, 'Use capital letters, digits and underscores, starting with a letter.')
+const ProfileCodeSchema = z.string().trim().min(1).max(CODE_MAX_LENGTH).regex(/^[A-Z][A-Z0-9_]*$/, 'Use capital letters, digits and underscores, starting with a letter.')
   .describe('The profile\'s key, unique among its kind: TIERS_6_OF_10, STANDARD. Capital letters, digits and underscores, starting with a letter. Migrations, seed scripts and test data find a profile by it, never by its name.');
 const ProfileDescriptionSchema = z.string().trim().min(1, 'Say what the profile is for.').max(500)
   .describe('Plain English for agents and root admins: what the profile is and why it exists. Not shown to commissioners or members, who read the display strings keyed by the code (tierProfile.<CODE>.name, pricingProfile.<CODE>.name).');

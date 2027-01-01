@@ -6,11 +6,11 @@
 import type { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { expect, jest } from '@jest/globals';
 import type { ContestResettleRepository, EventSlotState, LeagueName, ResettleCandidate } from '@poolmaster/shared/db';
-import { BackgroundJobStatus, BackgroundJobType, ContestStatus, ContestType, MatchStatus, ScoringFamily, SeasonSlotStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, ContestStatus, ContestType, MatchStatus, ScoringFamily, SeasonSlotStatus, type BackgroundJobRequest, RESETTLE_GIVE_UP_AFTER_MS } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { SlotResettleService } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
-import { RESETTLE_GIVE_UP_AFTER_MS, ResettleOf, resettleSlotContestsJob } from '../../../packages/core-api/src/modules/events/slot-resettle-job-requests';
+import { ResettleOf, resettleSlotContestsJob } from '../../../packages/core-api/src/modules/events/slot-resettle-job-requests';
 import type { SlotResettleNotices } from '../../../packages/core-api/src/modules/notifications/slot-resettle-notices';
 import { buildSportEvent } from '../../factories';
 import { expectDefined } from '../../support/expect-defined';

@@ -11,9 +11,9 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, SportEventRepository } from '@poolmaster/shared/db';
-import { CodedError, AdminOverrideFact, atMostOne, gameKickoffWithPrecisionOf, StartPrecision, type FactSource, type SportEventRoundMatchSchedule } from '@poolmaster/shared/domain';
+import { CodedError, AdminOverrideFact, atMostOne, gameKickoffWithPrecisionOf, StartPrecision, type FactSource, type SportEventRoundMatchSchedule, AdminEntryRefusal } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
-import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
+import { decideAdminEntry, refusalError, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import { writeAdminGameKickoff, type GameKickoffWriterDeps } from './game-kickoff-writer';
 import { handEntryStateOf } from './admin-entry-source';

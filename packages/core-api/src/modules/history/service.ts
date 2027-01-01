@@ -9,7 +9,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { HistoryContest, LeagueRepository, SquadRepository, SquadTrophyRun, TrophyRun } from '@poolmaster/shared/db';
-import { CupStatus, hasYearToShow, isActiveSquad, medalsOf, PlanFeature, type Squad, SummaryTile, TrophyKind, trophyForPlace } from '@poolmaster/shared/domain';
+import { CupStatus, hasYearToShow, isActiveSquad, medalsOf, PlanFeature, type Squad, SummaryTile, TrophyKind, trophyForPlace, DAY_MS } from '@poolmaster/shared/domain';
 
 import { type SquadChampionshipYearView, squadChampionshipYearOf } from '../championship/championship-views';
 import type { OpenYears } from '../championship/open-championship-reader';
@@ -52,7 +52,6 @@ export interface HistoryServiceDeps {
 /** How long a contest stays on League Home's More contests once it is final (#1763), before only My team lists it. */
 const RECENTLY_FINAL_DAYS = 3;
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** How many of a team's newest past contests My team shows before All (#1763). */
 const LATEST_PAST_CONTESTS = 3;

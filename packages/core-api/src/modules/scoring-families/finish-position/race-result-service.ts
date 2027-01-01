@@ -33,6 +33,7 @@ import {
   NO_PLAYED_SESSIONS,
   type PlayedSessions,
   SyncWriteSubject,
+  AutoWriteDecision,
 } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
@@ -56,7 +57,7 @@ import type { SettledSlotCorrections, SettledSlotsAsked } from '../settled-slot-
 import { DomainEventType } from '../../domain-events';
 import { emptySyncWriteDiagnostics, mergeSyncWriteDiagnostics, OVERRIDE_DISPOSITIONS, summarizeSyncWriteRows, type SyncWriteDiagnostics, type SyncWriteDetailRow } from '../../ingestion/core/sync-write-diagnostics';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type RaceResult as RaceResultFact } from '../../admin-overrides/fact-policies';
-import { AutoWriteDecision, decideAutoWrite, type AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
+import { decideAutoWrite, type AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
 import { standingOverridesToWrite } from '../../admin-overrides/scope-locks';
 
 /** What a feed write of race results did, for the sync run (#2045). */

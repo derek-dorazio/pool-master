@@ -10,7 +10,7 @@
  */
 
 import { z } from 'zod';
-import { BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { BackgroundJobType, type BackgroundJobRequest, CORRECTION_QUIET_WINDOW_MS, RESETTLE_GIVE_UP_AFTER_MS } from '@poolmaster/shared/domain';
 import type { BackgroundJobRepository } from '@poolmaster/shared/db';
 import type { JobRequests } from '../background-jobs/background-job-queue';
 import type { DomainEventType } from '../domain-events/domain-event';
@@ -71,12 +71,6 @@ export const CloseResettledSlotFindingsJobPayloadSchema = z.object({
 export type CloseResettledSlotFindingsJobPayload = z.infer<typeof CloseResettledSlotFindingsJobPayloadSchema>;
 
 /**
- * How long the close job waits in all before it gives up and leaves the findings open; and how
- * long a correction's Re-settle waits for a slot whose games stopped completing it (#3060).
- */
-export const RESETTLE_GIVE_UP_AFTER_MS = 24 * 60 * 60 * 1000;
-
-/**
  * The key a slot's Re-settle job waits under: one per slot, which every later request joins, and
  * by which the one waiting is found (#3346).
  */
@@ -116,12 +110,6 @@ export function resettleSlotContestsJob(
     ...(runAt === undefined ? {} : { runAt }),
   });
 }
-
-/**
- * How long a correction to a settled slot waits before the slot re-settles by itself (#3060):
- * feeds correct in bursts, and every correction inside the window joins the one waiting job.
- */
-const CORRECTION_QUIET_WINDOW_MS = 30 * 60 * 1000;
 
 /**
  * A correction to a settled slot re-settles it by itself (#3060): the slot's Re-settle job, due a

@@ -1,9 +1,8 @@
-import { EventGrouping, MatchFormat, ProviderCode, StartPrecision, ProviderSeasonType, ProviderSyncFindingKind, ProviderSyncFindingReason, SeasonSlotStatus, SlotKind, SlotProviderMatchType, type ProviderPlace, type ProviderWeekPoll, samePlace, type SyncSeasonSlot } from '@poolmaster/shared/domain';
+import { EventGrouping, MatchFormat, ProviderCode, StartPrecision, ProviderSeasonType, ProviderSyncFindingKind, ProviderSyncFindingReason, SeasonSlotStatus, SlotKind, SlotProviderMatchType, type ProviderPlace, type ProviderWeekPoll, samePlace, type SyncSeasonSlot, AutoWriteFlag } from '@poolmaster/shared/domain';
 import type { ParticipantAtProvider } from '@poolmaster/shared/db';
 import { WeekPollSync } from '../../../packages/core-api/src/modules/events/week-poll-sync';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { AdminOverrideFact, AdminOverrideKind, type StandingAdminOverride } from '@poolmaster/shared/domain';
-import { AutoWriteFlag } from '../../../packages/core-api/src/modules/admin-overrides/decide-auto-write';
 import { factAt, standingOverrideOn } from '../../support/standing-overrides';
 import { seasonPollSizeOf } from '../../support/week-polls';
 

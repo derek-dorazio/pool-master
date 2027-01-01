@@ -27,9 +27,8 @@ import fp from 'fastify-plugin';
 import type { FastifyInstance, FastifyRequest, RouteOptions } from 'fastify';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { admitsWithoutSession, REQUEST_LIMIT_PROFILE, RequestLimitProfile, type RouteAccess } from './route-access';
-import { CodedError } from '@poolmaster/shared/domain';
+import { CodedError, MINUTE_MS } from '@poolmaster/shared/domain';
 
-const MINUTE_MS = 60_000;
 
 /** How strict a profile is: its place in the declared order, loosest first. */
 function strictness(profile: RequestLimitProfile): number {

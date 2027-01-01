@@ -3,8 +3,7 @@ import { NO_STANDING_OVERRIDES, factAt, standingOverrideOn } from '../../support
 import { ADMIN_SOURCE as ROOT_ADMIN, ADMIN_SOURCE } from '../../support/fed-facts';
 import { calledVia, viaAdmin, viaJobHandler, adminStart } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
-import { AdminOverrideFact, AdminOverrideKind, MatchStatus, PeriodUnit, Sport, ProviderCode, type StandingAdminOverride } from '@poolmaster/shared/domain';
-import { AutoWriteFlag } from '../../../packages/core-api/src/modules/admin-overrides/decide-auto-write';
+import { AdminOverrideFact, AdminOverrideKind, MatchStatus, PeriodUnit, Sport, ProviderCode, type StandingAdminOverride, AutoWriteFlag } from '@poolmaster/shared/domain';
 import { StrokePlayResultService, type GolfRoundScorePatch, type StrokePlayResultServiceDeps } from '../../../packages/core-api/src/modules/scoring-families/stroke-play/stroke-play-result-service';
 import { scoringFamilyDefinitions } from '../../support/scoring-family-definitions';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';

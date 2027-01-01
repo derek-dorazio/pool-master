@@ -132,7 +132,7 @@ export interface SyncSeasonSlot {
   competitionGrouping: EventGrouping;
   /**
    * Whether the league's selected provider mapping places the slot by its Season window
-   * (DATE_WINDOW, `slot-placement.ts`'s rule). A REST_OF_PHASE slot is placed by confirmed games,
+   * (DATE_WINDOW, `placesByWindow`'s rule). A REST_OF_PHASE slot is placed by confirmed games,
    * never by window (#2771).
    */
   placedByWindow: boolean;
@@ -738,3 +738,32 @@ export function providerEventGroupOf(matched: ReadonlyArray<Pick<SyncSeasonSlot,
 
 /** The most games one Season slot holds, and so the most one confirmation of its games names (#2349). */
 export const SLOT_GAMES_MAX = 200;
+
+/**
+ * The match types under which a Season slot is placed by confirmed games, never by its window
+ * (#2349, #2375): a bowl or a conference title game. The Season read (`placedByConfirmedGames`),
+ * the sync's slot list (`restOfPhase`), the slot games read (`confirmable`) and the event field load
+ * (its placed games, #2771) all ask it.
+ */
+export const CONFIRMED_GAMES_MATCH_TYPES: readonly SlotProviderMatchType[] = [SlotProviderMatchType.REST_OF_PHASE];
+
+/** Whether a slot definition's provider mapping of this match type places the slot by confirmed games. */
+export function placesByConfirmedGames(matchType: SlotProviderMatchType): boolean {
+  return CONFIRMED_GAMES_MATCH_TYPES.includes(matchType);
+}
+
+/**
+ * The match types under which a Season slot's games are placed by its date window (#2012): the
+ * window is what a root admin sets on it (#2149). The Season read (`placedByWindow`), the sync's
+ * slot list (`placedByWindow`, which SLOT_DATES_NEEDED reads, #2771), the feed scope and the window
+ * write ask it.
+ */
+export const WINDOW_PLACED_MATCH_TYPES: readonly SlotProviderMatchType[] = [SlotProviderMatchType.DATE_WINDOW];
+
+/** Whether a slot definition's provider mapping of this match type places the slot by its date window. */
+export function placesByWindow(matchType: SlotProviderMatchType): boolean {
+  return WINDOW_PLACED_MATCH_TYPES.includes(matchType);
+}
+
+/** The match types whose rows name a place. */
+export const PLACE_MATCH_TYPES: readonly SlotProviderMatchType[] = [SlotProviderMatchType.SEASON_PLACE, SlotProviderMatchType.PROVIDER_CODE];

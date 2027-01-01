@@ -30,11 +30,9 @@ import {
   type BackgroundJobType,
   type EventNameFields,
   onlyOne,
+  HOUR_MS,
+  ACTIVITY_DEFAULT_WINDOW_HOURS,
 } from '@poolmaster/shared/domain';
-
-const HOUR_MS = 60 * 60_000;
-/** The unnarrowed grid's window: the last day. */
-export const ACTIVITY_DEFAULT_WINDOW_HOURS = 24;
 
 export interface ActivityFilters {
   sportLeagueId?: string;

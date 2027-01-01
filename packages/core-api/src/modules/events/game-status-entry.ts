@@ -11,9 +11,9 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, ContestRepository, SportEventRepository } from '@poolmaster/shared/db';
-import { CodedError, ADMIN_ENTERED_GAME_STATUSES, AdminEntryReach, AdminOverrideFact, atMostOne, ContestStatus, MATCH_INITIAL_STATUS, type MatchStatus, type NamedScheduledGame, type SportEventRoundMatchSchedule } from '@poolmaster/shared/domain';
+import { CodedError, ADMIN_ENTERED_GAME_STATUSES, AdminEntryReach, AdminOverrideFact, atMostOne, ContestStatus, MATCH_INITIAL_STATUS, type MatchStatus, type NamedScheduledGame, type SportEventRoundMatchSchedule, AdminEntryRefusal } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
-import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
+import { decideAdminEntry, refusalError, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import type { AdminEntryConsequences, GameCancelledEntryConsequence } from '../admin-overrides/admin-entry-consequence';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import type { MatchResultService } from '../scoring-families/head-to-head/match-result-service';

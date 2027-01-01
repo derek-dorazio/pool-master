@@ -18,7 +18,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { PasswordResetTokenRepository, RefreshTokenRepository, UserCredentialsRepository, UserRepository } from '@poolmaster/shared/db';
 import { type ApiErrorCode } from '@poolmaster/contract';
 import { PASSWORD_RESET_LINK_MINUTES } from '@poolmaster/shared/dto';
-import { EmailSubjectKind, EmailMessageStatus, EmailTemplateKey, PasswordResetLinkOutcome, type User } from '@poolmaster/shared/domain';
+import { EmailSubjectKind, EmailMessageStatus, EmailTemplateKey, PasswordResetLinkOutcome, type User, DAY_MS, HOUR_MS, MINUTE_MS } from '@poolmaster/shared/domain';
 import { emailRecipientOf, type EmailService } from '../email';
 import { SlidingWindowRateLimiter } from '../../core/sliding-window-rate-limiter';
 import { hashPassword } from './password-hash';
@@ -26,9 +26,6 @@ import { PasswordChangedNotifier } from './password-changed-notifier';
 
 /** Reset emails one account may be sent per hour. Over it the request still answers 202. */
 const RESET_EMAILS_PER_ACCOUNT_PER_HOUR = 3;
-const MINUTE_MS = 60_000;
-const HOUR_MS = 60 * MINUTE_MS;
-const DAY_MS = 24 * HOUR_MS;
 
 class PasswordResetError extends Error {
   constructor(

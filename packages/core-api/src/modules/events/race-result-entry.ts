@@ -14,9 +14,9 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, FieldGameRepository, FieldSideResult, SportEventRepository } from '@poolmaster/shared/db';
-import { CodedError, adminOverrideKeyOf, AdminOverrideFact, GameSideStatus } from '@poolmaster/shared/domain';
+import { CodedError, adminOverrideKeyOf, AdminOverrideFact, GameSideStatus, AdminEntryRefusal } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
-import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
+import { decideAdminEntry, refusalError, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import type { AdminEntryConsequences, SettledResultEntryConsequence } from '../admin-overrides/admin-entry-consequence';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type RaceResult } from '../admin-overrides/fact-policies';
 import { raceResultOfSide, type RaceResultService } from '../scoring-families/finish-position/race-result-service';

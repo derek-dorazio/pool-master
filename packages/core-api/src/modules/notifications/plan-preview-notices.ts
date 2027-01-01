@@ -17,7 +17,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueRepository, UserRepository } from '@poolmaster/shared/db';
-import { EmailSubjectKind, LeaguePlan, PlanCap, type League, type User, formatPersonName } from '@poolmaster/shared/domain';
+import { EmailSubjectKind, LeaguePlan, PlanCap, type League, type User, formatPersonName, DAY_MS } from '@poolmaster/shared/domain';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import {
   emailRecipientOf,
@@ -31,7 +31,6 @@ import { easternDateOf, easternDayOf } from './overnight-day';
 import { errorMessage } from '../../core/error-message';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 
-const DAY_MS = 24 * 60 * 60_000;
 /** Far enough ahead to cover every renewal date the first reminder is due for, in US Eastern dates. */
 export const LOOKAHEAD_MS = (Math.max(...PLAN_PREVIEW_REMINDER_DAYS) + 1) * DAY_MS;
 
