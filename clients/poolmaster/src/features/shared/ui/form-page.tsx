@@ -233,7 +233,7 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
           {actions}
         </>
       )}
-      {engine.discardQuestion}
+      {engine.questions}
     </form>
   );
   if (inSection) return formElement;

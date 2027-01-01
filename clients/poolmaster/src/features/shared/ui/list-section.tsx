@@ -2,7 +2,7 @@ import { List, type ListProps } from "./list-page";
 import { SectionCard } from "./section-card";
 import { useListCreate, type ListCreate } from "./use-list-create";
 
-type ListSectionProps<TRow extends { id: string }> = ListProps<TRow> & {
+type ListSectionProps<TRow extends object> = ListProps<TRow> & {
   /** What the list is for making: its one Create button, in the title bar. */
   create?: ListCreate;
   /** The title's (i), for what is not on the list or why. */
@@ -20,7 +20,7 @@ type ListSectionProps<TRow extends { id: string }> = ListProps<TRow> & {
  * Do not use it for: a page that is the list (`ListPage`); a short list that is not searched or
  * sorted (`SectionCard` rows, or `SimpleTable`).
  */
-export function ListSection<TRow extends { id: string }>({ create, help, title, ...list }: ListSectionProps<TRow>) {
+export function ListSection<TRow extends object>({ create, help, title, ...list }: ListSectionProps<TRow>) {
   const making = useListCreate(create, list.testId);
   return (
     <SectionCard bare help={help} testId={list.testId} title={title} trailing={making.actions}>
