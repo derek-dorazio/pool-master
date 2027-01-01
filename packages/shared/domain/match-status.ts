@@ -154,3 +154,10 @@ export function matchStatusMoveFrom<To extends MatchStatus>(to: To, from: readon
   const move = matchStatusMoveTo(to);
   return { ...move, from: move.from.filter((status) => from.includes(status)) };
 }
+
+/**
+ * Why a final's result cannot change its match (#3833), the checks the feed's batch and the
+ * admin's single entry share (`resultRefusal`): its teams are not both known, its scores cannot be
+ * saved, or a next match its winner or loser plays has a result or scores.
+ */
+export type ResultRefusalCode = 'MATCH_SIDES_NOT_SET' | 'MATCH_RESULT_INVALID' | 'SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED';

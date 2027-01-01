@@ -39,79 +39,7 @@ import type {
   BracketSeatRepository,
   SportEventContestReader,
 } from '@poolmaster/shared/db';
-import {
-  CodedError, AdminOverrideFact,
-  type ProviderCode,
-  type AutoReleaseCheck,
-  AutoReleaseCheckOutcome,
-  eventDatesFromSlots,
-  type StartPrecision,
-  type StartWithPrecision,
-  eventPlaysMatches,
-  eventSportDefinition,
-  isProviderSyncedEvent,
-  isWithinAutoReleaseWindow,
-  nextSlotToStart,
-  isRoundlessPostseason,
-  matchProviderSlots,
-  placePlaysByBracket,
-  placeSlotsByName,
-  type ProviderSlotPlay,
-  type ProviderSession,
-  type SessionRound,
-  sessionRounds,
-  NO_PLAYED_SESSIONS,
-  slotNeedsDates,
-  SlotWindowStatus,
-  ReleaseAttemptOutcome,
-  type ReleaseAttemptResult,
-  ReleaseAttemptSkipReason,
-  type ReleaseCheck,
-  SeasonSlotStatus,
-  takesAnEvent,
-  type ReleaseCheckKey,
-  type SportEvent,
-  SportEventStatus,
-  type ContestType,
-  type SportEventShownTierSlot,
-  type SportEventTierSlot,
-  tierSetSlotOf,
-  type SportLeagueSeasonSlot,
-  eventGroupOf,
-  providerEventGroupOf,
-  slotDatesChange,
-  playKeepingTimedStart,
-  timedStartCodes,
-  withTimedStart,
-  type ProviderTimedStart,
-  sportVocabulary,
-  type SlotNamePattern,
-  type SyncSeasonSlot,
-  EventGrouping,
-  ProviderEventIdKind,
-  MatchFormat,
-  type CompetitionFormat,
-  samePlace,
-  SlotProviderMatchType,
-  type ProviderPlace,
-  TierSetKind,
-  eventNameSourceOf,
-  EVENT_FACT_SYNC_KINDS,
-  type HandEntryState,
-  EventNameSetBy,
-  type EventFactEntryOffers,
-  type StandingAdminOverride,
-  hasSportEventStarted,
-  isEventReleased,
-  hasSeasonSlotStarted,
-  isTierSetEditable,
-  areEventSeedsLocked,
-  sportEventStatusStepsOfSlots,
-  type EventReleaseConsequence,
-  onlyOne,
-  type SportEventSyncDetail,
-  type SportEventWithRoundCount,
-} from '@poolmaster/shared/domain';
+import { CodedError, AdminOverrideFact, type ProviderCode, type AutoReleaseCheck, AutoReleaseCheckOutcome, eventDatesFromSlots, type StartPrecision, type StartWithPrecision, eventPlaysMatches, eventSportDefinition, isProviderSyncedEvent, isWithinAutoReleaseWindow, nextSlotToStart, isRoundlessPostseason, matchProviderSlots, placePlaysByBracket, placeSlotsByName, type ProviderSlotPlay, type ProviderSession, type SessionRound, sessionRounds, NO_PLAYED_SESSIONS, slotNeedsDates, SlotWindowStatus, ReleaseAttemptOutcome, type ReleaseAttemptResult, ReleaseAttemptSkipReason, type ReleaseCheck, SeasonSlotStatus, takesAnEvent, type ReleaseCheckKey, type SportEvent, SportEventStatus, type ContestType, type SportEventShownTierSlot, type SportEventTierSlot, tierSetSlotOf, type SportLeagueSeasonSlot, eventGroupOf, providerEventGroupOf, slotDatesChange, playKeepingTimedStart, timedStartCodes, withTimedStart, type ProviderTimedStart, sportVocabulary, type SlotNamePattern, type SyncSeasonSlot, EventGrouping, ProviderEventIdKind, MatchFormat, type CompetitionFormat, samePlace, SlotProviderMatchType, type ProviderPlace, TierSetKind, eventNameSourceOf, EVENT_FACT_SYNC_KINDS, type HandEntryState, EventNameSetBy, type EventFactEntryOffers, type StandingAdminOverride, hasSportEventStarted, isEventReleased, hasSeasonSlotStarted, isTierSetEditable, areEventSeedsLocked, sportEventStatusStepsOfSlots, type EventReleaseConsequence, onlyOne, type SportEventSyncDetail, type SportEventWithRoundCount, type EventOwnFact, EVENT_OWN_FACTS } from '@poolmaster/shared/domain';
 import { eventViewOf, type SportEventView } from './event-standing';
 import { eventFactEntryOffersOf, type EventFactAdmin, type EventFactEntries } from './event-fact-entries';
 import type { PlayedSessionsReads } from '../sport-catalog/played-sessions-reader';
@@ -436,10 +364,6 @@ const PROVIDER_DETAILS_BY_STATUS: Readonly<Record<SportEventStatus, ReadonlyArra
 
 /** Every detail the events sync keeps current, in the order its change rows list them. */
 const PROVIDER_DETAIL_FIELDS = ['name', 'venue', 'location', 'startDate', 'end', 'format'] as const satisfies ReadonlyArray<ProviderEventDetailsChange['changed'][number]>;
-
-/** An event's own facts a root admin may correct (#3285, #3710): its name, venue and location. */
-const EVENT_OWN_FACTS = [AdminOverrideFact.EVENT_NAME, AdminOverrideFact.EVENT_VENUE, AdminOverrideFact.EVENT_LOCATION] as const;
-type EventOwnFact = (typeof EVENT_OWN_FACTS)[number];
 
 /**
  * The feed's own name, venue and location for a linked event (#3285, #3710): its name undefined where the model

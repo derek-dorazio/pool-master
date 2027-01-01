@@ -1,4 +1,4 @@
-import { type ProviderCode, ProviderHealthStatus, ProviderSyncKind, SportEventStatus, type EventGrouping, type ProviderSeasonType } from '@poolmaster/contract';
+import { type ProviderCode, ProviderGameState, ProviderHealthStatus, ProviderSyncKind, SportEventStatus, type EventGrouping, type ProviderSeasonType } from '@poolmaster/contract';
 import { HOUR_MS } from './durations';
 import type { ProviderPlace } from './slot-matching';
 import type { CalendarWeek } from './calendar-weeks';
@@ -273,3 +273,6 @@ export function providerHealthOfRuns(counts: Pick<ProviderSyncRunCounts, 'finish
     : counts.failed === counts.finished ? ProviderHealthStatus.DOWN : ProviderHealthStatus.DEGRADED;
   return { status, errorRate };
 }
+
+/** The states of a provider's game that carry a score. */
+export const SCORED_STATES: ReadonlySet<ProviderGameState> = new Set([ProviderGameState.FINAL, ProviderGameState.IN_PROGRESS]);

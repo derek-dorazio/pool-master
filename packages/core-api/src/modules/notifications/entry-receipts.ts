@@ -21,24 +21,7 @@ import type {
   SquadMembershipRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
-import {
-  EmailSubjectKind,
-  isActiveAccount,
-  formatPersonName,
-  type ContestRow,
-  formatSpread,
-  type League,
-  PickEmMode,
-  ContestType,
-  type SportEvent,
-  type SportEventRoundMatchStructure,
-  sportVocabulary,
-  type SquadMembership,
-  type User,
-  matchSpread,
-  sideOfParticipant,
-  itemAt,
-} from '@poolmaster/shared/domain';
+import { EmailSubjectKind, isActiveAccount, formatPersonName, type ContestRow, formatSpread, type League, PickEmMode, ContestType, type SportEvent, type SportEventRoundMatchStructure, sportVocabulary, type SquadMembership, type User, matchSpread, sideOfParticipant, itemAt, PickHolderKind } from '@poolmaster/shared/domain';
 import {
   emailRecipientOf,
   EntryReceiptKind,
@@ -52,7 +35,7 @@ import {
   type GamePickLine,
 } from '../email';
 import { pickedSideOf, type GamePickGame, type GamePickTeam, type GamePicksView } from '../selections/prediction-service';
-import { holderOf, PickHolderKind } from '../scoring-families/head-to-head/pick-holder';
+import { holderOf } from '../scoring-families/head-to-head/pick-holder';
 import type { SquaresBoard } from '../selections/squares-service';
 import { errorMessage } from '../../core/error-message';
 

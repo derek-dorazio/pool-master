@@ -42,59 +42,14 @@ import type {
 } from '@poolmaster/shared/db';
 import type { FieldRatingsReads } from './field-ratings-reader';
 import type { EventGamesReads } from './event-games-reader';
-import {
-  CodedError, findBudgetPricingProblem,
-  priceOnBudgetCurve,
-  type BudgetPricingValues,
-  tierSetSlotOf,
-  seasonPoolOf,
-  type SeasonPool,
-  isTierSetEditable,
-  FieldOrderBasis,
-  fieldOrderValue,
-  orderField,
-  placeByLayout,
-  tierCountOf,
-  TierProfileType,
-  TierSetKind,
-  priceFieldOnBudgetCurve,
-  slotPricingOf,
-  ValuationSource,
-  type SlotPricing,
-  type SlotTierSettings,
-  type SportEvent,
-  type SportLeague,
-  type SportEventParticipant,
-  type SportEventParticipantStatus,
-  type SportEventSlotParticipantValuation,
-  type SportEventSlotTier,
-  type ContestSetSlot,
-  setSalaryCap,
-  slotTierLayoutOf,
-  type SportEventShownTierSlot,
-  type SportEventTierSlot,
-  type SportLeagueSeasonSlot,
-  type StandingAdminOverride,
-  type PlatformPricingProfile,
-  type PlatformTierProfile,
-  TierSpread,
-  isInField,
-  itemAt,
-  hasSlotLeftToStart,
-  AdminOverrideCloseReason,
-  AdminOverrideFact,
-  FactCalculation,
-  type AdminFactSource,
-  type ContestType,
-  isEventReleased,
-} from '@poolmaster/shared/domain';
+import { CodedError, findBudgetPricingProblem, priceOnBudgetCurve, type BudgetPricingValues, tierSetSlotOf, seasonPoolOf, type SeasonPool, isTierSetEditable, FieldOrderBasis, fieldOrderValue, orderField, placeByLayout, tierCountOf, TierProfileType, TierSetKind, priceFieldOnBudgetCurve, slotPricingOf, ValuationSource, type SlotPricing, type SlotTierSettings, type SportEvent, type SportLeague, type SportEventParticipant, type SportEventParticipantStatus, type SportEventSlotParticipantValuation, type SportEventSlotTier, type ContestSetSlot, setSalaryCap, slotTierLayoutOf, type SportEventShownTierSlot, type SportEventTierSlot, type SportLeagueSeasonSlot, type StandingAdminOverride, type PlatformPricingProfile, type PlatformTierProfile, TierSpread, isInField, itemAt, hasSlotLeftToStart, AdminOverrideCloseReason, AdminOverrideFact, FactCalculation, type AdminFactSource, type ContestType, isEventReleased, VALUATION_FACTS } from '@poolmaster/shared/domain';
 import { notInFieldError } from './errors';
 import { decideAdminEntry, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
 import type { OverrideFindings } from '../ingestion/findings/override-findings';
 import { handFactSourceOf } from './admin-entry-source';
-import { VALUATION_FACTS, ValuationOverrides } from './valuation-overrides';
+import { ValuationOverrides } from './valuation-overrides';
 import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
 
 /** One field row's place in a tier. */

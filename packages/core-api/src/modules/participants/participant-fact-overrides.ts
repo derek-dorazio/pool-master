@@ -12,22 +12,11 @@
  * unit of work. A root admin's entry takes the same row's lock first.
  */
 import type { AdminOverrideRepository, ParticipantFactValues, SportLeagueParticipantRepository } from '@poolmaster/shared/db';
-import {
-  AdminOverrideFact,
-  SyncWriteSubject,
-  type AdminOverrideSyncEffect,
-  type SportLeagueParticipant,
-  type ParticipantStatus,
-  type ProviderCode,
-  type StandingAdminOverride,
-} from '@poolmaster/shared/domain';
+import { AdminOverrideFact, SyncWriteSubject, type AdminOverrideSyncEffect, type SportLeagueParticipant, type ParticipantStatus, type ProviderCode, type StandingAdminOverride, PARTICIPANT_FACTS } from '@poolmaster/shared/domain';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type AdminOverrideFactPolicy, type AdminOverrideFactValues, type ParticipantName } from '../admin-overrides/fact-policies';
 import { AutoWriteDecision, decideAutoWrite, type AdminOverrideFlagRaise, type AutoWriteOutcome } from '../admin-overrides/decide-auto-write';
 import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
 import { OVERRIDE_DISPOSITIONS, type SyncWriteDetailRow } from '../ingestion/core/sync-write-diagnostics';
-
-/** A participant's own facts an override may hold (#3285): the facts every participant writer reads the standing overrides of. */
-const PARTICIPANT_FACTS = [AdminOverrideFact.PARTICIPANT_NAME, AdminOverrideFact.PARTICIPANT_NATIONALITY, AdminOverrideFact.PARTICIPANT_STATUS] as const;
 
 /** What a feed states of one participant's own facts this run: null for a fact it does not state. */
 export interface FedParticipantFacts {

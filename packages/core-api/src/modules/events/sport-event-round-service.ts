@@ -10,10 +10,8 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { SportEventRoundCreate, SportEventRoundRepository, SportEventRoundSchedule } from '@poolmaster/shared/db';
-import { CodedError, MatchFormat, NO_ROUND_RESULTS, type SportEventStatus, roundProgressOf, type RoundProgress, type SportEventRound, soleItem, hasSportEventStarted } from '@poolmaster/shared/domain';
+import { CodedError, MatchFormat, NO_ROUND_RESULTS, type SportEventStatus, roundProgressOf, type RoundProgress, type SportEventRound, soleItem, hasSportEventStarted, DAY_MS } from '@poolmaster/shared/domain';
 import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
-
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 /**
  * Which of the event's rounds a game is in, by its Season slot and the round it states within the
@@ -215,7 +213,7 @@ export function statedRoundCountOf(
 export function dailyRoundSchedule(rounds: number, startDate: Date): SportEventRoundSchedule[] {
   return Array.from({ length: rounds }, (_, index) => ({
     roundNumber: index + 1,
-    scheduledDate: new Date(startDate.getTime() + index * MS_PER_DAY),
+    scheduledDate: new Date(startDate.getTime() + index * DAY_MS),
   }));
 }
 

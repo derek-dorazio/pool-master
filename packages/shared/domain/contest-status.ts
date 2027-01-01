@@ -1,5 +1,6 @@
 import { ContestStatus } from '@poolmaster/contract';
 import { fromsInto, type AnyStatusMove, type StatusMove, type StatusMoves } from './status-moves';
+import { DAY_MS } from './durations';
 
 /**
  * A contest's declared status moves (#3160), keyed by the status it is in. Its commissioner opens
@@ -79,3 +80,6 @@ export function contestHistoryYear(contest: { status: ContestStatus; championshi
 
 /** How long after its last covered slot started an unopened draft is kept. */
 export const ABANDONED_DRAFT_KEPT_DAYS = 90;
+
+/** How long after its slot or Game finished a settle job waits for its contests to go live before it gives up (#2927). */
+export const GO_LIVE_WAIT_MS = DAY_MS;

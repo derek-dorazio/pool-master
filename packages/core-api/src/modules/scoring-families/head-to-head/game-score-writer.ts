@@ -43,39 +43,7 @@
  * A play-in game (the First Four's) is a match of the bracket's first round like any other, and
  * its winner advances into the next round's side its match feeds (#2184).
  */
-import { SeriesFormat, type ProviderCode,
-  compareMatchPlaces,
-  describeMatchPlace,
-  matchPlaceOf,
-  HomeAway,
-  MatchStatus,
-  gameNumbered,
-  countsToSeries,
-  seriesGameStateOf,
-  homeAwayOf,
-  isMatchDecided,
-  winningSide,
-  ProviderGameState,
-  ProviderSyncFindingKind,
-  ProviderSyncFindingReason,
-  type SportEventRoundMatchResults,
-  type SportEventRoundMatchStructure,
-  type SportEventRoundMatchGame,
-  matchIsNeutralSite,
-  sidesSetAt,
-  CompetitionFieldSource,
-  PeriodKind,
-  AdminOverrideFact,
-  AdminOverrideSubject,
-  AdminOverrideKind,
-  type AdminOverrideSyncEffect,
-  type StandingAdminOverride,
-  type GamePeriodScore,
-  soleItem,
-  SyncWriteSubject,
-  winnerOfSides,
-  isMatchStarted,
-} from '@poolmaster/shared/domain';
+import { SeriesFormat, type ProviderCode, compareMatchPlaces, describeMatchPlace, matchPlaceOf, HomeAway, MatchStatus, gameNumbered, countsToSeries, seriesGameStateOf, homeAwayOf, isMatchDecided, winningSide, ProviderGameState, ProviderSyncFindingKind, ProviderSyncFindingReason, type SportEventRoundMatchResults, type SportEventRoundMatchStructure, type SportEventRoundMatchGame, matchIsNeutralSite, sidesSetAt, CompetitionFieldSource, PeriodKind, AdminOverrideFact, AdminOverrideSubject, AdminOverrideKind, type AdminOverrideSyncEffect, type StandingAdminOverride, type GamePeriodScore, soleItem, SyncWriteSubject, winnerOfSides, isMatchStarted, SCORED_STATES } from '@poolmaster/shared/domain';
 import { seriesStandingOf, type SeriesCount, type SeriesGameState } from './series-standing';
 import { randomUUID } from 'node:crypto';
 import type { Clock } from '../../../core/clock';
@@ -1119,8 +1087,6 @@ function resultFromGame(
   ].sort((left, right) => left.sideNumber - right.sideNumber);
   return { winnerSideNumber: winnerOfSides([home, away]), sides };
 }
-
-const SCORED_STATES: ReadonlySet<ProviderGameState> = new Set([ProviderGameState.FINAL, ProviderGameState.IN_PROGRESS]);
 
 /** The Game's status for each state the provider reports a game in. */
 const GAME_STATUS_BY_STATE: Readonly<Record<ProviderGameState, MatchStatus>> = {

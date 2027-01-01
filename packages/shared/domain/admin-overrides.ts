@@ -399,3 +399,16 @@ export type CalculatedFactsWrite = { source: SystemFactSource; at: Date; overrid
 export function unheldFactsWriteOf(source: FactSource, at: Date): EnterableFactsWrite {
   return source.kind === 'FEED' || source.kind === 'SYSTEM' ? { source, at, overrideEffects: [] } : { source, at, overrideEffects: [] };
 }
+
+/** An event's own facts a root admin may correct (#3285, #3710): its name, venue and location. */
+export const EVENT_OWN_FACTS = [AdminOverrideFact.EVENT_NAME, AdminOverrideFact.EVENT_VENUE, AdminOverrideFact.EVENT_LOCATION] as const;
+export type EventOwnFact = (typeof EVENT_OWN_FACTS)[number];
+
+/** The facts of a slot's tier set a root admin may override: what the calculation reads standing before it writes. */
+export const VALUATION_FACTS = [AdminOverrideFact.SLOT_VALUATION_TIER, AdminOverrideFact.SLOT_VALUATION_PRICE] as const;
+
+/** A participant's own facts an override may hold (#3285): the facts every participant writer reads the standing overrides of. */
+export const PARTICIPANT_FACTS = [AdminOverrideFact.PARTICIPANT_NAME, AdminOverrideFact.PARTICIPANT_NATIONALITY, AdminOverrideFact.PARTICIPANT_STATUS] as const;
+
+/** Every fact of a field row: what one read of a field write's standing overrides asks for. */
+export const FIELD_ROW_FACTS: readonly AdminOverrideFact[] = [AdminOverrideFact.FIELD_ROW_RANKING, AdminOverrideFact.FIELD_ROW_SEED, AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN, AdminOverrideFact.FIELD_ROW_STATUS];

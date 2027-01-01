@@ -247,3 +247,6 @@ export function sportEventStatusStepsOfSlots(current: SportEventStatus, slotStat
 export function offeredSlotStatusMoves(status: SeasonSlotStatus, { yearClosed }: { yearClosed: boolean }): readonly AdminSlotStatusTarget[] {
   return yearClosed ? [] : adminSlotStatusMoves(status, { playedByEvent: true });
 }
+
+/** Why a Re-settle of the slot is refused, or null when it is allowed. */
+export type SlotResettleRefusal = 'SEASON_SLOT_NOT_COMPLETED' | 'CHAMPIONSHIP_YEAR_CLOSED';

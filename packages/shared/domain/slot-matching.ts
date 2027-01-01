@@ -735,3 +735,6 @@ export function providerEventGroupOf(matched: ReadonlyArray<Pick<SyncSeasonSlot,
   const testGroup = matched.filter((slot) => slot.testSlot).map((slot) => slot.seasonSlotId).sort()[0];
   return (slot) => (slot.testSlot && testGroup !== undefined ? testGroup : eventGroupOf(slot));
 }
+
+/** The most games one Season slot holds, and so the most one confirmation of its games names (#2349). */
+export const SLOT_GAMES_MAX = 200;

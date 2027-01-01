@@ -14,36 +14,7 @@ import type {
   SportLeaguePageRun,
   SportEventContestReader,
 } from '@poolmaster/shared/db';
-import {
-  isInField,
-  AutoReleaseCheckOutcome,
-  autoReleaseWindowOpensAt,
-  nextSlotToStart,
-  fieldOrderDecision,
-  orderSportLeagueSeasons,
-  orderSportLeagueStructure,
-  participantAddedByOf,
-  ProviderSyncKind,
-  syncMappingsOf,
-  syncProviderOf,
-  ProviderSyncRunStatus,
-  SportEventReleaseAtKind,
-  SportEventReleaseMode,
-  SportLeagueSyncAction,
-  SportLeagueSyncMode,
-  type SportEventOverview,
-  type SportLeagueEventOverview,
-  type SportLeagueParticipantOverview,
-  type SportLeagueSeasonList,
-  type SportLeagueConference,
-  type SportLeaguePosition,
-  type SportLeagueStructure,
-  type SportLeagueSync,
-  type SportLeagueSyncProvider,
-  type SportLeagueSyncs,
-  isEventReleased,
-  offeredSlotStatusMoves,
-} from '@poolmaster/shared/domain';
+import { isInField, AutoReleaseCheckOutcome, autoReleaseWindowOpensAt, nextSlotToStart, fieldOrderDecision, orderSportLeagueSeasons, orderSportLeagueStructure, participantAddedByOf, ProviderSyncKind, syncMappingsOf, syncProviderOf, ProviderSyncRunStatus, SportEventReleaseAtKind, SportEventReleaseMode, SportLeagueSyncAction, SportLeagueSyncMode, type SportEventOverview, type SportLeagueEventOverview, type SportLeagueParticipantOverview, type SportLeagueSeasonList, type SportLeagueConference, type SportLeaguePosition, type SportLeagueStructure, type SportLeagueSync, type SportLeagueSyncProvider, type SportLeagueSyncs, isEventReleased, offeredSlotStatusMoves, EVENT_SYNC_KINDS } from '@poolmaster/shared/domain';
 import { documentCoversOneEvent } from '@poolmaster/shared/dto';
 import { failedRunItemsOf, issuesOf, syncHealthOf, syncKindsRun, syncOffReasonOf } from './sport-league-overview';
 import type { ProviderWebhookSwitch } from '../ingestion/provider-webhook-switch';
@@ -184,7 +155,7 @@ export class SportLeaguePageService {
     const documentDownloads = await this.deps.documentDownloads.downloadsOf({
       sportLeagueId: facts.league.id,
       sportEventId,
-      kinds: loadedDocumentKinds(eventSyncLeagueOf(facts)).filter((kind) => EVENT_SYNC_KINDS.includes(kind)),
+      kinds: loadedDocumentKinds(eventSyncLeagueOf(facts)).filter((kind) => EVENT_SYNC_KINDS.some((each) => each === kind)),
     });
     return buildSportEventOverview(facts, { scoresByWebhook: this.scoresByWebhook(facts.league), now: this.now(), documentDownloads });
   }
@@ -329,9 +300,6 @@ function eventSyncLeagueOf({ league, event }: Pick<SportEventPageFacts, 'league'
   return event.isTestData ? { ...league, syncProviders: [] } : league;
 }
 
-/** The syncs that run on one event: its field and its live scores and results. The event list is the league's. */
-const EVENT_SYNC_KINDS: readonly ProviderSyncKind[] = [ProviderSyncKind.FIELD, ProviderSyncKind.SCORES];
-
 /**
  * One event's overview (#1889), by the League page's rules: its field and scores syncs from its
  * own latest runs (all OFF for an event no provider syncs, such as one an admin made in a synced
@@ -346,8 +314,8 @@ export function buildSportEventOverview(
   const { league, event, latestRuns } = facts;
   const synced = !event.isTestData;
   const syncLeague = eventSyncLeagueOf(facts);
-  const eventRuns = latestRuns.filter((run) => EVENT_SYNC_KINDS.includes(run.kind));
-  const syncs = buildSportLeagueSyncs(syncLeague, eventRuns, { ...context, syncsRoster: false, readsBoxScores: false, rowsOf: SyncRowsOf.EVENT }).filter((sync) => EVENT_SYNC_KINDS.includes(sync.kind));
+  const eventRuns = latestRuns.filter((run) => EVENT_SYNC_KINDS.some((each) => each === run.kind));
+  const syncs = buildSportLeagueSyncs(syncLeague, eventRuns, { ...context, syncsRoster: false, readsBoxScores: false, rowsOf: SyncRowsOf.EVENT }).filter((sync) => EVENT_SYNC_KINDS.some((each) => each === sync.kind));
   const failedRuns = eventRuns.filter((run) => run.status === ProviderSyncRunStatus.FAILED);
   const check = event.lastReleaseCheck;
   const held = !isEventReleased(event) && check?.outcome === AutoReleaseCheckOutcome.HELD

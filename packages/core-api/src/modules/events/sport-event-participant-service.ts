@@ -33,30 +33,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { OWN_TEAM_SET, type EventSetSlotReads } from './event-set-slot-reader';
 import type { EventGamesReads } from './event-games-reader';
-import {
-  CodedError, AdminOverrideFact,
-  AdminOverrideSubject,
-  areEventSeedsLocked,
-  type FieldRowEntryOffer,
-  type AdminFactEntryRefusalCode,
-  type FactSource,
-  type FieldRowEntryOffers,
-  type FieldRowStatusConsequence,
-  SPORT_EVENT_PARTICIPANT_STATUS_MOVES,
-  SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS,
-  type SportEventParticipantStatus,
-  tierSetSlotOf,
-  type SportEventTierSlot,
-  type SportEventParticipant,
-  TierSetKind,
-  onlyOne,
-  unheldFactsWriteOf,
-  type AdminFactSource,
-  type StandingAdminOverride,
-  CONTEST_RESULTS_SHOWN_IN,
-  isInField,
-  isEventReleased,
-} from '@poolmaster/shared/domain';
+import { CodedError, AdminOverrideFact, AdminOverrideSubject, areEventSeedsLocked, type FieldRowEntryOffer, type AdminFactEntryRefusalCode, type FactSource, type FieldRowEntryOffers, type FieldRowStatusConsequence, SPORT_EVENT_PARTICIPANT_STATUS_MOVES, SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS, type SportEventParticipantStatus, tierSetSlotOf, type SportEventTierSlot, type SportEventParticipant, TierSetKind, onlyOne, unheldFactsWriteOf, type AdminFactSource, type StandingAdminOverride, CONTEST_RESULTS_SHOWN_IN, isInField, isEventReleased, VALUATION_FACTS, FIELD_ROW_FACTS } from '@poolmaster/shared/domain';
 import { EventFieldVersions, type EventDerivations } from './event-derivations';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { NO_JOBS_FOR_WRITE, type JobsForWrite } from '../background-jobs/background-job-queue';
@@ -65,9 +42,8 @@ import { fieldReadEventOf } from './event-field-reader';
 import { assertTierSetEditable, requireTierSetSlot } from './sport-event-tier-service';
 import { AdminEntryRefusal, decideAdminEntry, entryOfferOf, refusalError, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
-import { FIELD_ROW_FACTS, FIELD_ROW_NUMBER_COLUMNS, FIELD_ROW_NUMBER_FACTS, type FieldRowNumberColumn } from './field-row-facts';
+import { FIELD_ROW_NUMBER_COLUMNS, FIELD_ROW_NUMBER_FACTS, type FieldRowNumberColumn } from './field-row-facts';
 import { HAND_ENTRY_NOTE_REQUIRED, handFactSourceOf } from './admin-entry-source';
-import { VALUATION_FACTS } from './valuation-overrides';
 import { fieldRowsHeldByOverrides } from '../admin-overrides/held-rows';
 import { AutoWriteFlag } from '../admin-overrides/decide-auto-write';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';

@@ -31,7 +31,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { EventBracketSeats, EventBracketSeatsReads } from '../events/event-bracket-seats-reader';
 import type { Clock } from '../../core/clock';
-import { GameSidePickRefusal, SlotPicksRefusal, PicksSubmitRefusal, LeagueStatus, ContestEntryStatus, contestEntryStatusMoveTo, ContestStatus, PickEmMode, PickOutcome, PredictionVoidReason, ContestType, contestEntrySlotStatus, contestEntrySlotTiebreaker, entrySlotScope, entrySlotOfCoveredSlot, coversMatchRound, hasEntered, isPredictionContestType, isActiveSquadMembership, survivorLivesOf, hasMissedCoveredSlot, hasSportEventStarted, isOutBeforeSlot, isEventVisibleTo, tiebreakerGuessIssue, GamePickBasis, isPickEmScoring, pollRankOf, pollsBySeasonSlot, rankedSlate, MatchStatus, picksCheckTimesOf, PickWindow, PredictionIssueKind } from '@poolmaster/shared/domain';
+import { GameSidePickRefusal, SlotPicksRefusal, PicksSubmitRefusal, LeagueStatus, ContestEntryStatus, contestEntryStatusMoveTo, ContestStatus, PickEmMode, PickOutcome, PredictionVoidReason, ContestType, contestEntrySlotStatus, contestEntrySlotTiebreaker, entrySlotScope, entrySlotOfCoveredSlot, coversMatchRound, hasEntered, isPredictionContestType, isActiveSquadMembership, survivorLivesOf, hasMissedCoveredSlot, hasSportEventStarted, isOutBeforeSlot, isEventVisibleTo, tiebreakerGuessIssue, GamePickBasis, isPickEmScoring, pollRankOf, pollsBySeasonSlot, rankedSlate, MatchStatus, picksCheckTimesOf, PickWindow, PredictionIssueKind, PickHolderKind } from '@poolmaster/shared/domain';
 import { slotLabel } from '@poolmaster/shared/display-strings';
 import { gamePickTeamOf, teamByFieldRow, weekGameKickoff, weekGameSidesOf, type GamePickTeam, type WeekGameSide } from './week-games';
 import type {
@@ -59,7 +59,7 @@ import { gamesTakingChanges } from '../contests/slots-taking-picks';
 import { areMatchPicksOpen, areMatchPicksRevealed, contestCutoff, cutoffTiming, hasGameToLock, lockedOnlyPick, matchPickLocksAt, slotPicksRefusal, type EventTiming } from '../contests/entry-window';
 import { knockoutSeeds, withdrawnRowIds } from '../scoring-families/head-to-head/score-team';
 import { fedSeatsOf, pickedTeamOf, predictedOn, predictedSideOf, realSides, type FedSeat, type PredictedSides, type ScoredBracketPick } from '../scoring-families/head-to-head/bracket-picks';
-import { holderIdOf, holderOf, PickHolderKind, type PickTeamColumns } from '../scoring-families/head-to-head/pick-holder';
+import { holderIdOf, holderOf, type PickTeamColumns } from '../scoring-families/head-to-head/pick-holder';
 import { reseedByesOf } from '../events/seeded-bracket';
 import type { ReseedBye } from '../events/bracket-reseed';
 import { VOIDING_CONTEST_TYPES, contestConfidenceGames, contestPickedGames, getPredictionEngine } from './prediction-engines/registry';

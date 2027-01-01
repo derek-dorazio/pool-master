@@ -32,36 +32,12 @@
  * - **The tiebreaker** is the total points scored in the final, both teams together (design §5.2);
  *   the entry closest to it ranks first among entries with the same points.
  */
-import {
-  MatchSideOutcome,
-  opposingSideOf,
-  sideParticipantId,
-  winningSide,
-  MatchStatus,
-  PickOutcome,
-  SlotKind,
-  PlayInLinkTargetKind,
-  PlayInOutcome,
-  playInSeatsFeeding,
-  finalRoundsOfMatches,
-  coveredRoundPoints,
-  coversMatchRound,
-  playsKnockoutRounds,
-  type ContestRoundCoverage,
-  type KnockoutRoundPointsSettings,
-  type SportEventRoundMatchStructure,
-  compareTieOrders,
-  rankSortedStandings,
-  tiebreakerDistance,
-  openingRoundNumber,
-  itemAt,
-  soleItem,
-} from '@poolmaster/shared/domain';
+import { MatchSideOutcome, opposingSideOf, sideParticipantId, winningSide, MatchStatus, PickOutcome, SlotKind, PlayInLinkTargetKind, PlayInOutcome, playInSeatsFeeding, finalRoundsOfMatches, coveredRoundPoints, coversMatchRound, playsKnockoutRounds, type ContestRoundCoverage, type KnockoutRoundPointsSettings, type SportEventRoundMatchStructure, compareTieOrders, rankSortedStandings, tiebreakerDistance, openingRoundNumber, itemAt, soleItem, PickHolderKind } from '@poolmaster/shared/domain';
 import type { EventBracketSeats } from '../../events/event-bracket-seats-reader';
 import { proposeRoundMatchups, reseededRounds, type ReseedBye } from '../../events/bracket-reseed';
 import { slotTiebreakerGame } from './game-picks';
 import { byeEntries, upsetBonusFor } from './score-team';
-import { holderIdOf, holderOf, PickHolderKind, sameHolder, teamHolder, type PickHolder, type PickTeamColumns } from './pick-holder';
+import { holderIdOf, holderOf, sameHolder, teamHolder, type PickHolder, type PickTeamColumns } from './pick-holder';
 
 /** One bracket pick: a team, or a play-in-fed seat (10h.2f.2), an entry says wins one game. Exactly one is set. */
 export interface BracketPick extends PickTeamColumns {

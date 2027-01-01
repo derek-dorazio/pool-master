@@ -25,7 +25,7 @@ import type {
   SportEventRow,
 } from '@poolmaster/shared/db';
 import type { EventGamesReads } from './event-games-reader';
-import type { AutoReleaseCheck, BackgroundJobOutcome, BackgroundJobRequest, ContestWithDraw, ContestRow, SportEvent, ContestCutoffKind } from '@poolmaster/shared/domain';
+import { type AutoReleaseCheck, type BackgroundJobOutcome, type BackgroundJobRequest, type ContestWithDraw, type ContestRow, type SportEvent, type ContestCutoffKind, GO_LIVE_WAIT_MS } from '@poolmaster/shared/domain';
 import {
   CodedError, BackgroundJobType,
   CONTEST_GOES_LIVE_FROM,
@@ -144,8 +144,6 @@ const AT_CUTOFF: readonly ContestStatus[] = CONTEST_STATUSES_AT_CUTOFF;
 
 /** How soon a settle job that found a contest not live, and no go-live job for it, looks again (#2927). */
 const GO_LIVE_RECHECK_MS = 60 * 1000;
-/** How long after its slot or Game finished a settle job waits for its contests to go live before it gives up (#2927). */
-const GO_LIVE_WAIT_MS = 24 * 60 * 60 * 1000;
 
 /**
  * The one writer of `SportEvent.status`; every caller passes its actor, never its own copy of a

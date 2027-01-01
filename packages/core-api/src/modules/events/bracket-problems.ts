@@ -3,11 +3,8 @@
  * load names and the event's rounds, field and reseeding, which `SportEventBracketService` asks
  * before it writes a load or adds rounds, and which answer every problem found.
  */
-import { describeMatchPlace, HomeAway, type MatchPlace, MatchPlaceMap } from '@poolmaster/shared/domain';
+import { describeMatchPlace, HomeAway, type MatchPlace, MatchPlaceMap, MATCH_SIDE_NUMBERS } from '@poolmaster/shared/domain';
 import type { BracketMatchInput } from './sport-event-bracket-service';
-
-/** The side numbers every match has. */
-const SIDE_NUMBERS = [1, 2] as const;
 
 /** A match being loaded's team on a side, or null. */
 function inputSideOf(match: Pick<BracketMatchInput, 'sides'>, sideNumber: number): string | null {
@@ -87,7 +84,7 @@ export function findBracketProblems(
       problems.push(`${describeMatchPlace(match)} ${match.isNeutralSite ? 'is at a neutral site, so neither side is home or away' : 'needs one home side and one away side'}`);
     }
     const sideOwners = context.nonKnockoutRounds?.has(match.roundNumber) === true ? new Map<string, string>() : knockoutSideOwners;
-    for (const sideNumber of SIDE_NUMBERS) {
+    for (const sideNumber of MATCH_SIDE_NUMBERS) {
       const sportEventParticipantId = inputSideOf(match, sideNumber);
       if (sportEventParticipantId === null) continue;
       if (!context.fieldIds.has(sportEventParticipantId)) {

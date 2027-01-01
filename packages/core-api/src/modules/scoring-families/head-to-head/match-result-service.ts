@@ -47,61 +47,7 @@ import type {
   BracketSyncTarget,
   SlotKindDefinitionReader,
 } from '@poolmaster/shared/db';
-import {
-  CodedError, ProviderSyncKind,
-  MatchEnding,
-  type EnterableFactsWrite,
-  type FactSource,
-  describeMatchPlace,
-  isAtPlace,
-  type MatchPlace,
-  matchPlaceOf,
-  MatchSideOutcome,
-  MatchStatus,
-  ParticipantStandingStatus,
-  PeriodKind,
-  finalRoundsOfMatches,
-  compareScores,
-  gameNumbered,
-  gameScoreOf,
-  matchScoreOf,
-  seriesGameStateOf,
-  shootoutScoreOf,
-  getSportDefinition,
-  periodNoun,
-  rankSortedScores,
-  eventPlaysMatches,
-  eventTakesAdminResults,
-  eventTakesScores,
-  ADMIN_WRITTEN_GAME_STATUSES,
-  FEED_WRITTEN_GAME_STATUSES,
-  isMatchUnplayed,
-  isRoundOfMatchesCalledOff,
-  sideOfParticipant,
-  winnerParticipantId,
-  atMostOne,
-  type BackgroundJobRequest,
-  type GameResult,
-  type GamePeriodScore,
-  type SportEventRoundMatchResults,
-  type SportEventRoundMatchGame,
-  type SportEventRoundMatchScheduledGame,
-  type SportEventRoundMatchStructure,
-  hasPeriodScores,
-  sidesSetAt,
-  playsKnockoutRounds,
-  itemAt,
-  unheldFactsWriteOf,
-  type HandFactSource,
-  type FedFactsWrite,
-  homeAwayOf,
-  winnerOfSides,
-  isMatchDecided,
-  isMatchStarted,
-  isEventReleased,
-  isCodedError,
-  type SlotKindDefinition,
-} from '@poolmaster/shared/domain';
+import { CodedError, ProviderSyncKind, MatchEnding, type EnterableFactsWrite, type FactSource, describeMatchPlace, isAtPlace, type MatchPlace, matchPlaceOf, MatchSideOutcome, MatchStatus, ParticipantStandingStatus, PeriodKind, finalRoundsOfMatches, compareScores, gameNumbered, gameScoreOf, matchScoreOf, seriesGameStateOf, shootoutScoreOf, getSportDefinition, periodNoun, rankSortedScores, eventPlaysMatches, eventTakesAdminResults, eventTakesScores, ADMIN_WRITTEN_GAME_STATUSES, FEED_WRITTEN_GAME_STATUSES, isMatchUnplayed, isRoundOfMatchesCalledOff, sideOfParticipant, winnerParticipantId, atMostOne, type BackgroundJobRequest, type GameResult, type GamePeriodScore, type SportEventRoundMatchResults, type SportEventRoundMatchGame, type SportEventRoundMatchScheduledGame, type SportEventRoundMatchStructure, hasPeriodScores, sidesSetAt, playsKnockoutRounds, itemAt, unheldFactsWriteOf, type HandFactSource, type FedFactsWrite, homeAwayOf, winnerOfSides, isMatchDecided, isMatchStarted, isEventReleased, isCodedError, type SlotKindDefinition, type ResultRefusalCode } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import { seriesStandingOf } from './series-standing';
 import type { JobsForWrite } from '../../background-jobs/background-job-queue';
@@ -157,13 +103,6 @@ interface MatchResultRecord<Facts extends EnterableFactsWrite = FedFactsWrite> {
   place: MatchPlace;
   resultOn: (match: SportEventRoundMatchResults) => MatchResultOf<Facts> | null;
 }
-
-/**
- * Why a final's result cannot change its match (#3833), the checks the feed's batch and the
- * admin's single entry share (`resultRefusal`): its teams are not both known, its scores cannot be
- * saved, or a next match its winner or loser plays has a result or scores.
- */
-export type ResultRefusalCode = 'MATCH_SIDES_NOT_SET' | 'MATCH_RESULT_INVALID' | 'SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED';
 
 /**
  * Every code the feed's batch answers a final refused with (#3833): no match at its place, the
