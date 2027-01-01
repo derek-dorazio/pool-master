@@ -1,6 +1,6 @@
 /**
- * The contest boards', the bracket's, the pick screens' and Manage contest's product pieces. A page imports them
- * from here; what a piece is built from stays in this folder.
+ * The contest boards', the bracket's and the pick screens' product pieces. A page imports them from here; what a piece is built from
+ * stays in this folder.
  */
 export { BracketView } from './bracket-view';
 export type { BracketTeam } from './bracket-drawing';
