@@ -94,7 +94,7 @@ function RosterBoard({ contest, leagueCode, mySquadId, read }: BoardProps<Roster
 
   const board = read.whole.data;
   const isMine = isMineFor(mySquadId);
-  const roundLabel = formatCurrentRoundLabel(currentRound, rounds.nameOfRound);
+  const shownRound = formatCurrentRoundLabel(currentRound, rounds.nameOfRound);
   // #1740 — the counting rule shows once, in the header, rather than on every entry's bar. M is
   // what a full entry holds under the contest's rules, so a short entry cannot shrink it; where
   // the server cannot know M yet, the header says nothing rather than guess.
@@ -108,7 +108,7 @@ function RosterBoard({ contest, leagueCode, mySquadId, read }: BoardProps<Roster
       contest={contest}
       isUnscored={board.standsLevel}
       leagueCode={leagueCode}
-      notes={roundLabel ? <Chip data-testid="contest-leaderboard-round-cue" tone="info">{roundLabel}</Chip> : null}
+      notes={shownRound ? <Chip data-testid="contest-leaderboard-round-cue" tone="info">{shownRound}</Chip> : null}
       // The events come from the board, the page's one repeating read, so a live page sees the
       // next one revealed, won or cancelled (#4095).
       scheduledEvents={board.events}
