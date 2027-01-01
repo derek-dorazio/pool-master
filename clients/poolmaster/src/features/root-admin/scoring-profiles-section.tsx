@@ -1,86 +1,80 @@
-import { createColumnHelper } from '@tanstack/react-table';
-import { useState } from 'react';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { useQuery } from '@tanstack/react-query';
+import { ListSection, type DataGridColumns } from '@/features/shared/ui';
 import type { PlatformScoringProfileDto } from '@/lib/api';
-import { DataGrid, QueryState, ReadOnlyDetailModal, SectionCard } from '@/features/shared/ui';
-import { extractErrorMessage } from '@/lib/errors';
-import { ProfileLeagues } from './profile-leagues';
 import { describeWeights, scoringProfileWords } from './scoring-profile-format';
-import { usePlatformScoringProfilesQuery } from './use-profiles';
+import { platformScoringProfilesRead } from './use-profiles';
+import { LeagueProfileModal } from './league-profile-modal';
 
-const columnHelper = createColumnHelper<PlatformScoringProfileDto>();
-
-const columns = [
-  columnHelper.accessor('code', {
-    header: 'Code',
-    meta: { info: 'The scoring profile\'s key: what migrations, display strings and test data find it by.', type: { kind: 'text' } },
-  }),
-  columnHelper.accessor((profile) => scoringProfileWords(profile).name, {
+const COLUMNS: DataGridColumns<PlatformScoringProfileDto> = [
+  {
+    accessorKey: 'code',
+    header: displayString('page.rootAdmin.profilesCode'),
+    meta: { info: displayString('page.rootAdmin.profilesScoringCodeInfo'), type: { kind: 'text' } },
+  },
+  {
     id: 'shownAs',
-    header: 'Shown as',
-    meta: { info: 'What screens call the scoring profile: the name seeded for its code.', type: { kind: 'text' } },
-  }),
-  columnHelper.accessor((profile) => describeWeights(profile.weights), {
+    accessorFn: (profile) => scoringProfileWords(profile).name,
+    header: displayString('page.rootAdmin.profilesShownAs'),
+    meta: { info: displayString('page.rootAdmin.profilesScoringShownAsInfo'), type: { kind: 'text' } },
+  },
+  {
     id: 'weights',
-    header: 'Scores',
-    meta: { info: 'What a player earns in a game for each stat, in box score order. A game\'s total is rounded down to a whole number.', type: { kind: 'text' } },
-  }),
-  columnHelper.accessor('sportLeagueCount', {
-    header: 'Used by',
-    meta: { info: 'How many sport leagues score their players by it.', type: { kind: 'number' } },
-  }),
+    accessorFn: (profile) => describeWeights(profile.weights),
+    header: displayString('page.rootAdmin.profilesScores'),
+    meta: { info: displayString('page.rootAdmin.profilesScoresInfo'), type: { kind: 'text' } },
+  },
+  {
+    accessorKey: 'sportLeagueCount',
+    header: displayString('page.rootAdmin.profilesUsedBy'),
+    meta: { info: displayString('page.rootAdmin.profilesScoringUsedByInfo'), type: { kind: 'number' } },
+  },
 ];
 
+/** One scoring profile, look only. A link to a profile that is gone opens nothing. */
+function ScoringProfileDialog({ profileId, onClose }: { profileId: string; onClose: () => void }) {
+  const { data: profile } = useQuery({
+    ...platformScoringProfilesRead,
+    select: ({ platformScoringProfiles }) => platformScoringProfiles.find(({ id }) => id === profileId),
+  });
+  if (profile === undefined) return null;
+  const testId = 'root-admin-scoring-profile-dialog';
+  const words = scoringProfileWords(profile);
+  return (
+    <LeagueProfileModal
+      details={[
+        { id: 'code', label: displayString('page.rootAdmin.profilesCode'), value: profile.code },
+        { id: 'description', label: displayString('page.rootAdmin.profilesDescription'), value: profile.description },
+        { id: 'shown-as', label: displayString('page.rootAdmin.profilesShownAs'), value: words.name },
+        { id: 'shown-line', label: displayString('page.rootAdmin.profilesShownLine'), value: words.description ?? displayString('page.rootAdmin.profilesNotWritten') },
+        { id: 'weights', label: displayString('page.rootAdmin.profilesScores'), value: describeWeights(profile.weights) },
+        { id: 'used-by', label: displayString('page.rootAdmin.profilesUsedBy'), value: profile.sportLeagueCount },
+      ]}
+      names={(league) => league.platformScoringProfileId === profile.id}
+      onClose={onClose}
+      testId={testId}
+      title={words.name}
+    />
+  );
+}
+
 /**
- * The Profiles page's scoring profiles (#2027): one grid, a row opening its view. A migration
- * seeds them and nothing here edits them, so there is no New, Edit or Delete; a sport league
- * picks one in its settings.
+ * The Profiles page's scoring profiles (#2027): a row opening its view. A migration seeds them and
+ * nothing here edits them; a sport league picks one in its settings.
  */
 export function PlatformScoringProfilesSection() {
-  const profilesQuery = usePlatformScoringProfilesQuery();
-  const [viewing, setViewing] = useState<PlatformScoringProfileDto | null>(null);
-  const testId = 'root-admin-scoring-profile-dialog';
-
   return (
-    <SectionCard padded testId="root-admin-scoring-profiles" title="Scoring profiles">
-      <QueryState
-        error={extractErrorMessage(profilesQuery.error, { fallback: 'We could not load the scoring profiles right now.' })}
-        loading="Loading scoring profiles..."
-        query={profilesQuery}
-        testId="root-admin-scoring-profiles-state"
-      >
-        {(profiles) => (
-          <DataGrid
-            columns={columns}
-            data={profiles}
-            emptyMessage="No scoring profiles yet."
-            rowNoun="page.shared.gridRowProfile"
-            filterTestIdPrefix="root-admin-scoring-profiles-filter"
-            getRowId={(profile) => profile.id}
-            openRowDialog={(profile) => setViewing(profile)}
-            rowTestId={(profile) => `root-admin-scoring-profile-${profile.id}`}
-            tableTestId="root-admin-scoring-profiles-table"
-            urlKey="platformScoringProfiles"
-          />
-        )}
-      </QueryState>
-      {viewing ? (
-        <ReadOnlyDetailModal
-          detailContent={<ProfileLeagues names={(league) => league.platformScoringProfileId === viewing.id} testId={`${testId}-leagues`} />}
-          details={[
-            { id: 'code', label: 'Code', value: viewing.code },
-            { id: 'description', label: 'Description', value: viewing.description },
-            { id: 'shown-as', label: 'Shown as', value: scoringProfileWords(viewing).name },
-            { id: 'shown-line', label: 'Shown line', value: scoringProfileWords(viewing).description ?? 'Not written yet.' },
-            { id: 'weights', label: 'Scores', value: describeWeights(viewing.weights) },
-            { id: 'used-by', label: 'Used by', value: viewing.sportLeagueCount },
-          ]}
-          onCancel={() => setViewing(null)}
-          onOpenChange={(open) => (open ? undefined : setViewing(null))}
-          open
-          testId={testId}
-          title={scoringProfileWords(viewing).name}
-        />
-      ) : null}
-    </SectionCard>
+    <ListSection
+      columns={COLUMNS}
+      empty={displayString('page.rootAdmin.profilesScoringNone')}
+      failed={displayString('page.rootAdmin.profilesScoringFailed')}
+      loading={displayString('page.rootAdmin.profilesScoringLoading')}
+      read={platformScoringProfilesRead}
+      row={{ dialog: (profileId, close) => <ScoringProfileDialog key={profileId} onClose={close} profileId={profileId} /> }}
+      rowNoun="page.shared.gridRowProfile"
+      testId="root-admin-scoring-profiles"
+      title={displayString('page.rootAdmin.profilesScoringTitle')}
+      urlKey="platformScoringProfiles"
+    />
   );
 }

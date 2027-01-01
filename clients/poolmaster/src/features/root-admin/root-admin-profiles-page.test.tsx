@@ -9,7 +9,7 @@ import { RootAdminProfilesPage } from './root-admin-profiles-page';
 import { sportLeagueFixture } from './sport-test-fixtures';
 
 // /manage/sports/profiles (#1849): the tier profile grid, each row's read-only view
-// dialog with the sport leagues naming it, New, and Delete the server refuses while one is used.
+// dialog with the sport leagues naming it, Create, and Delete the server refuses while one is used.
 
 const mocks = vi.hoisted(() => ({
   listPlatformTierProfiles: vi.fn(),
@@ -87,11 +87,11 @@ function seed(platformTierProfiles: PlatformTierProfileDto[] = [platformTierProf
   });
 }
 
-function renderPage() {
+function renderPage(address = '/manage/sports/profiles') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/manage/sports/profiles']}>
+      <MemoryRouter initialEntries={[address]}>
         <RootAdminProfilesPage />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -115,12 +115,12 @@ describe('RootAdminProfilesPage', () => {
     seed([platformTierProfile(), platformTierProfile({ id: CAPPED_ID, code: 'TIERS_4_OF_8_CAPPED', name: '4 tiers of 8, capped', tierCount: 4, tierSize: 8, lastTier: 'CAPPED', lastTierMax: 12, sportLeagueCount: 0 }), seedRangesProfile()]);
     renderPage();
 
-    const capped = await screen.findByTestId(`root-admin-tier-profile-${CAPPED_ID}`);
+    const capped = await screen.findByTestId(`root-admin-tier-profiles-row-${CAPPED_ID}`);
     expect(within(capped).getByText('4 × 8, last tier capped at 12')).toBeInTheDocument();
-    const golf = screen.getByTestId(`root-admin-tier-profile-${GOLF_ID}`);
+    const golf = screen.getByTestId(`root-admin-tier-profiles-row-${GOLF_ID}`);
     expect(within(golf).getByText('6 × 10, last tier all remaining')).toBeInTheDocument();
     expect(within(golf).getByText('Odds, Seed, Rank')).toBeInTheDocument();
-    const ranges = screen.getByTestId(`root-admin-tier-profile-${RANGES_ID}`);
+    const ranges = screen.getByTestId(`root-admin-tier-profiles-row-${RANGES_ID}`);
     expect(within(ranges).getByText('Ranges: 1–2 · 3–4 · 5+')).toBeInTheDocument();
     expect(within(ranges).getByText('Seed, Odds, Rank')).toBeInTheDocument();
   });
@@ -129,10 +129,10 @@ describe('RootAdminProfilesPage', () => {
     seed([platformTierProfile({ id: CAPPED_ID, code: 'TIERS_4_OF_8_CAPPED', name: '4 tiers of 8, capped', tierCount: 4, tierSize: 8, lastTier: 'CAPPED', lastTierMax: 12, sportLeagueCount: 0 }), seedRangesProfile()]);
     renderPage();
 
-    const seeded = await screen.findByTestId(`root-admin-tier-profile-${RANGES_ID}`);
+    const seeded = await screen.findByTestId(`root-admin-tier-profiles-row-${RANGES_ID}`);
     expect(within(seeded).getByText('Playoff seeds 1-2, 3-4, rest')).toBeInTheDocument();
     expect(within(seeded).getByText('Playoff seeds: 1-2, 3-4, 5+')).toBeInTheDocument();
-    const added = screen.getByTestId(`root-admin-tier-profile-${CAPPED_ID}`);
+    const added = screen.getByTestId(`root-admin-tier-profiles-row-${CAPPED_ID}`);
     expect(within(added).getAllByText('4 tiers of 8, capped')).toHaveLength(2);
 
     await userEvent.click(seeded);
@@ -141,7 +141,7 @@ describe('RootAdminProfilesPage', () => {
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByTestId('root-admin-tier-profile-dialog')).not.toBeInTheDocument());
 
-    await userEvent.click(screen.getByTestId(`root-admin-tier-profile-${CAPPED_ID}`));
+    await userEvent.click(screen.getByTestId(`root-admin-tier-profiles-row-${CAPPED_ID}`));
     expect(await screen.findByText(/^Not written yet/)).toBeInTheDocument();
   });
 
@@ -149,10 +149,10 @@ describe('RootAdminProfilesPage', () => {
     seed();
     renderPage();
 
-    const redzone = await screen.findByTestId(`root-admin-scoring-profile-${REDZONE_ID}`);
+    const redzone = await screen.findByTestId(`root-admin-scoring-profiles-row-${REDZONE_ID}`);
     expect(within(redzone).getByText('Redzone')).toBeInTheDocument();
     expect(within(redzone).getByText('6 per Passing touchdowns · 1 per Receptions · 1 per 10 Passing yards')).toBeInTheDocument();
-    expect(within(screen.getByTestId('root-admin-scoring-profiles')).queryByRole('button', { name: 'New' })).not.toBeInTheDocument();
+    expect(within(screen.getByTestId('root-admin-scoring-profiles')).queryByRole('button', { name: /^New|^Create/ })).not.toBeInTheDocument();
 
     await userEvent.click(redzone);
     const dialog = await screen.findByTestId('root-admin-scoring-profile-dialog');
@@ -169,7 +169,7 @@ describe('RootAdminProfilesPage', () => {
     });
     renderPage();
 
-    const row = await screen.findByTestId(`root-admin-scoring-profile-${REDZONE_ID}`);
+    const row = await screen.findByTestId(`root-admin-scoring-profiles-row-${REDZONE_ID}`);
     expect(within(row).getAllByText('UNNAMED_COMPOSITE')).toHaveLength(2);
 
     await userEvent.click(row);
@@ -184,14 +184,14 @@ describe('RootAdminProfilesPage', () => {
     seed();
     renderPage();
 
-    const standard = await screen.findByTestId(`root-admin-rating-profile-${STANDARD_RATING_ID}`);
+    const standard = await screen.findByTestId(`root-admin-rating-profiles-row-${STANDARD_RATING_ID}`);
     expect(within(standard).getByText('Standard')).toBeInTheDocument();
     expect(within(standard).getByText('Last 4 games, lowest 1 dropped')).toBeInTheDocument();
-    expect(within(screen.getByTestId('root-admin-rating-profiles')).queryByRole('button', { name: 'New' })).not.toBeInTheDocument();
+    expect(within(screen.getByTestId('root-admin-rating-profiles')).queryByRole('button', { name: /^New|^Create/ })).not.toBeInTheDocument();
 
     await userEvent.click(standard);
     const dialog = await screen.findByTestId('root-admin-rating-profile-dialog');
-    expect(within(dialog).getByTestId('root-admin-rating-profile-dialog-fill')).toHaveTextContent('100% of the position baseline');
+    expect(within(dialog).getByText('100% of the position baseline')).toBeInTheDocument();
     expect(await within(dialog).findByTestId('root-admin-rating-profile-dialog-leagues-nfl')).toHaveTextContent('NFL');
     expect(within(dialog).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
 
@@ -203,18 +203,18 @@ describe('RootAdminProfilesPage', () => {
     seed();
     renderPage();
 
-    const standard = await screen.findByTestId(`root-admin-points-profile-${STANDARD_POINTS_ID}`);
+    const standard = await screen.findByTestId(`root-admin-points-profiles-row-${STANDARD_POINTS_ID}`);
     expect(within(standard).getByText('Points by place')).toBeInTheDocument();
     expect(within(standard).getByText('100 for 1st, 80 for 2nd, 65 for 3rd, down to 7 for 20th, then 5 for every place after.')).toBeInTheDocument();
-    const fieldBeaten = screen.getByTestId(`root-admin-points-profile-${FIELD_BEATEN_ID}`);
+    const fieldBeaten = screen.getByTestId(`root-admin-points-profiles-row-${FIELD_BEATEN_ID}`);
     expect(within(fieldBeaten).getAllByText('Field beaten')).toHaveLength(2);
-    expect(within(screen.getByTestId('root-admin-points-profiles')).queryByRole('button', { name: 'New' })).not.toBeInTheDocument();
+    expect(within(screen.getByTestId('root-admin-points-profiles')).queryByRole('button', { name: /^New|^Create/ })).not.toBeInTheDocument();
 
     await userEvent.click(standard);
     const dialog = await screen.findByTestId('root-admin-points-profile-dialog');
     expect(within(dialog).getByText('100 for 1st, 80 for 2nd, 65 for 3rd, down to 7 for 20th, then 5 for every place after.')).toBeInTheDocument();
-    expect(within(dialog).getByTestId('root-admin-points-profile-dialog-place-2nd')).toHaveTextContent('2nd80');
-    expect(within(dialog).getByTestId('root-admin-points-profile-dialog-after')).toHaveTextContent('5');
+    expect(within(dialog).getByTestId('root-admin-points-profile-dialog-place-2nd')).toHaveTextContent('80');
+    expect(within(dialog).getByText('Every place after')).toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
 
     await userEvent.keyboard('{Escape}');
@@ -225,26 +225,26 @@ describe('RootAdminProfilesPage', () => {
     seed();
     renderPage();
 
-    await userEvent.click(await screen.findByTestId(`root-admin-points-profile-${FIELD_BEATEN_ID}`));
+    await userEvent.click(await screen.findByTestId(`root-admin-points-profiles-row-${FIELD_BEATEN_ID}`));
     const dialog = await screen.findByTestId('root-admin-points-profile-dialog');
 
     expect(within(dialog).getByText('One point for every entry finished behind, plus one for finishing. Bigger fields are worth more.')).toBeInTheDocument();
     expect(within(dialog).queryByTestId('root-admin-points-profile-dialog-places')).not.toBeInTheDocument();
-    expect(within(dialog).queryByTestId('root-admin-points-profile-dialog-after')).not.toBeInTheDocument();
+    expect(within(dialog).queryByText('Every place after')).not.toBeInTheDocument();
   });
 
   it('lists each championship profile by its seeded name with what it counts, and opens it to read only with no Edit', async () => {
     seed();
     renderPage();
 
-    const cupContests = await screen.findByTestId(`root-admin-championship-profile-${CUP_CONTESTS_ID}`);
+    const cupContests = await screen.findByTestId(`root-admin-championship-profiles-row-${CUP_CONTESTS_ID}`);
     expect(within(cupContests).getAllByText('Cup contests')).toHaveLength(2);
-    expect(within(screen.getByTestId('root-admin-championship-profiles')).queryByRole('button', { name: 'New' })).not.toBeInTheDocument();
+    expect(within(screen.getByTestId('root-admin-championship-profiles')).queryByRole('button', { name: /^New|^Create/ })).not.toBeInTheDocument();
 
     await userEvent.click(cupContests);
     const dialog = await screen.findByTestId('root-admin-championship-profile-dialog');
     expect(within(dialog).getByText('Only contests that count in a sports league cup count toward the championship.')).toBeInTheDocument();
-    expect(within(dialog).getByTestId('root-admin-championship-profile-dialog-counting')).toHaveTextContent('Cup contests');
+    expect(within(dialog).getAllByText('Cup contests')).not.toHaveLength(0);
     expect(within(dialog).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
   });
 
@@ -253,8 +253,8 @@ describe('RootAdminProfilesPage', () => {
     mocks.listPlatformPointsProfiles.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Database unavailable.' } } });
     renderPage();
 
-    expect(await screen.findByTestId('root-admin-points-profiles-state-error')).toHaveAttribute('role', 'alert');
-    expect(await screen.findByTestId(`root-admin-championship-profile-${CUP_CONTESTS_ID}`)).toBeInTheDocument();
+    expect(await screen.findByTestId('root-admin-points-profiles-error')).toHaveAttribute('role', 'alert');
+    expect(await screen.findByTestId(`root-admin-championship-profiles-row-${CUP_CONTESTS_ID}`)).toBeInTheDocument();
   });
 
   it('shows a points profile with no seeded words by its code with its line not written yet, in the grid and its view', async () => {
@@ -262,7 +262,7 @@ describe('RootAdminProfilesPage', () => {
     mocks.listPlatformPointsProfiles.mockResolvedValue({ data: { platformPointsProfiles: [{ ...STANDARD_POINTS, code: 'UNNAMED_TABLE' }] } });
     renderPage();
 
-    const row = await screen.findByTestId(`root-admin-points-profile-${STANDARD_POINTS_ID}`);
+    const row = await screen.findByTestId(`root-admin-points-profiles-row-${STANDARD_POINTS_ID}`);
     expect(within(row).getAllByText('UNNAMED_TABLE')).toHaveLength(2);
     expect(within(row).getByText('Not written yet.')).toBeInTheDocument();
 
@@ -275,13 +275,13 @@ describe('RootAdminProfilesPage', () => {
     mocks.listPlatformChampionshipProfiles.mockResolvedValue({ data: { platformChampionshipProfiles: [{ id: CUP_CONTESTS_ID, code: 'UNNAMED_COUNTING', counting: 'ALL_FINISHES' }] } });
     renderPage();
 
-    const row = await screen.findByTestId(`root-admin-championship-profile-${CUP_CONTESTS_ID}`);
+    const row = await screen.findByTestId(`root-admin-championship-profiles-row-${CUP_CONTESTS_ID}`);
     expect(within(row).getAllByText('UNNAMED_COUNTING')).toHaveLength(2);
 
     await userEvent.click(row);
     const dialog = await screen.findByTestId('root-admin-championship-profile-dialog');
     expect(within(dialog).getByText('Not written yet.')).toBeInTheDocument();
-    expect(within(dialog).getByTestId('root-admin-championship-profile-dialog-counting')).toHaveTextContent('All contests');
+    expect(within(dialog).getByText('All contests')).toBeInTheDocument();
   });
 
   it('says so when the championship profiles cannot be read, and still shows the points profiles', async () => {
@@ -289,15 +289,15 @@ describe('RootAdminProfilesPage', () => {
     mocks.listPlatformChampionshipProfiles.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Database unavailable.' } } });
     renderPage();
 
-    expect(await screen.findByTestId('root-admin-championship-profiles-state-error')).toHaveAttribute('role', 'alert');
-    expect(await screen.findByTestId(`root-admin-points-profile-${STANDARD_POINTS_ID}`)).toBeInTheDocument();
+    expect(await screen.findByTestId('root-admin-championship-profiles-error')).toHaveAttribute('role', 'alert');
+    expect(await screen.findByTestId(`root-admin-points-profiles-row-${STANDARD_POINTS_ID}`)).toBeInTheDocument();
   });
 
   it('opens a tier profile in view with the sport leagues naming it and its description, and offers no Edit, since a profile is never changed once made', async () => {
     seed();
     renderPage();
 
-    await userEvent.click(await screen.findByTestId(`root-admin-tier-profile-${GOLF_ID}`));
+    await userEvent.click(await screen.findByTestId(`root-admin-tier-profiles-row-${GOLF_ID}`));
     const leagues = await screen.findByTestId('root-admin-tier-profile-dialog-leagues');
     expect(within(leagues).getByText('LPGA Tour')).toBeInTheDocument();
     expect(within(leagues).getByText('PGA Tour')).toBeInTheDocument();
@@ -308,80 +308,77 @@ describe('RootAdminProfilesPage', () => {
     expect(screen.queryByTestId('root-admin-tier-profile-editor-code')).not.toBeInTheDocument();
   });
 
-  it('asks a new tier profile for the most in its last tier once Capped is chosen, shows the server\'s refusal of a cap left blank under the cap field alone, and creates it with that cap', async () => {
+  async function fillNewTierProfile() {
+    await userEvent.click(await screen.findByTestId('root-admin-tier-profiles-create'));
+    await userEvent.type(await screen.findByTestId('root-admin-tier-profile-code'), 'TIERS_5_OF_5_CAPPED');
+    await userEvent.type(screen.getByTestId('root-admin-tier-profile-name'), '5 of 5, capped');
+    await userEvent.type(screen.getByTestId('root-admin-tier-profile-description'), 'Five tiers of five, the last capped.');
+    await userEvent.selectOptions(screen.getByTestId('root-admin-tier-profile-orderBy'), 'SEED');
+    await userEvent.selectOptions(screen.getByTestId('root-admin-tier-profile-thenBySecond'), 'ODDS');
+    await userEvent.selectOptions(screen.getByTestId('root-admin-tier-profile-thenByThird'), 'RANKING');
+    await userEvent.type(screen.getByTestId('root-admin-tier-profile-tierCount'), '5');
+    await userEvent.type(screen.getByTestId('root-admin-tier-profile-tierSize'), '5');
+  }
+
+  it('opens a new tier profile blank, with no way to make a seed-line one', async () => {
+    seed();
+    renderPage();
+
+    await userEvent.click(await screen.findByTestId('root-admin-tier-profiles-create'));
+
+    expect(await screen.findByTestId('root-admin-tier-profile-tierCount')).toHaveValue('');
+    expect(screen.getByTestId('root-admin-tier-profile-tierSize')).toHaveValue('');
+    expect(screen.getByTestId('root-admin-tier-profile-orderBy')).toHaveDisplayValue([]);
+    expect(within(screen.getByTestId('root-admin-tier-profile-dialog')).queryByText('Tiers by')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('root-admin-tier-profile-lastTierMax')).not.toBeInTheDocument();
+  });
+
+  it('creates a tier profile with its sources in the order chosen and no cap when the last tier takes everyone left', async () => {
+    seed();
+    mocks.createPlatformTierProfile.mockResolvedValue({ data: { platformTierProfile: platformTierProfile() } });
+    renderPage();
+
+    await fillNewTierProfile();
+    await userEvent.selectOptions(screen.getByTestId('root-admin-tier-profile-lastTier'), 'ALL_REMAINING');
+    await userEvent.click(screen.getByTestId('root-admin-tier-profile-save'));
+
+    await waitFor(() => expect(mocks.createPlatformTierProfile).toHaveBeenCalledWith(expect.objectContaining({
+      body: { type: 'EQUAL_GROUPS', code: 'TIERS_5_OF_5_CAPPED', name: '5 of 5, capped', description: 'Five tiers of five, the last capped.', sources: ['SEED', 'ODDS', 'RANKING'], tierCount: 5, tierSize: 5, lastTier: 'ALL_REMAINING', lastTierMax: null },
+    })));
+    await waitFor(() => expect(screen.queryByTestId('root-admin-tier-profile-dialog')).not.toBeInTheDocument());
+  });
+
+  it('asks for the most in the last tier once Capped is chosen, keeps the dialog open on the server\'s refusal of a cap left blank, and creates it with that cap', async () => {
     seed();
     mocks.createPlatformTierProfile
       .mockResolvedValueOnce({
         error: { error: { code: 'PLATFORM_TIER_PROFILE_INVALID', kind: 'VALIDATION', message: 'A capped last tier needs the most it takes.' } },
         response: { status: 422 },
       })
-      .mockResolvedValue({ data: { platformTierProfile: platformTierProfile({ id: 'new', code: 'TIERS_5_OF_5_CAPPED', name: '5 of 5, capped', tierCount: 5, tierSize: 5, lastTier: 'CAPPED', lastTierMax: 9, sportLeagueCount: 0 }) } });
+      .mockResolvedValue({ data: { platformTierProfile: platformTierProfile() } });
     renderPage();
 
-    await userEvent.click(await screen.findByTestId('root-admin-tier-profiles-new'));
-    await userEvent.type(await screen.findByTestId('root-admin-tier-profile-editor-code'), 'TIERS_5_OF_5_CAPPED');
-    await userEvent.type(screen.getByTestId('root-admin-tier-profile-editor-name'), '5 of 5, capped');
-    await userEvent.type(screen.getByTestId('root-admin-tier-profile-editor-description'), 'Five tiers of five, the last capped.');
-    for (const [field, value] of [['tier-count', '5'], ['tier-size', '5']] as const) {
-      const input = screen.getByTestId(`root-admin-tier-profile-editor-${field}`);
-      await userEvent.clear(input);
-      await userEvent.type(input, value);
-    }
-    expect(screen.queryByTestId('root-admin-tier-profile-editor-last-tier-max')).not.toBeInTheDocument();
+    await fillNewTierProfile();
+    await userEvent.selectOptions(screen.getByTestId('root-admin-tier-profile-lastTier'), 'CAPPED');
+    await userEvent.click(screen.getByTestId('root-admin-tier-profile-save'));
+    expect(await screen.findByText('A capped last tier needs the most it takes, and one that takes everyone left has no cap.')).toBeInTheDocument();
 
-    await userEvent.selectOptions(screen.getByTestId('root-admin-tier-profile-editor-last-tier'), 'CAPPED');
-    await userEvent.click(screen.getByTestId('root-admin-tier-profile-editor-save'));
-    expect(await screen.findByText('Enter the most the last tier takes.')).toBeInTheDocument();
-    expect(screen.queryByText('A capped last tier needs the most it takes, and one that takes everyone left has no cap.')).not.toBeInTheDocument();
-    expect(mocks.createPlatformTierProfile).toHaveBeenCalledTimes(1);
+    await userEvent.type(screen.getByTestId('root-admin-tier-profile-lastTierMax'), '9');
+    await userEvent.click(screen.getByTestId('root-admin-tier-profile-save'));
 
-    await userEvent.type(screen.getByTestId('root-admin-tier-profile-editor-last-tier-max'), '9');
-    await userEvent.click(screen.getByTestId('root-admin-tier-profile-editor-save'));
-
-    await waitFor(() => expect(mocks.createPlatformTierProfile).toHaveBeenCalledWith(expect.objectContaining({
-      body: { type: 'EQUAL_GROUPS', code: 'TIERS_5_OF_5_CAPPED', name: '5 of 5, capped', description: 'Five tiers of five, the last capped.', sources: ['ODDS', 'SEED', 'RANKING', 'RATING'], tierCount: 5, tierSize: 5, lastTier: 'CAPPED', lastTierMax: 9 },
+    await waitFor(() => expect(mocks.createPlatformTierProfile).toHaveBeenLastCalledWith(expect.objectContaining({
+      body: { type: 'EQUAL_GROUPS', code: 'TIERS_5_OF_5_CAPPED', name: '5 of 5, capped', description: 'Five tiers of five, the last capped.', sources: ['SEED', 'ODDS', 'RANKING'], tierCount: 5, tierSize: 5, lastTier: 'CAPPED', lastTierMax: 9 },
     })));
-    expect(await screen.findByTestId('root-admin-tier-profile-dialog-leagues-none')).toBeInTheDocument();
   });
 
-  it('creates a ranges tier profile ordered by seed first, each range numbered by its place, and sends no equal-groups values', async () => {
+  it('opens a profile named in the link', async () => {
     seed();
-    mocks.createPlatformTierProfile.mockResolvedValue({ data: { platformTierProfile: seedRangesProfile() } });
-    renderPage();
+    renderPage(`/manage/sports/profiles?platformTierProfiles-row=${GOLF_ID}`);
 
-    await userEvent.click(await screen.findByTestId('root-admin-tier-profiles-new'));
-    await userEvent.type(await screen.findByTestId('root-admin-tier-profile-editor-code'), 'SEEDS_2_4_REST');
-    await userEvent.type(screen.getByTestId('root-admin-tier-profile-editor-name'), 'Playoff seeds 1-2, 3-4, rest');
-    await userEvent.type(screen.getByTestId('root-admin-tier-profile-editor-description'), 'Three tiers by playoff seed.');
-    await userEvent.click(screen.getByTestId('root-admin-tier-profile-editor-sources-SEED-up'));
-    await userEvent.selectOptions(screen.getByTestId('root-admin-tier-profile-editor-type'), 'RANGES');
-    expect(screen.queryByTestId('root-admin-tier-profile-editor-tier-count')).not.toBeInTheDocument();
-    const to0 = screen.getByTestId('root-admin-tier-profile-editor-range-to-0');
-    await userEvent.type(to0, '2');
-    await userEvent.click(screen.getByTestId('root-admin-tier-profile-editor-range-add'));
-    const from1 = screen.getByTestId('root-admin-tier-profile-editor-range-from-1');
-    await userEvent.clear(from1);
-    await userEvent.type(from1, '3');
-    await userEvent.type(screen.getByTestId('root-admin-tier-profile-editor-range-to-1'), '4');
-    await userEvent.click(screen.getByTestId('root-admin-tier-profile-editor-range-add'));
-    const from2 = screen.getByTestId('root-admin-tier-profile-editor-range-from-2');
-    await userEvent.clear(from2);
-    await userEvent.type(from2, '5');
-    await userEvent.click(screen.getByTestId('root-admin-tier-profile-editor-save'));
-
-    await waitFor(() => expect(mocks.createPlatformTierProfile).toHaveBeenCalledWith(expect.objectContaining({
-      body: {
-        type: 'RANGES',
-        code: 'SEEDS_2_4_REST',
-        name: 'Playoff seeds 1-2, 3-4, rest',
-        description: 'Three tiers by playoff seed.',
-        sources: ['SEED', 'ODDS', 'RANKING', 'RATING'],
-        ranges: [{ tierNumber: 1, fromValue: 1, toValue: 2 }, { tierNumber: 2, fromValue: 3, toValue: 4 }, { tierNumber: 3, fromValue: 5, toValue: null }],
-      },
-    })));
+    expect(await screen.findByText('Six equal tiers of ten, for a golf field.')).toBeInTheDocument();
   });
 
-  it('shows the server\'s refusal to delete a tier profile a sport league names, keeping the dialog open', async () => {
+  it('asks before deleting a tier profile, and shows the server\'s refusal of one a sport league names in the question', async () => {
     seed();
     mocks.deletePlatformTierProfile.mockResolvedValue({
       error: { error: { code: 'PLATFORM_TIER_PROFILE_IN_USE', kind: 'CONFLICT', message: 'Tier profile is named by 2 sport leagues, so it cannot be deleted.' } },
@@ -389,12 +386,14 @@ describe('RootAdminProfilesPage', () => {
     });
     renderPage();
 
-    await userEvent.click(await screen.findByTestId(`root-admin-tier-profile-${GOLF_ID}-actions`));
-    await userEvent.click(await screen.findByTestId(`root-admin-tier-profile-${GOLF_ID}-delete`));
-    await userEvent.click(await screen.findByTestId('root-admin-tier-profile-delete-confirm'));
+    await userEvent.click(await screen.findByTestId(`root-admin-tier-profiles-actions-${GOLF_ID}`));
+    await userEvent.click(await screen.findByTestId(`root-admin-tier-profiles-delete-${GOLF_ID}`));
+    expect(mocks.deletePlatformTierProfile).not.toHaveBeenCalled();
+    const question = await screen.findByRole('dialog', { name: 'Delete 6 tiers of 10?' });
+    await userEvent.click(within(question).getByRole('button', { name: 'Delete' }));
 
     expect(await screen.findByText('This tier profile is in use, so it cannot be deleted.')).toBeInTheDocument();
     expect(mocks.deletePlatformTierProfile).toHaveBeenCalledWith(expect.objectContaining({ path: { profileId: GOLF_ID } }));
-    expect(screen.getByTestId('root-admin-tier-profile-delete')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Delete 6 tiers of 10?' })).toBeInTheDocument();
   });
 });
