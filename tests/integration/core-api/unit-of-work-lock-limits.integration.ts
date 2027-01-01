@@ -16,6 +16,7 @@ import { createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTe
 import { logUnitOfWorkFailuresTo, unitOfWork, unitOfWorkClient, type UnitOfWorkLimits } from '../../../packages/core-api/src/core/unit-of-work';
 import { unitOfWorkRoutes } from '../../../packages/core-api/src/plugins/unit-of-work';
 import { releaseSportEventJob } from '../../../packages/core-api/src/modules/events/release-sport-event-job';
+import { SyncLeagueEventsOf, syncLeagueEventsJob } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { asTestLaidJob, jobHandlers, testCurrentJobStart, testJobStarts } from '../../support/in-memory-background-jobs';
@@ -299,8 +300,8 @@ describe('a unit of work that holds its transaction past the slow threshold (#37
     expect(await suppressed(`slow-route${DOMAIN}`)).toBe(true);
   });
 
-  it('warns of a job\'s slow part by the job\'s type, the part and the job\'s event, and not of its quick part or closing write', async () => {
-    const sportEventId = randomUUID();
+  it('warns of a job\'s slow part by the job\'s type and the part, and not of its quick part or closing write', async () => {
+    const sportLeagueId = randomUUID();
     const jobs = integrationOwners(refusing).jobQueue.backgroundJobs;
     const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
     const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
@@ -308,7 +309,7 @@ describe('a unit of work that holds its transaction past the slow threshold (#37
       jobs,
       logger: fakeLogger(),
       handlers: jobHandlers({
-        RELEASE_SPORT_EVENT: {
+        SYNC_LEAGUE_EVENTS: {
           parts: () => Promise.resolve({
             parts: [
               { name: 'quick', write: async () => { await refusing.emailSuppression.create({ data: { email: addressOf('quick-part'), suppressionReason: EmailSuppressionReason.BOUNCE } }); } },
@@ -320,14 +321,14 @@ describe('a unit of work that holds its transaction past the slow threshold (#37
       }),
       abandonedRuns: { failRunsOfJob: async () => 0 },
     });
-    await unitOfWork(refusing, () => queue.enqueueAll([asTestLaidJob(() => releaseSportEventJob(queue, sportEventId))]), JOB_UNIT_OF_WORK);
+    await unitOfWork(refusing, () => queue.enqueueAll([asTestLaidJob(() => syncLeagueEventsJob(queue, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, {}))]), JOB_UNIT_OF_WORK);
 
     await runner.drain();
 
-    const job = await getPrisma().backgroundJob.findFirstOrThrow({ where: { sportEventId }, select: { id: true, status: true } });
+    const job = await getPrisma().backgroundJob.findFirstOrThrow({ where: { sportLeagueId }, select: { id: true, status: true } });
     expect(job.status).toBe(BackgroundJobStatus.SUCCEEDED);
-    expect(slowUnits()).toEqual([expect.objectContaining({ entry: 'job', name: 'RELEASE_SPORT_EVENT', part: 'slow', jobId: job.id, sportEventId })]);
-    await getPrisma().backgroundJob.deleteMany({ where: { sportEventId } });
+    expect(slowUnits()).toEqual([expect.objectContaining({ entry: 'job', name: 'SYNC_LEAGUE_EVENTS', part: 'slow', jobId: job.id })]);
+    await getPrisma().backgroundJob.deleteMany({ where: { sportLeagueId } });
   });
 
   it('warns of a sweep\'s slow run by the sweep\'s label', async () => {

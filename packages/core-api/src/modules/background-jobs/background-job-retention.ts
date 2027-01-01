@@ -34,6 +34,10 @@ export class BackgroundJobRetention implements NightlyCleanupStep {
     const cutoff = new Date(now.getTime() - this.keptDays * DAY_MS);
     const succeeded = await deleteInBatches((limit) =>
       this.jobs.deleteBatchCompletedBefore(BackgroundJobStatus.SUCCEEDED, cutoff, limit), this.batchSize);
+    // A job that completed with item errors goes by age as a succeeded one does (#4476): nothing
+    // runs it again by itself, and its items' place on Findings is not built yet (#4495).
+    const withItemErrors = await deleteInBatches((limit) =>
+      this.jobs.deleteBatchCompletedBefore(BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS, cutoff, limit), this.batchSize);
     const closed = await deleteInBatches((limit) =>
       this.jobs.deleteBatchCompletedBefore(BackgroundJobStatus.CLOSED, cutoff, limit), this.batchSize);
     const definitions = this.backgroundJobTypeDefinitions.allDefinitions();
@@ -41,6 +45,6 @@ export class BackgroundJobRetention implements NightlyCleanupStep {
     const failed = await deleteInBatches((limit) => this.jobs.deleteBatchFailedOfTypesBefore(replaced, cutoff, limit), this.batchSize);
     const needingAdmin = backgroundJobTypesNeedingAdmin(definitions);
     const done = await deleteInPages<BackgroundJobPageCursor>((limit, after) => this.jobs.deletePageDoneFailedBefore(needingAdmin, cutoff, limit, after), this.batchSize);
-    return succeeded + closed + failed + done;
+    return succeeded + withItemErrors + closed + failed + done;
   }
 }

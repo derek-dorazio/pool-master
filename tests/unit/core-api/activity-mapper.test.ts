@@ -23,6 +23,7 @@ function buildJob(overrides: Partial<BackgroundJob> = {}): BackgroundJob {
     status: BackgroundJobStatus.QUEUED,
     runAt: CREATED_AT,
     attempts: 0,
+    itemErrorCount: 0,
     trigger: JobTrigger.SCHEDULE,
     createdAt: CREATED_AT,
     ...overrides,

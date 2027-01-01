@@ -177,6 +177,12 @@ handler is idempotent.
   (the league events sync returns its run's id and counts).
 - A handler throws `PermanentBackgroundJobError` for a failure every try would repeat; the job
   is `FAILED` at once, with no retry.
+- **Items, rerun and safe to run again** (#4476) are the type's too, each required on its
+  definition: `items` (what one job of the type does several of, `NONE` for a job that does one
+  thing; only a type with items may answer item errors), `rerunBy` (who runs a failed job again:
+  `QUEUE`, `SCHEDULE` or `STARTER`), `safeToRerun` (the literal `true`: every type is, by its
+  `[run-twice]` test) and `commitsMoreThanOnce` (an `InParts` type, which needs a
+  `[stopped-halfway]` test).
 
 ## Trigger and outcome (#1861)
 
@@ -318,8 +324,9 @@ request: its own reads, no request query budget.
 |---|---|
 | Claimed | `RUNNING`, one more attempt, leased for 5 minutes |
 | The handler finishes | `SUCCEEDED`, with its changed count and its result if it returned one |
+| The handler of a type with items finishes and answers item errors (#4476) | By the one rule, `endOfItems`: `COMPLETED_WITH_ITEM_ERRORS` when at least one item was done, with `item_error_count` and the failed items on its result (`itemErrors`, at most 50 kept); nothing runs it again by itself. `FAILED` when not one item was done, with error type `NO_ITEM_DONE` (or the items' own kind when every one says the source did not answer), and what runs it again is as for a handler that throws |
 | The handler returns `DISCARD_BACKGROUND_JOB` | deleted, fenced to this attempt like every mark: the try did nothing worth a row in Activity (#1865) |
-| The handler throws | `QUEUED` again, due 1, 5 then 30 minutes later; on the fourth failure, `FAILED` |
+| The handler throws | What its type's definition says of a failed job (`rerunBy`, read through `whoRerunsFailedJob`). `QUEUE` (follow-up work queued once): `QUEUED` again, due 1, 5 then 30 minutes later; on the fourth failure, `FAILED`. `SCHEDULE` (a sync tick or a sweep queues it again anyway, whatever queued the failed job: the roster and box score syncs, the draws, the sweeps' jobs; the field, scores and events syncs are `QUEUE`, since a change also queues them for subjects the tick does not read) and `STARTER` (only a person starts it), and a person's own start of scheduled work (a root admin's Sync now): `FAILED` at once; the next scheduled run, or the person, runs it again |
 | Its stored payload fails its schema | `FAILED` at once: every try would fail alike |
 | The handler returns `RunAgainLater(at, reason)`: it looked, and what it waits on is not done yet | `QUEUED` again, due at `at`, with the attempt handed back and no error: this is no failure, so it never counts toward its four. The runner never gives up on a waiting job: a handler that answers it owns its own give-up, carrying its deadline in its payload and stopping past it (18.B's `CLOSE_RESETTLED_SLOT_FINDINGS`) |
 | The handler throws `PermanentBackgroundJobError` | `FAILED` at once |
@@ -341,8 +348,11 @@ then runs the write `fetch` answered inside the unit, where a call out throws. `
 write as a function holding the provider's answer and ids, so nothing fetched is stored between the
 two steps; the write reads again every row of ours it decides on. A job of several independent
 parts registers `{ parts }` (`InParts`): the runner runs each part's fetch and write in turn, each
-write in a unit of its own, then a closing write, and fails the job after the close when any part
-failed. The
+write in a unit of its own, then a closing write in the job's unit, told which parts failed. For a
+type with items the close answers the failed parts as item errors and the job ends by the one rule
+above (#4476). A type with no items is all or nothing: the runner fails it of its first failed
+part's error, keeping what the close wrote and queueing none of its jobs. The re-map and the
+findings check are such types until they answer their parts as items (#4493). The
 box score sync, the rating box score backfill, the roster sync, the event field sync, the event
 scores sync and the provider re-map fetch, then write; the provider findings check and the league
 events sync run as parts. Every job type's handler commits with its outcome in one unit of work, or
@@ -360,8 +370,10 @@ Every line carries `action` and the job's id, type and attempt (`docs/LOGGING-OP
 |---|---|---|
 | `backgroundJobs.succeeded` | info | Done, with its `durationMs` |
 | `backgroundJobs.waiting` | info | Not done yet: what it waits on is unfinished, so it runs again at `runAt` (its `reason` says why); no error |
-| `backgroundJobs.retry` | warn | Failed; tried again in `retryInMs` |
-| `backgroundJobs.failed` | error | Failed its last try. This is the alert: look at the job's `last_error` |
+| `backgroundJobs.completedWithItemErrors` | warn | Done, with `itemErrorCount` of its items not done; nothing runs it again by itself. The items are on the job's result |
+| `backgroundJobs.partFailed` | error | One part of an in-parts job failed (`part` names it); its other parts still run |
+| `backgroundJobs.retry` | warn | Failed; tried again in `retryInMs`. Every failed-try line (this, `deferred` and `failed`) carries `error`, `errorType`, `rerunBy` and `itemErrorCount` |
+| `backgroundJobs.failed` | error | Failed, and the runner will not run it again: its last try for a `QUEUE` type, its first for any other. This is the alert: look at the job's `last_error` |
 | `backgroundJobs.invalidPayload` | error | Its payload failed its schema; it never ran |
 | `backgroundJobs.abandoned` | error | Its leases kept lapsing; `interruptedRunsFailed` counts the sync runs failed with it (#1828) |
 | `backgroundJobs.abandonedRunsFailed` | error | Failing a given-up job's sync runs threw; they stay `IN_PROGRESS` |
@@ -370,7 +382,7 @@ Every line carries `action` and the job's id, type and attempt (`docs/LOGGING-OP
 
 ## Retention
 
-The nightly cleanup (`BackgroundJobRetention`) deletes every `SUCCEEDED` or `CLOSED` job, and
+The nightly cleanup (`BackgroundJobRetention`) deletes every `SUCCEEDED`, `COMPLETED_WITH_ITEM_ERRORS` or `CLOSED` job, and
 every `FAILED` job of a type its next run replaces, 30 days after it finishes, so Activity reaches
 back the same 30 days for them. A `FAILED` job that needs a root admin (#3309) is kept while it is
 open, however old, so Findings never loses one; once a newer success of its subject has done it,
@@ -387,9 +399,11 @@ drains the app's jobs first, and `holdingBackgroundJobs` holds them back while a
 request's own statements. Functional tests wait on the outcome, such as a sync run's status.
 
 Every job type has a `[run-twice]` integration test that runs it a second time and finds nothing
-more written or sent, and a job that reads another job's or a feed's data has a `[late-data]` test
+more written or sent, a job whose try commits more than once has a `[stopped-halfway]` test that
+stops it after each part's commit and runs it again, and a job that reads another job's or a
+feed's data has a `[late-data]` test
 (`rules/testing-rules.md` §8A *Background Jobs Run Twice, And Wait For Late Data*;
-`npm run rules:check:job-repeat-tests` holds the first). `expectSecondRunWritesNothing`
+`npm run rules:check:job-repeat-tests` holds the first two). `expectSecondRunWritesNothing`
 (`tests/integration/run-twice.ts`) compares every table before and after the second run; a test
 names, with its reason, the rows a retry rightly writes, such as the sync run each try records or a
 finding seen once more.

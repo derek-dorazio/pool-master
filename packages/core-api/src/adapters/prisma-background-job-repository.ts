@@ -28,6 +28,7 @@ import type { WithoutStatus } from './without-status';
 const CLAIM: BackgroundJobStatusMove<typeof BackgroundJobStatus.RUNNING> = { from: [BackgroundJobStatus.QUEUED, BackgroundJobStatus.RUNNING], to: BackgroundJobStatus.RUNNING };
 /** A try's ends, each from the RUNNING try that claimed it. */
 const SUCCEED: BackgroundJobStatusMove<typeof BackgroundJobStatus.SUCCEEDED> = { from: [BackgroundJobStatus.RUNNING], to: BackgroundJobStatus.SUCCEEDED };
+const COMPLETE_WITH_ITEM_ERRORS: BackgroundJobStatusMove<typeof BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS> = { from: [BackgroundJobStatus.RUNNING], to: BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS };
 const FAIL: BackgroundJobStatusMove<typeof BackgroundJobStatus.FAILED> = { from: [BackgroundJobStatus.RUNNING], to: BackgroundJobStatus.FAILED };
 const REQUEUE_TRY: BackgroundJobStatusMove<typeof BackgroundJobStatus.QUEUED> = { from: [BackgroundJobStatus.RUNNING], to: BackgroundJobStatus.QUEUED };
 import type { ClientFor } from '../composition/model-owners';
@@ -250,7 +251,21 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
       lastError: null,
       changedCount: outcome.changedCount,
       errorType: outcome.heldBack ?? null,
+      // An earlier try's item errors go with its error: this try did every item.
+      itemErrorCount: 0,
       ...(outcome.result !== undefined && { result: toJsonValue(outcome.result) }),
+    });
+  }
+
+  async markCompletedWithItemErrors(claim: BackgroundJobClaim, completedAt: Date, outcome: BackgroundJobOutcome & { result: BackgroundJobResult; itemErrorCount: number }): Promise<boolean> {
+    return this.markClaimed(claim, COMPLETE_WITH_ITEM_ERRORS, {
+      completedAt,
+      leaseUntil: null,
+      lastError: null,
+      changedCount: outcome.changedCount,
+      errorType: outcome.heldBack ?? null,
+      itemErrorCount: outcome.itemErrorCount,
+      result: toJsonValue(outcome.result),
     });
   }
 
@@ -294,12 +309,15 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
     return count === 1;
   }
 
-  async markFailed(claim: BackgroundJobClaim, failed: { error: string; errorType: JobErrorType; completedAt: Date }): Promise<boolean> {
+  async markFailed(claim: BackgroundJobClaim, failed: { error: string; errorType: JobErrorType; completedAt: Date; result?: BackgroundJobResult; itemErrorCount?: number }): Promise<boolean> {
     return this.markClaimed(claim, FAIL, {
       completedAt: failed.completedAt,
       leaseUntil: null,
       lastError: truncateError(failed.error, this.limits.errorMaxChars),
       errorType: failed.errorType,
+      // A try that threw names no items: an earlier try's count goes.
+      itemErrorCount: failed.itemErrorCount ?? 0,
+      ...(failed.result !== undefined && { result: toJsonValue(failed.result) }),
     });
   }
 
@@ -431,7 +449,7 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
    */
   private async markClaimed(
     claim: BackgroundJobClaim,
-    move: BackgroundJobStatusMove<typeof BackgroundJobStatus.QUEUED | typeof BackgroundJobStatus.SUCCEEDED | typeof BackgroundJobStatus.FAILED> | null,
+    move: BackgroundJobStatusMove<typeof BackgroundJobStatus.QUEUED | typeof BackgroundJobStatus.SUCCEEDED | typeof BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS | typeof BackgroundJobStatus.FAILED> | null,
     riders: WithoutStatus<Prisma.BackgroundJobUpdateManyMutationInput>,
   ): Promise<boolean> {
     const { count } = await this.prisma.backgroundJob.updateMany({
@@ -442,7 +460,7 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
   }
 
   async deleteBatchCompletedBefore(
-    status: typeof BackgroundJobStatus.SUCCEEDED | typeof BackgroundJobStatus.CLOSED,
+    status: typeof BackgroundJobStatus.SUCCEEDED | typeof BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS | typeof BackgroundJobStatus.CLOSED,
     cutoff: Date,
     limit: number,
   ): Promise<number> {
@@ -498,6 +516,7 @@ function toBackgroundJob(row: BackgroundJobRow, startedBy?: StartedByRow | null)
     sportLeagueId: row.sportLeagueId ?? undefined,
     sportEventId: row.sportEventId ?? undefined,
     result: (row.result ?? undefined) as BackgroundJobResult | undefined,
+    itemErrorCount: row.itemErrorCount,
     trigger: row.trigger,
     startedBy: startedBy ?? undefined,
     startedAt: row.startedAt ?? undefined,

@@ -58,6 +58,7 @@ export const ENUM_TONES = {
     [BackgroundJobStatus.QUEUED]: "neutral",
     [BackgroundJobStatus.RUNNING]: "info",
     [BackgroundJobStatus.SUCCEEDED]: "success",
+    [BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS]: "warning",
     [BackgroundJobStatus.FAILED]: "failed",
     [BackgroundJobStatus.CLOSED]: "neutral",
   },

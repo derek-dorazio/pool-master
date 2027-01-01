@@ -3,11 +3,11 @@
  * runner runs them, for a test that is about what the job does and not about the split.
  */
 import type { UnitOfWork } from '@poolmaster/shared/db';
-import { ProviderSyncKind, type EventSyncKind, type ProviderSyncRun } from '@poolmaster/shared/domain';
+import { ProviderSyncKind, type BackgroundJobOutcomeWithItems, type EventSyncKind, type ProviderSyncRun } from '@poolmaster/shared/domain';
 import type { EventFeedSync, EventSyncRequest, FetchedEventFeed, IngestionJobRecord } from '../../packages/core-api/src/modules/ingestion/core/event-feed-sync';
 import type { ProviderSyncRunLedger } from '../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import type { BackgroundJobAnswer } from '../../packages/core-api/src/modules/background-jobs';
-import type { FailedJobPart, JobParts } from '../../packages/core-api/src/modules/background-jobs/background-job-runner';
+import type { AnyBackgroundJobOutcome, FailedJobPart, JobParts } from '../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import type { GameBoxScoreRead, GameBoxScoreSync, GameBoxScoreSyncResult } from '../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
 
 /** Where the write step runs: nowhere in particular for a test over fakes, the job's unit of work over a database. */
@@ -91,15 +91,8 @@ export async function runEventFeeds(sync: Pick<EventFeedSync, 'fetchEventScores'
   return jobs;
 }
 
-/**
- * An `InParts` job's parts run as the runner runs them (#3005): each part's fetch, then its write in
- * `unitOfWork`; a failed part is kept and the rest still run; then the closing write, told which
- * failed. With any failed, the closing write runs in a unit of its own and the first failure is
- * thrown, so the job fails as that error would fail it. For a test about what the job does; the
- * runner's own handling of parts (leases, logging) is proved in background-job-runner.test.ts.
- */
-export async function inParts(planning: Promise<JobParts>, unitOfWork: WriteUnit = NO_UNIT): Promise<BackgroundJobAnswer> {
-  const plan = await planning;
+/** Runs an `InParts` job's parts as the runner runs them: each fetch, then its write in `unitOfWork`; a failed part is kept and the rest still run. */
+async function partsRun(plan: JobParts<AnyBackgroundJobOutcome>, unitOfWork: WriteUnit): Promise<FailedJobPart[]> {
   const failed: FailedJobPart[] = [];
   for (const part of plan.parts) {
     try {
@@ -109,7 +102,46 @@ export async function inParts(planning: Promise<JobParts>, unitOfWork: WriteUnit
       failed.push({ name: part.name, error });
     }
   }
-  if (failed.length === 0) return unitOfWork.run(() => plan.close(failed));
-  await unitOfWork.run(() => plan.close(failed));
-  throw failed[0].error;
+  return failed;
+}
+
+/**
+ * An `InParts` job of a type with no items, run as the runner runs it (#3005): its parts, then the
+ * closing write in `unitOfWork`, told which failed; then the first failed part's error is thrown,
+ * since such a job is all or nothing. For a test about what the job does; the runner's own handling
+ * of parts (leases, logging, how the job ends) is proved in background-job-runner.test.ts.
+ */
+export async function inParts(planning: Promise<JobParts>, unitOfWork: WriteUnit = NO_UNIT): Promise<BackgroundJobAnswer> {
+  const plan = await planning;
+  const failed = await partsRun(plan, unitOfWork);
+  const answer = await unitOfWork.run(() => plan.close(failed));
+  const first = failed.at(0);
+  if (first !== undefined) throw first.error;
+  return answer;
+}
+
+/**
+ * An `InParts` job of a type with items, run as the runner runs it (#4476): its parts, then the
+ * closing write in `unitOfWork`, told which failed, whose answer is the job's. No part's error is
+ * thrown: the close answers each failed item, and the runner ends the job by the one rule.
+ */
+export async function inPartsWithItems(planning: Promise<JobParts<BackgroundJobOutcomeWithItems>>, unitOfWork: WriteUnit = NO_UNIT): Promise<BackgroundJobAnswer<BackgroundJobOutcomeWithItems>> {
+  const plan = await planning;
+  const failed = await partsRun(plan, unitOfWork);
+  return unitOfWork.run(() => plan.close(failed));
+}
+
+/**
+ * An `InParts` job's try that stops after `partsCommitted` of its parts committed, as a task that
+ * stops mid-job leaves it (`[stopped-halfway]`, rules/testing-rules.md §8A): those parts are
+ * saved, and the rest and the closing write never run. Answers how many parts the job has, so a
+ * test can stop it after each.
+ */
+export async function inPartsStoppedAfter<Outcome extends AnyBackgroundJobOutcome>(planning: Promise<JobParts<Outcome>>, partsCommitted: number, unitOfWork: WriteUnit = NO_UNIT): Promise<{ partCount: number }> {
+  const plan = await planning;
+  for (const part of plan.parts.slice(0, partsCommitted)) {
+    const write = part.fetch === undefined ? part.write : await part.fetch();
+    await unitOfWork.run(write);
+  }
+  return { partCount: plan.parts.length };
 }
