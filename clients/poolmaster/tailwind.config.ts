@@ -134,6 +134,9 @@ const config: Config = {
         mono: ["var(--font-mono)"],
         numeric: ["var(--font-numeric)"],
       },
+      fontSize: {
+        headline: ["var(--text-size-headline)", "1.2"],
+      },
       letterSpacing: {
         eyebrow: "var(--tracking-eyebrow)",
         label: "var(--tracking-label)",

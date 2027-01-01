@@ -11,7 +11,6 @@
   "clients/poolmaster/src/features/event-pages/event-page.tsx": 9,
   "clients/poolmaster/src/features/event-pages/start-page.tsx": 10,
   "clients/poolmaster/src/features/leagues/league-settings-page.tsx": 2,
-  "clients/poolmaster/src/features/plans/components/plan-cards.tsx": 3,
   "clients/poolmaster/src/features/plans/extend-gift-form.tsx": 2,
   "clients/poolmaster/src/features/plans/league-plan-page.tsx": 4,
   "clients/poolmaster/src/features/root-admin/price-assign-action.tsx": 2,

@@ -5245,12 +5245,6 @@
       "reason": "#4482: contest-types/illustrations.tsx moved here; the same 5, all the display face on words inside a drawing"
     },
     {
-      "file": "scripts/text-style-baseline.json",
-      "key": "clients/poolmaster/src/features/plans/components/plan-cards.tsx",
-      "now": 3,
-      "reason": "#4480: plans/plan-cards.tsx moved here, 10 down to 3: the price, a size Text does not have"
-    },
-    {
       "file": "scripts/titled-tile-baseline.json",
       "key": "clients/poolmaster/src/features/plans/components/plan-cards.tsx",
       "now": 1,

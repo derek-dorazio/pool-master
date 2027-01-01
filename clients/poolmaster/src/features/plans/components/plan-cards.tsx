@@ -57,7 +57,7 @@ export function PlanCards({ cards }: { cards: readonly PlanCard[] }) {
               <div className="min-h-10"><Text as="p" variant="meta">{enumLine('LeaguePlan', card.plan)}</Text></div>
             </div>
             <p className="flex items-baseline gap-1.5" data-testid={`plan-card-${card.plan}-price`}>
-              <span className="font-display text-3xl font-bold text-foreground">{card.price.words}</span>
+              <Text size="headline" tone="default" variant="display">{card.price.words}</Text>
               {card.price.note === undefined ? null : <Text variant="meta">{card.price.note}</Text>}
             </p>
             {card.action === null ? null : <CardAction action={card.action} />}

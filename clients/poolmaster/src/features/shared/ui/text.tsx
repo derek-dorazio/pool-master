@@ -60,6 +60,8 @@ const textVariants = cva("", {
       base: "text-base",
       lg: "text-lg",
       xl: "text-xl",
+      /** A figure that is its card's headline, such as a plan's price. A figure in a grid of them is a `MetricTile`. */
+      headline: "text-headline",
       /** Small on a phone, `sm` from the small breakpoint: a tile's line that must fit two lines two-across on a phone. */
       xsToSm: "text-xs sm:text-sm",
     },
@@ -158,7 +160,8 @@ export type TextProps = Omit<HTMLAttributes<HTMLElement>, "className" | "style">
  *
  * - Props that matter: `variant` (`body`, `meta`, `caption`, `label`, `value`, `strong`, `numeral`
  *   for a big place figure in the display face); `tone`, `weight`, `size` (`size="inherit"` for a
- *   name inside a larger line); `truncate`, with the whole text on hover; `align`; `numeric` for
+ *   name inside a larger line, `size="headline"` with `variant="display"` for the one big figure a
+ *   card leads with, such as a price); `truncate`, with the whole text on hover; `align`; `numeric` for
  *   figures that line up; `measure="reading"` for an intro paragraph; `as` (`span` by default,
  *   `p`, `div`); `asChild` styles a `dt` in place. The header's brand type is a `Text` too:
  *   `wordmark`, `nav`, `displayLabel`, `display`, with the dark band's tones `onInverse` and

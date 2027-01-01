@@ -207,6 +207,8 @@
     --font-mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
     /* Leaderboard totals: condensed, so big numbers fit a phone row. */
     --font-numeric: "Barlow Condensed", "Arial Narrow", ui-sans-serif, sans-serif;
+    /* A figure that is its card's headline, such as a plan's price: `Text` size `headline`. */
+    --text-size-headline: 1.875rem;
     /* Uppercase small text: an eyebrow over a title or a status badge, and a caption under a number. */
     --tracking-eyebrow: 0.14em;
     --tracking-label: 0.12em;
