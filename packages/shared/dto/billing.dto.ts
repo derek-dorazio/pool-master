@@ -4,10 +4,10 @@
  * only: members never see prices.
  */
 import { z } from 'zod';
-import { ContestStatus } from '@poolmaster/shared/domain';
+import { ContestStatus, EXPANSION_ENTRIES_MAX } from '@poolmaster/shared/domain';
 import { registerSchema } from './schema-registry';
 
-const EntriesPerContestSchema = z.number().int().min(1).max(100_000);
+const EntriesPerContestSchema = z.number().int().min(1).max(EXPANSION_ENTRIES_MAX);
 
 export const ContestExpansionOfferSchema = z.object({
   entriesPerContest: EntriesPerContestSchema.describe('The band: the most entries the contest takes once expanded to it.'),
