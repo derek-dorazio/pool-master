@@ -9,10 +9,10 @@
  * lock of its own (`rules/architecture-rules.md` §4, one recurring job per lock).
  */
 
-import { createHash } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type { UnitOfWork } from '@poolmaster/shared/db';
 import { errorMessage } from './error-message';
+import { firstRunAfterMsOf } from './first-run-offset';
 import { namingUnitsOfWork } from './unit-of-work';
 import type { JobLock, JobLockKey } from './job-lock';
 import type { JobStarts } from './job-start';
@@ -49,15 +49,6 @@ export interface Sweep {
  * of its own for tests.
  */
 export type SweepFactory = (options: LockedSweepOptions, work: () => Promise<void>) => Sweep;
-
-/**
- * How long after `start` a sweep first runs: a time within `withinMs` taken from its lock key, so
- * sweeps started together don't all reach the database on the same tick, and each comes at the same
- * time after every start.
- */
-export function firstRunAfterMsOf(lockKey: JobLockKey, withinMs: number): number {
-  return createHash('sha256').update(lockKey).digest().readUInt32BE(0) % withinMs;
-}
 
 /**
  * The app's sweeps, each a `LockedSweep` whose runs open the app's job start scope as SCHEDULE.

@@ -13,7 +13,8 @@ import {
 import { fakeLogger } from '../../support/fake-logger';
 import { heldElsewhere, heldHere } from '../../support/job-locks';
 import { runnableSweep } from '../../support/runnable-sweep';
-import { firstRunAfterMsOf, lockedSweeps } from '../../../packages/core-api/src/core/locked-sweep';
+import { firstRunAfterMsOf } from '../../../packages/core-api/src/core/first-run-offset';
+import { lockedSweeps } from '../../../packages/core-api/src/core/locked-sweep';
 import { testJobStarts } from '../../support/in-memory-background-jobs';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { JobLockKey } from '../../../packages/core-api/src/core/job-lock';

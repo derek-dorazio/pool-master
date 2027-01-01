@@ -3,7 +3,8 @@
  * itself, has a read memo per run (#1200) and survives a failure. The event lifecycle sweep and
  * each clock-driven email kind (#845) run on one.
  */
-import { firstRunAfterMsOf, lockedSweeps, type LockedSweepOptions } from '../../../packages/core-api/src/core/locked-sweep';
+import { firstRunAfterMsOf } from '../../../packages/core-api/src/core/first-run-offset';
+import { lockedSweeps, type LockedSweepOptions } from '../../../packages/core-api/src/core/locked-sweep';
 import { JobLockKey } from '../../../packages/core-api/src/core/job-lock';
 import { memoizedRead, ReadMemoKey } from '../../../packages/core-api/src/core/request-read-memo';
 import { JobStarts } from '../../../packages/core-api/src/core/job-start';

@@ -58,7 +58,7 @@ import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modu
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 import { withTypeDefinition } from '../../support/contest-type-definitions';
 import { TEST_JOB_RUNNER_TUNING, TEST_TUNING } from '../../support/system-config';
-import { firstRunAfterMsOf } from '../../../packages/core-api/src/core/locked-sweep';
+import { firstRunAfterMsOf } from '../../../packages/core-api/src/core/first-run-offset';
 import { JobLockKey } from '../../../packages/core-api/src/core/job-lock';
 
 const HOUR = 60 * 60 * 1000;
