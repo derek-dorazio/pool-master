@@ -1,5 +1,4 @@
 import jwt from 'jsonwebtoken';
-import { globalErrorHandler } from '../../../packages/core-api/src/core/error-handler';
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
 import { AccessRole } from '../../../packages/core-api/src/plugins/route-access';
 import { buildTestFastify } from '../../support/test-fastify';
@@ -17,7 +16,6 @@ function bearer(isRootAdmin: boolean): Record<string, string> {
 
 async function buildApp() {
   const app = buildTestFastify();
-  app.setErrorHandler(globalErrorHandler);
   await app.register(authGuard, { jwtSecret: TEST_JWT_CREDENTIAL });
   app.post('/things/:id', {
     access: { roles: [AccessRole.ROOT_ADMIN] },

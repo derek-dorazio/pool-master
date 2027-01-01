@@ -215,7 +215,7 @@ describe('RootAdminCustomerUsersPage', () => {
 
   it('keeps the reset confirm open with the reason when the reset is refused', async () => {
     seed();
-    mocks.resetUserPassword.mockResolvedValue({ error: { error: { code: 'USER_NOT_FOUND', message: 'User was not found.' } } });
+    mocks.resetUserPassword.mockResolvedValue({ error: { error: { code: 'USER_NOT_FOUND', kind: 'NOT_FOUND', message: 'User was not found.' } } });
     renderPage();
 
     await openUser();
@@ -270,7 +270,7 @@ describe('RootAdminCustomerUsersPage', () => {
 
   it('keeps the status confirm open with the reason when the change is refused, as for the last root admin', async () => {
     seed();
-    mocks.setUserStatus.mockResolvedValue({ error: { error: { code: 'ACCOUNT_LAST_ROOT_ADMIN', message: 'The last root admin cannot be deactivated.' } } });
+    mocks.setUserStatus.mockResolvedValue({ error: { error: { code: 'ACCOUNT_LAST_ROOT_ADMIN', kind: 'CONFLICT', message: 'The last root admin cannot be deactivated.' } } });
     renderPage();
 
     await openUser();
@@ -353,7 +353,7 @@ describe('RootAdminCustomerUsersPage', () => {
 
   it('keeps the delete confirm open with the reason when the delete is refused', async () => {
     seed([customer({ status: 'INACTIVE' })]);
-    mocks.deleteUser.mockResolvedValue({ error: { error: { code: 'ACCOUNT_DELETE_DEPENDENCIES_EXIST', message: 'This account still owns a league.' } } });
+    mocks.deleteUser.mockResolvedValue({ error: { error: { code: 'ACCOUNT_DELETE_DEPENDENCIES_EXIST', kind: 'CONFLICT', message: 'This account still owns a league.' } } });
     renderPage();
 
     await openUser();
@@ -391,7 +391,7 @@ describe('RootAdminCustomerUsersPage', () => {
 
   it('sends the role with the unchanged name when only the role changed, and shows a refused save in the form', async () => {
     seed([customer({ isRootAdmin: true })]);
-    mocks.updateUserProfile.mockResolvedValue({ error: { error: { code: 'ACCOUNT_LAST_ROOT_ADMIN', message: 'The last root admin cannot be removed.' } } });
+    mocks.updateUserProfile.mockResolvedValue({ error: { error: { code: 'ACCOUNT_LAST_ROOT_ADMIN', kind: 'CONFLICT', message: 'The last root admin cannot be removed.' } } });
     renderPage();
 
     await openUser();
@@ -445,7 +445,7 @@ describe('RootAdminCustomerUsersPage', () => {
 
   it('keeps the edit open with the refusal and nothing to report as half-saved when a name and role save is refused', async () => {
     seed();
-    mocks.updateUserProfile.mockResolvedValue({ error: { error: { code: 'ROOT_ADMIN_ACCESS_REQUIRED', message: 'Root admin access required' } } });
+    mocks.updateUserProfile.mockResolvedValue({ error: { error: { code: 'ROOT_ADMIN_ACCESS_REQUIRED', kind: 'NO_ACCESS', message: 'Root admin access required' } } });
     renderPage();
 
     await openUser();

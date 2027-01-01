@@ -287,7 +287,7 @@ describe('RootAdminSyncFindingsPage', () => {
 
   it('shows in the row why a resolve from the row was refused', async () => {
     mocks.changeProviderSyncFindingStatus.mockResolvedValue({
-      error: { error: { code: 'SYNC_FINDING_ACTION_NOT_OFFERED', message: 'A RESOLVED finding does not offer RESOLVE.' } },
+      error: { error: { code: 'SYNC_FINDING_ACTION_NOT_OFFERED', kind: 'CONFLICT', message: 'A RESOLVED finding does not offer RESOLVE.' } },
       response: { status: 409 },
     });
     renderPage();
@@ -299,7 +299,7 @@ describe('RootAdminSyncFindingsPage', () => {
 
   it('tells the admin to reload when the finding changed since they opened it, as the API answers SYNC_FINDING_STATUS_CHANGED', async () => {
     mocks.changeProviderSyncFindingStatus.mockResolvedValue({
-      error: { error: { code: 'SYNC_FINDING_STATUS_CHANGED', message: 'Sync finding finding-1 is RESOLVED now; reload it to see what changed.' } },
+      error: { error: { code: 'SYNC_FINDING_STATUS_CHANGED', kind: 'CONFLICT', message: 'Sync finding finding-1 is RESOLVED now; reload it to see what changed.' } },
       response: { status: 409 },
     });
     renderPage();
@@ -448,7 +448,7 @@ describe('RootAdminSyncFindingsPage', () => {
   it('shows why when mapping a league\'s definitions is refused, keeping the finding open', async () => {
     mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [SLOT_VALUE_UNMAPPED] } });
     mocks.writeSportLeagueProviderIdentityMappings.mockResolvedValue({
-      error: { error: { code: 'PROVIDER_NAMES_ITS_OWN_VALUES', message: 'Harbor Tour syncs from a provider whose values are its own.' } },
+      error: { error: { code: 'PROVIDER_NAMES_ITS_OWN_VALUES', kind: 'VALIDATION', message: 'Harbor Tour syncs from a provider whose values are its own.' } },
       response: { status: 422 },
     });
     renderPage();
@@ -463,7 +463,7 @@ describe('RootAdminSyncFindingsPage', () => {
   it('shows why when a re-run of the ratings is refused, keeping the finding open', async () => {
     mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [RATING_HISTORY] } });
     mocks.rerunProviderSyncFindingRatings.mockResolvedValue({
-      error: { error: { code: 'SYNC_FINDING_ACTION_NOT_OFFERED', message: 'A RESOLVED finding does not offer RERUN_RATINGS.' } },
+      error: { error: { code: 'SYNC_FINDING_ACTION_NOT_OFFERED', kind: 'CONFLICT', message: 'A RESOLVED finding does not offer RERUN_RATINGS.' } },
       response: { status: 409 },
     });
     renderPage();
@@ -541,7 +541,7 @@ describe('RootAdminSyncFindingsPage', () => {
   it('says what it will do could not be read, and offers nothing to confirm, when the Re-settle preview fails', async () => {
     mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [RESULT_CHANGED] } });
     mocks.previewEventSlotResettle.mockResolvedValue({
-      error: { error: { code: 'SEASON_SLOT_NOT_FOUND', message: 'Sport event event-1 covers no Season slot slot-3.' } },
+      error: { error: { code: 'SEASON_SLOT_NOT_FOUND', kind: 'NOT_FOUND', message: 'Sport event event-1 covers no Season slot slot-3.' } },
       response: { status: 404 },
     });
     renderPage();
@@ -583,7 +583,7 @@ describe('RootAdminSyncFindingsPage', () => {
     mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [RESULT_CHANGED] } });
     mocks.previewEventSlotResettle.mockResolvedValue({ data: resettlePreview(1) });
     mocks.resettleEventSlot.mockResolvedValue({
-      error: { error: { code: 'SEASON_SLOT_NOT_COMPLETED', message: 'Season slot slot-3 is IN_PROGRESS, not COMPLETED.' } },
+      error: { error: { code: 'SEASON_SLOT_NOT_COMPLETED', kind: 'CONFLICT', message: 'Season slot slot-3 is IN_PROGRESS, not COMPLETED.' } },
       response: { status: 409 },
     });
     renderPage();
@@ -700,7 +700,7 @@ describe('RootAdminSyncFindingsPage', () => {
       fireEvent.click(within(screen.getByTestId(CONFIRM('REMOVE_OVERRIDE'))).getByRole('button', { name: 'Cancel' }));
 
       mocks.getAdminOverride.mockResolvedValue({ data: override({ actions: [keep] }) });
-      mocks.keepAdminOverride.mockResolvedValue({ error: { error: { code: 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED', message: 'Not offered' } } });
+      mocks.keepAdminOverride.mockResolvedValue({ error: { error: { code: 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED', kind: 'CONFLICT', message: 'Not offered' } } });
       fireEvent.click(screen.getByTestId(`${DIALOG}-KEEP_OVERRIDE`));
       fireEvent.change(await screen.findByTestId(`${CONFIRM('KEEP_OVERRIDE')}-note`), { target: { value: 'Mine.' } });
       fireEvent.click(screen.getByTestId(`${CONFIRM('KEEP_OVERRIDE')}-confirm`));
@@ -742,7 +742,7 @@ describe('RootAdminSyncFindingsPage', () => {
 
   it('keeps the waive confirm open with the server\'s reason when the waive is refused', async () => {
     mocks.changeProviderSyncFindingStatus.mockResolvedValue({
-      error: { error: { code: 'SYNC_FINDING_ACTION_NOT_OFFERED', message: 'A RESOLVED finding does not offer WAIVE.' } },
+      error: { error: { code: 'SYNC_FINDING_ACTION_NOT_OFFERED', kind: 'CONFLICT', message: 'A RESOLVED finding does not offer WAIVE.' } },
       response: { status: 409 },
     });
     renderPage();
@@ -796,7 +796,7 @@ describe('Link to existing on a tournament name finding', () => {
 
   it('keeps the link confirm open with the server\'s reason when the name already places a tournament', async () => {
     mocks.linkProviderSyncFindingSlot.mockResolvedValue({
-      error: { error: { code: 'SLOT_NAME_PATTERN_TAKEN', message: '"the new open" already places a tournament on a slot of PGA TOUR.' } },
+      error: { error: { code: 'SLOT_NAME_PATTERN_TAKEN', kind: 'CONFLICT', message: '"the new open" already places a tournament on a slot of PGA TOUR.' } },
       response: { status: 409 },
     });
     renderPage(SHOW_ALL);
@@ -813,7 +813,7 @@ describe('Link to existing on a tournament name finding', () => {
 
   it('says why, with a retry, when the slots cannot be read, and offers no slot to confirm', async () => {
     mocks.listProviderSyncFindingSlotChoices.mockResolvedValue({
-      error: { error: { code: 'SYNC_FINDING_ACTION_NOT_OFFERED', message: 'A RESOLVED SLOT_NAME_UNMATCHED finding does not offer LINK_SLOT.' } },
+      error: { error: { code: 'SYNC_FINDING_ACTION_NOT_OFFERED', kind: 'CONFLICT', message: 'A RESOLVED SLOT_NAME_UNMATCHED finding does not offer LINK_SLOT.' } },
       response: { status: 409 },
     });
     renderPage(SHOW_ALL);
@@ -868,7 +868,7 @@ describe('RootAdminMapFindingParticipantPage', () => {
 
   it('keeps the page open with the server\'s reason when the mapping is refused', async () => {
     mocks.mapProviderSyncFindingParticipant.mockResolvedValue({
-      error: { error: { code: 'SYNC_FINDING_PARTICIPANT_OTHER_LEAGUE', message: 'Tom Kim is not in PGA TOUR.' } },
+      error: { error: { code: 'SYNC_FINDING_PARTICIPANT_OTHER_LEAGUE', kind: 'VALIDATION', message: 'Tom Kim is not in PGA TOUR.' } },
       response: { status: 422 },
     });
     renderPage(MAP_PATH);
@@ -906,7 +906,7 @@ describe('RootAdminMapFindingParticipantPage', () => {
 
   it('says it could not load the participants, and offers a retry, when the roster read fails', async () => {
     mocks.listSportLeagueParticipants.mockResolvedValue({
-      error: { error: { code: 'INTERNAL_ERROR', message: 'Down for a moment.' } },
+      error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down for a moment.' } },
       response: { status: 500 },
     });
     renderPage(MAP_PATH);

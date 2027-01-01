@@ -261,7 +261,7 @@ describe('My team', () => {
   it('shows an error instead of the name-and-icon form when the viewer\'s squad fails to load', async () => {
     primeTeam();
     getLeagueSquadMock.mockResolvedValue({
-      error: { error: { code: 'INTERNAL_ERROR', message: 'Teams are unavailable right now.' } },
+      error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Teams are unavailable right now.' } },
       status: 500,
     });
 
@@ -274,7 +274,7 @@ describe('My team', () => {
   it('shows the load-error copy with a way back to welcome when the league cannot be loaded', async () => {
     primeTeam();
     getLeagueByCodeMock.mockResolvedValue({
-      error: { error: { code: 'LEAGUE_NOT_FOUND', message: 'League not found.' } },
+      error: { error: { code: 'LEAGUE_NOT_FOUND', kind: 'NOT_FOUND', message: 'League not found.' } },
       status: 404,
     });
 
@@ -415,7 +415,7 @@ describe('My team › Your entries', () => {
     primeTeam();
     // In the API's order: Open, then Live.
     listCurrentContestsMock.mockResolvedValue(apiSuccess({ contests: [open, live] }));
-    listMyContestEntriesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } }, status: 500 });
+    listMyContestEntriesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } }, status: 500 });
 
     renderTeamRoutes();
 
@@ -425,7 +425,7 @@ describe('My team › Your entries', () => {
   it('reads the team\'s entries again, not the contests that did load, on Try again after the entries fail', async () => {
     primeTeam();
     listCurrentContestsMock.mockResolvedValue(apiSuccess({ contests: [open] }));
-    listMyContestEntriesMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } }, status: 500 });
+    listMyContestEntriesMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } }, status: 500 });
     listMyContestEntriesMock.mockResolvedValue(apiSuccess(myContestEntriesData([buildContestEntry({ id: 'entry-open', contestId: 'contest-open', name: 'Sharks 1' })])));
 
     renderTeamRoutes();
@@ -528,7 +528,7 @@ describe('My team › Past contests', () => {
 
   it('says the past contests could not load, with a retry, when the finished years fail', async () => {
     primeTeam();
-    listContestFinishedYearsMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } }, status: 500 });
+    listContestFinishedYearsMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } }, status: 500 });
     listContestFinishedYearsMock.mockResolvedValue(apiSuccess({ years: [] }));
 
     renderTeamRoutes();
@@ -543,7 +543,7 @@ describe('My team › Past contests', () => {
   it('says the latest contests could not load, with a retry', async () => {
     primeTeam();
     listContestFinishedYearsMock.mockResolvedValue(apiSuccess({ years: [2026] }));
-    getSquadLatestContestsMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } }, status: 500 });
+    getSquadLatestContestsMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } }, status: 500 });
     getSquadLatestContestsMock.mockResolvedValue(apiSuccess({ contests: [finished(1)], hasMore: false }));
 
     renderTeamRoutes();
@@ -558,7 +558,7 @@ describe('My team › Past contests', () => {
   it('names the year whose contests could not load in the full list, with a retry', async () => {
     primeTeam();
     listContestFinishedYearsMock.mockResolvedValue(apiSuccess({ years: [2026] }));
-    listSquadEnteredContestsMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } }, status: 500 });
+    listSquadEnteredContestsMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } }, status: 500 });
     listSquadEnteredContestsMock.mockResolvedValue(apiSuccess({ contests: [finished(1)] }));
 
     renderTeamRoutes('/league/BIGDAWGS/team?past=all');
@@ -666,7 +666,7 @@ describe('My team › Create team', () => {
   it('shows the reason and keeps the typed name when saving the chosen name fails', async () => {
     primeTeam({ squadId: null, squads: [] });
     createLeagueSquadMock.mockResolvedValue({
-      error: { error: { code: 'SQUAD_NAME_TAKEN', message: 'Team name is already taken.' } },
+      error: { error: { code: 'SQUAD_NAME_TAKEN', kind: 'CONFLICT', message: 'Team name is already taken.' } },
     });
 
     renderTeamRoutes();
@@ -732,7 +732,7 @@ describe('My team › Owners', () => {
   it('shows the reason and keeps the email when a co-owner invite is rejected', async () => {
     primeTeam();
     createSquadOwnerInvitationMock.mockResolvedValue({
-      error: { error: { code: 'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT', message: 'That person already belongs to this league.' } },
+      error: { error: { code: 'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT', kind: 'CONFLICT', message: 'That person already belongs to this league.' } },
     });
 
     renderTeamRoutes();
@@ -784,7 +784,7 @@ describe('My team › Owners', () => {
   it('shows a failed replacement\'s reason and keeps the Replace owner form open with the email', async () => {
     primeTeam({ squads: [buildLeagueSquad({ members: [buildLeagueSquadMember(), coOwner], memberCount: 2 })] });
     replaceSquadOwnerMock.mockResolvedValue({
-      error: { error: { code: 'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT', message: 'That person is already in this league.' } },
+      error: { error: { code: 'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT', kind: 'CONFLICT', message: 'That person is already in this league.' } },
     });
 
     renderTeamRoutes();
@@ -826,7 +826,7 @@ describe('My team › Owners', () => {
     primeTeam();
     listSquadOwnerInvitationsMock.mockResolvedValue(apiSuccess({ invitations: [pendingOwnerInvite] }));
     revokeSquadOwnerInvitationMock.mockResolvedValue({
-      error: { error: { code: 'SQUAD_OWNER_INVITATION_NOT_PENDING', message: 'That invite was already accepted.' } },
+      error: { error: { code: 'SQUAD_OWNER_INVITATION_NOT_PENDING', kind: 'CONFLICT', message: 'That invite was already accepted.' } },
     });
 
     renderTeamRoutes();
@@ -893,7 +893,7 @@ describe('My team › Edit team', () => {
   it('shows the reason and keeps the typed name and chosen icon when saving is rejected', async () => {
     primeTeam();
     updateLeagueSquadMock.mockResolvedValue({
-      error: { error: { code: 'SQUAD_NAME_TAKEN', message: 'Another team in this league already uses that name.' } },
+      error: { error: { code: 'SQUAD_NAME_TAKEN', kind: 'CONFLICT', message: 'Another team in this league already uses that name.' } },
     });
 
     renderTeamRoutes('/league/BIGDAWGS/team/edit');
@@ -926,7 +926,7 @@ describe('My team › Edit team', () => {
   it('opens the edit form while the league is inactive and shows the API\'s refusal on save, keeping the typed name', async () => {
     primeTeam({ league: { status: LeagueStatus.INACTIVE } });
     updateLeagueSquadMock.mockResolvedValue({
-      error: { error: { code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', message: 'Inactive leagues are read-only outside lifecycle actions' } },
+      error: { error: { code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', kind: 'CONFLICT', message: 'Inactive leagues are read-only outside lifecycle actions' } },
     });
 
     renderTeamRoutes('/league/BIGDAWGS/team/edit');
@@ -1004,7 +1004,7 @@ describe('Another team\'s page', () => {
 
   it('leads back to welcome when the league itself is not there or is not the viewer\'s, since its members page would not open either', async () => {
     primeTeam();
-    getLeagueByCodeMock.mockResolvedValue({ error: { error: { code: 'LEAGUE_MEMBERSHIP_REQUIRED', message: 'Not a member.' } }, status: 403 });
+    getLeagueByCodeMock.mockResolvedValue({ error: { error: { code: 'LEAGUE_MEMBERSHIP_REQUIRED', kind: 'NO_ACCESS', message: 'Not a member.' } }, status: 403 });
 
     renderTeamRoutes('/league/BIGDAWGS/teams/team-2');
 
@@ -1026,7 +1026,7 @@ describe('Another team\'s page', () => {
   it('says the member could not be loaded, not that they left, under a placeholder header, when reading the team fails', async () => {
     primeTeam();
     getLeagueSquadMock.mockResolvedValue({
-      error: { error: { code: 'INTERNAL_ERROR', message: 'Teams are unavailable right now.' } },
+      error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Teams are unavailable right now.' } },
       status: 500,
     });
 

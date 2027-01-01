@@ -7,6 +7,8 @@ import { buildLeague } from '../../factories';
 import { fakeLogger, requestLoggers } from '../../support/fake-logger';
 import { asFastifyReply, asFastifyRequest } from '../../support/fastify-doubles';
 import { buildTestFastify } from '../../support/test-fastify';
+import { errorAnsweringServer, messageOf } from '../../support/api-error-definitions';
+import { ApiErrorKind } from '@poolmaster/contract';
 import { type FastifyReply } from 'fastify';
 
 // The plan feature gate (#948): a route whose features the league's plan lacks answers 403
@@ -16,6 +18,7 @@ import { type FastifyReply } from 'fastify';
 function createReply() {
   const recorded: { payload: unknown } = { payload: undefined };
   const reply: FastifyReply = asFastifyReply({
+    server: errorAnsweringServer,
     statusCode: 200,
     status(code: number) {
       reply.statusCode = code;
@@ -82,7 +85,7 @@ describe('requirePlanFeatures', () => {
 
     expect(reply.statusCode).toBe(403);
     expect(reply.payload).toEqual({
-      error: { code: 'LEAGUE_FEATURE_SWITCHED_OFF', message: 'This league\'s commissioners turned this off.', details: { feature: PlanFeature.CUP_STANDINGS } },
+      error: { code: 'LEAGUE_FEATURE_SWITCHED_OFF', kind: ApiErrorKind.NO_ACCESS, message: messageOf('LEAGUE_FEATURE_SWITCHED_OFF'), details: { feature: PlanFeature.CUP_STANDINGS } },
     });
     expect(logger.info).toHaveBeenCalledWith(
       { action: 'planFeature.gate.switchedOff', data: { leagueId: league.id, feature: PlanFeature.CUP_STANDINGS, userId: 'user-1' } },
@@ -97,7 +100,7 @@ describe('requirePlanFeatures', () => {
 
     expect(reply.statusCode).toBe(403);
     expect(reply.payload).toEqual({
-      error: { code: 'PLAN_FEATURE_NOT_INCLUDED', message: 'This league\'s plan does not include this.', details: { feature: PlanFeature.CHAMPIONSHIP } },
+      error: { code: 'PLAN_FEATURE_NOT_INCLUDED', kind: ApiErrorKind.PLAN_LIMIT, message: messageOf('PLAN_FEATURE_NOT_INCLUDED'), details: { feature: PlanFeature.CHAMPIONSHIP } },
     });
     expect(JSON.stringify(reply.payload)).not.toMatch(/FREE|Free/);
     expect(logger.info).toHaveBeenCalledWith(

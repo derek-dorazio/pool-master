@@ -119,6 +119,8 @@ import {
   countedForContest,
   boardCheckTimesOf,
   soonestAfter,
+  listCheckTimesOf,
+  enteredContestCheckFactsOf,
 } from '@poolmaster/shared/domain';
 import { type ApiErrorCode, type EventName } from '@poolmaster/contract';
 import { CONTEST_EVENT_NOT_IN_CONTEST, type ContestEntryDetailDto, type MyContestEntrySummaryDto, type OpenContestUsageDto } from '@poolmaster/shared/dto';
@@ -213,6 +215,7 @@ import type { LeaderboardFieldReads } from '../events/event-field-reader';
 import { batchedLeaderboardDeps } from './batched-leaderboard-reads';
 import type { EventPickValues, ParticipantValuationView, SportEventTierService } from '../events/sport-event-tier-service';
 import { entryLineup, lineupValueShown } from './entry-lineup';
+import { currentPickOf, currentPicksOf } from './entry-current-pick';
 import { contestEntriesCap, type PlanEntitlements, type PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import {
   emailRecipientOf,
@@ -557,7 +560,8 @@ export class ContestService {
   /**
    * The league's current contests as its lists show them (`listCurrentContests`, #3980), in the
    * one order every screen keeps (`inCurrentContestOrder`): each with when it closes and starts and
-   * whether it takes entries now, judged by `areContestEntriesOpen` as the one-contest read judges it.
+   * whether it takes entries now, judged by `areContestEntriesOpen` as the one-contest read judges it,
+   * and beside them when to read the list again (`listCheckTimesOf`), from those same times.
    * Returns: the contest's own row with its sport, its two times and that one answer. No entry is
    * counted and no cap, progress, pick window or viewer fact is read.
    * Loads: the starting event's own row of every listed contest and every event's of an OPEN one (which
@@ -570,7 +574,7 @@ export class ContestService {
   async listCurrentContests(leagueId: string, viewer: ContestViewer): Promise<CurrentContestListView> {
     const contests = await this.listByLeague(leagueId, viewer);
     if (contests.length === 0) {
-      return { contests: [], noneInAnyView: !(await this.deps.contests.hasAnyInLeague(leagueId)) };
+      return { contests: [], noneInAnyView: !(await this.deps.contests.hasAnyInLeague(leagueId)), times: listCheckTimesOf([], this.now()) };
     }
     // Its two times read the event a contest starts on; whether it takes entries reads every event of an
     // OPEN one, and is no on status alone for any other, so their later events are not read.
@@ -596,6 +600,7 @@ export class ContestService {
     const timesById = new Map(listed.map((each) => [each.contest.id, each]));
     return {
       contests: inCurrentContestOrder(listed.map((each) => each.contest), timesById).flatMap((contest) => timesById.get(contest.id) ?? []),
+      times: listCheckTimesOf(listed.map(({ contest, locksAt, startsAt }) => ({ contestStatus: contest.status, closesAt: locksAt, changeTimes: [startsAt], changesUnseen: false })), now),
       noneInAnyView: false,
     };
   }
@@ -861,8 +866,9 @@ export class ContestService {
    * Who has entered the contest, for its page before the leaderboard shows: the requester's own
    * squad's entries first, then entry-number order (`findListedEntries` says which are listed).
    * Returns: each entry's list row, its id and name and its team's id and name; how many teams have
-   * entered, counted from those rows; and how many active teams the league has (#4108). No slots,
-   * no picks and no pick count; it reads no pick (#4084).
+   * entered, counted from those rows; and how many active teams the league has (#4108). In a contest
+   * whose entries have one pick a slot, the viewer's own entries' pick on the slot its pages open on
+   * (`currentPicksOf`, #4380). No slots, no other pick and no pick count (#4084).
    * Don't use for: one entry's status or picks. Use `getEntryDetail`. Standings are the leaderboards.
    */
   async listEntries(
@@ -875,10 +881,12 @@ export class ContestService {
       this.findListedEntries(contest, squadId),
       this.deps.squads.countActiveByLeague(contest.leagueId),
     ]);
+    const mine = rows.filter((row) => row.squadId === squadId);
+    const picks = await currentPicksOf(this.deps, contest, mine.map((row) => row.id), this.now());
     return {
       entries: [
-        ...rows.filter((row) => row.squadId === squadId),
-        ...rows.filter((row) => row.squadId !== squadId),
+        ...mine.map((row) => ({ ...row, currentPick: picks.get(row.id) ?? null })),
+        ...rows.filter((row) => row.squadId !== squadId).map((row) => ({ ...row, currentPick: null })),
       ],
       enteredTeamCount: new Set(rows.filter((row) => row.hasEntered).map((row) => row.squadId)).size,
       leagueTeamCount,
@@ -907,8 +915,9 @@ export class ContestService {
    * and My team show, in a fixed number of reads however many contests are current.
    * Returns: each entry's id, name and contest, whether its picks are in on the slot its contest's
    * pages open on, and the slot of a live contest picked slot by slot that waits for its picks now;
-   * contests newest first, then entry-number order. No picks, no place, and nothing else of the
-   * contest.
+   * contests newest first, then entry-number order; and beside them when to read the list again
+   * (`listCheckTimesOf`), from the covered slots read with those contests. No picks, no place, and
+   * nothing else of the contest.
    * Loads: for the live contests among them picked slot by slot, their events and what
    * `openPickSlots` reads of the slots still taking picks; for the open ones, their entry limits.
    * No leaderboard, kept or not (#4166). Each is bounded by the contests the viewer's team is in,
@@ -916,10 +925,10 @@ export class ContestService {
    * Don't use for: a contest's rows on a list (`listCurrentContests`), one entry's picks
    * (`getEntryDetail`), or its place (the contest's own leaderboard).
    */
-  async listMyLeagueEntries(leagueId: string, userId: string): Promise<MyLeagueEntry[]> {
+  async listMyLeagueEntries(leagueId: string, userId: string): Promise<MyLeagueEntryList> {
     const squadId = await this.findActiveSquadId(leagueId, userId);
     if (!squadId) {
-      return [];
+      return { entries: [], times: listCheckTimesOf([], this.now()) };
     }
     const contests = await this.deps.contests.findCurrentEnteredBySquad(squadId);
     const rows = await this.deps.entries.findBySquadAndContests(squadId, contests.map((contest) => contest.id));
@@ -933,7 +942,7 @@ export class ContestService {
     const openSlotOf = await openPickSlots(
       this.deps, weekly.map((contest) => ({ contest, entries: rows.filter((row) => row.contestId === contest.id) })), eventsById, now,
     );
-    return contests.flatMap((contest) => {
+    const entries = contests.flatMap((contest) => {
       const mine = rows.filter((row) => row.contestId === contest.id);
       const statusOn = (row: ContestEntry, contestSeasonSlotId: string | undefined) => {
         const entrySlotId = contestSeasonSlotId === undefined ? undefined : entrySlotOfCoveredSlot(contest, contestSeasonSlotId) ?? contestSeasonSlotId;
@@ -952,6 +961,8 @@ export class ContestService {
         };
       });
     });
+    const openSlots = [...openSlotOf.values()];
+    return { entries, times: listCheckTimesOf(contests.map((contest) => enteredContestCheckFactsOf(contest, openSlots, now)), now) };
   }
 
   /**
@@ -1029,7 +1040,7 @@ export class ContestService {
     const isTiebreakerShown = revealedEventIds === null || (guessedEventId !== null && revealedEventIds.has(guessedEventId));
 
     const entry = toContestEntryDetail(
-      { ...ordered, tiebreakerValue: isTiebreakerShown ? ordered.tiebreakerValue : null, picksCount: picks.length },
+      { ...ordered, currentPick: await currentPickOf(this.deps, context.contest, isOwner ? row.id : null, this.now()), tiebreakerValue: isTiebreakerShown ? ordered.tiebreakerValue : null, picksCount: picks.length },
       entryLineup(context.contest, visiblePicks, await this.lineupValuesOf(context.contest, visiblePicks)),
       await this.entrySlotsShown(context.contest, events, row, isOwner),
     );
@@ -1783,6 +1794,7 @@ export class ContestService {
         homeAway: matchHomeAwayOf(game, pickedSide.sideNumber),
         scheduledDate: game.scheduledDate,
         status: game.status,
+        outcome: pickedSide.outcome,
         teamScore: matchScoreOf(game, pickedSide.sideNumber),
         opponentScore: matchScoreOf(game, opposingSideOf(game, pickedSide.sideNumber).sideNumber),
       };
@@ -2351,7 +2363,7 @@ export class ContestService {
 
     const picks = await this.rosterPicksOf(row.id, contest);
     return toContestEntryDetail(
-      { ...withContestSlotOrder(row, contest), picksCount: picks.length },
+      { ...withContestSlotOrder(row, contest), currentPick: await currentPickOf(this.deps, contest, row.id, this.now()), picksCount: picks.length },
       entryLineup(contest, picks, await this.lineupValuesOf(contest, picks)),
       await this.entrySlotsShown(contest, await this.findEntryEvents(contest, true), row, true),
     );
@@ -2685,13 +2697,20 @@ function positionsOn(board: StoredBoards[LeaderboardKind]): RankedContestEntry[]
   return board.entries.flatMap(({ squad, position }) => (position === null ? [] : [{ squadId: squad.id, position }]));
 }
 
+/** The viewer's entries across a league's current contests, and when to read them again. */
+export interface MyLeagueEntryList {
+  entries: MyLeagueEntry[];
+  times: CheckTimes;
+}
+
 /** One of the viewer's entries as `listMyLeagueEntries` answers it: `MyContestEntrySummaryDto`'s row. */
 export type MyLeagueEntry = MyContestEntrySummaryDto;
 
-/** The league's current contests in their one order, and whether the league has no contest at all: current, finished, or a draft this viewer is not shown. */
+/** The league's current contests in their one order, when to read them again, and whether the league has no contest at all: current, finished, or a draft this viewer is not shown. */
 export interface CurrentContestListView {
   contests: readonly CurrentContest[];
   noneInAnyView: boolean;
+  times: CheckTimes;
 }
 
 /** A current contest as the league's lists show it (`ContestService.listCurrentContests`): `ContestSummaryDto`'s inputs. */

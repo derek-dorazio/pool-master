@@ -11,6 +11,7 @@ import {
   toMyContestEntryListResponse,
 } from '../../../packages/core-api/src/mappers/contests.mapper';
 import type { ContestEntrySummaryRow } from '@poolmaster/shared/db';
+import type { ContestEntrySummaryDto } from '@poolmaster/shared/dto';
 import type { ContestWithSport, SportEvent } from '@poolmaster/shared/domain';
 import { buildContest, buildCoveredSlot, buildSportEvent } from '../../factories';
 import { expectDefined } from '../../support/expect-defined';
@@ -55,12 +56,15 @@ function answerOf(contestDetail: ContestDetail, entryReminder: EntryReminderOffe
   return toContestResponse(contestDetail, entryReminder);
 }
 
+/** When a list was answered and when to read it again, as the service gives them beside its rows (#4401). */
+const LIST_TIMES = { answeredAt: new Date('2026-04-01T12:00:00.000Z'), checkAgainAt: new Date('2026-04-09T12:35:00.000Z') };
+
 describe('toContestListResponse', () => {
   it('gives each listed contest its own row, its close and start and whether it takes entries, in the order given, and nothing else (#3980)', () => {
     const response = toContestListResponse({ contests: [
       listed(buildContest({ id: 'contest-2', name: 'Second', sportEventIds: ['event-1'] }), { entriesOpen: true, locksAt: new Date('2026-04-09T12:35:00.000Z'), startsAt: new Date('2026-04-09T12:40:00.000Z') }),
       listed(buildContest({ id: 'contest-1', name: 'First', sportEventIds: ['event-1'] })),
-    ], noneInAnyView: false });
+    ], noneInAnyView: false, times: LIST_TIMES });
 
     expect(response.contests.map((contest) => [contest.id, contest.entriesOpen, contest.locksAt, contest.startsAt])).toEqual([
       ['contest-2', true, '2026-04-09T12:35:00.000Z', '2026-04-09T12:40:00.000Z'],
@@ -76,7 +80,7 @@ describe('toContestListResponse', () => {
     const response = toContestListResponse({ contests: [
       listed(buildContest({ id: 'draw', contestType: ContestType.RANDOM_DRAW, sportEventIds: ['event-1'] })),
       listed(buildContest({ id: 'tiered', contestType: ContestType.TIERED, sportEventIds: ['event-1'] })),
-    ], noneInAnyView: false });
+    ], noneInAnyView: false, times: LIST_TIMES });
 
     expect(response.contests.map((contest) => [contest.id, contest.membersPick])).toEqual([['draw', false], ['tiered', true]]);
   });
@@ -85,7 +89,7 @@ describe('toContestListResponse', () => {
     const response = toContestListResponse({ contests: [
       listed(buildContest({ id: 'squares', contestType: ContestType.SQUARES, sportEventIds: ['event-1'] })),
       listed(buildContest({ id: 'tiered', contestType: ContestType.TIERED, sportEventIds: ['event-1'] })),
-    ], noneInAnyView: false });
+    ], noneInAnyView: false, times: LIST_TIMES });
 
     expect(response.contests.map((contest) => [contest.id, contest.board])).toEqual([['squares', ContestBoard.SQUARES], ['tiered', ContestBoard.ROSTER]]);
   });
@@ -102,7 +106,7 @@ describe('toContestResponse', () => {
     const contest = buildContest({ id: 'contest-1' });
     for (const said of [true, false]) {
       expect(answerOf(detail(contest, { canOpen: said, canDelete: !said, resultsShown: said })).contest).toMatchObject({ canOpen: said, canDelete: !said, resultsShown: said });
-      expect(toContestListResponse({ contests: [listed(contest, { canOpen: said, canDelete: !said })], noneInAnyView: false }).contests).toEqual([expect.objectContaining({ canOpen: said, canDelete: !said })]);
+      expect(toContestListResponse({ contests: [listed(contest, { canOpen: said, canDelete: !said })], noneInAnyView: false, times: LIST_TIMES }).contests).toEqual([expect.objectContaining({ canOpen: said, canDelete: !said })]);
     }
   });
 
@@ -113,7 +117,7 @@ describe('toContestResponse', () => {
   it('extends the contest\'s list row: every field of the row, with the same values, is on the one-contest answer', () => {
     const contest = buildContest({ id: 'contest-1', sportEventIds: ['event-1'] });
     const times = { locksAt: new Date('2026-04-09T12:35:00.000Z'), startsAt: new Date('2026-04-09T12:40:00.000Z') };
-    const [row] = toContestListResponse({ contests: [listed(contest, { ...times, entriesOpen: true })], noneInAnyView: false }).contests;
+    const [row] = toContestListResponse({ contests: [listed(contest, { ...times, entriesOpen: true })], noneInAnyView: false, times: LIST_TIMES }).contests;
 
     expect(answerOf(detail(contest, { times, entriesOpen: true })).contest).toMatchObject({ ...row });
   });
@@ -227,20 +231,22 @@ describe('contest entry mappers', () => {
     ],
     // The service reads a roster entry's tiebreaker off its one slot row (#2016); none here.
     tiebreakerValue: null,
+    currentPick: null,
     picksCount: 2,
     createdAt: CREATED,
     updatedAt: CREATED,
   };
 
   /** The entry as the entry list answers it. */
-  const listRowOf = (entry: ContestEntrySummaryRow) => toContestEntryListResponse({ entries: [entry], enteredTeamCount: 1, leagueTeamCount: 1 }).entries[0];
+  const listRowOf = (entry: ContestEntrySummaryRow & Pick<ContestEntrySummaryDto, 'currentPick'>) => toContestEntryListResponse({ entries: [entry], enteredTeamCount: 1, leagueTeamCount: 1 }).entries[0];
   /** Both slots locked, with no results to show. */
   const nothingOpen = { refusals: new Map(['contest-slot-1', 'contest-slot-2'].map((id) => [id, SlotPicksRefusal.LOCKED])), shownSlotId: null, resultSlotIds: [] };
   const noPicks = { lineupValue: null, participants: [], spends: [] };
 
-  it('maps a list row to the entry\'s id, its name and its team, and nothing else', () => {
-    expect(listRowOf({ id: 'entry-1', name: 'Mine', squadId: 'squad-1', squadName: 'Squad' }))
-      .toEqual({ id: 'entry-1', name: 'Mine', squad: { id: 'squad-1', name: 'Squad' } });
+  it('maps a list row to the entry\'s id, its name, its team and its one pick, and nothing else', () => {
+    const currentPick = { contestSeasonSlotId: 'contest-slot-1', team: 'Packers', teamShortName: 'GB' };
+    expect(listRowOf({ id: 'entry-1', name: 'Mine', squadId: 'squad-1', squadName: 'Squad', currentPick }))
+      .toEqual({ id: 'entry-1', name: 'Mine', squad: { id: 'squad-1', name: 'Squad' }, currentPick });
   });
 
   it('holds every field of the list row in the detail, with an empty lineup when no pick is shown, each slot\'s status and why its picks cannot change, the slot its page opens on and those it has results for', () => {
@@ -299,12 +305,12 @@ describe('contest entry mappers', () => {
     expect(toContestEntryListResponse({ entries: [row, row], enteredTeamCount: 1, leagueTeamCount: 4 })).toEqual({ entries: [listed, listed], enteredTeamCount: 1, leagueTeamCount: 4 });
   });
 
-  it('answers the viewer\'s entries as the one list of rows the service gives, in its order, and nothing else', () => {
+  it('answers the viewer\'s entries as the one list of rows the service gives, in its order, with when it was answered and when to read it again beside them', () => {
     const mine = [
       { id: row.id, name: row.name, contestId: row.contestId, status: ContestEntryStatus.SUBMITTED, openPickSlot: { contestSeasonSlotId: 'contest-slot-2', weekNumber: 2, status: ContestEntryStatus.DRAFT }, canAddEntry: false },
       { id: 'entry-2', name: 'Second', contestId: row.contestId, status: ContestEntryStatus.DRAFT, openPickSlot: null, canAddEntry: false },
     ];
 
-    expect(toMyContestEntryListResponse(mine)).toEqual({ entries: mine });
+    expect(toMyContestEntryListResponse({ entries: mine, times: LIST_TIMES })).toEqual({ entries: mine, answeredAt: '2026-04-01T12:00:00.000Z', checkAgainAt: '2026-04-09T12:35:00.000Z' });
   });
 });

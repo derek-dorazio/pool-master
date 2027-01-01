@@ -208,7 +208,7 @@ describe('AuthHomePage', () => {
   });
 
   it('tells the person to wait a minute when sign-in has been tried too often, and keeps them on the sign-in form', async () => {
-    loginUserMock.mockResolvedValue({ error: { error: { code: 'SIGN_IN_RATE_LIMITED', message: 'Rate limited' } }, status: 429 });
+    loginUserMock.mockResolvedValue({ error: { error: { code: 'SIGN_IN_RATE_LIMITED', kind: 'RATE_LIMIT', message: 'Rate limited' } }, status: 429 });
 
     renderAuthHomePage({ pathname: '/' });
 
@@ -221,7 +221,7 @@ describe('AuthHomePage', () => {
   });
 
   it('tells a suspended person plainly that the account is suspended, and keeps them on the sign-in form', async () => {
-    loginUserMock.mockResolvedValue({ error: { error: { code: 'ACCOUNT_SUSPENDED', message: 'This account is suspended.' } }, status: 403 });
+    loginUserMock.mockResolvedValue({ error: { error: { code: 'ACCOUNT_SUSPENDED', kind: 'NO_ACCESS', message: 'This account is suspended.' } }, status: 403 });
 
     renderAuthHomePage({ pathname: '/' });
 
@@ -396,7 +396,7 @@ describe('AuthHomePage', () => {
       error: {
         error: {
           code: 'ACCOUNT_EMAIL_TAKEN',
-          message: 'Email is already in use.',
+          kind: 'CONFLICT', message: 'Email is already in use.',
         },
       },
     });
@@ -516,7 +516,7 @@ describe('AuthHomePage', () => {
   it('signs up again without the time zone and locale when the server refuses the browser zone, so signup still succeeds', async () => {
     registerUserMock
       .mockResolvedValueOnce({
-        error: { error: { code: 'TIME_ZONE_UNKNOWN', message: 'Unknown time zone' } },
+        error: { error: { code: 'TIME_ZONE_UNKNOWN', kind: 'VALIDATION', message: 'Unknown time zone' } },
       })
       .mockResolvedValueOnce({ data: { user: createUser({ id: 'user-registered' }) } });
 

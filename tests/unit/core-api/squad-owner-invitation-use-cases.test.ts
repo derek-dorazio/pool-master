@@ -255,7 +255,7 @@ describe('SquadOwnerInvitationService — inviting a co-owner', () => {
       squadId: foreignSquad.id,
       actor: commissionerActor(setup.commissioner.id),
       email: 'pat@example.com',
-    })).rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_NOT_FOUND', statusCode: 404 });
+    })).rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_NOT_FOUND' });
   });
 });
 
@@ -557,7 +557,7 @@ describe('SquadOwnerInvitationService — replacing an owner', () => {
       actor: ownerActor(setup.owner.id, setup.ownerSquad.id),
       targetUserId: setup.commissioner.id,
       email: 'pat@example.com',
-    })).rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_NOT_FOUND', statusCode: 404 });
+    })).rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_NOT_FOUND' });
   });
 
   it('refuses a replacement address with a pending invitation already, keeping the target on the team', async () => {
@@ -634,7 +634,7 @@ describe('SquadOwnerInvitationService — listing and revoking', () => {
     const otherLeague = setup.world.addLeague();
 
     await expect(setup.service.revokeInvitation(otherLeague.id, commissionerTeamInvite.id))
-      .rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_NOT_FOUND', statusCode: 404 });
+      .rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_NOT_FOUND' });
     expect(setup.world.tables.ownerInvitations.get(commissionerTeamInvite.id)?.status).toBe(SquadOwnerInvitationStatus.PENDING);
   });
 });
@@ -658,7 +658,7 @@ describe('SquadOwnerInvitationService — preview, registration and acceptance',
     const setup = leagueWithTwoTeams();
     const invitation = seedOwnerInvitation(setup, { squadId: 'deleted-squad' });
 
-    await expect(setup.service.getInvitationPreview('nope')).rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_NOT_FOUND', statusCode: 404 });
+    await expect(setup.service.getInvitationPreview('nope')).rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_NOT_FOUND' });
     await expect(setup.service.getInvitationPreview(invitation.inviteCode))
       .rejects.toThrow(/names a team or league that does not exist/);
   });
@@ -699,7 +699,6 @@ describe('SquadOwnerInvitationService — preview, registration and acceptance',
       .rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_EXPIRED' });
     const attempt = setup.service.acceptInvitation(invitation.inviteCode, setup.world.addUser().id);
 
-    await expect(attempt).rejects.toMatchObject({ statusCode: 400 });
     await expect(attempt).rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_EXPIRED', message: 'Invitation has expired' });
     expect(setup.world.tables.ownerInvitations.get(invitation.id)?.status).toBe(SquadOwnerInvitationStatus.PENDING);
   });
@@ -756,7 +755,7 @@ describe('SquadOwnerInvitationService — preview, registration and acceptance',
       .mockResolvedValueOnce(change && pending ? { ...pending, ...change } : null);
 
     await expect(setup.service.acceptInvitation(invitation.inviteCode, newcomer.id))
-      .rejects.toMatchObject({ code, statusCode: 400 });
+      .rejects.toMatchObject({ code });
     expect(setup.world.membershipOf(setup.league.id, newcomer.id)).toBeNull();
     expect(ownersOf(setup.world, setup.ownerSquad.id)).toEqual([setup.owner.id]);
   });
@@ -771,7 +770,7 @@ describe('SquadOwnerInvitationService — preview, registration and acceptance',
     });
 
     await expect(setup.service.acceptInvitation(invitation.inviteCode, newcomer.id))
-      .rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_REVOKED', statusCode: 400 });
+      .rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_REVOKED' });
   });
 
   it.each([
@@ -785,7 +784,7 @@ describe('SquadOwnerInvitationService — preview, registration and acceptance',
     jest.spyOn(repository, 'create').mockRejectedValueOnce(await takenKeyError(key));
 
     await expect(setup.service.acceptInvitation(invitation.inviteCode, newcomer.id))
-      .rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT', statusCode: 400 });
+      .rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT' });
   });
 });
 

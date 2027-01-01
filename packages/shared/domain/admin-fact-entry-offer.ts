@@ -24,7 +24,7 @@ export interface AdminFactEntryOffer {
   refusal: AdminFactEntryRefusalCode | null;
   /** Whether the entry must carry a note saying why (422 ADMIN_OVERRIDE_NOTE_REQUIRED without one). */
   noteRequired: boolean;
-  /** Whether an entry may clear the value; where not, the write answers 409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR. */
+  /** Whether an entry may clear the value; where not, the write answers 422 ADMIN_OVERRIDE_REMOVE_TO_CLEAR. */
   clearable: boolean;
 }
 

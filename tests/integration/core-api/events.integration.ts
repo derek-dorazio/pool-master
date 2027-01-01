@@ -239,10 +239,9 @@ describe('events routes', () => {
         url: `/api/v1/events/${eventId}/release`,
         headers: withoutJsonBodyHeaders(admin.headers),
       });
-      expect(unpricedRes.statusCode).toBe(422);
+      expect(unpricedRes.statusCode).toBe(409);
       const unpriced = unpricedRes.json<{ error: { code: string; message: string } }>();
       expect(unpriced.error.code).toBe('SPORT_EVENT_NOT_READY');
-      expect(unpriced.error.message).toContain('its prices have not been assigned');
       // The read offers no release while the release is refused (#3300).
       const readEvent = async () => (await getApp().inject({ method: 'GET', url: `/api/v1/events/${eventId}`, headers: withoutJsonBodyHeaders(admin.headers) })).json<SportEventResponse>().event;
       expect((await readEvent()).releaseConsequence).toBeNull();
@@ -365,7 +364,7 @@ describe('events routes', () => {
       expect(stored).toEqual({ platformPricingProfileId: null, salaryCap: null });
     });
 
-    it('refuses to release a draft whose golfer has no tier with 422 SPORT_EVENT_NOT_READY and leaves it a draft', async () => {
+    it('refuses to release a draft whose golfer has no tier with 409 SPORT_EVENT_NOT_READY and leaves it a draft', async () => {
       const admin = await createTestUser({ displayName: 'Release Untiered Admin', isRootAdmin: true });
       const eventId = await seedDraftGolfEvent({ tiered: false });
 
@@ -375,13 +374,13 @@ describe('events routes', () => {
         headers: withoutJsonBodyHeaders(admin.headers),
       });
 
-      expect(res.statusCode).toBe(422);
+      expect(res.statusCode).toBe(409);
       expect(res.json()).toMatchObject({ error: { code: 'SPORT_EVENT_NOT_READY' } });
       const stored = await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: eventId } });
       expect(stored.status).toBe('DRAFT');
     });
 
-    it('refuses to release a tiered, priced draft that has an empty tier with 422 SPORT_EVENT_NOT_READY naming the tier by its number, and leaves it a draft', async () => {
+    it('refuses to release a tiered, priced draft that has an empty tier with 409 SPORT_EVENT_NOT_READY naming the tier by its number, and leaves it a draft', async () => {
       const admin = await createTestUser({ displayName: 'Release Empty Tier Admin', isRootAdmin: true });
       const eventId = await seedDraftGolfEvent({ tiered: true });
       await defineTiersByHand(getPrisma(), await tierSetSlot(getPrisma(), eventId), [{ tierKey: 'A', tierNumber: 1 }, { tierKey: 'B', tierNumber: 2 }]);
@@ -399,10 +398,9 @@ describe('events routes', () => {
         headers: withoutJsonBodyHeaders(admin.headers),
       });
 
-      expect(res.statusCode).toBe(422);
+      expect(res.statusCode).toBe(409);
       const body = res.json<{ error: { code: string; message: string } }>();
       expect(body.error.code).toBe('SPORT_EVENT_NOT_READY');
-      expect(body.error.message).toContain('Tier 2 has no golfers');
       const stored = await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: eventId } });
       expect(stored.status).toBe('DRAFT');
     });

@@ -441,7 +441,7 @@ describe('a team or a league the saved history names (#4017)', () => {
       },
     },
     { row: 'a place in a crowned cup', save: async (key: { leagueId: string; championshipYear: number }, squadId: string) => crownWith(key.leagueId, squadId) },
-  ])('refuses to delete an inactive team whose only history is $row, with 400 SQUAD_DELETE_HAS_RESULTS, and deletes its neighbour with none', async ({ save }) => {
+  ])('refuses to delete an inactive team whose only history is $row, with 409 SQUAD_DELETE_HAS_RESULTS, and deletes its neighbour with none', async ({ save }) => {
     const { league, squadIds, key } = await seedLeague(2);
     const [named, unnamed] = squadIds as [string, string];
     await save(key, named);
@@ -449,7 +449,7 @@ describe('a team or a league the saved history names (#4017)', () => {
     const refused = await deleteTeam(league.id, named);
     const deleted = await deleteTeam(league.id, unnamed);
 
-    expect([refused.statusCode, refused.json<{ error?: { code: string } }>().error?.code]).toEqual([400, 'SQUAD_DELETE_HAS_RESULTS']);
+    expect([refused.statusCode, refused.json<{ error?: { code: string } }>().error?.code]).toEqual([409, 'SQUAD_DELETE_HAS_RESULTS']);
     expect(deleted.statusCode).toBe(200);
     expect((await getPrisma().squad.findMany({ where: { leagueId: league.id }, select: { id: true } })).map((squad) => squad.id)).toEqual([named]);
   });

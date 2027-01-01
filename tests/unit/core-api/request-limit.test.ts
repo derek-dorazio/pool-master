@@ -1,6 +1,5 @@
 import { type FastifyInstance, type RouteOptions } from 'fastify';
 import jwt from 'jsonwebtoken';
-import { globalErrorHandler } from '../../../packages/core-api/src/core/error-handler';
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
 import { AccessRole, PublicReason, REQUEST_LIMIT_PROFILE, RequestLimitProfile, ScopeKind } from '../../../packages/core-api/src/plugins/route-access';
 import { requestLimitPlugin } from '../../../packages/core-api/src/plugins/request-limit';
@@ -30,7 +29,6 @@ async function buildApp(declare?: (app: FastifyInstance) => void, requestLimits 
   const routes = new Map<string, RouteOptions>();
   // Registered first, so it sees each route as the limiter has left it.
   app.addHook('onRoute', (route) => { if (route.method !== 'HEAD') routes.set(route.url, route); });
-  app.setErrorHandler(globalErrorHandler);
   await app.register(schemaComponentsPlugin);
   await app.register(authGuard, { jwtSecret: TEST_JWT_CREDENTIAL });
   await app.register(requestLimitPlugin, { requestLimits });

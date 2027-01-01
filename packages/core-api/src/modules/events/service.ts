@@ -1352,7 +1352,7 @@ export class SportEventService {
    * "Release for contests" (#431): DRAFT → SCHEDULED, after which commissioners can build
    * contests on the event and its tiers and prices are locked for good; its status then follows
    * its slots, derived with the release (#3111), so an event released late lands where its slots
-   * are (#2049). 409 SPORT_EVENT_NOT_DRAFT once released; 422 SPORT_EVENT_NOT_READY while a ready
+   * are (#2049). 409 SPORT_EVENT_NOT_DRAFT once released; 409 SPORT_EVENT_NOT_READY while a ready
    * check that holds every release fails: its field is empty, any active participant has no tier,
    * any tier has no active participant (no entry could pick from it), its prices are not assigned
    * or miss an active participant (#93), for a sport that plays a bracket its bracket is

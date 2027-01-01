@@ -115,7 +115,7 @@ describe('NextSeasonCreateForm', () => {
   });
 
   it('shows the API\'s refusal, such as a Season not after the latest', async () => {
-    createSportLeagueSeasonMock.mockResolvedValue({ error: { error: { code: 'SEASON_NOT_AFTER_LATEST', message: 'not after' } }, response: { status: 422 } });
+    createSportLeagueSeasonMock.mockResolvedValue({ error: { error: { code: 'SEASON_NOT_AFTER_LATEST', kind: 'VALIDATION', message: 'not after' } }, response: { status: 422 } });
     renderForm();
     await waitFor(() => expect(screen.getByTestId('root-admin-next-season-create-year')).toHaveValue('2029'));
 

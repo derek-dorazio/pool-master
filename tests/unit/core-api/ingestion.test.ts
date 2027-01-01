@@ -141,16 +141,16 @@ describe('ProviderRegistry', () => {
     expect(thrownBy(() => registry.forLeague(eventsOnly, ProviderSyncKind.ROSTER))).toMatchObject({ code: 'SPORT_LEAGUE_NOT_SYNCED', statusCode: 422 });
   });
 
-  it('refuses a league whose selected provider has no adapter built here (404 PROVIDER_NOT_FOUND)', () => {
+  it('refuses a league whose selected provider has no adapter built here (409 PROVIDER_NOT_RUNNING)', () => {
     registry.register(createMockProvider());
 
-    expect(thrownBy(() => registry.forLeague(leagueSyncedFrom('EPL', OTHER_PROVIDER), ProviderSyncKind.EVENTS))).toMatchObject({ code: 'PROVIDER_NOT_FOUND', statusCode: 404 });
+    expect(thrownBy(() => registry.forLeague(leagueSyncedFrom('EPL', OTHER_PROVIDER), ProviderSyncKind.EVENTS))).toMatchObject({ code: 'PROVIDER_NOT_RUNNING' });
   });
 
-  it('refuses a league whose mapping read its provider as switched off, though the adapter is built (404 PROVIDER_NOT_FOUND)', () => {
+  it('refuses a league whose mapping read its provider as switched off, though the adapter is built (409 PROVIDER_NOT_RUNNING)', () => {
     registry.register(createMockProvider());
 
-    expect(thrownBy(() => registry.forLeague(leagueSyncedFrom('NBA', ProviderCode.BALLDONTLIE, false), ProviderSyncKind.EVENTS))).toMatchObject({ code: 'PROVIDER_NOT_FOUND', statusCode: 404 });
+    expect(thrownBy(() => registry.forLeague(leagueSyncedFrom('NBA', ProviderCode.BALLDONTLIE, false), ProviderSyncKind.EVENTS))).toMatchObject({ code: 'PROVIDER_NOT_RUNNING' });
   });
 
   it('answers a provider as running only while the row the caller read is switched on and its adapter is built', () => {

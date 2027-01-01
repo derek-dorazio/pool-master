@@ -167,7 +167,7 @@ describe('ProviderSeasonScheduleReader.listSeasonEvents', () => {
     await expect(service.listSeasonEvents('pga', '2027')).rejects.toBe(outage);
   });
 
-  it('refuses a league with no selected mapping with 422 SPORT_LEAGUE_NOT_SYNCED, with no fallback to a provider of its sport', async () => {
+  it('refuses a league with no selected mapping with 409 SPORT_LEAGUE_NOT_SYNCED, with no fallback to a provider of its sport', async () => {
     const provider = syncedProvider();
     const prisma = prismaOf(leagueRow(null));
 
@@ -187,15 +187,15 @@ describe('ProviderSeasonScheduleReader.listSeasonEvents', () => {
     expect(other.getUpcomingEvents).not.toHaveBeenCalled();
   });
 
-  it('404s SPORT_LEAGUE_NOT_FOUND for an unknown league and PROVIDER_NOT_FOUND when the league\'s provider is not running here', async () => {
+  it('refuses an unknown league with SPORT_LEAGUE_NOT_FOUND and answers PROVIDER_NOT_RUNNING when the league\'s provider is not running here', async () => {
     const missing = prismaOf(null);
     const prisma = prismaOf(pgaLeague);
     const other = buildProvider({ providerCode: 'OTHER_FEED' as ProviderCode });
 
     await expect(new ProviderSeasonScheduleReader(missing, registryWith(syncedProvider())).listSeasonEvents('nope', '2027'))
-      .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
+      .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND' });
     await expect(new ProviderSeasonScheduleReader(prisma, registryWith(other)).listSeasonEvents('pga', '2027'))
-      .rejects.toMatchObject({ code: 'PROVIDER_NOT_FOUND', statusCode: 404 });
+      .rejects.toMatchObject({ code: 'PROVIDER_NOT_RUNNING' });
     expect(other.getUpcomingEvents).not.toHaveBeenCalled();
   });
   it('reads an event the provider gives no venue or end date as having none', async () => {

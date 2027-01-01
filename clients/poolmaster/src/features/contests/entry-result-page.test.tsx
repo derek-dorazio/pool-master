@@ -63,7 +63,7 @@ function renderEntry({ contest, entry = entryDetail(), standing }: { contest: Co
   );
 }
 
-const refusal = (code: string, status: number) => ({ error: { error: { code, message: 'Refused.' } }, status });
+const refusal = (code: string, status: number) => ({ error: { error: { code, kind: 'CONFLICT', message: 'Refused.' } }, status });
 
 beforeEach(() => {
   mocks.getLeague.mockResolvedValue({ data: bracketLeagueContextFixture() });
@@ -485,7 +485,7 @@ describe('How often an entry\'s page reads', () => {
 
   it.each([
     ['an entry never submitted', 'CONTEST_ENTRY_NOT_FOUND', 404, 'entry-result-not-submitted'],
-    ['picks not revealed yet', 'CONTEST_LEADERBOARD_PICKS_HIDDEN', 400, 'entry-result-error'],
+    ['picks not revealed yet', 'CONTEST_LEADERBOARD_PICKS_HIDDEN', 409, 'entry-result-error'],
   ])('reads the standing once when the answer is %s, since another read says the same', async (_case, code, status, testId) => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     mocks.getContestEntryStanding.mockResolvedValue(refusal(code, status));

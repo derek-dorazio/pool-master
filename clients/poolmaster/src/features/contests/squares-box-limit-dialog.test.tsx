@@ -72,7 +72,7 @@ describe('SquaresBoxLimitDialog', () => {
   });
 
   it('stays open with the API\'s refusal, logged as a warning', async () => {
-    updateContestConfigurationMock.mockResolvedValue({ error: { error: { code: 'CONTEST_RULES_INVALID', message: 'Pick 1 to 100 boxes.' } }, status: 400 });
+    updateContestConfigurationMock.mockResolvedValue({ error: { error: { code: 'CONTEST_RULES_INVALID', kind: 'INVALID_REQUEST', message: 'Pick 1 to 100 boxes.' } }, status: 400 });
     const { onOpenChange } = renderDialog();
 
     typeLimit('500');

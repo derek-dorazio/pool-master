@@ -7,10 +7,14 @@
  *
  * Test builders read the same readers from here, so no test writes a definition by hand.
  */
-import { ContestTypeOrder } from '@poolmaster/contract';
-import type { ContestTypeDefinitionReader } from '@poolmaster/shared/db';
+import { ApiErrorCodeOrder, ContestTypeOrder } from '@poolmaster/contract';
+import type { ApiErrorDefinitionReader, ContestTypeDefinitionReader } from '@poolmaster/shared/db';
+import { API_ERROR_DEFINITIONS } from '@poolmaster/shared/domain/static-data/api-error-definition';
 import { CONTEST_TYPE_DEFINITIONS } from '@poolmaster/shared/domain/static-data/contest-type-definition';
 import { staticDefinitionReader } from '../adapters/static-definition-reader';
 
 /** What each contest type is (#4419). */
 export const contestTypeDefinitions: ContestTypeDefinitionReader = staticDefinitionReader(CONTEST_TYPE_DEFINITIONS, ContestTypeOrder);
+
+/** What each error code is (#4434): the error handler's and the sync jobs' one source of a code's kind and whether it is tried again. */
+export const apiErrorDefinitions: ApiErrorDefinitionReader = staticDefinitionReader(API_ERROR_DEFINITIONS, ApiErrorCodeOrder);

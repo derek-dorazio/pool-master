@@ -159,7 +159,7 @@ describe('Start from an event page', () => {
     primeLeagues([leagueRun('OFFICE'), leagueRun('FAMILY')]);
     getContestOfferingAtSlotMock.mockImplementation(({ path }: { path: { id: string } }) => (path.id === 'league-FAMILY'
       ? new Promise(() => undefined)
-      : Promise.resolve({ error: { error: { code: 'INTERNAL_ERROR', message: 'boom' } }, response: { status: 500 } })));
+      : Promise.resolve({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'boom' } }, response: { status: 500 } })));
 
     renderStart(SQUARES);
 

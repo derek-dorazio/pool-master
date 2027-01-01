@@ -9,7 +9,6 @@ import type {
   SquadRepository,
   SquadWithSeats,
 } from '../../../packages/shared/db';
-import { SquadOperationError } from '../../../packages/core-api/src/modules/squads/errors';
 import { SquadService } from '../../../packages/core-api/src/modules/squads/service';
 import {
   fakeContestEntryStandingRepo,
@@ -24,7 +23,7 @@ import { LeagueRole, type LeagueMembership, type Squad, type SquadMembership, ty
 import { commissionerActor, ownerActor } from '../../support/squad-actors';
 import { takenKeyError } from '../../support/unique-key-taken';
 import { UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
-import { SquadStatus } from '@poolmaster/shared/domain';
+import { CodedError, SquadStatus } from '@poolmaster/shared/domain';
 import { NO_CONTESTS_ENTERED } from '../../support/contest-deletes';
 import { NO_SAVED_HISTORY } from '../../support/open-championship-years';
 
@@ -187,7 +186,7 @@ describe('SquadService', () => {
     });
 
     await expect(service.createSquad('league-1', 'user-1', {})).rejects.toThrow(
-      new SquadOperationError('User already belongs to a squad in this league', 'SQUAD_MEMBERSHIP_CONFLICT'),
+      new CodedError('SQUAD_MEMBERSHIP_CONFLICT', 'User already belongs to a squad in this league'),
     );
   });
 
@@ -474,10 +473,7 @@ describe('SquadService', () => {
     });
 
     await expect(service.removeOwner('league-1', 'squad-1', ownerActor('user-1', 'squad-1'), 'user-1')).rejects.toThrow(
-      new SquadOperationError(
-        'The only active owner cannot be removed. Inactivate instead.',
-        'SQUAD_OWNER_REMOVE_REQUIRES_MULTIPLE_OWNERS',
-      ),
+      new CodedError('SQUAD_OWNER_REMOVE_REQUIRES_MULTIPLE_OWNERS', 'The only active owner cannot be removed. Inactivate instead.'),
     );
 
     expect(squadMembershipRepo.reactivate).not.toHaveBeenCalled();
@@ -710,7 +706,7 @@ describe('SquadService', () => {
 
       await expect(
         service.createSquad('league-1', 'user-1', { name: 'Existing Team' }),
-      ).rejects.toMatchObject({ statusCode: 400, code: 'SQUAD_NAME_TAKEN', details: { field: 'name' } });
+      ).rejects.toMatchObject({ code: 'SQUAD_NAME_TAKEN', details: { field: 'name' } });
       expect(squadRepo.create).toHaveBeenCalledTimes(1);
     });
 
@@ -780,7 +776,7 @@ describe('SquadService', () => {
 
       await expect(
         service.updateSquad('league-1', 'squad-1', ownerActor('user-1', 'squad-1'), { name: 'Existing Team' }),
-      ).rejects.toMatchObject({ statusCode: 400, code: 'SQUAD_NAME_TAKEN', details: { field: 'name' } });
+      ).rejects.toMatchObject({ code: 'SQUAD_NAME_TAKEN', details: { field: 'name' } });
     });
 
     it('allows a squad to keep its own name on update', async () => {

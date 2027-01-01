@@ -61,7 +61,7 @@ describe('inviting a co-owner who has an account, twice at once', () => {
   it('seats them once with one invitation and one email, and the second request answers SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT as a repeat does', async () => {
     const sent = await sentTwiceAtOnce('Account Twice');
 
-    expect(sent.statuses).toEqual([201, 400]);
+    expect(sent.statuses).toEqual([201, 409]);
     expect(sent.refusal).toBe('SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT');
     expect(sent.again.json<ErrorEnvelope>().error.code).toBe(sent.refusal);
     expect(sent).toMatchObject({ seats: 1, invitations: 1, addedEmails: 1 });
@@ -72,7 +72,7 @@ describe('inviting a co-owner who has an account, twice at once', () => {
       await getPrisma().leagueMembership.create({ data: { leagueId, userId, role: 'MEMBER', status: 'INACTIVE', joinedAt: new Date() } });
     });
 
-    expect(sent.statuses).toEqual([201, 400]);
+    expect(sent.statuses).toEqual([201, 409]);
     expect(sent.refusal).toBe('SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT');
     expect(sent.again.json<ErrorEnvelope>().error.code).toBe(sent.refusal);
     expect(sent).toMatchObject({ seats: 1, invitations: 1, addedEmails: 1 });

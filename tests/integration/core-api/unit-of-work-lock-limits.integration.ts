@@ -14,7 +14,6 @@ import { buildTestFastify } from '../../support/test-fastify';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { logUnitOfWorkFailuresTo, unitOfWork, unitOfWorkClient, type UnitOfWorkLimits } from '../../../packages/core-api/src/core/unit-of-work';
-import { globalErrorHandler } from '../../../packages/core-api/src/core/error-handler';
 import { unitOfWorkRoutes } from '../../../packages/core-api/src/plugins/unit-of-work';
 import { releaseSportEventJob } from '../../../packages/core-api/src/modules/events/release-sport-event-job';
 import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
@@ -77,7 +76,6 @@ async function holdingLock(holder: PrismaClient, lockSql: string, ...values: unk
 
 async function appWithRoutes(limits: UnitOfWorkLimits, register: (app: FastifyInstance) => void): Promise<FastifyInstance> {
   const app = buildTestFastify();
-  app.setErrorHandler(globalErrorHandler);
   await app.register(unitOfWorkRoutes, { unitOfWork: new PrismaUnitOfWork(refusing, limits), actors: noSignedInActor });
   register(app);
   await app.ready();
@@ -113,7 +111,7 @@ describe('unit of work lock and connection limits (#3071)', () => {
 
       expect(response.statusCode).toBe(503);
       expect(response.headers['retry-after']).toBe('2');
-      expect(response.json()).toMatchObject({ error: { code: 'BUSY_TRY_AGAIN' } });
+      expect(response.json()).toMatchObject({ error: { code: 'BUSY_TRY_AGAIN', kind: 'BUSY' } });
       // The published error envelope, as a generated client reads it.
       expect(zErrorEnvelope.safeParse(response.json()).success).toBe(true);
       // It gave up at its own limit, not the unit's 30 s.
@@ -160,7 +158,6 @@ describe('unit of work lock and connection limits (#3071)', () => {
     const single = new PrismaClient({ datasourceUrl: `${process.env.DATABASE_URL}${process.env.DATABASE_URL?.includes('?') ? '&' : '?'}connection_limit=1` });
     const client = unitOfWorkClient(single, ROUTE_UNIT_OF_WORK);
     const app = buildTestFastify();
-    app.setErrorHandler(globalErrorHandler);
     await app.register(unitOfWorkRoutes, { unitOfWork: new PrismaUnitOfWork(client, { ...ROUTE_UNIT_OF_WORK, maxWaitMs: 300 }), actors: noSignedInActor });
     app.post('/needs-a-connection', async () => ({ ok: true }));
     await app.ready();
@@ -176,7 +173,7 @@ describe('unit of work lock and connection limits (#3071)', () => {
 
       expect(response.statusCode).toBe(503);
       expect(response.headers['retry-after']).toBe('2');
-      expect(response.json()).toMatchObject({ error: { code: 'BUSY_TRY_AGAIN' } });
+      expect(response.json()).toMatchObject({ error: { code: 'BUSY_TRY_AGAIN', kind: 'BUSY' } });
     } finally {
       release();
       await busy;

@@ -467,7 +467,7 @@ describe('Championships › Championship', () => {
 
   it('says so when the year\'s contests cannot be loaded, keeping the standings', async () => {
     primeViewer();
-    listYearContestsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } });
+    listYearContestsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } } });
 
     renderChampionships('/league/BIGDAWGS/championships/2026');
 
@@ -477,7 +477,7 @@ describe('Championships › Championship', () => {
 
   it('says so when the championship cannot be loaded', async () => {
     primeViewer();
-    getChampionshipMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } });
+    getChampionshipMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } } });
 
     renderChampionships('/league/BIGDAWGS/championships/2026');
 
@@ -811,7 +811,7 @@ describe('Championships › Points race', () => {
 
   it('reads the cup again when it was crowned before the press, so its final standings replace the button and no error shows', async () => {
     primeViewer();
-    getCupProjectionMock.mockResolvedValue({ error: { error: { code: 'CUP_CROWNED', message: 'The cup is crowned' } } });
+    getCupProjectionMock.mockResolvedValue({ error: { error: { code: 'CUP_CROWNED', kind: 'CONFLICT', message: 'The cup is crowned' } } });
 
     renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-pga');
 
@@ -826,7 +826,7 @@ describe('Championships › Points race', () => {
 
   it('keeps the standings and says so when the projection cannot be worked out', async () => {
     primeViewer();
-    getCupProjectionMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } });
+    getCupProjectionMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } } });
 
     renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-pga');
 
@@ -1002,7 +1002,7 @@ describe('Championships › a squad\'s cup points', () => {
   it('says the league has no such cup when the read finds no cup by that id', async () => {
     primeViewer();
     getCupSquadPointsMock.mockResolvedValue({
-      error: { error: { code: 'CUP_NOT_FOUND', message: 'The league has no 2026 cup for that sports league.' } },
+      error: { error: { code: 'CUP_NOT_FOUND', kind: 'NOT_FOUND', message: 'The league has no 2026 cup for that sports league.' } },
     });
 
     renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-mlb/squads/team-1');
@@ -1014,7 +1014,7 @@ describe('Championships › a squad\'s cup points', () => {
   it('says the points could not load when the read fails for another reason', async () => {
     primeViewer();
     getCupSquadPointsMock.mockResolvedValue({
-      error: { error: { code: 'INTERNAL_ERROR', message: 'Something broke.' } },
+      error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Something broke.' } },
     });
 
     renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-pga/squads/team-1');
@@ -1182,7 +1182,7 @@ describe('Championships › All years', () => {
 
   it('says so when the history cannot be loaded', async () => {
     primeViewer();
-    getHistorySummaryMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } });
+    getHistorySummaryMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } } });
 
     renderChampionships('/league/BIGDAWGS/history');
 

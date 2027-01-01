@@ -213,7 +213,7 @@ describe('EventSlotDialog, a slot\'s status set by hand', () => {
 
   it('keeps the confirm disabled while the API\'s answer is not in, when it fails, and when it no longer offers the move', async () => {
     listTiebreakersMock.mockResolvedValue({ data: { slots: [tiebreaker()] } });
-    listMovesMock.mockResolvedValueOnce({ error: { error: { code: 'SEASON_SLOT_NOT_FOUND', message: 'That slot is not one of the event\'s.' } }, response: { status: 404 } });
+    listMovesMock.mockResolvedValueOnce({ error: { error: { code: 'SEASON_SLOT_NOT_FOUND', kind: 'NOT_FOUND', message: 'That slot is not one of the event\'s.' } }, response: { status: 404 } });
     renderDialog({ ...WEEK, status: 'IN_PROGRESS', allowedStatusMoves: ['COMPLETED', 'CANCELLED'] });
 
     await userEvent.click(screen.getByTestId(`${testId}-status-COMPLETED`));
@@ -232,7 +232,7 @@ describe('EventSlotDialog, a slot\'s status set by hand', () => {
   it('shows the API\'s refusal in the confirm and keeps it open', async () => {
     listTiebreakersMock.mockResolvedValue({ data: { slots: [tiebreaker()] } });
     listMovesMock.mockResolvedValue(movesAnswer([CANCEL]));
-    setStatusMock.mockResolvedValue({ error: { error: { code: 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', message: 'The slot cannot be set to that status from where it stands now. Reload to see its status.' } }, response: { status: 409 } });
+    setStatusMock.mockResolvedValue({ error: { error: { code: 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED', kind: 'CONFLICT', message: 'The slot cannot be set to that status from where it stands now. Reload to see its status.' } }, response: { status: 409 } });
     renderDialog({ ...WEEK, status: 'SCHEDULED', allowedStatusMoves: ['IN_PROGRESS', 'COMPLETED', 'CANCELLED'] });
 
     await userEvent.click(screen.getByTestId(`${testId}-status-CANCELLED`));
@@ -285,7 +285,7 @@ describe('EventSlotDialog, a postseason slot\'s seeds', () => {
   it('shows the API\'s refusal of the seeds and keeps the seats dialog open, and closes it on Cancel without saving', async () => {
     getSeatsMock.mockImplementation(() => ({ data: { slot: seats(true) } }));
     listTiebreakersMock.mockImplementation(() => ({ data: { slots: [] } }));
-    setSeatsMock.mockImplementation(() => ({ error: { error: { code: 'BRACKET_SEAT_TEAM_TAKEN', message: 'That team already holds a seat.' } }, response: { status: 422 } }));
+    setSeatsMock.mockImplementation(() => ({ error: { error: { code: 'BRACKET_SEAT_TEAM_TAKEN', kind: 'CONFLICT', message: 'That team already holds a seat.' } }, response: { status: 422 } }));
     renderDialog(SEMIFINAL);
 
     await userEvent.click(await screen.findByTestId(`${testId}-seeds-edit`));

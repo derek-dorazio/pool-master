@@ -34,7 +34,7 @@ describe('useContestOfferingAtSlotQuery', () => {
   });
 
   it('fails with the API\'s error when the response carries no answer', async () => {
-    getContestOfferingAtSlotMock.mockResolvedValue({ error: { code: 'FORBIDDEN', message: 'Commissioners only.' } });
+    getContestOfferingAtSlotMock.mockResolvedValue({ error: { code: 'FORBIDDEN', kind: 'INVALID_REQUEST', message: 'Commissioners only.' } });
 
     const { result } = renderAtSlot(ASK);
 

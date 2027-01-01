@@ -147,11 +147,11 @@ describe('an active seat is only ever on an active team', () => {
     return { leagueId, squadId, inactivated: first === 'INACTIVATE' ? one : two, invited: first === 'INACTIVATE' ? two : one };
   }
 
-  it('refuses a co-owner invitation of an account with 400 SQUAD_INACTIVE, seating nobody, when a commissioner inactivated the team first', async () => {
+  it('refuses a co-owner invitation of an account with 409 SQUAD_INACTIVE, seating nobody, when a commissioner inactivated the team first', async () => {
     const { leagueId, squadId, inactivated, invited } = await inactivateAndInvite('Inactivate Then Invite', 'INACTIVATE');
 
     expect(inactivated.statusCode).toBe(200);
-    expect(statusAndCode(invited)).toBe('400 SQUAD_INACTIVE');
+    expect(statusAndCode(invited)).toBe('409 SQUAD_INACTIVE');
     await expect(activeSeatsOnInactiveTeams(leagueId)).resolves.toBe(0);
     await expect(squadStatusOf(squadId)).resolves.toBe('INACTIVE');
     await expect(getPrisma().squadMembership.count({ where: { squadId, status: 'ACTIVE' } })).resolves.toBe(0);
@@ -184,7 +184,7 @@ describe('an active seat is only ever on an active team', () => {
     const [rejoined, deleted] = await Promise.all([rejoin, deletion]);
 
     expect(rejoined.statusCode).toBe(201);
-    expect(statusAndCode(deleted)).toBe('400 SQUAD_DELETE_REQUIRES_INACTIVE');
+    expect(statusAndCode(deleted)).toBe('409 SQUAD_DELETE_REQUIRES_INACTIVE');
     await expect(squadStatusOf(squadId)).resolves.toBe('ACTIVE');
     await expect(getPrisma().squadMembership.findMany({ where: { squadId, status: 'ACTIVE' }, select: { userId: true } }))
       .resolves.toEqual([{ userId: u2.user.id }]);

@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { AccessRole, type DeliveryVerifier } from '../../../packages/core-api/src/plugins/route-access';
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
-import { globalErrorHandler, sendError } from '../../../packages/core-api/src/core/error-handler';
+import { sendError } from '../../../packages/core-api/src/core/error-handler';
 import { buildTestFastify } from '../../support/test-fastify';
 import { TEST_JWT_CREDENTIAL } from '../../support/system-config';
 
@@ -24,7 +24,6 @@ async function buildApp(): Promise<{ app: FastifyInstance; seen: unknown[]; hand
   const seen: unknown[] = [];
   const handled: unknown[] = [];
   const app = buildTestFastify();
-  app.setErrorHandler(globalErrorHandler);
   await app.register(authGuard, { jwtSecret: TEST_JWT_CREDENTIAL });
   app.post('/deliveries', {
     access: { roles: [AccessRole.WEBHOOK_SIGNED], verify: headerVerifier(seen) },

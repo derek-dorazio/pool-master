@@ -367,7 +367,7 @@ describe('Commissioner tools › Contests › one contest', () => {
   it('shows the event-started copy in the open dialog when opening is refused for that reason', async () => {
     primeMocks();
     openContestMock.mockResolvedValue({
-      error: { error: { code: 'CONTEST_EVENT_ALREADY_STARTED', message: 'server sentence' } },
+      error: { error: { code: 'CONTEST_EVENT_ALREADY_STARTED', kind: 'CONFLICT', message: 'server sentence' } },
       status: 409,
     });
 
@@ -383,7 +383,7 @@ describe('Commissioner tools › Contests › one contest', () => {
   it('says in the same words as Create contest when opening is refused because the budget roster cannot be filled', async () => {
     primeMocks();
     openContestMock.mockResolvedValue({
-      error: { error: { code: 'CONTEST_BUDGET_UNFILLABLE', message: 'server sentence' } },
+      error: { error: { code: 'CONTEST_BUDGET_UNFILLABLE', kind: 'CONFLICT', message: 'server sentence' } },
       status: 409,
     });
 
@@ -500,7 +500,7 @@ describe('Commissioner tools › Contests › one contest', () => {
 
   it('says the contest is not in the league when the contest read answers CONTEST_NOT_FOUND', async () => {
     primeMocks();
-    getContestMock.mockResolvedValue({ error: { error: { code: 'CONTEST_NOT_FOUND', message: 'Contest not found' } } });
+    getContestMock.mockResolvedValue({ error: { error: { code: 'CONTEST_NOT_FOUND', kind: 'NOT_FOUND', message: 'Contest not found' } } });
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1');
 
@@ -567,7 +567,7 @@ describe('Commissioner tools › Contests › one contest › Entries', () => {
   it('says the entries could not load, in red with Try again, and reads them again on Try again', async () => {
     primeMocks();
     const loaded: unknown = await getContestExpansionMock();
-    getContestExpansionMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } }, status: 500 });
+    getContestExpansionMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } }, status: 500 });
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1');
 
@@ -631,7 +631,7 @@ describe('Commissioner tools › Contests › one contest › Entries', () => {
   it('shows the reason when an expansion is refused', async () => {
     primeMocks();
     expandContestMock.mockResolvedValue({
-      error: { error: { code: 'CONTEST_EXPANSION_CLOSED', message: 'server sentence' } },
+      error: { error: { code: 'CONTEST_EXPANSION_CLOSED', kind: 'CONFLICT', message: 'server sentence' } },
       status: 409,
     });
 
@@ -758,7 +758,7 @@ describe('Commissioner tools › Contests › one random-draw contest', () => {
   it('keeps the draw dialog open with plain copy when the draw is refused because the field is too small', async () => {
     primeDrawMocks();
     runContestDrawMock.mockResolvedValue({
-      error: { error: { code: 'CONTEST_DRAW_FIELD_TOO_SMALL', message: 'server sentence' } },
+      error: { error: { code: 'CONTEST_DRAW_FIELD_TOO_SMALL', kind: 'CONFLICT', message: 'server sentence' } },
       status: 409,
     });
 
@@ -935,7 +935,7 @@ describe('Commissioner tools › Contests › one contest › what it covers', (
   it('keeps the dialog open with the reason when the server refuses the change because the contest has opened', async () => {
     primeMocks();
     listContestStartsMock.mockResolvedValue(apiSuccess({ starts: [contestStart()] }));
-    setContestCoverageMock.mockResolvedValue({ error: { error: { code: 'CONTEST_EVENTS_LOCKED', message: 'server sentence' } } });
+    setContestCoverageMock.mockResolvedValue({ error: { error: { code: 'CONTEST_EVENTS_LOCKED', kind: 'CONFLICT', message: 'server sentence' } } });
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1');
     fireEvent.click(await screen.findByTestId('manage-contest-change-event'));
@@ -965,7 +965,7 @@ describe('Commissioner tools › Contests › one contest › what it covers', (
 
   it('says the starts could not load, offering none to choose, when the contest\'s starts fail to load', async () => {
     primeMocks();
-    listContestStartsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'boom' } } });
+    listContestStartsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'boom' } } });
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1');
     fireEvent.click(await screen.findByTestId('manage-contest-change-event'));
@@ -1163,7 +1163,7 @@ describe('Commissioner tools › Contests › one contest › Edit', () => {
   it('says what the API refused when it refuses the place points as rising, instead of a generic failure', async () => {
     primeMocks();
     updateContestConfigurationMock.mockResolvedValue({
-      error: { error: { code: 'FST_ERR_VALIDATION', message: 'A better finishing place cannot score fewer points than a worse one.', details: [{ path: ['scoring', 'settings', 'places'], message: 'A better finishing place cannot score fewer points than a worse one.' }] } },
+      error: { error: { code: 'FST_ERR_VALIDATION', kind: 'INVALID_REQUEST', message: 'A better finishing place cannot score fewer points than a worse one.', details: [{ path: ['scoring', 'settings', 'places'], message: 'A better finishing place cannot score fewer points than a worse one.' }] } },
       status: 400,
     });
 

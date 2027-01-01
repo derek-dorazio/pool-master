@@ -40,25 +40,25 @@ const PlanFeatureRefusalDetailsSchema = z.object({
   feature: z.enum(PlanFeature).describe('The feature the league\'s plan lacks, or its commissioners switched off.'),
 }).describe('The details of 403 PLAN_FEATURE_NOT_INCLUDED and LEAGUE_FEATURE_SWITCHED_OFF.');
 
-/** 409 PLAN_SPORTS_LEAGUE_LIMIT_REACHED: the way to a plan with more room. */
+/** 403 PLAN_SPORTS_LEAGUE_LIMIT_REACHED: the way to a plan with more room. */
 const PlanLimitRefusalDetailsSchema = z.object({
   ...RefusalOfferShape,
-}).describe('The details of 409 PLAN_SPORTS_LEAGUE_LIMIT_REACHED.');
+}).describe('The details of 403 PLAN_SPORTS_LEAGUE_LIMIT_REACHED.');
 
-/** 400 LEAGUE_ALREADY_MEMBER, on joining a league: the way to the league they are in. */
+/** 409 LEAGUE_ALREADY_MEMBER, on joining a league: the way to the league they are in. */
 const LeagueMemberRefusalDetailsSchema = z.object({
   ...RefusalOfferShape,
-}).describe('The details of 400 LEAGUE_ALREADY_MEMBER.');
+}).describe('The details of 409 LEAGUE_ALREADY_MEMBER.');
 
-/** 409 LEAGUE_CODE_CONFLICT and 400 LEAGUE_CODE_RESERVED, on creating a league. */
+/** 409 LEAGUE_CODE_CONFLICT and 422 LEAGUE_CODE_RESERVED, on creating a league. */
 const LeagueCodeRefusalDetailsSchema = z.object({
   ...refusedFieldShape('leagueCode' satisfies keyof CreateLeagueRequest),
-}).describe('The details of 409 LEAGUE_CODE_CONFLICT and 400 LEAGUE_CODE_RESERVED.');
+}).describe('The details of 409 LEAGUE_CODE_CONFLICT and 422 LEAGUE_CODE_RESERVED.');
 
-/** 400 SQUAD_NAME_TAKEN, on creating and renaming a team (`name`) and on joining a league (`teamName`). */
+/** 409 SQUAD_NAME_TAKEN, on creating and renaming a team (`name`) and on joining a league (`teamName`). */
 const SquadNameRefusalDetailsSchema = z.object({
   ...refusedFieldShape('name' satisfies keyof (CreateSquadRequest | UpdateSquadRequest), 'teamName' satisfies keyof AcceptInvitationRequest),
-}).describe('The details of 400 SQUAD_NAME_TAKEN.');
+}).describe('The details of 409 SQUAD_NAME_TAKEN.');
 
 /** 400 or 409 CONTEST_ENTRY_NAME_DUPLICATE, on editing an entry (`name`), and on a submit and a save of game picks that carry one (`entryName`, #4313). */
 const EntryNameRefusalDetailsSchema = z.object({
@@ -82,12 +82,12 @@ const ProviderSwitchNotReadyDetailsSchema = z.object({
   ...StrandedClutchCardsShape,
 }).describe('The details of 409 PROVIDER_SWITCH_NOT_READY: the state and blockers of the change, and the Clutch Cards it would strand (blocker CLUTCH_CARD_RUNNING), as its preview answers them.');
 
-/** 422 PLATFORM_TIER_PROFILE_TIER_TOO_SMALL: the playoff tier the refused profile would leave short (#4367). */
+/** 409 PLATFORM_TIER_PROFILE_TIER_TOO_SMALL: the playoff tier the refused profile would leave short (#4367). */
 const PlayoffTierTooSmallDetailsSchema = z.object({
   tierNumber: z.number().int().min(1).describe('The first tier the profile would leave with too few teams, from 1.'),
   teamCount: z.number().int().min(0).describe('How many teams the tier would hold with every place in the playoff field filled.'),
   minTeamCount: z.number().int().min(1).describe('The fewest teams a team playoff\'s tier holds.'),
-}).describe('The details of 422 PLATFORM_TIER_PROFILE_TIER_TOO_SMALL: which tier of the league\'s playoff the refused tier profile would leave with too few teams.');
+}).describe('The details of 409 PLATFORM_TIER_PROFILE_TIER_TOO_SMALL: which tier of the league\'s playoff the refused tier profile would leave with too few teams.');
 
 registerSchema('PlanFeatureRefusalDetails', PlanFeatureRefusalDetailsSchema);
 registerSchema('PlanLimitRefusalDetails', PlanLimitRefusalDetailsSchema);

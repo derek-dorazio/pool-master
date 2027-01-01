@@ -62,7 +62,7 @@ describe('SDK Functional: league favorite sports and event email settings (#851,
       path: { id: league.id },
       body: { favoriteSportLeagueIds: [randomUUID()], eventEmailDelivery: EventEmailDelivery.PER_EVENT },
     });
-    expect(unknown.response?.status).toBe(400);
+    expect(unknown.response?.status).toBe(404);
     expect(unknown.error?.error.code).toBe('SPORT_LEAGUE_NOT_FOUND');
 
     const byMember = await updateLeagueEventEmailSettings({

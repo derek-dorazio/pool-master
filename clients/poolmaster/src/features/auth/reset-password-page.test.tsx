@@ -101,7 +101,7 @@ describe('ResetPasswordPage', () => {
 
   it('shows the dead-link state with a way to send a new link when the link is used or expired', async () => {
     confirmPasswordResetMock.mockResolvedValue({
-      error: { error: { code: 'PASSWORD_RESET_LINK_INVALID', message: 'Dead link' } },
+      error: { error: { code: 'PASSWORD_RESET_LINK_INVALID', kind: 'INVALID_LINK', message: 'Dead link' } },
     });
     renderPage();
 

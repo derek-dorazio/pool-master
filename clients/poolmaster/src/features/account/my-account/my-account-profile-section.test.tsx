@@ -124,7 +124,7 @@ describe('My account › Profile', () => {
   it('keeps the dialog open with the server reason when the username is taken', async () => {
     primeMyAccount();
     mockApi.updateUserProfile.mockResolvedValue({
-      error: { error: { code: 'ACCOUNT_USERNAME_TAKEN', message: 'That username is already taken. Choose another username.' } },
+      error: { error: { code: 'ACCOUNT_USERNAME_TAKEN', kind: 'CONFLICT', message: 'That username is already taken. Choose another username.' } },
     });
 
     renderMyAccount();
@@ -140,7 +140,7 @@ describe('My account › Profile', () => {
   it('keeps the dialog open with the server reason when the email is taken, after one request that carried the username too', async () => {
     primeMyAccount();
     mockApi.updateUserProfile.mockResolvedValue({
-      error: { error: { code: 'ACCOUNT_EMAIL_TAKEN', message: 'That email is already in use.' } },
+      error: { error: { code: 'ACCOUNT_EMAIL_TAKEN', kind: 'CONFLICT', message: 'That email is already in use.' } },
     });
 
     renderMyAccount();

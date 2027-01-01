@@ -88,7 +88,7 @@ describe('SeasonProviderIdForm', () => {
   });
 
   it('shows the API\'s refusal, such as an id another Season has there', async () => {
-    addSportLeagueSeasonProviderIdMock.mockResolvedValue({ error: { error: { code: 'PROVIDER_SEASON_ID_TAKEN', message: 'taken' } }, response: { status: 409 } });
+    addSportLeagueSeasonProviderIdMock.mockResolvedValue({ error: { error: { code: 'PROVIDER_SEASON_ID_TAKEN', kind: 'CONFLICT', message: 'taken' } }, response: { status: 409 } });
     renderForm([league('pl-other', 'NBA Two', true)]);
 
     fireEvent.change(await screen.findByTestId('root-admin-season-provider-id-league'), { target: { value: 'pl-other' } });

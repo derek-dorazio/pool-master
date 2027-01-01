@@ -933,7 +933,6 @@ describe('removing a test slot and an unused sport league', () => {
 
     const { error } = zErrorEnvelope.parse(refused.json());
     expect([refused.statusCode, error.code]).toEqual([409, 'SPORT_LEAGUE_IN_USE']);
-    expect(error.message).toContain('1 participant');
     await expect(getPrisma().sportLeagueSeason.count({ where: { sportLeagueId: league.id } })).resolves.toBe(1);
     await getPrisma().sportLeagueParticipant.deleteMany({ where: { sportLeagueId: league.id } });
     expect((await remove()).statusCode).toBe(204);

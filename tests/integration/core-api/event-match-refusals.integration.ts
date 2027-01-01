@@ -113,7 +113,7 @@ describe('a root admin\'s round and match saves refused (#2683)', () => {
     expect((await matchStatuses(event.id)).map((match) => match.status)).toEqual([MatchStatus.SCHEDULED, MatchStatus.SCHEDULED, MatchStatus.SCHEDULED]);
   });
 
-  it('cancels a game of a week, then refuses a side\'s line for it with 409 MATCH_CANCELLED and it as the slot\'s tiebreaker game with 422 TIEBREAKER_GAME_NOT_ELIGIBLE, leaving it cancelled', async () => {
+  it('cancels a game of a week, then refuses a side\'s line for it with 409 MATCH_CANCELLED and it as the slot\'s tiebreaker game with 409 TIEBREAKER_GAME_NOT_ELIGIBLE, leaving it cancelled', async () => {
     const { event, seasonSlotId, gameOf, rootAdmin } = await footballEvent({ rounds: 1 });
     const cancelled = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/games/${await gameOf(0)}/status`, headers: rootAdmin.headers, payload: { status: MatchStatus.CANCELLED, note: ADMIN_NOTE } });
     expect([cancelled.statusCode, cancelled.statusCode === 200 ? '' : cancelled.body]).toEqual([200, '']);
@@ -126,7 +126,7 @@ describe('a root admin\'s round and match saves refused (#2683)', () => {
     const tiebreaker = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/slots/${seasonSlotId}/tiebreaker-game`, headers: rootAdmin.headers, payload: { gameId: await gameOf(0) } });
 
     expect(errorOf(period)).toEqual([409, 'MATCH_CANCELLED']);
-    expect(errorOf(tiebreaker)).toEqual([422, 'TIEBREAKER_GAME_NOT_ELIGIBLE']);
+    expect(errorOf(tiebreaker)).toEqual([409, 'TIEBREAKER_GAME_NOT_ELIGIBLE']);
     expect(await matchStatuses(event.id)).toEqual([{ matchNumber: 1, status: MatchStatus.CANCELLED }, { matchNumber: 2, status: MatchStatus.SCHEDULED }]);
   });
 
@@ -216,7 +216,7 @@ describe('a root admin\'s call-off of a test event\'s round, and its refusals (#
     expect(await statusesByRound(event.id)).toEqual([MatchStatus.SCHEDULED, MatchStatus.SCHEDULED, MatchStatus.SCHEDULED]);
   });
 
-  it('refuses a round with a game under way with 409 MATCH_ALREADY_PLAYED, and a head-to-head round with no Games with 422 ROUND_HOLDS_NO_GAMES, cancelling nothing', async () => {
+  it('refuses a round with a game under way with 409 MATCH_ALREADY_PLAYED, and a head-to-head round with no Games with 409 ROUND_HOLDS_NO_GAMES, cancelling nothing', async () => {
     const { event, rootAdmin } = await footballEvent({ rounds: 2 });
     const first = await getPrisma().sportEventRoundMatch.findFirstOrThrow({ where: { sportEventId: event.id, sportEventRound: { roundNumber: 1 } }, select: { id: true }, orderBy: { matchNumber: 'asc' } });
     await getPrisma().sportEventRoundMatch.update({ where: { id: first.id }, data: { status: MatchStatus.IN_PROGRESS } });
@@ -227,7 +227,7 @@ describe('a root admin\'s call-off of a test event\'s round, and its refusals (#
 
     expect(errorOf(await callOff(event.id, 1, rootAdmin.headers))).toEqual([409, 'MATCH_ALREADY_PLAYED']);
     expect((await readCallOff(event.id, 2, rootAdmin.headers)).refusal).toBe('ROUND_HOLDS_NO_GAMES');
-    expect(errorOf(await callOff(event.id, 2, rootAdmin.headers))).toEqual([422, 'ROUND_HOLDS_NO_GAMES']);
+    expect(errorOf(await callOff(event.id, 2, rootAdmin.headers))).toEqual([409, 'ROUND_HOLDS_NO_GAMES']);
     expect(await statusesByRound(event.id)).toEqual([MatchStatus.IN_PROGRESS, MatchStatus.SCHEDULED]);
   });
 
