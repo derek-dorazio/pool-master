@@ -314,6 +314,15 @@ async function clickAndWrite(page: Page, control: Locator, method: string, pathP
   return new URL(response.url()).pathname;
 }
 
+/** Each field member's price in the entry's room, by its choice's test id; none in a contest with no prices. */
+async function roomPrices(page: Page, contestId: string, entryId: string): Promise<ReadonlyMap<string, number>> {
+  const answer = await page.request.get(`/api/v1/selections/${contestId}?entryId=${entryId}`);
+  expect(answer.ok(), `GET the picks room of contest ${contestId} answered ${answer.status()}`).toBe(true);
+  const { selectionGroups } = (await answer.json()) as { selectionGroups: { participants: { sportEventParticipantId: string; price?: number | null }[] }[] | null };
+  return new Map((selectionGroups ?? []).flatMap((group) => group.participants)
+    .flatMap(({ sportEventParticipantId, price }) => (typeof price === 'number' ? [[`contest-entry-participant-${sportEventParticipantId}`, price] as const] : [])));
+}
+
 /**
  * Completes a new entry on the screen it lands on, read from the screen itself rather than the
  * contest type, so a type that shares a screen shares its steps: a lineup takes field members
@@ -384,14 +393,17 @@ async function completeEntry(page: Page, contestId: string, entryId: string): Pr
 
   // A lineup: the builder opens the next tier with room after each saved pick, so the next field
   // member to take is the first offered one not taken yet, until the entry can be submitted. The
-  // template's own counts decide how many; the loop ends when the field offers none untaken.
+  // template's own counts decide how many; the loop ends when the field offers none untaken. Under
+  // a salary cap the cheapest offered goes first: the dearest together never fit it (#4428).
+  const priceOf = await roomPrices(page, contestId, entryId);
   const submit = page.getByTestId('contest-entry-submit');
   const taken = new Set<string>();
   while (!(await submit.isEnabled())) {
     const offered = page.locator('[data-testid^="contest-entry-participant-"]');
     await expect(offered.first()).toBeVisible();
     const testIds = await offered.evaluateAll((elements) => elements.map((element) => element.getAttribute('data-testid') ?? ''));
-    const next = testIds.find((testId) => !taken.has(testId));
+    const next = testIds.filter((testId) => !taken.has(testId))
+      .sort((left, right) => (priceOf.get(left) ?? 0) - (priceOf.get(right) ?? 0)).at(0);
     if (next === undefined) throw new Error(`the lineup offers no field member it has not taken, with ${String(taken.size)} taken`);
     await clickAndWrite(page, page.getByTestId(next), 'PUT', `${selections}/entries/${entryId}/picks/`);
     taken.add(next);
