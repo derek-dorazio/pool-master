@@ -265,7 +265,7 @@ export type SyncProvidersResponse = z.infer<typeof SyncProvidersResponseSchema>;
 
 // --- A sport league's roster: its participants and their ranks (#1853) ----------
 
-/** The most participants one re-rank request carries: a bound on the request, above any league's roster. */
+/** The most participants one re-rank request carries: a bound on the request. */
 const RERANKED_PARTICIPANTS_MAX = 500;
 
 export const SportLeagueParticipantRankingsRequestSchema = z.object({

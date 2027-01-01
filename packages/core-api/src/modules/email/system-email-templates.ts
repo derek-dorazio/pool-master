@@ -1474,8 +1474,8 @@ function entryReminderWording(data: ContestEntryReminderEmailData, language: str
 const HOURS_PER_DAY = DAY_MS / HOUR_MS;
 
 /** How long a reminder's countdown says is left: "3 hours", "1 day", "2 days". */
-function timeLeft(hoursBefore: number, givenWithinHours: number, language: string | undefined): string {
-  if (hoursBefore < givenWithinHours) return displayString('email.contestEntryReminder.hoursLeft', { count: hoursBefore }, language);
+function timeLeft(hoursBefore: number, language: string | undefined): string {
+  if (hoursBefore < HOURS_PER_DAY) return displayString('email.contestEntryReminder.hoursLeft', { count: hoursBefore }, language);
   return displayString('email.contestEntryReminder.daysLeft', { count: Math.round(hoursBefore / HOURS_PER_DAY) }, language);
 }
 
@@ -1490,7 +1490,7 @@ function renderContestEntryReminderEmail(
     : formatDay(data.closesAt, context);
   const wording = entryReminderWording(data, language);
   const countdownLabel = displayString('email.contestEntryReminder.closesIn', { label: wording.closesLabel }, language);
-  const left = timeLeft(data.hoursBefore, data.closingTimeGivenWithinHours, language);
+  const left = timeLeft(data.hoursBefore, language);
   const soFar = displayString('email.contestEntryReminder.soFar', { count: data.entryCount }, language);
   const sentBy = data.sentByCommissioner ? displayString('email.contestEntryReminder.sentByCommissioner', undefined, language) : null;
   const bodyBlocks = [
