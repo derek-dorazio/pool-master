@@ -16,6 +16,7 @@ import type {
   User,
 } from '@poolmaster/shared/domain';
 import {
+  SquadActorRole,
   CodedError,
   isActiveSquadMembership,
   isActiveMembership,
@@ -46,7 +47,7 @@ import {
 import { DomainEventType, type DomainEvents, type JobsForBatchWrite } from '../domain-events';
 import { answeringAsRepeat } from '../../core/pending-invitation-race';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
-import { SquadActorRole, type SquadActor } from './squad-actor';
+import type { SquadActor } from './squad-actor';
 import { seatOwner } from './owner-membership';
 import {
   acceptRefusalOf,

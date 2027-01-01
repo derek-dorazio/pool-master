@@ -18,12 +18,11 @@ import type {
   LeagueMembership,
   PointsProfilePlace,
 } from '@poolmaster/shared/domain';
-import { isActiveLeague, customPointsProblem, LeagueIconKey, LeagueRole, PlanFeature, isLeagueReadOnly, takesActivation, takesPermanentDelete } from '@poolmaster/shared/domain';
+import { CodedError, isActiveLeague, customPointsProblem, LeagueIconKey, LeagueRole, PlanFeature, isLeagueReadOnly, takesActivation, takesPermanentDelete } from '@poolmaster/shared/domain';
 import type { LeagueDelete } from './league-delete';
 import { PlanFeatureNotIncludedError } from '../plans/plan-feature-error';
 import { ensureDefaultSquadForLeagueMember } from '../squads/default-squad';
 import { RESERVED_LEAGUE_CODES } from '../email';
-import type { ApiErrorCode, ApiErrorDetails } from '@poolmaster/contract';
 import { forgetAllReads } from '../../core/request-read-memo';
 import type { LeagueMembershipCache } from '../../core/league-membership-cache';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
@@ -116,7 +115,7 @@ export class LeagueService {
         action: 'league.create.reservedCode',
         data: { createdBy: input.createdBy, leagueCode: input.leagueCode },
       }, 'Rejected a league code that is an email role address');
-      throw new LeagueCodeReservedError(input.leagueCode);
+      throw new CodedError('LEAGUE_CODE_RESERVED', `League code ${input.leagueCode} is reserved. Choose another code.`, { field: 'leagueCode' });
     }
     const existingLeague = await this.deps.leagues.findByCode(input.leagueCode);
     if (existingLeague) {
@@ -128,7 +127,7 @@ export class LeagueService {
           existingLeagueId: existingLeague.id,
         },
       }, 'Rejected duplicate league code');
-      throw new LeagueCodeConflictError(input.leagueCode);
+      throw leagueCodeConflictError(input.leagueCode);
     }
     // #202 — `input.createdBy` is not written to the League. It is the userId that
     // becomes the first COMMISSIONER membership below, which is the authoritative
@@ -147,7 +146,7 @@ export class LeagueService {
       cupName: `${input.name} Cup`,
     }).catch((error: unknown) => {
       // A create sent at the same moment passed the check above too and took the code first (#2869).
-      if (takenKeyOf(error) === UniqueKey.LEAGUE_CODE) throw new LeagueCodeConflictError(input.leagueCode);
+      if (takenKeyOf(error) === UniqueKey.LEAGUE_CODE) throw leagueCodeConflictError(input.leagueCode);
       throw error;
     });
     const membership = await this.deps.memberships.create({
@@ -233,7 +232,7 @@ export class LeagueService {
         action: 'league.inactivate.notFound',
         data: { leagueId },
       }, 'Cannot inactivate missing league');
-      throw new LeagueNotFoundError(leagueId);
+      throw leagueNotFoundError(leagueId);
     }
 
     if (!isActiveLeague(league)) {
@@ -241,17 +240,11 @@ export class LeagueService {
         action: 'league.inactivate.alreadyInactive',
         data: { leagueId },
       }, 'League already inactive');
-      throw new LeagueOperationError(
-        'League is already inactive',
-        'LEAGUE_ALREADY_INACTIVE',
-      );
+      throw new CodedError('LEAGUE_ALREADY_INACTIVE', 'League is already inactive');
     }
 
     // Another inactivation can win between the read and the move (#3024): it answers the same.
-    const updatedLeague = await this.deps.leagues.inactivate(leagueId) ?? await this.lostMove(leagueId, 'league.inactivate.alreadyInactive', new LeagueOperationError(
-      'League is already inactive',
-      'LEAGUE_ALREADY_INACTIVE',
-    ));
+    const updatedLeague = await this.deps.leagues.inactivate(leagueId) ?? await this.lostMove(leagueId, 'league.inactivate.alreadyInactive', new CodedError('LEAGUE_ALREADY_INACTIVE', 'League is already inactive'));
     this.logger?.info({
       action: 'league.inactivate.success',
       data: { leagueId },
@@ -274,7 +267,7 @@ export class LeagueService {
         action: 'league.activate.notFound',
         data: { leagueId },
       }, 'Cannot activate missing league');
-      throw new LeagueNotFoundError(leagueId);
+      throw leagueNotFoundError(leagueId);
     }
 
     if (!takesActivation(league)) {
@@ -282,16 +275,10 @@ export class LeagueService {
         action: 'league.activate.alreadyActive',
         data: { leagueId },
       }, 'League already active');
-      throw new LeagueOperationError(
-        'League is already active',
-        'LEAGUE_ALREADY_ACTIVE',
-      );
+      throw new CodedError('LEAGUE_ALREADY_ACTIVE', 'League is already active');
     }
 
-    const updatedLeague = await this.deps.leagues.activate(leagueId) ?? await this.lostMove(leagueId, 'league.activate.alreadyActive', new LeagueOperationError(
-      'League is already active',
-      'LEAGUE_ALREADY_ACTIVE',
-    ));
+    const updatedLeague = await this.deps.leagues.activate(leagueId) ?? await this.lostMove(leagueId, 'league.activate.alreadyActive', new CodedError('LEAGUE_ALREADY_ACTIVE', 'League is already active'));
     this.logger?.info({
       action: 'league.activate.success',
       data: { leagueId },
@@ -318,7 +305,7 @@ export class LeagueService {
         action: 'league.updateDetails.notFound',
         data: { leagueId },
       }, 'Cannot update details for missing league');
-      throw new LeagueNotFoundError(leagueId);
+      throw leagueNotFoundError(leagueId);
     }
 
     if (isLeagueReadOnly(league)) {
@@ -326,10 +313,7 @@ export class LeagueService {
         action: 'league.updateDetails.readOnlyInactive',
         data: { leagueId },
       }, 'Rejected detail update for inactive league');
-      throw new LeagueOperationError(
-        'Inactive leagues are read-only outside lifecycle actions',
-        'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE',
-      );
+      throw new CodedError('LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', 'Inactive leagues are read-only outside lifecycle actions');
     }
 
     // The details PUT replaces name, description and icon in one write, so a save never lands
@@ -374,14 +358,11 @@ export class LeagueService {
     const league = await this.deps.leagues.findById(leagueId);
     if (!league) {
       this.logger?.warn({ action: 'league.updateCupSettings.notFound', data: { leagueId } }, 'Cannot update cup settings for missing league');
-      throw new LeagueNotFoundError(leagueId);
+      throw leagueNotFoundError(leagueId);
     }
     if (isLeagueReadOnly(league)) {
       this.logger?.warn({ action: 'league.updateCupSettings.readOnlyInactive', data: { leagueId } }, 'Rejected cup settings update for inactive league');
-      throw new LeagueOperationError(
-        'Inactive leagues are read-only outside lifecycle actions',
-        'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE',
-      );
+      throw new CodedError('LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', 'Inactive leagues are read-only outside lifecycle actions');
     }
     const changesCupSettings = updates.cupName.trim() !== league.cupName
       || updates.customPoints !== null
@@ -404,7 +385,7 @@ export class LeagueService {
         action: 'league.updateCupSettings.championshipProfileNotFound',
         data: { leagueId, platformChampionshipProfileId: updates.platformChampionshipProfileId },
       }, 'Rejected cup settings naming no championship profile');
-      throw new LeagueOperationError('That championship profile does not exist.', 'CHAMPIONSHIP_PROFILE_NOT_FOUND', 422);
+      throw new CodedError('CHAMPIONSHIP_PROFILE_NOT_FOUND', 'That championship profile does not exist.');
     }
 
     // Custom points become the league's own profile in the unit of work that points the league at
@@ -449,19 +430,19 @@ export class LeagueService {
       const problem = customPointsProblem(customPoints);
       if (problem !== null) {
         this.logger?.warn({ action: 'league.updateCupSettings.customPointsInvalid', data: { leagueId, customPlaces: customPoints.length } }, 'Rejected custom points that are not a points table');
-        throw new LeagueOperationError(problem, 'CUP_CUSTOM_POINTS_INVALID');
+        throw new CodedError('CUP_CUSTOM_POINTS_INVALID', problem);
       }
       return { customPoints };
     }
     if (platformPointsProfileId !== null && customPoints === null) {
       if (!await this.deps.pointsProfiles.isPickableByLeague(leagueId, platformPointsProfileId)) {
         this.logger?.warn({ action: 'league.updateCupSettings.pointsProfileNotAllowed', data: { leagueId, platformPointsProfileId } }, 'Rejected a points profile the league cannot pick');
-        throw new LeagueOperationError('That points profile is not one this league can pick.', 'POINTS_PROFILE_NOT_ALLOWED', 422);
+        throw new CodedError('POINTS_PROFILE_NOT_ALLOWED', 'That points profile is not one this league can pick.');
       }
       return { platformPointsProfileId };
     }
     this.logger?.warn({ action: 'league.updateCupSettings.customPointsInvalid', data: { leagueId } }, 'Rejected cup settings naming both or neither of a profile and custom points');
-    throw new LeagueOperationError('Pick a points profile or give custom points, not both.', 'CUP_CUSTOM_POINTS_INVALID');
+    throw new CodedError('CUP_CUSTOM_POINTS_INVALID', 'Pick a points profile or give custom points, not both.');
   }
 
   /**
@@ -482,7 +463,7 @@ export class LeagueService {
         action: 'league.delete.notFound',
         data: { leagueId },
       }, 'Cannot delete missing league');
-      throw new LeagueNotFoundError(leagueId);
+      throw leagueNotFoundError(leagueId);
     }
 
     if (!takesPermanentDelete(league)) {
@@ -490,10 +471,7 @@ export class LeagueService {
         action: 'league.delete.requiresInactive',
         data: { leagueId },
       }, 'Rejected delete for active league');
-      throw new LeagueOperationError(
-        'League must be inactive before it can be permanently deleted',
-        'LEAGUE_DELETE_REQUIRES_INACTIVE',
-      );
+      throw new CodedError('LEAGUE_DELETE_REQUIRES_INACTIVE', 'League must be inactive before it can be permanently deleted');
     }
 
     if (league.leagueCode !== confirmationLeagueCode) {
@@ -501,10 +479,7 @@ export class LeagueService {
         action: 'league.delete.confirmationMismatch',
         data: { leagueId, confirmationLeagueCode },
       }, 'Rejected league delete due to confirmation mismatch');
-      throw new LeagueOperationError(
-        'League code confirmation must match exactly before permanent delete',
-        'LEAGUE_DELETE_CONFIRMATION_MISMATCH',
-      );
+      throw new CodedError('LEAGUE_DELETE_CONFIRMATION_MISMATCH', 'League code confirmation must match exactly before permanent delete');
     }
 
     this.logger?.info({
@@ -517,10 +492,7 @@ export class LeagueService {
     const deleted = await this.deps.membershipCache.writing(() => this.deps.leagueDelete.deleteInactive(leagueId));
     if (!deleted) {
       // Activated meanwhile, or deleted by another request that held the row first: 404 for that.
-      await this.lostMove(leagueId, 'league.delete.requiresInactive', new LeagueOperationError(
-        'League must be inactive before it can be permanently deleted',
-        'LEAGUE_DELETE_REQUIRES_INACTIVE',
-      ));
+      await this.lostMove(leagueId, 'league.delete.requiresInactive', new CodedError('LEAGUE_DELETE_REQUIRES_INACTIVE', 'League must be inactive before it can be permanently deleted'));
     }
     this.deps.membershipCache.forgetLeague(leagueId);
     // The league and everything in it are gone: a later read in this request must not find them.
@@ -554,8 +526,8 @@ export class LeagueService {
    * (#3024): another move won since the first read, so the answer is that move's own refusal, or
    * 404 when the league has been deleted meanwhile.
    */
-  private async lostMove(leagueId: string, action: string, refusal: LeagueOperationError): Promise<never> {
-    if (!await this.deps.leagues.findById(leagueId)) throw new LeagueNotFoundError(leagueId);
+  private async lostMove(leagueId: string, action: string, refusal: CodedError): Promise<never> {
+    if (!await this.deps.leagues.findById(leagueId)) throw leagueNotFoundError(leagueId);
     this.logger?.warn({ action, data: { leagueId } }, refusal.message);
     throw refusal;
   }
@@ -569,47 +541,12 @@ export class LeagueService {
   }
 }
 
-export class LeagueNotFoundError extends Error {
-  readonly code: ApiErrorCode = 'LEAGUE_NOT_FOUND';
-  readonly statusCode = 404;
-
-  constructor(leagueId: string) {
-    super(`League not found: ${leagueId}`);
-    this.name = 'LeagueNotFoundError';
-  }
+/** 404 LEAGUE_NOT_FOUND: no league has the id. */
+export function leagueNotFoundError(leagueId: string): CodedError<'LEAGUE_NOT_FOUND'> {
+  return new CodedError('LEAGUE_NOT_FOUND', `League not found: ${leagueId}`);
 }
 
-export class LeagueCodeConflictError extends Error {
-  readonly code = 'LEAGUE_CODE_CONFLICT';
-  readonly statusCode = 409;
-  readonly details: ApiErrorDetails<'LEAGUE_CODE_CONFLICT'> = { field: 'leagueCode' };
-
-  constructor(leagueCode: string) {
-    super(`League code is already in use: ${leagueCode}`);
-    this.name = 'LeagueCodeConflictError';
-  }
-}
-
-/** The league's email comes from `<code>@…`, so a code can't be a role address such as ADMIN (#844). */
-export class LeagueCodeReservedError extends Error {
-  readonly code = 'LEAGUE_CODE_RESERVED';
-  readonly statusCode = 400;
-  readonly details: ApiErrorDetails<'LEAGUE_CODE_RESERVED'> = { field: 'leagueCode' };
-
-  constructor(leagueCode: string) {
-    super(`League code ${leagueCode} is reserved. Choose another code.`);
-    this.name = 'LeagueCodeReservedError';
-  }
-}
-
-export class LeagueOperationError extends Error {
-  statusCode = 400;
-  code: ApiErrorCode;
-
-  constructor(reason: string, code: ApiErrorCode, statusCode = 400) {
-    super(reason);
-    this.name = 'LeagueOperationError';
-    this.code = code;
-    this.statusCode = statusCode;
-  }
+/** 409 LEAGUE_CODE_CONFLICT, on the create form's code field. */
+function leagueCodeConflictError(leagueCode: string): CodedError<'LEAGUE_CODE_CONFLICT'> {
+  return new CodedError('LEAGUE_CODE_CONFLICT', `League code is already in use: ${leagueCode}`, { field: 'leagueCode' });
 }

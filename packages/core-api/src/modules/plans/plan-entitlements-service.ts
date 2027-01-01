@@ -21,7 +21,7 @@ import {
   type League,
 } from '@poolmaster/shared/domain';
 import type { PlanConfig } from '@poolmaster/shared/dto';
-import { LeagueNotFoundError } from '../leagues/service';
+import { leagueNotFoundError } from '../leagues/service';
 
 /** What a league on one plan may do. */
 export interface PlanEntitlements {
@@ -74,7 +74,7 @@ export class PlanEntitlementsService {
   async forLeague(leagueId: string): Promise<PlanEntitlements> {
     const league = await this.deps.leagues.findById(leagueId);
     if (!league) {
-      throw new LeagueNotFoundError(leagueId);
+      throw leagueNotFoundError(leagueId);
     }
     return this.forLeagueRow(league);
   }

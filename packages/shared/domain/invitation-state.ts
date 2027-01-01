@@ -13,6 +13,9 @@ export const INVITE_EXPIRY_DAYS = 7;
 /** The most days a commissioner may keep a join link usable; a link made without a number never expires. */
 export const INVITE_LINK_EXPIRY_DAYS_MAX = 90;
 
+/** The most addresses a commissioner may invite in one send. */
+export const INVITE_EMAILS_PER_SEND_MAX = 50;
+
 /**
  * Why an invitation cannot be accepted. Never sent: each kind of invitation answers its own error
  * code for it, so it is not in the contract.

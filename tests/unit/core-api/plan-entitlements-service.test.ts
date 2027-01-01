@@ -105,7 +105,7 @@ describe('PlanEntitlementsService', () => {
     const { service } = buildService();
 
     await expect(service.forLeague('00000000-0000-4000-8000-000000000000'))
-      .rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND', statusCode: 404 });
+      .rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND' });
   });
 });
 

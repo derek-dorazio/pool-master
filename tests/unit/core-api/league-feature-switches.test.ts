@@ -12,7 +12,6 @@ import { PlanEntitlementsService } from '../../../packages/core-api/src/modules/
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
 import { EMAIL_TEMPLATES } from '../../../packages/core-api/src/modules/email/system-email-templates';
 import { LeagueFeatureSwitchService } from '../../../packages/core-api/src/modules/leagues/feature-switch-service';
-import { LeagueNotFoundError } from '../../../packages/core-api/src/modules/leagues/service';
 import { createLeagueChampionshipSettingsHandler } from '../../../packages/core-api/src/modules/leagues/championship-settings-handler';
 import { LeagueChampionshipSettingsService } from '../../../packages/core-api/src/modules/leagues/championship-settings-service';
 import { buildLeague } from '../../factories';
@@ -21,6 +20,7 @@ import { asFastifyReply, asFastifyRequest } from '../../support/fastify-doubles'
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { LeagueResponseSchema, type UpdateLeagueChampionshipSettingsRequest } from '@poolmaster/shared/dto';
 import { expectMatchesSchema } from '../../support/expect-matches-schema';
+import { leagueNotFoundError } from '../../../packages/core-api/src/modules/leagues/service';
 
 const entitlements = new PlanEntitlementsService({ leagues: { findById: async () => null }, readConfig: () => PLAN_SETTINGS.defaults({}) });
 
@@ -148,7 +148,7 @@ describe('LeagueFeatureSwitchService (#2667)', () => {
     const { service } = setup();
 
     await expect(service.update('league-2', { championshipSwitch: LeagueFeatureSwitch.ON, cupsSwitch: LeagueFeatureSwitch.ON }, ALL_FEATURES))
-      .rejects.toBeInstanceOf(LeagueNotFoundError);
+      .rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND' });
   });
   it('answers not found when the league is gone by the time it is read again after saving', async () => {
     const league = buildLeague({ id: 'league-1' });
@@ -159,7 +159,7 @@ describe('LeagueFeatureSwitchService (#2667)', () => {
     });
 
     await expect(service.update('league-1', { championshipSwitch: LeagueFeatureSwitch.ON, cupsSwitch: LeagueFeatureSwitch.OFF }, ALL_FEATURES))
-      .rejects.toBeInstanceOf(LeagueNotFoundError);
+      .rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND' });
   });
 
   it('stamps the guide step with the current time when no clock is given', async () => {
@@ -244,7 +244,7 @@ describe('the league championship settings route handler (#4123)', () => {
   });
 
   it('passes the service\'s refusal on unchanged and answers nothing', async () => {
-    const refusal = new LeagueNotFoundError('league-9');
+    const refusal = leagueNotFoundError('league-9');
     const handler = createLeagueChampionshipSettingsHandler(
       stubInstance(LeagueChampionshipSettingsService, { save: jest.fn(async () => { throw refusal; }) }),
       entitlements,

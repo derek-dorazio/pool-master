@@ -4,23 +4,20 @@
 
 import type { Clock } from '../../core/clock';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import type { InvitationService, SendInvitationsResult } from './invitation-service';
-import {
-  AlreadyLeagueMemberError,
-  InvitationInvalidError,
-  InvitationNotFoundError,
-} from './invitation-service';
+import type { InvitationService } from './invitation-service';
 import { sendError } from '../../core/error-handler';
 import type { UserRepository } from '@poolmaster/shared/db';
 import type { AcceptInvitationRequest } from '@poolmaster/shared/dto';
-import type { LeagueInvitation } from '@poolmaster/shared/domain';
 import {
   mapLeagueInvitationListToDto,
   mapLeagueInvitationToDto,
   mapLeagueMembershipToDto,
 } from '../../mappers/leagues-extra.mapper';
 
-/** The league invitation route handlers; each calls `InvitationService`. */
+/**
+ * The league invitation route handlers; each calls `InvitationService`. A refusal it throws
+ * (`CodedError`) is not caught here: the app's error handler answers and logs it.
+ */
 export function createInvitationHandlers(
   invitationService: InvitationService,
   userRepo: Pick<UserRepository, 'findById'>,
@@ -54,24 +51,12 @@ export function createInvitationHandlers(
       },
     }, 'Handling send league invitations request');
     const userId = request.authUser?.userId as string;
-    let result: SendInvitationsResult;
-    try {
-      result = await invitationService.sendEmailInvitations({
-        leagueId: request.params.id,
-        emails: request.body.emails,
-        invitedBy: userId,
-        message: request.body.message,
-      });
-    } catch (err) {
-      if (err instanceof InvitationInvalidError) {
-        logger.warn({
-          action: 'leagueInvitationRoute.sendEmail.invalid',
-          data: { leagueId: request.params.id, userId, errorCode: err.code },
-        }, 'Rejected send league invitations request');
-        return sendError(reply, 400, err.code, err.message);
-      }
-      throw err;
-    }
+    const result = await invitationService.sendEmailInvitations({
+      leagueId: request.params.id,
+      emails: request.body.emails,
+      invitedBy: userId,
+      message: request.body.message,
+    });
     logger.info({
       action: 'leagueInvitationRoute.sendEmail.success',
       data: {
@@ -109,7 +94,6 @@ export function createInvitationHandlers(
 
   async function resendInvitation(
     request: FastifyRequest<{ Params: { id: string; invitationId: string } }>,
-    reply: FastifyReply,
   ) {
     const logger = request.contextLogger;
     const userId = request.authUser?.userId as string;
@@ -117,34 +101,16 @@ export function createInvitationHandlers(
       action: 'leagueInvitationRoute.resend.enter',
       data: { leagueId: request.params.id, invitationId: request.params.invitationId, userId },
     }, 'Handling resend league invitation request');
-    try {
-      const { invitation, emailState } = await invitationService.resendEmailInvitation(
-        request.params.id,
-        request.params.invitationId,
-        userId,
-      );
-      logger.info({
-        action: 'leagueInvitationRoute.resend.success',
-        data: { leagueId: request.params.id, invitationId: invitation.id },
-      }, 'Resent league invitation');
-      return { invitation: mapLeagueInvitationToDto(invitation, emailState, now()) };
-    } catch (err) {
-      if (err instanceof InvitationNotFoundError) {
-        logger.warn({
-          action: 'leagueInvitationRoute.resend.notFound',
-          data: { leagueId: request.params.id, invitationId: request.params.invitationId },
-        }, 'Cannot resend missing league invitation');
-        return sendError(reply, 404, 'LEAGUE_INVITATION_NOT_FOUND', err.message);
-      }
-      if (err instanceof InvitationInvalidError) {
-        logger.warn({
-          action: 'leagueInvitationRoute.resend.invalid',
-          data: { leagueId: request.params.id, errorCode: err.code },
-        }, 'Rejected league invitation resend');
-        return sendError(reply, 409, err.code, err.message);
-      }
-      throw err;
-    }
+    const { invitation, emailState } = await invitationService.resendEmailInvitation(
+      request.params.id,
+      request.params.invitationId,
+      userId,
+    );
+    logger.info({
+      action: 'leagueInvitationRoute.resend.success',
+      data: { leagueId: request.params.id, invitationId: invitation.id },
+    }, 'Resent league invitation');
+    return { invitation: mapLeagueInvitationToDto(invitation, emailState, now()) };
   }
 
   async function generateInviteLink(
@@ -165,24 +131,12 @@ export function createInvitationHandlers(
       },
     }, 'Handling generate league invite link request');
     const userId = request.authUser?.userId as string;
-    let invitation: LeagueInvitation;
-    try {
-      invitation = await invitationService.generateInviteLink({
-        leagueId: request.params.id,
-        invitedBy: userId,
-        expiresInDays: request.body.expiresInDays,
-        maxUses: request.body.maxUses,
-      });
-    } catch (err) {
-      if (err instanceof InvitationInvalidError) {
-        logger.warn({
-          action: 'leagueInvitationRoute.generateLink.invalid',
-          data: { leagueId: request.params.id, userId, errorCode: err.code },
-        }, 'Rejected generate league invite link request');
-        return sendError(reply, 400, err.code, err.message);
-      }
-      throw err;
-    }
+    const invitation = await invitationService.generateInviteLink({
+      leagueId: request.params.id,
+      invitedBy: userId,
+      expiresInDays: request.body.expiresInDays,
+      maxUses: request.body.maxUses,
+    });
     logger.info({
       action: 'leagueInvitationRoute.generateLink.success',
       data: {
@@ -196,37 +150,18 @@ export function createInvitationHandlers(
 
   async function revokeInviteLink(
     request: FastifyRequest<{ Params: { id: string; code: string } }>,
-    reply: FastifyReply,
   ) {
     const logger = request.contextLogger;
     logger.debug({
       action: 'leagueInvitationRoute.revoke.enter',
       data: { leagueId: request.params.id, inviteCodeLength: request.params.code.length },
     }, 'Handling revoke league invite link request');
-    try {
-      await invitationService.revokeInviteLink(request.params.id, request.params.code);
-      logger.info({
-        action: 'leagueInvitationRoute.revoke.success',
-        data: { leagueId: request.params.id },
-      }, 'Revoked league invite link');
-      return { success: true };
-    } catch (err) {
-      if (err instanceof InvitationNotFoundError) {
-        logger.warn({
-          action: 'leagueInvitationRoute.revoke.notFound',
-          data: { leagueId: request.params.id, inviteCodeLength: request.params.code.length },
-        }, 'Cannot revoke missing league invitation');
-        return sendError(reply, 404, 'LEAGUE_INVITATION_NOT_FOUND', err.message);
-      }
-      if (err instanceof InvitationInvalidError) {
-        logger.warn({
-          action: 'leagueInvitationRoute.revoke.notCancellable',
-          data: { leagueId: request.params.id, code: err.code },
-        }, 'Cannot cancel a settled league invitation');
-        return sendError(reply, 409, err.code, err.message);
-      }
-      throw err;
-    }
+    await invitationService.revokeInviteLink(request.params.id, request.params.code);
+    logger.info({
+      action: 'leagueInvitationRoute.revoke.success',
+      data: { leagueId: request.params.id },
+    }, 'Revoked league invite link');
+    return { success: true };
   }
 
   async function acceptInvitation(
@@ -245,43 +180,15 @@ export function createInvitationHandlers(
       }, 'Rejected accept invitation request without authenticated session');
       return sendError(reply, 401, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
     }
-    let joined: Awaited<ReturnType<typeof invitationService.acceptInvitation>>;
-    try {
-      joined = await invitationService.acceptInvitation(
-        request.body.inviteCode,
-        userId,
-        { name: request.body.teamName, iconKey: request.body.teamIconKey },
-      );
-      logger.info({
-        action: 'leagueInvitationRoute.accept.success',
-        data: { userId, leagueId: joined.membership.leagueId },
-      }, 'Accepted league invitation');
-    } catch (err) {
-      if (err instanceof InvitationNotFoundError) {
-        logger.warn({
-          action: 'leagueInvitationRoute.accept.notFound',
-          data: { userId, inviteCodeLength: request.body.inviteCode.length },
-        }, 'Cannot accept missing invitation');
-        return sendError(reply, 404, 'LEAGUE_INVITATION_NOT_FOUND', err.message);
-      }
-      if (err instanceof AlreadyLeagueMemberError) {
-        logger.warn({
-          action: 'leagueInvitationRoute.accept.alreadyMember',
-          data: { userId, errorCode: err.code },
-        }, 'Rejected league invitation acceptance by a current member');
-        return sendError(reply, 400, err.code, err.message, err.details);
-      }
-      if (err instanceof InvitationInvalidError) {
-        logger.warn({
-          action: 'leagueInvitationRoute.accept.invalid',
-          data: { userId, errorCode: err.code },
-        }, 'Rejected league invitation acceptance');
-        return sendError(reply, 400, err.code, err.message);
-      }
-      // A refused team choice (a blank name, a name another team holds) wrote nothing, the join
-      // included (#3131): the squads module throws it as a code, which the app's error handler answers.
-      throw err;
-    }
+    const joined = await invitationService.acceptInvitation(
+      request.body.inviteCode,
+      userId,
+      { name: request.body.teamName, iconKey: request.body.teamIconKey },
+    );
+    logger.info({
+      action: 'leagueInvitationRoute.accept.success',
+      data: { userId, leagueId: joined.membership.leagueId },
+    }, 'Accepted league invitation');
     // #202 step 3.4 — mapped, not sent raw. This used to `send({ membership })` with the
     // domain object and let the serializer decide what came out, which is the
     // "contract enforced only at runtime" pattern: the response was a
@@ -296,36 +203,17 @@ export function createInvitationHandlers(
 
   async function getInvitationPreview(
     request: FastifyRequest<{ Params: { inviteCode: string } }>,
-    reply: FastifyReply,
   ) {
     const logger = request.contextLogger;
     logger.debug({
       action: 'leagueInvitationRoute.preview.enter',
       data: { inviteCodeLength: request.params.inviteCode.length },
     }, 'Handling invitation preview request');
-    try {
-      const invitation = await invitationService.getInvitationPreview(request.params.inviteCode);
-      logger.info({
-        action: 'leagueInvitationRoute.preview.success',
-        data: { leagueId: invitation.league.id, status: invitation.status },
-      }, 'Loaded invitation preview');
-      return { invitation };
-    } catch (err) {
-      if (err instanceof InvitationNotFoundError) {
-        logger.warn({
-          action: 'leagueInvitationRoute.preview.notFound',
-          data: { inviteCodeLength: request.params.inviteCode.length },
-        }, 'Cannot preview missing invitation');
-        return sendError(reply, 404, 'LEAGUE_INVITATION_NOT_FOUND', err.message);
-      }
-      if (err instanceof InvitationInvalidError) {
-        logger.warn({
-          action: 'leagueInvitationRoute.preview.invalid',
-          data: { errorCode: err.code },
-        }, 'Rejected invitation preview');
-        return sendError(reply, 400, err.code, err.message);
-      }
-      throw err;
-    }
+    const invitation = await invitationService.getInvitationPreview(request.params.inviteCode);
+    logger.info({
+      action: 'leagueInvitationRoute.preview.success',
+      data: { leagueId: invitation.league.id, status: invitation.status },
+    }, 'Loaded invitation preview');
+    return { invitation };
   }
 }

@@ -8,7 +8,6 @@ import type { LeagueFavoriteSportLeagueRepository } from '@poolmaster/shared/db'
 import { buildSportLeague } from '../../factories';
 import { LeagueEventEmailSettingsService } from '../../../packages/core-api/src/modules/leagues/event-email-settings-service';
 import { LeagueSettingsService } from '../../../packages/core-api/src/modules/leagues/league-settings-service';
-import { LeagueNotFoundError } from '../../../packages/core-api/src/modules/leagues/service';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
 import { PlanEntitlementsService } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
 import { inMemoryLeagueWorld } from '../../support/in-memory-league-world';
@@ -114,6 +113,6 @@ describe('LeagueEventEmailSettingsService', () => {
     await expect(settings.update(closed.id, { favoriteSportLeagueIds: [pgaTour.id], eventEmailDelivery: EventEmailDelivery.PER_EVENT }))
       .rejects.toMatchObject({ code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE' });
     await expect(settings.update('no-such-league', { favoriteSportLeagueIds: [], eventEmailDelivery: EventEmailDelivery.PER_EVENT }))
-      .rejects.toBeInstanceOf(LeagueNotFoundError);
+      .rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND' });
   });
 });

@@ -24,7 +24,6 @@ import { EventPageNotFoundError, EventPageService, type EventPageReadView, type 
 import { createLeagueEventEmailSettingsHandlers } from '../../../packages/core-api/src/modules/leagues/event-email-settings-handler';
 import { LeagueEventEmailSettingsService } from '../../../packages/core-api/src/modules/leagues/event-email-settings-service';
 import { LeagueSettingsService } from '../../../packages/core-api/src/modules/leagues/league-settings-service';
-import { LeagueNotFoundError, LeagueOperationError } from '../../../packages/core-api/src/modules/leagues/service';
 import { createSelectionHandlers } from '../../../packages/core-api/src/modules/selections/handler';
 import { EntryPickChangeService } from '../../../packages/core-api/src/modules/selections/entry-pick-change-service';
 import { PredictionService, type GamePicksView } from '../../../packages/core-api/src/modules/selections/prediction-service';
@@ -39,6 +38,7 @@ import { platinumEntitlements } from '../../support/plan-entitlements';
 import { CUP_CONTESTS_PROFILE, FIELD_BEATEN_PROFILE, TOP_TEN_PROFILE } from '../../support/points-profiles';
 import { weekRoundSlot } from '../../support/round-slots';
 import { stubInstance } from '../../support/stub-instance';
+import { leagueNotFoundError } from '../../../packages/core-api/src/modules/leagues/service';
 
 const boom = new Error('database down');
 
@@ -143,14 +143,14 @@ describe('league event email settings handler', () => {
     expect(reply).toMatchObject({ statusCode: 200, body: { league: { id: 'league-1' }, favoriteSportLeagueIds: ['sl-pga'] } });
   });
 
-  it('leaves a missing league, with its own 404 LEAGUE_NOT_FOUND, to the global error handler', async () => {
-    await expect(callHandler(handlerWith(() => Promise.reject(new LeagueNotFoundError('league-1'))), request()))
-      .rejects.toMatchObject({ statusCode: 404, code: 'LEAGUE_NOT_FOUND' });
+  it('leaves a missing league, LEAGUE_NOT_FOUND, to the global error handler', async () => {
+    await expect(callHandler(handlerWith(() => Promise.reject(leagueNotFoundError('league-1'))), request()))
+      .rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND' });
   });
 
-  it('leaves a refused setting, with the error\'s own status and code, to the global error handler', async () => {
-    await expect(callHandler(handlerWith(() => Promise.reject(new LeagueOperationError('Not allowed', 'PLAN_FEATURE_NOT_INCLUDED', 403))), request()))
-      .rejects.toMatchObject({ statusCode: 403, code: 'PLAN_FEATURE_NOT_INCLUDED' });
+  it('leaves a refused setting, with its own code, to the global error handler', async () => {
+    await expect(callHandler(handlerWith(() => Promise.reject(new CodedError('CHAMPIONSHIP_PROFILE_NOT_FOUND', 'Not allowed'))), request()))
+      .rejects.toMatchObject({ code: 'CHAMPIONSHIP_PROFILE_NOT_FOUND' });
   });
 
   it('passes an unexpected failure on to the global error handler', async () => {

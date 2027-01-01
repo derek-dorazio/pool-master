@@ -80,7 +80,7 @@ describe('MemberService — changing roles', () => {
       newRole: LeagueRole.MEMBER,
     });
 
-    await expect(attempt).rejects.toMatchObject({ code: 'LEAGUE_LAST_COMMISSIONER_REQUIRED', statusCode: 400 });
+    await expect(attempt).rejects.toMatchObject({ code: 'LEAGUE_LAST_COMMISSIONER_REQUIRED' });
     await expect(attempt).rejects.toMatchObject({ code: 'LEAGUE_LAST_COMMISSIONER_REQUIRED' });
     expect(world.membershipOf(league.id, commissioner.id)?.role).toBe(LeagueRole.COMMISSIONER);
   });
@@ -120,7 +120,7 @@ describe('MemberService — changing roles', () => {
 
     const attempt = memberService(world).changeRole({ leagueId: league.id, targetUserId: 'stranger', newRole: LeagueRole.MEMBER });
 
-    await expect(attempt).rejects.toMatchObject({ code: 'LEAGUE_MEMBER_NOT_FOUND', statusCode: 404 });
+    await expect(attempt).rejects.toMatchObject({ code: 'LEAGUE_MEMBER_NOT_FOUND' });
     await expect(attempt).rejects.toThrow(`Member stranger not found in league ${league.id}`);
   });
 
@@ -225,7 +225,7 @@ describe('MemberService — removing a member', () => {
 
   it('refuses to remove someone who never joined with MemberNotFoundError', async () => {
     const { world, league } = leagueWithCommissioner();
-    await expect(memberService(world).removeMember(league.id, 'stranger')).rejects.toMatchObject({ code: 'LEAGUE_MEMBER_NOT_FOUND', statusCode: 404 });
+    await expect(memberService(world).removeMember(league.id, 'stranger')).rejects.toMatchObject({ code: 'LEAGUE_MEMBER_NOT_FOUND' });
   });
 
   it('ends the league membership of a member whose team membership is already gone', async () => {

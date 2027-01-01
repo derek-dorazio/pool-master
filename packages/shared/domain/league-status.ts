@@ -20,6 +20,9 @@ export type LeagueStatusMove<To extends LeagueStatus = LeagueStatus> = To extend
   ? ([To] extends [AnyStatusMove<typeof LEAGUE_STATUS_MOVES>['to']] ? StatusMove<typeof LEAGUE_STATUS_MOVES, To> : never)
   : never;
 
+/** The most sport leagues a league's favorites may list in one save. */
+export const FAVORITE_SPORT_LEAGUES_MAX = 200;
+
 /** Whether the league is active: the one question every reader asks, never a comparison of its own. */
 export function isActiveLeague(league: { status: LeagueStatus }): boolean {
   return league.status === LeagueStatus.ACTIVE;

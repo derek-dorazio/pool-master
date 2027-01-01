@@ -188,7 +188,6 @@ describe('LeagueService', () => {
         }),
       ).rejects.toMatchObject({
         code: 'LEAGUE_CODE_CONFLICT',
-        statusCode: 409,
       });
 
       expect(leagueRepo.create).not.toHaveBeenCalled();
@@ -205,7 +204,7 @@ describe('LeagueService', () => {
       }));
 
       await expect(service.createLeague({ createdBy: 'user-1', name: 'My League', leagueCode: 'MYLEAGUE' }))
-        .rejects.toMatchObject({ code: 'LEAGUE_CODE_CONFLICT', statusCode: 409 });
+        .rejects.toMatchObject({ code: 'LEAGUE_CODE_CONFLICT' });
     });
 
     it('lets any other failure of the league write go on as it was', async () => {
@@ -342,7 +341,6 @@ describe('LeagueService', () => {
 
       await expect(service.inactivateLeague('league-1')).rejects.toMatchObject({
         code: 'LEAGUE_ALREADY_INACTIVE',
-        statusCode: 400,
       });
     });
   });
@@ -374,7 +372,6 @@ describe('LeagueService', () => {
 
       await expect(service.activateLeague('league-1')).rejects.toMatchObject({
         code: 'LEAGUE_ALREADY_ACTIVE',
-        statusCode: 400,
       });
     });
   });
@@ -420,7 +417,6 @@ describe('LeagueService', () => {
         }),
       ).rejects.toMatchObject({
         code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE',
-        statusCode: 400,
       });
     });
   });
@@ -442,7 +438,6 @@ describe('LeagueService', () => {
 
       await expect(service.deleteInactiveLeague('league-1', 'ACTIVE1')).rejects.toMatchObject({
         code: 'LEAGUE_DELETE_REQUIRES_INACTIVE',
-        statusCode: 400,
       });
     });
 
@@ -462,7 +457,6 @@ describe('LeagueService', () => {
 
       await expect(service.deleteInactiveLeague('league-1', 'WRONG123')).rejects.toMatchObject({
         code: 'LEAGUE_DELETE_CONFIRMATION_MISMATCH',
-        statusCode: 400,
       });
     });
 
