@@ -15,7 +15,6 @@ import {
   PickEmMode,
   SportEventStatus,
   TiebreakerKind,
-  picksSlotBySlot,
   type ContestRules,
 } from '@poolmaster/shared/domain';
 import { ContestEntryDetailResponseSchema, ContestResponseSchema, GamePicksResponseSchema, MyContestEntryListResponseSchema, SelectionStateResponseSchema } from '@poolmaster/shared/dto';
@@ -31,6 +30,7 @@ import { newScoringConfigurationId, PICK_EM_SCORING, scoringConfigurationIdWithT
 import { asWriteRouteCalls, authHeaders, cleanupTestData, getApp, getPrisma, integrationAdapters, integrationEventDerivations, setupIntegrationTests, teardownIntegrationTests, withoutJsonBodyHeaders } from '../helpers';
 import { recordStatements } from '../statement-log';
 import { DAY, HOUR, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams, seedTiers } from '../list-route-seeds';
+import { typeDefinitionOf } from '../../support/contest-type-definitions';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -212,7 +212,7 @@ async function seedGamePicks(state: GamePickState) {
       save: saved.statusCode === 200 ? 'SAVED' : saved.json<{ error: { code: string } }>().error.code,
     };
   };
-  const isWeekly = contest.status === ContestStatus.ACTIVE && picksSlotBySlot(contest);
+  const isWeekly = contest.status === ContestStatus.ACTIVE && typeDefinitionOf(contest.contestType).picksSlotBySlot;
   return { answers, isPickingOver, listedWeek, firstEditableWeek, isWeekly, season, entriesUrl, contestUrl: `/api/v1/contests/${contest.id}`, entryUrl: `/api/v1/contests/${contest.id}/entries/${entry.id}`, headers };
 }
 

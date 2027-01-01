@@ -11,7 +11,7 @@ import {
   SurvivorContestRulesSchema,
   TieredContestRulesSchema,
 } from '../domain/contest-rules';
-import { GamePickBasis, PickEmMode, ContestType } from '@poolmaster/contract';
+import { ContestEntryMethod, GamePickBasis, PickEmMode, ContestType } from '@poolmaster/contract';
 import { SelectionBudgetLineupSummaryDtoSchema, SelectionGroupDtoSchema } from './selections.dto';
 import { GamePickDtoSchema, GamePickGameDtoSchema, GamePicksBracketDtoSchema, GamePickWriteSchema, GamePicksSlateDtoSchema } from './predictions.dto';
 import { PICK_PREVIEW_PICKS_MAX } from '../domain/pick-preview';
@@ -81,6 +81,8 @@ export type GamePickPreviewGameDto = z.infer<typeof GamePickPreviewGameDtoSchema
 export const GamePickPreviewResponseSchema = z.object({
   sportEventId: z.uuid(),
   contestType: z.enum([ContestType.PICK_EM, ContestType.BRACKET, ContestType.SURVIVOR]),
+  entryMethod: z.enum(ContestEntryMethod).describe('How an entry of the setup is made, from its contest type\'s definition (#4419): a whole bracket, or picks on a week\'s games.'),
+  onePickPerRound: z.boolean().describe('Whether an entry makes one pick a round (a survivor\'s week) rather than one per game, from its contest type\'s definition (#4419).'),
   mode: z.enum(PickEmMode).nullable().describe('A pick\'em setup\'s mode; null in a bracket or survivor setup.'),
   againstTheSpread: z.boolean().describe('Whether picks would be scored against each game\'s spread. Only a pick\'em setup can be.'),
   slate: GamePicksSlateDtoSchema.nullable().describe('A ranked pick\'em setup\'s slate (#2165) on the event\'s week as it stands; null for every other setup. A trial pick outside it is dropped.'),

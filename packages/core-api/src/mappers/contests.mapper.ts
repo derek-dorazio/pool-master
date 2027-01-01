@@ -29,6 +29,7 @@ import type {
   ContestStatus,
   ParticipantScoringDefinitionId,
   ContestType,
+  ContestTypeDefinition,
   KnockoutStanding,
   LineupValue,
   PodiumPlace,
@@ -38,8 +39,6 @@ import type { ContestEntrySummaryRow, SportEventParticipantView } from '@poolmas
 import {
   entrySlotOfCoveredSlot,
   formatParticipantScore,
-  membersPick,
-  picksPlayers,
   contestHistoryYear,
 } from '@poolmaster/shared/domain';
 import {
@@ -60,6 +59,7 @@ interface ContestRow {
   name: string;
   status: ContestStatus;
   contestType: ContestType;
+  typeDefinition: ContestTypeDefinition;
   sport: Contest['sport'];
   sportUrlSegment: string;
   endsAt?: Date | null;
@@ -225,7 +225,7 @@ function toContestSportEventDto(
 /** One covered slot's pick window as the single-contest read shows it (#2016). */
 export interface SlotPickWindowRow { closesAt: Date | null; isOpen: boolean; isRevealed: boolean }
 
-function toContestCoveredSlotDto(contest: Pick<ContestRow, 'contestType' | 'coveredSlots'>, slot: ContestCoveredSlot, pickWindow: SlotPickWindowRow): ContestCoveredSlotDto {
+function toContestCoveredSlotDto(contest: Pick<ContestRow, 'typeDefinition' | 'coveredSlots'>, slot: ContestCoveredSlot, pickWindow: SlotPickWindowRow): ContestCoveredSlotDto {
   return {
     contestSeasonSlotId: slot.contestSeasonSlotId,
     seasonSlotId: slot.seasonSlotId,
@@ -262,7 +262,7 @@ function toContestSummary({ contest, locksAt, startsAt, eventName, entriesOpen, 
     board: contest.typeDefinition.board,
     leagueId: contest.leagueId,
     championshipYear: contest.championshipYear,
-    membersPick: membersPick(contest.contestType),
+    membersPick: contest.typeDefinition.membersPick,
     drawnAt: contest.drawnAt?.toISOString() ?? null,
     sport: contest.sport,
     sportUrlSegment: contest.sportUrlSegment,
@@ -297,7 +297,7 @@ function toContestDetail(detail: ContestDetail, entryReminder: EntryReminderOffe
     }),
     currentSlotId: detail.currentSlotId,
     entryMethod: contest.typeDefinition.entryMethod,
-    picksPlayers: picksPlayers(contest.contestType),
+    picksPlayers: contest.typeDefinition.picksPlayers,
     entriesPerContest: detail.entriesPerContest,
     isFull: detail.isFull,
     entryRefusal: detail.entryRefusal,

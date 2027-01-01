@@ -15,7 +15,7 @@
  * provider never answers for being asked once more. It is no loop, because a backfill asks only
  * for Games still missing.
  *
- * It runs only in a league offering a contest that picks players (`PLAYER_PICK_CONTEST_TYPES`),
+ * It runs only in a league offering a contest that picks players (`ContestTypeDefinition.picksPlayers`),
  * the leagues whose box scores are read at all. It gives way to its provider's syncs: while any
  * provider sync job keyed to the same Provider row is due, it runs again one interval later without
  * calling the provider. Its reads go through the provider client's shared rate limiter, as every

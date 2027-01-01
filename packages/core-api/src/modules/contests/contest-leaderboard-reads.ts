@@ -14,7 +14,7 @@ import type {
   SportEventParticipantView,
 } from '@poolmaster/shared/db';
 import { rosterPickPoolOf } from '@poolmaster/shared/db';
-import { itemAt, PLAYER_PICK_CONTEST_TYPES, ScoringDefinition, isEntrySubmittedOn, eventPlaysField, contestEntrySlotTiebreaker, contestRoundCoverage, tiebreakerActual, winningScoreToPar, type Contest, type ContestEntry, type ContestRoundCoverage, type ContestScoringSettings, type ContestTiebreaker, type ScoreDirection, type SportEvent, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
+import { itemAt, ScoringDefinition, isEntrySubmittedOn, eventPlaysField, contestEntrySlotTiebreaker, contestRoundCoverage, tiebreakerActual, winningScoreToPar, type Contest, type ContestEntry, type ContestRoundCoverage, type ContestScoringSettings, type ContestTiebreaker, type ScoreDirection, type SportEvent, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
 import type { LeaderboardFieldReads, PickedRowReads, SettlementFieldReads } from '../events/event-field-reader';
 import type { EventGamesReads } from '../events/event-games-reader';
 import {
@@ -57,10 +57,10 @@ export interface ScoredMatchesReadDeps {
  */
 export async function loadScoringField(
   deps: { eventField: Pick<SettlementFieldReads, 'scoringField' | 'scoringPlayers'> },
-  contest: Pick<Contest, 'contestType'>,
+  contest: Pick<Contest, 'typeDefinition'>,
   sportEventId: string,
 ): Promise<ScoringFieldRow[]> {
-  return PLAYER_PICK_CONTEST_TYPES.includes(contest.contestType)
+  return contest.typeDefinition.picksPlayers
     ? deps.eventField.scoringPlayers(sportEventId)
     : deps.eventField.scoringField(sportEventId);
 }
@@ -74,10 +74,10 @@ export async function loadScoringField(
  */
 export async function loadLeaderboardField(
   deps: { eventField: Pick<LeaderboardFieldReads, 'leaderboardField' | 'leaderboardPlayers'> },
-  contest: Pick<Contest, 'contestType' | 'coveredSlots'>,
+  contest: Pick<Contest, 'typeDefinition' | 'coveredSlots'>,
   sportEventId: string,
 ): Promise<SportEventParticipantView[]> {
-  return PLAYER_PICK_CONTEST_TYPES.includes(contest.contestType)
+  return contest.typeDefinition.picksPlayers
     ? deps.eventField.leaderboardPlayers(sportEventId, contest.coveredSlots.filter((slot) => slot.sportEventId === sportEventId).map((slot) => slot.seasonSlotId))
     : deps.eventField.leaderboardField(sportEventId);
 }

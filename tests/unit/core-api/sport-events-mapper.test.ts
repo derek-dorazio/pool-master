@@ -8,6 +8,7 @@ import {
 } from '../../../packages/core-api/src/mappers/sport-events.mapper';
 import { roundSlot } from '../../support/round-slots';
 import type { WholeSportEvent } from '../../support/sport-event-reads';
+import { typeDefinitionOf } from '../../support/contest-type-definitions';
 import { ofKind } from '../../support/slot-kind-definitions';
 import { eventViewOf, type SportEventView } from '../../../packages/core-api/src/modules/events/event-standing';
 
@@ -56,7 +57,7 @@ function summary(sportEvent: WholeSportEvent, participantCount: number, untiered
     adminCounts: { untieredParticipantCount, unpricedParticipantCount: 0, emptyTierNumbers: [], contestCount: 0 },
     slots: [],
     // A golf league's templates offer tiered, budget and random-draw contests.
-    offeredContestTypes: [ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW],
+    offeredContestTypes: [ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW].map(typeDefinitionOf),
   }, new Date());
 }
 

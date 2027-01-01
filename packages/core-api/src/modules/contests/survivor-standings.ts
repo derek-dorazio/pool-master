@@ -129,7 +129,7 @@ export function survivorWeekStarted(slot: Parameters<typeof isLocked>[0], event:
  * not a week so far. It reads nothing, and holds no game.
  */
 function survivorCalendarOf(
-  contest: Pick<Contest, 'sportEventIds' | 'contestType' | 'coveredSlots'>,
+  contest: Pick<Contest, 'sportEventIds' | 'typeDefinition' | 'coveredSlots'>,
   eventsById: ReadonlyMap<string, SportEvent>,
   settledSlotIds: ReadonlySet<string>,
   now: Date,
@@ -173,7 +173,7 @@ function withGames<Game extends SportEventRoundMatchStructure>(weeks: readonly O
  */
 async function loadSurvivorWeeks<Game extends SportEventRoundMatchStructure>(
   deps: Pick<SurvivorRecordsReadDeps, 'sportEvents'>,
-  contest: Pick<Contest, 'sportEventIds' | 'contestType' | 'coveredSlots'>,
+  contest: Pick<Contest, 'sportEventIds' | 'typeDefinition' | 'coveredSlots'>,
   now: Date,
   settledSlotIds: ReadonlySet<string>,
   readOpenGames: OpenWeekGamesRead<Game>,
@@ -258,7 +258,7 @@ export interface SurvivorRecords<Game extends SportEventRoundMatchStructure = Sp
  */
 export async function loadSurvivorRecords<Game extends SportEventRoundMatchStructure>(
   deps: SurvivorRecordsReadDeps,
-  contest: Pick<Contest, 'id' | 'sportEventIds' | 'contestType' | 'coveredSlots'>,
+  contest: Pick<Contest, 'id' | 'sportEventIds' | 'typeDefinition' | 'coveredSlots'>,
   entryIds: readonly string[],
   now: Date,
   readOpenGames: OpenWeekGamesRead<Game>,
@@ -298,7 +298,7 @@ function recordsOf<Game extends SportEventRoundMatchStructure>(
  */
 export async function loadSurvivorRecordsByContests<Game extends SportEventRoundMatchStructure>(
   deps: { gamePicks: SurvivorRecordsReadDeps['gamePicks']; slotStandings: Pick<SurvivorRecordsReadDeps['slotStandings'], 'findSettledSurvivorWeeks'> },
-  asked: readonly { contest: Pick<Contest, 'id' | 'sportEventIds' | 'contestType' | 'coveredSlots'>; entryIds: readonly string[] }[],
+  asked: readonly { contest: Pick<Contest, 'id' | 'sportEventIds' | 'typeDefinition' | 'coveredSlots'>; entryIds: readonly string[] }[],
   eventsById: ReadonlyMap<string, SportEvent>,
   now: Date,
   readOpenGames: OpenWeekGamesRead<Game>,
@@ -336,7 +336,7 @@ export function survivorRunOf(entry: Pick<ContestEntry, 'id'> & EntrySlotStatuse
  */
 export async function loadSurvivorSeason<Game extends SportEventRoundMatchStructure, Entry extends ContestEntry>(
   deps: SurvivorRecordsReadDeps,
-  contest: Pick<Contest, 'id' | 'sportEventIds' | 'contestType' | 'coveredSlots'>,
+  contest: Pick<Contest, 'id' | 'sportEventIds' | 'typeDefinition' | 'coveredSlots'>,
   counted: readonly Entry[],
   now: Date,
   lives: number,

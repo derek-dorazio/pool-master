@@ -43,6 +43,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import { testEventResults } from '../../support/event-results';
 import { UNCONTENDED_EVENT_ROWS } from '../../support/in-memory-sport-events';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
+import { contestTypeDefinitions } from '../../support/contest-type-definitions';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -138,6 +139,7 @@ function setup(options: { untimedLaterRounds?: boolean; leaveOutRound1?: boolean
   const contestService = calledVia(new ContestService(deps), viaMemberRequest);
   const settlement = calledVia(new ContestSettlementService({ years: OPEN_CHAMPIONSHIP_YEARS, finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, predictions: games.predictionRepo(), gamePicks: games.gamePicks(), ...games.gameReaders(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
   const predictions = calledVia(new PredictionService({ entryDetails: new ContestService(deps), eventResults: testEventResults(), ...UNCONTENDED_EVENT_ROWS,
+    contestTypeDefinitions,
     seats: NO_BRACKET_SEATS,
     polls: NO_POLLS,
     domainEvents: testDomainEvents(),

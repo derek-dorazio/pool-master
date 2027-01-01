@@ -1,12 +1,13 @@
 import type { AssertTrue } from '@poolmaster/contract';
-import type { ContestTypeDefinition } from '@poolmaster/shared/domain';
+import type { ContestTypeDefinition, ContestTypeRulesLimits } from '@poolmaster/shared/domain';
 import type { ContestTypeDefinitionDto, ContestTypeDefinitionListResponse } from '@poolmaster/shared/dto';
 
 /**
  * The read returns every fact the definition has (#4419): a field added to
- * `ContestTypeDefinition` fails the typecheck here until the DTO and the mapper below carry it.
+ * `ContestTypeDefinition` fails the typecheck here until the DTO and the mapper below carry it. Each of its
+ * `rulesLimits` is a field of its own, as a row of the API holds plain values.
  */
-export type EveryDefinitionFactIsReturned = AssertTrue<keyof ContestTypeDefinition extends keyof ContestTypeDefinitionDto ? true : false>;
+export type EveryDefinitionFactIsReturned = AssertTrue<Exclude<keyof ContestTypeDefinition, 'rulesLimits'> | keyof ContestTypeRulesLimits extends keyof ContestTypeDefinitionDto ? true : false>;
 
 /** One contest type's definition as the API sends it: each field picked by name, never spread. */
 function toContestTypeDefinitionDto(definition: ContestTypeDefinition): ContestTypeDefinitionDto {
@@ -16,6 +17,21 @@ function toContestTypeDefinitionDto(definition: ContestTypeDefinition): ContestT
     contestFormat: definition.contestFormat,
     board: definition.board,
     entryMethod: definition.entryMethod,
+    membersPick: definition.membersPick,
+    enteredBy: definition.enteredBy,
+    picksPlayers: definition.picksPlayers,
+    tierSetKind: definition.tierSetKind,
+    onePickPerRound: definition.onePickPerRound,
+    allowsSeasonCoverage: definition.allowsSeasonCoverage,
+    coversOneEvent: definition.coversOneEvent,
+    picksSlotBySlot: definition.picksSlotBySlot,
+    needsGameChosen: definition.needsGameChosen,
+    fixedEntryLimit: definition.fixedEntryLimit,
+    neverPreviewedReason: definition.neverPreviewedReason,
+    rosterSizeMax: definition.rulesLimits.rosterSizeMax,
+    picksPerEntryMax: definition.rulesLimits.picksPerEntryMax,
+    maxSquaresPerEntryMax: definition.rulesLimits.maxSquaresPerEntryMax,
+    livesMax: definition.rulesLimits.livesMax,
   };
 }
 

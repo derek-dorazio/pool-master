@@ -535,6 +535,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     openingReader: () => createContestOpeningReader(ports),
     clutchCardOffering: ports.clutchCardOfferings,
     pollSizes: leaguePollSizes,
+    contestTypeDefinitions: ports.contestTypeDefinitions,
     scoringProfiles: ports.platformScoringProfiles,
     logger: app.log,
   });
@@ -1243,7 +1244,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     prefix: '/api/v1/contest-config-templates',
     cdn,
     contestConfigTemplateReadCaches: { lists: new ReadCache<ContestConfigTemplateDto[]>(publicReadTtlMs), choices: new ReadCache<ContestConfigTemplateChoiceDto[]>(publicReadTtlMs), catalog: contestTypesCatalogCache },
-    contestConfigTemplateService: new ContestConfigTemplateService(ports.contestSetups, ports.slotDefinitions, ports.clutchCardOfferings, leaguePollSizes, owners.sportCatalog.slotKindDefinitions, app.log),
+    contestConfigTemplateService: new ContestConfigTemplateService(ports.contestSetups, ports.slotDefinitions, ports.clutchCardOfferings, leaguePollSizes, ports.contestTypeDefinitions, owners.sportCatalog.slotKindDefinitions, app.log),
   });
   // A sport league's public page (#1007): the events admin's overviews and the sport league routes.
   const sportLeaguePageService = buildSportLeaguePageService(ports, { now, webhooks: providerWebhooks, findings: syncFindings, logger: app.log });
