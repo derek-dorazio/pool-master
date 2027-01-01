@@ -324,7 +324,7 @@ describe("a menu row that asks, whose list is read again", () => {
   const LIST = ["asked-write-test-invites"];
 
   /** A list of invites as the API would answer it, each with a "Cancel invite" that asks. */
-  function inviteList(send: (request: Request) => Promise<Answer>, reads: string[][], listRead: { invalidates: boolean; rereadsWhenRefused: boolean }) {
+  function inviteList(send: (request: Request) => Promise<Answer>, reads: string[][], listRead: { invalidates: boolean; rereadsWhenRefused: boolean }, drawnAs: "menu" | "button" = "menu") {
     const write = apiWrite(mutationOf(send), {
       invalidates: () => (listRead.invalidates ? [LIST] : []),
       ...(listRead.rereadsWhenRefused ? { rereadsWhenRefused: () => [LIST] } : {}),
@@ -338,7 +338,11 @@ describe("a menu row that asks, whose list is read again", () => {
           <button type="button">Invite people</button>
           <table><tbody>
             {data.map((name) => (
-              <tr key={name}><td>{name}</td><td><RowActionsMenu actions={[actionOf.remove({ action: { write, request }, label: "Cancel invite", testId: "cancel" })]} label={`Actions for ${name}`} /></td></tr>
+              <tr key={name}><td>{name}</td><td>
+                {drawnAs === "button"
+                  ? <Button action={{ write, request }} aria-label={`Cancel ${name}`} data-testid={`cancel-${name}`}>Cancel invite</Button>
+                  : <RowActionsMenu actions={[actionOf.remove({ action: { write, request }, label: "Cancel invite", testId: "cancel" })]} label={`Actions for ${name}`} />}
+              </td></tr>
             ))}
           </tbody></table>
         </section>
@@ -382,6 +386,61 @@ describe("a menu row that asks, whose list is read again", () => {
     await cancelInvite("sam");
     await waitFor(() => expect(screen.queryByText("sam")).not.toBeInTheDocument());
     await waitFor(() => expect(screen.getByRole("button", { name: "Invite people" })).toHaveFocus());
+  });
+
+  it("closes the question and gives the reason in the app-level message when the refusal's reread still holds the row", async () => {
+    inviteList(vi.fn(() => Promise.reject(refusedByTheApi())), [["sam", "kim"]], { invalidates: false, rereadsWhenRefused: true });
+
+    await cancelInvite("sam");
+
+    expect(await screen.findByText("That did not go through.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Actions for sam" })).toHaveFocus());
+  });
+
+  /** A list whose rows the test takes away itself, as a reread of the page's own would. */
+  function rowsOf() {
+    const write = apiWrite(mutationOf(vi.fn(() => Promise.resolve(answer))), { invalidates: () => [], log });
+    const client = new QueryClient();
+    const drawn = (names: string[]) => (
+      <MemoryRouter><QueryClientProvider client={client}>
+        <input aria-label="Find an email" />
+        <ul>{names.map((name) => <li key={name}><RowActionsMenu actions={[actionOf.runs({ action: { write, request }, label: "Resend" })]} label={`Actions for ${name}`} /></li>)}</ul>
+      </QueryClientProvider></MemoryRouter>
+    );
+    const view = render(drawn(["sam", "kim"]));
+    return (names: string[]) => { view.rerender(drawn(names)); };
+  }
+  const framesPass = () => new Promise((resolve) => { window.requestAnimationFrame(() => window.requestAnimationFrame(resolve)); });
+
+  it("leaves the keyboard on the control a person moved to just as their row went", async () => {
+    const draw = rowsOf();
+    screen.getByRole("button", { name: "Actions for sam" }).focus();
+
+    draw(["kim"]);
+    screen.getByRole("textbox", { name: "Find an email" }).focus();
+    await framesPass();
+
+    expect(screen.getByRole("textbox", { name: "Find an email" })).toHaveFocus();
+  });
+
+  it("does not pull the keyboard into a list when a row goes that the person was not on", async () => {
+    const draw = rowsOf();
+
+    draw(["kim"]);
+    await framesPass();
+
+    expect(document.body).toHaveFocus();
+  });
+
+  it("moves the keyboard to the next row's button when a row with a plain Remove button goes", async () => {
+    inviteList(vi.fn(() => Promise.resolve(answer)), [["sam", "kim"], ["kim"]], { invalidates: true, rereadsWhenRefused: false }, "button");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Cancel sam" }));
+    await userEvent.click(await screen.findByTestId("cancel-sam-confirm"));
+
+    await waitFor(() => expect(screen.queryByText("sam")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Cancel kim" })).toHaveFocus());
   });
 });
 

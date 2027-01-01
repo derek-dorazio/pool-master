@@ -1,5 +1,5 @@
 import { Ellipsis } from "lucide-react";
-import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type MouseEvent, type Ref } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type MouseEvent, type Ref } from "react";
 import { Link } from "react-router";
 import { BusySpinner, Button } from "./button";
 import {
@@ -10,7 +10,7 @@ import {
   DropdownMenuTriggerSlot,
 } from "./dropdown-menu";
 import { Icon } from "./icon";
-import { keepFocusInList, ROW_ACTIONS_MARK } from "./focus-after-row";
+import { useFocusAfterRow } from "./focus-after-row";
 import { ActionData, type ActionInMenu, type ActionRun } from "./action-data";
 
 type RowActionsMenuProps = {
@@ -42,11 +42,7 @@ export function RowActionsMenu({ actions, label, testId }: RowActionsMenuProps) 
   // Where each writing row's write stands, by the row's place in the list: told by its runner, which holds the run.
   const [standing, setStanding] = useState<Record<number, { isBusy: boolean; isHeld: boolean } | undefined>>({});
   const runners = useRef(new Map<number, ActionRun>());
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  // A question opened from here owes the keyboard's place back to the "⋯" until the "⋯" has it again.
-  const isOwedFocus = useRef(false);
-  // Runs as the row leaves the list, while its "⋯" is still in the page.
-  useLayoutEffect(() => () => keepFocusInList(triggerRef.current, isOwedFocus.current), []);
+  const { button: triggerRef, owes, props: keepsFocus } = useFocusAfterRow();
 
   if (actions.length === 0) {
     return null;
@@ -60,7 +56,7 @@ export function RowActionsMenu({ actions, label, testId }: RowActionsMenuProps) 
     <>
       <DropdownMenu closes={closes}>
         <DropdownMenuTriggerSlot>
-          <Button aria-label={label} data-testid={testId} onFocus={() => { isOwedFocus.current = false; }} ref={triggerRef} size="iconSm" {...{ [ROW_ACTIONS_MARK]: "" }} type="button" variant="ghost">
+          <Button aria-label={label} data-testid={testId} size="iconSm" {...keepsFocus} type="button" variant="ghost">
             <Icon icon={Ellipsis} size={18} />
           </Button>
         </DropdownMenuTriggerSlot>
@@ -108,7 +104,7 @@ export function RowActionsMenu({ actions, label, testId }: RowActionsMenuProps) 
                     // where it returns when the question closes: the row it was on is gone by then.
                     setCloses((count) => count + 1);
                     triggerRef.current?.focus();
-                    isOwedFocus.current = true;
+                    owes();
                   }
                   // A write that asks nothing keeps the menu open, its row busy from its run, until it lands.
                   runner.press();
