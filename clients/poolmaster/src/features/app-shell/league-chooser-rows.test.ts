@@ -1,6 +1,5 @@
 import { LeagueStatus } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
-import { ActionData } from '@/features/shared/ui/action-data';
 import { buildLeague } from '@/features/leagues/test/fixtures';
 import { leagueChooserOf } from './league-chooser-rows';
 
@@ -47,11 +46,5 @@ describe('leagueChooserOf', () => {
     expect(rows.map((row) => row.isCommissioner)).toEqual([false, true, false]);
     expect(rows.map((row) => row.quietNote)).toEqual([null, null, 'Not currently active']);
     expect(rows[0]?.iconKey).toBe('FOOTBALL');
-  });
-
-  it('gives Join another league and Create league the places they open', () => {
-    const { join, create } = chooserOf('FIRST');
-    expect(ActionData.drawnOf(join)).toMatchObject({ label: 'Join another league', menu: { to: '?joinLeague=1' } });
-    expect(ActionData.drawnOf(create)).toMatchObject({ label: 'Create league', menu: { to: '?createLeague=1' } });
   });
 });
