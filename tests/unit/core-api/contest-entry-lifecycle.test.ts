@@ -880,6 +880,17 @@ describe('ContestService.listMyLeagueEntries — what each of the viewer\'s entr
     expect(await rowsAndCreate(service, league.id, contest.id, owner.id)).toEqual({ rows: ['ENTRIES_CLOSED'], create: 'CONTEST_ENTRY_LOCKED' });
   });
 
+  it.each([
+    ['its picks are drawn', { drawnAt: new Date() }],
+    ['its league is inactive, so read-only', { leagueStatus: LeagueStatus.INACTIVE }],
+  ])('says ENTRIES_CLOSED on an Open contest still to start once %s, and the create refuses it', async (_when, change) => {
+    const { world, league, owner, contest, service } = setup();
+    await service.createEntry(contest.id, owner.id);
+    world.contests.set(contest.id, { ...contest, ...change });
+
+    expect(await rowsAndCreate(service, league.id, contest.id, owner.id)).toEqual({ rows: ['ENTRIES_CLOSED'], create: 'CONTEST_ENTRY_LOCKED' });
+  });
+
   it('says whether each entry\'s picks are in on the slot its contest\'s pages open on, and names no open pick slot on an open contest\'s entry', async () => {
     const { world, league, owner, contest, service } = setup();
     const draft = await service.createEntry(contest.id, owner.id);

@@ -1343,7 +1343,7 @@ export class PredictionService {
    */
   private submitRefusal(context: PickPageWeek): PicksSubmitRefusal | null {
     if (this.weekClosedError(context) !== null) return PicksSubmitRefusal.PICKS_CLOSED;
-    if (contestEntrySlotStatus(context.entry, context.entrySlotId) === ContestEntryStatus.SUBMITTED) return PicksSubmitRefusal.ALREADY_SUBMITTED;
+    if (isEntrySubmittedOn(context.entry, context.entrySlotId)) return PicksSubmitRefusal.ALREADY_SUBMITTED;
     if (context.slate?.waiting === true) return PicksSubmitRefusal.SLATE_NOT_SET;
     const issue = this.findPickIssues(context, context.predictions).at(0);
     return issue === undefined ? null : SUBMIT_REFUSAL_OF_ISSUE[issue.kind];

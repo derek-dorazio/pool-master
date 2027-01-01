@@ -5237,6 +5237,12 @@
       "key": "CONTEST_RULES_LIMITS",
       "now": 2,
       "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "canAddEntry",
+      "now": 0,
+      "reason": "retired by #4445"
     }
   ]
 }

@@ -57,7 +57,7 @@ import type {
   ContestEntryRoundMatchPrediction,
 } from '@poolmaster/shared/domain';
 import { sumSlotStandingsByEntry } from './slot-totals';
-import { LeagueStatus,
+import { contestEntryRefusal, ContestEntryRefusal, LeagueStatus,
   entrySlotIdsOf,
   hasSportEventStarted,
   contestEntrySlotTiebreaker,
@@ -851,13 +851,11 @@ export class InMemoryContestWorld {
         const entriesPerContest = limits.entriesPerContest(bands.length > 0 ? Math.max(...bands) : null);
         // The team's own entries, as the adapter reads them under the contest's lock.
         const own = [...this.entries.values()].filter((entry) => entry.contestId === input.contestId && entry.squadId === input.squadId);
-        if (limits.entriesPerSquad !== null && own.length >= limits.entriesPerSquad) {
-          return { status: 'squadLimitReached', entriesPerSquad: limits.entriesPerSquad };
-        }
-        if (entriesPerContest !== null
-          && [...this.entries.values()].filter((entry) => entry.contestId === input.contestId).length >= entriesPerContest) {
-          return { status: 'contestFull', entriesPerContest };
-        }
+        // The adapter's own rule, on the counts it reads under the lock.
+        const allEntryCount = [...this.entries.values()].filter((entry) => entry.contestId === input.contestId).length;
+        const refusal = contestEntryRefusal({ entriesOpen: true, hasTeam: true, teamEntryCount: own.length, maxEntriesPerSquad: limits.entriesPerSquad, allEntryCount, entriesPerContest });
+        if (refusal === ContestEntryRefusal.TEAM_ENTRIES_USED && limits.entriesPerSquad !== null) return { status: 'squadLimitReached', entriesPerSquad: limits.entriesPerSquad };
+        if (refusal === ContestEntryRefusal.CONTEST_FULL && entriesPerContest !== null) return { status: 'contestFull', entriesPerContest };
         const entryNumber = own.reduce((highest, entry) => Math.max(highest, entry.entryNumber), 0) + 1;
         // The adapter's unique key: one name per team's entries in a contest, case ignored (#3151).
         if (this.entryNameTaken(input.contestId, input.squadId, input.nameOf(entryNumber), null)) throw await takenKeyError(UniqueKey.CONTEST_ENTRY_NAME);
