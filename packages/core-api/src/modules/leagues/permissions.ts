@@ -233,10 +233,7 @@ async function loadActiveMembership(
       action: `leaguePermission.${gate}.missingMembership`,
       data: { leagueId, userId },
     }, 'Rejected league permission check for missing membership');
-    await sendError(
-      reply,
-      'LEAGUE_MEMBERSHIP_REQUIRED',
-    );
+    await sendError(reply, 'LEAGUE_MEMBERSHIP_REQUIRED');
     return null;
   }
   if (!isActiveMembership(membership)) {
@@ -244,10 +241,7 @@ async function loadActiveMembership(
       action: `leaguePermission.${gate}.inactiveMembership`,
       data: { leagueId, userId, status: membership.status },
     }, 'Rejected league permission check for inactive membership');
-    await sendError(
-      reply,
-      'LEAGUE_MEMBERSHIP_INACTIVE',
-    );
+    await sendError(reply, 'LEAGUE_MEMBERSHIP_INACTIVE');
     return null;
   }
   return membership;
@@ -412,10 +406,7 @@ export function squadInPath(
           reason: squadMembership ? `status:${squadMembership.status}` : 'membership_missing',
         },
       }, 'Rejected squad action for a caller who does not own the squad');
-      await sendError(
-        reply,
-        'SQUAD_OWNER_REQUIRED',
-      );
+      await sendError(reply, 'SQUAD_OWNER_REQUIRED');
       return;
     }
     logger.debug({
