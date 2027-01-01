@@ -134,7 +134,7 @@ export const GamePicksBracketDtoSchema = z.object({
   champion: z.object({
     team: GamePickTeamDtoSchema.nullable().describe('The team picked to win it all; null while the pick is a play-in-fed seat whose play-in is not final.'),
     fedSeat: GamePickFedSeatDtoSchema.nullable().describe('The play-in-fed seat picked to win it all; null when a team is picked.'),
-    isOut: z.boolean().describe('Whether the pick can no longer come true: its team is out, or lost the final. False until the bracket\'s picks lock, as no pick shows an outcome before then.'),
+    isOut: z.boolean().describe('Whether the pick can no longer come true: its team is out, or lost the final. False until the bracket\'s picks lock, as no pick shows an outcome before then, and where the picks are not scored: a bracket never submitted, once the contest has settled.'),
   }).nullable().describe('The entry\'s pick to win the final, the game marked `isFinal`. Null until it is picked, and on another team\'s entry until the bracket is revealed.'),
 }).describe('What a bracket\'s games say together (#4389): the round it is on and the champion picked. The final is the one game marked `isFinal`; the team that beat a wrong pick is the side of its game whose `outcome` is WON.');
 
