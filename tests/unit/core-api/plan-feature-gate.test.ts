@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { LeagueFeatureSwitch, LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
-import { PlanEntitlementsService } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
 import { describePlanFeatureGate, featuresNeeded, requirePlanFeatures } from '../../../packages/core-api/src/modules/plans/plan-feature-gate';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
 import { buildLeague } from '../../factories';
@@ -8,6 +7,8 @@ import { fakeLogger, requestLoggers } from '../../support/fake-logger';
 import { asFastifyReply, asFastifyRequest } from '../../support/fastify-doubles';
 import { buildTestFastify } from '../../support/test-fastify';
 import { type FastifyReply } from 'fastify';
+import { createPlanEntitlements } from '../../../packages/core-api/src/modules/plans/wiring';
+import { PLAN_DEFINITION_PORTS } from '../../support/plan-entitlements';
 
 // The plan feature gate (#948): a route whose features the league's plan lacks answers 403
 // PLAN_FEATURE_NOT_INCLUDED naming the missing feature, and an earlier year also needs PAST_YEARS.
@@ -33,10 +34,7 @@ const APP = buildTestFastify();
 
 function entitlementsFor(plan: LeaguePlan, switches: Partial<Pick<ReturnType<typeof buildLeague>, 'championshipSwitch' | 'cupsSwitch'>> = {}) {
   const league = buildLeague({ plan, ...switches });
-  const service = new PlanEntitlementsService({
-    leagues: { findById: (id) => Promise.resolve(id === league.id ? league : null) },
-    readConfig: () => PLAN_SETTINGS.defaults({}),
-  });
+  const service = createPlanEntitlements({ leagues: { findById: (id) => Promise.resolve(id === league.id ? league : null) }, ...PLAN_DEFINITION_PORTS }, () => PLAN_SETTINGS.defaults({}));
   return { league, service };
 }
 
@@ -118,10 +116,7 @@ describe('requirePlanFeatures', () => {
     // Premium with PAST_YEARS moved up to Platinum: the championship, but only open years.
     const league = buildLeague({ plan: LeaguePlan.PREMIUM });
     const defaults = PLAN_SETTINGS.defaults({});
-    const service = new PlanEntitlementsService({
-      leagues: { findById: () => Promise.resolve(league) },
-      readConfig: () => ({ ...defaults, features: { ...defaults.features, [PlanFeature.PAST_YEARS]: LeaguePlan.PLATINUM } }),
-    });
+    const service = createPlanEntitlements({ leagues: { findById: () => Promise.resolve(league) }, ...PLAN_DEFINITION_PORTS }, () => ({ ...defaults, features: { ...defaults.features, [PlanFeature.PAST_YEARS]: LeaguePlan.PLATINUM } }));
     const closedYears = { isClosed: jest.fn(({ championshipYear }: { championshipYear: number }) => Promise.resolve(championshipYear === 2024)) };
     const hook = requirePlanFeatures(service, [PlanFeature.CHAMPIONSHIP], {
       year: { yearOf: (request) => z.object({ year: z.number() }).parse(request.query).year, closedYears },
@@ -140,10 +135,7 @@ describe('requirePlanFeatures', () => {
   it('reads the year from the record a path names before gating, and asks for no year when the record names none (#961)', async () => {
     const league = buildLeague({ plan: LeaguePlan.PREMIUM });
     const defaults = PLAN_SETTINGS.defaults({});
-    const service = new PlanEntitlementsService({
-      leagues: { findById: () => Promise.resolve(league) },
-      readConfig: () => ({ ...defaults, features: { ...defaults.features, [PlanFeature.PAST_YEARS]: LeaguePlan.PLATINUM } }),
-    });
+    const service = createPlanEntitlements({ leagues: { findById: () => Promise.resolve(league) }, ...PLAN_DEFINITION_PORTS }, () => ({ ...defaults, features: { ...defaults.features, [PlanFeature.PAST_YEARS]: LeaguePlan.PLATINUM } }));
     const closedYears = { isClosed: jest.fn(() => Promise.resolve(true)) };
     const cupYears: Partial<Record<string, number>> = { 'cup-2024': 2024 };
     const hook = requirePlanFeatures(service, [PlanFeature.CHAMPIONSHIP], {

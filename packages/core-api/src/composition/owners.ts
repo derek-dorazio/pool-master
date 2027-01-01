@@ -125,7 +125,7 @@ import { PrismaContestEntryReminderSendRepository } from '../adapters/prisma-con
 import { PrismaContestEntryRepository, PrismaStandingsEmailPositionRepository, type ContestEntryRepositoryDeps } from '../adapters/prisma-contest-entry-repository';
 import { PrismaContestEntrySlotStandingRepository, PrismaContestEntryStandingRepository } from '../adapters/prisma-contest-entry-standing-repository';
 import { PrismaContestExpansionRepository } from '../adapters/prisma-contest-expansion-repository';
-import { contestTypeDefinitions, slotKindDefinitions } from './definitions';
+import { contestTypeDefinitions, leaguePaymentKindDefinitions, leaguePlanDefinitions, planFeatureDefinitions, slotKindDefinitions } from './definitions';
 import { PrismaContestFinishRepository } from '../adapters/prisma-contest-finish-repository';
 import { PrismaContestResettleRepository } from '../adapters/prisma-contest-resettle-repository';
 import { PrismaContestYearReader } from '../adapters/prisma-contest-year-reader';
@@ -493,7 +493,7 @@ function buildSquadsOwner(client: ClientFor<'squads'>, locks: RowLocks) {
 function buildBillingOwner(client: ClientFor<'billing'>, locks: Pick<RowLocks, 'league' | 'contest'>) {
   const contestExpansions: ContestExpansionRepository = new PrismaContestExpansionRepository(client, locks);
   const leaguePayments: LeaguePaymentRepository = new PrismaLeaguePaymentRepository(client);
-  return { contestExpansions, leaguePayments };
+  return { contestExpansions, leaguePayments, leaguePaymentKindDefinitions, leaguePlanDefinitions, planFeatureDefinitions };
 }
 
 /** What the contests owner is handed besides its client. */

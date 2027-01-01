@@ -7,10 +7,19 @@
  *
  * Test builders read the same readers from here, so no test writes a definition by hand.
  */
-import { ContestTypeOrder, SlotKindOrder } from '@poolmaster/contract';
-import type { ContestTypeDefinitionReader, SlotKindDefinitionReader } from '@poolmaster/shared/db';
+import { ContestTypeOrder, LeaguePaymentKindOrder, LeaguePlanOrder, PlanFeatureOrder, SlotKindOrder } from '@poolmaster/contract';
+import type {
+  ContestTypeDefinitionReader,
+  LeaguePaymentKindDefinitionReader,
+  LeaguePlanDefinitionReader,
+  PlanFeatureDefinitionReader,
+  SlotKindDefinitionReader,
+} from '@poolmaster/shared/db';
 import { CONTEST_TYPE_DEFINITIONS } from '@poolmaster/shared/domain/static-data/contest-type-definition';
 import { SLOT_KIND_DEFINITIONS } from '@poolmaster/shared/domain/static-data/slot-kind-definition';
+import { LEAGUE_PAYMENT_KIND_DEFINITIONS } from '@poolmaster/shared/domain/static-data/league-payment-kind-definition';
+import { LEAGUE_PLAN_DEFINITIONS } from '@poolmaster/shared/domain/static-data/league-plan-definition';
+import { PLAN_FEATURE_DEFINITIONS } from '@poolmaster/shared/domain/static-data/plan-feature-definition';
 import { staticDefinitionReader } from '../adapters/static-definition-reader';
 
 /** What each contest type is (#4419). */
@@ -18,3 +27,12 @@ export const contestTypeDefinitions: ContestTypeDefinitionReader = staticDefinit
 
 /** What each kind of competition slot is (#4424). */
 export const slotKindDefinitions: SlotKindDefinitionReader = staticDefinitionReader(SLOT_KIND_DEFINITIONS, SlotKindOrder);
+
+/** What each plan feature is (#4421). */
+export const planFeatureDefinitions: PlanFeatureDefinitionReader = staticDefinitionReader(PLAN_FEATURE_DEFINITIONS, PlanFeatureOrder);
+
+/** What each league plan is (#4421). */
+export const leaguePlanDefinitions: LeaguePlanDefinitionReader = staticDefinitionReader(LEAGUE_PLAN_DEFINITIONS, LeaguePlanOrder);
+
+/** What each kind of league payment line is (#4421). */
+export const leaguePaymentKindDefinitions: LeaguePaymentKindDefinitionReader = staticDefinitionReader(LEAGUE_PAYMENT_KIND_DEFINITIONS, LeaguePaymentKindOrder);

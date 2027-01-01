@@ -1,18 +1,17 @@
 import { LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
 import { PlanConfigSchema, type PlanConfig } from '@poolmaster/shared/dto';
-import { PlanEntitlementsService, contestEntriesCap } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
+import { contestEntriesCap } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
 import { buildLeague } from '../../factories';
+import { createPlanEntitlements } from '../../../packages/core-api/src/modules/plans/wiring';
+import { PLAN_DEFINITION_PORTS } from '../../support/plan-entitlements';
 
 // The plan entitlements service (#944): a league's plan and PLAN_CONFIG become its caps and features.
 
 function buildService(options: { config?: PlanConfig; plan?: LeaguePlan } = {}) {
   let config = options.config ?? PLAN_SETTINGS.defaults({});
   const league = buildLeague({ plan: options.plan ?? LeaguePlan.PLATINUM });
-  const service = new PlanEntitlementsService({
-    leagues: { findById: async (id) => (id === league.id ? league : null) },
-    readConfig: () => config,
-  });
+  const service = createPlanEntitlements({ leagues: { findById: async (id) => (id === league.id ? league : null) }, ...PLAN_DEFINITION_PORTS }, () => config);
   return { service, league, setConfig: (next: PlanConfig) => { config = next; } };
 }
 

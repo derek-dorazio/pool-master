@@ -20,7 +20,18 @@
  * definition, never this reader.
  */
 
-import type { ContestType, ContestTypeDefinition, SlotKind, SlotKindDefinition } from '../domain';
+import type {
+  ContestType,
+  ContestTypeDefinition,
+  LeaguePaymentKind,
+  LeaguePaymentKindDefinition,
+  LeaguePlan,
+  LeaguePlanDefinition,
+  PlanFeature,
+  PlanFeatureDefinition,
+  SlotKind,
+  SlotKindDefinition,
+} from '../domain';
 
 /**
  * The definition of one member, by its code. Where a set's definition is a union discriminated on
@@ -71,3 +82,24 @@ export type ContestTypeDefinitionReader = DefinitionReader<ContestType, ContestT
  * Don't use for: a league's own slot (`SlotDefinitionReader`), or a Season slot's status.
  */
 export type SlotKindDefinitionReader = DefinitionReader<SlotKind, SlotKindDefinition>;
+
+/**
+ * What each plan feature is (#4421): its group and the league switch that takes it away. The plan
+ * entitlements service asks it.
+ * Don't use for: the plan a feature starts at, which is a setting (PLAN_CONFIG).
+ */
+export type PlanFeatureDefinitionReader = DefinitionReader<PlanFeature, PlanFeatureDefinition>;
+
+/**
+ * What each league plan is (#4421): whether it is offered yet and the signup gift. The plan
+ * entitlements service asks it.
+ * Don't use for: a plan's caps, features or prices, which are settings.
+ */
+export type LeaguePlanDefinitionReader = DefinitionReader<LeaguePlan, LeaguePlanDefinition>;
+
+/**
+ * What each kind of league payment line is (#4421): whether its payer paid it. The payment history
+ * service asks it.
+ * Don't use for: a league's or a person's payment lines (`LeaguePaymentRepository`).
+ */
+export type LeaguePaymentKindDefinitionReader = DefinitionReader<LeaguePaymentKind, LeaguePaymentKindDefinition>;

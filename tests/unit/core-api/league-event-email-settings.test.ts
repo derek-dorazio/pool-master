@@ -10,9 +10,10 @@ import { LeagueEventEmailSettingsService } from '../../../packages/core-api/src/
 import { LeagueSettingsService } from '../../../packages/core-api/src/modules/leagues/league-settings-service';
 import { LeagueNotFoundError } from '../../../packages/core-api/src/modules/leagues/service';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
-import { PlanEntitlementsService } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
 import { inMemoryLeagueWorld } from '../../support/in-memory-league-world';
 import { sportLeagueReadsOf } from '../../support/sport-league-reads';
+import { createPlanEntitlements } from '../../../packages/core-api/src/modules/plans/wiring';
+import { PLAN_DEFINITION_PORTS } from '../../support/plan-entitlements';
 
 describe('LeagueEventEmailSettingsService', () => {
   const pgaTour = buildSportLeague({ id: '00000000-0000-4000-8000-000000000001', name: 'PGA Tour' });
@@ -33,7 +34,7 @@ describe('LeagueEventEmailSettingsService', () => {
       leagues: world.leagues,
       favorites,
       sportLeagues: sportLeagueReadsOf([pgaTour, nascar]),
-      planEntitlements: new PlanEntitlementsService({ leagues: world.leagues, readConfig: () => PLAN_SETTINGS.defaults({}) }),
+      planEntitlements: createPlanEntitlements({ leagues: world.leagues, ...PLAN_DEFINITION_PORTS }, () => PLAN_SETTINGS.defaults({})),
     });
     const leagueSettings = new LeagueSettingsService({ memberships: world.memberships, favorites });
     return { world, saved, settings, leagueSettings };
