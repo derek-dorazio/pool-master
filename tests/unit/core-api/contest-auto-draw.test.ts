@@ -190,7 +190,7 @@ describe('a squares board\'s automatic draw', () => {
     expect(draws.drawJobs()).toEqual([]);
   });
 
-  it('keeps a held-back row for a board whose draw closed between the sweep and its job, and logs that it has no numbers', async () => {
+  it('keeps a held-back row for a board whose draw closes while its job runs, and logs that it has no numbers', async () => {
     const draws = await drawOnce(BOARD, { squares: async () => 'closed' });
 
     expect(draws.drawJobs()).toEqual([expect.objectContaining({ status: BackgroundJobStatus.SUCCEEDED, changedCount: 0, errorType: JobErrorType.CHECK_FAILED, result: { outcome: 'closed' } })]);

@@ -6019,7 +6019,7 @@ model SportEventRoundMatchGame {
   @@index([movedToGameId])
   /// The sync tick's Games in play and Games that may be overdue, read every minute (#2013).
   @@index([status, scheduledDate])
-  /// The squares draw sweep's Games whose lock has passed, read every minute (#3078).
+  /// The automatic draw sweep's Games whose lock has passed, read every minute (#3078).
   @@index([locksAt])
   @@map("sport_event_round_match_games")
 }

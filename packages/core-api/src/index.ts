@@ -176,7 +176,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     eventLifecycleScheduler.start();
     app.log.info('Event lifecycle scheduler started');
 
-    // The automatic squares draw always runs, like the lifecycle sweep: it follows game times, not a provider.
+    // The automatic draw always runs, like the lifecycle sweep: it follows locks, not a provider.
     contestAutoDrawScheduler.start();
 
     // The automatic event release always runs, like the lifecycle sweep: each league's window turns it on or off.
