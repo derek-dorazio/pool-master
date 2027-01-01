@@ -95,6 +95,16 @@ function build(squads: Squad[] = [EAGLES, BIRDIES, BOGEYS]) {
 }
 
 describe('ChampionshipService (#863)', () => {
+  it('pays a squad whose two entries tie for 1st the whole of 1st, and the next squad 3rd', async () => {
+    const { service, settle } = build();
+
+    await settle('masters', [['eagles', 1], ['eagles', 1], ['birdies', 3]], new Date('2026-04-13T22:00:00.000Z'));
+
+    expect((await service.getYear(LEAGUE, 2026)).standings.map((row) => [row.squad.name, row.points])).toEqual(expect.arrayContaining([
+      ['Eagles', 1000], ['Birdies', 650],
+    ]));
+  });
+
   it('writes each squad once from its best entry, with its place, the tie and the field, and scores it on read at x1', async () => {
     const { finishes, service, settle } = build();
 
