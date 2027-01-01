@@ -612,7 +612,7 @@ Everything else has one home, and it is never a second copy:
 | What it is | Where it lives |
 |---|---|
 | A generic piece, one that knows nothing about the product | `features/shared/ui`, imported from the index and never from a file inside it (`no-restricted-imports`). What the index leaves out is for the other shared pieces only |
-| A product piece, one that knows a product concept (a team's name, a contest row) | the `components/` folder of the feature that owns the concept. Other features import it from there |
+| A product piece, one that knows a product concept (a team's name, a contest row) | the `components/` folder of the feature that owns the concept. Every feature imports it from that folder's `index.ts`; what it lands with is *A Page Is Made Of Shared Pieces*, above |
 | A read | the generated options, given to the page, section or grid (§4 *Generated Query Options*) |
 | A write | its one definition in the feature (§4 *Writes*) |
 | A form's fields, limits and checks | the shared form, from the generated request schema (*Form State Discipline*, below) |
