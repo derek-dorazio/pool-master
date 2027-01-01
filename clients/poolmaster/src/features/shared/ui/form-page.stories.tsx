@@ -1,4 +1,5 @@
 import type { StoryObj } from "@storybook/react-vite";
+import { NO_SPACES_PATTERN } from "@poolmaster/contract";
 import { useState } from "react";
 import { z } from "zod";
 import { apiWrite, writesThatWait } from "@/lib/api-writes";
@@ -51,6 +52,9 @@ function TeamPage({ creates = false, refusal, write }: { creates?: boolean; refu
     />
   );
 }
+
+const zUsernameRequest = z.object({ username: z.string().min(3).max(30).regex(NO_SPACES_PATTERN) });
+const savesUsername = galleryAnswersWhatItSaved<z.output<typeof zUsernameRequest>>(true);
 
 const zEntryRequest = z.object({
   entryName: z.string().min(1).max(20),
@@ -184,6 +188,23 @@ export const Creates: Story = { args: { creates: true, write: saves } };
 export const Refused: Story = { args: { write: isRefused } };
 /** Empty the name and Save: a text the form's schema requires says so under the field. */
 export const CannotBeEmptied: Story = { args: { write: saves } };
+/** Type a space in the username and Save: a text the form's schema allows no spaces in says so under the field. */
+export const TakesNoSpaces: Story = {
+  render: () => (
+    <FormPage
+      cancelTo="/"
+      fields={(field) => [field.text("username", { label: "Username" })]}
+      request={(body) => ({ path: { id: "team-1" }, body })}
+      savedValues={(answer) => answer}
+      schema={zUsernameRequest}
+      testId="gallery-username"
+      title="Username"
+      values={{ username: "bigdawgs" }}
+      write={savesUsername}
+    />
+  ),
+  args: { write: saves },
+};
 /** The API rules the form out now: the button and every field are held, and the frame says why above the fields. */
 export const RuledOut: Story = { args: { creates: true, refusal: refusalOf("LeagueChangeRefusal", "LEAGUE_INACTIVE"), write: saves } };
 

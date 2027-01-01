@@ -43,7 +43,7 @@ export function authModule(fastify: FastifyInstance, opts: AuthModuleOptions): v
       tags: ['Auth'],
       summary: 'Register a new user account',
       description:
-        'Creates a new username/email/password account, issues the initial auth tokens, and returns the authenticated user profile used to enter the PoolMaster app. 429 SIGN_UP_RATE_LIMITED when this address has created too many accounts in the last minute.',
+        'Creates a new username/email/password account, issues the initial auth tokens, and returns the authenticated user profile used to enter the PoolMaster app. 409 ACCOUNT_EMAIL_TAKEN, its `details` an `AccountEmailRefusalDetails` naming the field `email`; 409 ACCOUNT_USERNAME_TAKEN, its `details` an `AccountUsernameRefusalDetails` naming the field `username`. 429 SIGN_UP_RATE_LIMITED when this address has created too many accounts in the last minute.',
       operationId: 'registerUser',
       body: schemaRef('RegisterRequest'),
       response: {

@@ -142,6 +142,7 @@ describe('AuthService', () => {
         service.register('NewUser', 'user@example.com', 'Password123!', 'New', 'User'),
       ).rejects.toMatchObject({
         code: 'ACCOUNT_EMAIL_TAKEN',
+        details: { field: 'email' },
       });
       expect(users.create).not.toHaveBeenCalled();
     });
@@ -159,19 +160,20 @@ describe('AuthService', () => {
         service.register('TakenUser', 'new@example.com', 'Password123!', 'New', 'User'),
       ).rejects.toMatchObject({
         code: 'ACCOUNT_USERNAME_TAKEN',
+        details: { field: 'username' },
       });
       expect(users.create).not.toHaveBeenCalled();
     });
 
     it.each([
-      [UniqueKey.USER_EMAIL, 'ACCOUNT_EMAIL_TAKEN'],
-      [UniqueKey.USER_USERNAME, 'ACCOUNT_USERNAME_TAKEN'],
-    ] as const)('answers a sign-up sent at the same moment as another that lost %s with 409 %s, as the check does', async (key, code) => {
+      [UniqueKey.USER_EMAIL, 'ACCOUNT_EMAIL_TAKEN', 'email'],
+      [UniqueKey.USER_USERNAME, 'ACCOUNT_USERNAME_TAKEN', 'username'],
+    ] as const)('answers a sign-up sent at the same moment as another that lost %s with 409 %s naming the field %s, as the check does', async (key, code, field) => {
       const users = fakeUserRepo({ create: jest.fn().mockRejectedValue(await takenKeyError(key)) });
       const service = authServiceOver(users);
 
       await expect(service.register('newuser', 'new@example.com', 'Password123!', 'New', 'User'))
-        .rejects.toMatchObject({ code });
+        .rejects.toMatchObject({ code, details: { field } });
     });
 
     it('lets any other failure of the account write go on as it was', async () => {
