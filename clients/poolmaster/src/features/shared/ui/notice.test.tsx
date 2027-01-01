@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { MemoryRouter } from "react-router";
-import { Button, HeroTile, Notice, PanelCard, SectionCard, Tile } from ".";
+import { Button, EmptyState, ErrorState, HeroTile, LoadingState, Notice, PanelCard, SectionCard, Tile } from ".";
 
 describe("Notice", () => {
   it("a danger notice is announced as an alert with its title and sentence", () => {
@@ -53,5 +53,21 @@ describe("Notice", () => {
     const card = screen.getByTestId("card");
     expect(card).toHaveAttribute("data-surface", "default");
     expect(within(card).getByRole("alert")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["empty", <EmptyState action={<Button variant="secondary">Retry</Button>} body="No entries yet." key="empty" testId="card" />],
+    ["failed", <ErrorState action={<Button variant="secondary">Retry</Button>} key="failed" testId="card" />],
+    ["loading", <LoadingState key="loading" testId="card" />],
+  ])("the %s state's own light card inside a navy panel is back on the light surface", (_state, state) => {
+    render(<Tile variant="inverse">{state}</Tile>);
+
+    expect(screen.getByTestId("card")).toHaveAttribute("data-surface", "default");
+  });
+
+  it("a state line with no card of its own stays on the navy panel it is in", () => {
+    render(<Tile variant="inverse"><ErrorState size="inline" testId="line" /></Tile>);
+
+    expect(screen.getByTestId("line")).not.toHaveAttribute("data-surface");
   });
 });

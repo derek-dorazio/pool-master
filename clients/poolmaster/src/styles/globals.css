@@ -256,7 +256,8 @@
   }
 
   /* What a notice and a secondary button read, which differs with the surface they sit on. A panel
-     says which it is (`data-surface`, set by `Tile`, `PanelCard`, `HeroTile` and `SectionCard`), so
+     says which it is (`data-surface`, set by `Tile`, `PanelCard`, `HeroTile`, `SectionCard`
+     and the states' own card), so
      no page and no piece chooses: a light card inside a navy panel gets these values back. */
   :root,
   [data-surface="default"] {

@@ -75,8 +75,8 @@ export function TileFrame({ as: Tag = "div", className, edge, emphasis, padding,
   return (
     <Tag
       className={cn(tileVariants({ edge, emphasis, padding, radius, variant }), className)}
-      data-surface={variant === "inverse" || variant === "inverseDeep" ? "inverse" : "default"}
       {...props}
+      data-surface={variant === "inverse" || variant === "inverseDeep" ? "inverse" : "default"}
     />
   );
 }
