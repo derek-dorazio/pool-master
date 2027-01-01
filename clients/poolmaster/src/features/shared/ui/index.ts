@@ -61,6 +61,7 @@ export { DisplayPreferencesContext, useDisplayPreferences } from "./display-pref
 export {
   formatCupPoints,
   formatCupPointsCount,
+  formatScoredPoints,
   formatRating,
   formatEntryInitials,
   formatMoneyCents,

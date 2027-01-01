@@ -64,6 +64,11 @@ export function formatCupPointsCount(tenths: number, locale: string): string {
   return displayString("page.shared.cupPoints", { count: tenths / 10, n: formatCupPoints(tenths, locale) }, locale);
 }
 
+/** What an entry or one of its picks has scored, in short: "1 pt", "12 pts", and a dash before it has a score. */
+export function formatScoredPoints(points: number | null): string {
+  return points === null ? "—" : displayString("page.shared.scoredPoints", { count: points });
+}
+
 /** A price in US cents, in the viewer's locale: "$10", "$12.50" (en-US), "US$10" (en-GB). */
 export function formatMoneyCents(cents: number, locale: string): string {
   return numberFormat(cents % 100 === 0 ? "dollars" : "dollarsAndCents", locale).format(cents / 100);

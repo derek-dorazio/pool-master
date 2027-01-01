@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ContestDetailDto, ContestEntryDetailDto, ContestEntryStandingDetailDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { ContestEntryPage } from './contest-entry-page';
-import { bracketContestFixture, bracketEntryFixture, bracketLeagueContextFixture, bracketStandingFixture } from './test/bracket-fixtures';
+import { bracketContestFixture, bracketEntryFixture, bracketLeagueContextFixture, bracketStandingFixture, openedRowGames } from './test/bracket-fixtures';
+import { tournamentBracket } from './test/bracket-tournament-fixture';
 import { pickEmContestFixture, pickEmEntryFixture, pickEmWeekFixture } from './test/pick-em-fixtures';
 import { pickEmPicks, rosterPicks, standingPick, standingWith, survivorPicks } from './test/entry-standing-fixtures';
 import { TOURNAMENT_ROUND_SLOTS, eventRoundsResponse } from './test/round-slots';
@@ -119,6 +120,19 @@ describe('An entry\'s page once its picks have closed', () => {
     expect(await screen.findByTestId('entry-result-place')).toHaveTextContent('T2');
     expect(screen.getByText('Yours')).toBeInTheDocument();
     expect(screen.getByTestId('entry-result-champion')).toHaveAttribute('data-mark', 'wrong');
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'National Championship' }));
+    expect(screen.getByTestId('bracket-champion')).toHaveAttribute('data-out', 'true');
+  });
+
+  it('opens the bracket on a phone at the round the answer says it is on', async () => {
+    const { currentRoundNumber, games } = tournamentBracket({ playedRounds: 1 });
+    renderEntry({
+      contest: liveBracket(),
+      standing: bracketStandingFixture({ picks: { kind: 'BRACKET', currentRoundNumber, games: openedRowGames(games), tiebreakerValue: null } }),
+    });
+
+    await screen.findByTestId('bracket-board');
+    expect(screen.getAllByTestId('bracket-round-nav-shown').map((round) => round.textContent)).toEqual(['Round of 32', 'Sweet 16']);
   });
 
   it('shows a dash for a place, points and champion the entry does not have yet', async () => {
