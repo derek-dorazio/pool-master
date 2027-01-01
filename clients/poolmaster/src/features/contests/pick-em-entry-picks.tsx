@@ -1,7 +1,8 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { ContestDetailDto } from '@/lib/api';
 import { Text, formatDateTimeDisplay, useDisplayPreferences } from '@/features/shared/ui';
-import { pickEmBoardGames, pickLabel, reportMissingTeam, teamNameIn, teamNamesOfGames } from './pick-em-board';
+import { teamLabel, teamNamesByFieldRow, teamsOnGames } from '@/lib/game-names';
+import { pickEmBoardGames, pickLabel, reportMissingTeam, teamNameIn } from './pick-em-board';
 import { useGamePicksQuery } from './use-game-picks';
 
 /** The game, then the pick. */
@@ -29,7 +30,7 @@ export function PickEmEntryPicks({
   }
   // The week's games are its picks read's, each with its teams and result, in its order (#3140).
   const weekGames = picksQuery.data.games;
-  const teamName = teamNameIn(teamNamesOfGames(weekGames), reportMissingTeam(sportEventId));
+  const teamName = teamNameIn(teamNamesByFieldRow(teamsOnGames(weekGames), teamLabel), reportMissingTeam(sportEventId));
   // A pick'em pick always names a team: only a bracket's names a play-in-fed seat.
   const picks = new Map(weekGames.flatMap((game) => (game.pick?.sportEventParticipantId ? [[game.sportEventRoundMatchId, game.pick.sportEventParticipantId] as const] : [])));
   const games = pickEmBoardGames(weekGames, (startsAt) => formatDateTimeDisplay(startsAt, displayPreferences));

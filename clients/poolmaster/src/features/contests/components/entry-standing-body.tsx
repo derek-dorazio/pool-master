@@ -7,7 +7,8 @@ import { BracketView } from '../bracket-view';
 import { drawBracket } from '../bracket-view-model';
 import { contestRosterParticipantNoun, contestScoreUnit } from '../contest-sport';
 import { EventScheduleChip } from '../event-schedule-chip';
-import { pickEmBoardGames, pickLabel, reportMissingTeam, teamNameIn, teamNamesOfGames } from '../pick-em-board';
+import { teamLabel, teamNamesByFieldRow, teamsOnGames } from '@/lib/game-names';
+import { pickEmBoardGames, pickLabel, reportMissingTeam, teamNameIn } from '../pick-em-board';
 import { PickCell } from '../pick-em-pick-cell';
 import { survivorGameLine, survivorResultLine } from '../survivor-board';
 import { LineupTable } from './lineup-table';
@@ -37,7 +38,7 @@ function PickEmBody({ entryId, slotId, week }: { entryId: string; slotId: string
     return <NoPicks>{displayString('page.contests.standingNoPicksShown')}</NoPicks>;
   }
   const weekGames = week.picks.map((pick) => pick.game);
-  const teamName = teamNameIn(teamNamesOfGames(weekGames), reportMissingTeam(slotId));
+  const teamName = teamNameIn(teamNamesByFieldRow(teamsOnGames(weekGames), teamLabel), reportMissingTeam(slotId));
   const picks = new Map(week.picks.map((pick) => [pick.game.sportEventRoundMatchId, pick]));
   return (
     <>
