@@ -147,6 +147,7 @@ export {
   ReadOnlyDetailModal,
   type DetailAction,
 } from "./modal-templates";
+export { joinForm } from "./join-form";
 export { PublicInviteJoinPage } from "./page-templates";
 export type { PrimaryAction } from "./primary-action";
 export { LinkTile } from "./link-tile";

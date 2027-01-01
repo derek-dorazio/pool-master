@@ -18,11 +18,16 @@ export function teamFields(field: FormFieldBuilder<{ name: string; iconKey: Team
       label: isViewerOwn ? displayString('page.teams.teamFormYourTeamName') : displayString('page.teams.teamFormTeamName'),
       helperText: nameHelperText,
     }),
-    field.icon('iconKey', {
-      label: isViewerOwn ? displayString('page.teams.teamFormYourIcon') : displayString('page.teams.teamFormIcon'),
-      options: TEAM_ICON_OPTIONS,
-      drawIcon: (iconKey) => <TeamAvatar iconKey={iconKey} />,
-      opensWith: isViewerOwn ? displayString('page.teams.teamFormChangeYourIcon') : displayString('page.teams.teamFormChangeIcon'),
-    }),
+    field.icon('iconKey', teamIconField({ isViewerOwn })),
   ];
+}
+
+/** The team icon as a form's icon field, whatever its request calls it. */
+export function teamIconField({ isViewerOwn }: { isViewerOwn: boolean }) {
+  return {
+    label: isViewerOwn ? displayString('page.teams.teamFormYourIcon') : displayString('page.teams.teamFormIcon'),
+    options: TEAM_ICON_OPTIONS,
+    drawIcon: (iconKey: TeamIconKey) => <TeamAvatar iconKey={iconKey} />,
+    opensWith: isViewerOwn ? displayString('page.teams.teamFormChangeYourIcon') : displayString('page.teams.teamFormChangeIcon'),
+  };
 }
