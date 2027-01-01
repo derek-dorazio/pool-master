@@ -24,7 +24,10 @@ import {
   MyContestEntryListResponseSchema,
   SelectionStateResponseSchema,
   GamePicksResponseSchema,
+  GameSideResultDtoSchema,
+  PickEmBoardGameDtoSchema,
   SportEventResponseSchema,
+  SportEventScheduleResponseSchema,
   SportLeagueSeasonListResponseSchema,
   GenerateInviteLinkResponseSchema,
   ListLeagueInvitationsResponseSchema,
@@ -49,11 +52,13 @@ import type {
   SendLeagueInvitationsResponse,
 } from '@poolmaster/shared/dto';
 import {
+  HomeAway,
   PickEmMode,
   ContestType,
   Sport,
 } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
 import { freshEventEdition, fixtureSeasonId } from '../../support/event-edition';
 import { participantLeagueId, participantLeagueIdForSport } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -994,7 +999,10 @@ describe('Contract verification (web)', () => {
 
     const readRes = await getApp().inject({ method: 'GET', url, headers: owner.headers });
     expect(readRes.statusCode).toBe(200);
-    expect(GamePicksResponseSchema.safeParse(readRes.json()).success).toBe(true);
+    const read = GamePicksResponseSchema.parse(readRes.json());
+    // Asked for again at the week's lock, the soonest time it shows (#4400).
+    expect(Date.parse(read.checkAgainAt ?? '')).toBeGreaterThan(Date.parse(read.answeredAt));
+    expect(read.checkAgainAt).toBe(read.games[0]?.locksAt);
 
     const submitRes = await getApp().inject({ method: 'POST', url: `${url}/submit`, headers: withoutJsonBodyHeaders(owner.headers) });
     expect(submitRes.statusCode).toBe(200);
@@ -1025,6 +1033,26 @@ describe('Contract verification (web)', () => {
     const submitWithDetailsRes = await getApp().inject({ method: 'POST', url: `${url}/submit`, headers: owner.headers, payload: { entryName: 'Contract Submit', tiebreakerValue: 43 } });
     expect(submitWithDetailsRes.statusCode).toBe(200);
     expect(GamePicksResponseSchema.parse(submitWithDetailsRes.json())).toMatchObject({ entryName: 'Contract Submit', tiebreakerValue: 43, status: 'SUBMITTED' });
+
+    // Every answer that carries the game names its sides in the schedule's order (#4406): side 2 first once side 1 hosts.
+    const { id: gameId } = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: game.id } });
+    for (const [sideNumber, homeAway] of [[1, HomeAway.HOME], [2, HomeAway.AWAY]] as const) {
+      await prisma.sportEventRoundMatchGameSideResult.updateMany({ where: { sportEventRoundMatchGameId: gameId, side: { sideNumber } }, data: { homeAway } });
+    }
+    const answerOf = async (path: string): Promise<unknown> => {
+      const res = await getApp().inject({ method: 'GET', url: path, headers: owner.headers });
+      expect([path, res.statusCode]).toEqual([path, 200]);
+      return res.json();
+    };
+    const [week] = GamePicksResponseSchema.parse(await answerOf(url)).games;
+    const [scheduled] = SportEventScheduleResponseSchema.parse(await answerOf(`/api/v1/events/${event.id}/schedule`)).matches;
+    const { sideResults } = z.object({ result: z.object({ sideResults: z.array(GameSideResultDtoSchema) }) }).parse(await answerOf(`/api/v1/events/${event.id}/games/${gameId}/result`)).result;
+    const standing = z.object({ picks: z.object({ picks: z.array(z.object({ game: PickEmBoardGameDtoSchema })) }) }).parse(await answerOf(`/api/v1/contests/${contest.id}/leaderboard/entries/${entry.id}?contestSeasonSlotId=${contestSeasonSlotId}`));
+    const [{ game: opened }] = standing.picks.picks;
+    for (const sides of [week.sides, opened.sides, scheduled.sides, scheduled.games[0].sides, sideResults]) {
+      expect(sides.map((side) => side.sideNumber)).toEqual([2, 1]);
+    }
+    expect([week.isNeutralSite, opened.isNeutralSite, scheduled.isNeutralSite]).toEqual([false, false, false]);
     const refusedRes = await getApp().inject({ method: 'POST', url: `${url}/submit`, headers: owner.headers, payload: { tiebreakerValue: 100_000 } });
     expect(refusedRes.statusCode).toBe(422);
     expect(zErrorEnvelope.safeParse(refusedRes.json()).success).toBe(true);

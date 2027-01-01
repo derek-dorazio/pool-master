@@ -6,6 +6,7 @@ import type { Clock } from '../../core/clock';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { InvitationService, SendInvitationsResult } from './invitation-service';
 import {
+  AlreadyLeagueMemberError,
   InvitationInvalidError,
   InvitationNotFoundError,
 } from './invitation-service';
@@ -263,6 +264,13 @@ export function createInvitationHandlers(
           data: { userId, inviteCodeLength: request.body.inviteCode.length },
         }, 'Cannot accept missing invitation');
         return sendError(reply, 404, 'LEAGUE_INVITATION_NOT_FOUND', err.message);
+      }
+      if (err instanceof AlreadyLeagueMemberError) {
+        logger.warn({
+          action: 'leagueInvitationRoute.accept.alreadyMember',
+          data: { userId, errorCode: err.code },
+        }, 'Rejected league invitation acceptance by a current member');
+        return sendError(reply, 400, err.code, err.message, err.details);
       }
       if (err instanceof InvitationInvalidError) {
         logger.warn({

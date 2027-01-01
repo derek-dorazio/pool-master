@@ -1,12 +1,11 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { ReactNode } from 'react';
-import { ContestFormat, ContestStatus } from '@poolmaster/contract';
+import { ContestFormat, ContestStatus, PodiumPlace } from '@poolmaster/contract';
 import type { ContestDetailDto } from '@/lib/api';
-import { Chip, DataGrid, DetailsPeek, EnumBadge, PeekCard, SectionCard, Text, WinnersBanner, formatDateTimeDisplay, useDisplayPreferences, type DataGridDetailRow } from '@/features/shared/ui';
+import { Chip, DataGrid, DetailsPeek, EnumBadge, PeekCard, SectionCard, Text, WinnersBanner, formatDateTimeDisplay, useDisplayPreferences, type DataGridDetailRow, type WinnersRow } from '@/features/shared/ui';
 import { ContestPageFrame } from './contest-header';
 import type { ScheduledEvent } from './schedule-changes';
-import { describeFinalStandings, type FinalRow } from './final-standings';
 import { contestSchedule } from './use-contest-schedule';
 import { settledNote as defaultSettledNote, type BoardRow } from './leaderboard-columns';
 import { MyEntriesToggle } from './my-entries-toggle';
@@ -92,6 +91,24 @@ export function ScoreboardGrid<Row extends BoardRow>({
   );
 }
 
+/** One entry of a final board, for the winners banner. */
+type FinalRow = {
+  entryId: string;
+  entryName: string;
+  isMine: boolean;
+  /** The entry's place; null for an entry the board never placed. */
+  position: number | null;
+  /** Its score as the board words it, such as "11 pts". */
+  score: string;
+};
+
+/** Reads a board's finishing place as the podium place, until the board's rows state it (#4386). */
+const PODIUM_PLACES: Readonly<Record<number, PodiumPlace>> = { 1: PodiumPlace.FIRST, 2: PodiumPlace.SECOND, 3: PodiumPlace.THIRD };
+
+function toWinnersRow({ entryId, entryName, position, score }: FinalRow): WinnersRow {
+  return { id: entryId, name: entryName, podiumPlace: position === null ? null : PODIUM_PLACES[position] ?? null, score: { kind: 'text', text: score } };
+}
+
 /**
  * A contest's page once it is live or final (#1739): the contest's frame, the board's own notes
  * under the title, and the board underneath. Once the contest is final its settled note sits in an
@@ -111,7 +128,7 @@ export function LeaderboardFrame({
 }: {
   children: ReactNode;
   contest: ContestDetailDto;
-  /** The board's entries as the winners banner reads them; squares, with a winner per quarter, has none. */
+  /** Every entry on the board, best first, for the winners banner; squares, with a winner per quarter, has none. */
   finalRows?: readonly FinalRow[];
   /** Whether nothing has been scored yet: the board lists every entry level at 0. */
   isUnscored?: boolean;
@@ -126,7 +143,6 @@ export function LeaderboardFrame({
 }) {
   const displayPreferences = useDisplayPreferences();
   const isFinal = contest.status === ContestStatus.COMPLETED;
-  const winners = isFinal && finalRows ? describeFinalStandings(finalRows, displayPreferences.locale) : null;
   // #1768 — live before the first score, the board says when scoring starts rather than look broken.
   const firstStart = contest.status === ContestStatus.ACTIVE && isUnscored ? contestSchedule(contest)?.startsAt : undefined;
   const firstStartChip = firstStart ? (
@@ -154,7 +170,14 @@ export function LeaderboardFrame({
       summary={summary}
       testId="contest-leaderboard"
     >
-      {winners ? <WinnersBanner {...winners} testId="contest-winners" /> : null}
+      {isFinal && finalRows ? (
+        <WinnersBanner
+          kind="contest"
+          rows={finalRows.map(toWinnersRow)}
+          testId="contest-winners"
+          yourFinish={{ rows: finalRows.filter((row) => row.isMine).map(({ position }) => ({ position })), entryCount: finalRows.length }}
+        />
+      ) : null}
       {children}
     </ContestPageFrame>
   );

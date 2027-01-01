@@ -254,6 +254,7 @@ export function buildLeagueAdminEventEmailsEditPath(leagueCode: string) {
 /** Where each next step a refusal offers takes the viewer (#4312): the one table from an offer to a page. */
 const REFUSAL_OFFER_PATHS: Readonly<Record<RefusalOffer, (leagueCode: string) => string>> = {
   SEE_PLANS: buildLeagueAdminPlanPath,
+  GO_TO_LEAGUE: buildLeaguePath,
 };
 
 /** The page a refusal's offered step opens in the league. */

@@ -244,9 +244,9 @@ describe('LeaderboardFrame', () => {
     renderFrame({
       contest: { ...contest, status: ContestStatus.COMPLETED },
       finalRows: [
-        { entryName: 'Big Hitters', isMine: false, position: 1, score: '11 pts' },
-        { entryName: 'Lakers 2', isMine: false, position: 2, score: '10 pts' },
-        { entryName: 'Sharks 1', isMine: true, position: 3, score: '9 pts' },
+        { entryId: 'e1', entryName: 'Big Hitters', isMine: false, position: 1, score: '11 pts' },
+        { entryId: 'e2', entryName: 'Lakers 2', isMine: false, position: 2, score: '10 pts' },
+        { entryId: 'e3', entryName: 'Sharks 1', isMine: true, position: 3, score: '9 pts' },
       ],
     });
 
@@ -256,8 +256,27 @@ describe('LeaderboardFrame', () => {
     expect(screen.getByTestId('contest-winners-yours')).toHaveTextContent('You finished 3rd of 3');
   });
 
+  it('shows the entry in 3rd beside a tie for 1st, and every finish of the viewer\'s own entries', () => {
+    renderFrame({
+      contest: { ...contest, status: ContestStatus.COMPLETED },
+      finalRows: [
+        { entryId: 'e1', entryName: 'Big Hitters', isMine: false, position: 1, score: '11 pts' },
+        { entryId: 'e2', entryName: 'Lakers 2', isMine: true, position: 1, score: '11 pts' },
+        { entryId: 'e3', entryName: 'Sharks 1', isMine: false, position: 3, score: '9 pts' },
+        { entryId: 'e4', entryName: 'Bears Den', isMine: true, position: 4, score: '8 pts' },
+        { entryId: 'e5', entryName: 'Never Submitted', isMine: true, position: null, score: '' },
+      ],
+    });
+
+    expect(screen.getByTestId('contest-winners-winner')).toHaveTextContent('Tied for 1stBig HittersLakers 211 pts');
+    expect(screen.queryByTestId('contest-winners-silver')).not.toBeInTheDocument();
+    expect(screen.getByTestId('contest-winners-bronze')).toHaveTextContent('3rdSharks 19 pts');
+    expect(screen.getByTestId('contest-winners')).not.toHaveTextContent('Bears Den');
+    expect(screen.getByTestId('contest-winners-yours')).toHaveTextContent('You finished 1st and 4th of 5');
+  });
+
   it('shows no winners banner while the contest is live, or for a board that names no standings', () => {
-    renderFrame({ finalRows: [{ entryName: 'Big Hitters', isMine: false, position: 1, score: '11 pts' }] });
+    renderFrame({ finalRows: [{ entryId: 'e1', entryName: 'Big Hitters', isMine: false, position: 1, score: '11 pts' }] });
     expect(screen.queryByTestId('contest-winners')).not.toBeInTheDocument();
   });
 
