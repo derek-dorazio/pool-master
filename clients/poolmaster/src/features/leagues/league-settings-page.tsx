@@ -5,16 +5,15 @@ import {
   formatDateDisplay,
   IconAvatar,
   LinkButton,
-  loadingText,
   LockedSection,
   Notice,
   PageHeader,
   SectionBody,
   SectionCard,
   SectionRow,
+  rowValueOf,
   SectionRows,
   SectionStack,
-  Text,
   useDisplayPreferences,
   WebAddressBox,
 } from '@/features/shared/ui';
@@ -149,7 +148,7 @@ export function LeagueSettingsPage() {
             layout="setting"
             name="Description"
             testId="league-settings-description"
-            value={league.description?.trim() || <span className="text-muted-foreground">{displayString('page.leagues.settingsNoDescription')}</span>}
+            {...(league.description?.trim() ? { value: league.description.trim() } : { valueNone: displayString('page.leagues.settingsNoDescription') })}
           />
           <SectionRow
             layout="setting"
@@ -166,9 +165,7 @@ export function LeagueSettingsPage() {
             )}
             name="Commissioners"
             testId="league-settings-commissioners"
-            value={settingsQuery.data
-              ? settingsQuery.data.commissioners.map((commissioner) => commissioner.name).join(', ')
-              : <Text variant="meta">{settingsQuery.isError ? displayString('page.leagues.settingsUnavailable') : loadingText()}</Text>}
+            {...rowValueOf(settingsQuery, ({ commissioners }) => ({ value: commissioners.map((commissioner) => commissioner.name).join(', ') }))}
           />
         </SectionRows>
       </SectionCard>
@@ -217,9 +214,7 @@ export function LeagueSettingsPage() {
             layout="setting"
             name={displayString('page.leagues.favoriteSportsFavorites')}
             testId="league-settings-event-emails-sport-leagues"
-            value={settingsQuery.data
-              ? describeFavoriteSportLeagues(settingsQuery.data.favoriteSportLeagueIds)
-              : <span className="text-muted-foreground">{settingsQuery.isError ? displayString('page.leagues.settingsUnavailable') : loadingText()}</span>}
+            {...rowValueOf(settingsQuery, ({ favoriteSportLeagueIds }) => ({ value: describeFavoriteSportLeagues(favoriteSportLeagueIds) }))}
           />
           <SectionRow
             layout="setting"

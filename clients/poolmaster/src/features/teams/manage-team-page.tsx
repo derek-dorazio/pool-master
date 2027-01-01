@@ -63,7 +63,10 @@ export function ManageTeamPage() {
     <section className="space-y-8" data-testid="manage-team-page">
       <PageHeader
         avatar={<TeamAvatar iconKey={team.iconKey} label={displayString('page.teams.teamIcon', { team: team.name })} size="md" />}
-        meta={`${formatOwnerCount(team)} · ${isInactiveTeam ? displayString('page.teams.teamNameInactive') : displayString('page.teams.manageTeamActive')}`}
+        facts={[
+          { kind: 'text', text: formatOwnerCount(team) },
+          { kind: 'text', text: isInactiveTeam ? displayString('page.teams.teamNameInactive') : displayString('page.teams.manageTeamActive') },
+        ]}
         title={team.name}
         testId="manage-team-identity"
       />

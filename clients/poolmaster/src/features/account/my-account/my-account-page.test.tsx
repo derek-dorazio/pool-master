@@ -55,7 +55,7 @@ describe('My account page', () => {
 
     renderMyAccount();
 
-    expect(await screen.findByTestId('my-account-inactive-status')).toHaveTextContent('Inactive');
+    expect(await screen.findByTestId('my-account-header-status')).toHaveTextContent('Inactive');
     const notice = screen.getByTestId('my-account-inactive-notice');
     expect(notice).toHaveTextContent(/reactivate/i);
     expect(notice).not.toHaveTextContent(/cannot sign in/i);
@@ -67,7 +67,7 @@ describe('My account page', () => {
     renderMyAccount();
 
     await screen.findByTestId('my-account-page');
-    expect(screen.queryByTestId('my-account-inactive-status')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('my-account-header-status')).not.toBeInTheDocument();
     expect(screen.queryByTestId('my-account-inactive-notice')).not.toBeInTheDocument();
   });
 

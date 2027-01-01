@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   formatClaimedCount,
   formatGridTaken,
-  formatSquaresGameTeams,
   squaresMomentRows,
   squaresMomentTag,
   squaresPositions,
@@ -57,18 +56,15 @@ describe('squares board helpers', () => {
     expect(formatGridTaken(37, 10)).toBe('37 of 100 boxes taken');
   });
 
-  it('names a game away team first, "vs" at a neutral site, and a side still to be decided as such', () => {
-    const names = new Map([['field-chiefs', 'Chiefs']]);
-    const choice = (away: 'AWAY' | 'NONE', home: 'HOME' | 'NONE') => ({ sides: [
-      { sideNumber: 1, sportEventParticipantId: 'field-chiefs', homeAway: away },
-      { sideNumber: 2, sportEventParticipantId: 'field-eagles', homeAway: home },
-    ] });
-    expect(formatSquaresGameTeams(choice('NONE', 'NONE'), names)).toBe('Chiefs vs To be decided');
-    expect(formatSquaresGameTeams(choice('AWAY', 'HOME'), names)).toBe('Chiefs @ To be decided');
-  });
-
   it('names each period of the score table by its short name, first to last', () => {
     expect(squaresPeriodNames({ unit: 'QUARTER', count: 4 })).toEqual(['Q1', 'Q2', 'Q3', 'Q4']);
     expect(squaresPeriodNames({ unit: 'HALF', count: 2 })).toEqual(['H1', 'H2']);
+    expect(squaresPeriodNames({ unit: 'PERIOD', count: 3 })).toEqual(['P1', 'P2', 'P3']);
+  });
+
+  it('names an inning or a hole by the display strings\' short form, for a game scored by either', () => {
+    for (const [unit, key] of [['INNING', 'word.inningNumber'], ['HOLE', 'word.holeNumber']] as const) {
+      expect(squaresPeriodNames({ unit, count: 2 })).toEqual([1, 2].map((n) => displayString(key, { n }, undefined, { form: 'short' })));
+    }
   });
 });

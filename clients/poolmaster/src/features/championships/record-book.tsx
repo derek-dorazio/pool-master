@@ -1,6 +1,6 @@
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import type { RecordDto } from '@/lib/api';
-import { ErrorState, SectionCard, SectionRow, SectionRows } from '@/features/shared/ui';
+import { useDisplayPreferences, ErrorState, SectionCard, SectionRow, SectionRows } from '@/features/shared/ui';
 import { describeRecordStand } from './record-book-view';
 import { useRecordsQuery } from './use-championship-query';
 
@@ -29,17 +29,18 @@ export function RecordBook({ leagueId }: { leagueId: string }) {
 }
 
 function RecordList({ records, testId, title }: { records: RecordDto[]; testId: string; title: string }) {
+  const { locale } = useDisplayPreferences();
   return (
     <SectionCard testId={testId} title={title}>
       <SectionRows>
         {records.map((record) => (
           <SectionRow
-            facts={record.nextBest ? displayString('page.championships.recordNextBest', { stand: describeRecordStand(record.type, record.nextBest) }) : undefined}
+            facts={record.nextBest ? displayString('page.championships.recordNextBest', { stand: describeRecordStand(record.type, record.nextBest, locale) }) : undefined}
             key={record.type}
             layout="stacked"
             name={enumLabel('RecordType', record.type)}
             testId={`record-${record.type}`}
-            value={describeRecordStand(record.type, record.best)}
+            value={describeRecordStand(record.type, record.best, locale)}
           />
         ))}
       </SectionRows>

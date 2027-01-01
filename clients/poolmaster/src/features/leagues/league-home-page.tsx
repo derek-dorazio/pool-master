@@ -78,9 +78,7 @@ export function LeagueHomePage() {
       {viewer.managesLeague ? <OpensSoonCard leagueCode={leagueCode} /> : null}
 
       <PageHeader
-        description={league.description?.trim() ? (
-          <span data-testid="league-home-description">{league.description}</span>
-        ) : undefined}
+        description={league.description?.trim() || undefined}
         icon={<LeagueIcon iconKey={league.iconKey} size="lg" />}
         testId="league-home-identity"
         title={league.name}
