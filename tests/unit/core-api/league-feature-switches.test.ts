@@ -138,7 +138,7 @@ describe('LeagueFeatureSwitchService (#2667)', () => {
     const unchanged = { championshipSwitch: LeagueFeatureSwitch.ON, cupsSwitch: LeagueFeatureSwitch.ON };
 
     await expect(service.update('league-1', { ...unchanged, [part]: LeagueFeatureSwitch.OFF }, without))
-      .rejects.toMatchObject({ code: 'PLAN_FEATURE_NOT_INCLUDED', feature });
+      .rejects.toMatchObject({ code: 'PLAN_FEATURE_NOT_INCLUDED', details: { feature } });
     expect(saved).toEqual([]);
 
     await service.update('league-1', unchanged, without);

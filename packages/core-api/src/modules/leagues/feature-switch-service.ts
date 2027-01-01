@@ -9,7 +9,7 @@ import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueFeatureSwitches, LeagueFeatureSwitchRepository, LeagueRepository } from '@poolmaster/shared/db';
 import { PlanFeature, type League, isLeagueReadOnly } from '@poolmaster/shared/domain';
-import { PlanFeatureNotIncludedError } from '../plans/plan-feature-error';
+import { planFeatureNotIncludedError } from '../plans/plan-feature-error';
 import { LeagueNotFoundError, LeagueOperationError } from './service';
 
 export interface LeagueFeatureSwitchServiceDeps {
@@ -44,7 +44,7 @@ export class LeagueFeatureSwitchService {
       : switches.cupsSwitch !== league.cupsSwitch && !planFeatures.has(PlanFeature.CUP_STANDINGS) ? PlanFeature.CUP_STANDINGS : null;
     if (lockedChange !== null) {
       this.deps.logger?.warn({ action: 'league.featureSwitches.notInPlan', data: { leagueId, feature: lockedChange } }, 'Refused a switch change on a part the league\'s plan lacks');
-      throw new PlanFeatureNotIncludedError(lockedChange);
+      throw planFeatureNotIncludedError(lockedChange);
     }
     await this.deps.switches.save(leagueId, { championshipSwitch: switches.championshipSwitch, cupsSwitch: switches.cupsSwitch }, this.now());
     const updated = await this.deps.leagues.findById(leagueId);

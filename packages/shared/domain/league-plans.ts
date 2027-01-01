@@ -6,6 +6,9 @@ import { LEAGUE_PLANS, LeaguePlanOrder, PlanCap, PlanFeature, type LeaguePlan } 
  * check, so the page can show the problem before saving, and what each plan adds to the one below.
  */
 
+/** The most months from now a root admin may run a league's gifted plan to (#986). */
+export const GIFT_EXTENSION_MONTHS_MAX = 24;
+
 /** One cap's limit on each plan: a whole number, or null for unlimited. */
 export type PlanCapLimits = Readonly<Record<LeaguePlan, number | null>>;
 

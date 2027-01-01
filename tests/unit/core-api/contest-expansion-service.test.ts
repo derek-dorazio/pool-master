@@ -62,7 +62,7 @@ describe('ContestExpansionService', () => {
   it('refuses to expand while payments are on, because checkout is not built, and writes nothing', async () => {
     const { service, league, contest, writes } = setup({ config: { ...BILLING_SETTINGS.defaults({}), paymentsEnabled: true } });
 
-    await expect(service.expand(league.id, contest.id, 50, 'commissioner-1')).rejects.toMatchObject({ code: 'PAYMENTS_CHECKOUT_UNAVAILABLE', statusCode: 409 });
+    await expect(service.expand(league.id, contest.id, 50, 'commissioner-1')).rejects.toMatchObject({ code: 'PAYMENTS_CHECKOUT_UNAVAILABLE' });
     expect(writes).toEqual([]);
   });
 
@@ -86,7 +86,7 @@ describe('ContestExpansionService', () => {
   it('refuses to expand a contest of an inactive league, which is read-only, and writes nothing', async () => {
     const { service, league, contest, writes } = setup({ leagueActive: false });
 
-    await expect(service.expand(league.id, contest.id, 50, 'commissioner-1')).rejects.toMatchObject({ code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', statusCode: 400 });
+    await expect(service.expand(league.id, contest.id, 50, 'commissioner-1')).rejects.toMatchObject({ code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE' });
     expect(writes).toEqual([]);
   });
 
@@ -106,7 +106,7 @@ describe('ContestExpansionService', () => {
   it('refuses with CONTEST_EXPANSION_NOT_ABOVE_CAP when another expansion to that band or higher landed first, and tells no one', async () => {
     const { service, league, contest, writes, told } = setup({ raceTo: 200 });
 
-    await expect(service.expand(league.id, contest.id, 100, 'commissioner-1')).rejects.toMatchObject({ code: 'CONTEST_EXPANSION_NOT_ABOVE_CAP', statusCode: 409 });
+    await expect(service.expand(league.id, contest.id, 100, 'commissioner-1')).rejects.toMatchObject({ code: 'CONTEST_EXPANSION_NOT_ABOVE_CAP' });
     expect(writes).toEqual([]);
     expect(told).toEqual([]);
   });
@@ -122,7 +122,7 @@ describe('ContestExpansionService', () => {
   it('refuses a commissioner\'s expansion as read-only, telling no one, when the league was inactivated before the expansion took its lock', async () => {
     const { service, league, contest, writes, told } = setup({ leagueInactivatedFirst: true });
 
-    await expect(service.expand(league.id, contest.id, 100, 'commissioner-1')).rejects.toMatchObject({ code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', statusCode: 400 });
+    await expect(service.expand(league.id, contest.id, 100, 'commissioner-1')).rejects.toMatchObject({ code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE' });
     expect(writes).toEqual([]);
     expect(told).toEqual([]);
   });

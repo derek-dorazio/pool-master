@@ -8,20 +8,12 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { ContestEntryRepository, ContestExpansionRepository, ContestRepository, LeagueRepository } from '@poolmaster/shared/db';
-import { ContestStatus, LeaguePaymentKind, LeagueStatus, type ContestRow, type ContestWithDraw, isLeagueReadOnly } from '@poolmaster/shared/domain';
-import type { ApiErrorCode } from '@poolmaster/contract';
+import { CodedError, ContestStatus, LeaguePaymentKind, LeagueStatus, type ContestRow, type ContestWithDraw, isLeagueReadOnly } from '@poolmaster/shared/domain';
 import type { BillingConfig, ContestExpansionResponse } from '@poolmaster/shared/dto';
 import { ContestNotFoundError, type ContestService } from '../contests/service';
 import { contestEntriesCap, type PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import type { ContestExpandedNotices } from '../notifications/contest-expanded-notices';
 import { contestExpansionOffers } from './contest-expansion-offers';
-
-export class ContestExpansionError extends Error {
-  constructor(message: string, readonly code: ApiErrorCode, readonly statusCode: number) {
-    super(message);
-    this.name = 'ContestExpansionError';
-  }
-}
 
 export interface ContestExpansionServiceDeps {
   contests: Pick<ContestRepository, 'findWithDrawById'>;
@@ -60,22 +52,20 @@ export class ContestExpansionService {
     const state = await this.describe(contest);
     if (state.paymentsEnabled) {
       logger.warn({ action: 'contestExpansion.expand.checkoutUnavailable', data: { contestId } }, 'Refused expansion: payments are on but checkout is not built');
-      throw new ContestExpansionError(
-        'Payments are switched on, but paying for an expansion isn\'t available yet. A root admin can switch payments off to expand free.',
+      throw new CodedError(
         'PAYMENTS_CHECKOUT_UNAVAILABLE',
-        409,
+        'Payments are switched on, but paying for an expansion isn\'t available yet. A root admin can switch payments off to expand free.',
       );
     }
     if (!state.expandable) {
       logger.warn({ action: 'contestExpansion.expand.closed', data: { contestId, status: contest.status } }, 'Refused expansion of a contest that takes no entries');
-      throw new ContestExpansionError('This contest no longer takes entries, so it can\'t be expanded.', 'CONTEST_EXPANSION_CLOSED', 409);
+      throw new CodedError('CONTEST_EXPANSION_CLOSED', 'This contest no longer takes entries, so it can\'t be expanded.');
     }
     if (!state.offers.some((offer) => offer.entriesPerContest === entriesPerContest)) {
       logger.warn({ action: 'contestExpansion.expand.bandUnavailable', data: { contestId, entriesPerContest, cap: state.entriesPerContest } }, 'Refused an expansion band not offered');
-      throw new ContestExpansionError(
-        `This contest can't be expanded to ${entriesPerContest} entries. Reload to see the sizes it can take.`,
+      throw new CodedError(
         'CONTEST_EXPANSION_BAND_UNAVAILABLE',
-        409,
+        `This contest can't be expanded to ${entriesPerContest} entries. Reload to see the sizes it can take.`,
       );
     }
     await this.write(contest, entriesPerContest, userId, LeaguePaymentKind.CONTEST_EXPANSION_PAYMENTS_OFF, { note: 'free while payments are off', grantReason: null, whileLeagueStatusIn: [LeagueStatus.ACTIVE] });
@@ -144,21 +134,19 @@ export class ContestExpansionService {
 
   private refuseInactive(leagueId: string, contestId: string): never {
     this.deps.logger.warn({ action: 'contestExpansion.expand.readOnlyInactive', data: { leagueId, contestId } }, 'Refused expansion in an inactive league');
-    throw new ContestExpansionError(
-      'Inactive leagues are read-only outside lifecycle actions',
+    throw new CodedError(
       'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE',
-      400,
+      'Inactive leagues are read-only outside lifecycle actions',
     );
   }
 
   private refuseNotAbove(contestId: string, entriesPerContest: number, cap: number | null): never {
     this.deps.logger.warn({ action: 'contestExpansion.notAboveCap', data: { contestId, entriesPerContest, cap } }, 'Refused an expansion not above the contest\'s cap');
-    throw new ContestExpansionError(
+    throw new CodedError(
+      'CONTEST_EXPANSION_NOT_ABOVE_CAP',
       cap === null
         ? 'This contest has no entry limit, so it needs no expansion.'
         : `This contest already takes ${cap} entries. Reload to see its size now.`,
-      'CONTEST_EXPANSION_NOT_ABOVE_CAP',
-      409,
     );
   }
 

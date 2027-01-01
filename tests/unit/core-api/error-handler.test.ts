@@ -4,7 +4,7 @@ import { CodedError, PlanFeature } from '@poolmaster/shared/domain';
 import { globalErrorHandler, HTTP_STATUS_BY_KIND, type ErrorLike } from '../../../packages/core-api/src/core/error-handler';
 import { LeagueCodeReservedError } from '../../../packages/core-api/src/modules/leagues/service';
 import { SportCatalogError } from '../../../packages/core-api/src/modules/sport-catalog/errors';
-import { PlanFeatureNotIncludedError } from '../../../packages/core-api/src/modules/plans/plan-feature-error';
+import { planFeatureNotIncludedError } from '../../../packages/core-api/src/modules/plans/plan-feature-error';
 import type { ErrorEnvelope } from '@poolmaster/shared/dto';
 import { apiErrorDefinitions, errorAnsweringServer, messageOf } from '../../support/api-error-definitions';
 import { asFastifyReply } from '../../support/fastify-doubles';
@@ -141,7 +141,7 @@ describe('typed error details (#3557)', () => {
   });
 
   it('sends a plan refusal thrown past its route with the feature it lacks, as a plan limit', () => {
-    expect(answer(new PlanFeatureNotIncludedError(PlanFeature.RECORD_BOOK)).envelope.error).toEqual({
+    expect(answer(planFeatureNotIncludedError(PlanFeature.RECORD_BOOK)).envelope.error).toEqual({
       code: 'PLAN_FEATURE_NOT_INCLUDED', kind: ApiErrorKind.PLAN_LIMIT, message: messageOf('PLAN_FEATURE_NOT_INCLUDED'), details: { feature: PlanFeature.RECORD_BOOK },
     });
   });

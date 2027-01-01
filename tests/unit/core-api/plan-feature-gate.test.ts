@@ -1,18 +1,17 @@
 import { z } from 'zod';
-import { LeagueFeatureSwitch, LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
+import { CodedError, LeagueFeatureSwitch, LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
 import { describePlanFeatureGate, featuresNeeded, requirePlanFeatures } from '../../../packages/core-api/src/modules/plans/plan-feature-gate';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
 import { buildLeague } from '../../factories';
 import { fakeLogger, requestLoggers } from '../../support/fake-logger';
 import { asFastifyReply, asFastifyRequest } from '../../support/fastify-doubles';
 import { buildTestFastify } from '../../support/test-fastify';
-import { errorAnsweringServer, messageOf } from '../../support/api-error-definitions';
-import { ApiErrorKind } from '@poolmaster/contract';
+import { errorAnsweringServer } from '../../support/api-error-definitions';
 import { type FastifyReply } from 'fastify';
 import { createPlanEntitlements } from '../../../packages/core-api/src/modules/plans/wiring';
 import { PLAN_DEFINITION_PORTS } from '../../support/plan-entitlements';
 
-// The plan feature gate (#948): a route whose features the league's plan lacks answers 403
+// The plan feature gate (#948): a route whose features the league's plan lacks is refused with
 // PLAN_FEATURE_NOT_INCLUDED naming the missing feature, and an earlier year also needs PAST_YEARS.
 
 /** A reply that records the status and payload it was given. */
@@ -44,20 +43,26 @@ function entitlementsFor(plan: LeaguePlan, switches: Partial<Pick<ReturnType<typ
 async function run(hook: ReturnType<typeof requirePlanFeatures>, request: { params: Record<string, unknown>; query?: Record<string, unknown>; isRootAdmin?: boolean }) {
   const { reply, recorded } = createReply();
   const logger = fakeLogger();
-  await hook.call(
-    APP,
-    asFastifyRequest({
-      authUser: { userId: 'user-1', email: 'user-1@unit.test', isRootAdmin: request.isRootAdmin ?? false, sessionId: null },
-      params: request.params,
-      query: request.query ?? {},
-      method: 'GET',
-      url: '/plan-route',
-      routeOptions: { url: '/plan-route' },
-      ...requestLoggers(logger),
-    }),
-    reply,
-  );
-  return { reply: { statusCode: reply.statusCode, payload: recorded.payload }, logger };
+  let refused: CodedError | null = null;
+  try {
+    await hook.call(
+      APP,
+      asFastifyRequest({
+        authUser: { userId: 'user-1', email: 'user-1@unit.test', isRootAdmin: request.isRootAdmin ?? false, sessionId: null },
+        params: request.params,
+        query: request.query ?? {},
+        method: 'GET',
+        url: '/plan-route',
+        routeOptions: { url: '/plan-route' },
+        ...requestLoggers(logger),
+      }),
+      reply,
+    );
+  } catch (error) {
+    if (!(error instanceof CodedError)) throw error;
+    refused = error;
+  }
+  return { refused, reply: { statusCode: reply.statusCode, payload: recorded.payload }, logger };
 }
 
 describe('featuresNeeded', () => {
@@ -71,36 +76,31 @@ describe('requirePlanFeatures', () => {
   it('lets a request through when the league\'s plan has every feature', async () => {
     const { league, service } = entitlementsFor(LeaguePlan.PRO);
 
-    const { reply } = await run(requirePlanFeatures(service, [PlanFeature.CHAMPIONSHIP, PlanFeature.PAST_YEARS]), { params: { id: league.id } });
+    const { refused, reply } = await run(requirePlanFeatures(service, [PlanFeature.CHAMPIONSHIP, PlanFeature.PAST_YEARS]), { params: { id: league.id } });
 
+    expect(refused).toBeNull();
     expect(reply.payload).toBeUndefined();
   });
 
-  it('refuses a feature the league\'s commissioners switched off with 403 LEAGUE_FEATURE_SWITCHED_OFF naming it, not the plan upsell (#2667)', async () => {
+  it('refuses a feature the league\'s commissioners switched off with LEAGUE_FEATURE_SWITCHED_OFF naming it, not the plan upsell (#2667)', async () => {
     const { league, service } = entitlementsFor(LeaguePlan.PLATINUM, { cupsSwitch: LeagueFeatureSwitch.OFF });
 
-    const { reply, logger } = await run(requirePlanFeatures(service, [PlanFeature.CUP_STANDINGS]), { params: { id: league.id } });
+    const { refused, logger } = await run(requirePlanFeatures(service, [PlanFeature.CUP_STANDINGS]), { params: { id: league.id } });
 
-    expect(reply.statusCode).toBe(403);
-    expect(reply.payload).toEqual({
-      error: { code: 'LEAGUE_FEATURE_SWITCHED_OFF', kind: ApiErrorKind.NO_ACCESS, message: messageOf('LEAGUE_FEATURE_SWITCHED_OFF'), details: { feature: PlanFeature.CUP_STANDINGS } },
-    });
+    expect(refused).toMatchObject({ code: 'LEAGUE_FEATURE_SWITCHED_OFF', details: { feature: PlanFeature.CUP_STANDINGS } });
     expect(logger.info).toHaveBeenCalledWith(
       { action: 'planFeature.gate.switchedOff', data: { leagueId: league.id, feature: PlanFeature.CUP_STANDINGS, userId: 'user-1' } },
       expect.any(String),
     );
   });
 
-  it('refuses with 403 PLAN_FEATURE_NOT_INCLUDED naming the first missing feature, never the plan, and logs it', async () => {
+  it('refuses with PLAN_FEATURE_NOT_INCLUDED naming the first missing feature, never the plan, and logs it', async () => {
     const { league, service } = entitlementsFor(LeaguePlan.FREE);
 
-    const { reply, logger } = await run(requirePlanFeatures(service, [PlanFeature.CHAMPIONSHIP]), { params: { id: league.id } });
+    const { refused, logger } = await run(requirePlanFeatures(service, [PlanFeature.CHAMPIONSHIP]), { params: { id: league.id } });
 
-    expect(reply.statusCode).toBe(403);
-    expect(reply.payload).toEqual({
-      error: { code: 'PLAN_FEATURE_NOT_INCLUDED', kind: ApiErrorKind.PLAN_LIMIT, message: messageOf('PLAN_FEATURE_NOT_INCLUDED'), details: { feature: PlanFeature.CHAMPIONSHIP } },
-    });
-    expect(JSON.stringify(reply.payload)).not.toMatch(/FREE|Free/);
+    expect(refused).toMatchObject({ code: 'PLAN_FEATURE_NOT_INCLUDED', details: { feature: PlanFeature.CHAMPIONSHIP } });
+    expect(JSON.stringify(refused?.details)).not.toMatch(/FREE|Free/);
     expect(logger.info).toHaveBeenCalledWith(
       { action: 'planFeature.gate.denied', data: { leagueId: league.id, feature: PlanFeature.CHAMPIONSHIP, userId: 'user-1' } },
       expect.any(String),
@@ -110,9 +110,9 @@ describe('requirePlanFeatures', () => {
   it('holds a root admin to the league\'s plan, so testing a lower plan shows what members see', async () => {
     const { league, service } = entitlementsFor(LeaguePlan.FREE);
 
-    const { reply } = await run(requirePlanFeatures(service, [PlanFeature.RECORD_BOOK]), { params: { id: league.id }, isRootAdmin: true });
+    const { refused } = await run(requirePlanFeatures(service, [PlanFeature.RECORD_BOOK]), { params: { id: league.id }, isRootAdmin: true });
 
-    expect(reply.statusCode).toBe(403);
+    expect(refused).toMatchObject({ code: 'PLAN_FEATURE_NOT_INCLUDED' });
   });
 
   it('asks for PAST_YEARS when the request reads a closed year, and not for a year still open after the calendar turned (#2021)', async () => {
@@ -129,9 +129,8 @@ describe('requirePlanFeatures', () => {
     // 2025 is still open in 2026 while its Super Bowl is to play.
     const open = await run(hook, { params: { id: league.id }, query: { year: 2025 } });
 
-    expect(closed.reply.statusCode).toBe(403);
-    expect(closed.reply.payload).toMatchObject({ error: { details: { feature: PlanFeature.PAST_YEARS } } });
-    expect(open.reply.payload).toBeUndefined();
+    expect(closed.refused).toMatchObject({ details: { feature: PlanFeature.PAST_YEARS } });
+    expect(open.refused).toBeNull();
     expect(closedYears.isClosed).toHaveBeenCalledWith({ leagueId: league.id, championshipYear: 2025 });
   });
 
@@ -148,9 +147,8 @@ describe('requirePlanFeatures', () => {
     const closed = await run(hook, { params: { id: league.id, cupId: 'cup-2024' } });
     const unknown = await run(hook, { params: { id: league.id, cupId: 'cup-gone' } });
 
-    expect(closed.reply.statusCode).toBe(403);
-    expect(closed.reply.payload).toMatchObject({ error: { details: { feature: PlanFeature.PAST_YEARS } } });
-    expect(unknown.reply.payload).toBeUndefined();
+    expect(closed.refused).toMatchObject({ details: { feature: PlanFeature.PAST_YEARS } });
+    expect(unknown.refused).toBeNull();
     expect(closedYears.isClosed).toHaveBeenCalledTimes(1);
   });
 
