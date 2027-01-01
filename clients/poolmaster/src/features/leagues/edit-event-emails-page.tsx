@@ -192,7 +192,7 @@ function FavoriteSportsForm({ comingUpEmailLeadDays, favoriteSportLeagueIds, lea
                           type="button"
                           variant="ghost"
                         >
-                          <Icon fill={isFavorite ? 'currentColor' : 'none'} icon={Star} size={18} tone={isFavorite ? 'primary' : 'muted'} />
+                          <Icon fill={isFavorite ? 'currentColor' : 'none'} icon={Star} size={18} tone={isFavorite ? 'accent' : 'muted'} />
                         </Button>
                       )}
                       isSelected={isFavorite}

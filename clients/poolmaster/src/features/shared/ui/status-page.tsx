@@ -15,7 +15,7 @@ const SYMBOLS: Record<StatusPageKind, { icon: LucideIcon; tone: string }> = {
   error: { icon: CircleAlert, tone: "text-destructive" },
   expired: { icon: Timer, tone: "text-muted-foreground" },
   done: { icon: CircleCheck, tone: "[color:var(--status-active-text)]" },
-  confirm: { icon: Info, tone: "text-primary" },
+  confirm: { icon: Info, tone: "text-accent" },
 };
 
 type StatusPageProps = {

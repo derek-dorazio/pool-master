@@ -9,9 +9,9 @@ export type IconPaletteOption<Key extends string> = {
 type IconPaletteProps<Key extends string, Option extends IconPaletteOption<Key>> = {
   "aria-label": string;
   disabled?: boolean;
-  /** `primary` draws each option's icon in the brand colour, for line icons that take the
+  /** `accent` draws each option's icon in the brand's gold, for line icons that take the
    *  current text colour (a league icon); left out, the icon keeps its own colours. */
-  iconTone?: "primary";
+  iconTone?: "accent";
   onSelect: (key: Key) => void;
   optionTestIdPrefix: string;
   options: readonly Option[];
@@ -63,7 +63,7 @@ export function IconPalette<Key extends string, Option extends IconPaletteOption
             type="button"
           >
             <div
-              className={cn("flex justify-center", iconTone === "primary" ? "text-primary" : null)}
+              className={cn("flex justify-center", iconTone === "accent" ? "text-accent" : null)}
               data-testid={`${optionTestIdPrefix}-${icon.key}-icon`}
             >
               {renderOptionIcon(icon)}

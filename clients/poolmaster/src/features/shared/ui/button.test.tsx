@@ -30,6 +30,13 @@ describe("pool-master-3lo.1: shared Button primitives", () => {
     expect(screen.getByRole("button", { name: "Retry" })).toHaveAttribute("data-variant", "link");
   });
 
+  it("says a count that opens something is underlined at rest, so it is told from a plain figure, and a chosen one is not", () => {
+    render(<><Button size="xs" variant="count">3</Button><Button size="xs" variant="primary">2</Button></>);
+
+    expect(screen.getByRole("button", { name: "3" })).toHaveAttribute("data-underline", "always");
+    expect(screen.getByRole("button", { name: "2" })).not.toHaveAttribute("data-underline");
+  });
+
   it("marks a chosen choice row as selected, and no other", () => {
     const { rerender } = render(<Button isSelected={false} layout="row" variant="choice">Scottie Scheffler</Button>);
     const row = () => screen.getByRole("button", { name: "Scottie Scheffler" });

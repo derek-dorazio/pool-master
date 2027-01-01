@@ -28,7 +28,7 @@ export function EditLeagueDialog({ league, onClose, open }: { league: LeagueDto;
           label: displayString('page.leagues.editLeagueLeagueIcon'),
           options: leagueIconOptions,
           drawIcon: (iconKey) => <LeagueIcon iconKey={iconKey} size="md" />,
-          iconTone: 'primary',
+          iconTone: 'accent',
         }),
       ]}
       onClose={onClose}

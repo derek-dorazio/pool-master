@@ -689,9 +689,10 @@ function DataGridBody<TData>({
                     className={cn(
                       "border-b border-border text-xs uppercase",
                       headerTone === "scoreboard"
-                        ? "bg-surface-inverse text-primary"
+                        ? "bg-surface-inverse text-accent"
                         : "bg-[var(--table-header-surface)] text-muted-foreground",
                     )}
+                    data-surface={headerTone === "scoreboard" ? "inverse" : undefined}
                     key={headerGroup.id}
                   >
                     {headerGroup.headers.map((header) => {

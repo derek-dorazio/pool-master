@@ -40,7 +40,7 @@ export function NumberedSteps({
             {/* The tile clips its picture to its own corner. */}
             {step.picture}
             <div className={compact ? "p-2 sm:p-3" : "p-4"}>
-              <p className={cn("font-display font-bold text-primary", compact ? "text-lg" : "text-2xl")}>{index + 1}</p>
+              <p className={cn("font-display font-bold text-accent", compact ? "text-lg" : "text-2xl")}>{index + 1}</p>
               <Heading level={3} size={compact ? "sm" : undefined} variant="card">{step.title}</Heading>
               {step.body ? <p className="mt-1 text-sm text-muted-foreground">{step.body}</p> : null}
             </div>

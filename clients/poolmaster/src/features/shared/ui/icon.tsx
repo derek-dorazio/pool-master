@@ -9,7 +9,8 @@ const iconVariants = cva("shrink-0", {
       inherit: "",
       default: "text-foreground",
       muted: "text-muted-foreground",
-      primary: "text-primary",
+      /** Gold, in the shade that reads on the surface it is on. */
+      accent: "text-accent",
       danger: "text-destructive",
       /** Done or won: the status green, such as the tick on a squares quarter the viewer won. */
       done: "text-done",

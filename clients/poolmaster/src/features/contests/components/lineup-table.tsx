@@ -58,14 +58,15 @@ function LineupColumnHeads({ columns, participant }: { columns: readonly Leaderb
   return (
     <div
       className="grid gap-2 rounded-lg bg-surface-inverse px-4 py-2"
+      data-surface="inverse"
       data-testid="contest-leaderboard-column-headers"
       style={{ gridTemplateColumns: gridColumns(columns) }}
     >
-      <div className={`${PINNED_POSITION} rounded-l-lg bg-surface-inverse`}><Text as="div" tone="primary" variant="label">{displayString('page.contests.boardPos')}</Text></div>
-      <div className={`${PINNED_NAME} bg-surface-inverse`}><Text as="div" tone="primary" variant="label">{upperFirst(participant)}</Text></div>
-      <Text align="right" tone="primary" variant="label">{displayString('page.contests.boardTot')}</Text>
+      <div className={`${PINNED_POSITION} rounded-l-lg bg-surface-inverse`}><Text as="div" tone="accent" variant="label">{displayString('page.contests.boardPos')}</Text></div>
+      <div className={`${PINNED_NAME} bg-surface-inverse`}><Text as="div" tone="accent" variant="label">{upperFirst(participant)}</Text></div>
+      <Text align="right" tone="accent" variant="label">{displayString('page.contests.boardTot')}</Text>
       {columns.map((column) => (
-        <Text align="right" data-testid={column.testId} key={column.key} tone="primary" variant="label">{column.label}</Text>
+        <Text align="right" data-testid={column.testId} key={column.key} tone="accent" variant="label">{column.label}</Text>
       ))}
     </div>
   );

@@ -30,7 +30,7 @@ const sizeClassNames = {
 };
 
 const toneClassNames = {
-  default: "bg-primary/10 text-primary",
+  default: "bg-primary/10 text-accent",
   inverse: "bg-primary text-primary-foreground",
   muted: "bg-background text-muted-foreground",
 };

@@ -801,6 +801,12 @@ Everything else has one home, and it is never a second copy:
 - Inline styles are reserved for genuinely dynamic values that cannot be
   represented by class names or CSS variables, such as measured positions,
   animation transforms, and third-party widget geometry.
+- **Gold is a fill, an edge, and words on navy** (#4585). The gold fill (`bg-primary`,
+  `border-primary`) is not among the theme's text colours, so `text-primary` is no class. An accent
+  that is not pressed (a numeral, a tagline, an icon) takes the `accent` tone, whose shade the
+  theme sets for the surface: a dark gold on a page or a card, the full gold on navy. Words to
+  press take the text colour and an underline. A piece that paints its own navy ground says so
+  with `data-surface="inverse"`.
 - New reusable theme tokens belong in the theme/shared UI layer before feature
   code consumes them.
 - The `poolmaster/no-raw-theme-colors` ESLint rule guards raw Tailwind colour-scale
@@ -847,7 +853,7 @@ Everything else has one home, and it is never a second copy:
   (running text), `meta` (the muted line under a name: counts, dates, a team line), `caption`
   (a small aside such as a timestamp), `label` (a column header or field caption, the muted
   eyebrow look), `value` (a number, with lined-up digits) or `strong` (a name that leads its
-  row), with an optional `tone` (`muted`, `danger`, `primary`), `weight` (`normal`,
+  row), with an optional `tone` (`muted`, `danger`, `accent`), `weight` (`normal`,
   `medium`, `semibold`, `bold`) and `size` (`inherit` keeps a name inside a larger line at that
   line's size). The header's display type (`wordmark`, `nav`, `displayLabel`,
   `display`) and its dark-band tones are `Text` variants too, and `hoverTone` gives a link its

@@ -36,7 +36,7 @@ export const Tones: Story = {
     <div className="flex gap-4">
       <Icon {...args} tone="default" />
       <Icon {...args} tone="muted" />
-      <Icon {...args} tone="primary" />
+      <Icon {...args} tone="accent" />
       <Icon {...args} icon={CircleAlert} tone="danger" />
     </div>
   ),

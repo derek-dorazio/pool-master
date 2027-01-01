@@ -38,7 +38,8 @@ const headingVariants = cva("", {
     },
     tone: {
       default: "text-foreground",
-      primary: "text-primary",
+      /** Gold, in the shade that reads on the surface it is on. */
+      accent: "text-accent",
       /** Takes the colour of what it sits on, such as a navy panel. */
       inherit: "",
     },

@@ -1,4 +1,8 @@
+import postcss from 'postcss';
+import tailwindcss from 'tailwindcss';
+import resolveConfig from 'tailwindcss/resolveConfig';
 import { describe, expect, it } from 'vitest';
+import tailwindConfig from '../../tailwind.config';
 import themeCss from './globals.css?raw';
 
 const definedTokens = new Set([...themeCss.matchAll(/(--[\w-]+):/g)].map(([, name]) => name));
@@ -69,6 +73,30 @@ function contrast(a: string, b: string): number {
   const luminance = (hex: string) => 0.2126 * channel(hex, 1) + 0.7152 * channel(hex, 3) + 0.0722 * channel(hex, 5);
   const [x, y] = [luminance(a), luminance(b)];
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
+/** A colour at a strength over another, as the browser blends it. */
+function over(base: string, colour: string, strength: number): string {
+  const channel = (hex: string, at: number) => Number.parseInt(hex.slice(at, at + 2), 16);
+  return `#${[1, 3, 5]
+    .map((at) => Math.round(channel(base, at) * (1 - strength) + channel(colour, at) * strength).toString(16).padStart(2, '0'))
+    .join('')}`;
+}
+
+/** A value's colour over a ground in one mode, followed through every `var(--…)` and part-strength mix to its #rrggbb. */
+function colourOf(value: string, mode: 'light' | 'dark', ground: string): string {
+  const reference = /^var\((--[\w-]+)\)$/.exec(value)?.[1];
+  if (reference) {
+    return colourOf((mode === 'dark' ? darkTokens.get(reference) : undefined) ?? lightTokens.get(reference) ?? '', mode, ground);
+  }
+  const mix = /^color-mix\(in srgb, (.+) (\d+)%, transparent\)$/.exec(value);
+  return mix ? over(ground, colourOf(mix[1], mode, ground), Number(mix[2]) / 100) : value;
+}
+
+/** The rules Tailwind writes for some classes under the app's own theme. */
+async function cssFor(classes: string): Promise<string> {
+  const plugin = tailwindcss({ ...tailwindConfig, content: [{ raw: classes }], plugins: [] });
+  return (await postcss([plugin]).process('@tailwind utilities;', { from: undefined })).css;
 }
 
 describe('theme file', () => {
@@ -152,44 +180,81 @@ describe('theme file', () => {
     expect(contrast(selected, card)).toBeGreaterThanOrEqual(3);
   });
 
+  describe('words on a page or a card', () => {
+    /** The surfaces that carry words of their own colour: navy, and the selected tab's blue. */
+    const HAS_ITS_OWN_WORDS = /inverse|selected/;
+    const GROUNDS = ['--surface-canvas', '--surface-raised'];
+    const surfaces = [...lightTokens.keys()].filter((name) =>
+      /^--(surface-|workflow-.*surface$|status-.*-surface$|table-.*-surface$)/.test(name)
+      && !HAS_ITS_OWN_WORDS.test(name) && !(lightTokens.get(name) ?? '').includes('inverse'));
+
+    it.each(['light', 'dark'] as const)('the accent and the text colour clear 4.5:1 on every surface in %s mode, its tints over the page and over a card', (mode) => {
+      const tooFaint = ['--text-accent', '--text-primary'].flatMap((words) => surfaces.flatMap((surface) => GROUNDS
+        .filter((ground) => {
+          const fill = colourOf(`var(${surface})`, mode, colourOf(`var(${ground})`, mode, ''));
+          return !(contrast(colourOf(`var(${words})`, mode, fill), fill) >= 4.5);
+        })
+        .map((ground) => `${words} on ${surface} over ${ground}`)));
+
+      expect(surfaces).toEqual(expect.arrayContaining([...GROUNDS, '--surface-quiet-strong', '--surface-row-alt', '--table-row-hover-surface']));
+      expect(tooFaint).toEqual([]);
+    });
+
+    it.each(['light', 'dark'] as const)('a gold icon reads on the gold tint of its own square in %s mode', (mode) => {
+      const card = colourOf('var(--surface-raised)', mode, '');
+      const square = colourOf('color-mix(in srgb, var(--primary) 10%, transparent)', mode, card);
+
+      expect(contrast(colourOf('var(--text-accent)', mode, square), square)).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it('has no gold fill among the text colours, so a word drawn in it is not a class that exists', async () => {
+      const { textColor } = resolveConfig(tailwindConfig).theme;
+
+      expect(textColor['primary']).not.toHaveProperty('DEFAULT');
+      expect(textColor['accent']).toHaveProperty('DEFAULT', 'var(--text-accent)');
+      expect(await cssFor('text-primary hover:text-primary/50')).toBe('');
+      expect(await cssFor('text-primary-foreground')).toContain('var(--primary-foreground)');
+      for (const fill of ['bg-primary', 'bg-primary/10', 'border-primary', 'accent-primary', 'fill-primary', 'bg-accent/30']) {
+        expect(await cssFor(fill)).toMatch(/var\(--(primary|accent)\)/);
+      }
+    });
+  });
+
   describe('on a navy panel', () => {
     const NAVY_SELECTOR = '[data-surface="inverse"] {';
     const navyTokens = tokensIn(themeCss.slice(themeCss.indexOf(NAVY_SELECTOR) + NAVY_SELECTOR.length).split('}')[0] ?? '');
 
-    /** A colour at a strength over another, as the browser blends it. */
-    function over(base: string, colour: string, strength: number): string {
-      const channel = (hex: string, at: number) => Number.parseInt(hex.slice(at, at + 2), 16);
-      return `#${[1, 3, 5]
-        .map((at) => Math.round(channel(base, at) * (1 - strength) + channel(colour, at) * strength).toString(16).padStart(2, '0'))
-        .join('')}`;
-    }
     const navy = lightTokens.get('--color-navy-600') ?? '';
     // The notice's faint panel, white at 10% over the navy: the lightest ground words stand on there.
     const panel = over(navy, '#ffffff', 0.1);
 
-    /** A value's colour over a ground in one mode, followed through every `var(--…)` and part-strength mix to its #rrggbb. */
-    function colourOf(value: string, mode: 'light' | 'dark', ground = panel): string {
-      const reference = /^var\((--[\w-]+)\)$/.exec(value)?.[1];
-      if (reference) {
-        return colourOf((mode === 'dark' ? darkTokens.get(reference) : undefined) ?? lightTokens.get(reference) ?? '', mode, ground);
-      }
-      const mix = /^color-mix\(in srgb, (.+) (\d+)%, transparent\)$/.exec(value);
-      return mix ? over(ground, colourOf(mix[1], mode, ground), Number(mix[2]) / 100) : value;
-    }
+    const onPanel = (value: string, mode: 'light' | 'dark') => colourOf(value, mode, panel);
 
     it.each(['light', 'dark'] as const)('a notice and its button read in %s mode: words clear 4.5:1 and each tone\'s mark 3:1', (mode) => {
       const tones = ['danger', 'info', 'success', 'warning'];
       const tooFaint = (names: string[], least: number) =>
-        names.filter((name) => !(contrast(colourOf(navyTokens.get(name) ?? '', mode), panel) >= least));
+        names.filter((name) => !(contrast(onPanel(navyTokens.get(name) ?? '', mode), panel) >= least));
 
       expect(tooFaint(['--notice-title', '--button-secondary-text', ...tones.map((tone) => `--notice-${tone}-text`)], 4.5)).toEqual([]);
       expect(tooFaint(tones.map((tone) => `--notice-${tone}-mark`), 3)).toEqual([]);
     });
 
+    it.each([
+      ['light', '--surface-inverse'],
+      ['dark', '--surface-inverse'],
+      ['light', '--surface-inverse-deep'],
+      ['dark', '--surface-inverse-deep'],
+    ] as const)('the accent stays gold in %s mode on %s and clears 4.5:1', (mode, ground) => {
+      const fill = colourOf(`var(${ground})`, mode, '');
+
+      expect(navyTokens.get('--text-accent')).toBe('var(--accent-primary)');
+      expect(contrast(colourOf('var(--accent-primary)', mode, fill), fill)).toBeGreaterThanOrEqual(4.5);
+    });
+
     it.each(['light', 'dark'] as const)('the loading, empty and failed lines and Try again clear 4.5:1 in %s mode', (mode) => {
       const words = ['--state-text', '--state-error-text', '--button-link-text', '--button-reason-text'];
 
-      expect(words.filter((name) => !(contrast(colourOf(navyTokens.get(name) ?? '', mode), panel) >= 4.5))).toEqual([]);
+      expect(words.filter((name) => !(contrast(onPanel(navyTokens.get(name) ?? '', mode), panel) >= 4.5))).toEqual([]);
     });
 
     it.each([

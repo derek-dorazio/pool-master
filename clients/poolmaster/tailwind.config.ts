@@ -8,6 +8,16 @@ import tailwindcssAnimate from "tailwindcss-animate";
 const themeColor = (token: string) =>
   `color-mix(in srgb, var(--${token}) calc(<alpha-value> * 100%), transparent)`;
 
+/**
+ * The gold: a fill, an edge or a control's mark, never a word's colour. It is registered in those
+ * sets alone, so there is no `text-primary` class to write: words in gold are `text-accent`, whose
+ * value the theme sets for the surface they are on.
+ */
+const goldFill = {
+  primary: { DEFAULT: themeColor("primary") },
+  accent: { DEFAULT: themeColor("accent") },
+};
+
 const config: Config = {
   darkMode: ["selector", '[data-color-scheme="dark"]'],
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
@@ -95,8 +105,8 @@ const config: Config = {
         ring: themeColor("ring"),
         background: themeColor("background"),
         foreground: themeColor("foreground"),
+        // The words on the gold; the gold itself is `goldFill`, below.
         primary: {
-          DEFAULT: themeColor("primary"),
           foreground: themeColor("primary-foreground"),
         },
         secondary: {
@@ -112,7 +122,6 @@ const config: Config = {
           foreground: themeColor("muted-foreground"),
         },
         accent: {
-          DEFAULT: themeColor("accent"),
           foreground: themeColor("accent-foreground"),
         },
         popover: {
@@ -123,6 +132,15 @@ const config: Config = {
           DEFAULT: themeColor("card"),
           foreground: themeColor("card-foreground"),
         },
+      },
+      backgroundColor: goldFill,
+      borderColor: goldFill,
+      ringColor: goldFill,
+      outlineColor: goldFill,
+      fill: goldFill,
+      accentColor: goldFill,
+      textColor: {
+        accent: { DEFAULT: "var(--text-accent)" },
       },
       fontSize: {
         /** The smallest type: a tag on a board cell, such as a squares box's Q1 or Now. */

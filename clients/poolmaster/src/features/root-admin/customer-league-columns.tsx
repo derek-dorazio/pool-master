@@ -17,7 +17,7 @@ export const customerLeagueColumns = [
   columnHelper.accessor('name', {
     header: 'League',
     meta: { info: 'The league\'s name.', type: { kind: 'text' } },
-    cell: ({ getValue }) => <Text tone="primary" variant="strong">{getValue()}</Text>,
+    cell: ({ getValue }) => <Text tone="accent" variant="strong">{getValue()}</Text>,
   }),
   columnHelper.accessor('leagueCode', {
     header: 'Code',
