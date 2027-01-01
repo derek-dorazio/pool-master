@@ -382,6 +382,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
       score,
       position,
       displayPosition: position === null ? null : String(position),
+      podiumPlace: null,
       scoredPickCount: 4,
       tiebreakerValue: null,
       picksOutsideField: [],
@@ -711,6 +712,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
         squadName: entry.squad.name,
         position: entry.position,
         displayPosition: String(entry.position),
+        podiumPlace: null,
         totalPoints: entry.total,
         correctPickCount: entry.week1?.points ?? 0,
         winningInPlayPickCount: null,
@@ -989,6 +991,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
         livesLeft: entry.outInWeek1 ? 0 : 1,
         position: entry.position,
         displayPosition: entry.displayPosition ?? String(entry.position),
+        podiumPlace: null,
         weeks: weekIds.map((sportEventId, index) => ({
           contestSeasonSlotId: slotOf(world, contestId, sportEventId),
           outcome: index === 0
@@ -1134,6 +1137,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
       squadName: squad.name,
       position,
       displayPosition: String(position),
+      podiumPlace: null,
       points,
       maxPossiblePoints,
       champion: champion ? { sportEventParticipantId: `sep-${champion.name}`, seedNumber: 1, ...champion } : null,

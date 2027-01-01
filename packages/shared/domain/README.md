@@ -42,6 +42,7 @@ are covered by the `sports/` row, not one row each.
 | Matching a provider's games to Season slots | `slot-matching.ts` | `matchProviderSlots`, `placeSlotsByName` |
 | Which provider sessions are played as Rounds | `provider-sessions.ts` | `sessionRounds` |
 | Slot status from its matches, event status from its slots, whether a slot is over or its play has begun | `slot-status.ts` | `isSlotStatusSettled`, `hasSlotPlayBegun`, `seasonSlotStatusOf`, `sportEventStatusStepsOfSlots` (the statuses an event moves through to follow its slots) |
+| Whether a contest counted any of its events, so its result can place anyone | `slot-status.ts` | `countedForContest` (false when every covered slot was called off) |
 | Season competition status from its real slots, Season phase status from its competitions, a competition's champion from its FINAL | `season-competition-status.ts` | `seasonCompetitionStatusOf`, `seasonPhaseStatusOf`, `seasonChampionOf` |
 | Lock times: a slot's or Game's lock from its start and the sports league's lock profile, whether it has passed, and which of two locks stands | `lock-time.ts` | `lockTimeOf`, `isLocked`, `nextLock`, `earliestLock`, `lockStartOf`, `slotToLockNext`; written only by `LockTimeService` |
 | A slot's tiebreaker game | `slot-tiebreaker.ts` | `chooseSlotTiebreakerGame` |
@@ -104,6 +105,7 @@ are covered by the `sports/` row, not one row each.
 | Whether tiered rules fit their tiers (picks per tier, counted scores), and the picks per tier the tiers allow | `tiered-roster.ts` | `tieredRulesProblem`, `tieredRosterChoices` |
 | A contest's tier count and roster size for its rules sentence | `tiered-roster.ts` | `contestTierCounts` |
 | Which contest types pick players | `player-picks.ts` | `picksPlayers`, `PLAYER_PICK_CONTEST_TYPES` |
+| Whether a contest shows its results, can be opened or deleted, and the year whose finished contests list it (#4386) | `contest-status.ts` | `areContestResultsShown`, `CONTEST_RESULTS_SHOWN_IN`, `canOpenContest`, `canDeleteContest`, `contestHistoryYear` |
 | Whether a contest's members choose their picks (a random draw deals them) | `member-picks.ts` | `membersPick` |
 | What makes a team entered in a contest: submitting, holding a box, or joining | `member-picks.ts` | `enteredBy` |
 | Whether an entry was submitted for at least one of its slots | `member-picks.ts` | `hasSubmittedSlot` |
@@ -160,7 +162,7 @@ are covered by the `sports/` row, not one row each.
 | A contest's entries with the name of the team that made each | `EntriesWithSquads` (`contest-entries/entries-with-squads.ts`) | Joins `ContestEntryRepository` with `SquadRepository.findNames`; one named read per board, list, page and email (#3995). Settlement, which names no team, reads the repository |
 | Which championship years a league's contests hold open | `packages/shared/db/final-contest-ports.ts` | `ContestYearReader` (#3998): the calendar, the current year, the hourly year check and the year's close all ask it |
 | Whether a place is shared (`tied`), on a ranked tally or on any board's rows | `cup-points.ts` | `markSharedPlaces`, over every placed row (`rankTallies` marks through it); screens and emails read `tied`, never a "T" in the display position (#2022) |
-| A row's podium place on any board, who leads or won, a sole leader's margin, and the trophy a final place takes | `podium.ts`, `cup-points.ts` | `podiumPlaceFor` on a finishing place; for cups and championship years `tallyPodiumPlace` (none at 0 points), `withPodium` over a whole ranking, `pointsBehindFirst` and `trophyForPlace`; screens read `podiumPlace` and `leadMargin` off the row (#4392) |
+| A row's podium place on any board, who leads or won, a sole leader's margin, and the trophy a final place takes | `podium.ts`, `cup-points.ts` | `podiumPlaceFor` on a finishing place; `contestPodiumPlace` for an entry on a contest's final board (#4386); for cups and championship years `tallyPodiumPlace` (none at 0 points), `withPodium` over a whole ranking, `pointsBehindFirst` and `trophyForPlace`; screens read `podiumPlace` and `leadMargin` off the row (#4392) |
 | The league championship tally, and which records are the Hall of Lame's | `championship.ts` | `tallyChampionship`, `isHallOfLameRecord`; a squad's saved tally becomes the same row through `championshipTallyOf` |
 | What makes two contests the same recurring contest, and so one perpetual trophy | `perpetual-trophy-key.ts` | `trophyKeyOf`: the setup, and for a one-slot contest its covered slot definitions. Called for an open year and once by the year close, which stores the ids; a closed year reads the stored ids and never calls it (#3971) |
 | How a final contest counted in its championship year | `championship.ts` | `contestResultCountOf` (#3971) |

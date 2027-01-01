@@ -1,6 +1,6 @@
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
-import { ContestBoard, ContestEntryMethod, ContestEntryStatus, ContestType, EntryReminderBlock, LineupValue, ParticipantType, ScoringFamily, SeasonSlotStatus, SlotKind, SlotPicksRefusal, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestBoard, ContestEntryMethod, ContestEntryStatus, ContestStatus, ContestType, EntryReminderBlock, LineupValue, ParticipantType, ScoringFamily, SeasonSlotStatus, SlotKind, SlotPicksRefusal, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import {
   toContestEntryDetailResponse,
   toContestEntryDetail,
@@ -22,7 +22,7 @@ const PGA = { ...MASTERS, id: 'event-2', name: 'PGA Championship', startDate: ne
 
 /** A current contest as the service lists it: no close or start, and taking no entries, unless told. */
 function listed(contest: ContestWithSport, overrides: Partial<Omit<CurrentContest, 'contest'>> = {}): CurrentContest {
-  return { contest, locksAt: null, startsAt: null, eventName: null, entriesOpen: false, ...overrides };
+  return { contest, locksAt: null, startsAt: null, eventName: null, entriesOpen: false, canOpen: false, canDelete: false, ...overrides };
 }
 
 /** One contest whole as the service answers it: every covered slot open, nobody entered, the viewer free to enter, unless told. */
@@ -36,10 +36,13 @@ function detail(contest: ContestWithSport, overrides: Partial<ContestDetail> = {
     eventName: null,
     pickWindows: new Map(contest.coveredSlots.map((slot) => [slot.contestSeasonSlotId, { closesAt: null, isOpen: true, isRevealed: false, hasClosed: false }])),
     isPickingOver: false,
+    resultsShown: false,
     myEntryIds: [],
     entriesPerContest: null,
     isFull: false,
     entriesOpen: true,
+    canOpen: false,
+    canDelete: false,
     entryRefusal: null,
     canWithdraw: false,
     canManage: false,
@@ -65,7 +68,7 @@ describe('toContestListResponse', () => {
     ]);
     // A contest list row carries no covered slots, events, entry counts, cap or viewer answer.
     expect(Object.keys(expectDefined(response.contests.at(0))).sort()).toEqual([
-      'board', 'championshipYear', 'contestFormat', 'contestType', 'drawnAt', 'entriesOpen', 'eventName', 'id', 'leagueId', 'locksAt', 'membersPick', 'name', 'sport', 'sportUrlSegment', 'startsAt', 'status',
+      'board', 'canDelete', 'canOpen', 'championshipYear', 'contestFormat', 'contestType', 'drawnAt', 'entriesOpen', 'eventName', 'id', 'leagueId', 'locksAt', 'membersPick', 'name', 'sport', 'sportUrlSegment', 'startsAt', 'status',
     ]);
   });
 
@@ -93,6 +96,18 @@ describe('toContestResponse', () => {
     const { contest } = answerOf(detail(buildContest({ id: 'week-picks', contestType: ContestType.SURVIVOR, sportEventIds: ['event-1'] })));
 
     expect([contest.board, contest.entryMethod]).toEqual([ContestBoard.SURVIVOR, ContestEntryMethod.GAME_PICKS]);
+  });
+
+  it('sends whether a contest can be opened or deleted and whether it shows its results as the service says them (#4386)', () => {
+    const contest = buildContest({ id: 'contest-1' });
+    for (const said of [true, false]) {
+      expect(answerOf(detail(contest, { canOpen: said, canDelete: !said, resultsShown: said })).contest).toMatchObject({ canOpen: said, canDelete: !said, resultsShown: said });
+      expect(toContestListResponse({ contests: [listed(contest, { canOpen: said, canDelete: !said })], noneInAnyView: false }).contests).toEqual([expect.objectContaining({ canOpen: said, canDelete: !said })]);
+    }
+  });
+
+  it.each([[ContestStatus.ACTIVE, null], [ContestStatus.COMPLETED, 2025]])('names the year whose finished contests list a %s contest as %s (#4386)', (status, historyYear) => {
+    expect(answerOf(detail(buildContest({ id: 'contest-1', status, championshipYear: 2025 }))).contest).toMatchObject({ historyYear, championshipYear: 2025 });
   });
 
   it('extends the contest\'s list row: every field of the row, with the same values, is on the one-contest answer', () => {

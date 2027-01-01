@@ -45,6 +45,8 @@ import { SquadStatus,
   type SportEventRoundMatchResults,
   TierSetKind,
   EmailSubjectKind,
+  canDeleteContest,
+  PodiumPlace,
 } from '@poolmaster/shared/domain';
 import { buildContest, buildCoveredSlot, buildMembership, buildUser, buildSportEvent } from '../../factories';
 import {
@@ -503,12 +505,13 @@ describe('ContestService', () => {
         configurations: createMockContestConfigurationRepo(),
         memberships: createMockMembershipRepo(),
       });
+      expect(canDeleteContest(contest)).toBe(true);
       await service.deleteContest('c-1');
       expect(contestRepo.delete).toHaveBeenCalledWith('c-1');
     });
 
-    it('throws when contest is ACTIVE', async () => {
-      const contest = buildContest({ id: 'c-1', status: ContestStatus.ACTIVE });
+    it.each([ContestStatus.OPEN, ContestStatus.ACTIVE, ContestStatus.COMPLETED])('refuses a %s contest, whose answer says it cannot be deleted (#4386), and deletes nothing', async (status) => {
+      const contest = buildContest({ id: 'c-1', status });
       const contestRepo = createMockContestRepo({
         findWithSportById: jest.fn().mockResolvedValue(contest),
       });
@@ -517,9 +520,9 @@ describe('ContestService', () => {
         configurations: createMockContestConfigurationRepo(),
         memberships: createMockMembershipRepo(),
       });
-      await expect(service.deleteContest('c-1')).rejects.toThrow(
-        'DRAFT status',
-      );
+      expect(canDeleteContest(contest)).toBe(false);
+      await expect(service.deleteContest('c-1')).rejects.toMatchObject({ code: 'CONTEST_DELETE_STATUS_INVALID' });
+      expect(contestRepo.delete).not.toHaveBeenCalled();
     });
   });
 
@@ -2387,6 +2390,30 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
       ['entry-2', 1, -9],
       ['entry-1', 2, -4],
     ]);
+  });
+
+  it('sends every entry tied on a final board\'s podium, however many, and lets a total of 0 win; a narrowed board keeps only the rows asked for, each with its place (#4386)', async () => {
+    const tied = Array.from({ length: 60 }, (_, index) => `entry-${String(index + 1)}`);
+    const settledAt = new Date('2026-05-31T22:00:00.000Z');
+    const saved = [...tied.map((id) => ({ id, position: 1, displayPosition: 'T1', totalScore: 0 })), { id: 'entry-last', position: 61, displayPosition: '61', totalScore: 5 }]
+      .map(({ id, ...place }) => ({ ...place, id: `standing-${id}`, contestId: 'contest-1', contestEntryId: id, scoredPickCount: 4, correctPickCount: null, asOf: settledAt, settledAt }));
+    const service = buildService({
+      contests: contestRepoFor({ status: ContestStatus.COMPLETED, coveredSlots: [{ ...coveredSlotOfEvent('event-1', LOCKED_BEFORE_THE_TEST), status: SeasonSlotStatus.COMPLETED }] }),
+      memberships: member(),
+      configurations: configuration(),
+      entries: createMockEntryRepo({ findOnRosterBoard: jest.fn().mockResolvedValue([...tied, 'entry-last'].map((id, index) => ({ ...DEFAULT_ENTRY_WITH_SQUAD, id, entryNumber: index + 1, name: id }))) }),
+      standings: fakeContestEntryStandingRepo({ findByContest: jest.fn().mockResolvedValue(saved) }),
+      slotStandings: fakeContestEntrySlotStandingRepo({ findByContest: jest.fn().mockResolvedValue(saved.map((row) => ({ ...row, contestSeasonSlotId: 'slot-of-event-1' }))) }),
+    });
+
+    const { entries } = (await service.getLeaderboard('contest-1', 'user-1')).board;
+
+    expect(entries.filter((entry) => entry.podiumPlace === PodiumPlace.FIRST).map((entry) => entry.id).sort()).toEqual([...tied].sort());
+    expect(entries.find((entry) => entry.id === 'entry-last')?.podiumPlace).toBeNull();
+
+    // A narrowed board leaves the other winners out, and the row it keeps still says its place.
+    const searched = (await service.getLeaderboard('contest-1', 'user-1', undefined, { search: 'entry-7' })).board.entries;
+    expect(searched.map((entry) => [entry.id, entry.podiumPlace])).toEqual([['entry-7', PodiumPlace.FIRST]]);
   });
 
   it('reads no field, pick or game of a settled event for its lineup board, and says how many picks a full entry holds from its tier set (#4159)', async () => {

@@ -6,19 +6,6 @@
  */
 import type { SurvivorSettledStanding } from '@poolmaster/shared/db';
 import type { Contest } from '@poolmaster/shared/domain';
-import { isSlotCounted } from '@poolmaster/shared/domain';
-
-/**
- * Whether a covered slot of the contest was played and counted, in `sportEventId` where one is
- * named: its settle then saved a standing for every submitted entry. False when every such slot was
- * cancelled (#743), or finished with no event playing it: a completed contest then ranked nobody.
- * Called by the roster and bracket boards of a completed contest. Don't use for: whether a slot of
- * a contest still in play has settled (`findSettledGameSlots`).
- */
-export function countedForContest(contest: Pick<Contest, 'coveredSlots'>, sportEventId?: string): boolean {
-  return contest.coveredSlots.some((slot) => slot.sportEventId !== null
-    && (sportEventId === undefined || slot.sportEventId === sportEventId) && isSlotCounted(slot.status));
-}
 
 /** Refuses a completed contest's board when an entry its settle ranked has no saved standing. Called by the roster, bracket and pick'em boards of a completed contest. */
 export function requireSavedStandings(contestId: string, rankedEntryIds: Iterable<string>, standings: Iterable<{ contestEntryId: string }>): void {

@@ -31,6 +31,7 @@ import type {
   ContestType,
   KnockoutStanding,
   LineupValue,
+  PodiumPlace,
   ScoringFamily,
   SportEventStatus } from '@poolmaster/shared/domain';
 import type { ContestEntrySummaryRow, SportEventParticipantView } from '@poolmaster/shared/db';
@@ -39,6 +40,7 @@ import {
   formatParticipantScore,
   membersPick,
   picksPlayers,
+  contestHistoryYear,
 } from '@poolmaster/shared/domain';
 import {
   type ContestLeaderboardCountingRule,
@@ -139,6 +141,8 @@ export interface ContestEntryEventResultRow {
  * event, and its picks in the shown event with that event's counting.
  */
 export interface ContestLeaderboardEntryRow extends ContestEntryStandingRow {
+  /** Its place on the final board's podium (`contestPodiumPlace`). */
+  podiumPlace: PodiumPlace | null;
   squadName: string;
   events: ContestEntryEventResultRow[];
   /**
@@ -245,10 +249,10 @@ function toContestCoveredSlotDto(contest: Pick<ContestRow, 'contestType' | 'cove
 
 /**
  * A contest as a list row (`ContestSummaryDto`): its own columns, its sport, when it closes and
- * starts and whether it takes entries now.
+ * starts, whether it takes entries now, and whether it can be opened or deleted.
  * Don't use for: one contest whole. Use `toContestDetail`, which calls this.
  */
-function toContestSummary({ contest, locksAt, startsAt, eventName, entriesOpen }: CurrentContest): ContestSummaryDto {
+function toContestSummary({ contest, locksAt, startsAt, eventName, entriesOpen, canOpen, canDelete }: CurrentContest): ContestSummaryDto {
   return {
     id: contest.id,
     name: contest.name,
@@ -266,6 +270,8 @@ function toContestSummary({ contest, locksAt, startsAt, eventName, entriesOpen }
     startsAt: startsAt?.toISOString() ?? null,
     eventName,
     entriesOpen,
+    canOpen,
+    canDelete,
   };
 }
 
@@ -279,7 +285,7 @@ function toContestSummary({ contest, locksAt, startsAt, eventName, entriesOpen }
 function toContestDetail(detail: ContestDetail, entryReminder: EntryReminderOffer | null): ContestDetailDto {
   const { contest } = detail;
   return {
-    ...toContestSummary({ contest, ...detail.times, eventName: detail.eventName, entriesOpen: detail.entriesOpen }),
+    ...toContestSummary({ contest, ...detail.times, eventName: detail.eventName, entriesOpen: detail.entriesOpen, canOpen: detail.canOpen, canDelete: detail.canDelete }),
     sportEvents: contest.sportEventIds.flatMap((sportEventId) => {
       const event = detail.eventsById.get(sportEventId);
       return event ? [toContestSportEventDto(event, detail.tierSetSeasonSlots)] : [];
@@ -299,6 +305,8 @@ function toContestDetail(detail: ContestDetail, entryReminder: EntryReminderOffe
     canManage: detail.canManage,
     entryReminder: entryReminder && toContestEntryReminderOfferDto(entryReminder),
     isPickingOver: detail.isPickingOver,
+    resultsShown: detail.resultsShown,
+    historyYear: contestHistoryYear(contest),
     myEntryIds: detail.myEntryIds,
     endsAt: contest.endsAt?.toISOString() ?? null,
     createdAt: contest.createdAt.toISOString(),

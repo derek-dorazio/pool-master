@@ -53,7 +53,7 @@ import {
   unheldFactsWriteOf,
   type AdminFactSource,
   type StandingAdminOverride,
-  ContestStatus,
+  CONTEST_RESULTS_SHOWN_IN,
   isInField,
   isEventReleased,
 } from '@poolmaster/shared/domain';
@@ -72,9 +72,6 @@ import { fieldRowsHeldByOverrides } from '../admin-overrides/held-rows';
 import { AutoWriteFlag } from '../admin-overrides/decide-auto-write';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
-
-/** The statuses in which a contest's board shows its event's field (#3114). */
-const BOARDS_SHOWN_IN = [ContestStatus.ACTIVE, ContestStatus.COMPLETED] as const;
 
 export interface AddFieldResult {
   added: number;
@@ -548,7 +545,7 @@ export class SportEventParticipantService {
    */
   private async consequencesOf(sportEventId: string, toStatuses: readonly SportEventParticipantStatus[]): Promise<FieldRowStatusConsequence[]> {
     // The boards shown: a live or final contest's (#3114); a draft's or an open one's shows no picks yet.
-    const boardsShowingIt = await this.deps.contests.countOnEvent(sportEventId, BOARDS_SHOWN_IN);
+    const boardsShowingIt = await this.deps.contests.countOnEvent(sportEventId, CONTEST_RESULTS_SHOWN_IN);
     return toStatuses.map((toStatus) => ({ toStatus, boardsShowingIt, undoable: true }));
   }
 

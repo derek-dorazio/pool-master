@@ -124,6 +124,18 @@ export function isSlotCounted(status: SeasonSlotStatus): boolean {
 }
 
 /**
+ * Whether a covered slot of the contest was played and counted, in `sportEventId` where one is
+ * named: its settle then saved a standing for every submitted entry. False when every such slot was
+ * cancelled (#743), or finished with no event playing it: a completed contest then ranked nobody.
+ * Read by a completed contest's boards and its podium (`contestPodiumPlace`). Don't use for: whether a slot of
+ * a contest still in play has settled (`findSettledGameSlots`).
+ */
+export function countedForContest(contest: { readonly coveredSlots: readonly { readonly sportEventId: string | null; readonly status: SeasonSlotStatus }[] }, sportEventId?: string): boolean {
+  return contest.coveredSlots.some((slot) => slot.sportEventId !== null
+    && (sportEventId === undefined || slot.sportEventId === sportEventId) && isSlotCounted(slot.status));
+}
+
+/**
  * The status a slot's Matches give it: CANCELLED when the feed cancelled every one of them (18.A),
  * COMPLETED by its family's rule, IN_PROGRESS once any Match has started, SCHEDULED before. A
  * COMPLETED or CANCELLED slot keeps its status.

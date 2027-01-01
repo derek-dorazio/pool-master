@@ -140,6 +140,7 @@ import {
   itemAt,
   RefusalOffer,
   isLeagueReadOnly,
+  canOpenContest,
 } from '@poolmaster/shared/domain';
 import { toEffectiveTierDtoList, withScoringOfType } from '../../mappers/contest-management.mapper';
 import { eventOpening, scoresKnockoutRounds, type EventOpeningReason } from './contest-opening';
@@ -1084,7 +1085,7 @@ export class ContestManagementService {
       throw new ContestManagementError('Contest not found', 'CONTEST_NOT_FOUND', 404);
     }
     this.assertLeagueWritable(contest, { status: contest.leagueStatus });
-    if (contest.status !== ContestStatus.DRAFT) {
+    if (!canOpenContest(contest)) {
       this.logger.warn({ contestId, status: contest.status }, 'contest management open contest refused for a contest that is not a draft');
       throw contestNotDraftError();
     }
@@ -1390,7 +1391,7 @@ export class ContestManagementService {
    * here as there, never a check quietly skipped (#2302).
    */
   private async openBlockedBy(contest: ContestWithDraw, configuration: { rules: ContestRules }, choicesByEvent: TieredChoicesByEvent): Promise<ContestOpenRefusal | null> {
-    if (contest.status !== ContestStatus.DRAFT) return null;
+    if (!canOpenContest(contest)) return null;
     return this.openingRefusal(contest, await this.findContestSportEvents(contest), configuration.rules, contestCutoff(configuration.rules, contest), choicesByEvent);
   }
 
