@@ -9,8 +9,8 @@ export function leagueMemberReads(leagueId: string) {
 }
 
 /**
- * A league's member roster, indexed by user (#202): Invites names who sent each
- * invite from it, and League settings has its commissioners from its own read. A squad owner's league role comes on the squad read
+ * A league's member roster, indexed by user (#202): League settings names the commissioners from
+ * it and Invites names who sent each invite. A squad owner's league role comes on the squad read
  * itself (#1202), so the team pages no longer read this.
  *
  * This is NOT viewer context. `LeagueMembershipDto` here is every member's edge, and the
