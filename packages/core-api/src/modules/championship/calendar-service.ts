@@ -6,10 +6,9 @@
 
 import type { ChampionshipSeasonReader, ClosedYearReader, ContestYearReader, LeagueMembershipRepository } from '@poolmaster/shared/db';
 import type { Clock } from '../../core/clock';
-import { type ChampionshipCalendar, type ChampionshipCalendarYear, championshipCalendar, championshipYearSettlesAt, ContestStatus, currentChampionshipYear, type UnfinishedContest } from '@poolmaster/shared/domain';
+import { type ChampionshipCalendar, type ChampionshipCalendarYear, championshipCalendar, championshipYearSettlesAt, ContestStatus, currentChampionshipYear, type UnfinishedContest, managesLeague } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { ContestViewer } from '../contests/service';
-import { managesLeague } from '../leagues/league-manager';
 import type { SettleSeasons } from './settle-seasons';
 
 export interface ChampionshipCalendarServiceDeps {

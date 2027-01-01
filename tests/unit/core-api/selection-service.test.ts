@@ -49,6 +49,7 @@ import {
 } from '../../support/repo-fakes';
 import { stubInstance } from '../../support/stub-instance';
 import { sportEventPlayOf, sportEventRowOf } from '../../support/sport-event-reads';
+import { withTypeDefinition } from '../../support/contest-type-definitions';
 
 // #324 — SelectionService over port fakes.
 //
@@ -108,7 +109,7 @@ const TIMESTAMPS = {
 };
 
 function contest(overrides: Partial<Contest> = {}): Contest {
-  return {
+  return withTypeDefinition({
     id: CONTEST_ID,
     leagueId: LEAGUE_ID,
     leagueStatus: LeagueStatus.ACTIVE,
@@ -132,7 +133,7 @@ function contest(overrides: Partial<Contest> = {}): Contest {
     squaresGame: undefined,
     ...TIMESTAMPS,
     ...overrides,
-  };
+  });
 }
 
 function configuration(overrides: Partial<ContestConfiguration> = {}): ContestConfiguration {
@@ -2305,7 +2306,7 @@ describe('SelectionService pick window: the contest\'s covered slots, not its ev
 
   it('runs a sweepstakes draw while the event is under way at its play-in and the covered round is still to start', async () => {
     const { service, recordDraw } = setup({
-      contest: { ...roundOf64(SeasonSlotStatus.SCHEDULED), contestType: ContestType.RANDOM_DRAW },
+      contest: withTypeDefinition({ ...roundOf64(SeasonSlotStatus.SCHEDULED), contestType: ContestType.RANDOM_DRAW }),
       configuration: { rules: { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 2, countedScores: 1 } },
       entries: [entry(ENTRY_ID, SQUAD_ID), entry(OTHER_ENTRY_ID, 'squad-2')],
       sportEvent: PLAY_IN_UNDER_WAY,

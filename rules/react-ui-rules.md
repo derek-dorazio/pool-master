@@ -646,7 +646,8 @@ Everything else has one home, and it is never a second copy:
 - Decide what a viewer may do from the league context (`viewer.isMember`,
   `managesLeague`, `isRootAdmin`, `mySquadId`) at the page that renders the
   action. `managesLeague` is the API's answer (root admin or active
-  commissioner), as are `seesSetupGuide` and the leagues list's
+  commissioner), as are `seesSetupGuide`, `changeRefusal` (why the league takes
+  no changes now), `canLeave`, `canActivate`, `canDelete` and the leagues list's
   `commissionerLeagueIds`, `offeredLeagueIds` (what the selector lists),
   `runningLeagueIds` and `runsOnlyInactiveLeagues` (#3169); never rebuild them
   from the membership role or the league's status. Do not scatter ad hoc role checks across subcomponents; pass the

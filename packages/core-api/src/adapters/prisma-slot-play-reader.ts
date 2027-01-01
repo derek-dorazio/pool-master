@@ -5,7 +5,7 @@
 
 import { PrismaStartPrecision, type Prisma } from '@prisma/client';
 import type { CompletedSlotGame, DatedSlot, EventOnSlot, EventSlotKey, EventSlotKickoffs, EventSlotLockGames, EventSlotPlay, EventSlotRound, EventSlotTake, FinalSlotPlay, GameLockWrites, PairedMatch, PlacedSlot, PlayInMatchAdvances, SlotPlay, SlotStartPlay, SlotPlayReader, SlotPlayWriter } from '@poolmaster/shared/db';
-import { gameKickoffWithPrecisionOf, MatchStatus, NOT_OVER_SPORT_EVENT_STATUSES, ProviderSyncKind, SportEventStatus } from '@poolmaster/shared/domain';
+import { gameKickoffWithPrecisionOf, MatchStatus, NOT_OVER_SPORT_EVENT_STATUSES, ProviderSyncKind, SportEventStatus, isEventReleased } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
 import { updateGamesWhere, updateMatchesWhere } from './match-status';
 import { lockOf, notLockedWhere, sameLockGroups } from './prisma-lock';
@@ -94,7 +94,7 @@ export class PrismaSlotPlayReader implements SlotPlayReader {
 
   async findEventOnSlot(seasonSlotId: string): Promise<EventOnSlot | null> {
     const slot = await this.prisma.sportEventSlot.findFirst({ relationLoadStrategy: 'join', where: { seasonSlot: { id: seasonSlotId } }, select: { sportEvent: { select: { id: true, sportLeagueSeasonId: true, status: true } } } });
-    return slot === null ? null : { id: slot.sportEvent.id, sportLeagueSeasonId: slot.sportEvent.sportLeagueSeasonId, isDraft: slot.sportEvent.status === SportEventStatus.DRAFT };
+    return slot === null ? null : { id: slot.sportEvent.id, sportLeagueSeasonId: slot.sportEvent.sportLeagueSeasonId, isDraft: !isEventReleased(slot.sportEvent) };
   }
 
   async findOfEvents(sportEventIds: readonly string[]): Promise<EventSlotPlay[]> {

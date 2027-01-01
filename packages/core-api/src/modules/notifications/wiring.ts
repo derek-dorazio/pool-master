@@ -53,12 +53,15 @@ import type {
   SquadMembershipRepository,
   StandingsEmailPositionRepository,
   UserRepository,
+  ContestTypeDefinitionReader,
 } from '@poolmaster/shared/db';
 import type { EntryWithSquadReads } from '../contest-entries';
 import type { GamePickReads } from '../contest-entry-picks/game-picks';
 
 /** The ports this module's factories read, named as the composition root names them (#3004). */
 export interface NotificationPorts {
+  /** What each contest type is (#4419). */
+  readonly contestTypeDefinitions: ContestTypeDefinitionReader;
   readonly eventSetSlots: EventSetSlotReads;
   readonly contestConfigurations: Pick<ContestConfigurationRepository, 'findRosterRulesByContest' | 'findRulesByContest' | 'findRulesByContests' | 'findScoringDefinitionByContest' | 'findSummarySettingsByContest'>;
   readonly contestEntries: Pick<ContestEntryRepository, 'findEntrants' | 'findEntrantsOfSlot' | 'findToRemind' | 'findWithTiebreakerGuessOnSlot'>;
@@ -240,7 +243,7 @@ export function createEntryReceipts(ports: Pick<NotificationPorts, 'leagues' | '
 }
 
 /** Live standings (#877), told by jobs a results write queues (#2849), not by a sweep. */
-export function createLiveStandings(ports: Pick<NotificationPorts, 'eventSetSlots' | 'sportEventParticipants' | 'contestEntrySlotStandings' | 'contests' | 'leagues' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEventRounds' | 'sportEvents' | 'squadMemberships' | 'standingsEmailPositions' | 'users'>, options: {
+export function createLiveStandings(ports: Pick<NotificationPorts, 'eventSetSlots' | 'contestTypeDefinitions' | 'sportEventParticipants' | 'contestEntrySlotStandings' | 'contests' | 'leagues' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEventRounds' | 'sportEvents' | 'squadMemberships' | 'standingsEmailPositions' | 'users'>, options: {
   email: EmailService;
   jobs: JobRequests;
   readConfig: () => EmailConfig;
@@ -251,6 +254,7 @@ export function createLiveStandings(ports: Pick<NotificationPorts, 'eventSetSlot
   leaderboards: LiveStandingsDeps['leaderboards'];
 }): LiveStandings {
   return new LiveStandings({
+    contestTypeDefinitions: ports.contestTypeDefinitions,
     contests: ports.contests,
     sportEvents: ports.sportEvents,
     eventField: createEventFieldReader(ports),

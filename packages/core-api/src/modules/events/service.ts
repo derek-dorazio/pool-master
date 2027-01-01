@@ -1363,7 +1363,7 @@ export class SportEventService {
   async releaseEvent(sportEventId: string): Promise<SportEventReleaseResult> {
     await requireYearOpen(this.deps.years, { sportEventId });
     const event = await this.requireSummaryEvent(sportEventId, { released: false });
-    if (event.status !== SportEventStatus.DRAFT) {
+    if (isEventReleased(event)) {
       this.deps.logger?.warn({ sportEventId, status: event.status }, 'Refused to release a sport event that is not a draft');
       throw new SportEventError(
         `Sport event ${sportEventId} has already been released.`,
@@ -1405,7 +1405,7 @@ export class SportEventService {
    */
   private releaseConsequenceOf(subject: ReleaseSubject, checks: readonly ReleaseCheck[]): EventReleaseConsequence | null {
     const { event, sync, slots, tierSetSlot } = subject;
-    if (event.status !== SportEventStatus.DRAFT || manualReleaseBlockers(checks).length > 0) return null;
+    if (isEventReleased(event) || manualReleaseBlockers(checks).length > 0) return null;
     const now = this.now();
     const released = { ...event, status: SportEventStatus.SCHEDULED };
     const playable = slots.filter((slot) => slot.status !== SeasonSlotStatus.CANCELLED);
@@ -1461,7 +1461,7 @@ export class SportEventService {
 
   /** Why the event is no longer one to release on its own, or null when it still is. */
   private async autoReleaseSkipReason(event: SportEventSyncDetail): Promise<ReleaseAttemptSkipReason | null> {
-    if (event.status !== SportEventStatus.DRAFT) return ReleaseAttemptSkipReason.NOT_DRAFT;
+    if (isEventReleased(event)) return ReleaseAttemptSkipReason.NOT_DRAFT;
     if (!isProviderSyncedEvent(event)) return ReleaseAttemptSkipReason.NOT_SYNCED;
     const [sportLeague, slots] = await Promise.all([
       this.deps.sportLeagues.findReleaseSettings(event.sportLeagueId),
@@ -1602,7 +1602,7 @@ export class SportEventService {
 
   /** A root admin's summary, with a DRAFT event's ready checks. */
   private async withReleaseChecks(summary: SportEventAdminSummary): Promise<SportEventAdminSummary> {
-    if (summary.event.status !== SportEventStatus.DRAFT) return summary;
+    if (isEventReleased(summary.event)) return summary;
     const releaseChecks = await this.releaseChecksFor(summary);
     return { ...summary, releaseChecks, releaseConsequence: this.releaseConsequenceOf(summary, releaseChecks) };
   }

@@ -52,6 +52,7 @@ import type {
   SquadMembershipRepository,
   StandingsEmailPositionRepository,
   UserRepository,
+  ContestTypeDefinitionReader,
 } from '@poolmaster/shared/db';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import {
@@ -65,6 +66,7 @@ import {
   type SportEventRoundMatchStructure,
   SportEventStatus,
   type Contest,
+  type ContestTypeDefinition,
   type ContestRow,
   type ContestWithCoverage,
   type ContestWithDraw,
@@ -117,6 +119,8 @@ const STANDINGS_GRACE_MS = 60 * 60_000;
 const STANDINGS_LEADERS = 10;
 
 export interface LiveStandingsDeps {
+  /** Every contest type's definition, for the types whose live contests on an event are told (#4419). */
+  contestTypeDefinitions: Pick<ContestTypeDefinitionReader, 'allDefinitions'>;
   /** The league's commissioners and entrants, whom the email goes to. */
   users: Pick<UserRepository, 'findActiveCommissionersAnd'>;
   contests: Pick<ContestRepository, 'findWithDrawById' | 'findLiveIdsOnEvent'>;
@@ -183,15 +187,17 @@ interface StandingsWindow {
   isOpen: (at: Date) => boolean;
 }
 
-/** The contest types told their live standings: roster, pick'em, survivor and bracket contests. */
-const LIVE_STANDINGS_CONTEST_TYPES: readonly ContestType[] = Object.values(ContestType).filter((contestType) => isRosterContestType(contestType)
-  || contestType === ContestType.PICK_EM
-  || contestType === ContestType.SURVIVOR
-  || contestType === ContestType.BRACKET);
+/** Whether a contest of this type is told its live standings: roster, pick'em, survivor and bracket contests. */
+function isLiveStandingsType(typeDefinition: ContestTypeDefinition): boolean {
+  return isRosterContestType(typeDefinition)
+    || typeDefinition.code === ContestType.PICK_EM
+    || typeDefinition.code === ContestType.SURVIVOR
+    || typeDefinition.code === ContestType.BRACKET;
+}
 
 /** Whether a contest is told its live standings, by its type. */
-function isLiveStandingsContest(contest: Pick<Contest, 'contestType'>): boolean {
-  return LIVE_STANDINGS_CONTEST_TYPES.includes(contest.contestType);
+function isLiveStandingsContest(contest: Pick<Contest, 'typeDefinition'>): boolean {
+  return isLiveStandingsType(contest.typeDefinition);
 }
 
 export class LiveStandings {
@@ -203,7 +209,8 @@ export class LiveStandings {
    * moment the write made is due. It reads those contests' ids once and tells none itself.
    */
   async queueEventContests(sportEventId: string, now: Date): Promise<BackgroundJobAnswer> {
-    const contestIds = await this.deps.contests.findLiveIdsOnEvent(sportEventId, LIVE_STANDINGS_CONTEST_TYPES);
+    const liveStandingsTypes = this.deps.contestTypeDefinitions.allDefinitions().filter(isLiveStandingsType).map((each) => each.code);
+    const contestIds = await this.deps.contests.findLiveIdsOnEvent(sportEventId, liveStandingsTypes);
     if (contestIds.length === 0) return DISCARD_BACKGROUND_JOB;
     const runAt = new Date(now.getTime() + this.deps.readConfig().standingsBufferMinutes * 60_000);
     // One check per live contest on the event whose results were written (#2849).
@@ -272,7 +279,7 @@ export class LiveStandings {
     const isDue = (at: Date): boolean => lateBy(at) >= 0 && lateBy(at) <= STANDINGS_GRACE_MS;
     // Still to tell: due now, or not yet due, rather than past its hour.
     const window: StandingsWindow = { isDue, isOpen: (at) => lateBy(at) <= STANDINGS_GRACE_MS };
-    if (isRosterContestType(contest.contestType)) {
+    if (isRosterContestType(contest.typeDefinition)) {
       return [
         ...await this.dueRoundStandings(contest, contestEvents, isDue),
         ...await this.dueEventResults(contest, contestEvents, window),

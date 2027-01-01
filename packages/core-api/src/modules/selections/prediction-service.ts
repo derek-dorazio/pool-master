@@ -1491,13 +1491,14 @@ export class PredictionService {
 
   /** The contest's week on one covered slot; refused for a contest that picks no games, or a slot it does not cover. */
   private contestWeekOf(contest: ContestWithCoverage, contestSeasonSlotId: string): ContestWeek {
-    const { contestType } = contest;
-    if (contestType === ContestType.SQUARES) {
+    const { typeDefinition } = contest;
+    if (typeDefinition.code === ContestType.SQUARES) {
       throw selectionErrors.contestTakesSquares(contest.id);
     }
-    if (!isPredictionContestType(contestType)) {
+    if (!isPredictionContestType(typeDefinition)) {
       throw selectionErrors.contestTakesRosterPicks(contest.id);
     }
+    const contestType = typeDefinition.code;
     // A pick'em or survivor week is its covered slot, on its own games and window, whatever event
     // plays it (#2016, 18.A0); a bracket's one entry slot stands for every covered slot.
     const scope = entrySlotScope(contest, contestSeasonSlotId);

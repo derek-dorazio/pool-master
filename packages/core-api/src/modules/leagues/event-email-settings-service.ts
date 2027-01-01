@@ -8,7 +8,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueFavoriteSportLeagueRepository, LeagueRepository, SportLeagueRepository } from '@poolmaster/shared/db';
-import { EventEmailDelivery, isActiveLeague, PlanFeature, type League } from '@poolmaster/shared/domain';
+import { EventEmailDelivery, PlanFeature, type League, isLeagueReadOnly } from '@poolmaster/shared/domain';
 import type { UpdateLeagueEventEmailSettingsRequest } from '@poolmaster/shared/dto';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { PlanFeatureNotIncludedError } from '../plans/plan-feature-error';
@@ -22,29 +22,26 @@ export interface LeagueEventEmailSettingsServiceDeps {
   logger?: FastifyBaseLogger;
 }
 
+/** What a save of the event email settings leaves: every value its form holds. */
+export interface SavedEventEmailSettings {
+  league: League;
+  favoriteSportLeagueIds: string[];
+}
+
 /** Owns how a league's commissioners hear about upcoming events. */
 export class LeagueEventEmailSettingsService {
   constructor(private readonly deps: LeagueEventEmailSettingsServiceDeps) {}
 
   /**
-   * The league's favorite sport league ids, in the platform's sport league order, for its settings
-   * and the favorites form. Don't use for: Create contest's menu (`CreateContestMenuReader.menuOf`,
-   * which gives the favorites with the leagues it uses).
-   */
-  async favoritesOf(leagueId: string): Promise<string[]> {
-    return this.deps.favorites.findByLeague(leagueId);
-  }
-
-  /**
    * Replaces the league's favorite sport leagues and delivery. Each id must be a sport league;
    * repeats count once. The weekly digest stands in for "Coming up soon", so turning it on needs
    * that email in the league's plan; one email per event, or a digest the league already has, is
-   * saved on every plan.
+   * saved on every plan. Answers the league and its favorites as saved, in the platform's order.
    */
-  async update(leagueId: string, updates: UpdateLeagueEventEmailSettingsRequest): Promise<League> {
+  async update(leagueId: string, updates: UpdateLeagueEventEmailSettingsRequest): Promise<SavedEventEmailSettings> {
     const league = await this.deps.leagues.findById(leagueId);
     if (!league) throw new LeagueNotFoundError(leagueId);
-    if (!isActiveLeague(league)) {
+    if (isLeagueReadOnly(league)) {
       throw new LeagueOperationError(
         'Inactive leagues are read-only outside lifecycle actions',
         'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE',
@@ -78,6 +75,6 @@ export class LeagueEventEmailSettingsService {
       action: 'league.updateEventEmailSettings.success',
       data: { leagueId, favoriteCount: favorites.length, eventEmailDelivery: updates.eventEmailDelivery },
     }, 'Updated league event email settings');
-    return updated;
+    return { league: updated, favoriteSportLeagueIds: await this.deps.favorites.findByLeague(leagueId) };
   }
 }

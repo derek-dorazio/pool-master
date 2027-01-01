@@ -176,6 +176,7 @@ function row(n: number, overrides: Partial<ContestEntryStandingSummaryDto> = {})
     position: n,
     tied: false,
     displayPosition: String(n),
+    podiumPlace: null,
     totalText: String(n - 10),
     standing: { kind: 'ROSTER' },
     ...overrides,

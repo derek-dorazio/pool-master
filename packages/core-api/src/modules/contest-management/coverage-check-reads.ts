@@ -8,39 +8,36 @@
  */
 import type { SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
 import { BatchedRead, batchedByIds } from '../../core/batched-read';
+import type { ContestSetAsk } from '../events/event-set-slot-reader';
 import type { SeasonPoolRequest, SportEventTierService } from '../events/sport-event-tier-service';
 import type { LeaguePollSizes } from '../sport-catalog/league-poll-sizes';
 import type { ContestCreateSportEventReader } from './service';
 
 export interface CoverageCheckReads {
   events: Pick<ContestCreateSportEventReader, 'findByIds' | 'findCutoffTimings' | 'countEventGames' | 'findKnockoutProblems' | 'findBracketProblems' | 'findActiveFieldPrices' | 'findEventShapes'>;
-  tiers: Pick<SportEventTierService, 'tierSizes' | 'salaryCaps' | 'seasonPoolValues'>;
+  tiers: Pick<SportEventTierService, 'tierSizes' | 'salaryCapOfEach' | 'seasonPoolValues'>;
   pollSizes: Pick<LeaguePollSizes, 'ofLeagues'>;
 }
 
+/** A read of a map by id: one read of every id asked for, each asker given its own ids' entries. */
+function batchedMap<Value>(read: (ids: readonly string[]) => Promise<ReadonlyMap<string, Value>>) {
+  const batch = new BatchedRead<readonly string[], Map<string, Value>>(async (asks) => {
+    const all = await read([...new Set(asks.flat())]);
+    return asks.map((asked) => new Map(asked.flatMap((id): Array<[string, Value]> => {
+      const value = all.get(id);
+      return value === undefined ? [] : [[id, value]];
+    })));
+  });
+  return (ids: readonly string[]): Promise<Map<string, Value>> => batch.load(ids);
+}
+
 /**
- * A read of a map by id, with the same options for every ask of a batch: one read of every id
- * asked for under those options, each asker given its own ids' entries. Asks with other options are
- * read in a batch of their own.
+ * A read of the set each ask picks from: one read of every ask, though each start covers other
+ * slots and so may pick from another set (#4416), each asker given its own answers in its order.
  */
-function batchedMap<Value, Options>(read: (ids: readonly string[], options: Options) => Promise<ReadonlyMap<string, Value>>) {
-  const batches = new Map<string, BatchedRead<readonly string[], Map<string, Value>>>();
-  return (ids: readonly string[], options: Options): Promise<Map<string, Value>> => {
-    // The options are plain data (a set kind, slot definition ids): equal data reads as one batch.
-    const key = JSON.stringify(options ?? null);
-    let batch = batches.get(key);
-    if (batch === undefined) {
-      batch = new BatchedRead(async (asks) => {
-        const all = await read([...new Set(asks.flat())], options);
-        return asks.map((asked) => new Map(asked.flatMap((id): Array<[string, Value]> => {
-          const value = all.get(id);
-          return value === undefined ? [] : [[id, value]];
-        })));
-      });
-      batches.set(key, batch);
-    }
-    return batch.load(ids);
-  };
+function batchedSets<Answer>(read: (asks: readonly ContestSetAsk[]) => Promise<readonly Answer[]>) {
+  const batch = new BatchedRead<ContestSetAsk, Answer>(read);
+  return (asks: readonly ContestSetAsk[]): Promise<Answer[]> => Promise.all(asks.map((ask) => batch.load(ask)));
 }
 
 /**
@@ -74,9 +71,6 @@ export function batchedCoverageReads(direct: CoverageCheckReads): CoverageCheckR
   const gameCounts = batchedMap((ids: readonly string[]) => direct.events.countEventGames(ids));
   const knockoutProblems = batchedMap(async (ids: readonly string[]) => direct.events.findKnockoutProblems(ids, await shapes(ids)));
   const bracketProblems = batchedMap(async (ids: readonly string[]) => direct.events.findBracketProblems(ids, await shapes(ids)));
-  const prices = batchedMap((ids: readonly string[]) => direct.events.findActiveFieldPrices(ids));
-  const tierSizes = batchedMap((ids: readonly string[], choice: Parameters<SportEventTierService['tierSizes']>[1]) => direct.tiers.tierSizes(ids, choice));
-  const salaryCaps = batchedMap((ids: readonly string[], choice: Parameters<SportEventTierService['salaryCaps']>[1]) => direct.tiers.salaryCaps(ids, choice));
   const pollRankCounts = batchedMap((ids: readonly string[]) => direct.pollSizes.ofLeagues(ids));
   const seasonPools = new BatchedRead<SeasonPoolRequest, Awaited<ReturnType<SportEventTierService['seasonPoolValues']>>[number]>(async (asks) => {
     const answers = await direct.tiers.seasonPoolValues(asks);
@@ -90,18 +84,18 @@ export function batchedCoverageReads(direct: CoverageCheckReads): CoverageCheckR
     events: {
       findByIds: (ids) => eventsById.load(ids),
       findCutoffTimings: (sportEvents, cutoff) => direct.events.findCutoffTimings(sportEvents, cutoff),
-      countEventGames: (ids) => gameCounts(ids, undefined),
-      findKnockoutProblems: (ids) => knockoutProblems(ids, undefined),
-      findBracketProblems: (ids) => bracketProblems(ids, undefined),
-      findActiveFieldPrices: (ids) => prices(ids, undefined),
+      countEventGames: (ids) => gameCounts(ids),
+      findKnockoutProblems: (ids) => knockoutProblems(ids),
+      findBracketProblems: (ids) => bracketProblems(ids),
+      findActiveFieldPrices: batchedSets((asks) => direct.events.findActiveFieldPrices(asks)),
       findEventShapes: (ids) => shapes(ids),
     },
     tiers: {
-      tierSizes: (ids, choice) => tierSizes(ids, choice),
-      salaryCaps: (ids, choice) => salaryCaps(ids, choice),
+      tierSizes: batchedSets((asks) => direct.tiers.tierSizes(asks)),
+      salaryCapOfEach: batchedSets((asks) => direct.tiers.salaryCapOfEach(asks)),
       seasonPoolValues: async (requests) => Promise.all(requests.map(async (request) => ({ ...(await seasonPools.load(request)), request }))),
     },
-    pollSizes: { ofLeagues: (ids) => pollRankCounts(ids, undefined) },
+    pollSizes: { ofLeagues: (ids) => pollRankCounts(ids) },
   };
 }
 
@@ -115,13 +109,13 @@ export function tierSizesReadOnce(direct: CoverageCheckReads): CoverageCheckRead
   return {
     ...direct,
     tiers: {
-      tierSizes: (ids, choice) => {
-        const key = JSON.stringify([ids, choice]);
-        const sizes = read.get(key) ?? direct.tiers.tierSizes(ids, choice);
+      tierSizes: (asks) => {
+        const key = JSON.stringify(asks);
+        const sizes = read.get(key) ?? direct.tiers.tierSizes(asks);
         read.set(key, sizes);
         return sizes;
       },
-      salaryCaps: (ids, choice) => direct.tiers.salaryCaps(ids, choice),
+      salaryCapOfEach: (asks) => direct.tiers.salaryCapOfEach(asks),
       seasonPoolValues: (requests) => direct.tiers.seasonPoolValues(requests),
     },
   };

@@ -5,7 +5,7 @@
 
 import { MatchStatus, SeasonSlotStatus, SlotWindowStatus, SportEventStatus, ScoringFamily } from '@poolmaster/contract';
 import { isMatchDecided, isMatchUnplayed } from './match-status';
-import { SPORT_EVENT_STATUS_MOVES } from './sport-event-status';
+import { DAY_ONLY_SLOT_STARTED_STATUSES, SPORT_EVENT_STATUS_MOVES } from './sport-event-status';
 import { isDeclaredStatusMove, type AnyStatusMove, type StatusMove, type StatusMoves } from './status-moves';
 
 /**
@@ -91,6 +91,16 @@ export function isSlotStatusSettled(status: SeasonSlotStatus): boolean {
   return SETTLED_SLOT_STATUSES.includes(status);
 }
 
+/**
+ * Whether a slot's play has begun, by its status: under way or over (`DAY_ONLY_SLOT_STARTED_STATUSES`).
+ * A cancelled slot was never played, so it has not.
+ * Don't use for: whether a slot has started for its picks and contests, which its posted start says
+ * (`hasSeasonSlotStarted`).
+ */
+export function hasSlotPlayBegun(status: SeasonSlotStatus): boolean {
+  return DAY_ONLY_SLOT_STARTED_STATUSES.includes(status);
+}
+
 /** Statuses of a slot whose play is not over: still to start, or under way. */
 export const NOT_OVER_SEASON_SLOT_STATUSES: readonly SeasonSlotStatus[] = Object.values(SeasonSlotStatus)
   .filter((status) => !isSlotStatusSettled(status));
@@ -111,6 +121,18 @@ export function takesAnEvent(slot: { readonly sportEventId: string | null; reado
  */
 export function isSlotCounted(status: SeasonSlotStatus): boolean {
   return status === SeasonSlotStatus.COMPLETED;
+}
+
+/**
+ * Whether a covered slot of the contest was played and counted, in `sportEventId` where one is
+ * named: its settle then saved a standing for every submitted entry. False when every such slot was
+ * cancelled (#743), or finished with no event playing it: a completed contest then ranked nobody.
+ * Read by a completed contest's boards and its podium (`contestPodiumPlace`). Don't use for: whether a slot of
+ * a contest still in play has settled (`findSettledGameSlots`).
+ */
+export function countedForContest(contest: { readonly coveredSlots: readonly { readonly sportEventId: string | null; readonly status: SeasonSlotStatus }[] }, sportEventId?: string): boolean {
+  return contest.coveredSlots.some((slot) => slot.sportEventId !== null
+    && (sportEventId === undefined || slot.sportEventId === sportEventId) && isSlotCounted(slot.status));
 }
 
 /**
@@ -192,7 +214,7 @@ function sportEventStatusOfSlots(slotStatuses: readonly SeasonSlotStatus[]): Spo
   if (slotStatuses.every((status) => status === SeasonSlotStatus.CANCELLED)) return SportEventStatus.CANCELLED;
   if (slotStatuses.every(isSlotStatusSettled)) return SportEventStatus.COMPLETED;
   // A cancelled slot was never played, so it starts nothing: the event waits for its other slots.
-  return slotStatuses.some((status) => status === SeasonSlotStatus.IN_PROGRESS || status === SeasonSlotStatus.COMPLETED)
+  return slotStatuses.some(hasSlotPlayBegun)
     ? SportEventStatus.IN_PROGRESS
     : SportEventStatus.SCHEDULED;
 }

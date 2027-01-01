@@ -84,6 +84,7 @@ async function page(sportLeagueId: string, options: { daysAhead: number; withTie
         sportLeagueId, contestType: ContestType.TIERED, templateKey: `${URL_SEGMENT_PREFIX}-tiered-${suffix}`, name: 'Tiered',
         description: 'A test setup.', sortOrder: 1, coverageMode: 'ONE_SLOT', active: true,
         rulesConfigurationId: await newTemplateRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }),
+        slots: { create: { sportLeagueCompetitionSlotId: definitionId } },
       },
       select: { id: true },
     });
@@ -96,6 +97,7 @@ async function page(sportLeagueId: string, options: { daysAhead: number; withTie
       sportLeagueId, contestType: ContestType.CLUTCH_CARD, templateKey: `${URL_SEGMENT_PREFIX}-clutch-${suffix}`, name: 'Clutch Card',
       description: 'A test setup.', sortOrder: 2, coverageMode: 'ONE_SLOT', active: true,
       rulesConfigurationId: await newTemplateRulesConfigurationId(prisma, { contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 4 }),
+      slots: { create: { sportLeagueCompetitionSlotId: definitionId } },
     },
     select: { id: true },
   });

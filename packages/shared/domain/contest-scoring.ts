@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { ContestType, formatStrokesToPar, GamePickBasis, GameSideStatus, ScoringDefinition, ScoringFamily, TiebreakerKind, type AssertTrue } from '@poolmaster/contract';
 import { isRosterContestType } from './contest-validity';
+import type { ContestTypeDefinition } from './contest-type-definition';
 import type { ContestTiebreaker } from './contest-management-types';
 import type { SportEventParticipantStanding } from './sport-catalog-types';
 
@@ -479,12 +480,12 @@ export function winningScoreToPar(standings: ReadonlyArray<Pick<SportEventPartic
  * bracket rankings, which have a tiebreaker Game. A survivor or squares ranking reads none. This
  * says which reader supplies which fact; the kind and range themselves are model rows.
  */
-export function tiebreakerKindIsRead(kind: TiebreakerKind, contestType: ContestType, scoringFamily: ScoringFamily): boolean {
+export function tiebreakerKindIsRead(kind: TiebreakerKind, typeDefinition: ContestTypeDefinition, scoringFamily: ScoringFamily): boolean {
   switch (kind) {
     case TiebreakerKind.WINNING_SCORE_TO_PAR:
-      return isRosterContestType(contestType) && scoringFamily === ScoringFamily.STROKE_PLAY;
+      return isRosterContestType(typeDefinition) && scoringFamily === ScoringFamily.STROKE_PLAY;
     case TiebreakerKind.GAME_TOTAL_POINTS:
-      return contestType === ContestType.PICK_EM || contestType === ContestType.BRACKET;
+      return typeDefinition.code === ContestType.PICK_EM || typeDefinition.code === ContestType.BRACKET;
   }
 }
 

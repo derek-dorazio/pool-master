@@ -1,8 +1,9 @@
 import {
   hasSportEventStarted,
-  SportEventStatus,
+  type SportEventStatus,
   type SportEventReadinessReason,
   type SportEventReadinessStatus,
+  isEventReleased,
 } from '@poolmaster/shared/domain';
 
 export interface EventOperationalState {
@@ -24,7 +25,7 @@ export function evaluateEventOperationalState(input: {
   const { now } = input;
   const readinessReasons: SportEventReadinessReason[] = [];
 
-  if (input.status === SportEventStatus.DRAFT) {
+  if (!isEventReleased(input)) {
     readinessReasons.push('EVENT_NOT_RELEASED');
   }
 

@@ -43,6 +43,9 @@ import {
   SPORT_EVENT_STATUS_MOVES,
   hasSportEventStarted,
   startingSlotOf,
+  isSlotStatusSettled,
+  isEventStanding,
+  isSportEventRelease,
 } from '@poolmaster/shared/domain';
 import { type ContestCutoffKind, contestCutoff, cutoffTiming, isSlotFieldDecided, slotWaitsForFeedingGames, type EventTiming } from '../contests/entry-window';
 import { readCutoffLocks } from '../contests/cutoff-locks';
@@ -156,10 +159,6 @@ const GO_LIVE_RECHECK_MS = 60 * 1000;
 /** How long after its slot or Game finished a settle job waits for its contests to go live before it gives up (#2927). */
 const GO_LIVE_WAIT_MS = 24 * 60 * 60 * 1000;
 
-/** The statuses an event's contests may go live in: under way, done, or scheduled with a slot under way (#2013). */
-const ACTIVATABLE_EVENT_STATUSES: readonly SportEventStatus[] = [SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS, SportEventStatus.COMPLETED];
-
-
 /**
  * The one writer of `SportEvent.status`; every caller passes its actor, never its own copy of a
  * transition.
@@ -209,7 +208,7 @@ export class EventLifecycleService {
     if (move === null) {
       throw new Error(`Sport event ${input.sportEventId} cannot transition from ${fromStatus} to ${input.toStatus}`);
     }
-    const isRelease = fromStatus === SportEventStatus.DRAFT && input.toStatus === SportEventStatus.SCHEDULED;
+    const isRelease = isSportEventRelease({ from: fromStatus, to: input.toStatus });
     if (isRelease && !input.release) {
       throw new Error(`Sport event ${input.sportEventId} is a draft: only the release moves it to SCHEDULED.`);
     }
@@ -338,7 +337,7 @@ export class EventLifecycleService {
     const [slot] = await this.settlement.slots.findSlots([{ sportEventId: payload.sportEventId, seasonSlotId: payload.seasonSlotId }]);
     // A slot is settled once it is COMPLETED or CANCELLED, and stays so: only a completed slot's
     // contests wait for their go-live (a cancelled one voids them, live or not).
-    if (slot?.status !== SeasonSlotStatus.COMPLETED && slot?.status !== SeasonSlotStatus.CANCELLED) {
+    if (slot === undefined || !isSlotStatusSettled(slot.status)) {
       throw new PermanentBackgroundJobError(
         `Slot ${payload.seasonSlotId} of event ${payload.sportEventId} cannot settle its contests: ${slot ? `it is ${slot.status}, not settled` : 'it was not found'}`,
       );
@@ -368,7 +367,7 @@ export class EventLifecycleService {
   /** `settleSlotContests` for a slot no event plays (#2644): no go-live job to wait for, so none waits (#3625). */
   private async settleUnplayedSlotContests(seasonSlotId: string, settleAt: Date): Promise<BackgroundJobAnswer> {
     const status = await this.settlement.slots.findStatus(seasonSlotId);
-    if (status !== SeasonSlotStatus.COMPLETED && status !== SeasonSlotStatus.CANCELLED) {
+    if (status === null || !isSlotStatusSettled(status)) {
       throw new PermanentBackgroundJobError(`Slot ${seasonSlotId} cannot settle its contests: ${status === null ? 'it was not found' : `it is ${status}, not settled`}`);
     }
     const contestIds = await this.settlement.contestSettlement.contestIdsToSettleOnSlot(seasonSlotId);
@@ -458,7 +457,8 @@ export class EventLifecycleService {
   async activateEventContests(payload: EventContestsJobPayload): Promise<BackgroundJobAnswer> {
     const now = this.now();
     const sportEvent = await this.sportEvents.findRowById(payload.sportEventId);
-    if (!sportEvent || !ACTIVATABLE_EVENT_STATUSES.includes(sportEvent.status)) {
+    // Its contests may go live while it is under way, done, or scheduled with a slot under way (#2013).
+    if (!sportEvent || !isEventStanding(sportEvent)) {
       this.logger?.info(
         { action: 'events.activateContests.skipped', data: { sportEventId: payload.sportEventId, status: sportEvent?.status ?? null } },
         'Skipped taking an event\'s contests live because the event is gone or no longer under way',
@@ -549,7 +549,7 @@ export class EventLifecycleService {
     const started = drafts.flatMap((contest) => {
       // Only a contest that starts on this event.
       const first = startingSlotOf(contest);
-      if (!isRosterContestType(contest.contestType) || first?.sportEventId !== sportEvent.id) return [];
+      if (!isRosterContestType(contest.typeDefinition) || first?.sportEventId !== sportEvent.id) return [];
       return hasSportEventStarted(cutoffTiming(contestCutoff(undefined, contest), sportEvent, []), now) ? [first] : [];
     });
     if (started.length === 0) return;

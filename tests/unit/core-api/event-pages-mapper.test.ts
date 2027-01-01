@@ -6,6 +6,7 @@
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { EventPageOfferState, ContestType, Sport, SportStat, type EventPage, type EventPageOffer, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import { toEventPageDto } from '../../../packages/core-api/src/mappers/event-pages.mapper';
+import { withTypeDefinition } from '../../support/contest-type-definitions';
 
 const STAMP = new Date('2026-10-01T00:00:00.000Z');
 const CURRENT: EventPage = { id: 'page-cw', sport: Sport.FOOTBALL, sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend', displayOrder: 20, isActive: true, redirectTo: null, sportLeagueId: 'cw', sportLeagueName: 'Championship Weekend', sportLeagueCompetitionSlotId: 'conference-championships' };
@@ -17,7 +18,7 @@ const RETIRED: EventPage = {
 const OFFER: EventPageOffer = {
   id: 'tiered',
   eventPageId: CURRENT.id,
-  template: {
+  template: withTypeDefinition({
     id: 'cw-tiered',
     coverageMode: TemplateCoverageMode.ONE_SLOT,
     tiebreaker: null,
@@ -35,7 +36,7 @@ const OFFER: EventPageOffer = {
     maxEntriesPerSquad: null,
     createdAt: STAMP,
     updatedAt: STAMP,
-  },
+  }),
   sortOrder: 1,
   isPrimary: true,
 };

@@ -30,7 +30,6 @@ import {
   MatchStatus,
   isMatchDecided,
   isRoundCalledOff,
-  isMatchUnplayed,
   MATCH_INITIAL_STATUS,
   PARTICIPANT_SCORING_DEFINITIONS,
   ParticipantStandingStatus,
@@ -42,6 +41,7 @@ import {
   type EnterableFactsWrite,
   type FactSource,
   unheldFactsWriteOf,
+  isMatchStarted,
 } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
@@ -682,7 +682,7 @@ export class StrokePlayResultService {
     if (await this.deps.rounds.findIdByNumber(sportEventId, roundNumber) === null) throw roundBeyondSchedule(sportEventId, roundNumber);
     const game = await this.deps.fieldGames.findRoundGame(sportEventId, roundNumber);
     if (game === null) return { refusal: null, games: [{ gameId: null, status: MATCH_INITIAL_STATUS }] };
-    if (game.status !== MatchStatus.CANCELLED && !isMatchUnplayed(game.status)) {
+    if (isMatchStarted(game.status)) {
       return { refusal: { code: 'MATCH_ALREADY_PLAYED', status: 409, message: `Round ${String(roundNumber)} is under way or finished: a round with strokes in it cannot be called off.` }, games: null };
     }
     return { refusal: null, games: [{ gameId: game.gameId, status: game.status }] };
@@ -985,7 +985,7 @@ function decideRoundStatuses(
     for (const write of inRound) mergedOfRound.set(write.sportEventParticipantId, { ...sideWriteOf(write), roundNumber: game.roundNumber });
     const incoming = inRound.length > 0
       ? gameWritesOf(inRound, [...mergedOfRound.values()], stored, asOf)[0]?.status ?? null
-      : cancelled && (!isMatchDecided(game.status) || game.status === MatchStatus.CANCELLED) ? MatchStatus.CANCELLED : null;
+      : cancelled && game.status !== MatchStatus.COMPLETED ? MatchStatus.CANCELLED : null;
     if (incoming === null) continue;
     const outcome = decideAutoWrite(GAME_STATUS, override, game.status, incoming);
     if (outcome.effect !== null) met.effects.push(outcome.effect);

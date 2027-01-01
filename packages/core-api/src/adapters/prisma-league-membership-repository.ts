@@ -3,13 +3,14 @@
  */
 
 import type { LeagueMembership as PrismaLeagueMembership, Prisma } from '@prisma/client';
-import type { BackgroundJobRepository, LeagueMembershipRepository, LeagueUser, MemberLeague, MembershipInLeague, MembershipReadOptions } from '@poolmaster/shared/db';
+import type { BackgroundJobRepository, LeagueMembershipRepository, LeagueUser, MemberLeague, MembershipInLeague, MembershipReadOptions, NamedPerson } from '@poolmaster/shared/db';
 import type { BackgroundJobRequest, LeagueMembership, LeagueMembershipStatusMove } from '@poolmaster/shared/domain';
 import { LEAGUE_MEMBERSHIP_INITIAL_STATUS, LeagueMembershipStatus as MembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
 import type { LeagueMembershipCache } from '../core/league-membership-cache';
 import { forgetReads, forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
 import type { ClientFor } from '../composition/model-owners';
+import { namedPersonOf, PERSON_NAME_SELECT } from './person-name-select';
 import type { RowLocks } from './row-locks';
 
 /** A join that lost to the same person's join sent at the same moment names the membership (#2869). */
@@ -108,6 +109,15 @@ export class PrismaLeagueMembershipRepository implements LeagueMembershipReposit
       select: { leagueId: true, userId: true },
       orderBy: [{ user: { lastName: 'asc' } }, { user: { firstName: 'asc' } }, { userId: 'asc' }],
     });
+  }
+
+  async findCommissionerNames(leagueId: string): Promise<NamedPerson[]> {
+    const rows = await this.prisma.leagueMembership.findMany({
+      where: { leagueId, role: LeagueRole.COMMISSIONER, status: MembershipStatus.ACTIVE },
+      select: { user: PERSON_NAME_SELECT },
+      orderBy: { joinedAt: 'asc' },
+    });
+    return rows.map(({ user }) => namedPersonOf(user));
   }
 
   async findLeaguesOfActiveMembers(userIds: readonly string[]): Promise<MemberLeague[]> {

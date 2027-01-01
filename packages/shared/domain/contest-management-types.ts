@@ -17,6 +17,7 @@ import type {
 import type { SportEventProviderMapping } from './providers';
 import type { AutoReleaseCheck } from './sport-league-overview';
 import type { ContestRules } from './contest-rules';
+import type { ContestTypeDefinition } from './contest-type-definition';
 import type { ContestScoring } from './contest-scoring';
 import type { DomainEntity } from './types';
 import type { SlotPeriods } from './slot-periods';
@@ -303,6 +304,11 @@ export interface ContestConfigTemplate extends DomainEntity {
   slots: ContestTemplateSlot[];
   /** How an entry in a contest created from this template picks; its contest format follows (#2051). */
   contestType: ContestType;
+  /**
+   * What its contest type is (#4419): the type's definition, attached by the adapter that builds
+   * the template and never stored (the row holds `contestType`).
+   */
+  typeDefinition: ContestTypeDefinition;
   templateKey: string;
   name: string;
   description: string;

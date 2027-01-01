@@ -12,11 +12,12 @@
  *   kickoff the feed sent with its time, until GAME_OVERDUE takes over (`gameNotStartedAtKickoffHolds`).
  *   A kickoff sent as a day only is missing its time (GAME_KICKOFF_MISSING), and never late.
  */
-import { explicitOrderValues, MatchStatus, ProviderSyncFindingKind, SeasonSlotStatus, SportEventStatus, StartPrecision, StartWatchAction, StartWatchActionOrder, StartWatchHorizon, StartWatchState } from '@poolmaster/contract';
+import { explicitOrderValues, MatchStatus, ProviderSyncFindingKind, SeasonSlotStatus, type SportEventStatus, StartPrecision, StartWatchAction, StartWatchActionOrder, StartWatchHorizon, StartWatchState } from '@poolmaster/contract';
 import { DAY_MS, HOUR_MS, MINUTE_MS } from './durations';
 import { gameOverdueExpectedEnd, OVERDUE_AFTER_MS } from './game-overdue';
 import { isMatchDecided } from './match-status';
 import { earliestStart, type StartWithPrecision } from './slot-matching';
+import { isEventReleased } from './sport-event-status';
 
 /** How long after a posted start a start still not under way is flagged: 30 minutes (#3063). */
 export const START_GRACE_MS = 30 * MINUTE_MS;
@@ -198,7 +199,7 @@ export function startWatchStateOf(row: StartWatchFacts, now: Date): StartWatchSt
     case MatchStatus.SCHEDULED: break;
   }
   if (row.start === null || row.startPrecision !== StartPrecision.DATE_TIME) return StartWatchState.START_MISSING;
-  if (row.eventStatus === null || row.eventStatus === SportEventStatus.DRAFT) return StartWatchState.NOT_RELEASED;
+  if (row.eventStatus === null || !isEventReleased({ status: row.eventStatus })) return StartWatchState.NOT_RELEASED;
   const untilStart = row.start.getTime() - now.getTime();
   if (-untilStart >= START_GRACE_MS) return StartWatchState.NOT_LIVE_AFTER_START;
   return untilStart <= STARTS_SOON_MS ? StartWatchState.STARTS_WITHIN_HOUR : StartWatchState.UPCOMING;
@@ -226,7 +227,7 @@ export interface SlotWatchActionFacts extends LockAdjustFacts {
  */
 export function slotStartWatchActionsOf(slot: SlotWatchActionFacts): StartWatchAction[] {
   const notPlaced = slot.openFindingKinds.includes(ProviderSyncFindingKind.SLOT_GAMES_NOT_PLACED_AT_START);
-  const unreleased = slot.eventStatus === null || slot.eventStatus === SportEventStatus.DRAFT;
+  const unreleased = slot.eventStatus === null || !isEventReleased({ status: slot.eventStatus });
   const offered: Record<StartWatchAction, boolean> = {
     [StartWatchAction.SYNC_SCORES]: slot.state === StartWatchState.NOT_LIVE_AFTER_START,
     [StartWatchAction.SYNC_SCHEDULE]: slot.state === StartWatchState.START_MISSING || notPlaced || slot.eventStatus === null,

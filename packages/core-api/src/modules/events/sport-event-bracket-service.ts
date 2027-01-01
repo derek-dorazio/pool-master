@@ -61,7 +61,7 @@ import {
   type SportEventRoundMatchSchedule,
   type SportEventRoundMatchScheduledGame,
   type SportEventRoundMatchStructure,
-  SportEventStatus,
+  type SportEventStatus,
   sportVocabulary,
   isInField,
   type SquaresGameChoice,
@@ -73,6 +73,7 @@ import {
   eventTakesScores,
   isGamePastScoresWindow,
   ProviderSyncKind,
+  isEventReleased,
 } from '@poolmaster/shared/domain';
 import { roundLabels } from '@poolmaster/shared/display-strings';
 import type { EventGamesReads } from './event-games-reader';
@@ -215,7 +216,7 @@ export function roundTakesMoreGames(
   rounds: ReadonlyArray<Pick<SportEventRound, 'slot' | 'roundNumber'>>,
   eventStatus: SportEventStatus,
 ): boolean {
-  const draftRoundOfGames = eventStatus === SportEventStatus.DRAFT
+  const draftRoundOfGames = !isEventReleased({ status: eventStatus })
     && rounds.some((round) => round.roundNumber === roundNumber && !playsKnockoutRounds(round.slot.slotKind));
   if (!draftRoundOfGames && !rounds.some((round) => playsKnockoutRounds(round.slot.slotKind))) return false;
   const round = stored.filter((match) => match.roundNumber === roundNumber);
@@ -549,7 +550,7 @@ export class SportEventBracketService {
       throw new SportEventError(`Sport event ${sportEventId} has no ${describeMatchPlace(place)}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
     }
     if (spread === matchSpread(match)) return this.deps.eventGames.matchSchedule(match.id);
-    if (event.status !== SportEventStatus.DRAFT) {
+    if (isEventReleased(event)) {
       this.assertSpreadKept(event, match, spread);
       await this.assertSpreadUnpicked(event, match);
     }
@@ -731,7 +732,7 @@ export class SportEventBracketService {
     if (!(await this.reseeds(event))) {
       throw new SportEventError(`Sport event ${sportEventId}'s bracket does not reseed: each winner's next match is fixed by its link.`, 'BRACKET_NOT_RESEEDED', 422);
     }
-    if (event.status === SportEventStatus.DRAFT) {
+    if (!isEventReleased(event)) {
       throw new SportEventError(`Sport event ${sportEventId} is not released yet: set its pairings with the bracket.`, 'SPORT_EVENT_NOT_RELEASED', 409);
     }
     const [bracket, field, holdsPeriodScore] = await Promise.all([
@@ -789,7 +790,7 @@ export class SportEventBracketService {
 
   /** Pairings are the admin's until release, as tiers and prices are. */
   private assertPairingsEditable(event: SportEventPlay): void {
-    if (event.status !== SportEventStatus.DRAFT) {
+    if (isEventReleased(event)) {
       this.deps.logger?.warn({ sportEventId: event.id, status: event.status }, 'Refused a bracket change on a released sport event');
       throw new SportEventError(
         `Sport event ${event.id} has been released for contests, so its bracket's pairings are locked.`,
