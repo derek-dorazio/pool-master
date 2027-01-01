@@ -84,7 +84,7 @@ function renderActions(step: ContestNextStep, contest: ContestSummaryDto, league
       return (
         <>
           {step.edit ? <LinkButton data-action="edit-picks" data-testid={`${testId}-edit-picks`} size="sm" to={step.edit.to}>{step.edit.label}</LinkButton> : null}
-          {step.canAddEntry ? (
+          {step.offersAddEntry ? (
             <StartEntryButton action="add-entry" contest={contest} label={displayString('page.contests.currentAddEntry')} leagueCode={leagueCode} size="sm" testId={`${testId}-add-entry`} variant="secondary" />
           ) : null}
         </>

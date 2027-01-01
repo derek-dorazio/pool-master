@@ -39,7 +39,7 @@ describe('describeContestNextStep', () => {
   it('opens a submitted entry\'s pick screen as Edit picks, with Add entry while there is room', () => {
     expect(nextStep({ myEntries: [entry('entry-1', ContestEntryStatus.SUBMITTED)] })).toEqual({
       kind: 'entered',
-      canAddEntry: true,
+      offersAddEntry: true,
       edit: { label: 'Edit picks', to: '/league/BIGDAWGS/contests/contest-1/entries/entry-1' },
     });
   });
@@ -64,14 +64,14 @@ describe('describeContestNextStep', () => {
   });
 
   it('offers no Add entry once the API answers none of the team\'s entries may add another', () => {
-    expect(nextStep({ myEntries: [entry('entry-1', ContestEntryStatus.SUBMITTED, { addEntryRefusal: 'TEAM_ENTRIES_USED' })] })).toMatchObject({ kind: 'entered', canAddEntry: false });
+    expect(nextStep({ myEntries: [entry('entry-1', ContestEntryStatus.SUBMITTED, { addEntryRefusal: 'TEAM_ENTRIES_USED' })] })).toMatchObject({ kind: 'entered', offersAddEntry: false });
   });
 
   it('offers a team its entries by the API\'s two answers apart: its picks while the contest takes them though it can add none, and nothing once both are closed', () => {
     const mine = [entry('entry-1', ContestEntryStatus.SUBMITTED, { addEntryRefusal: 'CONTEST_FULL' })];
     const closed = [entry('entry-1', ContestEntryStatus.SUBMITTED, { addEntryRefusal: 'ENTRIES_CLOSED' })];
 
-    expect(nextStep({ myEntries: mine })).toMatchObject({ kind: 'entered', canAddEntry: false, edit: { label: 'Edit picks' } });
+    expect(nextStep({ myEntries: mine })).toMatchObject({ kind: 'entered', offersAddEntry: false, edit: { label: 'Edit picks' } });
     expect(nextStep({ contest: { ...open, entriesOpen: false }, myEntries: closed })).toEqual({ kind: 'none' });
   });
 

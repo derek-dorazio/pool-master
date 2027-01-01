@@ -29,7 +29,7 @@ export type EntryEditStep = { label: string; to: string };
  */
 export type ContestNextStep =
   | { kind: 'start' }
-  | { kind: 'entered'; canAddEntry: boolean; edit: EntryEditStep | null }
+  | { kind: 'entered'; offersAddEntry: boolean; edit: EntryEditStep | null }
   | { kind: 'live'; picks: EntryEditStep | null }
   | { kind: 'none' }
   | { kind: 'note'; note: string };
@@ -97,8 +97,8 @@ export function describeContestNextStep({
   if (entriesState === 'ready' && mine.length) {
     // Each button by its own answer from the API: Edit picks by the contest's row, Add entry by the team's.
     const edit = contest.entriesOpen ? describeEditStep(leagueCode, contest.id, mine) : null;
-    const canAddEntry = mine.some((entry) => entry.addEntryRefusal === null);
-    return edit === null && !canAddEntry ? { kind: 'none' } : { kind: 'entered', canAddEntry, edit };
+    const offersAddEntry = mine.some((entry) => entry.addEntryRefusal === null);
+    return edit === null && !offersAddEntry ? { kind: 'none' } : { kind: 'entered', offersAddEntry, edit };
   }
   // Whether the contest takes entries now is the API's answer (#2881).
   if (!contest.entriesOpen) {
