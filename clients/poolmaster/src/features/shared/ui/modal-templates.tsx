@@ -168,17 +168,19 @@ export function Modal({
                 </Dialog.Description>
               ) : null}
             </div>
-            <Dialog.Close asChild>
-              <Button
-                aria-label={closeLabel}
-                disabled={isCloseDisabled}
-                size="icon"
-                type="button"
-                variant="icon"
-              >
-                <X aria-hidden size={18} />
-              </Button>
-            </Dialog.Close>
+            <div className="flex-none">
+              <Dialog.Close asChild>
+                <Button
+                  aria-label={closeLabel}
+                  disabled={isCloseDisabled}
+                  size="icon"
+                  type="button"
+                  variant="icon"
+                >
+                  <X aria-hidden size={18} />
+                </Button>
+              </Dialog.Close>
+            </div>
           </div>
 
           {onSubmit ? (
