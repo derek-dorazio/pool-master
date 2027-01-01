@@ -32,6 +32,7 @@ import {
   canAcceptInvitation,
   canResendInvitation,
   canRevokeInvitation,
+  InvitationRefusal,
   InviteType,
   LeagueRole,
   RefusalOffer,
@@ -60,7 +61,6 @@ import {
   daysAfter,
   freshInviteTerms,
   inviteEmailRefusal,
-  InvitationRefusal,
   newInviteCode,
   normalizeInviteEmail,
 } from '../invitations/invitation-lifecycle';

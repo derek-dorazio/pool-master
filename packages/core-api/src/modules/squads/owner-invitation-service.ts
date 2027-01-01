@@ -24,6 +24,7 @@ import {
   assertNever,
   canAcceptInvitation,
   canRevokeInvitation,
+  InvitationRefusal,
   invitationStateOf,
   InviteType,
   isActiveSquad,
@@ -52,7 +53,6 @@ import {
   type GuardedInvitation,
   freshInviteTerms,
   inviteEmailRefusal,
-  InvitationRefusal,
   normalizeInviteEmail,
 } from '../invitations/invitation-lifecycle';
 

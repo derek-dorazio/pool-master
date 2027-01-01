@@ -6,6 +6,7 @@
  * daylight saving change is an hour shorter or longer than seven days. Nothing stores these dates:
  * every reader computes them here.
  */
+import { DAY_MS } from './durations';
 
 /** A calendar week: its number, and its instants from local midnight on its Monday (inclusive) to the next Monday's (exclusive). */
 export interface CalendarWeek {
@@ -17,8 +18,6 @@ export interface CalendarWeek {
   startsAt: Date;
   endsAt: Date;
 }
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** A wall clock's reading: its date (month 1-12) and its 24-hour time. */
 export interface WallClock {

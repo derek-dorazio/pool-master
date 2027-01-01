@@ -67,7 +67,8 @@ export type TileFrameProps = ComponentProps<"div"> &
   };
 
 /**
- * A tile that still takes classes, only for the shared pieces drawn on one. `index.ts` does not
+ * A tile that says which surface it is (`data-surface`), so the theme gives the pieces inside a
+ * navy one their navy colours. It still takes classes, only for the shared pieces drawn on one. `index.ts` does not
  * export it: a page has `Tile` and `PanelCard`, which take none.
  */
 export function TileFrame({ as: Tag = "div", className, edge, emphasis, padding, radius, variant, ...props }: TileFrameProps) {
@@ -75,6 +76,7 @@ export function TileFrame({ as: Tag = "div", className, edge, emphasis, padding,
     <Tag
       className={cn(tileVariants({ edge, emphasis, padding, radius, variant }), className)}
       {...props}
+      data-surface={variant === "inverse" || variant === "inverseDeep" ? "inverse" : "default"}
     />
   );
 }

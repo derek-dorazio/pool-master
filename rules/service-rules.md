@@ -263,6 +263,13 @@ An entity with a Summary and a Detail has two, `toFooSummary` and `toFooDetail` 
 
 - Inline `.map()` transformations in route handlers or handler files are not acceptable as a substitute for a dedicated mapper.
 - The mapper is the single place where persistence/domain shapes are translated to API response shapes.
+- A mapper may call a pure domain function only when the function's only input is the one object
+  the mapper was handed (no clock, reader, second object, viewer or setting), the function owns
+  the fact and its result is copied to a field as it is (no comparison, default or choice around
+  the call), and the fact is a way of stating that object, the same for every caller; otherwise
+  the service hands the mapper the fact. An action or visibility fact (`can…`, `…Refusal`,
+  `…Shown`) is never worked out in a mapper, even when it needs only that object: it comes from
+  the function its write or guard calls, in the service.
 - The only exempt modules are `config` (static data only) and `health` (no
   domain objects). This exemption is closed: do not extend it casually, and do
   not treat "admin", "internal", "small", "read-only", or "simple" routes as
