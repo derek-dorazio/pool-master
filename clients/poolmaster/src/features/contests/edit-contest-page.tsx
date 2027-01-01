@@ -32,15 +32,9 @@ import {
 } from '@/features/shared/ui';
 import { eventOfFirstSlot } from './contest-events';
 import { ContestRulesFields } from './contest-rules-fields';
-import {
-  CONTEST_RULES_FORM_SHAPE,
-  parseContestRules,
-  tieredRosterSizeFor,
-  toContestRulesValues,
-  type ContestRulesBounds,
-  type ContestRulesDraft,
-  type ContestRulesValues,
-} from './contest-rules-form';
+import { tieredRosterSizeFor } from './contest-rules/by-tier-rules';
+import { CONTEST_RULES_FORM_SHAPE, type ContestRulesBounds, type ContestRulesDraft, type ContestRulesValues } from './contest-rules/rules-module';
+import { parseContestRules, toContestRulesValues } from './contest-rules-form';
 import { useContestEventQuery } from './use-contest-schedule';
 import { useContestQuery, contestReads } from './use-contest-query';
 import { useManagedContestQuery, managedContestReads } from './use-managed-contest-query';
