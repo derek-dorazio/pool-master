@@ -2,6 +2,7 @@
  * Email preferences and unsubscribe links (#844 slice 5): the token an email's link carries, and
  * the switches a member turns on and off on their account or by that link.
  */
+import { Credential } from '../../../packages/core-api/src/core/config';
 import { expect } from '@jest/globals';
 import {
   EmailPreferencesService,
@@ -27,7 +28,7 @@ const USER: User = {
 };
 
 describe('unsubscribe tokens', () => {
-  const tokens = new UnsubscribeTokens('secret-one');
+  const tokens = new UnsubscribeTokens(new Credential('secret-one'));
 
   it('reads back the user and category a token was issued for', () => {
     const token = tokens.issue({ userId: USER.id, category: 'LIVE_STANDINGS' });
@@ -45,7 +46,7 @@ describe('unsubscribe tokens', () => {
   });
 
   it('refuses a token signed with another secret, and anything that is not a token', () => {
-    const foreign = new UnsubscribeTokens('secret-two').issue({ userId: USER.id, category: 'RECEIPTS' });
+    const foreign = new UnsubscribeTokens(new Credential('secret-two')).issue({ userId: USER.id, category: 'RECEIPTS' });
 
     expect(tokens.read(foreign)).toBeUndefined();
     expect(tokens.read('')).toBeUndefined();
@@ -64,7 +65,7 @@ describe('email preferences service', () => {
   function preferencesWith(options: { userExists?: boolean } = {}) {
     const optOuts = inMemoryEmailOptOuts();
     const suppressions = inMemoryEmailSuppressions();
-    const tokens = new UnsubscribeTokens('secret-one');
+    const tokens = new UnsubscribeTokens(new Credential('secret-one'));
     const logger = fakeLogger();
     const service = new EmailPreferencesService({
       users: fakeUserRepo({ findById: jest.fn().mockResolvedValue(options.userExists === false ? null : USER) }),
@@ -121,7 +122,7 @@ describe('email preferences service', () => {
 
   it('refuses an unsubscribe link this app did not issue, and logs the refusal without the token', async () => {
     const { service, logger } = preferencesWith();
-    const forged = new UnsubscribeTokens('another-secret').issue({ userId: USER.id, category: 'RECEIPTS' });
+    const forged = new UnsubscribeTokens(new Credential('another-secret')).issue({ userId: USER.id, category: 'RECEIPTS' });
 
     await expect(service.unsubscribe(forged)).rejects.toBeInstanceOf(EmailUnsubscribeLinkInvalidError);
     expect(JSON.stringify(logger.warn.mock.calls)).not.toContain(forged);

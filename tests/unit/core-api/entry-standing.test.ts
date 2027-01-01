@@ -5,7 +5,7 @@
  */
 import { expect } from '@jest/globals';
 import {
-  ContestEntryStatus, ContestStatus, ContestType, HomeAway, LeaderboardKind, MatchStatus, ParticipantStandingStatus, PickOutcome, ScoringDefinition, ScoringFamily, SeasonSlotStatus, SportEventStatus, SurvivorWeekOutcome, TemplateCoverageMode,
+  ContestEntryStatus, ContestStatus, ContestType, HomeAway, LeaderboardKind, MatchStatus, ParticipantStandingStatus, PickOutcome, PodiumPlace, ScoringDefinition, ScoringFamily, SeasonSlotStatus, SportEventStatus, SurvivorWeekOutcome, TemplateCoverageMode,
   type Contest, type ContestCoveredSlot, type ContestEntryRoundMatchPrediction, type ContestScoring, type ContestWithDraw,
 } from '@poolmaster/shared/domain';
 import type { ContestEntrySlotStandingResult, ContestEntryStandingResult, ContestEntryWithSquad, PickedFieldRow, SportEventParticipantView } from '@poolmaster/shared/db';
@@ -127,7 +127,9 @@ const inSeason = (pick: ReturnType<typeof storedPick>) => ({ ...pick, sportEvent
 
 /** A place on a board, shared at second. */
 const SECOND = { id: 'entry-1', name: 'Hill Runners 1', squad: { id: 'squad-1', name: 'Hill Runners' } };
-const PLACE = { position: 2, tied: true, displayPosition: 'T2' };
+const PLACE = { position: 2, tied: true, displayPosition: 'T2', podiumPlace: null };
+/** The same place on the final board, which says the prize place it earns. */
+const FINAL_PLACE = { ...PLACE, podiumPlace: PodiumPlace.SECOND };
 /** The entry's row on a pick'em board, three of its picks winning in games being played. */
 const pickEmRow = (totalText: string, correctPickCount: number): ContestEntryStandingSummaryDto => ({
   ...SECOND, ...PLACE, totalText, standing: { kind: LeaderboardKind.PICK_EM, correctPickCount, winningInPlayPickCount: 3 },
@@ -255,7 +257,7 @@ describe('a lineup', () => {
       tiers: { pickValuesOfRows: async () => ({ byRowId: new Map([['scottie', { tierNumber: 1, price: 900 }], ['rory', { tierNumber: 1, price: 700 }]]), salaryCap: 5000 }) },
     });
 
-    expect(detail).toMatchObject({ ...PLACE, totalText: '-8', slotResult: { displayPosition: '1', totalText: '-8' }, picks: { lineupValue: 'PRICE', spend: { spent: 1600, salaryCap: 5000 }, roundNumbers: [1], upsetBonus: false } });
+    expect(detail).toMatchObject({ ...FINAL_PLACE, totalText: '-8', slotResult: { displayPosition: '1', totalText: '-8' }, picks: { lineupValue: 'PRICE', spend: { spent: 1600, salaryCap: 5000 }, roundNumbers: [1], upsetBonus: false } });
     if (detail.picks.kind !== LeaderboardKind.ROSTER) throw new Error('expected a lineup');
     // The saved values are shown, never the golfer's own standing (-3).
     expect(detail.picks.picks.map((pick) => [pick.participantName, pick.totalText, pick.isDropped, pick.eventDisplayPosition, pick.golf?.rounds.map((round) => round.scoreText)])).toEqual([
@@ -376,7 +378,7 @@ describe('a bracket', () => {
       }),
     });
 
-    expect(detail).toMatchObject({ position: 1, tied: false, displayPosition: '1', totalText: '7', standing: { maxPossiblePoints: 7, champion: { name: 'Name of T1', seedNumber: 1, outcome: PickOutcome.CORRECT } } });
+    expect(detail).toMatchObject({ position: 1, tied: false, displayPosition: '1', podiumPlace: PodiumPlace.FIRST, totalText: '7', standing: { maxPossiblePoints: 7, champion: { name: 'Name of T1', seedNumber: 1, outcome: PickOutcome.CORRECT } } });
     if (detail.picks.kind !== LeaderboardKind.BRACKET) throw new Error('expected a bracket');
     expect(detail.picks.games.slice(0, 3).map((game) => game.pick && [game.pick.sportEventParticipantId, game.pick.outcome, game.pick.points])).toEqual([['T1', PickOutcome.CORRECT, 1], ['T4', PickOutcome.PENDING, null], null]);
   });
@@ -449,7 +451,7 @@ describe('a pick\'em week', () => {
     const completed = contestOf(ContestType.PICK_EM, [settled], { status: ContestStatus.COMPLETED });
 
     it('shows the saved place, total and correct picks; no place for an entry settlement ranked nowhere', async () => {
-      expect(await open(completed, { ...stored(NOW, 'CORRECT'), standings: fakeContestEntryStandingRepo({ findOfEntry: async () => savedStanding() }) })).toMatchObject({ ...PLACE, totalText: '7', standing: { correctPickCount: 2, winningInPlayPickCount: null } });
+      expect(await open(completed, { ...stored(NOW, 'CORRECT'), standings: fakeContestEntryStandingRepo({ findOfEntry: async () => savedStanding() }) })).toMatchObject({ ...FINAL_PLACE, totalText: '7', standing: { correctPickCount: 2, winningInPlayPickCount: null } });
       expect(await open(completed, stored(NOW, 'CORRECT'))).toMatchObject({ position: null, displayPosition: null, tied: false, totalText: null, standing: { correctPickCount: 0, winningInPlayPickCount: null } });
     });
 
@@ -506,7 +508,7 @@ describe('a survivor week', () => {
       standings: fakeContestEntryStandingRepo({ findOfEntry: async () => savedStanding(), findSettledSurvivorSeasonOfEntry: async () => season }),
     });
 
-    expect(await saved({ weeksSurvived: 3, outContestSeasonSlotId: null })).toMatchObject({ ...PLACE, totalText: '3', standing: { alive: true }, picks: { outcome: null, pick: null } });
+    expect(await saved({ weeksSurvived: 3, outContestSeasonSlotId: null })).toMatchObject({ ...FINAL_PLACE, totalText: '3', standing: { alive: true }, picks: { outcome: null, pick: null } });
     expect((await saved({ weeksSurvived: 2, outContestSeasonSlotId: 'slot-week-1' })).standing).toEqual({ kind: 'SURVIVOR', alive: false, eliminatedInSlotId: 'slot-week-1', livesLeft: null, currentWeekPick: null });
     await expect(saved(null)).rejects.toThrow('saved no survivor season');
   });

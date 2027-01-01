@@ -8,7 +8,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { ContestEntryRepository, ContestExpansionRepository, ContestRepository, LeagueRepository } from '@poolmaster/shared/db';
-import { isActiveLeague, ContestStatus, LeaguePaymentKind, LeagueStatus, type ContestRow, type ContestWithDraw } from '@poolmaster/shared/domain';
+import { ContestStatus, LeaguePaymentKind, LeagueStatus, type ContestRow, type ContestWithDraw, isLeagueReadOnly } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { BillingConfig, ContestExpansionResponse } from '@poolmaster/shared/dto';
 import { ContestNotFoundError, type ContestService } from '../contests/service';
@@ -56,7 +56,7 @@ export class ContestExpansionService {
     logger.debug({ action: 'contestExpansion.expand.enter', data: { leagueId, contestId, entriesPerContest } }, 'Expanding contest');
     const contest = await this.requireContest(leagueId, contestId);
     const league = await this.deps.leagues.findById(contest.leagueId);
-    if (!league || !isActiveLeague(league)) this.refuseInactive(leagueId, contestId);
+    if (!league || isLeagueReadOnly(league)) this.refuseInactive(leagueId, contestId);
     const state = await this.describe(contest);
     if (state.paymentsEnabled) {
       logger.warn({ action: 'contestExpansion.expand.checkoutUnavailable', data: { contestId } }, 'Refused expansion: payments are on but checkout is not built');

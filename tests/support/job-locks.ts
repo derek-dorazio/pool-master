@@ -1,4 +1,5 @@
-import type { JobLock } from '../../packages/core-api/src/core/job-lock';
+import { randomUUID } from 'node:crypto';
+import type { JobLock, JobLockKey } from '../../packages/core-api/src/core/job-lock';
 
 /**
  * Job lock doubles (#1159) for the schedulers' unit tests. The real lock, Postgres advisory locks
@@ -25,4 +26,9 @@ export function heldElsewhere(): JobLock & { keys: string[] } {
       return false;
     },
   };
+}
+
+/** A key no other test's session holds, so tests sharing one database never meet on a job's own lock. */
+export function uniqueJobLockKey(): JobLockKey {
+  return `test-${randomUUID()}` as JobLockKey;
 }

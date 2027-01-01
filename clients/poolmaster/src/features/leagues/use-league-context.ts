@@ -1,4 +1,3 @@
-import { LeagueMembershipStatus, SquadMembershipStatus } from '@poolmaster/contract';
 import { queryOptions, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 import {
@@ -33,7 +32,7 @@ import { seedLeagueContext } from './league-cache';
 export interface LeagueViewer {
   /** From the cached session user, not from the league. */
   isRootAdmin: boolean;
-  /** An ACTIVE membership in this league. */
+  /** Whether the viewer holds a membership in this league: the league-context read sends only an active one (#4383). */
   isMember: boolean;
   /**
    * Whether the viewer may manage this league (a root admin, or an active commissioner): the
@@ -137,18 +136,15 @@ function useLeagueContextFrom(query: UseQueryResult<LeagueContextResponse, unkno
   const managesLeague = context?.managesLeague === true;
   const seesSetupGuide = context?.seesSetupGuide === true;
 
-  const viewer = useMemo<LeagueViewer>(() => {
-    const isMember = membership?.status === LeagueMembershipStatus.ACTIVE;
-    return {
-      isRootAdmin,
-      isMember,
-      managesLeague,
-      seesSetupGuide,
-      membership,
-      squadMembership,
-      mySquadId: squadMembership?.status === SquadMembershipStatus.ACTIVE ? squadMembership.squadId : null,
-    };
-  }, [isRootAdmin, managesLeague, membership, seesSetupGuide, squadMembership]);
+  const viewer = useMemo<LeagueViewer>(() => ({
+    isRootAdmin,
+    isMember: membership !== null,
+    managesLeague,
+    seesSetupGuide,
+    membership,
+    squadMembership,
+    mySquadId: squadMembership?.squadId ?? null,
+  }), [isRootAdmin, managesLeague, membership, seesSetupGuide, squadMembership]);
 
   return {
     query,

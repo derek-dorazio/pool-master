@@ -6,6 +6,7 @@ import type { VersionInfo } from '../../../packages/core-api/src/core/version-in
 import { versionModule } from '../../../packages/core-api/src/modules/version/routes';
 import { VersionService } from '../../../packages/core-api/src/modules/version/service';
 import { buildTestFastify } from '../../support/test-fastify';
+import { TEST_JWT_CREDENTIAL } from '../../support/system-config';
 
 /** What the build wrote into version-info.json for this image. */
 const BUILD: VersionInfo = {
@@ -25,17 +26,6 @@ function serviceFor(build: VersionInfo): VersionService {
 }
 
 describe('service version metadata', () => {
-  const originalSecret = process.env.JWT_SECRET;
-
-  beforeEach(() => {
-    // auth-guard registers in the second case; its bootstrap throws if JWT_SECRET is unset.
-    process.env.JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
-  });
-
-  afterEach(() => {
-    process.env.JWT_SECRET = originalSecret;
-  });
-
   it('serves the build identity from version-info.json and the runtime environment from /api/v1/version', async () => {
     const app = buildTestFastify();
 
@@ -62,7 +52,7 @@ describe('service version metadata', () => {
   it('keeps /version public when the auth guard is registered before the route', async () => {
     const app = buildTestFastify();
 
-    await app.register(authGuard);
+    await app.register(authGuard, { jwtSecret: TEST_JWT_CREDENTIAL });
     app.register(versionModule, {
       prefix: '/version',
       operationId: 'getRootVersion',
@@ -81,7 +71,7 @@ describe('service version metadata', () => {
   it('keeps the documented /version/ spelling public too: the prefix root answers under both', async () => {
     const app = buildTestFastify();
 
-    await app.register(authGuard);
+    await app.register(authGuard, { jwtSecret: TEST_JWT_CREDENTIAL });
     await app.register(versionModule, {
       prefix: '/version',
       operationId: 'getRootVersion',

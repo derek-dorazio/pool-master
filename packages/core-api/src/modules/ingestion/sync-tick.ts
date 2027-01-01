@@ -52,7 +52,7 @@ import {
   type SyncSeasonState,
 } from '@poolmaster/shared/domain';
 import type { IngestionAlwaysOnSchedulePolicy, IngestionFeedSchedulePolicy, IngestionScheduleConfig } from '@poolmaster/shared/dto/config.dto';
-import type { JobLock } from '../../core/job-lock';
+import { JobLockKey, type JobLock } from '../../core/job-lock';
 import type { Sweep, SweepFactory } from '../../core/locked-sweep';
 import { schedulePolicyDelayMs } from '../../core/schedule-policy-delay';
 import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
@@ -81,7 +81,6 @@ export interface NotifiedProviderPace {
 /** Each provider sending notifications, by its code, with its own pace from its row. */
 export type NotifiedProviderCadence = ReadonlyMap<ProviderCode, NotifiedProviderPace>;
 
-const LOCK_KEY = 'sync-tick';
 /** One hour, for the stat correction window's hours. */
 const HOUR_MS = 60 * 60_000;
 
@@ -92,6 +91,8 @@ export interface SyncTickOptions {
   jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
   registry: Pick<ProviderRegistry, 'builtCodes'>;
   schedule: { getConfig(): Promise<IngestionScheduleConfig> };
+  /** How soon a sync whose policy names no interval is looked at again. */
+  recheckMs: number;
   /** Read each tick, so a change to a Provider row takes effect (#1997); empty while no provider sends webhooks. */
   notifiedProviderCadence: () => Promise<NotifiedProviderCadence>;
   /** Makes its sweep: `lockedSweeps` in the app. */
@@ -126,8 +127,8 @@ interface TickLeague extends SyncedLeagueMapping {
 /** How long a league waits between runs of one sync kind: its policy's interval for the league's Season state. */
 type LeagueInterval = (league: TickLeague) => number;
 
-function intervalFor(policy: IngestionFeedSchedulePolicy | IngestionAlwaysOnSchedulePolicy): LeagueInterval {
-  return (league) => schedulePolicyDelayMs(policy, league.seasonState);
+function intervalFor(policy: IngestionFeedSchedulePolicy | IngestionAlwaysOnSchedulePolicy, recheckMs: number): LeagueInterval {
+  return (league) => schedulePolicyDelayMs(policy, league.seasonState, recheckMs);
 }
 
 /** The one scheduler of provider syncs: each minute it queues what `sync-due-work` says is due. */
@@ -138,7 +139,7 @@ export class SyncTick {
   constructor(private readonly options: SyncTickOptions) {
     this.now = options.now;
     this.sweep = options.sweeps({
-      lockKey: LOCK_KEY,
+      lockKey: JobLockKey.SYNC_TICK,
       jobLock: options.jobLock,
       unitOfWork: options.unitOfWork,
       intervalMs: SYNC_TICK_MS,
@@ -166,6 +167,7 @@ export class SyncTick {
   async tick(): Promise<number> {
     const now = this.now();
     const config = await this.options.schedule.getConfig();
+    const { recheckMs } = this.options;
     const synced = this.syncedLeagues(await this.options.sportLeagues.findEventSynced());
     if (synced.length === 0) return 0;
     const everyLeague = await this.withSeasonStates(synced, now, config.seasonLeadDays);
@@ -173,11 +175,11 @@ export class SyncTick {
     // league's findings are still checked. Sync now and a load start an ON_LOAD provider's syncs.
     const leagues = everyLeague.filter((league) => syncsOnSchedule(league.pace.provider.syncStart));
     const [events, field, scores, rosters, boxScores] = await Promise.all([
-      config.EVENTS.enabled ? this.eventsJobs(leagues, intervalFor(config.EVENTS), now) : [],
-      this.fieldJobs(leagues, intervalFor(config.FIELD), now),
-      config.SCORES.enabled ? this.scoresJobs(leagues, intervalFor(config.SCORES), now) : [],
-      this.rosterJobs(leagues, intervalFor(config.ROSTER), now),
-      config.BOX_SCORES.enabled ? this.boxScoreJobs(leagues, intervalFor(config.BOX_SCORES), now) : [],
+      config.EVENTS.enabled ? this.eventsJobs(leagues, intervalFor(config.EVENTS, recheckMs), now) : [],
+      this.fieldJobs(leagues, intervalFor(config.FIELD, recheckMs), now),
+      config.SCORES.enabled ? this.scoresJobs(leagues, intervalFor(config.SCORES, recheckMs), now) : [],
+      this.rosterJobs(leagues, intervalFor(config.ROSTER, recheckMs), now),
+      config.BOX_SCORES.enabled ? this.boxScoreJobs(leagues, intervalFor(config.BOX_SCORES, recheckMs), now) : [],
     ]);
     const findings = this.findingsJobs(everyLeague);
     // The sync tick queues every due provider sync and each provider's findings check (a sweep holds the job starter, #3152).

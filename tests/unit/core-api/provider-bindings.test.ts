@@ -9,6 +9,7 @@ import {
 import { balldontlieTestProvider, poolmasterTestProvider } from '../../support/balldontlie-provider-rows';
 import { fakeLogger } from '../../support/fake-logger';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
+import { TEST_TUNING } from '../../support/system-config';
 
 /** A local run. `NODE_ENV` is what a bundler or Jest might set; it must not matter. */
 const LOCAL = { POOLMASTER_ENVIRONMENT: 'development' } as const;
@@ -17,10 +18,12 @@ const WITH_KEY = { ...LOCAL, BALLDONTLIE_API_KEY: 'a-key' } as const;
 /** No document is loaded: a provider whose reads return them is built but answers nothing. */
 const NO_DOCUMENTS = { findNewest: () => Promise.resolve(null) };
 
+const settings = (env: NodeJS.ProcessEnv) => ({ env, maxTasks: TEST_TUNING.jobs.maxTasks });
+
 /** A registry with the adapters this environment builds. */
 function registryBuiltFrom(env: NodeJS.ProcessEnv): ProviderRegistry {
   const registry = new ProviderRegistry();
-  registerProviderAdapters(registry, NO_DOCUMENTS, env);
+  registerProviderAdapters(registry, NO_DOCUMENTS, settings(env));
   return registry;
 }
 
@@ -46,8 +49,8 @@ describe('provider adapters, built as the task starts (#3383)', () => {
     const missing = new ProviderRegistry();
     const blank = new ProviderRegistry();
 
-    registerProviderAdapters(missing, NO_DOCUMENTS, LOCAL, logger);
-    registerProviderAdapters(blank, NO_DOCUMENTS, { ...LOCAL, BALLDONTLIE_API_KEY: '  ' }, logger);
+    registerProviderAdapters(missing, NO_DOCUMENTS, settings(LOCAL), logger);
+    registerProviderAdapters(blank, NO_DOCUMENTS, settings({ ...LOCAL, BALLDONTLIE_API_KEY: '  ' }), logger);
 
     expect(missing.byCode(ProviderCode.BALLDONTLIE)).toBeNull();
     expect(blank.byCode(ProviderCode.BALLDONTLIE)).toBeNull();
@@ -76,14 +79,14 @@ describe('provider adapters, built as the task starts (#3383)', () => {
     const observer = { refused: jest.fn(), answered: jest.fn() };
     const rateLimits = jest.fn(() => observer);
 
-    registerProviderAdapters(new ProviderRegistry(), NO_DOCUMENTS, WITH_KEY, undefined, buildProviderAdapters, rateLimits);
+    registerProviderAdapters(new ProviderRegistry(), NO_DOCUMENTS, settings(WITH_KEY), undefined, buildProviderAdapters, rateLimits);
 
     expect(rateLimits).toHaveBeenCalledWith('BALLDONTLIE');
   });
 
   it('stops the start when an adapter cannot be built', () => {
     expect(() =>
-      registerProviderAdapters(new ProviderRegistry(), NO_DOCUMENTS, LOCAL, undefined, () => {
+      registerProviderAdapters(new ProviderRegistry(), NO_DOCUMENTS, settings(LOCAL), undefined, () => {
         throw new Error('no adapter for this code');
       }),
     ).toThrow('no adapter for this code');
@@ -113,17 +116,17 @@ describe('provider adapters, built as the task starts (#3383)', () => {
       const first = fakeSportDataProvider({ providerCode: ProviderCode.BALLDONTLIE });
       const second = fakeSportDataProvider({ providerCode: 'OTHER_FEED' as ProviderCode });
 
-      registerProviderAdapters(registry, NO_DOCUMENTS, LOCAL, undefined, () => [first, second]);
+      registerProviderAdapters(registry, NO_DOCUMENTS, settings(LOCAL), undefined, () => [first, second]);
 
       expect(registry.byCode(ProviderCode.BALLDONTLIE)).toBe(first);
       expect(registry.byCode('OTHER_FEED' as ProviderCode)).toBe(second);
     });
 
-    it('is handed the loaded documents and the environment, so a factory can add its fake beside the built adapters', () => {
+    it('is handed the loaded documents and the settings, so a factory can add its fake beside the built adapters', () => {
       const registry = new ProviderRegistry();
       const fake = fakeSportDataProvider({ providerCode: 'OTHER_FEED' as ProviderCode });
 
-      registerProviderAdapters(registry, NO_DOCUMENTS, WITH_KEY, undefined, (documents, env, logger) => [fake, ...buildProviderAdapters(documents, env, logger)]);
+      registerProviderAdapters(registry, NO_DOCUMENTS, settings(WITH_KEY), undefined, (documents, handed, logger) => [fake, ...buildProviderAdapters(documents, handed, logger)]);
 
       expect(registry.byCode('OTHER_FEED' as ProviderCode)).toBe(fake);
       expect(registry.byCode(ProviderCode.BALLDONTLIE)?.providerCode).toBe(ProviderCode.BALLDONTLIE);

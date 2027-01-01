@@ -1,14 +1,11 @@
 import type { ReactNode } from 'react';
 import { displayString } from '@poolmaster/contract/display-strings';
-import { ContestFormat, ContestStatus, PodiumPlace } from '@poolmaster/contract';
+import { ContestFormat, ContestStatus } from '@poolmaster/contract';
 import type { ContestDetailDto, ContestEntryStandingSummaryDto } from '@/lib/api';
 import { Chip, DetailsPeek, EnumBadge, PeekCard, WinnersBanner, formatDateTimeDisplay, useDisplayPreferences } from '@/features/shared/ui';
 import { ContestPageFrame } from '../contest-header';
 import type { ScheduledEvent } from '../schedule-changes';
 import { contestSchedule } from '../use-contest-schedule';
-
-/** Reads a board's finishing place as the podium place, until the board's rows state it (#4386). */
-const PODIUM_PLACES: Readonly<Record<number, PodiumPlace>> = { 1: PodiumPlace.FIRST, 2: PodiumPlace.SECOND, 3: PodiumPlace.THIRD };
 
 /** A board's entries as its winners banner reads them. */
 export interface FinalStandings {
@@ -23,10 +20,10 @@ function FinalWinners({ entries, isMine, scoreOf }: FinalStandings) {
   return (
     <WinnersBanner
       kind="contest"
-      rows={entries.map(({ id, name, position, totalText }) => ({
+      rows={entries.map(({ id, name, podiumPlace, totalText }) => ({
         id,
         name,
-        podiumPlace: position === null ? null : PODIUM_PLACES[position] ?? null,
+        podiumPlace,
         score: { kind: 'text', text: totalText === null ? '' : scoreOf(totalText) },
       }))}
       testId="contest-winners"

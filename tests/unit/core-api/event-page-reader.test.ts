@@ -3,6 +3,7 @@ import type { ContestSetupRepository, EventPageRepository, EventPageRow, SportLe
 import { ContestType, Sport, TemplateCoverageMode, type ContestConfigTemplate } from '@poolmaster/shared/domain';
 import { EventPageReader } from '../../../packages/core-api/src/modules/event-pages/event-page-reader';
 import { TEST_SCORING } from '../../support/scoring-fixtures';
+import { withTypeDefinition } from '../../support/contest-type-definitions';
 
 // The event pages joined to the leagues and contest setups they name (#3999). What each owner's
 // read answers is asserted against Postgres in event-pages.integration and profile-uses.integration.
@@ -17,10 +18,10 @@ const STAMP = new Date('2027-01-01T00:00:00.000Z');
 
 /** A squares setup with this id. */
 function setup(id: string): ContestConfigTemplate {
-  return {
+  return withTypeDefinition({
     id, sportLeagueId: 'league-nfl', coverageMode: TemplateCoverageMode.ONE_SLOT, tiebreaker: null, scoring: TEST_SCORING, slots: [], contestType: ContestType.SQUARES, templateKey: id, name: id, description: id,
     sortOrder: 1, isDefault: true, active: true, rules: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }, maxEntriesPerSquad: null, createdAt: STAMP, updatedAt: STAMP,
-  };
+  });
 }
 
 function build(rows: Partial<EventPageRepository>, leagues: Record<string, SportLeagueAddress> = { 'league-nfl': NFL, 'league-pga': PGA }) {

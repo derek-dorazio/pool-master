@@ -10,7 +10,6 @@ import { SyncTick } from '../../../packages/core-api/src/modules/ingestion/sync-
 import { zAdminOverrideResponse, zErrorEnvelope, zSportEventResponse } from '@poolmaster/contract/sdk/schemas';
 import { mapSportEventToDto } from '../../../packages/core-api/src/mappers/sport-events.mapper';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
-import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
 import { createTestUser, drainBackgroundJobs, getApp, withoutJsonBodyHeaders, cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices, endJobAnswer, integrationAdapters, integrationEmailOutboxDeps, integrationTiers, integrationPlayerFieldRows, integrationEventDerivations, integrationBoxScoreScoring, integrationJobUnitOfWork, integrationSlotResettles, integrationLockTimes, integrationOwners, integrationSeasonSchedule } from '../helpers';
 import { heldHere } from '../../support/job-locks';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
@@ -40,6 +39,7 @@ import { viaJobHandler } from '../../support/in-memory-background-jobs';
 import { RecordingCdnInvalidator } from '../../support/recording-cdn-invalidator';
 import { clearEventPagesJobHandler } from '../../../packages/core-api/src/modules/event-pages/clear-event-pages-job';
 import { PublicReadPath } from '../../../packages/core-api/src/core/public-cache';
+import { JOB_UNIT_OF_WORK, TEST_TUNING } from '../../support/system-config';
 
 // A synced sport league's events created by the sync tick (domain-model-concepts §1 *The sync owns events*, #1725, #2009) against real
 // Postgres: the tick queues one events sync job per synced league (#1819), the job runner runs
@@ -147,7 +147,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string
     // A change an event page shows clears the pages, as the app's handler runs it (#3884).
     CLEAR_EVENT_PAGES: clearEventPagesJobHandler(cdn, backgroundJobs.queue, clock),
   });
-  const tick = runnableSweep((sweeps) => new SyncTick({ sweeps,
+  const tick = runnableSweep((sweeps) => new SyncTick({ recheckMs: TEST_TUNING.checkEvery.fastMs, sweeps,
     unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
     sportLeagues: integrationAdapters(prisma).sportLeagueSyncs,
     dueWork: integrationAdapters().syncDueWork,

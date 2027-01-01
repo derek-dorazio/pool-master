@@ -1,6 +1,5 @@
 import { expectDefined } from '../../support/expect-defined';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
-import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
 /**
  * A Game's box score (#2026) against real Postgres: the stat rows the box score sync writes through
  * the Prisma repository, the database's own check that a row's side is one of its Game's Match's,
@@ -48,6 +47,7 @@ const EVENT_READ_ID = '2026';
 /** BALLDONTLIE's `hasPlayerStats` as its migration left it: the box score sync reads the plan with the league. */
 let providerHadPlayerStats = false;
 import { resultsVersionsSince } from '../results-version';
+import { JOB_UNIT_OF_WORK } from '../../support/system-config';
 beforeAll(async () => {
   await setupIntegrationTests();
   const prisma = getPrisma();

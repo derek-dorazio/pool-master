@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
-import { LeagueRole, SquadStatus, TeamIconKey as TeamIconKeyEnum, type TeamIconKey } from '@poolmaster/shared/domain';
+import { LeagueRole, SquadChangeRefusal, SquadStatus, TeamIconKey as TeamIconKeyEnum, type TeamIconKey } from '@poolmaster/shared/domain';
 import { DateTimeSchema } from './common.dto';
 import { MemberUserDtoSchema } from './users.dto';
 
@@ -74,10 +74,15 @@ export const SquadDtoSchema = z.object({
   status: z
     .enum(SquadStatusValues)
     .describe('The team\'s status: INACTIVE once its last owner leaves or a commissioner inactivates it, ACTIVE again when an owner is seated.'),
-  memberCount: z.number().int().describe('How many of the squad\'s owners are ACTIVE.'),
+  changeRefusal: z
+    .enum(SquadChangeRefusal)
+    .nullable()
+    .describe('Why the team takes no changes now (#4384), or null while it takes them: SQUAD_INACTIVE for an inactive team. An edit of the team, a co-owner invitation and an owner\'s replacement refuse by the same rule with the same code. The league\'s own reason is on the league.'),
+  memberCount: z.number().int().describe('How many active owners the squad has: the length of `members`.'),
+  hasCommissioner: z.boolean().describe('Whether one of the squad\'s active owners is an active commissioner of its league (#4390).'),
   createdAt: DateTimeSchema.describe('When the squad was created.'),
   updatedAt: DateTimeSchema.describe('When the squad was last updated.'),
-  members: z.array(SquadOwnerDtoSchema).describe('Every owner membership of the squad, any status, in join order, each with its user and league role.'),
+  members: z.array(SquadOwnerDtoSchema).describe('The squad\'s active owners, in join order, each with its user and league role; an owner who left is not listed (#4390). Empty for a team nobody owns now.'),
 }).describe('A squad within a league. Returned wherever a squad is read.');
 export type SquadDto = z.infer<typeof SquadDtoSchema>;
 

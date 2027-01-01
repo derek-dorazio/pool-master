@@ -18,6 +18,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, testJobStarts, calledVia, viaSweep } from '../../support/in-memory-background-jobs';
 import { fakeContestRepo } from '../../support/repo-fakes';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
+import { TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
 
 /** The tries a draw is given: twelve five-minute sweeps, an hour. */
 const DRAW_RECEIPTS_MAX_ATTEMPTS = 12;
@@ -45,7 +46,7 @@ function setup(contestIds: string[], failing: readonly string[] = [], owing: Par
   /** One sweep as the app runs it: the sweep queues each draw's job, and the runner runs them all. */
   const sweep = async (): Promise<void> => {
     await sweepPart.queueDue();
-    await new BackgroundJobRunner({ starts: testJobStarts, now: () => new Date(), unitOfWork: passThroughUnitOfWork, jobs: jobRows, handlers: jobHandlers({ SWEEPSTAKES_DRAW_RECEIPTS: sweepstakesDrawReceiptsJobHandler(step) }), logger: fakeLogger() }).drain();
+    await new BackgroundJobRunner({ tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(), unitOfWork: passThroughUnitOfWork, jobs: jobRows, handlers: jobHandlers({ SWEEPSTAKES_DRAW_RECEIPTS: sweepstakesDrawReceiptsJobHandler(step) }), logger: fakeLogger() }).drain();
   };
   const jobsOf = (contestId: string) => jobRows.rows
     .filter((row) => row.type === BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS && SweepstakesDrawReceiptsJobPayloadSchema.parse(row.payload).contestId === contestId)

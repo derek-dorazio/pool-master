@@ -61,7 +61,7 @@ const updateLeagueEventEmailSettingsMock = vi.fn();
 const updateLeaguePlanMock = vi.fn();
 const getLeagueSetupGuideMock = vi.fn();
 const confirmLeagueSetupSettingsMock = vi.fn();
-const getLeagueFavoriteSportLeaguesMock = vi.fn();
+const getLeagueSettingsMock = vi.fn();
 
 bindApiMocks({
   activateLeague: activateLeagueMock,
@@ -69,7 +69,7 @@ bindApiMocks({
   extendLeaguePlanRenewal: extendLeaguePlanRenewalMock,
   getUser: getCurrentUserMock,
   getLeagueByCode: getLeagueByCodeMock,
-  getLeagueFavoriteSportLeagues: getLeagueFavoriteSportLeaguesMock,
+  getLeagueSettings: getLeagueSettingsMock,
   getLeaguePlanUsage: getLeaguePlanUsageMock,
   inactivateLeague: inactivateLeagueMock,
   listLeagueMembers: listLeagueMembersMock,
@@ -149,17 +149,17 @@ function primeMocks({
   isRootAdmin = false,
   leagueRole = 'COMMISSIONER',
   league = {},
-  favorites = [],
+  favorites = {},
   profiles = buildChampionshipProfiles(),
 }: {
   isActive?: boolean;
   isRootAdmin?: boolean;
   leagueRole?: 'COMMISSIONER' | 'MEMBER';
   league?: Parameters<typeof buildLeague>[0];
-  favorites?: { favoriteSportLeagueIds: string[] } | [];
+  favorites?: { favoriteSportLeagueIds?: string[] };
   profiles?: ReturnType<typeof buildChampionshipProfiles>;
 } = {}) {
-  getLeagueFavoriteSportLeaguesMock.mockResolvedValue(apiSuccess(Array.isArray(favorites) ? { favoriteSportLeagueIds: [] } : favorites));
+  getLeagueSettingsMock.mockResolvedValue(apiSuccess({ commissioners: [buildMemberUser()], favoriteSportLeagueIds: [], ...favorites }));
   getCurrentChampionshipYearMock.mockResolvedValue(apiSuccess({ currentYear: 2026 }));
   listChampionshipProfilesMock.mockResolvedValue(apiSuccess(profiles));
   getCurrentUserMock.mockResolvedValue(apiSuccess({ user: buildCurrentUser({ isRootAdmin }) }));
@@ -200,7 +200,7 @@ function primeMocks({
 
 afterEach(() => {
   for (const mock of [
-    activateLeagueMock, deleteLeagueMock, extendLeaguePlanRenewalMock, getCurrentUserMock, getLeagueByCodeMock, getLeagueFavoriteSportLeaguesMock,
+    activateLeagueMock, deleteLeagueMock, extendLeaguePlanRenewalMock, getCurrentUserMock, getLeagueByCodeMock, getLeagueSettingsMock,
     getLeaguePlanUsageMock, inactivateLeagueMock, listLeagueMembersMock, listLeaguePaymentsMock, listLeaguePlansMock,
     listLeagueSquadsMock, listLeaguesMock, listSportLeaguesMock,
     refreshTokenMock, updateLeagueChampionshipSettingsMock, getCurrentChampionshipYearMock, listChampionshipProfilesMock, updateLeagueDetailsMock, updateLeagueEventEmailSettingsMock,
@@ -287,24 +287,17 @@ describe('League settings', () => {
     expect(general.getByRole('link', { name: 'Edit' })).toHaveAttribute('href', '/league/BIGDAWGS/admin?edit=general');
   });
 
-  it('names every active commissioner from the league memberships in the order the API lists them, team or no team, without reading the league\'s teams', async () => {
+  it('names the commissioners the League settings read lists, in its order, picking none out of the members and reading no teams', async () => {
     primeMocks();
-    listLeagueMembersMock.mockResolvedValue(apiSuccess({
-      members: [
-        buildLeagueMembership({ id: 'm-1', userId: 'user-1', role: 'COMMISSIONER' }),
-        buildLeagueMembership({
-          id: 'm-3',
-          userId: 'user-3',
-          role: 'COMMISSIONER',
-          user: buildMemberUser({ id: 'user-3', name: 'Avery Teamless' }),
-        }),
-      ],
+    getLeagueSettingsMock.mockResolvedValue(apiSuccess({
+      commissioners: [buildMemberUser({ id: 'user-3', name: 'Avery Teamless' }), buildMemberUser({ id: 'user-1', name: 'Casey Commissioner' })],
+      favoriteSportLeagueIds: [],
     }));
 
     renderCommissionerTools();
 
     const commissioners = await screen.findByTestId('league-settings-commissioners');
-    await waitFor(() => expect(commissioners).toHaveTextContent('Casey Commissioner, Avery Teamless'));
+    await waitFor(() => expect(commissioners).toHaveTextContent('Avery Teamless, Casey Commissioner'));
     expect(listLeagueSquadsMock).not.toHaveBeenCalled();
   });
 
@@ -1684,7 +1677,7 @@ describe('Favorite sports and event emails', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Favorite NBA' }));
     fireEvent.click(screen.getByRole('button', { name: 'Favorite WNBA' }));
     expect(screen.getByRole('button', { name: 'Favorite NBA' })).toHaveAttribute('aria-pressed', 'false');
-    getLeagueFavoriteSportLeaguesMock.mockResolvedValue(apiSuccess({ favoriteSportLeagueIds: [WNBA.id, CHAMPIONS.id, PGA.id] }));
+    getLeagueSettingsMock.mockResolvedValue(apiSuccess({ commissioners: [], favoriteSportLeagueIds: [WNBA.id, CHAMPIONS.id, PGA.id] }));
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
 
     expect(await screen.findByText('3 sport leagues')).toBeInTheDocument();
@@ -1784,7 +1777,7 @@ describe('Favorite sports and event emails', () => {
 
   it('shows an error instead of the form when the favorites cannot be loaded, offering nothing to save', async () => {
     primeMocks();
-    getLeagueFavoriteSportLeaguesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Favorites are down' } } });
+    getLeagueSettingsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Favorites are down' } } });
 
     renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
 

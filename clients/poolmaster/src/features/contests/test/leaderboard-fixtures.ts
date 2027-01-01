@@ -1,3 +1,4 @@
+import { PodiumPlace } from '@poolmaster/contract';
 import type { ContestDetailDto, ContestEntryStandingSummaryDto, ContestLeaderboardResponse } from '@/lib/api';
 import { buildContest, buildContestSportEvent } from './contest-admin-fixtures';
 import { rosterPicks, standingPick, type RosterPicks } from './entry-standing-fixtures';
@@ -23,6 +24,7 @@ export function rosterRowFixture(n: number, name: string): ContestEntryStandingS
     position: n,
     tied: false,
     displayPosition: String(n),
+    podiumPlace: null,
     totalText: String(n - 10),
     standing: { kind: 'ROSTER' },
   };
@@ -43,6 +45,12 @@ export function rosterLeaderboardFixture(overrides: Partial<ContestLeaderboardRe
     checkAgainAt: null,
     ...overrides,
   };
+}
+
+/** `board` once its contest is final: the API names each entry's place on the podium, first, second and third. */
+export function finalBoard<Board extends { entries: ContestEntryStandingSummaryDto[] }>(board: Board): Board {
+  const podium: readonly (PodiumPlace | undefined)[] = [PodiumPlace.FIRST, PodiumPlace.SECOND, PodiumPlace.THIRD];
+  return { ...board, entries: board.entries.map((entry) => ({ ...entry, podiumPlace: (entry.position === null ? undefined : podium[entry.position - 1]) ?? null })) };
 }
 
 /** A lineup in a sport whose scores have no rounds of their own. */

@@ -16,7 +16,7 @@ import fp from 'fastify-plugin';
 import { verify, type JwtPayload } from 'jsonwebtoken';
 import type { FastifyInstance, FastifyReply, FastifyRequest, RouteOptions } from 'fastify';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
-import { readJwtSecret } from '../core/config';
+import type { Credential } from '../core/config';
 import { sendError } from '../core/error-handler';
 import {
   isStateChangingMethod,
@@ -104,8 +104,8 @@ function readRequestAccessToken(request: FastifyRequest): string | undefined {
  * user id, which Prisma reads as "omit this filter" — a widened query rather than an error. Every
  * caller turns the throw into a 401.
  */
-function verifyAccessToken(accessToken: string, jwtSecret: string): AuthUser {
-  const payload = verify(accessToken, jwtSecret);
+function verifyAccessToken(accessToken: string, jwtSecret: Credential): AuthUser {
+  const payload = verify(accessToken, jwtSecret.reveal());
   if (typeof payload === 'string') {
     throw new Error('Access token payload is not an object');
   }
@@ -193,7 +193,7 @@ function declaredReadsWhole(routeOptions: RouteOptions, access: RouteAccess): Re
  * validation, so it reads the token itself here. A root admin's request records ADMIN and the
  * admin on any job it queues (#1861).
  */
-async function admitRootAdmin(request: FastifyRequest, reply: FastifyReply, jwtSecret: string): Promise<void> {
+async function admitRootAdmin(request: FastifyRequest, reply: FastifyReply, jwtSecret: Credential): Promise<void> {
   const accessToken = readRequestAccessToken(request);
   if (!accessToken) {
     await sendError(reply, 401, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
@@ -229,9 +229,12 @@ function accessOf(request: FastifyRequest): RouteAccess {
   throw new Error(`${request.method} ${request.routeOptions.url ?? request.url} was added before the auth guard and declares no access`);
 }
 
-function authGuardPlugin(fastify: FastifyInstance): void {
-  // pool-master-rop.76.1 — single bootstrap source, throws if unset.
-  const jwtSecret = readJwtSecret();
+export interface AuthGuardOptions {
+  /** Verifies the access tokens the auth service signed with it. */
+  readonly jwtSecret: Credential;
+}
+
+function authGuardPlugin(fastify: FastifyInstance, { jwtSecret }: AuthGuardOptions): void {
 
   // A route without access stops the app from starting (#3161); its access is kept in its config
   // for the hooks below, and documented.
@@ -307,7 +310,7 @@ function authGuardPlugin(fastify: FastifyInstance): void {
   });
 }
 
-export const authGuard = fp(authGuardPlugin, {
+export const authGuard = fp<AuthGuardOptions>(authGuardPlugin, {
   name: 'auth-guard',
   fastify: '5.x',
   // Its hooks log on the request's context logger, which has no fallback (#3313).

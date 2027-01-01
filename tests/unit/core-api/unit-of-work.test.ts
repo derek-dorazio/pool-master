@@ -3,14 +3,10 @@
  * after a rollback, what a client hands out with no unit open, and what a savepoint undoes. That
  * the rows themselves commit together is the integration suite's (`unit-of-work.integration.ts`).
  */
-import {
-  type AppDatabase,
-  afterCommit, afterUnitOfWork, inUnitOfWork, JOB_UNIT_OF_WORK, keepWhateverTheOutcome, logUnitOfWorkFailuresTo, mayFailOnConstraint,
-  namingUnitsOfWork, namingUnitsOfWorkPart, outsideUnitOfWork, refreshStatusesAtClose, rememberStatusLocks, statusLocksTaken, unitOfWork, unitOfWorkClient, writesCommitOneByOne,
-  type StatusMoves, type UnitOfWorkFailureLog,
-} from '../../../packages/core-api/src/core/unit-of-work';
+import { type AppDatabase, afterCommit, afterUnitOfWork, inUnitOfWork, keepWhateverTheOutcome, logUnitOfWorkFailuresTo, mayFailOnConstraint, namingUnitsOfWork, namingUnitsOfWorkPart, outsideUnitOfWork, refreshStatusesAtClose, rememberStatusLocks, statusLocksTaken, unitOfWork, unitOfWorkClient, writesCommitOneByOne, type StatusMoves, type UnitOfWorkFailureLog } from '../../../packages/core-api/src/core/unit-of-work';
 import { asAppClient } from '../../support/prisma-double';
 import { leavingTheProcess } from '../../../packages/core-api/src/core/outbound';
+import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK } from '../../support/system-config';
 
 /** A client whose transaction runs its work on `tx` and records each statement and model call, by where it ran. */
 function standInClient() {
@@ -133,7 +129,7 @@ describe('a write kept whatever the outcome', () => {
 describe('the app\'s client', () => {
   it('refuses a model write and a raw write with no unit of work open, and lets a read through to the base client', async () => {
     const { client, calls } = standInClient();
-    const app = unitOfWorkClient(client);
+    const app = unitOfWorkClient(client, ROUTE_UNIT_OF_WORK);
 
     expect(() => app.league.deleteMany()).toThrow('A write ran outside a unit of work');
     expect(() => app.$executeRaw`DELETE FROM leagues`).toThrow('A write ran outside a unit of work');
@@ -144,7 +140,7 @@ describe('the app\'s client', () => {
 
   it('sends every model call and raw statement to the open unit\'s transaction', async () => {
     const { client, calls } = standInClient();
-    const app = unitOfWorkClient(client);
+    const app = unitOfWorkClient(client, ROUTE_UNIT_OF_WORK);
 
     await run(client, async () => {
       await app.league.deleteMany();
@@ -158,7 +154,7 @@ describe('the app\'s client', () => {
 
   it('lets a write through with no unit open where writes commit one by one', async () => {
     const { client, calls } = standInClient();
-    const app = unitOfWorkClient(client);
+    const app = unitOfWorkClient(client, ROUTE_UNIT_OF_WORK);
 
     await writesCommitOneByOne('a batch loop', () => app.league.deleteMany());
     await writesCommitOneByOne('a batch loop', () => app.$executeRaw`DELETE FROM leagues`);
@@ -168,7 +164,7 @@ describe('the app\'s client', () => {
 
   it('opens a unit of work for a $transaction callback, joins the open one, and runs a batch on the open transaction in order', async () => {
     const { client, calls } = standInClient();
-    const app = unitOfWorkClient(client);
+    const app = unitOfWorkClient(client, ROUTE_UNIT_OF_WORK);
 
     await app.$transaction(async () => { await app.league.deleteMany(); });
     await run(client, async () => {
@@ -181,7 +177,7 @@ describe('the app\'s client', () => {
 
   it('runs detached work with no unit open, where its write is refused, and refuses a call that leaves the process inside a unit', async () => {
     const { client } = standInClient();
-    const app = unitOfWorkClient(client);
+    const app = unitOfWorkClient(client, ROUTE_UNIT_OF_WORK);
 
     await run(client, async () => {
       expect(outsideUnitOfWork(() => inUnitOfWork())).toBe(false);

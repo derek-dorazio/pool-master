@@ -44,6 +44,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import { entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { weekPollsOf } from '../../support/week-polls';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
+import { withTypeDefinition } from '../../support/contest-type-definitions';
 
 const T0 = new Date('2026-09-01T00:00:00.000Z');
 const WEEK_1 = new Date('2026-09-10T20:00:00.000Z');
@@ -768,7 +769,7 @@ describe('ContestService.getPickEmLeaderboard', () => {
 
   it('refuses a contest that is not pick\'em with CONTEST_FORMAT_MISMATCH', async () => {
     const context = setup();
-    context.world.contests.set(context.contest.id, { ...context.contest, contestType: ContestType.BRACKET });
+    context.world.contests.set(context.contest.id, withTypeDefinition({ ...context.contest, contestType: ContestType.BRACKET }));
 
     const error = await context.leaderboard().then(() => undefined, (caught: unknown) => caught);
     expect(error).toBeInstanceOf(ContestOperationError);

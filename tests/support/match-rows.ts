@@ -13,8 +13,9 @@ import { timedPrecisionOf } from './timed-starts';
 import type { FedFactsWrite, MatchPlace, SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 import { recordingDerivations } from './event-derivations';
 import { calledVia } from './in-memory-background-jobs';
-import { JOB_UNIT_OF_WORK, unitOfWork } from '../../packages/core-api/src/core/unit-of-work';
+import { unitOfWork } from '../../packages/core-api/src/core/unit-of-work';
 import { feedWrite } from './feed-bracket-load';
+import { JOB_UNIT_OF_WORK } from './system-config';
 
 // Matches written straight to the database (#2046), for seeds below the repositories: each with
 // its two sides and its Game 1, and a decided one with its outcomes and Game 1's side scores.

@@ -4,6 +4,27 @@ import { onlyOne } from '@poolmaster/shared/domain';
 import { RequiredEnvMissingError } from './config';
 
 /**
+ * Every recurring job's lock (#1159): one closed list, so two jobs never share one by accident. The
+ * value names the lock in the database and the job in the logs; a new recurring job adds a member.
+ */
+export const JobLockKey = {
+  CHAMPIONSHIP_YEAR_SETTLE: 'championship-year-settle',
+  EVENT_LIFECYCLE_SWEEP: 'event-lifecycle-sweep',
+  NIGHTLY_CLEANUP: 'nightly-cleanup',
+  NOTIFICATIONS_DUE_COMMISSIONER_NOTICES: 'notifications-due:COMMISSIONER_NOTICES',
+  NOTIFICATIONS_DUE_DRAFT_EVENT_NOTICES: 'notifications-due:DRAFT_EVENT_NOTICES',
+  NOTIFICATIONS_DUE_DRAW_RECEIPTS: 'notifications-due:DRAW_RECEIPTS',
+  NOTIFICATIONS_DUE_ENTRY_REMINDERS: 'notifications-due:ENTRY_REMINDERS',
+  NOTIFICATIONS_DUE_MEMBER_JOINED_NOTICES: 'notifications-due:MEMBER_JOINED_NOTICES',
+  NOTIFICATIONS_DUE_PLAN_PREVIEW_NOTICES: 'notifications-due:PLAN_PREVIEW_NOTICES',
+  SPORT_EVENT_AUTO_RELEASE: 'sport-event-auto-release',
+  SQUARES_AUTO_DRAW: 'squares-auto-draw',
+  SWEEPSTAKES_AUTO_DRAW: 'sweepstakes-auto-draw',
+  SYNC_TICK: 'sync-tick',
+} as const;
+export type JobLockKey = (typeof JobLockKey)[keyof typeof JobLockKey];
+
+/**
  * Each background job runs on one server task at a time (#1159). Every task that runs the
  * background work starts the schedulers, prod runs two, and a deploy overlaps old and new;
  * without this, each tick's provider calls, score writes and email fan-out happen once per task.
@@ -13,7 +34,7 @@ export interface JobLock {
    * Runs `work` and resolves true when this task holds the lock named `key`, taking it if no
    * task does. Resolves false without running it while another task holds it.
    */
-  runExclusive(key: string, work: () => Promise<void>): Promise<boolean>;
+  runExclusive(key: JobLockKey, work: () => Promise<void>): Promise<boolean>;
 }
 
 /**
@@ -31,14 +52,14 @@ export interface JobLock {
 export class PostgresJobLock implements JobLock {
   private client?: PrismaClient;
   /** The locks this task held at its last tick, so taking or losing one is logged once. */
-  private readonly held = new Set<string>();
+  private readonly held = new Set<JobLockKey>();
 
   constructor(
     private readonly databaseUrl: string | undefined,
     private readonly logger?: FastifyBaseLogger,
   ) {}
 
-  async runExclusive(key: string, work: () => Promise<void>): Promise<boolean> {
+  async runExclusive(key: JobLockKey, work: () => Promise<void>): Promise<boolean> {
     if (!(await this.hold(key))) {
       return false;
     }
@@ -52,7 +73,7 @@ export class PostgresJobLock implements JobLock {
     await this.client?.$disconnect();
   }
 
-  private async hold(key: string): Promise<boolean> {
+  private async hold(key: JobLockKey): Promise<boolean> {
     // A lock this session already holds is not taken again: Postgres counts each repeat take of a
     // session lock, and one release would no longer free it. pg_locks splits a bigint key into
     // classid (high 32 bits) and objid (low 32 bits); CASE fixes the order, which OR would not.

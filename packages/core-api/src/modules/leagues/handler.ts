@@ -2,25 +2,26 @@
  * League route handlers — league CRUD and lifecycle management.
  */
 
+import { isActiveCommissioner, leagueChangeRefusal, leagueViewerActions, managesLeague } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type {
   ExtendPlanRenewalRequest,
   ExtendRunningPlanRenewalsResponse,
+  LeagueContextResponse,
   LeagueListResponse,
   UpdateLeaguePlanRequest,
   UpdateCustomerLeaguePlanRequest,
 } from '@poolmaster/shared/dto';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { leagueGiftEndsAt, type LeaguePlanService } from '../plans/league-plan-service';
-import { toLeagueDto } from '../../mappers/leagues.mapper';
+import { toLeagueContextResponse, toLeagueDto } from '../../mappers/leagues.mapper';
 import { mapLeagueMembershipToDto } from '../../mappers/leagues-extra.mapper';
-import { toSquadMembershipDto } from '../../mappers/squads.mapper';
 import { sendError } from '../../core/error-handler';
 import type { CreateLeagueInput, LeagueForViewer, LeagueService, UpdateLeagueDetailsInput } from './service';
-import { isActiveMembership } from '@poolmaster/shared/domain';
 import type { League, LeagueMembership } from '@poolmaster/shared/domain';
-import { isActiveCommissioner, leagueListSets, managesLeague } from './league-manager';
+import { leagueListSets } from './league-manager';
+import { leagueViewerSeatsOf } from './league-viewer-seats';
 import type {
   SquadMembershipRepository,
   UserRepository,
@@ -143,36 +144,32 @@ export function createLeagueHandlers(
     // this epic exists to remove.
     // Creating the league also gave the creator their default squad, so their squad edge is
     // read back like the two league reads do (#1165): it used to be sent as null.
-    const squadContext = await loadViewerSquadContext(result.league.id, userId);
+    const context = await leagueContextOf(request, result, userId);
     logger.info({
       action: 'leagueRoute.create.success',
       data: { leagueId: result.league.id, userId },
     }, 'Created league');
-    return reply.status(201).send({
-      league: leagueDto(result.league),
-      membership: squadContext.viewer ? mapLeagueMembershipToDto(result.membership, squadContext.viewer) : null,
-      squadMembership: squadContext.squadMembership,
-      managesLeague: managesLeague({ isRootAdmin: request.authUser?.isRootAdmin === true }, result.membership),
-      seesSetupGuide: isActiveCommissioner(result.membership),
-      squadName: squadContext.squadName,
-    });
+    return reply.status(201).send(context);
   }
 
   /**
-   * The viewer, and their squad edge in the league with that squad's name: the part of `LeagueContextResponse` the league row does not carry.
+   * The league context, as the create and both league reads answer it: the league, the viewer's
+   * edges in it and what they may do there now. Both edges are the viewer's own, so the member
+   * embedded in each is the viewer.
    */
-  async function loadViewerSquadContext(leagueId: string, userId: string) {
-    const [squadMembership, viewer] = await Promise.all([
-      squadMembershipRepo.findByLeagueAndUserWithSquadName(leagueId, userId),
-      userRepo.findById(userId),
-    ]);
-    // The edge is the viewer's own, so the embedded member is the viewer.
-    const hasSquadEdge = squadMembership !== null && viewer !== null;
-    return {
-      viewer,
-      squadMembership: hasSquadEdge ? toSquadMembershipDto(squadMembership, viewer) : null,
-      squadName: hasSquadEdge ? squadMembership.squadName : null,
-    };
+  async function leagueContextOf(
+    request: FastifyRequest,
+    { league, membership }: LeagueForViewer,
+    userId: string,
+  ): Promise<LeagueContextResponse> {
+    const seats = await leagueViewerSeatsOf(league.id, userId, membership, { users: userRepo, squadMemberships: squadMembershipRepo });
+    const viewerRole = { isRootAdmin: request.authUser?.isRootAdmin === true };
+    return toLeagueContextResponse(leagueDto(league), seats, {
+      managesLeague: managesLeague(viewerRole, membership),
+      seesSetupGuide: isActiveCommissioner(membership),
+      changeRefusal: leagueChangeRefusal(league),
+      ...leagueViewerActions(viewerRole, league, membership),
+    });
   }
 
   /**
@@ -263,27 +260,13 @@ export function createLeagueHandlers(
 
     // Both routes declare `LEAGUE_MEMBER` access (#458, #2825): the caller is an active
     // member or a root admin.
-    const { membership } = result;
-    const rootAdminViewer = request.authUser?.isRootAdmin === true;
-
-    const squadContext = await loadViewerSquadContext(result.league.id, userId);
+    const context = await leagueContextOf(request, result, userId);
 
     logger.info({
       action: `leagueRoute.${action}.success`,
       data: { ...logData, leagueId: result.league.id },
     }, 'Loaded league context');
-    return reply.send({
-      league: leagueDto(result.league),
-      // Both edges are the viewer's own, so the embedded member is the viewer. A root admin the
-      // gate let past gets no edge for a membership that has ended.
-      membership: isActiveMembership(membership) && squadContext.viewer
-        ? mapLeagueMembershipToDto(membership, squadContext.viewer)
-        : null,
-      squadMembership: squadContext.squadMembership,
-      managesLeague: managesLeague({ isRootAdmin: rootAdminViewer }, membership),
-      seesSetupGuide: isActiveCommissioner(membership),
-      squadName: squadContext.squadName,
-    });
+    return reply.send(context);
   }
 
   async function inactivateLeague(

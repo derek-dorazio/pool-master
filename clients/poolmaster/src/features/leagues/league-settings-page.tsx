@@ -1,6 +1,5 @@
-import { useMemo } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
-import { LeagueRole, PlanCap, PlanFeature, LeagueStatus } from '@poolmaster/contract';
+import { PlanCap, PlanFeature, LeagueStatus } from '@poolmaster/contract';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import {
   formatDateDisplay,
@@ -46,7 +45,7 @@ import {
 } from './league-routing';
 import { useLeagueContext } from './use-league-context';
 import { LeagueSettingsSetupStep } from './league-settings-setup-step';
-import { useLeagueFavoriteSportLeaguesQuery } from './use-league-favorite-sport-leagues-query';
+import { useLeagueSettingsQuery } from './use-league-settings-query';
 import { useLeagueMembersQuery } from './use-league-members-query';
 import { EditLeagueDialog } from './edit-league-dialog';
 
@@ -61,18 +60,12 @@ export function LeagueSettingsPage() {
   const { leagueCode = '' } = useParams<{ leagueCode: string }>();
   const { league, viewer } = useLeagueContext(leagueCode);
   const leagueId = league?.id ?? '';
-  const { members, query: membersQuery } = useLeagueMembersQuery(leagueId);
-  const favoritesQuery = useLeagueFavoriteSportLeaguesQuery(leagueId);
+  const { members } = useLeagueMembersQuery(leagueId);
+  const settingsQuery = useLeagueSettingsQuery(leagueId);
   const { isRootAdmin } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
-
-  // A commissioner is a membership role, and the membership carries the member (#1202). The API
-  // lists active members only, in the order they joined, so they are named in it (#3140).
-  const commissionerNames = useMemo(() => (members ?? [])
-    .filter((member) => member.role === LeagueRole.COMMISSIONER)
-    .map((member) => member.user.name), [members]);
 
   // The API lists active members only.
   const activeMemberCount = members ? members.length : null;
@@ -173,7 +166,7 @@ export function LeagueSettingsPage() {
             )}
             name="Commissioners"
             testId="league-settings-commissioners"
-            {...rowValueOf(membersQuery, () => ({ value: commissionerNames.join(', ') }))}
+            {...rowValueOf(settingsQuery, ({ commissioners }) => ({ value: commissioners.map((commissioner) => commissioner.name).join(', ') }))}
           />
         </SectionRows>
       </SectionCard>
@@ -222,7 +215,7 @@ export function LeagueSettingsPage() {
             layout="setting"
             name={displayString('page.leagues.favoriteSportsFavorites')}
             testId="league-settings-event-emails-sport-leagues"
-            {...rowValueOf(favoritesQuery, ({ favoriteSportLeagueIds }) => ({ value: describeFavoriteSportLeagues(favoriteSportLeagueIds) }))}
+            {...rowValueOf(settingsQuery, ({ favoriteSportLeagueIds }) => ({ value: describeFavoriteSportLeagues(favoriteSportLeagueIds) }))}
           />
           <SectionRow
             layout="setting"

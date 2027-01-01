@@ -18,7 +18,7 @@ const golfPick = (id: string, score: number | null, isDropped = false) => pickOf
 
 const entryOf = (n: number, overrides: Partial<ContestLeaderboardModel['entries'][number]> = {}): ContestLeaderboardModel['entries'][number] => ({
   entryId: `entry-${String(n)}`, entryName: `Entry ${String(n)}`, entryNumber: n, squadId: `squad-${String(n)}`, squadName: `Team ${String(n)}`,
-  score: 3, position: n, displayPosition: String(n), scoredPickCount: 1, tiebreakerValue: null, events: [], picksOutsideField: [], picks: [], ...overrides,
+  score: 3, position: n, displayPosition: String(n), podiumPlace: null, scoredPickCount: 1, tiebreakerValue: null, events: [], picksOutsideField: [], picks: [], ...overrides,
 });
 
 const golfBoard = (overrides: Partial<ContestLeaderboardModel> = {}): ContestLeaderboardModel => ({
@@ -48,9 +48,9 @@ describe('a lineup contest\'s leaderboard', () => {
     ] }));
 
     expect(board.entries).toEqual([
-      { id: 'entry-1', name: 'Entry 1', squad: { id: 'squad-1', name: 'Team 1' }, position: 1, tied: true, displayPosition: 'T1', totalText: '+3', standing: { kind: LeaderboardKind.ROSTER } },
-      { id: 'entry-2', name: 'Entry 2', squad: { id: 'squad-2', name: 'Team 2' }, position: 1, tied: true, displayPosition: 'T1', totalText: '+3', standing: { kind: LeaderboardKind.ROSTER } },
-      { id: 'entry-3', name: 'Entry 3', squad: { id: 'squad-3', name: 'Team 3' }, position: null, tied: false, displayPosition: null, totalText: null, standing: { kind: LeaderboardKind.ROSTER } },
+      { id: 'entry-1', name: 'Entry 1', squad: { id: 'squad-1', name: 'Team 1' }, position: 1, tied: true, displayPosition: 'T1', podiumPlace: null, totalText: '+3', standing: { kind: LeaderboardKind.ROSTER } },
+      { id: 'entry-2', name: 'Entry 2', squad: { id: 'squad-2', name: 'Team 2' }, position: 1, tied: true, displayPosition: 'T1', podiumPlace: null, totalText: '+3', standing: { kind: LeaderboardKind.ROSTER } },
+      { id: 'entry-3', name: 'Entry 3', squad: { id: 'squad-3', name: 'Team 3' }, position: null, tied: false, displayPosition: null, podiumPlace: null, totalText: null, standing: { kind: LeaderboardKind.ROSTER } },
     ]);
   });
 

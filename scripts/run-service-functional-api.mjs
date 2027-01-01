@@ -44,10 +44,10 @@ const env = {
   // branch in index.ts fires inside every jest worker and races/fails
   // against the canonical FAPI server.
   POOLMASTER_DISABLE_AUTO_START: 'true',
-  // pool-master-rop.76.1 — the bootstrap throws when JWT_SECRET is
+  // readSystemConfig() refuses to start the app when JWT_SECRET is
   // unset. Some FAPI tests (live-scoring-golf-roster) call buildApp()
   // directly inside the jest worker to spin up an in-process scoring
-  // app, which triggers plugin registration → readJwtSecret(). The
+  // app, which reads the system config. The
   // global-setup.cjs sets JWT_SECRET only in the spawned-server child;
   // jest workers need it too. Same literal as the dev placeholder.
   JWT_SECRET: process.env.JWT_SECRET ?? 'poolmaster-dev-secret-change-in-production',

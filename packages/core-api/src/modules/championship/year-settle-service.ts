@@ -14,7 +14,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { ChampionshipYearRepository, UnitOfWork } from '@poolmaster/shared/db';
 import { championshipYearSettlesAt } from '@poolmaster/shared/domain';
-import type { JobLock } from '../../core/job-lock';
+import { JobLockKey, type JobLock } from '../../core/job-lock';
 import type { Sweep, SweepFactory } from '../../core/locked-sweep';
 import type { SettleSeasons } from './settle-seasons';
 import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
@@ -23,7 +23,6 @@ import { checkChampionshipYearJob } from './year-check-job-requests';
 const CHECK_INTERVAL_MS = 60 * 60 * 1000;
 /** Off the minute the other sweeps start on, so they don't all reach the database together. */
 const FIRST_CHECK_AFTER_MS = 71 * 1000;
-const CHECK_LOCK_KEY = 'championship-year-settle';
 
 export interface ChampionshipYearSettleSchedulerOptions {
   years: Pick<ChampionshipYearRepository, 'findUnsettledYears'>;
@@ -46,7 +45,7 @@ export class ChampionshipYearSettleScheduler {
   constructor(private readonly options: ChampionshipYearSettleSchedulerOptions) {
     this.now = options.now;
     this.lockedSweep = options.sweeps({
-      lockKey: CHECK_LOCK_KEY,
+      lockKey: JobLockKey.CHAMPIONSHIP_YEAR_SETTLE,
       jobLock: options.jobLock,
       unitOfWork: options.unitOfWork,
       intervalMs: CHECK_INTERVAL_MS,

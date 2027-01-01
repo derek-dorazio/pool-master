@@ -13,7 +13,7 @@
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { UnitOfWork } from '@poolmaster/shared/db';
-import type { JobLock } from '../../core/job-lock';
+import { JobLockKey, type JobLock } from '../../core/job-lock';
 import type { Sweep, SweepFactory } from '../../core/locked-sweep';
 
 /**
@@ -52,10 +52,15 @@ export const DUE_NOTIFICATIONS_SWEEP_INTERVAL_MS = 5 * 60 * 1000;
  */
 export const DUE_NOTIFICATIONS_STAGGER_MS = 30 * 1000;
 
-/** The job lock a kind's sweep holds. */
-export function dueNotificationsLockKey(kind: DueNotificationKind): string {
-  return `notifications-due:${kind}`;
-}
+/** The job lock each kind's sweep holds. */
+const DUE_NOTIFICATIONS_LOCK_KEYS: Readonly<Record<DueNotificationKind, JobLockKey>> = {
+  ENTRY_REMINDERS: JobLockKey.NOTIFICATIONS_DUE_ENTRY_REMINDERS,
+  COMMISSIONER_NOTICES: JobLockKey.NOTIFICATIONS_DUE_COMMISSIONER_NOTICES,
+  DRAFT_EVENT_NOTICES: JobLockKey.NOTIFICATIONS_DUE_DRAFT_EVENT_NOTICES,
+  MEMBER_JOINED_NOTICES: JobLockKey.NOTIFICATIONS_DUE_MEMBER_JOINED_NOTICES,
+  PLAN_PREVIEW_NOTICES: JobLockKey.NOTIFICATIONS_DUE_PLAN_PREVIEW_NOTICES,
+  DRAW_RECEIPTS: JobLockKey.NOTIFICATIONS_DUE_DRAW_RECEIPTS,
+};
 
 export interface DueNotificationsSchedulerOptions extends NamedDueNotifications {
   /** Keeps the kind's sweep to one server task. */
@@ -78,7 +83,7 @@ export class DueNotificationsScheduler {
     const now = options.now;
     const intervalMs = options.intervalMs ?? DUE_NOTIFICATIONS_SWEEP_INTERVAL_MS;
     this.sweep = options.sweeps({
-      lockKey: dueNotificationsLockKey(options.kind),
+      lockKey: DUE_NOTIFICATIONS_LOCK_KEYS[options.kind],
       jobLock: options.jobLock,
       unitOfWork: options.unitOfWork,
       intervalMs,

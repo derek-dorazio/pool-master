@@ -28,6 +28,7 @@ import type {
   ParticipantValuationView,
 } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { buildSportEventTierGroup } from '../../factories';
+import { typeDefinitionOf, withTypeDefinition } from '../../support/contest-type-definitions';
 
 // #324 — the selection room's rules as functions, called directly.
 //
@@ -397,20 +398,21 @@ describe('#324 draft rules — tier lookups', () => {
 // enum fails the typecheck until it is placed in a contest format and given an engine.
 describe('#324 draft rules — contest shape', () => {
   it('narrows a roster contest\'s type to its roster engine, and reads OPEN as LIVE', () => {
-    const contest = { contestType: ContestType.TIERED, status: 'OPEN' } as Contest;
-    const { contestType } = contest;
-    if (!isRosterContestType(contestType)) {
+    const contest = withTypeDefinition({ contestType: ContestType.TIERED, status: 'OPEN' }) as Contest;
+    const { typeDefinition } = contest;
+    if (!isRosterContestType(typeDefinition)) {
       throw new Error('a TIERED contest must be a roster contest');
     }
+    const contestType = typeDefinition.code;
 
     expect(getSelectionEngine(contestType).contestType).toBe(ContestType.TIERED);
     expect(mapContestStatusToSelectionStatus(contest.status, false)).toBe(SelectionStatus.LIVE);
   });
 
   it('classes PICK_EM as a prediction type, which the roster engine registry never serves', () => {
-    expect(isPredictionContestType(ContestType.PICK_EM)).toBe(true);
-    expect(isPredictionContestType(ContestType.TIERED)).toBe(false);
-    expect(isPredictionContestType(ContestType.BUDGET_PICK)).toBe(false);
-    expect(isPredictionContestType(ContestType.RANDOM_DRAW)).toBe(false);
+    expect(isPredictionContestType(typeDefinitionOf(ContestType.PICK_EM))).toBe(true);
+    expect(isPredictionContestType(typeDefinitionOf(ContestType.TIERED))).toBe(false);
+    expect(isPredictionContestType(typeDefinitionOf(ContestType.BUDGET_PICK))).toBe(false);
+    expect(isPredictionContestType(typeDefinitionOf(ContestType.RANDOM_DRAW))).toBe(false);
   });
 });

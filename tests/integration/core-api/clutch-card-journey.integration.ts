@@ -18,7 +18,6 @@ import { API_ROUTES } from '@poolmaster/shared/api-routes';
 import { type ContestResponse, type ContestEntryResponse, type LeagueContextResponse, type ContestLeaderboardResponse } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
-import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
 import type { ProviderPlayerGameStats } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { GameBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
 import { readingThenWriting } from '../../support/fetch-then-write';
@@ -50,6 +49,7 @@ import { integrationOwners,
   type TestUserResult,
   withoutJsonBodyHeaders, integrationAdapters, integrationBoxScoreScoring, integrationSyncFindings } from '../helpers';
 import { createSlottedEvent } from '../../support/slotted-events';
+import { JOB_UNIT_OF_WORK } from '../../support/system-config';
 
 const YEAR = 2026;
 const TEAMS = 4;

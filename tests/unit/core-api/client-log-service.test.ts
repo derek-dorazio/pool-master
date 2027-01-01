@@ -10,10 +10,7 @@ import {
 import { createClientLogHandlers } from '../../../packages/core-api/src/modules/client-logs/handler';
 import { fakeLogger } from '../../support/fake-logger';
 import { buildTestFastify } from '../../support/test-fastify';
-
-// pool-master-rop.76.1 — auth-guard registers in one of the test cases
-// below; the bootstrap throws if JWT_SECRET is unset.
-process.env.JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
+import { TEST_JWT_CREDENTIAL } from '../../support/system-config';
 
 describe('client log service', () => {
   it('re-emits client log entries at their original levels', () => {
@@ -210,7 +207,7 @@ describe('auth guard optional auth binding for client logs', () => {
   it('binds authUser on the public client-logs route when a valid cookie is present', async () => {
     const app = buildTestFastify();
 
-    await app.register(authGuard);
+    await app.register(authGuard, { jwtSecret: TEST_JWT_CREDENTIAL });
     app.post('/api/v1/client-logs', { access: { roles: [AccessRole.PUBLIC], reason: PublicReason.OPTIONAL_SESSION } }, async (request) => ({
       authUser: request.authUser ?? null,
     }));
@@ -258,7 +255,7 @@ describe('auth guard optional auth binding for client logs', () => {
     const handler = createClientLogHandlers(service);
 
     const app = buildTestFastify();
-    await app.register(authGuard);
+    await app.register(authGuard, { jwtSecret: TEST_JWT_CREDENTIAL });
     // The service re-emits each entry through the request-scoped logger, so that is
     // what has to be captured here — not the service's own construction logger.
     app.addHook('preHandler', async (request) => {
@@ -325,7 +322,7 @@ describe('auth guard optional auth binding for client logs', () => {
     const handler = createClientLogHandlers(service);
 
     const app = buildTestFastify();
-    await app.register(authGuard);
+    await app.register(authGuard, { jwtSecret: TEST_JWT_CREDENTIAL });
     app.addHook('preHandler', async (request) => {
       request.contextLogger = logger;
     });

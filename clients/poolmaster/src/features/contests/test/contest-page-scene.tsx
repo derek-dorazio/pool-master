@@ -23,7 +23,7 @@ const SESSION = { isAuthenticated: true, isLoading: false, isRootAdmin: false, u
 /** A tournament's rounds: all in its one slot, so named by number. */
 const NUMBERED_ROUNDS = [1, 2, 3, 4].map(() => roundSlot(SlotKind.TOURNAMENT, 'The Masters'));
 
-/** What the API answers the pieces of one contest's page, so a gallery story opens with nothing left to read. */
+/** What the API answers the pieces of one contest's page, so a piece opens with nothing left to read. */
 function answeredReads({ contest, entries, picks }: { contest: ContestDetailDto; entries: readonly ContestEntryStandingSummaryDto[]; picks: ContestEntryStandingDetailDto['picks'] | null }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   const { league } = LEAGUE;
@@ -35,17 +35,18 @@ function answeredReads({ contest, entries, picks }: { contest: ContestDetailDto;
   }
   for (const { id: entryId, squad } of entries) {
     client.setQueryData(getLeagueSquadOptions({ path: { id: league.id, squadId: squad.id } }).queryKey, { squad: buildLeagueSquad({ ...squad, leagueId: league.id }) });
-    for (const { contestSeasonSlotId } of picks ? contest.coveredSlots : []) {
+    if (picks === null) continue;
+    for (const { contestSeasonSlotId } of contest.coveredSlots) {
       client.setQueryData(
         getContestEntryStandingOptions({ path: { contestId: contest.id, entryId }, query: { contestSeasonSlotId } }).queryKey,
-        standingWith(picks ?? { kind: 'SURVIVOR', outcome: null, pick: null }, { id: entryId, contestSeasonSlotId, checkAgainAt: null }),
+        standingWith(picks, { id: entryId, contestSeasonSlotId, checkAgainAt: null }),
       );
     }
   }
   return client;
 }
 
-/** A gallery story's contest page: a signed-in member of the league, at the contest's address, every read answered. */
+/** A contest page for a gallery story or a piece's test: a signed-in member of the league, at the contest's address, every read answered. */
 export function ContestPageScene({ children, contest, entries = [], picks = null }: {
   children: ReactNode;
   contest: ContestDetailDto;

@@ -183,7 +183,7 @@ export class ContestEmailJobs {
       return NOTHING_SENT;
     };
     if (!ACTIVE_LEAGUE_CONTEST_STATUSES.includes(contest.status)) return skip('the contest is no longer open or live');
-    if (sportEvent.status === SportEventStatus.CANCELLED || isSportEventStatusFinished(sportEvent.status)) return skip('its event is over or cancelled');
+    if (isSportEventStatusFinished(sportEvent.status)) return skip('its event is over or cancelled');
     const windows = await this.windowsOf(contest, sportEvent);
     const window = windows.find((candidate) => (carried.scope === PickWindowScope.SLOT
       ? candidate.contestSeasonSlotId === carried.contestSeasonSlotId

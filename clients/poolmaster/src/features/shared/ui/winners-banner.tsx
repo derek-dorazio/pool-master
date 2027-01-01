@@ -1,5 +1,6 @@
 import { PodiumPlace } from "@poolmaster/contract";
 import { displayString, enumLabel } from "@poolmaster/contract/display-strings";
+import type { ContestEntryStandingSummaryDto } from "@/lib/api";
 import { useId } from "react";
 import { useDisplayPreferences } from "./display-preferences";
 import { FactValue, type Fact } from "./fact-kinds";
@@ -11,12 +12,8 @@ import { TrophyMark, type TrophyMetal } from "./trophy-mark";
 /** Which board is final. It chooses the winner's word and nothing else: who holds a place is the API's to say. */
 export type WinnersBannerKind = "championship" | "contest" | "cup";
 
-/** One row of a final board, as the banner reads it. */
-export type WinnersRow = {
-  id: string;
-  name: string;
-  /** The podium place the API states on the row; null for a row that holds none. */
-  podiumPlace: PodiumPlace | null;
+/** One row of a final board, as the banner reads it: who it is and the podium place the API states on it, null for a row that holds none. */
+export type WinnersRow = Pick<ContestEntryStandingSummaryDto, "id" | "name" | "podiumPlace"> & {
   /** The row's score as the board words it, such as "11 pts". */
   score: Extract<Fact, { kind: "text" }>;
 };

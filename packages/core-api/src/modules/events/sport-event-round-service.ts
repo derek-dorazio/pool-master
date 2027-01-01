@@ -10,7 +10,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { SportEventRoundCreate, SportEventRoundRepository, SportEventRoundSchedule } from '@poolmaster/shared/db';
-import { MatchFormat, NO_ROUND_RESULTS, SportEventStatus, roundProgressOf, type RoundProgress, type SportEventRound, soleItem } from '@poolmaster/shared/domain';
+import { MatchFormat, NO_ROUND_RESULTS, type SportEventStatus, roundProgressOf, type RoundProgress, type SportEventRound, soleItem, hasSportEventStarted } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
 import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
 
@@ -208,7 +208,7 @@ export function statedRoundCountOf(
   if (!statedRoundsFitSlots(event.slots, stated)) return { kind: 'MISMATCH', stated, held };
   if (stated === held) return { kind: 'AGREES' };
   const onlySlot = soleItem(event.slots);
-  const started = (event.status !== SportEventStatus.DRAFT && event.status !== SportEventStatus.SCHEDULED) || now.getTime() >= event.startDate.getTime();
+  const started = hasSportEventStarted(event, now);
   if (stated < held || event.calledOffRounds > 0 || onlySlot === undefined || started) return { kind: 'MISMATCH', stated, held };
   const schedule = onlySlot.matchFormat === MatchFormat.HEAD_TO_HEAD
     ? slotRoundSchedule(stated, onlySlot.startsAt ?? event.startDate, event.roundCount + 1)
