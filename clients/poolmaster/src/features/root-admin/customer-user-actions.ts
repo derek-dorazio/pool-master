@@ -62,6 +62,7 @@ const makeRootAdminWrite = apiWrite(updateUserProfileMutation, {
     sentence: () => displayString('page.rootAdmin.customerUserMakeRootAdminSentence'),
     confirmLabel: displayString('page.rootAdmin.customerUserMakeRootAdmin'),
   },
+  saved: (_answer, _request, { name }) => ({ title: displayString('page.rootAdmin.customerUserMakeRootAdminSaved', { name }), tone: 'success' }),
 });
 
 const removeRootAdminWrite = apiWrite(updateUserProfileMutation, {
@@ -72,6 +73,7 @@ const removeRootAdminWrite = apiWrite(updateUserProfileMutation, {
     confirmLabel: displayString('page.rootAdmin.customerUserRemoveRootAdmin'),
     tone: 'danger',
   },
+  saved: (_answer, _request, { name }) => ({ title: displayString('page.rootAdmin.customerUserRemoveRootAdminSaved', { name }), tone: 'success' }),
 });
 
 const deleteUserWrite = apiWrite(deleteUserMutation, {
