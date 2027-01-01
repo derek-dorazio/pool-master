@@ -4,7 +4,7 @@
  * The repository is an in-memory stand-in for its port; its reads are tested against Postgres.
  */
 import type { ChampionshipYearRepository, ChampionshipYearUnfinishedContest, ContestYearReader } from '@poolmaster/shared/db';
-import { BackgroundJobType, ContestStatus, JobTrigger, ProviderSyncFindingKind, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { JobStartedAs, BackgroundJobType, ContestStatus, JobTrigger, ProviderSyncFindingKind, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import type { SettleSeasons } from '../../../packages/core-api/src/modules/championship/settle-seasons';
 import { ChampionshipYearCheck } from '../../../packages/core-api/src/modules/championship/year-check-service';
@@ -43,7 +43,7 @@ function build(years: Partial<CheckReads>, written: (requests: readonly Backgrou
     years: repo,
     settleSeasons: repo,
     contestYears: repo,
-    jobs: { request: (type, payload, options) => ({ type, payload, dedupeKey: options.dedupeKey ?? undefined, start: { trigger: JobTrigger.SCHEDULE } }) },
+    jobs: { request: (type, payload, options) => ({ type, payload, dedupeKey: options.dedupeKey ?? undefined, start: { trigger: JobTrigger.SCHEDULE }, startedAs: JobStartedAs.FOLLOW_UP }) },
     findings: {
       raise: async (findings) => { raised.push(...findings.map((finding) => `${finding.kind}:${finding.sportLeagueId}`)); },
       resolveOfLeagues: async ({ sportLeagueIds }) => { resolveCalls.push([...sportLeagueIds]); return sportLeagueIds.length; },
@@ -158,7 +158,7 @@ describe('CHECK_CHAMPIONSHIP_YEAR job (#2922)', () => {
       years: { startClosing: async () => true, settle: async () => true },
       settleSeasons: { readSettleSeasons: async () => new Map([[2020, [{ sportLeagueId: 'nfl', sportLeagueSeasonId: 'nfl-2026', slotCount: 1, datedSlotCount: 1, latestEndsAt: new Date('2021-02-08T00:00:00.000Z'), statCorrectionHours: 48 }]]]) },
       contestYears: { findUnfinishedOfYears: async () => [], findLeaguesToClose: async () => [] },
-      jobs: { request: (type, payload) => ({ type, payload, start: { trigger: JobTrigger.SCHEDULE } }) },
+      jobs: { request: (type, payload) => ({ type, payload, start: { trigger: JobTrigger.SCHEDULE }, startedAs: JobStartedAs.FOLLOW_UP }) },
       findings: { raise: async () => undefined, resolveOfLeagues: async () => 0 },
       logger,
     });

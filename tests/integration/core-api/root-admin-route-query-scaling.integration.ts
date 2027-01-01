@@ -11,6 +11,7 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
 import { randomUUID } from 'crypto';
 import { syncKindsRun } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-overview';
 import {
+  JobStartedAs,
   BackgroundJobType,
   JobErrorType,
   JobTrigger,
@@ -207,8 +208,8 @@ async function seedLeagueActivity(jobs: number) {
     const event = onLeague ? null : await createSlottedEvent(prisma, { sportLeagueId: sportLeague.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, 2026 + index), name: `Activity Open ${suffix} ${String(index)}`, slots: [{ startsAt: new Date(Date.now() + 7 * DAY) }] });
     const job = await prisma.backgroundJob.create({
       data: event === null
-        ? { type: 'SYNC_LEAGUE_EVENTS', trigger: 'ADMIN', startedByUserId: (await createTestUser()).user.id, payload: { of: 'ALL_SEASONS', sportLeagueId: sportLeague.id }, sportLeagueId: sportLeague.id, status: 'SUCCEEDED', completedAt: new Date(), result: { created: index } }
-        : { type: 'ACTIVATE_EVENT_CONTESTS', trigger: 'SYSTEM', payload: { sportEventId: event.id }, sportEventId: event.id, status: 'FAILED', completedAt: new Date(), lastError: 'Down for a moment.' },
+        ? { type: 'SYNC_LEAGUE_EVENTS', trigger: 'ADMIN', startedAs: 'FOLLOW_UP', startedByUserId: (await createTestUser()).user.id, payload: { of: 'ALL_SEASONS', sportLeagueId: sportLeague.id }, sportLeagueId: sportLeague.id, status: 'SUCCEEDED', completedAt: new Date(), result: { created: index } }
+        : { type: 'ACTIVATE_EVENT_CONTESTS', trigger: 'SYSTEM', startedAs: 'FOLLOW_UP', payload: { sportEventId: event.id }, sportEventId: event.id, status: 'FAILED', completedAt: new Date(), lastError: 'Down for a moment.' },
     });
     if (onLeague) {
       await prisma.providerSyncRun.create({
@@ -242,11 +243,11 @@ async function seedRateLimitedJobs() {
   // provider syncs no league, so it counts none.
   await mapEventToProvider(prisma, events[0].id, { providerCode: provider.providerCode, externalId: `limited-${suffix}` });
   // The league's sync ran into the provider's rate limit and failed for good, as the job runner leaves it.
-  await failedJob(getAppPrisma(), { type: BackgroundJobType.SYNC_LEAGUE_EVENTS, payload: { of: 'ALL_SEASONS', sportLeagueId: sportLeague.id }, sportLeagueId: sportLeague.id, start: { trigger: JobTrigger.SYSTEM } }, JobErrorType.RATE_LIMITED);
+  await failedJob(getAppPrisma(), { type: BackgroundJobType.SYNC_LEAGUE_EVENTS, payload: { of: 'ALL_SEASONS', sportLeagueId: sportLeague.id }, sportLeagueId: sportLeague.id, start: { trigger: JobTrigger.SYSTEM }, startedAs: JobStartedAs.FOLLOW_UP }, JobErrorType.RATE_LIMITED);
   await prisma.backgroundJob.createMany({
     data: [
       ...events.map((event) => ({
-        type: 'ACTIVATE_EVENT_CONTESTS' as const, trigger: 'SYSTEM' as const, payload: { sportEventId: event.id },
+        type: 'ACTIVATE_EVENT_CONTESTS' as const, trigger: 'SYSTEM' as const, startedAs: 'FOLLOW_UP' as const, payload: { sportEventId: event.id },
         sportEventId: event.id, status: 'QUEUED' as const, errorType: 'RATE_LIMITED' as const, startedAt: new Date(), runAt: new Date(Date.now() + DAY),
       })),
     ],
@@ -263,7 +264,7 @@ async function seedSyncedLeagues(leagues: number) {
       data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Counted Tour ${suffix} ${String(index)}` },
     });
     await syncLeagueTo(prisma, league.id, 'pga');
-    await failedJob(getAppPrisma(), { type: BackgroundJobType.SYNC_LEAGUE_EVENTS, payload: { of: 'ALL_SEASONS', sportLeagueId: league.id }, sportLeagueId: league.id, start: { trigger: JobTrigger.SYSTEM } }, JobErrorType.RATE_LIMITED);
+    await failedJob(getAppPrisma(), { type: BackgroundJobType.SYNC_LEAGUE_EVENTS, payload: { of: 'ALL_SEASONS', sportLeagueId: league.id }, sportLeagueId: league.id, start: { trigger: JobTrigger.SYSTEM }, startedAs: JobStartedAs.FOLLOW_UP }, JobErrorType.RATE_LIMITED);
   }
   return createTestUser({ isRootAdmin: true });
 }

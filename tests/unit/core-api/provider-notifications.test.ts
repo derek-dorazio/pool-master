@@ -1,4 +1,4 @@
-import { BackgroundJobType, MatchStatus, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, Sport, HomeAway, type ProviderRowRef } from '@poolmaster/shared/domain';
+import { JobStartedAs, BackgroundJobType, MatchStatus, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, Sport, HomeAway, type ProviderRowRef } from '@poolmaster/shared/domain';
 import type { ProviderMappedGame, GameNotifiedEventQuery, ProviderIdNotifiedEventQuery, ProviderNotifiedEvent } from '@poolmaster/shared/db';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import {
@@ -64,7 +64,7 @@ function setup(
   mapped: readonly ProviderMappedGame[] = [MAPPED_GAME],
 ) {
   const jobs = inMemoryBackgroundJobs(() => NOW);
-  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
+  const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs, currentStart: testCurrentJobStart });
   const findNotifiedEventsByProviderId = jest.fn((_query: ProviderIdNotifiedEventQuery) => Promise.resolve(live));
   const findNotifiedEventsOfGames = jest.fn((_query: GameNotifiedEventQuery) => Promise.resolve(live));
   const recordEventNotification = jest.fn((_sportEventIds: readonly string[], _at: Date) => Promise.resolve());

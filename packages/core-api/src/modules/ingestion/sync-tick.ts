@@ -56,7 +56,7 @@ import type { IngestionAlwaysOnSchedulePolicy, IngestionFeedSchedulePolicy, Inge
 import { JobLockKey, type JobLock } from '../../core/job-lock';
 import type { Sweep, SweepFactory } from '../../core/locked-sweep';
 import { schedulePolicyDelayMs } from '../../core/schedule-policy-delay';
-import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
+import type { ScheduleRunJobs } from '../background-jobs/background-job-queue';
 import { SyncLeagueEventsOf, syncLeagueEventsJob } from '../events/league-events-sync-job';
 import { syncLeagueRosterJob } from './roster/league-roster-sync-job';
 import { syncEventBoxScoresJob } from './stats/event-box-score-sync-job';
@@ -86,7 +86,7 @@ export interface SyncTickOptions {
   sportLeagues: Pick<SportLeagueSyncReads, 'findEventSynced'>;
   dueWork: SyncDueWorkReads;
   jobHistory: Pick<BackgroundJobRepository, 'findLatestRunAt'>;
-  jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
+  jobs: ScheduleRunJobs;
   registry: Pick<ProviderRegistry, 'builtCodes'>;
   schedule: { getConfig(): Promise<IngestionScheduleConfig> };
   /** How soon a sync whose policy names no interval is looked at again. */

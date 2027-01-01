@@ -180,7 +180,8 @@ handler is idempotent.
 - **Items, rerun and safe to run again** (#4476) are the type's too, each required on its
   definition: `items` (what one job of the type does several of, `NONE` for a job that does one
   thing; only a type with items may answer item errors), `rerunBy` (who runs a failed job again:
-  `QUEUE`, `SCHEDULE` or `STARTER`), `safeToRerun` (the literal `true`: every type is, by its
+  `QUEUE`, `SCHEDULE` or `STARTER`), `schedules` (every `JobSchedule` that runs it again, at least one
+  exactly when `rerunBy` is `SCHEDULE`; each schedule's own definition lists the types it queues), `safeToRerun` (the literal `true`: every type is, by its
   `[run-twice]` test) and `commitsMoreThanOnce` (an `InParts` type, which needs a
   `[stopped-halfway]` test).
 
@@ -326,7 +327,7 @@ request: its own reads, no request query budget.
 | The handler finishes | `SUCCEEDED`, with its changed count and its result if it returned one |
 | The handler of a type with items finishes and answers item errors (#4476) | By the one rule, `endOfItems`: `COMPLETED_WITH_ITEM_ERRORS` when at least one item was done, with `item_error_count` and the failed items on its result (`itemErrors`, at most 50 kept); nothing runs it again by itself. `FAILED` when not one item was done, with error type `NO_ITEM_DONE` (or the items' own kind when every one says the source did not answer), and what runs it again is as for a handler that throws |
 | The handler returns `DISCARD_BACKGROUND_JOB` | deleted, fenced to this attempt like every mark: the try did nothing worth a row in Activity (#1865) |
-| The handler throws | What its type's definition says of a failed job (`rerunBy`, read through `whoRerunsFailedJob`). `QUEUE` (follow-up work queued once): `QUEUED` again, due 1, 5 then 30 minutes later; on the fourth failure, `FAILED`. `SCHEDULE` (a sync tick or a sweep queues it again anyway, whatever queued the failed job: the roster and box score syncs, the draws, the sweeps' jobs; the field, scores and events syncs are `QUEUE`, since a change also queues them for subjects the tick does not read) and `STARTER` (only a person starts it), and a person's own start of scheduled work (a root admin's Sync now): `FAILED` at once; the next scheduled run, or the person, runs it again |
+| The handler throws | What its type's definition says of a failed job (`rerunBy`, read through `whoRerunsFailedJob`). `QUEUE` (follow-up work queued once): `QUEUED` again, due 1, 5 then 30 minutes later; on the fourth failure, `FAILED`. `STARTER` (only a person starts it): `FAILED` at once. `SCHEDULE` (the sync tick or a sweep queues it again: the five feed syncs, the draws, the sweeps' jobs) goes by why this job was queued, its `startedAs` (#4529): a run of the schedule is `FAILED` at once and the next run is the rerun; a person's own request (a root admin's Sync now) is `FAILED` at once and theirs to run again; a follow-up to a change (a field sync a bracket write or a result entry queued) is tried again like a `QUEUE` type, since no schedule is sure to read its subject |
 | Its stored payload fails its schema | `FAILED` at once: every try would fail alike |
 | The handler returns `RunAgainLater(at, reason)`: it looked, and what it waits on is not done yet | `QUEUED` again, due at `at`, with the attempt handed back and no error: this is no failure, so it never counts toward its four. The runner never gives up on a waiting job: a handler that answers it owns its own give-up, carrying its deadline in its payload and stopping past it (18.B's `CLOSE_RESETTLED_SLOT_FINDINGS`) |
 | The handler throws `PermanentBackgroundJobError` | `FAILED` at once |

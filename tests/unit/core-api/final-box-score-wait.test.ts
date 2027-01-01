@@ -1,8 +1,9 @@
 import type { BoxScoreWaitSettings, FinalBoxScoreAwaitedGame } from '@poolmaster/shared/db';
-import { BackgroundJobType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, type ProviderSyncFindingRaise, ProviderSyncStart } from '@poolmaster/shared/domain';
+import { JobSchedule, JobStartedAs, BackgroundJobType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, type ProviderSyncFindingRaise, ProviderSyncStart } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs/background-job-queue';
 import { FinalBoxScoreWait } from '../../../packages/core-api/src/modules/ingestion/stats/final-box-score-wait';
 import { inMemoryBackgroundJobs, testCurrentJobStart, calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
+import { scheduleDoorOf } from '../../support/job-schedule-doors';
 import { TEST_BOX_SCORE_WAIT } from '../../support/system-config';
 
 /**
@@ -47,7 +48,7 @@ const mappingIdOf = (provider: NonNullable<WaitingGame['provider']>) => `mapping
 function harness(games: WaitingGame[]) {
   const providerOf = new Map(games.flatMap((game) => (game.provider === null ? [] : [[game.sportLeagueId, game.provider] as const])));
   const mappingsAsked: Array<{ sportLeagueIds: readonly string[]; syncKind: ProviderSyncKind }> = [];
-  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
+  const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
   const raised: ProviderSyncFindingRaise[] = [];
   const resolved: Array<{ kind: ProviderSyncFindingKind; seasonSlotIds: readonly string[] }> = [];
   const asked: Array<readonly string[]> = [];
@@ -64,7 +65,7 @@ function harness(games: WaitingGame[]) {
       findBoxScoreWaits: async (providerLeagueIds) => new Map([...providerOf.values()].filter((provider) => providerLeagueIds.includes(`league-of-${provider.providerId}`))
         .map(({ providerGameId: _game, ...wait }) => [`league-of-${wait.providerId}`, wait])),
     },
-    jobs: queue,
+    jobs: scheduleDoorOf(queue, JobSchedule.FINAL_BOX_SCORE_WAIT),
     findings: {
       raise: async (raises) => { raised.push(...raises); },
       resolveOfSeasonSlots: async (input) => { resolved.push(input); return 0; },
