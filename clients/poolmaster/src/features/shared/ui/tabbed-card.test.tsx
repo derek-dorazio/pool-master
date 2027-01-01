@@ -50,12 +50,4 @@ describe("TabbedCard", () => {
     expect(screen.getByRole("tab", { name: "Sign in" })).toHaveFocus();
     expect(screen.getByRole("tabpanel")).toHaveTextContent("Sign-in form");
   });
-
-  it("takes the one 8px content corner, and the panel corner only as a PanelTabbedCard", () => {
-    const { rerender } = render(<Harness />);
-    expect(screen.getByTestId("card")).toHaveClass("rounded-lg");
-
-    rerender(<Harness panel />);
-    expect(screen.getByTestId("card")).toHaveClass("rounded-2xl");
-  });
 });

@@ -6,10 +6,10 @@ import { pathTo } from '@/features/app-shell/navigation/pages';
 import { buildLeagueAdminPlanPath } from '@/features/leagues/league-routing';
 import { useLeaguesQuery } from '@/features/leagues/use-leagues-query';
 import { LandingSection } from '@/features/event-pages/components';
-import { Chip, ErrorState, FaqList, LinkButton, LoadingState, PageHeader, SectionCard, useDisplayPreferences, Row } from '@/features/shared/ui';
+import { ErrorState, FaqList, LinkButton, LoadingState, PageHeader, SectionCard, useDisplayPreferences } from '@/features/shared/ui';
 import { getLogger } from '@/lib/logger';
-import { PlanCards } from './plan-cards';
-import { PlanComparisonTable } from './plan-comparison-table';
+import { PlanCards, PlanComparisonTable, type PlanCardAction } from './components';
+import { buildPlanCards } from './plan-highlights';
 import { previewOffer } from './preview-offer';
 import { useLeaguePlansQuery } from './use-league-plans-query';
 
@@ -51,11 +51,10 @@ export function PublicPlansPage() {
     }
   }, [logger, plansQuery.error, plansQuery.isError]);
 
-  const action = (testId: string) => auth.isAuthenticated ? (
-    <LinkButton data-testid={testId} to={choosePlanPath}>{displayString('page.plans.publicPlansChooseForA')}</LinkButton>
-  ) : (
-    <LinkButton data-testid={testId} state={{ authMode: 'register' }} to="/">{displayString('page.plans.publicPlansStartFree')}</LinkButton>
-  );
+  const start = auth.isAuthenticated
+    ? { label: displayString('page.plans.publicPlansChooseForA'), to: choosePlanPath }
+    : { label: displayString('page.plans.publicPlansStartFree'), state: { authMode: 'register' }, to: '/' };
+  const startButton = (testId: string) => <LinkButton data-testid={testId} state={start.state} to={start.to}>{start.label}</LinkButton>;
 
   const offer = plansQuery.data ? previewOffer(plansQuery.data, locale) : null;
   // What every plan has, as the header's fact line.
@@ -64,7 +63,7 @@ export function PublicPlansPage() {
   return (
     <section className="space-y-8" data-testid="public-plans-page">
       <PageHeader
-        actions={action('public-plans-start')}
+        actions={startButton('public-plans-start')}
         meta={offer ? `${offer} · ${everyPlan}` : everyPlan}
         testId="public-plans-header"
         title={displayString('page.plans.publicPlansPlans')}
@@ -77,12 +76,15 @@ export function PublicPlansPage() {
       ) : (
         <>
           <PlanCards
-            expansion={plansQuery.data}
-            featureGroups={plansQuery.data.featureGroups}
-            plans={plansQuery.data.plans}
-            renderAction={(plan) => plansQuery.data.plans.find((each) => each.plan === plan)?.commissionerSelectable === false ? (
-              <Row><Chip data-testid={`public-plans-card-${plan}-coming-soon`}>{displayString('page.plans.leaguePlanComingSoon')}</Chip></Row>
-            ) : action(`public-plans-card-${plan}-start`)}
+            cards={buildPlanCards({
+              actionFor: (plan): PlanCardAction => plansQuery.data.plans.find((each) => each.plan === plan)?.commissionerSelectable === false
+                ? { kind: 'mark', words: displayString('page.plans.leaguePlanComingSoon'), testId: `public-plans-card-${plan}-coming-soon` }
+                : { ...start, kind: 'goes', testId: `public-plans-card-${plan}-start` },
+              expansion: plansQuery.data,
+              featureGroups: plansQuery.data.featureGroups,
+              locale,
+              plans: plansQuery.data.plans,
+            })}
           />
           <SectionCard testId="public-plans-compare" title={displayString('page.plans.leaguePlanComparePlans')}>
             <PlanComparisonTable featureGroups={plansQuery.data.featureGroups} highlightedPlan={plansQuery.data.previewPlan} initiallyFolded={[PlanFeatureGroup.EMAILS]} plans={plansQuery.data.plans} />
@@ -96,7 +98,7 @@ export function PublicPlansPage() {
 
       {auth.isAuthenticated ? null : (
         <LandingSection testId="public-plans-cta" title={displayString('page.plans.publicPlansStartYourLeague')}>
-          {action('public-plans-start-footer')}
+          {startButton('public-plans-start-footer')}
         </LandingSection>
       )}
     </section>

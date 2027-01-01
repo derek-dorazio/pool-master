@@ -207,6 +207,8 @@
     --font-mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
     /* Leaderboard totals: condensed, so big numbers fit a phone row. */
     --font-numeric: "Barlow Condensed", "Arial Narrow", ui-sans-serif, sans-serif;
+    /* A figure that is its card's headline, such as a plan's price: `Text` size `headline`. */
+    --font-size-headline: 1.875rem;
     /* Uppercase small text: an eyebrow over a title or a status badge, and a caption under a number. */
     --tracking-eyebrow: 0.14em;
     --tracking-label: 0.12em;
@@ -255,7 +257,7 @@
     --illustration-muted: #66665f;
   }
 
-  /* What a notice, a state line (loading, empty, failed) and a plain or text button read, which differs with the surface they sit on. A panel
+  /* What a notice, a badge, a state line (loading, empty, failed) and a plain or text button read, which differs with the surface they sit on. A panel
      says which it is (`data-surface`, set by `Tile`, `PanelCard`, `HeroTile`, `SectionCard`
      and the states' own card), so
      no page and no piece chooses: a light card inside a navy panel gets these values back. */
@@ -288,6 +290,26 @@
     --state-error-text: var(--destructive);
     --state-placeholder-surface: var(--surface-row-alt);
     --state-placeholder-border: var(--border);
+    /* A badge (`StatusBadge`, `Chip`, `EnumBadge`, `OnOffBadge`), by what its tone says. */
+    --badge-active-surface: var(--status-active-surface);
+    --badge-active-border: var(--status-active-border);
+    --badge-active-text: var(--status-active-text);
+    --badge-completed-surface: var(--status-completed-surface);
+    --badge-completed-border: var(--status-completed-border);
+    --badge-completed-text: var(--status-completed-text);
+    --badge-danger-surface: var(--status-danger-surface);
+    --badge-danger-border: var(--status-danger-border);
+    --badge-danger-text: var(--status-danger-text);
+    --badge-info-surface: var(--status-info-surface);
+    --badge-info-border: var(--status-info-border);
+    --badge-info-text: var(--status-info-text);
+    --badge-neutral-surface: var(--status-neutral-surface);
+    --badge-neutral-border: var(--status-neutral-border);
+    --badge-neutral-text: var(--status-neutral-text);
+    --badge-warning-surface: var(--status-warning-surface);
+    --badge-warning-border: var(--status-warning-border);
+    --badge-warning-text: var(--status-warning-text);
+    --badge-placeholder-border: var(--border);
   }
 
   /* Dark mode: graphite pages and cards, with navy kept for the header bar, the leaderboard
@@ -378,6 +400,26 @@
     --state-error-text: var(--color-red-200);
     --state-placeholder-surface: var(--surface-on-inverse-subtle);
     --state-placeholder-border: var(--border-on-inverse);
+    /* A badge keeps its tone's gold or red ground; the tones drawn in navy on a card are drawn in white here. */
+    --badge-active-surface: var(--status-active-surface);
+    --badge-active-border: var(--status-active-border);
+    --badge-active-text: var(--text-on-inverse);
+    --badge-completed-surface: var(--surface-on-inverse-hover);
+    --badge-completed-border: var(--border-on-inverse-strong);
+    --badge-completed-text: var(--text-on-inverse);
+    --badge-danger-surface: var(--status-danger-surface);
+    --badge-danger-border: var(--destructive);
+    --badge-danger-text: var(--color-red-200);
+    --badge-info-surface: var(--surface-on-inverse-subtle);
+    --badge-info-border: var(--border-on-inverse-strong);
+    --badge-info-text: var(--text-on-inverse);
+    --badge-neutral-surface: var(--surface-on-inverse-subtle);
+    --badge-neutral-border: var(--border-on-inverse-strong);
+    --badge-neutral-text: var(--text-on-inverse-muted);
+    --badge-warning-surface: var(--status-warning-surface);
+    --badge-warning-border: var(--status-warning-border);
+    --badge-warning-text: var(--text-on-inverse);
+    --badge-placeholder-border: var(--border-on-inverse-strong);
   }
 }
 

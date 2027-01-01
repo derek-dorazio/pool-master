@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { OnOffBadge } from "./on-off-badge";
 
 describe("OnOffBadge", () => {
-  it("says On in the active colour and Off in grey", () => {
+  it("says On in the active tone and Off in the neutral one", () => {
     render(
       <>
         <OnOffBadge on testId="on" />
@@ -12,12 +12,12 @@ describe("OnOffBadge", () => {
     );
 
     expect(screen.getByTestId("on")).toHaveTextContent(/^On$/);
-    expect(screen.getByTestId("on")).toHaveClass("bg-[var(--status-active-surface)]");
+    expect(screen.getByTestId("on")).toHaveAttribute("data-tone", "active");
     expect(screen.getByTestId("off")).toHaveTextContent(/^Off$/);
-    expect(screen.getByTestId("off")).toHaveClass("bg-[var(--status-neutral-surface)]");
+    expect(screen.getByTestId("off")).toHaveAttribute("data-tone", "neutral");
   });
 
-  it("takes other words for the pair and keeps the colours", () => {
+  it("takes other words for the pair and keeps the tones", () => {
     const words = { on: "Shown", off: "Hidden" };
     render(
       <>
@@ -27,11 +27,11 @@ describe("OnOffBadge", () => {
     );
 
     expect(screen.getByTestId("on")).toHaveTextContent(/^Shown$/);
-    expect(screen.getByTestId("on")).toHaveClass("bg-[var(--status-active-surface)]");
+    expect(screen.getByTestId("on")).toHaveAttribute("data-tone", "active");
     expect(screen.getByTestId("off")).toHaveTextContent(/^Hidden$/);
   });
 
-  it("draws the detail after the words and keeps the colours", () => {
+  it("draws the detail after the words and keeps the tones", () => {
     const words = { on: "In", off: "Out" };
     render(
       <>
@@ -41,8 +41,8 @@ describe("OnOffBadge", () => {
     );
 
     expect(screen.getByTestId("on")).toHaveTextContent(/^In · 2 lives$/);
-    expect(screen.getByTestId("on")).toHaveClass("bg-[var(--status-active-surface)]");
+    expect(screen.getByTestId("on")).toHaveAttribute("data-tone", "active");
     expect(screen.getByTestId("off")).toHaveTextContent(/^Out · Week 9$/);
-    expect(screen.getByTestId("off")).toHaveClass("bg-[var(--status-neutral-surface)]");
+    expect(screen.getByTestId("off")).toHaveAttribute("data-tone", "neutral");
   });
 });

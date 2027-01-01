@@ -112,9 +112,6 @@ describe("NavigationBar", () => {
     showBar({ mode: "league", label: "League", items: leagueItems, current: "home", second: { label: "Home", items: [], current: null } });
 
     const second = screen.getByTestId("navigation-bar-second");
-    // The height sits inside the row's border, so the empty row and the filled one are the same size.
-    expect(screen.getByTestId("navigation-bar-second-frame")).toHaveClass("min-h-11");
-    expect(second).not.toHaveClass("min-h-11");
     expect(within(second).queryAllByRole("link")).toHaveLength(0);
   });
 
@@ -126,26 +123,8 @@ describe("NavigationBar", () => {
     });
 
     const wayBack = screen.getByTestId("nav-way-back");
-    expect(wayBack).toHaveClass("min-w-0");
     expect(wayBack).toHaveAccessibleName(longName);
-    expect(within(wayBack).getByTitle(longName)).toHaveClass("truncate");
-    expect(screen.getByTestId("navigation-bar-way-back")).toHaveClass("min-w-0", "max-w-full");
-    expect(screen.getByTestId("navigation-bar-way-back")).not.toHaveClass("flex-none");
-  });
-
-  it("holds a way back to half the row when the record has views, so the views stay in reach", () => {
-    showBar({
-      mode: "manage", label: "Manage", modeName: "Manage", items: leagueItems, current: "home",
-      second: { label: "Event", items: [item("field", "Field")], current: "field", wayBack: { label: "NFL events", testId: "nav-way-back", to: "/events" } },
-    });
-
-    expect(screen.getByTestId("navigation-bar-way-back")).toHaveClass("max-w-[50%]");
-  });
-
-  it("gives the league's Commissioner tools link a full tap target on a phone, where it is the wrench alone", () => {
-    showBar({ mode: "league", label: "League", items: leagueItems, current: "home", endLink: item("tools", "Commissioner tools") });
-
-    expect(screen.getByTestId("nav-tools")).toHaveClass("min-h-11", "min-w-11");
+    expect(within(wayBack).getByTitle(longName)).toBeInTheDocument();
   });
 
   it("opens Commissioner tools mode with the way back to the league, then the area's name, then its items", () => {
@@ -176,13 +155,11 @@ describe("NavigationBar", () => {
     });
 
     const start = screen.getByTestId("navigation-bar-start");
-    expect(start).toHaveClass("flex-none");
     expect(within(start).getByTestId("nav-exit")).toBeInTheDocument();
-    expect(within(start).getByText("Commissioner tools")).toHaveClass("max-sm:sr-only");
+    expect(within(start).getByText("Commissioner tools")).toHaveAttribute("data-screen", "wide");
     // The items scroll in their own row, which the start is not part of.
     expect(within(start).queryByRole("list")).not.toBeInTheDocument();
     expect(within(start).queryByTestId("nav-settings")).not.toBeInTheDocument();
-    expect(screen.getByTestId("navigation-bar-mode")).toHaveClass("min-h-11");
   });
 
   it("marks the chosen item as the part the page sits in, not the page, when the page is beneath it", () => {

@@ -54,6 +54,8 @@ export function IconAvatar({
     <span
       aria-label={label}
       aria-hidden={label ? undefined : "true"}
+      data-selected={selected || undefined}
+      data-team-theme={theme}
       className={cn(
         "inline-flex shrink-0 items-center justify-center rounded-2xl border",
         sizeClassNames[size],

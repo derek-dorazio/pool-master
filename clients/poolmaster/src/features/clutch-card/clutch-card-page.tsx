@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { ContestType } from '@poolmaster/contract';
 import { getLogger } from '@/lib/logger';
-import { FormatIllustration } from '@/features/contest-types/illustrations';
+import { FormatIllustration } from '@/features/contest-types/components';
 import { FORMAT_GUIDES } from '@/features/contest-types/format-guides';
 import { LandingDisclaimer, LandingSection, StartButton } from '@/features/event-pages/components';
 import { useUpcomingEventPagesQuery } from '@/features/event-pages/use-event-pages-query';
@@ -57,7 +57,7 @@ export function ClutchCardPage() {
           </div>
           <Text as="p" variant="meta">{COPY.heroNote}</Text>
         </div>
-        <FormatIllustration className="hidden w-56 md:block" contestType={ContestType.CLUTCH_CARD} />
+        <FormatIllustration contestType={ContestType.CLUTCH_CARD} size="besideIntro" />
       </div>
 
       <ClutchCardTypesSection cardTypes={cardTypes} />

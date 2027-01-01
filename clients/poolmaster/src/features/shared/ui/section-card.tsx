@@ -343,6 +343,7 @@ function SectionCardFrame(
         !bare && (tone === "danger" ? "border-destructive/40" : "border-border"),
       )}
       data-surface={bare ? undefined : "default"}
+      data-tone={tone === "danger" ? tone : undefined}
       data-testid={testId}
     >
       <div className={cn("border-b", tone === "danger" ? "border-destructive/40" : "border-border", bare ? "pb-1" : "px-4 py-1")}>

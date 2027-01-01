@@ -191,7 +191,7 @@ export function NavigationBar(props: NavigationBarProps) {
               <span className={cn("flex min-h-11 flex-none items-center gap-2 whitespace-nowrap px-1 italic text-primary max-sm:min-w-6 max-sm:justify-center max-sm:px-0", BAR_TYPE_CLASS_NAME)} data-testid="navigation-bar-mode">
                 <ModeIcon aria-hidden size={16} />
                 {/* A phone shows the mode's icon alone, so the items keep the room; the name is still read out. */}
-                <span className="max-sm:sr-only">{props.modeName}</span>
+                <span className="max-sm:sr-only" data-screen="wide">{props.modeName}</span>
               </span>
               <span aria-hidden className={cn("my-3 w-px flex-none self-stretch", look.divider)} />
             </div>

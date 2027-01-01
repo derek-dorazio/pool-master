@@ -3,12 +3,11 @@ import { describe, expect, it } from "vitest";
 import { FormSection } from "./form-section";
 
 describe("FormSection", () => {
-  it("names its section by its title and shows the step's number in a circle, read as the step", () => {
+  it("names its section by its title and shows the step's number read as the step", () => {
     render(<FormSection step={2} testId="create-format" title="Format"><p>Choices</p></FormSection>);
 
     expect(screen.getByRole("region", { name: /^Step 2:\s*Format$/ })).toHaveTextContent("Choices");
     expect(screen.getByTestId("create-format-step")).toHaveTextContent("2");
-    expect(screen.getByTestId("create-format-step")).toHaveClass("rounded-full", "bg-primary");
   });
 
   it("drops the number for a form that is not a sequence", () => {

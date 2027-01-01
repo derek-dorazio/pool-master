@@ -35,7 +35,7 @@ describe('StickyActionBar', () => {
 
     observer.scroll(false);
     expect(screen.getByTestId('bar')).toHaveTextContent('Start your league');
-    expect(screen.getByTestId('bar')).toHaveClass('fixed', 'bottom-0', 'md:hidden');
+    expect(screen.getByTestId('bar')).toHaveAttribute('data-screen', 'phone');
 
     observer.scroll(true);
     expect(screen.queryByTestId('bar')).not.toBeInTheDocument();

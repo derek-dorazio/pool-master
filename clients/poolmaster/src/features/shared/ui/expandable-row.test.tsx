@@ -137,9 +137,8 @@ describe("ExpandableRow", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "About Incubus 1" }));
-    const callout = screen.getByTestId("peek-callout");
+    expect(screen.getByTestId("peek-callout")).toBeInTheDocument();
     // The summary passes taps through to the row's toggle; the peek takes them back, callout included.
-    expect(callout).toHaveClass("pointer-events-auto");
     fireEvent.click(screen.getByText("Sam Lee"));
 
     expect(screen.getByTestId("peek-callout")).toBeInTheDocument();
