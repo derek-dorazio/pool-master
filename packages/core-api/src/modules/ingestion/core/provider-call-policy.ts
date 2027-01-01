@@ -12,7 +12,8 @@
  *   profile, all in under a second. A try that timed out is not: the provider is not answering, and
  *   the queue makes the call again.
  * - Rate limit: a 429 never spends those tries. One that names a Retry-After within the longest wait
- *   is waited out once and the call made again; any other ends the call.
+ *   is waited out, once in a whole call, and the call made again with the retry's tries afresh; any
+ *   other ends the call.
  * - Breaker: a few 429s in a row open the provider's circuit for a while; calls meanwhile are
  *   refused without reaching the provider.
  *
@@ -165,7 +166,7 @@ export class ProviderCallPolicy {
     // clock gets deferrals on its fake time while the breaker still reopens on real time: such a
     // test must not expect the two to line up.
     breaker.onBreak(() => { this.openedAt = this.now(); });
-    // Waited out once: a provider still refusing after the wait it asked for is left to the queue.
+    // Outermost, so one call waits once however its answers mix 429s with 5xxs: a provider still refusing after the wait it asked for is left to the queue.
     const rateLimitWait = retry(handleWhen((error) => {
       const retryAfterMs = retryAfterOf(error);
       return retryAfterMs !== null && retryAfterMs <= rateLimitMaxWaitMs;
@@ -173,7 +174,7 @@ export class ProviderCallPolicy {
       maxAttempts: 1,
       backoff: new DelegateBackoff((context: IRetryBackoffContext<unknown>) => ('error' in context.result ? retryAfterOf(context.result.error) : null) ?? 0),
     });
-    this.policy = wrap(retryAfterWaits(retryWaitsMs, isTransient), rateLimitWait, breaker);
+    this.policy = wrap(rateLimitWait, retryAfterWaits(retryWaitsMs, isTransient), breaker);
   }
 
   /**

@@ -248,14 +248,13 @@ function retryAfterMs(response: Response): number | null {
 
 /** The vendor's `Error` body (`{ "error": "..." }`) when there is one, else the status text. */
 async function readErrorMessage(response: Response): Promise<string> {
-  const text = await response.text();
   try {
-    const body = JSON.parse(text) as unknown;
+    const body = JSON.parse(await response.text()) as unknown;
     if (typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string') {
       return body.error;
     }
   } catch {
-    // Not JSON: the status text below is all there is.
+    // Not JSON, or the connection dropped before the body arrived: the status is known all the same.
   }
   return response.statusText;
 }

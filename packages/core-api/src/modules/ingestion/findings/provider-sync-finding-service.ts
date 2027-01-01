@@ -752,7 +752,7 @@ export class ProviderSyncFindingService {
 
   /**
    * Every finding kept, most serious first by the severity's declared order (#3308), then most
-   * recently seen first. Nothing pages it (resolved ones are cleared after 90 days), so it is sorted
+   * recently seen first. Nothing pages it (the nightly cleanup deletes resolved ones, `kept.resolvedFindingsDays`), so it is sorted
    * here, by the one order the domain holds, rather than by the database enum's.
    */
   async list(): Promise<ProviderSyncFindingView[]> {

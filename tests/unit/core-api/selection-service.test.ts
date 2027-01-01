@@ -2004,10 +2004,10 @@ describe('SelectionService.sendDrawReceipts — the receipts job sends a drawn c
     expect([receipt.valuations, receipt.salaryCap]).toEqual([[], null]);
   });
 
-  it('sends the receipts of the event the draw recorded, with its picks, when the sweep runs after that event started and a later event is next', async () => {
+  it('sends the receipts of the event the draw recorded, with its picks, when its job runs after that event started and a later event is next', async () => {
     const { service, deps, setEvents } = setup({ ...DRAWN, contest: { ...DRAWN.contest, sportEventIds: [EVENT_ID, 'event-2'] } });
     setEvents([
-      // The drawn event started just after the draw, before the sweep's clock.
+      // The drawn event started just after the draw, before the job's clock.
       { ...eventStarting(new Date('2026-04-01T12:01:00.000Z')), status: 'IN_PROGRESS' },
       { ...eventStarting(new Date('2099-01-01T00:00:00.000Z')), id: 'event-2' },
     ]);
@@ -2021,7 +2021,20 @@ describe('SelectionService.sendDrawReceipts — the receipts job sends a drawn c
     expect(receipt.picks.map((row) => row.id)).toEqual(['pick-1', 'pick-2']);
   });
 
-  it('throws when the receipts cannot be queued, so the sweep keeps the draw marked and tries again', async () => {
+  it('sends nothing and logs a warning once the event the draw dealt is no longer one of the contest\'s, since no retry could send it', async () => {
+    const { service, deps } = setup(DRAWN);
+    const sendEntrySubmittedEmails = mockFn<ContestService['sendEntrySubmittedEmails']>(async () => undefined);
+    deps.entryReceipts = { sendEntrySubmittedEmails };
+    const logger = fakeLogger();
+    deps.logger = logger;
+
+    expect(await service.sendDrawReceipts({ contestId: CONTEST_ID, sportEventId: 'event-gone' })).toBe('eventGone');
+
+    expect(sendEntrySubmittedEmails).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'email.drawReceipts.abandoned' }), expect.any(String));
+  });
+
+  it('throws when the receipts cannot be queued, so its job runs again', async () => {
     const { service, deps } = setup(DRAWN);
     deps.entryReceipts = { sendEntrySubmittedEmails: jest.fn().mockRejectedValue(new Error('database unavailable')) };
 

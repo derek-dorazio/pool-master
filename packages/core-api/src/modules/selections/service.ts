@@ -614,11 +614,19 @@ export class SelectionService {
    * (`loadReceipts`), the entries' picks in one read, and the receipts go to the outbox in one
    * batch, so the reads do not grow with the entries. The event is the one the draw dealt, as it
    * recorded it, even when the job runs after it started. A failure is thrown, so the job is run
-   * again. A contest deleted since the draw has nobody to tell.
+   * again. Two draws have nothing to send, and no retry would: one whose contest was deleted since,
+   * and one whose dealt event is no longer among its contest's events, which is logged.
    */
-  async sendDrawReceipts({ contestId, sportEventId }: { contestId: string; sportEventId: string }): Promise<'sent' | 'contestGone'> {
+  async sendDrawReceipts({ contestId, sportEventId }: { contestId: string; sportEventId: string }): Promise<'sent' | 'contestGone' | 'eventGone'> {
     const contest = await this.deps.contests.findWithDrawById(contestId);
     if (contest === null) return 'contestGone';
+    if (!contest.sportEventIds.includes(sportEventId)) {
+      this.deps.logger?.warn(
+        { action: 'email.drawReceipts.abandoned', data: { contestId, sportEventId } },
+        'Gave up on a sweepstakes draw\'s receipts: the event it dealt is no longer one of the contest\'s',
+      );
+      return 'eventGone';
+    }
     await this.deps.entryReceipts?.sendEntrySubmittedEmails(await this.loadReceipts(requireRosterContest(contest), sportEventId));
     return 'sent';
   }
@@ -723,8 +731,6 @@ export class SelectionService {
    */
   private async loadReceipts(contest: RosterContest, sportEventId: string): Promise<EntrySubmittedReceiptInput> {
     const contestId = contest.id;
-    const drawnEventId = roomEventIdOf(contest, { requestedSportEventId: sportEventId, now: this.now() });
-    if (drawnEventId === undefined) throw selectionErrors.contestHasNoEvent(contestId);
     const entrySlotId = entryOnlySlotOf(contest);
     if (entrySlotId === null) throw selectionErrors.contestHasNoEvent(contestId);
     const [configuration, entries] = await Promise.all([
@@ -733,11 +739,11 @@ export class SelectionService {
     ]);
     const [squadMemberships, picks] = await Promise.all([
       this.deps.squadMemberships.findBySquads([...new Set(entries.map((entry) => entry.squadId))]),
-      this.findEventPicks({ sportEventId: drawnEventId, pool: rosterPickPoolOf(configuration?.coverageMode ?? null) }, entries.map((entry) => entry.id)),
+      this.findEventPicks({ sportEventId, pool: rosterPickPoolOf(configuration?.coverageMode ?? null) }, entries.map((entry) => entry.id)),
     ]);
     return {
       contest,
-      sportEventId: drawnEventId,
+      sportEventId,
       contestSeasonSlotId: entrySlotId,
       configuration,
       salaryCap: null,

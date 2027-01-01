@@ -164,7 +164,12 @@ const SYSTEM_TUNING = {
      * plan may allow as few as 5 a minute.
      */
     boxScoreWaitMs: wholeNumber(2 * 60_000, { min: 10_000, max: 60 * 60_000 }),
-    /** How soon it looks again once the wait has run out and a root admin has been told. */
+    /**
+     * How soon it looks again once the wait has run out and a root admin has been told. A look is the
+     * only thing that settles the contest once the score arrives, so an hourly check would leave
+     * members waiting up to an hour more for results; a five-minute one would ask a feed that has
+     * already gone quiet six times as often, out of the same small allowance as live games.
+     */
     boxScoreOverdueMs: wholeNumber(30 * 60_000, { min: 10_000, max: 24 * 60 * 60_000 }),
   },
   /** How long rows only operators read are kept. */

@@ -53,8 +53,8 @@ describe('sweepstakesDrawReceiptsJobHandler', () => {
     expect(BACKGROUND_JOB_FINAL_FAILURE.SWEEPSTAKES_DRAW_RECEIPTS).toBe(BackgroundJobFinalFailure.NEEDS_ADMIN);
   });
 
-  it('leaves no job row for a contest deleted since its draw, which has nobody to tell', async () => {
-    const { jobs, runAfter } = await setup(() => Promise.resolve('contestGone'));
+  it.each(['contestGone', 'eventGone'] as const)('leaves no job row, so no Retry that cannot work, for a draw with nothing left to send: %s', async (outcome) => {
+    const { jobs, runAfter } = await setup(() => Promise.resolve(outcome));
 
     await runAfter(0);
 

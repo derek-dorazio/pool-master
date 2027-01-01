@@ -212,6 +212,24 @@ describe('provider call policy (league model 1c)', () => {
       expect(jobDeferredUntilOf(refusal)).toEqual(refusal.deferUntil);
     });
 
+    it('waits out one Retry-After in a whole call, so a feed mixing 429s and 503s ends rate limited at its second 429', async () => {
+      const { attempt, gaps } = scripted([rateLimited(2_000), transient(), rateLimited(3_000), 'never asked']);
+
+      const { error } = await settle(policy().execute(attempt));
+
+      expect(gaps()).toEqual([2_000, 100]);
+      expect(instanceOf(error, ProviderRateLimitedError).message).toContain('still 429 after the wait it asked for');
+    });
+
+    it('still waits out a 429 that comes after a 503, then starts the retry waits over', async () => {
+      const { attempt, gaps } = scripted([transient(), rateLimited(2_000), transient(), 'ok']);
+
+      const { value } = await settle(policy().execute(attempt));
+
+      expect(value).toBe('ok');
+      expect(gaps()).toEqual([100, 2_000, 100]);
+    });
+
     it('spends no retry on a 429 that names no wait: the call ends at once and its job is deferred by the breaker\'s pause', async () => {
       const { attempt } = scripted([rateLimited()]);
 

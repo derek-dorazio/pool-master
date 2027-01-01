@@ -305,6 +305,17 @@ describe('BalldontlieClient', () => {
     await expect(harness.client.get('/b', {}, rowsSchema)).rejects.toThrow('404 Not Found');
   });
 
+  it('names an error answer by its status text when the connection drops before its body arrives', async () => {
+    const dropped = new ReadableStream({ start: (controller) => { controller.error(new TypeError('terminated')); } });
+    const harness = setup([new Response(dropped, { status: 400, statusText: 'Bad Request' })]);
+    restore = harness.restore;
+
+    const error: unknown = await harness.client.get('/a', {}, rowsSchema).catch((thrown: unknown) => thrown);
+
+    expect(error).toBeInstanceOf(BalldontlieRequestError);
+    expect(error).toMatchObject({ status: 400, message: 'BALLDONTLIE request /a failed on try 1: 400 Bad Request' });
+  });
+
   it('reports a 200 body that is not JSON as a contract error', async () => {
     const harness = setup([new Response('<html>maintenance</html>', { status: 200 })]);
     restore = harness.restore;
