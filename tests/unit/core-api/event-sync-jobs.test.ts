@@ -51,6 +51,7 @@ import { providerRowsReading } from '../../support/provider-rows-reading';
 import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 import { sportEventReadsOf, type WholeSportEvent } from '../../support/sport-event-reads';
+import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
 
 const EVENT_ID = '0b6f3d2a-4c1e-4a8b-9d27-5e3f1c8a6b40';
@@ -138,7 +139,7 @@ function setup(options: {
     jobs: queue,
     logger: fakeLogger(),
   }), { syncSportEvent: viaAdmin('admin-1') });
-  const runner = new BackgroundJobRunner({ tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
+  const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
     unitOfWork: passThroughUnitOfWork,
     jobs: runs.jobs,
     handlers: jobHandlers({

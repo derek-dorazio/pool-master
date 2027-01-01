@@ -8,7 +8,7 @@ import {
   ACTION_NEEDED_SYNC_FINDING_SEVERITIES,
   ProviderSyncFindingKind,
   ProviderSyncKind,
-  setupCheckFindingKinds,
+  isSetupCheckFindingKind,
   SportLeagueSetupCheckKey,
   SportLeagueSetupCheckState,
   type SportLeagueSeasonDetail,
@@ -18,6 +18,7 @@ import type { WholeSportLeague } from '../../support/sport-league-reads';
 import { SportLeagueSetupChecksService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-setup-checks';
 import type { IngestionScheduleConfig } from '@poolmaster/shared/dto/config.dto';
 import type { ProviderSyncFindingRepository } from '@poolmaster/shared/db';
+import { syncFindingKindDefinitions } from '../../support/sync-finding-definitions';
 
 const NOW = new Date('2027-03-01T12:00:00Z');
 const DAY = 24 * 60 * 60 * 1000;
@@ -34,8 +35,9 @@ function season(mappingIds: string[], endsInDays: number): SportLeagueSeasonDeta
 
 function harness(league: WholeSportLeague | null, seasons: SportLeagueSeasonDetail[] | null = []) {
   const readSeasons = jest.fn(async () => seasons);
-  const findOpenOfLeagueKinds = jest.fn<ProviderSyncFindingRepository['findOpenOfLeagueKinds']>(async () => [{ kind: ProviderSyncFindingKind.SEASON_MISSING, count: 2, firstFindingId: 'finding-1', firstSeasonSlotId: null, firstSeenAt: new Date('2027-01-01T00:00:00Z') }]);
+  const findOpenOfLeagueKinds = jest.fn<ProviderSyncFindingRepository['findOpenOfLeagueKinds']>(async () => [{ kind: ProviderSyncFindingKind.SEASON_MISSING, kindDefinition: syncFindingKindDefinitions.definitionOf(ProviderSyncFindingKind.SEASON_MISSING), count: 2, firstFindingId: 'finding-1', firstSeasonSlotId: null, firstSeenAt: new Date('2027-01-01T00:00:00Z') }]);
   const service = new SportLeagueSetupChecksService({
+    kindDefinitions: syncFindingKindDefinitions,
     sportLeagues: { findSyncProvidersOf: async () => league },
     seasons: { readSeasons },
     findings: { findOpenOfLeagueKinds },
@@ -78,7 +80,7 @@ describe('SportLeagueSetupChecksService.listSetupChecks', () => {
 
     const checks = await service.listSetupChecks(league.id);
 
-    expect(findOpenOfLeagueKinds).toHaveBeenCalledWith(league.id, setupCheckFindingKinds(), ACTION_NEEDED_SYNC_FINDING_SEVERITIES);
+    expect(findOpenOfLeagueKinds).toHaveBeenCalledWith(league.id, syncFindingKindDefinitions.allDefinitions().filter(isSetupCheckFindingKind).map((definition) => definition.code), ACTION_NEEDED_SYNC_FINDING_SEVERITIES);
     expect(readSeasons).not.toHaveBeenCalled();
     expect(checks?.find((check) => check.key === SportLeagueSetupCheckKey.SEASON_KNOWN)).toMatchObject({ state: SportLeagueSetupCheckState.FAILING, findingId: 'finding-1', failingCount: 2 });
   });

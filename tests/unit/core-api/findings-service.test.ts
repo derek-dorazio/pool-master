@@ -17,6 +17,7 @@ import {
   type ProviderSyncFinding,
 } from '@poolmaster/shared/domain';
 import { FindingsService } from '../../../packages/core-api/src/modules/ingestion/findings/findings-service';
+import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import type { ActivityJob } from '../../../packages/core-api/src/modules/activity/activity-service';
 import type { ProviderSyncFindingView } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 
@@ -29,7 +30,7 @@ function finding(id: string, severity: ProviderSyncFindingSeverity, lastSeenAt: 
 
 function failure(id: string, failedAt: Date, sportLeague: { id: string; name: string } | null): ActivityJob {
   const job: BackgroundJob = { id, type: BackgroundJobType.SETTLE_CONTEST, payload: {}, status: BackgroundJobStatus.FAILED, runAt: failedAt, attempts: 3, trigger: JobTrigger.SYSTEM, createdAt: failedAt, completedAt: failedAt };
-  return { job, syncRunIds: [], sportLeague, sportEvent: null, canRetry: true, canClose: true };
+  return { job, kind: backgroundJobTypeDefinitions.definitionOf(job.type).kind, syncRunIds: [], sportLeague, sportEvent: null, canRetry: true, canClose: true };
 }
 
 function service(findings: ProviderSyncFindingView[], failures: ActivityJob[], counts = { total: 0, sportLeagues: [] as { sportLeagueId: string; count: number }[] }) {

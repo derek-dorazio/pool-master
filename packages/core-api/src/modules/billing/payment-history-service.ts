@@ -5,8 +5,8 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { ContestRepository, LeaguePaymentLine, LeaguePaymentRepository, LeagueRepository, PayerPaymentLine, UserRepository } from '@poolmaster/shared/db';
-import { LeaguePaymentKind, type ContestRow, type League, type User } from '@poolmaster/shared/domain';
+import type { ContestRepository, LeaguePaymentLine, LeaguePaymentRepository, LeagueRepository, PayerPaymentLine, UserRepository, LeaguePaymentKindDefinitionReader } from '@poolmaster/shared/db';
+import { type LeaguePaymentKind, type ContestRow, type League, type User } from '@poolmaster/shared/domain';
 
 /** One line of a league's payment history (#987), with its contest and payer when they still exist. */
 export interface LeaguePaymentRecord extends Omit<LeaguePaymentLine, 'contestId' | 'payerId'> {
@@ -26,14 +26,9 @@ export interface PaymentHistoryServiceDeps {
   contests: Pick<ContestRepository, 'findRowsByIds'>;
   users: Pick<UserRepository, 'findByIds'>;
   leagues: Pick<LeagueRepository, 'findNames'>;
+  paymentKinds: Pick<LeaguePaymentKindDefinitionReader, 'allDefinitions'>;
   logger: FastifyBaseLogger;
 }
-
-/**
- * The kinds a payer actually pays, listed on their account. A root admin's grant is Poolmaster's
- * gift, not the admin's payment; a new kind joins this list on purpose.
- */
-const PAID_BY_PAYER: readonly LeaguePaymentKind[] = [LeaguePaymentKind.CONTEST_EXPANSION_PAYMENTS_OFF];
 
 /** Reads a league's and a user's payment history; it writes nothing. */
 export class PaymentHistoryService {
@@ -48,7 +43,8 @@ export class PaymentHistoryService {
     const payments = await this.deps.payments.listForLeague(leagueId);
     this.deps.logger.debug({ action: 'paymentHistory.league', data: { leagueId, count: payments.length } }, 'Listed league payments');
     // A grant reads "given free by" the product name; the staff member who gave it isn't league data.
-    const payerIdOf = (payment: Pick<LeaguePaymentLine, 'kind' | 'payerId'>) => (payment.kind === LeaguePaymentKind.CONTEST_EXPANSION_GRANT ? null : payment.payerId);
+    const paidByPayer = this.paidByPayerKinds();
+    const payerIdOf = (payment: Pick<LeaguePaymentLine, 'kind' | 'payerId'>) => (paidByPayer.includes(payment.kind) ? payment.payerId : null);
     const [contests, payers] = await Promise.all([
       this.deps.contests.findRowsByIds(namedIds(payments.map((payment) => payment.contestId))),
       this.deps.users.findByIds(namedIds(payments.map(payerIdOf))),
@@ -67,7 +63,7 @@ export class PaymentHistoryService {
    * Don't use for: a league's own history. Use `listForLeague`.
    */
   async listForPayer(userId: string): Promise<PayerPaymentRecord[]> {
-    const payments = await this.deps.payments.listForPayer(userId, PAID_BY_PAYER);
+    const payments = await this.deps.payments.listForPayer(userId, this.paidByPayerKinds());
     this.deps.logger.debug({ action: 'paymentHistory.payer', data: { userId, count: payments.length } }, 'Listed a user\'s payments');
     const leagues = await this.deps.leagues.findNames(namedIds(payments.map((payment) => payment.leagueId)));
     const leaguesById = new Map(leagues.map((league) => [league.id, league]));
@@ -76,6 +72,11 @@ export class PaymentHistoryService {
       const league = leaguesById.get(leagueId);
       return league === undefined ? [] : [{ ...line, league: { id: league.id, name: league.name, leagueCode: league.leagueCode } }];
     });
+  }
+
+  /** The kinds of line their payer paid; a line of any other kind names no payer to its reader. */
+  private paidByPayerKinds(): LeaguePaymentKind[] {
+    return this.deps.paymentKinds.allDefinitions().filter((kind) => kind.paidByPayer).map(({ code }) => code);
   }
 }
 
