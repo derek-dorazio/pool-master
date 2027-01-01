@@ -1,4 +1,4 @@
-import { BackgroundJobSubjectKind, BackgroundJobType, type BackgroundJobRequest, type JobStart } from '@poolmaster/shared/domain';
+import { JobStartedAs, BackgroundJobSubjectKind, BackgroundJobType, type BackgroundJobRequest, type JobStart } from '@poolmaster/shared/domain';
 
 /** The job a bracket write carries to run its slots' tiebreaker rule again (#2048). */
 export function slotTiebreakersRefreshJob(sportEventId: string, start: JobStart): BackgroundJobRequest {
@@ -8,6 +8,7 @@ export function slotTiebreakersRefreshJob(sportEventId: string, start: JobStart)
     sportEventId,
     runAt: undefined,
     start,
+    startedAs: JobStartedAs.FOLLOW_UP,
     dedupeKey: `${BackgroundJobType.REFRESH_SLOT_TIEBREAKERS}:${sportEventId}`,
     subject: { kind: BackgroundJobSubjectKind.SPORT_EVENT, id: sportEventId },
   };
@@ -21,6 +22,7 @@ export function voidUnplayedGamePicksJob(sportEventId: string, start: JobStart):
     sportEventId,
     runAt: undefined,
     start,
+    startedAs: JobStartedAs.FOLLOW_UP,
     dedupeKey: `${BackgroundJobType.VOID_UNPLAYED_GAME_PICKS}:${sportEventId}`,
     subject: { kind: BackgroundJobSubjectKind.SPORT_EVENT, id: sportEventId },
   };
@@ -34,6 +36,7 @@ export function remindersRecheckJob(sportEventId: string, start: JobStart): Back
     sportEventId,
     runAt: undefined,
     start,
+    startedAs: JobStartedAs.FOLLOW_UP,
     dedupeKey: `${BackgroundJobType.RECHECK_REMINDERS}:${sportEventId}`,
     subject: { kind: BackgroundJobSubjectKind.SPORT_EVENT, id: sportEventId },
   };
@@ -47,6 +50,7 @@ export function slotDatesRefreshJob(sportEventId: string, start: JobStart): Back
     sportEventId,
     runAt: undefined,
     start,
+    startedAs: JobStartedAs.FOLLOW_UP,
     dedupeKey: `${BackgroundJobType.REFRESH_SEASON_SLOT_DATES}:${sportEventId}`,
     subject: { kind: BackgroundJobSubjectKind.SPORT_EVENT, id: sportEventId },
   };
@@ -60,6 +64,7 @@ export function eventLocksRefreshJob(sportEventId: string, start: JobStart): Bac
     sportEventId,
     runAt: undefined,
     start,
+    startedAs: JobStartedAs.FOLLOW_UP,
     dedupeKey: `${BackgroundJobType.REFRESH_EVENT_LOCKS}:${sportEventId}`,
     subject: { kind: BackgroundJobSubjectKind.SPORT_EVENT, id: sportEventId },
   };
@@ -73,6 +78,7 @@ export function eventContestsActivationJob(sportEventId: string, start: JobStart
     sportEventId,
     runAt: undefined,
     start,
+    startedAs: JobStartedAs.FOLLOW_UP,
     dedupeKey: `${BackgroundJobType.ACTIVATE_EVENT_CONTESTS}:${sportEventId}`,
     subject: { kind: BackgroundJobSubjectKind.SPORT_EVENT, id: sportEventId },
   };

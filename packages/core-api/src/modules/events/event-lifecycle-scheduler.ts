@@ -36,12 +36,12 @@ import type { SportEventRepository, UnitOfWork } from '@poolmaster/shared/db';
 import { CONTEST_GOES_LIVE_FROM, NOT_BEGUN_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 import { JobLockKey, type JobLock } from '../../core/job-lock';
 import type { Sweep, SweepFactory } from '../../core/locked-sweep';
-import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
+import type { ScheduleRunJobs } from '../background-jobs/background-job-queue';
 import { activateEventContestsJob } from './event-contests-job-requests';
 
 export interface EventLifecycleSchedulerOptions {
   sportEvents: Pick<SportEventRepository, 'findIdsWithContestsAtCutoff'>;
-  jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
+  jobs: ScheduleRunJobs;
   /** Keeps the sweep to one server task. */
   /** Makes its sweep: `lockedSweeps` in the app. */
   sweeps: SweepFactory;

@@ -8,7 +8,7 @@ import { SCHEDULED_SCORES_RUN, seedSyncRun } from '../../support/sync-run-fixtur
 import { randomUUID } from 'node:crypto';
 import { asAppClient } from '../../support/prisma-double';
 import { outsideUnitOfWork } from '../../../packages/core-api/src/core/unit-of-work';
-import { BackgroundJobStatus, BackgroundJobType, JobErrorType, JobTrigger, ProviderCode, ReleaseAttemptOutcome, ReleaseCheckHold, ReleaseCheckKey, Sport, type ReleaseAttemptResult, type ReleaseCheck } from '@poolmaster/shared/domain';
+import { JobStartedAs, BackgroundJobStatus, BackgroundJobType, JobErrorType, JobTrigger, ProviderCode, ReleaseAttemptOutcome, ReleaseCheckHold, ReleaseCheckKey, Sport, type ReleaseAttemptResult, type ReleaseCheck } from '@poolmaster/shared/domain';
 import { releaseSportEventJob, releaseSportEventJobHandler } from '../../../packages/core-api/src/modules/events/release-sport-event-job';
 import { integrationJobUnitOfWork, asWriteRouteCalls,
   asWriteRoute,
@@ -74,7 +74,7 @@ function repository() {
 describe('background job table (#1440)', () => {
   it('runs each of many jobs exactly once when two runners drain the table at the same time', async () => {
     const jobs = repository();
-    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
+    const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs, currentStart: testCurrentJobStart });
     const eventIds = Array.from({ length: 8 }, (_, index) => `two-runners-${String(index)}`);
     for (const eventId of eventIds) {
       await asWriteRoute(() => enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(eventId)));
@@ -110,14 +110,14 @@ describe('background job table (#1440)', () => {
     expect(idle.result).toEqual([]);
     expect(idle.statements.map((statement) => statement.sql.trim().split(/\s+/)[0])).toEqual(['SELECT']);
 
-    await asWriteRoute(() => jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('idle-then-due'), start: TEST_JOB_START }]));
+    await asWriteRoute(() => jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('idle-then-due'), start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP }]));
     const due = await jobs.claimDue({ now: soonAfterQueued(), limit: 2, leaseUntil: new Date(now.getTime() + 5 * MINUTE) });
     expect(due).toEqual([expect.objectContaining({ status: BackgroundJobStatus.RUNNING, attempts: 1 })]);
   });
 
   it('claims a running job again only once its lease has ended, counting one more attempt', async () => {
     const jobs = repository();
-    await asWriteRoute(() => jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('lease'), start: TEST_JOB_START }]));
+    await asWriteRoute(() => jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('lease'), start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP }]));
     const now = soonAfterQueued();
     const [claimed] = await jobs.claimDue({ now, limit: 5, leaseUntil: new Date(now.getTime() + 5 * MINUTE) });
     expect(claimed).toMatchObject({ status: BackgroundJobStatus.RUNNING, attempts: 1 });
@@ -132,7 +132,7 @@ describe('background job table (#1440)', () => {
 
   it('writes no mark from a stale claim once the job was claimed again on a later attempt', async () => {
     const jobs = repository();
-    await asWriteRoute(() => jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('stale'), start: TEST_JOB_START }]));
+    await asWriteRoute(() => jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('stale'), start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP }]));
     const now = soonAfterQueued();
     const [stale] = await jobs.claimDue({ now, limit: 1, leaseUntil: new Date(now.getTime() + 5 * MINUTE) });
     const [current] = await jobs.claimDue({ now: new Date(now.getTime() + 5 * MINUTE), limit: 1, leaseUntil: new Date(now.getTime() + 10 * MINUTE) });
@@ -147,7 +147,7 @@ describe('background job table (#1440)', () => {
 
   it('queues a deferred try again for its time with the attempt handed back, and a stale claim cannot defer it', async () => {
     const jobs = repository();
-    await asWriteRoute(() => jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('deferred'), start: TEST_JOB_START }]));
+    await asWriteRoute(() => jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('deferred'), start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP }]));
     const now = soonAfterQueued();
     const [claimed] = await jobs.claimDue({ now, limit: 1, leaseUntil: new Date(now.getTime() + 5 * MINUTE) });
     const deferUntil = new Date(now.getTime() + 2 * MINUTE);
@@ -168,7 +168,7 @@ describe('background job table (#1440)', () => {
 
   it('queues a waiting try again for its time with the attempt handed back and an earlier error cleared, and a stale claim cannot make it wait', async () => {
     const jobs = repository();
-    await asWriteRoute(() => jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('waiting'), start: TEST_JOB_START }]));
+    await asWriteRoute(() => jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('waiting'), start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP }]));
     const now = soonAfterQueued();
     const [first] = await jobs.claimDue({ now, limit: 1, leaseUntil: new Date(now.getTime() + 5 * MINUTE) });
     await jobs.markRetry(first, { runAt: now, error: 'provider timed out', errorType: JobErrorType.TIMEOUT });
@@ -184,7 +184,7 @@ describe('background job table (#1440)', () => {
 
   it('lets a new job with the same dedupe key queue while the first waits to be retried', async () => {
     const jobs = repository();
-    const request = { type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('retry-key'), dedupeKey: 'SYNC_EVENT_FIELD:retry-key', start: TEST_JOB_START };
+    const request = { type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('retry-key'), dedupeKey: 'SYNC_EVENT_FIELD:retry-key', start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP };
     await asWriteRoute(() => jobs.enqueueAll([request]));
     const now = soonAfterQueued();
     const [claimed] = await jobs.claimDue({ now, limit: 1, leaseUntil: new Date(now.getTime() + 5 * MINUTE) });
@@ -196,7 +196,7 @@ describe('background job table (#1440)', () => {
 
   it('leaves no job behind when the transaction that queued it rolls back', async () => {
     await expect(asWriteRoute(async () => {
-      await repository().enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('rolled-back'), start: TEST_JOB_START }]);
+      await repository().enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('rolled-back'), start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP }]);
       throw new Error('the change that caused the job failed');
     })).rejects.toThrow('the change that caused the job failed');
 
@@ -205,7 +205,7 @@ describe('background job table (#1440)', () => {
 
   it('coalesces queued jobs sharing a dedupe key, and queues a fresh one once the first is claimed', async () => {
     const jobs = repository();
-    const request = { type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('dedupe'), dedupeKey: 'SYNC_EVENT_FIELD:dedupe', start: TEST_JOB_START };
+    const request = { type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('dedupe'), dedupeKey: 'SYNC_EVENT_FIELD:dedupe', start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP };
 
     await asWriteRoute(() => expect(jobs.enqueueAll([request])).resolves.toBe(1));
     await expect(jobs.enqueueAll([request])).resolves.toBe(0);
@@ -224,8 +224,8 @@ describe('background job table (#1440)', () => {
 
   it('records a retry as QUEUED at its new run time and a failure as FAILED, each keeping its error type and the error cut to its limit, with no changed count', async () => {
     const jobs = repository();
-    await asWriteRoute(() => jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('retry'), start: TEST_JOB_START }]));
-    await jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('fail'), start: TEST_JOB_START }]);
+    await asWriteRoute(() => jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('retry'), start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP }]));
+    await jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('fail'), start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP }]);
     const now = soonAfterQueued();
     const [retried, failed] = await jobs.claimDue({ now, limit: 2, leaseUntil: new Date(now.getTime() + 5 * MINUTE) });
     const longError = 'x'.repeat(TEST_TUNING.jobs.errorMaxChars + 50);
@@ -259,7 +259,7 @@ describe('background job table (#1440)', () => {
     ];
     for (const [index, { scope, ...row }] of rows.entries()) {
       await getPrisma().backgroundJob.create({
-        data: { type: BackgroundJobType.SYNC_EVENT_FIELD, trigger: JobTrigger.SYSTEM, payload: syncPayload(String(index)), runAt: later, ...scope, ...row },
+        data: { type: BackgroundJobType.SYNC_EVENT_FIELD, trigger: JobTrigger.SYSTEM, startedAs: 'FOLLOW_UP', payload: syncPayload(String(index)), runAt: later, ...scope, ...row },
       });
     }
 
@@ -287,7 +287,7 @@ describe('background job table (#1440)', () => {
     };
     for (const [eventId, row] of Object.entries(rows)) {
       await getPrisma().backgroundJob.create({
-        data: { type: BackgroundJobType.SYNC_EVENT_FIELD, trigger: JobTrigger.SYSTEM, payload: syncPayload(eventId), createdAt: ago(60), runAt: ago(60), ...row },
+        data: { type: BackgroundJobType.SYNC_EVENT_FIELD, trigger: JobTrigger.SYSTEM, startedAs: 'FOLLOW_UP', payload: syncPayload(eventId), createdAt: ago(60), runAt: ago(60), ...row },
       });
     }
 
@@ -311,7 +311,7 @@ describe('background job table (#1440)', () => {
     ];
     const heldEventId = randomUUID();
     const jobs = repository();
-    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
+    const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs, currentStart: testCurrentJobStart });
     const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
       unitOfWork: integrationJobUnitOfWork(getAppPrisma()),
       jobs,
@@ -333,7 +333,7 @@ describe('background job table (#1440)', () => {
 
   it('deletes a discarded job only under its current claim, leaving it in place for a claim lost to a later attempt', async () => {
     const jobs = repository();
-    await asWriteRoute(() => jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('lost-discard'), start: TEST_JOB_START }]));
+    await asWriteRoute(() => jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('lost-discard'), start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP }]));
     const now = soonAfterQueued();
     const [stale] = await jobs.claimDue({ now, limit: 1, leaseUntil: new Date(now.getTime() + 5 * MINUTE) });
     const [current] = await jobs.claimDue({ now: new Date(now.getTime() + 5 * MINUTE), limit: 1, leaseUntil: new Date(now.getTime() + 10 * MINUTE) });
@@ -418,7 +418,7 @@ describe('Activity reads and job results (#1819)', () => {
 
   it('writes each job\'s scope to its own columns when it is queued, alone or in a batch', async () => {
     const { sportLeague, event } = await leagueWithEvent();
-    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: repository(), currentStart: testCurrentJobStart });
+    const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: repository(), currentStart: testCurrentJobStart });
 
     await asWriteRoute(() => enqueueOne(queue, BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: sportLeague.id }));
     await asWriteRoute(() => queue.enqueueAll([asTestLaidJob(() => queue.request(BackgroundJobType.SETTLE_SLOT_CONTESTS, { seasonSlotId: randomUUID(), sportEventId: event.id, settleAt: new Date().toISOString() }, { dedupeKey: null }))]));
@@ -432,7 +432,7 @@ describe('Activity reads and job results (#1819)', () => {
 
   it('answers the job it queued, and the waiting job when its dedupe key is held', async () => {
     const jobs = repository();
-    const request = { type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('returning'), dedupeKey: 'returning-key', start: TEST_JOB_START };
+    const request = { type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('returning'), dedupeKey: 'returning-key', start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP };
 
     const first = await asWriteRoute(() => jobs.enqueueReturning(request));
     const second = await jobs.enqueueReturning(request);
@@ -443,7 +443,7 @@ describe('Activity reads and job results (#1819)', () => {
 
   it('writes the request\'s own job when a worker claims the waiting one between the skipped insert and its read', async () => {
     const plain = repository();
-    const request = { type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('raced'), dedupeKey: 'raced-key', start: TEST_JOB_START };
+    const request = { type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('raced'), dedupeKey: 'raced-key', start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP };
     const waiting = await asWriteRoute(() => plain.enqueueReturning(request));
     let claimedBetween = false;
     // A client whose first skipped insert is followed by a worker's claim, which frees the key.
@@ -473,7 +473,7 @@ describe('Activity reads and job results (#1819)', () => {
 
   it('fails loudly rather than answer no job when a worker frees the key between each skipped insert and its read, and another request takes it again', async () => {
     const plain = repository();
-    const request = { type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('raced-twice'), dedupeKey: 'raced-twice-key', start: TEST_JOB_START };
+    const request = { type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('raced-twice'), dedupeKey: 'raced-twice-key', start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP };
     await asWriteRoute(() => plain.enqueueReturning(request));
     // After each skipped insert a worker claims the waiting job, which frees the key; after each
     // read that then finds nothing, another request takes the key before this one tries again.
@@ -502,14 +502,14 @@ describe('Activity reads and job results (#1819)', () => {
   it('queues a job to run at the time its request names, not now', async () => {
     const runAt = new Date(Date.now() + 60 * MINUTE);
 
-    await asWriteRoute(() => repository().enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('later'), runAt, start: TEST_JOB_START }]));
+    await asWriteRoute(() => repository().enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('later'), runAt, start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP }]));
 
     await expect(getPrisma().backgroundJob.findFirstOrThrow()).resolves.toMatchObject({ runAt });
     await expect(repository().claimDue({ now: soonAfterQueued(), limit: 5, leaseUntil: new Date(Date.now() + MINUTE) })).resolves.toEqual([]);
   });
 
   it('deletes nothing and answers 0 when no finished job is older than the cutoff', async () => {
-    await asWriteRoute(() => repository().enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('kept'), start: TEST_JOB_START }]));
+    await asWriteRoute(() => repository().enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('kept'), start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP }]));
 
     await expect(repository().deleteBatchCompletedBefore(BackgroundJobStatus.SUCCEEDED, new Date(), 100)).resolves.toBe(0);
     await expect(getPrisma().backgroundJob.count()).resolves.toBe(1);
@@ -517,7 +517,7 @@ describe('Activity reads and job results (#1819)', () => {
 
   it('keeps a succeeded job\'s changed count and reported result, with no error type', async () => {
     const jobs = repository();
-    await asWriteRoute(() => jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('result'), start: TEST_JOB_START }]));
+    await asWriteRoute(() => jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('result'), start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP }]));
     const [claimed] = await jobs.claimDue({ now: soonAfterQueued(), limit: 1, leaseUntil: new Date(Date.now() + MINUTE) });
 
     await expect(jobs.markSucceeded(expectDefined(claimed), new Date(), { changedCount: 3, result: { created: 3 } })).resolves.toBe(true);
@@ -529,7 +529,7 @@ describe('Activity reads and job results (#1819)', () => {
   it('requeues only a FAILED job for a root admin\'s retry: due now, tries reset, lease and finish cleared, payload, trigger and last error kept; two retries at once requeue it once (#2432)', async () => {
     const jobs = repository();
     const payload = syncPayload('retried');
-    await asWriteRoute(() => jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload, start: TEST_JOB_START }]));
+    await asWriteRoute(() => jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload, start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP }]));
     const now = soonAfterQueued();
     const [claimed] = await jobs.claimDue({ now, limit: 1, leaseUntil: new Date(now.getTime() + MINUTE) });
     await jobs.markFailed(expectDefined(claimed), { error: 'feed down', errorType: JobErrorType.PROVIDER_ERROR, completedAt: now });
@@ -547,7 +547,7 @@ describe('Activity reads and job results (#1819)', () => {
 
   it('clears an earlier try\'s error when a retried job succeeds, so Activity shows no stale message (#2432)', async () => {
     const jobs = repository();
-    await asWriteRoute(() => jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('recovered'), start: TEST_JOB_START }]));
+    await asWriteRoute(() => jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('recovered'), start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP }]));
     const now = soonAfterQueued();
     const [first] = await jobs.claimDue({ now, limit: 1, leaseUntil: new Date(now.getTime() + MINUTE) });
     await jobs.markRetry(expectDefined(first), { runAt: now, error: 'provider timed out', errorType: JobErrorType.TIMEOUT });
@@ -565,7 +565,7 @@ describe('Activity reads and job results (#1819)', () => {
     const at = (hoursAgo: number) => new Date(now - hoursAgo * HOUR);
     const prisma = getPrisma();
     // Each queued as its handler queues it (its scope worked out from its payload), then dated.
-    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: repository(), currentStart: testCurrentJobStart });
+    const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: repository(), currentStart: testCurrentJobStart });
     const queuedAt = async (queued: Promise<{ id: string }>, createdAt: Date, finished = false) => {
       const { id } = await queued;
       await prisma.backgroundJob.update({ where: { id }, data: { createdAt, ...(finished ? { status: BackgroundJobStatus.SUCCEEDED, completedAt: createdAt } : {}) } });
@@ -598,14 +598,14 @@ describe('Activity reads and job results (#1819)', () => {
       update: {},
     });
     const empty = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Activity Jobs Empty ${randomUUID().slice(0, 8)}` } });
-    const job = await asWriteRoute(() => enqueueOneReturning(new BackgroundJobQueue({ now: () => new Date(), jobs: repository(), currentStart: testCurrentJobStart }), BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: empty.id }, { dedupeKey: null }));
+    const job = await asWriteRoute(() => enqueueOneReturning(new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: repository(), currentStart: testCurrentJobStart }), BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: empty.id }, { dedupeKey: null }));
 
     await expect(repository().findActivity({ sportLeague: { id: empty.id, sportEventIds: [] }, createdFrom: new Date(Date.now() - HOUR), createdTo: new Date(Date.now() + HOUR) }))
       .resolves.toEqual([expect.objectContaining({ id: job.id, sportLeagueId: empty.id })]);
   });
 
   it('finds only the sync runs the named jobs ran, leaving out a run with no job, and answers none for no jobs', async () => {
-    const job = await getPrisma().backgroundJob.create({ data: { type: 'SYNC_EVENT_FIELD', trigger: JobTrigger.SYSTEM, payload: {} } });
+    const job = await getPrisma().backgroundJob.create({ data: { type: 'SYNC_EVENT_FIELD', trigger: JobTrigger.SYSTEM, startedAs: 'FOLLOW_UP', payload: {} } });
     const runs = asWriteRouteCalls(integrationOwners().ingestion.providerSyncRuns);
     const mine = await seedSyncRun(runs, {
       providerCode: ProviderCode.BALLDONTLIE, ...SCHEDULED_SCORES_RUN, backgroundJobId: job.id,
@@ -618,7 +618,7 @@ describe('Activity reads and job results (#1819)', () => {
   });
 
   it('finds the job\'s SUBMITTED run of a kind, and its IN_PROGRESS runs earliest first, leaving out its runs in another status or of another kind and another job\'s', async () => {
-    const jobRow = () => getPrisma().backgroundJob.create({ data: { type: 'SYNC_EVENT_FIELD', trigger: JobTrigger.SYSTEM, payload: {} } });
+    const jobRow = () => getPrisma().backgroundJob.create({ data: { type: 'SYNC_EVENT_FIELD', trigger: JobTrigger.SYSTEM, startedAs: 'FOLLOW_UP', payload: {} } });
     const [job, otherJob] = [await jobRow(), await jobRow()];
     const runs = asWriteRouteCalls(integrationOwners().ingestion.providerSyncRuns);
     const run = (backgroundJobId: string, status: 'SUBMITTED' | 'IN_PROGRESS' | 'COMPLETED', kind: 'SCORES' | 'FIELD' = 'SCORES') => seedSyncRun(runs, {
@@ -641,7 +641,7 @@ describe('Activity reads and job results (#1819)', () => {
     const runs = asWriteRouteCalls(integrationOwners().ingestion.providerSyncRuns);
     await expectSameStatementCount({
       seed: async (rows) => {
-        const job = await getPrisma().backgroundJob.create({ data: { type: 'SYNC_EVENT_FIELD', trigger: JobTrigger.SYSTEM, payload: {} } });
+        const job = await getPrisma().backgroundJob.create({ data: { type: 'SYNC_EVENT_FIELD', trigger: JobTrigger.SYSTEM, startedAs: 'FOLLOW_UP', payload: {} } });
         for (let index = 0; index < rows; index += 1) {
           await seedSyncRun(runs, { providerCode: ProviderCode.BALLDONTLIE, ...SCHEDULED_SCORES_RUN, backgroundJobId: job.id, status: 'IN_PROGRESS', startedAt: null, completedAt: null, ...syncRunOutcome() });
         }
@@ -674,7 +674,7 @@ describe('manual sync runs and their job (#1441)', () => {
 
   it('writes the runs, in the order given, and the job naming them in one transaction', async () => {
     const sportEventId = randomUUID();
-    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: repository(), currentStart: testCurrentJobStart });
+    const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: repository(), currentStart: testCurrentJobStart });
 
     const runs = await integrationOwners().ingestion.providerSyncRuns.createWithJob(
       [run(1), run(2)],
@@ -690,7 +690,7 @@ describe('manual sync runs and their job (#1441)', () => {
   });
 
   it('writes neither the runs nor a job when the job cannot be built', async () => {
-    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: repository(), currentStart: testCurrentJobStart });
+    const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: repository(), currentStart: testCurrentJobStart });
 
     await expect(integrationOwners().ingestion.providerSyncRuns.createWithJob(
       [run(1)],

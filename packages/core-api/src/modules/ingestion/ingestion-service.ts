@@ -37,7 +37,7 @@ import type { ProviderRegistry } from './core/provider-registry';
 import type { SportDataProvider } from './core/provider-interface';
 import { SyncOrchestrator, type EventSyncKind } from './core/sync-orchestrator';
 import { ProviderSyncRunLedger } from './persistence/provider-sync-run-ledger';
-import type { JobRequests, JobWake } from '../background-jobs/background-job-queue';
+import type { JobWake, OwnRequestJobs } from '../background-jobs/background-job-queue';
 import { eventSyncJob, EventSyncOf } from './event-sync-job-requests';
 import type { ProviderWebhookSwitch } from './provider-webhook-switch';
 import { yearClosedRefusal, type ChampionshipYearFrozenRead } from '../championship/year-open';
@@ -137,7 +137,7 @@ export interface IngestionServiceDependencies {
   syncOrchestrator?: Pick<SyncOrchestrator, 'normalizeRequest'>;
   syncRunLedger?: ProviderSyncRunLedger;
   /** Queues the job that runs a manual event sync's submitted runs (#1441). */
-  jobs: JobRequests & JobWake;
+  syncNowJobs: OwnRequestJobs & JobWake;
   logger?: FastifyBaseLogger;
 }
 
@@ -157,7 +157,7 @@ export class IngestionService {
   private readonly now: Clock;
   private readonly syncOrchestrator: Pick<SyncOrchestrator, 'normalizeRequest'>;
   private readonly syncRunLedger: ProviderSyncRunLedger;
-  private readonly jobs: JobRequests & JobWake;
+  private readonly syncNowJobs: OwnRequestJobs & JobWake;
   private readonly logger?: FastifyBaseLogger;
 
   constructor(deps: IngestionServiceDependencies) {
@@ -170,7 +170,7 @@ export class IngestionService {
     this.webhooks = deps.webhooks;
     this.jobHistory = deps.jobHistory;
     this.now = deps.now;
-    this.jobs = deps.jobs;
+    this.syncNowJobs = deps.syncNowJobs;
     this.logger = deps.logger;
     this.syncOrchestrator = deps.syncOrchestrator ?? new SyncOrchestrator({ now: deps.now });
     this.syncRunLedger = deps.syncRunLedger ?? new ProviderSyncRunLedger(deps.syncRuns, deps.now, deps.logger);
@@ -307,11 +307,11 @@ export class IngestionService {
         trigger: JobTrigger.ADMIN,
         sportEventId: event.id,
         sportLeagueId: event.sportLeagueId,
-        job: (runs) => eventSyncJob(this.jobs, kind, { of: EventSyncOf.SUBMITTED_RUN, sportEventId: event.id, syncRunId: requireSubmittedRun(runs).id }, {
+        job: (runs) => eventSyncJob(this.syncNowJobs, kind, { of: EventSyncOf.SUBMITTED_RUN, sportEventId: event.id, syncRunId: requireSubmittedRun(runs).id }, {
         }),
       }));
     }
-    this.jobs.queued();
+    this.syncNowJobs.queued();
     this.logger?.info({ sport: event.sport, sportEventId, providerCode: provider.providerCode, requestedKinds, syncRunIds: syncRuns.map((run) => run.id) }, 'Submitted manual event sync');
     return { sport: event.sport, eventId, requestedKinds, submittedAt, syncRuns };
   }

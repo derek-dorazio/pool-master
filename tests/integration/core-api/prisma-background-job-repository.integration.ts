@@ -5,9 +5,10 @@
  * other suite writes in. No mocks.
  */
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobStatus, BackgroundJobType, eventDatesFromSlots, JobTrigger, Sport } from '@poolmaster/shared/domain';
+import { JobSchedule, JobStartedAs, BackgroundJobStatus, BackgroundJobType, eventDatesFromSlots, JobTrigger, Sport } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { testCurrentJobStart, asTestLaidJob } from '../../support/in-memory-background-jobs';
+import { scheduleDoorOf } from '../../support/job-schedule-doors';
 import { cleanupTestData, eachCallAsWriteRoute, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -51,7 +52,7 @@ async function league(withEvent: boolean) {
  */
 async function job(input: { scope: { sportLeagueId: string } | { sportEventId: string } | 'none'; createdAt: Date; type?: typeof BackgroundJobType.SYNC_EVENT_FIELD | typeof BackgroundJobType.SYNC_EVENT_SCORES; status?: BackgroundJobStatus }) {
   const repository = eachCallAsWriteRoute(integrationOwners().jobQueue.backgroundJobs, ['enqueueReturning', 'markSucceeded']);
-  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: repository, currentStart: testCurrentJobStart });
+  const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: repository, currentStart: testCurrentJobStart });
   const { scope } = input;
   const request = asTestLaidJob(() => scope === 'none'
     ? queue.request(BackgroundJobType.RECHECK_REMINDERS, { of: 'ALL_CONTESTS' }, { dedupeKey: null })
@@ -173,6 +174,20 @@ describe('PrismaBackgroundJobRepository.claimDue', () => {
 });
 
 describe('PrismaBackgroundJobRepository.enqueueAll', () => {
+  it('stores what started each job as its request states it, and answers it back on the job', async () => {
+    const jobs = integrationOwners().jobQueue.backgroundJobs;
+    const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs, currentStart: testCurrentJobStart });
+    const requests = asTestLaidJob(() => [queue, queue.as(JobStartedAs.OWN_REQUEST), scheduleDoorOf(queue, JobSchedule.ENTRY_REMINDERS)]
+      .map((door) => door.request(BackgroundJobType.CONTEST_ENTRY_REMINDERS, { contestId: randomUUID() }, { dedupeKey: null })));
+
+    const queued = await Promise.all(requests.map((request) => repository().enqueueReturning(request)));
+    jobIds.push(...queued.map((job) => job.id));
+
+    expect(queued.map((job) => job.startedAs)).toEqual([JobStartedAs.FOLLOW_UP, JobStartedAs.OWN_REQUEST, JobStartedAs.SCHEDULE_RUN]);
+    const stored = await getPrisma().backgroundJob.findMany({ where: { id: { in: queued.map((job) => job.id) } }, select: { id: true, startedAs: true } });
+    expect(queued.map((job) => stored.find((row) => row.id === job.id)?.startedAs)).toEqual(['FOLLOW_UP', 'OWN_REQUEST', 'SCHEDULE_RUN']);
+  });
+
   it('writes nothing and counts none for no requests', async () => {
     await expect(repository().enqueueAll([])).resolves.toBe(0);
   });

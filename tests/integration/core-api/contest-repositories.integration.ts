@@ -2,7 +2,7 @@ import { seedContest as seedContestRow, seedEvent as seedEventRow, seedLeague as
 import { asTestLaidJob, viaJobHandler, calledVia, TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobStatus, BackgroundJobType, contestEntrySlotStatus, ContestEntryStatus, ContestStatus, entrySlotIdsOf, LeagueStatus, eventOfCoveredSlot, type ContestEntry, LeaguePaymentKind, ContestType, ScoringDefinition, SeasonSlotStatus, Sport, TemplateCoverageMode, type ContestRules, type ContestScoring, TiebreakerKind, EmailSubjectKind, emailSlotSet, type EmailSubject, SurvivorWeekOutcome, SurvivorWeekCause, onlyOne, startingSlotOf, type ContestCoveredSlot } from '@poolmaster/shared/domain';
+import { JobSchedule, BackgroundJobStatus, BackgroundJobType, contestEntrySlotStatus, ContestEntryStatus, ContestStatus, entrySlotIdsOf, LeagueStatus, eventOfCoveredSlot, type ContestEntry, LeaguePaymentKind, ContestType, ScoringDefinition, SeasonSlotStatus, Sport, TemplateCoverageMode, type ContestRules, type ContestScoring, TiebreakerKind, EmailSubjectKind, emailSlotSet, type EmailSubject, SurvivorWeekOutcome, SurvivorWeekCause, onlyOne, startingSlotOf, type ContestCoveredSlot } from '@poolmaster/shared/domain';
 import { RosterPickPool, type ContestCreate, type ContestEntrySlotStandingWrite, type EmailMessageRecord, type SurvivorSettledSeason, type SurvivorSettledWeek } from '@poolmaster/shared/db';
 import {
   
@@ -74,6 +74,7 @@ import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { enqueueOne } from '../../support/enqueue-one';
 import { standingsEmailPositionHeldOpen } from '../../support/unreachable-states';
 import { TEST_TUNING } from '../../support/system-config';
+import { scheduleDoorOf } from '../../support/job-schedule-doors';
 import { typeDefinitionOf } from '../../support/contest-type-definitions';
 
 // The contest-cluster ports (#247) against real Postgres: what each read returns and in what
@@ -3785,7 +3786,7 @@ describe('Commissioner notices, a job per league (#2850)', () => {
   /** The notices, with an in-memory outbox over `send`, or `email` when a test watches the email tables. */
   function commissionerNotices(send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' })), email = emailServiceOver({ providerName: 'smtp', send })) {
     return calledVia(createCommissionerNotices(integrationAdapters(), { pageSize: TEST_TUNING.size.workPage, offerings: integrationNoticeOfferings(),
-      jobs: integrationBackgroundJobs().queue,
+      jobs: scheduleDoorOf(integrationBackgroundJobs().queue, JobSchedule.COMMISSIONER_NOTICES),
       email,
       readConfig: () => EMAIL_SETTINGS.defaults('prod'),
       appBaseUrl: 'https://app.example.test',

@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { keptItemErrorsIn } from '../../support/kept-item-errors';
 import type { BackgroundJobRepository } from '@poolmaster/shared/db';
-import { BackgroundJobStatus, BackgroundJobType, JobErrorType, keptItemErrors, type BackgroundJobItemError, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { JobStartedAs, BackgroundJobStatus, BackgroundJobType, JobErrorType, keptItemErrors, type BackgroundJobItemError, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { expectDefined } from '../../support/expect-defined';
 import { inMemoryBackgroundJobs, TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { asWriteRouteCalls, createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
@@ -47,7 +47,7 @@ function request(overrides: Partial<BackgroundJobRequest> = {}): BackgroundJobRe
     type: BackgroundJobType.SYNC_EVENT_FIELD,
     payload: { sportEventId: randomUUID() },
     runAt: minutesFromNow(-5),
-    start: TEST_JOB_START,
+    start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP,
     ...overrides,
   };
 }

@@ -115,7 +115,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { NewestProviderDocumentReader } from '../../../packages/core-api/src/modules/ingestion/newest-provider-document';
 import { ProviderDocumentScopes } from '../../../packages/core-api/src/modules/ingestion/provider-document-scope';
 import { SampleProviderDocumentReader } from '../../../packages/core-api/src/modules/ingestion/sample-provider-document';
-import { LeagueStatus, EventGrouping, ProviderCode, Sport, SportEventParticipantStatus, SportEventStatus, ProviderEventIdKind, StartPrecision } from '@poolmaster/shared/domain';
+import { JobStartedAs, LeagueStatus, EventGrouping, ProviderCode, Sport, SportEventParticipantStatus, SportEventStatus, ProviderEventIdKind, StartPrecision } from '@poolmaster/shared/domain';
 import { sportPlay } from '../../support/sport-play';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { newTemplateScoringConfigurationId } from '../../support/scoring-configuration';
@@ -311,7 +311,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     providerSettings: providerRows.rows,
     webhooks: providerRows.webhooks,
     jobHistory: integrationOwners().jobQueue.backgroundJobs,
-    jobs: backgroundJobs.queue,
+    syncNowJobs: backgroundJobs.queue.as(JobStartedAs.OWN_REQUEST),
   });
   // One ledger marks the run and records its outcome, as the app wires it.
   const runLedger = new ProviderSyncRunLedger(integrationOwners().ingestion.providerSyncRuns, () => new Date(), undefined, integrationSyncFindings(getAppPrisma(), providerRows.rows));
@@ -333,6 +333,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     runLedger,
     weekPolls: NO_WEEK_POLLS,
     jobs: backgroundJobs.queue,
+    syncNowJobs: backgroundJobs.queue.as(JobStartedAs.OWN_REQUEST),
     seasons: integrationAdapters(getAppPrisma()).sportLeagueSeasons,
     findings: integrationSyncFindings(getAppPrisma(), providerRows.rows),
   });
@@ -381,7 +382,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
       providerLeagues: integrationSportEventServices(getAppPrisma(), { ...providerRows.providers, hasReaderFor: () => true }).sportLeagues,
       participants: integrationOwners().participants.participants,
       eventRows: integrationAdapters(getAppPrisma()).sportEvents,
-      jobs: backgroundJobs.queue,
+      ownRequestJobs: backgroundJobs.queue.as(JobStartedAs.OWN_REQUEST),
     }),
     activity,
     providerSettings: providerRows.settingsService,
@@ -1806,8 +1807,8 @@ describe('Contract verification (root admin)', () => {
     const prisma = getPrisma();
     const rootAdmin = await createTestUser({ displayName: 'Root Admin Retry Contract User', isRootAdmin: true });
     const member = await createTestUser({ displayName: 'Retry Contract Member' });
-    const failed = await prisma.backgroundJob.create({ data: { type: 'RECHECK_REMINDERS', trigger: 'SYSTEM', payload: { of: 'ALL_CONTESTS' }, status: 'FAILED', attempts: 4, lastError: 'connection lost', completedAt: new Date() } });
-    const succeeded = await prisma.backgroundJob.create({ data: { type: 'RECHECK_REMINDERS', trigger: 'SYSTEM', payload: { of: 'ALL_CONTESTS' }, status: 'SUCCEEDED', completedAt: new Date() } });
+    const failed = await prisma.backgroundJob.create({ data: { type: 'RECHECK_REMINDERS', trigger: 'SYSTEM', startedAs: 'FOLLOW_UP', payload: { of: 'ALL_CONTESTS' }, status: 'FAILED', attempts: 4, lastError: 'connection lost', completedAt: new Date() } });
+    const succeeded = await prisma.backgroundJob.create({ data: { type: 'RECHECK_REMINDERS', trigger: 'SYSTEM', startedAs: 'FOLLOW_UP', payload: { of: 'ALL_CONTESTS' }, status: 'SUCCEEDED', completedAt: new Date() } });
     const retry = (jobId: string, user = rootAdmin) => getApp().inject({
       method: 'POST', url: `/api/v1/activity/jobs/${jobId}/retry`, headers: withoutJsonBodyHeaders(user.headers), remoteAddress: '10.0.2.1',
     });
@@ -1839,8 +1840,8 @@ describe('Contract verification (root admin)', () => {
     const prisma = getPrisma();
     const rootAdmin = await createTestUser({ displayName: 'Root Admin Close Contract User', isRootAdmin: true });
     const member = await createTestUser({ displayName: 'Close Contract Member' });
-    const failed = await prisma.backgroundJob.create({ data: { type: 'RECHECK_REMINDERS', trigger: 'SYSTEM', payload: { of: 'ALL_CONTESTS' }, status: 'FAILED', attempts: 4, lastError: 'connection lost', completedAt: new Date() } });
-    const succeeded = await prisma.backgroundJob.create({ data: { type: 'RECHECK_REMINDERS', trigger: 'SYSTEM', payload: { of: 'ALL_CONTESTS' }, status: 'SUCCEEDED', completedAt: new Date() } });
+    const failed = await prisma.backgroundJob.create({ data: { type: 'RECHECK_REMINDERS', trigger: 'SYSTEM', startedAs: 'FOLLOW_UP', payload: { of: 'ALL_CONTESTS' }, status: 'FAILED', attempts: 4, lastError: 'connection lost', completedAt: new Date() } });
+    const succeeded = await prisma.backgroundJob.create({ data: { type: 'RECHECK_REMINDERS', trigger: 'SYSTEM', startedAs: 'FOLLOW_UP', payload: { of: 'ALL_CONTESTS' }, status: 'SUCCEEDED', completedAt: new Date() } });
     const close = (jobId: string, user = rootAdmin) => getApp().inject({
       method: 'POST', url: `/api/v1/activity/jobs/${jobId}/close`, headers: withoutJsonBodyHeaders(user.headers), remoteAddress: '10.0.2.2',
     });
@@ -1872,7 +1873,7 @@ describe('Contract verification (root admin)', () => {
     const prisma = getPrisma();
     const rootAdmin = await createTestUser({ displayName: 'Root Admin Findings Contract User', isRootAdmin: true });
     const member = await createTestUser({ displayName: 'Findings Contract Member' });
-    const failed = await prisma.backgroundJob.create({ data: { type: 'RECHECK_REMINDERS', trigger: 'SYSTEM', payload: { of: 'ALL_CONTESTS' }, status: 'FAILED', attempts: 4, lastError: 'connection lost', completedAt: new Date() } });
+    const failed = await prisma.backgroundJob.create({ data: { type: 'RECHECK_REMINDERS', trigger: 'SYSTEM', startedAs: 'FOLLOW_UP', payload: { of: 'ALL_CONTESTS' }, status: 'FAILED', attempts: 4, lastError: 'connection lost', completedAt: new Date() } });
     const list = (user = rootAdmin) => getApp().inject({ method: 'GET', url: '/api/v1/ingestion/findings', headers: withoutJsonBodyHeaders(user.headers) });
 
     try {

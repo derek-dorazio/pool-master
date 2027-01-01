@@ -10,6 +10,8 @@ import {
   BackgroundJobType,
   backgroundJobTypesNeedingAdmin,
   backgroundJobTypesReplacedByNextRun,
+  JobSchedule,
+  JobStartedAs,
   JobTrigger,
   providerSyncJobTypes,
   whoRerunsFailedJob,
@@ -23,6 +25,7 @@ import {
 import type { BackgroundJobPayload } from '../../../packages/core-api/src/modules/background-jobs/background-job-payloads';
 import type { BackgroundJobHandlers, BackgroundJobOutcomeOf, InParts, OneCommitJobHandler } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
+import { jobScheduleDefinitions } from '../../../packages/core-api/src/composition/definitions';
 
 const DEFINITIONS = backgroundJobTypeDefinitions.allDefinitions();
 
@@ -131,9 +134,12 @@ describe('what each job type says of its items and of running it again (#4476)',
       BackgroundJobType.MOVE_ENDED_PLANS_TO_FREE,
       BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS,
       BackgroundJobType.SYNC_EVENT_BOX_SCORES,
+      BackgroundJobType.SYNC_EVENT_FIELD,
+      BackgroundJobType.SYNC_EVENT_SCORES,
+      BackgroundJobType.SYNC_LEAGUE_EVENTS,
       BackgroundJobType.SYNC_LEAGUE_ROSTER,
     ].sort());
-    expect(codes((definition) => definition.rerunBy === BackgroundJobRerunBy.QUEUE)).toHaveLength(DEFINITIONS.length - 14);
+    expect(codes((definition) => definition.rerunBy === BackgroundJobRerunBy.QUEUE)).toHaveLength(DEFINITIONS.length - 17);
   });
 
   it('has a later run replace the final failure of every type its schedule runs again, so none of them waits on Findings for a root admin', () => {
@@ -143,48 +149,58 @@ describe('what each job type says of its items and of running it again (#4476)',
     expect(scheduled.filter((code) => !replaced.includes(code))).toEqual([]);
   });
 
-  it('has the queue retry a feed sync that a change can also queue, and the sync tick run the roster and box score syncs again', () => {
-    const rerunBy = Object.fromEntries(DEFINITIONS.filter((definition) => definition.recordsSyncRuns).map((definition) => [definition.code, definition.rerunBy]));
+  it('has the sync tick run all five feed syncs again', () => {
+    const rerunBy = Object.fromEntries(DEFINITIONS.filter((definition) => definition.recordsSyncRuns).map((definition) => [definition.code, [definition.rerunBy, definition.schedules]]));
 
     expect(rerunBy).toEqual({
-      [BackgroundJobType.SYNC_EVENT_FIELD]: BackgroundJobRerunBy.QUEUE,
-      [BackgroundJobType.SYNC_EVENT_SCORES]: BackgroundJobRerunBy.QUEUE,
-      [BackgroundJobType.SYNC_LEAGUE_EVENTS]: BackgroundJobRerunBy.QUEUE,
-      [BackgroundJobType.SYNC_EVENT_BOX_SCORES]: BackgroundJobRerunBy.SCHEDULE,
-      [BackgroundJobType.SYNC_LEAGUE_ROSTER]: BackgroundJobRerunBy.SCHEDULE,
+      [BackgroundJobType.SYNC_EVENT_FIELD]: [BackgroundJobRerunBy.SCHEDULE, [JobSchedule.SYNC_TICK]],
+      [BackgroundJobType.SYNC_EVENT_SCORES]: [BackgroundJobRerunBy.SCHEDULE, [JobSchedule.SYNC_TICK]],
+      [BackgroundJobType.SYNC_LEAGUE_EVENTS]: [BackgroundJobRerunBy.SCHEDULE, [JobSchedule.SYNC_TICK]],
+      [BackgroundJobType.SYNC_EVENT_BOX_SCORES]: [BackgroundJobRerunBy.SCHEDULE, [JobSchedule.SYNC_TICK, JobSchedule.FINAL_BOX_SCORE_WAIT]],
+      [BackgroundJobType.SYNC_LEAGUE_ROSTER]: [BackgroundJobRerunBy.SCHEDULE, [JobSchedule.SYNC_TICK]],
     });
   });
 
-  it.each([
-    [BackgroundJobType.SYNC_EVENT_FIELD, JobTrigger.SYSTEM],
-    [BackgroundJobType.SYNC_EVENT_FIELD, JobTrigger.ADMIN],
-    [BackgroundJobType.SYNC_EVENT_SCORES, JobTrigger.SYSTEM],
-    [BackgroundJobType.SYNC_EVENT_SCORES, JobTrigger.WEBHOOK],
-    [BackgroundJobType.SYNC_LEAGUE_EVENTS, JobTrigger.ADMIN],
-  ] as const)('has the queue try a failed %s again when a change queued it under a %s start, since no schedule is sure to read its subject', (type, trigger) => {
-    const definition = DEFINITIONS.find((candidate) => candidate.code === type);
+  it('has every type a schedule runs again name every schedule that queues it, and every other type name none', () => {
+    const queueing = (type: BackgroundJobType) => jobScheduleDefinitions.allDefinitions().filter((schedule) => schedule.queues.includes(type)).map((schedule) => schedule.code);
+    const named = Object.fromEntries(DEFINITIONS.map((definition) => [definition.code, [...definition.schedules].sort()]));
 
-    expect(definition === undefined ? undefined : whoRerunsFailedJob(definition, trigger)).toBe(BackgroundJobRerunBy.QUEUE);
+    expect(named).toEqual(Object.fromEntries(DEFINITIONS.map((definition) => [definition.code, definition.rerunBy === BackgroundJobRerunBy.SCHEDULE ? queueing(definition.code).sort() : []])));
+    expect(DEFINITIONS.filter((definition) => definition.rerunBy === BackgroundJobRerunBy.SCHEDULE && definition.schedules.length === 0).map((definition) => definition.code)).toEqual([]);
+  });
+
+  it('has only the box score read queued by a second schedule, the wait of a job for its final box scores', () => {
+    const twice = DEFINITIONS.filter((definition) => definition.schedules.length > 1).map((definition) => [definition.code, definition.schedules]);
+
+    expect(twice).toEqual([[BackgroundJobType.SYNC_EVENT_BOX_SCORES, [JobSchedule.SYNC_TICK, JobSchedule.FINAL_BOX_SCORE_WAIT]]]);
   });
 
   it.each([
-    [BackgroundJobRerunBy.QUEUE, JobTrigger.SCHEDULE, BackgroundJobRerunBy.QUEUE],
-    [BackgroundJobRerunBy.QUEUE, JobTrigger.ADMIN, BackgroundJobRerunBy.QUEUE],
-    [BackgroundJobRerunBy.QUEUE, JobTrigger.COMMISSIONER, BackgroundJobRerunBy.QUEUE],
-    [BackgroundJobRerunBy.SCHEDULE, JobTrigger.SCHEDULE, BackgroundJobRerunBy.SCHEDULE],
-    [BackgroundJobRerunBy.SCHEDULE, JobTrigger.ADMIN, BackgroundJobRerunBy.STARTER],
-    [BackgroundJobRerunBy.SCHEDULE, JobTrigger.COMMISSIONER, BackgroundJobRerunBy.STARTER],
-    [BackgroundJobRerunBy.STARTER, JobTrigger.SCHEDULE, BackgroundJobRerunBy.STARTER],
-    [BackgroundJobRerunBy.STARTER, JobTrigger.ADMIN, BackgroundJobRerunBy.STARTER],
-  ] as const)('has a failed job of a type rerun by %s, started by %s, run again by %s', (rerunBy, trigger, expected) => {
-    expect(whoRerunsFailedJob({ rerunBy }, trigger)).toBe(expected);
+    [BackgroundJobType.SYNC_EVENT_FIELD],
+    [BackgroundJobType.SYNC_EVENT_SCORES],
+    [BackgroundJobType.SYNC_LEAGUE_EVENTS],
+  ] as const)('leaves a failed %s to the sync tick when the tick queued it, to the person who asked for it now, and to the queue when it followed a change', (type) => {
+    const definition = backgroundJobTypeDefinitions.definitionOf(type);
+
+    expect(Object.values(JobStartedAs).map((startedAs) => [startedAs, whoRerunsFailedJob(definition, startedAs)])).toEqual([
+      [JobStartedAs.SCHEDULE_RUN, BackgroundJobRerunBy.SCHEDULE],
+      [JobStartedAs.OWN_REQUEST, BackgroundJobRerunBy.STARTER],
+      [JobStartedAs.FOLLOW_UP, BackgroundJobRerunBy.QUEUE],
+    ]);
   });
 
-  it('has every other trigger leave a failed job to its type\'s own answer', () => {
-    for (const trigger of Object.values(JobTrigger)) {
-      if (trigger === JobTrigger.ADMIN || trigger === JobTrigger.COMMISSIONER) continue;
-      expect(whoRerunsFailedJob({ rerunBy: BackgroundJobRerunBy.SCHEDULE }, trigger)).toBe(BackgroundJobRerunBy.SCHEDULE);
-    }
+  it.each([
+    [BackgroundJobRerunBy.QUEUE, JobStartedAs.SCHEDULE_RUN, BackgroundJobRerunBy.QUEUE],
+    [BackgroundJobRerunBy.QUEUE, JobStartedAs.OWN_REQUEST, BackgroundJobRerunBy.QUEUE],
+    [BackgroundJobRerunBy.QUEUE, JobStartedAs.FOLLOW_UP, BackgroundJobRerunBy.QUEUE],
+    [BackgroundJobRerunBy.SCHEDULE, JobStartedAs.SCHEDULE_RUN, BackgroundJobRerunBy.SCHEDULE],
+    [BackgroundJobRerunBy.SCHEDULE, JobStartedAs.OWN_REQUEST, BackgroundJobRerunBy.STARTER],
+    [BackgroundJobRerunBy.SCHEDULE, JobStartedAs.FOLLOW_UP, BackgroundJobRerunBy.QUEUE],
+    [BackgroundJobRerunBy.STARTER, JobStartedAs.SCHEDULE_RUN, BackgroundJobRerunBy.STARTER],
+    [BackgroundJobRerunBy.STARTER, JobStartedAs.OWN_REQUEST, BackgroundJobRerunBy.STARTER],
+    [BackgroundJobRerunBy.STARTER, JobStartedAs.FOLLOW_UP, BackgroundJobRerunBy.STARTER],
+  ] as const)('has a failed job of a type rerun by %s, started as %s, run again by %s', (rerunBy, startedAs, expected) => {
+    expect(whoRerunsFailedJob({ rerunBy }, startedAs)).toBe(expected);
   });
 
   it('knows at compile time which types have items and which commit more than once, so a handler\'s shape follows its definition', () => {

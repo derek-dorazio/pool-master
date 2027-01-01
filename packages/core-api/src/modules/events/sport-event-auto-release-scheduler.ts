@@ -18,12 +18,12 @@ import type { SportEventRepository, UnitOfWork } from '@poolmaster/shared/db';
 import { autoReleaseHorizon, isWithinAutoReleaseWindow } from '@poolmaster/shared/domain';
 import { JobLockKey, type JobLock } from '../../core/job-lock';
 import type { Sweep, SweepFactory } from '../../core/locked-sweep';
-import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
+import type { ScheduleRunJobs } from '../background-jobs/background-job-queue';
 import { releaseSportEventJob } from './release-sport-event-job';
 
 export interface SportEventAutoReleaseSchedulerOptions {
   sportEvents: Pick<SportEventRepository, 'findAutoReleaseCandidates'>;
-  jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
+  jobs: ScheduleRunJobs;
   /** Keeps the sweep to one server task. */
   /** Makes its sweep: `lockedSweeps` in the app. */
   sweeps: SweepFactory;
