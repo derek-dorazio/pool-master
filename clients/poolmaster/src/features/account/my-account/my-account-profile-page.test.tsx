@@ -145,6 +145,14 @@ describe('The header on every My account page', () => {
     expect(screen.getByTestId('my-account-limit-notice')).toHaveTextContent(/reactivate/i);
   });
 
+  it('leaves "Member since" out when the API sends no date the account was made', async () => {
+    primeMyAccount({ createdAt: undefined });
+    await openProfile();
+
+    expect(screen.getByTestId('my-account-page-header-meta')).toHaveTextContent(/^Signs in with/);
+    expect(screen.queryByText(/Member since/)).not.toBeInTheDocument();
+  });
+
   it.each(Object.values(AccountLimit))('marks an account limited by %s with a badge and says what it means', async (accountLimit) => {
     primeMyAccount({ accountLimit });
     await openProfile();
