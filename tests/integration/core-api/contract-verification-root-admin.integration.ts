@@ -1,4 +1,5 @@
 import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
+import { apiErrorDefinitions } from '../../support/api-error-definitions';
 import { zEventBracketTeamListResponse, zEventFieldTeamListResponse } from '@poolmaster/contract/sdk/schemas';
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
 import { createSlotTiebreakerReader } from '../../../packages/core-api/src/modules/events/wiring';
@@ -73,7 +74,6 @@ import { ingestionModule } from '../../../packages/core-api/src/modules/ingestio
 import { participantsModule } from '../../../packages/core-api/src/modules/participants/routes';
 import { eventsModule } from '../../../packages/core-api/src/modules/events/routes';
 import { IngestionService } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
-import { globalErrorHandler } from '../../../packages/core-api/src/core/error-handler';
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
 import { requestLimitPlugin } from '../../../packages/core-api/src/plugins/request-limit';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
@@ -318,6 +318,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
   // One ledger marks the run and records its outcome, as the app wires it.
   const runLedger = new ProviderSyncRunLedger(integrationOwners().ingestion.providerSyncRuns, () => new Date(), undefined, integrationSyncFindings(getAppPrisma(), providerRows.rows));
   const leagueEventsSync = new LeagueEventsSync({
+    errorDefinitions: apiErrorDefinitions,
     years: integrationAdapters().championshipYears,
     now: () => new Date(),
     sportLeagues: integrationAdapters(getAppPrisma()).sportLeagueSyncs,
@@ -343,7 +344,6 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     SYNC_LEAGUE_EVENTS: { parts: (payload, context) => leagueEventsSync.parts(payload, context) },
   });
 
-  app.setErrorHandler(globalErrorHandler);
   // As the app registers it: a job a root admin route queues records ADMIN and the admin (#3152).
   await app.register(requestJobStart, { starts: testJobStarts });
   await app.register(authGuard, { jwtSecret: TEST_JWT_CREDENTIAL });
@@ -1091,7 +1091,7 @@ describe('Contract verification (root admin)', () => {
       // A linked event asked for a kind it cannot run now (#2238): live scores of a cancelled event.
       const cancelledEvent = await syncedEvent('contract-cancelled-event', SportEventStatus.CANCELLED);
       const notYetRes = await syncOf(cancelledEvent.id);
-      expect(notYetRes.statusCode).toBe(422);
+      expect(notYetRes.statusCode).toBe(409);
       expect(zErrorEnvelope.parse(notYetRes.json()).error.code).toBe('EVENT_SYNC_KIND_UNAVAILABLE');
 
       // A completed event's field sync past its league's correction window (#2357): refused,
@@ -1105,7 +1105,7 @@ describe('Contract verification (root admin)', () => {
         headers: withoutJsonBodyHeaders(rootAdmin.headers),
         payload: { kinds: ['FIELD'] },
       });
-      expect([oldFieldRes.statusCode, zErrorEnvelope.parse(oldFieldRes.json()).error.code]).toEqual([422, 'EVENT_SYNC_KIND_UNAVAILABLE']);
+      expect([oldFieldRes.statusCode, zErrorEnvelope.parse(oldFieldRes.json()).error.code]).toEqual([409, 'EVENT_SYNC_KIND_UNAVAILABLE']);
       await expect(getPrisma().backgroundJob.count({ where: { sportEventId: oldEvent.id } })).resolves.toBe(0);
 
       const inactivateMissingLeagueRes = await getApp().inject({
@@ -1471,7 +1471,7 @@ describe('Contract verification (root admin)', () => {
         url: `/api/v1/events/${eventId}/release`,
         headers: withoutJsonBodyHeaders(rootAdmin.headers),
       });
-      expect(releaseRefusedRes.statusCode).toBe(422);
+      expect(releaseRefusedRes.statusCode).toBe(409);
       expect(zErrorEnvelope.safeParse(releaseRefusedRes.json()).success).toBe(true);
       expect(releaseRefusedRes.json<ErrorEnvelope>().error.code).toBe('SPORT_EVENT_NOT_READY');
 
@@ -1702,7 +1702,7 @@ describe('Contract verification (root admin)', () => {
         headers: rootAdmin.headers,
         payload: {},
       });
-      expect(refusedRes.statusCode).toBe(422);
+      expect(refusedRes.statusCode).toBe(409);
       expect(zErrorEnvelope.parse(refusedRes.json()).error.code).toBe('SPORT_LEAGUE_NOT_SYNCED');
       const otherSeasonRes = await app.inject({
         method: 'POST',
@@ -1723,7 +1723,7 @@ describe('Contract verification (root admin)', () => {
     }
   });
 
-  it('queueProviderRemap queues the league\'s re-map onto another provider league it is mapped to (202 REMAP_PROVIDER), and refuses its current one with 422 PROVIDER_REMAP_NOT_A_SWITCH and an unknown one with 404', async () => {
+  it('queueProviderRemap queues the league\'s re-map onto another provider league it is mapped to (202 REMAP_PROVIDER), and refuses its current one with 409 PROVIDER_REMAP_NOT_A_SWITCH and an unknown one with 404', async () => {
     const app = await buildIngestionApp(null);
     const rootAdmin = await createTestUser({ displayName: 'Root Admin Provider Remap Contract User', isRootAdmin: true });
     const prisma = getPrisma();
@@ -1741,7 +1741,7 @@ describe('Contract verification (root admin)', () => {
 
       expect(queuedRes.statusCode).toBe(202);
       expect(ActivityJobResponseSchema.parse(queuedRes.json()).job).toMatchObject({ type: 'REMAP_PROVIDER', trigger: 'ADMIN', startedBy: { id: rootAdmin.user.id } });
-      expect(currentRes.statusCode).toBe(422);
+      expect(currentRes.statusCode).toBe(409);
       expect(zErrorEnvelope.parse(currentRes.json()).error.code).toBe('PROVIDER_REMAP_NOT_A_SWITCH');
       expect(unknownRes.statusCode).toBe(404);
       expect(zErrorEnvelope.parse(unknownRes.json()).error.code).toBe('PROVIDER_LEAGUE_NOT_FOUND');

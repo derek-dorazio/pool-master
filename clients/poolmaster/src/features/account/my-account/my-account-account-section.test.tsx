@@ -60,7 +60,7 @@ describe('My account › Account', () => {
   it('shows the server reason and keeps the account active when inactivating fails', async () => {
     primeMyAccount();
     mockApi.disableUser.mockResolvedValue({
-      error: { error: { code: 'INTERNAL_ERROR', message: 'The account could not be inactivated.' } },
+      error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'The account could not be inactivated.' } },
     });
 
     renderMyAccount();
@@ -76,7 +76,7 @@ describe('My account › Account', () => {
   it('shows the server reason and keeps the account inactive when reactivating fails, and starts clean next time', async () => {
     primeMyAccount({ status: 'INACTIVE' });
     mockApi.enableUser.mockResolvedValue({
-      error: { error: { code: 'INTERNAL_ERROR', message: 'The account could not be reactivated.' } },
+      error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'The account could not be reactivated.' } },
     });
 
     renderMyAccount();
@@ -116,7 +116,7 @@ describe('My account › Account', () => {
   it('keeps the delete dialog open with the reason when league data still blocks the delete', async () => {
     primeMyAccount({ status: 'INACTIVE' });
     mockApi.deleteUser.mockResolvedValue({
-      error: { error: { code: 'ACCOUNT_DELETE_DEPENDENCIES_EXIST', message: 'Account still owns or belongs to league-scoped data.' } },
+      error: { error: { code: 'ACCOUNT_DELETE_DEPENDENCIES_EXIST', kind: 'CONFLICT', message: 'Account still owns or belongs to league-scoped data.' } },
     });
 
     renderMyAccount();

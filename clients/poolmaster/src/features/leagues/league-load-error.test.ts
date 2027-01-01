@@ -3,7 +3,7 @@ import { ApiError } from '@/lib/errors';
 import { getLeagueLoadErrorCopy, retryCannotHelpLeagueLoad } from './league-load-error';
 
 function apiError(code: string) {
-  return new ApiError({ error: { code, message: `${code} from the backend` } });
+  return new ApiError({ error: { code, kind: 'CONFLICT', message: `${code} from the backend` } });
 }
 
 const ACCESS_COPY = {

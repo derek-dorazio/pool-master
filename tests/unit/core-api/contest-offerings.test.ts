@@ -313,7 +313,7 @@ describe('offeringEventsOf', () => {
 
     expect(offerings).toHaveLength(2);
     expect(offeringEventsOf(offerings, new Map([['event-po', slots.map((row) => row.slot)]]), new Map([['event-po', { ...underWay, championshipYear: 2026 }]]), NOW)).toEqual([
-      { sportEventId: 'event-po', championshipYear: 2026, nextSlotName: 'Super Bowl' },
+      { sportEventId: 'event-po', championshipYear: 2026, nextSlotName: 'Super Bowl', nextSlotLocksAt: new Date('2026-12-10T23:30:00.000Z') },
     ]);
   });
 
@@ -324,7 +324,7 @@ describe('offeringEventsOf', () => {
     const offerings = eventLevelOfferingsOf([withTypeDefinition({ ...bracket, contestType: ContestType.SQUARES })], [slot], eventsOf(underWay), NOW);
 
     expect(offeringEventsOf(offerings, new Map([['event-sb', [slot.slot]]]), new Map([['event-sb', { ...underWay, championshipYear: 2026 }]]), NOW)).toEqual([
-      { sportEventId: 'event-sb', championshipYear: 2026, nextSlotName: null },
+      { sportEventId: 'event-sb', championshipYear: 2026, nextSlotName: null, nextSlotLocksAt: null },
     ]);
   });
 });
@@ -360,6 +360,7 @@ describe('an offering on the wire', () => {
     suggestedName: 'Weeks 1–2 Pick’em',
     startsAt: new Date('2026-12-06T18:00:00.000Z'),
     endsAt: new Date('2026-12-14T04:00:00.000Z'),
+    closesAt: new Date('2026-12-06T17:55:00.000Z'),
     opening: ContestOpening.OPEN,
     openingReason: null,
     isDefault: true,
@@ -372,10 +373,11 @@ describe('an offering on the wire', () => {
   const sameFormatRunning = [{ contestId: 'contest-other-preset', templateId: 'template-2' }];
   /** The event the answer names, as the service reads it. */
   const answered = { sportEventId: 'event-1', name: 'Week 14', weekName: null, sport: Sport.FOOTBALL, startDate: new Date('2026-12-06T18:00:00.000Z'), championshipYear: 2026, hasStarted: false, nextSlotName: null };
-  const toContestOfferingDto = (each: Parameters<typeof toContestOfferingListResponse>[0][number]) => expectDefined(toContestOfferingListResponse([each], answered).offerings[0]);
+  const times = { answeredAt: new Date('2026-12-01T00:00:00.000Z'), checkAgainAt: null };
+  const toContestOfferingDto = (each: Parameters<typeof toContestOfferingListResponse>[0][number]) => expectDefined(toContestOfferingListResponse([each], answered, times).offerings[0]);
 
   it('names the event with its start as an ISO string', () => {
-    expect(toContestOfferingListResponse([], answered).event).toEqual({ ...answered, startDate: '2026-12-06T18:00:00.000Z' });
+    expect(toContestOfferingListResponse([], answered, times).event).toEqual({ ...answered, startDate: '2026-12-06T18:00:00.000Z' });
   });
 
   it('sends its dates as ISO strings, the league\'s contest running it and those of other presets, and every other fact as it was computed, why it is not open yet among them, which Set up shows (#3960)', () => {
@@ -383,6 +385,8 @@ describe('an offering on the wire', () => {
     const dto = toContestOfferingDto({ ...waiting, seasonSlotIds: [...offering.seasonSlotIds], coveredSlotDefinitionIds: ['week-1', 'week-2'], sameFormatRunning });
     expect(dto).toEqual({
       ...waiting,
+      // When it closes is not sent: `checkAgainAt` counts it.
+      closesAt: undefined,
       sameFormatRunning,
       startsAt: '2026-12-06T18:00:00.000Z',
       endsAt: '2026-12-14T04:00:00.000Z',

@@ -822,7 +822,7 @@ describe('InvitationService', () => {
       it('refuses a returning member\'s join with SQUAD_NAME_TAKEN, naming the join\'s own field teamName, when the league\'s name key refuses the name they chose for their old team', async () => {
         const { service, squadRepo } = returning({ editDetails: jest.fn().mockRejectedValue(await takenKeyError(UniqueKey.SQUAD_NAME)) });
 
-        await expect(service.acceptInvitation('valid-code', 'new-user', { name: 'Taken' })).rejects.toMatchObject({ statusCode: 400, code: 'SQUAD_NAME_TAKEN', details: { field: 'teamName' } });
+        await expect(service.acceptInvitation('valid-code', 'new-user', { name: 'Taken' })).rejects.toMatchObject({ code: 'SQUAD_NAME_TAKEN', details: { field: 'teamName' } });
         expect(squadRepo.editDetails).toHaveBeenCalledWith('former-squad', { name: 'Taken' });
       });
 
@@ -839,7 +839,7 @@ describe('InvitationService', () => {
         const squadRepo = createMockSquadRepo({ create: jest.fn().mockRejectedValue(await takenKeyError(UniqueKey.SQUAD_NAME)) });
         const { service } = joining(squadRepo);
 
-        await expect(service.acceptInvitation('valid-code', 'new-user', { name: 'Taken' })).rejects.toMatchObject({ statusCode: 400, code: 'SQUAD_NAME_TAKEN', details: { field: 'teamName' } });
+        await expect(service.acceptInvitation('valid-code', 'new-user', { name: 'Taken' })).rejects.toMatchObject({ code: 'SQUAD_NAME_TAKEN', details: { field: 'teamName' } });
         expect(squadRepo.editDetails).not.toHaveBeenCalled();
       });
 

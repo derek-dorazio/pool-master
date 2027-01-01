@@ -48,7 +48,7 @@ describe('An entry link without its league', () => {
 
   it('shows the contest entry error, and goes nowhere, when the viewer may not read the contest', async () => {
     getContestMock.mockResolvedValue({
-      error: { error: { code: 'LEAGUE_ACCESS_DENIED', message: 'You are not a member of this league.' } },
+      error: { error: { code: 'LEAGUE_ACCESS_DENIED', kind: 'INVALID_REQUEST', message: 'You are not a member of this league.' } },
       status: 403,
     });
 

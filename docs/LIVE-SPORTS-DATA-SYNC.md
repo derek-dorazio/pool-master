@@ -123,8 +123,8 @@ id is read at the kind's own provider (`eventFeedRef(event, kind)`), and a Sync 
 different providers is refused with 422 `EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS`: sync them one
 at a time. The built adapters are
 held in `ProviderRegistry` by Provider code (#2073): `forLeague(league, kind)` resolves a kind's
-provider through its row, and refuses a kind with none (422 `SPORT_LEAGUE_NOT_SYNCED`) or
-whose provider is not running, its row switched off or its adapter not built here (404 `PROVIDER_NOT_FOUND`) rather than fall back to another provider
+provider through its row, and refuses a kind with none (409 `SPORT_LEAGUE_NOT_SYNCED`) or
+whose provider is not running, its row switched off or its adapter not built here (409 `PROVIDER_NOT_RUNNING`) rather than fall back to another provider
 of the sport. Providers have no priority: two leagues of one sport may sync from different
 providers. The scheduler runs its loops for the sports that have an active league whose selected
 mapping names a running provider.
@@ -134,7 +134,7 @@ Secrets stay out of the database:
 | Setting | What it does |
 |---|---|
 | `BALLDONTLIE_API_KEY` | The vendor key, from Secrets Manager. A deployed task with an enabled row and no key fails to start. |
-| `BALLDONTLIE_WEBHOOK_SECRET` | The webhook signing secret. While unset the row's webhook switch is refused on the Providers page (422 `PROVIDER_WEBHOOK_SECRET_MISSING`), a switch already on is logged at startup, every delivery is refused (403), and live scores are polled. |
+| `BALLDONTLIE_WEBHOOK_SECRET` | The webhook signing secret. While unset the row's webhook switch is refused on the Providers page (409 `PROVIDER_WEBHOOK_SECRET_MISSING`), a switch already on is logged at startup, every delivery is refused (403), and live scores are polled. |
 
 Which providers run is never read from the environment: core-api builds one adapter per enabled
 Provider row, and nothing else (#2039): a provider the API calls needs its key set, and the
@@ -241,10 +241,10 @@ answers 202 with `{ providerDocumentId, syncsQueued }`. The jobs are the ones Sy
 load shows on Activity like any sync. The newest document of each scope is kept for ever; a document a newer load of its scope replaced is deleted by the nightly cleanup once it was loaded more than 30 days ago, the window a sync run's details are kept for (#3372). Refusals store nothing: 400 naming each field that does not
 fit (the envelope's `details` list where each problem is in the document, which the load screen
 shows), 422 `PROVIDER_DOCUMENT_SHAPE_VERSION` for a `shapeVersion` that is not the kind's current one,
-404 `PROVIDER_LEAGUE_NOT_FOUND`, 422 `PROVIDER_TAKES_NO_DOCUMENTS` for a called provider, 422
+404 `PROVIDER_LEAGUE_NOT_FOUND`, 422 `PROVIDER_TAKES_NO_DOCUMENTS` for a called provider, 409
 `PROVIDER_LEAGUE_DISABLED` for a provider league that is switched off, 422
 `PROVIDER_DOCUMENT_SCOPE_UNKNOWN` when nothing synced from the provider league has the id the
-document names (a `FIELD` document before the `EVENTS` document that makes its event), and 422
+document names (a `FIELD` document before the `EVENTS` document that makes its event), and 409
 `PROVIDER_DOCUMENT_NOTHING_TO_SYNC` when its events take no sync of the kind now (scores for an
 event not yet released, or game scores none of whose games is a Game of an event read by its id).
 A game scores document that names a game no event holds still loads the rest: the answer's
@@ -260,8 +260,8 @@ read id or the Season's id at the provider), encoded through its schema. It is t
 loaded, not the data as it stands: an admin's corrections and fills since that load are not in it.
 A download of the current data as a document arrives with the dry run (#3283). Refusals: 404
 `PROVIDER_DOCUMENT_NOT_LOADED` when nothing is stored for the scope, 422
-`PROVIDER_DOCUMENT_EVENT_REQUIRED` for an event's kind asked without its event, 422
-`PROVIDER_DOCUMENT_UNREADABLE` for a stored document that no longer reads as its kind, 422
+`PROVIDER_DOCUMENT_EVENT_REQUIRED` for an event's kind asked without its event, 409
+`PROVIDER_DOCUMENT_UNREADABLE` for a stored document that no longer reads as its kind, 409
 `SPORT_LEAGUE_NOT_SYNCED`, and 404 for a league, event or Season that does not exist.
 
 **On the screens.** A sync's row (`SportLeagueSyncDto`, on `GET /sport-leagues/{id}/syncs` and on
@@ -307,7 +307,7 @@ each kind it added. It only adds what is missing, so a second call answers zeros
 again whenever a definition is added. The same write resolves the open `SLOT_VALUE_UNMAPPED`,
 `CONFERENCE_UNMAPPED`, `DIVISION_UNMAPPED` and `SEED_GROUP_UNMAPPED` findings about the values now
 mapped, and those findings offer it as their action (`WRITE_IDENTITY_MAPPINGS`) for such a
-provider. 422 `SPORT_LEAGUE_NOT_SYNCED` for a league that syncs from no provider, 422
+provider. 409 `SPORT_LEAGUE_NOT_SYNCED` for a league that syncs from no provider, 422
 `PROVIDER_NAMES_ITS_OWN_VALUES` for a league syncing from a provider that names its own. The rows
 go through `ProviderDefinitionMappingRepository`, the one writer of those tables outside
 migrations. A seed group's row is unique per provider mapping, competition and value (#3386), so two
@@ -1665,7 +1665,7 @@ A root admin enters these through the field's existing routes: the grid save
 (`setEventParticipantStatus`) for status. On a synced event each changed value is an entry with
 the admin's note (422 `ADMIN_OVERRIDE_NOTE_REQUIRED` without one): a ranking, seed or odds the
 feed states is refused (409 `FIELD_ROW_VALUE_FROM_FEED`), a value is cleared only by removing its
-override (409 `ADMIN_OVERRIDE_REMOVE_TO_CLEAR`), and a status move is a correction of the fed
+override (422 `ADMIN_OVERRIDE_REMOVE_TO_CLEAR`), and a status move is a correction of the fed
 status. A test event's own writes need no note and open no override. A player row's status follows
 its team's row and is not entered (404 `EVENT_PARTICIPANT_NOT_FOUND`). Removing a status correction
 queues the event's field sync; removing a fill clears the value.
@@ -1757,7 +1757,7 @@ proper name and a slot that is neither named nor a week; the competition (a `ONE
 competition's proper name) or the slot definition (a bowl's proper name, or a nameless week's,
 worded when read) otherwise; the root admin for a test event. The same answer decides what the
 events sync writes, what the event read offers (`nameSetBy`), and what the edit takes: a name the
-feed does not set is refused with 409 `EVENT_NAME_SET_BY_COMPETITION` or
+feed does not set is refused with 422 `EVENT_NAME_SET_BY_COMPETITION` or
 `EVENT_NAME_SET_BY_SLOT_DEFINITION`, to be changed where it is set, and the sync never compares a
 name the model gives with an override. A venue is fed on every event, and an event the feed gives
 none takes a fill. An event's location (`EVENT_LOCATION`, #3710) is the same as its venue: one
@@ -1775,7 +1775,7 @@ raises the override flags and settles the findings of the overrides it closed; i
 through the event update as before. An event the feed changed nothing on is still decided where an
 override stands on it, so a feed that comes to agree closes it. A root admin enters them through
 the event edit (`updateEvent` with a `note`, 422 `ADMIN_OVERRIDE_NOTE_REQUIRED` without one; a
-value sent as it stands is not entered; a cleared venue is 409 `ADMIN_OVERRIDE_REMOVE_TO_CLEAR`);
+value sent as it stands is not entered; a cleared venue is 422 `ADMIN_OVERRIDE_REMOVE_TO_CLEAR`);
 a test event's are a plain write with no note and no override. Removing a correction writes the
 feed's value it held at once, where it holds one; otherwise it queues the league's events sync
 of the event's Season (the usual job and dedupe key), offered while the league's events provider
@@ -1949,7 +1949,7 @@ the switch waits on it.
    finished re-map, the new provider's first roster sync would make a second player of everyone.
    On the switch, the open WARNING and INFO findings of the providers the switching syncs read
    before close, since nothing syncs that feed for those syncs any more. Turning syncs on or off
-   needs no re-map; turning off an active league's EVENTS sync is refused (422
+   needs no re-map; turning off an active league's EVENTS sync is refused (409
    `SPORT_LEAGUE_NOT_SYNCED`): turn the league off first.
 
 A second vendor's Game and player re-map is covered by unit tests until its provider code exists

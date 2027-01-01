@@ -1,3 +1,4 @@
+import { apiErrorDefinitions } from '../../support/api-error-definitions';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { inParts } from '../../support/fetch-then-write';
 import { resultsVersionsSince } from '../results-version';
@@ -100,6 +101,7 @@ async function runEventsSync(sportLeagueId: string, events: Array<ProviderEventD
   // One ledger marks the run and records its outcome, as the app wires it.
   const runLedger = new ProviderSyncRunLedger(integrationOwners(prisma).ingestion.providerSyncRuns, () => new Date(), undefined, integrationSyncFindings(prisma));
   const sync = new LeagueEventsSync({
+    errorDefinitions: apiErrorDefinitions,
     years: integrationAdapters().championshipYears,
     sportLeagues: integrationAdapters(prisma).sportLeagueSyncs,
     seasonSchedule: { listSeasonEvents: async () => events, listLeagueTeams: async () => [], listRegularSeasonGames: async () => [], listTimedStarts: async () => [], readSeasonScheduleState: async () => null },

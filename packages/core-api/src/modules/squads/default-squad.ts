@@ -1,11 +1,10 @@
 import type { SquadMembershipRepository, SquadRepository } from '@poolmaster/shared/db';
 import type { Squad, SquadMembership, User } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
-import { isActiveSquadMembership, TeamIconKey } from '@poolmaster/shared/domain';
+import { CodedError, isActiveSquadMembership, TeamIconKey } from '@poolmaster/shared/domain';
 import { createUnderDefaultSquadName, namingSquad } from './squad-name';
-import type { SquadNameField } from './errors';
+import type { SquadNameField } from './squad-name';
 import { seatOwner } from './owner-membership';
-import type { ApiErrorCode } from '@poolmaster/contract';
 
 interface EnsureDefaultSquadForLeagueMemberInput {
   /** The moment of the write, from the caller's clock. */
@@ -65,10 +64,7 @@ export async function ensureDefaultSquadForLeagueMember(
       action: 'squad.ensureDefault.userNameMissing',
       data: { leagueId: input.leagueId, userId: input.userId },
     }, 'Cannot provision default squad without owner name');
-    throw new DefaultSquadProvisioningError(
-      'Unable to resolve the member name',
-      'SQUAD_OWNER_RESOLUTION_FAILED',
-    );
+    throw new CodedError('SQUAD_OWNER_RESOLUTION_FAILED', 'Unable to resolve the member name');
   }
 
   // A seat always has its team (the foreign key refuses a team delete that would leave one), so
@@ -117,16 +113,6 @@ export async function ensureDefaultSquadForLeagueMember(
     data: { leagueId: input.leagueId, userId: input.userId, squadId: createdSquad.id },
   }, 'Created default squad and active ownership membership');
   return createdSquad;
-}
-
-export class DefaultSquadProvisioningError extends Error {
-  code: ApiErrorCode;
-
-  constructor(message: string, code: ApiErrorCode) {
-    super(message);
-    this.name = 'DefaultSquadProvisioningError';
-    this.code = code;
-  }
 }
 
 /** Seats the member on `squadId` through the one seat writer, bringing an inactive team back with them. */

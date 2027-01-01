@@ -54,7 +54,7 @@ describe('ManageSportRoute', () => {
   });
 
   it('shows the sports error when the sports cannot be loaded', async () => {
-    listSportsMock.mockResolvedValue({ error: { code: 'INTERNAL_ERROR', message: 'Down' } });
+    listSportsMock.mockResolvedValue({ error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } });
 
     renderAt('/manage/sports/golf', freshClient());
 
@@ -62,7 +62,7 @@ describe('ManageSportRoute', () => {
   });
 
   it('reads the sports again on Try again after they could not be loaded, then shows the pages', async () => {
-    listSportsMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } }, status: 500 });
+    listSportsMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } }, status: 500 });
     listSportsMock.mockResolvedValue({ data: { sports: SPORTS_FIXTURE } });
     renderAt('/manage/sports/golf', freshClient());
 

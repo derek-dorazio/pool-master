@@ -73,7 +73,7 @@ export function survivorPicks(overrides: Partial<SurvivorPicks> = {}): SurvivorP
     pick: {
       team: 'Chiefs',
       teamShortName: 'KC',
-      game: { opponent: 'Bills', opponentShortName: 'BUF', sideNumber: 1, homeAway: 'AWAY', scheduledDate: null, status: 'COMPLETED', teamScore: 20, opponentScore: 24 },
+      game: { opponent: 'Bills', opponentShortName: 'BUF', sideNumber: 1, homeAway: 'AWAY', scheduledDate: null, status: 'COMPLETED', outcome: 'LOST', teamScore: 20, opponentScore: 24 },
     },
     ...overrides,
   };

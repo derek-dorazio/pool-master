@@ -381,7 +381,7 @@ describe('SportEventBracketService.updateMatch', () => {
     expect(homeSpreadOf(await context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(7)))).toBe(7);
   });
 
-  it('refuses (422 MATCH_SPREAD_REQUIRED) clearing a game\'s spread after release, even with no picks, keeping the spread', async () => {
+  it('refuses (409 MATCH_SPREAD_REQUIRED) clearing a game\'s spread after release, even with no picks, keeping the spread', async () => {
     const context = setup({ picks: picksOn() });
     await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(bracketOf(context))));
     await context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(-3));

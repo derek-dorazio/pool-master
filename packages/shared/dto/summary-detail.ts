@@ -338,6 +338,18 @@ function besideRows(fromRows: FromRowsFields): string {
  * (`listResponseRef`).
  * Don't use for: an answer with several lists. That is a screen answer, named `get<Screen>`.
  */
+export function listResponse<
+  Key extends string,
+  Row extends ListRowSchema,
+  FromRows extends FromRowsFields,
+  Loaded extends LoadedFields,
+>(
+  name: `${string}ListResponse`,
+  key: Key,
+  row: Row,
+  doc: ListDoc,
+  members: ListMembers<FromRows, Loaded> & { readonly noneInAnyView: NoneInAnyViewMember },
+): ListEnvelope<{ [Each in Key]: z.ZodArray<Row> } & SchemasOf<FromRows> & SchemasOf<Loaded> & { [NONE_IN_ANY_VIEW]: z.ZodBoolean }>;
 export function listResponse<Key extends string, Row extends ListRowSchema>(
   name: `${string}ListResponse`,
   key: Key,

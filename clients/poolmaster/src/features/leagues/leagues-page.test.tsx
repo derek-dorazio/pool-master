@@ -238,6 +238,7 @@ describe('pool-master-rop.23: WelcomePage generated DTO fixtures', () => {
       error: {
         error: {
           code: 'LEAGUES_UNAVAILABLE',
+          kind: 'INTERNAL',
           message: 'League list unavailable',
         },
       },

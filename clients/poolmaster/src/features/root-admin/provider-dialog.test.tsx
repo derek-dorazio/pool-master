@@ -120,7 +120,7 @@ describe('ProviderDialog', () => {
     const settings = providerSettingsFixture({ webhooksEnabled: false, hasPlayerStats: true, isEnabled: true });
     mocks.updateProviderSettings.mockResolvedValue({ error: { error: {
       code: 'PROVIDER_CLUTCH_CARD_RUNNING',
-      message: 'The provider\'s player stats cannot be turned off while these Clutch Cards need them: Masters Clutch Card (PGA Tour).',
+      kind: 'CONFLICT', message: 'The provider\'s player stats cannot be turned off while these Clutch Cards need them: Masters Clutch Card (PGA Tour).',
       details: {
         strandedClutchCards: [{ contestId: '00000000-0000-4000-8000-0000000000c1', name: 'Masters Clutch Card', sportLeagueId: '00000000-0000-4000-8000-0000000000a1', sportLeagueName: 'PGA Tour' }],
         strandedClutchCardTotal: 1,

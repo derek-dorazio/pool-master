@@ -1,4 +1,5 @@
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
+import { answerErrorsAsTheAppDoes } from './api-error-definitions';
 import { FASTIFY_AJV_OPTIONS } from '../../packages/core-api/src/plugins/string-transforms';
 import { FASTIFY_SCHEMA_CONTROLLER } from '../../packages/core-api/src/plugins/serializer-cache';
 import { requestLoggingContext } from '../../packages/core-api/src/plugins/request-logging-context';
@@ -23,5 +24,7 @@ export function bareTestFastify(options: FastifyServerOptions = {}): FastifyInst
 export function buildTestFastify(options: FastifyServerOptions = {}): FastifyInstance {
   const app = bareTestFastify(options);
   void app.register(requestLoggingContext);
+  // As the app does: errors are answered through the error code definitions (#4434).
+  answerErrorsAsTheAppDoes(app);
   return app;
 }

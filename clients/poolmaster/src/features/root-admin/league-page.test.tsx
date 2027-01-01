@@ -658,7 +658,7 @@ describe('League page', () => {
   it('shows the refusal of a provider change in the dialog in the words for the API\'s code', async () => {
     listSportLeagueEventOverviewsMock.mockResolvedValue({ data: { events: [] } });
     previewSyncProviderChangeMock.mockResolvedValue({ data: changePreview() });
-    selectSyncProvidersMock.mockResolvedValue({ error: { error: { code: 'PROVIDER_SWITCH_NOT_READY', message: 'The re-map onto NBA has not finished.' } } });
+    selectSyncProvidersMock.mockResolvedValue({ error: { error: { code: 'PROVIDER_SWITCH_NOT_READY', kind: 'CONFLICT', message: 'The re-map onto NBA has not finished.' } } });
     renderLeaguePage('/manage/sports/basketball/leagues/nba/events');
 
     await userEvent.click(await screen.findByTestId('root-admin-league-sync-open-SCORES'));
@@ -674,7 +674,7 @@ describe('League page', () => {
     previewSyncProviderChangeMock.mockResolvedValue({ data: changePreview() });
     selectSyncProvidersMock.mockResolvedValue({ error: { error: {
       code: 'PROVIDER_SWITCH_NOT_READY',
-      message: 'NBA cannot change the provider of SCORES yet: CLUTCH_CARD_RUNNING.',
+      kind: 'CONFLICT', message: 'NBA cannot change the provider of SCORES yet: CLUTCH_CARD_RUNNING.',
       details: {
         state: 'BLOCKED', blockers: ['CLUTCH_CARD_RUNNING'],
         strandedClutchCards: [{ contestId: '00000000-0000-4000-8000-0000000000f3', name: 'Finals Clutch Card', sportLeagueId: '00000000-0000-4000-8000-0000000000a3', sportLeagueName: 'NBA' }],
@@ -895,7 +895,7 @@ describe('League page', () => {
 
   it('keeps the participant dialog in Edit, saying the save failed, when a rank change is refused', async () => {
     listSportLeagueParticipantOverviewsMock.mockResolvedValue({ data: { participants: [participant({})] } });
-    updateParticipantMock.mockResolvedValue({ error: { error: { code: 'VALIDATION_ERROR', message: 'Rank refused.' } } });
+    updateParticipantMock.mockResolvedValue({ error: { error: { code: 'VALIDATION_ERROR', kind: 'INVALID_REQUEST', message: 'Rank refused.' } } });
     renderLeaguePage('/manage/sports/basketball/leagues/nba/participants');
 
     const row = await screen.findByTestId('root-admin-league-participant-p-bos');
@@ -1078,7 +1078,7 @@ describe('League page', () => {
 
   it('says the positions could not load while the league\'s phases and slots still show', async () => {
     getSportLeagueStructureMock.mockResolvedValue({ data: { phases: STRUCTURE } });
-    listSportLeaguePositionsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL', message: 'down' } } });
+    listSportLeaguePositionsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL', kind: 'INVALID_REQUEST', message: 'down' } } });
     renderLeaguePage('/manage/sports/basketball/leagues/nba/structure');
 
     expect(await screen.findByTestId('root-admin-league-structure-positions-state-error')).toBeInTheDocument();
@@ -1115,7 +1115,7 @@ describe('League page', () => {
   it('says the conferences could not load while the league\'s positions still show, and says so for a league with none', async () => {
     getSportLeagueStructureMock.mockResolvedValue({ data: { phases: [] } });
     listSportLeaguePositionsMock.mockResolvedValue({ data: { positions: POSITIONS } });
-    listSportLeagueConferencesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL', message: 'down' } } });
+    listSportLeagueConferencesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL', kind: 'INVALID_REQUEST', message: 'down' } } });
     const { unmount } = renderLeaguePage('/manage/sports/basketball/leagues/nba/structure');
 
     expect(await screen.findByTestId('root-admin-league-structure-conferences-state-error')).toBeInTheDocument();
@@ -1128,7 +1128,7 @@ describe('League page', () => {
   });
 
   it('says the phases and slots could not load while the league\'s positions still show', async () => {
-    getSportLeagueStructureMock.mockResolvedValue({ error: { error: { code: 'INTERNAL', message: 'down' } } });
+    getSportLeagueStructureMock.mockResolvedValue({ error: { error: { code: 'INTERNAL', kind: 'INVALID_REQUEST', message: 'down' } } });
     listSportLeaguePositionsMock.mockResolvedValue({ data: { positions: POSITIONS } });
     renderLeaguePage('/manage/sports/basketball/leagues/nba/structure');
 
@@ -1139,7 +1139,7 @@ describe('League page', () => {
   it('shows the league default switched off as Default and Off, keeps the dialog open with the refusal when its save is refused, and closes on Escape', async () => {
     listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: [template({ isDefault: true, active: false })] } });
     updateContestConfigTemplateMock.mockResolvedValue({
-      error: { error: { code: 'CONTEST_CONFIG_TEMPLATE_NOT_FOUND', message: 'Contest template not found.' } },
+      error: { error: { code: 'CONTEST_CONFIG_TEMPLATE_NOT_FOUND', kind: 'NOT_FOUND', message: 'Contest template not found.' } },
       response: { status: 404 },
     });
     renderLeaguePage('/manage/sports/basketball/leagues/nba/contest-templates');

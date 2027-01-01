@@ -139,7 +139,7 @@ describe('My account › Preferences', () => {
   it('keeps the dialog open with the server reason when saving fails, and clears it once the member edits', async () => {
     primeMyAccount();
     mockApi.updateUserPreferences.mockResolvedValue({
-      error: { error: { code: 'BAD_REQUEST', message: 'That locale is not supported.' } },
+      error: { error: { code: 'BAD_REQUEST', kind: 'INVALID_REQUEST', message: 'That locale is not supported.' } },
     });
 
     renderMyAccount();

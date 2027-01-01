@@ -7,8 +7,9 @@
  *
  * Test builders read the same readers from here, so no test writes a definition by hand.
  */
-import { BackgroundJobTypeOrder, ContestTypeOrder, LeaguePaymentKindOrder, LeaguePlanOrder, PlanFeatureOrder, ProviderSyncFindingActionOrder, ProviderSyncFindingKindOrder, ScoringFamilyOrder, SlotKindOrder } from '@poolmaster/contract';
+import { ApiErrorCodeOrder, BackgroundJobTypeOrder, ContestTypeOrder, LeaguePaymentKindOrder, LeaguePlanOrder, PlanFeatureOrder, ProviderSyncFindingActionOrder, ProviderSyncFindingKindOrder, ScoringFamilyOrder, SlotKindOrder } from '@poolmaster/contract';
 import type {
+  ApiErrorDefinitionReader,
   BackgroundJobTypeDefinitionReader,
   ContestTypeDefinitionReader,
   LeaguePaymentKindDefinitionReader,
@@ -20,6 +21,7 @@ import type {
   SlotKindDefinitionReader,
 } from '@poolmaster/shared/db';
 import { BACKGROUND_JOB_TYPE_DEFINITIONS } from '@poolmaster/shared/domain/static-data/background-job-type-definition';
+import { API_ERROR_DEFINITIONS } from '@poolmaster/shared/domain/static-data/api-error-definition';
 import { CONTEST_TYPE_DEFINITIONS } from '@poolmaster/shared/domain/static-data/contest-type-definition';
 import { PROVIDER_SYNC_FINDING_ACTION_DEFINITIONS } from '@poolmaster/shared/domain/static-data/provider-sync-finding-action-definition';
 import { PROVIDER_SYNC_FINDING_KIND_DEFINITIONS } from '@poolmaster/shared/domain/static-data/provider-sync-finding-kind-definition';
@@ -56,3 +58,6 @@ export const leaguePlanDefinitions: LeaguePlanDefinitionReader = staticDefinitio
 
 /** What each kind of league payment line is (#4421). */
 export const leaguePaymentKindDefinitions: LeaguePaymentKindDefinitionReader = staticDefinitionReader(LEAGUE_PAYMENT_KIND_DEFINITIONS, LeaguePaymentKindOrder);
+
+/** What each error code is (#4434): the error handler's and the sync jobs' one source of a code's kind and whether it is tried again. */
+export const apiErrorDefinitions: ApiErrorDefinitionReader = staticDefinitionReader(API_ERROR_DEFINITIONS, ApiErrorCodeOrder);

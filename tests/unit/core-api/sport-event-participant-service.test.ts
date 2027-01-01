@@ -431,7 +431,7 @@ describe('SportEventParticipantService — seeds on a released bracket', () => {
     expect(view.entry).toMatchObject({ seedNumber: 1, ranking: 2 });
   });
 
-  it('refuses a seed change on a seated draft test event (409 SPORT_EVENT_SEEDS_FROM_SEATS), whose seeds are its Season seats\'', async () => {
+  it('refuses a seed change on a seated draft test event (422 SPORT_EVENT_SEEDS_FROM_SEATS), whose seeds are its Season seats\'', async () => {
     const { store, service, sport, event } = setup(Sport.BASKETBALL, SportEventStatus.DRAFT);
     store.emptySeatCounts.set(event.id, 0);
     const duke = store.addToField(event.id, store.addParticipant(sport.id, 'Duke').id);
@@ -603,7 +603,7 @@ describe('SportEventParticipantService — a hand save on a synced event is an a
     expect(view.entry).toMatchObject({ seedNumber: 1, ranking: 2 });
   });
 
-  it('refuses clearing a value by hand (409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR): a fill is taken back by removing its override', async () => {
+  it('refuses clearing a value by hand (422 ADMIN_OVERRIDE_REMOVE_TO_CLEAR): a fill is taken back by removing its override', async () => {
     const { store, service, sport, event } = setup(Sport.GOLF, SportEventStatus.DRAFT, { synced: true });
     const ana = store.addToField(event.id, store.addParticipant(sport.id, 'Ana').id, { oddsToWin: 12 });
 

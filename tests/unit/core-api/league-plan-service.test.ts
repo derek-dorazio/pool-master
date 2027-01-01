@@ -143,7 +143,7 @@ describe('LeaguePlanService', () => {
     expect((await world.leagues.findById(league.id))?.plan).toBe(LeaguePlan.PLATINUM);
   });
 
-  it('refuses a commissioner Platinum, which is not offered yet, with 400 LEAGUE_PLAN_NOT_AVAILABLE, changing and logging nothing', async () => {
+  it('refuses a commissioner Platinum, which is not offered yet, with 422 LEAGUE_PLAN_NOT_AVAILABLE, changing and logging nothing', async () => {
     const { world, service, commissioner } = setup();
     const league = world.addLeague({ plan: LeaguePlan.PREMIUM });
 

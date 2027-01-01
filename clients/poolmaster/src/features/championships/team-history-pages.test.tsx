@@ -155,7 +155,7 @@ describe('Team history › one year', () => {
 
   it('says the teams could not load, with a retry, for a viewer with no team', async () => {
     prime({ mySquadId: null });
-    listLeagueSquadNamesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } });
+    listLeagueSquadNamesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } } });
     renderHistory(`${LEAGUE}/championships/2026/teams`);
     expect(await screen.findByTestId('team-history-teams-error')).toBeInTheDocument();
   });
@@ -227,7 +227,7 @@ describe('Team history › one year', () => {
 
   it('says one place\'s contests could not load, keeping the rest of the year', async () => {
     prime();
-    listSquadCountedContestsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } });
+    listSquadCountedContestsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } } });
 
     renderHistory(`${MY_YEAR}?place=1`);
 
@@ -288,7 +288,7 @@ describe('Team history › one year', () => {
 
   it('says the year could not load rather than showing an empty one, with the team picker still there', async () => {
     prime();
-    getSquadYearHistoryMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } });
+    getSquadYearHistoryMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } } });
 
     renderHistory(MY_YEAR);
 
@@ -417,7 +417,7 @@ describe('Team history › All time', () => {
 
   it('says the history could not load, with a retry', async () => {
     prime();
-    getSquadAllTimeHistoryMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } });
+    getSquadAllTimeHistoryMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } } });
 
     renderHistory(MY_ALL_TIME);
 

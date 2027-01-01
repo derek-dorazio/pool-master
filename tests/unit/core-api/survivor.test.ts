@@ -29,6 +29,7 @@ import {
   ContestStatus,
   HomeAway,
   LeaderboardKind,
+  MatchSideOutcome,
   MatchStatus,
   ContestType,
   SeasonSlotStatus,
@@ -468,19 +469,18 @@ describe('survivorPredictionEngine', () => {
     // The week under test is week 3 of the contest, one covered slot of games a and b.
     const season = {
       usedTeamSlots: new Map([['bills', 'week-1']]),
-      eliminatedInWeek: null,
+      isOut: false,
       eliminatedInSlotId: null,
       participantIdOf: new Map([['a-home', 'bills'], ['b-home', 'chiefs']]),
       slotWeeks: [{ contestSeasonSlotId: 'week-3', weekNumber: 3, name: 'Week 3', roundOfEvent: false }],
-      weekNumber: 3,
       outcome: null,
     };
-    const issues = (predictions: Array<{ sportEventRoundMatchId: string; sportEventParticipantId: string }>, eliminatedInWeek: number | null = null) =>
+    const issues = (predictions: Array<{ sportEventRoundMatchId: string; sportEventParticipantId: string }>, isOut = false) =>
       survivorPredictionEngine.findWeekIssues({
         configuration: storedContestRules({ contestType: ContestType.SURVIVOR }),
         gameMatchIds: ['a', 'b'], confidenceCount: 0, heldConfidences: [],
         predictions: predictions.map((prediction) => ({ ...prediction, fedSeasonSeatId: null, confidence: null })),
-        season: { ...season, eliminatedInWeek },
+        season: { ...season, isOut },
       }).map((issue) => issue.kind);
 
     expect(issues([{ sportEventRoundMatchId: 'b', sportEventParticipantId: 'b-home' }])).toEqual([]);
@@ -488,7 +488,7 @@ describe('survivorPredictionEngine', () => {
     expect(issues([{ sportEventRoundMatchId: 'a', sportEventParticipantId: 'a-home' }, { sportEventRoundMatchId: 'b', sportEventParticipantId: 'b-home' }]))
       .toEqual([PredictionIssueKind.ONE_PICK_REQUIRED, PredictionIssueKind.TEAM_ALREADY_USED]);
     expect(issues([{ sportEventRoundMatchId: 'a', sportEventParticipantId: 'a-home' }])).toEqual([PredictionIssueKind.TEAM_ALREADY_USED]);
-    expect(issues([{ sportEventRoundMatchId: 'b', sportEventParticipantId: 'b-home' }], 2)).toEqual([PredictionIssueKind.ENTRY_ELIMINATED]);
+    expect(issues([{ sportEventRoundMatchId: 'b', sportEventParticipantId: 'b-home' }], true)).toEqual([PredictionIssueKind.ENTRY_ELIMINATED]);
   });
 
   it('takes no confidence value and has no tiebreaker game', () => {
@@ -827,7 +827,7 @@ describe('ContestService.getSurvivorLeaderboard', () => {
     context.playWeek1();
     context.play(context.gamesByNumber.g3, MatchSide.HOME);
     context.setNow(later(WEEK_2, 2));
-    const asked = async (name: string) => (await context.contestService.listMyLeagueEntries(context.contest.leagueId, context.userOf(name))).map((entry) => entry.openPickSlot !== null);
+    const asked = async (name: string) => (await context.contestService.listMyLeagueEntries(context.contest.leagueId, context.userOf(name))).entries.map((entry) => entry.openPickSlot !== null);
 
     expect({ alice: await asked('Alice'), bob: await asked('Bob'), cara: await asked('Cara') }).toEqual({ alice: [true], bob: [false], cara: [false] });
   });
@@ -860,14 +860,14 @@ describe('ContestService.getSurvivorLeaderboard', () => {
       teamShortName: 'KC',
       game: {
         opponent: 'Raiders', opponentShortName: 'LV', sideNumber: HOME_SIDE, homeAway: HomeAway.HOME,
-        scheduledDate: later(WEEK_1, 24), status: MatchStatus.COMPLETED, teamScore: 20, opponentScore: 10,
+        scheduledDate: later(WEEK_1, 24), status: MatchStatus.COMPLETED, outcome: MatchSideOutcome.WON, teamScore: 20, opponentScore: 10,
       },
     });
     // Cara's Jets lost away to the Bills, 10-20; the Jets have no short name.
     expect(weekOf('Cara', 0)).toMatchObject({
       team: 'Jets',
       teamShortName: null,
-      game: { opponent: 'Bills', opponentShortName: 'BUF', sideNumber: AWAY_SIDE, homeAway: HomeAway.AWAY, teamScore: 10, opponentScore: 20 },
+      game: { opponent: 'Bills', opponentShortName: 'BUF', sideNumber: AWAY_SIDE, homeAway: HomeAway.AWAY, outcome: MatchSideOutcome.LOST, teamScore: 10, opponentScore: 20 },
     });
     // A pick not yet kicked off shows neither its team nor its game.
     expect(weekOf('Alice', 1)).toMatchObject({ team: null, teamShortName: null, game: null });

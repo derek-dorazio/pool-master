@@ -20,9 +20,17 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { SquadRepository } from '@poolmaster/shared/db';
-import { formatPersonName, type TeamIconKey, type User } from '@poolmaster/shared/domain';
+import { CodedError, formatPersonName, type TeamIconKey, type User } from '@poolmaster/shared/domain';
+import type { ApiErrorDetails } from '@poolmaster/contract';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
-import { SquadNameTakenError, SquadOperationError, type SquadNameField } from './errors';
+
+/** The request properties a team name is typed in: a team save's `name`, a join's `teamName` (#4312). */
+export type SquadNameField = ApiErrorDetails<'SQUAD_NAME_TAKEN'>['field'];
+
+/** The refusal of a team name another team in the league already holds, naming the property the refused request typed it in. */
+export function squadNameTakenError(name: string, field: SquadNameField): CodedError<'SQUAD_NAME_TAKEN'> {
+  return new CodedError('SQUAD_NAME_TAKEN', `Someone in this league already uses the name "${name}"`, { field });
+}
 
 /** Upper bound on default-name disambiguation attempts before giving up. */
 const MAX_DEFAULT_NAME_ATTEMPTS = 50;
@@ -33,7 +41,7 @@ const MAX_DEFAULT_NAME_ATTEMPTS = 50;
  */
 export function chosenSquadName(name: string | undefined): string | undefined {
   const trimmed = name?.trim();
-  if (trimmed === '') throw new SquadOperationError('Name cannot be blank', 'SQUAD_NAME_REQUIRED');
+  if (trimmed === '') throw new CodedError('SQUAD_NAME_REQUIRED', 'Name cannot be blank');
   return trimmed;
 }
 
@@ -47,7 +55,7 @@ export async function namingSquad<T>(name: string | undefined, field: SquadNameF
   try {
     return await write();
   } catch (error) {
-    if (name !== undefined && takenKeyOf(error) === UniqueKey.SQUAD_NAME) throw new SquadNameTakenError(name, field);
+    if (name !== undefined && takenKeyOf(error) === UniqueKey.SQUAD_NAME) throw squadNameTakenError(name, field);
     throw error;
   }
 }

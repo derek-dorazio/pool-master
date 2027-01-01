@@ -140,7 +140,7 @@ describe('League plans', () => {
     expect(zErrorEnvelope.safeParse(res.json()).success).toBe(true);
   });
 
-  it('refuses a plan change on an inactive league with 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', async () => {
+  it('refuses a plan change on an inactive league with 409 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', async () => {
     const { commissioner, league } = await createLeague();
     await asWriteRoute(() => integrationAdapters().leagues.inactivate(league.id));
 
@@ -151,7 +151,7 @@ describe('League plans', () => {
       payload: { plan: LeaguePlan.FREE },
     });
 
-    expect(res.statusCode).toBe(400);
+    expect(res.statusCode).toBe(409);
     expect(res.json<ErrorEnvelope>().error.code).toBe('LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE');
   });
 
@@ -209,7 +209,7 @@ describe('League plans', () => {
     expect(plans.map((plan) => plan.commissionerSelectable)).toEqual([true, true, true, false]);
   });
 
-  it('refuses a commissioner Platinum with 400 LEAGUE_PLAN_NOT_AVAILABLE, leaving the plan as it was and logging nothing', async () => {
+  it('refuses a commissioner Platinum with 422 LEAGUE_PLAN_NOT_AVAILABLE, leaving the plan as it was and logging nothing', async () => {
     const { commissioner, league } = await createLeague();
 
     const res = await getApp().inject({
@@ -219,7 +219,7 @@ describe('League plans', () => {
       payload: { plan: LeaguePlan.PLATINUM },
     });
 
-    expect(res.statusCode).toBe(400);
+    expect(res.statusCode).toBe(422);
     expect(res.json<ErrorEnvelope>().error.code).toBe('LEAGUE_PLAN_NOT_AVAILABLE');
     expect((await getPrisma().league.findUniqueOrThrow({ where: { id: league.id } })).plan).toBe('PREMIUM');
     expect(await getPrisma().leaguePlanChange.count({ where: { leagueId: league.id } })).toBe(0);

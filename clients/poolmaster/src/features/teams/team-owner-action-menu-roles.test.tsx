@@ -102,6 +102,7 @@ describe('TeamOwnerActionMenu by viewer role', () => {
       error: {
         error: {
           code: 'LEAGUE_LAST_COMMISSIONER_REQUIRED',
+          kind: 'CONFLICT',
           message: 'Appoint another active commissioner before removing or demoting the last commissioner.',
         },
       },
@@ -120,7 +121,7 @@ describe('TeamOwnerActionMenu by viewer role', () => {
 
   it('clears a previous failure when the confirmation is closed and opened again', async () => {
     mockApi.changeMemberRole.mockResolvedValue({
-      error: { error: { code: 'LEAGUE_LAST_COMMISSIONER_REQUIRED', message: 'Cannot demote the last commissioner.' } },
+      error: { error: { code: 'LEAGUE_LAST_COMMISSIONER_REQUIRED', kind: 'CONFLICT', message: 'Cannot demote the last commissioner.' } },
     });
     renderMenu({ owner: commissionerOwner });
 
@@ -156,7 +157,7 @@ describe('TeamOwnerActionMenu by viewer role', () => {
 
   it('shows the server reason and keeps the dialog open when removing an owner fails', async () => {
     mockApi.removeSquadOwner.mockResolvedValue({
-      error: { error: { code: 'SQUAD_OWNER_REMOVE_REQUIRES_MULTIPLE_OWNERS', message: 'That owner could not be removed.' } },
+      error: { error: { code: 'SQUAD_OWNER_REMOVE_REQUIRES_MULTIPLE_OWNERS', kind: 'CONFLICT', message: 'That owner could not be removed.' } },
     });
     renderMenu({ activeOwnerCount: 3 });
 

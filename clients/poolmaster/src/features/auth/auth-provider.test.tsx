@@ -326,7 +326,7 @@ describe('AuthProvider', () => {
       error: {
         error: {
           code: 'AUTH_LOGOUT_FAILED',
-          message: 'Logout failed',
+          kind: 'INVALID_REQUEST', message: 'Logout failed',
         },
       },
     });

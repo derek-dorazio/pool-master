@@ -151,7 +151,7 @@ describe('GET and PUT /api/v1/events/season-slots/:seasonSlotId/start (#3498)', 
     await expect(getPrisma().adminOverride.count({ where: { seasonSlotId: { in: [seasonSlotId, fed.seasonSlotId] } } })).resolves.toBe(1);
   });
 
-  it('refuses a test slot with 409 SEASON_SLOT_START_TEST_SLOT and a slot under way with 409 SEASON_SLOT_START_NOT_SCHEDULED, writing nothing', async () => {
+  it('refuses a test slot with 422 SEASON_SLOT_START_TEST_SLOT and a slot under way with 409 SEASON_SLOT_START_NOT_SCHEDULED, writing nothing', async () => {
     const test = await dayOnlySlot({ isTestData: true });
     const underWay = await dayOnlySlot();
     await setSlotStatusByHand(getPrisma(), [underWay.seasonSlotId], SeasonSlotStatus.IN_PROGRESS, underWay.admin.user.id);
@@ -159,13 +159,13 @@ describe('GET and PUT /api/v1/events/season-slots/:seasonSlotId/start (#3498)', 
     const responses = [await enter(test.url, test.admin.headers), await enter(underWay.url, underWay.admin.headers)];
 
     expect(responses.map((response) => [response.statusCode, zErrorEnvelope.parse(response.json()).error.code])).toEqual([
-      [409, 'SEASON_SLOT_START_TEST_SLOT'],
+      [422, 'SEASON_SLOT_START_TEST_SLOT'],
       [409, 'SEASON_SLOT_START_NOT_SCHEDULED'],
     ]);
     await expect(slotStart(underWay.seasonSlotId)).resolves.toMatchObject({ startsAt: DAY, startsAtPrecision: StartPrecision.DATE });
   });
 
-  it('enters a start on a test slot loaded as documents as on any fed slot, and refuses one its documents timed with 409 SEASON_SLOT_START_FED, where a test slot made by hand answers 409 SEASON_SLOT_START_TEST_SLOT (#3706)', async () => {
+  it('enters a start on a test slot loaded as documents as on any fed slot, and refuses one its documents timed with 409 SEASON_SLOT_START_FED, where a test slot made by hand answers 422 SEASON_SLOT_START_TEST_SLOT (#3706)', async () => {
     const prisma = getPrisma();
     const loaded = await dayOnlySlot({ isTestData: true });
     const timed = await dayOnlySlot({ isTestData: true });
@@ -184,7 +184,7 @@ describe('GET and PUT /api/v1/events/season-slots/:seasonSlotId/start (#3498)', 
       expect(responses.map((response) => [response.statusCode, response.statusCode === 200 ? null : zErrorEnvelope.parse(response.json()).error.code])).toEqual([
         [200, null],
         [409, 'SEASON_SLOT_START_FED'],
-        [409, 'SEASON_SLOT_START_TEST_SLOT'],
+        [422, 'SEASON_SLOT_START_TEST_SLOT'],
       ]);
       await expect(slotStart(loaded.seasonSlotId)).resolves.toMatchObject({ startsAt: TEE_TIME, startsAtPrecision: StartPrecision.DATE_TIME });
       await expect(slotStart(byHand.seasonSlotId)).resolves.toMatchObject({ startsAt: DAY, startsAtPrecision: StartPrecision.DATE });

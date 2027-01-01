@@ -41,14 +41,14 @@ async function fieldAndTiers(sportEventId: string) {
 }
 
 describe('a root admin\'s field saves refused (#2683)', () => {
-  it('refuses, on a synced event, a seed its feed states with 409 FIELD_ROW_VALUE_FROM_FEED, a clear of it with 409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR and any entry with no note with 422 ADMIN_OVERRIDE_NOTE_REQUIRED, writing nothing (#3286)', async () => {
+  it('refuses, on a synced event, a seed its feed states with 409 FIELD_ROW_VALUE_FROM_FEED, a clear of it with 422 ADMIN_OVERRIDE_REMOVE_TO_CLEAR and any entry with no note with 422 ADMIN_OVERRIDE_NOTE_REQUIRED, writing nothing (#3286)', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const { event, entryId } = await draftGolfEvent(admin, { synced: true });
     const before = await fieldAndTiers(event.id);
     const patch = (payload: Record<string, unknown>) => getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}/participants`, headers: admin.headers, payload });
 
     expect(errorOf(await patch({ note: 'The league reseeded him.', participants: [{ sportEventParticipantId: entryId, seedNumber: 2 }] }))).toEqual([409, 'FIELD_ROW_VALUE_FROM_FEED']);
-    expect(errorOf(await patch({ note: 'The league dropped his seed.', participants: [{ sportEventParticipantId: entryId, seedNumber: null }] }))).toEqual([409, 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR']);
+    expect(errorOf(await patch({ note: 'The league dropped his seed.', participants: [{ sportEventParticipantId: entryId, seedNumber: null }] }))).toEqual([422, 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR']);
     expect(errorOf(await patch({ note: null, participants: [{ sportEventParticipantId: entryId, oddsToWin: 25 }] }))).toEqual([422, 'ADMIN_OVERRIDE_NOTE_REQUIRED']);
     await expect(fieldAndTiers(event.id)).resolves.toEqual(before);
     await expect(getPrisma().adminOverride.count({ where: { sportEventParticipantId: entryId } })).resolves.toBe(0);

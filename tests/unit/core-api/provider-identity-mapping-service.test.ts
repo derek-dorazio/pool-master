@@ -175,7 +175,7 @@ describe('ProviderIdentityMappingService (#3282)', () => {
     expect(resolveValuesOfProviders).not.toHaveBeenCalled();
   });
 
-  it('refuses with 422 SPORT_LEAGUE_NOT_SYNCED a league that syncs from no provider, and writes nothing', async () => {
+  it('refuses with 409 SPORT_LEAGUE_NOT_SYNCED a league that syncs from no provider, and writes nothing', async () => {
     const { service, addMissing } = setup({ league: () => definitions({ syncMappings: [] }) });
 
     const refusal = service.apply(LEAGUE_ID);

@@ -309,7 +309,7 @@ export class SportLeagueService {
   /**
    * A labelled test slot of one of the league's slot definitions, in its current Season (#2004,
    * plan §2): QA's test events are made on these, and the sync never reads or writes them. 404
-   * SPORT_LEAGUE_NOT_FOUND, SLOT_DEFINITION_NOT_FOUND; 422 SPORT_LEAGUE_HAS_NO_SEASON,
+   * SPORT_LEAGUE_NOT_FOUND, SLOT_DEFINITION_NOT_FOUND; 409 SPORT_LEAGUE_HAS_NO_SEASON,
    * TEST_SLOT_ENDS_BEFORE_START, SLOT_COMPETITION_NOT_IN_SEASON; 409 TEST_SLOT_LABEL_TAKEN; 403
    * TEST_DATA_NOT_ALLOWED in an environment that allows no test data (#3282), where nothing is made;
    * 409 CHAMPIONSHIP_YEAR_CLOSED while that Season's championship year is closing or settled (#4017).
@@ -382,12 +382,12 @@ export class SportLeagueService {
    * the daily recompute sets it (#2003).
    *
    * Which provider each sync reads is `selectSyncProviders`' (#3288). An active league needs its
-   * events provider: 422 SPORT_LEAGUE_NOT_SYNCED turning on a league with none.
+   * events provider: 409 SPORT_LEAGUE_NOT_SYNCED turning on a league with none.
    *
    * `platformTierProfileId` and `platformPricingProfileId` pick the league's profiles (#1844): 404
    * PLATFORM_TIER_PROFILE_NOT_FOUND or PLATFORM_PRICING_PROFILE_NOT_FOUND for one that does not exist,
    * 422 PROFILE_FIRST_SOURCES_DIFFER when the two profiles the league would have start with
-   * different sources (#2160), 422 PLATFORM_TIER_PROFILE_TIER_TOO_SMALL when the tier profile would
+   * different sources (#2160), 409 PLATFORM_TIER_PROFILE_TIER_TOO_SMALL when the tier profile would
    * leave a team playoff's tier with too few teams (#4367). An event
    * already made keeps its tiers; its next auto-tiering and a never-priced field's next pricing
    * read the new profile.
@@ -526,9 +526,9 @@ export class SportLeagueService {
    *   off the events sync turns every sync off, since every other needs it;
    * - what it may not do, thrown: a provider league that is missing, of another sport or not running
    *   (404/422); a sync it does not offer (422 SYNC_KIND_NOT_OFFERED); another sync of a league with
-   *   no events provider (422 SYNC_PROVIDER_EVENTS_REQUIRED, a rule of this method and not a
+   *   no events provider (409 SYNC_PROVIDER_EVENTS_REQUIRED, a rule of this method and not a
    *   database constraint: a document load and a sync both read rows it never sees half-written);
-   *   an active league left with no events provider (422 SPORT_LEAGUE_NOT_SYNCED);
+   *   an active league left with no events provider (409 SPORT_LEAGUE_NOT_SYNCED);
    * - where a switch from one provider league to another stands (#2032): it waits until the
    *   league's newest re-map onto the new one has finished and no ERROR finding of the league is
    *   open, since without the re-map the new provider's first roster sync would make a second
@@ -661,7 +661,7 @@ export class SportLeagueService {
    * Maps the league to a provider league a re-map is about to target, when it is not yet (#3288):
    * the first step of preparing a provider league for a league. Refused exactly as choosing that
    * provider league for a sync is, by the same check: 404 PROVIDER_LEAGUE_NOT_FOUND, 422
-   * PROVIDER_SPORT_MISMATCH, 422 PROVIDER_NOT_FOUND; a refusal maps nothing. Selects no sync.
+   * PROVIDER_SPORT_MISMATCH, 409 PROVIDER_NOT_RUNNING; a refusal maps nothing. Selects no sync.
    */
   async mapForRemap(sportLeague: Pick<SportLeague, 'id' | 'name' | 'sportId'>, providerLeagueId: string): Promise<void> {
     await this.assertEventSyncFits(sportLeague, providerLeagueId);
@@ -683,10 +683,10 @@ export class SportLeagueService {
         422,
       );
     }
-    if (refusal === 'PROVIDER_NOT_FOUND') {
+    if (refusal === 'PROVIDER_NOT_RUNNING') {
       throw new SportCatalogError(
         `${found.provider.name}'s ${found.league.code} is switched off or not running, so it cannot sync ${sportLeague.name}.`,
-        'PROVIDER_NOT_FOUND',
+        'PROVIDER_NOT_RUNNING',
         422,
       );
     }
@@ -701,9 +701,9 @@ export class SportLeagueService {
   private syncRefusal(
     sport: Sport | null,
     found: SyncProviderLeagueCandidate,
-  ): 'PROVIDER_SPORT_MISMATCH' | 'PROVIDER_NOT_FOUND' | null {
+  ): 'PROVIDER_SPORT_MISMATCH' | 'PROVIDER_NOT_RUNNING' | null {
     if (found.league.sport !== sport) return 'PROVIDER_SPORT_MISMATCH';
-    if (!found.provider.isEnabled || !found.league.isEnabled || !this.deps.providers.hasReaderFor(found.provider.code, found.league.code)) return 'PROVIDER_NOT_FOUND';
+    if (!found.provider.isEnabled || !found.league.isEnabled || !this.deps.providers.hasReaderFor(found.provider.code, found.league.code)) return 'PROVIDER_NOT_RUNNING';
     return null;
   }
 
@@ -857,7 +857,7 @@ export class SportLeagueService {
   }
 
   /**
-   * 422 PLATFORM_TIER_PROFILE_TIER_TOO_SMALL when the tier profile would leave a tier of one of the
+   * 409 PLATFORM_TIER_PROFILE_TIER_TOO_SMALL when the tier profile would leave a tier of one of the
    * league's team playoffs with a tiered setup below `PLAYOFF_TIER_TEAMS_MIN` teams, every seat of
    * its field filled (#4367). A profile is never edited once made, so naming one is the only way in.
    */

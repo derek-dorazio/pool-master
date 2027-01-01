@@ -93,7 +93,7 @@ function seed({ billing = billingGroup(), plansFail = false }: { billing?: Setti
   mocks.getSettingsGroup.mockImplementation(({ path }: { path: { key: string } }) => {
     if (path.key === 'BILLING_CONFIG') return Promise.resolve({ data: billing });
     return Promise.resolve(plansFail
-      ? { error: { error: { code: 'INTERNAL_ERROR', message: 'Plans are down.' } }, status: 500 }
+      ? { error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Plans are down.' } }, status: 500 }
       : { data: PLAN_GROUP });
   });
 }
@@ -278,7 +278,7 @@ describe('RootAdminPricingPage', () => {
   it('keeps the dialog in edit with the server\'s reason when someone saved first, and Load the latest prices starts the form from theirs', async () => {
     seed();
     mocks.updateSettingsGroup.mockResolvedValue({
-      error: { error: { code: 'SETTINGS_CONFLICT', message: 'Someone else saved the payments settings first. Reload to see them.' } },
+      error: { error: { code: 'SETTINGS_CONFLICT', kind: 'CONFLICT', message: 'Someone else saved the payments settings first. Reload to see them.' } },
       status: 409,
     });
     renderPage();

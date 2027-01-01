@@ -535,7 +535,7 @@ export class SportEventBracketService {
    * spread, on any event, loaded, synced or built by hand, the same for every league. No feed of
    * ours sends a spread, so the admin's value is the value: a plain entry, with no override and no
    * note. It can change freely until release; after it, only while no entry has picked the game
-   * (409 MATCH_SPREAD_LOCKED), and never back to none (422 MATCH_SPREAD_REQUIRED). The same spread
+   * (409 MATCH_SPREAD_LOCKED), and never back to none (409 MATCH_SPREAD_REQUIRED). The same spread
    * sent again changes nothing and is never refused. A board shows and scores against it, so a
    * changed spread moves the event's results version (#3113), under the event's lock taken first.
    * 409 CHAMPIONSHIP_YEAR_CLOSED once its championship year is closing or settled (#4017).
@@ -763,7 +763,7 @@ export class SportEventBracketService {
   /**
    * A released game keeps a spread once it has one (#720): a pool against the spread checked every
    * spread when it took the week and never checks again, so a cleared spread would score every
-   * pick on the game as a push. 422 MATCH_SPREAD_REQUIRED.
+   * pick on the game as a push. 409 MATCH_SPREAD_REQUIRED.
    */
   private assertSpreadKept(event: SportEventPlay, match: SportEventRoundMatchStructure, spread: number | null | undefined): void {
     if (spread === null) {

@@ -53,7 +53,7 @@ describe('RunDrawAction', () => {
   });
 
   it('keeps the dialog open with the refusal, logged as a warning, and clears it once closed', async () => {
-    runContestDrawMock.mockResolvedValue({ error: { error: { code: 'CONTEST_DRAW_ALREADY_RUN', message: 'The draw already ran.' } }, status: 409 });
+    runContestDrawMock.mockResolvedValue({ error: { error: { code: 'CONTEST_DRAW_ALREADY_RUN', kind: 'CONFLICT', message: 'The draw already ran.' } }, status: 409 });
     renderAction();
 
     openAndConfirm();

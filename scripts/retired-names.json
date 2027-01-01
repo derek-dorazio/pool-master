@@ -874,7 +874,9 @@
     "PROVIDER_SYNC_FINDING_STATUS_ACTIONS": "epic #4418: #4423: ProviderSyncFindingActionDefinition.setsStatus",
     "FEED_STATES_PLACE": "epic #4418: #4420: ScoringFamilyDefinition.feedStatesPlace",
     "STORES_GOLF_ROUND_SCORES": "epic #4418: #4420: ScoringFamilyDefinition.storesGolfRoundScores",
-    "STORES_RACE_RESULTS": "epic #4418: #4420: ScoringFamilyDefinition.storesRaceResults"
+    "STORES_RACE_RESULTS": "epic #4418: #4420: ScoringFamilyDefinition.storesRaceResults",
+    "inferStatusCode": "epic #4437: #4434: the code's kind on ApiErrorDefinition, and HTTP_STATUS_BY_KIND in core/error-handler.ts",
+    "PERMANENT_SOURCE_ERRORS": "epic #4437: #4434: ApiErrorDefinition.retryable, read through ApiErrorDefinitionReader"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1749,5 +1751,7 @@
   "PROVIDER_SYNC_FINDING_STATUS_ACTIONS": 0,
   "FEED_STATES_PLACE": 0,
   "STORES_GOLF_ROUND_SCORES": 0,
-  "STORES_RACE_RESULTS": 0
+  "STORES_RACE_RESULTS": 0,
+  "inferStatusCode": 0,
+  "PERMANENT_SOURCE_ERRORS": 0
 }

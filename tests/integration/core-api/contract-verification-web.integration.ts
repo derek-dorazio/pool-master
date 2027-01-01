@@ -650,7 +650,8 @@ describe('Contract verification (web)', () => {
       headers: withoutJsonBodyHeaders(owner.headers),
     });
     expect(myEntriesRes.statusCode).toBe(200);
-    expect(MyContestEntryListResponseSchema.safeParse(myEntriesRes.json()).success).toBe(true);
+    const myEntriesParsed = MyContestEntryListResponseSchema.safeParse(myEntriesRes.json());
+    expect(myEntriesParsed.success).toBe(true);
     expect(openParsed.data?.contest.status).toBe('OPEN');
 
     // The league's contest list answers each contest's own row with its close and start (#3980):
@@ -665,6 +666,8 @@ describe('Contract verification (web)', () => {
     expect(listParsed.success).toBe(true);
     const listed = listParsed.data?.contests.find((contest) => contest.id === contestId);
     expect(listed).toEqual(expect.objectContaining({ id: contestId, status: 'OPEN', entriesOpen: true, startsAt: sportEvent.startDate.toISOString() }));
+    // Each list says when to read it again: as its one contest closes, and never for a viewer entered in none (#4401).
+    expect([listParsed.data?.checkAgainAt, myEntriesParsed.data?.entries, myEntriesParsed.data?.checkAgainAt]).toEqual([listed?.locksAt, [], null]);
     // A contest list row carries no covered slots, events, counts or viewer answers: read from the body as sent.
     for (const key of ['coveredSlots', 'sportEvents', 'entryCount', 'allEntryCount', 'isFull', 'entryRefusal', 'progress', 'myEntryIds']) {
       expect(listRes.body).not.toContain(`"${key}"`);

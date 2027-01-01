@@ -41,8 +41,8 @@ describe('the shared event reads', () => {
   });
 
   it('shows a field or teams read that fails as failed, never as an empty field', async () => {
-    listEventParticipantsMock.mockResolvedValue({ error: { code: 'INTERNAL', message: 'down' } });
-    listEventFieldTeamsMock.mockResolvedValue({ error: { code: 'INTERNAL', message: 'down' } });
+    listEventParticipantsMock.mockResolvedValue({ error: { code: 'INTERNAL', kind: 'INVALID_REQUEST', message: 'down' } });
+    listEventFieldTeamsMock.mockResolvedValue({ error: { code: 'INTERNAL', kind: 'INVALID_REQUEST', message: 'down' } });
 
     const { result: fieldResult } = renderHook(() => useQuery(eventFieldQueryOptions('event-1')), { wrapper });
     const { result: teamsResult } = renderHook(() => useQuery(eventFieldTeamsQueryOptions('event-1')), { wrapper });

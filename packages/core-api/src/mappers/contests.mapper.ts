@@ -49,7 +49,7 @@ import {
 import { toCheckTimes } from './contest-board.mapper';
 import type { EntryReminderOffer } from '../modules/notifications/entry-reminder-sends';
 import type { ContestStatusCheck } from '../modules/contests/contest-status-check';
-import type { ContestDetail, CurrentContest, CurrentContestListView, MyLeagueEntry } from '../modules/contests/service';
+import type { ContestDetail, CurrentContest, CurrentContestListView, MyLeagueEntryList } from '../modules/contests/service';
 
 interface ContestRow {
   id: string;
@@ -339,14 +339,17 @@ export function toContestResponse(detail: ContestDetail, entryReminder: EntryRem
   return { contest: toContestDetail(detail, entryReminder) };
 }
 
-/** The league's current contests, in the order the service lists them, and whether it has no contest at all. */
-export function toContestListResponse({ contests, noneInAnyView }: CurrentContestListView): ContestListResponse {
-  return { contests: contests.map(toContestSummary), noneInAnyView };
+/** The league's current contests, in the order the service lists them, whether it has no contest at all, and when to read them again. */
+export function toContestListResponse({ contests, noneInAnyView, times }: CurrentContestListView): ContestListResponse {
+  return { contests: contests.map(toContestSummary), noneInAnyView, ...toCheckTimes(times) };
 }
+
+/** An entry's list row with its one pick on the slot the contest's pages open on, the viewer's own only (`currentPicksOf`). */
+type ListedEntry = ContestEntrySummaryRow & Pick<ContestEntrySummaryDto, 'currentPick'>;
 
 /** A contest's entry list as the service answers it: its rows, and the two numbers beside them (#4108). */
 export interface ContestEntryListView {
-  entries: readonly ContestEntrySummaryRow[];
+  entries: readonly ListedEntry[];
   /** The teams that have entered, each once, worked out from the rows. */
   enteredTeamCount: number;
   /** The league's active teams. */
@@ -354,14 +357,15 @@ export interface ContestEntryListView {
 }
 
 /**
- * An entry as a list row: its id and name and the team that made it.
+ * An entry as a list row: its id and name, the team that made it and, the viewer's own, its one pick.
  * Don't use for: one entry whole. Use `toContestEntryDetail`, which calls this.
  */
-function toContestEntrySummary(entry: ContestEntrySummaryRow): ContestEntrySummaryDto {
+function toContestEntrySummary(entry: ListedEntry): ContestEntrySummaryDto {
   return {
     id: entry.id,
     name: entry.name,
     squad: { id: entry.squadId, name: entry.squadName },
+    currentPick: entry.currentPick,
   };
 }
 
@@ -389,7 +393,7 @@ function refusalOfSlot(refusals: EntrySlotsShown['refusals'], contestSeasonSlotI
  * Don't use for: a list of entries. Use `toContestEntryListResponse`.
  */
 export function toContestEntryDetail(
-  entry: ContestEntryRow & { squadName: string },
+  entry: ContestEntryRow & { squadName: string } & Pick<ListedEntry, 'currentPick'>,
   lineup: { lineupValue: LineupValue | null; participants: readonly ContestEntryParticipantRow[]; spends: readonly ContestEntrySpendRow[] },
   { refusals, shownSlotId, resultSlotIds }: EntrySlotsShown,
 ): ContestEntryDetailDto {
@@ -443,9 +447,9 @@ export function toContestEntryListResponse({ entries, enteredTeamCount, leagueTe
   return { entries: entries.map(toContestEntrySummary), enteredTeamCount, leagueTeamCount };
 }
 
-/** The viewer's own squad's entries across a league's current contests (#1197), as the service lists them. */
-export function toMyContestEntryListResponse(entries: MyLeagueEntry[]): MyContestEntryListResponse {
-  return { entries };
+/** The viewer's own squad's entries across a league's current contests (#1197), as the service lists them, and when to read them again. */
+export function toMyContestEntryListResponse({ entries, times }: MyLeagueEntryList): MyContestEntryListResponse {
+  return { entries, ...toCheckTimes(times) };
 }
 
 /** A score as the scoring definition shows it (#2122), null while unscored: the text a client shows as given. */

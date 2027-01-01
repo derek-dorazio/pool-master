@@ -4,14 +4,14 @@ import { ApiError, ApiUnexpectedAnswerError, errorCodeMessage, errorIssuePaths, 
 
 describe('isErrorEnvelope', () => {
   it('accepts the backend envelope with code, message and optional details', () => {
-    expect(isErrorEnvelope({ error: { code: 'NOT_FOUND', message: 'League not found.' } })).toBe(true);
-    expect(isErrorEnvelope({ error: { code: 'X', message: 'm', details: { field: 'name' } } })).toBe(true);
+    expect(isErrorEnvelope({ error: { code: 'NOT_FOUND', kind: 'INVALID_REQUEST', message: 'League not found.' } })).toBe(true);
+    expect(isErrorEnvelope({ error: { code: 'X', kind: 'INVALID_REQUEST', message: 'm', details: { field: 'name' } } })).toBe(true);
   });
 
   it('rejects payloads missing the nested error, its code, or its message', () => {
     expect(isErrorEnvelope(null)).toBe(false);
     expect(isErrorEnvelope('<html>Bad gateway</html>')).toBe(false);
-    expect(isErrorEnvelope({ code: 'INTERNAL', message: 'top-level fields are not the envelope' })).toBe(false);
+    expect(isErrorEnvelope({ code: 'INTERNAL', kind: 'INVALID_REQUEST', message: 'top-level fields are not the envelope' })).toBe(false);
     expect(isErrorEnvelope({ error: { code: 'INTERNAL' } })).toBe(false);
     expect(isErrorEnvelope({ error: { message: 'no code' } })).toBe(false);
   });
@@ -19,7 +19,7 @@ describe('isErrorEnvelope', () => {
 
 describe('ApiError', () => {
   it('takes message, code and details from a backend error envelope', () => {
-    const err = new ApiError({ error: { code: 'NOT_FOUND', message: 'League not found.', details: { field: 'name' } } });
+    const err = new ApiError({ error: { code: 'NOT_FOUND', kind: 'INVALID_REQUEST', message: 'League not found.', details: { field: 'name' } } });
     expect(err).toBeInstanceOf(Error);
     expect(err.message).toBe('League not found.');
     expect(err.code).toBe('NOT_FOUND');
@@ -35,13 +35,13 @@ describe('ApiError', () => {
 
 describe('extractErrorMessage', () => {
   it('shows the code\'s display string, never the backend\'s own message', () => {
-    const err = new ApiError({ error: { code: 'CONTEST_FULL', message: 'contest 42 is at capacity (50/50)' } });
+    const err = new ApiError({ error: { code: 'CONTEST_FULL', kind: 'CONFLICT', message: 'contest 42 is at capacity (50/50)' } });
     expect(extractErrorMessage(err)).toBe('This contest is full.');
     expect(extractErrorMessage(err)).toBe(displayString('error.CONTEST_FULL'));
   });
 
   it('shows the screen\'s context wording for a code it words, with the screen\'s words in its placeholders', () => {
-    const err = new ApiError({ error: { code: 'PREDICTION_GAME_STARTED', message: 'Match m-1 is not in event e-1.' } });
+    const err = new ApiError({ error: { code: 'PREDICTION_GAME_STARTED', kind: 'CONFLICT', message: 'Match m-1 is not in event e-1.' } });
     expect(extractErrorMessage(err, {
       context: 'gamePicks',
       values: { match: 'game' },
@@ -49,26 +49,26 @@ describe('extractErrorMessage', () => {
   });
 
   it('shows the code\'s own display string when the screen\'s context has no wording for that code', () => {
-    const err = new ApiError({ error: { code: 'CONTEST_FULL', message: 'Full.' } });
+    const err = new ApiError({ error: { code: 'CONTEST_FULL', kind: 'CONFLICT', message: 'Full.' } });
     expect(extractErrorMessage(err, { context: 'gamePicks' })).toBe('This contest is full.');
   });
 
   it('tries a screen\'s contexts in order, so the first with wording for the code wins', () => {
-    const notPriced = new ApiError({ error: { code: 'CONTEST_EVENT_NOT_PRICED', message: 'x' } });
-    const locked = new ApiError({ error: { code: 'CONTEST_ENTRY_LOCKED', message: 'x' } });
+    const notPriced = new ApiError({ error: { code: 'CONTEST_EVENT_NOT_PRICED', kind: 'CONFLICT', message: 'x' } });
+    const locked = new ApiError({ error: { code: 'CONTEST_ENTRY_LOCKED', kind: 'CONFLICT', message: 'x' } });
     const context = ['bracketEntry', 'contestSetup'] as const;
     expect(extractErrorMessage(notPriced, { context })).toBe('This event’s field has no prices yet, so it cannot hold a budget contest.');
     expect(extractErrorMessage(locked, { context, values: { matches: 'games' } })).toBe('The games have started, so this bracket can no longer change.');
   });
 
   it('refuses at typecheck a context no screen wording names, such as a misspelled one', () => {
-    const err = new ApiError({ error: { code: 'CONTEST_FULL', message: 'Full.' } });
+    const err = new ApiError({ error: { code: 'CONTEST_FULL', kind: 'CONFLICT', message: 'Full.' } });
     // @ts-expect-error -- not an error context in the display strings
     expect(extractErrorMessage(err, { context: 'leagueYears' })).toBe('This contest is full.');
   });
 
   it('shows the caller fallback, not the backend message, for a code this build does not know', () => {
-    const err = new ApiError({ error: { code: 'A_CODE_FROM_A_NEWER_API', message: 'Backend says no.' } });
+    const err = new ApiError({ error: { code: 'A_CODE_FROM_A_NEWER_API', kind: 'INVALID_REQUEST', message: 'Backend says no.' } });
     expect(extractErrorMessage(err, { fallback: 'We could not save that.' })).toBe('We could not save that.');
     expect(extractErrorMessage(err)).toBe('Something went wrong. Please try again.');
   });
@@ -99,13 +99,13 @@ describe('errorCodeMessage', () => {
 
 describe('hasErrorCode', () => {
   it('matches the code on an ApiError and on a raw backend error envelope', () => {
-    const envelope = { error: { code: 'SETTINGS_CONFLICT', message: 'Settings changed.' } };
+    const envelope = { error: { code: 'SETTINGS_CONFLICT', kind: 'CONFLICT', message: 'Settings changed.' } };
     expect(hasErrorCode(new ApiError(envelope), 'SETTINGS_CONFLICT')).toBe(true);
     expect(hasErrorCode(envelope, 'SETTINGS_CONFLICT')).toBe(true);
   });
 
   it('does not match a different code, a plain Error, or a payload that is not an envelope', () => {
-    const envelope = { error: { code: 'SETTINGS_CONFLICT', message: 'Settings changed.' } };
+    const envelope = { error: { code: 'SETTINGS_CONFLICT', kind: 'CONFLICT', message: 'Settings changed.' } };
     expect(hasErrorCode(new ApiError(envelope), 'SPORT_EVENT_NOT_FOUND')).toBe(false);
     expect(hasErrorCode(new Error('SETTINGS_CONFLICT'), 'SETTINGS_CONFLICT')).toBe(false);
     expect(hasErrorCode(undefined, 'SETTINGS_CONFLICT')).toBe(false);
@@ -127,14 +127,14 @@ describe('ApiUnexpectedAnswerError', () => {
 
 describe('errorIssuePaths', () => {
   it('reads the path of each validation issue a refusal carries, from an ApiError or a raw envelope', () => {
-    const envelope = { error: { code: 'SETTINGS_INVALID', message: 'invalid', details: [{ code: 'custom', path: ['caps', 'ENTRIES_PER_CONTEST', 'PRO'], message: 'falls' }] } };
+    const envelope = { error: { code: 'SETTINGS_INVALID', kind: 'VALIDATION', message: 'invalid', details: [{ code: 'custom', path: ['caps', 'ENTRIES_PER_CONTEST', 'PRO'], message: 'falls' }] } };
 
     expect(errorIssuePaths(new ApiError(envelope))).toEqual([['caps', 'ENTRIES_PER_CONTEST', 'PRO']]);
     expect(errorIssuePaths(envelope)).toEqual([['caps', 'ENTRIES_PER_CONTEST', 'PRO']]);
   });
 
   it('finds no paths on an error without validation issues, so nothing is placed on a field', () => {
-    expect(errorIssuePaths(new ApiError({ error: { code: 'SETTINGS_CONFLICT', message: 'conflict' } }))).toEqual([]);
+    expect(errorIssuePaths(new ApiError({ error: { code: 'SETTINGS_CONFLICT', kind: 'CONFLICT', message: 'conflict' } }))).toEqual([]);
     expect(errorIssuePaths(new Error('network'))).toEqual([]);
   });
 });
