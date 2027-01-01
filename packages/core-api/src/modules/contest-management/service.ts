@@ -831,17 +831,6 @@ export class ContestManagementService {
       this.logger.warn({ sportLeagueId: sportEvent.sportLeagueId, contestType: input.contestType }, 'contest management create contest refused on a league that does not offer player picks');
       throw new CodedError(CONTEST_CLUTCH_CARD_NOT_OFFERED, 'This sport league does not offer the Clutch Card: its roster provider lists no players, its box scores provider sends no player stats, or it names no scoring, rating or player tier profile.');
     }
-    // A tiebreaker the contest's ranking cannot read would leave every tie shared without a word
-    // (#2018). Templates are seeded by migration, so one is a data defect: refused, never copied.
-    if (template.tiebreaker !== null && !tiebreakerKindIsRead(template.tiebreaker.kind, template.typeDefinition, this.scoringFamilyDefinitions.definitionOf(sportEvent.scoringFamily))) {
-      this.logger.error({
-        templateId: template.id,
-        contestType: input.contestType,
-        scoringFamily: sportEvent.scoringFamily,
-        tiebreakerKind: template.tiebreaker.kind,
-      }, 'contest management create contest refused a template whose tiebreaker its ranking cannot read');
-      throw new Error(`Template ${template.id}'s ${template.tiebreaker.kind} tiebreaker is not read by a ${input.contestType} contest's ranking.`);
-    }
     // A contest type plays one contest format (#716, #2051): pick'em is a prediction contest. The
     // template is of the requested type (`resolveCreateConfiguration`), so its definition is the type's.
     const { contestFormat } = template.typeDefinition;
@@ -853,6 +842,18 @@ export class ContestManagementService {
         contestFormat,
       }, 'contest management create contest rejected for invalid sport contest format');
       throw new CodedError('CONTEST_FORMAT_NOT_ALLOWED', `Selected sporting event does not support a ${contestFormat} contest picked by ${input.contestType}.`);
+    }
+    // A tiebreaker the contest's ranking cannot read would leave every tie shared without a word
+    // (#2018). Templates are seeded by migration, so one is a data defect: refused, never copied.
+    // After the format check: an event the type cannot be played on is the request's fault, not the template's.
+    if (template.tiebreaker !== null && !tiebreakerKindIsRead(template.tiebreaker.kind, template.typeDefinition, this.scoringFamilyDefinitions.definitionOf(sportEvent.scoringFamily))) {
+      this.logger.error({
+        templateId: template.id,
+        contestType: input.contestType,
+        scoringFamily: sportEvent.scoringFamily,
+        tiebreakerKind: template.tiebreaker.kind,
+      }, 'contest management create contest refused a template whose tiebreaker its ranking cannot read');
+      throw new Error(`Template ${template.id}'s ${template.tiebreaker.kind} tiebreaker is not read by a ${input.contestType} contest's ranking.`);
     }
     const { contestType } = input;
     assertRulesMatchContestType(resolvedConfiguration.configuration, contestType);
