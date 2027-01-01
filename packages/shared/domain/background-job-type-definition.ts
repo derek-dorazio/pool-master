@@ -61,12 +61,13 @@ export interface BackgroundJobTypeDefinition {
    */
   readonly rerunBy: BackgroundJobRerunBy;
   /**
-   * The schedule that runs a failed job of the type again (#4529): set exactly when `rerunBy` is
-   * SCHEDULE, null otherwise. It can only be a schedule whose definition lists this type among the
-   * job types it queues (`BackgroundJobTypeDefinitionOf`), so a type cannot claim a schedule that
-   * does not queue it, and a schedule that stops queueing it breaks this entry.
+   * Every schedule that runs a failed job of the type again (#4529): at least one exactly when
+   * `rerunBy` is SCHEDULE, none otherwise. Each can only be a schedule whose definition lists this
+   * type among the job types it queues (`BackgroundJobTypeDefinitionOf`), so a type cannot claim a
+   * schedule that does not queue it, and a schedule that stops queueing it breaks this entry. It
+   * names all of them: a second schedule that queues the type is added here too.
    */
-  readonly schedule: JobSchedule | null;
+  readonly schedules: readonly JobSchedule[];
   /**
    * Whether a job of the type can be run again at any time, after a try that stopped halfway too,
    * and end with the same result without doing finished work twice (#4476; held by its `[run-twice]`
@@ -100,11 +101,11 @@ export type BackgroundJobTypeNeedingAdmin = {
 }[BackgroundJobType];
 
 /**
- * What the list's entry for one job type must be (#4529): its own code, and a schedule only where
- * its schedule runs a failed job again, which must be one that queues this type. The list is checked
+ * What the list's entry for one job type must be (#4529): its own code, and schedules only where
+ * a schedule runs a failed job again, each of which must be one that queues this type. The list is checked
  * against this per entry, so the compiler refuses a schedule that does not list the type.
  */
 export type BackgroundJobTypeDefinitionOf<Type extends BackgroundJobType> = BackgroundJobTypeDefinition & { readonly code: Type } & (
-  | { readonly rerunBy: typeof BackgroundJobRerunBy.SCHEDULE; readonly schedule: JobScheduleQueueing<Type> }
-  | { readonly rerunBy: typeof BackgroundJobRerunBy.QUEUE | typeof BackgroundJobRerunBy.STARTER; readonly schedule: null }
+  | { readonly rerunBy: typeof BackgroundJobRerunBy.SCHEDULE; readonly schedules: readonly [JobScheduleQueueing<Type>, ...JobScheduleQueueing<Type>[]] }
+  | { readonly rerunBy: typeof BackgroundJobRerunBy.QUEUE | typeof BackgroundJobRerunBy.STARTER; readonly schedules: readonly [] }
 );

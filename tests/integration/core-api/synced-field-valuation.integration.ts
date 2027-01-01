@@ -1,6 +1,6 @@
 import { expect } from '@jest/globals';
 import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
-import { AdminOverrideFact, AdminOverrideKind, ProviderCode, providerRowOf, ProviderSyncFindingKind, ProviderSyncFindingStatus, SportEventStatus } from '@poolmaster/shared/domain';
+import { JobStartedAs, AdminOverrideFact, AdminOverrideKind, ProviderCode, providerRowOf, ProviderSyncFindingKind, ProviderSyncFindingStatus, SportEventStatus } from '@poolmaster/shared/domain';
 import { calledVia } from '../../support/in-memory-background-jobs';
 import { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { testDomainEvents, testJobQueue } from '../../support/domain-events';
@@ -72,7 +72,7 @@ async function withFindings() {
     kindDefinitions: syncFindingKindDefinitions,
     actionDefinitions: syncFindingActionDefinitions,
     jobs: testJobQueue(),
-    ownRequestJobs: testJobQueue(),
+    ownRequestJobs: testJobQueue().as(JobStartedAs.OWN_REQUEST),
     domainEvents: testDomainEvents(),
     repository: integrationOwners().ingestion.providerSyncFindings,
     offers: integrationOverrideOffers(getAppPrisma()),

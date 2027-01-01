@@ -2981,9 +2981,11 @@ export const JobStartedAsOrder = explicitOrder<JobStartedAs>({
 });
 
 /**
- * A schedule that queues jobs on each of its runs (#4529): the sync tick and each timed sweep. What
- * each is and which job types it queues is its definition (`JobScheduleDefinition`). A job type its
- * schedule runs again names one (`BackgroundJobTypeDefinition.schedule`).
+ * A schedule that queues jobs on each of its runs (#4529): the sync tick, each timed sweep, and a
+ * waiting contest's look for its final box scores. Each asks again for the same work for as long as
+ * it is still wanted. What each is and which job types it queues is its definition
+ * (`JobScheduleDefinition`). A job type its schedules run again names every one of them
+ * (`BackgroundJobTypeDefinition.schedules`).
  */
 export const JobSchedule = {
   SYNC_TICK: 'SYNC_TICK',
@@ -2997,6 +2999,7 @@ export const JobSchedule = {
   PLAN_PREVIEW_NOTICES: 'PLAN_PREVIEW_NOTICES',
   COMMISSIONER_NOTICES: 'COMMISSIONER_NOTICES',
   MEMBER_JOINED_NOTICES: 'MEMBER_JOINED_NOTICES',
+  FINAL_BOX_SCORE_WAIT: 'FINAL_BOX_SCORE_WAIT',
 } as const;
 export type JobSchedule = (typeof JobSchedule)[keyof typeof JobSchedule];
 /** The order the values are declared in. */
@@ -3012,6 +3015,7 @@ export const JobScheduleOrder = explicitOrder<JobSchedule>({
   [JobSchedule.PLAN_PREVIEW_NOTICES]: 8,
   [JobSchedule.COMMISSIONER_NOTICES]: 9,
   [JobSchedule.MEMBER_JOINED_NOTICES]: 10,
+  [JobSchedule.FINAL_BOX_SCORE_WAIT]: 11,
 });
 
 /**
@@ -4308,7 +4312,7 @@ export const BackgroundJobRerunBy = {
    */
   QUEUE: 'QUEUE',
   /**
-   * Work a schedule starts again (the sync tick, a sweep), named by the type's `schedule`. Who runs
+   * Work a schedule starts again (the sync tick, a sweep), each named in the type's `schedules`. Who runs
    * one failed job of it again goes by why that job was queued (`JobStartedAs`): a run of the
    * schedule waits for the next run, a person's own request is theirs, and a follow-up to a change
    * is the queue's.

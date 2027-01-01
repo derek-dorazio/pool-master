@@ -50,7 +50,7 @@ function service(
     webhooks: { isOn: () => false, isSecretSet: () => false },
     jobHistory: { countByScope: () => Promise.resolve([]) },
     logger: fakeLogger(),
-    jobs,
+    syncNowJobs: jobs.as(JobStartedAs.OWN_REQUEST),
     ...deps,
     syncRuns: runs,
   });

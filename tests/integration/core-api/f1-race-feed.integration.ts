@@ -6,7 +6,7 @@ import { calledVia, viaJobHandler } from '../../support/in-memory-background-job
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, GameSideStatus, JobTrigger, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingStatus, SeasonSlotStatus, Sport, SportEventStatus, ProviderEventIdKind, StartPrecision } from '@poolmaster/shared/domain';
+import { JobStartedAs, AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, GameSideStatus, JobTrigger, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingStatus, SeasonSlotStatus, Sport, SportEventStatus, ProviderEventIdKind, StartPrecision } from '@poolmaster/shared/domain';
 import { zRaceResultEntryResponse } from '@poolmaster/contract/sdk/schemas';
 import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/ingestion/core/score-publisher';
 import { scoringFamilyForEvent } from '../../../packages/core-api/src/modules/scoring-families';
@@ -119,7 +119,7 @@ async function runEventsSync(sportLeagueId: string, events: Array<ProviderEventD
     runLedger,
     weekPolls: NO_WEEK_POLLS,
     jobs: integrationBackgroundJobs(prisma).queue,
-    syncNowJobs: integrationBackgroundJobs(prisma).queue,
+    syncNowJobs: integrationBackgroundJobs(prisma).queue.as(JobStartedAs.OWN_REQUEST),
     now: () => NOW,
   });
   await endJobAnswer(() => inPartsWithItems(sync.parts({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { jobId: randomUUID(), attempt: 1, renewLease: async () => true, trigger: JobTrigger.SCHEDULE }), integrationJobUnitOfWork(getAppPrisma())));

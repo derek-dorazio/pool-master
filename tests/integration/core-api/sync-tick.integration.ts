@@ -1058,7 +1058,7 @@ describe('the Games that may be overdue (#2013)', () => {
       kindDefinitions: syncFindingKindDefinitions,
       actionDefinitions: syncFindingActionDefinitions,
       jobs: testJobQueue(),
-      ownRequestJobs: testJobQueue(),
+      ownRequestJobs: testJobQueue().as(JobStartedAs.OWN_REQUEST),
       domainEvents: testDomainEvents(),
       repository: integrationOwners().ingestion.providerSyncFindings,
       offers: integrationOverrideOffers(getAppPrisma()),

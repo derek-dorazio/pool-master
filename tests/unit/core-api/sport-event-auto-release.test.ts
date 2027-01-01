@@ -426,7 +426,7 @@ describe('SportEventAutoReleaseScheduler: the hourly sweep (#1823)', () => {
     const logged = runnableSweep((sweeps) => calledVia(new SportEventAutoReleaseScheduler({ intervalMs: TEST_TUNING.checkEvery.housekeepingMs, sweeps, now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
       sportEvents: store.sportEventRepo(),
-      jobs: new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
+      jobs: scheduleDoorOf(new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }), JobSchedule.SPORT_EVENT_AUTO_RELEASE),
       jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
       logger,
     }), viaSweep));

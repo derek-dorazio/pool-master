@@ -5,8 +5,8 @@
  * or loses a guarded race leaves `queued` uncalled and its jobs unwritten.
  */
 
-import { JobStartedAs, type BackgroundJobRequest } from '@poolmaster/shared/domain';
-import type { JobRequests, JobWake, JobsForWrite } from '../background-jobs/background-job-queue';
+import type { BackgroundJobRequest, JobStartedAs } from '@poolmaster/shared/domain';
+import type { JobDoor, JobRequests, JobWake, JobsForWrite } from '../background-jobs/background-job-queue';
 import type { DomainEvent, DomainEventOf, DomainEventType, ResultChange, WriterDomainEvent } from './domain-event';
 import type { DomainEventHandlerContext, DomainEventHandlerMap } from './domain-event-handler';
 import { DOMAIN_EVENT_HANDLERS } from './domain-event-handlers';
@@ -22,16 +22,11 @@ export interface JobsForBatchWrite {
 }
 
 export interface DomainEventsDeps extends DomainEventHandlerContext {
-  /** The queue's follow-up door: every job a handler of the map asks for follows a change (#4529). */
-  queue: JobRequests & JobWake & { readonly startedAs: JobStartedAs };
-}
-
-/** The handler map was built over a door that is not the queue's follow-up door: refused when the app is built. */
-class DomainEventsNotFollowUpError extends Error {
-  constructor(startedAs: JobStartedAs) {
-    super(`The domain event handler map queues follow-ups only; it was given a job queue door that states ${startedAs}`);
-    this.name = 'DomainEventsNotFollowUpError';
-  }
+  /**
+   * The queue's follow-up door: every job a handler of the map asks for follows a change (#4529).
+   * Its type says so, so the map cannot be built over a schedule's door or a person's.
+   */
+  queue: JobRequests & JobWake & JobDoor<typeof JobStartedAs.FOLLOW_UP>;
 }
 
 /** What a route module whose writes collect follow-ups takes (#1949): the app's one map, built in index.ts. */
@@ -40,9 +35,7 @@ export interface DomainEventsModuleOptions {
 }
 
 export class DomainEvents {
-  constructor(private readonly deps: DomainEventsDeps) {
-    if (deps.queue.startedAs !== JobStartedAs.FOLLOW_UP) throw new DomainEventsNotFollowUpError(deps.queue.startedAs);
-  }
+  constructor(private readonly deps: DomainEventsDeps) {}
 
   /** The jobs that follow `event`, from each of its handlers whose `when` takes it, in map order. */
   async collect(event: WriterDomainEvent): Promise<JobsForWrite> {

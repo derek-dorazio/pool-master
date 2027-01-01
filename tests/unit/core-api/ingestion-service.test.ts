@@ -22,13 +22,13 @@ import { providerRowsReading } from '../../support/provider-rows-reading';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 import { ofKind } from '../../support/slot-kind-definitions';
 
-type IngestionPorts = Pick<IngestionServiceDependencies, 'sportEvents' | 'syncRuns' | 'jobs' | 'sportLeagues' | 'providerSettings' | 'webhooks' | 'jobHistory'>;
+type IngestionPorts = Pick<IngestionServiceDependencies, 'sportEvents' | 'syncRuns' | 'syncNowJobs' | 'sportLeagues' | 'providerSettings' | 'webhooks' | 'jobHistory'>;
 
 function ports(overrides: Partial<Omit<IngestionPorts, 'syncRuns'>> & { syncRuns?: InMemorySyncRuns } = {}): IngestionPorts {
   const syncRuns = overrides.syncRuns ?? inMemorySyncRuns();
   return {
     sportEvents: fakeSportEventRepo(),
-    jobs: new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: syncRuns.jobs, currentStart: testCurrentJobStart }),
+    syncNowJobs: new BackgroundJobQueue({ startedAs: JobStartedAs.OWN_REQUEST, now: () => new Date(), jobs: syncRuns.jobs, currentStart: testCurrentJobStart }),
     sportLeagues: { countSyncedByProvider: () => Promise.resolve(new Map()), findEventsProviderCodes: () => Promise.resolve(new Map()) },
     providerSettings: providerRowsReading([]),
     webhooks: { isOn: () => false, isSecretSet: () => false },

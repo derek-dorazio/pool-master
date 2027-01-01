@@ -74,4 +74,9 @@ export const JOB_SCHEDULE_DEFINITIONS = {
     description: "The member joined notices sweep: it queues each league's next-day email of who joined.",
     queues: [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS],
   },
+  [JobSchedule.FINAL_BOX_SCORE_WAIT]: {
+    code: JobSchedule.FINAL_BOX_SCORE_WAIT,
+    description: "The final box score wait: a job that waits on its Games' final box scores asks for their read on every look, until they are in or it stops waiting.",
+    queues: [BackgroundJobType.SYNC_EVENT_BOX_SCORES],
+  },
 } as const satisfies Record<JobSchedule, JobScheduleDefinition>;

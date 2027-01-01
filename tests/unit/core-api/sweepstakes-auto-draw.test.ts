@@ -64,7 +64,7 @@ describe('SweepstakesAutoDrawScheduler', () => {
       const scheduler = runnableSweep((sweeps) => new SweepstakesAutoDrawScheduler({ intervalMs: TEST_TUNING.checkEvery.fastMs, sweeps, now: () => new Date(),
         unitOfWork: passThroughUnitOfWork,
         contests: { findSweepstakesDueForDraw },
-        jobs: new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }),
+        jobs: scheduleDoorOf(new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }), JobSchedule.SWEEPSTAKES_AUTO_DRAW),
         jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
         logger,
       }));
@@ -85,7 +85,7 @@ describe('SweepstakesAutoDrawScheduler', () => {
     const scheduler = runnableSweep((sweeps) => new SweepstakesAutoDrawScheduler({ intervalMs: TEST_TUNING.checkEvery.fastMs, sweeps, now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
       contests: { findSweepstakesDueForDraw },
-      jobs: new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }),
+      jobs: scheduleDoorOf(new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }), JobSchedule.SWEEPSTAKES_AUTO_DRAW),
       jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
     }));
     const before = Date.now();

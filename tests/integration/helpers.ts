@@ -86,7 +86,7 @@ import { visitSubscribeUrl } from '../../packages/core-api/src/modules/email/sns
 import type { FinalBoxScoreWaitTuning } from '../../packages/core-api/src/modules/ingestion/stats/final-box-score-wait';
 import { emailServiceInto } from '../support/email-service';
 import { snsSigner, TEST_TOPIC_ARN } from '../support/sns-messages';
-import { JobStartedAs, ProviderCode, SeasonCompetitionStatus, seasonPhaseStatusOf, type Sport } from '@poolmaster/shared/domain';
+import { JobSchedule, JobStartedAs, ProviderCode, SeasonCompetitionStatus, seasonPhaseStatusOf, type Sport } from '@poolmaster/shared/domain';
 import { createContestNotices } from '../../packages/core-api/src/modules/notifications/wiring';
 import { createDueNotificationSweeps, createEntryReceipts, createSlotResettleNotices, DueNotificationKind, type DueNotifications } from '../../packages/core-api/src/modules/notifications';
 import { jobHandlers, testCurrentJobStart, testJobStarts, calledVia, viaJobHandler, viaAdmin, type AsyncTestEntryPoint, viaMemberRequest, viaSweep } from '../support/in-memory-background-jobs';
@@ -407,7 +407,7 @@ export function integrationSelectionService(prisma: AppDatabase, wiring: Integra
  * reads and the job starter only, apart from their job handlers.
  */
 export function integrationDueSweeps(prisma: AppDatabase, wiring: {
-  jobs: BackgroundJobQueue;
+  jobs: BackgroundJobQueue<typeof JobStartedAs.FOLLOW_UP>;
   email: Pick<EmailService, 'toldAbout' | 'leaguesToldAbout'>;
   readConfig: () => EmailConfig;
   logger?: FastifyBaseLogger;
@@ -538,7 +538,7 @@ export function integrationEventPages(prisma: AppDatabase = getAppPrisma(), adap
 }
 
 export function integrationBackgroundJobs(prisma: AppDatabase = getAppPrisma()): {
-  queue: BackgroundJobQueue;
+  queue: BackgroundJobQueue<typeof JobStartedAs.FOLLOW_UP>;
   runWith: (handlers: Partial<BackgroundJobHandlers>, abandonedRuns?: Pick<ProviderSyncRunLedger, 'failAbandonedRunsOfJob'>) => BackgroundJobRunner;
 } {
   const adapters = integrationAdapters(prisma);
@@ -605,7 +605,7 @@ export function integrationSlotResettles(
     findings: integrationSyncFindings(prisma),
     domainEvents,
     jobs,
-    ownRequestJobs: jobs,
+    ownRequestJobs: jobs.as(JobStartedAs.OWN_REQUEST),
     notices: createSlotResettleNotices(integrationAdapters(prisma), { email: wiring.email ?? emailServiceInto(), appBaseUrl: readApplicationBaseUrl(process.env) }),
   });
 }
@@ -835,7 +835,7 @@ export function integrationSyncFindings(
     providers,
     participants: buildParticipantService(adapters, { domainEvents: testDomainEvents(), now: () => new Date() }),
     jobs,
-    ownRequestJobs: jobs,
+    ownRequestJobs: jobs.as(JobStartedAs.OWN_REQUEST),
     domainEvents: testDomainEvents({ queue: jobs }),
   });
 }
@@ -1705,9 +1705,9 @@ export function ensureSeasonCupDefinition(sportLeagueId: string, prisma: PrismaC
 }
 
 /**
- * What settlement needs beyond its handler map (#2670): the queue its final box score reads go on,
- * and the sync findings, on the integration queue.
+ * What settlement needs beyond its handler map (#2670): the final box score wait's own schedule
+ * door (#4529) onto the integration queue, for the reads it asks for, and the sync findings.
  */
-export function integrationSettlementWiring(prisma: AppDatabase = getAppPrisma()): { jobs: BackgroundJobQueue; findings: ProviderSyncFindingService; boxScoreWait: FinalBoxScoreWaitTuning; championship: ChampionshipService } {
-  return { jobs: integrationBackgroundJobs(prisma).queue, findings: integrationSyncFindings(prisma), boxScoreWait: TEST_BOX_SCORE_WAIT, championship: integrationChampionship(prisma) };
+export function integrationSettlementWiring(prisma: AppDatabase = getAppPrisma()): { jobs: BackgroundJobQueue<typeof JobStartedAs.SCHEDULE_RUN>; findings: ProviderSyncFindingService; boxScoreWait: FinalBoxScoreWaitTuning; championship: ChampionshipService } {
+  return { jobs: scheduleDoorOf(integrationBackgroundJobs(prisma).queue, JobSchedule.FINAL_BOX_SCORE_WAIT), findings: integrationSyncFindings(prisma), boxScoreWait: TEST_BOX_SCORE_WAIT, championship: integrationChampionship(prisma) };
 }

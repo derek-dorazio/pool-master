@@ -1354,6 +1354,7 @@ export const enUS = {
       PLAN_PREVIEW_NOTICES: 'Premium preview notices sweep',
       COMMISSIONER_NOTICES: 'Commissioner notices sweep',
       MEMBER_JOINED_NOTICES: 'Member joined notices sweep',
+      FINAL_BOX_SCORE_WAIT: 'Final box score wait',
     },
     BackgroundJobSubjectKind: {
       CONTEST: 'Contest',

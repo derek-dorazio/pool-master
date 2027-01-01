@@ -286,11 +286,13 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
     expect(jobs.rows.map((row) => [row.type, row.trigger, row.startedAs])).toEqual([[BackgroundJobType.SYNC_LEAGUE_EVENTS, JobTrigger.ADMIN, JobStartedAs.FOLLOW_UP]]);
   });
 
-  it.each([
-    ['a schedule', (queue: BackgroundJobQueue) => scheduleDoorOf(queue, JobSchedule.SYNC_TICK)],
-    ['a person asking for work now', (queue: BackgroundJobQueue) => queue.as(JobStartedAs.OWN_REQUEST)],
-  ] as const)('refuses to be built over the job queue door of %s, so no follow-up is stored as anything else', (_whose, doorOf) => {
-    expect(() => new DomainEvents({ queue: doorOf(watchedQueue()), sportEventChanged: NOBODY_TOLD })).toThrow('The domain event handler map queues follow-ups only');
+  it('does not compile when built over a schedule\'s door or a person\'s own-request door, so no follow-up is stored as anything else', () => {
+    // @ts-expect-error A schedule's door states SCHEDULE_RUN; the map takes only the follow-up door.
+    const overSchedule = () => new DomainEvents({ queue: scheduleDoorOf(watchedQueue(), JobSchedule.SYNC_TICK), sportEventChanged: NOBODY_TOLD });
+    // @ts-expect-error A person's door states OWN_REQUEST; the map takes only the follow-up door.
+    const overOwnRequest = () => new DomainEvents({ queue: watchedQueue().as(JobStartedAs.OWN_REQUEST), sportEventChanged: NOBODY_TOLD });
+
+    expect([overSchedule, overOwnRequest]).toHaveLength(2);
   });
 
   it('has an entry for every domain event type, and no entry for a type that does not exist', () => {

@@ -39,7 +39,7 @@ function requireRan(logger: ReturnType<typeof fakeLogger>, label: string): void 
   if (problem !== undefined) throw new Error(`The ${label} did not run: ${JSON.stringify(problem)}`);
 }
 
-async function withSweepWiring<T>(work: (wiring: { prisma: PrismaClient; jobLock: PostgresJobLock; jobs: BackgroundJobQueue }) => Promise<T>): Promise<T> {
+async function withSweepWiring<T>(work: (wiring: { prisma: PrismaClient; jobLock: PostgresJobLock; jobs: BackgroundJobQueue<typeof JobStartedAs.FOLLOW_UP> }) => Promise<T>): Promise<T> {
   const prisma = new PrismaClient({ datasourceUrl: SEASON_DATABASE_URL });
   const jobLock = new PostgresJobLock(new Credential(SEASON_DATABASE_URL));
   try {

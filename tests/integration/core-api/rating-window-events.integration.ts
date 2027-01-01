@@ -13,7 +13,7 @@ import { inPartsWithItems } from '../../support/fetch-then-write';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { RatingWeekSlot } from '../../../packages/core-api/src/modules/player-ratings/rating-facts-reader';
-import { BackgroundJobStatus, BackgroundJobType, calendarWeek, ProviderEventIdKind, SeasonSlotStatus, gameOverdueExpectedEnd, JobTrigger, OVERDUE_AFTER_MS, ProviderCode, ProviderGameState, ProviderSyncKind, SportEventStatus, type ProviderDateSpan, StartPrecision } from '@poolmaster/shared/domain';
+import { JobStartedAs, BackgroundJobStatus, BackgroundJobType, calendarWeek, ProviderEventIdKind, SeasonSlotStatus, gameOverdueExpectedEnd, JobTrigger, OVERDUE_AFTER_MS, ProviderCode, ProviderGameState, ProviderSyncKind, SportEventStatus, type ProviderDateSpan, StartPrecision } from '@poolmaster/shared/domain';
 import { expectDefined } from '../../support/expect-defined';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
@@ -123,7 +123,7 @@ function buildSync(named: RatingWeekSlot, games: ProviderRegularSeasonGame[], sl
     runLedger,
     weekPolls: NO_WEEK_POLLS,
     jobs: integrationBackgroundJobs(prisma).queue,
-    syncNowJobs: integrationBackgroundJobs(prisma).queue,
+    syncNowJobs: integrationBackgroundJobs(prisma).queue.as(JobStartedAs.OWN_REQUEST),
     now: () => NOW,
   });
   return { sync, asked, seasonsRead };

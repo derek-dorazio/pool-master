@@ -137,7 +137,7 @@ function setup(options: {
     webhooks: { isOn: () => false, isSecretSet: () => false },
     jobHistory: { countByScope: () => Promise.resolve([]) },
     syncRunLedger: ledger,
-    jobs: queue,
+    syncNowJobs: queue.as(JobStartedAs.OWN_REQUEST),
     logger: fakeLogger(),
   }), { syncSportEvent: viaAdmin('admin-1') });
   const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),

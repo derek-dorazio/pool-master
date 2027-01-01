@@ -180,8 +180,8 @@ handler is idempotent.
 - **Items, rerun and safe to run again** (#4476) are the type's too, each required on its
   definition: `items` (what one job of the type does several of, `NONE` for a job that does one
   thing; only a type with items may answer item errors), `rerunBy` (who runs a failed job again:
-  `QUEUE`, `SCHEDULE` or `STARTER`), `schedule` (the `JobSchedule` that runs it again, set exactly
-  when `rerunBy` is `SCHEDULE`; the schedule's own definition lists the types it queues), `safeToRerun` (the literal `true`: every type is, by its
+  `QUEUE`, `SCHEDULE` or `STARTER`), `schedules` (every `JobSchedule` that runs it again, at least one
+  exactly when `rerunBy` is `SCHEDULE`; each schedule's own definition lists the types it queues), `safeToRerun` (the literal `true`: every type is, by its
   `[run-twice]` test) and `commitsMoreThanOnce` (an `InParts` type, which needs a
   `[stopped-halfway]` test).
 

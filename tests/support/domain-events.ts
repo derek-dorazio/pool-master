@@ -10,7 +10,7 @@ import { DomainEvents, type DomainEventHandlerContext, type DomainEventsDeps } f
 import { inMemoryBackgroundJobs, testCurrentJobStart } from './in-memory-background-jobs';
 
 /** A job queue over the in-memory job table, for a service that queues a job of its own. */
-export function testJobQueue(): BackgroundJobQueue {
+export function testJobQueue(): BackgroundJobQueue<typeof JobStartedAs.FOLLOW_UP> {
   return new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
 }
 

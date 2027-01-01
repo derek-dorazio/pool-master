@@ -13,6 +13,7 @@ import {
   type BackgroundJobPayload,
 } from '../../../packages/core-api/src/modules/background-jobs';
 import { callsLogging, fakeLogger, loggedEntries } from '../../support/fake-logger';
+import { syncEventBoxScoresJob } from '../../../packages/core-api/src/modules/ingestion/stats/event-box-score-sync-job';
 import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
 import { inMemoryBackgroundJobs, jobHandlers, TEST_JOB_START, type InMemoryBackgroundJobs, testCurrentJobStart, testJobStarts } from '../../support/in-memory-background-jobs';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
@@ -1120,6 +1121,30 @@ describe('background job runner (#1440)', () => {
 
       expect(only(jobs)).toMatchObject({ status: BackgroundJobStatus.FAILED, attempts: 1, startedAs: JobStartedAs.OWN_REQUEST });
       expect(loggedEntries(logger.error).find((entry) => entry.action === 'backgroundJobs.failed')?.data).toMatchObject({ rerunBy: BackgroundJobRerunBy.STARTER });
+    });
+
+    it('does not queue again a failed box score read that a job waiting on final box scores asked for, and the waiting job\'s next look asks for it again', async () => {
+      const time = clock();
+      const jobs = inMemoryBackgroundJobs(time.now);
+      const followUps = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: time.now, jobs, currentStart: testCurrentJobStart });
+      const waitDoor = scheduleDoorOf(followUps, JobSchedule.FINAL_BOX_SCORE_WAIT);
+      const read = () => syncEventBoxScoresJob(waitDoor, { sportLeagueId: eventIdOf(1), sportEventId: eventIdOf(2), sportEventRoundMatchGameIds: [eventIdOf(3)] }, {});
+      const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, unitOfWork: passThroughUnitOfWork, jobs, handlers: jobHandlers({
+        // The waiting job: each look asks for the read and looks again in two minutes.
+        RELEASE_SPORT_EVENT: async () => new QueuesJobs([read()], () => new RunAgainLater(new Date(time.now().getTime() + 2 * MINUTE), 'waiting on final box scores')),
+        SYNC_EVENT_BOX_SCORES: () => Promise.reject(new Error('the provider is down')),
+      }), abandonedRuns: { failRunsOfJob: () => Promise.resolve(0) }, now: time.now, logger: fakeLogger(), sleep: () => Promise.resolve() });
+      const reads = () => jobs.rows.filter((row) => row.type === BackgroundJobType.SYNC_EVENT_BOX_SCORES).map((row) => [row.status, row.attempts, row.startedAs]);
+      await enqueueOne(followUps, BackgroundJobType.RELEASE_SPORT_EVENT, syncPayload());
+
+      await runner.drain();
+
+      const failedOnce = [BackgroundJobStatus.FAILED, 1, JobStartedAs.SCHEDULE_RUN];
+      expect(reads()).toEqual([failedOnce]);
+      time.advance(2 * MINUTE);
+      await runner.drain();
+
+      expect(reads()).toEqual([failedOnce, failedOnce]);
     });
 
     it.each([

@@ -592,7 +592,7 @@ describe('commissioner notices, a page of leagues at a time (#2825)', () => {
     const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig, planEntitlements: integrationPlanEntitlements(prisma), env: process.env, logger: fakeLogger(), wakesSender: false });
     // Called as its job handler calls it, so the jobs it asks for know what started them.
     const notices = calledVia(createCommissionerNotices(integrationAdapters(prisma), { pageSize: TEST_TUNING.size.workPage,
-      offerings: integrationNoticeOfferings(), email, jobs: integrationBackgroundJobs(prisma).queue, readConfig, appBaseUrl: 'https://app.example.test', logger: fakeLogger(), eventPages: integrationEventPages(prisma),
+      offerings: integrationNoticeOfferings(), email, jobs: scheduleDoorOf(integrationBackgroundJobs(prisma).queue, JobSchedule.COMMISSIONER_NOTICES), readConfig, appBaseUrl: 'https://app.example.test', logger: fakeLogger(), eventPages: integrationEventPages(prisma),
     }), viaJobHandler);
     // The page starts at this league: the one before it in id order is the page before's last.
     const before = await getPrisma().league.findFirst({ where: { id: { lt: league.id } }, orderBy: { id: 'desc' }, select: { id: true } });

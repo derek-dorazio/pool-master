@@ -113,11 +113,11 @@ export type PricingProfileDefinitionReader = DefinitionReader<PricingProfile, Pr
 export type BackgroundJobTypeDefinitionReader = DefinitionReader<BackgroundJobType, BackgroundJobTypeDefinition>;
 
 /**
- * What each job schedule is (#4529): the job types the sync tick or a timed sweep queues on its
- * runs, its chain's jobs included. The job queue asks it when it makes a schedule's door, which
+ * What each job schedule is (#4529): the job types the sync tick, a timed sweep or the final box
+ * score wait queues on its runs, its chain's jobs included. The job queue asks it when it makes a schedule's door, which
  * builds requests of those types only.
- * Don't use for: how often a schedule runs (`SystemConfig`), or which schedule runs a failed job of
- * a type again, which is that type's own fact (`BackgroundJobTypeDefinition.schedule`).
+ * Don't use for: how often a schedule runs (`SystemConfig`), or which schedules run a failed job of
+ * a type again, which is that type's own fact (`BackgroundJobTypeDefinition.schedules`).
  */
 export type JobScheduleDefinitionReader = DefinitionReader<JobSchedule, JobScheduleDefinition>;
 

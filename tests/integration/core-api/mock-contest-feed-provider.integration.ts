@@ -7,7 +7,7 @@ import { feedScope } from '../../support/balldontlie-feed-scope';
 import { expect } from '@jest/globals';
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
-import { JobSchedule, fieldWindowEventIds, ProviderCode, ProviderSyncKind, Sport } from '@poolmaster/shared/domain';
+import { JobStartedAs, JobSchedule, fieldWindowEventIds, ProviderCode, ProviderSyncKind, Sport } from '@poolmaster/shared/domain';
 import type { SyncedLeagueRef } from '@poolmaster/shared/db';
 import { lineupLeaderboardSchema } from '../../support/registered-schema';
 import { openedLineup } from '../opened-lineup';
@@ -748,7 +748,7 @@ describe('mock contest feed provider event-first verification', () => {
       webhooks: { isOn: () => false, isSecretSet: () => false },
       jobHistory: integrationOwners().jobQueue.backgroundJobs,
       syncRunLedger,
-      jobs: backgroundJobs.queue,
+      syncNowJobs: backgroundJobs.queue.as(JobStartedAs.OWN_REQUEST),
     });
     const runner = backgroundJobs.runWith({
       SYNC_EVENT_FIELD: { fetch: (payload, context) => eventSyncJobs.fetchField(payload, context) },
@@ -891,7 +891,7 @@ describe('mock contest feed provider event-first verification', () => {
       webhooks: { isOn: () => false, isSecretSet: () => false },
       jobHistory: integrationOwners().jobQueue.backgroundJobs,
       syncRunLedger,
-      jobs: backgroundJobs.queue,
+      syncNowJobs: backgroundJobs.queue.as(JobStartedAs.OWN_REQUEST),
     });
     // Completing the event's slot queues the jobs that settle its contests (18.A); this runs them.
     const settleRunner = backgroundJobs.runWith({

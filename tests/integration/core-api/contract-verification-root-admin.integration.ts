@@ -115,7 +115,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { NewestProviderDocumentReader } from '../../../packages/core-api/src/modules/ingestion/newest-provider-document';
 import { ProviderDocumentScopes } from '../../../packages/core-api/src/modules/ingestion/provider-document-scope';
 import { SampleProviderDocumentReader } from '../../../packages/core-api/src/modules/ingestion/sample-provider-document';
-import { LeagueStatus, EventGrouping, ProviderCode, Sport, SportEventParticipantStatus, SportEventStatus, ProviderEventIdKind, StartPrecision } from '@poolmaster/shared/domain';
+import { JobStartedAs, LeagueStatus, EventGrouping, ProviderCode, Sport, SportEventParticipantStatus, SportEventStatus, ProviderEventIdKind, StartPrecision } from '@poolmaster/shared/domain';
 import { sportPlay } from '../../support/sport-play';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { newTemplateScoringConfigurationId } from '../../support/scoring-configuration';
@@ -311,7 +311,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     providerSettings: providerRows.rows,
     webhooks: providerRows.webhooks,
     jobHistory: integrationOwners().jobQueue.backgroundJobs,
-    jobs: backgroundJobs.queue,
+    syncNowJobs: backgroundJobs.queue.as(JobStartedAs.OWN_REQUEST),
   });
   // One ledger marks the run and records its outcome, as the app wires it.
   const runLedger = new ProviderSyncRunLedger(integrationOwners().ingestion.providerSyncRuns, () => new Date(), undefined, integrationSyncFindings(getAppPrisma(), providerRows.rows));
@@ -333,7 +333,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     runLedger,
     weekPolls: NO_WEEK_POLLS,
     jobs: backgroundJobs.queue,
-    syncNowJobs: backgroundJobs.queue,
+    syncNowJobs: backgroundJobs.queue.as(JobStartedAs.OWN_REQUEST),
     seasons: integrationAdapters(getAppPrisma()).sportLeagueSeasons,
     findings: integrationSyncFindings(getAppPrisma(), providerRows.rows),
   });
@@ -382,7 +382,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
       providerLeagues: integrationSportEventServices(getAppPrisma(), { ...providerRows.providers, hasReaderFor: () => true }).sportLeagues,
       participants: integrationOwners().participants.participants,
       eventRows: integrationAdapters(getAppPrisma()).sportEvents,
-      jobs: backgroundJobs.queue,
+      ownRequestJobs: backgroundJobs.queue.as(JobStartedAs.OWN_REQUEST),
     }),
     activity,
     providerSettings: providerRows.settingsService,

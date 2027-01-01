@@ -9,7 +9,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import { JobSchedule } from '@poolmaster/shared/domain';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { EmailService } from '../email';
-import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
+import type { JobRequests, ScheduleRunJobs } from '../background-jobs/background-job-queue';
 import type { EventSetSlotReads } from '../events/event-set-slot-reader';
 import { createEventFieldReader, createEventGamesReader } from '../events/wiring';
 import { CommissionerNotices, type CommissionerNoticeDeps } from './commissioner-notices';
@@ -174,8 +174,8 @@ export function createContestEmailJobs(ports: Pick<NotificationPorts, 'contestCo
 
 export function createCommissionerNotices(ports: Pick<NotificationPorts, 'emailTemplateDefinitions' | 'contestConfigurations' | 'contestEntryStandings' | 'contests' | 'leagueFavoriteSportLeagues' | 'leagues' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'users'>, options: {
   email: EmailService;
-  /** Where a league's job queues one job per notice due (#3069). */
-  jobs: JobRequests;
+  /** Where a league's job queues one job per notice due (#3069): the commissioner notices schedule's own door. */
+  jobs: ScheduleRunJobs;
   readConfig: () => EmailConfig;
   appBaseUrl: string;
   logger: FastifyBaseLogger;
@@ -325,7 +325,7 @@ export function createDueNotificationSweeps(ports: Pick<NotificationPorts, 'emai
   /** The told checks only: the sweeps send nothing. */
   email: Pick<EmailService, 'toldAbout' | 'leaguesToldAbout'>;
   /** Each sweep's own door onto the job queue (#3152, #4529): its timer starts each job, as a run of that schedule. */
-  scheduleJobs: (schedule: JobSchedule) => JobRequests & Pick<JobStarter, 'enqueueAll'>;
+  scheduleJobs: (schedule: JobSchedule) => ScheduleRunJobs;
   readConfig: () => EmailConfig;
   /** The default setups' offerings the notices are about (#3955), built by the steps Create contest's are: the app's one notices offerings reader. */
   offerings: CommissionerNoticesDueDeps['offerings'];

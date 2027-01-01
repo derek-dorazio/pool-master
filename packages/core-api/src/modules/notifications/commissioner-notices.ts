@@ -38,6 +38,7 @@ import type {
   SportEventNotice,
 } from '@poolmaster/shared/db';
 import {
+  type JobStartedAs,
   formatPersonName,
   type OfferedTemplate,
   ContestOpeningReason,
@@ -73,7 +74,7 @@ import {
 } from '../email';
 import { errorMessage } from '../../core/error-message';
 import { DISCARD_BACKGROUND_JOB, QueuesJobs, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
-import type { JobRequests } from '../background-jobs/background-job-queue';
+import type { JobDoor, JobRequests } from '../background-jobs/background-job-queue';
 import { CommissionerNoticeOf, commissionerNoticeJob, noticesPageRequests, type CommissionerNoticeJobPayload, type CommissionerNoticesPageJobPayload } from './commissioner-notices-job';
 import {
   CommissionerNoticesDue,
@@ -98,8 +99,8 @@ export interface CommissionerNoticeDeps extends CommissionerNoticesDueDeps {
   /** Last year's contests' winners. */
   standings: Pick<ContestEntryStandingRepository, 'findWinnersByContests'>;
   email: Pick<EmailService, 'sendMany' | 'toldAbout' | 'leaguesToldAbout'>;
-  /** Where the league's job queues one job per notice due (#3069). */
-  jobs: JobRequests;
+  /** Where the league's job queues one job per notice due (#3069): the jobs of the sweep's chain are a run of its schedule. */
+  jobs: JobRequests & JobDoor<typeof JobStartedAs.SCHEDULE_RUN>;
   appBaseUrl: string;
   logger?: FastifyBaseLogger;
 }

@@ -32,7 +32,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { BackgroundJobRepository, ContestResettleRepository, LeagueRepository, ResettleCandidate, ResettleCandidateFilter, SlotPlayReader, SlotStatusRepository, EventSlotState, SportEventRepository } from '@poolmaster/shared/db';
 import { CodedError, ContestStatus, ContestType, isSlotChangedAfterCompleted, SeasonSlotStatus, type BackgroundJobOutcome, type AutomaticResettle, type BackgroundJobRequest, type QueuedResettle, type SlotResettleConsequence, type SlotResettleRefusal, RESETTLE_GIVE_UP_AFTER_MS } from '@poolmaster/shared/domain';
-import type { JobRequests } from '../background-jobs/background-job-queue';
+import type { JobRequests, OwnRequestJobs } from '../background-jobs/background-job-queue';
 import { QueuesJobs, RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import type { BackgroundJobContext } from '../background-jobs/background-job-runner';
 import { yearClosedRefusal, type ChampionshipYearFrozenRead } from '../championship/year-open';
@@ -73,7 +73,7 @@ export interface SlotResettleServiceDeps {
   /** Builds the Re-settle's job, which the root admin's route starts (#3152); the job's own fan-out is its answer. */
   jobs: JobRequests;
   /** The door for work a person asked for by name (#4529): a failed one is theirs to press again. */
-  ownRequestJobs: JobRequests;
+  ownRequestJobs: OwnRequestJobs;
   now: Clock;
   /** How long its jobs wait between looks at a slot or its contests: they settle in minutes. */
   recheckMs: number;

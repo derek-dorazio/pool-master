@@ -946,7 +946,7 @@ describe('SquaresAutoDrawScheduler', () => {
       const scheduler = runnableSweep((sweeps) => new SquaresAutoDrawScheduler({ intervalMs: TEST_TUNING.checkEvery.fastMs, sweeps, now: () => new Date(),
         unitOfWork: passThroughUnitOfWork,
         squares: context.repos.squares,
-        jobs: new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
+        jobs: scheduleDoorOf(new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }), JobSchedule.SQUARES_AUTO_DRAW),
         jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
       }));
 
@@ -972,7 +972,7 @@ describe('SquaresAutoDrawScheduler', () => {
     const scheduler = runnableSweep((sweeps) => new SquaresAutoDrawScheduler({ intervalMs: TEST_TUNING.checkEvery.fastMs, sweeps,
       unitOfWork: passThroughUnitOfWork,
       squares: context.repos.squares,
-      jobs: new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
+      jobs: scheduleDoorOf(new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }), JobSchedule.SQUARES_AUTO_DRAW),
       jobLock: { runExclusive: async () => false },
       now: () => KICKOFF,
     }));

@@ -117,7 +117,7 @@ function lifecycleService(
   contests: ContestPorts,
   sportEvents: ConstructorParameters<typeof EventLifecycleService>[1],
   logger: ReturnType<typeof fakeLogger>,
-  jobs?: BackgroundJobQueue,
+  jobs?: BackgroundJobQueue<typeof JobStartedAs.FOLLOW_UP>,
   settlement?: FinishedSportEventSettlement,
   notice?: SportEventChangedNotice,
   slotStatus: SeasonSlotStatus = SeasonSlotStatus.COMPLETED,

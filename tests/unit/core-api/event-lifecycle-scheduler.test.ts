@@ -87,7 +87,7 @@ describe('EventLifecycleScheduler.runSweep queues one go-live job per event with
     const scheduler = runnableSweep((sweeps) => new EventLifecycleScheduler({ intervalMs: TEST_TUNING.checkEvery.regularMs, sweeps,
       unitOfWork: passThroughUnitOfWork,
       sportEvents: { findIdsWithContestsAtCutoff },
-      jobs: new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }),
+      jobs: scheduleDoorOf(new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }), JobSchedule.EVENT_LIFECYCLE),
       jobLock: heldHere(),
       logger: fakeLogger(),
       now: () => sweptAt,
@@ -128,7 +128,7 @@ describe('EventLifecycleScheduler.runSweep queues one go-live job per event with
     const scheduler = runnableSweep((sweeps) => new EventLifecycleScheduler({ intervalMs: TEST_TUNING.checkEvery.regularMs, sweeps, now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
       sportEvents: store.sportEventRepo(),
-      jobs: new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
+      jobs: scheduleDoorOf(new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }), JobSchedule.EVENT_LIFECYCLE),
       jobLock: heldHere(),
     }));
 
@@ -175,7 +175,7 @@ describe('EventLifecycleScheduler.runSweep across server tasks (#1159)', () => {
     const scheduler = runnableSweep((sweeps) => new EventLifecycleScheduler({ intervalMs: TEST_TUNING.checkEvery.regularMs, sweeps,
       unitOfWork: passThroughUnitOfWork,
       sportEvents: { findIdsWithContestsAtCutoff: jest.fn().mockRejectedValue(new Error('db down')) },
-      jobs: new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }),
+      jobs: scheduleDoorOf(new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }), JobSchedule.EVENT_LIFECYCLE),
       jobLock: heldHere(),
       logger,
       now: () => new Date('2026-06-01T13:00:00.000Z'),

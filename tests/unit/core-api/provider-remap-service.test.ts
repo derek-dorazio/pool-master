@@ -106,7 +106,8 @@ function harness({ missing = [], seasons = [], feedBySeason = {}, unmappedEvents
     eventRows: { lockForWrite: (ids) => { locks.push({ kind: AdminOverrideLockScope.SPORT_EVENT, ids: [...ids] }); return Promise.resolve(); } },
     participants: { lockForFacts: (ids) => { locks.push({ kind: AdminOverrideLockScope.PARTICIPANT, ids: [...ids] }); return Promise.resolve(); } },
     identity: { applyAt: (sportLeagueId, target) => { identityWrites.push({ sportLeagueId, ...target }); return Promise.resolve(IDENTITY_ADDED); } },
-    jobs: {
+    ownRequestJobs: {
+      startedAs: JobStartedAs.OWN_REQUEST,
       request: (type, payload, options) => ({ type, payload, dedupeKey: options.dedupeKey ?? undefined, runAt: options.runAt, start: { trigger: JobTrigger.SCHEDULE }, startedAs: JobStartedAs.FOLLOW_UP }),
     },
     now: () => RUN_STARTED,

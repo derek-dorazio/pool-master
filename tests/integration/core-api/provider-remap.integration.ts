@@ -6,6 +6,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import {
+  JobStartedAs,
   AdminOverrideFact,
   AdminOverrideKind,
   BackgroundJobStatus,
@@ -120,7 +121,7 @@ function findingsService() {
     kindDefinitions: syncFindingKindDefinitions,
     actionDefinitions: syncFindingActionDefinitions,
     jobs: testJobQueue(),
-    ownRequestJobs: testJobQueue(),
+    ownRequestJobs: testJobQueue().as(JobStartedAs.OWN_REQUEST),
     domainEvents: testDomainEvents(),
     repository: integrationOwners(prisma).ingestion.providerSyncFindings,
     offers: integrationOverrideOffers(prisma),
@@ -161,7 +162,7 @@ function remapServiceBuilt(now: () => Date = () => NOW) {
     providerLeagues: integrationSportEventServices(getAppPrisma(), providerLookup()).sportLeagues,
     participants: integrationOwners().participants.participants,
     eventRows: integrationAdapters(getAppPrisma()).sportEvents,
-    jobs: testJobQueue(),
+    ownRequestJobs: testJobQueue().as(JobStartedAs.OWN_REQUEST),
     now,
   });
 }
@@ -185,7 +186,7 @@ async function runRemapJob(
     providerLeagues: integrationSportEventServices(getAppPrisma(), providerLookup()).sportLeagues,
     participants: integrationOwners().participants.participants,
     eventRows: integrationAdapters(getAppPrisma()).sportEvents,
-    jobs: jobs.queue,
+    ownRequestJobs: jobs.queue.as(JobStartedAs.OWN_REQUEST),
     now,
   });
   const runner = jobs.runWith({ REMAP_PROVIDER: { parts: (payload) => service.parts(payload) } });

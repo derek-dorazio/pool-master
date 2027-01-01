@@ -150,29 +150,29 @@ describe('what each job type says of its items and of running it again (#4476)',
   });
 
   it('has the sync tick run all five feed syncs again', () => {
-    const rerunBy = Object.fromEntries(DEFINITIONS.filter((definition) => definition.recordsSyncRuns).map((definition) => [definition.code, [definition.rerunBy, definition.schedule]]));
+    const rerunBy = Object.fromEntries(DEFINITIONS.filter((definition) => definition.recordsSyncRuns).map((definition) => [definition.code, [definition.rerunBy, definition.schedules]]));
 
     expect(rerunBy).toEqual({
-      [BackgroundJobType.SYNC_EVENT_FIELD]: [BackgroundJobRerunBy.SCHEDULE, JobSchedule.SYNC_TICK],
-      [BackgroundJobType.SYNC_EVENT_SCORES]: [BackgroundJobRerunBy.SCHEDULE, JobSchedule.SYNC_TICK],
-      [BackgroundJobType.SYNC_LEAGUE_EVENTS]: [BackgroundJobRerunBy.SCHEDULE, JobSchedule.SYNC_TICK],
-      [BackgroundJobType.SYNC_EVENT_BOX_SCORES]: [BackgroundJobRerunBy.SCHEDULE, JobSchedule.SYNC_TICK],
-      [BackgroundJobType.SYNC_LEAGUE_ROSTER]: [BackgroundJobRerunBy.SCHEDULE, JobSchedule.SYNC_TICK],
+      [BackgroundJobType.SYNC_EVENT_FIELD]: [BackgroundJobRerunBy.SCHEDULE, [JobSchedule.SYNC_TICK]],
+      [BackgroundJobType.SYNC_EVENT_SCORES]: [BackgroundJobRerunBy.SCHEDULE, [JobSchedule.SYNC_TICK]],
+      [BackgroundJobType.SYNC_LEAGUE_EVENTS]: [BackgroundJobRerunBy.SCHEDULE, [JobSchedule.SYNC_TICK]],
+      [BackgroundJobType.SYNC_EVENT_BOX_SCORES]: [BackgroundJobRerunBy.SCHEDULE, [JobSchedule.SYNC_TICK, JobSchedule.FINAL_BOX_SCORE_WAIT]],
+      [BackgroundJobType.SYNC_LEAGUE_ROSTER]: [BackgroundJobRerunBy.SCHEDULE, [JobSchedule.SYNC_TICK]],
     });
   });
 
-  it('has every type a schedule runs again name a schedule that queues it, and every other type name none', () => {
-    const misnamed = DEFINITIONS.filter((definition) => (definition.rerunBy === BackgroundJobRerunBy.SCHEDULE
-      ? definition.schedule === null || !jobScheduleDefinitions.definitionOf(definition.schedule).queues.includes(definition.code)
-      : definition.schedule !== null));
+  it('has every type a schedule runs again name every schedule that queues it, and every other type name none', () => {
+    const queueing = (type: BackgroundJobType) => jobScheduleDefinitions.allDefinitions().filter((schedule) => schedule.queues.includes(type)).map((schedule) => schedule.code);
+    const named = Object.fromEntries(DEFINITIONS.map((definition) => [definition.code, [...definition.schedules].sort()]));
 
-    expect(misnamed.map((definition) => definition.code)).toEqual([]);
+    expect(named).toEqual(Object.fromEntries(DEFINITIONS.map((definition) => [definition.code, definition.rerunBy === BackgroundJobRerunBy.SCHEDULE ? queueing(definition.code).sort() : []])));
+    expect(DEFINITIONS.filter((definition) => definition.rerunBy === BackgroundJobRerunBy.SCHEDULE && definition.schedules.length === 0).map((definition) => definition.code)).toEqual([]);
   });
 
-  it('has each job type queued by one schedule at most, so a failed run has one schedule to wait for', () => {
-    const queued = jobScheduleDefinitions.allDefinitions().flatMap((schedule) => schedule.queues);
+  it('has only the box score read queued by a second schedule, the wait of a job for its final box scores', () => {
+    const twice = DEFINITIONS.filter((definition) => definition.schedules.length > 1).map((definition) => [definition.code, definition.schedules]);
 
-    expect(queued.filter((type, index) => queued.indexOf(type) !== index)).toEqual([]);
+    expect(twice).toEqual([[BackgroundJobType.SYNC_EVENT_BOX_SCORES, [JobSchedule.SYNC_TICK, JobSchedule.FINAL_BOX_SCORE_WAIT]]]);
   });
 
   it.each([
