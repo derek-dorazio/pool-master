@@ -2,6 +2,7 @@ import type { SeasonSlotSeatRows, SlotBracketSeats } from '@poolmaster/shared/db
 import { type BracketSeat, CompetitionFieldSource, PlayInLinkTargetKind, PlayInOutcome, ProviderCode, ProviderPlayoffSeeds, SlotKind, SlotPairing } from '@poolmaster/shared/domain';
 import { EventBracketSeatsReader } from '../../../packages/core-api/src/modules/events/event-bracket-seats-reader';
 import { SeasonSlotSeatsReader, type SeasonSlotSeatsReaderDeps } from '../../../packages/core-api/src/modules/events/season-slot-seats-reader';
+import { kindDefinitionOf } from '../../support/slot-kind-definitions';
 
 // The two joins of a bracket's seats (#3994): the events owner's rounds and matches with the sport
 // catalog's seats, and the teams' names, feed ids and seeds their owners hold. What each owner
@@ -11,7 +12,7 @@ const seat = (slotId: string, seed: number): BracketSeat => ({
   seatId: `${slotId}-${String(seed)}`, slotId, seedGroupId: 'group-1', seed, matchNumber: 1, startingSideNumber: seed, participantId: null, teamSetAt: null,
 });
 const slot = (seasonSlotId: string, competition: string, over: Partial<SlotBracketSeats> = {}): SlotBracketSeats => ({
-  seasonSlotId, sportLeagueCompetitionId: competition, slotKind: SlotKind.SEMIFINAL, pairing: SlotPairing.FIXED, fieldSource: CompetitionFieldSource.FEED, seats: [seat(seasonSlotId, 1), seat(seasonSlotId, 2)], ...over,
+  seasonSlotId, sportLeagueCompetitionId: competition, kindDefinition: kindDefinitionOf(SlotKind.SEMIFINAL), pairing: SlotPairing.FIXED, fieldSource: CompetitionFieldSource.FEED, seats: [seat(seasonSlotId, 1), seat(seasonSlotId, 2)], ...over,
 });
 
 describe('EventBracketSeatsReader', () => {
@@ -38,7 +39,7 @@ describe('EventBracketSeatsReader', () => {
   it('gives each event only its own rounds, seats, seed groups and play-in links, and leaves out one none of whose slots has a seat', async () => {
     const { reads } = reader(
       [['event-a', 1, 'a-1'], ['event-a', 2, 'a-2'], ['event-b', 1, 'b-1'], ['seatless', 1, 'c-1']],
-      [slot('a-1', 'comp-a', { slotKind: SlotKind.PLAY_IN }), slot('a-2', 'comp-a', { seats: [] }), slot('b-1', 'comp-b', { fieldSource: CompetitionFieldSource.SEATS }), slot('c-1', 'comp-c', { seats: [] })],
+      [slot('a-1', 'comp-a', { kindDefinition: kindDefinitionOf(SlotKind.PLAY_IN) }), slot('a-2', 'comp-a', { seats: [] }), slot('b-1', 'comp-b', { fieldSource: CompetitionFieldSource.SEATS }), slot('c-1', 'comp-c', { seats: [] })],
     );
 
     const found = await reads.findForEvents(['event-a', 'event-b', 'seatless']);
@@ -46,8 +47,8 @@ describe('EventBracketSeatsReader', () => {
     expect([...found.keys()]).toEqual(['event-a', 'event-b']);
     expect(found.get('event-a')).toEqual({
       rounds: [
-        { roundNumber: 1, seasonSlotId: 'a-1', slotKind: SlotKind.PLAY_IN, pairing: SlotPairing.FIXED },
-        { roundNumber: 2, seasonSlotId: 'a-2', slotKind: SlotKind.SEMIFINAL, pairing: SlotPairing.FIXED },
+        { roundNumber: 1, seasonSlotId: 'a-1', kindDefinition: kindDefinitionOf(SlotKind.PLAY_IN), pairing: SlotPairing.FIXED },
+        { roundNumber: 2, seasonSlotId: 'a-2', kindDefinition: kindDefinitionOf(SlotKind.SEMIFINAL), pairing: SlotPairing.FIXED },
       ],
       seats: [seat('a-1', 1), seat('a-1', 2)],
       seedGroups: [{ id: 'group-a', name: 'group-a', conferenceId: null }],

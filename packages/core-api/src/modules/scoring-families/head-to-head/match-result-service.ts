@@ -45,6 +45,7 @@ import type {
   SportEventRoundMatchRepository,
   SportEventRepository,
   BracketSyncTarget,
+  SlotKindDefinitionReader,
 } from '@poolmaster/shared/db';
 import {
   ProviderSyncKind,
@@ -87,7 +88,6 @@ import {
   type SportEventRoundMatchScheduledGame,
   type SportEventRoundMatchStructure,
   hasPeriodScores,
-  isPlayedByLosers,
   sidesSetAt,
   playsKnockoutRounds,
   itemAt,
@@ -99,6 +99,7 @@ import {
   isMatchDecided,
   isMatchStarted,
   isEventReleased,
+  type SlotKindDefinition,
 } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import { isSportEventError, SportEventError } from '../../events/errors';
@@ -184,6 +185,8 @@ interface RecordedResults {
 }
 
 export interface MatchResultServiceDeps {
+  /** What each slot kind is (#4424): whose match the standings pass by. */
+  slotKinds: Pick<SlotKindDefinitionReader, 'allDefinitions'>;
   sportEvents: Pick<SportEventRepository, 'findBracketSyncTarget'>;
   matches: Pick<SportEventRoundMatchRepository, 'findResultsBySportEvent' | 'findResultsInRound' | 'findResultsByGameIds' | 'findMatchResults' | 'applyResults' | 'saveGamePeriodScores'>;
   /** A side's final score in a Game that is not a decided single game's result, written as the feed's Game scores are (#3284). */
@@ -364,14 +367,15 @@ export function gameStandings(matches: SportEventRoundMatchResults[], asOf: Date
  * a fed draw whose games no link joins is ranked the same way, its final the last of the event's
  * `eventRoundCount` rounds (#3722).
  */
-export function bracketStandings(matches: SportEventRoundMatchResults[], asOf: Date, eventRoundCount: number): BracketStandingWrite[] {
+export function bracketStandings(matches: SportEventRoundMatchResults[], asOf: Date, eventRoundCount: number, slotKinds: readonly SlotKindDefinition[]): BracketStandingWrite[] {
+  const losersKinds = new Set(slotKinds.filter((kind) => kind.playedByLosers).map((kind) => kind.code));
   const highestRound = Math.max(0, ...matches.map((match) => match.roundNumber));
   const finalRounds = finalRoundsOfMatches(matches, eventRoundCount);
   const progress = new Map<string, { roundReached: number; lostInRound: number | null; champion: boolean }>();
   for (const match of matches) {
     // The third-place match (#2353) is played by teams already out in the semifinals: its winner
     // neither becomes champion nor reaches a further round, and its loser goes out no later.
-    if (isPlayedByLosers(match.slot.slotKind)) continue;
+    if (losersKinds.has(match.slot.slotKind)) continue;
     for (const side of match.sides) {
       const rowId = side.sportEventParticipantId;
       if (rowId === null) continue;
@@ -576,7 +580,7 @@ export class MatchResultService {
     const jobs = await this.gamesDecided(sportEventId, results.flatMap((result) => (result.gameOne === null ? [] : [result.gameOne.gameId])), now, placeable === null ? [] : [placeable]);
     // The standings are read off the bracket as it stands after the batch, which is answered.
     const asOf = this.deps.now();
-    const standings = formsNoBracket(current, linksOn) ? gameStandings(current, asOf) : bracketStandings(current, asOf, sportEvent.roundCount);
+    const standings = formsNoBracket(current, linksOn) ? gameStandings(current, asOf) : bracketStandings(current, asOf, sportEvent.roundCount, this.deps.slotKinds.allDefinitions());
     // A result write may move the match's status: its writer derives the slot after it (#3111).
     await this.deps.matches.applyResults({ results, sideFills, standings, jobs: jobs.jobs });
     jobs.queued();
@@ -1027,7 +1031,7 @@ export class MatchResultService {
   ): Promise<SportEventRoundMatchResults[]> {
     const after = results.reduce<SportEventRoundMatchResults[]>((current, result) => withResultAndFills(current, result, []), [...bracket]);
     const asOf = this.deps.now();
-    const standings = formsNoBracket(after, linksOn) ? gameStandings(after, asOf) : bracketStandings(after, asOf, sportEvent.roundCount);
+    const standings = formsNoBracket(after, linksOn) ? gameStandings(after, asOf) : bracketStandings(after, asOf, sportEvent.roundCount, this.deps.slotKinds.allDefinitions());
     await this.deps.matches.applyResults({ results, sideFills: [], standings, jobs });
     this.deps.logger?.debug({ sportEventId: sportEvent.id, results: results.length }, 'Rewrote the event standings');
     return after;

@@ -25,6 +25,7 @@ import type { FieldScoringEvent } from '../../../packages/core-api/src/modules/s
 import type { SportEventParticipantView } from '@poolmaster/shared/db';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { bracketRoundSlots, roundSlot, weekRoundSlot } from '../../support/round-slots';
+import { slotKindDefinitions } from '../../support/slot-kind-definitions';
 
 // Knockout round points (#699): what each team scores from the bracket's results under a
 // contest's points per win, round multiplier and upset bonus per seed, and when a team is left unscored.
@@ -559,7 +560,7 @@ describe('knockout round points — where a team stands in the event (#4287)', (
     const asOf = new Date('2027-04-05T03:00:00.000Z');
     const stored = formsNoBracket(field.matches, (match) => match.advancesToMatchId !== null)
       ? gameStandings(field.matches, asOf)
-      : bracketStandings(field.matches, asOf, 2);
+      : bracketStandings(field.matches, asOf, 2, slotKindDefinitions.allDefinitions());
     return withRows(field, (row) => {
       const written = stored.find((each) => each.sportEventParticipantId === row.entry.id);
       return written === undefined ? row : { ...row, standing: { ...golfStanding({ scoreToPar: null }), ...written } };

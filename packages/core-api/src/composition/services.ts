@@ -733,6 +733,7 @@ export function modulePorts(owners: Owners) {
     gamePicks: buildGamePicks(owners),
     rosterPicks: buildRosterPicks(owners),
     eventSetSlots: buildEventSetSlots(owners),
+    slotKindDefinitions: owners.sportCatalog.slotKindDefinitions,
     seasonSlotSeats: buildSeasonSlotSeats(owners),
     seasonSlotEvents: buildSeasonSlotEvents(owners),
     syncSlots: buildSyncSlots(owners),

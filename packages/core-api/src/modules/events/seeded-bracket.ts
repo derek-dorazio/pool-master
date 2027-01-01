@@ -242,7 +242,7 @@ export function seededBracketOf(
   field: readonly SeatFieldRow[],
   neutralRounds: ReadonlySet<number>,
 ): { bracket: BracketMatchInput[] } | { problems: BracketShapeProblem[] } {
-  const slots = data.rounds.map((round) => ({ slotId: round.seasonSlotId, slotKind: round.slotKind, pairing: round.pairing }));
+  const slots = data.rounds.map((round) => ({ slotId: round.seasonSlotId, kindDefinition: round.kindDefinition, pairing: round.pairing }));
   const { matches, problems } = bracketFromSeats(slots, seats, data.playInLinks);
   if (problems.length > 0) return { problems };
   const roundOf = new Map(data.rounds.map((round) => [round.seasonSlotId, round.roundNumber]));
@@ -287,7 +287,7 @@ export function seededBracketOf(
  */
 export function reseedByesOf(data: Pick<EventBracketSeats, 'rounds' | 'seats'> | null, field: readonly Pick<SeatFieldRow, 'id' | 'participantId'>[]): ReseedBye[] {
   if (data === null) return [];
-  const slots = data.rounds.map((round) => ({ slotId: round.seasonSlotId, slotKind: round.slotKind, pairing: round.pairing }));
+  const slots = data.rounds.map((round) => ({ slotId: round.seasonSlotId, kindDefinition: round.kindDefinition, pairing: round.pairing }));
   const roundOf = new Map(data.rounds.map((round) => [round.seasonSlotId, round.roundNumber]));
   const rowOf = new Map(field.map((row) => [row.participantId, row.id]));
   return reseededByes(slots, data.seats).flatMap((bye) => {

@@ -7,10 +7,14 @@
  *
  * Test builders read the same readers from here, so no test writes a definition by hand.
  */
-import { ContestTypeOrder } from '@poolmaster/contract';
-import type { ContestTypeDefinitionReader } from '@poolmaster/shared/db';
+import { ContestTypeOrder, SlotKindOrder } from '@poolmaster/contract';
+import type { ContestTypeDefinitionReader, SlotKindDefinitionReader } from '@poolmaster/shared/db';
 import { CONTEST_TYPE_DEFINITIONS } from '@poolmaster/shared/domain/static-data/contest-type-definition';
+import { SLOT_KIND_DEFINITIONS } from '@poolmaster/shared/domain/static-data/slot-kind-definition';
 import { staticDefinitionReader } from '../adapters/static-definition-reader';
 
 /** What each contest type is (#4419). */
 export const contestTypeDefinitions: ContestTypeDefinitionReader = staticDefinitionReader(CONTEST_TYPE_DEFINITIONS, ContestTypeOrder);
+
+/** What each kind of competition slot is (#4424). */
+export const slotKindDefinitions: SlotKindDefinitionReader = staticDefinitionReader(SLOT_KIND_DEFINITIONS, SlotKindOrder);

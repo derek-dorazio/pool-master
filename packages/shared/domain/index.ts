@@ -16,6 +16,7 @@ export * from './championship-year-status';
 export * from './feed-status-moves';
 export * from './unvalidated';
 export * from './contest-type-definition';
+export * from './slot-kind-definition';
 export * from './contest-validity';
 export * from './tiered-roster';
 export * from './current-covered-slot';

@@ -20,7 +20,7 @@
  * definition, never this reader.
  */
 
-import type { ContestType, ContestTypeDefinition } from '../domain';
+import type { ContestType, ContestTypeDefinition, SlotKind, SlotKindDefinition } from '../domain';
 
 /**
  * The definition of one member, by its code. Where a set's definition is a union discriminated on
@@ -63,3 +63,11 @@ export interface DefinitionReader<Code extends string, Definition extends { read
  * settings (`ContestConfigurationRepository`).
  */
 export type ContestTypeDefinitionReader = DefinitionReader<ContestType, ContestTypeDefinition>;
+
+/**
+ * What each kind of competition slot is (#4424): whether a bracket chains it and who plays its
+ * match. The bracket seat adapter asks it to attach `kindDefinition` to a slot's seats; a service
+ * asks it when it holds only a slot's kind.
+ * Don't use for: a league's own slot (`SlotDefinitionReader`), or a Season slot's status.
+ */
+export type SlotKindDefinitionReader = DefinitionReader<SlotKind, SlotKindDefinition>;

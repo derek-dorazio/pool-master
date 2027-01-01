@@ -101,6 +101,7 @@ import type {
 import { sportRowKeys } from './sport-rows';
 import { OPEN_CHAMPIONSHIP_YEARS } from './open-championship-years';
 import type { EventReleaseFactsReads } from '../../packages/core-api/src/modules/events/event-release-facts-reader';
+import { slotKindDefinitions } from './slot-kind-definitions';
 
 const T0 = new Date('2026-01-01T00:00:00.000Z');
 
@@ -180,8 +181,9 @@ export const NO_PICKS_ON_EVENT: Pick<SportEventBracketServiceDeps, 'predictions'
 };
 
 /** An event with no Season seats: no team enters a reseeded round on a bye (#2749). */
-export const NO_BRACKET_SEATS: Pick<SportEventBracketServiceDeps, 'seats'> = {
+export const NO_BRACKET_SEATS: Pick<SportEventBracketServiceDeps, 'seats' | 'slotKinds'> = {
   seats: { findSlotSeats: async () => [] },
+  slotKinds: slotKindDefinitions,
 };
 
 /** A bracket with no override on its Games and no slot tiebreaker chosen: a reload keeps nothing in place (#3500). */

@@ -6,6 +6,7 @@
 import { expect } from '@jest/globals';
 import { bracketFromSeats, SlotKind } from '@poolmaster/shared/domain';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { kindDefinitionOf } from '../../support/slot-kind-definitions';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -86,7 +87,7 @@ describe('the group and league bracket seats of four postseasons (#3693 part 2)'
     const competition = await postseason(league);
     const slots = competition.slots.filter((slot) => slot.slotKind !== SlotKind.WEEK && slot.slotKind !== SlotKind.THIRD_PLACE);
     const seats = slots.flatMap((slot) => slot.bracketSeats.map((seat) => ({ seatId: seat.id, slotId: slot.id, seedGroupId: seat.seedGroupId, seed: seat.seed, matchNumber: seat.matchNumber, startingSideNumber: seat.startingSideNumber, participantId: null, teamSetAt: null })));
-    const { matches, problems } = bracketFromSeats(slots.map((slot) => ({ slotId: slot.id, slotKind: slot.slotKind, pairing: slot.pairing })), seats, []);
+    const { matches, problems } = bracketFromSeats(slots.map((slot) => ({ slotId: slot.id, kindDefinition: kindDefinitionOf(slot.slotKind), pairing: slot.pairing })), seats, []);
     expect(problems).toEqual([]);
     const firstRound = slots.find((slot) => slot.key === slotKey);
     const opening = matches.filter((match) => match.slotId === firstRound?.id);

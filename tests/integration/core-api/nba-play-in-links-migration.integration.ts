@@ -11,6 +11,7 @@ import { fixtureSeasonId } from '../../support/event-edition';
 import { createEventOnSlots } from '../../support/slotted-events';
 import { testDomainEvents } from '../../support/domain-events';
 import { integrationAdapters, asJobUnit, cleanupTestData, getAppPrisma, getPrisma, integrationSeasonSlotDates, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { kindDefinitionOf } from '../../support/slot-kind-definitions';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -79,7 +80,7 @@ describe('the NBA\'s play-in seats and links (10h.2h)', () => {
         : { kind: PlayInLinkTargetKind.SEAT, seatId: link.toDefinitionSeatId },
     })));
     const { matches, problems } = bracketFromSeats(
-      slots.map((slot) => ({ slotId: slot.id, slotKind: slot.slotKind, pairing: slot.pairing })),
+      slots.map((slot) => ({ slotId: slot.id, kindDefinition: kindDefinitionOf(slot.slotKind), pairing: slot.pairing })),
       slots.flatMap((slot) => slot.bracketSeats.map(({ id, seedGroup: _group, ...seat }) => ({ ...seat, seatId: id, slotId: slot.id, participantId: null, teamSetAt: null }))),
       links,
     );

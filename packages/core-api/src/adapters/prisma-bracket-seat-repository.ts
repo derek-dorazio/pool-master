@@ -7,7 +7,7 @@
 
 import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
-import type { BackgroundJobRepository, BracketSeatRepository, BracketSeatTeam, ConferencePlace, SeasonSeatGroup, SeasonSeedGroupName, SeasonSlotSeatRows, SeasonTeamRow, SeatedPair, SlotBrackets, SlotSeats } from '@poolmaster/shared/db';
+import type { BackgroundJobRepository, BracketSeatRepository, BracketSeatTeam, ConferencePlace, SeasonSeatGroup, SeasonSeedGroupName, SeasonSlotSeatRows, SeasonTeamRow, SeatedPair, SlotBrackets, SlotKindDefinitionReader, SlotSeats } from '@poolmaster/shared/db';
 import { CompetitionFieldSource, PlayInLinkTargetKind, ProviderSyncKind, SlotKind, type BackgroundJobRequest, type BracketSeat, type PlayInLink, type PlayoffFieldSeat } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
 import { copyTestPlayInLinks } from './prisma-play-in-link-copy';
@@ -63,12 +63,16 @@ const SLOT_SEATS_SELECT = {
   bracketSeats: { select: SEAT_SELECT },
 } as const satisfies Prisma.SportLeagueSeasonCompetitionSlotSelect;
 
-function toSlotSeats(slot: Prisma.SportLeagueSeasonCompetitionSlotGetPayload<{ select: typeof SLOT_SEATS_SELECT }>): SlotSeats {
-  return { seasonSlotId: slot.id, slotKind: slot.definition.slotKind, pairing: slot.pairing, seats: slot.bracketSeats.map((seat) => seatOf(seat, slot.id)) };
+function toSlotSeats(slot: Prisma.SportLeagueSeasonCompetitionSlotGetPayload<{ select: typeof SLOT_SEATS_SELECT }>, slotKinds: SlotKindDefinitionReader): SlotSeats {
+  return { seasonSlotId: slot.id, kindDefinition: slotKinds.definitionOf(slot.definition.slotKind), pairing: slot.pairing, seats: slot.bracketSeats.map((seat) => seatOf(seat, slot.id)) };
 }
 
 export class PrismaBracketSeatRepository implements BracketSeatRepository {
-  constructor(private readonly prisma: ClientFor<'sportCatalog'>, private readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>) {}
+  constructor(
+    private readonly prisma: ClientFor<'sportCatalog'>,
+    private readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>,
+    private readonly slotKinds: SlotKindDefinitionReader,
+  ) {}
 
   async findSlotSeats(seasonSlotIds: readonly string[]): Promise<BracketSeat[]> {
     if (seasonSlotIds.length === 0) return [];
@@ -105,8 +109,8 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
       },
     });
     if (!rows.some((slot) => slot.bracketSeats.length > 0)) return NO_BRACKETS;
-    const slots = rows.map((slot) => ({ ...toSlotSeats(slot), sportLeagueCompetitionId: slot.definition.sportLeagueCompetitionId, fieldSource: slot.definition.competition.fieldSource }));
-    const playInSlotIds = slots.filter((slot) => slot.slotKind === SlotKind.PLAY_IN).map((slot) => slot.seasonSlotId);
+    const slots = rows.map((slot) => ({ ...toSlotSeats(slot, this.slotKinds), sportLeagueCompetitionId: slot.definition.sportLeagueCompetitionId, fieldSource: slot.definition.competition.fieldSource }));
+    const playInSlotIds = slots.filter((slot) => slot.kindDefinition.code === SlotKind.PLAY_IN).map((slot) => slot.seasonSlotId);
     const [seedGroups, links] = await Promise.all([
       this.prisma.sportLeagueCompetitionSeedGroup.findMany({
         where: { sportLeagueCompetitionId: { in: [...new Set(slots.map((slot) => slot.sportLeagueCompetitionId))] } },
