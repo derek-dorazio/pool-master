@@ -96,6 +96,17 @@ export interface SentEmailContent {
   sentAt: Date;
 }
 
+/** The open failures of one kind of system email (#4595): what one Findings row shows. */
+export interface FailedEmailKind {
+  templateKey: EmailTemplateKey;
+  /** How many of it failed since one was last sent. */
+  failedCount: number;
+  /** When the newest of them was queued. */
+  newestQueuedAt: Date;
+  /** Why the newest of them failed; null when the mail service rejected it without saying. */
+  newestError: string | null;
+}
+
 /** The claim a send was tried under: the email and the attempt `claimDue` gave it (#3021). */
 export type EmailMessageClaim = Pick<EmailMessage, 'id' | 'attempts'>;
 
@@ -207,6 +218,28 @@ export interface EmailMessageRepository {
    * Due: a since-window: the sends the email report counts.
    */
   summarizeSentSince(since: Date): Promise<EmailSendSummary[]>;
+  /**
+   * Each kind of email with an open failure (#4595), newest failure first: FAILED emails with none of
+   * their kind, queued after them, sent since. Sent means the transport accepted it, so a bounce or a
+   * complaint is a send and never a failure. A root admin's copy is neither. Three reads however many
+   * emails failed, one when none did.
+   * Cases:
+   * - open: a kind whose newest failures no later email of it followed, with how many and the newest error
+   * - leaves-others: a kind a later email of it was sent of, a failure before the last send, a bounced, skipped or queued email, and a root admin's copy are not in it
+   *
+   * Don't use for: how many kinds there are, the Findings count (`countKindsWithOpenFailure`).
+   */
+  findKindsWithOpenFailure(): Promise<FailedEmailKind[]>;
+  /**
+   * How many kinds of email have an open failure (#4595), as `findKindsWithOpenFailure` judges one:
+   * what the Findings count reads, without the failures. Two reads, one when none failed.
+   * Cases:
+   * - open: a kind whose newest failure no later email of it followed is counted once
+   * - leaves-others: a kind a later email of it was sent of, and one that only bounced, are not counted
+   *
+   * Don't use for: the failures themselves (`findKindsWithOpenFailure`).
+   */
+  countKindsWithOpenFailure(): Promise<number>;
   /**
    * The newest email of `templateKey` sent at or after `since` that still keeps its subject and
    * bodies (#1870), or undefined. Never a root admin's copy.

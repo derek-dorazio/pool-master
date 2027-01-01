@@ -384,8 +384,8 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     sportEvents: owners.events.sportEvents,
     sportLeagues: owners.sportCatalog.sportLeagues,
   });
-  // The Findings list and its one count over sync findings and failed jobs (#3309).
-  const findings = new FindingsService({ syncFindings, failedJobs: activity });
+  // The Findings list and its one count over sync findings, failed jobs (#3309) and failed emails (#4595).
+  const findings = new FindingsService({ syncFindings, failedJobs: activity, failedEmails: ports.emailMessages });
   // Each event slot's tiebreaker game (#2048): the rule's job and the Slots tab both write through it.
   // Voids the picks on games postponed or moved away (#2016): the void job's handler.
   const entryReceipts = createEntryReceipts(ports, { email, appBaseUrl, logger: app.log });
