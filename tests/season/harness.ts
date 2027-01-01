@@ -102,9 +102,13 @@ export async function startSeasonServer(options: { apiKey?: string; certPath: st
     SEASON_SERVER_PORT: String(options.port ?? 0),
     SMTP_SECURE: 'false',
     SMTP_FROM: 'noreply@season.test',
-    SIGN_IN_PER_ADDRESS_PER_MIN: '10000',
-    SIGN_IN_PER_IDENTIFIER_PER_MIN: '10000',
-    SIGN_UP_PER_ADDRESS_PER_MIN: '10000',
+    // Every seeded member signs in from one address; no limit may exceed the one before it (#4468).
+    SYSTEM_CONFIG_REQUEST_LIMITS_MACHINE_PER_MINUTE: '10000',
+    SYSTEM_CONFIG_REQUEST_LIMITS_OPEN_PER_MINUTE: '10000',
+    SYSTEM_CONFIG_REQUEST_LIMITS_MEMBER_PER_MINUTE: '10000',
+    SYSTEM_CONFIG_REQUEST_LIMITS_GUARDED_PER_MINUTE: '10000',
+    SYSTEM_CONFIG_REQUEST_LIMITS_PER_ADDRESS_PER_MINUTE: '10000',
+    SYSTEM_CONFIG_REQUEST_LIMITS_SENSITIVE_PER_MINUTE: '10000',
     TS_NODE_PROJECT: path.join(ROOT, 'tests', 'tsconfig.json'),
   };
   delete env['BALLDONTLIE_API_KEY'];

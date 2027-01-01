@@ -3,7 +3,7 @@
  * routes' own (request-limit.integration.ts): 429 RATE_LIMITED past it.
  */
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
-import { ACTIVITY_RETRIES_PER_MINUTE } from '../../../packages/core-api/src/modules/activity/routes';
+import { TEST_TUNING } from '../../support/system-config';
 import { createTestUser, getApp, withoutJsonBodyHeaders, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 
 beforeAll(() => setupIntegrationTests());
@@ -18,7 +18,7 @@ describe('Activity Run again rate limit', () => {
       method: 'POST', url: '/api/v1/activity/jobs/00000000-0000-4000-8000-000000000000/retry', headers: withoutJsonBodyHeaders(rootAdmin.headers), remoteAddress: '10.0.0.9',
     });
 
-    for (let index = 0; index < ACTIVITY_RETRIES_PER_MINUTE; index += 1) {
+    for (let index = 0; index < TEST_TUNING.requestLimits.sensitive.perMinute; index += 1) {
       const res = await retry();
       expect(res.statusCode).toBe(404);
     }

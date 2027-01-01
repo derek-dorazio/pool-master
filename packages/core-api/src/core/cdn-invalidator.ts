@@ -1,15 +1,15 @@
 /**
  * Clears the public reads CloudFront keeps (#1181) after an admin save, so a visitor sees the
- * change without waiting out the hour `PUBLIC_CACHE_CONTROL` gives them.
+ * change without waiting out CloudFront's time (`cache.public.sharedMs`).
  *
  * Saves close together share one invalidation: the paths asked for go out in one
- * CreateInvalidation once `batchMs` passes with no further save, or `maxWaitMs` after the first
+ * CreateInvalidation once `gatherMs` passes with no further save, or `maxGatherMs` after the first
  * one, so a data load of many writes over minutes costs a few, not hundreds, and CloudFront's
  * limit of 15 wildcard invalidations in progress is not reached. One refused for that limit
- * (TooManyInvalidationsInProgress) is sent once more after `retryMs`. Each one is
- * sent again `settleMs` later, once every API task has caught up with the save (each keeps a
- * public read for `PUBLIC_READ_CACHE_TTL_MS` and reloads settings every 30 seconds); otherwise a
- * refill served by a task that had not caught up would keep the old answer for another hour.
+ * (TooManyInvalidationsInProgress) is sent again after each of `resendDelaysMs`, then given up.
+ * Each one is sent again `settleMs` later, once every API task has caught up with the save (each
+ * reloads the settings and keeps a public read for a while); otherwise a refill served by a task
+ * that had not caught up would keep the old answer for another hour.
  *
  * The save has already succeeded when this runs, so a failed invalidation does not fail it: it
  * is logged as an error, and the stale copy lasts at most the hour.
@@ -41,29 +41,24 @@ export interface CloudFrontClientLike {
   send(command: CreateInvalidationCommand): Promise<unknown>;
 }
 
-/** How long with no further save before the gathered paths are sent. */
-export const CDN_INVALIDATION_BATCH_MS = 5_000;
-
-/** The longest a save waits while others keep arriving, as in a data load. */
-export const CDN_INVALIDATION_MAX_WAIT_MS = 60_000;
-
-/** How long before an invalidation CloudFront refused for too many in progress is sent again. */
-export const CDN_INVALIDATION_RETRY_MS = 60_000;
-
 /** CloudFront's error for a distribution with too many invalidations in progress. */
 const TOO_MANY_IN_PROGRESS = 'TooManyInvalidationsInProgress';
 
-/** When the invalidation is sent again: after the public read cache and the settings refresh. */
-export const CDN_INVALIDATION_SETTLE_MS = 35_000;
+/** The invalidator's timings; the composition root reads them out of the system config. */
+export interface CdnInvalidatorTuning {
+  gatherMs: number;
+  maxGatherMs: number;
+  /** The wait before each resend of a refused invalidation, in order; after the last it is given up. */
+  resendDelaysMs: readonly number[];
+  /** How long after an invalidation it is sent again. */
+  settleMs: number;
+}
 
 export interface CloudFrontInvalidatorOptions {
   distributionId: string;
   client: CloudFrontClientLike;
   logger: InvalidatorLogger;
-  batchMs?: number;
-  maxWaitMs?: number;
-  retryMs?: number;
-  settleMs?: number;
+  tuning: CdnInvalidatorTuning;
   /** The clock that times the batch (#3082). */
   now: Clock;
 }
@@ -73,17 +68,8 @@ export class CloudFrontInvalidator implements CdnInvalidator {
   private flushTimer: NodeJS.Timeout | null = null;
   /** When the first of the pending saves asked, which bounds how long they wait. */
   private firstAskedAt: number | null = null;
-  private readonly batchMs: number;
-  private readonly maxWaitMs: number;
-  private readonly retryMs: number;
-  private readonly settleMs: number;
 
-  constructor(private readonly options: CloudFrontInvalidatorOptions) {
-    this.batchMs = options.batchMs ?? CDN_INVALIDATION_BATCH_MS;
-    this.maxWaitMs = options.maxWaitMs ?? CDN_INVALIDATION_MAX_WAIT_MS;
-    this.retryMs = options.retryMs ?? CDN_INVALIDATION_RETRY_MS;
-    this.settleMs = options.settleMs ?? CDN_INVALIDATION_SETTLE_MS;
-  }
+  constructor(private readonly options: CloudFrontInvalidatorOptions) {}
 
   /** Inside a unit of work the paths wait for its commit, so a rolled-back save clears nothing. */
   invalidate(paths: readonly PublicReadPath[]): void {
@@ -96,7 +82,7 @@ export class CloudFrontInvalidator implements CdnInvalidator {
     const now = this.options.now().getTime();
     this.firstAskedAt ??= now;
     if (this.flushTimer !== null) clearTimeout(this.flushTimer);
-    const wait = Math.min(this.batchMs, this.firstAskedAt + this.maxWaitMs - now);
+    const wait = Math.min(this.options.tuning.gatherMs, this.firstAskedAt + this.options.tuning.maxGatherMs - now);
     this.flushTimer = setTimeout(() => this.flush(), Math.max(0, wait));
     this.flushTimer.unref();
   }
@@ -106,14 +92,14 @@ export class CloudFrontInvalidator implements CdnInvalidator {
     this.firstAskedAt = null;
     const paths = [...this.pending].sort();
     this.pending.clear();
-    void this.send(paths, 'first', true);
-    setTimeout(() => void this.send(paths, 'settled', true), this.settleMs).unref();
+    void this.send(paths, 'first');
+    setTimeout(() => void this.send(paths, 'settled'), this.options.tuning.settleMs).unref();
   }
 
   /**
    * One CreateInvalidation, awaited (#3884): a refusal or a lost call throws for the job to retry.
-   * Its settled round is the job's own next run, queued `CDN_INVALIDATION_SETTLE_MS` later, so no
-   * job worker waits out the settle (audit E1).
+   * Its settled round is the job's own next run, queued the settle later, so no job worker waits
+   * out the settle (audit E1).
    */
   async invalidateNow(paths: readonly PublicReadPath[]): Promise<void> {
     await this.createInvalidation([...paths].sort());
@@ -133,16 +119,17 @@ export class CloudFrontInvalidator implements CdnInvalidator {
     })));
   }
 
-  private async send(paths: string[], round: 'first' | 'settled', mayRetry: boolean): Promise<void> {
+  private async send(paths: string[], round: 'first' | 'settled', resends = 0): Promise<void> {
     const { logger } = this.options;
     try {
       await this.createInvalidation(paths);
       logger.info({ action: 'cdn.invalidate.sent', data: { paths, round } }, 'Invalidated public reads at CloudFront');
     } catch (err) {
       const tooMany = err instanceof Error && err.name === TOO_MANY_IN_PROGRESS;
-      if (tooMany && mayRetry) {
-        logger.info({ action: 'cdn.invalidate.retrying', data: { paths, round, retryMs: this.retryMs } }, 'CloudFront has too many invalidations in progress; sending this one again later');
-        setTimeout(() => void this.send(paths, round, false), this.retryMs).unref();
+      const retryMs = this.options.tuning.resendDelaysMs[resends];
+      if (tooMany && retryMs !== undefined) {
+        logger.info({ action: 'cdn.invalidate.retrying', data: { paths, round, retryMs } }, 'CloudFront has too many invalidations in progress; sending this one again later');
+        setTimeout(() => void this.send(paths, round, resends + 1), retryMs).unref();
         return;
       }
       logger.error({
@@ -156,7 +143,7 @@ export class CloudFrontInvalidator implements CdnInvalidator {
 /** No CDN in front of this API (a local run, a test): there is nothing to clear. */
 export class NoCdnInvalidator implements CdnInvalidator {
   invalidate(): void {
-    // Nothing caches these reads but the browser, which keeps them 5 minutes.
+    // Nothing caches these reads but the browser, which keeps them for its own time.
   }
 
   invalidateNow(): Promise<void> {
@@ -168,12 +155,12 @@ export class NoCdnInvalidator implements CdnInvalidator {
  * CloudFront's invalidator when `CLOUDFRONT_DISTRIBUTION_ID` names the distribution in front of
  * this API (Terraform sets it on core-api's task), else none.
  */
-export function createCdnInvalidator(env: NodeJS.ProcessEnv, logger: InvalidatorLogger, now: Clock): CdnInvalidator {
+export function createCdnInvalidator(env: NodeJS.ProcessEnv, logger: InvalidatorLogger, now: Clock, tuning: CdnInvalidatorTuning): CdnInvalidator {
   const distributionId = env['CLOUDFRONT_DISTRIBUTION_ID']?.trim();
   if (!distributionId) {
     logger.info({ action: 'cdn.invalidate.off' }, 'CLOUDFRONT_DISTRIBUTION_ID is unset; admin saves invalidate no CDN');
     return new NoCdnInvalidator();
   }
   // CloudFront is a global service; its API is served from us-east-1.
-  return new CloudFrontInvalidator({ distributionId, client: new CloudFrontClient({ region: 'us-east-1' }), logger, now });
+  return new CloudFrontInvalidator({ distributionId, client: new CloudFrontClient({ region: 'us-east-1' }), logger, now, tuning });
 }

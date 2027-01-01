@@ -3956,7 +3956,7 @@ export const BackgroundJobType = {
   RESETTLE_SLOT_CONTESTS: 'RESETTLE_SLOT_CONTESTS',
   /** Settles one contest again on the Season slot a root admin re-settled, and tells its commissioners (18.B). */
   RESETTLE_CONTEST: 'RESETTLE_CONTEST',
-  /** Resolves a re-settled slot's findings once every contest covering it has been settled again, checking again every 10 minutes until then (18.B). */
+  /** Resolves a re-settled slot's findings once every contest covering it has been settled again, checking again at the regular check until then (18.B). */
   CLOSE_RESETTLED_SLOT_FINDINGS: 'CLOSE_RESETTLED_SLOT_FINDINGS',
   /** Queues "Results corrected" to the commissioners of one contest a Re-settle changed (18.B). */
   CONTEST_RESULTS_CORRECTED_EMAILS: 'CONTEST_RESULTS_CORRECTED_EMAILS',
@@ -4014,7 +4014,7 @@ export const BackgroundJobType = {
   CONTEST_ENTRY_REMINDERS: 'CONTEST_ENTRY_REMINDERS',
   /** Sends one commissioner's manual entry reminder (#4109): queued by the press, in its transaction, one job per send. */
   SEND_CONTEST_ENTRY_REMINDER: 'SEND_CONTEST_ENTRY_REMINDER',
-  /** Sends one Sweepstakes draw's receipts (#2853): queued by the receipts sweep, one job per draw still owing them. */
+  /** Sends one Sweepstakes draw's receipts (#2853): queued by the draw, in its transaction. */
   SWEEPSTAKES_DRAW_RECEIPTS: 'SWEEPSTAKES_DRAW_RECEIPTS',
   /** Checks one OPEN championship year past its settle date (#2922): waits on its unfinished contests, queues its leagues' year ends, or settles it. Queued by the hourly year check, one job per due year. */
   CHECK_CHAMPIONSHIP_YEAR: 'CHECK_CHAMPIONSHIP_YEAR',

@@ -22,6 +22,7 @@ export class BackgroundJobRetention implements NightlyCleanupStep {
     private readonly jobs: Pick<BackgroundJobRepository, 'deleteBatchCompletedBefore' | 'deleteBatchFailedOfTypesBefore' | 'deletePageDoneFailedBefore'>,
     private readonly backgroundJobTypeDefinitions: Pick<BackgroundJobTypeDefinitionReader, 'allDefinitions'>,
     private readonly keptDays: number,
+    private readonly batchSize: number,
   ) {}
 
   /**
@@ -32,14 +33,14 @@ export class BackgroundJobRetention implements NightlyCleanupStep {
   async purge(now: Date): Promise<number> {
     const cutoff = new Date(now.getTime() - this.keptDays * DAY_MS);
     const succeeded = await deleteInBatches((limit) =>
-      this.jobs.deleteBatchCompletedBefore(BackgroundJobStatus.SUCCEEDED, cutoff, limit));
+      this.jobs.deleteBatchCompletedBefore(BackgroundJobStatus.SUCCEEDED, cutoff, limit), this.batchSize);
     const closed = await deleteInBatches((limit) =>
-      this.jobs.deleteBatchCompletedBefore(BackgroundJobStatus.CLOSED, cutoff, limit));
+      this.jobs.deleteBatchCompletedBefore(BackgroundJobStatus.CLOSED, cutoff, limit), this.batchSize);
     const definitions = this.backgroundJobTypeDefinitions.allDefinitions();
     const replaced = backgroundJobTypesReplacedByNextRun(definitions);
-    const failed = await deleteInBatches((limit) => this.jobs.deleteBatchFailedOfTypesBefore(replaced, cutoff, limit));
+    const failed = await deleteInBatches((limit) => this.jobs.deleteBatchFailedOfTypesBefore(replaced, cutoff, limit), this.batchSize);
     const needingAdmin = backgroundJobTypesNeedingAdmin(definitions);
-    const done = await deleteInPages<BackgroundJobPageCursor>((limit, after) => this.jobs.deletePageDoneFailedBefore(needingAdmin, cutoff, limit, after));
+    const done = await deleteInPages<BackgroundJobPageCursor>((limit, after) => this.jobs.deletePageDoneFailedBefore(needingAdmin, cutoff, limit, after), this.batchSize);
     return succeeded + closed + failed + done;
   }
 }

@@ -1,3 +1,4 @@
+import { Credential } from '../../../../packages/core-api/src/core/config';
 import { z } from 'zod';
 import { ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieAdapter } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
@@ -6,6 +7,7 @@ import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec
 import { feedScope } from '../../../support/balldontlie-feed-scope';
 import { balldontlieLeague } from '../../../support/balldontlie-provider-rows';
 import { mappedSeasonTypes } from '../../../support/provider-places';
+import { TEST_PROVIDER_CALL_TUNING } from '../../../support/system-config';
 
 /**
  * The adapter's NHL reads against a fake BALLDONTLIE that checks every request it sends, and
@@ -39,7 +41,8 @@ function setup(routes: Record<string, FakeRoute> = defaultRoutes, now = NOW): { 
   global.fetch = api.fetch;
   let clock = now;
   const adapter = new BalldontlieAdapter({
-    apiKey: API_KEY,
+    tuning: TEST_PROVIDER_CALL_TUNING,
+    apiKey: new Credential(API_KEY),
     now: () => new Date(clock),
     sleep: (ms) => { clock += ms; return Promise.resolve(); },
   });

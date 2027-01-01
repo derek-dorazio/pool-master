@@ -100,7 +100,8 @@ import { contestCutoff, ContestCutoffKind, cutoffTiming } from '../../packages/c
 import { planEntitlementsOver } from './plan-entitlements';
 import type { RosterPickReads } from '../../packages/core-api/src/modules/contest-entry-picks';
 import { fieldReads } from './field-reads';
-import { InMemoryLeaderboardStore, readLeaderboardCacheMaxBoards } from '../../packages/core-api/src/modules/contests/leaderboard-cache';
+import { TEST_TUNING } from './system-config';
+import { InMemoryLeaderboardStore } from '../../packages/core-api/src/modules/contests/leaderboard-cache';
 import { SettledBoardParts } from '../../packages/core-api/src/modules/contests/settled-board-parts';
 import { sportRowKeys } from './sport-rows';
 import { entrySlotOfEventInFixture } from './contest-rows';
@@ -635,10 +636,6 @@ export class InMemoryContestWorld {
       recheckRemindersOnEvent: async (sportEventId, at) => this.recheckOpenContests((contest) => contest.sportEventIds.includes(sportEventId), at),
       recheckRemindersOfOpenContests: async (at) => this.recheckOpenContests(() => true, at),
       // The world records no draw rows, so none owes its receipts.
-      findDrawReceiptsPendingIds: async () => [],
-      findDrawReceiptsPendingOf: async () => null,
-      clearDrawReceiptsPending: async () => undefined,
-      recordDrawReceiptsFailed: async () => undefined,
       create: unexercised('ContestRepository.create'),
       replaceCoveredSlots: unexercised('ContestRepository.replaceCoveredSlots'),
       moveStatus: async (ids, move) => this.transitionContests(ids, move),
@@ -1276,8 +1273,8 @@ export class InMemoryContestWorld {
       fieldRows: { findByIds: async () => [] },
       ...noGames(),
       // The boards a task keeps (#3114). No late board is sent: see `findLeaderboardInputVersions`.
-      leaderboardStore: new InMemoryLeaderboardStore<ComputedLeaderboard>(readLeaderboardCacheMaxBoards({})),
-      settledBoardParts: new SettledBoardParts(readLeaderboardCacheMaxBoards({})),
+      leaderboardStore: new InMemoryLeaderboardStore<ComputedLeaderboard>(TEST_TUNING.cache.board.maxBoards),
+      settledBoardParts: new SettledBoardParts(TEST_TUNING.cache.board.maxBoards),
       leaderboardCacheMaxStaleMs: 0,
       // Keeps no status check past its read, so a test sees each write at once.
       contestStatusCache: new ReadCache(0),

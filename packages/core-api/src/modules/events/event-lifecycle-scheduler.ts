@@ -1,7 +1,7 @@
 /**
  * EventLifecycleScheduler: takes contests live at their cutoffs on the clock (plans/124 §3.6).
  *
- * Runs on its own fixed 5-minute interval, platform-wide and not
+ * Runs on its own interval (the regular check), platform-wide and not
  * admin-configurable (confirmed §9) — deliberately not folded into
  * the sync tick (`SyncTick`), since no provider is involved. Covers every event,
  * linked to a provider or not.
@@ -39,8 +39,6 @@ import type { Sweep, SweepFactory } from '../../core/locked-sweep';
 import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
 import { activateEventContestsJob, CONTEST_STATUSES_AT_CUTOFF } from './event-contests-job-requests';
 
-const SWEEP_INTERVAL_MS = 5 * 60 * 1000;
-
 export interface EventLifecycleSchedulerOptions {
   sportEvents: Pick<SportEventRepository, 'findIdsWithContestsAtCutoff'>;
   jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
@@ -52,6 +50,8 @@ export interface EventLifecycleSchedulerOptions {
   unitOfWork: UnitOfWork;
   logger?: FastifyBaseLogger;
   now: Clock;
+  /** How often the sweep runs. */
+  intervalMs: number;
 }
 
 export class EventLifecycleScheduler {
@@ -64,7 +64,7 @@ export class EventLifecycleScheduler {
       lockKey: JobLockKey.EVENT_LIFECYCLE_SWEEP,
       jobLock: options.jobLock,
       unitOfWork: options.unitOfWork,
-      intervalMs: SWEEP_INTERVAL_MS,
+      intervalMs: options.intervalMs,
       label: 'event lifecycle sweep',
       logger: options.logger,
     }, () => this.sweep());

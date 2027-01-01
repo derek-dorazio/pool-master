@@ -218,9 +218,6 @@ export function providerSyncFindingNeedsAction(finding: Pick<ProviderSyncFinding
     && (ACTION_NEEDED_SYNC_FINDING_SEVERITIES as readonly ProviderSyncFindingSeverity[]).includes(finding.severity);
 }
 
-/** How long a RESOLVED finding is kept after it was resolved. OPEN and WAIVED ones are kept for good. */
-export const RESOLVED_SYNC_FINDING_RETENTION_DAYS = 90;
-
 /**
  * Whether a root admin's Re-settle of its Season slot corrects a finding of this kind (18.B,
  * domain-model-concepts §4 *Not in the model*): exactly the kinds that offer it. A Re-settle

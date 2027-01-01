@@ -505,7 +505,7 @@ describe('the sync findings table', () => {
     await getPrisma().providerSyncFinding.update({ where: { id: oldWaived.id }, data: { status: ProviderSyncFindingStatus.WAIVED, waiveNote: 'Known', statusChangedAt: old } });
 
     // Through its starter, the nightly clean-up, whose deletes commit batch by batch (#3697).
-    await new NightlyCleanupScheduler({ steps: [new SyncFindingRetention(repository())], jobLock: heldHere(), now: () => NOW }).run(NOW);
+    await new NightlyCleanupScheduler({ tickMs: TEST_TUNING.checkEvery.housekeepingMs, steps: [new SyncFindingRetention(repository(), TEST_TUNING.kept.resolvedFindingsDays, TEST_TUNING.size.deleteBatch)], jobLock: heldHere(), now: () => NOW }).run(NOW);
 
     const kept = await getPrisma().providerSyncFinding.findMany({ where: { sportLeagueId: league.id }, select: { id: true } });
     expect(kept.map((row) => row.id).sort()).toEqual([newResolved.id, oldOpen.id, oldWaived.id].sort());
@@ -715,6 +715,7 @@ describe('the rate-limit finding', () => {
     const pgaQuietMinutes = (await providers.findByCode(ProviderCode.BALLDONTLIE))?.leagues.find((each) => each.code === 'pga')?.quietAfterMinutes ?? 0;
     let clock = NOW.getTime();
     const watch = new ProviderRateLimitWatch({
+      recheckMs: TEST_TUNING.checkEvery.fastMs,
       findings: new ProviderSyncFindingService({
         kindDefinitions: syncFindingKindDefinitions,
         actionDefinitions: syncFindingActionDefinitions,

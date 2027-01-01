@@ -97,13 +97,7 @@ export interface ContestDrawRecordInput {
   drawnByUserId: string | null;
   /** What the draw dealt (#2971): `fieldOrder` and every dealt id are this pool's ids. */
   pool: RosterPickPool;
-  /**
-   * The covered slot whose receipts the next receipts sweep sends (#1171, #2014): the first, in play
-   * order, of the event the draw is made on (`firstCoveredSlotOfEvent`), which is the one event a
-   * field draw deals, or the first event of a contest covering a whole Season.
-   */
-  receiptsContestSeasonSlotId: string | null;
   entries: ReadonlyArray<{ entryId: string; dealtIds: readonly string[] }>;
-  /** The follow-ups of every entry submitted by the draw (#1969), written in the draw's transaction. */
+  /** The follow-ups of the draw and of every entry it submitted (#1969), written in the draw's transaction. */
   jobs?: readonly BackgroundJobRequest[];
 }

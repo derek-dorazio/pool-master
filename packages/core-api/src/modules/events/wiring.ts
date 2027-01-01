@@ -220,6 +220,8 @@ export function createPlayerTierSetService(
     jobs: FinalBoxScoreWaitDeps['jobs'];
     /** Where a final box score overdue is raised (#2688). */
     findings: FinalBoxScoreWaitDeps['findings'];
+    /** How soon it looks again while it waits. */
+    boxScoreWait: FinalBoxScoreWaitDeps['tuning'];
     /** What follows a set being built (#3921): an event page's offer opens on it. */
     domainEvents: PlayerTierSetServiceDeps['domainEvents'];
   },
@@ -227,7 +229,7 @@ export function createPlayerTierSetService(
 ): PlayerTierSetService {
   const stats = ports.gamePlayerStats;
   return new PlayerTierSetService({
-    finalBoxScores: new FinalBoxScoreWait({ now: systemClock, stats, sportLeagues: ports.sportLeagues, providers: ports.providerSettings, jobs: options.jobs, findings: options.findings }),
+    finalBoxScores: new FinalBoxScoreWait({ now: systemClock, stats, sportLeagues: ports.sportLeagues, providers: ports.providerSettings, jobs: options.jobs, findings: options.findings, tuning: options.boxScoreWait }),
     stats,
     sportLeagues: ports.sportLeagues,
     platformTierProfiles: ports.platformTierProfiles,
@@ -867,6 +869,8 @@ export function createEventLifecycleService(
     goLiveJobs: EventLifecycleContestDeps['goLiveJobs'];
     /** The clock its jobs read once at their start; the wall clock unless a caller names another (#3082). */
     now: Clock;
+    /** How soon a settle job looks again for a contest not live yet. */
+    goLiveRecheckMs: number;
   },
 ): EventLifecycleService {
   return new EventLifecycleService(
@@ -881,6 +885,7 @@ export function createEventLifecycleService(
     options.domainEvents,
     { contestSettlement: options.contestSettlement, jobs: options.jobs, activeJobs: ports.backgroundJobs, slots: ports.slotStatuses },
     options.now,
+    options.goLiveRecheckMs,
     options.logger,
   );
 }

@@ -477,8 +477,6 @@ export interface RandomDrawWrite {
   fieldOrder: readonly string[];
   entryOrder: readonly string[];
   drawnByUserId: string | null;
-  /** The covered slot whose receipts the next receipts sweep sends (#1171, #2014); null when none. */
-  receiptsPendingContestSeasonSlotId: string | null;
   /** Each dealt pick: its round of the deal as `lineupSlot`, its place in the deal across the contest as `pickSequence`. */
   picks: ReadonlyArray<{ entryId: string; dealtId: string; lineupSlot: number; pickSequence: number }>;
 }

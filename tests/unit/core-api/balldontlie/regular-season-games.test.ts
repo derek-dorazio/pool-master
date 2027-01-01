@@ -1,3 +1,4 @@
+import { Credential } from '../../../../packages/core-api/src/core/config';
 import { StartPrecision } from '@poolmaster/shared/domain';
 import { expect } from '@jest/globals';
 import { EventGrouping, ProviderGameState, Sport } from '../../../../packages/shared/domain';
@@ -10,6 +11,7 @@ import { balldontlieLeague } from '../../../support/balldontlie-provider-rows';
 import { feedScope } from '../../../support/balldontlie-feed-scope';
 import { z } from 'zod';
 import { timed } from '../../../support/timed-starts';
+import { TEST_PROVIDER_CALL_TUNING } from '../../../support/system-config';
 
 // The adapter's read of a week's regular-season games (#2142, slice 26.4), for the first-game
 // read: against a fake BALLDONTLIE that checks every request and reply against the vendor's
@@ -26,7 +28,8 @@ function setup(league: string, routes: Record<string, FakeRoute>): { adapter: Ba
   global.fetch = api.fetch;
   let clock = Date.UTC(2025, 10, 1);
   const adapter = new BalldontlieAdapter({
-    apiKey: API_KEY,
+    tuning: TEST_PROVIDER_CALL_TUNING,
+    apiKey: new Credential(API_KEY),
     now: () => new Date(clock),
     sleep: (ms) => { clock += ms; return Promise.resolve(); },
   });

@@ -3,6 +3,7 @@ import { contestExpansionOffers } from '../../../packages/core-api/src/modules/b
 import { AppSettingsService } from '../../../packages/core-api/src/modules/platform/app-settings-service';
 import { fakeLogger } from '../../support/fake-logger';
 import { inMemoryRuntimeConfigs } from '../../support/in-memory-runtime-configs';
+import { TEST_TUNING } from '../../support/system-config';
 
 // The Payments settings group and the offers worked out from it (#987, the #931 plan §3, §4).
 
@@ -64,7 +65,7 @@ describe('BILLING_SETTINGS', () => {
     const runtimeConfigs = inMemoryRuntimeConfigs();
     const savedLists = { ...defaults.expansionPrices, PRO: [{ entriesPerContest: 75, priceCents: 1200 }] };
     runtimeConfigs.put('BILLING_CONFIG', { paymentsEnabled: false, expansionPrices: savedLists });
-    const settings = new AppSettingsService({ repository: runtimeConfigs, groups: [BILLING_SETTINGS], env: {}, logger: fakeLogger() });
+    const settings = new AppSettingsService({ refreshIntervalMs: TEST_TUNING.checkEvery.fastMs, repository: runtimeConfigs, groups: [BILLING_SETTINGS], env: {}, logger: fakeLogger() });
 
     await settings.load();
 
@@ -76,7 +77,7 @@ describe('BILLING_SETTINGS', () => {
   it('loads a row that has prices for some plans only, filling the missing plans with $0', async () => {
     const runtimeConfigs = inMemoryRuntimeConfigs();
     runtimeConfigs.put('BILLING_CONFIG', { ...defaults, planPrices: { PRO: { yearlyCents: 9900, monthlyCents: 999 } } });
-    const settings = new AppSettingsService({ repository: runtimeConfigs, groups: [BILLING_SETTINGS], env: {}, logger: fakeLogger() });
+    const settings = new AppSettingsService({ refreshIntervalMs: TEST_TUNING.checkEvery.fastMs, repository: runtimeConfigs, groups: [BILLING_SETTINGS], env: {}, logger: fakeLogger() });
 
     await settings.load();
 

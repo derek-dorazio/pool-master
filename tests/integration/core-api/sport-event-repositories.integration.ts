@@ -53,6 +53,7 @@ import { moveEventStatus } from '../../support/sport-event-status';
 import { newTemplateRulesConfigurationId, testRules } from '../../support/rules-configuration';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { roundInAnotherEventsSlot } from '../../support/unreachable-states';
+import { TEST_TUNING } from '../../support/system-config';
 
 // The event-core write ports and the FIELD Game port (#236, #2008) against real Postgres:
 // what each write leaves in the tables, that "all or none" is all or none, and that
@@ -1082,7 +1083,7 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
     const jobs = integrationOwners().jobQueue.backgroundJobs;
     return {
       jobs,
-      scheduler: runnableSweep((sweeps) => new SportEventAutoReleaseScheduler({ sweeps,
+      scheduler: runnableSweep((sweeps) => new SportEventAutoReleaseScheduler({ intervalMs: TEST_TUNING.checkEvery.housekeepingMs, sweeps,
         unitOfWork: integrationJobUnitOfWork(),
         sportEvents: repos().events,
         jobs: new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart }),

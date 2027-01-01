@@ -5,11 +5,13 @@
  * lists them. The offer reads the column (`offersClutchCard`), so a column that drifted from the
  * adapter would offer a card with no players, or hide one that has them.
  */
+import { Credential } from '../../../packages/core-api/src/core/config';
 import { expect } from '@jest/globals';
 import { ContestType, ProviderCode } from '@poolmaster/shared/domain';
 import { BalldontlieAdapter } from '../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { balldontlieLeague } from '../../support/balldontlie-provider-rows';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { TEST_PROVIDER_CALL_TUNING } from '../../support/system-config';
 
 beforeAll(async () => {
   await setupIntegrationTests();
@@ -44,7 +46,7 @@ describe('a provider league lists its players exactly where its roster is read (
       select: { code: true, listsPlayers: true, sport: { select: { sport: true } } },
       orderBy: { code: 'asc' },
     });
-    const adapter = new BalldontlieAdapter({ now: () => new Date(), apiKey: 'test-api-key' });
+    const adapter = new BalldontlieAdapter({ tuning: TEST_PROVIDER_CALL_TUNING, now: () => new Date(), apiKey: new Credential('test-api-key') });
 
     const read = [];
     for (const league of leagues) read.push({ code: league.code, listsPlayers: await rosterRequestsOf(adapter, league.code, league.sport.sport) > 0 });
