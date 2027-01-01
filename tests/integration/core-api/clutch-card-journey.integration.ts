@@ -392,8 +392,8 @@ describe('a Clutch Card through the API (#2030)', () => {
     const team = await card.pick(playoff.teamRowOf(0));
     const otherSet = await card.pick(lateRow.id);
 
-    expect([team.statusCode, errorCode(team)]).toEqual([400, 'PARTICIPANT_NOT_SELECTABLE']);
-    expect([otherSet.statusCode, errorCode(otherSet)]).toEqual([400, 'TIER_MISSING']);
+    expect([team.statusCode, errorCode(team)]).toEqual([422, 'PARTICIPANT_NOT_SELECTABLE']);
+    expect([otherSet.statusCode, errorCode(otherSet)]).toEqual([409, 'TIER_MISSING']);
     await expect(prisma.contestEntryPick.count({ where: { entryId: card.entryId } })).resolves.toBe(0);
   });
 

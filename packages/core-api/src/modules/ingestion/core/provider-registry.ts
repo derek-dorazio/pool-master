@@ -18,16 +18,16 @@ import type { SportDataProvider } from './provider-interface';
 
 /**
  * A sport league whose provider cannot be resolved (#2073): it has no selected provider mapping
- * (422 SPORT_LEAGUE_NOT_SYNCED), or the provider that mapping names is switched off or was not
- * built in this task (404 PROVIDER_NOT_FOUND). Neither falls back to another provider of the sport.
+ * (409 SPORT_LEAGUE_NOT_SYNCED), or the provider that mapping names is switched off or was not
+ * built in this task (409 PROVIDER_NOT_RUNNING). Neither falls back to another provider of the sport.
  */
 export class LeagueProviderNotResolvedError extends Error {
-  readonly statusCode: 404 | 422;
+  readonly statusCode: number;
 
-  constructor(message: string, readonly code: 'SPORT_LEAGUE_NOT_SYNCED' | 'PROVIDER_NOT_FOUND') {
+  constructor(message: string, readonly code: 'SPORT_LEAGUE_NOT_SYNCED' | 'PROVIDER_NOT_RUNNING') {
     super(message);
     this.name = 'LeagueProviderNotResolvedError';
-    this.statusCode = code === 'PROVIDER_NOT_FOUND' ? 404 : 422;
+    this.statusCode = 422;
   }
 }
 
@@ -96,7 +96,7 @@ export class ProviderRegistry {
   forMapping<M extends ResolvableMapping>(leagueName: string, mapping: M): { provider: SportDataProvider; mapping: M } {
     const provider = this.running({ code: mapping.providerCode, isEnabled: mapping.providerIsEnabled });
     if (provider === null) {
-      throw new LeagueProviderNotResolvedError(`${leagueName} syncs from ${mapping.providerName}, which is not running here.`, 'PROVIDER_NOT_FOUND');
+      throw new LeagueProviderNotResolvedError(`${leagueName} syncs from ${mapping.providerName}, which is not running here.`, 'PROVIDER_NOT_RUNNING');
     }
     return { provider, mapping };
   }

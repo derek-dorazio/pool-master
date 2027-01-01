@@ -14,6 +14,7 @@ import { EventPageListResponseSchema, EventPageResponseSchema } from '@poolmaste
 import { cleanupTestData, createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { DAY, get, okBody } from '../list-route-seeds';
 import { expectConstantQueries } from '../query-scaling';
+import { recordStatements } from '../statement-log';
 import { participantLeagueId } from '../../support/participant-league';
 import { fixtureSeasonId, keyedSlotDefinitionId, seasonSlotOfDefinition } from '../../support/event-edition';
 import { SYNCED_SLOT_KEY_PREFIX, uniqueTestSlotLabel } from '../../support/test-slots';
@@ -127,6 +128,9 @@ function seedSiblingPage() {
   return seedPage(1, 999);
 }
 
+/** What the page list's read costs, as it did before it said when to read it again (#4401). */
+const EVENT_PAGES_STATEMENTS = 16;
+
 describe('event pages cost the same statements for 2 offers as for 20', () => {
   it('GET the event page list: the same statements for 2 pages as for 20 (#1316)', async () => {
     await expectConstantQueries({
@@ -139,6 +143,20 @@ describe('event pages cost the same statements for 2 offers as for 20', () => {
       rowsShown: (response) => okBody(response, EventPageListResponseSchema).eventPages
         .filter((page) => page.urlSegment.startsWith(URL_SEGMENT_PREFIX) && page.offers.length === 1).length,
     });
+  });
+
+  it('GET the event page list: when to read it again is the soonest time ahead that its offers show, read by no statement of its own (#4401)', async () => {
+    await seedPage(2, 1000);
+    const viewer = await createTestUser();
+
+    const { result, statements } = await recordStatements(() => get(`/api/v1/event-pages/?sport=${Sport.FOOTBALL}`, viewer));
+
+    const { eventPages, answeredAt, checkAgainAt } = okBody(result, EventPageListResponseSchema);
+    const shown = eventPages.flatMap((page) => page.offers.flatMap(({ closesAt, nextSlot }) => [closesAt, nextSlot.startDate, nextSlot.endDate]));
+    const ahead = shown.filter((time): time is string => time !== null && time > answeredAt).sort();
+    expect(ahead.length).toBeGreaterThan(0);
+    expect(checkAgainAt).toBe(ahead[0]);
+    expect(statements).toHaveLength(EVENT_PAGES_STATEMENTS);
   });
 
   it('GET the event page list filtered by contest type: the same statements for 2 pages as for 20 (#2507)', async () => {

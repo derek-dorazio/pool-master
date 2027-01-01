@@ -1270,7 +1270,7 @@ describe('ContestService', () => {
       const result = await service.listEntries('contest-1', 'user-1');
 
       expect(result).toEqual({
-        entries: [{ id: 'entry-1', name: "Derek's Squad 1", squadId: 'squad-1', squadName: "Derek's Squad", hasEntered: true }],
+        entries: [{ id: 'entry-1', name: "Derek's Squad 1", squadId: 'squad-1', squadName: "Derek's Squad", hasEntered: true, currentPick: null }],
         enteredTeamCount: 1,
         leagueTeamCount: 0,
       });
@@ -2956,7 +2956,7 @@ describe('ContestService list reads', () => {
       }),
     });
 
-    const entries = await service.listMyLeagueEntries('league-1', 'user-1');
+    const { entries } = await service.listMyLeagueEntries('league-1', 'user-1');
 
     expect(entries.map((entry) => entry.id)).toEqual(['entry-1']);
   });

@@ -1,8 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { ContestResultCount, CupStatus } from '@poolmaster/contract';
 import type { ChampionshipDto, ChampionshipStandingRowDto, ContestResultSummaryDto, HistoryCupDto, HistoryYearDto } from '@/lib/api';
-import { formatCupPointsCount, formatOrdinal } from '@/features/shared/ui';
-import { joinNames } from './cup-view';
+import { formatAndList, formatCupPointsCount, formatOrdinal } from '@/features/shared/ui';
 
 /** The squads in 1st, once any contest has counted; nobody leads a championship still at 0. */
 function championshipLeaders(championship: ChampionshipDto): ChampionshipStandingRowDto[] {
@@ -41,7 +40,7 @@ export function describeChampionshipStanding(championship: ChampionshipDto, loca
       ? displayString('page.championships.viewNoneCounted', { year: championship.year })
       : displayString('page.championships.viewNoneCountedYet', { year: championship.year });
   }
-  const names = joinNames(leaders.map((row) => row.squadName));
+  const names = formatAndList(leaders.map((row) => row.squadName), locale);
   if (championship.isOver) {
     return leaders.length === 1 ? displayString('page.championships.viewWonWith', { names, points: formatCupPointsCount(leaders[0]?.points ?? 0, locale) }) : displayString('page.championships.viewShareChampionship', { names });
   }
@@ -84,9 +83,9 @@ export function describeContestResultFilter(filter: ContestResultFilter | null, 
 export type ContestResultState = { badge: ContestResultCount | null; note: string };
 
 /** A final contest's line: who won it and how many entries, or why it has no winner; and whether it counted. */
-export function describeContestResult(contest: ContestResultSummaryDto): ContestResultState {
+export function describeContestResult(contest: ContestResultSummaryDto, locale: string): ContestResultState {
   const entries = displayString('page.championships.viewEntries', { count: contest.rankedEntryCount });
-  const won = displayString('page.championships.viewWonBy', { names: joinNames(contest.winners.map((winner) => winner.squadName)), entries });
+  const won = displayString('page.championships.viewWonBy', { names: formatAndList(contest.winners.map((winner) => winner.squadName), locale), entries });
   switch (contest.count) {
     case ContestResultCount.COUNTED:
       return { badge: null, note: won };
@@ -106,11 +105,11 @@ export function historyYearTitle(year: Pick<HistoryYearDto, 'year' | 'isOver'>):
 }
 
 /** Who won the year's championship, or leads it while the year runs. */
-export function describeHistoryChampions(year: HistoryYearDto): string {
+export function describeHistoryChampions(year: HistoryYearDto, locale: string): string {
   if (!year.champions.length) {
     return displayString('page.championships.viewNoChampionship');
   }
-  const names = joinNames(year.champions.map((squad) => squad.squadName));
+  const names = formatAndList(year.champions.map((squad) => squad.squadName), locale);
   if (!year.isOver) {
     return displayString('page.championships.viewHistoryLead', { names, count: year.champions.length });
   }
@@ -118,11 +117,11 @@ export function describeHistoryChampions(year: HistoryYearDto): string {
 }
 
 /** A cup's line on All years: its champions once crowned, its leaders while open, or nobody yet. */
-export function describeHistoryCup(cup: HistoryCupDto): string {
+export function describeHistoryCup(cup: HistoryCupDto, locale: string): string {
   if (!cup.winners.length) {
     return cup.status === CupStatus.CROWNED ? displayString('page.championships.viewCrowned') : displayString('page.championships.viewNobodyLeads');
   }
-  const names = joinNames(cup.winners.map((squad) => squad.squadName));
+  const names = formatAndList(cup.winners.map((squad) => squad.squadName), locale);
   return cup.status === CupStatus.CROWNED ? displayString('page.championships.viewCupWonBy', { names }) : displayString('page.championships.viewHistoryLead', { names, count: cup.winners.length });
 }
 

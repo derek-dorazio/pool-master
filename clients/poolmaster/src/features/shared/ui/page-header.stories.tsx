@@ -1,9 +1,11 @@
+import { ContestStatus } from "@poolmaster/contract";
 import type { StoryObj } from "@storybook/react-vite";
 import { Trophy } from "lucide-react";
+import { actionOf } from "./action-of";
 import { Button } from "./button";
 import { Input } from "./form-field";
 import { PageHeader, Breadcrumbs } from "./page-header";
-import { Chip, StatusBadge } from "./status-badge";
+import { Chip } from "./status-badge";
 import { YearPicker } from "./year-picker";
 import { FormPage } from "./form-page";
 import { Page } from "./page";
@@ -36,7 +38,7 @@ type Story = StoryObj<typeof meta>;
 
 /** Title and fact line: the shape almost every page uses. */
 export const WithFacts: Story = {
-  args: { meta: "Weekend Warriors · 3 active contests" },
+  args: { facts: [{ kind: "text", text: "Weekend Warriors" }, { kind: "text", text: "3 active contests" }] },
 };
 
 /** The status slot at the far right of the first line: Live, Final or a count. */
@@ -44,8 +46,8 @@ export const WithStatus: Story = {
   args: {
     breadcrumbs: [{ href: "/contests", label: "Contests" }, { label: "Masters Tournament" }],
     title: "Masters Tournament",
-    meta: "Golf · Tiered picks · 42 entries",
-    status: <StatusBadge tone="live">Live</StatusBadge>,
+    facts: [{ kind: "text", text: "Golf" }, { kind: "text", text: "Tiered picks" }, { kind: "text", text: "42 entries" }],
+    status: { kind: "status", enumName: "ContestStatus", value: ContestStatus.ACTIVE },
   },
 };
 
@@ -53,7 +55,7 @@ export const WithIconAndActions: Story = {
   args: {
     title: "Championships",
     icon: <Trophy aria-hidden size={24} />,
-    meta: "Every season's winners",
+    facts: [{ kind: "text", text: "Every season's winners" }],
     actions: <Button size="sm" variant="secondary">Edit</Button>,
     status: <Chip tone="brandTint">3 seasons</Chip>,
     tabsEnd: <YearPicker onChange={() => undefined} value={2026} years={[2026, 2025, 2024]} />,
@@ -64,7 +66,7 @@ export const WithIconAndActions: Story = {
 export const WithSearch: Story = {
   args: {
     title: "Members",
-    meta: "24 members",
+    facts: [{ kind: "text", text: "24 members" }],
     search: <Input aria-label="Search members" placeholder="Search members" />,
   },
 };
@@ -73,4 +75,11 @@ export const BreadcrumbsOnly: StoryObj = {
   render: () => (
     <Breadcrumbs items={[{ href: "/", label: "Home" }, { href: "/league", label: "Weekend Warriors" }, { label: "Settings" }]} />
   ),
+};
+
+/** An unavailable Create says why under itself; the button beside it stays on the same top edge. */
+export const WithAnUnavailableAction: Story = {
+  args: {
+    actions: [actionOf.create({ label: "Create contest", to: "/new", unavailable: "Your plan has no contests left this year." }), actionOf.goes({ label: "See plans", to: "/plans" })],
+  },
 };

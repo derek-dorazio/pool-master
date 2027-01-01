@@ -51,7 +51,7 @@ describe('My account › Sign-in', () => {
   it('keeps the dialog open with the server refusal when the current password is wrong', async () => {
     primeMyAccount();
     mockApi.changeUserPassword.mockResolvedValue({
-      error: { error: { code: 'INVALID_CURRENT_PASSWORD', message: 'Current password is incorrect.' } },
+      error: { error: { code: 'INVALID_CURRENT_PASSWORD', kind: 'VALIDATION', message: 'Current password is incorrect.' } },
     });
 
     renderMyAccount();

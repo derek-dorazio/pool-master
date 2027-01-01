@@ -85,22 +85,22 @@ const leagueStatusOf = async (leagueId: string) =>
   (await getPrisma().league.findUnique({ where: { id: leagueId }, select: { status: true } }))?.status ?? null;
 
 describe('a league\'s status moves once, and only an inactive league is deleted', () => {
-  it('lets one of two inactivations through and answers the other 400 LEAGUE_ALREADY_INACTIVE', async () => {
+  it('lets one of two inactivations through and answers the other 409 LEAGUE_ALREADY_INACTIVE', async () => {
     const { commissioner, leagueId } = await league('Twice Inactivated');
 
     const answers = await inTurn(leagueId, () => inactivate(commissioner, leagueId), () => inactivate(commissioner, leagueId));
 
-    expect(answers.map(statusAndCode)).toEqual(['200', '400 LEAGUE_ALREADY_INACTIVE']);
+    expect(answers.map(statusAndCode)).toEqual(['200', '409 LEAGUE_ALREADY_INACTIVE']);
     await expect(leagueStatusOf(leagueId)).resolves.toBe(LeagueStatus.INACTIVE);
   });
 
-  it('refuses to delete a league activated at the same moment, first, with 400 LEAGUE_DELETE_REQUIRES_INACTIVE, keeping it active', async () => {
+  it('refuses to delete a league activated at the same moment, first, with 409 LEAGUE_DELETE_REQUIRES_INACTIVE, keeping it active', async () => {
     const { commissioner, leagueId, leagueCode } = await league('Activated Then Deleted');
     expect((await inactivate(commissioner, leagueId)).statusCode).toBe(200);
 
     const [activated, deleted] = await inTurn(leagueId, () => activate(commissioner, leagueId), () => deleteLeague(commissioner, leagueId, leagueCode));
 
-    expect([statusAndCode(activated), statusAndCode(deleted)]).toEqual(['200', '400 LEAGUE_DELETE_REQUIRES_INACTIVE']);
+    expect([statusAndCode(activated), statusAndCode(deleted)]).toEqual(['200', '409 LEAGUE_DELETE_REQUIRES_INACTIVE']);
     await expect(leagueStatusOf(leagueId)).resolves.toBe(LeagueStatus.ACTIVE);
   });
 

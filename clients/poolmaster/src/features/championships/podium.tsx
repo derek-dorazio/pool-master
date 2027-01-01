@@ -1,6 +1,5 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { formatCupPoints, Text, useDisplayPreferences } from '@/features/shared/ui';
-import { joinNames } from './cup-view';
+import { formatAndList, formatCupPoints, Text, useDisplayPreferences } from '@/features/shared/ui';
 import type { PodiumStep } from './championship-view';
 
 /** Each step's colours (in the stylesheet) and height, 1st tallest. */
@@ -31,7 +30,7 @@ export function Podium({ focusSquadId, steps, testId }: { focusSquadId: string |
         return (
           <li className="flex flex-col items-center gap-1 text-center" data-testid={`${testId}-${place}`} key={place}>
             <Text variant="strong" weight={isFocus ? 'bold' : 'semibold'}>
-              {joinNames(step.squads.map((squad) => squad.squadName))}
+              {formatAndList(step.squads.map((squad) => squad.squadName), locale)}
             </Text>
             <Text variant="caption">{displayString('page.championships.cupPoints', { points: formatCupPoints(step.squads[0]?.points ?? 0, locale) })}</Text>
             <span className={`flex w-full items-center justify-center rounded-t-lg ${STEP_CLASS[place]}`} data-testid={`${testId}-${place}-step`}>

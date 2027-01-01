@@ -218,7 +218,7 @@ describe('pool-master-rop.23: JoinLeaguePage generated DTO fixtures', () => {
       error: {
         error: {
           code: 'LEAGUE_INVITATION_ALREADY_ACCEPTED',
-          message: 'This invitation has already been accepted.',
+          kind: 'INVALID_LINK', message: 'This invitation has already been accepted.',
         },
       },
     });
@@ -256,8 +256,8 @@ describe('Joining a league from an invite link', () => {
   }
 
   it('asks a signed-out visitor to sign in or create an account, returning them to this invite, with no join button', async () => {
-    getCurrentUserMock.mockResolvedValue({ error: { error: { code: 'AUTH_SESSION_REQUIRED', message: 'Sign in.' } } });
-    refreshTokenMock.mockResolvedValue({ error: { error: { code: 'AUTH_SESSION_REQUIRED', message: 'Sign in.' } } });
+    getCurrentUserMock.mockResolvedValue({ error: { error: { code: 'AUTH_SESSION_REQUIRED', kind: 'NOT_SIGNED_IN', message: 'Sign in.' } } });
+    refreshTokenMock.mockResolvedValue({ error: { error: { code: 'AUTH_SESSION_REQUIRED', kind: 'NOT_SIGNED_IN', message: 'Sign in.' } } });
     getInvitationPreviewMock.mockResolvedValue(apiSuccess(getInvitationPreviewData(buildInvitationPreview())));
 
     renderJoinLeaguePage();
@@ -274,7 +274,7 @@ describe('Joining a league from an invite link', () => {
 
   it('says the invitation could not be loaded and offers no join button when the preview fails', async () => {
     signIn();
-    getInvitationPreviewMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Something broke' } }, status: 500 });
+    getInvitationPreviewMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Something broke' } }, status: 500 });
 
     renderJoinLeaguePage();
 
@@ -302,7 +302,7 @@ describe('Joining a league from an invite link', () => {
 
   it('shows the not-found dead-link page for an invite code the server does not know, instead of a Try again', async () => {
     signIn();
-    getInvitationPreviewMock.mockResolvedValue({ error: { error: { code: 'LEAGUE_INVITATION_NOT_FOUND', message: 'Not found.' } }, status: 404 });
+    getInvitationPreviewMock.mockResolvedValue({ error: { error: { code: 'LEAGUE_INVITATION_NOT_FOUND', kind: 'NOT_FOUND', message: 'Not found.' } }, status: 404 });
 
     renderJoinLeaguePage();
 
@@ -392,7 +392,7 @@ describe('Joining a league from an invite link', () => {
     signIn();
     getInvitationPreviewMock.mockResolvedValue(apiSuccess(getInvitationPreviewData(buildInvitationPreview())));
     acceptInvitationMock.mockResolvedValue({
-      error: { error: { code: 'LEAGUE_ALREADY_MEMBER', message: 'You are already a member of this league', details: { offers: 'GO_TO_LEAGUE' } } },
+      error: { error: { code: 'LEAGUE_ALREADY_MEMBER', kind: 'CONFLICT', message: 'You are already a member of this league', details: { offers: 'GO_TO_LEAGUE' } } },
     });
 
     renderJoinLeaguePage();
@@ -408,7 +408,7 @@ describe('Joining a league from an invite link', () => {
     signIn();
     getInvitationPreviewMock.mockResolvedValue(apiSuccess(getInvitationPreviewData(buildInvitationPreview())));
     acceptInvitationMock.mockResolvedValueOnce({
-      error: { error: { code: 'SQUAD_NAME_TAKEN', message: 'Someone in this league already uses the name "Taken Name"', details: { field: 'teamName' } } },
+      error: { error: { code: 'SQUAD_NAME_TAKEN', kind: 'CONFLICT', message: 'Someone in this league already uses the name "Taken Name"', details: { field: 'teamName' } } },
     });
     acceptInvitationMock.mockResolvedValueOnce(apiSuccess(acceptInvitationData(buildAcceptedLeagueMembership())));
 

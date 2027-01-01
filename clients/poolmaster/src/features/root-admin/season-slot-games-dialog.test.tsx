@@ -133,7 +133,7 @@ describe('A Season slot\'s confirmed games', () => {
   it('shows a refused save\'s message and keeps the dialog open', async () => {
     getGamesMock.mockImplementation(() => ({ data: { slot: games() } }));
     setGamesMock.mockImplementation(() => ({
-      error: { error: { code: 'SPORT_EVENT_GAMES_LOCKED', message: 'Sport event event-1 is released.' } }, response: { status: 409 },
+      error: { error: { code: 'SPORT_EVENT_GAMES_LOCKED', kind: 'CONFLICT', message: 'Sport event event-1 is released.' } }, response: { status: 409 },
     }));
     renderSection([slot(BOWL_ID)]);
 
@@ -164,7 +164,7 @@ describe('A Season slot\'s confirmed games', () => {
   });
 
   it('shows the read\'s failure in place of the games dialog', async () => {
-    getGamesMock.mockImplementation(() => ({ error: { error: { code: 'SEASON_SLOT_NOT_FOUND', message: 'Season slot was not found.' } }, response: { status: 404 } }));
+    getGamesMock.mockImplementation(() => ({ error: { error: { code: 'SEASON_SLOT_NOT_FOUND', kind: 'NOT_FOUND', message: 'Season slot was not found.' } }, response: { status: 404 } }));
     renderSection([slot(BOWL_ID)]);
 
     await userEvent.click(screen.getByTestId(`root-admin-league-structure-season-slot-${BOWL_ID}-games`));

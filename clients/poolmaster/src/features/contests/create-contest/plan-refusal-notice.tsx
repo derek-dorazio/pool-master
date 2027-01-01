@@ -7,7 +7,7 @@ import { FormPageRefusal, Notice, TextLink } from '@/features/shared/ui';
 
 /**
  * Create refused because the league's plan has no room for another sports league this year
- * (409 PLAN_SPORTS_LEAGUE_LIMIT_REACHED, #947, #3960): every league sees every event, and this is
+ * (403 PLAN_SPORTS_LEAGUE_LIMIT_REACHED, #947, #3960): every league sees every event, and this is
  * where the plan is sold. The cap and plan are the league's own (`planEntitlements`); the plan to
  * move to is the API's (`LeaguePlanUsageResponse.upgradeTo`). The sentence waits for that read:
  * with a plan named it offers the upgrade, with none (the top plan) it stops at the cap, and if the

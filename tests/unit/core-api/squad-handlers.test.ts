@@ -5,9 +5,8 @@
  * error handler unchanged.
  */
 import { expect } from '@jest/globals';
-import { TeamIconKey } from '@poolmaster/shared/domain';
+import { CodedError, TeamIconKey } from '@poolmaster/shared/domain';
 import { buildSquadDto, buildSquadMembershipDto } from '../../factories';
-import { SquadNotFoundError, SquadOperationError } from '../../../packages/core-api/src/modules/squads/errors';
 import { createSquadHandlers } from '../../../packages/core-api/src/modules/squads/handler';
 import { SquadService } from '../../../packages/core-api/src/modules/squads/service';
 import type { AuthUser } from '../../../packages/core-api/src/plugins/auth-guard';
@@ -107,18 +106,12 @@ describe('team route handlers: success', () => {
 });
 
 describe('team route handlers: refusals', () => {
-  it.each(names)('%s answers a missing team with 404 SQUAD_NOT_FOUND', async (handler) => {
+  it.each(names)('%s passes a refusal the service throws on unchanged, for the app\'s error handler to answer from its code', async (handler) => {
     const { method, request } = operations[handler];
-    const handlers = handlersOver(squadService({ [method]: () => Promise.reject(new SquadNotFoundError('Squad not found')) }));
+    const refused = new CodedError('SQUAD_MEMBERSHIP_CONFLICT', 'Not allowed');
+    const handlers = handlersOver(squadService({ [method]: () => Promise.reject(refused) }));
 
-    expect(await callHandler(handlers[handler], request())).toMatchObject({ statusCode: 404, body: { error: { code: 'SQUAD_NOT_FOUND' } } });
-  });
-
-  it.each(names)('%s answers a refused change with 400 and the service\'s code', async (handler) => {
-    const { method, request } = operations[handler];
-    const handlers = handlersOver(squadService({ [method]: () => Promise.reject(new SquadOperationError('Not allowed', 'SQUAD_MEMBERSHIP_CONFLICT')) }));
-
-    expect(await callHandler(handlers[handler], request())).toMatchObject({ statusCode: 400, body: { error: { code: 'SQUAD_MEMBERSHIP_CONFLICT' } } });
+    await expect(callHandler(handlers[handler], request())).rejects.toBe(refused);
   });
 
   it.each(names)('%s passes an unexpected failure on to the global error handler', async (handler) => {

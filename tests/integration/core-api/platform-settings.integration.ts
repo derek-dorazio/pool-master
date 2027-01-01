@@ -344,7 +344,7 @@ describe('settings routes (contract verification)', () => {
     const storedAfterRefusals = await getPrisma().platformRuntimeConfig.count();
     const saved = await save({ ENTRIES_PER_CONTEST: { FREE: 25, PRO: 25, PREMIUM: null, PLATINUM: null } });
 
-    expect(falling.statusCode).toBe(400);
+    expect(falling.statusCode).toBe(422);
     expect(falling.json<{ error: { code: string } }>().error.code).toBe('SETTINGS_INVALID');
     expect(zero.statusCode).toBe(400);
     expect(storedAfterRefusals).toBe(0);

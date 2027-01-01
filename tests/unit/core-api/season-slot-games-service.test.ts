@@ -119,7 +119,7 @@ describe('SeasonSlotGamesService', () => {
     await expect(serviceOver(null).service.slotGames('gone')).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_FOUND', statusCode: 404 });
   });
 
-  it('answers 422 SPORT_LEAGUE_SEASON_NOT_MAPPED when the provider has no id for the Season', async () => {
+  it('answers 409 SPORT_LEAGUE_SEASON_NOT_MAPPED when the provider has no id for the Season', async () => {
     const { service } = serviceOver(choicesOf({ provider: { sportLeagueProviderMappingId: 'mapping', providerSeasonId: null } }));
 
     await expect(service.slotGames('titles')).rejects.toMatchObject({ code: 'SPORT_LEAGUE_SEASON_NOT_MAPPED', statusCode: 422 });
@@ -171,7 +171,7 @@ describe('SeasonSlotGamesService', () => {
     expect(writes).toHaveLength(1);
   });
 
-  it('refuses with 409 SEASON_SLOT_TAKES_NO_CONFIRMED_GAMES a slot with no provider mapping', async () => {
+  it('refuses with 422 SEASON_SLOT_TAKES_NO_CONFIRMED_GAMES a slot with no provider mapping', async () => {
     const { service } = serviceOver(choicesOf({ provider: null }));
 
     await expect(service.setSlotGames('titles', [], 'admin')).rejects.toMatchObject({ code: 'SEASON_SLOT_TAKES_NO_CONFIRMED_GAMES', statusCode: 409 });

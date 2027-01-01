@@ -109,7 +109,7 @@ export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions
       tags: ['Squads'],
       summary: 'Create a squad in a league',
       description:
-        'Creates a squad in the target league for commissioner or member-managed squad participation. 400 SQUAD_NAME_TAKEN when another team in the league holds the name, its `details` a `SquadNameRefusalDetails` naming the field `name`.',
+        'Creates a squad in the target league for commissioner or member-managed squad participation. 409 SQUAD_NAME_TAKEN when another team in the league holds the name, its `details` a `SquadNameRefusalDetails` naming the field `name`.',
       operationId: 'createLeagueSquad',
       body: schemaRef('CreateSquadRequest'),
       response: {
@@ -118,6 +118,7 @@ export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions
         401: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
+        409: schemaRef('ErrorEnvelope'),
       },
     },
     handler: handler.createSquad,
@@ -148,7 +149,7 @@ export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions
       tags: ['Squads'],
       summary: 'Update squad details',
       description:
-        'Updates mutable squad fields such as naming and presentation detail for an active squad owner, league commissioner, or root admin. 400 SQUAD_NAME_TAKEN when another team in the league holds the name, its `details` a `SquadNameRefusalDetails` naming the field `name`. 400 SQUAD_INACTIVE for an inactive team, which its `changeRefusal` says first. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.',
+        'Updates mutable squad fields such as naming and presentation detail for an active squad owner, league commissioner, or root admin. 409 SQUAD_NAME_TAKEN when another team in the league holds the name, its `details` a `SquadNameRefusalDetails` naming the field `name`. 409 SQUAD_INACTIVE for an inactive team, which its `changeRefusal` says first. 409 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.',
       operationId: 'updateLeagueSquad',
       body: schemaRef('UpdateSquadRequest'),
       response: {
@@ -157,6 +158,8 @@ export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions
         401: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
+        409: schemaRef('ErrorEnvelope'),
+        422: schemaRef('ErrorEnvelope'),
       },
     },
     handler: handler.updateSquad,
@@ -169,7 +172,7 @@ export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions
       tags: ['Squads'],
       summary: 'Inactivate a squad',
       description:
-        'Inactivates the target squad, preserves its history, removes its active owners from the league, and revokes its pending co-owner invitations so an old invite cannot revive it. Refused with LEAGUE_LAST_COMMISSIONER_REQUIRED when the squad\'s owners are every active commissioner the league has. It does NOT touch their user accounts — they can still sign in, and a commissioner can invite them back, which restores their original squad (#218). 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.\n\n**League commissioners and root admins only (#219).** Squad owners may invite and remove co-owners on their own squad, but ending a squad also ends its owners\' league memberships, so it is league administration rather than squad management.',
+        'Inactivates the target squad, preserves its history, removes its active owners from the league, and revokes its pending co-owner invitations so an old invite cannot revive it. Refused with LEAGUE_LAST_COMMISSIONER_REQUIRED when the squad\'s owners are every active commissioner the league has. It does NOT touch their user accounts — they can still sign in, and a commissioner can invite them back, which restores their original squad (#218). 409 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.\n\n**League commissioners and root admins only (#219).** Squad owners may invite and remove co-owners on their own squad, but ending a squad also ends its owners\' league memberships, so it is league administration rather than squad management.',
       operationId: 'inactivateLeagueSquad',
       response: {
         200: schemaRef('SquadResponse'),
@@ -177,6 +180,7 @@ export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions
         401: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
+        409: schemaRef('ErrorEnvelope'),
       },
     },
     handler: handler.inactivateSquad,
@@ -188,7 +192,7 @@ export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions
       tags: ['Squads'],
       summary: 'Permanently delete an inactive squad',
       description:
-        'Permanently deletes an inactive squad and cascades related squad-owned data. This route is root-admin only and exists to support QA cleanup flows from the web app. Refused with 400 SQUAD_DELETE_REQUIRES_INACTIVE for an active squad, and with 400 SQUAD_DELETE_HAS_RESULTS for a squad with a place in a finished contest, or named by a closed championship year or a crowned cup, whose results they keep. A squad that only entered a contest of a closed year counts.',
+        'Permanently deletes an inactive squad and cascades related squad-owned data. This route is root-admin only and exists to support QA cleanup flows from the web app. Refused with 409 SQUAD_DELETE_REQUIRES_INACTIVE for an active squad, and with 409 SQUAD_DELETE_HAS_RESULTS for a squad with a place in a finished contest, or named by a closed championship year or a crowned cup, whose results they keep. A squad that only entered a contest of a closed year counts.',
       operationId: 'deleteLeagueSquad',
       response: {
         200: schemaRef('SuccessResponse'),
@@ -196,6 +200,7 @@ export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions
         401: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
+        409: schemaRef('ErrorEnvelope'),
       },
     },
     handler: handler.deleteSquad,
@@ -207,7 +212,7 @@ export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions
       tags: ['Squads'],
       summary: 'Remove a squad owner',
       description:
-        'Removes the owner relationship between the target user and squad. The backend blocks removal of the final active owner and requires squad inactivation instead. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.',
+        'Removes the owner relationship between the target user and squad. The backend blocks removal of the final active owner and requires squad inactivation instead. 409 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.',
       operationId: 'removeSquadOwner',
       response: {
         200: schemaRef('SquadMembershipResponse'),
@@ -215,6 +220,7 @@ export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions
         401: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
+        409: schemaRef('ErrorEnvelope'),
       },
     },
     handler: handler.removeOwner,
@@ -245,7 +251,7 @@ export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions
       tags: ['Squads'],
       summary: 'Invite a co-owner by email',
       description:
-        'Starts the co-owner invite flow for a squad. Existing PoolMaster users outside the league may be provisioned immediately; current league members are rejected. An inactive league refuses with 400 `LEAGUE_INACTIVE`. Active squad owners, league commissioners, and root admins may start this flow.',
+        'Starts the co-owner invite flow for a squad. Existing PoolMaster users outside the league may be provisioned immediately; current league members are rejected. An inactive league refuses with 409 `LEAGUE_INACTIVE`. Active squad owners, league commissioners, and root admins may start this flow.',
       operationId: 'createSquadOwnerInvitation',
       body: schemaRef('CreateSquadOwnerInvitationRequest'),
       response: {
@@ -254,6 +260,7 @@ export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions
         401: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
+        409: schemaRef('ErrorEnvelope'),
       },
     },
     handler: ownerInvitationHandler.inviteOwner,
@@ -265,7 +272,7 @@ export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions
       tags: ['Squads'],
       summary: 'Replace an active squad owner',
       description:
-        'Guided replacement flow that removes the selected current owner (ending their squad and league membership, as removing an owner does) and starts the same co-owner invite/provisioning flow for the replacement email. Refused when the owner being replaced is the league\'s last active commissioner, and in an inactive league (400 `LEAGUE_INACTIVE`). A squad owner may replace a co-owner; a league commissioner or root admin may also replace a squad\'s only owner, and the squad stays active for the replacement.',
+        'Guided replacement flow that removes the selected current owner (ending their squad and league membership, as removing an owner does) and starts the same co-owner invite/provisioning flow for the replacement email. Refused when the owner being replaced is the league\'s last active commissioner, and in an inactive league (409 `LEAGUE_INACTIVE`). A squad owner may replace a co-owner; a league commissioner or root admin may also replace a squad\'s only owner, and the squad stays active for the replacement.',
       operationId: 'replaceSquadOwner',
       body: schemaRef('ReplaceSquadOwnerRequest'),
       response: {
@@ -274,6 +281,7 @@ export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions
         401: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
+        409: schemaRef('ErrorEnvelope'),
       },
     },
     handler: ownerInvitationHandler.replaceOwner,

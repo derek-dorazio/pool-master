@@ -1459,7 +1459,7 @@ describe('SportEventService.releaseEvent (#431)', () => {
     expect((await fresh.service.requireAdminSummaryWithReleaseChecks(ready.id)).releaseConsequence).toBeUndefined();
   });
 
-  it('refuses a basketball draft whose bracket is not loaded with 422 SPORT_EVENT_NOT_READY, though its field is tiered and priced', async () => {
+  it('refuses a basketball draft whose bracket is not loaded with 409 SPORT_EVENT_NOT_READY, though its field is tiered and priced', async () => {
     const { store, service, sportLeague } = setup(Sport.BASKETBALL);
     const event = await draftWithField(store, 2, 2, { sport: Sport.BASKETBALL, sportLeagueId: sportLeague.id });
 
@@ -1498,7 +1498,7 @@ describe('SportEventService.releaseEvent (#431)', () => {
     await expect(golf.service.releaseBlockersOf(ready.id)).resolves.toEqual([]);
   });
 
-  it('refuses a draft whose field is empty with 422 SPORT_EVENT_NOT_READY, leaving it a draft', async () => {
+  it('refuses a draft whose field is empty with 409 SPORT_EVENT_NOT_READY, leaving it a draft', async () => {
     const { store, service } = setup();
     const event = await draftWithField(store, 0, 0);
 
@@ -1506,7 +1506,7 @@ describe('SportEventService.releaseEvent (#431)', () => {
     expect(store.events[0].status).toBe(SportEventStatus.DRAFT);
   });
 
-  it('refuses a draft with an active golfer in no tier with 422 SPORT_EVENT_NOT_READY', async () => {
+  it('refuses a draft with an active golfer in no tier with 409 SPORT_EVENT_NOT_READY', async () => {
     const { store, service } = setup();
     const event = await draftWithField(store, 3, 2);
 
@@ -1516,7 +1516,7 @@ describe('SportEventService.releaseEvent (#431)', () => {
     });
   });
 
-  it('refuses a draft with a tier no active participant is in with 422 SPORT_EVENT_NOT_READY, naming the empty tier in the sport\'s words', async () => {
+  it('refuses a draft with a tier no active participant is in with 409 SPORT_EVENT_NOT_READY, naming the empty tier in the sport\'s words', async () => {
     const { store, service } = setup(Sport.AUTO_RACING);
     const event = await draftWithField(store, 3, 3, { sport: Sport.AUTO_RACING });
     await store.addTiers(event.id, [{ tierKey: 'tier-2', tierNumber: 2 }]);
@@ -1544,7 +1544,7 @@ describe('SportEventService.releaseEvent (#431)', () => {
     });
   });
 
-  it('refuses a draft whose prices were never assigned with 422 SPORT_EVENT_NOT_READY (#93)', async () => {
+  it('refuses a draft whose prices were never assigned with 409 SPORT_EVENT_NOT_READY (#93)', async () => {
     const { store, service } = setup();
     const event = await draftWithField(store, 3, 3, {}, null);
 
@@ -1555,7 +1555,7 @@ describe('SportEventService.releaseEvent (#431)', () => {
     expect(store.events[0].status).toBe(SportEventStatus.DRAFT);
   });
 
-  it('refuses a draft with an active golfer who has no price with 422 SPORT_EVENT_NOT_READY (#93)', async () => {
+  it('refuses a draft with an active golfer who has no price with 409 SPORT_EVENT_NOT_READY (#93)', async () => {
     const { store, service } = setup();
     const event = await draftWithField(store, 3, 3, {}, 2);
 

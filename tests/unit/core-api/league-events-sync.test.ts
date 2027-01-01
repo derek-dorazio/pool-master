@@ -1,4 +1,5 @@
 import { expect } from '@jest/globals';
+import { apiErrorDefinitions } from '../../support/api-error-definitions';
 import { syncRunOutcome } from '../../support/sync-run-payload';
 import { randomUUID } from 'node:crypto';
 import type { SyncableSportLeagueSeason } from '@poolmaster/shared/db';
@@ -210,6 +211,7 @@ function build(options: {
   const runLedger = new ProviderSyncRunLedger(syncRuns, options.ownClock ? () => new Date() : () => now, undefined, { ...findings, checkEvent: jest.fn(async () => undefined) });
   // The sync runs as its job; Sync now's job is built in the admin route's scope (`syncNow`).
   const job = calledVia(new LeagueEventsSync({
+    errorDefinitions: apiErrorDefinitions,
     years: { isFrozen: async (place) => 'sportLeagueSeasonId' in place && (options.closedSeasonIds ?? []).includes(place.sportLeagueSeasonId) },
     now: () => new Date(),
     sportLeagues,
@@ -430,7 +432,7 @@ describe('LeagueEventsSync', () => {
       ])).resolves.toEqual([null, null, null]);
     });
 
-    it('refuses a Season that is not the league\'s with 404 SPORT_LEAGUE_SEASON_NOT_FOUND and one the provider has no id for with 422 SPORT_LEAGUE_SEASON_NOT_MAPPED, queueing nothing', async () => {
+    it('refuses a Season that is not the league\'s with 404 SPORT_LEAGUE_SEASON_NOT_FOUND and one the provider has no id for with 409 SPORT_LEAGUE_SEASON_NOT_MAPPED, queueing nothing', async () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const own = seasonsOf({ next: { providerSeasonId: null } });
       const pga = syncedLeague(seasons, {}, own);

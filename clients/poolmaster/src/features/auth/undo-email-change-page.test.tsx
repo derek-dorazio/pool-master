@@ -93,7 +93,7 @@ describe('UndoEmailChangePage', () => {
 
   it('shows the dead-link state when the link is used or expired', async () => {
     undoEmailChangeMock.mockResolvedValue({
-      error: { error: { code: 'EMAIL_CHANGE_UNDO_LINK_INVALID', message: 'Dead link' } },
+      error: { error: { code: 'EMAIL_CHANGE_UNDO_LINK_INVALID', kind: 'INVALID_LINK', message: 'Dead link' } },
     });
     renderPage();
 
@@ -112,7 +112,7 @@ describe('UndoEmailChangePage', () => {
 
   it('says so, and keeps the button, when another account has the old address now', async () => {
     undoEmailChangeMock.mockResolvedValue({
-      error: { error: { code: 'EMAIL_CHANGE_UNDO_ADDRESS_TAKEN', message: 'Taken' } },
+      error: { error: { code: 'EMAIL_CHANGE_UNDO_ADDRESS_TAKEN', kind: 'CONFLICT', message: 'Taken' } },
     });
     renderPage();
 

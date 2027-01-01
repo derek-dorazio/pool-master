@@ -169,7 +169,7 @@ describe('A cup\'s crowning and the delete of its league, at the same moment (#3
 
     expect(crownOutcome.status === 'rejected' ? String(crownOutcome.reason) : (crownOutcome.value.status === 'crowned' ? crownOutcome.value.cup.id : crownOutcome.value.status)).toBe(cup.id);
     const refused = deleteOutcome.status === 'rejected' ? String(deleteOutcome.reason) : [deleteOutcome.value.statusCode, deleteOutcome.value.json<{ error: { code: string } }>().error.code];
-    expect(refused).toEqual([400, 'SQUAD_DELETE_HAS_RESULTS']);
+    expect(refused).toEqual([409, 'SQUAD_DELETE_HAS_RESULTS']);
     await expect(getPrisma().cupStanding.count({ where: { cupId: cup.id, squadId: gone.id } })).resolves.toBe(1);
   });
 

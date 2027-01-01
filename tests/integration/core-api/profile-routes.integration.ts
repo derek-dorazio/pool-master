@@ -211,14 +211,14 @@ describe('Contract verification (tier and pricing profiles)', () => {
     await expect(getPrisma().sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId } })).resolves.toMatchObject({ platformTierProfileId: tiers.id, platformPricingProfileId: prices.id });
   });
 
-  it('refuses (422 PLATFORM_TIER_PROFILE_TIER_TOO_SMALL) naming, for a league whose playoff has two teams of each seed, a tier profile whose first tier is the 1 seeds alone, its details saying how many teams the tier would hold, and the league keeps its profile', async () => {
+  it('refuses (409 PLATFORM_TIER_PROFILE_TIER_TOO_SMALL) naming, for a league whose playoff has two teams of each seed, a tier profile whose first tier is the 1 seeds alone, its details saying how many teams the tier would hold, and the league keeps its profile', async () => {
     const rootAdmin = await createTestUser({ displayName: 'Playoff Tiers Admin', isRootAdmin: true });
     const thin = PlatformTierProfileResponseSchema.parse((await send('POST', '/api/v1/tier-profiles/', rootAdmin, rangesWrite(`Top seeds alone ${randomUUID().slice(0, 8)}`))).json()).platformTierProfile;
     const nfl = await getPrisma().sportLeague.findFirstOrThrow({ where: { urlSegment: 'nfl' }, select: { id: true, platformTierProfileId: true } });
 
     const refused = await send('PATCH', `/api/v1/sport-leagues/${nfl.id}`, rootAdmin, { platformTierProfileId: thin.id });
 
-    expect([refused.statusCode, errorCode(refused)]).toEqual([422, 'PLATFORM_TIER_PROFILE_TIER_TOO_SMALL']);
+    expect([refused.statusCode, errorCode(refused)]).toEqual([409, 'PLATFORM_TIER_PROFILE_TIER_TOO_SMALL']);
     expect(errorDetailsOf('PLATFORM_TIER_PROFILE_TIER_TOO_SMALL', refused.json<ErrorEnvelope>().error)).toEqual({ tierNumber: 1, teamCount: 2, minTeamCount: 4 });
     await expect(getPrisma().sportLeague.findUniqueOrThrow({ where: { id: nfl.id }, select: { platformTierProfileId: true } })).resolves.toEqual({ platformTierProfileId: nfl.platformTierProfileId });
   });

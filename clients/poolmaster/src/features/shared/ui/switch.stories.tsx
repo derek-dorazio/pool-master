@@ -4,6 +4,7 @@ import type { ApiSaveOnPress } from "@/lib/api-writes";
 import { ApiError } from "@/lib/errors";
 import { answerAfter, gallerySaveOnPress } from "@/test/gallery-sends";
 import { SectionCard, SectionRow, SectionRows } from "./section-card";
+import { OnlyMineSwitch } from "./only-mine-switch";
 import { Switch } from "./switch";
 import { Button } from "./action-button";
 import { FilterPicker } from "./filter-picker";
@@ -69,6 +70,7 @@ const meta = {
         notWhen: [
           { when: "the yes or no is inside a form and saved with it (field.yesNo in the form's fields, a checkbox)", use: { FormPage } },
           { when: "it filters or changes the view of what is on the page", use: { ViewFilter } },
+          { when: "it narrows a list of entries to the viewer's own", use: { OnlyMineSwitch } },
           { when: "it is one of several choices", use: { FilterPicker } },
           { when: "it is an action, or should ask first", use: { Button } },
         ],

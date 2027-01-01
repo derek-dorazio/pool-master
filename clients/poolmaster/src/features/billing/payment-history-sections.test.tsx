@@ -17,7 +17,7 @@ bindApiMocks({
   listUserPayments: listUserPaymentsMock,
 });
 
-const SERVER_FAILURE = { error: { error: { code: 'INTERNAL_ERROR', message: 'Payments are down.' } }, status: 500 };
+const SERVER_FAILURE = { error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Payments are down.' } }, status: 500 };
 
 function renderWithClient(children: ReactNode) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -42,12 +42,12 @@ describe('LeaguePaymentsSection', () => {
     expect(within(loading).getByTestId('loading-placeholder-rows')).toBeInTheDocument();
   });
 
-  it('shows a red error line whose Try again reads the payments again, and then the payments', async () => {
+  it('announces a failed read, whose Try again reads the payments again, and then shows them', async () => {
     listLeaguePaymentsMock.mockResolvedValue(SERVER_FAILURE);
     renderWithClient(<LeaguePaymentsSection leagueCode="BIGDAWGS" leagueId="league-1" />);
 
     const error = await screen.findByTestId('league-payments-error');
-    expect(error).toHaveClass('text-destructive');
+    expect(error).toHaveAttribute('role', 'alert');
     listLeaguePaymentsMock.mockResolvedValue({
       data: {
         payments: [{

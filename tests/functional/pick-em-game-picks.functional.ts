@@ -179,7 +179,7 @@ describe('SDK Functional: a pick\'em week (#716)', () => {
     );
     expectFunctionalError(
       await saveGamePicks({ throwOnError: false, client: commissioner.client, path: week, body: { picks: [pick(game1, 'home', 3)] } }),
-      { status: 409, code: 'PREDICTION_CONFIDENCE_INVALID' },
+      { status: 422, code: 'PREDICTION_CONFIDENCE_INVALID' },
     );
     const valuesOf = (view: { games: { matchNumber: number; pick: { confidence: number | null } | null }[] }) => view.games.map((game) => [game.matchNumber, game.pick?.confidence]);
     // A first pick sent with no value is given the highest one free.
@@ -190,7 +190,7 @@ describe('SDK Functional: a pick\'em week (#716)', () => {
     // The second game takes the value the first one held, which gives it up in the same save and is left with none.
     const taken = expectDefined((await saveGamePicks({ client: commissioner.client, path: week, body: { picks: [pick(game2, 'away', 2)] } })).data);
     expect([valuesOf(taken), taken.submitRefusal]).toEqual([[[1, null], [2, 2]], PicksSubmitRefusal.CONFIDENCE_MISSING]);
-    expectFunctionalError(await submitGamePicks({ body: {}, throwOnError: false, client: commissioner.client, path: week }), { status: 409, code: 'PREDICTION_CONFIDENCE_INVALID' });
+    expectFunctionalError(await submitGamePicks({ body: {}, throwOnError: false, client: commissioner.client, path: week }), { status: 422, code: 'PREDICTION_CONFIDENCE_INVALID' });
 
     // Each value once, but no tiebreaker yet: the submit may carry it, and one sent without it is refused.
     expect((await saveGamePicks({ client: commissioner.client, path: week, body: { picks: [pick(game1, 'home', 1)] } })).data.submitRefusal).toBeNull();

@@ -1,7 +1,6 @@
 import { slotLabel, displayString } from '@poolmaster/contract/display-strings';
 import type { ChampionshipCalendarResponse } from '@/lib/api';
-import { type DisplayPreferences, formatDateDisplay, formatDayDisplay } from '@/features/shared/ui';
-import { joinNames } from './cup-view';
+import { formatAndList, type DisplayPreferences, formatDateDisplay, formatDayDisplay } from '@/features/shared/ui';
 import { buildLeagueChampionshipsPath, buildLeaguePointsRaceIndexPath, buildLeagueTeamYearIndexPath, buildLeagueTrophyCasePath } from '@/features/leagues/league-routing';
 
 /** A year from the route, such as "2026"; null for anything else. */
@@ -63,11 +62,11 @@ export function describeYearClose(calendar: ChampionshipCalendarResponse | undef
       const date = slot.lastDay === null ? formatDateDisplay(at, preferences) : formatDayDisplay(slot.lastDay, preferences);
       return displayString('page.championships.yearSlotDate', { slot: slotLabel(slot), date });
     });
-    return displayString('page.championships.yearClosesAfter', { year, slots: joinNames(slots) });
+    return displayString('page.championships.yearClosesAfter', { year, slots: formatAndList(slots, preferences.locale) });
   }
   const contests = row.unfinishedContests.map((contest) => contest.name);
   if (contests.length) {
-    return displayString('page.championships.yearClosesWhen', { year, contests: joinNames(contests), count: contests.length });
+    return displayString('page.championships.yearClosesWhen', { year, contests: formatAndList(contests, preferences.locale), count: contests.length });
   }
   // Everything is played and final: the year waits only on its league's stat correction window.
   if (row.settlesAt === null) return null;

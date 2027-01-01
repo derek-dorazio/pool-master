@@ -75,6 +75,19 @@ export function keepPublicUntil(reply: FastifyReply, at: Date | null): void {
   else changesAt.set(reply, at);
 }
 
+/**
+ * When a public read's answer is asked for again (#4401), given when it changes: the change itself
+ * for a request with a session, whose answer is never a copy. For any other the earlier of the
+ * change and the browser's lifetime from now: a shared copy can arrive long after it was answered,
+ * and a wait counted from its arrival must not outlast the copy by more than that. Null stays null.
+ * Every public read that carries a check-again time takes it from here, and gives `keepPublicUntil`
+ * the same change.
+ */
+export function publicCheckAgainAt(request: FastifyRequest, changeAt: Date | null, now: Date, browserMs: number): Date | null {
+  if (changeAt === null || hasSession(request)) return changeAt;
+  return new Date(Math.min(changeAt.getTime(), now.getTime() + browserMs));
+}
+
 /** The public header for an answer that changes in `seconds`: no copy outlives it. */
 function publicFor(seconds: number, lifetimes: PublicCacheLifetimes): string {
   if (seconds >= secondsOf(lifetimes.sharedMs) + secondsOf(lifetimes.staleMs)) return publicCacheControlOf(lifetimes);

@@ -1,5 +1,4 @@
 import jwt from 'jsonwebtoken';
-import { globalErrorHandler } from '../../../packages/core-api/src/core/error-handler';
 import { AccessRole, PublicReason } from '../../../packages/core-api/src/plugins/route-access';
 import { authGuard, requireAuthUser } from '../../../packages/core-api/src/plugins/auth-guard';
 import { buildTestFastify } from '../../support/test-fastify';
@@ -16,7 +15,6 @@ function bearer(payload: object): Record<string, string> {
 
 async function buildApp() {
   const app = buildTestFastify();
-  app.setErrorHandler(globalErrorHandler);
   await app.register(authGuard, { jwtSecret: TEST_JWT_CREDENTIAL });
   app.get('/whoami', { access: { roles: [AccessRole.SIGNED_IN] } }, async (request) => ({ userId: requireAuthUser(request).userId }));
   // A route the guard skips, so the handler runs with no user: the case `requireAuthUser` covers.

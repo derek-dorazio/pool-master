@@ -1,7 +1,7 @@
 import { eventNameLabel, displayString } from '@poolmaster/contract/display-strings';
 import { CupContestCount, CupName, CupStatus } from '@poolmaster/contract';
 import type { CupContestRowDto, CupDto, CupProjectedStandingDto, CupProjectionDto, CupStandingRowDto } from '@/lib/api';
-import { formatCupPoints, formatDateDisplay, formatDayDisplay, formatPlace, type DisplayPreferences } from '@/features/shared/ui';
+import { formatAndList, formatCupPoints, formatDateDisplay, formatDayDisplay, formatPlace, type DisplayPreferences } from '@/features/shared/ui';
 
 /** How many squads the race chart draws. */
 export const RACE_CHART_SQUADS = 5;
@@ -28,24 +28,16 @@ export function formatProjectedStanding(
 }
 
 /** The line over the standings that says what the greyed column is. */
-export function describeProjection(projection: CupProjectionDto): string {
-  const names = joinNames(projection.contests.map((contest) => contest.name));
+export function describeProjection(projection: CupProjectionDto, locale: string): string {
+  const names = formatAndList(projection.contests.map((contest) => contest.name), locale);
   return displayString('page.championships.cupProjection', { contests: names });
 }
 
-/** Names as a sentence lists them: "A", "A and B", "A, B and C". */
-export function joinNames(names: string[]) {
-  if (names.length <= 1) return names.join('');
-  return names.length === 2
-    ? displayString('page.championships.cupJoinTwo', { first: names[0] ?? '', second: names[1] ?? '' })
-    : displayString('page.championships.cupJoinMany', { list: names.slice(0, -1).join(', '), last: names.at(-1) ?? '' });
-}
-
 /** Why a cup's contest stands where its badge says: who won it, why it doesn't count, or that it counts once final. */
-export function cupContestNote(contest: CupContestRowDto): string {
+export function cupContestNote(contest: CupContestRowDto, locale: string): string {
   switch (contest.count) {
     case CupContestCount.COUNTED:
-      return displayString('page.championships.cupWonBy', { names: joinNames(contest.winners.map((winner) => winner.squadName)) });
+      return displayString('page.championships.cupWonBy', { names: formatAndList(contest.winners.map((winner) => winner.squadName), locale) });
     case CupContestCount.NO_RESULT:
       return displayString('page.championships.viewAllCancelled');
     case CupContestCount.OPEN:
@@ -123,12 +115,12 @@ export function buildRaceSeries(cup: CupDto, squads = RACE_CHART_SQUADS): RaceSe
  * place ("you are 6th", or the squad by name on a squad's own page). Before anything has counted,
  * it says so.
  */
-export function describeCupStanding(cup: CupDto, focus: { squadId: string | null; isViewer: boolean }): string {
+export function describeCupStanding(cup: CupDto, focus: { squadId: string | null; isViewer: boolean }, locale: string): string {
   const leaders = cupLeaders(cup);
   if (!leaders.length) {
     return displayString('page.championships.cupNothingCounted');
   }
-  const names = joinNames(leaders.map((row) => row.squadName));
+  const names = formatAndList(leaders.map((row) => row.squadName), locale);
   const isCrowned = cup.status === CupStatus.CROWNED;
   const leaderText = leaders.length === 1
     ? (isCrowned ? displayString('page.championships.cupWon', { names }) : displayString('page.championships.cupLeads', { names }))

@@ -333,7 +333,7 @@ export const BACKGROUND_JOB_FINAL_FAILURE = {
   [BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
   [BackgroundJobType.MOVE_ENDED_PLANS_TO_FREE]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
   // A clear that fails for good leaves the pages' copies until they age out, within the hour
-  // `PUBLIC_CACHE_CONTROL` gives them, or the next change's clear goes first (#3884).
+  // CloudFront's time gives them, or the next change's clear goes first (#3884).
   [BackgroundJobType.CLEAR_EVENT_PAGES]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
   // No later run raises the same events: a job failed for good leaves the boards showing the old
   // name until another of their inputs moves, so a root admin runs it again (#3910).

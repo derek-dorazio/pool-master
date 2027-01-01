@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { Award } from 'lucide-react';
 import type { SquadPerpetualPlateDto } from '@/lib/api';
-import { ErrorState, SectionCard, SectionRow, SectionRows } from '@/features/shared/ui';
+import { useDisplayPreferences, ErrorState, SectionCard, SectionRow, SectionRows } from '@/features/shared/ui';
 import { describePlateWinners, describeWonPlate, perpetualTrophyKey } from './perpetual-trophy-view';
 import { usePerpetualTrophiesQuery } from './use-championship-query';
 
@@ -11,6 +11,7 @@ import { usePerpetualTrophiesQuery } from './use-championship-query';
  * from the API.
  */
 export function PerpetualTrophies({ leagueId }: { leagueId: string }) {
+  const { locale } = useDisplayPreferences();
   const trophiesQuery = usePerpetualTrophiesQuery(leagueId);
 
   if (trophiesQuery.isError) {
@@ -35,7 +36,7 @@ export function PerpetualTrophies({ leagueId }: { leagueId: string }) {
           <SectionRows>
             {trophy.plates.map((plate) => (
               <SectionRow
-                facts={describePlateWinners(plate)}
+                facts={describePlateWinners(plate, locale)}
                 key={plate.seasonId}
                 name={plate.seasonName}
                 testId={`perpetual-plate-${plate.seasonId}`}

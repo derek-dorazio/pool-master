@@ -29,6 +29,11 @@ function surface(size: StateSize) {
   return size === "tile" ? "default" : undefined;
 }
 
+/** One faint bar standing where words will be. `state` draws it, and a row whose value is still loading. */
+export function PlaceholderBar({ className, testId }: { className: string; testId: string }) {
+  return <div aria-hidden="true" className={cn("h-3 rounded border border-[color:var(--state-placeholder-border)] bg-[var(--state-placeholder-surface)]", className)} data-testid={testId} />;
+}
+
 // Placeholder bars stagger their widths so they read as rows, not as one block.
 const PLACEHOLDER_WIDTHS = ["w-3/4", "w-1/2", "w-2/3", "w-3/5"];
 
@@ -47,10 +52,10 @@ type LoadingStateProps = {
 export function LoadingState({ body = loadingText(), lineId, rows = 0, size = "tile", testId }: LoadingStateProps) {
   return (
     <div aria-live="polite" className={frame(size)} data-surface={surface(size)} data-testid={testId} role="status">
-      <p className={cn("flex items-center gap-2.5 text-sm text-muted-foreground", linePadding(size))} id={lineId}>
+      <p className={cn("flex items-center gap-2.5 text-sm [color:var(--state-text)]", linePadding(size))} id={lineId}>
         <span
           aria-hidden="true"
-          className="size-3.5 flex-none rounded-full border-2 border-border border-t-primary motion-safe:animate-spin"
+          className="size-3.5 flex-none rounded-full border-2 border-[color:var(--state-placeholder-border)] border-t-primary motion-safe:animate-spin"
           data-testid="loading-spinner"
         />
         {body}
@@ -58,11 +63,7 @@ export function LoadingState({ body = loadingText(), lineId, rows = 0, size = "t
       {rows > 0 ? (
         <div aria-hidden="true" className={cn("grid gap-2", size === "plain" ? "pt-3" : "px-4 pb-3.5")} data-testid="loading-placeholder-rows">
           {Array.from({ length: rows }, (_, index) => (
-            <div
-              className={cn("h-3 rounded border border-border bg-row-alt", PLACEHOLDER_WIDTHS[index % PLACEHOLDER_WIDTHS.length])}
-              data-testid="loading-placeholder-row"
-              key={index}
-            />
+            <PlaceholderBar className={PLACEHOLDER_WIDTHS[index % PLACEHOLDER_WIDTHS.length]} key={index} testId="loading-placeholder-row" />
           ))}
         </div>
       ) : null}
@@ -97,7 +98,7 @@ type ErrorStateProps = {
 export function ErrorState({ action, body, isRetrying = false, lineId, onRetry, ref, size = "tile", testId, title }: ErrorStateProps) {
   return (
     <div
-      className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-destructive", linePadding(size), frame(size))}
+      className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 text-sm [color:var(--state-error-text)]", linePadding(size), frame(size))}
       data-surface={surface(size)}
       data-testid={testId}
       ref={ref}
@@ -133,12 +134,12 @@ type EmptyStateProps = {
 /** There is nothing to show: one quiet italic line, so it never reads as data. */
 export function EmptyState({ action, body, size = "tile", testId, title }: EmptyStateProps) {
   if (size !== "tile") {
-    return <p className={cn("text-sm italic text-muted-foreground", size === "inline" ? "px-4 py-3.5" : undefined)} data-testid={testId}>{body ?? title}</p>;
+    return <p className={cn("text-sm italic [color:var(--state-text)]", size === "inline" ? "px-4 py-3.5" : undefined)} data-testid={testId}>{body ?? title}</p>;
   }
   return (
     <div className={cn("px-4 py-3.5", frame(size))} data-surface={surface(size)} data-testid={testId}>
       {title ? <Heading level={2} variant="section">{title}</Heading> : null}
-      {body ? <p className={cn("text-sm italic text-muted-foreground", title ? "mt-1" : undefined)}>{body}</p> : null}
+      {body ? <p className={cn("text-sm italic [color:var(--state-text)]", title ? "mt-1" : undefined)}>{body}</p> : null}
       {hasActions(action) ? <div className="mt-3"><ActionSlot actions={action} place="state" /></div> : null}
     </div>
   );
@@ -153,7 +154,7 @@ type InlineErrorProps = {
 /** A one-line failure next to what failed, such as a save that was refused. Screen readers announce it. */
 export function InlineError({ children, id, testId }: InlineErrorProps) {
   return (
-    <p className="text-sm text-destructive" data-testid={testId} id={id} role="alert">
+    <p className="text-sm [color:var(--state-error-text)]" data-testid={testId} id={id} role="alert">
       {children}
     </p>
   );

@@ -5,7 +5,7 @@ import { describeHeldRecord, describeRecordStand } from './record-book-view';
 
 /** A record's value as the record book counts it, with no holdings to name. */
 function recordValue(type: RecordType, value: number): string {
-  return describeHeldRecord({ type, value, holdings: [] });
+  return describeHeldRecord({ type, value, holdings: [] }, 'en-US');
 }
 
 describe('record book wording', () => {
@@ -26,7 +26,7 @@ describe('record book wording', () => {
         contestId: '11111111-1111-4111-8111-111111111111',
         contestName: 'Masters Pick 6',
       }],
-    })).toBe('3 years in a row · Eagles, Masters Pick 6 (2026)');
+    }, 'en-US')).toBe('3 years in a row · Eagles, Masters Pick 6 (2026)');
   });
 
   it('counts wins, championships and entries in the singular for one', () => {

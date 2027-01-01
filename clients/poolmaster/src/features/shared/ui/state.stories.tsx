@@ -4,6 +4,7 @@ import { EmptyState, ErrorState, InlineError, LoadingState } from "./state";
 import { QueryState } from "./read-states";
 import { SectionCard } from "./section-card";
 import { StatusPage } from "./status-page";
+import { Tile } from "./tile";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
@@ -49,6 +50,17 @@ export const InlineErrorLine: StoryObj = {
 /** A failure reading again cannot fix (no access, not found) draws no Try again. */
 export const ErrorPermanent: StoryObj = {
   render: () => <ErrorState body="Only members of this league can see it." onRetry={null} title="You do not have access to this league." />,
+};
+
+/** In a navy panel, such as a live contest's hero: the panel says what it is, and the lines take their navy colours. */
+export const OnNavy: StoryObj = {
+  render: () => (
+    <Tile padding="none" variant="inverseDeep">
+      <LoadingState body="Loading standings..." rows={3} size="inline" />
+      <EmptyState body="No submitted entries yet." size="inline" />
+      <ErrorState body="We couldn't load the standings." onRetry={() => undefined} size="inline" />
+    </Tile>
+  ),
 };
 
 /** Try again was pressed and the read is running: the button is busy. */

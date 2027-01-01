@@ -45,8 +45,8 @@ export class UnplacedGamesRead {
 
   /**
    * The event's provider games no match holds, and why, from the provider's games read now.
-   * 404 SPORT_EVENT_NOT_FOUND; 422 SPORT_LEAGUE_NOT_SYNCED for an event no provider syncs the field
-   * of, or one with no id there; 404 PROVIDER_NOT_FOUND when that provider does not run here; 422
+   * 404 SPORT_EVENT_NOT_FOUND; 409 SPORT_LEAGUE_NOT_SYNCED for an event no provider syncs the field
+   * of, or one with no id there; 409 PROVIDER_NOT_RUNNING when that provider does not run here; 422
    * PROVIDER_LEAGUE_REFUSED or PROVIDER_LEAGUE_UNKNOWN as the field sync.
    */
   async unplacedGames(sportEventId: string): Promise<UnplacedGame[]> {
@@ -59,7 +59,7 @@ export class UnplacedGamesRead {
       throw new SportEventError(`Sport event ${event.id}'s field is synced by no provider it has an id at`, 'SPORT_LEAGUE_NOT_SYNCED', 422);
     }
     const provider = this.deps.registry.forEvent(feedScope);
-    if (provider === null) throw new SportEventError(`Sport event ${event.id}'s provider ${feedRef.providerCode} does not run here`, 'PROVIDER_NOT_FOUND', 404);
+    if (provider === null) throw new SportEventError(`Sport event ${event.id}'s provider ${feedRef.providerCode} does not run here`, 'PROVIDER_NOT_RUNNING', 422);
     // Read before anything of ours: nothing leaves the process inside a unit of work (#3005), and this read opens none.
     const detail = await provider.getEventDetails(providerEventId, feedScope).catch(asScheduleError);
     const target = detail === null ? null : await this.deps.sportEvents.findFieldSyncTarget(event.id, feedRef.providerCode);

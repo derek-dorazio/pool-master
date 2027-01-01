@@ -1,3 +1,5 @@
+import { UserStatus } from "@poolmaster/contract";
+import { enumLabel } from "@poolmaster/contract/display-strings";
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
@@ -184,5 +186,29 @@ describe("PageHeader", () => {
     expect(within(screen.getByTestId("how-tab-row")).getByText("Sport: Golf")).toBeInTheDocument();
     expect(screen.getByTestId("how-tab-row")).toHaveClass("border-b");
     expect(screen.getByTestId("how-title-row")).not.toHaveClass("border-b");
+  });
+
+  it("draws facts given as data in the page's order", () => {
+    renderHeader(<PageHeader facts={[{ kind: "text", text: "2 owners" }, { kind: "text", text: "Active" }]} testId="team" title="Casey Crushers" />);
+
+    expect(screen.getByTestId("team-meta")).toHaveTextContent(/^2 ownersActive$/);
+  });
+
+  it("draws a status given as data as its badge in the header's status slot, and no slot for a status the API has not sent", () => {
+    const { unmount } = renderHeader(<PageHeader status={{ kind: "status", enumName: "UserStatus", value: UserStatus.INACTIVE }} testId="account" title="My account" />);
+    expect(within(screen.getByTestId("account-status-slot")).getByTestId("account-status")).toHaveTextContent(enumLabel("UserStatus", UserStatus.INACTIVE));
+    unmount();
+
+    renderHeader(<PageHeader status={{ kind: "status", enumName: "UserStatus", value: null }} testId="account" title="My account" />);
+    expect(screen.queryByTestId("account-status-slot")).not.toBeInTheDocument();
+  });
+
+  it("gives a description in words the header's test id, and takes facts or a drawn line, never both", () => {
+    renderHeader(<PageHeader description="Friends from work" testId="league" title="Weekend Warriors" />);
+    expect(screen.getByTestId("league-description")).toHaveTextContent(/^Friends from work$/);
+
+    // @ts-expect-error -- one line, in one form
+    const refused = <PageHeader facts={[{ kind: "text", text: "2 owners" }]} meta="2 owners" title="Casey Crushers" />;
+    expect(refused).toBeDefined();
   });
 });

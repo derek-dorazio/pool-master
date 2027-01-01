@@ -76,7 +76,7 @@ describe('league routes gated to the league\'s members (#2825)', () => {
     expect(await getPrisma().leagueMembership.findMany({ where: { leagueId: leagueB.id }, orderBy: { id: 'asc' } })).toEqual(before);
   });
 
-  it('answers a root admin who already left the league and leaves again 400 LEAGUE_MEMBER_ALREADY_INACTIVE: root admins pass the member access, the service refuses the repeat', async () => {
+  it('answers a root admin who already left the league and leaves again 409 LEAGUE_MEMBER_ALREADY_INACTIVE: root admins pass the member access, the service refuses the repeat', async () => {
     const rootAdmin = await createTestUser({ isRootAdmin: true });
     await getPrisma().leagueMembership.create({ data: { leagueId: leagueB.id, userId: rootAdmin.user.id, role: 'MEMBER', status: 'INACTIVE' } });
 
@@ -86,7 +86,7 @@ describe('league routes gated to the league\'s members (#2825)', () => {
       headers: withoutJsonBodyHeaders(rootAdmin.headers),
     });
 
-    expect([response.statusCode, errorCodeOf(response)]).toEqual([400, 'LEAGUE_MEMBER_ALREADY_INACTIVE']);
+    expect([response.statusCode, errorCodeOf(response)]).toEqual([409, 'LEAGUE_MEMBER_ALREADY_INACTIVE']);
   });
 });
 
