@@ -5,13 +5,12 @@
  */
 import type { LeagueChampionshipYearRepository } from '@poolmaster/shared/db';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { LEAGUE_PLANS } from '@poolmaster/shared/domain';
 import type { BillingConfig, LeaguePlanListResponse } from '@poolmaster/shared/dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 // Registers the named components these routes $ref (#192).
 import '@poolmaster/shared/dto';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-import { toPlanEntitlementsDto, toPlanFeatureGroupDtos } from '../../mappers/plans.mapper';
+import { toComparedPlanDto, toPlanFeatureGroupDtos } from '../../mappers/plans.mapper';
 import type { PlanEntitlementsService } from './plan-entitlements-service';
 import { AccessRole, PublicReason } from '../../plugins/route-access';
 
@@ -40,7 +39,7 @@ export function plansModule(fastify: FastifyInstance, opts: PlansModuleOptions):
       tags: ['Plans'],
       summary: 'List what each league plan allows',
       description:
-        'Every league plan, lowest first (FREE, PRO, PREMIUM, PLATINUM), with its caps and features under the current plan settings, for the public Plans page and the comparison a commissioner picks a plan from; also which plan every new league is gifted and for how long, and each plan\'s contest expansion prices from the payments settings. Public: no session is needed, and it holds nothing about any league or user.',
+        'Every league plan, lowest first (FREE, PRO, PREMIUM, PLATINUM), with its caps and features under the current plan settings, what kind of price it has and what it adds to the plan below, for the public Plans page and the comparison a commissioner picks a plan from; also which plan every new league is gifted and for how long, and each plan\'s contest expansion prices from the payments settings. Public: no session is needed, and it holds nothing about any league or user.',
       operationId: 'listLeaguePlans',
       response: {
         200: schemaRef('LeaguePlanListResponse'),
@@ -51,9 +50,9 @@ export function plansModule(fastify: FastifyInstance, opts: PlansModuleOptions):
       logger.debug({ action: 'plansRoute.list.enter' }, 'Listing league plans');
       const billing = opts.readBillingConfig();
       const gift = opts.planEntitlements.signupGift();
-      const plans = LEAGUE_PLANS.map((plan) => opts.planEntitlements.forPlan(plan));
+      const plans = opts.planEntitlements.comparedPlans();
       return {
-        plans: plans.map(toPlanEntitlementsDto),
+        plans: plans.map(toComparedPlanDto),
         featureGroups: toPlanFeatureGroupDtos(opts.planEntitlements.featureGroups(plans)),
         previewPeriodMonths: gift.months,
         previewPlan: gift.plan,

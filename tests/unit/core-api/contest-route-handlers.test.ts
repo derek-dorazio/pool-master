@@ -113,7 +113,7 @@ function managementService(overrides: Partial<ContestManagementService> = {}) {
   };
 }
 /** The commissioner's reminder offer: allowed, unless a test says otherwise. */
-const reminderOffers = (offer: EntryReminderOffer = { block: null, availableAgainAt: null }) => ({ offerOf: jest.fn((..._args: unknown[]) => Promise.resolve(offer)) });
+const reminderOffers = (offer: EntryReminderOffer = { block: null, availableAgainAt: null, unlockedBy: null }) => ({ offerOf: jest.fn((..._args: unknown[]) => Promise.resolve(offer)) });
 const handlersOver = (fake = contestService(), offers = reminderOffers()) => createContestHandlers(asContests(fake), offers);
 const asContests = (fake: ReturnType<typeof contestService>) => stubInstance(ContestService, fake);
 const asManagement = (fake: ReturnType<typeof managementService>) => stubInstance(ContestManagementService, fake);
@@ -191,7 +191,7 @@ describe('contest read handlers', () => {
   });
 
   it('offers a commissioner the entry reminder with when it is available again, and reads and says nothing about it to a member', async () => {
-    const offers = reminderOffers({ block: EntryReminderBlock.SENT_RECENTLY, availableAgainAt: AT });
+    const offers = reminderOffers({ block: EntryReminderBlock.SENT_RECENTLY, availableAgainAt: AT, unlockedBy: null });
     const request = () => stubRequest({ params: contestParams, authUser: me });
 
     const commissioner = await callHandler(handlersOver(contestService({ getContestDetail: () => Promise.resolve(contestDetail({ canManage: true })) }), offers).getContest, request());

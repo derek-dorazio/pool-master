@@ -1,31 +1,46 @@
 import type { StoryObj } from '@storybook/react-vite';
+import { PlanFeatureGroup } from '@poolmaster/contract';
 import { Button, Chip, Heading, LinkTile, Tile } from '@/features/shared/ui';
 import type { GalleryMeta } from '../../../../.storybook/inventory';
+import { buildPlanFeatureGroups } from '../test/fixtures';
 import { FeatureList } from './feature-list';
 import { PlanCards, type PlanCard } from './plan-cards';
 import { PlanComparisonTable } from './plan-comparison-table';
 
+const groups = buildPlanFeatureGroups();
+const EMAILS = groups.flatMap(({ group, features }) => (group === PlanFeatureGroup.EMAILS ? features : []));
 const FREE: PlanCard = {
-  plan: 'FREE',
-  price: { words: '$0' },
+  plan: {
+    plan: 'FREE',
+    pricing: 'FREE',
+    adds: { comparedWith: null, caps: [{ cap: 'ENTRIES_PER_CONTEST', limit: 20 }, { cap: 'SPORTS_LEAGUES_PER_YEAR', limit: 1 }], features: EMAILS.slice(0, 4) },
+  },
   action: { kind: 'goes', label: 'Start free', to: '/', testId: 'story-free' },
-  adds: null,
-  lines: ['Up to 20 entries per contest', '1 sports league a year', 'Every contest type', '4 emails'],
   biggerContests: { words: 'Bigger contests: 50 entries $10 · 100 entries $20', note: 'Expanding is free for now.' },
 };
 const PRO: PlanCard = {
   ...FREE,
-  plan: 'PRO',
-  price: { words: 'Free', note: 'for now' },
-  adds: 'FREE',
-  lines: ['Up to 50 entries per contest', '3 sports leagues a year', '8 more emails', 'League championship'],
+  plan: {
+    plan: 'PRO',
+    pricing: 'FREE_FOR_NOW',
+    adds: { comparedWith: 'FREE', caps: [{ cap: 'ENTRIES_PER_CONTEST', limit: 50 }, { cap: 'SPORTS_LEAGUES_PER_YEAR', limit: 3 }], features: [...EMAILS.slice(4), 'CHAMPIONSHIP'] },
+  },
 };
-const PREMIUM: PlanCard = { ...PRO, plan: 'PREMIUM', adds: 'PRO', lines: ['Up to 100 entries per contest', '10 sports leagues a year', 'All years'] };
+const PREMIUM: PlanCard = {
+  ...FREE,
+  plan: {
+    plan: 'PREMIUM',
+    pricing: 'FREE_FOR_NOW',
+    adds: { comparedWith: 'PRO', caps: [{ cap: 'ENTRIES_PER_CONTEST', limit: 100 }, { cap: 'SPORTS_LEAGUES_PER_YEAR', limit: 10 }], features: ['ALL_TIME_SUMMARY'] },
+  },
+};
 const PLATINUM: PlanCard = {
-  ...PRO,
-  plan: 'PLATINUM',
-  adds: 'PREMIUM',
-  lines: ['Unlimited entries per contest', 'Every sports league, every year', 'Record book'],
+  ...FREE,
+  plan: {
+    plan: 'PLATINUM',
+    pricing: 'FREE_FOR_NOW',
+    adds: { comparedWith: 'PREMIUM', caps: [{ cap: 'ENTRIES_PER_CONTEST', limit: null }, { cap: 'SPORTS_LEAGUES_PER_YEAR', limit: null }], features: ['RECORD_BOOK'] },
+  },
   action: { kind: 'mark', words: 'Coming soon', testId: 'story-platinum' },
 };
 const opens = (label: string, isMain: boolean, testId: string) => ({ kind: 'opens', label, isMain, isHeld: false, opens: () => undefined, testId }) as const;
@@ -33,7 +48,7 @@ const opens = (label: string, isMain: boolean, testId: string) => ({ kind: 'open
 const meta = {
   title: 'Plans/PlanCards',
   component: PlanCards,
-  args: { cards: [FREE, PRO, PREMIUM, PLATINUM] },
+  args: { cards: [FREE, PRO, PREMIUM, PLATINUM], featureGroups: groups },
   parameters: {
     inventory: [
       {
@@ -68,4 +83,9 @@ export const ForALeague: Story = {
       { ...PLATINUM, biggerContests: undefined },
     ],
   },
+};
+
+/** Three or more features of one group fold into one counted line ("8 more emails"); fewer are named. */
+export const FoldedAndNamedFeatures: Story = {
+  args: { cards: [PRO, { ...PREMIUM, plan: { ...PREMIUM.plan, adds: { ...PREMIUM.plan.adds, features: EMAILS.slice(0, 2) } } }] },
 };

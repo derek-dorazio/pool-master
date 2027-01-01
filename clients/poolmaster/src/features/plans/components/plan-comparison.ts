@@ -1,13 +1,13 @@
 import { PlanCap, type PlanFeatureGroup } from '@poolmaster/contract';
 import { enumLabel, enumLine, displayString } from '@poolmaster/contract/display-strings';
-import type { PlanEntitlementsDto, PlanFeatureGroupDto } from '@/lib/api';
+import type { ComparedPlanDto, PlanFeatureGroupDto } from '@/lib/api';
 import {
-  everyPlanIncludes,
   formatPlanLimit,
+  unlimitedLabel,
 } from '../plan-labels';
 
 /** What the comparison table needs of one plan: its caps and the features it has. */
-export type ComparedPlan = Pick<PlanEntitlementsDto, 'plan' | 'caps' | 'features'>;
+export type ComparedPlan = Pick<ComparedPlanDto, 'plan' | 'caps' | 'features'>;
 
 export interface PlanComparisonRow {
   key: string;
@@ -28,6 +28,20 @@ export interface PlanComparisonSection {
   rows: PlanComparisonRow[];
   /** The group folded to one figure per plan, "4 of 11", in the plans' order; null for a section that does not fold. */
   summary: ReadonlyArray<string | null> | null;
+}
+
+/**
+ * The "In every plan" rows (#971): plain copy about the product, which gates nothing and no code
+ * reads. A row here must never restate something a plan setting limits: if a cap or a feature for one
+ * of them ever appears, the row goes in that change (#4510).
+ */
+function inEveryPlan(): readonly { key: string; label: string; description: string; value: string | true }[] {
+  return [
+    { key: 'members', label: displayString('page.plans.everyPlanMembersLabel'), description: displayString('page.plans.everyPlanMembersDescription'), value: unlimitedLabel() },
+    { key: 'contest-types', label: displayString('page.plans.everyContestType'), description: displayString('page.plans.everyPlanContestTypesDescription'), value: true },
+    { key: 'leaderboards', label: displayString('page.plans.everyPlanLeaderboardsLabel'), description: displayString('page.plans.everyPlanLeaderboardsDescription'), value: true },
+    { key: 'results', label: displayString('page.plans.everyPlanResultsLabel'), description: displayString('page.plans.everyPlanResultsDescription'), value: true },
+  ];
 }
 
 /**
@@ -58,7 +72,7 @@ export function buildPlanComparison(
     title: displayString('page.plans.planComparisonInEveryPlan'),
     group: null,
     summary: null,
-    rows: everyPlanIncludes().map((row) => ({
+    rows: inEveryPlan().map((row) => ({
       key: row.key,
       cap: null,
       label: row.label,
