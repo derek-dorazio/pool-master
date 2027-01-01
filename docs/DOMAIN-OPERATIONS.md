@@ -325,7 +325,8 @@ than its role's. The count is per process, so the real ceiling
 is the number times the running core-api tasks. The numbers are set from measured honest traffic
 with room above it: the Load test data run (about 300 a minute on its busiest root admin route,
 whose CLI waits out a 429 by its Retry-After), the functional suite (about 55 sign-ins a minute per
-worker from one address) and a member's busiest page. The sign-in, sign-up and password-reset limits
+worker from one address) and a member's busiest page. `guarded` (60) is the exception: a judgement,
+not a measurement, since each of an invite code's routes counts on its own. The sign-in, sign-up and password-reset limits
 stay apart: they count tries at a credential, which is a different rule.
 
 ---

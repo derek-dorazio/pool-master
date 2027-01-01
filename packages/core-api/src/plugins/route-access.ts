@@ -105,7 +105,10 @@ export enum RequestLimitProfile {
   GUARDED = 'guarded',
   /** Sign-in tries from one address, which an office on a draft night shares. */
   PER_ADDRESS = 'perAddress',
-  /** A try at a credential or a token, and a root admin's action that queues work. */
+  /**
+   * A try at a credential or a token, and a root admin's action that queues work. Ten a minute is
+   * far more than a mistyped password needs, and far fewer than a password list.
+   */
   SENSITIVE = 'sensitive',
   /** A request that sends an email to an address its caller names. */
   MAIL_TRIGGER = 'mailTrigger',
@@ -115,7 +118,9 @@ export enum RequestLimitProfile {
  * The limit of each role (#3227). Set from measured honest traffic (12-14): a member's busiest
  * page reads each route once or twice and polls a live board every 15 seconds; the Load test data
  * run sends about 300 a minute to its busiest root admin route, and its CLI waits out a 429. Each
- * leaves at least twice the busiest.
+ * leaves at least twice the busiest. `guarded` for an invite code's routes is a judgement, not a
+ * measurement: each route counts on its own, so sixty people behind one address may open a link
+ * in the same minute.
  */
 export const REQUEST_LIMIT_PROFILE: { readonly [Role in AccessRole]: RequestLimitProfile } = {
   [AccessRole.PUBLIC]: RequestLimitProfile.OPEN,

@@ -148,8 +148,11 @@ const SYSTEM_TUNING = {
   },
   /** What only a signed-in session can have. */
   session: {
-    /** How long an access token, and its cookie, is good for. */
-    accessTokenSeconds: wholeNumber(15 * 60, { min: 60, max: 24 * 60 * 60 }),
+    /**
+     * How long an access token, and its cookie, is good for. The auth guard reads no session, so a
+     * token keeps working after sign-out or a password reset until it expires: an hour is the most.
+     */
+    accessTokenSeconds: wholeNumber(15 * 60, { min: 60, max: 60 * 60 }),
     /** How long a refresh token, and the cookies that live as long, is good for. */
     refreshTokenDays: wholeNumber(7, { min: 1, max: 90 }),
     /**
