@@ -255,7 +255,7 @@ describe('SportEventTierService — tiers', () => {
     const row = expectDefined(store.valuationRows.find((each) => each.sportEventParticipantId === favourite.id));
     row.price = 1;
 
-    await service.recalculateValuation({ sportEventId: event.id, sportEventParticipantId: favourite.id, seasonSlotId: row.sportEventSlotId, valuationId: row.id }, AdminOverrideFact.SLOT_VALUATION_PRICE, new Date());
+    await service.recalculateValuation({ sportEventId: event.id, sportEventParticipantId: favourite.id, seasonSlotId: row.sportEventSlotId }, AdminOverrideFact.SLOT_VALUATION_PRICE, new Date());
 
     expect(store.tierSetSlotOf(event.id).salaryCap).toBe(5_000);
     expect(store.valuationRows.find((each) => each.id === row.id)?.price).toBe(1_200);
