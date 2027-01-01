@@ -6,7 +6,7 @@ import { useLeagueContextGuard } from '@/features/leagues/league-context-guard';
 import { buildLeagueChampionshipsPath, buildLeagueHistoryPath, buildLeagueTeamYearPath } from '@/features/leagues/league-routing';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { hasPlanFeature } from '@/features/plans/plan-features';
-import { PlanLockedNotice } from '@/features/plans/plan-locked-notice';
+import { PlanLockedNotice } from '@/features/plans/components';
 import { ErrorState, LoadingState } from '@/features/shared/ui';
 import { getLogger } from '@/lib/logger';
 import { ChampionshipsHeader } from './championships-header';
@@ -107,7 +107,7 @@ export function ChampionshipsLayout() {
         title={championshipsTitle(year, isClosed)}
       />
       {isPastYearLocked
-        ? <PlanLockedNotice feature={PlanFeature.PAST_YEARS} managesLeague={viewer.managesLeague} leagueCode={leagueCode} />
+        ? <PlanLockedNotice league={league} feature={PlanFeature.PAST_YEARS} managesLeague={viewer.managesLeague} leagueCode={leagueCode} />
         : <Outlet />}
     </section>
   );

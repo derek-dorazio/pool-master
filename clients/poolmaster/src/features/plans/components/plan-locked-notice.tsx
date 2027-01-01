@@ -1,7 +1,7 @@
 import type { PlanFeature } from '@poolmaster/contract';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
-import { buildLeagueAdminChampionshipsEditPath, buildLeagueAdminPlanPath } from '@/features/leagues/league-routing';
-import { useLeagueContext } from '@/features/leagues/use-league-context';
+import { pathTo } from '@/features/app-shell/navigation/pages';
+import type { LeagueDto } from '@/lib/api';
 import { EmptyState, LinkButton } from '@/features/shared/ui';
 
 /**
@@ -13,22 +13,24 @@ import { EmptyState, LinkButton } from '@/features/shared/ui';
  */
 export function PlanLockedNotice({
   feature,
+  league,
   managesLeague,
   leagueCode,
   title = enumLabel('PlanFeature', feature),
 }: {
   feature: PlanFeature;
+  /** The league as its page read it: its entitlements say whether its commissioners switched the feature off. */
+  league: Pick<LeagueDto, 'planEntitlements'> | undefined;
   managesLeague: boolean;
   leagueCode: string;
   /** The page's own name, when it stands for more than its feature. */
   title?: string;
 }) {
-  const { league } = useLeagueContext(leagueCode);
   if (league?.planEntitlements.switchedOff.includes(feature)) {
     return (
       <EmptyState
         action={managesLeague ? (
-          <LinkButton data-testid={`plan-locked-${feature}-settings`} size="sm" to={buildLeagueAdminChampionshipsEditPath(leagueCode)} variant="secondary">
+          <LinkButton data-testid={`plan-locked-${feature}-settings`} size="sm" to={pathTo('championshipSettings', { leagueCode })} variant="secondary">
             {displayString('page.plans.switchedOffNoticeSettings')}
           </LinkButton>
         ) : undefined}
@@ -43,7 +45,7 @@ export function PlanLockedNotice({
   return (
     <EmptyState
       action={managesLeague ? (
-        <LinkButton data-testid={`plan-locked-${feature}-change`} size="sm" to={buildLeagueAdminPlanPath(leagueCode)} variant="secondary">
+        <LinkButton data-testid={`plan-locked-${feature}-change`} size="sm" to={pathTo('leaguePlan', { leagueCode })} variant="secondary">
           {displayString('page.plans.planLockedNoticeChangePlan')}
         </LinkButton>
       ) : undefined}

@@ -40,6 +40,7 @@ interface PlanComparisonTableProps {
  * on its name (#1614), so all four plans fit a phone; the first column stays if the table still
  * has to scroll. One plan's column can be tinted, and on a league's Plan page (#972) a cap
  * below what the league uses says so. It sits inside a section card, so it draws no frame.
+ * Which features a plan has, how many, and which plans a league is over are all the API's answers.
  */
 export function PlanComparisonTable({ plans, featureGroups, initiallyFolded = [], highlightedPlan = null, usage }: PlanComparisonTableProps) {
   const { locale } = useDisplayPreferences();

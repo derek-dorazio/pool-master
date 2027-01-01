@@ -1,9 +1,9 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useParams } from 'react-router';
-import type { SquadAllTimeHistoryDto } from '@/lib/api';
+import type { LeagueDto, SquadAllTimeHistoryDto } from '@/lib/api';
 import { useLeagueContextGuard } from '@/features/leagues/league-context-guard';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
-import { PlanLockedNotice } from '@/features/plans/plan-locked-notice';
+import { PlanLockedNotice } from '@/features/plans/components';
 import { ErrorState, LoadingState } from '@/features/shared/ui';
 import { ChampionshipsHeader } from './championships-header';
 import { RecurringContestHistory } from './recurring-contest-history';
@@ -39,35 +39,35 @@ export function TeamAllTimePage() {
         ) : !historyQuery.data ? (
           <LoadingState body={displayString('page.championships.historyLoadingThisTeam2')} />
         ) : (
-          <TeamAllTime history={historyQuery.data} leagueCode={leagueCode} managesLeague={viewer.managesLeague} />
+          <TeamAllTime history={historyQuery.data} league={league} leagueCode={leagueCode} managesLeague={viewer.managesLeague} />
         )}
       </TeamHistorySection>
     </section>
   );
 }
 
-function TeamAllTime({ history, leagueCode, managesLeague }: { history: SquadAllTimeHistoryDto; leagueCode: string; managesLeague: boolean }) {
+function TeamAllTime({ history, league, leagueCode, managesLeague }: { history: SquadAllTimeHistoryDto; league: LeagueDto | undefined; leagueCode: string; managesLeague: boolean }) {
   const { records, recurringContests, trophyCase, years } = history;
   return (
     <div className="space-y-4">
       {trophyCase.lockedBy === null
         ? <TeamAllTimeTrophyCaseSection leagueCode={leagueCode} trophyCase={trophyCase} />
-        : <PlanLockedNotice feature={trophyCase.lockedBy} leagueCode={leagueCode} managesLeague={managesLeague} title={displayString('page.championships.historyTrophyCase')} />}
+        : <PlanLockedNotice league={league} feature={trophyCase.lockedBy} leagueCode={leagueCode} managesLeague={managesLeague} title={displayString('page.championships.historyTrophyCase')} />}
 
       {recurringContests.lockedBy === null
         ? <RecurringContestHistory leagueCode={leagueCode} sportLeagues={recurringContests.sportLeagues} />
-        : <PlanLockedNotice feature={recurringContests.lockedBy} leagueCode={leagueCode} managesLeague={managesLeague} title={displayString('page.championships.recurringTitle')} />}
+        : <PlanLockedNotice league={league} feature={recurringContests.lockedBy} leagueCode={leagueCode} managesLeague={managesLeague} title={displayString('page.championships.recurringTitle')} />}
 
       {records.lockedBy === null ? (
         <TeamAllTimeRecordsSection held={records.held} />
       ) : (
-        <PlanLockedNotice feature={records.lockedBy} leagueCode={leagueCode} managesLeague={managesLeague} title={displayString('page.championships.recordBookRecords')} />
+        <PlanLockedNotice league={league} feature={records.lockedBy} leagueCode={leagueCode} managesLeague={managesLeague} title={displayString('page.championships.recordBookRecords')} />
       )}
 
       {years.lockedBy === null ? (
         <TeamAllTimeYearsSection leagueCode={leagueCode} squadId={history.squadId} years={years.placed} />
       ) : (
-        <PlanLockedNotice feature={years.lockedBy} leagueCode={leagueCode} managesLeague={managesLeague} title={displayString('page.championships.allYearsAllYears')} />
+        <PlanLockedNotice league={league} feature={years.lockedBy} leagueCode={leagueCode} managesLeague={managesLeague} title={displayString('page.championships.allYearsAllYears')} />
       )}
     </div>
   );

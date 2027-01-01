@@ -2,11 +2,11 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import { PlanFeature } from '@poolmaster/contract';
 import { buildLeaguePointsRacePath } from '@/features/leagues/league-routing';
 import { hasPlanFeature } from '@/features/plans/plan-features';
-import { PlanLockedNotice } from '@/features/plans/plan-locked-notice';
+import { PlanLockedNotice } from '@/features/plans/components';
 import { ErrorState, LoadingState, SectionCard, SectionEmpty, SectionRow, SectionRows, useDisplayPreferences } from '@/features/shared/ui';
 import { CrownedCupBanners } from './crowned-cup-banners';
 
-import { PerpetualTrophies } from './perpetual-trophies';
+import { PerpetualTrophies } from './components';
 import { useChampionshipsRoute } from './use-championships-route';
 import { cupsOnShow, describeCupCrowning, describeCupStanding } from './cup-view';
 import { useSeasonCupsQuery } from './use-cups-query';
@@ -23,10 +23,10 @@ export function TrophyCasePage() {
     <div className="space-y-6">
       {hasPlanFeature(league, PlanFeature.CUP_STANDINGS)
         ? <SeasonCups />
-        : <PlanLockedNotice feature={PlanFeature.CUP_STANDINGS} managesLeague={viewer.managesLeague} leagueCode={leagueCode} />}
+        : <PlanLockedNotice league={league} feature={PlanFeature.CUP_STANDINGS} managesLeague={viewer.managesLeague} leagueCode={leagueCode} />}
       {hasPlanFeature(league, PlanFeature.TROPHY_SHELF)
         ? <PerpetualTrophies leagueId={leagueId} />
-        : <PlanLockedNotice feature={PlanFeature.TROPHY_SHELF} managesLeague={viewer.managesLeague} leagueCode={leagueCode} />}
+        : <PlanLockedNotice league={league} feature={PlanFeature.TROPHY_SHELF} managesLeague={viewer.managesLeague} leagueCode={leagueCode} />}
     </div>
   );
 }

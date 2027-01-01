@@ -3,9 +3,9 @@ import type { ReactNode } from 'react';
 import { PRODUCT_NAME } from '@poolmaster/contract';
 import type { LeaguePayment, UserPayment } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
-import { buildLeagueContestPath, buildLeaguePath } from '@/features/leagues/league-routing';
+import { pathTo } from '@/features/app-shell/navigation/pages';
 import { DateDisplay, formatMoneyCents, QueryState, SectionCard, SectionRow, SectionRows, useDisplayPreferences } from '@/features/shared/ui';
-import { useLeaguePaymentsQuery, useMyPaymentsQuery } from './use-payments-queries';
+import { useLeaguePaymentsQuery, useMyPaymentsQuery } from '../use-payments-queries';
 
 /** One payment row: what it was for (linking to its contest or league), when and who, and how much. */
 function PaymentLine({
@@ -92,7 +92,7 @@ export function LeaguePaymentsSection({ leagueId, leagueCode }: { leagueId: stri
           key={payment.id}
           paidAt={payment.paidAt}
           testId={`league-payment-${payment.id}`}
-          to={payment.contest ? buildLeagueContestPath(leagueCode, payment.contest.id) : undefined}
+          to={payment.contest ? pathTo('contest', { leagueCode, contestId: payment.contest.id }) : undefined}
           what={leaguePaymentLine(payment)}
           who={payment.payer?.name ?? null}
         />
@@ -115,7 +115,7 @@ export function MyPaymentsSection() {
           key={payment.id}
           paidAt={payment.paidAt}
           testId={`my-payment-${payment.id}`}
-          to={buildLeaguePath(payment.league.leagueCode)}
+          to={pathTo('leagueHome', { leagueCode: payment.league.leagueCode })}
           what={payment.description}
           who={payment.league.name}
         />

@@ -1,6 +1,5 @@
 import { Check, Minus } from 'lucide-react';
-import type { ReactNode } from 'react';
-import { Eyebrow, Icon, Text } from '@/features/shared/ui';
+import { Eyebrow, HelpTip, Icon, Text } from '@/features/shared/ui';
 
 /**
  * A plan's feature list (#1590): a small-caps label, then one feature per line behind its mark.
@@ -10,15 +9,15 @@ import { Eyebrow, Icon, Text } from '@/features/shared/ui';
 export function FeatureList({
   features,
   label,
-  labelAside,
+  labelHelp,
   removed = false,
   testId,
 }: {
   features: readonly string[];
   /** The list's small-caps label, such as "Everything in Pro, plus" or "Locked on Free". */
   label: string;
-  /** One help icon beside the label, for what the list means. */
-  labelAside?: ReactNode;
+  /** What the list means, behind a (?) after its label: the sentence, and its name for a screen reader ("About Locked on Free"). */
+  labelHelp?: { about: string; text: string };
   /** A list of what a lower plan hides: muted dashes and muted features in place of ticks. */
   removed?: boolean;
   testId?: string;
@@ -27,7 +26,7 @@ export function FeatureList({
     <div className="space-y-2" data-testid={testId}>
       <div className="flex items-center gap-1" data-testid={testId ? `${testId}-label` : undefined}>
         <Eyebrow tone="muted">{label}</Eyebrow>
-        {labelAside}
+        {labelHelp ? <HelpTip label={labelHelp.about} testId={`${testId ?? 'feature-list'}-help`}>{labelHelp.text}</HelpTip> : null}
       </div>
       <ul className="space-y-2" data-testid={testId ? `${testId}-items` : undefined}>
         {features.map((feature) => (

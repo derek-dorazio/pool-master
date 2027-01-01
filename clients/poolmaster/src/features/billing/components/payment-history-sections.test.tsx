@@ -81,13 +81,12 @@ describe('LeaguePaymentsSection', () => {
     expect(screen.getByTestId('league-payment-paid')).toHaveTextContent('Masters Pool: up to 50 entries, free while payments are off');
   });
 
-  it('says there are no payments yet, in the italic empty line, when the league has none', async () => {
+  it('says there are no payments yet, when the league has none', async () => {
     listLeaguePaymentsMock.mockResolvedValue({ data: { payments: [] } });
     renderWithClient(<LeaguePaymentsSection leagueCode="BIGDAWGS" leagueId="league-1" />);
 
     const empty = await screen.findByTestId('league-payments-empty');
     expect(empty).toHaveTextContent('No payments yet.');
-    expect(empty).toHaveClass('italic');
   });
 });
 
@@ -96,7 +95,7 @@ describe('MyPaymentsSection', () => {
     listUserPaymentsMock.mockReset();
   });
 
-  it('shows a red error line whose Try again reads the viewer\'s payments again', async () => {
+  it('shows a failed read whose Try again reads the viewer\'s payments again', async () => {
     listUserPaymentsMock.mockResolvedValue(SERVER_FAILURE);
     renderWithClient(<MyPaymentsSection />);
 

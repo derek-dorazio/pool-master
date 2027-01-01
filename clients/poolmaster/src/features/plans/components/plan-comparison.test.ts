@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LeaguePlan, PlanFeature, PlanFeatureGroup } from '@poolmaster/contract';
 import { buildPlanComparison } from './plan-comparison';
-import { buildPlanEntitlements, buildPlanFeatureGroup, buildPlanFeatureGroups } from './test/fixtures';
+import { buildPlanEntitlements, buildPlanFeatureGroup, buildPlanFeatureGroups } from '../test/fixtures';
 
 describe('buildPlanComparison', () => {
   it('lists the limits first, then what every plan includes, then emails, championships and history, each feature once with its description', () => {

@@ -4,7 +4,7 @@ import type { PlanEntitlementsDto, PlanFeatureGroupDto } from '@/lib/api';
 import {
   everyPlanIncludes,
   formatPlanLimit,
-} from './plan-labels';
+} from '../plan-labels';
 
 /** What the comparison table needs of one plan: its caps and the features it has. */
 export type ComparedPlan = Pick<PlanEntitlementsDto, 'plan' | 'caps' | 'features'>;
