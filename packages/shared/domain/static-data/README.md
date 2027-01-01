@@ -14,6 +14,8 @@ A fact that is true of a member of a **closed set the product defines**, and tha
 with a deployment, by PR:
 
 - what a contest type's format, board and entry method are (`contest-type-definition.ts`);
+- what a background job type is about, and whether its failure for good needs a root admin
+  (`background-job-type-definition.ts`);
 - a yes or no, a number, another enum's value, or a list of them, about one member of the set.
 
 ## What does not belong here

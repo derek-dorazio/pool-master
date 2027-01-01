@@ -44,6 +44,7 @@ import { noGames } from '../../support/in-memory-match-reads';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import type { WholeSportEvent } from '../../support/sport-event-reads';
+import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
 
 /** The tests' clock, a day after the world's contests were created. */
@@ -163,7 +164,7 @@ describe('CommissionerNotices', () => {
       logger,
       /** Runs every job queued, at `now`. */
       async runJobs(now: Date): Promise<void> {
-        await new BackgroundJobRunner({ tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
+        await new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
           unitOfWork: passThroughUnitOfWork,
           jobs: jobRows,
           handlers: jobHandlers({

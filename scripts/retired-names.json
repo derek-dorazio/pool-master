@@ -845,7 +845,11 @@
     "RANDOM_DRAW_PICKS_PER_ENTRY_MAX": "epic #4418: #4419: ContestTypeDefinition.rulesLimits (slice 4)",
     "SQUARES_PER_ENTRY_MAX": "epic #4418: #4419: ContestTypeDefinition.rulesLimits (slice 4)",
     "SURVIVOR_LIVES_MAX": "epic #4418: #4419: ContestTypeDefinition.rulesLimits (slice 4)",
-    "CONTEST_RULES_LIMITS": "epic #4418: #4419: ContestTypeDefinition.rulesLimits (slice 4)"
+    "CONTEST_RULES_LIMITS": "epic #4418: #4419: ContestTypeDefinition.rulesLimits (slice 4)",
+    "BACKGROUND_JOB_KINDS": "epic #4418: #4422: BackgroundJobTypeDefinition.kind",
+    "BACKGROUND_JOB_RECORDS_SYNC_RUNS": "epic #4418: #4422: BackgroundJobTypeDefinition.recordsSyncRuns",
+    "BACKGROUND_JOB_FINAL_FAILURE": "epic #4418: #4422: BackgroundJobTypeDefinition.finalFailure",
+    "ACTIVITY_ATTENTION": "epic #4418: #4422: activityAttention, a filter over the job type definitions"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1691,5 +1695,9 @@
   "RANDOM_DRAW_PICKS_PER_ENTRY_MAX": 3,
   "SQUARES_PER_ENTRY_MAX": 5,
   "SURVIVOR_LIVES_MAX": 5,
-  "CONTEST_RULES_LIMITS": 2
+  "CONTEST_RULES_LIMITS": 2,
+  "BACKGROUND_JOB_KINDS": 0,
+  "BACKGROUND_JOB_RECORDS_SYNC_RUNS": 0,
+  "BACKGROUND_JOB_FINAL_FAILURE": 0,
+  "ACTIVITY_ATTENTION": 0
 }

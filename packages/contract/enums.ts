@@ -4000,7 +4000,7 @@ export const BackgroundJobTypeOrder = alphabeticalOrder('BackgroundJobType');
 
 /**
  * What a background job is about, as Activity groups and filters it (#1819). Derived from the
- * job's type (`BACKGROUND_JOB_KINDS`), never stored.
+ * job's type (`BackgroundJobTypeDefinition.kind`), never stored.
  */
 export const BackgroundJobKind = {
   /** A provider sync: a sport league's events, an event's field or its scores. */
@@ -4038,7 +4038,7 @@ export const BackgroundJobKindOrder = explicitOrder<BackgroundJobKind>({
 
 /**
  * Which jobs an Activity read answers (#3297). ATTENTION, the read's default, is what a root admin
- * acts on (`ACTIVITY_ATTENTION`: failed jobs, syncs and jobs a person started); ALL is every job.
+ * acts on (`activityAttention`: failed jobs, syncs and jobs a person started); ALL is every job.
  */
 export const ActivityView = {
   ATTENTION: 'ATTENTION',
@@ -4079,7 +4079,7 @@ export const BackgroundJobStatusOrder = explicitOrder<BackgroundJobStatus>({
 
 /**
  * What a job's failure for good means (#3309): each job type says it once, on its definition
- * (`BACKGROUND_JOB_FINAL_FAILURE`).
+ * (`BackgroundJobTypeDefinition.finalFailure`).
  */
 export const BackgroundJobFinalFailure = {
   /**

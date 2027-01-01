@@ -5237,6 +5237,30 @@
       "key": "CONTEST_RULES_LIMITS",
       "now": 2,
       "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "BACKGROUND_JOB_KINDS",
+      "now": 0,
+      "reason": "retired by #4422"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "BACKGROUND_JOB_RECORDS_SYNC_RUNS",
+      "now": 0,
+      "reason": "retired by #4422"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "BACKGROUND_JOB_FINAL_FAILURE",
+      "now": 0,
+      "reason": "retired by #4422"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ACTIVITY_ATTENTION",
+      "now": 0,
+      "reason": "retired by #4422"
     }
   ]
 }

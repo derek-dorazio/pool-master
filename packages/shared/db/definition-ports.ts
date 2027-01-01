@@ -20,7 +20,7 @@
  * definition, never this reader.
  */
 
-import type { ContestType, ContestTypeDefinition } from '../domain';
+import type { BackgroundJobType, BackgroundJobTypeDefinition, ContestType, ContestTypeDefinition } from '../domain';
 
 /**
  * The definition of one member, by its code. Where a set's definition is a union discriminated on
@@ -63,3 +63,14 @@ export interface DefinitionReader<Code extends string, Definition extends { read
  * settings (`ContestConfigurationRepository`).
  */
 export type ContestTypeDefinitionReader = DefinitionReader<ContestType, ContestTypeDefinition>;
+
+/**
+ * What each background job type is (#4422): its Activity kind, whether its tries are provider sync
+ * runs, and what its failure for good means. Facts of the type, fixed between deployments; one that
+ * can change while the app runs, or belongs to one job, is a table column, not an entry here. The
+ * job runner, the job repository, Activity and the job retention ask it, as a job holds its type's
+ * code alone.
+ * Don't use for: a job's own state (`BackgroundJobRepository`), a retry wait or a lease
+ * (`SystemConfig`), or a type's payload, scope or handler, which are code in their own registries.
+ */
+export type BackgroundJobTypeDefinitionReader = DefinitionReader<BackgroundJobType, BackgroundJobTypeDefinition>;

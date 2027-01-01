@@ -52,6 +52,7 @@ import { endOfAnswer, jobsOfAnswer } from '../../support/job-answers';
 import { syncedBy, eventsMappingOf } from '../../support/selected-mapping';
 import { NO_WEEK_POLLS } from '../../support/week-polls';
 import type { WholeSportLeague } from '../../support/sport-league-reads';
+import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
 
 /** A Season import that met no root admin's start fill (#3498). */
@@ -232,7 +233,7 @@ function build(options: {
   }), { parts: viaJobHandler });
   // The job's parts as the runner runs them, for a test about what the job does.
   const sync = Object.assign(job, { run: (...args: Parameters<LeagueEventsSync['parts']>) => viaJobHandler(() => inParts(job.parts(...args))) });
-  const runner = new BackgroundJobRunner({ tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, 
+  const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, 
     unitOfWork: passThroughUnitOfWork,
     jobs,
     handlers: jobHandlers({ SYNC_LEAGUE_EVENTS: { parts: (payload, context) => job.parts(payload, context) } }),

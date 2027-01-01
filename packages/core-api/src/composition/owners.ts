@@ -125,7 +125,7 @@ import { PrismaContestEntryReminderSendRepository } from '../adapters/prisma-con
 import { PrismaContestEntryRepository, PrismaStandingsEmailPositionRepository, type ContestEntryRepositoryDeps } from '../adapters/prisma-contest-entry-repository';
 import { PrismaContestEntrySlotStandingRepository, PrismaContestEntryStandingRepository } from '../adapters/prisma-contest-entry-standing-repository';
 import { PrismaContestExpansionRepository } from '../adapters/prisma-contest-expansion-repository';
-import { contestTypeDefinitions } from './definitions';
+import { backgroundJobTypeDefinitions, contestTypeDefinitions } from './definitions';
 import { PrismaContestFinishRepository } from '../adapters/prisma-contest-finish-repository';
 import { PrismaContestResettleRepository } from '../adapters/prisma-contest-resettle-repository';
 import { PrismaContestYearReader } from '../adapters/prisma-contest-year-reader';
@@ -312,12 +312,12 @@ function buildEmailOwner(client: ClientFor<'email'>, claims: DueRowClaims) {
 }
 
 /**
- * The job queue owner: the queued jobs the runner claims. Another owner's writer is handed
+ * The job queue owner: the queued jobs the runner claims, and what each job type is (#4422). Another owner's writer is handed
  * `enqueueAll` alone, which queues a job in the unit of work of the change that caused it.
  */
 function buildJobQueueOwner(client: ClientFor<'jobQueue'>, claims: DueRowClaims, tuning: SystemTuning) {
-  const backgroundJobs: BackgroundJobRepository = new PrismaBackgroundJobRepository(client, claims, { errorMaxChars: tuning.jobs.errorMaxChars });
-  return { backgroundJobs };
+  const backgroundJobs: BackgroundJobRepository = new PrismaBackgroundJobRepository(client, claims, { errorMaxChars: tuning.jobs.errorMaxChars }, backgroundJobTypeDefinitions);
+  return { backgroundJobs, backgroundJobTypeDefinitions };
 }
 
 /**

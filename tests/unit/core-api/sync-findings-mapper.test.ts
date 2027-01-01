@@ -12,6 +12,7 @@ import {
   Sport,
   providerSyncFindingActions,
   BackgroundJobStatus,
+  BackgroundJobKind,
   BackgroundJobType,
   FindingsRowSource,
   JobTrigger,
@@ -215,6 +216,7 @@ describe('toFindingsRowDto (#3309)', () => {
       source: FindingsRowSource.FAILED_JOB, severity: ProviderSyncFindingSeverity.ERROR, needsAction: true, at: AT,
       failedJob: {
         job: { id: JOB_ID, type: BackgroundJobType.RECHECK_ALL_REMINDERS, payload: {}, status: BackgroundJobStatus.FAILED, runAt: AT, attempts: 4, trigger: JobTrigger.SYSTEM, createdAt: AT, completedAt: AT, lastError: 'connection lost' },
+        kind: BackgroundJobKind.EMAIL,
         syncRunIds: [], sportLeague: null, sportEvent: null, canRetry: true, canClose: true,
       },
     });

@@ -23,6 +23,7 @@ import { asTestLaidJob, jobHandlers, testCurrentJobStart, testJobStarts } from '
 import { fakeLogger } from '../../support/fake-logger';
 import { lockedSweeps } from '../../../packages/core-api/src/core/locked-sweep';
 import { rowLocksOver } from '../../support/lock-code';
+import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, TEST_JOB_RUNNER_TUNING, TEST_TUNING } from '../../support/system-config';
 import { uniqueJobLockKey } from '../../support/job-locks';
 
@@ -213,7 +214,7 @@ describe('unit of work lock and connection limits (#3071)', () => {
     const locks = rowLocksOver(refusing);
     const jobs = integrationOwners(refusing).jobQueue.backgroundJobs;
     const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
-    const runner = new BackgroundJobRunner({ tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
+    const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
       unitOfWork: new PrismaUnitOfWork(refusing, { ...JOB_UNIT_OF_WORK, lockTimeoutMs: SHORT_LOCK_MS }),
       jobs,
       logger: fakeLogger(),
@@ -305,7 +306,7 @@ describe('a unit of work that holds its transaction past the slow threshold (#37
     const sportEventId = randomUUID();
     const jobs = integrationOwners(refusing).jobQueue.backgroundJobs;
     const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
-    const runner = new BackgroundJobRunner({ tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
+    const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
       unitOfWork: new PrismaUnitOfWork(refusing, JOB_UNIT_OF_WORK),
       jobs,
       logger: fakeLogger(),
