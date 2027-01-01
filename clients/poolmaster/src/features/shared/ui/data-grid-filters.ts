@@ -79,7 +79,9 @@ export type DataGridDates = {
 /**
  * What a column's value is, which decides how it filters and sorts.
  * - `text`: Contains or Starts with, ignoring case; sorts A to Z.
- * - `enum`: a checkbox per value (`DataGridColumnOptions`); sorts in the declared order.
+ * - `enum`: a checkbox per value (`DataGridColumnOptions`); sorts in the declared order. The cell
+ *   shows the same words the filter lists, as plain text, and a dash while it holds none. An enum
+ *   that has a badge is a `status`.
  * - `boolean`: Yes and No, and (Blank) when `nullable`; sorts Yes first.
  * - `number`: Between, Equals, Not equal, Is blank, Is not blank; sorts by size, right-aligned.
  * - `date`, `datetime`: a span (Past 2 hours, Previous month, a typed or picked range); sorts by
@@ -365,6 +367,12 @@ function labelOf(options: DataGridColumnOptions | undefined): (value: string) =>
   return (value) => options?.label?.(value) ?? value;
 }
 
+/** What an enum cell says: the words its filter lists for each value it holds, or nothing while it holds none. */
+export function enumWords(options: DataGridColumnOptions, value: unknown): string {
+  const label = labelOf(options);
+  return cellValues(value).map((each) => options.values?.find((option) => option.value === each)?.label ?? label(each)).join(", ");
+}
+
 /** An explicit enum order's values, first to last, in their words; null for none or an alphabetical order. */
 function orderOptions(options: DataGridColumnOptions | undefined): DataGridOption[] | null {
   if (options?.order?.kind !== "explicit") {
@@ -415,7 +423,7 @@ export function withGridFilters<TData>(
     return {
       ...column,
       // Named even when the column gives none, so the table adds no drawing of its own and `DataGridCell` draws the kind.
-      ...(declared.kind === "number" || declared.kind === "enum" ? {} : { cell: column.cell }),
+      ...(declared.kind === "number" ? {} : { cell: column.cell }),
       filterFn: column.filterFn ?? (declared.kind === "name" || declared.kind === "text" ? wordsFilter(declared) : matchesFilter),
       sortingFn: column.sortingFn ?? sortingFnFor<TData>(type),
       ...(type.kind === "boolean" && column.invertSorting === undefined ? { invertSorting: true } : {}),

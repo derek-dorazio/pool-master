@@ -449,3 +449,57 @@ describe("ListPage", () => {
     expect(refusedByTypes).toBeTypeOf("function");
   });
 });
+
+describe("a list whose rows have no id", () => {
+  type Season = { year: number; note: string };
+  const SEASONS: Season[] = [{ year: 2026, note: "This year" }, { year: 2025, note: "Last year" }];
+  const LISTED = {
+    columns: [{ accessorKey: "note", header: "Season", meta: { type: { kind: "name" } } }] as DataGridColumns<Season>,
+    empty: "No seasons yet.",
+    header: { title: "Seasons" },
+    read: queryOptions({ queryKey: ["seasons"], queryFn: () => Promise.resolve(SEASONS) }),
+    rowNoun: "page.shared.gridRowYear",
+    testId: "seasons",
+  } as const;
+  const seasons = (
+    <ListPage<Season>
+      {...LISTED}
+      row={{ dialog: (rowId, close) => <Modal onOpenChange={close} open title={`Season ${rowId}`}>Details</Modal> }}
+      rowActions={({ year }) => [actionOf.goes({ label: "Open season", to: `/seasons/${String(year)}`, testId: "open-season" })]}
+      rowId={({ year }) => String(year)}
+      rowName={({ note }) => note}
+      urlKey="seasons"
+    />
+  );
+
+  it("opens the row by the key it was given, and keeps that key in the link", async () => {
+    inApp(seasons);
+
+    await userEvent.setup().click(within(await screen.findByTestId("seasons-row-2025")).getByRole("button", { name: "Open details" }));
+
+    expect(await screen.findByRole("dialog", { name: "Season 2025" })).toBeInTheDocument();
+    expect(screen.getByTestId("address")).toHaveTextContent("seasons-row=2025");
+  });
+
+  it("tells each row's menu apart by that key", async () => {
+    inApp(seasons);
+
+    expect(await screen.findByTestId("seasons-actions-2025")).toHaveAccessibleName("Actions for Last year");
+    expect(screen.getByTestId("seasons-actions-2026")).toHaveAccessibleName("Actions for This year");
+  });
+
+  it("opens the row its link names", async () => {
+    inApp(seasons, "/seasons?seasons-row=2026");
+
+    expect(await screen.findByRole("dialog", { name: "Season 2026" })).toBeInTheDocument();
+  });
+
+  it("holds by type: a row with no id must say what tells it apart, and a row with one may not", () => {
+    // @ts-expect-error a season has no id, so the list asks for `rowId`
+    const withoutKey = <ListPage<Season> {...LISTED} />;
+    // @ts-expect-error a pool has an id, so there is never a second key
+    const withSecondKey = <ListPage<Pool> {...LIST} rowId={({ name }: Pool) => name} />;
+
+    expect([withoutKey, withSecondKey]).toHaveLength(2);
+  });
+});

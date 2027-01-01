@@ -62,7 +62,15 @@ type RowMenu<TRow> =
       rowName: (row: TRow) => string;
     };
 
-export type ListProps<TRow extends { id: string }> = {
+/**
+ * What tells one row from another: its `id`. A row the API knows by another key of its own (a
+ * year, a provider's code) says which with `rowId`, as text. It is one value the row already has,
+ * never two joined: a row that needs two is a gap in the API's answer.
+ */
+type RowKey<TRow> = [TRow] extends [{ id: string }] ? { rowId?: never } : { rowId: (row: TRow) => string };
+
+/** What the list runs on, whichever way its rows are told apart. */
+type ListParts<TRow extends object> = {
   columns: DataGridColumns<TRow>;
   /** What did not load, when the shared sentence is too little. */
   failed?: string;
@@ -87,10 +95,12 @@ export type ListProps<TRow extends { id: string }> = {
   urlKey?: string;
 } & EmptyWords<TRow> & RowMenu<TRow>;
 
+export type ListProps<TRow extends object> = ListParts<TRow> & RowKey<TRow>;
+
 /** `Omit` that keeps each side of an either-or. */
 type EachWithout<TProps, TKey extends PropertyKey> = TProps extends unknown ? Omit<TProps, TKey> : never;
 
-type ListPageProps<TRow extends { id: string }> = ListProps<TRow> & {
+type ListPageProps<TRow extends object> = ListProps<TRow> & {
   /** What the list is for making: its one Create button, last in the header. */
   create?: ListCreate;
   /** The page's header as data, as `Page` takes it, its other actions made with `actionOf`. The list has its own search. */
@@ -106,7 +116,7 @@ type ListPageProps<TRow extends { id: string }> = ListProps<TRow> & {
  * is chosen and gives that view's `read`, `loading` and `failed`, and the read's `select` passes on
  * the API's `noneInAnyView`, since an empty view does not say the others are empty. A
  * row that opens a dialog is kept in the link (`?<urlKey>-row=<id>`): the link opens it again, and
- * Back closes it. The rows keep the API's order until the person sorts or filters them.
+ * Back closes it. Rows with no `id` say what tells them apart with `rowId`. The rows keep the API's order until the person sorts or filters them.
  *
  * Use it for: a page whose body is one list that can grow (a league's contests, the customers'
  * leagues).
@@ -115,7 +125,7 @@ type ListPageProps<TRow extends { id: string }> = ListProps<TRow> & {
  * searched or sorted (`SectionCard` rows, or `SimpleTable`); a leaderboard, or rows under group
  * headings (`DataGrid`).
  */
-export function ListPage<TRow extends { id: string }>({ create, header, ...list }: ListPageProps<TRow>) {
+export function ListPage<TRow extends object>({ create, header, ...list }: ListPageProps<TRow>) {
   const making = useListCreate(create, list.testId);
   return (
     <Page header={{ ...header, actions: [...making.actions, ...(header.actions ?? [])] }} testId={list.testId}>
@@ -126,7 +136,8 @@ export function ListPage<TRow extends { id: string }>({ create, header, ...list 
 }
 
 /** The one list behind `ListPage` and `ListSection`: a `DataGrid` given everything a list in this app always has. */
-export function List<TRow extends { id: string }>(props: ListProps<TRow>) {
+export function List<TRow extends object>(props: ListParts<TRow> & { rowId?: (row: TRow) => string }) {
+  const idOf = rowIdOf(props);
   const { columns, empty, failed, firstUse, loading, read, row, rowActions, rowName, rowNoun, search, testId, urlKey = "grid", viewFilter, views } = props;
   const state = useReads(read);
   const opened = useRowInLink(`${urlKey}-row`);
@@ -151,21 +162,21 @@ export function List<TRow extends { id: string }>(props: ListProps<TRow>) {
           )}
         </ReadStates>
       ) : <RowsLeaving value={noteLeaving}><DataGrid
-        {...(row?.dialog ? { openRowDialog: ({ id }: TRow) => opened.open(id) } : { getRowLink: row?.to })}
+        {...(row?.dialog ? { openRowDialog: (item: TRow) => opened.open(idOf(item)) } : { getRowLink: row?.to })}
         columns={columns}
         data={rows}
         emptyMessage={rows.length === 0 ? empty ?? noMatch : noMatch}
         filterTestIdPrefix={`${testId}-filter`}
-        getRowId={({ id }) => id}
+        getRowId={idOf}
         rowActions={rowActions && ((item) => (
           <RowActionsMenu
             actions={rowActions(item)}
             label={displayString("page.shared.rowActionsFor", { name: rowName(item) })}
-            testId={`${testId}-actions-${item.id}`}
+            testId={`${testId}-actions-${idOf(item)}`}
           />
         ))}
         rowNoun={rowNoun}
-        rowTestId={({ id }) => `${testId}-row-${id}`}
+        rowTestId={(item) => `${testId}-row-${idOf(item)}`}
         search={search === undefined ? undefined : { label: search, testId: `${testId}-search` }}
         tableTestId={`${testId}-table`}
         urlKey={urlKey}
@@ -185,6 +196,11 @@ function FirstUseWords({ children, takeFocus, testId }: { children: ReactNode; t
     if (takeFocus()) wordsRef.current?.focus();
   }, [takeFocus]);
   return <div className="rounded-lg" data-testid={testId} ref={wordsRef} tabIndex={-1}>{children}</div>;
+}
+
+/** How the list tells its rows apart: by what it was given, else by `id`, which a row without `rowId` has (`RowKey`). */
+function rowIdOf<TRow extends object>({ rowId }: { rowId?: (row: TRow) => string }): (row: TRow) => string {
+  return rowId ?? ((row) => (row as { id: string }).id);
 }
 
 /**
