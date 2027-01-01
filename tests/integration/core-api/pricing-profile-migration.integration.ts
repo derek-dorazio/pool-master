@@ -9,7 +9,7 @@ import path from 'node:path';
 import { PricingProfile } from '@poolmaster/shared/domain';
 import { getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 
-const MIGRATION = path.resolve(__dirname, '../../../packages/core-api/prisma/migrations/20271221000600_pricing_profiles_in_code/migration.sql');
+const MIGRATION = path.resolve(__dirname, '../../../packages/core-api/prisma/migrations/20271221000850_pricing_profiles_in_code/migration.sql');
 
 /** The migration's statements, one per entry: a prepared statement can hold only one. */
 function statements(): string[] {
