@@ -53,6 +53,7 @@ import type {
   StandingsEmailPositionRepository,
   UserRepository,
   ContestTypeDefinitionReader,
+  ScoringFamilyDefinitionReader,
 } from '@poolmaster/shared/db';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import {
@@ -104,7 +105,6 @@ import type { JobRequests } from '../background-jobs/background-job-queue';
 import { DISCARD_BACKGROUND_JOB, QueuesJobs, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import { contestLiveStandingsJob, contestStandingsMomentJob, sameStandingsAbout, type ContestStandingsAbout } from './live-standings-job-requests';
 import type { EventFieldReader } from '../events/event-field-reader';
-import { eventStoresGolfRoundScores } from '../scoring-families/golf-round-scores';
 import { scoredRoundsOf } from '../scoring-families/stroke-play/scored-rounds';
 import type { EventGamesReads } from '../events/event-games-reader';
 import { lastFinishedMatchRound } from '../scoring-families/head-to-head/finished-rounds';
@@ -121,6 +121,8 @@ const STANDINGS_LEADERS = 10;
 export interface LiveStandingsDeps {
   /** Every contest type's definition, for the types whose live contests on an event are told (#4419). */
   contestTypeDefinitions: Pick<ContestTypeDefinitionReader, 'allDefinitions'>;
+  /** What an event's scoring family is: only one that keeps golf round scores has a round's standings to tell (#4420). */
+  scoringFamilyDefinitions: Pick<ScoringFamilyDefinitionReader, 'definitionOf'>;
   /** The league's commissioners and entrants, whom the email goes to. */
   users: Pick<UserRepository, 'findActiveCommissionersAnd'>;
   contests: Pick<ContestRepository, 'findWithDrawById' | 'findLiveIdsOnEvent'>;
@@ -298,7 +300,7 @@ export class LiveStandings {
   ): Promise<DueStandings[]> {
     const due: DueStandings[] = [];
     for (const sportEvent of contestEvents) {
-      if (sportEvent.status !== SportEventStatus.IN_PROGRESS || !eventStoresGolfRoundScores(sportEvent)) continue;
+      if (sportEvent.status !== SportEventStatus.IN_PROGRESS || !this.deps.scoringFamilyDefinitions.definitionOf(sportEvent.scoringFamily).storesGolfRoundScores) continue;
       // With no rounds there is no telling the last round, and a one-round event has none to report between.
       if (sportEvent.roundCount < 2) continue;
       const finished = lastFinishedRound(await this.deps.eventField.roundProgress(sportEvent.id), holesPerRound(sportEvent));

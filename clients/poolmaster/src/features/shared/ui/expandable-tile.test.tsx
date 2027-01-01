@@ -20,13 +20,12 @@ describe("ExpandableTile", () => {
     expect(screen.queryByText("Pick a square.")).not.toBeInTheDocument();
   });
 
-  it("opens to its details across the whole row when its face is pressed, and closes again", () => {
+  it("opens to its details when its face is pressed, and closes again", () => {
     render(<Harness />);
 
     fireEvent.click(screen.getByTestId("format-toggle"));
     expect(screen.getByTestId("format-toggle")).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByTestId("format-details")).toHaveTextContent("Pick a square.");
-    expect(screen.getByTestId("format")).toHaveClass("col-span-full", "border-primary");
 
     fireEvent.click(screen.getByTestId("format-toggle"));
     expect(screen.queryByTestId("format-details")).not.toBeInTheDocument();

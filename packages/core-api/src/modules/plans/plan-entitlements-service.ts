@@ -9,16 +9,23 @@
  * *Moving to a lower plan*).
  */
 
-import type { LeagueRepository } from '@poolmaster/shared/db';
+import type { LeaguePlanDefinitionReader, LeagueRepository, PlanFeatureDefinitionReader } from '@poolmaster/shared/db';
 import {
-  CHAMPIONSHIP_SWITCH_FEATURES,
-  CUPS_SWITCH_FEATURES,
+  compareByEnumOrder,
+  explicitOrderValues,
+  giftEndsAt,
   LEAGUE_PLANS,
   LeagueFeatureSwitch,
-  LeaguePlan,
+  onlyOne,
   PlanCap,
   PlanFeature,
+  PlanFeatureGroupOrder,
+  PlanFeatureOrder,
   type League,
+  type LeaguePlan,
+  type LeaguePlanDefinition,
+  type PlanFeatureDefinition,
+  type PlanFeatureGroup,
 } from '@poolmaster/shared/domain';
 import type { PlanConfig } from '@poolmaster/shared/dto';
 import { leagueNotFoundError } from '../leagues/service';
@@ -37,15 +44,23 @@ export interface PlanEntitlements {
   switchedOff: ReadonlySet<PlanFeature>;
   /** Whether a commissioner may move their league to it; a root admin may set any plan. */
   commissionerSelectable: boolean;
+  /** Every feature that emails about the events of the league's favorite sports (#851), in the plan or not. */
+  favoriteSportEmailFeatures: readonly PlanFeature[];
 }
 
-/** Plans commissioners can't pick yet (Derek 2026-10-24, the #931 plan §3): shown as coming soon. */
-const COMING_SOON_PLANS: ReadonlySet<LeaguePlan> = new Set([LeaguePlan.PLATINUM]);
+/** One group the Plans page lists features under, with how many of its features each plan has. */
+export interface PlanFeatureGroupCounts {
+  group: PlanFeatureGroup;
+  features: PlanFeature[];
+  planCounts: { plan: LeaguePlan; includedCount: number }[];
+}
 
 export interface PlanEntitlementsServiceDeps {
   leagues: Pick<LeagueRepository, 'findById'>;
   /** PLAN_CONFIG as it stands now; read on every call, so a save applies within the settings refresh. */
   readConfig: () => PlanConfig;
+  planDefinitions: LeaguePlanDefinitionReader;
+  featureDefinitions: PlanFeatureDefinitionReader;
 }
 
 /** The one place a league's plan becomes what it may do; never compare plans anywhere else. */
@@ -54,7 +69,10 @@ export class PlanEntitlementsService {
 
   /** What a league on `plan` may do under the current PLAN_CONFIG. */
   forPlan(plan: LeaguePlan): PlanEntitlements {
-    return resolvePlanEntitlements(plan, this.deps.readConfig());
+    return resolvePlanEntitlements(plan, this.deps.readConfig(), {
+      plan: this.deps.planDefinitions.definitionOf(plan),
+      features: this.deps.featureDefinitions.allDefinitions(),
+    });
   }
 
   /** The lowest plan that has `feature` under the current PLAN_CONFIG; every plan above it has it too. */
@@ -67,7 +85,43 @@ export class PlanEntitlementsService {
    * Every check on a league's features asks this or `forLeague`, never `forPlan(league.plan)`.
    */
   forLeagueRow(league: Pick<League, 'plan' | 'championshipSwitch' | 'cupsSwitch'>): PlanEntitlements {
-    return applyLeagueSwitches(this.forPlan(league.plan), league);
+    return applyLeagueSwitches(this.forPlan(league.plan), league, this.deps.featureDefinitions.allDefinitions());
+  }
+
+  /** The plan every new league is gifted from signup, and for how long (the #931 plan §3). */
+  signupGift(): { plan: LeaguePlan; months: number } {
+    return onlyOne(
+      this.deps.planDefinitions.allDefinitions().flatMap(({ code, signupGiftMonths }) => (signupGiftMonths === null ? [] : [{ plan: code, months: signupGiftMonths }])),
+      'signup gift plan',
+    );
+  }
+
+  /**
+   * When the league's gift ends, while it still runs, else null (#2417): its renewal date is ahead
+   * and it is on the gift plan. Customers and the league read both answer from here.
+   */
+  giftEndsAt(league: Pick<League, 'plan' | 'planRenewsAt'>, now: Date): Date | null {
+    return giftEndsAt(league, this.signupGift().plan, now);
+  }
+
+  /**
+   * Each feature group with its features (#2110): groups in `PlanFeatureGroupOrder`, each group's
+   * features in `PlanFeatureOrder`; a group with none is left out. Each says how many of its
+   * features each of `plans` has, in the order given.
+   */
+  featureGroups(plans: readonly PlanEntitlements[]): PlanFeatureGroupCounts[] {
+    const byFeatureOrder = compareByEnumOrder(PlanFeatureOrder);
+    const definitions = this.deps.featureDefinitions.allDefinitions();
+    return explicitOrderValues(PlanFeatureGroupOrder)
+      .map((group) => {
+        const features = definitions.filter((definition) => definition.group === group).map(({ code }) => code).sort(byFeatureOrder);
+        return {
+          group,
+          features,
+          planCounts: plans.map((plan) => ({ plan: plan.plan, includedCount: features.filter((feature) => plan.features.has(feature)).length })),
+        };
+      })
+      .filter((entry) => entry.features.length > 0);
   }
 
   /** What the league may do on the plan it is on now, with its switches. */
@@ -81,7 +135,11 @@ export class PlanEntitlementsService {
 }
 
 /** A plan's caps and features under `config`. A feature is in every plan from the one it starts at up. */
-export function resolvePlanEntitlements(plan: LeaguePlan, config: PlanConfig): PlanEntitlements {
+export function resolvePlanEntitlements(
+  plan: LeaguePlan,
+  config: PlanConfig,
+  definitions: { plan: LeaguePlanDefinition; features: readonly PlanFeatureDefinition[] },
+): PlanEntitlements {
   const rank = LEAGUE_PLANS.indexOf(plan);
   const caps = {
     ENTRIES_PER_CONTEST: config.caps.ENTRIES_PER_CONTEST[plan],
@@ -90,7 +148,14 @@ export function resolvePlanEntitlements(plan: LeaguePlan, config: PlanConfig): P
   const features = new Set(
     Object.values(PlanFeature).filter((feature) => LEAGUE_PLANS.indexOf(config.features[feature]) <= rank),
   );
-  return { plan, caps, features, switchedOff: new Set(), commissionerSelectable: !COMING_SOON_PLANS.has(plan) };
+  return {
+    plan,
+    caps,
+    features,
+    switchedOff: new Set(),
+    commissionerSelectable: definitions.plan.commissionerSelectable,
+    favoriteSportEmailFeatures: definitions.features.filter((feature) => feature.sentForFavoriteSports).map(({ code }) => code),
+  };
 }
 
 /**
@@ -103,11 +168,14 @@ export function featuresInPlan(entitlements: Pick<PlanEntitlements, 'features' |
 }
 
 /** A plan's entitlements less the features of each of the league's switches that is OFF (#2667). */
-function applyLeagueSwitches(entitlements: PlanEntitlements, league: Pick<League, 'championshipSwitch' | 'cupsSwitch'>): PlanEntitlements {
-  const off = [
-    ...(league.championshipSwitch === LeagueFeatureSwitch.OFF ? CHAMPIONSHIP_SWITCH_FEATURES : []),
-    ...(league.cupsSwitch === LeagueFeatureSwitch.OFF ? CUPS_SWITCH_FEATURES : []),
-  ];
+function applyLeagueSwitches(
+  entitlements: PlanEntitlements,
+  league: Pick<League, 'championshipSwitch' | 'cupsSwitch'>,
+  definitions: readonly PlanFeatureDefinition[],
+): PlanEntitlements {
+  const off = definitions
+    .filter(({ leagueSwitch }) => leagueSwitch !== null && league[leagueSwitch] === LeagueFeatureSwitch.OFF)
+    .map(({ code }) => code);
   const switchedOff = new Set(off.filter((feature) => entitlements.features.has(feature)));
   if (switchedOff.size === 0) return entitlements;
   return {

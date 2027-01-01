@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { bindApiMocks } from '@/test/msw-api';
 import { RULES_LIMITS, SCORING_BOUNDS, tieredChoices } from '@/test/rules-bounds';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
-import { FormatIllustration } from '@/features/contest-types/illustrations';
+import { FormatIllustration } from '@/features/contest-types/components';
 import { CreateContestPage } from './create-contest-page';
 import { eventRoundsResponse, roundSlot, TOURNAMENT_ROUND_SLOTS } from '../test/round-slots';
 import { homeAwayMatchFixture, type HomeAwayMatchFixture } from '../test/match-fixtures';

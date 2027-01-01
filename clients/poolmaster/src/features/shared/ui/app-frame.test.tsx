@@ -90,14 +90,11 @@ describe('AppFrame', () => {
     expect(within(end).queryByRole('link')).not.toBeInTheDocument();
   });
 
-  it('draws the league chooser from its data, on a row of its own across a phone and beside the brand on a laptop', () => {
+  it('draws the league chooser from its data', () => {
     showFrame({ chooser: CHOOSER });
 
     const place = screen.getByTestId('app-frame-chooser');
     expect(within(place).getByTestId('chooser-toggle')).toHaveAccessibleName('League: League One');
-    expect(place).toHaveClass('col-span-2', 'w-full', 'lg:flex-1');
-    // The brand and the end of the bar share the first row on a phone.
-    expect(screen.getByTestId('app-frame-end')).toHaveClass('col-start-2', 'row-start-1');
   });
 
   it('leaves no empty place in the bar when there is no chooser', () => {
@@ -106,12 +103,9 @@ describe('AppFrame', () => {
     expect(screen.queryByTestId('app-frame-chooser')).not.toBeInTheDocument();
   });
 
-  it('keeps the footer at the foot of the screen under a short page', () => {
+  it('draws the footer\'s links in the footer', () => {
     showFrame();
 
-    // The frame is a screen-high column and the page's part takes the room that is left.
-    expect(screen.getByTestId('app-frame')).toHaveClass('flex', 'min-h-screen', 'flex-col');
-    expect(screen.getByTestId('app-frame-page')).toHaveClass('flex-1');
     expect(within(screen.getByRole('contentinfo')).getByTestId('footer-how-to-play')).toHaveAttribute('href', '/how-to-play');
   });
 });

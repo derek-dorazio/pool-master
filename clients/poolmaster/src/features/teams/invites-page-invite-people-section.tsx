@@ -16,7 +16,7 @@ import {
 import { extractErrorMessage } from '@/lib/errors';
 import { buildInviteUrl, describeInviteResults, joinedCount, splitEmailList, type InviteNotice } from './invites-page-helpers';
 import { leagueInvitationReads } from './use-league-invitations-query';
-import { setupGuideReads } from '@/features/leagues/use-league-setup-guide';
+import { setupGuideReads } from '@/features/leagues/components';
 
 const sendInvitesWrite = apiWrite(sendLeagueInvitationsMutation, {
   invalidates: (_answer, request) => [...leagueInvitationReads(request.path.id), ...setupGuideReads(request.path.id)],

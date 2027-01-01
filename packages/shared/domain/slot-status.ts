@@ -68,6 +68,11 @@ function everyMatchDecided({ matchStatuses }: SlotStatusFacts): boolean {
  * When a slot's play is complete, one rule per scoring family. Matches and races are complete
  * when every Match is decided. A stroke-play event's rounds are not known in advance (a 3-round
  * event, a playoff), so it is complete only on the feed's word.
+ *
+ * Its values are code, so this is behaviour and the one registry for it, and stays here (#4420;
+ * `rules/domain-model-conventions-rules.md` §17 *A fixed set of facts is a definition, read
+ * through a port*, **Data or code**). A yes or no, a number or a list about a family is a fact,
+ * and goes on `ScoringFamilyDefinition`.
  */
 const SLOT_COMPLETES = {
   [ScoringFamily.HEAD_TO_HEAD]: everyMatchDecided,

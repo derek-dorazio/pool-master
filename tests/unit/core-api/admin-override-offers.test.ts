@@ -27,6 +27,7 @@ import { storedFactReads, type AdminOverrideFactReads } from '../../../packages/
 import { ADMIN_OVERRIDE_FACT_POLICIES, type SideFinalScore, type SidePeriodScore, type RaceResult, type StrokePlayRound } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
 import { factAt, type OverrideFixture } from '../../support/standing-overrides';
 import { FROZEN_CHAMPIONSHIP_YEARS, OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
+import { syncFindingActionDefinitions, withKindDefinition } from '../../support/sync-finding-definitions';
 
 // Which actions an override offers now (#3349): the one rule the override's own read and the
 // Findings rows share, so a finding never offers what the override's read refuses.
@@ -67,7 +68,7 @@ function replacedFill(overrides: OverrideFixture<AdminOverrideRecord> = {}): Adm
 }
 
 function findingOf(override: AdminOverrideRecord, kind: ProviderSyncFindingKind, overrides: Partial<FindingOfferInput> = {}): FindingOfferInput {
-  return { ...NO_SUBJECT, id: `finding-${override.id}`, kind, reason: null, status: ProviderSyncFindingStatus.OPEN, provider: null, adminOverride: { id: override.id, fact: override.fact, subjectId: override.subjectId }, ...overrides };
+  return withKindDefinition({ ...NO_SUBJECT, id: `finding-${override.id}`, kind, reason: null, status: ProviderSyncFindingStatus.OPEN, provider: null, adminOverride: { id: override.id, fact: override.fact, subjectId: override.subjectId }, ...overrides });
 }
 
 /** What a finding names besides its override: nothing, for an override finding. */
@@ -117,6 +118,7 @@ function offersOver(overrides: AdminOverrideRecord[], state: {
     },
   });
   const offers = new AdminOverrideOffers({
+    actionDefinitions: syncFindingActionDefinitions,
     overrides: {
       findByIds: (ids) => { reads.push('findByIds'); return Promise.resolve(overrides.filter((override) => ids.includes(override.id))); },
       standingOverridesOf: (subjects: readonly AdminOverrideKey[]) => {
@@ -241,7 +243,7 @@ describe('AdminOverrideOffers.findingOffersOf', () => {
   it('gives every other finding its kind\'s actions, and a closed override finding none, reading no override for a page with none open', async () => {
     const fill = replacedFill();
     const { offers, reads } = offersOver([fill]);
-    const other = { ...NO_SUBJECT, id: 'season', kind: ProviderSyncFindingKind.SEASON_MISSING, reason: null, status: ProviderSyncFindingStatus.OPEN, provider: null, adminOverride: null };
+    const other = withKindDefinition({ ...NO_SUBJECT, id: 'season', kind: ProviderSyncFindingKind.SEASON_MISSING, reason: null, status: ProviderSyncFindingStatus.OPEN, provider: null, adminOverride: null });
 
     const actions = await actionsOf(offers, [other, findingOf(fill, ProviderSyncFindingKind.ADMIN_FILL_REPLACED, { status: ProviderSyncFindingStatus.RESOLVED })]);
 
@@ -344,11 +346,11 @@ describe('AdminOverrideOffers.findingOffersOf, a start finding\'s kickoff entry 
     };
   }
   function startFinding(id: string, kind: ProviderSyncFindingKind, overrides: Partial<FindingOfferInput> = {}): FindingOfferInput {
-    return {
+    return withKindDefinition({
       id, kind, reason: null, status: ProviderSyncFindingStatus.OPEN, provider: null, adminOverride: null, sportLeague: { id: 'league-1' },
       sportEvent: { id: 'event-1' }, seasonSlot: kind === ProviderSyncFindingKind.START_TIME_MISSING ? { id: 'slot-1' } : null,
       providerValue: kind === ProviderSyncFindingKind.GAME_KICKOFF_MISSING ? 'feed-game-1' : null, ...overrides,
-    };
+    });
   }
 
   it('offers a missing kickoff\'s entry on its own scheduled Game with its day only, naming the Game', async () => {

@@ -58,6 +58,7 @@ import { eventsMappingOf } from '../../support/selected-mapping';
 import { providerRowsReading } from '../../support/provider-rows-reading';
 import { adaptersOver, seedUnit } from '../../support/adapters-over';
 import { JOB_UNIT_OF_WORK } from '../../support/system-config';
+import { syncFindingActionDefinitions, syncFindingKindDefinitions } from '../../support/sync-finding-definitions';
 
 const NOW = new Date('2026-12-04T12:00:00.000Z');
 const leagueIds: string[] = [];
@@ -116,6 +117,8 @@ function findingsService() {
   const prisma = getAppPrisma();
   const provider = balldontlieTestProvider();
   return new ProviderSyncFindingService({
+    kindDefinitions: syncFindingKindDefinitions,
+    actionDefinitions: syncFindingActionDefinitions,
     jobs: testJobQueue(),
     domainEvents: testDomainEvents(),
     repository: integrationOwners(prisma).ingestion.providerSyncFindings,

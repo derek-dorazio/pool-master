@@ -127,6 +127,8 @@ const config: Config = {
       fontSize: {
         /** The smallest type: a tag on a board cell, such as a squares box's Q1 or Now. */
         "2xs": ["0.5625rem", { lineHeight: "0.75rem" }],
+        /** A figure that is its card's headline, such as a plan's price (`Text` size `headline`). */
+        headline: ["var(--font-size-headline)", { lineHeight: "1.2" }],
       },
       fontFamily: {
         body: ["var(--font-body)"],

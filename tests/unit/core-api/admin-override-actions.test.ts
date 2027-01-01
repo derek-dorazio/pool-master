@@ -40,6 +40,7 @@ import { factAt, namedAt, NAMED_PLACE_OWNERS, STANDING_LEAGUE, type OverrideFixt
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
 import { FROZEN_CHAMPIONSHIP_YEARS, OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 import { buildSportEvent } from '../../factories';
+import { syncFindingActionDefinitions } from '../../support/sync-finding-definitions';
 
 // What a root admin does with an override after entering it (#3281), and the one decision of the
 // entry itself: cases A1 to A6 and R1 to R3 of domain-model-conventions-rules §17 *A fed value and
@@ -174,6 +175,7 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
     [AdminOverrideFact.GAME_STATUS]: access<MatchStatus, typeof AdminOverrideFact.GAME_STATUS>('game status', state.gameStatus ?? null, bySync([ProviderSyncKind.SCORES]), MatchStatus.SCHEDULED, true),
   });
   const actions = new AdminOverrideActions({
+    actionDefinitions: syncFindingActionDefinitions,
     overrides: {
       lockScope: (scope) => { locked.push({ scope, readsBefore: overrideReads }); return Promise.resolve(); },
       find: () => { overrideReads += 1; return Promise.resolve(override); },
@@ -187,6 +189,7 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
     places: new AdminOverridePlaces(NAMED_PLACE_OWNERS),
     facts,
     offers: new AdminOverrideOffers({
+      actionDefinitions: syncFindingActionDefinitions,
       overrides: {
         findByIds: () => Promise.resolve(override === null ? [] : [override]),
         standingOverridesOf: () => Promise.resolve(state.standingNow === true ? [STANDING] : []),

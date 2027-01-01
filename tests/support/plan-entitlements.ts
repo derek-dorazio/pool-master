@@ -5,6 +5,12 @@ import { resolvePlanEntitlements, type PlanEntitlements, type PlanEntitlementsSe
 import { createPlanEntitlements } from '../../packages/core-api/src/modules/plans/wiring';
 import { PLAN_SETTINGS } from '../../packages/core-api/src/modules/plans/plan-settings';
 import { buildLeague } from '../factories';
+import { leaguePlanDefinitions, planFeatureDefinitions } from '../../packages/core-api/src/composition/definitions';
+
+export { leaguePlanDefinitions, planFeatureDefinitions };
+
+/** The plan definitions as the composition root hands them to the entitlements (#4421). */
+export const PLAN_DEFINITION_PORTS = { leaguePlanDefinitions, planFeatureDefinitions };
 
 /**
  * The real plan entitlements service over a test's leagues and a PLAN_CONFIG it can change: the
@@ -12,7 +18,7 @@ import { buildLeague } from '../factories';
  */
 export function planEntitlementsOver(leagues: Pick<LeagueRepository, 'findById'>, config?: () => PlanConfig): PlanEntitlementsService {
   const defaults = PLAN_SETTINGS.defaults({});
-  return createPlanEntitlements({ leagues }, config ?? (() => defaults));
+  return createPlanEntitlements({ leagues, ...PLAN_DEFINITION_PORTS }, config ?? (() => defaults));
 }
 
 /** For a test whose leagues exist only by id: every league is on Platinum, the test factories' plan. */
@@ -25,5 +31,8 @@ export function platinumEntitlements(): PlanEntitlementsService {
  * caps and selectability, with the feature set the test is about and nothing switched off.
  */
 export function entitlementsWith(features: readonly PlanFeature[]): PlanEntitlements {
-  return { ...resolvePlanEntitlements(LeaguePlan.PLATINUM, PLAN_SETTINGS.defaults({})), features: new Set(features), switchedOff: new Set() };
+  return { ...resolvePlanEntitlements(LeaguePlan.PLATINUM, PLAN_SETTINGS.defaults({}), {
+    plan: leaguePlanDefinitions.definitionOf(LeaguePlan.PLATINUM),
+    features: planFeatureDefinitions.allDefinitions(),
+  }), features: new Set(features), switchedOff: new Set() };
 }

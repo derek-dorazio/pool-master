@@ -146,6 +146,7 @@ export function Modal({
               ? "max-sm:left-0 max-sm:top-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:border-0"
               : null,
           )}
+          data-full-screen={isFullScreenOnPhone ? "phone" : undefined}
           data-testid={testId}
         >
           <div className="flex items-start justify-between gap-4">
@@ -604,6 +605,7 @@ export function ReadOnlyDetailModal({
               : "max-h-96 overflow-auto rounded-lg border border-border bg-background p-4 text-sm text-foreground",
             details?.length ? "mt-4" : null,
           )}
+          data-boxed={size === "xl" ? undefined : true}
           data-testid={testId ? `${testId}-content` : undefined}
         >
           {detailContent}

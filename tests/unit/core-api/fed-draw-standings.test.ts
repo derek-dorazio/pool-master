@@ -10,6 +10,7 @@ import { bracketStandings } from '../../../packages/core-api/src/modules/scoring
 import { expectDefined } from '../../support/expect-defined';
 import { legacyMatch, MatchSide } from '../../support/match-sides';
 import { roundSlot } from '../../support/round-slots';
+import { slotKindDefinitions } from '../../support/slot-kind-definitions';
 
 const AS_OF = new Date('2027-01-01T00:00:00.000Z');
 const SLOT = roundSlot(SlotKind.TOURNAMENT);
@@ -28,7 +29,7 @@ describe('bracketStandings on a fed draw with no links', () => {
   const draw = [played(1, 1, 'P1', 'P2'), played(1, 2, 'P3', 'P4', MatchSide.AWAY), played(2, 1, 'P1', 'P4')];
 
   it('crowns the winner of the event\'s last round its champion, ranks the finalist next, and the first-round losers out in round 1', () => {
-    const standings = new Map(bracketStandings(draw, AS_OF, 2).map((row) => [row.sportEventParticipantId, row]));
+    const standings = new Map(bracketStandings(draw, AS_OF, 2, slotKindDefinitions.allDefinitions()).map((row) => [row.sportEventParticipantId, row]));
     const of = (id: string) => expectDefined(standings.get(id), id);
 
     expect([of('P1').status, of('P1').position]).toEqual([ParticipantStandingStatus.COMPLETE, 1]);
@@ -37,7 +38,7 @@ describe('bracketStandings on a fed draw with no links', () => {
   });
 
   it('crowns no champion while the event\'s last round is still to come: round 2\'s winner of a three-round draw is still in', () => {
-    const standings = new Map(bracketStandings(draw, AS_OF, 3).map((row) => [row.sportEventParticipantId, row]));
+    const standings = new Map(bracketStandings(draw, AS_OF, 3, slotKindDefinitions.allDefinitions()).map((row) => [row.sportEventParticipantId, row]));
 
     expect(expectDefined(standings.get('P1'), 'P1').status).toBe(ParticipantStandingStatus.ACTIVE);
   });

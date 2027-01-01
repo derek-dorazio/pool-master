@@ -17,6 +17,7 @@ import {
   type InMemoryEmailMessages,
 } from './in-memory-email-messages';
 import { TEST_TUNING } from './system-config';
+import { PLAN_DEFINITION_PORTS } from './plan-entitlements';
 
 const pendingDeliveries: Promise<void>[] = [];
 
@@ -31,7 +32,7 @@ export const TEST_UNSUBSCRIBE: EmailServiceOptions['unsubscribe'] = {
  * is used, so no league is ever looked up.
  */
 export const TEST_PLAN_ENTITLEMENTS: EmailServiceOptions['planEntitlements'] = createPlanEntitlements(
-  { leagues: { findById: () => Promise.resolve(null) } },
+  { leagues: { findById: () => Promise.resolve(null) }, ...PLAN_DEFINITION_PORTS },
   () => PLAN_SETTINGS.defaults({}),
 );
 

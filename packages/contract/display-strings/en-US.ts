@@ -4582,8 +4582,6 @@ export const enUS = {
       // A squares board.
       squaresLoading: 'Loading the squares grid...',
       squaresLoadFailed: "We couldn't load this grid.",
-      squaresHomeTeam: 'Home team',
-      squaresAwayTeam: 'Away team',
       squaresScoreAndWinners: 'Score and winners',
       squaresScore: 'Score',
       squaresWinners: 'Winners',

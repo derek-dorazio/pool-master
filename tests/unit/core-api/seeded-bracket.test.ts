@@ -9,6 +9,7 @@ import type { EventBracketSeats } from '../../../packages/core-api/src/modules/e
 import type { SeasonSlotBracketSeats } from '../../../packages/core-api/src/modules/events/season-slot-seats-reader';
 import { CompetitionFieldSource, HomeAway, PlayInLinkTargetKind, PlayInOutcome, ProviderCode, ProviderPlayoffSeeds, SlotKind, SlotPairing, type BracketSeat } from '@poolmaster/shared/domain';
 import { providerSeedChanges, seasonSeatChangeProblem, seatChoicesOf, seededBracketOf, withSeatGroups } from '../../../packages/core-api/src/modules/events/seeded-bracket';
+import { kindDefinitionOf } from '../../support/slot-kind-definitions';
 
 /** When the seats' teams were set: Selection Sunday. */
 const SEATED_AT = new Date('2025-12-07T17:00:00Z');
@@ -21,8 +22,8 @@ function seat(slotId: string, seedGroupId: string, seed: number, matchNumber: nu
 function playoff(seats: BracketSeat[] = [seat('SF', 'EAST', 1, 1, 1), seat('SF', 'EAST', 2, 1, 2), seat('SF', 'WEST', 1, 2, 1), seat('SF', 'WEST', 2, 2, 2)]): EventBracketSeats {
   return {
     rounds: [
-      { roundNumber: 1, seasonSlotId: 'SF', slotKind: SlotKind.SEMIFINAL, pairing: SlotPairing.FIXED },
-      { roundNumber: 2, seasonSlotId: 'F', slotKind: SlotKind.FINAL, pairing: SlotPairing.FIXED },
+      { roundNumber: 1, seasonSlotId: 'SF', kindDefinition: kindDefinitionOf(SlotKind.SEMIFINAL), pairing: SlotPairing.FIXED },
+      { roundNumber: 2, seasonSlotId: 'F', kindDefinition: kindDefinitionOf(SlotKind.FINAL), pairing: SlotPairing.FIXED },
     ],
     seats,
     seedGroups: [{ id: 'EAST', name: 'Eastern Conference', conferenceId: 'conf-east' }, { id: 'WEST', name: 'Western Conference', conferenceId: 'conf-west' }],
@@ -69,9 +70,9 @@ describe('seededBracketOf', () => {
     const data: EventBracketSeats = {
       ...playoff(),
       rounds: [
-        { roundNumber: 1, seasonSlotId: 'SF', slotKind: SlotKind.SEMIFINAL, pairing: SlotPairing.FIXED },
-        { roundNumber: 2, seasonSlotId: '3P', slotKind: SlotKind.THIRD_PLACE, pairing: SlotPairing.FIXED },
-        { roundNumber: 3, seasonSlotId: 'F', slotKind: SlotKind.FINAL, pairing: SlotPairing.FIXED },
+        { roundNumber: 1, seasonSlotId: 'SF', kindDefinition: kindDefinitionOf(SlotKind.SEMIFINAL), pairing: SlotPairing.FIXED },
+        { roundNumber: 2, seasonSlotId: '3P', kindDefinition: kindDefinitionOf(SlotKind.THIRD_PLACE), pairing: SlotPairing.FIXED },
+        { roundNumber: 3, seasonSlotId: 'F', kindDefinition: kindDefinitionOf(SlotKind.FINAL), pairing: SlotPairing.FIXED },
       ],
     };
     const built = seededBracketOf(data, data.seats, FIELD, new Set());

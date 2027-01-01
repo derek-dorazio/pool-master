@@ -1,7 +1,8 @@
 import { expect, jest } from '@jest/globals';
 import type { BackgroundJobRepository } from '@poolmaster/shared/db';
-import { BACKGROUND_JOB_FINAL_FAILURE, BackgroundJobFinalFailure, BackgroundJobStatus, backgroundJobTypesNeedingAdmin, type BackgroundJobType } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, backgroundJobTypesNeedingAdmin, backgroundJobTypesReplacedByNextRun } from '@poolmaster/shared/domain';
 import { BackgroundJobRetention } from '../../../packages/core-api/src/modules/background-jobs';
+import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { TEST_TUNING } from '../../support/system-config';
 
 const NOW = new Date('2026-11-07T08:00:00.000Z');
@@ -22,17 +23,17 @@ describe('background job retention (#1440, #3309)', () => {
   it('deletes succeeded and closed jobs 30 days after they finished, failed jobs whose next run replaces them by age, and a failure that needs a root admin only once it is past the window and since done', async () => {
     const jobs = repository();
 
-    await expect(new BackgroundJobRetention(jobs, TEST_TUNING.kept.operatorRowsDays).purge(NOW)).resolves.toBe(3 + 1 + 2 + 4);
+    await expect(new BackgroundJobRetention(jobs, backgroundJobTypeDefinitions, TEST_TUNING.kept.operatorRowsDays).purge(NOW)).resolves.toBe(3 + 1 + 2 + 4);
 
     expect(jobs.deleteBatchCompletedBefore.mock.calls.map(([status, cutoff]) => [status, cutoff])).toEqual([[BackgroundJobStatus.SUCCEEDED, CUTOFF], [BackgroundJobStatus.CLOSED, CUTOFF]]);
-    const replaced = (Object.keys(BACKGROUND_JOB_FINAL_FAILURE) as BackgroundJobType[]).filter((type) => BACKGROUND_JOB_FINAL_FAILURE[type] === BackgroundJobFinalFailure.NEXT_RUN_REPLACES);
-    expect(jobs.deleteBatchFailedOfTypesBefore.mock.calls.map(([types, cutoff]) => [types, cutoff])).toEqual([[replaced, CUTOFF]]);
-    expect(jobs.deletePageDoneFailedBefore.mock.calls.map(([types, cutoff, , after]) => [types, cutoff, after])).toEqual([[backgroundJobTypesNeedingAdmin(), CUTOFF, null]]);
+    const definitions = backgroundJobTypeDefinitions.allDefinitions();
+    expect(jobs.deleteBatchFailedOfTypesBefore.mock.calls.map(([types, cutoff]) => [types, cutoff])).toEqual([[backgroundJobTypesReplacedByNextRun(definitions), CUTOFF]]);
+    expect(jobs.deletePageDoneFailedBefore.mock.calls.map(([types, cutoff, , after]) => [types, cutoff, after])).toEqual([[backgroundJobTypesNeedingAdmin(definitions), CUTOFF, null]]);
   });
 
   it('gives every job type exactly one of the two final failures, so each failed job is deleted by exactly one rule', () => {
-    const replaced = (Object.keys(BACKGROUND_JOB_FINAL_FAILURE) as BackgroundJobType[]).filter((type) => BACKGROUND_JOB_FINAL_FAILURE[type] === BackgroundJobFinalFailure.NEXT_RUN_REPLACES);
+    const definitions = backgroundJobTypeDefinitions.allDefinitions();
 
-    expect([...replaced, ...backgroundJobTypesNeedingAdmin()].sort()).toEqual(Object.keys(BACKGROUND_JOB_FINAL_FAILURE).sort());
+    expect([...backgroundJobTypesReplacedByNextRun(definitions), ...backgroundJobTypesNeedingAdmin(definitions)].sort()).toEqual(Object.values(BackgroundJobType).sort());
   });
 });

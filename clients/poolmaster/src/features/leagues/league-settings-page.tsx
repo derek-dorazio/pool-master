@@ -18,13 +18,12 @@ import {
   useDisplayPreferences,
   WebAddressBox,
 } from '@/features/shared/ui';
-import { LeaguePaymentsSection } from '@/features/billing/payment-history-sections';
-import { IncludedWithPlan, PlanNote } from '@/features/plans/plan-note';
+import { LeaguePaymentsSection } from '@/features/billing/components';
+import { IncludedWithPlan, PlanNote } from '@/features/plans/components';
 import { ExtendLeagueGift } from '@/features/plans/extend-league-gift';
 import { useAuth } from '@/features/auth/auth-context';
 import {
   EVENT_EMAIL_DELIVERY_COPY,
-  EVENT_EMAIL_FEATURES,
   describeFavoriteSportLeagues,
   describeFavoriteSportsSection,
   hasEventEmails,
@@ -230,7 +229,7 @@ export function LeagueSettingsPage() {
 
       {hasEventEmails(league) ? null : (
         <LockedSection plansTo={buildLeagueAdminPlanPath(league.leagueCode)} testId="league-settings-event-email-plans" title={displayString('page.leagues.editEventEventEmails')}>
-          <IncludedWithPlan features={EVENT_EMAIL_FEATURES} />
+          <IncludedWithPlan features={league.planEntitlements.favoriteSportEmailFeatures} />
         </LockedSection>
       )}
 

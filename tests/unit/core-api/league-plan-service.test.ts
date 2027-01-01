@@ -1,8 +1,9 @@
 import { LeagueStatus, LeaguePlan, LeaguePlanChangeReason } from '@poolmaster/shared/domain';
-import { leagueGiftEndsAt, LeaguePlanService, PREVIEW_PLAN, type LeaguePlanServiceDeps } from '../../../packages/core-api/src/modules/plans/league-plan-service';
-import { PlanEntitlementsService } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
+import { LeaguePlanService, type LeaguePlanServiceDeps } from '../../../packages/core-api/src/modules/plans/league-plan-service';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
 import { inMemoryLeagueWorld } from '../../support/in-memory-league-world';
+import { createPlanEntitlements } from '../../../packages/core-api/src/modules/plans/wiring';
+import { PLAN_DEFINITION_PORTS } from '../../support/plan-entitlements';
 
 // Choosing a plan (#945): any commissioner or root admin moves a league to a plan, at once, logged;
 // only a root admin to one not offered yet (#986). Extending a gifted plan (#986): a root admin moves
@@ -11,7 +12,7 @@ import { inMemoryLeagueWorld } from '../../support/in-memory-league-world';
 const NOW = new Date('2026-10-24T15:00:00.000Z');
 
 function planEntitlements() {
-  return new PlanEntitlementsService({ leagues: { findById: async () => null }, readConfig: () => PLAN_SETTINGS.defaults({}) });
+  return createPlanEntitlements({ leagues: { findById: async () => null }, ...PLAN_DEFINITION_PORTS }, () => PLAN_SETTINGS.defaults({}));
 }
 
 function setup(leagues?: LeaguePlanServiceDeps['leagues']) {
@@ -260,9 +261,9 @@ describe('LeaguePlanService', () => {
 
     const updated = await service.extendRenewal(league.id, 3, rootAdmin.userId);
 
-    expect(updated.plan).toBe(PREVIEW_PLAN);
+    expect(updated.plan).toBe(LeaguePlan.PREMIUM);
     expect(world.planChanges.at(-1)).toEqual({
-      leagueId: league.id, fromPlan: LeaguePlan.FREE, toPlan: PREVIEW_PLAN, changeReason: LeaguePlanChangeReason.GIFT_RESTORED, changedById: rootAdmin.userId,
+      leagueId: league.id, fromPlan: LeaguePlan.FREE, toPlan: LeaguePlan.PREMIUM, changeReason: LeaguePlanChangeReason.GIFT_RESTORED, changedById: rootAdmin.userId,
     });
   });
 
@@ -274,9 +275,9 @@ describe('LeaguePlanService', () => {
 
     const updated = await service.extendRenewal(league.id, 3, rootAdmin.userId);
 
-    expect(updated.plan).toBe(PREVIEW_PLAN);
+    expect(updated.plan).toBe(LeaguePlan.PREMIUM);
     expect(world.planChanges.at(-1)).toEqual({
-      leagueId: league.id, fromPlan: LeaguePlan.PRO, toPlan: PREVIEW_PLAN, changeReason: LeaguePlanChangeReason.GIFT_RESTORED, changedById: rootAdmin.userId,
+      leagueId: league.id, fromPlan: LeaguePlan.PRO, toPlan: LeaguePlan.PREMIUM, changeReason: LeaguePlanChangeReason.GIFT_RESTORED, changedById: rootAdmin.userId,
     });
   });
 
@@ -287,7 +288,7 @@ describe('LeaguePlanService', () => {
 
     const updated = await service.extendRenewal(league.id, 12, rootAdmin.userId);
 
-    expect(updated.plan).toBe(PREVIEW_PLAN);
+    expect(updated.plan).toBe(LeaguePlan.PREMIUM);
   });
 
   it('moves a league its commissioner moved to Free up to the gift plan when its gift is extended to a date sooner than its stored one, keeping the later date and logging no date move', async () => {
@@ -297,11 +298,11 @@ describe('LeaguePlanService', () => {
 
     const updated = await service.extendRenewal(league.id, 3, rootAdmin.userId);
 
-    expect(updated.plan).toBe(PREVIEW_PLAN);
+    expect(updated.plan).toBe(LeaguePlan.PREMIUM);
     expect(updated.planRenewsAt).toEqual(new Date('2027-06-01T00:00:00.000Z'));
     expect(world.planRenewalChanges).toEqual([]);
     expect(world.planChanges.at(-1)).toEqual({
-      leagueId: league.id, fromPlan: LeaguePlan.FREE, toPlan: PREVIEW_PLAN, changeReason: LeaguePlanChangeReason.GIFT_RESTORED, changedById: rootAdmin.userId,
+      leagueId: league.id, fromPlan: LeaguePlan.FREE, toPlan: LeaguePlan.PREMIUM, changeReason: LeaguePlanChangeReason.GIFT_RESTORED, changedById: rootAdmin.userId,
     });
   });
 
@@ -318,8 +319,8 @@ describe('LeaguePlanService', () => {
   it('answers a gift running only for a league on the gift plan whose renewal date is ahead: a Free league with a later date has none', () => {
     const later = new Date('2027-04-24T00:00:00.000Z');
 
-    expect(leagueGiftEndsAt({ plan: PREVIEW_PLAN, planRenewsAt: later }, NOW)).toEqual(later);
-    expect(leagueGiftEndsAt({ plan: LeaguePlan.FREE, planRenewsAt: later }, NOW)).toBeNull();
-    expect(leagueGiftEndsAt({ plan: PREVIEW_PLAN, planRenewsAt: NOW }, NOW)).toBeNull();
+    expect(planEntitlements().giftEndsAt({ plan: LeaguePlan.PREMIUM, planRenewsAt: later }, NOW)).toEqual(later);
+    expect(planEntitlements().giftEndsAt({ plan: LeaguePlan.FREE, planRenewsAt: later }, NOW)).toBeNull();
+    expect(planEntitlements().giftEndsAt({ plan: LeaguePlan.PREMIUM, planRenewsAt: NOW }, NOW)).toBeNull();
   });
 });

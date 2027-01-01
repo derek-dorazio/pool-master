@@ -16,6 +16,7 @@ import { mockFn } from '../../support/mock-fn';
 import { buildEventSyncedLeague, buildProviderMapping } from '../../factories';
 import { inParts } from '../../support/fetch-then-write';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
+import { syncFindingKindDefinitions } from '../../support/sync-finding-definitions';
 
 const NOW = new Date('2026-11-27T18:00:00.000Z');
 const minutes = (count: number) => count * 60_000;
@@ -137,6 +138,7 @@ function checkOf(options: {
   };
   const failedJobs = { findSubjectsWithOpenFailure: jest.fn(async (_type: BackgroundJobType, subjects: { kind: BackgroundJobSubjectKind; ids: readonly string[] }) => new Set(subjects.ids.filter((id) => (options.openSettleFailures ?? []).includes(id)))) };
   const check = new ProviderFindingsCheck({
+    kindDefinitions: syncFindingKindDefinitions,
     failedJobs,
     sportLeagues: { findEventSynced: jest.fn(async () => options.leagues) },
     dueWork,

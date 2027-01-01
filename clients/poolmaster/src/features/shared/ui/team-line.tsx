@@ -67,6 +67,8 @@ export function TeamLine({
       <button
         className={cn(buttonVariants({ size: "xs", variant: "secondary" }), lineClassName, "justify-start font-normal normal-case tracking-normal hover:bg-muted/40", isMirrored && "justify-start")}
         data-mark={isOpen ? undefined : mark}
+        data-mirrored={isMirrored || undefined}
+        data-open={isOpen || undefined}
         data-testid={testId}
         onClick={opens}
         type="button"
@@ -76,7 +78,7 @@ export function TeamLine({
     );
   }
   return (
-    <div className={lineClassName} data-mark={isOpen ? undefined : mark} data-testid={testId}>
+    <div className={lineClassName} data-mark={isOpen ? undefined : mark} data-mirrored={isMirrored || undefined} data-open={isOpen || undefined} data-testid={testId}>
       {content}
     </div>
   );

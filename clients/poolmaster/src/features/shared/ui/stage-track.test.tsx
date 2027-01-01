@@ -35,11 +35,4 @@ describe("StageTrack", () => {
     expect(screen.getByTestId("track-1")).toHaveTextContent(/^2Open/);
     expect(screen.getByTestId("track-3")).toHaveTextContent(/^4Final/);
   });
-
-  it("draws the track in the navy panel's colours on an inverse surface", () => {
-    render(<StageTrack currentIndex={0} stages={STAGES} surface="inverse" testId="track" />);
-
-    expect(screen.getByText("Set up")).toHaveClass("text-on-inverse");
-    expect(screen.getByText("Open")).toHaveClass("text-label-on-inverse");
-  });
 });

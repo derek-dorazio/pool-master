@@ -34,7 +34,7 @@ type IconFrameProps = Omit<LucideProps, "ref"> &
 
 /** An icon that still takes classes, only for the shared pieces that place one. `index.ts` does not export it. */
 export function IconFrame({ className, icon: Glyph, inline, tone, ...props }: IconFrameProps) {
-  return <Glyph aria-hidden className={cn(iconVariants({ className, inline, tone }))} {...props} />;
+  return <Glyph aria-hidden className={cn(iconVariants({ className, inline, tone }))} data-tone={tone === "inherit" ? undefined : tone ?? undefined} {...props} />;
 }
 
 export type IconProps = Unstyled<IconFrameProps>;

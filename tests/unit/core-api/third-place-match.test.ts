@@ -19,6 +19,7 @@ import { InMemorySportEvents, NO_BRACKET_SEATS, UNCONTENDED_EVENT_ROWS, NO_HELD_
 import { recordingDerivations } from '../../support/event-derivations';
 import { FED_FACTS } from '../../support/fed-facts';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
+import { slotKindDefinitions } from '../../support/slot-kind-definitions';
 
 const AS_OF = new Date('2030-07-18T20:00:00.000Z');
 // The semifinals are round 1, the third-place match round 2, the final round 3.
@@ -75,7 +76,7 @@ async function setup() {
   await loadBracketOver(brackets, store.eventGames(), event.id, feedLoad(knockout({ a, b, c, d })));
   const loaded = await store.matchRepo().findResultsBySportEvent(event.id);
   event.status = SportEventStatus.IN_PROGRESS;
-  const results = calledVia(new MatchResultService({ ...UNCONTENDED_EVENT_ROWS, ...NO_SETTLED_SLOTS, derivations: recordingDerivations(), domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games: store.gameRepo(), now: () => AS_OF }), viaAdmin(), { recordResults: viaJobHandler });
+  const results = calledVia(new MatchResultService({ ...UNCONTENDED_EVENT_ROWS, ...NO_SETTLED_SLOTS, slotKinds: slotKindDefinitions, derivations: recordingDerivations(), domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games: store.gameRepo(), now: () => AS_OF }), viaAdmin(), { recordResults: viaJobHandler });
   const win = (roundNumber: number, matchNumber: number, winnerSideNumber: number) => recordFinal(results, event.id, { roundNumber, matchNumber }, {
     winnerSideNumber,
     sides: [{ sideNumber: 1, score: winnerSideNumber === 1 ? 2 : 1 }, { sideNumber: 2, score: winnerSideNumber === 2 ? 2 : 1 }],
@@ -169,7 +170,7 @@ describe('the third-place match', () => {
     const after = await win(THIRD_PLACE, 1, 1);
     expect(at(after, THIRD_PLACE).sides.map((side) => side.outcome)).toEqual([MatchSideOutcome.WON, MatchSideOutcome.LOST]);
 
-    const standings = new Map(bracketStandings(after, AS_OF, 3).map((row) => [row.sportEventParticipantId, row]));
+    const standings = new Map(bracketStandings(after, AS_OF, 3, slotKindDefinitions.allDefinitions()).map((row) => [row.sportEventParticipantId, row]));
 
     expect([teams.a, teams.d].map((team) => expectDefined(standings.get(team), team).status)).toEqual([ParticipantStandingStatus.ELIMINATED, ParticipantStandingStatus.ELIMINATED]);
     expect(expectDefined(standings.get(teams.a), 'the third-place winner').position).toBe(expectDefined(standings.get(teams.d), 'the third-place loser').position);

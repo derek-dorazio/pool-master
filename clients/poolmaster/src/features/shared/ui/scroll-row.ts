@@ -52,7 +52,12 @@ function revealSelected(row: HTMLElement) {
  * the selected item is scrolled into view; the edges fade only where more items sit beyond them. The row must be
  * `relative`, so its items' offsets are measured from it.
  */
-export function useScrollRow<T extends HTMLElement>(): { fadeClassName: string; ref: RefObject<T | null> } {
+export function useScrollRow<T extends HTMLElement>(): {
+  fadeClassName: string;
+  /** The side or sides with more items beyond them, for the row to say as `data-fade`. */
+  fade: Exclude<Overflow, "none"> | undefined;
+  ref: RefObject<T | null>;
+} {
   const ref = useRef<T>(null);
   const [overflow, setOverflow] = useState<Overflow>("none");
 
@@ -91,5 +96,5 @@ export function useScrollRow<T extends HTMLElement>(): { fadeClassName: string; 
     };
   }, [update]);
 
-  return { fadeClassName: overflow === "none" ? "" : FADE_CLASS_NAMES[overflow], ref };
+  return { fadeClassName: overflow === "none" ? "" : FADE_CLASS_NAMES[overflow], fade: overflow === "none" ? undefined : overflow, ref };
 }
