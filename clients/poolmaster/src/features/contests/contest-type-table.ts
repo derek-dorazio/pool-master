@@ -76,6 +76,12 @@ const CONTEST_TYPE_TABLE: { [Type in ContestType]: ContestTypeRow<Type> } = {
   },
 };
 
+/** Every contest type, in the order a page that lists them all shows them. */
+export const CONTEST_TYPES: readonly ContestType[] = Object.values(ContestType);
+
+/** The contest type the Clutch Card page is the page for. */
+export const CLUTCH_CARD_PAGE_TYPE = ContestType.CLUTCH_CARD;
+
 /** A contest type's row: how the web shows it, and its rules module. */
 export function contestTypeRow<Type extends ContestType>(contestType: Type): ContestTypeRow<Type> {
   return CONTEST_TYPE_TABLE[contestType];

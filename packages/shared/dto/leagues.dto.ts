@@ -11,6 +11,7 @@ import {
   InvitationState,
   InviteType,
   LeagueChangeRefusal,
+  LeagueDeleteRefusal,
   LeagueFeatureSwitch,
   LeagueIconKey,
   LeagueMembershipStatus,
@@ -126,7 +127,8 @@ export const LeagueSettingsResponseSchema = z.object({
   commissioners: z.array(MemberUserDtoSchema).describe('The league\'s active commissioners, each by id and name, in the order they joined, first first; a client shows them in this order (#4390).'),
   favoriteSportLeagueIds: z.array(z.uuid()).describe('The league\'s favorite sport leagues (#2709), in the platform\'s sport league order (its sport\'s place, then name). Empty: no favorites, and the commissioners hear about every sport league.'),
   comingUpEmailLeadDays: z.number().int().min(1).describe('How many days before an event starts its "Coming up soon" email goes to the commissioners (#4382), the same for every league: the number the Favorite sports page says. Whether the league gets that email is its plan\'s EMAIL_EVENT_COMING_UP feature.'),
-}).describe('What the League settings pages show a commissioner beyond the league itself: who the commissioners are and the league\'s favorite sport leagues (#2709), which never restrict anything, with how far ahead their "Coming up soon" email goes.');
+  deleteRefusal: z.enum(LeagueDeleteRefusal).nullable().describe('Why the league cannot be permanently deleted now, by the rule `deleteLeague` refuses by (409 LEAGUE_DELETE_REQUIRES_INACTIVE); null when it can. LEAGUE_ACTIVE: it is inactivated first. A client shows Delete league held with this reason. The write also asks for the league code typed back.'),
+}).describe('What the League settings pages show a commissioner beyond the league itself: who the commissioners are, the league\'s favorite sport leagues (#2709), which never restrict anything, how far ahead their "Coming up soon" email goes, and whether the league can be deleted now.');
 export type LeagueSettingsResponse = z.infer<typeof LeagueSettingsResponseSchema>;
 export type LeagueEventEmailSettingsResponse = z.infer<typeof LeagueEventEmailSettingsResponseSchema>;
 
@@ -321,7 +323,7 @@ export const LeagueEventEmailSettingsResponseSchema = LeagueResponseSchema.exten
  * league's commissioner tools, by the rule the commissioner routes enforce; and
  * `seesSetupGuide` (#2962), whether they hold an active commissioner membership of their own,
  * which the setup guide follows; `changeRefusal` (#4382), why the league takes no changes now;
- * and `canLeave`, `canActivate` and `canDelete` (#4382), each answered by its own write's rule. A
+ * and `canLeave` and `canActivate` (#4382), each answered by its own write's rule. A
  * client reads them rather than working them out from the league's status, the membership role and
  * the user.
  */
@@ -338,13 +340,11 @@ export const LeagueContextResponseSchema = z.object({
   squadName: z.string().nullable()
     .describe("The name of the squad in squadMembership, or null when squadMembership is null. The league menu names the viewer's team from it."),
   changeRefusal: z.enum(LeagueChangeRefusal).nullable()
-    .describe("Why this league takes no changes now, by the same rule its writes refuse by: 409 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE, or 409 LEAGUE_INACTIVE from the ones that invite, add or replace someone; null while it takes them. LEAGUE_INACTIVE: the league has been inactivated. A client turns the league's member and commissioner writes off with this reason, and sends a viewer away from an edit page, while it is set. Don't use for: leaving, activating or deleting the league (`canLeave`, `canActivate`, `canDelete`), cancelling an invitation (its own `canRevoke`: an inactive league still cancels them), expanding a contest as a root admin (allowed), or whether the viewer may manage it (`managesLeague`)."),
+    .describe("Why this league takes no changes now, by the same rule its writes refuse by: 409 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE, or 409 LEAGUE_INACTIVE from the ones that invite, add or replace someone; null while it takes them. LEAGUE_INACTIVE: the league has been inactivated. A client turns the league's member and commissioner writes off with this reason, and sends a viewer away from an edit page, while it is set. Don't use for: leaving, activating or deleting the league (`canLeave`, `canActivate`; `getLeagueSettings`' `deleteRefusal`), cancelling an invitation (its own `canRevoke`: an inactive league still cancels them), expanding a contest as a root admin (allowed), or whether the viewer may manage it (`managesLeague`)."),
   canLeave: z.boolean()
     .describe("Whether the viewer can leave this league now: they hold an active membership in it and the league takes changes. A client offers Leave league only when this is true. The write still refuses the league's last active commissioner (LEAGUE_LAST_COMMISSIONER_REQUIRED)."),
   canActivate: z.boolean()
     .describe("Whether the viewer can activate this league now: they manage it and it is inactive. A client offers Activate league when this is true."),
-  canDelete: z.boolean()
-    .describe("Whether the viewer can permanently delete this league now: they manage it and it is inactive, since a league is inactivated first. A client offers Delete league only when this is true; the write also asks for the league code typed back."),
 }).describe("A league together with the viewer's own membership edges in it. Fetched once per league; nothing else repeats this context.");
 export type LeagueContextResponse = z.infer<typeof LeagueContextResponseSchema>;
 

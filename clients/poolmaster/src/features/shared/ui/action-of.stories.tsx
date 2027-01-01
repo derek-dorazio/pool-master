@@ -5,6 +5,7 @@ import { actionOf } from "./action-of";
 import { sampleDeletes, sampleReminds, sampleRemoves, sampleRequest } from "@/test/action-gallery-sample";
 import { ActionSlot } from "./action-slot";
 import { SectionCard, SectionRow, SectionRows } from "./section-card";
+import { refusalOf } from "./refusal";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 /** One builder's action, as a row with that action at its end. */
@@ -31,7 +32,7 @@ const meta = {
       { name: "actionOf.runs", facts: "Runs a write on the press, as a Button given the same action.", action: actionOf.runs({ label: "Send reminder", action: { write: sampleReminds, request: sampleRequest } }) },
       { name: "actionOf.remove", facts: "Takes something out while it still exists. Always asks.", action: actionOf.remove({ action: { write: sampleRemoves, request: sampleRequest } }) },
       { name: "actionOf.delete", facts: "Destroys the thing for good. Always asks.", action: actionOf.delete({ action: { write: sampleDeletes, request: sampleRequest } }) },
-      { name: "unavailable", facts: "Any of them can say why it cannot be pressed now.", action: actionOf.runs({ label: "Send reminder", action: { write: sampleReminds, request: sampleRequest }, unavailable: "Every team has submitted its picks." }) },
+      { name: "refusal", facts: "Any of them can be held, with the API's reason in words.", action: actionOf.runs({ label: "Send reminder", action: { write: sampleReminds, request: sampleRequest }, refusal: refusalOf("EntryReminderBlock", "ENTRIES_CLOSED", { when: null }) }) },
     ],
   },
   parameters: {

@@ -178,6 +178,8 @@ describe('SDK Functional: a team\'s entries and the roster rooms\' refusals', ()
     const saved = await setEventParticipantStatus({ throwOnError: false, client: a, path: { eventId: races.second, sportEventParticipantId: withdrawn }, body: { toStatus: 'WITHDRAWN', note: 'Withdrawn after the contest opened.' } });
     expect(saved.response?.status).toBe(200);
 
+    const room = expectDefined((await getSelectionState({ client: carol.client, path: { contestId }, query: { entryId: entry.id, sportEventId: races.second } })).data);
+    expect(room.selectionGroups?.flatMap((group) => group.participants).find((row) => row.sportEventParticipantId === withdrawn)?.pickRefusal).toBe('WITHDRAWN');
     expectFunctionalError(await selectContestPick({ throwOnError: false, client: carol.client, path: { contestId, entryId: entry.id, sportEventParticipantId: withdrawn } }), { status: 409, code: 'PARTICIPANT_UNAVAILABLE' });
     expect(await getFunctionalPrisma().contestEntryPick.count({ where: { entryId: entry.id } })).toBe(0);
   });
@@ -187,6 +189,8 @@ describe('SDK Functional: a team\'s entries and the roster rooms\' refusals', ()
     const entry = expectDefined((await enterContest({ client: carol.client, path: { contestId } })).data).entry;
     const field = expectDefined((await listEventParticipants({ client: a, path: { eventId: races.unpriced } })).data).participants;
     const unpriced = expectDefined(field.find((row) => row.participant.id === lateEntrantId), 'the late entrant\'s row').id;
+    const room = expectDefined((await getSelectionState({ client: carol.client, path: { contestId }, query: { entryId: entry.id } })).data);
+    expect(room.selectionGroups?.flatMap((group) => group.participants).find((row) => row.sportEventParticipantId === unpriced)?.pickRefusal).toBe('NO_PRICE');
 
     expectFunctionalError(await selectContestPick({ throwOnError: false, client: carol.client, path: { contestId, entryId: entry.id, sportEventParticipantId: unpriced } }), { status: 409, code: 'PRICE_MISSING' });
     expect(await getFunctionalPrisma().contestEntryPick.count({ where: { entryId: entry.id } })).toBe(0);

@@ -32,7 +32,7 @@ const LINEUP: LineupPreview = {
     groupNumber: 1,
     picksFromGroup: 1,
     participants: [{
-      sportEventParticipantId: HOME, participantId: HOME, participantName: 'Golfer', status: SportEventParticipantStatus.ACTIVE, isAvailable: true, isSelected: true, seedNumber: null,
+      sportEventParticipantId: HOME, participantId: HOME, participantName: 'Golfer', status: SportEventParticipantStatus.ACTIVE, isAvailable: true, pickRefusal: null, isSelected: true, seedNumber: null,
     }],
   }],
   pickCount: 1,

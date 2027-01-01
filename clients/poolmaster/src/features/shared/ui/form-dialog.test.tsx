@@ -1,13 +1,14 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { apiWrite } from "@/lib/api-writes";
-import { ApiError } from "@/lib/errors";
 import { dismissAllToasts, getShownToasts } from "@/lib/toast-store";
 import { FormDialog } from "./form-dialog";
 import { Toaster } from "./toaster";
+import { refusedByTheApi } from "@/test/refused-by-the-api";
+import { refusalOf } from "./refusal";
 
 /** Stands in for a generated request schema: the limits are the API's, read by the form. */
 const zUpdateTeamRequest = z.object({
@@ -72,13 +73,15 @@ const zUpdateVenueRequest = z.object({
 });
 type VenueRequest = { path: { id: string }; body: z.output<typeof zUpdateVenueRequest> };
 
-function EditVenue({ code = "ABC", send }: { code?: string; send: (request: VenueRequest) => Promise<Answer> }) {
+function EditVenue({ code = "ABC", refusal, send, submits }: { code?: string; submits?: string; refusal?: ReturnType<typeof refusalOf>; send: (request: VenueRequest) => Promise<Answer> }) {
   const [write] = useState(() => apiWrite(() => ({ mutationFn: send }), { invalidates: () => [], refused: { fallback: "We could not save that." }, log }));
   return (
     <FormDialog
       fields={(field) => [field.text("venue", { label: "Venue" }), field.text("note", { label: "Note" })]}
       onClose={() => undefined}
       open
+      refusal={refusal}
+      submits={submits}
       request={(values) => ({ path: { id: "event-1" }, body: values })}
       schema={zUpdateVenueRequest}
       testId="edit-venue"
@@ -247,7 +250,7 @@ describe("FormDialog runs the one form in a dialog", () => {
   });
 
   it("stays open when refused, keeps what was typed, and says why at the top of the form with the keyboard on it", async () => {
-    const send = vi.fn((_request: Request) => Promise.reject(new ApiError({}, 409)));
+    const send = vi.fn((_request: Request) => Promise.reject(refusedByTheApi()));
     inApp(<EditTeam send={send} />);
 
     type("Team name", "Taken");
@@ -266,7 +269,7 @@ describe("FormDialog runs the one form in a dialog", () => {
   });
 
   it("clears the refusal as soon as a field is typed in or an icon is chosen", async () => {
-    const send = vi.fn((_request: Request) => Promise.reject(new ApiError({}, 409)));
+    const send = vi.fn((_request: Request) => Promise.reject(refusedByTheApi()));
     inApp(<EditTeam send={send} />);
 
     type("Team name", "Taken");
@@ -340,5 +343,41 @@ describe("FormDialog runs the one form in a dialog", () => {
     expect(closing()).toBe(false);
     type("Team name", "Unsaved");
     expect(closing()).toBe(true);
+  });
+});
+
+describe("FormDialog the API refuses", () => {
+  it("says the API's reason above its fields, holds the fields and the button, and sends nothing on Enter or a press", async () => {
+    const send = vi.fn((_request: VenueRequest) => Promise.resolve<Answer>({ team: { id: "team-1" } }));
+    inApp(<EditVenue refusal={refusalOf("LeagueChangeRefusal", "LEAGUE_INACTIVE")} send={send} />);
+
+    const save = screen.getByRole("button", { name: "Save" });
+    expect(save).toHaveAttribute("aria-disabled", "true");
+    expect(save).toHaveAccessibleDescription(/^This league is inactive/);
+    expect(screen.getByLabelText(/^Venue/)).toBeDisabled();
+    fireEvent.click(save);
+    fireEvent.submit(screen.getByLabelText(/^Venue/));
+    // A send leaves a moment after the press, so give one the time to.
+    await act(() => new Promise((resolve) => { setTimeout(resolve, 20); }));
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("keeps the fields of a form that submits live, and still sends nothing on Enter in one", async () => {
+    const send = vi.fn((_request: VenueRequest) => Promise.resolve<Answer>({ team: { id: "team-1" } }));
+    inApp(<EditVenue refusal={refusalOf("PicksSubmitRefusal", "PICKS_INCOMPLETE")} send={send} submits="Submit" />);
+
+    expect(screen.getByRole("button", { name: "Submit" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByLabelText(/^Venue/)).toBeEnabled();
+    fireEvent.submit(screen.getByLabelText(/^Venue/));
+    // A send leaves a moment after the press, so give one the time to.
+    await act(() => new Promise((resolve) => { setTimeout(resolve, 20); }));
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("holds nothing when the API refuses nothing", () => {
+    inApp(<EditVenue refusal={refusalOf("LeagueChangeRefusal", null)} send={vi.fn()} />);
+
+    expect(screen.getByLabelText(/^Venue/)).toBeEnabled();
+    expect(screen.queryByText(/^This league is inactive/)).not.toBeInTheDocument();
   });
 });

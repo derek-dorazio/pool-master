@@ -42,20 +42,22 @@ export interface TokenPair {
   refreshToken: string;
   csrfToken: string;
   sessionId: string;
+  /** How long the access token and the refresh token are good for, which their cookies live as long as. */
+  accessTokenSeconds: number;
+  refreshTokenSeconds: number;
+}
+
+/** The session lifetimes the system config names (`session`). */
+export interface SessionLifetimes {
+  readonly accessTokenSeconds: number;
+  readonly refreshTokenDays: number;
+  readonly rotatedTokenGraceMs: number;
 }
 
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
 
-const ACCESS_TOKEN_EXPIRY = 15 * 60; // 15 minutes in seconds
-const REFRESH_TOKEN_EXPIRY_DAYS = 7;
-/**
- * How long after a rotation its old token may come back without ending the session (#1229). Two
- * tabs share the refresh cookie, and a tab can send the old token before the other's refresh has
- * set the new one; that is a race, not a stolen token, and it is refused without ending anything.
- */
-const ROTATED_TOKEN_GRACE_MS = 10_000;
 /** The first root admin's name until they change it on their profile. */
 const FIRST_ROOT_ADMIN_NAME = { firstName: 'Root', lastName: 'Admin' } as const;
 
@@ -87,6 +89,9 @@ export class AuthService {
     private readonly now: Clock,
     /** Signs every access token this service issues. */
     private readonly jwtSecret: Credential,
+    private readonly sessions: SessionLifetimes,
+    /** The system config's `security.passwordHashCost`. */
+    private readonly passwordHashCost: number,
     private readonly logger?: FastifyBaseLogger,
   ) {}
 
@@ -121,7 +126,7 @@ export class AuthService {
 
     await this.assertIdentifierAvailability(normalizedUsername, normalizedEmail);
 
-    const passwordHash = await hashPassword(password);
+    const passwordHash = await hashPassword(password, this.passwordHashCost);
 
     const user = await this.users.create({
       email: normalizedEmail,
@@ -180,7 +185,7 @@ export class AuthService {
       if ((await this.users.findActiveRootAdmins()).length > 0) return false;
       throw new Error(`No root admin exists, and the first root admin's ${held} belongs to another account, which is never changed: set another.`);
     }
-    const passwordHash = await hashPassword(firstRootAdmin.password);
+    const passwordHash = await hashPassword(firstRootAdmin.password.reveal(), this.passwordHashCost);
     const user = await this.users.create({
       email,
       username,
@@ -262,7 +267,7 @@ export class AuthService {
     const stored = await this.refreshTokens.findByTokenHash(hashRefreshToken(refreshTokenValue));
 
     const now = this.now();
-    if (stored?.rotatedAt && now.getTime() - stored.rotatedAt.getTime() > ROTATED_TOKEN_GRACE_MS) {
+    if (stored?.rotatedAt && now.getTime() - stored.rotatedAt.getTime() > this.sessions.rotatedTokenGraceMs) {
       // A token a refresh replaced has come back after the two-tab grace window: someone holds a
       // copy of it. Whoever refreshed first may be the thief, so the whole session ends (#1229).
       // Behind the member's lock, so a rotation in flight commits its new token first and the
@@ -425,12 +430,12 @@ export class AuthService {
     const now = Math.floor(this.now().getTime() / 1000);
 
     const accessToken = sign(
-      { sub: userId, email, isRootAdmin, sid: sessionId, iat: now, exp: now + ACCESS_TOKEN_EXPIRY } satisfies JwtPayload,
+      { sub: userId, email, isRootAdmin, sid: sessionId, iat: now, exp: now + this.sessions.accessTokenSeconds } satisfies JwtPayload,
       this.jwtSecret.reveal(),
     );
 
     const refreshTokenValue = randomUUID();
-    const expiresAt = new Date(this.now().getTime() + REFRESH_TOKEN_EXPIRY_DAYS * 24 * 60 * 60 * 1000);
+    const expiresAt = new Date(this.now().getTime() + this.sessions.refreshTokenDays * 24 * 60 * 60 * 1000);
 
     await this.refreshTokens.issue({
       tokenHash: hashRefreshToken(refreshTokenValue),
@@ -451,6 +456,8 @@ export class AuthService {
       refreshToken: refreshTokenValue,
       csrfToken: randomUUID(),
       sessionId,
+      accessTokenSeconds: this.sessions.accessTokenSeconds,
+      refreshTokenSeconds: this.sessions.refreshTokenDays * 24 * 60 * 60,
     };
   }
 

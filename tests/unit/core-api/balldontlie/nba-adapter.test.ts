@@ -1,3 +1,4 @@
+import { Credential } from '../../../../packages/core-api/src/core/config';
 import { StartPrecision } from '@poolmaster/shared/domain';
 import { isRoundlessPostseason, ParticipantType, ProviderEventIdKind, ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieAdapter } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
@@ -9,6 +10,7 @@ import { feedScope } from '../../../support/balldontlie-feed-scope';
 import { balldontlieLeague } from '../../../support/balldontlie-provider-rows';
 import { playIn, mappedSeasonTypes, post } from '../../../support/provider-places';
 import { feedMappingOf, syncedBy } from '../../../support/selected-mapping';
+import { TEST_PROVIDER_CALL_TUNING } from '../../../support/system-config';
 
 /**
  * The adapter's NBA playoffs reads against a fake BALLDONTLIE that checks every request it
@@ -28,7 +30,8 @@ function setup(routes: Record<string, FakeRoute> = nbaRoutes, now = NOW): { adap
   global.fetch = api.fetch;
   let clock = now;
   const adapter = new BalldontlieAdapter({
-    apiKey: API_KEY,
+    tuning: TEST_PROVIDER_CALL_TUNING,
+    apiKey: new Credential(API_KEY),
     now: () => new Date(clock),
     sleep: (ms) => { clock += ms; return Promise.resolve(); },
   });

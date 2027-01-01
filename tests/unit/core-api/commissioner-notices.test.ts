@@ -33,7 +33,6 @@ import type { NoticeSetupsRead, OfferedNoticeSetup } from '../../../packages/cor
 import { BackgroundJobQueue, BackgroundJobRunner, DISCARD_BACKGROUND_JOB, PermanentBackgroundJobError, QueuesJobs, type BackgroundJobAnswer } from '../../../packages/core-api/src/modules/background-jobs';
 import { CommissionerNoticeJobPayloadSchema, CommissionerNoticeOf, CommissionerNoticesJobPayloadSchema, CommissionerNoticesPageJobPayloadSchema, type CommissionerNoticeJobPayload } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job';
 import { commissionerNoticeJobHandler, commissionerNoticesJobHandler, commissionerNoticesPageJobHandler } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job-handler';
-import { COMMISSIONER_NOTICES_PAGE_SIZE } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job';
 import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, testJobStarts, calledVia, viaJobHandler, viaSweep } from '../../support/in-memory-background-jobs';
 import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
 import { CommissionerNotices, CommissionerNoticesSweep, type CommissionerNoticeDeps } from '../../../packages/core-api/src/modules/notifications';
@@ -46,7 +45,10 @@ import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import type { WholeSportEvent } from '../../support/sport-event-reads';
 import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
-import { TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
+import { TEST_JOB_RUNNER_TUNING, TEST_TUNING } from '../../support/system-config';
+
+/** How many leagues one run of the sweep takes. */
+const PAGE_SIZE = TEST_TUNING.size.workPage;
 
 /** The tests' clock, a day after the world's contests were created. */
 const NOW = new Date('2026-04-02T12:00:00.000Z');
@@ -146,6 +148,7 @@ describe('CommissionerNotices', () => {
       leagues: world.leagueRepo(),
       favorites: { findByLeagues: async (ids) => new Map(ids.flatMap((id) => { const favored = favorites.get(id); return favored ? [[id, favored] as const] : []; })) },
       readConfig: () => config,
+      pageSize: PAGE_SIZE,
       users: world.userRepo(),
       eventPages: { pagesByEvent: (ids) => { eventPageReads.push([...ids]); return Promise.resolve(new Map([...eventPages].filter(([id]) => ids.includes(id)))); } },
       standings: world.standingRepo(),
@@ -358,7 +361,7 @@ describe('CommissionerNotices', () => {
       .map((row) => CommissionerNoticesPageJobPayloadSchema.parse(row.payload));
 
     it('reaches every active league exactly once across two full pages and a short last one, each later page at the sweep\'s own moment', async () => {
-      const ids = leagues(2 * COMMISSIONER_NOTICES_PAGE_SIZE + 50);
+      const ids = leagues(2 * PAGE_SIZE + 50);
       event({ name: 'The Masters', status: SportEventStatus.DRAFT, startDate: inDays(9.5) });
       const run = notices();
 
@@ -367,17 +370,17 @@ describe('CommissionerNotices', () => {
       expect(leagueJobs(run.jobRows.rows).sort()).toEqual(ids);
       // A page job after each full page; the short last page queues none, so the chain ends there.
       expect(pageJobs(run.jobRows.rows)).toEqual([
-        { at: NOW.toISOString(), afterLeagueId: ids[COMMISSIONER_NOTICES_PAGE_SIZE - 1] },
-        { at: NOW.toISOString(), afterLeagueId: ids[2 * COMMISSIONER_NOTICES_PAGE_SIZE - 1] },
+        { at: NOW.toISOString(), afterLeagueId: ids[PAGE_SIZE - 1] },
+        { at: NOW.toISOString(), afterLeagueId: ids[2 * PAGE_SIZE - 1] },
       ]);
     });
 
     it('skips a league that goes inactive before its page is read, and leaves one made active on a page already read to the next sweep', async () => {
-      const ids = leagues(COMMISSIONER_NOTICES_PAGE_SIZE + 10);
+      const ids = leagues(PAGE_SIZE + 10);
       event({ name: 'The Masters', status: SportEventStatus.DRAFT, startDate: inDays(9.5) });
       const run = notices();
       await run.sweep.queueDue(NOW);
-      const closed = ids[COMMISSIONER_NOTICES_PAGE_SIZE + 3] ?? '';
+      const closed = ids[PAGE_SIZE + 3] ?? '';
       world.leagues.set(closed, { ...expectDefined(world.leagues.get(closed)), status: LeagueStatus.INACTIVE });
       // Accepted: a league opened now with an id the first page already passed waits for the next sweep.
       const opened = world.addLeague({ id: 'aaa-opened' }).id;
@@ -390,7 +393,7 @@ describe('CommissionerNotices', () => {
     });
 
     it('reaches an active league after a full page of inactive ones: the chain ends and moves by the leagues read, never by those kept', async () => {
-      const inactive = leagues(COMMISSIONER_NOTICES_PAGE_SIZE);
+      const inactive = leagues(PAGE_SIZE);
       for (const id of inactive) world.leagues.set(id, { ...expectDefined(world.leagues.get(id)), status: LeagueStatus.INACTIVE });
       const active = world.addLeague({ id: 'zzz-active' }).id;
       event({ name: 'The Masters', status: SportEventStatus.DRAFT, startDate: inDays(9.5) });
@@ -403,10 +406,10 @@ describe('CommissionerNotices', () => {
     });
 
     it('[run-twice] queues each league\'s job and the next page once when a page runs twice before they run', async () => {
-      const ids = leagues(2 * COMMISSIONER_NOTICES_PAGE_SIZE + 5);
+      const ids = leagues(2 * PAGE_SIZE + 5);
       event({ name: 'The Masters', status: SportEventStatus.DRAFT, startDate: inDays(9.5) });
       const run = notices();
-      const page = { at: NOW.toISOString(), afterLeagueId: ids[COMMISSIONER_NOTICES_PAGE_SIZE - 1] ?? '' };
+      const page = { at: NOW.toISOString(), afterLeagueId: ids[PAGE_SIZE - 1] ?? '' };
       const handler = commissionerNoticesPageJobHandler(run.service);
 
       for (const answer of [await handler(page), await handler(page)]) {
@@ -414,8 +417,8 @@ describe('CommissionerNotices', () => {
         await new BackgroundJobQueue({ now: () => new Date(), jobs: run.jobRows, currentStart: testCurrentJobStart }).enqueueAll(answer.jobs);
       }
 
-      expect(leagueJobs(run.jobRows.rows).sort()).toEqual(ids.slice(COMMISSIONER_NOTICES_PAGE_SIZE, 2 * COMMISSIONER_NOTICES_PAGE_SIZE));
-      expect(pageJobs(run.jobRows.rows)).toEqual([{ at: NOW.toISOString(), afterLeagueId: ids[2 * COMMISSIONER_NOTICES_PAGE_SIZE - 1] }]);
+      expect(leagueJobs(run.jobRows.rows).sort()).toEqual(ids.slice(PAGE_SIZE, 2 * PAGE_SIZE));
+      expect(pageJobs(run.jobRows.rows)).toEqual([{ at: NOW.toISOString(), afterLeagueId: ids[2 * PAGE_SIZE - 1] }]);
     });
 
     it('fails a page job for good, with no runner retry, when its page cannot be read: the next sweep starts from the first page again', async () => {
@@ -424,7 +427,7 @@ describe('CommissionerNotices', () => {
     });
 
     it('reads no page of leagues, and so queues no page, on a sweep with nothing due', async () => {
-      leagues(COMMISSIONER_NOTICES_PAGE_SIZE + 1);
+      leagues(PAGE_SIZE + 1);
       const repo = world.leagueRepo();
       const findPage = jest.fn((afterLeagueId: string | null, limit: number) => repo.findPage(afterLeagueId, limit));
       const run = notices({ leagues: { ...repo, findPage } });

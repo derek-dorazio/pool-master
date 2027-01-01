@@ -16,8 +16,8 @@ import {
 } from '@/lib/api';
 import type { PickAction } from '@/features/shared/ui';
 import { apiSaveOnPress, apiWrite, useIsWaitedOn, useWrite, writesThatWait } from '@/lib/api-writes';
+import { timedRead } from '@/lib/timed-read';
 import type { ToastMessage } from '@/lib/toast-store';
-import { CONTEST_POLL_INTERVAL_MS, shouldPollContestEntries } from './contest-status';
 import { leaderboardReads } from './use-contest-leaderboard';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { contestEntryReads, contestEntryWriteReads } from './use-contest-entries';
@@ -160,18 +160,14 @@ type SaveGamePicksRun = Parameters<typeof saveGamePicksWrite.effects.invalidates
 
 /**
  * One entry's picks on one entry slot's games (#2016): a bracket, or a pick'em or survivor week,
- * its own covered slot (18.A0). Polled while the contest is live, since once the games are under
- * way each pick's mark moves with the results. An empty slot
- * id reads nothing.
+ * its own covered slot (18.A0). Read again when the API says to: as a game locks, and while results
+ * move each pick's mark. An empty slot id reads nothing.
  */
-export function gamePicksQueryOptions(contest: Pick<ContestDetailDto, 'id' | 'status'>, entryId: string, contestSeasonSlotId: string) {
-  const contestId = contest.id;
+export function gamePicksQueryOptions({ id: contestId }: Pick<ContestDetailDto, 'id'>, entryId: string, contestSeasonSlotId: string) {
   return {
-    ...getGamePicksOptions({ path: { contestId, entryId, contestSeasonSlotId } }),
+    ...timedRead(getGamePicksOptions({ path: { contestId, entryId, contestSeasonSlotId } })),
     enabled: Boolean(entryId && contestSeasonSlotId),
-    retry: false,
-    refetchInterval: shouldPollContestEntries(contest.status) ? CONTEST_POLL_INTERVAL_MS : false,
-  } as const;
+  };
 }
 
 /**
@@ -239,6 +235,6 @@ export function useGamePicks({
 }
 
 /** One entry's picks on one of the contest's game slots: the shared read. */
-export function useGamePicksQuery(contest: Pick<ContestDetailDto, 'id' | 'status'>, entryId: string, contestSeasonSlotId: string) {
+export function useGamePicksQuery(contest: Pick<ContestDetailDto, 'id'>, entryId: string, contestSeasonSlotId: string) {
   return useQuery(gamePicksQueryOptions(contest, entryId, contestSeasonSlotId));
 }

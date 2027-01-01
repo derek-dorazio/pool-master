@@ -17,9 +17,10 @@ import {
   SectionRow,
   SectionRows,
   StatusBadge,
+  refusalOf,
   Tile,
 } from '@/features/shared/ui';
-import { selectionParticipantLabel, unavailableParticipantLabel } from './contest-sport';
+import { selectionParticipantLabel } from './contest-sport';
 import { ParticipantChoiceRow, type SelectionGroup, type SelectionParticipant } from './contest-entry-selection';
 
 type BudgetLineupSummary = NonNullable<SelectionStateResponse['lineupSummary']>;
@@ -97,16 +98,14 @@ function BudgetParticipantRow({
   const isSelected = Boolean(participant.isSelected);
   const hasPrice = participant.price !== undefined && participant.price !== null;
   // A held participant stays tappable even after withdrawing: tapping again removes them.
-  const isDisabled = isBusy
-    || (!isSelected && (!participant.isAvailable || !hasPrice || isRosterFull));
+  const refusal = refusalOf('ParticipantPickRefusal', participant.pickRefusal, { sport });
+  const isDisabled = isBusy || refusal !== null || (!isSelected && isRosterFull);
 
   let actionLabel = displayString('page.contests.budgetAddParticipant', { participant: noun.one });
   if (isSelected) {
     actionLabel = displayString('page.contests.budgetPicked');
-  } else if (!participant.isAvailable) {
-    actionLabel = unavailableParticipantLabel(participant, sport);
-  } else if (!hasPrice) {
-    actionLabel = displayString('page.contests.budgetNoPrice');
+  } else if (refusal !== null) {
+    actionLabel = refusal.words;
   } else if (isRosterFull) {
     actionLabel = displayString('page.contests.budgetRosterFull');
   }

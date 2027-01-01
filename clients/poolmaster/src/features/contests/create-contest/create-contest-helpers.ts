@@ -1,8 +1,9 @@
 import { formText } from '@/features/shared/ui';
 import { displayString } from '@poolmaster/contract/display-strings';
+import { zCreateContestRequest } from '@poolmaster/contract/sdk/schemas';
 import { z } from 'zod';
 import type { ContestConfigTemplateDto, SportEventDto, CreateContestRequest } from '@/lib/api';
-import { ContestType, TierSetKind } from '@poolmaster/contract';
+import { TierSetKind, type ContestType } from '@poolmaster/contract';
 import { CONTEST_RULES_FORM_SHAPE } from '../contest-rules/rules-module';
 import { SCORING_SETTINGS_FORM_SHAPE } from '../contest-scoring-settings';
 import { contestTypeRow } from '../contest-type-table';
@@ -41,7 +42,8 @@ export const createContestFormSchema = z.object({
   ...SCORING_SETTINGS_FORM_SHAPE,
   contestName: formText().min(1, { error: () => displayString('page.contests.createNameRequired') }),
   selectedTemplateId: z.string(),
-  contestType: z.enum(ContestType),
+  /** The chosen format; null until one is, which the sections after Format, and Create, wait for (#3960). */
+  contestType: zCreateContestRequest.shape.contestType.nullable(),
   sportEventId: z.string().min(1, { error: () => displayString('page.contests.createChooseEvent') }),
   /** The game a squares contest is played on (#711); empty for every other format. */
   sportEventRoundMatchGameId: z.string(),

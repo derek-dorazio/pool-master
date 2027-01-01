@@ -5,6 +5,7 @@
  * is written once (`rules/ux-rules.md` §16 *Display Strings*).
  */
 import type { SharedEnumName, SharedEnums, ProfileDisplaySection } from './display-strings-module';
+import type { RefusalEnumName } from '../refusals';
 import {
   createDisplayStrings,
   type CupNameIdentity,
@@ -15,6 +16,7 @@ import {
   type EnumWithLines,
   type ProfileIdentity,
   type ProfileWords,
+  type RefusalWordsArgs,
   type SportWordLookup,
   type SportWordOptions,
   type SportWordSource,
@@ -51,6 +53,15 @@ export const sportWord: SportWordLookup = ((source: SportWordSource, role: Sport
  */
 export function enumLabel<E extends SharedEnumName>(enumName: E, code: SharedEnums[E], options?: EnumLabelOptions): string {
   return appDisplayStrings.enumLabel(enumName, code, options);
+}
+
+/**
+ * Why the API refuses a thing, in the words a held control shows: `refusalWords('PicksSubmitRefusal',
+ * PicksSubmitRefusal.OVER_BUDGET)`. Only an enum `RefusalEnumName` marks as one. The facts its words
+ * name come with it: `refusalWords('GameSidePickRefusal', TEAM_USED, { where: 'Week 11' })`.
+ */
+export function refusalWords<E extends RefusalEnumName>(enumName: E, code: SharedEnums[E], ...args: RefusalWordsArgs<E>): string {
+  return appDisplayStrings.refusalWords(enumName, code, ...args);
 }
 
 /**

@@ -5,6 +5,7 @@ import { OnOffBadge } from "./on-off-badge";
 import { FilterPicker } from "./filter-picker";
 import { Notice } from "./notice";
 import { SeedChip } from "./seed-chip";
+import { Tile } from "./tile";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
@@ -43,33 +44,43 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Tones: Story = {
-  render: () => (
-    <div className="flex flex-wrap gap-2">
-      <StatusBadge tone="neutral">Draft</StatusBadge>
-      <StatusBadge tone="info">Open</StatusBadge>
-      <StatusBadge tone="active">Active</StatusBadge>
-      <StatusBadge tone="live">Live</StatusBadge>
-      <StatusBadge tone="locked">Locked</StatusBadge>
-      <StatusBadge tone="final">Final</StatusBadge>
-      <StatusBadge tone="completed">Completed</StatusBadge>
-      <StatusBadge tone="success">Paid</StatusBadge>
-      <StatusBadge tone="warning">Needs picks</StatusBadge>
-      <StatusBadge tone="danger">Cancelled</StatusBadge>
-      <StatusBadge tone="failed">Failed</StatusBadge>
-      <StatusBadge tone="inactive">Inactive</StatusBadge>
-      <StatusBadge tone="brandOutline">Game day</StatusBadge>
-    </div>
-  ),
-};
+const everyTone = (
+  <div className="flex flex-wrap gap-2">
+    <StatusBadge tone="neutral">Draft</StatusBadge>
+    <StatusBadge tone="info">Open</StatusBadge>
+    <StatusBadge tone="active">Active</StatusBadge>
+    <StatusBadge tone="live">Live</StatusBadge>
+    <StatusBadge tone="locked">Locked</StatusBadge>
+    <StatusBadge tone="final">Final</StatusBadge>
+    <StatusBadge tone="completed">Completed</StatusBadge>
+    <StatusBadge tone="success">Paid</StatusBadge>
+    <StatusBadge tone="warning">Needs picks</StatusBadge>
+    <StatusBadge tone="danger">Cancelled</StatusBadge>
+    <StatusBadge tone="failed">Failed</StatusBadge>
+    <StatusBadge tone="inactive">Inactive</StatusBadge>
+    <StatusBadge tone="brandOutline">Game day</StatusBadge>
+  </div>
+);
+
+const everyChip = (
+  <div className="flex flex-wrap gap-2">
+    <Chip tone="brand">Champion</Chip>
+    <Chip tone="brandTint">3 entries</Chip>
+    <Chip tone="placeholder">Not picked</Chip>
+  </div>
+);
+
+export const Tones: Story = { render: () => everyTone };
 
 /** Sentence-case pills: the gold brand pill, its tint and a not-yet placeholder. */
-export const Chips: Story = {
+export const Chips: Story = { render: () => everyChip };
+
+/** On a navy panel and the deeper navy inside one: the panel says what it is, and each tone keeps its meaning. */
+export const OnNavy: Story = {
   render: () => (
-    <div className="flex flex-wrap gap-2">
-      <Chip tone="brand">Champion</Chip>
-      <Chip tone="brandTint">3 entries</Chip>
-      <Chip tone="placeholder">Not picked</Chip>
+    <div className="space-y-4">
+      <Tile variant="inverse">{everyTone}{everyChip}</Tile>
+      <Tile variant="inverseDeep">{everyTone}{everyChip}</Tile>
     </div>
   ),
 };

@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { Layers } from "lucide-react";
 import { describe, expect, it, vi } from "vitest";
 import { ChoiceCard, ChoiceCardText } from "./choice-card";
+import { refusalOf } from "./refusal";
 
 describe("ChoiceCard", () => {
   it("reads as a checked radio only when selected, and reports a click as the choice", () => {
@@ -50,5 +51,29 @@ describe("ChoiceCard", () => {
 
     expect(screen.getByRole("radio", { name: /^Tiered picks\s*One from each tier\.$/ })).toBeInTheDocument();
     expect(screen.getByText("Tiered picks").innerHTML).toMatch(/^<svg [^>]*aria-hidden="true"/);
+  });
+});
+
+describe("ChoiceCard the API refuses", () => {
+  it("is held with the API's reason under it, stays in the tab order, and reports no click", () => {
+    const onSelect = vi.fn();
+    render(<ChoiceCard isSelected={false} onSelect={onSelect} refusal={refusalOf("ContestEntryRefusal", "ENTRIES_CLOSED")} testId="choice-budget">Budget</ChoiceCard>);
+
+    const card = screen.getByRole("radio", { name: "Budget" });
+    expect(card).toHaveAttribute("aria-disabled", "true");
+    expect(card).toBeEnabled();
+    expect(card).toHaveAccessibleDescription("Entries are closed.");
+    expect(screen.getByTestId("choice-budget-refused")).toBeVisible();
+    fireEvent.click(card);
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it("is live when the API refuses nothing", () => {
+    const onSelect = vi.fn();
+    render(<ChoiceCard isSelected={false} onSelect={onSelect} refusal={refusalOf("ContestEntryRefusal", null)} testId="choice-budget">Budget</ChoiceCard>);
+
+    fireEvent.click(screen.getByRole("radio", { name: "Budget" }));
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("choice-budget-refused")).not.toBeInTheDocument();
   });
 });

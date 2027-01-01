@@ -14,7 +14,7 @@ import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import { toActivityJobDto } from '../../mappers';
 import { ActivityView } from '@poolmaster/shared/domain';
 import type { ActivityService } from './activity-service';
-import { AccessRole } from '../../plugins/route-access';
+import { AccessRole, RequestLimitProfile } from '../../plugins/route-access';
 import { requireAuthUser } from '../../plugins/auth-guard';
 import type { JobStarter } from '../background-jobs/background-job-queue';
 
@@ -23,9 +23,6 @@ export interface ActivityModuleOptions {
   /** Queues a FAILED job again and wakes the runner (#2432): the retry route starts it (#3152). */
   jobs: Pick<JobStarter, 'requeueFailed'>;
 }
-
-/** Retries one root admin may ask for a minute, below the root admin routes' own limit (#3227). */
-export const ACTIVITY_RETRIES_PER_MINUTE = 20;
 
 export function activityModule(fastify: FastifyInstance, opts: ActivityModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
@@ -60,7 +57,7 @@ export function activityModule(fastify: FastifyInstance, opts: ActivityModuleOpt
 
   fastify.post('/jobs/:jobId/retry', {
     // A root admin retries a job or two by hand, not hundreds; each queues a job.
-    access: { roles: [AccessRole.ROOT_ADMIN], limit: { perMinute: ACTIVITY_RETRIES_PER_MINUTE } },
+    access: { roles: [AccessRole.ROOT_ADMIN], limit: RequestLimitProfile.SENSITIVE },
     schema: {
       tags: ['Activity'],
       summary: 'Run a failed background job again',
@@ -83,7 +80,7 @@ export function activityModule(fastify: FastifyInstance, opts: ActivityModuleOpt
 
   fastify.post('/jobs/:jobId/close', {
     // A root admin closes a failure or two by hand, not hundreds.
-    access: { roles: [AccessRole.ROOT_ADMIN], limit: { perMinute: ACTIVITY_RETRIES_PER_MINUTE } },
+    access: { roles: [AccessRole.ROOT_ADMIN], limit: RequestLimitProfile.SENSITIVE },
     schema: {
       tags: ['Activity'],
       summary: 'Close a failed background job without running it again',

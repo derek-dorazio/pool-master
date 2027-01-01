@@ -11,7 +11,7 @@ import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingesti
 import { ProviderSettingsService } from '../../../packages/core-api/src/modules/ingestion/provider-settings-service';
 import { buildTestFastify } from '../../support/test-fastify';
 import { stubInstance } from '../../support/stub-instance';
-import { TEST_JWT_CREDENTIAL, TEST_JWT_SECRET } from '../../support/system-config';
+import { TEST_JWT_CREDENTIAL, TEST_JWT_SECRET, TEST_TUNING } from '../../support/system-config';
 
 const EVENT_ID = '00000000-0000-4000-8000-0000000000e1';
 
@@ -55,6 +55,7 @@ async function buildIngestionSyncApp() {
   await app.register(authGuard, { jwtSecret: TEST_JWT_CREDENTIAL });
   await app.register(ingestionModule, {
     prefix: '/api/v1/ingestion',
+    documentBodyLimitBytes: TEST_TUNING.bodyBytes.document,
     ingestionService: stubInstance(IngestionService, providerService),
     providerRegistry: stubInstance(ProviderRegistry, {}),
     providerDocuments: { load: jest.fn() },

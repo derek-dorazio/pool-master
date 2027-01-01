@@ -1,7 +1,7 @@
 import { displayString, sportWord } from '@poolmaster/contract/display-strings';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { ContestType, formatContestTypeName, type Sport } from '@poolmaster/contract';
+import { formatContestTypeName, type ContestType } from '@poolmaster/contract';
 import type { LeagueDto } from '@/lib/api';
 import { useAuth } from '@/features/auth/auth-context';
 import {
@@ -18,33 +18,24 @@ import {
   useDisplayPreferences,
 } from '@/features/shared/ui';
 import { getLogger } from '@/lib/logger';
+import { CONTEST_TYPES } from '@/features/contests/contest-type-table';
 import { useHowToPlayCatalogQuery, type HowToPlayCatalogLeague, type HowToPlayCatalogSport, type HowToPlayTile } from './contest-catalog';
 import { CreateContestAction } from './create-contest-action';
 import { FORMAT_GUIDES } from './format-guides';
-import { HowItWorksStrip } from './how-it-works';
-import { FormatIllustration, SportIllustration } from './illustrations';
+import { FormatIllustration, HowItWorksStrip, SportIllustration } from './components';
 import { howToPlayClosingTitle } from './public-headlines';
-import { SportLeaguePicker } from './sport-league-picker';
-import { sportLeagueChoiceObject, sportLeagueChoiceSearch, useSportLeagueChoice, type FilterableSport } from './sport-league-choice';
-import { SportLeagueColumn } from './sport-league-column';
+import { SportLeagueChooser, sportLeagueChoiceObject, sportLeagueChoiceSearch, useSportLeagueChoice, type FilterableSport } from '@/features/sport-leagues/components';
 import { useLeaguesQuery } from '@/features/leagues/use-leagues-query';
 import { ComingUpRow } from '@/features/event-pages/coming-up-row';
 import { LandingSection } from '@/features/event-pages/components';
 import { howToPlayFormatAnchor } from '@/features/event-pages/event-page-paths';
-
-/** The ways to play in the order the page lists them. */
-const FORMAT_ORDER = Object.values(ContestType);
 
 /** One sport icon's width and the gap after it, for capping a tile's icons at one line. */
 const SPORT_ICON_PX = 24;
 
 /** The way to play a `?format=` link names, or null when it names none. */
 function wayToPlayFrom(format: string | null): ContestType | null {
-  return FORMAT_ORDER.find((contestType) => contestType === format) ?? null;
-}
-
-function SportThumb({ sport, className }: { sport: Sport; className?: string }) {
-  return <SportIllustration className={`shrink-0 rounded-full ${className}`} decorative sport={sport} />;
+  return CONTEST_TYPES.find((contestType) => contestType === format) ?? null;
 }
 
 /** The sports a tile is played on, as small icons on one line, "+N" for the rest. */
@@ -53,7 +44,7 @@ function SportIcons({ sports, testId }: { sports: readonly Pick<HowToPlayCatalog
     <span className="block min-w-0 px-1">
       <OneLineRow
         itemPx={SPORT_ICON_PX}
-        items={sports.map(({ sport }) => ({ key: sport, node: <SportThumb className="h-5 w-5" sport={sport} /> }))}
+        items={sports.map(({ sport }) => ({ key: sport, node: <SportIllustration decorative sport={sport} /> }))}
         label={displayString('page.contestTypes.howToPlayOnSports', { sports: sports.map(({ name }) => name).join(', ') })}
         testId={testId}
       />
@@ -97,7 +88,7 @@ function toHowToPlaySport(catalog: HowToPlayCatalogSport): HowToPlaySport {
  * column's beside each sport (#1716).
  */
 function wayCountOf(tiles: readonly HowToPlayTile[]) {
-  return FORMAT_ORDER.filter((contestType) => tiles.some((tile) => tile.contestType === contestType)).length;
+  return CONTEST_TYPES.filter((contestType) => tiles.some((tile) => tile.contestType === contestType)).length;
 }
 
 interface FormatCardProps {
@@ -130,7 +121,7 @@ function FormatCard({ contestType, sports, chosen, isOpen, onToggle, createLeagu
       actions={createLeagues.length && createTemplate ? <CreateContestAction layout="compact" leagues={createLeagues} template={createTemplate} testId={testId} typeName={typeName} /> : null}
       face={(
         <>
-          <FormatIllustration className={`aspect-[16/10] w-full rounded-xl ${isOpen ? 'max-h-48' : ''}`} contestType={contestType} />
+          <FormatIllustration contestType={contestType} size={isOpen ? 'openTile' : 'tile'} />
           <div className="px-1"><Text as="div" size="base" tone="default" variant="display">{typeName}</Text></div>
           <div className="px-1"><Text as="div" size="xsToSm" variant="meta">{guide.summary}</Text></div>
           {isOpen || chosen ? null : <SportIcons sports={sports} testId={`${testId}-sports-icons`} />}
@@ -216,7 +207,7 @@ export function HowToPlayPage() {
   const closeOpen = () => setOpenFormat(null);
 
   const sportsOffering = (contestType: ContestType) => catalog.filter((sport) => sport.tiles.some((tile) => tile.contestType === contestType));
-  const formats = FORMAT_ORDER.filter((contestType) => chosen
+  const formats = CONTEST_TYPES.filter((contestType) => chosen
     ? chosen.some((tile) => tile.contestType === contestType)
     : sportsOffering(contestType).length > 0);
   const wayCount = wayCountOf(chosen ?? catalog.flatMap((sport) => sport.tiles));
@@ -236,7 +227,7 @@ export function HowToPlayPage() {
       <PageHeader actions={callToAction} testId="how-to-play-header" title={displayString('page.contestTypes.howToHowToPlay')} />
 
       {/* On a computer the steps lead, slim; on a phone they follow the ways to play. */}
-      <HowItWorksStrip className="max-md:hidden" testId="how-to-play-steps" />
+      <HowItWorksStrip shownOn="computer" testId="how-to-play-steps" />
 
       <QueryState
         error={displayString('page.contestTypes.howToWeCouldnT')}
@@ -247,9 +238,9 @@ export function HowToPlayPage() {
       >
         {() => (
           <div className="md:grid md:grid-cols-[200px_minmax(0,1fr)] md:items-start md:gap-6">
-            <SportLeagueColumn choice={choice} className="sticky top-4 max-md:hidden" onPick={closeOpen} sports={sports} testId="how-to-play-leagues-column" />
+            <SportLeagueChooser choice={choice} onPick={closeOpen} shownOn="computer" sports={sports} testId="how-to-play-leagues-column" />
             <div className="min-w-0 space-y-6">
-              <SportLeaguePicker choice={choice} className="md:hidden" onPick={closeOpen} sports={sports} testId="how-to-play-league-picker" />
+              <SportLeagueChooser choice={choice} onPick={closeOpen} shownOn="phone" sports={sports} testId="how-to-play-league-picker" />
               <SectionCard
                 bare
                 help={chosenSport ? sportWord(chosenSport.sport, 'blurb') : displayString('page.contestTypes.howToTapOneTo')}
@@ -270,7 +261,7 @@ export function HowToPlayPage() {
                   ))}
                 </div>
               </SectionCard>
-              <HowItWorksStrip className="md:hidden" testId="how-to-play-steps-phone" />
+              <HowItWorksStrip shownOn="phone" testId="how-to-play-steps-phone" />
               <ComingUpRow key={chosenSport?.sport ?? 'all'} sport={chosenSport?.sport} testId="how-to-play-coming-up" />
             </div>
           </div>

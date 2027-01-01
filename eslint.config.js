@@ -108,6 +108,17 @@ const SHARED_UI_BY_ITS_INDEX = {
   message: 'Import from @/features/shared/ui. Its other files hold the class helpers and frames only shared pieces use (rules/react-ui-rules.md §5).',
 };
 
+/** #4376 — the web reads what a contest type is from the API or its one table, and names a type nowhere else. A type-only import is fine. */
+const CONTEST_TYPE_IN_ITS_TABLE = {
+  name: '@poolmaster/contract',
+  importNames: ['ContestType'],
+  allowTypeImports: true,
+  message: 'Read the fact from the contest answer (board, entryMethod, membersPick), or ask the row in features/contests/contest-type-table.ts. Import the type with `import type` (rules/react-ui-rules.md §5).',
+};
+
+/** Frontend HTTP goes through the generated SDK. */
+const NO_AXIOS = { name: 'axios', message: 'Non-SDK HTTP call — use generated SDK operations from @/lib/api.' };
+
 /** #3162 — the contract imports nothing of the shared package or the API. */
 const CONTRACT_IMPORTS_ITSELF = [
   { group: ['@poolmaster/shared', '@poolmaster/shared/*', '@poolmaster/core-api', '@poolmaster/core-api/*'], message: 'The contract imports only itself and its own dependencies; the shared package and the API import it (#3162).' },
@@ -340,8 +351,20 @@ export default tseslint.config(
       ],
       'no-restricted-imports': [
         'error',
-        { paths: [{ name: 'axios', message: 'Non-SDK HTTP call — use generated SDK operations from @/lib/api.' }], patterns: [...WEB_CONTRACT_ONLY, SHARED_UI_BY_ITS_INDEX] },
+        { paths: [NO_AXIOS, CONTEST_TYPE_IN_ITS_TABLE], patterns: [...WEB_CONTRACT_ONLY, SHARED_UI_BY_ITS_INDEX] },
       ],
+    },
+  },
+  {
+    // #4376 — the contest type table and its rules modules are where the web names a contest type
+    // (rules/react-ui-rules.md §5). A story names one as a test does, to draw its data.
+    files: [
+      'clients/poolmaster/src/features/contests/contest-type-table.ts',
+      'clients/poolmaster/src/features/contests/contest-rules/**/*.{ts,tsx}',
+      'clients/poolmaster/src/**/*.stories.tsx',
+    ],
+    rules: {
+      'no-restricted-imports': ['error', { paths: [NO_AXIOS], patterns: [...WEB_CONTRACT_ONLY, SHARED_UI_BY_ITS_INDEX] }],
     },
   },
   {

@@ -347,11 +347,11 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
   },
   [BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS]: {
     code: BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS,
-    description: 'Sends one Sweepstakes draw\'s receipts: queued by the receipts sweep, one job per draw still owing them.',
+    description: 'Sends one Sweepstakes draw\'s receipts: queued once, by the draw.',
     kind: BackgroundJobKind.EMAIL,
     recordsSyncRuns: false,
-    // A sweep queues it again while its work is still owed.
-    finalFailure: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+    // Queued once, by the draw.
+    finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
   },
   [BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS]: {
     code: BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS,
@@ -485,7 +485,7 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     kind: BackgroundJobKind.STATUS,
     recordsSyncRuns: false,
     // A clear that fails for good leaves the pages' copies until they age out, within the hour
-    // `PUBLIC_CACHE_CONTROL` gives them, or the next change's clear goes first (#3884).
+    // `cache.public.sharedMs` gives them, or the next change's clear goes first (#3884).
     finalFailure: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
   },
   [BackgroundJobType.RAISE_PARTICIPANT_EVENT_VERSIONS]: {

@@ -152,8 +152,8 @@ describe("pool-master-3ew: shared modal templates", () => {
         title="Sync payload"
       />,
     );
-    expect(screen.getByTestId("detail-content")).toHaveClass("max-h-96");
-    expect(screen.getByTestId("detail")).not.toHaveClass("max-sm:h-dvh");
+    expect(screen.getByTestId("detail-content")).toHaveAttribute("data-boxed", "true");
+    expect(screen.getByTestId("detail")).not.toHaveAttribute("data-full-screen");
 
     rerender(
       <ReadOnlyDetailModal
@@ -167,8 +167,8 @@ describe("pool-master-3ew: shared modal templates", () => {
         title="Preview"
       />,
     );
-    expect(screen.getByTestId("detail-content")).not.toHaveClass("max-h-96");
-    expect(screen.getByTestId("detail")).toHaveClass("max-sm:h-dvh", "max-w-5xl");
+    expect(screen.getByTestId("detail-content")).not.toHaveAttribute("data-boxed");
+    expect(screen.getByTestId("detail")).toHaveAttribute("data-full-screen", "phone");
   });
 
   it("pool-master-rop.62: keeps read-only detail values keyed by item identity after reorder", () => {

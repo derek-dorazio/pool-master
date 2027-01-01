@@ -341,7 +341,6 @@ function leagueStateAnswers(league: LeagueDto, managesLeague: boolean) {
     changeRefusal: isActive ? null : LeagueChangeRefusal.LEAGUE_INACTIVE,
     canLeave: isActive,
     canActivate: managesLeague && !isActive,
-    canDelete: managesLeague && !isActive,
   };
 }
 

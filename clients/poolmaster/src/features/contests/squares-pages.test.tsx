@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useParams } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { dismissAllToasts, getShownToasts } from '@/lib/toast-store';
@@ -343,16 +343,61 @@ describe('Squares board', () => {
     expect(screen.queryByTestId('squares-draw-error')).not.toBeInTheDocument();
   });
 
-  it('says the board could not be loaded and shows it when the viewer tries again', async () => {
-    primeMocks();
-    getSquaresBoardMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'boom' } }, response: new Response(null, { status: 500 }) });
-    renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');
+  it('says the board could not be loaded once asking again has failed too, and shows it when the viewer tries again', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const board = squaresBoardFixture();
+      primeMocks();
+      getSquaresBoardMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'boom' } }, response: new Response(null, { status: 500 }) });
+      renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');
+      await waitFor(() => expect(getSquaresBoardMock).toHaveBeenCalled());
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
 
-    const failed = await screen.findByTestId('squares-board-error');
-    expect(screen.queryByTestId('squares-grid')).not.toBeInTheDocument();
-    fireEvent.click(within(failed).getByRole('button', { name: /try again/i }));
+      const failed = await screen.findByTestId('squares-board-error');
+      expect(screen.queryByTestId('squares-grid')).not.toBeInTheDocument();
+      getSquaresBoardMock.mockResolvedValue({ data: board });
+      fireEvent.click(within(failed).getByRole('button', { name: /try again/i }));
 
-    expect(await screen.findByTestId('squares-grid')).toBeInTheDocument();
+      expect(await screen.findByTestId('squares-grid')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('reads the board again when the API says to, and keeps the board on screen when that read fails', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      primeMocks();
+      getSquaresBoardMock.mockResolvedValue({ data: { ...squaresBoardFixture(), answeredAt: '2020-03-01T12:00:00.000Z', checkAgainAt: '2020-03-01T12:01:00.000Z' } });
+      renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');
+      await screen.findByTestId('squares-grid');
+
+      getSquaresBoardMock.mockClear();
+      getSquaresBoardMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'boom' } }, response: new Response(null, { status: 500 }) });
+      await act(() => vi.advanceTimersByTimeAsync(90_000));
+      expect(getSquaresBoardMock.mock.calls.length).toBeGreaterThan(1);
+      expect(screen.getByTestId('squares-grid')).toBeInTheDocument();
+      expect(screen.queryByTestId('squares-board-error')).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('takes the board away when the API refuses a later read of it', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      primeMocks();
+      getSquaresBoardMock.mockResolvedValue({ data: { ...squaresBoardFixture(), answeredAt: '2020-03-01T12:00:00.000Z', checkAgainAt: '2020-03-01T12:01:00.000Z' } });
+      renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');
+      await screen.findByTestId('squares-grid');
+
+      getSquaresBoardMock.mockResolvedValue({ error: { error: { code: 'FORBIDDEN', kind: 'NO_ACCESS', message: 'Not a member.' } }, response: new Response(null, { status: 403 }) });
+      await act(() => vi.advanceTimersByTimeAsync(61_000));
+      expect(await screen.findByTestId('squares-board-error')).toBeInTheDocument();
+      expect(screen.queryByTestId('squares-grid')).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('tells a viewer with no entry to enter first, and lets no empty box be tapped', async () => {

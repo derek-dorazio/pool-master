@@ -6,12 +6,13 @@ import { ActionData, type ActionInMenu, type DrawnAction } from "./action-data";
 import { LinkButton } from "./button";
 import { AskedQuestion } from "./modal-templates";
 import { BackButton, CreateButton, DeleteButton, EditButton } from "./named-buttons";
+import type { StatedRefusal } from "./refusal";
 import { useAskedWrite } from "./use-asked-write";
 
 type Line = {
   testId?: string;
-  /** Why it cannot be pressed now, in a sentence the person reads beside it (`Button`'s `unavailable`). */
-  unavailable?: string;
+  /** Why the API says it cannot be pressed now, read beside it (`Button`'s `refusal`). */
+  refusal?: StatedRefusal | null;
 };
 
 /** Where an action that opens something goes: a page, or something the page itself opens. */
@@ -43,7 +44,7 @@ function writing<TAnswer, TRequest extends WriteRequest, TShown>(
     label: line.label,
     testId: line.testId,
     tone,
-    unavailable: line.unavailable,
+    refusal: line.refusal ?? null,
     button,
     menu: {
       // The run is `useAskedWrite`'s, as a `Button`'s is, so a folded action and its button cannot drift.
@@ -72,8 +73,8 @@ export const actionOf = {
       label,
       testId: given.testId,
       tone: "default",
-      unavailable: given.unavailable,
-      button: ({ size }) => <EditButton {...placeProps(given)} data-testid={given.testId} label={given.label} size={size} unavailable={given.unavailable} />,
+      refusal: given.refusal ?? null,
+      button: ({ size }) => <EditButton {...placeProps(given)} data-testid={given.testId} label={given.label} size={size} refusal={given.refusal} />,
       menu: placeInMenu(given),
     });
   },
@@ -84,8 +85,8 @@ export const actionOf = {
       label: given.label,
       testId: given.testId,
       tone: "default",
-      unavailable: given.unavailable,
-      button: ({ size }) => <CreateButton {...placeProps(given)} data-testid={given.testId} label={given.label} size={size} unavailable={given.unavailable} />,
+      refusal: given.refusal ?? null,
+      button: ({ size }) => <CreateButton {...placeProps(given)} data-testid={given.testId} label={given.label} size={size} refusal={given.refusal} />,
       menu: placeInMenu(given),
     });
   },
@@ -96,8 +97,8 @@ export const actionOf = {
       label: given.label,
       testId: given.testId,
       tone: "default",
-      unavailable: given.unavailable,
-      button: ({ size }) => <BackButton data-testid={given.testId} label={given.label} size={size} state={given.state} to={given.to} unavailable={given.unavailable} />,
+      refusal: given.refusal ?? null,
+      button: ({ size }) => <BackButton data-testid={given.testId} label={given.label} size={size} state={given.state} to={given.to} refusal={given.refusal} />,
       menu: { to: given.to, state: given.state },
     });
   },
@@ -108,9 +109,9 @@ export const actionOf = {
       label: given.label,
       testId: given.testId,
       tone: "default",
-      unavailable: given.unavailable,
-      button: ({ size }) => given.unavailable !== undefined
-        ? <Button data-testid={given.testId} size={size} unavailable={given.unavailable} variant="secondary">{given.label}</Button>
+      refusal: given.refusal ?? null,
+      button: ({ size }) => given.refusal
+        ? <Button data-testid={given.testId} size={size} refusal={given.refusal} variant="secondary">{given.label}</Button>
         : <LinkButton data-testid={given.testId} size={size} state={given.state} to={given.to} variant="secondary">{given.label}</LinkButton>,
       menu: { to: given.to, state: given.state },
     });
@@ -132,9 +133,9 @@ export const actionOf = {
       label: given.label,
       testId: given.testId,
       tone: given.tone ?? "default",
-      unavailable: given.unavailable,
-      button: ({ size }) => given.unavailable !== undefined
-        ? <Button data-testid={given.testId} size={size} unavailable={given.unavailable} variant={variant}>{given.label}</Button>
+      refusal: given.refusal ?? null,
+      button: ({ size }) => given.refusal
+        ? <Button data-testid={given.testId} size={size} refusal={given.refusal} variant={variant}>{given.label}</Button>
         : <Button data-testid={given.testId} onClick={given.opens} size={size} variant={variant}>{given.label}</Button>,
       menu: { onSelect: given.opens },
     });
@@ -144,8 +145,8 @@ export const actionOf = {
   runs<TAnswer, TRequest extends WriteRequest, TShown = undefined>(
     given: Line & { label: string; action: ButtonAction<TAnswer, TRequest, TShown> },
   ): ActionData {
-    return writing(given, given.action, "default", ({ isMain, size }) => given.unavailable !== undefined
-      ? <Button data-testid={given.testId} size={size} unavailable={given.unavailable} variant={isMain ? "primary" : "secondary"}>{given.label}</Button>
+    return writing(given, given.action, "default", ({ isMain, size }) => given.refusal
+      ? <Button data-testid={given.testId} size={size} refusal={given.refusal} variant={isMain ? "primary" : "secondary"}>{given.label}</Button>
       : <Button action={given.action} data-testid={given.testId} size={size} variant={isMain ? "primary" : "secondary"}>{given.label}</Button>);
   },
 
@@ -156,8 +157,8 @@ export const actionOf = {
     const label = given.label ?? displayString('page.shared.buttonRemove');
     // The builder's type has held the action to an asking write; `Button` takes the same action.
     const asking: ButtonAction<TAnswer, TRequest, TShown> = given.action;
-    return writing({ ...given, label }, asking, "danger", ({ size }) => given.unavailable !== undefined
-      ? <Button data-testid={given.testId} size={size} unavailable={given.unavailable} variant="danger">{label}</Button>
+    return writing({ ...given, label }, asking, "danger", ({ size }) => given.refusal
+      ? <Button data-testid={given.testId} size={size} refusal={given.refusal} variant="danger">{label}</Button>
       : <Button action={asking} data-testid={given.testId} size={size} variant="danger">{label}</Button>);
   },
 
@@ -168,7 +169,7 @@ export const actionOf = {
     const label = given.label ?? displayString('page.shared.buttonDelete');
     const asking: ButtonAction<TAnswer, TRequest, TShown> = given.action;
     return writing({ ...given, label }, asking, "danger", ({ size }) => (
-      <DeleteButton action={given.action} data-testid={given.testId} label={given.label} size={size} unavailable={given.unavailable} />
+      <DeleteButton action={given.action} data-testid={given.testId} label={given.label} size={size} refusal={given.refusal} />
     ));
   },
 };

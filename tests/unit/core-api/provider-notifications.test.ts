@@ -2,14 +2,13 @@ import { BackgroundJobType, MatchStatus, ProviderCode, ProviderSyncFindingKind, 
 import type { ProviderMappedGame, GameNotifiedEventQuery, ProviderIdNotifiedEventQuery, ProviderNotifiedEvent } from '@poolmaster/shared/db';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import {
-  PROVIDER_NOTIFICATION_COALESCE_MS,
-  PROVIDER_NOTIFICATION_RECONCILE_DELAY_MS,
   ProviderNotificationService,
   type ProviderNotification,
 } from '../../../packages/core-api/src/modules/ingestion/provider-notifications';
 import { inMemoryBackgroundJobs, testCurrentJobStart, calledVia, viaWebhook } from '../../support/in-memory-background-jobs';
 import { fakeLogger } from '../../support/fake-logger';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
+import { TEST_TUNING } from '../../support/system-config';
 
 const NOW = new Date('2026-11-15T18:00:00.000Z');
 
@@ -84,6 +83,8 @@ function setup(
     findings: { raiseOfProvider },
     jobs: queue,
     now: () => NOW,
+    coalesceMs: TEST_TUNING.feed.webhookBurstMs,
+    reconcileDelayMs: TEST_TUNING.feed.reconcileAfterMs,
     ...delays,
     logger: fakeLogger(),
   }), viaWebhook);
@@ -107,7 +108,7 @@ describe('provider notifications (#1498)', () => {
       type: BackgroundJobType.SYNC_EVENT_SCORES,
       payload: { of: EventSyncOf.OWN_RUN, sportEventId: LIVE_EVENT_ID },
       sportEventId: LIVE_EVENT_ID,
-      runAt: new Date(NOW.getTime() + PROVIDER_NOTIFICATION_COALESCE_MS),
+      runAt: new Date(NOW.getTime() + TEST_TUNING.feed.webhookBurstMs),
       dedupeKey: `SYNC_EVENT_SCORES:SYNC:${LIVE_EVENT_ID}`,
     })]);
   });
@@ -195,7 +196,7 @@ describe('provider notifications as play starts and ends (#1499)', () => {
 
     expect(findNotifiedEventsOfGames).toHaveBeenCalledWith(expect.objectContaining({ startedBy: NOW, sportEventIds: [LIVE_EVENT_ID] }));
     expect(jobs.rows).toEqual([expect.objectContaining({
-      runAt: new Date(NOW.getTime() + PROVIDER_NOTIFICATION_COALESCE_MS),
+      runAt: new Date(NOW.getTime() + TEST_TUNING.feed.webhookBurstMs),
       dedupeKey: `SYNC_EVENT_SCORES:SYNC:${LIVE_EVENT_ID}`,
     })]);
   });
@@ -205,7 +206,7 @@ describe('provider notifications as play starts and ends (#1499)', () => {
 
     await receive(golfRoundStarted);
 
-    expect(jobs.rows[0]?.runAt).toEqual(new Date(NOW.getTime() + PROVIDER_NOTIFICATION_COALESCE_MS));
+    expect(jobs.rows[0]?.runAt).toEqual(new Date(NOW.getTime() + TEST_TUNING.feed.webhookBurstMs));
   });
 
   it('looks for in-progress events only while play is under way or has ended', async () => {
@@ -227,14 +228,14 @@ describe('provider notifications as play starts and ends (#1499)', () => {
 
     expect(jobs.rows).toEqual([
       expect.objectContaining({
-        runAt: new Date(NOW.getTime() + PROVIDER_NOTIFICATION_COALESCE_MS),
+        runAt: new Date(NOW.getTime() + TEST_TUNING.feed.webhookBurstMs),
         dedupeKey: `SYNC_EVENT_SCORES:SYNC:${LIVE_EVENT_ID}`,
       }),
       expect.objectContaining({
         type: BackgroundJobType.SYNC_EVENT_SCORES,
         payload: { of: EventSyncOf.OWN_RUN, sportEventId: LIVE_EVENT_ID },
         sportEventId: LIVE_EVENT_ID,
-        runAt: new Date(NOW.getTime() + PROVIDER_NOTIFICATION_RECONCILE_DELAY_MS),
+        runAt: new Date(NOW.getTime() + TEST_TUNING.feed.reconcileAfterMs),
         dedupeKey: `SYNC_EVENT_SCORES:RECONCILE:${LIVE_EVENT_ID}`,
       }),
     ]);
@@ -248,7 +249,7 @@ describe('provider notifications as play starts and ends (#1499)', () => {
     const ending = setup([liveEvent('1133', Sport.GOLF)], { reconcileDelayMs: 9_000 });
     await ending.receive({ ...golfRoundStarted, notificationType: 'pga.tournament.ended', phase: 'END' });
     expect(ending.jobs.rows.map((row) => row.runAt)).toEqual([
-      new Date(NOW.getTime() + PROVIDER_NOTIFICATION_COALESCE_MS),
+      new Date(NOW.getTime() + TEST_TUNING.feed.webhookBurstMs),
       new Date(NOW.getTime() + 9_000),
     ]);
   });

@@ -9,6 +9,7 @@ import { AbandonedDraftRetention } from '../../../packages/core-api/src/modules/
 import { fakeLogger } from '../../support/fake-logger';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { fakeContestRepo } from '../../support/repo-fakes';
+import { TEST_TUNING } from '../../support/system-config';
 
 const NOW = new Date('2026-11-03T08:00:00.000Z');
 const DAY_MS = 24 * 60 * 60_000;
@@ -29,7 +30,7 @@ describe('abandoned draft contest retention (#1195)', () => {
     const opened = world.addContest(league.id, { status: ContestStatus.COMPLETED, sportEventIds: [oldEvent.id] });
     const contests = world.contestRepo();
 
-    const deleted = await new AbandonedDraftRetention(contests, fakeLogger()).purge(NOW);
+    const deleted = await new AbandonedDraftRetention(contests, TEST_TUNING.size.deleteBatch, fakeLogger()).purge(NOW);
 
     expect(deleted).toBe(1);
     expect((await contests.findWithDrawByIds([abandoned.id, recentDraft.id, eventless.id, opened.id])).map((contest) => contest.id))
@@ -46,7 +47,7 @@ describe('abandoned draft contest retention (#1195)', () => {
     const upcoming = world.addContest(league.id, { status: ContestStatus.DRAFT, coveredSeasonSlotIds: [nextWeek] });
     const contests = world.contestRepo();
 
-    expect(await new AbandonedDraftRetention(contests, fakeLogger()).purge(NOW)).toBe(1);
+    expect(await new AbandonedDraftRetention(contests, TEST_TUNING.size.deleteBatch, fakeLogger()).purge(NOW)).toBe(1);
 
     expect((await contests.findWithDrawByIds([abandoned.id, upcoming.id])).map((contest) => contest.id)).toEqual([upcoming.id]);
   });
@@ -59,7 +60,7 @@ describe('abandoned draft contest retention (#1195)', () => {
     const deleteAbandonedDraftsBatch = jest.fn(async () => batches.shift() ?? []);
     const logger = fakeLogger();
 
-    const deleted = await new AbandonedDraftRetention(fakeContestRepo({ deleteAbandonedDraftsBatch }), logger).purge(NOW);
+    const deleted = await new AbandonedDraftRetention(fakeContestRepo({ deleteAbandonedDraftsBatch }), TEST_TUNING.size.deleteBatch, logger).purge(NOW);
 
     expect(deleted).toBe(1001);
     expect(deleteAbandonedDraftsBatch.mock.calls).toEqual([[daysAgo(90), 1000], [daysAgo(90), 1000]]);
@@ -72,7 +73,7 @@ describe('abandoned draft contest retention (#1195)', () => {
   it('logs nothing of its own on a night with no abandoned drafts', async () => {
     const logger = fakeLogger();
 
-    expect(await new AbandonedDraftRetention(fakeContestRepo(), logger).purge(NOW)).toBe(0);
+    expect(await new AbandonedDraftRetention(fakeContestRepo(), TEST_TUNING.size.deleteBatch, logger).purge(NOW)).toBe(0);
     expect(logger.info).not.toHaveBeenCalled();
   });
 });

@@ -4,7 +4,7 @@
  * again when one activates it. It moves only in `PrismaLeagueRepository`, by one of these moves;
  * the delete reads it behind the league's row lock, so only an INACTIVE league is ever deleted.
  */
-import { LeagueChangeRefusal, LeagueStatus } from '@poolmaster/contract';
+import { LeagueChangeRefusal, LeagueDeleteRefusal, LeagueStatus } from '@poolmaster/contract';
 import type { AnyStatusMove, StatusMove, StatusMoves } from './status-moves';
 
 export const LEAGUE_STATUS_MOVES = {
@@ -51,7 +51,7 @@ export function takesActivation(league: { status: LeagueStatus }): boolean {
   return !isActiveLeague(league);
 }
 
-/** Whether the league takes a permanent delete (#4382): only an inactive one. `deleteInactiveLeague` refuses through this. */
-export function takesPermanentDelete(league: { status: LeagueStatus }): boolean {
-  return !isActiveLeague(league);
+/** Why the league cannot be permanently deleted now (#4382, #4404), or null for an inactive one, the only kind that can: what `deleteInactiveLeague` refuses by. */
+export function leagueDeleteRefusal(league: { status: LeagueStatus }): LeagueDeleteRefusal | null {
+  return isActiveLeague(league) ? LeagueDeleteRefusal.LEAGUE_ACTIVE : null;
 }

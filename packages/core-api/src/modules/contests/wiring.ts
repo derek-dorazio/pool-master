@@ -2,6 +2,7 @@
  * The constructions of the contest services (#247), so each route module and the lifecycle
  * wiring build them one way, from ports.
  */
+import type { SystemTuning } from '../../core/config';
 import type { EventBracketSeatsReads } from '../events/event-bracket-seats-reader';
 import type { ChampionshipYearFrozenRead } from '../championship/year-open';
 import { systemClock } from '../../core/clock';
@@ -20,8 +21,7 @@ import { ContestSettlementService, type ContestSettlementDeps } from './contest-
 import type { BracketStandingsReadDeps } from './bracket-standings';
 import { ContestEntryStandingService } from './entry-standing';
 import { ContestService, type ComputedLeaderboard, type ContestServiceDeps } from './service';
-import { readContestStatusCacheTtlMs } from './contest-status-check';
-import { InMemoryLeaderboardStore, readLeaderboardCacheMaxBoards, readLeaderboardCacheMaxStaleMs } from './leaderboard-cache';
+import { InMemoryLeaderboardStore } from './leaderboard-cache';
 import { SettledBoardParts } from './settled-board-parts';
 import type { DomainEvents } from '../domain-events';
 import type {
@@ -124,12 +124,6 @@ function createContestLeaderboardReadDeps(
   };
 }
 
-/** The leaderboard cache's two settings (#3114), read once at start-up. */
-const leaderboardCacheMaxStaleMs = readLeaderboardCacheMaxStaleMs(process.env);
-const leaderboardCacheMaxBoards = readLeaderboardCacheMaxBoards(process.env);
-/** How long a contest's status check is kept (#4095), read once at start-up. */
-const contestStatusCacheTtlMs = readContestStatusCacheTtlMs(process.env);
-
 export function createContestService(
   ports: Pick<ContestPorts, 'eventSetSlots' | 'eventBracketSeats' | 'contestTypeDefinitions' | 'contestConfigurations' | 'contestEntries' | 'entriesWithSquads' | 'rosterPicks' | 'contestEntryRoundMatchPredictions' | 'gamePicks' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contestExpansions' | 'contests' | 'fieldGames' | 'compositeTotals' | 'leagueMemberships' | 'leagues' | 'participants' | 'weekPolls' | 'slotResultsBatch' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'squadMemberships' | 'squads' | 'users'>,
   logger: FastifyBaseLogger,
@@ -139,8 +133,8 @@ export function createContestService(
     tiers: ContestServiceDeps['tiers'];
     email?: EmailService;
     appBaseUrl?: string;
-    /** How late a kept board may be sent while its successor computes; the environment's setting when left out. */
-    leaderboardCacheMaxStaleMs?: number;
+    /** How long the kept boards and status checks last (#4468). */
+    cache: Pick<SystemTuning['cache'], 'liveMs' | 'board'>;
   },
 ): ContestService {
   return new ContestService({
@@ -167,10 +161,10 @@ export function createContestService(
     email: options.email,
     appBaseUrl: options.appBaseUrl,
     // The task's one store of boards (#3114): built here, once, with the one contest service.
-    leaderboardStore: new InMemoryLeaderboardStore<ComputedLeaderboard>(leaderboardCacheMaxBoards),
-    settledBoardParts: new SettledBoardParts(leaderboardCacheMaxBoards),
-    leaderboardCacheMaxStaleMs: options.leaderboardCacheMaxStaleMs ?? leaderboardCacheMaxStaleMs,
-    contestStatusCache: new ReadCache(contestStatusCacheTtlMs),
+    leaderboardStore: new InMemoryLeaderboardStore<ComputedLeaderboard>(options.cache.board.maxBoards),
+    settledBoardParts: new SettledBoardParts(options.cache.board.maxBoards),
+    leaderboardCacheMaxStaleMs: options.cache.board.staleMs,
+    contestStatusCache: new ReadCache(options.cache.liveMs),
   });
 }
 
@@ -208,6 +202,8 @@ export function createContestSettlementService(
     jobs: FinalBoxScoreWaitDeps['jobs'];
     /** Where a final box score overdue is raised (#2670). */
     findings: FinalBoxScoreWaitDeps['findings'];
+    /** How soon it looks again while it waits. */
+    boxScoreWait: FinalBoxScoreWaitDeps['tuning'];
     /** The app's one championship service (#3004): settlement records each squad's finish through it. */
     championship: ContestSettlementDeps['championship'];
   },
@@ -224,7 +220,7 @@ export function createContestSettlementService(
     years: ports.championshipYears,
     championship: options.championship,
     domainEvents: options.domainEvents,
-    finalBoxScores: new FinalBoxScoreWait({ now: systemClock, stats: ports.gamePlayerStats, sportLeagues: ports.sportLeagues, providers: ports.providerSettings, jobs: options.jobs, findings: options.findings }),
+    finalBoxScores: new FinalBoxScoreWait({ now: systemClock, stats: ports.gamePlayerStats, sportLeagues: ports.sportLeagues, providers: ports.providerSettings, jobs: options.jobs, findings: options.findings, tuning: options.boxScoreWait }),
     logger,
   });
 }

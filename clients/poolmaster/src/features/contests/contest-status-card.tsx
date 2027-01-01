@@ -28,16 +28,16 @@ function NotOpenCard({
   contest,
   event,
   openBlockedBy,
+  previewRefusal,
   tiebreaker,
-  tierCount,
 }: {
   asOf: AsOf | null;
   configuration: ContestManagementDetailDto['configuration'];
   contest: ContestDetailDto;
   event: SportEventDto;
   openBlockedBy: ContestManagementDetailDto['openBlockedBy'];
+  previewRefusal: ContestManagementDetailDto['previewRefusal'];
   tiebreaker: ContestManagementDetailDto['tiebreaker'];
-  tierCount: number;
 }) {
   const checks = getContestReadinessChecks(event, { openBlockedBy, locksAt: contest.locksAt }, asOf);
   const isReady = checks.every((check) => check.isMet);
@@ -54,12 +54,11 @@ function NotOpenCard({
             event={event}
             leagueId={contest.leagueId}
             participant={sportVocabulary(event.sport).participant}
+            previewRefusal={previewRefusal}
             rulesError={null}
-            contestType={configuration.contestType}
             scoring={configuration.scoring}
             surface="inverse"
             tiebreaker={tiebreaker}
-            tierCount={tierCount}
           />
         </>
       )}
@@ -268,9 +267,9 @@ export function ContestStatusCard({
   leagueCode,
   nobodyHasEntered,
   openBlockedBy,
+  previewRefusal,
   squadsYetToEnter,
   tiebreaker,
-  tierCount,
 }: {
   /** When the contest was last checked, which its closing time counts from. */
   asOf: AsOf | null;
@@ -283,12 +282,12 @@ export function ContestStatusCard({
   nobodyHasEntered: ContestManagementDetailDto['nobodyHasEntered'];
   /** What holds a set-up contest's Open back now, the API's (#2015); null when it can open. */
   openBlockedBy: ContestManagementDetailDto['openBlockedBy'];
+  /** Why a set-up contest's picks cannot be previewed now, the API's; null when they can. */
+  previewRefusal: ContestManagementDetailDto['previewRefusal'];
   /** The teams an open contest is still waiting on, the API's (#3437). */
   squadsYetToEnter: ContestManagementDetailDto['squadsYetToEnter'];
   /** The contest's tiebreaker, the API's: a set-up contest's preview takes guesses in its range. */
   tiebreaker: ContestManagementDetailDto['tiebreaker'];
-  /** The event's tier count, which a tiered preview needs. */
-  tierCount: number;
 }) {
   switch (contest.status) {
     case ContestStatus.DRAFT:
@@ -299,8 +298,8 @@ export function ContestStatusCard({
           contest={contest}
           event={event}
           openBlockedBy={openBlockedBy}
+          previewRefusal={previewRefusal}
           tiebreaker={tiebreaker}
-          tierCount={tierCount}
         />
       );
     case ContestStatus.OPEN:

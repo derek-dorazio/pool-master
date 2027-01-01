@@ -162,6 +162,8 @@ describe('SDK Functional: Contests and Entries', () => {
     expect(configurationResponse.data.contest.templateId).toBe(defaultTemplate?.id);
     // A draft on an event still to start, picking from a loaded field, has nothing holding Open back (#2015).
     expect(configurationResponse.data.contest.openBlockedBy).toBeNull();
+    // And its picks, by tier from a tiered field, can be previewed (#4376).
+    expect(configurationResponse.data.contest.previewRefusal).toBeNull();
     // A draft that is not squares can still move to another start (#2634).
     expect(configurationResponse.data.contest.canChangeCoverage).toBe(true);
     // A draft's rules can still be edited (#2873).

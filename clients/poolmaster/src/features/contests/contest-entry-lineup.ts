@@ -1,22 +1,9 @@
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
-import { ContestType, PicksSubmitRefusal, formatDollars } from '@poolmaster/contract';
+import { PicksSubmitRefusal, formatDollars } from '@poolmaster/contract';
 import type { SelectionPickResponse, SelectionStateResponse } from '@/lib/api';
 import type { SelectionGroup } from './contest-entry-selection';
 
 type SelectionState = SelectionStateResponse;
-
-/**
- * What differs between ways of picking on the entry page, mirroring the server's selection
- * engines: how a tap changes the lineup before the server answers. The page shell (header,
- * tiebreaker, Submit) is shared.
- */
-type LineupRules = {
-  /**
-   * The room as it will read once the server applies a tap on `participantId`: a held golfer is
-   * unselected, anyone else selected.
-   */
-  applySelection: (selectionState: SelectionState, participantId: string, entryId: string) => SelectionState;
-};
 
 /** A tiered group's picks after a tap, for a setup preview's trial picks: unselect a held golfer, swap the newest on a full tier. */
 export function getNextSelectedParticipantIds(
@@ -117,38 +104,16 @@ export function mergePickChange(selectionState: SelectionState, change: Selectio
 }
 
 /**
- * A tiered lineup: picks from each tier. A press on a tier's row is the shared pick row's own
- * save, which shows where it is going itself, so the room is left as the server last said until
- * the pick's answer is merged in.
+ * The room as it will read once the server applies a tap on `participantId`, shown until its answer
+ * is merged in. Only a room with a budget changes at once: a held golfer is unselected, anyone else
+ * selected, and the spend bar keeps the server's last summary until the answer brings the next one
+ * (#3162). A press on a tier's row shows its own save, so that room stays as the server last said.
  */
-const TIERED_LINEUP_RULES: LineupRules = {
-  applySelection: (selectionState) => selectionState,
-};
-
-/** The contest types the roster selection room serves, as its answer types them (#3370). */
-type RosterContestType = SelectionStateResponse['contestType'];
-
-/**
- * Each roster type's lineup rules: how a tap changes the lineup. Keyed by
- * every type the roster room's answer can name, so a new roster type fails to compile until it has
- * lineup rules (#3370).
- */
-export const LINEUP_RULES: Record<RosterContestType, LineupRules> = {
-  [ContestType.TIERED]: TIERED_LINEUP_RULES,
-  [ContestType.BUDGET_PICK]: {
-    // The spend bar keeps the server's last summary until the pick's answer brings the next one
-    // (`mergePickChange`): the web never adds prices up itself (#3162).
-    applySelection: (selectionState, participantId) => withGroupSelection(selectionState, participantId, (group) =>
-      getNextBudgetSelectedParticipantIds(group, participantId)),
-  },
-  // Nobody picks in a random draw: the commissioner's draw deals every entry's golfers and
-  // submits the entry, so a tap changes nothing and there is never anything to submit by hand.
-  [ContestType.RANDOM_DRAW]: {
-    applySelection: (selectionState) => selectionState,
-  },
-  // A Clutch Card picks one player per tier (#2030); it has no entry screen until that slice.
-  [ContestType.CLUTCH_CARD]: TIERED_LINEUP_RULES,
-};
+export function withTapped(selectionState: SelectionState, participantId: string): SelectionState {
+  return selectionState.lineupSummary
+    ? withGroupSelection(selectionState, participantId, (group) => getNextBudgetSelectedParticipantIds(group, participantId))
+    : selectionState;
+}
 
 /** The words for the API's reason the viewed lineup cannot be submitted, naming what an over-budget one costs. */
 export function lineupSubmitRefusalHint({ lineupSummary }: Pick<SelectionState, 'lineupSummary'>, refusal: PicksSubmitRefusal): string {
@@ -158,9 +123,3 @@ export function lineupSubmitRefusalHint({ lineupSummary }: Pick<SelectionState, 
   }
   return enumLabel('PicksSubmitRefusal', refusal);
 }
-
-/** The lineup rules for the roster room's contest type, as its answer names it. */
-export function lineupRulesFor(contestType: RosterContestType): LineupRules {
-  return LINEUP_RULES[contestType];
-}
-

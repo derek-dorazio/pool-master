@@ -13,9 +13,9 @@ describe('EventScheduleChip', () => {
     );
 
     expect(screen.getByTestId('postponed')).toHaveTextContent('Postponed');
-    expect(screen.getByTestId('postponed')).toHaveClass('bg-[var(--status-warning-surface)]');
+    expect(screen.getByTestId('postponed')).toHaveAttribute('data-tone', 'warning');
     expect(screen.getByTestId('cancelled')).toHaveTextContent('Cancelled');
-    expect(screen.getByTestId('cancelled')).toHaveClass('bg-[var(--status-neutral-surface)]');
+    expect(screen.getByTestId('cancelled')).toHaveAttribute('data-tone', 'neutral');
   });
 
   it('gives nothing to a game on schedule', () => {

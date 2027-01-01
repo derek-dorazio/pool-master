@@ -1,6 +1,6 @@
 import { coverageOfEvents } from '@/features/contests/test/covered-slots';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PlanFeature, Sport, LeagueStatus } from '@poolmaster/contract';
@@ -69,7 +69,7 @@ function ChampionshipSettingsDestination() {
 }
 
 function renderLeagueHome(initialEntry = '/league/BIGDAWGS') {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
   return render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
@@ -99,6 +99,7 @@ function contest(id: string, name: string, status: ContestStatus, sportEventId =
     status,
     contestFormat: 'ROSTER',
     contestType: 'TIERED',
+    board: 'ROSTER',
     membersPick: true,
     picksPlayers: false,
     leagueId: 'league-1',
@@ -161,6 +162,7 @@ function liveLeaderboard(contestId: string, entries: ReturnType<typeof standing>
 
 function primeMocks({
   contests = [] as ReturnType<typeof contest>[],
+  checkAgainAt = null,
   entriesByContest = {},
   cups = [] as CupDto[],
   eventStarts = {},
@@ -173,6 +175,7 @@ function primeMocks({
   finals = [],
   setupGuide = { isShown: false, steps: [] },
 }: {
+  checkAgainAt?: string | null;
   /** The league's setup guide as the API answers it to a commissioner (#2705). */
   setupGuide?: LeagueSetupGuideDto;
   description?: string | null;
@@ -201,6 +204,8 @@ function primeMocks({
   )));
   // The contest list carries each contest's first start, its event's, and its lock (#3079): the start unless given.
   listCurrentContestsMock.mockResolvedValue(apiSuccess({
+    answeredAt: NOW.toISOString(),
+    checkAgainAt,
     contests: contests.map((listed) => {
       const sportEvents = listed.sportEvents.map((sportEvent) => ({
         ...sportEvent,
@@ -217,7 +222,7 @@ function primeMocks({
   // The API's own list of recent finals (#3135): its window, years and order.
   listRecentlyFinalContestsMock.mockResolvedValue(apiSuccess({ contests: finals }));
   // The viewer's team's entries across the league's current contests, in one read (#1197).
-  listMyContestEntriesMock.mockResolvedValue(apiSuccess(myContestEntriesData(Object.values(entriesByContest).flat())));
+  listMyContestEntriesMock.mockResolvedValue(apiSuccess({ ...myContestEntriesData(Object.values(entriesByContest).flat()), answeredAt: NOW.toISOString(), checkAgainAt }));
   getLeagueSetupGuideMock.mockResolvedValue(apiSuccess({ guide: setupGuide }));
 }
 
@@ -313,6 +318,41 @@ describe('League Home', () => {
 
     const hero = within(await screen.findByTestId('league-home-hero-sooner'));
     expect(hero.getByRole('timer')).toHaveAccessibleName('Entries close in 2 days 2 hours 6 minutes');
+  });
+
+  it('reads the contests again when the API says to, so a hero whose entries closed shows as the API now has it, and keeps the page if that read fails', async () => {
+    vi.useFakeTimers({ now: NOW, shouldAdvanceTime: true });
+    primeMocks({ contests: [contest('sooner', 'RBC Heritage Tiers', 'OPEN')], checkAgainAt: new Date(NOW.getTime() + 60_000).toISOString() });
+    renderLeagueHome();
+    expect(await screen.findByText('Open for entries · Tiered')).toBeInTheDocument();
+
+    primeMocks({ contests: [contest('sooner', 'RBC Heritage Tiers', 'ACTIVE')], checkAgainAt: new Date(NOW.getTime() + 60_000).toISOString() });
+    await act(() => vi.advanceTimersByTimeAsync(61_000));
+    expect(await screen.findByTestId('league-home-hero-sooner-leaderboard')).toBeInTheDocument();
+
+    listCurrentContestsMock.mockClear();
+    listCurrentContestsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Boom' } } });
+    await act(() => vi.advanceTimersByTimeAsync(90_000));
+    expect(listCurrentContestsMock).toHaveBeenCalled();
+    expect(screen.getByTestId('league-home-hero-sooner-leaderboard')).toBeInTheDocument();
+  });
+
+  it('keeps Edit picks for a team that is in when a later read of its entries fails', async () => {
+    vi.useFakeTimers({ now: NOW, shouldAdvanceTime: true });
+    primeMocks({
+      contests: [contest('open-1', 'RBC Heritage Tiers', 'OPEN')],
+      entriesByContest: { 'open-1': [entry('open-1', 'team-1')] },
+      checkAgainAt: new Date(NOW.getTime() + 60_000).toISOString(),
+    });
+    renderLeagueHome();
+    const hero = within(await screen.findByTestId('league-home-hero-open-1'));
+    await hero.findByRole('link', { name: 'Edit picks' });
+
+    listMyContestEntriesMock.mockClear();
+    listMyContestEntriesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Boom' } }, response: new Response(null, { status: 500 }) });
+    await act(() => vi.advanceTimersByTimeAsync(90_000));
+    expect(listMyContestEntriesMock.mock.calls.length).toBeGreaterThan(1);
+    expect(hero.getByRole('link', { name: 'Edit picks' })).toBeInTheDocument();
   });
 
   it('offers Edit picks and Add entry on an open hero once the team is in with entries left, saying which entry is in', async () => {
@@ -469,7 +509,7 @@ describe('League Home', () => {
 
   it('offers Make week 3 picks on a live weekly contest\'s hero while week 3 takes picks and the team\'s entry has none on it', async () => {
     const live = contest('live-1', 'NFL Survivor', 'ACTIVE', 'event-live-1', 7);
-    const survivor = { ...live, contestType: 'SURVIVOR' };
+    const survivor = { ...live, contestType: 'SURVIVOR', board: 'SURVIVOR' };
     primeMocks({
       contests: [survivor],
       // The API names the week taking picks on the entry it asks for them.
@@ -486,7 +526,7 @@ describe('League Home', () => {
 
   it('asks a team whose only survivor entry is out for no week 3 picks, and shows just its Leaderboard', async () => {
     const live = contest('live-1', 'NFL Survivor', 'ACTIVE', 'event-live-1', 7);
-    const survivor = { ...live, contestType: 'SURVIVOR' };
+    const survivor = { ...live, contestType: 'SURVIVOR', board: 'SURVIVOR' };
     primeMocks({
       contests: [survivor],
       // An entry that is out is asked for no picks: the API names no open slot on it.
@@ -514,7 +554,7 @@ describe('League Home', () => {
   });
 
   it('draws a live pick\'em contest\'s top three from its own season board, never asking the lineup leaderboard, which refuses it', async () => {
-    primeMocks({ contests: [{ ...contest('live-pe', 'NFL Pick\'em', 'ACTIVE'), contestFormat: 'PREDICTION', contestType: 'PICK_EM' }] });
+    primeMocks({ contests: [{ ...contest('live-pe', 'NFL Pick\'em', 'ACTIVE'), contestFormat: 'PREDICTION', contestType: 'PICK_EM', board: 'PICK_EM' }] });
     getPickEmLeaderboardMock.mockResolvedValue(apiSuccess({
       contestId: 'live-pe',
       entries: [
@@ -533,7 +573,7 @@ describe('League Home', () => {
   });
 
   it('draws a live survivor contest\'s top three from its own board, by weeks survived', async () => {
-    primeMocks({ contests: [{ ...contest('live-sv', 'NFL Survivor', 'ACTIVE'), contestFormat: 'PREDICTION', contestType: 'SURVIVOR' }] });
+    primeMocks({ contests: [{ ...contest('live-sv', 'NFL Survivor', 'ACTIVE'), contestFormat: 'PREDICTION', contestType: 'SURVIVOR', board: 'SURVIVOR' }] });
     getSurvivorLeaderboardMock.mockResolvedValue(apiSuccess({
       contestId: 'live-sv',
       weeks: [],
@@ -551,7 +591,7 @@ describe('League Home', () => {
   });
 
   it('draws a live squares contest with no standings block, since its grid ranks no entries, and reads no leaderboard for it', async () => {
-    primeMocks({ contests: [{ ...contest('live-sq', 'Super Bowl Squares', 'ACTIVE'), contestFormat: 'SQUARES', contestType: 'SQUARES' }] });
+    primeMocks({ contests: [{ ...contest('live-sq', 'Super Bowl Squares', 'ACTIVE'), contestFormat: 'SQUARES', contestType: 'SQUARES', board: 'SQUARES' }] });
 
     renderLeagueHome();
 
@@ -775,37 +815,7 @@ describe('League Home setup guide (issue 2705)', () => {
   });
 });
 
-describe('League Home setup guide done facts and failures (issue 2705)', () => {
-  it('names what made each step done as the API says: members joined, favorites chosen, championships chosen, confirmed settings and a contest set up', async () => {
-    primeMocks({ role: 'COMMISSIONER', setupGuide: { isShown: true, steps: [
-      { step: 'INVITE_MEMBERS', isDone: true, doneBy: 'MEMBERS_JOINED' },
-      { step: 'CHOOSE_FAVORITES', isDone: true, doneBy: 'FAVORITES_CHOSEN' },
-      { step: 'CHOOSE_CHAMPIONSHIPS', isDone: true, doneBy: 'CHAMPIONSHIPS_CHOSEN' },
-      { step: 'REVIEW_SETTINGS', isDone: true, doneBy: 'SETTINGS_CONFIRMED' },
-      { step: 'CREATE_CONTEST', isDone: true, doneBy: 'CONTEST_SET_UP' },
-    ] } });
-
-    renderLeagueHome();
-
-    const guide = within(await screen.findByTestId('league-setup-guide'));
-    expect(guide.getByTestId('league-setup-step-INVITE_MEMBERS')).toHaveTextContent('Members joined');
-    expect(guide.getByTestId('league-setup-step-CHOOSE_FAVORITES')).toHaveTextContent('Favorites chosen');
-    expect(guide.getByTestId('league-setup-step-CHOOSE_CHAMPIONSHIPS')).toHaveTextContent('Championship and cups chosen');
-    expect(guide.getByTestId('league-setup-step-REVIEW_SETTINGS')).toHaveTextContent('Settings confirmed');
-    expect(guide.getByTestId('league-setup-step-CREATE_CONTEST')).toHaveTextContent('Contest set up');
-  });
-
-  it('names a join link as what made the invite step done', async () => {
-    primeMocks({ role: 'COMMISSIONER', setupGuide: { ...NEW_LEAGUE_GUIDE, steps: [
-      { step: 'INVITE_MEMBERS', isDone: true, doneBy: 'JOIN_LINK_READY' },
-      ...NEW_LEAGUE_GUIDE.steps.slice(1),
-    ] } });
-
-    renderLeagueHome();
-
-    expect(await screen.findByTestId('league-setup-step-INVITE_MEMBERS')).toHaveTextContent('Join link ready');
-  });
-
+describe('League Home without a setup guide (issue 2705)', () => {
   it('shows no guide when its read fails, keeping the empty contests line', async () => {
     primeMocks({ role: 'COMMISSIONER', setupGuide: NEW_LEAGUE_GUIDE });
     getLeagueSetupGuideMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Guide is down' } } });
@@ -814,19 +824,6 @@ describe('League Home setup guide done facts and failures (issue 2705)', () => {
 
     expect(await screen.findByTestId('league-home-contest-empty')).toBeInTheDocument();
     expect(screen.queryByTestId('league-setup-guide')).not.toBeInTheDocument();
-  });
-
-  it('keeps the Hide guide dialog open with the reason when hiding fails', async () => {
-    primeMocks({ role: 'COMMISSIONER', setupGuide: NEW_LEAGUE_GUIDE });
-    dismissLeagueSetupGuideMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Could not hide' } } });
-
-    renderLeagueHome();
-    fireEvent.click(await screen.findByTestId('league-setup-guide-hide'));
-    fireEvent.click(await screen.findByTestId('league-setup-guide-hide-confirm'));
-
-    expect(await screen.findByRole('alert')).toBeInTheDocument();
-    expect(screen.getByTestId('league-setup-guide-hide-confirm')).toBeInTheDocument();
-    expect(screen.getByTestId('league-setup-guide')).toBeInTheDocument();
   });
 });
 

@@ -17,7 +17,7 @@ import type { ContestRepository, SportEventRow } from '@poolmaster/shared/db';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
-import { TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
+import { TEST_JOB_RUNNER_TUNING, TEST_TUNING } from '../../support/system-config';
 
 const NOW = new Date('2027-04-08T11:00:00.000Z');
 const EVENT = { id: 'masters-2027', sportLeagueId: 'pga-tour' } as SportEventRow;
@@ -27,7 +27,7 @@ function autoDraws(due: string[], drawWhenDue: (contestId: string) => Promise<Sw
   const findSweepstakesDueForDraw = jest.fn().mockResolvedValue(due);
   const raise = jest.fn().mockResolvedValue(undefined);
   const resolveOfEvent = jest.fn().mockResolvedValue(0);
-  const scheduler = runnableSweep((sweeps) => new SweepstakesAutoDrawScheduler({ sweeps,
+  const scheduler = runnableSweep((sweeps) => new SweepstakesAutoDrawScheduler({ intervalMs: TEST_TUNING.checkEvery.fastMs, sweeps,
     unitOfWork: passThroughUnitOfWork,
     contests: { findSweepstakesDueForDraw },
     jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
@@ -60,7 +60,7 @@ describe('SweepstakesAutoDrawScheduler', () => {
     try {
       const logger = fakeLogger();
       const findSweepstakesDueForDraw = jest.fn().mockResolvedValue([]);
-      const scheduler = runnableSweep((sweeps) => new SweepstakesAutoDrawScheduler({ sweeps, now: () => new Date(),
+      const scheduler = runnableSweep((sweeps) => new SweepstakesAutoDrawScheduler({ intervalMs: TEST_TUNING.checkEvery.fastMs, sweeps, now: () => new Date(),
         unitOfWork: passThroughUnitOfWork,
         contests: { findSweepstakesDueForDraw },
         jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }),
@@ -81,7 +81,7 @@ describe('SweepstakesAutoDrawScheduler', () => {
 
   it('reads the real clock when given none, asking for locks passed by now', async () => {
     const findSweepstakesDueForDraw = mockFn<ContestRepository['findSweepstakesDueForDraw']>(async () => []);
-    const scheduler = runnableSweep((sweeps) => new SweepstakesAutoDrawScheduler({ sweeps, now: () => new Date(),
+    const scheduler = runnableSweep((sweeps) => new SweepstakesAutoDrawScheduler({ intervalMs: TEST_TUNING.checkEvery.fastMs, sweeps, now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
       contests: { findSweepstakesDueForDraw },
       jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }),

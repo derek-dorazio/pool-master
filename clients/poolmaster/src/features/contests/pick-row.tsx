@@ -2,7 +2,7 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import { Lock } from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
 import type { WriteRequest } from '@/lib/api-writes';
-import { FactValue, PickChoice, PickChoiceSet, Text, type FactByKind, type PickAction } from '@/features/shared/ui';
+import { FactValue, PickChoice, PickChoiceSet, Text, type FactByKind, type PickAction, type StatedRefusal } from '@/features/shared/ui';
 
 /**
  * One fact the API sent for a row of the list, in the list's own order (world rank, odds, price).
@@ -80,16 +80,16 @@ function Line({ affiliation, facts = [], name, reason, reasonIsSpokenElsewhere =
  * (`LockedPickRow`); a list nobody picks from (`SectionRow`); one of a few explained options
  * (`ChoiceCard`).
  */
-export function PickRow<TAnswer, TRequest extends WriteRequest>({ isPicked, press, unavailable, ...line }: PickRowLine & {
+export function PickRow<TAnswer, TRequest extends WriteRequest>({ isPicked, press, refusal, ...line }: PickRowLine & {
   /** Whether the entry holds this participant, as the API last said. */
   isPicked: boolean;
   press: PickRowPress<TAnswer, TRequest>;
-  /** Why it cannot be picked now, in the API's words for it; a row the entry holds can still be given back. */
-  unavailable?: string;
+  /** Why the API says it cannot be picked now; null on a row the entry holds, which can be given back. */
+  refusal?: StatedRefusal | null;
 }) {
   return (
-    <PickChoice isChosen={isPicked} look="row" testId={line.testId} unavailable={unavailable} {...press}>
-      <Line {...line} reason={isPicked ? undefined : unavailable} reasonIsSpokenElsewhere />
+    <PickChoice isChosen={isPicked} look="row" refusal={refusal} testId={line.testId} {...press}>
+      <Line {...line} reason={refusal?.words} reasonIsSpokenElsewhere />
     </PickChoice>
   );
 }

@@ -9,7 +9,7 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../core/clock';
-import type { Credential } from '../core/config';
+import type { Credential, SystemTuning } from '../core/config';
 import type { Owners } from './owners';
 import { LeagueDelete } from '../modules/leagues/league-delete';
 import { AuthService } from '../modules/auth/auth-service';
@@ -25,7 +25,6 @@ import { AdminOverrideEntries } from '../modules/admin-overrides/admin-entry';
 import type { DomainEvents } from '../modules/domain-events';
 import { EventResults } from '../modules/events/event-derivations';
 import { LockTimeService, type LockTimeServiceDeps } from '../modules/events/lock-time-service';
-import { DrawReceipts, type DrawReceiptsDeps } from '../modules/selections/draw-receipts';
 import { EventPageReader } from '../modules/event-pages/event-page-reader';
 import { LeaguePollSizes } from '../modules/sport-catalog/league-poll-sizes';
 import { SportLeaguePageService, type SportLeaguePageServiceDeps } from '../modules/sport-catalog/sport-league-page';
@@ -87,6 +86,7 @@ import { createAdminOverrideFactReads } from '../modules/events/admin-override-f
 import { createEventGamesReader, createGameResultsReader } from '../modules/events/wiring';
 import { storedFactReads } from '../modules/admin-overrides/admin-override-actions';
 import { CompositeTotalsReader } from '../modules/player-scores/composite-totals-reader';
+import { emailChangeUndoTuning, passwordResetTuning } from './request-limit-tuning';
 
 export function buildSportEventTierService(adapters: ModulePorts, deps: Omit<SportEventTierServiceDeps, 'years' | 'sportEvents' | 'tiers' | 'setSlots' | 'valuations' | 'seasonTeams' | 'eventRows' | 'field' | 'eventGames' | 'participants' | 'ratings' | 'platformTierProfiles' | 'platformPricingProfiles' | 'overrides' | 'entries' | 'overrideFindings'>): SportEventTierService {
   return new SportEventTierService({
@@ -362,12 +362,13 @@ export function buildAccountServices(adapters: ModulePorts, deps: {
   email: EmailService;
   appBaseUrl: string;
   jwtSecret: Credential;
+  tuning: SystemTuning;
   logger?: FastifyBaseLogger;
 }): { authService: AuthService; passwordResetService: PasswordResetService; emailChangeUndoService: EmailChangeUndoService; userService: UserService } {
   const { now, email, appBaseUrl, logger } = deps;
-  const authService = new AuthService(adapters.users, adapters.refreshTokens, adapters.userCredentials, now, deps.jwtSecret, logger);
-  const passwordResetService = buildPasswordResetService(adapters, { now, email, appBaseUrl, logger });
-  const emailChangeUndoService = buildEmailChangeUndoService(adapters, { now: deps.undoNow, email, appBaseUrl, logger });
+  const authService = new AuthService(adapters.users, adapters.refreshTokens, adapters.userCredentials, now, deps.jwtSecret, deps.tuning.session, deps.tuning.security.passwordHashCost, logger);
+  const passwordResetService = buildPasswordResetService(adapters, { now, email, appBaseUrl, logger, ...passwordResetTuning(deps.tuning) });
+  const emailChangeUndoService = buildEmailChangeUndoService(adapters, { now: deps.undoNow, email, appBaseUrl, logger, ...emailChangeUndoTuning(deps.tuning) });
   const userService = new UserService(
     adapters.users,
     adapters.userCredentials,
@@ -378,6 +379,7 @@ export function buildAccountServices(adapters: ModulePorts, deps: {
     passwordResetService,
     now,
     { leagueMemberships: adapters.leagueMemberships, squadMemberships: adapters.squadMemberships, squads: adapters.squads },
+    deps.tuning.security.passwordHashCost,
     logger,
   );
   return { authService, passwordResetService, emailChangeUndoService, userService };
@@ -402,10 +404,6 @@ export function buildParticipantFactEntries(adapters: ModulePorts, domainEvents:
 
 export function buildLockTimeService(adapters: ModulePorts, deps: Omit<LockTimeServiceDeps, 'years' | 'eventLocks' | 'slotPlayWriter' | 'seasons' | 'sportEvents' | 'schedule' | 'eventRows'>): LockTimeService {
   return new LockTimeService({ ...deps, years: adapters.championshipYears, eventLocks: adapters.eventLocks, slotPlayWriter: adapters.slotPlayWriter, seasons: adapters.sportLeagueSeasons, sportEvents: adapters.sportEvents, schedule: adapters.sportEvents, eventRows: adapters.sportEvents });
-}
-
-export function buildDrawReceipts(adapters: ModulePorts, deps: Omit<DrawReceiptsDeps, 'contests'>): DrawReceipts {
-  return new DrawReceipts({ ...deps, contests: adapters.contests });
 }
 
 export function buildSportLeaguePageService(adapters: ModulePorts, deps: Omit<SportLeaguePageServiceDeps, 'reader' | 'documentDownloads' | 'eventContests'>): SportLeaguePageService {

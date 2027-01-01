@@ -29,7 +29,7 @@ import {
   hasWeeklyDigest,
   type EventEmailSport,
 } from './event-emails-view';
-import { PlanNote } from '@/features/plans/plan-note';
+import { PlanNote } from '@/features/plans/components';
 import { leagueReads } from './league-cache';
 import { buildLeagueAdminPath } from './league-routing';
 import { useLeagueContext } from './use-league-context';

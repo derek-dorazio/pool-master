@@ -2,7 +2,7 @@ import { ContestType } from '@poolmaster/contract';
 import { render, screen } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { FormatIllustration } from '@/features/contest-types/illustrations';
+import { FormatIllustration } from '@/features/contest-types/components';
 import { MemberPreview } from './member-preview';
 
 /** The drawing How to Play shows for a format, to compare the preview's picture against. */

@@ -34,6 +34,7 @@ import { NO_SETTLE_JOBS } from '../../support/event-settlement';
 import { contestOnEvents, contestTemplateId, writeFixtureConfiguration } from '../../support/contest-rows';
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { testRules } from '../../support/rules-configuration';
+import { TEST_TUNING } from '../../support/system-config';
 
 // No mocks.
 
@@ -73,7 +74,7 @@ function jobsOf(type: BackgroundJobType, contestIds: readonly string[]) {
 function lifecycle() {
   const { queue } = integrationBackgroundJobs();
   // Its go-live is the ACTIVATE_EVENT_CONTESTS job's.
-  return calledVia(createEventLifecycleService(integrationAdapters(), { now: () => new Date(), domainEvents: testDomainEvents({ queue }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(), goLiveJobs: queue }), viaJobHandler);
+  return calledVia(createEventLifecycleService(integrationAdapters(), { goLiveRecheckMs: TEST_TUNING.checkEvery.fastMs, now: () => new Date(), domainEvents: testDomainEvents({ queue }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(), goLiveJobs: queue }), viaJobHandler);
 }
 
 describe('ContestLifecycle through the event lifecycle', () => {

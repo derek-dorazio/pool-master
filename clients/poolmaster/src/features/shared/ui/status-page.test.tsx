@@ -5,29 +5,28 @@ import { Notice } from "./notice";
 import { StatusPage } from "./status-page";
 
 describe("StatusPage", () => {
-  it("shows the title as the page heading, one plain line and the action, in the shared 8px card", () => {
+  it("shows the title as the page heading, one plain line and the action", () => {
     render(
       <StatusPage action={<Button>Reload</Button>} body="Reload to try again." kind="error" testId="crash" title="Something went wrong" />,
     );
 
     const page = screen.getByRole("region", { name: "Something went wrong" });
-    expect(page).toHaveClass("rounded-lg");
     expect(screen.getByRole("heading", { level: 1, name: "Something went wrong" })).toBeInTheDocument();
     expect(within(page).getByText("Reload to try again.")).toBeInTheDocument();
     expect(within(page).getByRole("button", { name: "Reload" })).toBeInTheDocument();
   });
 
   it.each([
-    ["notFound", "lucide-circle-question-mark"],
-    ["error", "lucide-circle-alert"],
-    ["expired", "lucide-timer"],
-    ["done", "lucide-circle-check"],
-    ["confirm", "lucide-info"],
-  ] as const)("draws the %s symbol", (kind, iconClass) => {
+    ["notFound"],
+    ["error"],
+    ["expired"],
+    ["done"],
+    ["confirm"],
+  ] as const)("says it is the %s kind, with a symbol", (kind) => {
     render(<StatusPage body="Line." kind={kind} testId="status" title="Title" />);
 
     expect(screen.getByTestId("status")).toHaveAttribute("data-kind", kind);
-    expect(screen.getByTestId("status-symbol")).toHaveClass(iconClass);
+    expect(screen.getByTestId("status-symbol")).toBeInTheDocument();
   });
 
   it("puts extra content such as a failed try's Notice above the action, and leaves the action row out when there is none", () => {

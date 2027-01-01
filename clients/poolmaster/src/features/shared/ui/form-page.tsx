@@ -3,10 +3,11 @@ import { useEffect, useRef } from "react";
 import { useBlocker, useNavigate, type Blocker } from "react-router";
 import type { WriteRequest } from "@/lib/api-writes";
 import { useFormEngine, type FormOf, type FormSchema } from "./form";
+import { RefusableFields } from "./form-refusal";
 import { CancelButton, SaveButton } from "./frame-buttons";
 import { HelpTip } from "./help-tip";
-import { Notice } from "./notice";
 import { Page, type PageFacts } from "./page";
+import type { StatedRefusal } from "./refusal";
 import { SectionCard } from "./section-card";
 import { StickyActionBar } from "./sticky-action-bar";
 import { TileFrame } from "./tile";
@@ -15,8 +16,8 @@ type FormPageFrame = {
   title: string;
   /** How the form works, behind a (?) after the title, never a sentence on the page. */
   help?: string;
-  /** The form cannot be saved now, and why. The page says so above the fields, which are held, and the button is off. */
-  unavailable?: string;
+  /** Why the API says the form cannot be saved now. The page says so above the fields, which are held, and the button is off. */
+  refusal?: StatedRefusal | null;
 } & (
   | {
       inSection?: false;
@@ -75,10 +76,10 @@ export type FormPageProps<Schema extends FormSchema, TAnswer, TRequest extends W
  *   in the submit's one request. Once the thing is submitted the page passes the write that saves
  *   the fields and no `submits`, so the button is Save and waits for a change: the page chooses by
  *   the API's status, and the form knows nothing of entries. A form that cannot be submitted yet
- *   passes the API's reason in words as `unavailable`: its button is off with the reason shown,
+ *   passes the API's reason as `refusal`: its button is off with the reason shown,
  *   and its fields stay live, since "pick every game first" is a pick screen's ordinary state and
- *   the name is typed meanwhile. On any other form `unavailable` is the
- *   sentence for a form that cannot be saved at all (an inactive league): the frame says it above
+ *   the name is typed meanwhile. On any other form `refusal` is for
+ *   a form that cannot be saved at all (an inactive league): the frame says it above
  *   the fields, holds the fields and turns the button off, so the page draws no notice of its own.
  *   `then` runs after a save, for the page to go where the new or changed thing lives; a form with
  *   no `then` stays on its page. `inSection` makes it one section of a page that has its own
@@ -105,8 +106,8 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
   facts,
   help,
   inSection = false,
+  refusal = null,
   title,
-  unavailable,
   ...formOf
 }: FormPageProps<Schema, TAnswer, TRequest>) {
   const navigate = useNavigate();
@@ -163,25 +164,20 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
   }, [isBlocked, isBusy]);
 
   const reasonId = `${formOf.testId}-save-reason`;
-  // A form that cannot be saved at all holds its fields, so nothing is typed to lose. One that
-  // cannot be submitted yet keeps them live: its reason is the ordinary state of a pick screen
-  // until the last pick is in, and the name and tiebreaker are filled in meanwhile.
-  const holdsFields = unavailable !== undefined && formOf.submits === undefined;
-  const off = unavailable ?? (engine.canSave ? undefined : displayString('page.shared.formNothingChanged'));
+  const offBecause = refusal !== null || engine.canSave ? undefined : displayString('page.shared.formNothingChanged');
   const save = {
-    "aria-describedby": off === undefined ? undefined : reasonId,
+    "aria-describedby": refusal === null && offBecause === undefined ? undefined : reasonId,
     busy: engine.isBusy,
-    disabled: off !== undefined,
-    held: engine.isHeld,
+    disabled: offBecause !== undefined,
+    // Refused, it stays where the keyboard can reach it and hear why.
+    held: engine.isHeld || refusal !== null,
     label: engine.actionLabel,
     type: "submit",
   } as const;
   const body = (
-    <>
-      {unavailable === undefined ? null : <div className="mb-4"><Notice data-testid={`${formOf.testId}-unavailable`} id={reasonId} tone="warning">{unavailable}</Notice></div>}
-      {engine.message}
-      <fieldset className="m-0 min-w-0 border-0 p-0" disabled={holdsFields}>{engine.fields}</fieldset>
-    </>
+    <RefusableFields message={engine.message} reasonId={reasonId} refusal={refusal} staysLive={formOf.submits !== undefined} testId={formOf.testId}>
+      {engine.fields}
+    </RefusableFields>
   );
   const actions = (
     <div ref={footer}>
@@ -189,7 +185,7 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
         {inSection && cancelTo === undefined ? null : <CancelButton disabled={engine.isBusy} onClick={leave} type="button" />}
         <SaveButton data-testid={`${formOf.testId}-save`} {...save} />
       </div>
-      {off === undefined || unavailable !== undefined ? null : <span className="sr-only" id={reasonId}>{off}</span>}
+      {offBecause === undefined ? null : <span className="sr-only" id={reasonId}>{offBecause}</span>}
       <StickyActionBar testId={`${formOf.testId}-sticky`} watch={footer}>
         <SaveButton data-testid={`${formOf.testId}-save-sticky`} placement={{ width: "full" }} {...save} />
       </StickyActionBar>
@@ -203,7 +199,7 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        if (unavailable === undefined) engine.submit();
+        if (refusal === null) engine.submit();
       }}
     >
       {inSection ? (

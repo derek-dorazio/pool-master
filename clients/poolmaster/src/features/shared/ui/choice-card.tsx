@@ -1,41 +1,50 @@
 import type { LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { cn } from "./class-names";
 import { Icon } from "./icon";
+import type { StatedRefusal } from "./refusal";
 import { Text } from "./text";
 
 /**
  * One choice drawn as a card, for a radio group whose options need more than a label: a radio
  * mark, then whatever the option shows. Put the cards in an element with `role="radiogroup"`.
- * A disabled card stays visible so its children can say why it cannot be chosen.
  *
- * - Props that matter: `isSelected`, `onSelect`, `isDisabled` (stays visible so its content can
- *   say why); `ChoiceCardText` for a label and description. Put the cards in `role="radiogroup"`.
+ * - Props that matter: `isSelected`, `onSelect`, `refusal` (why the API says it cannot be chosen
+ *   now: the card is off, stays in the tab order and says why under itself); `ChoiceCardText` for a
+ *   label and description. Put the cards in `role="radiogroup"`. `isDisabled` is in transition and
+ *   takes no new caller (`rules/architecture-principles.md` §5 row J).
  */
 export function ChoiceCard({
   children,
   isDisabled = false,
   isSelected,
   onSelect,
+  refusal,
   testId,
 }: {
   children: ReactNode;
   isDisabled?: boolean;
   isSelected: boolean;
   onSelect: () => void;
+  /** Why the API says it cannot be chosen now. */
+  refusal?: StatedRefusal | null;
   testId: string;
 }) {
-  return (
+  const reasonId = useId();
+  const isOff = isDisabled || Boolean(refusal);
+  const card = (
     <button
       aria-checked={isSelected}
+      aria-describedby={refusal ? reasonId : undefined}
+      aria-disabled={refusal ? true : undefined}
       className={cn(
         "flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-left transition",
         isSelected ? "border-primary bg-primary/5" : "border-border",
-        isDisabled ? "cursor-not-allowed opacity-60" : !isSelected && "hover:border-primary/50",
+        isOff ? "cursor-not-allowed opacity-60" : !isSelected && "hover:border-primary/50",
       )}
       data-testid={testId}
       disabled={isDisabled}
-      onClick={onSelect}
+      onClick={refusal ? undefined : onSelect}
       role="radio"
       type="button"
     >
@@ -50,6 +59,14 @@ export function ChoiceCard({
       </span>
       {children}
     </button>
+  );
+  if (!refusal) return card;
+  return (
+    <div className="space-y-1">
+      {card}
+      {/* Under the card, not in it: a card that is off is dimmed, and the reason has to be read. */}
+      <Text data-testid={`${testId}-refused`} id={reasonId} tone="muted" variant="caption">{refusal.words}</Text>
+    </div>
   );
 }
 

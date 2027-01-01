@@ -4,28 +4,6 @@ import type { ApiErrorCode } from '@poolmaster/contract';
 import type { ClientLogBatch } from '@poolmaster/shared/dto';
 import { SlidingWindowRateLimiter } from '../../core/sliding-window-rate-limiter';
 
-/**
- * Per-process, per-IP, per-minute. **Not a fleet-wide ceiling** — the window below lives in an
- * in-memory `Map` in each Fastify process, so the real limit an IP sees is this number times the
- * number of running tasks, and every deploy resets all windows to empty. Prod runs
- * `desired_count = 2` (`infrastructure/terraform/main.tf`), so 60 here is 120/min in front of one
- * IP; non-prod runs one task and gets 60.
- *
- * It was 120, which made the prod ceiling 240 — twice what the number appeared to say. Halved so
- * the fleet-wide figure is the one the code always intended, on the repo owner's call to keep
- * this weak implementation but configure it to the lowest workable value.
- *
- * Headroom check, because "lowest" has to stay above legitimate traffic: a tab flushes on a 10s
- * timer (6/min), plus immediately on an error, a fatal, or a full 20-entry batch. 120/min in
- * front of an IP covers roughly twenty concurrent tabs behind one NAT at steady state. Over that,
- * a batch is rejected with 429 and dropped — the sink only retries 5xx — which is the intended
- * failure mode: shed client logs rather than let a public route be a free amplifier.
- *
- * Override with `CLIENT_LOGS_RATE_LIMIT_PER_MIN`, remembering it is per process.
- */
-const DEFAULT_RATE_LIMIT_PER_MINUTE = 60;
-const DEFAULT_MAX_BATCH_BYTES = 64 * 1024;
-
 export class ClientLogBatchTooLargeError extends Error {
   readonly code: ApiErrorCode = 'CLIENT_LOG_BATCH_TOO_LARGE';
   readonly statusCode = 413;
@@ -51,11 +29,18 @@ type ClientLogEmitter = Pick<
   'debug' | 'info' | 'warn' | 'error' | 'fatal'
 >;
 
-type ClientLogServiceOptions = {
+export type ClientLogServiceOptions = {
   logger?: FastifyBaseLogger;
   now: Clock;
-  rateLimitPerMinute?: number;
-  maxBatchBytes?: number;
+  /**
+   * Batches one IP may send a minute, per core-api task, so not a fleet-wide ceiling. A tab flushes
+   * on a 10 second timer (6 a minute), plus at once on an error or a full batch, so 60 covers about
+   * ten tabs behind one address. Over it a batch is refused and dropped, which is meant: a public
+   * route sheds client logs rather than be a free amplifier.
+   */
+  rateLimitPerMinute: number;
+  maxBatchBytes: number;
+  idleSweepKeys: number;
 };
 
 /** Takes the web app's log batches into the server log, within the per-IP rate limit. */
@@ -67,10 +52,9 @@ export class ClientLogService {
 
   constructor(options: ClientLogServiceOptions) {
     this.logger = options.logger;
-    this.rateLimitPerMinute = options.rateLimitPerMinute
-      ?? Number(process.env.CLIENT_LOGS_RATE_LIMIT_PER_MIN ?? DEFAULT_RATE_LIMIT_PER_MINUTE);
-    this.maxBatchBytes = options.maxBatchBytes ?? DEFAULT_MAX_BATCH_BYTES;
-    this.rateLimiter = new SlidingWindowRateLimiter(this.rateLimitPerMinute, 60_000, options.now);
+    this.rateLimitPerMinute = options.rateLimitPerMinute;
+    this.maxBatchBytes = options.maxBatchBytes;
+    this.rateLimiter = new SlidingWindowRateLimiter(this.rateLimitPerMinute, 60_000, options.now, options.idleSweepKeys);
   }
 
   /**

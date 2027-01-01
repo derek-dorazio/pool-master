@@ -1,8 +1,6 @@
 import {
   InMemoryLeaderboardStore,
   LeaderboardCache,
-  readLeaderboardCacheMaxBoards,
-  readLeaderboardCacheMaxStaleMs,
   type BoardSubject,
   type LeaderboardKey,
 } from '../../../packages/core-api/src/modules/contests/leaderboard-cache';
@@ -491,21 +489,5 @@ describe('LeaderboardCache', () => {
     const second = await cache.get(CONTEST);
 
     expect([first.board.rows, second.board.rows]).toEqual([['read 1', 'read 1'], ['read 2', 'read 2']]);
-  });
-});
-
-describe('leaderboard cache settings', () => {
-  it('reads the max stale age and the bound from the environment, else 60 seconds and 2,000 boards', () => {
-    expect(readLeaderboardCacheMaxStaleMs({})).toBe(60_000);
-    expect(readLeaderboardCacheMaxStaleMs({ LEADERBOARD_CACHE_MAX_STALE_MS: '0' })).toBe(0);
-    expect(readLeaderboardCacheMaxBoards({})).toBe(2_000);
-    expect(readLeaderboardCacheMaxBoards({ LEADERBOARD_CACHE_MAX_BOARDS: '' })).toBe(2_000);
-    expect(readLeaderboardCacheMaxBoards({ LEADERBOARD_CACHE_MAX_BOARDS: '500' })).toBe(500);
-  });
-
-  it('refuses to start on a bound that is not a whole number of 0 or more', () => {
-    expect(() => readLeaderboardCacheMaxBoards({ LEADERBOARD_CACHE_MAX_BOARDS: '-1' })).toThrow('LEADERBOARD_CACHE_MAX_BOARDS must be a whole number of boards');
-    expect(() => readLeaderboardCacheMaxBoards({ LEADERBOARD_CACHE_MAX_BOARDS: 'many' })).toThrow('LEADERBOARD_CACHE_MAX_BOARDS must be a whole number of boards');
-    expect(() => readLeaderboardCacheMaxStaleMs({ LEADERBOARD_CACHE_MAX_STALE_MS: '1.5' })).toThrow('LEADERBOARD_CACHE_MAX_STALE_MS must be a whole number of milliseconds');
   });
 });

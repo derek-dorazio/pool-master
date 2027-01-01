@@ -3,6 +3,7 @@ import { BackgroundJobType, ProviderCode, ProviderSyncFindingKind, ProviderSyncF
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs/background-job-queue';
 import { FinalBoxScoreWait } from '../../../packages/core-api/src/modules/ingestion/stats/final-box-score-wait';
 import { inMemoryBackgroundJobs, testCurrentJobStart, calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
+import { TEST_BOX_SCORE_WAIT } from '../../support/system-config';
 
 /**
  * A contest picking players waits on its Games' final box scores (#2670): it asks for a read of
@@ -68,6 +69,7 @@ function harness(games: WaitingGame[]) {
       raise: async (raises) => { raised.push(...raises); },
       resolveOfSeasonSlots: async (input) => { resolved.push(input); return 0; },
     },
+    tuning: TEST_BOX_SCORE_WAIT,
     now: () => NOW,
   }), viaJobHandler);
   return { wait, raised, resolved, asked, mappingsAsked };

@@ -1,4 +1,4 @@
-import { PicksSubmitRefusal, ContestType, formatSpread } from '@poolmaster/contract';
+import { PicksSubmitRefusal, formatSpread } from '@poolmaster/contract';
 import type { GamePicksResponse, SaveGamePicksRequest } from '@/lib/api';
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import { gameNameLine, teamLabel } from '@/lib/game-names';
@@ -11,7 +11,6 @@ import { gameNameLine, teamLabel } from '@/lib/game-names';
  */
 
 type EntryGame = GamePicksResponse['games'][number];
-type SlotWeek = NonNullable<GamePicksResponse['survivor']>['slotWeeks'][number];
 
 /**
  * A game as the pick screens read it: an entry's, or a setup's before it is saved (#1612), whose
@@ -27,7 +26,7 @@ export type PickEmTeam = NonNullable<PickEmSide['team']>;
  */
 export type PickEmWeek = Pick<
   GamePicksResponse,
-  'againstTheSpread' | 'confidenceCount' | 'confidenceValues' | 'gameCount' | 'mode' | 'ownEntry' | 'contestType' | 'slate' | 'survivor' | 'tiebreakerMatchId' | 'tiebreaker' | 'tiebreakerValue'
+  'againstTheSpread' | 'confidenceCount' | 'confidenceValues' | 'gameCount' | 'mode' | 'ownEntry' | 'slate' | 'tiebreakerMatchId' | 'tiebreaker' | 'tiebreakerValue'
 > & { games: PickEmGame[] };
 type GamePickWrite = SaveGamePicksRequest['picks'][number];
 
@@ -78,9 +77,9 @@ export function tiebreakerGame(gamePicks: Pick<PickEmWeek, 'games' | 'tiebreaker
   return gamePicks.games.find((game) => game.sportEventRoundMatchId === gamePicks.tiebreakerMatchId) ?? null;
 }
 
-/** Whether the week is a survivor week (#719): one pick, of a team not used before. */
-export function isSurvivorWeek(gamePicks: Pick<GamePicksResponse, 'contestType'>): boolean {
-  return gamePicks.contestType === ContestType.SURVIVOR;
+/** Whether the week is a survivor week (#719), one pick of a team not used before: the API sends a survivor season with it. */
+export function isSurvivorWeek(gamePicks: Pick<GamePicksResponse, 'survivor'>): boolean {
+  return gamePicks.survivor !== null;
 }
 
 /** The team a survivor week's pick names, or null with none shown. */
@@ -143,21 +142,9 @@ export function weekSubmitRefusalHint(gamePicks: GamePicksResponse, refusal: Pic
 }
 
 /**
- * The survivor season's weeks, in play order, as the API names and numbers them (#2016, 18.A0):
- * each covered slot, a playoff's rounds included. Empty outside a survivor pool.
+ * Whether the week on screen, the covered slot the picks were read on, is a survivor pool's playoff
+ * round (#785): one of several weeks of its event, as the API flags it. Never outside a survivor pool.
  */
-function seasonWeeks(gamePicks: Pick<GamePicksResponse, 'survivor'>): SlotWeek[] {
-  return gamePicks.survivor?.slotWeeks ?? [];
+export function isPlayoffSurvivor({ contestSeasonSlotId, survivor }: Pick<GamePicksResponse, 'survivor' | 'contestSeasonSlotId'>): boolean {
+  return survivor?.slotWeeks.find((week) => week.contestSeasonSlotId === contestSeasonSlotId)?.roundOfEvent ?? false;
 }
-
-/** The week on screen: the one whose covered slot the picks were read on. Null outside a survivor pool. */
-export function shownSeasonWeek(gamePicks: Pick<GamePicksResponse, 'survivor' | 'contestSeasonSlotId'>): SlotWeek | null {
-  return seasonWeeks(gamePicks).find((week) => week.contestSeasonSlotId === gamePicks.contestSeasonSlotId) ?? null;
-}
-
-/** Whether the week on screen is a survivor pool's playoff round (#785): one of several weeks of its event, as the API flags it. */
-export function isPlayoffSurvivor(gamePicks: Pick<GamePicksResponse, 'contestType' | 'survivor' | 'contestSeasonSlotId'>): boolean {
-  return isSurvivorWeek(gamePicks) && (shownSeasonWeek(gamePicks)?.roundOfEvent ?? false);
-}
-
-

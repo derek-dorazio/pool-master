@@ -10,8 +10,8 @@
  * each resolve commits in a unit of work of its own (#3683). The streak is
  * held in memory by each task: a task that restarts begins a new one, and resolves what an
  * earlier task left open at the first answer it hears. The Provider's leagues are read when the
- * watch acts, never held (#3383): a refusing Provider's leagues are read at most once a minute,
- * from its first minute, so a severity changes within a minute of its threshold.
+ * watch acts, never held (#3383): a refusing Provider's leagues are read at most once per
+ * `recheckMs`, from that far into the streak, so a severity changes that soon after its threshold.
  */
 import type { Clock } from '../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
@@ -21,11 +21,8 @@ import { errorMessage } from '../../../core/error-message';
 import type { ProviderRateLimitObserver } from '../core/provider-call-policy';
 import type { ProviderSyncFindingService } from './provider-sync-finding-service';
 
-/** How long a Provider rate limits every call before its leagues get a WARNING. */
+/** How long a Provider rate limits every call before its leagues get a WARNING: when a root admin is told, so a product rule and not system tuning. */
 export const PROVIDER_RATE_LIMITED_WARNING_AFTER_MS = 15 * 60_000;
-
-/** How often a refusing Provider's leagues are read for a severity that changed. */
-const RATE_LIMITED_RECHECK_MS = 60_000;
 
 export interface ProviderRateLimitWatchDeps {
   findings: Pick<ProviderSyncFindingService, 'raiseProviderRateLimited' | 'resolveProviderRateLimited'>;
@@ -38,6 +35,8 @@ export interface ProviderRateLimitWatchDeps {
    * outside any request or job, where the app's client refuses a write that opens none.
    */
   unitOfWork: Pick<UnitOfWork, 'run'>;
+  /** How often a refusing Provider's leagues are read for a severity that changed. */
+  recheckMs: number;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -92,7 +91,7 @@ export class ProviderRateLimitWatch {
     streak.since ??= now;
     const since = streak.since;
     const elapsedMs = now - since;
-    if (!isCheckDue(streak.checkedMs, elapsedMs)) return;
+    if (!isCheckDue(streak.checkedMs, elapsedMs, this.deps.recheckMs)) return;
     streak.checkedMs = elapsedMs;
     this.queue(code, streak, async () => {
       try {
@@ -165,12 +164,12 @@ export class ProviderRateLimitWatch {
 }
 
 /**
- * Whether a refusal this far into the streak reads the leagues: none in its first minute, then at
- * most one a minute, so a short burst of 429s reads nothing and a long one reads once a minute
- * whatever each league's quiet threshold is.
+ * Whether a refusal this far into the streak reads the leagues: none until the first
+ * recheck is due, then at most one per recheck, so a short burst of 429s reads nothing and a long one
+ * reads steadily whatever each league's quiet threshold is.
  */
-function isCheckDue(checkedMs: number, elapsedMs: number): boolean {
-  return elapsedMs >= RATE_LIMITED_RECHECK_MS && (checkedMs < 0 || elapsedMs - checkedMs >= RATE_LIMITED_RECHECK_MS);
+function isCheckDue(checkedMs: number, elapsedMs: number, recheckMs: number): boolean {
+  return elapsedMs >= recheckMs && (checkedMs < 0 || elapsedMs - checkedMs >= recheckMs);
 }
 
 /** ERROR at the league's quiet threshold, WARNING after a quarter of an hour, else nothing yet. */

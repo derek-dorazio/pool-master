@@ -71,6 +71,7 @@ export const survivorRules: ContestRulesModule<typeof ContestType.SURVIVOR> = {
   toValues: (configuration) => ({ survivorReuseTeams: configuration.reuseTeamsOnceAllUsed, survivorLives: configuration.lives }),
   preview: (configuration, pickBasis) => ({
     kind: 'games',
+    screen: 'onePick',
     rules: { contestType: ContestType.SURVIVOR, lives: configuration.lives, reuseTeamsOnceAllUsed: configuration.reuseTeamsOnceAllUsed },
     pickBasis,
   }),

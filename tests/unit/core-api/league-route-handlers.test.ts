@@ -209,9 +209,9 @@ describe.each([
   });
 
   it.each([
-    ['an active league', LeagueStatus.ACTIVE, { changeRefusal: null, canLeave: true, canActivate: false, canDelete: false }],
-    ['an inactive league', LeagueStatus.INACTIVE, { changeRefusal: LeagueChangeRefusal.LEAGUE_INACTIVE, canLeave: false, canActivate: true, canDelete: true }],
-  ])('answers a commissioner of %s why it takes no changes, and whether they may leave, activate or delete it', async (_label, status, expected) => {
+    ['an active league', LeagueStatus.ACTIVE, { changeRefusal: null, canLeave: true, canActivate: false }],
+    ['an inactive league', LeagueStatus.INACTIVE, { changeRefusal: LeagueChangeRefusal.LEAGUE_INACTIVE, canLeave: false, canActivate: true }],
+  ])('answers a commissioner of %s why it takes no changes, and whether they may leave or activate it', async (_label, status, expected) => {
     const commissioner = buildMembership({ leagueId: 'league-1', userId: 'user-1', role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.ACTIVE });
     const handlers = handlersOver(leagueService({ [method]: () => Promise.resolve({ league: { ...league, status }, membership: commissioner }) }));
 

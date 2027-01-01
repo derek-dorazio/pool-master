@@ -14,6 +14,7 @@ import { SectionCard } from "./section-card";
 import { StickyActionBar } from "./sticky-action-bar";
 import { Switch } from "./switch";
 import { Tile } from "./tile";
+import { refusalOf, type StatedRefusal } from "./refusal";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 // The gallery has no API: this stands in for a generated request schema, and the writes answer by a timer.
@@ -24,7 +25,7 @@ const zTeamRequest = z.object({
 });
 const zEditTeamRequest = zTeamRequest.required({ name: true });
 
-function TeamPage({ creates = false, unavailable, write }: { creates?: boolean; unavailable?: string; write: typeof saves }) {
+function TeamPage({ creates = false, refusal, write }: { creates?: boolean; refusal?: StatedRefusal | null; write: typeof saves }) {
   return (
     <FormPage
       cancelTo="/"
@@ -39,7 +40,7 @@ function TeamPage({ creates = false, unavailable, write }: { creates?: boolean; 
       schema={creates ? zTeamRequest : zEditTeamRequest}
       testId="gallery-team"
       title={creates ? "Create your team" : "Edit name and icon"}
-      unavailable={unavailable}
+      refusal={refusal}
       values={{ name: creates ? "" : "Big Dawgs", motto: "", iconKey: "STAR" }}
       write={write}
     />
@@ -89,7 +90,7 @@ const GAME = ["Buffalo Bills", "Kansas City Chiefs"] as const;
  * once submitted. The pick and both writes wait for each other, so the button is held while a
  * pick is saving.
  */
-function NameAndSubmitCard({ isSubmitted = false, unavailable }: { isSubmitted?: boolean; unavailable?: string }) {
+function NameAndSubmitCard({ isSubmitted = false, refusal }: { isSubmitted?: boolean; refusal?: StatedRefusal | null }) {
   const [picked, setPicked] = useState<string>(GAME[1]);
   // The gallery has no API: these stand in for a feature's module-level write definitions.
   const [writes] = useState(() => {
@@ -126,7 +127,7 @@ function NameAndSubmitCard({ isSubmitted = false, unavailable }: { isSubmitted?:
         submits={isSubmitted ? undefined : "Submit"}
         testId="gallery-finish"
         title="Name and submit"
-        unavailable={unavailable}
+        refusal={refusal}
         values={{ entryName: "Big Dawgs", tiebreakerValue: isSubmitted ? 41 : "" }}
         write={isSubmitted ? writes.save : writes.submit}
       />
@@ -147,7 +148,7 @@ const meta = {
       {
         piece: { FormPage },
         kind: "composite",
-        job: "The one form, as a page. It checks from the API's request schema, saves, says a refusal at its top, places one Cancel and one Save, Create or Submit, keeps that button in reach on a phone, and asks before changes are discarded by Cancel, a link or Back. Submit is this form's button too (`submits`): on from the start, it sends the fields beside it in the one request, and it is held while a write that waits with the form's write is on its way, so a Submit never passes a pick still saving. A form that cannot be submitted yet takes the API's reason in words as `unavailable`: its button is off with the reason shown and its fields stay live.",
+        job: "The one form, as a page. It checks from the API's request schema, saves, says a refusal at its top, places one Cancel and one Save, Create or Submit, keeps that button in reach on a phone, and asks before changes are discarded by Cancel, a link or Back. Submit is this form's button too (`submits`): on from the start, it sends the fields beside it in the one request, and it is held while a write that waits with the form's write is on its way, so a Submit never passes a pick still saving. A form that cannot be submitted yet takes the API's `refusal`: its button is held with the reason shown and its fields stay live.",
         useWhen: "A form the person came to the page to fill in: creating a thing on its own page, an edit that needs room, one tab of settings, or the Name and submit card at the end of a pick screen (`inSection`, with `submits` on a draft and the save of its fields once submitted). One per page.",
         notWhen: [
           { when: "it is a quick edit or create started from a list or a button", use: { FormDialog } },
@@ -172,8 +173,8 @@ export const Creates: Story = { args: { creates: true, write: saves } };
 export const Refused: Story = { args: { write: isRefused } };
 /** Empty the name and Save: a text the form's schema requires says so under the field. */
 export const CannotBeEmptied: Story = { args: { write: saves } };
-/** The form cannot be saved now: the button is off, and the frame says why above the fields. */
-export const Unavailable: Story = { args: { creates: true, unavailable: "This league is inactive, so you can't create a team in it.", write: saves } };
+/** The API rules the form out now: the button and every field are held, and the frame says why above the fields. */
+export const RuledOut: Story = { args: { creates: true, refusal: refusalOf("LeagueChangeRefusal", "LEAGUE_INACTIVE"), write: saves } };
 
 /** On a phone: Save stays in a bar at the bottom of the screen while the form's own row is out of view. */
 export const OnAPhone: Story = { args: { write: saves }, globals: { viewport: { value: "phone", isRotated: false } } };
@@ -190,6 +191,6 @@ export const InSection: Story = { render: () => <EntrySection />, args: { write:
  */
 export const NameAndSubmit: Story = { render: () => <NameAndSubmitCard />, args: { write: saves } };
 /** The API says the entry cannot be submitted yet: the page passes its reason in words, the frame says it above the fields and the button is off. */
-export const SubmitUnavailable: Story = { render: () => <NameAndSubmitCard unavailable="Pick every game before you submit." />, args: { write: saves } };
+export const SubmitRefused: Story = { render: () => <NameAndSubmitCard refusal={refusalOf("PicksSubmitRefusal", "PICKS_INCOMPLETE")} />, args: { write: saves } };
 /** The same card once the entry is submitted: the page gives it the save of the name and tiebreaker, so the button says Save and waits for a change. */
 export const SubmittedEntrySaves: Story = { render: () => <NameAndSubmitCard isSubmitted />, args: { write: saves } };

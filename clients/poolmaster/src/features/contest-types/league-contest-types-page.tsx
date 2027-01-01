@@ -10,9 +10,7 @@ import { Heading, PageHeader, QueryState, SectionCard, Text } from '@/features/s
 import { getLogger } from '@/lib/logger';
 import { contestTypeCount, useContestTypesCatalogQuery, type ContestCatalogSetup } from './contest-catalog';
 import { ContestTypeTileCard } from './contest-type-tile';
-import { SportLeaguePicker } from './sport-league-picker';
-import { useSportLeagueChoice } from './sport-league-choice';
-import { SportLeagueColumn } from './sport-league-column';
+import { SportLeagueChooser, useSportLeagueChoice } from '@/features/sport-leagues/components';
 
 /**
  * Contest types (#803, #3977): every contest the league could run all year, by sport and sport
@@ -71,10 +69,10 @@ export function LeagueContestTypesPage() {
       >
         {() => (
         <div className="md:grid md:grid-cols-[200px_minmax(0,1fr)] md:items-start md:gap-6">
-          <SportLeagueColumn choice={choice} className="sticky top-4 max-md:hidden" sports={filterable} testId="contest-types-leagues-column" />
+          <SportLeagueChooser choice={choice} shownOn="computer" sports={filterable} testId="contest-types-leagues-column" />
           <div className="min-w-0 space-y-6">
             <Text as="p" data-testid="contest-types-full-set" variant="meta">{displayString('page.contestTypes.contestTypesFullSet')}</Text>
-            <SportLeaguePicker choice={choice} className="md:hidden" sports={filterable} testId="contest-types-league-picker" />
+            <SportLeagueChooser choice={choice} shownOn="phone" sports={filterable} testId="contest-types-league-picker" />
             <div className="space-y-10">
               {shownSports.map((sport) => (
                 <SectionCard bare help={sportWord(sport.sport, 'blurb')} key={sport.sport} testId={`contest-types-sport-${sport.sport}`} title={sport.name}>

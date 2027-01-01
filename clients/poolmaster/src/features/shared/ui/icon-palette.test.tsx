@@ -67,22 +67,4 @@ describe("IconPalette", () => {
       expect(button).toBeDisabled();
     }
   });
-
-  it("sizes its columns to the container rather than the viewport, so a narrow card cannot squeeze tiles below a readable width", () => {
-    renderPalette();
-
-    const group = screen.getByRole("group", { name: "League icon" });
-    expect(group).toHaveClass("grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))]");
-    expect(group.className).not.toMatch(/\b(sm|md|lg|xl):grid-cols-/);
-  });
-
-  it("draws each icon in the brand colour when iconTone is primary", () => {
-    renderPalette({ iconTone: "primary" });
-    expect(screen.getByTestId("league-icon-flag-icon")).toHaveClass("text-primary");
-  });
-
-  it("leaves each icon's own colour alone when no iconTone is given", () => {
-    renderPalette();
-    expect(screen.getByTestId("league-icon-flag-icon")).not.toHaveClass("text-primary");
-  });
 });

@@ -70,8 +70,6 @@ export const CloseResettledSlotFindingsJobPayloadSchema = z.object({
 });
 export type CloseResettledSlotFindingsJobPayload = z.infer<typeof CloseResettledSlotFindingsJobPayloadSchema>;
 
-/** How long the close job waits between looks at the contests: they settle in minutes. */
-export const RESETTLE_CHECK_EVERY_MS = 10 * 60 * 1000;
 /**
  * How long the close job waits in all before it gives up and leaves the findings open; and how
  * long a correction's Re-settle waits for a slot whose games stopped completing it (#3060).
@@ -157,14 +155,15 @@ export function resettleContestJob(jobs: JobRequests, payload: { contestId: stri
 export function closeResettledSlotFindingsJob(
   jobs: JobRequests,
   payload: { of: ResettleOf; seasonSlotId: string; sportEventId: string; requestedAt: string; askedAt: string },
-  now: Date,
+  /** When it first looks. */
+  firstLookAt: Date,
 ): BackgroundJobRequest {
   const requested = new Date(payload.requestedAt);
   return jobs.request(
     BackgroundJobType.CLOSE_RESETTLED_SLOT_FINDINGS,
     { ...payload, giveUpAt: new Date(requested.getTime() + RESETTLE_GIVE_UP_AFTER_MS).toISOString() },
     {
-      runAt: new Date(now.getTime() + RESETTLE_CHECK_EVERY_MS),
+      runAt: firstLookAt,
       dedupeKey: `${BackgroundJobType.CLOSE_RESETTLED_SLOT_FINDINGS}:${payload.seasonSlotId}:${payload.requestedAt}`,
     },
   );
