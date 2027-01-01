@@ -176,6 +176,7 @@ function contestFixture(overrides: Record<string, unknown> = {}) {
     name: 'Bohler Masters Tiered',
     status: 'OPEN',
     contestType: 'TIERED',
+    entryMethod: 'LINEUP',
     myEntryIds: ['entry-1'],
     // The API's answer (#2881): an Open, undrawn contest whose start is still ahead takes entries.
     entriesOpen: (overrides['status'] ?? 'OPEN') === 'OPEN' && !overrides['drawnAt'] && Date.now() < new Date(String(events.at(0)?.startDate)).getTime(),
@@ -1771,15 +1772,17 @@ describe('ContestEntryPage — a contest of two events', () => {
     expect(screen.getByTestId('contest-entry-submit')).toBeDisabled();
   });
 
-  it('keeps a name typed for the entry when the viewer turns to another event before saving it', async () => {
+  it('keeps a name and a tiebreaker typed for the entry when the viewer turns to another event before saving it', async () => {
     primeTwoEventMocks();
     renderContestEntryPage();
     fireEvent.change(await screen.findByTestId('contest-entry-name-input'), { target: { value: 'Eagle Eyes' } });
+    fireEvent.change(screen.getByTestId('contest-entry-tiebreaker-select'), { target: { value: '-12' } });
 
     fireEvent.change(screen.getByTestId('contest-entry-event-switcher'), { target: { value: 'event-2' } });
 
     await waitFor(() => expect(screen.getByTestId('contest-entry-event-switcher')).toHaveValue('event-2'));
     expect(screen.getByTestId('contest-entry-name-input')).toHaveValue('Eagle Eyes');
+    expect(screen.getByTestId('contest-entry-tiebreaker-select')).toHaveValue('-12');
   });
 
   it('holds the header\'s place while an entry\'s room loads, in place of a page with no header', async () => {

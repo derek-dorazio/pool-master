@@ -113,12 +113,15 @@ function ReadingPage<TReads extends Reads>({ children, header, ...reading }: Rea
   return (
     <PageOverReads
       {...reading}
-      frame={(data, body) => (data === undefined ? <WaitingPage testId={testId}>{body}</WaitingPage> : (
+      // One element, waiting or not, so the body keeps its place and with it the focus after Try again.
+      frame={(data, body) => (
         <Stack as="section" gap="section" testId={testId}>
-          <HeaderOf header={header(data.is)} testId={testId} />
+          {data === undefined
+            ? <PageHeaderPlaceholder testId={`${testId}-header`} />
+            : <HeaderOf header={header(data.is)} testId={testId} />}
           {body}
         </Stack>
-      ))}
+      )}
       rows={3}
       size="tile"
     >
@@ -157,19 +160,20 @@ export function PageByRead<TReads extends Reads>({ children, ...reading }: PageR
   children: (data: ReadsData<TReads>) => ReactNode;
 }) {
   return (
-    <PageOverReads {...reading} frame={(data, body) => (data === undefined ? <WaitingPage testId={reading.testId}>{body}</WaitingPage> : body)} rows={3} size="tile">
+    <PageOverReads
+      {...reading}
+      // One element, waiting or not, so the body keeps its place and with it the focus after Try again.
+      frame={(data, body) => (
+        <Stack gap="section" testId={data === undefined ? reading.testId : undefined}>
+          {data === undefined ? <PageHeaderPlaceholder testId={`${reading.testId}-header`} /> : null}
+          {body}
+        </Stack>
+      )}
+      rows={3}
+      size="tile"
+    >
       {children}
     </PageOverReads>
-  );
-}
-
-/** A page whose header cannot be drawn yet: its faint placeholder, over what the reads say. */
-function WaitingPage({ children, testId }: { children: ReactNode; testId: string }) {
-  return (
-    <Stack as="section" gap="section" testId={testId}>
-      <PageHeaderPlaceholder testId={`${testId}-header`} />
-      {children}
-    </Stack>
   );
 }
 

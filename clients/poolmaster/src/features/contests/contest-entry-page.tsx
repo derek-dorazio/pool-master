@@ -1,7 +1,7 @@
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Navigate, useParams } from 'react-router';
-import { ContestFormat, ContestType, SlotKind, SportEventStatus } from '@poolmaster/contract';
+import { assertNever, ContestEntryMethod, SlotKind, SportEventStatus } from '@poolmaster/contract';
 import { buildLeagueContestEntryLinkPath, buildLeagueContestPath, buildLeaguePath } from '@/features/leagues/league-routing';
 import type { ContestDetailDto, ContestEntryDetailDto } from '@/lib/api';
 import { PageByRead } from '@/features/shared/ui';
@@ -28,8 +28,8 @@ export function ContestEntryPage() {
   const { contestId = '', entryId = '', leagueCode = '' } = useParams<{ contestId: string; entryId: string; leagueCode: string }>();
   // At go-live and at the end both what can still be picked and the results change.
   const { data: liveContest } = useLiveContestQuery(contestId, () => [...contestEntryReads(contestId), ...leaderboardReads(contestId)]);
-  const isSquares = liveContest?.contestType === ContestType.SQUARES;
-  if (isSquares) return <Navigate replace to={buildLeagueContestEntryLinkPath(leagueCode, contestId, entryId)} />;
+  // Before the entry is read: a withdrawn squares entry is not there to read, and its link still lands on the board.
+  if (liveContest?.entryMethod === ContestEntryMethod.BOXES) return <EntryOnBoard />;
 
   return (
     <PageByRead
@@ -51,6 +51,12 @@ export function ContestEntryPage() {
   );
 }
 
+/** An entry of boxes, opened on the contest's own page. */
+function EntryOnBoard() {
+  const { contestId = '', entryId = '', leagueCode = '' } = useParams<{ contestId: string; entryId: string; leagueCode: string }>();
+  return <Navigate replace to={buildLeagueContestEntryLinkPath(leagueCode, contestId, entryId)} />;
+}
+
 /** The entry on one of its slots: the one the API opens it on until the viewer turns to another. */
 function EntryOnSlot({ contest, entry }: { contest: ContestDetailDto; entry: ContestEntryDetailDto }) {
   const [requestedSlotId, setRequestedSlotId] = useState<string | null>(null);
@@ -61,26 +67,27 @@ function EntryOnSlot({ contest, entry }: { contest: ContestDetailDto; entry: Con
   const editRefusal = slotRow?.editRefusal ?? null;
   const canEdit = slotRow !== undefined && editRefusal === null;
 
-  if (contest.contestType === ContestType.PICK_EM || contest.contestType === ContestType.SURVIVOR) {
-    const switcher = <WeekSwitcher contest={contest} entry={entry} onChange={setRequestedSlotId} slot={slot} />;
-    return canEdit && slot !== null
-      ? <PickEmEntryPage contest={contest} entry={entry} key={slot.contestSeasonSlotId} slot={slot} switcher={switcher} />
-      : <EntryResultPage contest={contest} editRefusal={editRefusal} entry={entry} slot={slot} switcher={switcher} />;
+  const result = (switcher: ReactNode) => <EntryResultPage contest={contest} editRefusal={editRefusal} entry={entry} slot={slot} switcher={switcher} />;
+
+  // How an entry is made is the API's answer (#4377), never worked out from the contest type.
+  switch (contest.entryMethod) {
+    case ContestEntryMethod.GAME_PICKS: {
+      const switcher = <WeekSwitcher contest={contest} entry={entry} onChange={setRequestedSlotId} slot={slot} />;
+      return canEdit && slot !== null
+        ? <PickEmEntryPage contest={contest} entry={entry} key={slot.contestSeasonSlotId} slot={slot} switcher={switcher} />
+        : result(switcher);
+    }
+    case ContestEntryMethod.BRACKET:
+      return canEdit ? <BracketEntryPage contest={contest} entry={entry} /> : result(null);
+    case ContestEntryMethod.LINEUP:
+      return canEdit
+        ? <RosterContestEntryPage contest={contest} entry={entry} />
+        : result(<PlayedEventSwitcher contest={contest} onChange={setRequestedSlotId} slot={slot} />);
+    case ContestEntryMethod.BOXES:
+      return <EntryOnBoard />;
+    default:
+      return assertNever(contest.entryMethod, 'entry method');
   }
-  if (canEdit) {
-    return contest.contestType === ContestType.BRACKET
-      ? <BracketEntryPage contest={contest} entry={entry} />
-      : <RosterContestEntryPage contest={contest} entry={entry} />;
-  }
-  return (
-    <EntryResultPage
-      contest={contest}
-      editRefusal={editRefusal}
-      entry={entry}
-      slot={slot}
-      switcher={contest.contestFormat === ContestFormat.ROSTER ? <PlayedEventSwitcher contest={contest} onChange={setRequestedSlotId} slot={slot} /> : null}
-    />
-  );
 }
 
 /** The weeks (or a playoff's rounds, #785) of a contest picked week by week: each covered slot an event plays, with the entry's status in it. */

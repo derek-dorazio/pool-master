@@ -140,6 +140,18 @@ describe("Page", () => {
   });
 });
 
+describe("Page, after Try again", () => {
+  it("moves the keyboard to the start of what loaded, where the failed line was", async () => {
+    inApp(teamPage(vi.fn(there("Sharks")).mockRejectedValueOnce(new ApiError({}, 500))));
+    const button = await screen.findByRole("button", { name: "Try again" });
+    button.focus();
+    fireEvent.click(button);
+
+    await screen.findByText("Sharks owners");
+    expect(screen.getByText("Loaded.")).toHaveFocus();
+  });
+});
+
 describe("PageByRead", () => {
   const byRead = (send: () => Promise<{ team: Team }>) => (
     <PageByRead failed="We couldn't load this team." loading="Loading this team..." reads={readOf("team", send)} testId="address" wayBack={allTeams}>
@@ -169,9 +181,12 @@ describe("PageByRead", () => {
     const failed = await screen.findByTestId("address-error");
     expect(failed).toHaveTextContent("We couldn't load this team.");
     expect(screen.getByTestId("address-header")).toBeInTheDocument();
-    fireEvent.click(within(failed).getByRole("button", { name: "Try again" }));
+    const button = within(failed).getByRole("button", { name: "Try again" });
+    button.focus();
+    fireEvent.click(button);
 
     expect(await screen.findByTestId("sharks")).toBeInTheDocument();
+    expect(screen.getByText("Loaded.")).toHaveFocus();
   });
 
   it("says a thing that is not there is not, with its one way back", async () => {

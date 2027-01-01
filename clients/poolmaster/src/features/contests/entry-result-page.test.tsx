@@ -78,7 +78,7 @@ afterEach(() => {
 
 describe('An entry\'s page once its picks have closed', () => {
   const liveLineup = (overrides: Partial<ContestDetailDto> = {}) => bracketContestFixture({
-    sport: 'GOLF', status: 'ACTIVE', contestType: 'TIERED', contestFormat: 'ROSTER',
+    sport: 'GOLF', status: 'ACTIVE', contestType: 'TIERED', contestFormat: 'ROSTER', entryMethod: 'LINEUP',
     sportEvents: [event('event-1', { ...REVEALED, participantType: 'INDIVIDUAL', scoringFamily: 'STROKE_PLAY' })],
     ...overrides,
   });
@@ -133,7 +133,7 @@ describe('An entry\'s page once its picks have closed', () => {
 
   it('shows a lineup\'s picks with their scores, what a dropped pick means and what the lineup cost', async () => {
     renderEntry({
-      contest: bracketContestFixture({ sport: 'GOLF', status: 'ACTIVE', contestType: 'BUDGET_PICK', contestFormat: 'ROSTER', sportEvents: [event('event-1', { ...REVEALED, participantType: 'INDIVIDUAL', scoringFamily: 'STROKE_PLAY' })] }),
+      contest: bracketContestFixture({ sport: 'GOLF', status: 'ACTIVE', contestType: 'BUDGET_PICK', contestFormat: 'ROSTER', entryMethod: 'LINEUP', sportEvents: [event('event-1', { ...REVEALED, participantType: 'INDIVIDUAL', scoringFamily: 'STROKE_PLAY' })] }),
       standing: standingWith(rosterPicks({
         spend: { spent: 48500, salaryCap: 50000 },
         picks: [standingPick({ tierNumber: null, price: 9500 }), standingPick({ pickId: 'pick-2', participantName: 'Rory McIlroy', isDropped: true })],
@@ -191,7 +191,7 @@ describe('An entry\'s page once its picks have closed', () => {
 
   it.each([['Player', true], ['Team', false]])('heads the picks %s when picksPlayers is %s, in the one sport whose competitors are teams', async (heading, picksPlayers) => {
     renderEntry({
-      contest: bracketContestFixture({ picksPlayers, sport: 'BASKETBALL', status: 'ACTIVE', contestType: 'TIERED', contestFormat: 'ROSTER', sportEvents: [event('event-1', REVEALED)] }),
+      contest: bracketContestFixture({ picksPlayers, sport: 'BASKETBALL', status: 'ACTIVE', contestType: 'TIERED', contestFormat: 'ROSTER', entryMethod: 'LINEUP', sportEvents: [event('event-1', REVEALED)] }),
       standing: standingWith(rosterPicks()),
     });
 
@@ -256,7 +256,7 @@ describe('An entry\'s page once its picks have closed', () => {
 });
 
 describe('An entry\'s page before its picks are revealed', () => {
-  const closedLineup = (overrides: Partial<ContestDetailDto> = {}) => bracketContestFixture({ sport: 'GOLF', status: 'OPEN', contestType: 'TIERED', contestFormat: 'ROSTER', sportEvents: [event('event-1')], ...overrides });
+  const closedLineup = (overrides: Partial<ContestDetailDto> = {}) => bracketContestFixture({ sport: 'GOLF', status: 'OPEN', contestType: 'TIERED', contestFormat: 'ROSTER', entryMethod: 'LINEUP', sportEvents: [event('event-1')], ...overrides });
 
   const closedOwn = (overrides: Partial<ContestEntryDetailDto> = {}) => entryDetail({
     id: 'entry-1', slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'SUBMITTED', editRefusal: 'LOCKED' }], resultSlotIds: [], ...overrides,
@@ -304,7 +304,7 @@ describe('An entry\'s page before its picks are revealed', () => {
     ['it was never submitted', 'NOT_SUBMITTED_IN_TIME', 'Not submitted before entries closed.'],
   ] as const)('tells the viewer why there is nothing in their own bracket to pick or read when %s, reading no standing', async (_state, editRefusal, words) => {
     renderEntry({
-      contest: closedLineup({ contestType: 'BRACKET', contestFormat: 'PREDICTION' }),
+      contest: closedLineup({ contestType: 'BRACKET', contestFormat: 'PREDICTION', entryMethod: 'BRACKET' }),
       entry: closedOwn({ slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'DRAFT', editRefusal }] }),
     });
 
@@ -443,7 +443,7 @@ describe('A weekly entry\'s page', () => {
   it('turns a two-event lineup to the event already played, leaving out one still to start', async () => {
     const events = [event('race-1', { ...REVEALED, name: 'Race 1' }), event('race-2', { ...REVEALED, name: 'Race 2' }), event('race-3', { name: 'Race 3' })];
     renderEntry({
-      contest: bracketContestFixture({ sport: 'GOLF', status: 'ACTIVE', contestType: 'TIERED', contestFormat: 'ROSTER', sportEvents: events }),
+      contest: bracketContestFixture({ sport: 'GOLF', status: 'ACTIVE', contestType: 'TIERED', contestFormat: 'ROSTER', entryMethod: 'LINEUP', sportEvents: events }),
       entry: entryDetail({ slots: [{ contestSeasonSlotId: 'contest-slot-race-1', status: 'SUBMITTED', editRefusal: 'LOCKED' }], shownSlotId: 'contest-slot-race-2', resultSlotIds: ['contest-slot-race-1', 'contest-slot-race-2'] }),
       standing: standingWith(rosterPicks()),
     });
