@@ -12,6 +12,7 @@
  */
 // First, before the app is built: no leaderboard is kept, so each board below is computed afresh.
 import { createEventRounds } from '../../support/slotted-events';
+import { TEST_TUNING } from '../../support/system-config';
 import { enterGolfRound } from '../golf-rounds';
 import { ContestEntryStatus, ContestStatus, PickEmMode, ContestType, SportEventStatus, contestEntryStatusMoveTo } from '@poolmaster/shared/domain';
 import { CupProjectionResponseSchema } from '@poolmaster/shared/dto';
@@ -302,7 +303,7 @@ describe('live positions read together (#1315)', () => {
     const contestIds: string[] = [];
     for (const [index, seed] of seeds.entries()) contestIds.push((await seed(seeded, index)).contestId);
     const [leader, trailer] = seeded.squads.map((squad) => squad.id);
-    const contests = createContestService(integrationAdapters(getAppPrisma()), getApp().log, { planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
+    const contests = createContestService(integrationAdapters(getAppPrisma()), getApp().log, { planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers(), cache: TEST_TUNING.cache });
 
     const rows = await integrationAdapters().contests.findRowsByIds(contestIds);
     const batched = await contests.livePositionsOfMany(rows);

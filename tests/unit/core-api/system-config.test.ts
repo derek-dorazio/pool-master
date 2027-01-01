@@ -40,6 +40,13 @@ describe('readSystemConfig', () => {
     expect(tuning.timeout).toEqual(read().tuning.timeout);
   });
 
+  it('takes 0 for each cache lifetime and bound, so a lane that reads right after a write keeps nothing', () => {
+    const { tuning } = read({ SYSTEM_CONFIG_CACHE_LIVE_MS: '0', SYSTEM_CONFIG_CACHE_BOARD_STALE_MS: '0', SYSTEM_CONFIG_CACHE_BOARD_MAX_BOARDS: '0' });
+
+    expect(tuning.cache).toMatchObject({ liveMs: 0, board: { staleMs: 0, maxBoards: 0 } });
+    expect(read().tuning.cache).toMatchObject({ liveMs: 30_000, board: { staleMs: 60_000, maxBoards: 2_000 } });
+  });
+
   it('keeps the default for a variable set to nothing, as .env.example lists them', () => {
     expect(read({ SYSTEM_CONFIG_JOBS_CONCURRENCY: ' ' }).tuning).toEqual(read().tuning);
   });

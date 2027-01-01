@@ -16,7 +16,7 @@ import { readTaskRole, taskRolePlan } from './core/task-role';
 import { PostgresJobLock } from './core/job-lock';
 import { createCdnInvalidator } from './core/cdn-invalidator';
 import { systemClock } from './core/clock';
-import { LeagueMembershipCache, readLeagueMembershipCacheTtlMs } from './core/league-membership-cache';
+import { LeagueMembershipCache } from './core/league-membership-cache';
 import { countingQueries } from './core/request-query-usage';
 import { separateRelationLoads } from './core/relation-load-strategy';
 
@@ -62,7 +62,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   // Each write route and job runs in one unit of work, and a write outside one throws (#3005).
   const prisma = unitOfWorkClient(countingQueries(separateRelationLoads(new PrismaClient())), unitOfWorkLimits(config.tuning).request);
   // This task's league membership reads, kept for a short TTL (#1355): every membership adapter reads through it.
-  const leagueMembershipCache = new LeagueMembershipCache(readLeagueMembershipCacheTtlMs(process.env), systemClock);
+  const leagueMembershipCache = new LeagueMembershipCache(config.tuning.cache.liveMs, systemClock);
   // Every repository, reader and transaction adapter, built once (#3004) by the one owner of its kind of data (#3975): the owner's named readers and writers, and nothing of its adapters.
   const owners = buildOwners(prisma, { leagueMembershipCache, tuning: config.tuning });
   const isOpenApiExport = process.env.OPENAPI_EXPORT === 'true';

@@ -67,7 +67,7 @@ import { buildAdminOverrideOffers,
 import { readTaskRole, taskRolePlan } from '../../packages/core-api/src/core/task-role';
 import { PostgresJobLock } from '../../packages/core-api/src/core/job-lock';
 import { countingQueries } from '../../packages/core-api/src/core/request-query-usage';
-import { LeagueMembershipCache, readLeagueMembershipCacheTtlMs } from '../../packages/core-api/src/core/league-membership-cache';
+import { LeagueMembershipCache } from '../../packages/core-api/src/core/league-membership-cache';
 import { createEventPageService } from '../../packages/core-api/src/modules/event-pages/wiring';
 import type { EventPageService } from '../../packages/core-api/src/modules/event-pages/service';
 import { createContestOpeningReader, createNoticeOfferingsReader } from '../../packages/core-api/src/modules/contest-management/wiring';
@@ -228,7 +228,7 @@ let backgroundJobsHeld = false;
  */
 /** Every adapter, as the app's composition root builds them, over the test client. */
 /** The test process's one league membership cache, as index.ts builds the app's: the test app and every adapter a test builds share it. */
-export const leagueMembershipCache = new LeagueMembershipCache(readLeagueMembershipCacheTtlMs(process.env), () => new Date());
+export const leagueMembershipCache = new LeagueMembershipCache(TEST_TUNING.cache.liveMs, () => new Date());
 
 /** Which actions an override offers now (#3349), over the test database: what a hand-built findings service is given. */
 export function integrationOverrideOffers(prisma: AppDatabase = getAppPrisma()) {
@@ -372,6 +372,7 @@ export function integrationContestService(prisma: AppDatabase = getAppPrisma(), 
   return createContestService(integrationAdapters(prisma), wiring.logger ?? fakeLogger(), {
     planEntitlements: wiring.planEntitlements ?? integrationPlanEntitlements(prisma),
     tiers: integrationTiers(prisma),
+    cache: systemConfig.tuning.cache,
     ...(wiring.email && { email: wiring.email }),
     ...(wiring.appBaseUrl !== undefined && { appBaseUrl: wiring.appBaseUrl }),
   });

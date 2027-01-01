@@ -138,6 +138,33 @@ const SYSTEM_TUNING = {
     /** A unit of work that holds its transaction this long is logged, whether a route's, a job's or a sweep's. */
     slowTransactionMs: wholeNumber(3_000, { min: 100, max: 10 * 60_000 }),
   },
+  /** How long an answer may be kept and served again. 0 keeps nothing, as the functional API lane runs. */
+  cache: {
+    /**
+     * What a task keeps of a read people poll: a public read, a contest's status check and a
+     * caller's ACTIVE league membership (#1181, #4095, #1438).
+     */
+    liveMs: wholeNumber(30_000, { min: 0, max: 10 * 60_000 }),
+    /** The kept leaderboards (#3089, #3114). */
+    board: {
+      /** How long after it was last current a board is still sent while its successor computes. */
+      staleMs: wholeNumber(60_000, { min: 0, max: 10 * 60_000 }),
+      /** How many boards a task keeps; the least recently read goes first. */
+      maxBoards: wholeNumber(2_000, { min: 0, max: 100_000 }),
+    },
+    /** The public reads CloudFront and browsers may keep (#1181). */
+    public: {
+      /** At CloudFront. */
+      sharedMs: wholeNumber(60 * 60_000, { min: 0, max: 24 * 60 * 60_000 }),
+      /** In the browser. */
+      browserMs: wholeNumber(5 * 60_000, { min: 0, max: 60 * 60_000 }),
+      /**
+       * How long past `sharedMs` a copy is still served while CloudFront fetches the next: the
+       * header's `stale-while-revalidate`, part of the one public header and so of this group.
+       */
+      staleMs: wholeNumber(60_000, { min: 0, max: 10 * 60_000 }),
+    },
+  },
   /** What only the background job runner can have, so no shared profile fits. */
   jobs: {
     /** Jobs a task runs at once: few, so a burst of jobs never takes the pool that serves requests. */

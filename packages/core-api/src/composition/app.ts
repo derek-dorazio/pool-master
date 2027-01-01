@@ -63,7 +63,6 @@ import { SquadService } from '../modules/squads/service';
 import { SquadOwnerInvitationService } from '../modules/squads/owner-invitation-service';
 import { YearReviewService } from '../modules/history/year-review-service';
 import { contestManagementModule } from '../modules/contest-management/routes';
-import { readPublicReadCacheTtlMs } from '../core/public-cache';
 import { ReadCache } from '../core/read-cache';
 import type { ContestConfigTemplateChoiceDto, ContestConfigTemplateDto, LiveScoreResult } from '@poolmaster/shared/dto';
 import type { SportLeagueListResponse, SportListResponse } from '@poolmaster/shared/dto/sport-catalog.dto';
@@ -353,7 +352,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   // A contest going live or completing queues its league's email as a job (#1387).
   const contestEmailJobs = createContestEmailJobs(ports, { notices: contestNotices, logger: app.log, readEmailConfig: () => appSettings.get(EMAIL_SETTINGS) });
   // The one contest service (#3004): the contest routes, entry receipts, cups and the leaderboards.
-  const contestService = createContestService(ports, app.log, { planEntitlements, tiers, email, appBaseUrl });
+  const contestService = createContestService(ports, app.log, { planEntitlements, tiers, email, appBaseUrl, cache: tuning.cache });
   // What follows each change (#1946): built once, with every dependency its handlers need.
   const domainEvents = new DomainEvents({
     queue: backgroundJobs,
@@ -791,7 +790,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   // Reads this build's version-info.json: a build without one refuses to start.
   const versionService = new VersionService(readVersionInfo(), readAppEnv(), process.version);
   app.register(versionModule, { prefix: '/version', operationId: 'getRootVersion', versionService });
-  app.register(etagPlugin, { now: now });
+  app.register(etagPlugin, { now: now, publicLifetimes: tuning.cache.public });
   app.setErrorHandler(globalErrorHandler);
 
   // =========================================================================
@@ -1180,7 +1179,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   app.register(invitationsModule, { prefix: '/api/v1/invitations', invitationService, users: ports.users });
   app.register(teamInvitationsModule, { prefix: '/api/v1/team-invitations', squadOwnerInvitationService, authService, signInRateLimit });
   // The public reads each API task keeps for a TTL (#1181): built here and handed in, as a route file builds nothing (#3244).
-  const publicReadTtlMs = readPublicReadCacheTtlMs(edges.env);
+  const publicReadTtlMs = tuning.cache.liveMs;
   // Every write here is refused in an inactive league (#2692): the service checks the contest it loads (`assertLeagueWritable`), at no extra query.
   const contestManagementService = createContestManagementService(ports, app.log, planEntitlements, {
     domainEvents,

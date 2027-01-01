@@ -10,12 +10,16 @@ import { ContestOpening, ContestType, LeaguePhase, MatchFormat, SlotKind, Sport,
 import type { ContestOpeningWindow } from '../../../packages/core-api/src/modules/contest-management/contest-opening';
 import { createEventPageHandlers } from '../../../packages/core-api/src/modules/event-pages/handler';
 import { EventPageService, type EventPageServiceDeps, type EventPageReadView, type EventPageView } from '../../../packages/core-api/src/modules/event-pages/service';
-import { PUBLIC_CACHE_CONTROL } from '../../../packages/core-api/src/core/public-cache';
+import { publicCacheControlOf } from '../../../packages/core-api/src/core/public-cache';
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
 import { etagPlugin } from '../../../packages/core-api/src/plugins/etag-support';
+import { TEST_TUNING } from '../../support/system-config';
 import { buildTestFastify } from '../../support/test-fastify';
 import { NO_POLL_SIZES } from '../../support/week-polls';
 import { withTypeDefinition } from '../../support/contest-type-definitions';
+
+/** The header of a public answer nothing is due to change, at the default lifetimes. */
+const PUBLIC_HEADER = publicCacheControlOf(TEST_TUNING.cache.public);
 
 const STAMP = new Date('2026-10-01T00:00:00.000Z');
 const PAGE: EventPage = { id: 'page-cw', sport: Sport.FOOTBALL, sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend', displayOrder: 20, isActive: true, redirectTo: null, sportLeagueId: 'cw', sportLeagueName: 'Championship Weekend', sportLeagueCompetitionSlotId: 'conference-championships' };
@@ -81,7 +85,7 @@ async function appClosingAt(cutoffs: Array<() => Date>): Promise<{ app: FastifyI
     pages: new ReadCache<EventPageReadView>(60_000),
   }, () => new Date());
   const app = buildTestFastify();
-  await app.register(etagPlugin, { now: () => new Date() });
+  await app.register(etagPlugin, { now: () => new Date(), publicLifetimes: TEST_TUNING.cache.public });
   await app.register((scope) => {
     scope.get('/', handlers.listEventPages);
     scope.get('/:sportUrlSegment/:sportLeagueUrlSegment/:urlSegment', handlers.getEventPage);
@@ -116,7 +120,7 @@ async function appWithNextUp(closes: { page: () => Date; superBowl: () => Date }
   });
   const handlers = createEventPageHandlers(service, { lists: new ReadCache<EventPageView[]>(60_000), pages: new ReadCache<EventPageReadView>(60_000) }, () => new Date());
   const app = buildTestFastify();
-  await app.register(etagPlugin, { now: () => new Date() });
+  await app.register(etagPlugin, { now: () => new Date(), publicLifetimes: TEST_TUNING.cache.public });
   await app.register((scope) => {
     scope.get('/:sportUrlSegment/:sportLeagueUrlSegment/:urlSegment', handlers.getEventPage);
   }, { prefix: '/api/v1/event-pages' });
@@ -141,7 +145,7 @@ describe('event page routes (#1181)', () => {
 
     const page = await app.inject({ method: 'GET', url: '/api/v1/event-pages/football/nfl/championship-weekend' });
 
-    expect(page.headers['cache-control']).toBe(PUBLIC_CACHE_CONTROL);
+    expect(page.headers['cache-control']).toBe(PUBLIC_HEADER);
     await app.close();
   });
 
@@ -161,8 +165,8 @@ describe('event page routes (#1181)', () => {
     const again = await app.inject({ method: 'GET', url: '/api/v1/event-pages/football/nfl/championship-weekend' });
 
     expect(computed()).toBe(2);
-    expect(page.headers['cache-control']).toBe(PUBLIC_CACHE_CONTROL);
-    expect(again.headers['cache-control']).toBe(PUBLIC_CACHE_CONTROL);
+    expect(page.headers['cache-control']).toBe(PUBLIC_HEADER);
+    expect(again.headers['cache-control']).toBe(PUBLIC_HEADER);
     await app.close();
   });
 

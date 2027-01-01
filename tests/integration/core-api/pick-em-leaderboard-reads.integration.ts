@@ -28,6 +28,7 @@ import { sideLineBody } from '../../support/match-requests';
 import { setEventSlotsStatusByHand } from '../../support/slot-status-by-hand';
 import { writePicks } from '../../support/prediction-writes';
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
+import { TEST_TUNING } from '../../support/system-config';
 import { testDomainEvents } from '../../support/domain-events';
 import { asJobUnit, asWriteRoute, asWriteRouteCalls, cleanupTestData, createTestUser, eachCallAsWriteRoute, getApp, getPrisma, integrationAdapters, integrationSettlementWiring, integrationTiers, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { recordStatements, statementCounts, statementsNamingScores, statementsOn, StatementVerb } from '../statement-log';
@@ -209,7 +210,7 @@ async function midSeason(settledWeeks = 4) {
 describe('ContestService.getPickEmLeaderboard reads (#762)', () => {
   it('reads the scores of only the week under way and no settled week\'s, and the same statements for four settled weeks as for one', async () => {
     const season = await midSeason();
-    const service = createContestService(integrationAdapters(), getApp().log, { planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
+    const service = createContestService(integrationAdapters(), getApp().log, { planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers(), cache: TEST_TUNING.cache });
 
     const { result: leaderboard, statements } = await recordStatements(() => service.getPickEmLeaderboard(season.contest.id, season.viewerId).then((read) => read.board));
 
@@ -219,7 +220,7 @@ describe('ContestService.getPickEmLeaderboard reads (#762)', () => {
     expect(season.weeks.filter((week) => scoreReads.some(({ params }) => params.includes(week.event.id))).map((week) => week.event.name)).toEqual(['Week 5']);
     // The season costs the same statements with four settled weeks as with one.
     const short = await midSeason(1);
-    const { statements: ofShort } = await recordStatements(() => createContestService(integrationAdapters(), getApp().log, { planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() }).getPickEmLeaderboard(short.contest.id, short.viewerId));
+    const { statements: ofShort } = await recordStatements(() => createContestService(integrationAdapters(), getApp().log, { planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers(), cache: TEST_TUNING.cache }).getPickEmLeaderboard(short.contest.id, short.viewerId));
     expect(statementCounts(statements)).toEqual(statementCounts(ofShort));
     expect(leaderboard.weeks.map((week) => week.started)).toEqual([true, true, true, true, true, false]);
   });
@@ -227,7 +228,7 @@ describe('ContestService.getPickEmLeaderboard reads (#762)', () => {
   it('scores the week under way live into the entry\'s total and picks right, and counts no pick winning once its games are over or have no score', async () => {
     const season = await midSeason();
 
-    const leaderboard = (await createContestService(integrationAdapters(), getApp().log, { planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() }).getPickEmLeaderboard(season.contest.id, season.viewerId)).board;
+    const leaderboard = (await createContestService(integrationAdapters(), getApp().log, { planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers(), cache: TEST_TUNING.cache }).getPickEmLeaderboard(season.contest.id, season.viewerId)).board;
 
     // Two home wins picked and played; the third game is still to finish.
     expect(leaderboard.entries).toEqual([expect.objectContaining({
@@ -238,7 +239,7 @@ describe('ContestService.getPickEmLeaderboard reads (#762)', () => {
 
   it('counts a pick winning in a game being played from the scores the board already reads, in the same statements as when the game had none', async () => {
     const season = await midSeason();
-    const read = () => createContestService(integrationAdapters(), getApp().log, { planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() }).getPickEmLeaderboard(season.contest.id, season.viewerId).then(({ board }) => board.entries.map((entry) => entry.standing));
+    const read = () => createContestService(integrationAdapters(), getApp().log, { planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers(), cache: TEST_TUNING.cache }).getPickEmLeaderboard(season.contest.id, season.viewerId).then(({ board }) => board.entries.map((entry) => entry.standing));
     const before = await recordStatements(read);
     const third = expectDefined(season.liveWeek.games[2]);
     await eachCallAsWriteRoute(integrationOwners().events.sportEventRoundMatches, ['replaceBracket']).applyResults({
@@ -260,7 +261,7 @@ describe('ContestService.getPickEmLeaderboard reads (#762)', () => {
   it('counts a cancelled week for nothing, reading none of its games or picks', async () => {
     const cancelled = await createWeek('Week 1', new Date(Date.now() - 7 * DAY), SportEventStatus.CANCELLED);
     const { contest, viewerId } = await createPickEmContest([cancelled.event.id]);
-    const service = createContestService(integrationAdapters(), getApp().log, { planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
+    const service = createContestService(integrationAdapters(), getApp().log, { planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers(), cache: TEST_TUNING.cache });
 
     const { result: leaderboard, statements } = await recordStatements(() => service.getPickEmLeaderboard(contest.id, viewerId).then((read) => read.board));
 
@@ -284,7 +285,7 @@ describe('A pick\'em leaderboard read narrowed to My entries (#3173)', () => {
     }
     return season;
   }
-  const service = () => createContestService(integrationAdapters(), getApp().log, { planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
+  const service = () => createContestService(integrationAdapters(), getApp().log, { planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers(), cache: TEST_TUNING.cache });
   const names = (entries: ReadonlyArray<{ name: string }>) => entries.map((entry) => entry.name).sort();
 
   it('answers only the viewer\'s team\'s entries for My entries, through the route in the pick\'em contract', async () => {
@@ -321,7 +322,7 @@ describe('A pick\'em leaderboard read narrowed to My entries (#3173)', () => {
 });
 
 describe('Pick\'em leaderboards kept by the cache (#1435, #3114)', () => {
-  const serviceOn = () => createContestService(integrationAdapters(), getApp().log, { planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
+  const serviceOn = () => createContestService(integrationAdapters(), getApp().log, { planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers(), cache: TEST_TUNING.cache });
   const totalOf = (board: { entries: readonly { id: string; totalText: string | null }[] }, entryId: string) => expectDefined(board.entries.find((entry) => entry.id === entryId)).totalText;
 
   /** Reads the board on `service` until `done` holds of it: a board whose results moved is computed behind the read that found it so. */

@@ -10,7 +10,7 @@
  */
 import { contestCheckAgainAt, startingSlotOf, type CheckTimes, type ContestRow, type ContestStatus, type ContestStatusSource } from '@poolmaster/shared/domain';
 import type { GameTimes } from '@poolmaster/shared/db';
-import { readCacheTtlMs, type ReadCache } from '../../core/read-cache';
+import type { ReadCache } from '../../core/read-cache';
 import { contestCutoff, cutoffFirstStart, cutoffLock } from './entry-window';
 
 /** What the check keeps of a contest, the same for every viewer: no time worked out from now is kept. */
@@ -31,11 +31,6 @@ export interface ContestStatusCheck extends ContestStatusFacts, CheckTimes {
 }
 
 export type ContestStatusCache = ReadCache<ContestStatusFacts | null>;
-
-/** The TTL from `CONTEST_STATUS_CACHE_TTL_MS`, in milliseconds, else 30 seconds; see `readCacheTtlMs`. */
-export function readContestStatusCacheTtlMs(env: NodeJS.ProcessEnv): number {
-  return readCacheTtlMs(env, 'CONTEST_STATUS_CACHE_TTL_MS');
-}
 
 /**
  * The facts of a contest as `findStatusSourceById` reads it. Its lock and first start are those of
