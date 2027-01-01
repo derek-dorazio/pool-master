@@ -25,6 +25,12 @@ describe('Icon', () => {
     expect(screen.getByTestId('award')).toHaveAttribute('data-tone', tone);
   });
 
+  it('says no tone when told to take the colour of the text around it', () => {
+    render(<Icon data-testid="award" icon={Award} tone="inherit" />);
+
+    expect(screen.getByTestId('award')).not.toHaveAttribute('data-tone');
+  });
+
   it('lets a page set no class or style on an icon', () => {
     // @ts-expect-error an icon's look is its tone and size
     const classed = <Icon className="size-9" icon={Award} />;
