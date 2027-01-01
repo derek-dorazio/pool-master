@@ -75,6 +75,8 @@ interface EmailTemplateOwnFacts {
     readonly graceMinutes: number;
     /** No reminder goes this many hours after the contest opened, as the opening email has just gone. */
     readonly quietHoursAfterOpened: number;
+    /** One sent less than this many hours before entries close gives the closing time; further ahead, only its date (Derek, #1039). */
+    readonly closingTimeGivenWithinHours: number;
   };
   readonly CONTEST_STANDINGS: {
     /** How many minutes after a round is due its standings may still go. */
@@ -140,3 +142,77 @@ export type SwitchableEmailTemplateKey = {
 
 /** Whom one email is about, as a type: `EmailService.send` requires the league exactly for the LEAGUE ones. */
 export type EmailTemplateScopeOf<Code extends EmailTemplateKey> = (typeof EMAIL_TEMPLATE_DEFINITIONS)[Code]['scope'];
+
+/** What an entry receipt shows (#867): each entry type lists its own content. */
+export const EntryReceiptKind = {
+  /** A roster: its picks by tier, and in a budget contest what they cost against the cap. */
+  LINEUP: 'LINEUP',
+  /** A pick'em week: every game's pick. */
+  GAME_PICKS: 'GAME_PICKS',
+  /** A bracket: its picks for the last rounds, champion first. */
+  BRACKET: 'BRACKET',
+  /** A survivor week: the one team picked. */
+  SURVIVOR: 'SURVIVOR',
+  /** A sweepstakes contest's entry once the draw deals it its picks: nothing to submit or change. */
+  QUICK_PICK: 'QUICK_PICK',
+  /** A squares entry's boxes once the numbers are drawn, each with its two numbers. */
+  SQUARES: 'SQUARES',
+} as const;
+export type EntryReceiptKind = (typeof EntryReceiptKind)[keyof typeof EntryReceiptKind];
+
+/** Why a reminder goes to its reader (#845, catalog row D2), which decides what it asks of them. */
+export const EntryReminderKind = {
+  /** No entry for the event yet, in a contest whose members pick. */
+  NOT_ENTERED: 'NOT_ENTERED',
+  /** An entry saved for the event but not submitted. */
+  DRAFT: 'DRAFT',
+  /** Not in a random draw yet: the draw deals the picks, so joining is all there is to do. */
+  NOT_JOINED: 'NOT_JOINED',
+  /** No box claimed on a squares grid yet. */
+  NO_BOX: 'NO_BOX',
+} as const;
+export type EntryReminderKind = (typeof EntryReminderKind)[keyof typeof EntryReminderKind];
+
+/** What a live standings email reports on (#877), which decides its subject and opening line. */
+export const StandingsMomentKind = {
+  /** A stroke-play round finished, and more rounds remain (catalog row E2). */
+  ROUND: 'ROUND',
+  /** Events of a season contest settled, and more events remain (E6). */
+  EVENT: 'EVENT',
+  /** Pick'em weeks settled, and more weeks remain (E3). */
+  PICK_EM_WEEK: 'PICK_EM_WEEK',
+  /** Survivor weeks settled, and more weeks remain (E3, with E5 for the reader's entries that went out). */
+  SURVIVOR_WEEK: 'SURVIVOR_WEEK',
+  /** Every game of a bracket round has a result, and more rounds remain (E4). */
+  BRACKET_ROUND: 'BRACKET_ROUND',
+} as const;
+export type StandingsMomentKind = (typeof StandingsMomentKind)[keyof typeof StandingsMomentKind];
+
+/** How a contest ended, which decides what its final results email says (#845 F1, F2). */
+export const ContestResultsKind = {
+  /** It settled with places: winners, the final top 10 and the reader's entries (F1, with F3). */
+  SCORED: 'SCORED',
+  /** It ended with no scores: nothing it covered was played (F2). */
+  NO_SCORES: 'NO_SCORES',
+} as const;
+export type ContestResultsKind = (typeof ContestResultsKind)[keyof typeof ContestResultsKind];
+
+/**
+ * When a "New member joined" email goes (#903 B6): at once for each of the first `atOncePerDay` people to
+ * join on a day (US Eastern), and the rest of a busy day together the next day.
+ */
+export const MemberJoinedTiming = {
+  AT_ONCE: 'AT_ONCE',
+  NEXT_DAY: 'NEXT_DAY',
+} as const;
+export type MemberJoinedTiming = (typeof MemberJoinedTiming)[keyof typeof MemberJoinedTiming];
+
+/** Who changed an account's email address, for the email-changed email (#903 A5). */
+export const EmailChangedBy = {
+  ACCOUNT_OWNER: 'ACCOUNT_OWNER',
+  ROOT_ADMIN: 'ROOT_ADMIN',
+} as const;
+export type EmailChangedBy = (typeof EmailChangedBy)[keyof typeof EmailChangedBy];
+
+/** The two commissioner notices a Season slot set's start makes due, one then the other. */
+export type EventNoticeKey = Extract<EmailTemplateKey, 'EVENT_COMING_UP' | 'EVENT_READY_FOR_CONTESTS'>;
