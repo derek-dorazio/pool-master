@@ -3,6 +3,7 @@ import { pathTo } from '@/features/app-shell/navigation/pages';
 import { useAuth } from '@/features/auth/auth-context';
 import { describeExpansionPrices } from '@/features/billing/billing-format';
 import { LandingSection } from '@/features/event-pages/components';
+import { oneLeaguePath } from '@/features/leagues/one-league-path';
 import { useLeaguesQuery } from '@/features/leagues/use-leagues-query';
 import { actionOf, LinkButton, Page, QueryState, useDisplayPreferences } from '@/features/shared/ui';
 import type { ComparedPlanDto, LeaguePlanListResponse } from '@/lib/api';
@@ -19,7 +20,7 @@ function useStart() {
   if (!isAuthenticated) return { label: displayString('page.plans.publicPlansStartFree'), state: { authMode: 'register' }, to: pathTo('landing') };
   return {
     label: displayString('page.plans.publicPlansChooseForA'),
-    to: commissionedLeagues.length === 1 ? pathTo('leaguePlan', { leagueCode: commissionedLeagues[0].leagueCode }) : pathTo('welcome'),
+    to: oneLeaguePath(commissionedLeagues, { one: ({ leagueCode }) => pathTo('leaguePlan', { leagueCode }), otherwise: pathTo('welcome') }),
   };
 }
 
