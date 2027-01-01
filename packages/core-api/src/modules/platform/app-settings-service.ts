@@ -3,8 +3,8 @@
  *
  * Reads are synchronous and come from memory, so hot paths (a mail send, a
  * scheduler tick) never wait on the database. The cache is loaded once before the server reports
- * ready and then refreshed from one query every 30 seconds, which is how a save on one core-api
- * task reaches the others. Reads never write: a missing row means the group's defaults, and a
+ * ready and then refreshed from one query on a timer (the fast check), which is how a save on one
+ * core-api task reaches the others. Reads never write: a missing row means the group's defaults, and a
  * stored row that no longer validates is logged and left alone for an admin to fix while the
  * defaults are used in its place.
  */
@@ -16,8 +16,6 @@ import type { SettingsEnvironment, SettingsGroup } from './settings-group';
 import type { JobsForWrite } from '../background-jobs/background-job-queue';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import { afterCommit } from '../../core/unit-of-work';
-
-export const SETTINGS_REFRESH_INTERVAL_MS = 30_000;
 
 /** What a group currently resolves to, and where that value came from. */
 export interface SettingsState<T> {
@@ -71,7 +69,8 @@ export interface AppSettingsServiceOptions {
   groups: readonly SettingsGroup<unknown>[];
   env: SettingsEnvironment;
   logger?: FastifyBaseLogger;
-  refreshIntervalMs?: number;
+  /** How often another task's save is read in. */
+  refreshIntervalMs: number;
 }
 
 interface GroupEntry {
@@ -101,7 +100,7 @@ export class AppSettingsService {
   constructor(options: AppSettingsServiceOptions) {
     this.repository = options.repository;
     this.logger = options.logger;
-    this.refreshIntervalMs = options.refreshIntervalMs ?? SETTINGS_REFRESH_INTERVAL_MS;
+    this.refreshIntervalMs = options.refreshIntervalMs;
 
     for (const group of options.groups) {
       if (this.entries.has(group.key)) {
@@ -165,7 +164,7 @@ export class AppSettingsService {
    * Re-reads every group in one query, for a reader that must see what is stored now rather than
    * what this task last refreshed: the root admin's settings page, whose `updatedAt` a save then
    * checks against the stored row (#3646). Another task's save reaches this cache only at its next
-   * refresh, up to 30 seconds later, so a page read from the cache could not be saved until then. A
+   * refresh, up to a refresh interval later, so a page read from the cache could not be saved until then. A
    * failure throws.
    */
   async reloadStored(): Promise<void> {

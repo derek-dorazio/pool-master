@@ -48,6 +48,7 @@ import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows
 import { fakeLogger } from '../../support/fake-logger';
 import { syncedBy } from '../../support/selected-mapping';
 import { providerRowsReading } from '../../support/provider-rows-reading';
+import { TEST_TUNING } from '../../support/system-config';
 
 const NOW = new Date('2027-04-15T12:00:00.000Z');
 const DAY_MS = 24 * 60 * 60_000;
@@ -1310,7 +1311,7 @@ describe('sync finding retention', () => {
     const batches = [500, 3];
     const retention = calledVia(new SyncFindingRetention({
       deleteResolvedBatchBefore: async (before) => { befores.push(before); return batches.shift() ?? 0; },
-    }), viaSweep);
+    }, TEST_TUNING.size.deleteBatch), viaSweep);
 
     const deleted = await retention.purge(NOW);
 

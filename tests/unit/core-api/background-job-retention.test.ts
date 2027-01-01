@@ -22,7 +22,7 @@ describe('background job retention (#1440, #3309)', () => {
   it('deletes succeeded and closed jobs 30 days after they finished, failed jobs whose next run replaces them by age, and a failure that needs a root admin only once it is past the window and since done', async () => {
     const jobs = repository();
 
-    await expect(new BackgroundJobRetention(jobs, TEST_TUNING.kept.operatorRowsDays).purge(NOW)).resolves.toBe(3 + 1 + 2 + 4);
+    await expect(new BackgroundJobRetention(jobs, TEST_TUNING.kept.operatorRowsDays, TEST_TUNING.size.deleteBatch).purge(NOW)).resolves.toBe(3 + 1 + 2 + 4);
 
     expect(jobs.deleteBatchCompletedBefore.mock.calls.map(([status, cutoff]) => [status, cutoff])).toEqual([[BackgroundJobStatus.SUCCEEDED, CUTOFF], [BackgroundJobStatus.CLOSED, CUTOFF]]);
     const replaced = (Object.keys(BACKGROUND_JOB_FINAL_FAILURE) as BackgroundJobType[]).filter((type) => BACKGROUND_JOB_FINAL_FAILURE[type] === BackgroundJobFinalFailure.NEXT_RUN_REPLACES);

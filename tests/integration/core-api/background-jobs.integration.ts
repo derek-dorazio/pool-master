@@ -290,7 +290,7 @@ describe('background job table (#1440)', () => {
       });
     }
 
-    await asWriteRoute(() => expect(new BackgroundJobRetention(repository(), TEST_TUNING.kept.operatorRowsDays).purge(now)).resolves.toBe(3));
+    await asWriteRoute(() => expect(new BackgroundJobRetention(repository(), TEST_TUNING.kept.operatorRowsDays, TEST_TUNING.size.deleteBatch).purge(now)).resolves.toBe(3));
 
     const kept = await getPrisma().backgroundJob.findMany({ select: { payload: true } });
     expect(kept.map((row) => labelOfEvent.get((row.payload as { sportEventId: string }).sportEventId) ?? '').sort((a, b) => a.localeCompare(b)))

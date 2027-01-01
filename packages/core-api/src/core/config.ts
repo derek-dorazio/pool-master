@@ -88,6 +88,13 @@ const SYSTEM_TUNING = {
     queueMs: wholeNumber(10_000, { min: 100, max: 10 * 60_000 }),
     /** Something a person may notice is late, such as a sync that was just switched back on. */
     fastMs: wholeNumber(60_000, { min: 1_000, max: 60 * 60_000 }),
+    /** Work that follows the clock, where a few minutes late is fine: contests going live, clock-driven emails. */
+    regularMs: wholeNumber(5 * 60_000, { min: 1_000, max: 24 * 60 * 60_000 }),
+    /**
+     * Upkeep whose own times are days long: releasing events, settling championship years, the
+     * nightly cleanup. At most an hour, since the cleanup runs in one hour of the day.
+     */
+    housekeepingMs: wholeNumber(60 * 60_000, { min: 1_000, max: 60 * 60_000 }),
   },
   /** How long one piece of work may take before it is cut off or given to another task. */
   timeout: {
@@ -112,6 +119,13 @@ const SYSTEM_TUNING = {
     },
     /** A claim on queued work: past it the work is due again on any task. Longer than a job's transaction and its wait. */
     leaseMs: wholeNumber(5 * 60_000, { min: 1_000, max: 60 * 60_000 }),
+  },
+  /** How much one read or delete takes at once. */
+  size: {
+    /** Rows a job reads at a time when it works through every league. */
+    workPage: wholeNumber(200, { min: 1, max: 5_000 }),
+    /** Rows each cleanup delete takes at most, so no single statement holds its locks for long. */
+    deleteBatch: wholeNumber(1_000, { min: 1, max: 10_000 }),
   },
   /** What only the background job runner can have, so no shared profile fits. */
   jobs: {

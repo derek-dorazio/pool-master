@@ -1687,7 +1687,7 @@ code defaults that may depend on the environment) and added to `SETTINGS_GROUPS`
 - **Reads are synchronous and never write.** A missing row means the defaults; an invalid
   stored row is logged and served as the defaults, and left for an admin to fix. Nothing creates
   or rewrites a row except a save, so two tasks booting together cannot race.
-- **Every task converges within 30 seconds.** Production runs more than one core-api task; a
+- **Every task converges within the fast check.** Production runs more than one core-api task; a
   value cached once at boot is how a save on one task never reached the other. The cache is
   refreshed from one query on a timer, with no pub/sub.
 - **Stored payloads are read over the defaults, nested objects included, and unknown keys are

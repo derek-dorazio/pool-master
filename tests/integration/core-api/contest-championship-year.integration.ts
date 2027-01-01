@@ -30,6 +30,7 @@ import { selectSyncProvider } from '../../support/league-sync';
 import { beginClosingYearOf } from '../../support/championship-years';
 import { seedEvent } from '../contracts/postgres-rows';
 import { reopenChampionshipYears } from '../../support/teardown-writes';
+import { TEST_TUNING } from '../../support/system-config';
 
 /** When the seeded final contests completed: settlement sets the time with the move to Final. */
 const FINAL_AT = new Date('2026-02-08T23:30:00.000Z');
@@ -251,7 +252,7 @@ describe('the hourly championship year check against Postgres (#2666)', () => {
     }, viaJobHandler);
   };
   // The hourly check, as if run at `now`: it only queues each due year's check job.
-  const sweep = (now: Date) => runnableSweep((sweeps) => new ChampionshipYearSettleScheduler({ sweeps,
+  const sweep = (now: Date) => runnableSweep((sweeps) => new ChampionshipYearSettleScheduler({ intervalMs: TEST_TUNING.checkEvery.housekeepingMs, sweeps,
     unitOfWork: passThroughUnitOfWork,
     years: integrationOwners().championship.championshipYears,
     settleSeasons: integrationAdapters().settleSeasons,

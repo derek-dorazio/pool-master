@@ -25,11 +25,6 @@ import type { Sweep, SweepFactory } from '../../core/locked-sweep';
 import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
 import { drawSweepstakesJob } from './sweepstakes-draw-job';
 
-/** Every minute, so a Sweepstakes draws within a minute of its lock. */
-const SWEEP_INTERVAL_MS = 60 * 1000;
-/** Off the minute the other sweeps start on, so they don't all reach the database together. */
-const FIRST_SWEEP_AFTER_MS = 43 * 1000;
-
 export interface SweepstakesAutoDrawSchedulerOptions {
   contests: Pick<ContestRepository, 'findSweepstakesDueForDraw'>;
   jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
@@ -41,6 +36,8 @@ export interface SweepstakesAutoDrawSchedulerOptions {
   unitOfWork: UnitOfWork;
   logger?: FastifyBaseLogger;
   now: Clock;
+  /** How often the sweep runs. */
+  intervalMs: number;
 }
 
 export class SweepstakesAutoDrawScheduler {
@@ -53,8 +50,7 @@ export class SweepstakesAutoDrawScheduler {
       lockKey: JobLockKey.SWEEPSTAKES_AUTO_DRAW,
       jobLock: options.jobLock,
       unitOfWork: options.unitOfWork,
-      intervalMs: SWEEP_INTERVAL_MS,
-      firstRunAfterMs: FIRST_SWEEP_AFTER_MS,
+      intervalMs: options.intervalMs,
       label: 'Sweepstakes automatic draw sweep',
       logger: options.logger,
     }, () => this.sweep());

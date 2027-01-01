@@ -69,6 +69,7 @@ import { feedWrite } from '../../support/feed-bracket-load';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 import { unexercised } from '../../support/unexercised';
 import type { WholeSportEvent } from '../../support/sport-event-reads';
+import { TEST_TUNING } from '../../support/system-config';
 
 /** Before every event's start in this file, so the release cutoff never depends on today. */
 const NOW = new Date('2026-01-15T12:00:00.000Z');
@@ -103,6 +104,7 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
     testDomainEvents({ sportEventChanged }),
     NO_SETTLE_JOBS,
     () => new Date(),
+    TEST_TUNING.checkEvery.fastMs,
   );
   // The edits' result changes reach the results step (#3113), which writes their jobs to the store.
   const results = testEventResults(domainEvents ?? testDomainEvents({ sportEventChanged }), sportEvents);

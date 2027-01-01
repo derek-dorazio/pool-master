@@ -50,6 +50,7 @@ import { expectSecondRunWritesNothing } from '../run-twice';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { drawRecordedOnAnotherConnection } from '../../support/unreachable-states';
+import { TEST_TUNING } from '../../support/system-config';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -621,7 +622,7 @@ describe('the automatic Sweepstakes draw at cutoff (#2700)', () => {
     });
     return fixture;
   }
-  const sweep = () => runnableSweep((sweeps) => new SweepstakesAutoDrawScheduler({ sweeps, now: () => new Date(),
+  const sweep = () => runnableSweep((sweeps) => new SweepstakesAutoDrawScheduler({ intervalMs: TEST_TUNING.checkEvery.fastMs, sweeps, now: () => new Date(),
     unitOfWork: integrationJobUnitOfWork(getAppPrisma()),
     contests: integrationAdapters().contests,
     jobs: integrationBackgroundJobs().queue,

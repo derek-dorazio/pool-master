@@ -58,6 +58,8 @@ export function createEmailOutbox(options: {
   wakesSender?: boolean;
   /** How often the sender's timer looks for due email. */
   senderTickMs: number;
+  /** Rows each delete of old emails takes at most. */
+  deleteBatchSize: number;
   /** Signs the links that stop an email. */
   jwtSecret: Credential;
 }): EmailOutbox {
@@ -98,7 +100,7 @@ export function createEmailOutbox(options: {
     environment: readAppEnv(options.env ?? process.env),
     unitOfWork: options.unitOfWork,
   });
-  const retention = new EmailMessageRetention(messages);
+  const retention = new EmailMessageRetention(messages, options.deleteBatchSize);
   const systemEmails = new SystemEmailAdminService({ now: systemClock,
     messages,
     users,

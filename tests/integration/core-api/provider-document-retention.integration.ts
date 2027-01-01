@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { ProviderCode, ProviderSyncKind, Sport } from '@poolmaster/shared/domain';
 import { ProviderDocumentRetention } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-document-retention';
 import { asWriteRoute, cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
+import { TEST_TUNING } from '../../support/system-config';
 
 const NOW = new Date('2026-10-29T08:00:00.000Z');
 const DAY_MS = 24 * 60 * 60_000;
@@ -61,7 +62,7 @@ async function keptLabels(): Promise<string[]> {
 }
 
 const repository = () => integrationOwners().ingestion.providerDocuments;
-const purge = () => asWriteRoute(() => new ProviderDocumentRetention(repository()).purge(NOW));
+const purge = () => asWriteRoute(() => new ProviderDocumentRetention(repository(), TEST_TUNING.size.deleteBatch).purge(NOW));
 const SEASON: Scope = { syncKind: ProviderSyncKind.EVENTS, providerSeasonId: '2026' };
 const ROUND: Scope = { syncKind: ProviderSyncKind.SCORES, eventReadId: 'round-1' };
 

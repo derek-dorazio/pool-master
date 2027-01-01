@@ -57,7 +57,7 @@ import { makeSeasonCurrent } from '../../support/current-season';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
-import { JOB_UNIT_OF_WORK } from '../../support/system-config';
+import { JOB_UNIT_OF_WORK, TEST_TUNING } from '../../support/system-config';
 
 let jobLock: PostgresJobLock;
 
@@ -136,7 +136,7 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
   const contestEmailJobs = createContestEmailJobs(integrationAdapters(prisma), { readEmailConfig: () => ({ rescheduleNoticeGapHours: 24 }), notices: contestNotices, logger });
   // Each contest's entry reminder check is a job the reminder sweep queues (#2848).
   const entryReminders = createEntryReminders(integrationAdapters(prisma), { tiers: integrationTiers(), sends: integrationOwners(prisma).contests.contestEntryReminderSends, email, readConfig, appBaseUrl, logger });
-  const commissionerNotices = createCommissionerNotices(integrationAdapters(prisma), { offerings: integrationNoticeOfferings(), email, jobs: jobs.queue, readConfig, appBaseUrl, logger, eventPages: integrationEventPages(prisma) });
+  const commissionerNotices = createCommissionerNotices(integrationAdapters(prisma), { pageSize: TEST_TUNING.size.workPage, offerings: integrationNoticeOfferings(), email, jobs: jobs.queue, readConfig, appBaseUrl, logger, eventPages: integrationEventPages(prisma) });
   const memberJoined = createMemberJoinedNotices(integrationAdapters(prisma), { email, appBaseUrl, logger });
   const planPreviewNotices = createPlanPreviewNotices(integrationAdapters(prisma), { email, readConfig, appBaseUrl, logger, planEntitlements });
   const plans = new LeaguePlanService({ now: () => now, leagues: integrationAdapters(prisma).leagues, planEntitlements, logger });
@@ -165,7 +165,7 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
     sportEventChanged: contestNotices,
   });
   const drawReceipts = integrationDrawReceipts(prisma, { logger: logger, email, appBaseUrl, planEntitlements, domainEvents });
-  const eventLifecycleService = createEventLifecycleService(integrationAdapters(prisma), {
+  const eventLifecycleService = createEventLifecycleService(integrationAdapters(prisma), { goLiveRecheckMs: TEST_TUNING.checkEvery.fastMs,
     now: () => now,
     domainEvents,
     logger,
@@ -174,7 +174,7 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
     findings: integrationSyncFindings(prisma),
     goLiveJobs: jobs.queue,
   });
-  const scheduler = runnableSweep((sweeps) => new EventLifecycleScheduler({ sweeps,
+  const scheduler = runnableSweep((sweeps) => new EventLifecycleScheduler({ intervalMs: TEST_TUNING.checkEvery.regularMs, sweeps,
     unitOfWork: new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK),
     sportEvents: integrationOwners(prisma).events.sportEvents,
     jobs: jobs.queue,
@@ -191,7 +191,7 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
   // Each clock-driven email on its own sweep and lock, as index.ts wires them: each sweep from its
   // due reads and the job starter only, apart from the handlers above (#3415).
   const dueSweeps = integrationDueSweeps(prisma, { jobs: jobs.queue, email, readConfig, logger });
-  const dueSchedulers = Object.values(DueNotificationKind).map((kind) => ({ kind, notifications: dueSweeps[kind] })).map((due) => runnableSweep((sweeps) => new DueNotificationsScheduler({ sweeps, unitOfWork: new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK), ...due, jobLock, logger, now: () => now })));
+  const dueSchedulers = Object.values(DueNotificationKind).map((kind) => ({ kind, notifications: dueSweeps[kind] })).map((due) => runnableSweep((sweeps) => new DueNotificationsScheduler({ intervalMs: TEST_TUNING.checkEvery.regularMs, sweeps, unitOfWork: new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK), ...due, jobLock, logger, now: () => now })));
   /** The lifecycle sweep, then every kind's sweep, as their timers would run them. */
   const sweep = async (): Promise<void> => {
     await scheduler.runSweep();
@@ -505,7 +505,7 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
 
     const one = await dueWeeks(1);
     // No runner here, so every job the sweep queues is still waiting when the next sweep comes.
-    const scheduler = runnableSweep((sweeps) => new EventLifecycleScheduler({ sweeps, now: () => new Date(), unitOfWork: new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK), sportEvents: integrationOwners().events.sportEvents, jobs: integrationBackgroundJobs().queue, jobLock, logger: fakeLogger() }));
+    const scheduler = runnableSweep((sweeps) => new EventLifecycleScheduler({ intervalMs: TEST_TUNING.checkEvery.regularMs, sweeps, now: () => new Date(), unitOfWork: new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK), sportEvents: integrationOwners().events.sportEvents, jobs: integrationBackgroundJobs().queue, jobLock, logger: fakeLogger() }));
     const { statements: forOne } = await recordStatements(() => scheduler.runSweep());
     const three = await dueWeeks(3);
     const { statements: forFour } = await recordStatements(() => scheduler.runSweep());
@@ -594,7 +594,7 @@ describe('commissioner notices, a page of leagues at a time (#2825)', () => {
     const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
     const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig, planEntitlements: integrationPlanEntitlements(prisma), env: process.env, logger: fakeLogger(), wakesSender: false });
     // Called as its job handler calls it, so the jobs it asks for know what started them.
-    const notices = calledVia(createCommissionerNotices(integrationAdapters(prisma), {
+    const notices = calledVia(createCommissionerNotices(integrationAdapters(prisma), { pageSize: TEST_TUNING.size.workPage,
       offerings: integrationNoticeOfferings(), email, jobs: integrationBackgroundJobs(prisma).queue, readConfig, appBaseUrl: 'https://app.example.test', logger: fakeLogger(), eventPages: integrationEventPages(prisma),
     }), viaJobHandler);
     // The page starts at this league: the one before it in id order is the page before's last.
@@ -622,6 +622,7 @@ describe('commissioner notices, a page of leagues at a time (#2825)', () => {
       leagues: adapters.leagues,
       favorites: adapters.leagueFavoriteSportLeagues,
       offerings: integrationNoticeOfferings(prisma),
+      pageSize: TEST_TUNING.size.workPage,
       readConfig,
       email,
     });

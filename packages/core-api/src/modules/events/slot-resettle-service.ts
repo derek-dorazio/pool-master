@@ -43,7 +43,6 @@ import { SportEventError } from './errors';
 import type { SlotResettleNotices } from '../notifications/slot-resettle-notices';
 import type { SlotResettleContestLine } from '../email/system-email-templates';
 import {
-  RESETTLE_CHECK_EVERY_MS,
   RESETTLE_GIVE_UP_AFTER_MS,
   ResettleOf,
   closeResettledSlotFindingsJob,
@@ -76,6 +75,8 @@ export interface SlotResettleServiceDeps {
   /** Builds the Re-settle's job, which the root admin's route starts (#3152); the job's own fan-out is its answer. */
   jobs: JobRequests;
   now: Clock;
+  /** How long its jobs wait between looks at a slot or its contests: they settle in minutes. */
+  recheckMs: number;
   logger?: FastifyBaseLogger;
 }
 
@@ -208,7 +209,7 @@ export class SlotResettleService {
         // Its next look is the slot's own job again, under the slot's key, so every correction
         // while it waits joins it, and the findings they raise are resolved by it (#3060). A
         // claimed job holds no key, so waiting in place would let each correction queue another.
-        const nextLook = new Date(now.getTime() + RESETTLE_CHECK_EVERY_MS);
+        const nextLook = new Date(now.getTime() + this.deps.recheckMs);
         return new QueuesJobs(
           [resettleSlotContestsJob(this.deps.jobs, { of, seasonSlotId, sportEventId, requestedAt: nextLook, askedAt: new Date(askedAt) }, nextLook)],
           () => ({ changedCount: 0, result: { waitingForSlotUntil: nextLook.toISOString() } }),
@@ -225,7 +226,7 @@ export class SlotResettleService {
     // One job per contest it settles again, and the job that closes the slot's findings (18.B).
     return new QueuesJobs([
       ...contests.map((contest) => resettleContestJob(this.deps.jobs, { contestId: contest.contestId, seasonSlotId, requestedAt })),
-      closeResettledSlotFindingsJob(this.deps.jobs, { of, seasonSlotId, sportEventId, requestedAt, askedAt }, this.now()),
+      closeResettledSlotFindingsJob(this.deps.jobs, { of, seasonSlotId, sportEventId, requestedAt, askedAt }, new Date(this.now().getTime() + this.deps.recheckMs)),
     ], (queued) => {
       this.deps.logger?.info(
         { action: 'events.slotResettle.queued', data: { seasonSlotId, sportEventId, contests: contests.length } },
@@ -332,7 +333,7 @@ export class SlotResettleService {
         await tell('CONTESTS_NOT_RESETTLED');
         return { changedCount: 0, result: { contestsNotResettled: waiting.length } };
       }
-      return new RunAgainLater(new Date(now.getTime() + RESETTLE_CHECK_EVERY_MS), `${waiting.length} contest(s) not settled again yet`);
+      return new RunAgainLater(new Date(now.getTime() + this.deps.recheckMs), `${waiting.length} contest(s) not settled again yet`);
     }
     const resolved = await this.deps.findings.resolveResettledSlot(payload.seasonSlotId, requestedAt);
     await tell('RESETTLED');

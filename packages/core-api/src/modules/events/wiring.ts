@@ -853,6 +853,8 @@ export function createEventLifecycleService(
     goLiveJobs: EventLifecycleContestDeps['goLiveJobs'];
     /** The clock its jobs read once at their start; the wall clock unless a caller names another (#3082). */
     now: Clock;
+    /** How soon a settle job looks again for a contest not live yet. */
+    goLiveRecheckMs: number;
   },
 ): EventLifecycleService {
   return new EventLifecycleService(
@@ -867,6 +869,7 @@ export function createEventLifecycleService(
     options.domainEvents,
     { contestSettlement: options.contestSettlement, jobs: options.jobs, activeJobs: ports.backgroundJobs, slots: ports.slotStatuses },
     options.now,
+    options.goLiveRecheckMs,
     options.logger,
   );
 }

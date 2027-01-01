@@ -14,7 +14,10 @@ const DAY_MS = 24 * 60 * 60_000;
 export class SyncFindingRetention implements NightlyCleanupStep {
   readonly name = 'syncFindings';
 
-  constructor(private readonly findings: Pick<ProviderSyncFindingRepository, 'deleteResolvedBatchBefore'>) {}
+  constructor(
+    private readonly findings: Pick<ProviderSyncFindingRepository, 'deleteResolvedBatchBefore'>,
+    private readonly batchSize: number,
+  ) {}
 
   /**
    * Deletes the findings resolved more than RESOLVED_SYNC_FINDING_RETENTION_DAYS before `now`, for
@@ -22,6 +25,6 @@ export class SyncFindingRetention implements NightlyCleanupStep {
    */
   purge(now: Date): Promise<number> {
     const before = new Date(now.getTime() - RESOLVED_SYNC_FINDING_RETENTION_DAYS * DAY_MS);
-    return deleteInBatches((limit) => this.findings.deleteResolvedBatchBefore(before, limit));
+    return deleteInBatches((limit) => this.findings.deleteResolvedBatchBefore(before, limit), this.batchSize);
   }
 }

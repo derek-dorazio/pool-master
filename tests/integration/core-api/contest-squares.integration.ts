@@ -23,6 +23,7 @@ import { gameLocksAt, refreshEventLocks } from '../event-locks';
 import { expectDefined } from '../../support/expect-defined';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { squaresDrawOnAnotherConnection, squaresDrawWithRepeatedDigits } from '../../support/unreachable-states';
+import { TEST_TUNING } from '../../support/system-config';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -459,7 +460,7 @@ describe('PrismaSquaresRepository frozen winners', () => {
 
 describe('the automatic draw sweep queues one job per due board', () => {
   const KICKOFF = new Date('2030-02-03T23:30:00.000Z');
-  const sweepAt = () => runnableSweep((sweeps) => new SquaresAutoDrawScheduler({ sweeps,
+  const sweepAt = () => runnableSweep((sweeps) => new SquaresAutoDrawScheduler({ intervalMs: TEST_TUNING.checkEvery.fastMs, sweeps,
     unitOfWork: integrationJobUnitOfWork(getAppPrisma()),
     squares: integrationOwners().contests.squares,
     jobs: integrationBackgroundJobs().queue,

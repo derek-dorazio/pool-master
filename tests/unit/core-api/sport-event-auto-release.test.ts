@@ -39,6 +39,7 @@ import { syncedBy } from '../../support/selected-mapping';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 import { unexercised } from '../../support/unexercised';
 import type { WholeSportEvent } from '../../support/sport-event-reads';
+import { TEST_TUNING } from '../../support/system-config';
 
 const NOW = new Date('2026-01-15T12:00:00.000Z');
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -56,6 +57,7 @@ function setup() {
     testDomainEvents(),
     NO_SETTLE_JOBS,
     () => new Date(),
+    TEST_TUNING.checkEvery.fastMs,
   );
   // The release job releases a draft; a root admin reads it (#3414).
   const service = calledVia(new SportEventService({ years: OPEN_CHAMPIONSHIP_YEARS, ...eventOwnFacts(sportEvents), slotDates: slotDatesOver(store.seasonRepo()), domainEvents: testDomainEvents(), derivations: recordingDerivations(), ...UNCONTENDED_EVENT_ROWS, unitOfWork: passThroughUnitOfWork,
@@ -88,7 +90,7 @@ function setup() {
     now: () => NOW,
   }), viaAdmin(), { autoReleaseEvent: viaJobHandler });
   const jobRows = inMemoryBackgroundJobs(() => NOW);
-  const scheduler = runnableSweep((sweeps) => calledVia(new SportEventAutoReleaseScheduler({ sweeps,
+  const scheduler = runnableSweep((sweeps) => calledVia(new SportEventAutoReleaseScheduler({ intervalMs: TEST_TUNING.checkEvery.housekeepingMs, sweeps,
     unitOfWork: passThroughUnitOfWork,
     sportEvents,
     jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
@@ -418,7 +420,7 @@ describe('SportEventAutoReleaseScheduler: the hourly sweep (#1823)', () => {
     const { store, sportLeague, jobRows } = setup();
     await readySyncedDraft(store, sportLeague.id, 3);
     const logger = fakeLogger();
-    const logged = runnableSweep((sweeps) => calledVia(new SportEventAutoReleaseScheduler({ sweeps, now: () => new Date(),
+    const logged = runnableSweep((sweeps) => calledVia(new SportEventAutoReleaseScheduler({ intervalMs: TEST_TUNING.checkEvery.housekeepingMs, sweeps, now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
       sportEvents: store.sportEventRepo(),
       jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),

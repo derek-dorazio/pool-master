@@ -35,16 +35,13 @@ export interface NightlyCleanupStep {
   purge(now: Date): Promise<number>;
 }
 
-/** Rows each delete takes at most, so no single statement holds its locks for long. */
-export const CLEANUP_BATCH_SIZE = 1000;
-
 /**
  * Runs `deleteBatch` until a batch comes back short of `batchSize`; resolves to the rows deleted.
  * Each batch is its own statement, so a large backlog is deleted in many short ones.
  */
 export async function deleteInBatches(
   deleteBatch: (limit: number) => Promise<number>,
-  batchSize: number = CLEANUP_BATCH_SIZE,
+  batchSize: number,
 ): Promise<number> {
   let total = 0;
   for (;;) {
@@ -61,7 +58,7 @@ export async function deleteInBatches(
  */
 export async function deleteInPages<Cursor>(
   deletePage: (limit: number, after: Cursor | null) => Promise<{ deleted: number; next: Cursor | null }>,
-  batchSize: number = CLEANUP_BATCH_SIZE,
+  batchSize: number,
 ): Promise<number> {
   let total = 0;
   let after: Cursor | null = null;
@@ -79,7 +76,6 @@ export async function deleteInPages<Cursor>(
  */
 const BATCHES_COMMIT_ALONE = 'nightly cleanup: each batch delete is one statement and commits alone';
 
-const TICK_MS = 15 * 60_000;
 /** 08:00 UTC: 3 or 4 AM US Eastern, after the 3 AM overnight emails have queued. */
 const RUN_HOUR_UTC = 8;
 
@@ -89,6 +85,8 @@ export interface NightlyCleanupSchedulerOptions {
   jobLock: JobLock;
   logger?: FastifyBaseLogger;
   now: Clock;
+  /** How often the task looks whether the run hour has come; at most an hour. */
+  tickMs: number;
 }
 
 export class NightlyCleanupScheduler {
@@ -104,7 +102,7 @@ export class NightlyCleanupScheduler {
 
   start(): void {
     if (this.timer) return;
-    this.timer = setInterval(() => { void this.tick(); }, TICK_MS);
+    this.timer = setInterval(() => { void this.tick(); }, this.options.tickMs);
     this.timer.unref();
     this.options.logger?.info('Nightly cleanup scheduler started');
   }

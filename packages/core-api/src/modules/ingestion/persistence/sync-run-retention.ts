@@ -17,7 +17,10 @@ export const DAY_MS = 24 * 60 * 60_000;
 export class SyncRunDetailsRetention implements NightlyCleanupStep {
   readonly name = 'syncRunDetails';
 
-  constructor(private readonly syncRuns: Pick<ProviderSyncRunRepository, 'clearDetailsBatchSubmittedBefore'>) {}
+  constructor(
+    private readonly syncRuns: Pick<ProviderSyncRunRepository, 'clearDetailsBatchSubmittedBefore'>,
+    private readonly batchSize: number,
+  ) {}
 
   /**
    * Clears the detailed diagnostics of runs submitted more than SYNC_RUN_DETAILS_KEPT_DAYS before
@@ -25,7 +28,7 @@ export class SyncRunDetailsRetention implements NightlyCleanupStep {
    */
   purge(now: Date): Promise<number> {
     const before = new Date(now.getTime() - SYNC_RUN_DETAILS_KEPT_DAYS * DAY_MS);
-    return deleteInBatches((limit) => this.syncRuns.clearDetailsBatchSubmittedBefore(before, limit));
+    return deleteInBatches((limit) => this.syncRuns.clearDetailsBatchSubmittedBefore(before, limit), this.batchSize);
   }
 }
 
@@ -33,7 +36,10 @@ export class SyncRunDetailsRetention implements NightlyCleanupStep {
 export class SyncRunRetention implements NightlyCleanupStep {
   readonly name = 'syncRuns';
 
-  constructor(private readonly syncRuns: Pick<ProviderSyncRunRepository, 'deleteBatchSubmittedBefore'>) {}
+  constructor(
+    private readonly syncRuns: Pick<ProviderSyncRunRepository, 'deleteBatchSubmittedBefore'>,
+    private readonly batchSize: number,
+  ) {}
 
   /**
    * Deletes the runs submitted more than SYNC_RUNS_KEPT_MONTHS before `now`, for the nightly
@@ -42,6 +48,6 @@ export class SyncRunRetention implements NightlyCleanupStep {
   purge(now: Date): Promise<number> {
     // Held at the month's end, never rolled into the next month (Mar 31 less a month is Feb 28).
     const before = addCalendarMonths(now, -SYNC_RUNS_KEPT_MONTHS);
-    return deleteInBatches((limit) => this.syncRuns.deleteBatchSubmittedBefore(before, limit));
+    return deleteInBatches((limit) => this.syncRuns.deleteBatchSubmittedBefore(before, limit), this.batchSize);
   }
 }

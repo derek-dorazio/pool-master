@@ -164,7 +164,7 @@ import {
   createMemberJoinedNotices,
   createPlanPreviewNotices,
   DueNotificationKind,
-  staggeredDueNotificationsSchedulers,
+  dueNotificationsSchedulersOf,
 } from '../modules/notifications';
 import { SyncRunDetailsRetention, SyncRunRetention } from '../modules/ingestion/persistence/sync-run-retention';
 import { ProviderDocumentRetention } from '../modules/ingestion/persistence/provider-document-retention';
@@ -318,6 +318,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     groups: SETTINGS_GROUPS,
     env: edges.env,
     logger: app.log,
+    refreshIntervalMs: tuning.checkEvery.fastMs,
   });
   // The one reader of PLAN_CONFIG: what each league's plan allows (#944).
   const planEntitlements = createPlanEntitlements(ports, () => appSettings.get(PLAN_SETTINGS));
@@ -331,6 +332,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     logger: app.log,
     wakesSender: edges.role.runsBackgroundWork,
     senderTickMs: tuning.checkEvery.queueMs,
+    deleteBatchSize: tuning.size.deleteBatch,
     jwtSecret: credentials.jwtSecret,
   });
   const appBaseUrl = readApplicationBaseUrl(edges.env);
@@ -444,6 +446,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     jobs: backgroundJobs,
     findings: syncFindings,
     goLiveJobs: backgroundJobs,
+    goLiveRecheckMs: tuning.checkEvery.fastMs,
   });
   // Season competition and phase status, and the champion (#2158): the slots' status bubbles on up.
   const seasonCompetitionStatuses = buildSeasonCompetitionStatusService(ports, {
@@ -492,6 +495,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   });
   // A root admin's Re-settle of a slot (18.B): its route and its two jobs, through the one settlement.
   const slotResettles = buildSlotResettleService(ports, {
+    recheckMs: tuning.checkEvery.regularMs,
     now,
     settlement: contestSettlement,
     findings: syncFindings,
@@ -553,6 +557,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     jobs: backgroundJobs,
     jobLock,
     sweeps,
+    intervalMs: tuning.checkEvery.regularMs,
     logger: app.log,
   });
   // A squares board nobody has drawn draws its numbers five minutes before kickoff (#1760), in a job of its own (#1773).
@@ -570,6 +575,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     jobs: backgroundJobs,
     jobLock,
     sweeps,
+    intervalMs: tuning.checkEvery.fastMs,
     logger: app.log,
   });
   // A Sweepstakes nobody has drawn is dealt at its lock, or as soon after as it can be (#2700, #3107), in a job of its own.
@@ -601,6 +607,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     jobs: backgroundJobs,
     jobLock,
     sweeps,
+    intervalMs: tuning.checkEvery.fastMs,
     logger: app.log,
   });
   // The emails that come due on the clock (#845), each kind on a timer and lock of its own so a
@@ -627,29 +634,30 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   const planPreviewNotices = createPlanPreviewNotices(ports, { email, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, planEntitlements });
   // Each league's commissioner notices are a job (#2850).
   const offeringsReader = createNoticeOfferingsReader(ports);
-  const commissionerNotices = createCommissionerNotices(ports, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, eventPages: eventPageService, offerings: offeringsReader });
+  const commissionerNotices = createCommissionerNotices(ports, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, eventPages: eventPageService, offerings: offeringsReader, pageSize: tuning.size.workPage });
   // Live standings have no sweep: a results write queues its event's job, which queues each live contest's (#2849).
   const liveStandings = createLiveStandings(ports, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, planEntitlements, leaderboards: contestService });
   // Each draft event's warning runs as its own job (#2917).
   const draftEventNotices = createDraftEventNotices(ports, { email, appBaseUrl, logger: app.log, releaseReadiness: sportEventServices.sportEvents });
-  const dueNotificationsSchedulers = staggeredDueNotificationsSchedulers([
-    ...createDueNotificationSweeps(ports, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), offerings: offeringsReader, logger: app.log }),
+  const dueNotificationsSchedulers = dueNotificationsSchedulersOf([
+    ...createDueNotificationSweeps(ports, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), offerings: offeringsReader, logger: app.log, pageSize: tuning.size.workPage }),
     // A sweepstakes draw's receipts, queued by the draw for the sweep (#1171).
     { kind: DueNotificationKind.DRAW_RECEIPTS, notifications: new DrawReceiptsSweep({ contests: ports.contests, jobs: backgroundJobs, logger: app.log }) },
-  ], { jobLock, sweeps, logger: app.log, unitOfWork: jobUnitOfWork, now: now });
+  ], { jobLock, sweeps, logger: app.log, unitOfWork: jobUnitOfWork, now: now, intervalMs: tuning.checkEvery.regularMs });
   // #1175: tables that grow without end are trimmed to their retention periods once a night.
   const nightlyCleanupScheduler = new NightlyCleanupScheduler({
     steps: [
-      new RefreshTokenRetention(ports.refreshTokens),
+      new RefreshTokenRetention(ports.refreshTokens, tuning.size.deleteBatch),
       emailRetention,
-      new SyncRunDetailsRetention(ports.providerSyncRuns),
-      new SyncRunRetention(ports.providerSyncRuns),
-      new ProviderDocumentRetention(ports.providerDocuments),
-      new SyncFindingRetention(ports.providerSyncFindings),
-      new AbandonedDraftRetention(ports.contests, app.log),
-      new BackgroundJobRetention(ports.backgroundJobs, tuning.kept.operatorRowsDays),
+      new SyncRunDetailsRetention(ports.providerSyncRuns, tuning.size.deleteBatch),
+      new SyncRunRetention(ports.providerSyncRuns, tuning.size.deleteBatch),
+      new ProviderDocumentRetention(ports.providerDocuments, tuning.size.deleteBatch),
+      new SyncFindingRetention(ports.providerSyncFindings, tuning.size.deleteBatch),
+      new AbandonedDraftRetention(ports.contests, tuning.size.deleteBatch, app.log),
+      new BackgroundJobRetention(ports.backgroundJobs, tuning.kept.operatorRowsDays, tuning.size.deleteBatch),
       new CurrentSeasonRecompute(owners.sportCatalog.sportLeagueSeasons, app.log),
     ],
+    tickMs: tuning.checkEvery.housekeepingMs,
     jobLock,
     logger: app.log,
     now: now,
@@ -838,6 +846,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     jobs: backgroundJobs,
     jobLock,
     sweeps,
+    intervalMs: tuning.checkEvery.housekeepingMs,
     logger: app.log,
   });
   // Each championship year settles once past its settle date (#2666): the hourly check queues one
@@ -850,6 +859,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     jobs: backgroundJobs,
     jobLock,
     sweeps,
+    intervalMs: tuning.checkEvery.housekeepingMs,
     logger: app.log,
   });
   const championshipYearCheck = new ChampionshipYearCheck({
