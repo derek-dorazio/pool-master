@@ -221,9 +221,9 @@ The history was squashed on 2026-11-04 (#1429), 217 migrations into two baseline
 2026-11-11, folding the 12 migrations added since; again on 2026-11-12, folding 17; again on
 2026-11-19, folding 23; again on 2026-12-04 (#2533), folding 166, before the QA rebuild the
 redesign epic ends with; again on 2026-12-25 (#2033), folding 140, before the QA rebuild after
-the backend refactor; and again on 2026-12-30 (#4197), folding the 8 added since into
-`20271221000000_baseline_schema` and `20271221000100_baseline_reference_data`, before the next
-QA rebuild. A squash is only free
+the backend refactor; again on 2026-12-30 (#4197), folding 8; and again on 2027-01-01 (#4536),
+folding the 5 added since into `20271222000000_baseline_schema` and
+`20271222000100_baseline_reference_data`, before the next QA reset. A squash is only free
 while no environment holds data worth keeping, so each one has gone with a QA reset the owner
 approved. Once QA holds data the owner wants kept, a squash instead means marking the baseline
 applied there (`prisma migrate resolve --applied`) after proving its schema matches, and the QA
@@ -260,7 +260,9 @@ reset must never be pointed at it.
 - **Roll it out on QA with a reset, deploy first.** QA records the old names, so the deploy's
   migrate step stops and names the Reset QA database workflow (`run-migrations.mjs`). The reset
   runs the latest registered migrate image, so the deploy that registers the new one comes
-  before it. The order after merge, each step the owner's or on the owner's word: apply any
+  before it: a reset first would record the old names again, and one between a Terraform apply
+  that replaces the migrate task and the deploy would run Terraform's bootstrap image. The order
+  after merge, each step the owner's or on the owner's word: apply any
   Terraform that pairs with the deploy (the `apply-terraform` skill); deploy QA
   (`docs/CI-AND-QUALITY-GATES.md` *Deploying QA*), whose migrate step stops as expected; Reset QA
   database (the owner's approval); re-run the deploy's failed jobs; turn on the league syncs one

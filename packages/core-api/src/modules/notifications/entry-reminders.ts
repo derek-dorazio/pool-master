@@ -79,6 +79,7 @@ import {
   HOUR_MS,
   MINUTE_MS,
   type EmailTemplateDefinitionOf,
+  EntryReminderKind,
 } from '@poolmaster/shared/domain';
 import {
   areContestEntriesOpen,
@@ -92,7 +93,6 @@ import { loadSurvivorRecords, openWeekShapes, survivorRunOf, type SurvivorRecord
 import type { EventGamesReads } from '../events/event-games-reader';
 import {
   emailRecipientOf,
-  EntryReminderKind,
   buildContestUrl,
   buildEmailContestFormat,
   buildEmailEventHeader,
@@ -452,6 +452,7 @@ export class EntryReminders {
           entryCount,
           closesAt: due.closesAt,
           hoursBefore: due.hours,
+          closingTimeGivenWithinHours: this.template.closingTimeGivenWithinHours,
           openedSlotName: due.openedSlotName,
           sentByCommissioner: due.contestEntryReminderSendId !== null,
           standing,

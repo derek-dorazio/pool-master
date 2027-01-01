@@ -13,6 +13,7 @@
  * Postgres in `tests/integration/core-api/accounts.integration.ts` and
  * `user-lifecycle.integration.ts` (#209); query shapes in `identity-repositories.integration.ts`.
  */
+import { EmailChangedBy } from '@poolmaster/shared/domain';
 import { TEST_PASSWORD_HASH_COST } from '../../support/system-config';
 import { expect } from '@jest/globals';
 import bcrypt from 'bcryptjs';
@@ -24,7 +25,6 @@ import { ColorScheme, PasswordResetLinkOutcome, TimeFormat, type User, UserStatu
 import { stubInstance } from '../../support/stub-instance';
 import { PasswordChangedNotifier } from '../../../packages/core-api/src/modules/auth/password-changed-notifier';
 import type { EmailChange } from '../../../packages/core-api/src/modules/auth/email-change-undo-service';
-import { EmailChangedBy } from '../../../packages/core-api/src/modules/email';
 import { UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
 import { takenKeyError } from '../../support/unique-key-taken';
 
@@ -189,18 +189,18 @@ describe('one profile save writes every field together (#3132)', () => {
     });
 
     await expect(service.updateProfile(self, 'user-1', { firstName: 'Dee', lastName: 'Dorazio', email: 'user@example.com', username: 'taken' }))
-      .rejects.toMatchObject({ code: 'ACCOUNT_USERNAME_TAKEN' });
+      .rejects.toMatchObject({ code: 'ACCOUNT_USERNAME_TAKEN', details: { field: 'username' } });
     expect(users.editProfile).not.toHaveBeenCalled();
   });
 
   it.each([
-    [UniqueKey.USER_EMAIL, 'ACCOUNT_EMAIL_TAKEN'],
-    [UniqueKey.USER_USERNAME, 'ACCOUNT_USERNAME_TAKEN'],
-  ] as const)('answers a save that lost %s to another account\'s save of the same moment with 409 %s, as the check does', async (key, code) => {
+    [UniqueKey.USER_EMAIL, 'ACCOUNT_EMAIL_TAKEN', 'email'],
+    [UniqueKey.USER_USERNAME, 'ACCOUNT_USERNAME_TAKEN', 'username'],
+  ] as const)('answers a save that lost %s to another account\'s save of the same moment with 409 %s naming the field %s, as the check does', async (key, code, field) => {
     const { service } = serviceFor(buildUser(), { editProfile: jest.fn().mockRejectedValue(await takenKeyError(key)) });
 
     await expect(service.updateProfile(self, 'user-1', { firstName: 'Dee', lastName: 'Dorazio', email: 'user@example.com', username: 'racer' }))
-      .rejects.toMatchObject({ code });
+      .rejects.toMatchObject({ code, details: { field } });
   });
 
   it('answers a lost save by the check run again, email first, when the other account now holds both the email and the username', async () => {
@@ -208,7 +208,7 @@ describe('one profile save writes every field together (#3132)', () => {
     const { service } = serviceFor(buildUser(), { findHolderOtherThan: holder, editProfile: jest.fn().mockRejectedValue(await takenKeyError(UniqueKey.USER_USERNAME)) });
 
     await expect(service.updateProfile(self, 'user-1', { firstName: 'Dee', lastName: 'Dorazio', email: 'user@example.com', username: 'racer' }))
-      .rejects.toMatchObject({ code: 'ACCOUNT_EMAIL_TAKEN' });
+      .rejects.toMatchObject({ code: 'ACCOUNT_EMAIL_TAKEN', details: { field: 'email' } });
   });
 
   it('lets any other failure of the profile write go on as it was', async () => {
@@ -273,12 +273,12 @@ describe('profile, username and preferences', () => {
     });
 
     await expect(service.updateProfile(self, 'user-1', renamingTo('taken@example.com')))
-      .rejects.toMatchObject({ code: 'ACCOUNT_USERNAME_TAKEN' });
+      .rejects.toMatchObject({ code: 'ACCOUNT_USERNAME_TAKEN', details: { field: 'username' } });
     await expect(service.updateProfile(self, 'user-1', {
       firstName: 'Derek',
       lastName: 'Dorazio',
       email: 'taken@example.com',
-    })).rejects.toMatchObject({ code: 'ACCOUNT_EMAIL_TAKEN' });
+    })).rejects.toMatchObject({ code: 'ACCOUNT_EMAIL_TAKEN', details: { field: 'email' } });
     expect(users.editProfile).not.toHaveBeenCalled();
   });
 

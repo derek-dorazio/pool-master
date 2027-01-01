@@ -2,7 +2,7 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import { useEffect, useRef } from "react";
 import { useBlocker, useNavigate, type Blocker } from "react-router";
 import type { WriteRequest } from "@/lib/api-writes";
-import { useFormEngine, type FormOf, type FormSchema } from "./form";
+import { useFormEngine, type FormOf, type FormSchema, type FormStart } from "./form";
 import { RefusableFields } from "./form-refusal";
 import { CancelButton, SaveButton } from "./frame-buttons";
 import { HelpTip } from "./help-tip";
@@ -41,7 +41,21 @@ type FormPageFrame = {
     }
 );
 
-export type FormPageProps<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest> = FormPageFrame & FormOf<Schema, TAnswer, TRequest>;
+export type FormPageProps<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest> = FormPageFrame & FormOf<Schema, TAnswer, TRequest> & OnceSaved<Schema, TAnswer>;
+
+/**
+ * What the page does once saved: it goes where `then` says, or stays and shows what was saved. A
+ * form that edits says which, always. One that creates may say neither, where its page
+ * puts something else in its place once the new thing is there.
+ */
+export type OnceSaved<Schema extends FormSchema, TAnswer> =
+  | { then: (answer: TAnswer) => void; savedValues?: undefined }
+  | {
+      then?: undefined;
+      /** The form's `values` again, from the write's answer: the API may have tidied what was typed. */
+      savedValues: (answer: TAnswer) => FormStart<Schema>;
+    }
+  | { creates: string; then?: undefined; savedValues?: undefined };
 
 /**
  * The form as a page: a `Page` whose body is the fields in one card and one row with Cancel and the
@@ -53,7 +67,8 @@ export type FormPageProps<Schema extends FormSchema, TAnswer, TRequest extends W
  * new thing, with its button on from the start; `submits` does the same for a form that hands in
  * what the person has made (the Name and submit card of a pick screen). It needs no busy flag, no refusal and no submit
  * handler. Leaving with changes asks first, by Cancel, a link, the browser's Back or closing the
- * tab; where the page goes once saved is the screen's `then`.
+ * tab. Once saved, the page goes where the screen's `then` says, or stays and starts again from
+ * `savedValues`, the values as the API answered them.
  *
  * `inSection` makes it one section of a page that has its own header (sign in, a join page, the
  * entry box on a pick screen): the title is the section's heading and Cancel is drawn only when
@@ -81,8 +96,9 @@ export type FormPageProps<Schema extends FormSchema, TAnswer, TRequest extends W
  *   the name is typed meanwhile. On any other form `refusal` is for
  *   a form that cannot be saved at all (an inactive league): the frame says it above
  *   the fields, holds the fields and turns the button off, so the page draws no notice of its own.
- *   `then` runs after a save, for the page to go where the new or changed thing lives; a form with
- *   no `then` stays on its page. `inSection` makes it one section of a page that has its own
+ *   `then` runs after a save, for the page to go where the new or changed thing lives. A form that
+ *   stays on its page gives `savedValues` instead: its `values`, from the write's answer. A
+ *   form that edits gives one of the two, by type. `inSection` makes it one section of a page that has its own
  *   header (sign in, a join page, the entry box on a pick screen): no page header or trail,
  *   `title` is the section's heading, and Cancel is drawn only when `cancelTo` is given. Still one
  *   form per page.
@@ -93,7 +109,7 @@ export type FormPageProps<Schema extends FormSchema, TAnswer, TRequest extends W
  *   the form's write (`writesThatWait`) is on its way, and a press or Enter then sends nothing; Cancel is never off; leaving with changes by Cancel, a link, or Back asks "Discard
  *   your changes?", and Keep editing stays put; a link pressed while the save is running is held
  *   like every other control; a form that stays on its page after a save starts again from what
- *   was saved, so Save waits for the next change and leaving with it asks; at phone width Save
+ *   the API answered, so Save waits for the next change and leaving with it asks; at phone width Save
  *   stays in the `StickyActionBar` while the footer is out of view; a refused save says why at the
  *   top of the form, which takes the keyboard.
  * - Needs: a data router (`createBrowserRouter`), which the app has; a test or story wraps the
@@ -107,6 +123,7 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
   help,
   inSection = false,
   refusal = null,
+  savedValues,
   title,
   ...formOf
 }: FormPageProps<Schema, TAnswer, TRequest>) {
@@ -118,6 +135,7 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
   const stopped = useRef<Blocker | null>(null);
   const hold = useRef<() => void>(() => undefined);
   const engine = useFormEngine(formOf, {
+    savedValues,
     onSaved: () => {
       isDone.current = true;
       // A form that stays: Save goes off now nothing has changed, so the keyboard would lose its

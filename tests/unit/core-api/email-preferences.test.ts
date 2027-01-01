@@ -6,7 +6,6 @@ import { Credential } from '../../../packages/core-api/src/core/config';
 import { expect } from '@jest/globals';
 import {
   EmailPreferencesService,
-  EmailUnsubscribeLinkInvalidError,
   UnsubscribeTokens,
 } from '../../../packages/core-api/src/modules/email';
 import { AuthProvider, type User } from '../../../packages/shared/domain';
@@ -124,7 +123,7 @@ describe('email preferences service', () => {
     const { service, logger } = preferencesWith();
     const forged = new UnsubscribeTokens(new Credential('another-secret')).issue({ userId: USER.id, category: 'RECEIPTS' });
 
-    await expect(service.unsubscribe(forged)).rejects.toBeInstanceOf(EmailUnsubscribeLinkInvalidError);
+    await expect(service.unsubscribe(forged)).rejects.toMatchObject({ code: 'EMAIL_UNSUBSCRIBE_LINK_INVALID' });
     expect(JSON.stringify(logger.warn.mock.calls)).not.toContain(forged);
   });
 

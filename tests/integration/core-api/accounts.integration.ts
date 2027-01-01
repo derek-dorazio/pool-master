@@ -109,6 +109,11 @@ function errorCode(response: LightMyRequestResponse): string {
   return response.json<{ error: { code: string } }>().error.code;
 }
 
+/** The request field the refusal says it is about. */
+function refusedField(response: LightMyRequestResponse): string | undefined {
+  return response.json<{ error: { details?: { field?: string } } }>().error.details?.field;
+}
+
 describe('registration', () => {
   it('creates the account with a lowercased email and username, and starts a cookie session', async () => {
     const tag = randomUUID().slice(0, 8);
@@ -129,6 +134,7 @@ describe('registration', () => {
 
     expect(second.response.statusCode).toBe(409);
     expect(errorCode(second.response)).toBe('ACCOUNT_EMAIL_TAKEN');
+    expect(refusedField(second.response)).toBe('email');
   });
 
   it('refuses a username already in use with 409 ACCOUNT_USERNAME_TAKEN', async () => {
@@ -137,6 +143,7 @@ describe('registration', () => {
 
     expect(second.response.statusCode).toBe(409);
     expect(errorCode(second.response)).toBe('ACCOUNT_USERNAME_TAKEN');
+    expect(refusedField(second.response)).toBe('username');
   });
 
   it('refuses a username equal to another account\'s email, since sign-in accepts either', async () => {
@@ -145,6 +152,7 @@ describe('registration', () => {
 
     expect(second.response.statusCode).toBe(409);
     expect(errorCode(second.response)).toBe('ACCOUNT_USERNAME_TAKEN');
+    expect(refusedField(second.response)).toBe('username');
   });
 
   it('keeps the time zone and locale the signup form read from the browser, and refuses an unknown zone before creating anything', async () => {
@@ -402,6 +410,7 @@ describe('profile, username and preferences', () => {
     expect(saved.json<UserResponse>().user).toMatchObject({ email: fresh, firstName: 'Grace' });
     expect(taken.statusCode).toBe(409);
     expect(errorCode(taken)).toBe('ACCOUNT_EMAIL_TAKEN');
+    expect(refusedField(taken)).toBe('email');
   });
 
   it('lets a user keep their own username and refuses another account\'s with 409 ACCOUNT_USERNAME_TAKEN', async () => {
@@ -424,6 +433,7 @@ describe('profile, username and preferences', () => {
     expect(same.statusCode).toBe(200);
     expect(taken.statusCode).toBe(409);
     expect(errorCode(taken)).toBe('ACCOUNT_USERNAME_TAKEN');
+    expect(refusedField(taken)).toBe('username');
   });
 
   // Email and username have separate unique indexes, so one account's username and another's

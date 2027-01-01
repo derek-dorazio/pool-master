@@ -36,25 +36,22 @@ import {
   type TimeFormat,
   type User,
   CodedError,
+  EmailChangedBy,
 } from '@poolmaster/shared/domain';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
 import type { PasswordChangedNotifier } from '../auth/password-changed-notifier';
 import type { EmailChangeUndoService } from '../auth/email-change-undo-service';
 import type { PasswordResetService } from '../auth/password-reset-service';
-import { EmailChangedBy } from '../email';
 import { hashPassword, isPasswordOf } from '../auth/password-hash';
 import { hashRefreshToken } from '../auth/refresh-token-hash';
 import { hasUserDeleteDependencies, requireRootAdminLeft, type UserDeleteDependencyCounts } from './user-lifecycle';
 import { UserAccess, userAccessRefusal, type UserWriteActor } from './user-access';
 
-/** 409: the email or username is another account's. */
-function identifierTakenError(code: 'ACCOUNT_EMAIL_TAKEN' | 'ACCOUNT_USERNAME_TAKEN'): CodedError {
-  return new CodedError(
-    code,
-    code === 'ACCOUNT_EMAIL_TAKEN'
-      ? 'That email address is already in use. Choose another email address.'
-      : 'That username is already taken. Choose another username.',
-  );
+/** 409: the email or username is another account's. It names the field of the save it is about (#4534). */
+function identifierTakenError(code: 'ACCOUNT_EMAIL_TAKEN' | 'ACCOUNT_USERNAME_TAKEN'): CodedError<'ACCOUNT_EMAIL_TAKEN'> | CodedError<'ACCOUNT_USERNAME_TAKEN'> {
+  return code === 'ACCOUNT_EMAIL_TAKEN'
+    ? new CodedError(code, 'That email address is already in use. Choose another email address.', { field: 'email' })
+    : new CodedError(code, 'That username is already taken. Choose another username.', { field: 'username' });
 }
 
 export type { UserWriteActor } from './user-access';

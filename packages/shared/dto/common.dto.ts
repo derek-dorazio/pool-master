@@ -1,6 +1,7 @@
 /**
  * Common DTO schemas shared across all API endpoints.
  */
+import { NO_SPACES_PATTERN } from '@poolmaster/contract';
 import { z } from 'zod';
 import { EVENT_SYNC_KINDS, EMAIL_MAX_LENGTH, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, USERNAME_MAX_LENGTH, USERNAME_MIN_LENGTH, LOCALE_MAX_LENGTH, TIME_ZONE_MAX_LENGTH } from '@poolmaster/shared/domain';
 import { registerSchema } from './schema-registry';
@@ -23,7 +24,7 @@ export const UsernameInputSchema = z
   .trim()
   .min(USERNAME_MIN_LENGTH)
   .max(USERNAME_MAX_LENGTH)
-  .regex(/^\S+$/, 'Username cannot contain spaces');
+  .regex(NO_SPACES_PATTERN, 'Username cannot contain spaces');
 /**
  * What a person signs in or asks for a reset link with: their email or their username, so as
  * long as the longer of the two (#3148). One rule for sign-in and the reset request, so an

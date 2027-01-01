@@ -10,9 +10,11 @@
  */
 import type { ApiErrorCode } from './api-error-codes';
 import type { AssertTrue } from './assert-never';
-import type { ClutchCardsRunningDetails, EntryNameRefusalDetails, EntryTiebreakerRefusalDetails, LeagueCodeRefusalDetails, LeagueMemberRefusalDetails, PlanFeatureRefusalDetails, PlanLimitRefusalDetails, PlayoffTierTooSmallDetails, ProviderSwitchNotReadyDetails, SquadNameRefusalDetails } from './generated/hey-api/types.gen';
+import type { AccountEmailRefusalDetails, AccountUsernameRefusalDetails, ClutchCardsRunningDetails, EntryNameRefusalDetails, EntryTiebreakerRefusalDetails, LeagueCodeRefusalDetails, LeagueMemberRefusalDetails, PlanFeatureRefusalDetails, PlanLimitRefusalDetails, PlayoffTierTooSmallDetails, ProviderSwitchNotReadyDetails, SquadNameRefusalDetails } from './generated/hey-api/types.gen';
 
 export interface ApiErrorDetailsByCode {
+  ACCOUNT_EMAIL_TAKEN: AccountEmailRefusalDetails;
+  ACCOUNT_USERNAME_TAKEN: AccountUsernameRefusalDetails;
   CONTEST_ENTRY_NAME_DUPLICATE: EntryNameRefusalDetails;
   CONTEST_TIEBREAKER_MISSING: EntryTiebreakerRefusalDetails;
   CONTEST_TIEBREAKER_NOT_TAKEN: EntryTiebreakerRefusalDetails;
@@ -52,6 +54,8 @@ export type ErrorDetailsArgs<C extends ApiErrorCode> = [C] extends [never] ? [] 
 
 /** Every code that carries details, keyed so a code added to the table does not compile until it is here too. */
 const DETAILED_ERROR_CODES: Readonly<Record<DetailedErrorCode, true>> = {
+  ACCOUNT_EMAIL_TAKEN: true,
+  ACCOUNT_USERNAME_TAKEN: true,
   CONTEST_ENTRY_NAME_DUPLICATE: true,
   CONTEST_TIEBREAKER_MISSING: true,
   CONTEST_TIEBREAKER_NOT_TAKEN: true,

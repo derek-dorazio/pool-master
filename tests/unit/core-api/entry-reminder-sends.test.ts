@@ -101,12 +101,12 @@ describe('EntryReminderSends.send', () => {
     expect(calls).toEqual(['lock', 'read contest', 'record']);
   });
 
-  it.each<[string, Setup, { statusCode?: number; code: string }]>([
-    ['a contest that takes no entries', { peopleLeft: null }, { statusCode: 409, code: 'CONTEST_ENTRY_REMINDER_ENTRIES_CLOSED' }],
+  it.each<[string, Setup, { code: string }]>([
+    ['a contest that takes no entries', { peopleLeft: null }, { code: 'CONTEST_ENTRY_REMINDER_ENTRIES_CLOSED' }],
     ['a league whose plan leaves reminders out', { plan: LeaguePlan.FREE }, { code: 'PLAN_FEATURE_NOT_INCLUDED' }],
-    ['a second press within the wait', { lastSentAt: ago(WAIT_HOURS - 0.1) }, { statusCode: 409, code: 'CONTEST_ENTRY_REMINDER_SENT_RECENTLY' }],
-    ['a contest every member has entered', { peopleLeft: 0 }, { statusCode: 409, code: 'CONTEST_ENTRY_REMINDER_NOBODY_LEFT' }],
-    ['an inactive league, which is read-only', { leagueStatus: LeagueStatus.INACTIVE }, { statusCode: 400, code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE' }],
+    ['a second press within the wait', { lastSentAt: ago(WAIT_HOURS - 0.1) }, { code: 'CONTEST_ENTRY_REMINDER_SENT_RECENTLY' }],
+    ['a contest every member has entered', { peopleLeft: 0 }, { code: 'CONTEST_ENTRY_REMINDER_NOBODY_LEFT' }],
+    ['an inactive league, which is read-only', { leagueStatus: LeagueStatus.INACTIVE }, { code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE' }],
   ])('refuses %s, writing no send and queueing no job', async (_case, options, refusal) => {
     const { sends, contest, leagueId, recorded, collect } = await setup(options);
 
@@ -118,8 +118,8 @@ describe('EntryReminderSends.send', () => {
   it('answers a contest of another league, or one that is gone, as not found', async () => {
     const { sends, contest, leagueId, recorded } = await setup();
 
-    await expect(sends.send('other-league', contest.id, 'commissioner-1')).rejects.toMatchObject({ statusCode: 404, code: 'CONTEST_NOT_FOUND' });
-    await expect(sends.send(leagueId, 'no-such-contest', 'commissioner-1')).rejects.toMatchObject({ statusCode: 404, code: 'CONTEST_NOT_FOUND' });
+    await expect(sends.send('other-league', contest.id, 'commissioner-1')).rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND' });
+    await expect(sends.send(leagueId, 'no-such-contest', 'commissioner-1')).rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND' });
     expect(recorded).toEqual([]);
   });
 });
