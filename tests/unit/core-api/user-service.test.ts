@@ -135,7 +135,7 @@ describe('A6 — every User write is by the subject, or by a root admin', () => 
     const { users, service } = serviceFor(buildUser());
 
     await expect(service.updateProfile(stranger, 'user-1', renamingTo('hijacked')))
-      .rejects.toMatchObject({ code: 'USER_WRITE_FORBIDDEN', statusCode: 403 });
+      .rejects.toMatchObject({ code: 'USER_WRITE_FORBIDDEN' });
     // Rejected on authority alone — the subject is not even loaded.
     expect(users.findById).not.toHaveBeenCalled();
     expect(users.editProfile).not.toHaveBeenCalled();
@@ -145,7 +145,7 @@ describe('A6 — every User write is by the subject, or by a root admin', () => 
     const { service } = serviceFor(buildUser());
 
     await expect(service.readUser(stranger, 'user-1'))
-      .rejects.toMatchObject({ code: 'USER_READ_FORBIDDEN', statusCode: 403 });
+      .rejects.toMatchObject({ code: 'USER_READ_FORBIDDEN' });
     await expect(service.readUser(self, 'user-1')).resolves.toMatchObject({ id: 'user-1' });
     await expect(service.readUser(rootAdmin, 'user-1')).resolves.toMatchObject({ id: 'user-1' });
   });
@@ -154,7 +154,7 @@ describe('A6 — every User write is by the subject, or by a root admin', () => 
     const { service } = serviceFor(null);
 
     await expect(service.readUser(rootAdmin, 'missing'))
-      .rejects.toMatchObject({ code: 'USER_NOT_FOUND', statusCode: 404 });
+      .rejects.toMatchObject({ code: 'USER_NOT_FOUND' });
   });
 
   it('writes an INACTIVE account, because INACTIVE is a read filter, not a write lock (A9)', async () => {
@@ -188,7 +188,7 @@ describe('one profile save writes every field together (#3132)', () => {
     });
 
     await expect(service.updateProfile(self, 'user-1', { firstName: 'Dee', lastName: 'Dorazio', email: 'user@example.com', username: 'taken' }))
-      .rejects.toMatchObject({ code: 'ACCOUNT_USERNAME_TAKEN', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'ACCOUNT_USERNAME_TAKEN' });
     expect(users.editProfile).not.toHaveBeenCalled();
   });
 
@@ -199,7 +199,7 @@ describe('one profile save writes every field together (#3132)', () => {
     const { service } = serviceFor(buildUser(), { editProfile: jest.fn().mockRejectedValue(await takenKeyError(key)) });
 
     await expect(service.updateProfile(self, 'user-1', { firstName: 'Dee', lastName: 'Dorazio', email: 'user@example.com', username: 'racer' }))
-      .rejects.toMatchObject({ code, statusCode: 409 });
+      .rejects.toMatchObject({ code });
   });
 
   it('answers a lost save by the check run again, email first, when the other account now holds both the email and the username', async () => {
@@ -207,7 +207,7 @@ describe('one profile save writes every field together (#3132)', () => {
     const { service } = serviceFor(buildUser(), { findHolderOtherThan: holder, editProfile: jest.fn().mockRejectedValue(await takenKeyError(UniqueKey.USER_USERNAME)) });
 
     await expect(service.updateProfile(self, 'user-1', { firstName: 'Dee', lastName: 'Dorazio', email: 'user@example.com', username: 'racer' }))
-      .rejects.toMatchObject({ code: 'ACCOUNT_EMAIL_TAKEN', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'ACCOUNT_EMAIL_TAKEN' });
   });
 
   it('lets any other failure of the profile write go on as it was', async () => {
@@ -221,7 +221,7 @@ describe('one profile save writes every field together (#3132)', () => {
     const { users, service } = serviceFor(buildUser());
 
     await expect(service.updateProfile(self, 'user-1', { ...renamingTo('userone'), isRootAdmin: true }))
-      .rejects.toMatchObject({ code: 'ROOT_ADMIN_ACCESS_REQUIRED', statusCode: 403 });
+      .rejects.toMatchObject({ code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
     expect(users.findById).not.toHaveBeenCalled();
     expect(users.editProfile).not.toHaveBeenCalled();
     expect(users.setRootAdmin).not.toHaveBeenCalled();
@@ -272,12 +272,12 @@ describe('profile, username and preferences', () => {
     });
 
     await expect(service.updateProfile(self, 'user-1', renamingTo('taken@example.com')))
-      .rejects.toMatchObject({ code: 'ACCOUNT_USERNAME_TAKEN', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'ACCOUNT_USERNAME_TAKEN' });
     await expect(service.updateProfile(self, 'user-1', {
       firstName: 'Derek',
       lastName: 'Dorazio',
       email: 'taken@example.com',
-    })).rejects.toMatchObject({ code: 'ACCOUNT_EMAIL_TAKEN', statusCode: 409 });
+    })).rejects.toMatchObject({ code: 'ACCOUNT_EMAIL_TAKEN' });
     expect(users.editProfile).not.toHaveBeenCalled();
   });
 
@@ -331,9 +331,9 @@ describe('profile, username and preferences', () => {
     const { users, service } = serviceFor(buildUser());
 
     await expect(service.updatePreferences(self, 'user-1', { timezone: 'Mars/Olympus' }))
-      .rejects.toMatchObject({ code: 'TIME_ZONE_UNKNOWN', statusCode: 400 });
+      .rejects.toMatchObject({ code: 'TIME_ZONE_UNKNOWN' });
     await expect(service.updatePreferences(self, 'user-1', { locale: 'not a locale' }))
-      .rejects.toMatchObject({ code: 'LOCALE_UNKNOWN', statusCode: 400 });
+      .rejects.toMatchObject({ code: 'LOCALE_UNKNOWN' });
     expect(users.setPreferences).not.toHaveBeenCalled();
   });
 
@@ -381,7 +381,7 @@ describe('passwords', () => {
     await expect(service.changeOwnPassword(rootAdmin, 'user-1', {
       currentPassword: 'CurrentPass123!',
       newPassword: 'NewPass456!',
-    })).rejects.toMatchObject({ code: 'USER_WRITE_FORBIDDEN', statusCode: 403 });
+    })).rejects.toMatchObject({ code: 'USER_WRITE_FORBIDDEN' });
   });
 
   it('rejects a wrong current password and fails as a fault (a 500) on an account with no password hash', async () => {
@@ -392,7 +392,7 @@ describe('passwords', () => {
       .changeOwnPassword(self, 'user-1', {
         currentPassword: 'WrongPass123!',
         newPassword: 'NewPass456!',
-      })).rejects.toMatchObject({ code: 'INVALID_CURRENT_PASSWORD', statusCode: 400 });
+      })).rejects.toMatchObject({ code: 'INVALID_CURRENT_PASSWORD' });
 
     await expect(userServiceOver(users, createPorts(null))
       .changeOwnPassword(self, 'user-1', {
@@ -417,7 +417,7 @@ describe('passwords', () => {
     const { service } = serviceFor(buildUser());
 
     await expect(service.resetPassword(self, 'user-1'))
-      .rejects.toMatchObject({ code: 'ROOT_ADMIN_ACCESS_REQUIRED', statusCode: 403 });
+      .rejects.toMatchObject({ code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
   });
 });
 
@@ -458,7 +458,7 @@ describe('leaving and coming back — the member\'s own account only', () => {
     );
 
     await expect(service.disableUser(rootAdmin, 'admin-1'))
-      .rejects.toMatchObject({ code: 'ACCOUNT_LAST_ROOT_ADMIN', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'ACCOUNT_LAST_ROOT_ADMIN' });
   });
 
   it('brings an inactive user back to ACTIVE and is a no-op for an active one', async () => {
@@ -477,29 +477,29 @@ describe('leaving and coming back — the member\'s own account only', () => {
   it('refuses a root admin leaving or bringing back someone else\'s account with 403 USER_WRITE_FORBIDDEN: they set it with setStatus', async () => {
     const { service, users } = serviceFor(buildUser());
 
-    await expect(service.disableUser(rootAdmin, 'user-1')).rejects.toMatchObject({ code: 'USER_WRITE_FORBIDDEN', statusCode: 403 });
-    await expect(service.enableUser(rootAdmin, 'user-1')).rejects.toMatchObject({ code: 'USER_WRITE_FORBIDDEN', statusCode: 403 });
+    await expect(service.disableUser(rootAdmin, 'user-1')).rejects.toMatchObject({ code: 'USER_WRITE_FORBIDDEN' });
+    await expect(service.enableUser(rootAdmin, 'user-1')).rejects.toMatchObject({ code: 'USER_WRITE_FORBIDDEN' });
     expect(users.moveStatus).not.toHaveBeenCalled();
   });
 
   it('refuses a suspended member clearing their own suspension with 403 ACCOUNT_SUSPENDED, writing nothing', async () => {
     const { service, users } = serviceFor(buildUser({ status: 'SUSPENDED' }));
 
-    await expect(service.enableUser(self, 'user-1')).rejects.toMatchObject({ code: 'ACCOUNT_SUSPENDED', statusCode: 403 });
-    await expect(service.disableUser(self, 'user-1')).rejects.toMatchObject({ code: 'ACCOUNT_SUSPENDED', statusCode: 403 });
+    await expect(service.enableUser(self, 'user-1')).rejects.toMatchObject({ code: 'ACCOUNT_SUSPENDED' });
+    await expect(service.disableUser(self, 'user-1')).rejects.toMatchObject({ code: 'ACCOUNT_SUSPENDED' });
     expect(users.moveStatus).not.toHaveBeenCalled();
   });
 
   it('refuses coming back with 409 ACCOUNT_STATUS_CHANGED when the account left INACTIVE between the read and the write', async () => {
     const { service } = serviceFor(buildUser({ status: 'INACTIVE' }), { moveStatus: jest.fn().mockResolvedValue(null) });
 
-    await expect(service.enableUser(self, 'user-1')).rejects.toMatchObject({ code: 'ACCOUNT_STATUS_CHANGED', statusCode: 409 });
+    await expect(service.enableUser(self, 'user-1')).rejects.toMatchObject({ code: 'ACCOUNT_STATUS_CHANGED' });
   });
 
   it('refuses leaving with 409 ACCOUNT_STATUS_CHANGED and revokes no session when the account left ACTIVE between the read and the write', async () => {
     const { service, users, ports } = serviceFor(buildUser(), { moveStatus: jest.fn().mockResolvedValue(null) });
 
-    await expect(service.disableUser(self, 'user-1')).rejects.toMatchObject({ code: 'ACCOUNT_STATUS_CHANGED', statusCode: 409 });
+    await expect(service.disableUser(self, 'user-1')).rejects.toMatchObject({ code: 'ACCOUNT_STATUS_CHANGED' });
     expect(users.moveStatus).toHaveBeenCalledWith('user-1', { from: ['ACTIVE'], to: 'INACTIVE' });
     expect(ports.revokeAllOfUser).not.toHaveBeenCalled();
   });
@@ -547,7 +547,7 @@ describe('setting a status — root admin only', () => {
   it('refuses a member setting any status, their own included, with 403 ROOT_ADMIN_ACCESS_REQUIRED', async () => {
     const { service, users } = serviceFor(buildUser());
 
-    await expect(service.setStatus(self, 'user-1', 'INACTIVE')).rejects.toMatchObject({ code: 'ROOT_ADMIN_ACCESS_REQUIRED', statusCode: 403 });
+    await expect(service.setStatus(self, 'user-1', 'INACTIVE')).rejects.toMatchObject({ code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
     expect(users.moveStatus).not.toHaveBeenCalled();
   });
 
@@ -558,7 +558,7 @@ describe('setting a status — root admin only', () => {
       ['user-1'],
     );
 
-    await expect(service.setStatus(rootAdmin, 'user-1', 'SUSPENDED')).rejects.toMatchObject({ code: 'ACCOUNT_LAST_ROOT_ADMIN', statusCode: 409 });
+    await expect(service.setStatus(rootAdmin, 'user-1', 'SUSPENDED')).rejects.toMatchObject({ code: 'ACCOUNT_LAST_ROOT_ADMIN' });
     expect(users.moveStatus).not.toHaveBeenCalled();
   });
 
@@ -577,14 +577,14 @@ describe('permanent delete — one operation, either caller', () => {
     const { service } = serviceFor(buildUser());
 
     await expect(service.deleteUser(rootAdmin, 'user-1', 'user@example.com'))
-      .rejects.toMatchObject({ code: 'ACCOUNT_DELETE_REQUIRES_INACTIVE', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'ACCOUNT_DELETE_REQUIRES_INACTIVE' });
   });
 
   it('rejects a confirmation email that does not match exactly', async () => {
     const { service } = serviceFor(inactive());
 
     await expect(service.deleteUser(self, 'user-1', 'wrong@example.com'))
-      .rejects.toMatchObject({ code: 'ACCOUNT_DELETE_CONFIRMATION_MISMATCH', statusCode: 400 });
+      .rejects.toMatchObject({ code: 'ACCOUNT_DELETE_CONFIRMATION_MISMATCH' });
   });
 
   it.each([
@@ -595,7 +595,7 @@ describe('permanent delete — one operation, either caller', () => {
     const { holdForDelete, users, ports, service } = serviceFor(inactive(), {}, [], fakeUserDependents(counts));
 
     await expect(service.deleteUser(self, 'user-1', 'user@example.com'))
-      .rejects.toMatchObject({ code: 'ACCOUNT_DELETE_DEPENDENCIES_EXIST', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'ACCOUNT_DELETE_DEPENDENCIES_EXIST' });
     expect(holdForDelete).toHaveBeenCalled();
     expect(ports.refreshTokens.deleteAllOfUser).not.toHaveBeenCalled();
     expect(ports.passwordResetTokens.deleteAllOfUser).not.toHaveBeenCalled();
@@ -616,7 +616,7 @@ describe('permanent delete — one operation, either caller', () => {
     const { service, users } = serviceFor(inactive(), { holdForDelete: jest.fn().mockResolvedValue('STATUS_CHANGED') });
 
     await expect(service.deleteUser(self, 'user-1', 'user@example.com'))
-      .rejects.toMatchObject({ code: 'ACCOUNT_STATUS_CHANGED', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'ACCOUNT_STATUS_CHANGED' });
     expect(users.holdForDelete).toHaveBeenCalledWith('user-1', ['INACTIVE', 'SUSPENDED']);
     expect(users.deleteHeld).not.toHaveBeenCalled();
   });
@@ -625,7 +625,7 @@ describe('permanent delete — one operation, either caller', () => {
     const { service, users } = serviceFor(inactive(), { holdForDelete: jest.fn().mockResolvedValue('GONE') });
 
     await expect(service.deleteUser(self, 'user-1', 'user@example.com'))
-      .rejects.toMatchObject({ code: 'USER_NOT_FOUND', statusCode: 404 });
+      .rejects.toMatchObject({ code: 'USER_NOT_FOUND' });
     expect(users.deleteHeld).not.toHaveBeenCalled();
   });
 
@@ -640,7 +640,7 @@ describe('permanent delete — one operation, either caller', () => {
     );
 
     await expect(service.deleteUser(rootAdmin, 'user-1', 'user@example.com'))
-      .rejects.toMatchObject({ code: 'ACCOUNT_LAST_ROOT_ADMIN', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'ACCOUNT_LAST_ROOT_ADMIN' });
   });
 });
 
@@ -665,7 +665,7 @@ describe('the root-admin role', () => {
     );
 
     await expect(service.setRootAdmin(rootAdmin, 'user-1', false))
-      .rejects.toMatchObject({ code: 'ACCOUNT_LAST_ROOT_ADMIN', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'ACCOUNT_LAST_ROOT_ADMIN' });
   });
 
   it('treats an unchanged role as a no-op that never locks or counts the root admins', async () => {
@@ -681,6 +681,6 @@ describe('the root-admin role', () => {
     const { service } = serviceFor(buildUser());
 
     await expect(service.setRootAdmin(self, 'user-1', true))
-      .rejects.toMatchObject({ code: 'ROOT_ADMIN_ACCESS_REQUIRED', statusCode: 403 });
+      .rejects.toMatchObject({ code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
   });
 });

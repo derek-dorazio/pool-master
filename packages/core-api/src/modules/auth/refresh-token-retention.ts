@@ -9,10 +9,10 @@
 
 import type { RefreshTokenRepository } from '@poolmaster/shared/db';
 import { deleteInBatches, type NightlyCleanupStep } from '../../core/nightly-cleanup';
+import { DAY_MS } from '@poolmaster/shared/domain';
 
 /** How long an expired refresh token is kept, for tracing a session's history. */
 export const REFRESH_TOKENS_KEPT_DAYS = 30;
-const DAY_MS = 24 * 60 * 60_000;
 
 export class RefreshTokenRetention implements NightlyCleanupStep {
   readonly name = 'refreshTokens';

@@ -23,8 +23,7 @@ import {
 } from '../helpers';
 import { expectDefined } from '../../support/expect-defined';
 import { deliverQueuedEmail, emailServiceOver, TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
-import { PASSWORD_RESET_LINK_MINUTES } from '@poolmaster/shared/dto';
-import { PasswordResetLinkOutcome, type User } from '@poolmaster/shared/domain';
+import { PasswordResetLinkOutcome, type User, PASSWORD_RESET_LINK_MINUTES } from '@poolmaster/shared/domain';
 import {
   PasswordResetService,
   hashResetToken,

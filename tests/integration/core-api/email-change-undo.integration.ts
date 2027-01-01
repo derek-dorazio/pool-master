@@ -14,7 +14,6 @@ import { expectDefined } from '../../support/expect-defined';
 import { deliverQueuedEmail, emailServiceOver } from '../../support/email-service';
 import { inMemoryEmailMessages, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
 import type { UserService } from '../../../packages/core-api/src/modules/users/user-service';
-import { EMAIL_CHANGE_UNDO_LINK_DAYS } from '@poolmaster/shared/dto';
 import { hashResetToken } from '../../../packages/core-api/src/modules/auth/password-reset-service';
 import type {
   MailDeliveryMessage,
@@ -22,6 +21,7 @@ import type {
   MailDeliveryResult,
 } from '../../../packages/core-api/src/modules/email';
 import { hashRefreshToken } from '../../../packages/core-api/src/modules/auth/refresh-token-hash';
+import { EMAIL_CHANGE_UNDO_LINK_DAYS } from '@poolmaster/shared/domain';
 
 const APP_BASE_URL = 'https://app.example.test';
 const DAY_MS = 24 * 60 * 60_000;

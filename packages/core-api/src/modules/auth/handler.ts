@@ -8,7 +8,7 @@ import type { AuthService } from './auth-service';
 import { type PasswordResetService } from './password-reset-service';
 import { type EmailChangeUndoService } from './email-change-undo-service';
 import type { SignInRateLimit } from './sign-in-rate-limit';
-import { PASSWORD_RESET_LINK_MINUTES, type EmailChangeUndoRequest, type PasswordResetConfirmRequest, type PasswordResetRequest } from '@poolmaster/shared/dto';
+import { type EmailChangeUndoRequest, type PasswordResetConfirmRequest, type PasswordResetRequest } from '@poolmaster/shared/dto';
 import {
   createClearedSessionCookieHeaders,
   createSessionCookieHeaders,
@@ -23,6 +23,7 @@ import {
   toPasswordResetRequestedResponse,
   toTokenRefreshResponse,
 } from '../../mappers';
+import { PASSWORD_RESET_LINK_MINUTES } from '@poolmaster/shared/domain';
 
 /** The auth route handlers; each calls `AuthService` and holds no rule of its own. */
 export function createAuthHandlers(

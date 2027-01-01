@@ -2,7 +2,7 @@
  * Common DTO schemas shared across all API endpoints.
  */
 import { z } from 'zod';
-import { EVENT_SYNC_KINDS } from '@poolmaster/shared/domain';
+import { EVENT_SYNC_KINDS, EMAIL_MAX_LENGTH, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, USERNAME_MAX_LENGTH, USERNAME_MIN_LENGTH } from '@poolmaster/shared/domain';
 import { registerSchema } from './schema-registry';
 
 // --- Primitives ---
@@ -12,20 +12,17 @@ export const JsonObjectSchema = z.record(z.string(), z.unknown()).describe('Arbi
 /**
  * An email address a person typed. Stray spaces are trimmed and the address lowercased before it
  * is checked, so " Derek@X.com " is accepted as "derek@x.com" and can't make a near-duplicate
- * account (#500). At most 254 characters, the longest address mail can deliver (RFC 5321), which
- * `users.email` holds (#3148). Use it for every email a request carries.
+ * account (#500). At most `EMAIL_MAX_LENGTH` characters. Use it for every email a request carries.
  */
-const EMAIL_MAX_LENGTH = 254;
 export const EmailInputSchema = z.string().trim().toLowerCase().max(EMAIL_MAX_LENGTH).check(z.email());
 /**
  * A username a person chooses: 3 to 100 characters with no spaces. One rule for sign-up and a
  * username change (#3148).
  */
-const USERNAME_MAX_LENGTH = 100;
 export const UsernameInputSchema = z
   .string()
   .trim()
-  .min(3)
+  .min(USERNAME_MIN_LENGTH)
   .max(USERNAME_MAX_LENGTH)
   .regex(/^\S+$/, 'Username cannot contain spaces');
 /**
@@ -42,7 +39,7 @@ export const AccountIdentifierInputSchema = z
  * A new password a person chooses: 8 to 128 characters. One rule for register, change password
  * and the reset link, so the three cannot drift apart (#847).
  */
-export const NewPasswordInputSchema = z.string().min(8).max(128);
+export const NewPasswordInputSchema = z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH);
 /**
  * The time zone and locale a signup form sends, filled from the browser (#1039), so a new
  * member's emails show their own dates from the start. One rule for every way to sign up.

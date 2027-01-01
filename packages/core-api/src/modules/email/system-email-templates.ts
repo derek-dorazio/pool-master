@@ -1,7 +1,6 @@
 import type { CupTrophy, EmailTemplateKey, Medals, SwitchableEmailTemplateKey } from '@poolmaster/shared/domain';
-import { EMAIL_CHANGE_UNDO_LINK_DAYS, PASSWORD_RESET_LINK_MINUTES } from '@poolmaster/shared/dto';
 import { displayString, enumLabel } from '@poolmaster/shared/display-strings';
-import { ContestEventChangeKind, PickWindowScope, DEFAULT_DISPLAY_LOCALE, DigestEventState, EmailCategory, BRAND_COLORS, PRODUCT_NAME, colorWithAlpha, PRODUCT_TAGLINE, PlanFeature, formatDollars, onlyOne, soleItem } from '@poolmaster/shared/domain';
+import { ContestEventChangeKind, PickWindowScope, DEFAULT_DISPLAY_LOCALE, DigestEventState, EmailCategory, BRAND_COLORS, PRODUCT_NAME, colorWithAlpha, PRODUCT_TAGLINE, PlanFeature, formatDollars, onlyOne, soleItem, DAY_MS, EMAIL_CHANGE_UNDO_LINK_DAYS, MINUTE_MS, PASSWORD_RESET_LINK_MINUTES } from '@poolmaster/shared/domain';
 
 export type SystemEmailTemplateKey = EmailTemplateKey;
 
@@ -1109,7 +1108,7 @@ export const EMAIL_TEMPLATES: EmailTemplateRegistry = {
     settingsSwitch: false,
     keepsContent: false,
     // A reset email is never sent after its link is dead.
-    sendWithinMs: PASSWORD_RESET_LINK_MINUTES * 60_000,
+    sendWithinMs: PASSWORD_RESET_LINK_MINUTES * MINUTE_MS,
     render: renderPasswordResetEmail,
   },
   PASSWORD_CHANGED: {
@@ -1127,7 +1126,7 @@ export const EMAIL_TEMPLATES: EmailTemplateRegistry = {
     // The email carries the undo link, so the outbox keeps no copy of it, and never sends it
     // after the link is dead.
     keepsContent: false,
-    sendWithinMs: EMAIL_CHANGE_UNDO_LINK_DAYS * 24 * 60 * 60_000,
+    sendWithinMs: EMAIL_CHANGE_UNDO_LINK_DAYS * DAY_MS,
     render: renderEmailChangedEmail,
   },
   EMAIL_TEST: {

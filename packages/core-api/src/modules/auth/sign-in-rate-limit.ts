@@ -22,14 +22,14 @@
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import { readPerMinuteLimit, SlidingWindowRateLimiter } from '../../core/sliding-window-rate-limiter';
-import { AuthError, normalizeIdentifier } from './auth-service';
+import { normalizeIdentifier } from './auth-service';
+import { MINUTE_MS, CodedError } from '@poolmaster/shared/domain';
 
 /** Room for an office of people signing in behind one address for a draft night. */
 const DEFAULT_SIGN_INS_PER_ADDRESS_PER_MINUTE = 30;
 /** Far more than a person mistyping a password, far fewer than a password list. */
 const DEFAULT_SIGN_INS_PER_IDENTIFIER_PER_MINUTE = 10;
 const DEFAULT_SIGN_UPS_PER_ADDRESS_PER_MINUTE = 10;
-const MINUTE_MS = 60_000;
 
 /** The one limit a whole core-api process shares, handed to every module with a sign-in or sign-up route. */
 export interface SignInRateLimitModuleOptions {
@@ -85,7 +85,7 @@ export class SignInRateLimit {
       action: 'authService.signIn.rateLimited',
       data: { limitedBy: byAddress ? 'identifier' : 'address' },
     }, 'Rejected sign-in: too many tries');
-    throw new AuthError('Too many sign-in tries. Wait a minute and try again.', 'SIGN_IN_RATE_LIMITED', 429);
+    throw new CodedError('SIGN_IN_RATE_LIMITED', 'Too many sign-in tries. Wait a minute and try again.');
   }
 
   /** Throws `SIGN_UP_RATE_LIMITED` when this address has created too many accounts in the last minute. */
@@ -94,6 +94,6 @@ export class SignInRateLimit {
     this.deps.logger?.warn({
       action: 'authService.signUp.rateLimited',
     }, 'Rejected sign-up: too many from this address');
-    throw new AuthError('Too many new accounts from here. Wait a minute and try again.', 'SIGN_UP_RATE_LIMITED', 429);
+    throw new CodedError('SIGN_UP_RATE_LIMITED', 'Too many new accounts from here. Wait a minute and try again.');
   }
 }

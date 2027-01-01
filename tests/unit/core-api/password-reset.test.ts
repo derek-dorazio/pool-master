@@ -19,11 +19,11 @@ import {
   EmailService,
   renderSystemEmailTemplate,
 } from '../../../packages/core-api/src/modules/email';
-import { PASSWORD_RESET_LINK_MINUTES, type EmailConfig, type PasswordResetRequest } from '../../../packages/shared/dto';
+import { type EmailConfig, type PasswordResetRequest } from '../../../packages/shared/dto';
 import { PasswordChangedNotifier } from '../../../packages/core-api/src/modules/auth/password-changed-notifier';
 import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions } from '../../support/in-memory-email-messages';
 import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
-import { AuthProvider, EmailSubjectKind, type User } from '../../../packages/shared/domain';
+import { AuthProvider, EmailSubjectKind, PASSWORD_RESET_LINK_MINUTES, type User } from '../../../packages/shared/domain';
 import { fakePasswordResetTokenRepo, fakeRefreshTokenRepo, fakeUserCredentialsRepo, fakeUserRepo } from '../../support/repo-fakes';
 import { fakeLogger } from '../../support/fake-logger';
 import { stubInstance } from '../../support/stub-instance';
@@ -146,7 +146,7 @@ describe('PasswordResetService address limits', () => {
     } catch (err) {
       refusal = err;
     }
-    expect(refusal).toMatchObject({ code: 'PASSWORD_RESET_RATE_LIMITED', statusCode: 429 });
+    expect(refusal).toMatchObject({ code: 'PASSWORD_RESET_RATE_LIMITED' });
     expect(() => service.assertRequestAllowed('198.51.100.1')).not.toThrow();
   });
 
@@ -154,7 +154,7 @@ describe('PasswordResetService address limits', () => {
     const { service } = buildService({ now: () => new Date('2026-10-22T12:00:00.000Z') });
     for (let attempt = 0; attempt < 10; attempt += 1) service.assertConfirmAllowed('203.0.113.7');
 
-    expect(() => service.assertConfirmAllowed('203.0.113.7')).toThrow(expect.objectContaining({ statusCode: 429 }));
+    expect(() => service.assertConfirmAllowed('203.0.113.7')).toThrow(expect.objectContaining({ code: 'PASSWORD_RESET_RATE_LIMITED' }));
   });
 });
 
@@ -245,7 +245,7 @@ describe('PasswordResetService.confirmReset', () => {
     const { service, ports } = buildService();
 
     await expect(service.confirmReset('dead-token', 'NewPass-1234'))
-      .rejects.toMatchObject({ code: 'PASSWORD_RESET_LINK_INVALID', statusCode: 400 });
+      .rejects.toMatchObject({ code: 'PASSWORD_RESET_LINK_INVALID' });
     expect(ports.claim).not.toHaveBeenCalled();
   });
 
@@ -265,7 +265,7 @@ describe('PasswordResetService.confirmReset', () => {
     const { service, ports } = buildService({ liveLink: true, claimed: 0 });
 
     await expect(service.confirmReset('live-token', 'NewPass-1234'))
-      .rejects.toMatchObject({ code: 'PASSWORD_RESET_LINK_INVALID', statusCode: 400 });
+      .rejects.toMatchObject({ code: 'PASSWORD_RESET_LINK_INVALID' });
     expect(ports.setPasswordHash).not.toHaveBeenCalled();
   });
 });

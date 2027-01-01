@@ -35,8 +35,8 @@ import {
   type PasswordResetLinkOutcome,
   type TimeFormat,
   type User,
+  CodedError,
 } from '@poolmaster/shared/domain';
-import { UserOperationError } from './user-errors';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
 import type { PasswordChangedNotifier } from '../auth/password-changed-notifier';
 import type { EmailChangeUndoService } from '../auth/email-change-undo-service';
@@ -48,13 +48,12 @@ import { hasUserDeleteDependencies, requireRootAdminLeft, type UserDeleteDepende
 import { UserAccess, userAccessRefusal, type UserWriteActor } from './user-access';
 
 /** 409: the email or username is another account's. */
-function identifierTakenError(code: 'ACCOUNT_EMAIL_TAKEN' | 'ACCOUNT_USERNAME_TAKEN'): UserOperationError {
-  return new UserOperationError(
+function identifierTakenError(code: 'ACCOUNT_EMAIL_TAKEN' | 'ACCOUNT_USERNAME_TAKEN'): CodedError {
+  return new CodedError(
+    code,
     code === 'ACCOUNT_EMAIL_TAKEN'
       ? 'That email address is already in use. Choose another email address.'
       : 'That username is already taken. Choose another username.',
-    code,
-    409,
   );
 }
 
@@ -229,7 +228,7 @@ export class UserService {
         action: 'userService.changePassword.invalidCurrentPassword',
         data: { userId: targetUserId },
       }, 'Rejected password change due to invalid current password');
-      throw new UserOperationError('Current password is incorrect.', 'INVALID_CURRENT_PASSWORD', 400);
+      throw new CodedError('INVALID_CURRENT_PASSWORD', 'Current password is incorrect.');
     }
 
     const passwordHash = await hashPassword(request.newPassword);
@@ -334,10 +333,9 @@ export class UserService {
       }, 'Rejected a status change only a root admin may make');
       // A member's own routes only ask for ACTIVE or INACTIVE, so the one move refused here starts
       // from SUSPENDED: the code names the suspension, as sign-in's refusal does.
-      throw new UserOperationError(
-        'This account is suspended. Only a root admin can change its status.',
+      throw new CodedError(
         'ACCOUNT_SUSPENDED',
-        403,
+        'This account is suspended. Only a root admin can change its status.',
       );
     }
     // Any two statuses are a declared move (`USER_STATUS_MOVES`), and the same status returned above.
@@ -367,10 +365,9 @@ export class UserService {
         action: 'userService.setStatus.lostRace',
         data: { userId: user.id, from: user.status, to: status, actorUserId: actor.userId },
       }, 'Another request changed the account\'s status between this request\'s read and its write');
-      throw new UserOperationError(
-        'This account\'s status changed while your request was in flight. Refresh and try again.',
+      throw new CodedError(
         'ACCOUNT_STATUS_CHANGED',
-        409,
+        'This account\'s status changed while your request was in flight. Refresh and try again.',
       );
     }
 
@@ -413,10 +410,9 @@ export class UserService {
         action: 'userService.delete.requiresInactive',
         data: { userId: user.id },
       }, 'Rejected delete for active user');
-      throw new UserOperationError(
-        'Account must be inactive before it can be permanently deleted',
+      throw new CodedError(
         'ACCOUNT_DELETE_REQUIRES_INACTIVE',
-        409,
+        'Account must be inactive before it can be permanently deleted',
       );
     }
 
@@ -425,10 +421,9 @@ export class UserService {
         action: 'userService.delete.confirmationMismatch',
         data: { userId: user.id },
       }, 'Rejected delete due to email confirmation mismatch');
-      throw new UserOperationError(
-        'Delete confirmation email must match the account email',
+      throw new CodedError(
         'ACCOUNT_DELETE_CONFIRMATION_MISMATCH',
-        400,
+        'Delete confirmation email must match the account email',
       );
     }
 
@@ -447,10 +442,9 @@ export class UserService {
           action: 'userService.delete.dependenciesExist',
           data: { userId: user.id, ...counts },
         }, 'Rejected delete due to remaining dependencies');
-        throw new UserOperationError(
-          'Account still owns or belongs to league-scoped data. Remove those relationships before deleting the account.',
+        throw new CodedError(
           'ACCOUNT_DELETE_DEPENDENCIES_EXIST',
-          409,
+          'Account still owns or belongs to league-scoped data. Remove those relationships before deleting the account.',
         );
       }
       // The account's row is held first, then its sessions and links go, in the order a refresh
@@ -468,17 +462,16 @@ export class UserService {
         action: 'userService.delete.alreadyDeleted',
         data: { userId: user.id, actorUserId: actor.userId },
       }, 'Another delete removed the account between this request\'s read and its delete');
-      throw new UserOperationError(`User not found: ${user.id}`, 'USER_NOT_FOUND', 404);
+      throw new CodedError('USER_NOT_FOUND', `User not found: ${user.id}`);
     }
     if (outcome === 'STATUS_CHANGED') {
       this.logger?.warn({
         action: 'userService.delete.lostRace',
         data: { userId: user.id, actorUserId: actor.userId },
       }, 'The account came back to active between this request\'s read and its delete');
-      throw new UserOperationError(
-        'This account\'s status changed while your request was in flight. Refresh and try again.',
+      throw new CodedError(
         'ACCOUNT_STATUS_CHANGED',
-        409,
+        'This account\'s status changed while your request was in flight. Refresh and try again.',
       );
     }
 
@@ -533,7 +526,7 @@ export class UserService {
     try {
       return await write();
     } catch (err) {
-      if (err instanceof UserOperationError && err.code === 'ACCOUNT_LAST_ROOT_ADMIN') {
+      if (err instanceof CodedError && err.code === 'ACCOUNT_LAST_ROOT_ADMIN') {
         this.logger?.warn({
           action: `userService.${operation}.lastRootAdminRejected`,
           data: { userId },
@@ -587,10 +580,9 @@ export class UserService {
 
   private requireRootAdmin(actor: UserWriteActor, what: string): void {
     if (!actor.isRootAdmin) {
-      throw new UserOperationError(
-        `Root-admin authority is required to ${what}.`,
+      throw new CodedError(
         'ROOT_ADMIN_ACCESS_REQUIRED',
-        403,
+        `Root-admin authority is required to ${what}.`,
       );
     }
   }
@@ -602,7 +594,7 @@ export class UserService {
         action: 'userService.requireUser.notFound',
         data: { userId },
       }, 'User operation rejected because the user was not found');
-      throw new UserOperationError(`User not found: ${userId}`, 'USER_NOT_FOUND', 404);
+      throw new CodedError('USER_NOT_FOUND', `User not found: ${userId}`);
     }
     return user;
   }
@@ -645,7 +637,7 @@ export class UserService {
   private async requireCredentials(userId: string): Promise<UserCredentials> {
     const credentials = await this.userCredentials.findByUserId(userId);
     if (!credentials) {
-      throw new UserOperationError(`User not found: ${userId}`, 'USER_NOT_FOUND', 404);
+      throw new CodedError('USER_NOT_FOUND', `User not found: ${userId}`);
     }
     return credentials;
   }
@@ -659,11 +651,11 @@ export class UserService {
 function assertKnownDisplayPreferences(preferences: { timezone?: string | null; locale?: string | null }): void {
   const timezone = preferences.timezone?.trim();
   if (timezone && !isKnownTimeZone(timezone)) {
-    throw new UserOperationError(`Unknown time zone: ${timezone}.`, 'TIME_ZONE_UNKNOWN', 400);
+    throw new CodedError('TIME_ZONE_UNKNOWN', `Unknown time zone: ${timezone}.`);
   }
   const locale = preferences.locale?.trim();
   if (locale && !isKnownLocale(locale)) {
-    throw new UserOperationError(`Unknown locale: ${locale}.`, 'LOCALE_UNKNOWN', 400);
+    throw new CodedError('LOCALE_UNKNOWN', `Unknown locale: ${locale}.`);
   }
 }
 

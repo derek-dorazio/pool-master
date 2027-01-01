@@ -5,7 +5,7 @@ import {
   refreshToken,
   requestPasswordReset,
 } from '@poolmaster/contract/sdk';
-import { PASSWORD_RESET_LINK_MINUTES, PasswordResetRequestedResponseSchema, SuccessResponseSchema } from '@poolmaster/shared/dto';
+import { PasswordResetRequestedResponseSchema, SuccessResponseSchema } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import type { CapturedMail } from '../support/smtp-sink';
 import { buildRegisteredUser } from './builders';
@@ -20,6 +20,7 @@ import {
 } from './setup';
 import { FUNCTIONAL_APP_BASE_URL } from './state';
 import { expectDefined } from '../support/expect-defined';
+import { PASSWORD_RESET_LINK_MINUTES } from '@poolmaster/shared/domain';
 
 // #847 — "Forgot password?" end to end through the generated SDK: ask for a link, read it from
 // the email the server sent, set a new password with it, and prove the old session and the old

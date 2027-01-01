@@ -16,16 +16,12 @@ import type { Clock } from '../../core/clock';
 import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type { PasswordResetTokenRepository, RefreshTokenRepository, UserCredentialsRepository, UserRepository } from '@poolmaster/shared/db';
-import { type ApiErrorCode } from '@poolmaster/contract';
-import { PASSWORD_RESET_LINK_MINUTES } from '@poolmaster/shared/dto';
-import { EmailSubjectKind, EmailMessageStatus, EmailTemplateKey, PasswordResetLinkOutcome, type User } from '@poolmaster/shared/domain';
+import { EmailSubjectKind, EmailMessageStatus, EmailTemplateKey, PasswordResetLinkOutcome, type User, DAY_MS, HOUR_MS, MINUTE_MS, PASSWORD_RESET_EMAILS_PER_ACCOUNT_PER_HOUR_MAX, PASSWORD_RESET_LINK_MINUTES, CodedError } from '@poolmaster/shared/domain';
 import { emailRecipientOf, type EmailService } from '../email';
 import { readPerMinuteLimit, SlidingWindowRateLimiter } from '../../core/sliding-window-rate-limiter';
 import { hashPassword } from './password-hash';
 import { PasswordChangedNotifier } from './password-changed-notifier';
 
-/** Reset emails one account may be sent per hour. Over it the request still answers 202. */
-const RESET_EMAILS_PER_ACCOUNT_PER_HOUR = 3;
 /** An account's reset rows older than this are deleted on its next request. */
 const RESET_ROW_RETENTION_DAYS = 30;
 /**
@@ -36,20 +32,6 @@ const RESET_ROW_RETENTION_DAYS = 30;
  */
 const DEFAULT_REQUESTS_PER_MINUTE = 5;
 const DEFAULT_CONFIRMS_PER_MINUTE = 10;
-const MINUTE_MS = 60_000;
-const HOUR_MS = 60 * MINUTE_MS;
-const DAY_MS = 24 * HOUR_MS;
-
-class PasswordResetError extends Error {
-  constructor(
-    message: string,
-    public readonly code: ApiErrorCode,
-    public readonly statusCode: number,
-  ) {
-    super(message);
-    this.name = 'PasswordResetError';
-  }
-}
 
 export interface PasswordResetServiceDeps {
   users: Pick<UserRepository, 'findById' | 'findByIdentifier'>;
@@ -147,7 +129,7 @@ export class PasswordResetService {
 
     const now = this.now();
     const issuedThisHour = await this.deps.passwordResetTokens.countIssuedSince(user.id, new Date(now.getTime() - HOUR_MS));
-    if (issuedThisHour >= RESET_EMAILS_PER_ACCOUNT_PER_HOUR) {
+    if (issuedThisHour >= PASSWORD_RESET_EMAILS_PER_ACCOUNT_PER_HOUR_MAX) {
       logger?.warn({
         action: 'authService.passwordReset.accountRateLimited',
         data: { userId: user.id, issuedThisHour },
@@ -226,10 +208,9 @@ export class PasswordResetService {
     this.deps.logger?.warn({
       action: 'authService.passwordReset.linkInvalid',
     }, 'Rejected password reset with a dead link');
-    throw new PasswordResetError(
-      'This reset link has expired or has already been used.',
+    throw new CodedError(
       'PASSWORD_RESET_LINK_INVALID',
-      400,
+      'This reset link has expired or has already been used.',
     );
   }
 
@@ -244,10 +225,9 @@ export class PasswordResetService {
       action: 'authService.passwordReset.rateLimited',
       data: { step },
     }, 'Rejected password reset call: too many from this address');
-    throw new PasswordResetError(
-      'Too many tries. Wait a minute and try again.',
+    throw new CodedError(
       'PASSWORD_RESET_RATE_LIMITED',
-      429,
+      'Too many tries. Wait a minute and try again.',
     );
   }
 }

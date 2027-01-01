@@ -5,7 +5,7 @@
  * rules themselves are the service's and are covered by its own use-case tests.
  */
 import { expect } from '@jest/globals';
-import { AuthError, AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
+import { AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
 import { SignInRateLimit } from '../../../packages/core-api/src/modules/auth/sign-in-rate-limit';
 import { createRegisterAndAcceptOwnerInvitationHandler, createSquadOwnerInvitationHandlers } from '../../../packages/core-api/src/modules/squads/owner-invitation-handler';
 import {
@@ -167,12 +167,13 @@ describe('team-owner invitation handlers: register and accept', () => {
     expect(auth.fake.register).not.toHaveBeenCalled();
   });
 
-  it('answers a registration refusal with the auth error\'s own status and code, and accepts nothing', async () => {
+  it('passes a registration refusal on to the error handler, and accepts nothing', async () => {
     const fake = invitationService();
-    const auth = authOver(() => Promise.reject(new AuthError('Username already taken', 'ACCOUNT_USERNAME_TAKEN', 409)));
+    const taken = new CodedError('ACCOUNT_USERNAME_TAKEN', 'Username already taken');
+    const auth = authOver(() => Promise.reject(taken));
 
     await expect(callHandler(registerOver(fake, auth.service), stubRequest({ body: registerBody })))
-      .rejects.toMatchObject({ statusCode: 409, code: 'ACCOUNT_USERNAME_TAKEN' });
+      .rejects.toBe(taken);
     expect(fake.acceptForRegisteredInvitee).not.toHaveBeenCalled();
   });
 

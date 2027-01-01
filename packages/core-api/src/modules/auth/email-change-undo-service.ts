@@ -29,9 +29,7 @@ import type {
   UserProfileEdit,
   UserRepository,
 } from '@poolmaster/shared/db';
-import { type ApiErrorCode } from '@poolmaster/contract';
-import { EMAIL_CHANGE_UNDO_LINK_DAYS } from '@poolmaster/shared/dto';
-import { EmailSubjectKind, EmailMessageStatus, EmailTemplateKey, type User } from '@poolmaster/shared/domain';
+import { EmailSubjectKind, EmailMessageStatus, EmailTemplateKey, type User, DAY_MS, EMAIL_CHANGE_UNDO_LINK_DAYS, MINUTE_MS, CodedError } from '@poolmaster/shared/domain';
 import { emailRecipientOf, type EmailChangedBy, type EmailService } from '../email';
 import { readPerMinuteLimit, SlidingWindowRateLimiter } from '../../core/sliding-window-rate-limiter';
 import { hashPassword } from './password-hash';
@@ -44,19 +42,6 @@ const UNDO_ROW_RETENTION_DAYS = 30;
  * what stops guessing. Override with `EMAIL_CHANGE_UNDOS_PER_MIN`.
  */
 const DEFAULT_UNDOS_PER_MINUTE = 10;
-const MINUTE_MS = 60_000;
-const DAY_MS = 24 * 60 * MINUTE_MS;
-
-class EmailChangeUndoError extends Error {
-  constructor(
-    message: string,
-    public readonly code: ApiErrorCode,
-    public readonly statusCode: number,
-  ) {
-    super(message);
-    this.name = 'EmailChangeUndoError';
-  }
-}
 
 export interface EmailChange {
   /** The account before the change. */
@@ -150,7 +135,7 @@ export class EmailChangeUndoService {
     this.deps.logger?.warn({
       action: 'authService.emailChangeUndo.rateLimited',
     }, 'Rejected email change undo: too many from this address');
-    throw new EmailChangeUndoError('Too many tries. Wait a minute and try again.', 'EMAIL_CHANGE_UNDO_RATE_LIMITED', 429);
+    throw new CodedError('EMAIL_CHANGE_UNDO_RATE_LIMITED', 'Too many tries. Wait a minute and try again.');
   }
 
   /**
@@ -191,10 +176,9 @@ export class EmailChangeUndoService {
       action: 'authService.emailChangeUndo.addressTaken',
       data: { userId },
     }, 'Rejected email change undo: another account has the old address now');
-    throw new EmailChangeUndoError(
-      'Another account uses that email address now, so it can\'t be put back.',
+    throw new CodedError(
       'EMAIL_CHANGE_UNDO_ADDRESS_TAKEN',
-      409,
+      'Another account uses that email address now, so it can\'t be put back.',
     );
   }
 
@@ -202,10 +186,9 @@ export class EmailChangeUndoService {
     this.deps.logger?.warn({
       action: 'authService.emailChangeUndo.linkInvalid',
     }, 'Rejected email change undo with a dead link');
-    throw new EmailChangeUndoError(
-      'This link has expired or has already been used.',
+    throw new CodedError(
       'EMAIL_CHANGE_UNDO_LINK_INVALID',
-      400,
+      'This link has expired or has already been used.',
     );
   }
 }

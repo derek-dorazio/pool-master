@@ -88,3 +88,49 @@ export function canRevokeInvitation(state: InvitationState): boolean {
 export function canResendInvitation(state: InvitationState, inviteType: InviteType): boolean {
   return inviteType === InviteType.EMAIL && canRevokeInvitation(state);
 }
+
+/** An invitation as the accept guard reads it. Uses are absent on a kind that is single-use by design. */
+export interface GuardedInvitation extends InvitationStateFacts {
+  uses?: { max: number; current: number };
+}
+
+/** An invited address as compared: trimmed and lower-cased. */
+export function normalizeInviteEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+/**
+ * Why the invitation cannot be accepted at `now`, or null when it can: accepted or revoked already,
+ * past its expiry, or out of uses. The invited address is checked apart, by `inviteEmailRefusal`,
+ * because the register-and-accept path has no account to compare yet.
+ */
+export function acceptRefusalOf(invitation: GuardedInvitation, now: Date): InvitationRefusal | null {
+  const state = invitationStateOf(invitation, now);
+  switch (state) {
+    case InvitationState.ACCEPTED:
+      return InvitationRefusal.ACCEPTED;
+    case InvitationState.REVOKED:
+      return InvitationRefusal.REVOKED;
+    case InvitationState.EXPIRED:
+      return InvitationRefusal.EXPIRED;
+    case InvitationState.PENDING:
+    case InvitationState.ACTIVE: {
+      const uses = invitation.uses;
+      return uses && uses.max > 0 && uses.current >= uses.max ? InvitationRefusal.EXHAUSTED : null;
+    }
+    default:
+      return assertNever(state, 'invitation state');
+  }
+}
+
+/**
+ * EMAIL_MISMATCH when an invitation sent to one address is being accepted by an account with
+ * another: a forwarded code must not let someone else in. Null when `invitedEmail` is null (a
+ * shared link, which anyone may use) or the addresses match.
+ */
+export function inviteEmailRefusal(invitedEmail: string | null, acceptorEmail: string | undefined): InvitationRefusal | null {
+  if (invitedEmail === null) return null;
+  return normalizeInviteEmail(acceptorEmail ?? '') === normalizeInviteEmail(invitedEmail)
+    ? null
+    : InvitationRefusal.EMAIL_MISMATCH;
+}
