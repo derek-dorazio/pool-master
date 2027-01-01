@@ -1004,7 +1004,11 @@
     "countSquaresEntries": "epic #4418: #4419: countEntriesOfBoxContests, over ContestTypeDefinition.enteredBy",
     "STILL_IN_PLAY_CANDIDATES": "epic #4418: #4419: ContestTypeDefinition.playedOnOneGame",
     "picksByTier(": "epic #4418: #4419: ContestTypeDefinition.picksBy",
-    "lineupValueShown(": "epic #4418: #4419: ContestTypeDefinition.lineupValueShown"
+    "lineupValueShown(": "epic #4418: #4419: ContestTypeDefinition.lineupValueShown",
+    "EmailUnsubscribeLinkInvalidError": "epic #4437: #4456: CodedError with its code's ApiErrorDefinition",
+    "SystemEmailNotSentError": "epic #4437: #4456: CodedError with its code's ApiErrorDefinition",
+    "SystemEmailRequesterNotFoundError": "epic #4437: #4456: CodedError with its code's ApiErrorDefinition",
+    "EntryReminderSendError": "epic #4437: #4456: CodedError with its code's ApiErrorDefinition"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -2009,5 +2013,9 @@
   "countSquaresEntries": 0,
   "STILL_IN_PLAY_CANDIDATES": 0,
   "picksByTier(": 0,
-  "lineupValueShown(": 0
+  "lineupValueShown(": 0,
+  "EmailUnsubscribeLinkInvalidError": 0,
+  "SystemEmailNotSentError": 0,
+  "SystemEmailRequesterNotFoundError": 0,
+  "EntryReminderSendError": 0
 }

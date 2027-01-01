@@ -37,6 +37,7 @@ import {
   startingSlotOf,
   type ContestReach,
   type SportEventWithRoundCount,
+  ContestResultsKind,
 } from '@poolmaster/shared/domain';
 import { easternDateOf } from './overnight-day';
 import type { EmailSubjectByTemplate } from '../email/email-subjects';
@@ -46,7 +47,6 @@ import type { ContestLocksMoved, SlotTiebreakerGameChange } from '../domain-even
 import type { ContestFinalStandings } from '../contests/final-standings';
 import {
   emailRecipientOf,
-  ContestResultsKind,
   buildContestUrl,
   buildEmailContestFormat,
   buildEmailEventHeader,

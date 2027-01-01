@@ -14,7 +14,8 @@ import type {
   SportEventRepository,
   EmailTemplateDefinitionReader,
 } from '@poolmaster/shared/db';
-import { isActiveLeague,
+import {
+  isActiveLeague,
   type ContestRow,
   type ContestWithCoverage,
   ContestOpening,
@@ -32,6 +33,7 @@ import { isActiveLeague,
   DAY_MS,
   HOUR_MS,
   type EmailTemplateDefinitionOf,
+  type EventNoticeKey,
 } from '@poolmaster/shared/domain';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { EmailService } from '../email';
@@ -174,9 +176,6 @@ export function leagueIdsBySlotSet(contests: readonly ContestWithCoverage[]): Ma
   }
   return bySet;
 }
-
-/** Which slot set email is due: C1 until the set is within C2's days of its start, then C2 once a setup can open. */
-export type EventNoticeKey = 'EVENT_COMING_UP' | 'EVENT_READY_FOR_CONTESTS';
 
 /**
  * The slot set email `set`'s start makes due now, or null: C1 while it is further out than C2's

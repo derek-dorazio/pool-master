@@ -62,6 +62,7 @@ import {
   PickWindow,
   LineupValue,
   ContestEntryMethod,
+  EntryReceiptKind,
 } from '@poolmaster/shared/domain';
 import {
   CodedError, SlotPicksRefusal,
@@ -230,7 +231,6 @@ import { currentPickOf, currentPicksOf } from './entry-current-pick';
 import { contestEntriesCap, type PlanEntitlements, type PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import {
   emailRecipientOf,
-  EntryReceiptKind,
   buildEmailEventHeader,
   buildEntryUrl,
   type ContestEntryCompletedEmailData,
