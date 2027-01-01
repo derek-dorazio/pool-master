@@ -1,4 +1,4 @@
-# QA environment — auto-deployed on every push to main
+# QA environment — deployed by running CI by hand on main
 # Copy to qa.tfvars: cp qa.tfvars.example qa.tfvars
 environment = "qa"
 region      = "us-east-2"

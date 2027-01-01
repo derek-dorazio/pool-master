@@ -37,10 +37,9 @@ URL and the requests a minute its plan allows are set on the root admin Provider
 Terraform. Terraform carries only each provider's secrets. There is no mock provider in any
 deployed environment; the test suites run their own.
 
-Setting `balldontlie_api_key` stores the key as the
-`poolmaster-<env>-balldontlie-api-key` secret, and passes it to core-api as
-`BALLDONTLIE_API_KEY`. Left empty, core-api does not run BALLDONTLIE even where its row is on. Once the secret exists, every
-apply must reuse it (the `apply-terraform` skill, step 3c), or the apply deletes it.
+`balldontlie_api_key` is required: a deployed core-api does not start without it. It is stored as
+the `poolmaster-<env>-balldontlie-api-key` secret and passed to core-api as `BALLDONTLIE_API_KEY`.
+Every apply reuses it (the `apply-terraform` skill, step 3c).
 
 `balldontlie_webhook_secret` (#1498) is the signing secret BALLDONTLIE shows once when the webhook
 endpoint is created or its secret rotated. Set, it is stored as the
@@ -50,6 +49,23 @@ reused on every apply the same way as the API key.
 Set, it also creates the `provider-notifications-quiet` log metric filter and alarm (#1499,
 `monitoring.tf`): core-api warns when an event in play has heard nothing from the webhook for longer
 than its league's normal gap between notifications, and the alarm sends that to the alerts topic.
+
+## The Database Connection String
+
+The `poolmaster-<env>-database-url` secret (#4468) holds the whole connection string, master password
+included, and core-api and the migrate task take `DATABASE_URL` from it.
+
+- **A deploy that does not come up** returns to the revision before it by itself (the service's
+  circuit breaker). By hand, it is `aws ecs update-service` with that revision.
+- **Do not revert the Terraform while the service runs a revision that names the secret.** The revert
+  destroys the secret, and the next task to start cannot read it. If a revert is ever needed, deploy
+  straight after it.
+- **Applying again after a revert stops with "already scheduled for deletion".** Secrets Manager keeps
+  a deleted name for 30 days. Run `aws secretsmanager restore-secret` on the name, then
+  `terraform import` it into `aws_secretsmanager_secret.database_url`, and plan again.
+- **Change the password only once a deploy that reads the secret is healthy**
+  (`docs/DATABASE-ACCESS.md`). Revisions from before it carry the old password in plain text, so after
+  a change the service cannot go back to them.
 
 ## The ALB Admits CloudFront Only
 
@@ -70,8 +86,9 @@ The ECS services ignore task definition changes (`ignore_changes = [task_definit
 CI deploys every image. The deploy builds each new core-api revision from the family's **latest**
 revision and overrides only the image, `NODE_ENV`, `LOG_LEVEL` and `POOLMASTER_ENVIRONMENT`. So a
 `terraform apply` that changes core-api's env (for example the SES or `TRUSTED_PROXY_*`
-variables) registers a newer revision, and the next deploy (any merge to `main`) carries that env
-to the running service. Nothing reaches the service until that deploy.
+variables) registers a newer revision, and the next deploy (CI run by hand on `main`) carries that env
+to the running service. Nothing reaches the service until that deploy. A secret is different: the
+revision names where it is kept, and each task reads its value as it starts.
 
 ## Public API Reads at CloudFront
 
@@ -231,7 +248,8 @@ grant never needs refreshing. `default_transaction_read_only` is just a default 
 switch off; the role is read-only because it has no write privileges. It can still read every
 table, password hashes and reset and refresh tokens included, so treat its password like the
 master's. The master user's password is the `db_password` Terraform variable; it is also part
-of `DATABASE_URL` in the core-api task definition.
+of `DATABASE_URL`, which the core-api and migrate tasks get from Secrets Manager
+(`poolmaster-<env>-database-url`), never from their plain environment.
 
 `db_publicly_accessible` and `db_allowed_cidr_blocks` remain for a future environment with
 public subnets for its database. Leave both off.
