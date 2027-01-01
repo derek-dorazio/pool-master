@@ -9,8 +9,6 @@
   "own:clients/poolmaster/src/features/event-pages/link-preview.ts": 1,
   "own:clients/poolmaster/src/features/leagues/league-home.ts": 1,
   "own:clients/poolmaster/src/features/leagues/league-routing.ts": 2,
-  "own:clients/poolmaster/src/features/root-admin/customer-user-actions.tsx": 1,
-  "own:clients/poolmaster/src/features/root-admin/customer-user-edit.ts": 1,
   "own:clients/poolmaster/src/features/root-admin/email-send-result.ts": 1,
   "own:clients/poolmaster/src/features/root-admin/event-field-rows.ts": 1,
   "own:clients/poolmaster/src/features/root-admin/plan-settings-draft.ts": 1,
