@@ -4,14 +4,14 @@
  * a fixed few statements however many leagues and Games there are.
  */
 import type { Prisma } from '@prisma/client';
-import type { BoxScoreGameView, BoxScoreLeagueRef, CompletedFieldEventRow, CorrectionWindowLeagueRef, GameInPlayRow, GameNotStartedRow, OverdueGameRow, SlotMatchesPlayed, SyncDueEventReader, UndatedGameRow } from '@poolmaster/shared/db';
+import type { BoxScoreGameView, BoxScoreLeagueRef, CompletedFieldEventRow, ContestTypeDefinitionReader, CorrectionWindowLeagueRef, GameInPlayRow, GameNotStartedRow, OverdueGameRow, SlotMatchesPlayed, SyncDueEventReader, UndatedGameRow } from '@poolmaster/shared/db';
 import { DAY_MS, DAY_ONLY_BAND_MS, gameKickoffWithPrecisionOf, MatchStatus, overdueStartCutoff, SportEventStatus, StartPrecision, UNDECIDED_MATCH_STATUSES, DECIDED_MATCH_STATUSES } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
 import { slotStartsByWhere } from './event-season-select';
 import { ACTIVELY_COVERED_SLOT, slotReadingBoxScoresWhere } from './prisma-active-contest';
 import { dayOnlyGamesDueInLeagues, gameInPlayWhere } from './prisma-game-in-play';
 import { gameKickoffTimeMissingWhere, gameKickoffWhere } from './prisma-game-kickoff';
-import { BOX_SCORES_SYNC_RUNS_WHERE } from './prisma-sync-kinds-run';
+import { boxScoresSyncRunsWhere } from './prisma-sync-kinds-run';
 import { eventOfSyncedLeagues, REAL_EVENT } from './prisma-synced-event';
 import { UNDECIDED_FIELD_ROUND_WHERE } from './season-slot-select';
 
@@ -19,10 +19,11 @@ import { UNDECIDED_FIELD_ROUND_WHERE } from './season-slot-select';
 const ID_AT_MAPPING = { select: { sportLeagueProviderMappingId: true, externalId: true }, orderBy: { sportLeagueProviderMappingId: 'asc' } } as const satisfies Prisma.SportEventRoundMatchGame$providerMappingsArgs;
 
 export class PrismaSyncDueEventReader implements SyncDueEventReader {
-  constructor(private readonly prisma: ClientFor<'events'>) {}
+  constructor(private readonly prisma: ClientFor<'events'>, private readonly typeDefinitions: Pick<ContestTypeDefinitionReader, 'allDefinitions'>) {}
 
   async findBoxScoreGames(leagues: readonly BoxScoreLeagueRef[], now: Date): Promise<BoxScoreGameView[]> {
     if (leagues.length === 0) return [];
+    const syncRuns = boxScoresSyncRunsWhere(this.typeDefinitions);
     const games = await this.prisma.sportEventRoundMatchGame.findMany({
       where: {
         AND: [
@@ -37,9 +38,9 @@ export class PrismaSyncDueEventReader implements SyncDueEventReader {
               eventSlot: {
                 sportEvent: {
                   sportLeagueId: league.sportLeagueId,
-                  sportLeague: { contestConfigTemplates: { some: BOX_SCORES_SYNC_RUNS_WHERE } },
+                  sportLeague: { contestConfigTemplates: { some: syncRuns } },
                 },
-                seasonSlot: slotReadingBoxScoresWhere(league.correctionsSince),
+                seasonSlot: slotReadingBoxScoresWhere(this.typeDefinitions, league.correctionsSince),
               },
             })),
           },

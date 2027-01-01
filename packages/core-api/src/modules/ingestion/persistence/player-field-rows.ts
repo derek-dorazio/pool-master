@@ -7,7 +7,7 @@
  */
 
 import type { BracketSeatRepository, ContestSetupRepository, SportEventParticipantRepository, SportLeagueRosterRepository } from '@poolmaster/shared/db';
-import { PLAYER_PICK_CONTEST_TYPES, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import { DomainEventType } from '../../domain-events/domain-event';
 import type { DomainEvents } from '../../domain-events/domain-events';
 
@@ -31,12 +31,12 @@ export interface PlayerFieldRowPorts {
 
 /**
  * Whether a sport league builds player rows on its events' fields: it does when it has an active
- * contest template of a contest type that picks players (`PLAYER_PICK_CONTEST_TYPES`). The field
+ * contest template of a contest type that picks players (`ContestTypeDefinition.picksPlayers`). The field
  * sync asks it once per event.
  */
 async function leagueBuildsPlayerFieldRows(ports: PlayerFieldRowPorts, sportLeagueId: string): Promise<boolean> {
   const offered = (await ports.contestSetups.findContestTypesOfSetups([sportLeagueId])).get(sportLeagueId) ?? [];
-  return offered.some((contestType) => PLAYER_PICK_CONTEST_TYPES.includes(contestType));
+  return offered.some((typeDefinition) => typeDefinition.picksPlayers);
 }
 
 /**

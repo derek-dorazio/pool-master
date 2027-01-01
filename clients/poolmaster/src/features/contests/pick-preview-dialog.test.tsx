@@ -73,6 +73,8 @@ function gamesPreview(overrides: Partial<GamePickPreviewResponse> = {}, pickedTe
   return {
     sportEventId: nflEvent.id,
     contestType: 'PICK_EM',
+    entryMethod: 'GAME_PICKS',
+    onePickPerRound: false,
     mode: 'STRAIGHT_UP',
     againstTheSpread: true,
     slate: null,
@@ -252,6 +254,8 @@ describe('Preview contest entry', () => {
   it('draws a bracket setup on the bracket board from its starting round, with the champion the answer names for the trial picks', async () => {
     previewGamePicksMock.mockResolvedValue({
       data: gamesPreview({
+        contestType: 'BRACKET',
+        entryMethod: 'BRACKET',
         mode: null,
         againstTheSpread: false,
         bracket: { currentRoundNumber: 1, champion: { team: bills, fedSeat: null, isOut: false } },
@@ -276,7 +280,7 @@ describe('Preview contest entry', () => {
   it('opens a bracket setup on a phone at the round the answer says it is on', async () => {
     const { games, ...bracket } = tournamentBracket({ playedRounds: 1 });
     previewGamePicksMock.mockResolvedValue({
-      data: gamesPreview({ mode: null, againstTheSpread: false, bracket, games: games.map((game) => ({ ...game, pick: null })) }),
+      data: gamesPreview({ contestType: 'BRACKET', entryMethod: 'BRACKET', mode: null, againstTheSpread: false, bracket, games: games.map((game) => ({ ...game, pick: null })) }),
     });
     renderAction({ configuration: { maxEntriesPerSquad: null, contestType: 'BRACKET' }, event: nflEvent, participant: team });
     openPreview();
@@ -286,7 +290,7 @@ describe('Preview contest entry', () => {
   });
 
   it('draws a survivor setup\'s games as one set of choices, since the week takes one team among them all', async () => {
-    previewGamePicksMock.mockResolvedValue({ data: gamesPreview({ contestType: 'SURVIVOR', mode: null, againstTheSpread: false }) });
+    previewGamePicksMock.mockResolvedValue({ data: gamesPreview({ contestType: 'SURVIVOR', onePickPerRound: true, mode: null, againstTheSpread: false }) });
     renderAction({
       configuration: { maxEntriesPerSquad: null, contestType: 'SURVIVOR', lives: 1, reuseTeamsOnceAllUsed: false },
       event: nflEvent,

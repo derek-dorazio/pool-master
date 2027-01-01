@@ -4,7 +4,7 @@
  */
 import { AWAY_SIDE, HOME_SIDE, legacyMatch } from '../../support/match-sides';
 import { expect } from '@jest/globals';
-import { HomeAway, MatchSideOutcome, MatchStatus, PickEmMode, ContestType, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { ContestEntryMethod, HomeAway, MatchSideOutcome, MatchStatus, PickEmMode, ContestType, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import { GamePickPreviewResponseSchema, RosterPickPreviewResponseSchema } from '@poolmaster/shared/dto';
 import { createPickPreviewHandlers } from '../../../packages/core-api/src/modules/selections/preview-handler';
 import { PredictionService, type GamesPreview } from '../../../packages/core-api/src/modules/selections/prediction-service';
@@ -44,6 +44,8 @@ function gamesPreview(withPick: boolean): GamesPreview {
   return {
     sportEventId: EVENT,
     contestType: ContestType.PICK_EM,
+    entryMethod: ContestEntryMethod.GAME_PICKS,
+    onePickPerRound: false,
     mode: PickEmMode.STRAIGHT_UP,
     againstTheSpread: false,
     slate: null,

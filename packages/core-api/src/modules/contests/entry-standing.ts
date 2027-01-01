@@ -337,7 +337,7 @@ export class ContestEntryStandingService {
     const lineupValue = lineupValueShown(contest.contestType);
     const values = lineupValue === null || picks.length === 0
       ? null
-      : await this.deps.tiers.pickValuesOfRows(sportEventId, contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds), picks.map((pick) => pick.sportEventParticipantId));
+      : await this.deps.tiers.pickValuesOfRows(sportEventId, contestSetChoice(contest.typeDefinition, contestRoundCoverage(contest).slotDefinitionIds), picks.map((pick) => pick.sportEventParticipantId));
     const shown = picks.map((pick) => toEntryStandingPick(pick, participantOf(pick.sportEventParticipantId), shownPickValue(lineupValue, values ?? undefined, pick.sportEventParticipantId), opponentOf));
     return {
       lineupValue,

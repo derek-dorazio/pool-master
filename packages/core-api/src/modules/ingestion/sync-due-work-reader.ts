@@ -301,7 +301,7 @@ export class SyncDueWorkReader {
 
   /**
    * Which of the leagues offer a contest picking players (#2025, #2026): those with an active
-   * template of a type in `PLAYER_PICK_CONTEST_TYPES`. Only they read box scores. In one read.
+   * template of a type that picks players. Only they read box scores. In one read.
    * Called by: `IngestionSyncTick`, `ProviderFindingsCheck` and `RatingBoxScoreBackfill`.
    * Don't use for: which leagues sync a roster (`findRosteredLeagueIds`).
    */

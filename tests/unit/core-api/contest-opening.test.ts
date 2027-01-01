@@ -5,7 +5,7 @@
  */
 import { sportEventSlots, sportPlay } from '../../support/sport-play';
 import { knockoutScoring, PICK_EM_ATS_SCORING, PICK_EM_SCORING } from '../../support/scoring-fixtures';
-import { ContestOpening, ContestOpeningReason, ContestType, ScoringDefinition, SeasonSlotStatus, SportEventStatus, Sport, TierSetKind, tierSetKindOf } from '@poolmaster/shared/domain';
+import { ContestOpening, ContestOpeningReason, ContestType, ScoringDefinition, SeasonSlotStatus, SportEventStatus, Sport, TierSetKind } from '@poolmaster/shared/domain';
 import {
   contestOpening,
   eventContestOpenings,
@@ -18,7 +18,7 @@ import {
 } from '../../../packages/core-api/src/modules/contest-management/contest-opening';
 import type { ContestCreateSportEventState } from '../../../packages/core-api/src/modules/contest-management/service';
 import { gamesOnEverySlot } from '../../support/event-games';
-import { withTypeDefinition } from '../../support/contest-type-definitions';
+import { typeDefinitionOf, withTypeDefinition } from '../../support/contest-type-definitions';
 
 const NOW = new Date('2027-01-10T12:00:00.000Z');
 const LATER = new Date('2027-01-24T20:00:00.000Z');
@@ -308,9 +308,9 @@ describe('contestOpening starts from the event-level rule (#1932)', () => {
 
   it.each(EVENTS)('for an event %s, every setup is CLOSED or NOT_YET whenever the event-level row is, with its reason, and OPEN where it is and its own checks pass', async (_name, sportEvent) => {
     for (const setup of SETUPS) {
-      const row = eventOpening(sportEvent, setup.contestType, NOW);
+      const row = eventOpening(sportEvent, setup.typeDefinition, NOW);
       const window = await contestOpening(reader(sportEvent), 'event-1', setup, NOW);
-      if (row.opening === ContestOpening.OPEN && tierSetKindOf(setup.contestType) === TierSetKind.PLAYER) {
+      if (row.opening === ContestOpening.OPEN && setup.typeDefinition.tierSetKind === TierSetKind.PLAYER) {
         // A setup picking players with no start slot has no player set yet, so it waits for one.
         expect([setup.contestType, window.opening, window.reason]).toEqual([setup.contestType, ContestOpening.NOT_YET, ContestOpeningReason.PICKS_NOT_TIERED]);
       } else if (row.opening === ContestOpening.OPEN) {
@@ -324,7 +324,7 @@ describe('contestOpening starts from the event-level rule (#1932)', () => {
 
   it('agrees with the event list\'s row for squares on a knockout with no game left only by narrowing it: OPEN in the list, CLOSED on create', async () => {
     const underWay = event({ status: SportEventStatus.IN_PROGRESS, startDate: EARLIER });
-    expect(eventOpening(underWay, ContestType.SQUARES, NOW).opening).toBe(ContestOpening.OPEN);
+    expect(eventOpening(underWay, typeDefinitionOf(ContestType.SQUARES), NOW).opening).toBe(ContestOpening.OPEN);
     expect((await contestOpening(reader(underWay, { squaresKickoff: null }), 'event-1', SQUARES, NOW)).opening).toBe(ContestOpening.CLOSED);
   });
 });
@@ -338,31 +338,31 @@ describe('eventContestOpenings, the event list\'s openings per contest type (#19
   const byType = (rows: EventContestOpening[]) => Object.fromEntries(rows.map((row) => [row.contestType, row])) as Record<ContestType, EventContestOpening>;
 
   it('opens every format the event\'s league offers on a contest-ready event, in the order the league offers them', () => {
-    const rows = eventContestOpenings(facts(), OFFERED, NOW);
+    const rows = eventContestOpenings(facts(), OFFERED.map(typeDefinitionOf), NOW);
     expect(rows.map((row) => row.contestType)).toEqual(['TIERED', 'BUDGET_PICK', 'RANDOM_DRAW', 'PICK_EM', 'BRACKET', 'SURVIVOR', 'SQUARES']);
     expect(rows.every((row) => row.opening === ContestOpening.OPEN)).toBe(true);
   });
 
   it('answers only the formats the league\'s templates offer: a league offering pick\'em alone has one row', () => {
-    expect(eventContestOpenings(facts(), [ContestType.PICK_EM], NOW).map((row) => row.contestType)).toEqual([ContestType.PICK_EM]);
+    expect(eventContestOpenings(facts(), [typeDefinitionOf(ContestType.PICK_EM)], NOW).map((row) => row.contestType)).toEqual([ContestType.PICK_EM]);
   });
 
   it('is NOT_YET for every format while the event is a draft or has no field', () => {
     for (const notReady of [facts({ status: SportEventStatus.DRAFT }), facts({ participantCount: 0 })]) {
-      expect(eventContestOpenings(notReady, OFFERED, NOW).every((row) => row.opening === ContestOpening.NOT_YET)).toBe(true);
+      expect(eventContestOpenings(notReady, OFFERED.map(typeDefinitionOf), NOW).every((row) => row.opening === ContestOpening.NOT_YET)).toBe(true);
     }
   });
 
   it('opens every format on a knockout whose play-in alone is under way, the next slot still to start, and closes all but squares once that slot starts (#2639)', () => {
-    const playInOnly = byType(eventContestOpenings(facts({ status: SportEventStatus.IN_PROGRESS, startDate: EARLIER, slots: [PLAY_IN_UNDER_WAY, FIRST_ROUND_AHEAD] }), OFFERED, NOW));
+    const playInOnly = byType(eventContestOpenings(facts({ status: SportEventStatus.IN_PROGRESS, startDate: EARLIER, slots: [PLAY_IN_UNDER_WAY, FIRST_ROUND_AHEAD] }), OFFERED.map(typeDefinitionOf), NOW));
     expect(OFFERED.map((contestType) => [contestType, playInOnly[contestType].opening])).toEqual(OFFERED.map((contestType) => [contestType, ContestOpening.OPEN]));
-    const firstRoundStarted = byType(eventContestOpenings(facts({ status: SportEventStatus.IN_PROGRESS, startDate: EARLIER, slots: [PLAY_IN_UNDER_WAY, FIRST_ROUND_UNDER_WAY] }), OFFERED, NOW));
+    const firstRoundStarted = byType(eventContestOpenings(facts({ status: SportEventStatus.IN_PROGRESS, startDate: EARLIER, slots: [PLAY_IN_UNDER_WAY, FIRST_ROUND_UNDER_WAY] }), OFFERED.map(typeDefinitionOf), NOW));
     expect(firstRoundStarted.BRACKET).toEqual({ contestType: 'BRACKET', opening: 'CLOSED', tierSetKind: null, reason: 'EVENT_STARTED' });
     expect(firstRoundStarted.SQUARES.opening).toBe(ContestOpening.OPEN);
   });
 
   it('keeps a knockout under way with no slot to hand open to squares alone, closing every other format, a bracket included', () => {
-    const rows = byType(eventContestOpenings(facts({ status: SportEventStatus.IN_PROGRESS, startDate: EARLIER }), OFFERED, NOW));
+    const rows = byType(eventContestOpenings(facts({ status: SportEventStatus.IN_PROGRESS, startDate: EARLIER }), OFFERED.map(typeDefinitionOf), NOW));
     expect(rows.BRACKET).toEqual({ contestType: 'BRACKET', opening: 'CLOSED', tierSetKind: null, reason: 'EVENT_STARTED' });
     expect(rows.SQUARES.opening).toBe(ContestOpening.OPEN);
     expect(rows.TIERED.opening).toBe(ContestOpening.CLOSED);
@@ -370,14 +370,14 @@ describe('eventContestOpenings, the event list\'s openings per contest type (#19
   });
 
   it('names on each row the set its contest type picks from: a team set for a tiered or budget contest, the player set for a Clutch Card, none for the rest (#2054)', () => {
-    const rows = byType(eventContestOpenings(facts({}), [ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.CLUTCH_CARD, ContestType.PICK_EM], NOW));
+    const rows = byType(eventContestOpenings(facts({}), [ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.CLUTCH_CARD, ContestType.PICK_EM].map(typeDefinitionOf), NOW));
     expect([rows.TIERED.tierSetKind, rows.BUDGET_PICK.tierSetKind, rows.CLUTCH_CARD.tierSetKind, rows.PICK_EM.tierSetKind]).toEqual([TierSetKind.FIELD, TierSetKind.FIELD, TierSetKind.PLAYER, null]);
   });
 
   it('closes everything on a finished knockout, on a knockout whose start passed before it moved to in progress, and on a golf event under way', () => {
     const closed = (rows: ReturnType<typeof eventContestOpenings>) => rows.every((row) => row.opening === ContestOpening.CLOSED);
-    expect(closed(eventContestOpenings(facts({ status: SportEventStatus.COMPLETED, startDate: EARLIER }), OFFERED, NOW))).toBe(true);
-    expect(closed(eventContestOpenings(facts({ startDate: EARLIER }), OFFERED, NOW))).toBe(true);
-    expect(closed(eventContestOpenings(facts({ sport: Sport.GOLF, status: SportEventStatus.IN_PROGRESS, startDate: EARLIER }), OFFERED, NOW))).toBe(true);
+    expect(closed(eventContestOpenings(facts({ status: SportEventStatus.COMPLETED, startDate: EARLIER }), OFFERED.map(typeDefinitionOf), NOW))).toBe(true);
+    expect(closed(eventContestOpenings(facts({ startDate: EARLIER }), OFFERED.map(typeDefinitionOf), NOW))).toBe(true);
+    expect(closed(eventContestOpenings(facts({ sport: Sport.GOLF, status: SportEventStatus.IN_PROGRESS, startDate: EARLIER }), OFFERED.map(typeDefinitionOf), NOW))).toBe(true);
   });
 });

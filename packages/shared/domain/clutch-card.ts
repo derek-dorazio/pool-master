@@ -1,6 +1,5 @@
 import { ProviderSyncKind } from '@poolmaster/contract';
 import type { ContestConfigTemplate } from './contest-management-types';
-import { PLAYER_PICK_CONTEST_TYPES } from './player-picks';
 import { syncProviderOf, type SportLeague, type SportLeagueProviderMapping, type SportLeagueSyncKindProvider } from './sport-catalog-types';
 
 /** The sync whose provider's player stats the Clutch Card reads (`offersClutchCard`): the league's box scores. */
@@ -81,11 +80,11 @@ export function changeTakesClutchCardAway(
   return offersClutchCard(league) && !offersClutchCard(after);
 }
 
-type OfferableTemplate = Pick<ContestConfigTemplate, 'contestType' | 'sportLeagueId'>;
+type OfferableTemplate = Pick<ContestConfigTemplate, 'sportLeagueId'> & { typeDefinition: Pick<ContestConfigTemplate['typeDefinition'], 'picksPlayers'> };
 
 /** The sport leagues of these templates whose offering `offeredTemplates` must know: those of a template picking players (#2030). */
 export function playerPickLeagueIds(templates: readonly OfferableTemplate[]): string[] {
-  return [...new Set(templates.filter((template) => PLAYER_PICK_CONTEST_TYPES.includes(template.contestType)).map((template) => template.sportLeagueId))];
+  return [...new Set(templates.filter((template) => template.typeDefinition.picksPlayers).map((template) => template.sportLeagueId))];
 }
 
 /**
@@ -94,5 +93,5 @@ export function playerPickLeagueIds(templates: readonly OfferableTemplate[]): st
  * that do). The create flow's offerings and the template list both read it.
  */
 export function offeredTemplates<Template extends OfferableTemplate>(templates: readonly Template[], offeringLeagueIds: ReadonlySet<string>): Template[] {
-  return templates.filter((template) => !PLAYER_PICK_CONTEST_TYPES.includes(template.contestType) || offeringLeagueIds.has(template.sportLeagueId));
+  return templates.filter((template) => !template.typeDefinition.picksPlayers || offeringLeagueIds.has(template.sportLeagueId));
 }

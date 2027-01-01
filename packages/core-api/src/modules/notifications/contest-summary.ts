@@ -81,12 +81,12 @@ export async function summarizeContest(deps: ContestSummaryDeps, contest: Contes
 
   const tierCount = picksByTier(rules.contestType)
     // The set the contest picks from: the first slot it covers holding one (#2044, #2030).
-    ? await deps.tiers.countTiersOfSet(first.id, contestSetChoice(rules.contestType, contestRoundCoverage(contest).slotDefinitionIds))
+    ? await deps.tiers.countTiersOfSet(first.id, contestSetChoice(contest.typeDefinition, contestRoundCoverage(contest).slotDefinitionIds))
     : 0;
   const sportDefinition = eventSportDefinition(first);
   // A budget contest's cap is its first covered slot's pricing (#2050), never its rules'.
   const salaryCap = rules.contestType === ContestType.BUDGET_PICK
-    ? (await deps.tiers.salaryCaps([first.id], contestSetChoice(rules.contestType, contestRoundCoverage(contest).slotDefinitionIds))).get(first.id) ?? null
+    ? (await deps.tiers.salaryCaps([first.id], contestSetChoice(contest.typeDefinition, contestRoundCoverage(contest).slotDefinitionIds))).get(first.id) ?? null
     : null;
   return {
     sportEvents,

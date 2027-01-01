@@ -16,7 +16,7 @@ import { etagPlugin } from '../../../packages/core-api/src/plugins/etag-support'
 import { TEST_TUNING } from '../../support/system-config';
 import { buildTestFastify } from '../../support/test-fastify';
 import { NO_POLL_SIZES } from '../../support/week-polls';
-import { withTypeDefinition } from '../../support/contest-type-definitions';
+import { contestTypeDefinitions, withTypeDefinition } from '../../support/contest-type-definitions';
 
 /** The header of a public answer nothing is due to change, at the default lifetimes. */
 const PUBLIC_HEADER = publicCacheControlOf(TEST_TUNING.cache.public);
@@ -68,7 +68,7 @@ const sportEvents: EventPageServiceDeps['sportEvents'] = {
 /** An app whose offer closes at each of `cutoffs` in turn, one per time the page is computed. */
 async function appClosingAt(cutoffs: Array<() => Date | null>, now: () => Date = () => new Date()): Promise<{ app: FastifyInstance; computed: () => number }> {
   let computed = 0;
-  const service = new EventPageService({ now,
+  const service = new EventPageService({ contestTypeDefinitions, now,
     pages,
     sportEvents,
     clutchCardOffering: { findOfferingLeagueIds: () => Promise.resolve(new Set<string>()) },
@@ -103,7 +103,7 @@ async function appWithNextUp(closes: { page: () => Date; superBowl: () => Date }
   const slot = (definitionId: string) => definitionId === 'super-bowl'
     ? { seasonSlotId: 'sb-slot-2027', sportEventId: 'sb-2027', name: 'Super Bowl', weekName: null, championshipYear: 2027, startDate: new Date(STAMP.getTime() + 7 * 86_400_000), endDate: null, hasStarted: false }
     : { seasonSlotId: 'cw-slot-2027', sportEventId: 'cw-2027', name: 'Conference Championships', weekName: null, championshipYear: 2027, startDate: STAMP, endDate: null, hasStarted: false };
-  const service = new EventPageService({ now: () => new Date(),
+  const service = new EventPageService({ contestTypeDefinitions, now: () => new Date(),
     pages: {
       findByUrlSegments: () => Promise.resolve(PAGE),
       findActive: () => Promise.resolve([PAGE, superBowl]),

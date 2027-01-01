@@ -6,7 +6,7 @@ import { mapContestConfigTemplateDto } from './contest-management.mapper';
 export function toEventPageOfferDto(view: EventPageOfferView): EventPageOfferDto {
   return {
     id: view.offer.id,
-    template: mapContestConfigTemplateDto(view.offer.template, view.pollRankCount),
+    template: mapContestConfigTemplateDto(view.offer.template, view.rulesLimits),
     sortOrder: view.offer.sortOrder,
     isPrimary: view.offer.isPrimary,
     state: view.state,
