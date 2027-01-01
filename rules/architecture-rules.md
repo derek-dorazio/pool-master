@@ -42,7 +42,6 @@ things deliberately *not* adopted. Those exist nowhere else.
 The go-forward web frontend is a single role-based application: `clients/poolmaster`.
 
 - Root-admin capability lives in the backend API, not in a separate admin web app.
-- `clients/_archived/web` is archived reference material only. Do not extend it.
 - New web work targets the single PoolMaster app. **Do not split functionality across
   multiple React apps.**
 
@@ -424,8 +423,8 @@ All backend services are TypeScript services with explicit module boundaries.
   that same function. Do not give each caller its own copy of the logic,
   even a thin one; copies drift silently, and a fix or a new branch applied
   to only one copy is a defect the moment a second path exists. This is the
-  backend mirror of `rules/react-ui-rules.md`'s Component Reuse Threshold
-  ("the rule of two") — apply it the first time a second caller needs
+  backend mirror of the rule of two (`react-ui-rules.md` §5 *Where Page Code
+  Lives*) — apply it the first time a second caller needs
   behavior a first caller already has, not after it has drifted twice.
   Example: `EventLifecycleService.applySportEventStatusTransition` is the
   one place `SportEvent.status` is ever written, called identically by
