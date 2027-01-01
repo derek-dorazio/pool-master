@@ -39,7 +39,7 @@ import { loadedKnockout } from './loaded-knockout';
 // - a bracket with two finals (422 BRACKET_INVALID) and a released bracket's load or side edit
 //   (409 SPORT_EVENT_BRACKET_LOCKED): tests/unit/core-api/sport-event-bracket-service.test.ts;
 // - a released event's seed edit (409 SPORT_EVENT_SEEDS_LOCKED; a loaded knockout's seeds come
-//   from its seats, so its seed edit answers 409 SPORT_EVENT_SEEDS_FROM_SEATS first, as
+//   from its seats, so its seed edit answers 422 SPORT_EVENT_SEEDS_FROM_SEATS first, as
 //   bracket-seats.functional asserts): tests/unit/core-api/sport-event-participant-service.test.ts,
 //   "refuses a seed change on a released basketball event".
 

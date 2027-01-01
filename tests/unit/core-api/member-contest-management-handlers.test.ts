@@ -25,6 +25,9 @@ const boom = new Error('database down');
 const NO_MENU = stubInstance(CreateContestMenuReader, {});
 /** The manual entry reminder, which only its own case sends. */
 const NO_SENDS = { send: () => Promise.reject(new Error('No case here sends a reminder')) };
+/** When a Create contest read was answered and when to read it again, as the service gives them (#4401). */
+const CREATE_TIMES = { answeredAt: new Date('2027-01-01T00:00:00.000Z'), checkAgainAt: new Date('2027-01-02T00:00:00.000Z') };
+
 describe('league member handlers', () => {
   const member = buildUser({ id: 'user-2' });
   const membership = buildMembership({ userId: 'user-2' });
@@ -169,7 +172,7 @@ describe('contest management handlers', () => {
 
     expect(reply).toMatchObject({
       statusCode: 400,
-      body: { error: { code: 'FST_ERR_VALIDATION', message: 'The contest rules break a rule of the request; details name each field.', details: [{ path: ['scoring', 'settings', 'places'], message: 'A better finishing place cannot score fewer points than a worse one.' }] } },
+      body: { error: { code: 'FST_ERR_VALIDATION', details: [{ path: ['scoring', 'settings', 'places'], message: 'A better finishing place cannot score fewer points than a worse one.' }] } },
     });
     expect(fake.updateContestConfiguration).not.toHaveBeenCalled();
   });
@@ -191,14 +194,14 @@ describe('contest management handlers', () => {
     const offering = buildContestOffering({ templateId: 't1', seasonSlotIds: ['slot-1'], participantCount: 12, startsAt: new Date('2027-04-08T12:00:00.000Z'), endsAt: null });
     // The slot definitions are the API's own: the answer names the covered Season slots.
     const { coveredSlotDefinitionIds, ...answered } = offering;
-    const listOfferingsOn = mockFn<ContestManagementService['listOfferingsOn']>(() => Promise.resolve({ offerings: [offering], event }));
+    const listOfferingsOn = mockFn<ContestManagementService['listOfferingsOn']>(() => Promise.resolve({ offerings: [offering], event, times: CREATE_TIMES }));
     const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, { listOfferingsOn }), NO_MENU, NO_SENDS);
 
     const reply = await callHandler(handlers.listOfferings, stubRequest({ params: { id: 'league-1' }, query: { sportEventId: 'event-1' } }));
 
     expect(listOfferingsOn).toHaveBeenCalledWith('league-1', 'event-1');
     expect(coveredSlotDefinitionIds).not.toHaveLength(0);
-    expect(reply.body).toEqual({ offerings: [{ ...answered, startsAt: '2027-04-08T12:00:00.000Z', endsAt: null }], event: { ...event, startDate: '2027-01-09T18:00:00.000Z' } });
+    expect(reply.body).toEqual({ offerings: [{ ...answered, closesAt: undefined, startsAt: '2027-04-08T12:00:00.000Z', endsAt: null }], event: { ...event, startDate: '2027-01-09T18:00:00.000Z' }, answeredAt: '2027-01-01T00:00:00.000Z', checkAgainAt: '2027-01-02T00:00:00.000Z' });
   });
 
   it('lists who a contest of the asked offering covers, in the order the service gives them', async () => {
@@ -221,6 +224,7 @@ describe('contest management handlers', () => {
       ],
       comingSoonWithinWeeks: 4,
       nextLaterStartDate: new Date(Date.UTC(2027, 1, 14)),
+      times: CREATE_TIMES,
     }));
     const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, { listContestEvents }), NO_MENU, NO_SENDS);
 
@@ -231,7 +235,7 @@ describe('contest management handlers', () => {
     expect(reply.body).toEqual({ groups: [
       { group: ContestEventGroup.READY, events: [{ sportEventId: 'e-ready', name: 'Event e-ready', weekName: null, startDate: '2027-01-02T00:00:00.000Z', contestTypes: [{ contestType: ContestType.TIERED, runningContestIds: ['c1'] }] }] },
       { group: ContestEventGroup.COMING_SOON, events: [{ sportEventId: 'e-soon', name: 'Event e-soon', weekName: null, startDate: '2027-01-09T00:00:00.000Z', contestTypes: [{ contestType: ContestType.BRACKET, runningContestIds: [] }] }] },
-    ], comingSoonWithinWeeks: 4, nextLaterStartDate: '2027-02-14T00:00:00.000Z' });
+    ], comingSoonWithinWeeks: 4, nextLaterStartDate: '2027-02-14T00:00:00.000Z', answeredAt: '2027-01-01T00:00:00.000Z', checkAgainAt: '2027-01-02T00:00:00.000Z' });
   });
 
   it('answers with what the league already runs on a template\'s offering on a slot and whether its plan has room, and nothing when it runs none', async () => {

@@ -1,3 +1,4 @@
+import { apiErrorDefinitions } from '../../support/api-error-definitions';
 import { expectDefined } from '../../support/expect-defined';
 import { createEventOnSlots } from '../../support/slotted-events';
 import { DISCARD_BACKGROUND_JOB, QueuesJobs } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
@@ -117,6 +118,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string
   // One ledger marks the run and records its outcome, as the app wires it.
   const runLedger = new ProviderSyncRunLedger(integrationOwners(prisma).ingestion.providerSyncRuns, () => new Date(), undefined, findings);
   const leagueEventsSync = new LeagueEventsSync({
+    errorDefinitions: apiErrorDefinitions,
     years: integrationAdapters().championshipYears,
     sportLeagues: integrationAdapters(prisma).sportLeagueSyncs,
     seasonSchedule: { listSeasonEvents, listLeagueTeams: async () => [], listRegularSeasonGames: async () => [], listTimedStarts: async () => [], readSeasonScheduleState: async () => null },
@@ -681,7 +683,7 @@ describe('a root admin\'s correction of a synced event\'s own name and venue mee
     expect(await overrides()).toEqual([expect.objectContaining({ status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.RELEASED_BY_ADMIN })]);
   });
 
-  it('refuses a synced event\'s location change without a note with 422 ADMIN_OVERRIDE_NOTE_REQUIRED and a cleared location with 409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR, opening no override (#3710)', async () => {
+  it('refuses a synced event\'s location change without a note with 422 ADMIN_OVERRIDE_NOTE_REQUIRED and a cleared location with 422 ADMIN_OVERRIDE_REMOVE_TO_CLEAR, opening no override (#3710)', async () => {
     const { patch, overrides, stored, event, admin } = await releasedSyncedEvent({ shiftDays: 0 });
 
     const noNote = await patch({ location: 'Carmel, California' });
@@ -689,14 +691,14 @@ describe('a root admin\'s correction of a synced event\'s own name and venue mee
     const read = await getApp().inject({ method: 'GET', url: `/api/v1/events/${event.id}`, headers: withoutJsonBodyHeaders(admin.headers) });
 
     expect([noNote.statusCode, zErrorEnvelope.parse(noNote.json()).error.code]).toEqual([422, 'ADMIN_OVERRIDE_NOTE_REQUIRED']);
-    expect([cleared.statusCode, zErrorEnvelope.parse(cleared.json()).error.code]).toEqual([409, 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR']);
+    expect([cleared.statusCode, zErrorEnvelope.parse(cleared.json()).error.code]).toEqual([422, 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR']);
     // The event's read offers the location's entry as the write took it (#3894): a note, and no clear.
     expect(zSportEventResponse.parse(read.json()).event.factEntries?.location).toEqual({ refusal: null, noteRequired: true, clearable: false });
     expect(await overrides()).toEqual([]);
     expect((await stored()).location).toBe('Monterey, California, United States');
   });
 
-  it('refuses a name its competition gives with 409 EVENT_NAME_SET_BY_COMPETITION and reads it so, a change without a note with 422 and a venue sent as held with 409 ADMIN_OVERRIDE_SAME_AS_FEED, and opens no override', async () => {
+  it('refuses a name its competition gives with 422 EVENT_NAME_SET_BY_COMPETITION and reads it so, a change without a note with 422 and a venue sent as held with 409 ADMIN_OVERRIDE_SAME_AS_FEED, and opens no override', async () => {
     const { synced, patch, overrides, event, admin } = await releasedSyncedEvent({ shiftDays: 0 });
     const prisma = getPrisma();
     const noNote = await patch({ venue: 'Admin Course' });
@@ -709,7 +711,7 @@ describe('a root admin\'s correction of a synced event\'s own name and venue mee
 
     expect([noNote.statusCode, zErrorEnvelope.parse(noNote.json()).error.code]).toEqual([422, 'ADMIN_OVERRIDE_NOTE_REQUIRED']);
     expect([asHeld.statusCode, zErrorEnvelope.parse(asHeld.json()).error.code]).toEqual([409, 'ADMIN_OVERRIDE_SAME_AS_FEED']);
-    expect([refused.statusCode, zErrorEnvelope.parse(refused.json()).error.code]).toEqual([409, 'EVENT_NAME_SET_BY_COMPETITION']);
+    expect([refused.statusCode, zErrorEnvelope.parse(refused.json()).error.code]).toEqual([422, 'EVENT_NAME_SET_BY_COMPETITION']);
     expect(zSportEventResponse.parse(read.json()).event.nameSetBy).toBe(EventNameSetBy.COMPETITION);
     // The read offers each entry exactly as the write answered it (#3894): the name refused with the
     // write's code, the venue needing the note the write asked for.
@@ -720,7 +722,7 @@ describe('a root admin\'s correction of a synced event\'s own name and venue mee
     expect(await overrides()).toEqual([]);
   });
 
-  it('refuses a name its slot definition gives, a bowl\'s in a competition that makes an event per slot, with 409 EVENT_NAME_SET_BY_SLOT_DEFINITION and reads it so, opening no override', async () => {
+  it('refuses a name its slot definition gives, a bowl\'s in a competition that makes an event per slot, with 422 EVENT_NAME_SET_BY_SLOT_DEFINITION and reads it so, opening no override', async () => {
     const { synced, patch, overrides, event, admin } = await releasedSyncedEvent({ shiftDays: 0 });
     const prisma = getPrisma();
     await prisma.sportLeagueCompetition.updateMany({ where: { sportLeagueId: synced.id, leaguePhase: 'REGULAR' }, data: { eventGrouping: 'EVENT_PER_SLOT' } });
@@ -729,7 +731,7 @@ describe('a root admin\'s correction of a synced event\'s own name and venue mee
     const refused = await patch({ name: 'The Admin Bowl', note: NOTE });
     const read = await getApp().inject({ method: 'GET', url: `/api/v1/events/${event.id}`, headers: withoutJsonBodyHeaders(admin.headers) });
 
-    expect([refused.statusCode, zErrorEnvelope.parse(refused.json()).error.code]).toEqual([409, 'EVENT_NAME_SET_BY_SLOT_DEFINITION']);
+    expect([refused.statusCode, zErrorEnvelope.parse(refused.json()).error.code]).toEqual([422, 'EVENT_NAME_SET_BY_SLOT_DEFINITION']);
     expect(zSportEventResponse.parse(read.json()).event.nameSetBy).toBe(EventNameSetBy.SLOT_DEFINITION);
     expect(zSportEventResponse.parse(read.json()).event.factEntries?.name.refusal).toBe(zErrorEnvelope.parse(refused.json()).error.code);
     expect(await overrides()).toEqual([]);

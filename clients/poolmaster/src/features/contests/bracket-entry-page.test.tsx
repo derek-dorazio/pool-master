@@ -256,7 +256,7 @@ describe('Bracket contest entry page', () => {
   it('words a refused pick for the bracket: a team that can no longer reach the game reads as the bracket\'s own sentence', async () => {
     primeMocks();
     saveGamePicksMock.mockResolvedValue({
-      error: { error: { code: 'PREDICTION_TEAM_NOT_IN_GAME', message: 'Team is not in the game.' } },
+      error: { error: { code: 'PREDICTION_TEAM_NOT_IN_GAME', kind: 'VALIDATION', message: 'Team is not in the game.' } },
       status: 409,
     });
     renderBracketEntry();
@@ -275,7 +275,7 @@ describe('Bracket contest entry page', () => {
   it('shows the server\'s reason and reads the bracket again when a pick is refused', async () => {
     primeMocks();
     saveGamePicksMock.mockResolvedValue({
-      error: { error: { code: 'PREDICTION_GAME_STARTED', message: 'Game 1 has started.' } },
+      error: { error: { code: 'PREDICTION_GAME_STARTED', kind: 'CONFLICT', message: 'Game 1 has started.' } },
       status: 409,
     });
     renderBracketEntry();
@@ -338,7 +338,7 @@ describe('Bracket contest entry page', () => {
 
   it('shows a refused submit once, keeps the typed name and tiebreaker, and stays on the bracket', async () => {
     primeMocks({ gamePicks: gamePicksFixture({ games: filledBracketGames(), submitRefusal: null }) });
-    submitGamePicksMock.mockResolvedValue({ error: { error: { code: 'CONTEST_ENTRY_NAME_DUPLICATE', message: 'Taken.' } }, status: 409 });
+    submitGamePicksMock.mockResolvedValue({ error: { error: { code: 'CONTEST_ENTRY_NAME_DUPLICATE', kind: 'CONFLICT', message: 'Taken.' } }, status: 409 });
     renderBracketEntry();
 
     fireEvent.change(await screen.findByTestId('contest-entry-name-input'), { target: { value: 'Chalk Talk' } });
@@ -389,7 +389,7 @@ describe('Bracket contest entry page', () => {
   ])('explains a submit refused with 409 %s in plain words', async (code, message) => {
     const filled = filledBracketGames();
     primeMocks({ gamePicks: gamePicksFixture({ games: filled, tiebreakerValue: 141, submitRefusal: null }) });
-    submitGamePicksMock.mockResolvedValue({ error: { error: { code, message: 'Refused.' } }, status: 409 });
+    submitGamePicksMock.mockResolvedValue({ error: { error: { code, kind: 'CONFLICT', message: 'Refused.' } }, status: 409 });
     renderBracketEntry();
 
     fireEvent.click(await screen.findByTestId('bracket-submit'));

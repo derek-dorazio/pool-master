@@ -257,7 +257,7 @@ describe('RootAdminProfilesPage', () => {
 
   it('says so when the points profiles cannot be read, and still shows the championship profiles', async () => {
     seed();
-    mocks.listPlatformPointsProfiles.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Database unavailable.' } } });
+    mocks.listPlatformPointsProfiles.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Database unavailable.' } } });
     renderPage();
 
     expect(await screen.findByTestId('root-admin-points-profiles-state-error')).toHaveAttribute('role', 'alert');
@@ -293,7 +293,7 @@ describe('RootAdminProfilesPage', () => {
 
   it('says so when the championship profiles cannot be read, and still shows the points profiles', async () => {
     seed();
-    mocks.listPlatformChampionshipProfiles.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Database unavailable.' } } });
+    mocks.listPlatformChampionshipProfiles.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Database unavailable.' } } });
     renderPage();
 
     expect(await screen.findByTestId('root-admin-championship-profiles-state-error')).toHaveAttribute('role', 'alert');
@@ -332,7 +332,7 @@ describe('RootAdminProfilesPage', () => {
     seed();
     mocks.createPlatformTierProfile
       .mockResolvedValueOnce({
-        error: { error: { code: 'PLATFORM_TIER_PROFILE_INVALID', message: 'A capped last tier needs the most it takes.' } },
+        error: { error: { code: 'PLATFORM_TIER_PROFILE_INVALID', kind: 'VALIDATION', message: 'A capped last tier needs the most it takes.' } },
         response: { status: 422 },
       })
       .mockResolvedValue({ data: { platformTierProfile: platformTierProfile({ id: 'new', code: 'TIERS_5_OF_5_CAPPED', name: '5 of 5, capped', tierCount: 5, tierSize: 5, lastTier: 'CAPPED', lastTierMax: 9, sportLeagueCount: 0 }) } });
@@ -404,7 +404,7 @@ describe('RootAdminProfilesPage', () => {
   it('shows the server\'s refusal to delete a tier profile a sport league names, keeping the dialog open', async () => {
     seed();
     mocks.deletePlatformTierProfile.mockResolvedValue({
-      error: { error: { code: 'PLATFORM_TIER_PROFILE_IN_USE', message: 'Tier profile is named by 2 sport leagues, so it cannot be deleted.' } },
+      error: { error: { code: 'PLATFORM_TIER_PROFILE_IN_USE', kind: 'CONFLICT', message: 'Tier profile is named by 2 sport leagues, so it cannot be deleted.' } },
       response: { status: 409 },
     });
     renderPage();
@@ -436,7 +436,7 @@ describe('RootAdminProfilesPage', () => {
   it('shows the server\'s refusal to delete a pricing profile a sport league names, keeping the dialog open', async () => {
     seed();
     mocks.deletePlatformPricingProfile.mockResolvedValue({
-      error: { error: { code: 'PLATFORM_PRICING_PROFILE_IN_USE', message: 'Pricing profile is named by 3 sport leagues, so it cannot be deleted.' } },
+      error: { error: { code: 'PLATFORM_PRICING_PROFILE_IN_USE', kind: 'CONFLICT', message: 'Pricing profile is named by 3 sport leagues, so it cannot be deleted.' } },
       response: { status: 409 },
     });
     renderPage();
@@ -457,7 +457,7 @@ describe('RootAdminProfilesPage', () => {
     // The server decides whether the values agree with each other; the form only sends them.
     mocks.createPlatformPricingProfile
       .mockResolvedValueOnce({
-        error: { error: { code: 'PLATFORM_PRICING_PROFILE_INVALID', message: 'The worst seed\'s share can\'t be above the best seed\'s.' } },
+        error: { error: { code: 'PLATFORM_PRICING_PROFILE_INVALID', kind: 'VALIDATION', message: 'The worst seed\'s share can\'t be above the best seed\'s.' } },
         response: { status: 422 },
       })
       .mockResolvedValue({ data: { platformPricingProfile: saved } });

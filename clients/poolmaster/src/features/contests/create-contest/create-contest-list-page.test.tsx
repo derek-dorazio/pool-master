@@ -69,8 +69,12 @@ function eventFixture(overrides: Partial<ContestEventDto> = {}): ContestEventDto
   };
 }
 
+/** An answer with no time ahead to be read again at. */
+const NOTHING_AHEAD = { answeredAt: '2026-04-15T00:00:00.000Z', checkAgainAt: null };
+
 /** The PGA TOUR's list as the API answers it: the Masters ready, the RBC Heritage coming soon. */
 const PGA_EVENTS: ContestEventListResponse = {
+  ...NOTHING_AHEAD,
   groups: [
     { group: 'READY', events: [eventFixture()] },
     { group: 'COMING_SOON', events: [eventFixture({ sportEventId: HERITAGE, name: 'RBC Heritage', startDate: '2099-04-16T12:00:00.000Z', contestTypes: [{ contestType: ContestType.TIERED, runningContestIds: [] }] })] },
@@ -81,7 +85,7 @@ const PGA_EVENTS: ContestEventListResponse = {
 
 /** An empty list as the API answers it: its Coming soon window, and the next later event's start if one is known. */
 function emptyEvents(nextLaterStartDate: string | null = null): ContestEventListResponse {
-  return { groups: [], comingSoonWithinWeeks: 4, nextLaterStartDate };
+  return { ...NOTHING_AHEAD, groups: [], comingSoonWithinWeeks: 4, nextLaterStartDate };
 }
 
 function primeMocks({ menu = menuFixture(), sportLeaguesPerYear = null }: { menu?: CreateContestMenuResponse; sportLeaguesPerYear?: number | null } = {}) {
@@ -329,7 +333,7 @@ describe('Commissioner tools › Contests › Create contest › the event list'
   });
 
   it('says the events could not load, with Try again, and lists them once Try again succeeds', async () => {
-    listContestEventsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } }, status: 500 });
+    listContestEventsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } }, status: 500 });
     renderListPage();
 
     const error = await screen.findByTestId('create-contest-events-error');

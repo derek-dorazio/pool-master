@@ -47,7 +47,7 @@ type Team = { name: string; owners: string[] };
 
 /** Stands in for a generated read and its named options. */
 const teamRead = (name: string, send: () => Promise<Team>) => queryOptions({ queryKey: ["story", "page", name], queryFn: send, retry: false });
-const refused = (status: number) => () => Promise.reject(new ApiError({ error: { code: "INTERNAL_ERROR", message: "" } }, status));
+const refused = (status: number) => () => Promise.reject(new ApiError({ error: { code: "INTERNAL_ERROR", kind: 'INTERNAL', message: "" } }, status));
 
 function teamPage(read: ReturnType<typeof teamRead>) {
   return (

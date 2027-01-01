@@ -97,7 +97,7 @@ export function createIngestionHandlers(
     const parsed = ProviderDocumentSchema.safeParse(request.body);
     if (!parsed.success) {
       // The issues ride as details, so the load screen lists where each problem is in the document.
-      return sendValidationIssues(reply, 'FST_ERR_VALIDATION', parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; '), parsed.error);
+      return sendValidationIssues(reply, 'FST_ERR_VALIDATION', parsed.error);
     }
     const loaded = await providerDocuments.load(parsed.data, requireAuthUser(request).userId);
     const response: ProviderDocumentLoadResponse = loaded;
@@ -124,7 +124,7 @@ export function createIngestionHandlers(
     // rules that schema cannot carry: at least one setting, and one expected gap a sync kind.
     const parsed = UpdateProviderLeagueRequestSchema.safeParse(request.body);
     if (!parsed.success) {
-      return sendError(reply, 400, 'FST_ERR_VALIDATION', parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; '));
+      return sendValidationIssues(reply, 'FST_ERR_VALIDATION', parsed.error);
     }
     const saved = await providerSettings.updateLeague(request.params.providerId, request.params.providerLeagueId, parsed.data);
     return reply.send({ league: toProviderLeagueDto(saved) });

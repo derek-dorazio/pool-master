@@ -3696,6 +3696,67 @@ export type RefusalOffer = (typeof RefusalOffer)[keyof typeof RefusalOffer];
 /** No natural order: A to Z by its display strings. */
 export const RefusalOfferOrder = alphabeticalOrder('RefusalOffer');
 
+/**
+ * What kind of answer an error is (#4434). Every error code has exactly one kind, stated on its
+ * `ApiErrorDefinition`, and the error envelope carries it beside the code. The kind, never the
+ * HTTP status and never a list of codes, is what a caller branches on: the API's error handler
+ * holds the one table from kind to HTTP status, and a screen reads `kind` to choose between sign
+ * in, no access, not found, a form's refusal and try again.
+ *
+ * Which kind a refusal is, asked in this order, so the sort is the same for every code:
+ * - NOT_SIGNED_IN, NO_ACCESS and NOT_FOUND first, as the guards run before any rule.
+ * - INVALID_REQUEST: no person could have caused it through a correct client (the body does not
+ *   fit the schema, is malformed or too large, or breaks a body rule the schema cannot hold).
+ * - CONFLICT: the same request would be accepted if what is stored were different (already
+ *   inactive, name taken, entry locked, already submitted). The reader's right move is to read
+ *   again.
+ * - VALIDATION: no stored state would make these values acceptable (out of range, not allowed
+ *   together).
+ * - INVALID_LINK and PLAN_LIMIT are named by what the reader does next: ask for a new link, or
+ *   offer the plan. PLAN_LIMIT covers both a feature the plan leaves out and a cap it has
+ *   reached; the code and its details say which.
+ * One code has one kind by this test. A code used for two of them is two codes.
+ */
+export const ApiErrorKind = {
+  /** No session, or one that has expired: sign in and send the request again. */
+  NOT_SIGNED_IN: 'NOT_SIGNED_IN',
+  /** Signed in, and this viewer may not do or see this. */
+  NO_ACCESS: 'NO_ACCESS',
+  /** What the request names does not exist, or is not this viewer's to see. */
+  NOT_FOUND: 'NOT_FOUND',
+  /** A link from an email or an invitation that is expired, used, cancelled or never issued. */
+  INVALID_LINK: 'INVALID_LINK',
+  /** The request does not fit the route's published schema: a fault of the caller's code, with nothing for a person to correct. */
+  INVALID_REQUEST: 'INVALID_REQUEST',
+  /** The request is well formed and a rule refuses the values it carries: the person can change them and send again. */
+  VALIDATION: 'VALIDATION',
+  /** The request is well formed and the state of what it acts on refuses it now: already done, taken, locked, changed meanwhile. */
+  CONFLICT: 'CONFLICT',
+  /** The league's plan does not include it, or allows no more of it. */
+  PLAN_LIMIT: 'PLAN_LIMIT',
+  /** Too many requests from this caller in the window: wait, then send the same request again. */
+  RATE_LIMIT: 'RATE_LIMIT',
+  /** The API could not take the write just now: the same request goes through shortly. */
+  BUSY: 'BUSY',
+  /** A fault inside the API. The cause is in the log, never in the answer. */
+  INTERNAL: 'INTERNAL',
+} as const;
+export type ApiErrorKind = (typeof ApiErrorKind)[keyof typeof ApiErrorKind];
+/** From what the caller must do first (sign in) to what only we can fix. */
+export const ApiErrorKindOrder = explicitOrder<ApiErrorKind>({
+  [ApiErrorKind.NOT_SIGNED_IN]: 0,
+  [ApiErrorKind.NO_ACCESS]: 1,
+  [ApiErrorKind.NOT_FOUND]: 2,
+  [ApiErrorKind.INVALID_LINK]: 3,
+  [ApiErrorKind.INVALID_REQUEST]: 4,
+  [ApiErrorKind.VALIDATION]: 5,
+  [ApiErrorKind.CONFLICT]: 6,
+  [ApiErrorKind.PLAN_LIMIT]: 7,
+  [ApiErrorKind.RATE_LIMIT]: 8,
+  [ApiErrorKind.BUSY]: 9,
+  [ApiErrorKind.INTERNAL]: 10,
+});
+
 /** The groups the Plans page lists features under. */
 export const PlanFeatureGroup = {
   EMAILS: 'EMAILS',

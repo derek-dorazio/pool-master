@@ -336,7 +336,7 @@ describe('JoinTeamOwnerPage', () => {
       error: {
         error: {
           code: 'SQUAD_OWNER_INVITATION_REVOKED',
-          message: 'This team invitation is no longer active.',
+          kind: 'INVALID_LINK', message: 'This team invitation is no longer active.',
         },
       },
     });
@@ -406,7 +406,7 @@ describe('JoinTeamOwnerPage', () => {
     it('shows a signed-out visitor no registration form for a link the server does not know, only the way to sign in', async () => {
       signedOut();
       getTeamOwnerInvitationPreviewMock.mockResolvedValue({
-        error: { error: { code: 'SQUAD_OWNER_INVITATION_NOT_FOUND', message: 'Co-owner invitation not found' } },
+        error: { error: { code: 'SQUAD_OWNER_INVITATION_NOT_FOUND', kind: 'NOT_FOUND', message: 'Co-owner invitation not found' } },
         status: 404,
       });
 
@@ -421,7 +421,7 @@ describe('JoinTeamOwnerPage', () => {
       signedOut();
       getTeamOwnerInvitationPreviewMock.mockResolvedValue(preview);
       registerWithTeamOwnerInvitationMock.mockResolvedValue({
-        error: { error: { code: 'SQUAD_OWNER_INVITATION_ACCOUNT_EXISTS', message: 'Account exists' } },
+        error: { error: { code: 'SQUAD_OWNER_INVITATION_ACCOUNT_EXISTS', kind: 'CONFLICT', message: 'Account exists' } },
       });
 
       renderJoinTeamOwnerPage();
@@ -451,7 +451,7 @@ describe('JoinTeamOwnerPage', () => {
       signedIn();
       getTeamOwnerInvitationPreviewMock.mockResolvedValue({
         // A failure other than an unknown code, which has its own dead-link page.
-        error: { error: { code: 'INTERNAL_ERROR', message: 'Something broke' } },
+        error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Something broke' } },
         status: 500,
       });
 
@@ -537,7 +537,7 @@ describe('Joining a team as a co-owner from an invite link', () => {
 
   it('shows the not-found dead-link page for a co-owner invite code the server does not know', async () => {
     signIn();
-    getTeamOwnerInvitationPreviewMock.mockResolvedValue({ error: { error: { code: 'SQUAD_OWNER_INVITATION_NOT_FOUND', message: 'Not found.' } }, status: 404 });
+    getTeamOwnerInvitationPreviewMock.mockResolvedValue({ error: { error: { code: 'SQUAD_OWNER_INVITATION_NOT_FOUND', kind: 'NOT_FOUND', message: 'Not found.' } }, status: 404 });
 
     renderJoinTeamOwnerPage();
 
@@ -549,7 +549,7 @@ describe('Joining a team as a co-owner from an invite link', () => {
 
   it('says the co-owner invitation could not be loaded and offers no join button when the preview fails', async () => {
     signIn();
-    getTeamOwnerInvitationPreviewMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Something broke' } }, status: 500 });
+    getTeamOwnerInvitationPreviewMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Something broke' } }, status: 500 });
 
     renderJoinTeamOwnerPage();
 
@@ -574,7 +574,7 @@ describe('Joining a team as a co-owner from an invite link', () => {
     signOut();
     getTeamOwnerInvitationPreviewMock.mockResolvedValue(preview());
     registerWithTeamOwnerInvitationMock.mockResolvedValue({
-      error: { error: { code: 'SQUAD_OWNER_INVITATION_ACCOUNT_EXISTS', message: 'exists' } },
+      error: { error: { code: 'SQUAD_OWNER_INVITATION_ACCOUNT_EXISTS', kind: 'CONFLICT', message: 'exists' } },
     });
 
     renderJoinTeamOwnerPage();

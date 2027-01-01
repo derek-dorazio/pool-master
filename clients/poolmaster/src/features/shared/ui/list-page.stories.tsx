@@ -96,7 +96,7 @@ function poolsPage(read: ReturnType<typeof poolsRead>) {
 /** Rows that lead to a page, each with its menu; Create ends the header. */
 export const Rows: StoryObj = { render: () => poolsPage(loaded) };
 export const Loading: StoryObj = { render: () => poolsPage(poolsRead("loading", () => new Promise<Pool[]>(() => undefined))) };
-export const Failed: StoryObj = { render: () => poolsPage(poolsRead("failed", () => Promise.reject(new ApiError({ error: { code: "INTERNAL_ERROR", message: "" } }, 500)))) };
+export const Failed: StoryObj = { render: () => poolsPage(poolsRead("failed", () => Promise.reject(new ApiError({ error: { code: "INTERNAL_ERROR", kind: 'INTERNAL', message: "" } }, 500)))) };
 export const Empty: StoryObj = { render: () => poolsPage(poolsRead("empty", () => Promise.resolve([]))) };
 /** A list that has never held anything: a title and how to begin, with no table, count or search to control nothing. */
 export const NothingYet: StoryObj = {

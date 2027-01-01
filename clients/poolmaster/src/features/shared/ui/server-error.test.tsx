@@ -11,7 +11,7 @@ describe("ServerErrorBar", () => {
           new ApiError({
             error: {
               code: "ACCOUNT_DELETE_DEPENDENCIES_EXIST",
-              message: "Account cannot be deleted because it still owns a team.",
+              kind: 'CONFLICT', message: "Account cannot be deleted because it still owns a team.",
             },
           })
         }
@@ -35,7 +35,7 @@ describe("ServerErrorBar", () => {
           new ApiError({
             error: {
               code: "PREDICTION_GAME_STARTED",
-              message: "Match m-1 is not in event e-1",
+              kind: 'CONFLICT', message: "Match m-1 is not in event e-1",
             },
           })
         }

@@ -70,7 +70,7 @@ export class EventFactEntries {
    * ADMIN_OVERRIDE_SAME_AS_FEED when every fact sent is the one the event holds and the edit sends
    * nothing else (`editChangesNothing`, as a participant's entry refuses it), 409
    * EVENT_NAME_SET_BY_COMPETITION or EVENT_NAME_SET_BY_SLOT_DEFINITION for a changed name the
-   * feed does not set, 409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR for a cleared venue or location, and 422
+   * feed does not set, 422 ADMIN_OVERRIDE_REMOVE_TO_CLEAR for a cleared venue or location, and 422
    * ADMIN_OVERRIDE_NOTE_REQUIRED for a change without a note.
    */
   async enter(sportEventId: string, entry: EventFactEntry, admin: EventFactAdmin, beside: AdminEditBeside): Promise<void> {

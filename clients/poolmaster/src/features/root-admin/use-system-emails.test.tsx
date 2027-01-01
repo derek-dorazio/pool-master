@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import { useCheckDelivery, useSendLatestToMe, useSystemEmailLatestSendQuery, useSystemEmailsQuery } from './use-system-emails';
 
-const refusal = { error: { error: { code: 'ROOT_ADMIN_ACCESS_REQUIRED', message: 'Root admins only.' } }, status: 403 };
+const refusal = { error: { error: { code: 'ROOT_ADMIN_ACCESS_REQUIRED', kind: 'NO_ACCESS', message: 'Root admins only.' } }, status: 403 };
 
 bindApiMocks({
   listSystemEmails: vi.fn().mockResolvedValue(refusal),

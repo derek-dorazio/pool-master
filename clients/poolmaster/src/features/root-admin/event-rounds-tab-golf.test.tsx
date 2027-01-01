@@ -155,7 +155,7 @@ describe('Rounds and matches tab for a golf event', () => {
   it('says the round schedule could not load in the Rounds grid', async () => {
     seed();
     listEventRoundsMock.mockResolvedValue({
-      error: { error: { code: 'INTERNAL_ERROR', message: 'Round schedule offline' } },
+      error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Round schedule offline' } },
       response: { status: 500 },
     });
     renderPage();

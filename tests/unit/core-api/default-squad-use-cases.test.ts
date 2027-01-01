@@ -1,7 +1,6 @@
 import { expect } from '@jest/globals';
-import { LeagueRole, LeagueMembershipStatus, SquadMembershipStatus, TeamIconKey, SquadStatus } from '@poolmaster/shared/domain';
+import { CodedError, LeagueRole, LeagueMembershipStatus, SquadMembershipStatus, TeamIconKey, SquadStatus } from '@poolmaster/shared/domain';
 import {
-  DefaultSquadProvisioningError,
   ensureDefaultSquadForLeagueMember,
 } from '../../../packages/core-api/src/modules/squads/default-squad';
 import { inMemoryLeagueWorld, type InMemoryLeagueWorld } from '../../support/in-memory-league-world';
@@ -36,9 +35,7 @@ async function provisioningErrorCode(promise: Promise<unknown>): Promise<string>
   try {
     await promise;
   } catch (error) {
-    if (error instanceof DefaultSquadProvisioningError) {
-      return error.code;
-    }
+    if (error instanceof CodedError) return String(error.code);
     throw error;
   }
   throw new Error('expected provisioning to fail');

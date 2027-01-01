@@ -117,7 +117,7 @@ export class SeasonSlotStartService {
    * Sets the slot's start to `startsAt`, a time of day, as the admin's fill with their note: the
    * start and its override in one unit of work, the Season's lock and then the slot's event's taken
    * first. Entering another start replaces the standing entry with a new one. 404
-   * SEASON_SLOT_NOT_FOUND; 409 SEASON_SLOT_START_TEST_SLOT, SEASON_SLOT_START_GAMES_PLACED,
+   * SEASON_SLOT_NOT_FOUND; 422 SEASON_SLOT_START_TEST_SLOT; 409 SEASON_SLOT_START_GAMES_PLACED,
    * SEASON_SLOT_START_NOT_SCHEDULED, SEASON_SLOT_START_FED by the one offer rule, and
    * ADMIN_OVERRIDE_SAME_AS_FEED for the start it has. Answers the consequence `preview` offered.
    */

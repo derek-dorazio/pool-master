@@ -69,7 +69,7 @@ export type SportEventAdminCountsDto = z.infer<typeof SportEventAdminCountsDtoSc
 const releaseCheck = <K extends ReleaseCheckKey, V extends z.ZodType>(key: K, value: V, meaning: string) => z.object({
   key: z.literal(key),
   passed: z.boolean().describe('Whether the check passed.'),
-  holds: z.enum(ReleaseCheckHold).describe('Which releases the check holds when it fails. EVERY_RELEASE: a root admin\'s release too (422 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.'),
+  holds: z.enum(ReleaseCheckHold).describe('Which releases the check holds when it fails. EVERY_RELEASE: a root admin\'s release too (409 SPORT_EVENT_NOT_READY). AUTOMATIC_RELEASE: only the hourly release sweep. NOTHING: a warning, which holds no release.'),
   value: value.describe(meaning),
 });
 
@@ -207,8 +207,8 @@ export const SportEventResponseSchema = z.object({
 export type SportEventResponse = z.infer<typeof SportEventResponseSchema>;
 
 export const UpdateSportEventRequestSchema = z.object({
-  name: z.string().min(1).optional().describe('On an event its league\'s sync keeps, a correction of the feed\'s name (#3285), offered only where nameSetBy is FEED: 409 EVENT_NAME_SET_BY_COMPETITION or EVENT_NAME_SET_BY_SLOT_DEFINITION where the competition or the slot names the event.'),
-  venue: z.string().nullable().optional().describe('On an event its league\'s sync keeps, a correction of the feed\'s venue, or a fill where it sends none (#3285); null clears it on an event made by hand that no provider feeds, whose venue is the admin\'s (#3870), and is refused on any other (409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR: remove the override instead).'),
+  name: z.string().min(1).optional().describe('On an event its league\'s sync keeps, a correction of the feed\'s name (#3285), offered only where nameSetBy is FEED: 422 EVENT_NAME_SET_BY_COMPETITION or EVENT_NAME_SET_BY_SLOT_DEFINITION where the competition or the slot names the event.'),
+  venue: z.string().nullable().optional().describe('On an event its league\'s sync keeps, a correction of the feed\'s venue, or a fill where it sends none (#3285); null clears it on an event made by hand that no provider feeds, whose venue is the admin\'s (#3870), and is refused on any other (422 ADMIN_OVERRIDE_REMOVE_TO_CLEAR: remove the override instead).'),
   location: z.string().nullable().optional().describe('null clears it.'),
   autoLifecycleEnabled: z.boolean().optional(),
   note: z.string().min(1).optional().describe('Why a root admin changes the name or venue of an event its league\'s sync keeps: recorded on the override that holds the value over the feed. Required only when one of them changes there (422 ADMIN_OVERRIDE_NOTE_REQUIRED); an event made by hand that no provider feeds needs none, its name and venue being the admin\'s (#3870).'),
@@ -456,7 +456,7 @@ export const UpdateSportEventParticipantsRequestSchema = z.object({
   participants: z.array(z.object({
     sportEventParticipantId: z.uuid(),
     ...SportEventParticipantPatchShape,
-    price: z.number().nullable().optional().describe('A price set by hand (#3287): held against the pricing calculation by a root admin override until it is removed. Null is refused: an entered price is cleared by removing its override (409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR).'),
+    price: z.number().nullable().optional().describe('A price set by hand (#3287): held against the pricing calculation by a root admin override until it is removed. Null is refused: an entered price is cleared by removing its override (422 ADMIN_OVERRIDE_REMOVE_TO_CLEAR).'),
     tierKey: z.string().min(1).optional().describe('Moves the participant last into this tier by hand, in the same save (#3287): held against the tiering calculation by a root admin override until it is removed. Only before release; 422 UNKNOWN_TIER_KEY for a key the event has no tier for.'),
   })).min(1).describe('Field rows to patch, all or none. Omitted fields are left alone; an entered value is cleared by removing its override, on every event (#3870).'),
   note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is entering the values. Required on every event, test events included (#3870), when the save changes a ranking, seed or odds (each then a fill the feed\'s first value replaces, #3286), or a price or tier (each then held by hand against the calculation, #3287).'),

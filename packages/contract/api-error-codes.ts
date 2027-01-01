@@ -5,6 +5,8 @@
  * Fastify's own validation codes (`FST_ERR_*`) pass through the global error handler unlisted,
  * except the one a route sends itself.
  */
+import type { ExplicitEnumOrder } from './enum-order';
+
 export const API_ERROR_CODES = [
   'ACCOUNT_DELETE_CONFIRMATION_MISMATCH',
   'ACCOUNT_DELETE_DEPENDENCIES_EXIST',
@@ -287,6 +289,7 @@ export const API_ERROR_CODES = [
   'PROVIDER_NAMES_ITS_OWN_VALUES',
   'PROVIDER_NOT_CALLED',
   'PROVIDER_NOT_FOUND',
+  'PROVIDER_NOT_RUNNING',
   'PROVIDER_PLAYOFF_SEEDS_NOT_SENT',
   'PROVIDER_REMAP_KINDS_DIFFER',
   'PROVIDER_REMAP_NOT_A_SWITCH',
@@ -426,6 +429,12 @@ export const API_ERROR_CODES = [
 ] as const;
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
+
+/** The codes' declared order: A to Z by the code itself, as the list above is kept. */
+export const ApiErrorCodeOrder: ExplicitEnumOrder<ApiErrorCode> = {
+  kind: 'explicit',
+  orderIndex: Object.fromEntries(API_ERROR_CODES.map((code, index) => [code, index])) as Record<ApiErrorCode, number>,
+};
 
 const apiErrorCodes: ReadonlySet<string> = new Set(API_ERROR_CODES);
 

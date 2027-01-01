@@ -13,7 +13,7 @@ import {
   useSportLeagueSyncsQuery,
 } from './use-sport-league-page';
 
-const refuse = () => vi.fn().mockResolvedValue({ error: { error: { code: 'SPORT_LEAGUE_NOT_FOUND', message: 'No such league.' } }, status: 404 });
+const refuse = () => vi.fn().mockResolvedValue({ error: { error: { code: 'SPORT_LEAGUE_NOT_FOUND', kind: 'NOT_FOUND', message: 'No such league.' } }, status: 404 });
 const listContestConfigTemplatesMock = refuse();
 
 bindApiMocks({
