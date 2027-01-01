@@ -74,6 +74,7 @@ export type SharedEnums = {
   LeaderboardKind: Enums.LeaderboardKind;
   ContestBoard: Enums.ContestBoard;
   ContestEntryMethod: Enums.ContestEntryMethod;
+  EnteredBy: Enums.EnteredBy;
   GamePickBasis: Enums.GamePickBasis;
   PickEmMode: Enums.PickEmMode;
   SurvivorTeamReuse: Enums.SurvivorTeamReuse;

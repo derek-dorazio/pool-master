@@ -25,7 +25,7 @@ import type {
   UnfinishedRankedContest,
   ContestTypeDefinitionReader,
 } from '@poolmaster/shared/db';
-import { contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestRow, type ListedContest, type ContestWithCoverage, type ContestWithDraw, type ContestWithSport, type ContestStatusSource, type OpenContestWindow, type RunningContestShape, coveredSlotsInPlayOrder, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, enteredBy, ACTIVE_LEAGUE_CONTEST_STATUSES, UNFINISHED_CONTEST_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
+import { contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestRow, type ListedContest, type ContestWithCoverage, type ContestWithDraw, type ContestWithSport, type ContestStatusSource, type OpenContestWindow, type RunningContestShape, coveredSlotsInPlayOrder, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, ACTIVE_LEAGUE_CONTEST_STATUSES, UNFINISHED_CONTEST_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
 import { inPlayOrder, type PlayOrderRow } from './covered-slot-order';
 import { neverOpeningDraft } from './never-opening-draft';
 import { slotLockedWhere, slotLockingWithinWhere } from './prisma-lock';
@@ -346,9 +346,9 @@ export class PrismaContestRepository implements ContestRepository {
     return rows.map((row) => toContestWithDraw(row, this.typeDefinitions));
   }
 
-  async findSquadsHoldingEntries({ id: contestId, contestType }: Pick<ContestRow, 'id' | 'contestType'>): Promise<ReadonlyMap<string, { hasEntered: boolean }>> {
+  async findSquadsHoldingEntries({ id: contestId, typeDefinition }: Pick<ContestRow, 'id' | 'typeDefinition'>): Promise<ReadonlyMap<string, { hasEntered: boolean }>> {
     const squadsWith = (where: Prisma.ContestEntryWhereInput) => this.prisma.contestEntry.groupBy({ by: ['squadId'], where: { contestId, ...where } });
-    const [holding, entered] = await Promise.all([squadsWith({}), squadsWith(ENTERED_ENTRY_WHERE[enteredBy(contestType)])]);
+    const [holding, entered] = await Promise.all([squadsWith({}), squadsWith(ENTERED_ENTRY_WHERE[typeDefinition.enteredBy])]);
     const enteredSquadIds = new Set(entered.map(({ squadId }) => squadId));
     return new Map(holding.map(({ squadId }) => [squadId, { hasEntered: enteredSquadIds.has(squadId) }]));
   }
@@ -756,7 +756,7 @@ export class PrismaContestRepository implements ContestRepository {
           where: { contestEntry: { contestId: id }, sportEventRoundMatch: { sportEventId: { in: removed } } },
         });
       }
-      const rowSlotIds = entrySlotIdsOf({ contestType: contest.contestType, coveredSlots: covered.map((slot, playOrder) => ({ contestSeasonSlotId: slot.id, playOrder })) });
+      const rowSlotIds = entrySlotIdsOf({ typeDefinition: this.typeDefinitions.definitionOf(contest.contestType), coveredSlots: covered.map((slot, playOrder) => ({ contestSeasonSlotId: slot.id, playOrder })) });
       if (entries.length > 0) {
         await tx.contestEntrySlot.deleteMany({ where: { contestId: id, contestSeasonSlotId: { notIn: rowSlotIds } } });
         const rows = entries.flatMap((entry) => rowSlotIds.map((contestSeasonSlotId) => ({ contestEntryId: entry.id, contestId: id, contestSeasonSlotId })));

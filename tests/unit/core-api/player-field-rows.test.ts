@@ -3,6 +3,7 @@ import { ContestType, SportEventParticipantStatus } from '@poolmaster/shared/dom
 import type { FieldRowLink, PlayerRowsWrite } from '@poolmaster/shared/db';
 import { writePlayerFieldRows as writeRows, type PlayerFieldRowPorts } from '../../../packages/core-api/src/modules/ingestion/persistence/player-field-rows';
 import { testDomainEvents } from '../../support/domain-events';
+import { typeDefinitionOf } from '../../support/contest-type-definitions';
 
 const EVENT = { sportEventId: 'event-1', sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1' };
 const { ACTIVE, WITHDRAWN } = SportEventParticipantStatus;
@@ -11,7 +12,7 @@ const { ACTIVE, WITHDRAWN } = SportEventParticipantStatus;
 function fieldPorts(options: { offersClutchCard?: boolean; rows: FieldRowLink[]; roster: { participantId: string; teamId: string }[]; notInSeason?: string[] }) {
   return {
     contestSetups: {
-      findContestTypesOfSetups: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, options.offersClutchCard === false ? [ContestType.BRACKET] : [ContestType.CLUTCH_CARD]]))),
+      findContestTypesOfSetups: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, options.offersClutchCard === false ? [typeDefinitionOf(ContestType.BRACKET)] : [typeDefinitionOf(ContestType.CLUTCH_CARD)]]))),
     },
     sportEventParticipants: {
       findRowLinks: jest.fn(async (_sportEventId: string) => options.rows),

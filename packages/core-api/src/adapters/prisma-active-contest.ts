@@ -4,7 +4,8 @@
  * Season slot is covered through its `contestSlots`.
  */
 import type { Prisma } from '@prisma/client';
-import { ACTIVE_LEAGUE_CONTEST_STATUSES, ContestStatus, PLAYER_PICK_CONTEST_TYPES } from '@poolmaster/shared/domain';
+import type { ContestTypeDefinitionReader } from '@poolmaster/shared/db';
+import { ACTIVE_LEAGUE_CONTEST_STATUSES, ContestStatus, playerPickContestTypes } from '@poolmaster/shared/domain';
 
 /** A contest open or live: one whose covered slots' starts still matter. */
 export const ACTIVE_CONTEST: Prisma.ContestWhereInput = { status: { in: [...ACTIVE_LEAGUE_CONTEST_STATUSES] } };
@@ -28,12 +29,12 @@ export const ACTIVELY_COVERED_SLOT = { contestSlots: { some: { contest: ACTIVE_C
  * settled (`endsAt` is when it settled) at or after the league's correction window opened.
  * Don't use for: any other question of a contest's status (`ACTIVELY_COVERED_SLOT`).
  */
-export function slotReadingBoxScoresWhere(correctionsSince: Date) {
+export function slotReadingBoxScoresWhere(typeDefinitions: Pick<ContestTypeDefinitionReader, 'allDefinitions'>, correctionsSince: Date) {
   return {
     contestSlots: {
       some: {
         contest: {
-          contestType: { in: [...PLAYER_PICK_CONTEST_TYPES] },
+          contestType: { in: playerPickContestTypes(typeDefinitions.allDefinitions()) },
           OR: [ACTIVE_CONTEST, { status: ContestStatus.COMPLETED, endsAt: { gte: correctionsSince } }],
         },
       },

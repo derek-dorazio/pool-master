@@ -11,6 +11,7 @@ import { linkTestSlot } from './test-slots';
 import { adaptersOver } from './adapters-over';
 import { testRules } from './rules-configuration';
 import { TEST_SCORING } from './scoring-fixtures';
+import { typeDefinitionOf } from './contest-type-definitions';
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -159,7 +160,7 @@ export async function entrySlotIdsOfRow(prisma: Db, contestId: string): Promise<
     where: { id: contestId },
     select: { contestType: true, seasonSlots: { select: { id: true, seasonSlot: { select: COVERED_SLOT_PLAY_ORDER_SELECT } } } },
   });
-  return entrySlotIdsOf({ contestType: contest.contestType, coveredSlots: inPlayOrder(contest.seasonSlots).map((slot, playOrder) => ({ contestSeasonSlotId: slot.id, playOrder })) });
+  return entrySlotIdsOf({ typeDefinition: typeDefinitionOf(contest.contestType), coveredSlots: inPlayOrder(contest.seasonSlots).map((slot, playOrder) => ({ contestSeasonSlotId: slot.id, playOrder })) });
 }
 
 /**
@@ -183,7 +184,7 @@ export async function firstCoveredSeasonSlotIdRow(prisma: Db, contestId: string)
  * entry slot (`entrySlotOfCoveredSlot`, 18.A0). A test of an event playing several weeks names the
  * slot instead.
  */
-export function entrySlotOfEventInFixture(contest: Pick<Contest, 'contestType' | 'coveredSlots'>, sportEventId: string): string | null {
+export function entrySlotOfEventInFixture(contest: Pick<Contest, 'typeDefinition' | 'coveredSlots'>, sportEventId: string): string | null {
   const first = firstCoveredSlotOfEvent(contest, sportEventId);
   return first === null ? null : entrySlotOfCoveredSlot(contest, first);
 }

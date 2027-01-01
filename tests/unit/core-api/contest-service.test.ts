@@ -81,7 +81,7 @@ import { EmailService } from '../../../packages/core-api/src/modules/email';
 import { z } from 'zod';
 import { sportEventRowOf } from '../../support/sport-event-reads';
 import { scoreOfText } from '../../support/score-text';
-import { contestTypeDefinitions } from '../../support/contest-type-definitions';
+import { contestTypeDefinitions, withTypeDefinition } from '../../support/contest-type-definitions';
 import { ofKind } from '../../support/slot-kind-definitions';
 
 function createMockContestRepo(overrides: Partial<ContestRepository> = {}): ContestRepository {
@@ -3129,7 +3129,7 @@ describe('a squares contest\'s entry window, which closes at its game\'s kickoff
   });
 
   it.each([ContestType.PICK_EM, ContestType.SURVIVOR, ContestType.BRACKET, ContestType.SQUARES])('asks for no roster pick of an entry in a %s contest, which holds none', async (contestType) => {
-    const contest = { ...squares, contestType, status: ContestStatus.ACTIVE };
+    const contest = withTypeDefinition({ ...squares, contestType, status: ContestStatus.ACTIVE });
     const findByEntriesWithParticipant = jest.fn().mockResolvedValue([]);
     const { entry } = await buildService({
       contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue(contest) }),

@@ -45,7 +45,7 @@ export interface SlotsTakingPicksDeps {
 
 /** The slots of one contest asked about. */
 export interface ContestSlotsAsked {
-  contest: Pick<ContestWithDraw, 'id' | 'contestType' | 'coveredSlots' | 'coveredSlotDefinitionIds'>;
+  contest: Pick<ContestWithDraw, 'id' | 'contestType' | 'typeDefinition' | 'coveredSlots' | 'coveredSlotDefinitionIds'>;
   slots: readonly { sportEventId: string; seasonSlotId: string }[];
 }
 

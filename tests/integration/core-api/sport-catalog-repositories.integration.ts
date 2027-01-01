@@ -20,7 +20,7 @@ import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/backg
 import { asTestLaidJob, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { eventRows } from '../leaves-others';
 import { enterGolfRound } from '../golf-rounds';
-import { BackgroundJobType, GameSideStatus, type MatchFormat, type ParticipantType, ProviderCode, ProviderSyncKind, SeasonSlotStatus, Sport, SportEventStatus, StartPrecision, syncProviderOf } from '@poolmaster/shared/domain';
+import { ContestType, BackgroundJobType, GameSideStatus, type MatchFormat, type ParticipantType, ProviderCode, ProviderSyncKind, SeasonSlotStatus, Sport, SportEventStatus, StartPrecision, syncProviderOf } from '@poolmaster/shared/domain';
 import { type DatedRoundSlot, createEventOnRoundSlots, freshEventEdition, fixtureSeasonId, keyedSlotDefinitionId, mapEventToProvider, seasonSlotOfDefinition } from '../../support/event-edition';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
@@ -38,6 +38,7 @@ import { valueByHand } from '../../support/event-tier-sets';
 import { recordStatements, statementTarget } from '../statement-log';
 import { eventsMappingOf } from '../../support/selected-mapping';
 import { eventOnNoSlot } from '../../support/unreachable-states';
+import { typeDefinitionOf } from '../../support/contest-type-definitions';
 
 // The catalog and event-core ports against real Postgres: each query returns the right
 // rows, scoping actually scopes, ordering is what the port promises, and the bulk writes
@@ -1407,7 +1408,7 @@ describe('SportEvent core repositories', () => {
     ]).finally(dropTemplates);
 
     // Neither the bracket nor the retired template is one whose contest picks from the play-in's set.
-    expect(listings.result).toEqual(new Map([[playInDefinition, []], [roundOf64Definition, [{ templateId: templateIds[0], coverageMode: 'FROM_SLOT', contestType: 'TIERED' }]]]));
+    expect(listings.result).toEqual(new Map([[playInDefinition, []], [roundOf64Definition, [{ templateId: templateIds[0], coverageMode: 'FROM_SLOT', typeDefinition: typeDefinitionOf(ContestType.TIERED) }]]]));
     expect([listings.statements.length, oneListing.statements.length, noListing.statements.length]).toEqual([1, 1, 0]);
     const playInSeasonSlotId = tierSlots.find((slot) => slot.id === playInSlotId)?.seasonSlotId;
     const playInField = await integrationOwners().events.sportEventParticipants.findSlotField({ sportEventId: event.id, sportLeagueId: event.sportLeagueId, playsField: true }, expectDefined(playInSeasonSlotId));
