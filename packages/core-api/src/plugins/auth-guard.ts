@@ -24,6 +24,7 @@ import {
 } from '../core/session-cookies';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import { CodedError, JobTrigger } from '@poolmaster/shared/domain';
+import { ACCESS_TOKEN_ALGORITHM } from '../core/access-token';
 import { actsAs } from './request-job-start';
 import {
   AccessRole,
@@ -104,7 +105,7 @@ function readRequestAccessToken(request: FastifyRequest): string | undefined {
  * caller turns the throw into a 401.
  */
 function verifyAccessToken(accessToken: string, jwtSecret: Credential): AuthUser {
-  const payload = verify(accessToken, jwtSecret.reveal());
+  const payload = verify(accessToken, jwtSecret.reveal(), { algorithms: [ACCESS_TOKEN_ALGORITHM] });
   if (typeof payload === 'string') {
     throw new Error('Access token payload is not an object');
   }

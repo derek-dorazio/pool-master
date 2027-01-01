@@ -306,7 +306,8 @@ registered at the root, right after the auth guard and before every module. As e
 it reads the route's declared `access` (#3161) and gives the route the limit of its role from one
 typed table, `REQUEST_LIMIT_PROFILE` (a new `AccessRole` does not compile without a limit); a route
 of several roles takes the tightest. A route may name a tighter profile with its access
-(`access.limit`; Activity's Run again and Close take `sensitive`). A looser one stops the app from
+(`access.limit`; Activity's Run again and Close take `sensitive`, and every league and co-owner
+invitation route that sends an email takes `mailTrigger`). A looser one stops the app from
 starting, no route opts out (webhooks included), and no module registers a limiter of its own.
 
 The profiles and their requests a minute, loosest first (#4468; the numbers live only in the system
@@ -317,7 +318,8 @@ limits name the same profiles.
 
 A role that needs a session counts per user id, after the guard admits the session, so an office
 pool behind one address is many callers. `PUBLIC`, `INVITE_HOLDER` and `WEBHOOK_SIGNED` count per
-address. Every route counts on its own. More than the limit in a minute answers 429 `RATE_LIMITED`
+address, before the body is read or a delivery's signature is checked (#4620), so a refused request
+has been counted. Every route counts on its own. More than the limit in a minute answers 429 `RATE_LIMITED`
 with `Retry-After`, and the web's one error interceptor shows its display string on any screen. Each
 operation's OpenAPI entry carries the 429, a sentence naming the profile, and
 `x-rate-limit: { profile, per: user | address }`, never a number, so the document is the same under
