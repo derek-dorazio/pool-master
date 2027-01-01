@@ -574,6 +574,14 @@ describe('InvitationService', () => {
       expect(update).not.toHaveProperty('status');
     });
 
+    it('writes only the new code and expiry when another commissioner resends an invite, so it keeps its first sender', async () => {
+      const { invitationRepo, service } = createResendService(buildInvitation({ id: 'invite-1', invitedBy: 'owner-1' }));
+
+      await service.resendEmailInvitation('league-1', 'invite-1', 'owner-2');
+
+      expect(invitationRepo.renewPending).toHaveBeenCalledWith('invite-1', { inviteCode: expect.any(String), expiresAt: expect.any(Date) });
+    });
+
     it('refuses to resend a join link, and changes nothing', async () => {
       const { invitationRepo, service } = createResendService(
         buildInvitation({ id: 'link-1', inviteType: InviteType.LINK, email: undefined }),

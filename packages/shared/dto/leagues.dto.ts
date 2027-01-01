@@ -268,7 +268,7 @@ export const LeagueInvitationDtoSchema = z.object({
   canResend: z.boolean().describe('Whether it can be sent again: an email invite not yet accepted or revoked, expired or not.'),
   canRevoke: z.boolean().describe('Whether it can be revoked: not yet accepted or revoked, expired or not.'),
   currentUses: z.number().int().describe('How many times the invitation has already been accepted.'),
-  sentBy: MemberUserDtoSchema.nullable().describe('The commissioner who sent the invite or made the link, by id and name only, whether or not they are still in the league; null only once their account is deleted.'),
+  sentBy: MemberUserDtoSchema.nullable().describe('The commissioner who sent the invite or made the link, by id and name only, whether or not they are still in the league; a resend by someone else does not change it; null only once their account is deleted.'),
   expiresAt: DateTimeSchema.nullable().optional().describe('When the invite stops being valid, if it expires.'),
   emailStatus: EmailMessageStatusSchema.nullable().describe(
     'Where the latest email of an email invite stands; null for a join link, which has no email, and for an email invite whose email is over 30 days old, once the outbox has deleted it.',
