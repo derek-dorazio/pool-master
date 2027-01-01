@@ -285,6 +285,8 @@ sections, each a list of lines the PR can tick:
 
   A ticket with no template named, an unapproved gap, or a *Built first* entry not yet merged is
   not ready to build.
+  Once the page is built, `npm run pages:inventory -- <word>` prints the same four parts from the
+  code, so the table is the "before" and the command's entry the "after" a reviewer compares.
 - **Tests** — for each Scope line, the layer or layers that prove it (unit, data
   integration, contract verification, functional API, web unit or MSW integration, browser
   journey: `testing-rules.md` §2 *Test Layers*), plus a pinned query-count case for each list

@@ -3,14 +3,15 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { actionOf } from './action-of';
-import { LeagueChooser, type LeagueChooserRow } from './league-chooser';
+import type { ActionData } from './action-data';
+import { LeagueChooser, type LeagueChooserProps, type LeagueChooserRow } from './league-chooser';
 
 const LONG_NAME = 'The Thursday Night Golf and Football Society of Greater Springfield';
 
 const ROWS: LeagueChooserRow[] = [
-  { id: 'ONE', name: 'League One', to: '/league/ONE', isCurrent: true, isCommissioner: true, isActive: true },
-  { id: 'TWO', name: LONG_NAME, to: '/league/TWO', isCurrent: false, isCommissioner: false, isActive: true },
-  { id: 'OLD', name: 'The Old Guard', to: '/league/OLD', isCurrent: false, isCommissioner: true, isActive: false },
+  { id: 'ONE', name: 'League One', to: '/league/ONE', isCurrent: true, isCommissioner: true, quietNote: null },
+  { id: 'TWO', name: LONG_NAME, to: '/league/TWO', isCurrent: false, isCommissioner: false, quietNote: null },
+  { id: 'OLD', name: 'The Old Guard', to: '/league/OLD', isCurrent: false, isCommissioner: true, quietNote: 'Not currently active' },
 ];
 
 function Address() {
@@ -18,7 +19,12 @@ function Address() {
   return <p data-testid="address">{pathname + search}</p>;
 }
 
-function showChooser(rows: LeagueChooserRow[] = ROWS, { create = actionOf.goes({ label: 'Create league', to: '?createLeague=1' }) } = {}) {
+type Shown = { create?: ActionData; current?: LeagueChooserProps['current'] };
+
+function showChooser(rows: LeagueChooserRow[] = ROWS, { create = actionOf.goes({ label: 'Create league', to: '?createLeague=1' }), current }: Shown = {}) {
+  // The league the rows mark, unless the test says which league the screen is about.
+  const marked = rows.find((row) => row.isCurrent);
+  const shown = current === undefined ? (marked ? { name: marked.name } : null) : current;
   const user = userEvent.setup();
   render(
     <MemoryRouter initialEntries={['/league/ONE']}>
@@ -26,7 +32,7 @@ function showChooser(rows: LeagueChooserRow[] = ROWS, { create = actionOf.goes({
         <Route
           element={(
             <>
-              <LeagueChooser create={create} join={actionOf.goes({ label: 'Join another league', to: '?joinLeague=1' })} rows={rows} testId="chooser" />
+              <LeagueChooser create={create} current={shown} join={actionOf.goes({ label: 'Join another league', to: '?joinLeague=1' })} rows={rows} testId="chooser" />
               <Address />
             </>
           )}
@@ -39,6 +45,14 @@ function showChooser(rows: LeagueChooserRow[] = ROWS, { create = actionOf.goes({
 }
 
 describe('LeagueChooser', () => {
+  it('names the league the screen is about even when it is not among the leagues offered, and checks no row', async () => {
+    const { user } = showChooser(ROWS.map((row) => ({ ...row, isCurrent: false })), { current: { name: 'Look League' } });
+
+    expect(screen.getByTestId('chooser-toggle')).toHaveAccessibleName('League: Look League');
+    await user.click(screen.getByTestId('chooser-toggle'));
+    expect(screen.getAllByRole('menuitemradio').map((row) => row.getAttribute('aria-checked'))).toEqual(['false', 'false', 'false']);
+  });
+
   it('names the current league on its control, and says the whole name aloud with the word League', () => {
     showChooser([{ ...ROWS[1], isCurrent: true }]);
 

@@ -176,6 +176,7 @@ export function AppShell() {
           ? leagueChooserOf({
             activeLeagueCode,
             commissionerLeagueIds,
+            leagues: leagues ?? [],
             offeredLeagues: offeredLeagues ?? [],
             createLeague: { search: withParam(searchParams, "createLeague") },
             joinLeague: { search: withParam(searchParams, "joinLeague") },

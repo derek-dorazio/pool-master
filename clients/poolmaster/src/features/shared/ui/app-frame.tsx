@@ -48,10 +48,15 @@ const CONTENT_ID = "app-frame-content";
 export function AppFrame({ home, chooser, end, navigation, footerLinks, children }: AppFrameProps) {
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground" data-testid="app-frame">
+      {/* The press moves the keyboard to the page itself. It does not follow the link, so the address, Back and a form's unsaved-changes guard are left alone. */}
       <a
-        className="sr-only rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50"
+        className="sr-only rounded-md bg-primary text-sm font-semibold text-primary-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:px-4 focus:py-2"
         data-testid="app-frame-skip"
         href={`#${CONTENT_ID}`}
+        onClick={(event) => {
+          event.preventDefault();
+          document.getElementById(CONTENT_ID)?.focus();
+        }}
       >
         {displayString("page.appShell.appFrameSkipToContent")}
       </a>

@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { PRODUCT_NAME } from '@poolmaster/contract';
@@ -12,7 +13,8 @@ const LINKS = [
 const FOOTER = [{ label: 'How to Play', testId: 'footer-how-to-play', to: '/how-to-play' }];
 
 const CHOOSER = {
-  rows: [{ id: 'ONE', name: 'League One', to: '/league/ONE', isCurrent: true, isCommissioner: false, isActive: true }],
+  current: { name: 'League One' },
+  rows: [{ id: 'ONE', name: 'League One', to: '/league/ONE', isCurrent: true, isCommissioner: false, quietNote: null }],
   join: actionOf.goes({ label: 'Join another league', to: '?joinLeague=1' }),
   create: actionOf.goes({ label: 'Create league', to: '?createLeague=1' }),
   testId: 'chooser',
@@ -46,15 +48,22 @@ describe('AppFrame', () => {
     expect(screen.getByRole('main')).not.toContainElement(screen.getByRole('navigation'));
   });
 
-  it('opens with a Skip to content link that moves to the page, shown only when the keyboard is on it', () => {
+  it('opens with a Skip to content link, the first thing the keyboard meets', () => {
     showFrame();
 
     const skip = screen.getByRole('link', { name: 'Skip to content' });
     expect(screen.getAllByRole('link')[0]).toBe(skip);
-    expect(skip).toHaveAttribute('href', `#${screen.getByRole('main').id}`);
-    expect(skip).toHaveClass('sr-only', 'focus:not-sr-only');
-    // The page can take the keyboard when the link is followed.
-    expect(screen.getByRole('main')).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('moves the keyboard to the page when Skip to content is pressed, and leaves the address as it was', async () => {
+    const user = userEvent.setup();
+    showFrame();
+    const before = window.location.href;
+
+    await user.click(screen.getByRole('link', { name: 'Skip to content' }));
+
+    expect(screen.getByRole('main')).toHaveFocus();
+    expect(window.location.href).toBe(before);
   });
 
   it('makes the brand a link home, named Home and showing the product\'s name', () => {

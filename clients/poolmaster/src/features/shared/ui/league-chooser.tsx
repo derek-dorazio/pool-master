@@ -20,12 +20,14 @@ export type LeagueChooserRow = {
   isCurrent: boolean;
   /** The fact the API gives: the viewer runs this league. */
   isCommissioner: boolean;
-  /** Whether the league is active. One that is not reads quieter and is still a real choice. */
-  isActive: boolean;
+  /** Words for a league that is not active, as the caller reads its status. Such a row reads quieter and is still a real choice. */
+  quietNote: string | null;
   iconKey?: LeagueIconKey;
 };
 
 export type LeagueChooserProps = {
+  /** The league the screen is about, which the control names. It need not be among the rows: a league no longer offered still opens. Null where the address names none. */
+  current: { name: string; iconKey?: LeagueIconKey } | null;
   rows: readonly LeagueChooserRow[];
   /** Join another league, made with `actionOf`: a place to go, or a dialog the shell opens. */
   join: ActionData;
@@ -39,7 +41,7 @@ const ICON_SQUARE = "flex h-8 w-8 flex-none items-center justify-center rounded-
 
 /** The line under a league's name. Never its code (rules/ux-rules.md §12). */
 function detailOf(row: LeagueChooserRow): string | null {
-  if (!row.isActive) return displayString("page.appShell.leagueSelectorNotCurrentlyActive");
+  if (row.quietNote !== null) return row.quietNote;
   return row.isCommissioner ? displayString("page.appShell.leagueSelectorCommissioner") : null;
 }
 
@@ -60,8 +62,8 @@ function detailOf(row: LeagueChooserRow): string | null {
  * - In the list a name wraps and is never cut short; a long list scrolls inside itself and the
  *   two actions stay in view under it.
  */
-export function LeagueChooser({ rows, join, create, testId }: LeagueChooserProps) {
-  const current = rows.find((row) => row.isCurrent) ?? null;
+export function LeagueChooser({ current, rows, join, create, testId }: LeagueChooserProps) {
+  const checked = rows.find((row) => row.isCurrent) ?? null;
   const league = displayString("page.appShell.leagueSelectorLeague");
   const shownName = current?.name ?? displayString("page.appShell.leagueSelectorSelectLeague");
 
@@ -97,7 +99,7 @@ export function LeagueChooser({ rows, join, create, testId }: LeagueChooserProps
                 {displayString("page.appShell.leagueSelectorYourLeagues")}
               </RadixMenu.Label>
               {/* The leagues scroll inside the list; the two actions under them never scroll away. */}
-              <RadixMenu.RadioGroup className="grid min-h-0 flex-1 gap-0.5 overflow-y-auto" data-testid={`${testId}-leagues`} value={current?.id ?? ""}>
+              <RadixMenu.RadioGroup className="grid min-h-0 flex-1 gap-0.5 overflow-y-auto" data-testid={`${testId}-leagues`} value={checked?.id ?? ""}>
                 {rows.map((row) => {
                   const detail = detailOf(row);
                   return (
@@ -114,7 +116,7 @@ export function LeagueChooser({ rows, join, create, testId }: LeagueChooserProps
                         </span>
                         <span className="block min-w-0 flex-1">
                           {/* Quieter, and still dark enough to read: a league that is not active can be chosen. */}
-                          <span className={cn("block break-words font-semibold", !row.isActive && "text-muted-foreground")}>{row.name}</span>
+                          <span className={cn("block break-words font-semibold", row.quietNote !== null && "text-muted-foreground")}>{row.name}</span>
                           {detail ? <span className="block text-xs text-muted-foreground">{detail}</span> : null}
                         </span>
                         {row.isCurrent ? <Check aria-hidden="true" className="ml-auto h-4 w-4 flex-none text-selected" data-testid="league-chooser-check" strokeWidth={3} /> : null}

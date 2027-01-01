@@ -12,9 +12,10 @@ const LINKS = [
 const FOOTER = LINKS.map((link) => ({ ...link, testId: `${link.testId}-footer` }));
 
 const chooser = {
+  current: { name: "Weekend Warriors" },
   rows: [
-    { id: "WARRIORS", name: "Weekend Warriors", to: "/league/WARRIORS", isCurrent: true, isCommissioner: true, isActive: true },
-    { id: "OFFICE", name: "Office Pool", to: "/league/OFFICE", isCurrent: false, isCommissioner: false, isActive: true },
+    { id: "WARRIORS", name: "Weekend Warriors", to: "/league/WARRIORS", isCurrent: true, isCommissioner: true, quietNote: null },
+    { id: "OFFICE", name: "Office Pool", to: "/league/OFFICE", isCurrent: false, isCommissioner: false, quietNote: null },
   ],
   join: actionOf.goes({ label: "Join another league", to: "?joinLeague=1" }),
   create: actionOf.goes({ label: "Create league", to: "?createLeague=1" }),
