@@ -149,6 +149,53 @@ describe('Pick\'em contest entry page', () => {
     expect(within(screen.getByTestId('pick-em-picks-body')).queryByText(/Tap the team/)).not.toBeInTheDocument();
   });
 
+  it('tells a confidence pool how to rank its picks behind the (?), not the straight pool\'s help', async () => {
+    primeMocks({ week: pickEmWeekFixture({ mode: 'CONFIDENCE' }) });
+    renderPickEmEntry();
+
+    fireEvent.click(await screen.findByTestId('contest-entry-builder-heading-help'));
+
+    expect(screen.getByTestId('contest-entry-builder-heading-help-callout')).toHaveTextContent('Tap the team you think wins each game, then rank your picks from 3, the one you\'re surest of, down to 1.');
+  });
+
+  it('takes no press on a pick while a submitted week\'s Save of its name is on its way', async () => {
+    const picked = week1Games({
+      1: { pick: weekPick(NFL_TEAMS.packers) },
+      2: { pick: weekPick(NFL_TEAMS.chiefs) },
+      3: { pick: weekPick(NFL_TEAMS.eagles) },
+    });
+    const submitted = pickEmWeekFixture({ games: picked, tiebreakerValue: 44, status: 'SUBMITTED' });
+    primeMocks({ week: submitted });
+    let answerTheSave: () => void = () => undefined;
+    saveGamePicksMock.mockReturnValue(new Promise((resolve) => {
+      answerTheSave = () => resolve({ data: { ...submitted, entryName: 'Sunday Charge', returnedToDraft: false } });
+    }));
+    renderPickEmEntry();
+
+    fireEvent.change(await screen.findByTestId('pick-em-finish-entryName'), { target: { value: 'Sunday Charge' } });
+    fireEvent.click(screen.getByTestId('pick-em-finish-save'));
+
+    await waitFor(() => expect(saveGamePicksMock).toHaveBeenCalledTimes(1));
+    expect(team(1, 2, NFL_TEAMS.bills.sportEventParticipantId)).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(team(1, 2, NFL_TEAMS.bills.sportEventParticipantId));
+    expect(saveGamePicksMock).toHaveBeenCalledTimes(1);
+
+    answerTheSave();
+    await waitFor(() => expect(team(1, 2, NFL_TEAMS.bills.sportEventParticipantId)).not.toHaveAttribute('aria-disabled'));
+  });
+
+  it('leaves a week no event plays out of the week picker', async () => {
+    primeMocks();
+    const contest = pickEmContestFixture();
+    const [first] = contest.coveredSlots;
+    const unplayed = { ...first, contestSeasonSlotId: 'contest-slot-week-3', entrySlotId: 'contest-slot-week-3', seasonSlotId: 'slot-week-3', sportEventId: null };
+    getContestMock.mockResolvedValue({ data: { contest: { ...contest, coveredSlots: [...contest.coveredSlots, unplayed] } } });
+    renderPickEmEntry();
+
+    const switcher = await screen.findByTestId('pick-em-week-switcher');
+    expect(within(switcher).getAllByRole('option').map((option) => option.getAttribute('value'))).toEqual(['contest-slot-week-1', 'contest-slot-week-2']);
+  });
+
   it('opens on the week being picked, lists its games in the order the API sends them, never re-sorted by kickoff, with the away team first, and never reads the roster selection room', async () => {
     primeMocks();
     renderPickEmEntry();
@@ -856,6 +903,7 @@ describe('Playoff survivor entry page', () => {
     await screen.findByTestId('pick-em-week-switcher');
     expect(screen.getByLabelText('Round')).toHaveAttribute('data-testid', 'pick-em-week-switcher');
     expect(screen.queryByLabelText('Week')).not.toBeInTheDocument();
+    expect(screen.getByTestId('pick-em-finish-save')).toHaveTextContent('Submit round');
   });
 
   // #704: a tennis survivor pool picks players to win matches.

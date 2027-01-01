@@ -120,6 +120,25 @@ describe('the Name and submit section of a game pick screen', () => {
     expect(submitGamePicksMock).not.toHaveBeenCalled();
   });
 
+  it('says at its box that a guess below the range the API gave is too small, and sends nothing', async () => {
+    renderSection(week({ tiebreaker: { kind: 'GAME_TOTAL_POINTS', min: 10, max: 150 } }));
+
+    type(guessBox(), '9');
+    fireEvent.click(button());
+
+    expect(await screen.findByText('Tiebreaker must be at least 10.')).toBeInTheDocument();
+    expect(submitGamePicksMock).not.toHaveBeenCalled();
+  });
+
+  it('requires the guess where it is the form\'s only box, once the contest takes no more entries', async () => {
+    renderSection(week(), { entriesOpen: false });
+
+    fireEvent.click(button());
+
+    expect(await screen.findByText('Tiebreaker is required.')).toBeInTheDocument();
+    expect(submitGamePicksMock).not.toHaveBeenCalled();
+  });
+
   it('says the guess is required under its box when it is left or made empty, and sends nothing', async () => {
     renderSection(week({ tiebreakerValue: 41 }));
 
