@@ -83,16 +83,3 @@ export function useSportLeagueChoice<S extends FilterableSport>(sports: readonly
 export function sportLeagueChoiceObject(choice: Pick<SportLeagueChoice<FilterableSport>, 'sport' | 'league'>) {
   return choice.league?.name ?? choice.sport?.name.toLowerCase() ?? null;
 }
-
-/** What the sport and league pickers take, the phone's picker and the computer's side column alike. */
-export interface SportLeaguePickerProps {
-  choice: Pick<SportLeagueChoice<FilterableSport>, 'sport' | 'league'>;
-  className?: string;
-  onPick?: () => void;
-  /** Whether the picker offers "All sports" first: not where a page always shows one league (Create contest's event list). */
-  withAllSports?: boolean;
-  /** A group listed first, above every sport (Create contest's "Your leagues"); left out for none. */
-  pinned?: PinnedLeagueGroup;
-  sports: readonly FilterableSport[];
-  testId: string;
-}
