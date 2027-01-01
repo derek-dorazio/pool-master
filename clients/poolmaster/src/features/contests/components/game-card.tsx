@@ -19,7 +19,7 @@ import {
   type PickNumber,
   type TrialPickNumber,
 } from '@/features/shared/ui';
-import { EventScheduleChip } from './event-schedule-chip';
+import { EventScheduleChip } from '../event-schedule-chip';
 
 /** What a press on a side does: the pick it saves, or a setup preview's trial, which saves nothing. Each may carry the number saved with the pick. */
 export type GameSidePress<TAnswer = never, TRequest = never, TShown = undefined> =
