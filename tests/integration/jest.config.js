@@ -5,24 +5,15 @@ module.exports = {
   testMatch: ['<rootDir>/tests/integration/**/*.integration.ts'],
   transform: {
     '^.+\\.ts$': ['ts-jest', { tsconfig: '<rootDir>/tests/tsconfig.json' }],
-    // content-disposition 3 (under @fastify/static, which swagger-ui serves its page with) ships
-    // ESM only. Node can require() it, but Jest's CommonJS runtime cannot, so only these suites
-    // need it compiled to CommonJS. Drop this, and the pattern below, once Jest's runtime supports
-    // native require(esm) or these suites run as ESM.
-    '/node_modules/content-disposition/.+\\.js$': [
-      'ts-jest',
-      { tsconfig: { allowJs: true, module: 'commonjs', target: 'es2022' } },
-    ],
     // cockatiel 4 (the provider call policy, #3259) ships ESM only. Node 22 and later require() it,
-    // but Jest's CommonJS runtime cannot, so it is compiled to CommonJS here, as content-disposition
-    // is for the integration suites. Drop this, and the pattern below, once Jest's runtime loads
-    // require(esm) or these suites run as ESM.
+    // but Jest's CommonJS runtime cannot, so it is compiled to CommonJS here. Drop this, and the
+    // pattern below, once Jest's runtime loads require(esm) or these suites run as ESM.
     '/node_modules/cockatiel/.+\\.js$': [
       'ts-jest',
       { tsconfig: { allowJs: true, module: 'commonjs', target: 'es2022' } },
     ],
   },
-  transformIgnorePatterns: ['/node_modules/(?!content-disposition/|cockatiel/)'],
+  transformIgnorePatterns: ['/node_modules/(?!cockatiel/)'],
   moduleNameMapper: {
     '^@poolmaster/contract/sdk/schemas$': '<rootDir>/packages/contract/generated/hey-api/zod.gen.ts',
     '^@poolmaster/contract/error-details$': '<rootDir>/packages/contract/error-details.ts',
