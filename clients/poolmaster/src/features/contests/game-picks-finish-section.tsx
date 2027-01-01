@@ -13,10 +13,12 @@ import { saveGameEntryDetailsWrite, submitGamePicksWrite } from './use-game-pick
 /** What the section's fields start from and are compared with: the entry's name and its tiebreaker guess, as an answer of the API has them. */
 type Saved = Pick<GamePicksResponse, 'entryName' | 'tiebreakerValue'>;
 
-// The API reads an absent name as "leave it as it is"; a form that draws the name always sends one, so it requires it.
-const nameAndGuess = zSubmitContestEntryRequest.required({ entryName: true });
+// The API reads an absent name or guess as "leave it as it is". A form that draws one always has it
+// filled before it sends, so it requires it: a contest with a tiebreaker takes no submit without a guess.
+const guessTaken = { tiebreakerValue: zSubmitContestEntryRequest.shape.tiebreakerValue.unwrap().unwrap() };
+const nameAndGuess = zSubmitContestEntryRequest.required({ entryName: true }).extend(guessTaken);
 const nameOnly = zSubmitContestEntryRequest.pick({ entryName: true }).required();
-const guessOnly = zSubmitContestEntryRequest.pick({ tiebreakerValue: true });
+const guessOnly = zSubmitContestEntryRequest.pick({ tiebreakerValue: true }).extend(guessTaken);
 const neither = zSubmitContestEntryRequest.pick({});
 
 /** The name, when the form's value is not the saved one. */
@@ -24,10 +26,9 @@ function changedName(typed: string, saved: Saved): SubmitContestEntryRequest {
   return typed === saved.entryName ? {} : { entryName: typed };
 }
 
-/** The guess, when the form's value is not the saved one. A box left empty is sent as no guess, and the API says what that means. */
-function changedGuess(typed: number | null | undefined, saved: Saved): SubmitContestEntryRequest {
-  const guess = typed ?? null;
-  return guess === saved.tiebreakerValue ? {} : { tiebreakerValue: guess };
+/** The guess, when the form's value is not the saved one. */
+function changedGuess(typed: number, saved: Saved): SubmitContestEntryRequest {
+  return typed === saved.tiebreakerValue ? {} : { tiebreakerValue: typed };
 }
 
 /**

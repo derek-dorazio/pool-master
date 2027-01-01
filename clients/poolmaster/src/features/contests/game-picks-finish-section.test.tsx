@@ -120,23 +120,33 @@ describe('the Name and submit section of a game pick screen', () => {
     expect(submitGamePicksMock).not.toHaveBeenCalled();
   });
 
-  it('sends an emptied guess as no guess, and says the API\'s refusal of it at the top of the form with what was typed kept', async () => {
-    submitGamePicksMock.mockResolvedValue({ error: { error: { code: 'CONTEST_TIEBREAKER_MISSING', kind: 'CONFLICT', message: 'For the log.' } }, status: 409 });
+  it('says the guess is required under its box when it is left or made empty, and sends nothing', async () => {
     renderSection(week({ tiebreakerValue: 41 }));
 
     type(nameBox(), 'Sunday Best');
     type(guessBox(), '');
     fireEvent.click(button());
 
-    await waitFor(() => expect(screen.getByTestId('finish-message')).toHaveTextContent('Enter a tiebreaker before you submit.'));
-    expect(submitGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({ body: { entryName: 'Sunday Best', tiebreakerValue: null } }));
+    expect(await screen.findByText('Tiebreaker is required.')).toBeInTheDocument();
+    expect(submitGamePicksMock).not.toHaveBeenCalled();
+    expect(nameBox()).toHaveValue('Sunday Best');
+  });
+
+  it('says a refusal the API gives about no one field at the top of the form, with what was typed kept, and stays', async () => {
+    submitGamePicksMock.mockResolvedValue({ error: { error: { code: 'CONTEST_ENTRY_LOCKED', kind: 'CONFLICT', message: 'For the log.' } }, status: 409 });
+    renderSection(week({ tiebreakerValue: 41 }));
+
+    type(nameBox(), 'Sunday Best');
+    fireEvent.click(button());
+
+    await waitFor(() => expect(screen.getByTestId('finish-message')).toHaveTextContent('Contest entries can only be changed before the contest starts.'));
     expect(nameBox()).toHaveValue('Sunday Best');
     expect(screen.queryByTestId('contest-page')).not.toBeInTheDocument();
   });
 
   it('says a refused submit in the code\'s own plain sentence, with no sport word to fill', async () => {
     submitGamePicksMock.mockResolvedValue({ error: { error: { code: 'PREDICTION_WEEK_INCOMPLETE', kind: 'CONFLICT', message: 'For the log.' } }, status: 409 });
-    renderSection(week());
+    renderSection(week({ tiebreakerValue: 41 }));
 
     fireEvent.click(button());
 
