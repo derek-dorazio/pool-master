@@ -37,6 +37,7 @@ import { CORRECT_PICK_SCORING, TEST_SCORING, newScoringConfigurationId } from '.
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { createEventRounds, createSlottedEvent } from '../../support/slotted-events';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
+import { TEST_TUNING } from '../../support/system-config';
 
 /** When the fixtures' events end, and their contests settle. */
 const EVENT_END = new Date('2026-05-31T22:00:00.000Z');
@@ -422,7 +423,7 @@ describe('settling a finished slot — query scaling (18.A)', () => {
   it('reads and writes the same statements to fan a finished slot out to 20 covering contests as to 2', async () => {
     const settlement = calledVia(createContestSettlementService(integrationAdapters(), undefined, { domainEvents: testDomainEvents(), ...integrationSettlementWiring() }), viaJobHandler);
     const jobs = integrationBackgroundJobs();
-    const lifecycle = createEventLifecycleService(integrationAdapters(), { now: () => new Date(), domainEvents: testDomainEvents({ queue: jobs.queue }), contestSettlement: settlement, jobs: jobs.queue, findings: integrationSyncFindings(), goLiveJobs: jobs.queue });
+    const lifecycle = createEventLifecycleService(integrationAdapters(), { goLiveRecheckMs: TEST_TUNING.checkEvery.fastMs, now: () => new Date(), domainEvents: testDomainEvents({ queue: jobs.queue }), contestSettlement: settlement, jobs: jobs.queue, findings: integrationSyncFindings(), goLiveJobs: jobs.queue });
     const fanOut = async ({ event, seasonSlotId }: Awaited<ReturnType<typeof seedEvent>>) => statementCounts((await recordStatements(() =>
       endJobAnswer(() => lifecycle.settleSlotContests({ seasonSlotId, sportEventId: event.id, settleAt: EVENT_END.toISOString() })))).statements);
     const [two, twenty] = [await seedEvent(2, 1), await seedEvent(20, 1)];

@@ -1,10 +1,6 @@
 import { expect } from '@jest/globals';
 import { JobErrorType, ProviderCode } from '@poolmaster/shared/domain';
 import {
-  PROVIDER_BREAKER_CONSECUTIVE_429S,
-  PROVIDER_BREAKER_OPEN_MS,
-  PROVIDER_CALL_MAX_RETRIES,
-  PROVIDER_CALL_MAX_WAIT_MS,
   ProviderCallPolicy,
   ProviderFailureKind,
   ProviderRateLimitedError,
@@ -13,6 +9,7 @@ import {
 } from '../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
 import { jobDeferredUntilOf, jobErrorTypeOf } from '../../../packages/core-api/src/modules/background-jobs/job-error-type';
 import { instanceOf } from '../../support/narrow';
+import { TEST_PROVIDER_CALL_TUNING } from '../../support/system-config';
 
 const START = new Date('2026-11-24T12:00:00.000Z').getTime();
 
@@ -57,10 +54,10 @@ async function settle<T>(promise: Promise<T>): Promise<{ value?: T; error?: unkn
  * A policy whose calls bring `requestsPerMinute` as the Provider row's limit unless a call names
  * its own, as each call does from the row its work read (#3383).
  */
-function policy({ requestsPerMinute = 6_000, ...options }: Partial<ProviderCallPolicyOptions> & { requestsPerMinute?: number } = {}) {
-  const calls = new ProviderCallPolicy({ providerCode: ProviderCode.TEST_DATA, maxTasks: 1, now: () => new Date(), ...options });
+function policy({ requestsPerMinute = 6_000, maxTasks = 1, ...options }: Partial<ProviderCallPolicyOptions> & { requestsPerMinute?: number; maxTasks?: number } = {}) {
+  const calls = new ProviderCallPolicy({ providerCode: ProviderCode.TEST_DATA, now: () => new Date(), tuning: { ...TEST_PROVIDER_CALL_TUNING, maxTasks }, ...options });
   return {
-    execute: <T>(attempt: () => Promise<T>, limit: number = requestsPerMinute) => calls.execute(attempt, limit),
+    execute: <T>(attempt: (tryNumber: number) => Promise<T>, limit: number = requestsPerMinute) => calls.execute(attempt, limit),
     intervalMs: (limit: number = requestsPerMinute) => calls.intervalMs(limit),
   };
 }
@@ -152,17 +149,15 @@ describe('provider call policy (league model 1c)', () => {
   });
 
   describe('retries', () => {
-    it('answers the first attempt that succeeds after a 5xx, backing off with jitter between half and all of 1, then 2 seconds', async () => {
-      const { attempt, gaps } = scripted([transient(), transient(), 'ok']);
+    it('tries a call again after a 5xx once each wait of the fail-fast profile has passed, 100, 200, then 400 ms, telling each try its number', async () => {
+      const { attempt, gaps } = scripted([transient(), transient(), transient(), 'ok']);
+      const tries: number[] = [];
 
-      const outcome = await settle(policy().execute(attempt));
+      const outcome = await settle(policy().execute((tryNumber) => { tries.push(tryNumber); return attempt(); }));
 
       expect(outcome.value).toBe('ok');
-      const [first, second] = gaps();
-      expect(first).toBeGreaterThanOrEqual(500);
-      expect(first).toBeLessThanOrEqual(1_000);
-      expect(second).toBeGreaterThanOrEqual(1_000);
-      expect(second).toBeLessThanOrEqual(2_000);
+      expect(gaps()).toEqual([100, 200, 400]);
+      expect(tries).toEqual([1, 2, 3, 4]);
     });
 
     it('waits the Retry-After a 429 names before trying again', async () => {
@@ -181,7 +176,7 @@ describe('provider call policy (league model 1c)', () => {
       const outcome = await settle(policy().execute(attempt));
 
       expect(outcome.error).toBe(last);
-      expect(attempt).toHaveBeenCalledTimes(PROVIDER_CALL_MAX_RETRIES + 1);
+      expect(attempt).toHaveBeenCalledTimes(TEST_PROVIDER_CALL_TUNING.retryWaitsMs.length + 1);
     });
 
     it('never retries a failure that would answer the same, such as a 401', async () => {
@@ -204,28 +199,50 @@ describe('provider call policy (league model 1c)', () => {
   });
 
   describe('rate-limited endings', () => {
-    it('ends a call still 429 after every retry as rate limited, deferring the job by its last Retry-After without counting the try', async () => {
-      const { attempt } = scripted([rateLimited(2_000), rateLimited(2_000), rateLimited(2_000), rateLimited(20_000)]);
+    it('waits out one Retry-After and ends a call still 429 after it as rate limited, deferring the job by the last Retry-After without counting the try', async () => {
+      const { attempt, startedAt } = scripted([rateLimited(2_000), rateLimited(20_000)]);
 
-      const { error, at } = await settle(policy().execute(attempt));
+      const { error } = await settle(policy().execute(attempt));
 
       const refusal = instanceOf(error, ProviderRateLimitedError);
-      expect(refusal.message).toContain('still 429 after every retry');
-      expect(refusal.deferUntil.getTime()).toBe(at + 20_000);
+      expect(startedAt.map((at) => at - START)).toEqual([0, 2_000]);
+      expect(refusal.message).toContain('still 429 after the wait it asked for');
+      expect(refusal.deferUntil.getTime()).toBe(startedAt[1] + 20_000);
       expect(jobErrorTypeOf(refusal)).toBe(JobErrorType.RATE_LIMITED);
       expect(jobDeferredUntilOf(refusal)).toEqual(refusal.deferUntil);
     });
 
-    it('defers by the breaker\'s pause a call still 429 after every retry when the provider named no Retry-After', async () => {
-      const { attempt } = scripted([rateLimited(), rateLimited(), rateLimited(), rateLimited()]);
+    it('waits out one Retry-After in a whole call, so a feed mixing 429s and 503s ends rate limited at its second 429', async () => {
+      const { attempt, gaps } = scripted([rateLimited(2_000), transient(), rateLimited(3_000), 'never asked']);
 
-      const { error, at } = await settle(policy().execute(attempt));
+      const { error } = await settle(policy().execute(attempt));
 
-      expect(instanceOf(error, ProviderRateLimitedError).deferUntil.getTime()).toBe(at + PROVIDER_BREAKER_OPEN_MS);
+      expect(gaps()).toEqual([2_000, 100]);
+      expect(instanceOf(error, ProviderRateLimitedError).message).toContain('still 429 after the wait it asked for');
+    });
+
+    it('still waits out a 429 that comes after a 503, then starts the retry waits over', async () => {
+      const { attempt, gaps } = scripted([transient(), rateLimited(2_000), transient(), 'ok']);
+
+      const { value } = await settle(policy().execute(attempt));
+
+      expect(value).toBe('ok');
+      expect(gaps()).toEqual([100, 2_000, 100]);
+    });
+
+    it('spends no retry on a 429 that names no wait: the call ends at once and its job is deferred by the breaker\'s pause', async () => {
+      const { attempt } = scripted([rateLimited()]);
+
+      const { error } = await settle(policy().execute(attempt));
+
+      const refusal = instanceOf(error, ProviderRateLimitedError);
+      expect(attempt).toHaveBeenCalledTimes(1);
+      expect(refusal.message).toContain('a 429 that named no wait');
+      expect(refusal.deferUntil.getTime()).toBe(START + TEST_PROVIDER_CALL_TUNING.breakerOpenMs);
     });
 
     it('ends a 429 asking for a longer wait than one call makes at once, deferring the job until then', async () => {
-      const longWait = PROVIDER_CALL_MAX_WAIT_MS + 1_000;
+      const longWait = TEST_PROVIDER_CALL_TUNING.rateLimitMaxWaitMs + 1_000;
       const { attempt } = scripted([rateLimited(longWait)]);
 
       const { error } = await settle(policy().execute(attempt));
@@ -238,26 +255,23 @@ describe('provider call policy (league model 1c)', () => {
 
     it('opens the provider\'s circuit after five 429s in a row and refuses calls without reaching it until the pause ends', async () => {
       const calls = policy();
-      const first = scripted([rateLimited(), rateLimited(), rateLimited(), rateLimited()]);
-      await settle(calls.execute(first.attempt));
-      const second = scripted([rateLimited()]);
-      const { error: opening } = await settle(calls.execute(second.attempt));
-      // The fifth 429 opens the circuit; the retry after it is refused without reaching the provider.
-      const openedAt = second.startedAt[0];
-      expect(second.attempt).toHaveBeenCalledTimes(1);
-      expect(PROVIDER_BREAKER_CONSECUTIVE_429S).toBe(5);
+      for (let call = 0; call < 3; call += 1) await settle(calls.execute(scripted([rateLimited()]).attempt));
+      const last = scripted([rateLimited(1_000), rateLimited(1_000)]);
+      const { error: opening } = await settle(calls.execute(last.attempt));
+      // The fifth 429 is the last call's second try.
+      const openedAt = last.startedAt[1];
 
       const refused = scripted(['never sent']);
       const { error } = await settle(calls.execute(refused.attempt));
 
-      expect(instanceOf(opening, ProviderRateLimitedError).deferUntil.getTime()).toBe(openedAt + PROVIDER_BREAKER_OPEN_MS);
+      expect(instanceOf(opening, ProviderRateLimitedError).message).toContain('still 429');
       expect(refused.attempt).not.toHaveBeenCalled();
       const refusal = instanceOf(error, ProviderRateLimitedError);
       expect(refusal.message).toContain('its circuit is open');
-      expect(refusal.deferUntil.getTime()).toBe(openedAt + PROVIDER_BREAKER_OPEN_MS);
+      expect(refusal.deferUntil.getTime()).toBe(openedAt + TEST_PROVIDER_CALL_TUNING.breakerOpenMs);
 
       // Once the pause has passed, one call is let through to test the provider, and an answer closes the circuit.
-      jest.setSystemTime(openedAt + PROVIDER_BREAKER_OPEN_MS);
+      jest.setSystemTime(openedAt + TEST_PROVIDER_CALL_TUNING.breakerOpenMs);
       const after = scripted(['ok', 'ok']);
       expect((await settle(calls.execute(after.attempt))).value).toBe('ok');
       expect((await settle(calls.execute(after.attempt))).value).toBe('ok');
@@ -284,21 +298,22 @@ describe('provider call policy (league model 1c)', () => {
       const calls = policy({ rateLimits });
 
       await settle(calls.execute(scripted(['ok']).attempt));
-      await settle(calls.execute(scripted([rateLimited(), 'ok']).attempt));
+      await settle(calls.execute(scripted([rateLimited(1_000), 'ok']).attempt));
 
       expect(told).toEqual(['answered', 'answered']);
     });
 
-    it('tells of a call that ended rate limited, whether its retries ran out or the open circuit refused it', async () => {
+    it('tells of a call that ended rate limited, whether its 429 ended it or the open circuit refused it', async () => {
       const { told, rateLimits } = observed();
       const calls = policy({ rateLimits });
 
-      await settle(calls.execute(scripted([rateLimited(), rateLimited(), rateLimited(), rateLimited()]).attempt));
-      await settle(calls.execute(scripted([rateLimited(), rateLimited(), rateLimited(), rateLimited()]).attempt));
-      const refused = await settle(calls.execute(scripted(['ok']).attempt));
+      for (let call = 0; call < TEST_PROVIDER_CALL_TUNING.breakerRefusals; call += 1) await settle(calls.execute(scripted([rateLimited()]).attempt));
+      const neverSent = scripted(['ok']);
+      const refused = await settle(calls.execute(neverSent.attempt));
 
       expect(refused.error).toBeInstanceOf(ProviderRateLimitedError);
-      expect(told).toEqual(['refused', 'refused', 'refused']);
+      expect(neverSent.attempt).not.toHaveBeenCalled();
+      expect(told).toEqual(Array.from({ length: TEST_PROVIDER_CALL_TUNING.breakerRefusals + 1 }, () => 'refused'));
     });
 
     it('tells nothing of a call that failed for another reason, which says nothing of the rate limit', async () => {

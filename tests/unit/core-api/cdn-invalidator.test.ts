@@ -8,6 +8,7 @@ import {
 import { PublicReadPath } from '../../../packages/core-api/src/core/public-cache';
 import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger, loggedEntries } from '../../support/fake-logger';
+import { TEST_CDN_TUNING } from '../../support/system-config';
 import { insideUnitOfWork } from '../../support/unit-of-work';
 
 // #1181 — what an admin save asks CloudFront to clear, and when. The AWS client is a stand-in
@@ -31,7 +32,7 @@ class RecordingCloudFront implements CloudFrontClientLike {
 }
 
 function invalidator(client: RecordingCloudFront, logger = fakeLogger()) {
-  return new CloudFrontInvalidator({ distributionId: 'E2EXAMPLE', client, logger, batchMs: 5_000, maxWaitMs: 60_000, retryMs: 60_000, settleMs: 35_000, now: () => new Date() });
+  return new CloudFrontInvalidator({ distributionId: 'E2EXAMPLE', client, logger, tuning: TEST_CDN_TUNING, now: () => new Date() });
 }
 
 function tooManyInProgress(): Error {
@@ -69,13 +70,13 @@ describe('CloudFrontInvalidator', () => {
     expect({ sent: client.paths(), errors: logger.error.mock.calls.length }).toEqual({ sent: [[PublicReadPath.PLANS]], errors: 0 });
   });
 
-  it('sends the same paths again 35 seconds later, once every task has caught up with the save', async () => {
+  it('sends the same paths again 95 seconds later, once every task has caught up with the save', async () => {
     const client = new RecordingCloudFront();
     const cdn = invalidator(client);
 
     cdn.invalidate([PublicReadPath.PLANS]);
     await jest.advanceTimersByTimeAsync(5_000);
-    await jest.advanceTimersByTimeAsync(34_999);
+    await jest.advanceTimersByTimeAsync(94_999);
     expect(client.commands).toHaveLength(1);
     await jest.advanceTimersByTimeAsync(1);
 
@@ -89,7 +90,7 @@ describe('CloudFrontInvalidator', () => {
     const cdn = invalidator(client);
 
     cdn.invalidate([PublicReadPath.PLANS]);
-    await jest.advanceTimersByTimeAsync(40_000);
+    await jest.advanceTimersByTimeAsync(100_000);
     cdn.invalidate([PublicReadPath.CONTEST_CONFIG_TEMPLATES]);
     await jest.advanceTimersByTimeAsync(5_000);
     await jest.advanceTimersByTimeAsync(600_000);
@@ -131,7 +132,7 @@ describe('CloudFrontInvalidator', () => {
     expect(client.paths()).toEqual([[PublicReadPath.EVENT_PAGES, PublicReadPath.SPORT_LEAGUES]]);
   });
 
-  it('sends an invalidation CloudFront refused for too many in progress once more, a minute later, rather than dropping it', async () => {
+  it('sends an invalidation CloudFront refused for too many in progress again a minute later, rather than dropping it', async () => {
     const client = new RecordingCloudFront();
     client.failNext.push(tooManyInProgress());
     const logger = fakeLogger();
@@ -139,17 +140,18 @@ describe('CloudFrontInvalidator', () => {
 
     cdn.invalidate([PublicReadPath.EVENT_PAGES]);
     await jest.advanceTimersByTimeAsync(5_000);
+    await jest.advanceTimersByTimeAsync(59_999);
     expect(client.commands).toHaveLength(1);
-    await jest.advanceTimersByTimeAsync(30_000);
-    expect(client.commands).toHaveLength(1);
-    await jest.advanceTimersByTimeAsync(30_000);
+    await jest.advanceTimersByTimeAsync(1);
+    expect(client.commands).toHaveLength(2);
+    await jest.advanceTimersByTimeAsync(35_000);
 
-    // First try refused, the settled send at 35 s, then the retry at 60 s.
+    // The refused first send, its resend a minute on, then the settled send.
     expect(client.paths()).toEqual([[PublicReadPath.EVENT_PAGES], [PublicReadPath.EVENT_PAGES], [PublicReadPath.EVENT_PAGES]]);
     expect(logger.error).not.toHaveBeenCalled();
   });
 
-  it('logs an invalidation refused for too many in progress twice as an error, and tries no more', async () => {
+  it('resends an invalidation CloudFront keeps refusing after 1, 5 and 30 minutes, then logs an error and tries no more', async () => {
     const client = new RecordingCloudFront();
     client.failWith = tooManyInProgress();
     const logger = fakeLogger();
@@ -157,11 +159,11 @@ describe('CloudFrontInvalidator', () => {
 
     cdn.invalidate([PublicReadPath.PLANS]);
     await jest.advanceTimersByTimeAsync(5_000);
-    await jest.advanceTimersByTimeAsync(60_000);
-    await jest.advanceTimersByTimeAsync(600_000);
+    await jest.advanceTimersByTimeAsync(37 * 60_000);
+    await jest.advanceTimersByTimeAsync(60 * 60_000);
 
-    // The first send, the settled one, and one retry of each: four, and no fifth.
-    expect(client.commands).toHaveLength(4);
+    // The first send and the settled one, each with its three resends.
+    expect(client.commands).toHaveLength(8);
     expect(loggedEntries(logger.error).map((entry) => String(entry.data?.['round'])).sort()).toEqual(['first', 'settled']);
   });
 
@@ -197,7 +199,7 @@ describe('CloudFrontInvalidator.invalidateNow, the event pages\' clear job\'s aw
     await invalidator(client).invalidateNow([PublicReadPath.EVENT_PAGES]);
 
     expect(client.paths()).toEqual([[PublicReadPath.EVENT_PAGES]]);
-    await jest.advanceTimersByTimeAsync(35_000);
+    await jest.advanceTimersByTimeAsync(95_000);
     expect(client.paths()).toEqual([[PublicReadPath.EVENT_PAGES]]);
   });
 
@@ -223,11 +225,11 @@ describe('CloudFrontInvalidator.invalidateNow, the event pages\' clear job\'s aw
 
 describe('createCdnInvalidator', () => {
   it('invalidates no CDN when CLOUDFRONT_DISTRIBUTION_ID is unset or blank, as on a local run', () => {
-    expect(createCdnInvalidator({}, fakeLogger(), () => new Date())).toBeInstanceOf(NoCdnInvalidator);
-    expect(createCdnInvalidator({ CLOUDFRONT_DISTRIBUTION_ID: ' ' }, fakeLogger(), () => new Date())).toBeInstanceOf(NoCdnInvalidator);
+    expect(createCdnInvalidator({}, fakeLogger(), () => new Date(), TEST_CDN_TUNING)).toBeInstanceOf(NoCdnInvalidator);
+    expect(createCdnInvalidator({ CLOUDFRONT_DISTRIBUTION_ID: ' ' }, fakeLogger(), () => new Date(), TEST_CDN_TUNING)).toBeInstanceOf(NoCdnInvalidator);
   });
 
   it('invalidates CloudFront when CLOUDFRONT_DISTRIBUTION_ID names the distribution', () => {
-    expect(createCdnInvalidator({ CLOUDFRONT_DISTRIBUTION_ID: 'E2EXAMPLE' }, fakeLogger(), () => new Date())).toBeInstanceOf(CloudFrontInvalidator);
+    expect(createCdnInvalidator({ CLOUDFRONT_DISTRIBUTION_ID: 'E2EXAMPLE' }, fakeLogger(), () => new Date(), TEST_CDN_TUNING)).toBeInstanceOf(CloudFrontInvalidator);
   });
 });

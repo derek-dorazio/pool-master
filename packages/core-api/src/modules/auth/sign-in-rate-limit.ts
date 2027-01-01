@@ -14,21 +14,15 @@
  *
  * Like every `SlidingWindowRateLimiter` caller this is per core-api task and a deploy empties it,
  * so the real ceiling is the number times the running tasks. That still turns an unlimited
- * stream into a few dozen tries a minute. Override the defaults with `SIGN_IN_PER_ADDRESS_PER_MIN`,
- * `SIGN_IN_PER_IDENTIFIER_PER_MIN` and `SIGN_UP_PER_ADDRESS_PER_MIN`, remembering they are per
- * process.
+ * stream into a few dozen tries a minute. The three numbers are request limit profiles of the
+ * system config, handed in by the composition root (#4468).
  */
 
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import { readPerMinuteLimit, SlidingWindowRateLimiter } from '../../core/sliding-window-rate-limiter';
+import { SlidingWindowRateLimiter } from '../../core/sliding-window-rate-limiter';
 import { AuthError, normalizeIdentifier } from './auth-service';
 
-/** Room for an office of people signing in behind one address for a draft night. */
-const DEFAULT_SIGN_INS_PER_ADDRESS_PER_MINUTE = 30;
-/** Far more than a person mistyping a password, far fewer than a password list. */
-const DEFAULT_SIGN_INS_PER_IDENTIFIER_PER_MINUTE = 10;
-const DEFAULT_SIGN_UPS_PER_ADDRESS_PER_MINUTE = 10;
 const MINUTE_MS = 60_000;
 
 /** The one limit a whole core-api process shares, handed to every module with a sign-in or sign-up route. */
@@ -39,9 +33,10 @@ export interface SignInRateLimitModuleOptions {
 export interface SignInRateLimitDeps {
   logger?: FastifyBaseLogger;
   now: Clock;
-  signInsPerAddressPerMinute?: number;
-  signInsPerIdentifierPerMinute?: number;
-  signUpsPerAddressPerMinute?: number;
+  signInsPerAddressPerMinute: number;
+  signInsPerIdentifierPerMinute: number;
+  signUpsPerAddressPerMinute: number;
+  idleSweepKeys: number;
 }
 
 /** Owns the per-minute limits on sign-in and sign-up tries. */
@@ -52,24 +47,9 @@ export class SignInRateLimit {
 
   constructor(private readonly deps: SignInRateLimitDeps) {
     const now = deps.now;
-    this.signInsByAddress = new SlidingWindowRateLimiter(
-      deps.signInsPerAddressPerMinute
-        ?? readPerMinuteLimit('SIGN_IN_PER_ADDRESS_PER_MIN', DEFAULT_SIGN_INS_PER_ADDRESS_PER_MINUTE),
-      MINUTE_MS,
-      now,
-    );
-    this.signInsByIdentifier = new SlidingWindowRateLimiter(
-      deps.signInsPerIdentifierPerMinute
-        ?? readPerMinuteLimit('SIGN_IN_PER_IDENTIFIER_PER_MIN', DEFAULT_SIGN_INS_PER_IDENTIFIER_PER_MINUTE),
-      MINUTE_MS,
-      now,
-    );
-    this.signUpsByAddress = new SlidingWindowRateLimiter(
-      deps.signUpsPerAddressPerMinute
-        ?? readPerMinuteLimit('SIGN_UP_PER_ADDRESS_PER_MIN', DEFAULT_SIGN_UPS_PER_ADDRESS_PER_MINUTE),
-      MINUTE_MS,
-      now,
-    );
+    this.signInsByAddress = new SlidingWindowRateLimiter(deps.signInsPerAddressPerMinute, MINUTE_MS, now, deps.idleSweepKeys);
+    this.signInsByIdentifier = new SlidingWindowRateLimiter(deps.signInsPerIdentifierPerMinute, MINUTE_MS, now, deps.idleSweepKeys);
+    this.signUpsByAddress = new SlidingWindowRateLimiter(deps.signUpsPerAddressPerMinute, MINUTE_MS, now, deps.idleSweepKeys);
   }
 
   /**

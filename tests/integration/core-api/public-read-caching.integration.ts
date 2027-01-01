@@ -13,9 +13,10 @@ import type {
 import type { SettingsGroup } from '@poolmaster/shared/dto/settings.dto';
 import {
   PRIVATE_CACHE_CONTROL,
-  PUBLIC_CACHE_CONTROL,
+  publicCacheControlOf,
   PublicReadPath,
 } from '../../../packages/core-api/src/core/public-cache';
+import { TEST_TUNING } from '../../support/system-config';
 import { expectDefined } from '../../support/expect-defined';
 import {
   cleanupTestData,
@@ -31,6 +32,9 @@ import { deleteTestSportLeagues } from '../../support/test-slots';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { freshEventEdition } from '../../support/event-edition';
 import { BackgroundJobStatus, BackgroundJobType, Sport } from '@poolmaster/shared/domain';
+
+/** The header of a public answer nothing is due to change, at the default lifetimes. */
+const PUBLIC_HEADER = publicCacheControlOf(TEST_TUNING.cache.public);
 
 const createdSportLeagueIds: string[] = [];
 
@@ -73,7 +77,7 @@ describe('public read headers (#1181)', () => {
     const signedIn = await getApp().inject({ method: 'GET', url: '/api/v1/sport-leagues', headers: member.headers });
 
     expect(anonymous.statusCode).toBe(200);
-    expect(anonymous.headers['cache-control']).toBe(PUBLIC_CACHE_CONTROL);
+    expect(anonymous.headers['cache-control']).toBe(PUBLIC_HEADER);
     expect(signedIn.statusCode).toBe(200);
     expect(signedIn.headers['cache-control']).toBe(PRIVATE_CACHE_CONTROL);
   });
@@ -82,8 +86,8 @@ describe('public read headers (#1181)', () => {
     const plans = await getApp().inject({ method: 'GET', url: '/api/v1/plans' });
     const pages = await Promise.all(['how-to-play', 'contest-types'].map((page) => getApp().inject({ method: 'GET', url: `/api/v1/contest-config-templates/${page}` })));
 
-    expect(plans.headers['cache-control']).toBe(PUBLIC_CACHE_CONTROL);
-    expect(pages.map((page) => [page.statusCode, page.headers['cache-control']])).toEqual([[200, PUBLIC_CACHE_CONTROL], [200, PUBLIC_CACHE_CONTROL]]);
+    expect(plans.headers['cache-control']).toBe(PUBLIC_HEADER);
+    expect(pages.map((page) => [page.statusCode, page.headers['cache-control']])).toEqual([[200, PUBLIC_HEADER], [200, PUBLIC_HEADER]]);
   });
 
   it('never makes a member\'s own league list public', async () => {

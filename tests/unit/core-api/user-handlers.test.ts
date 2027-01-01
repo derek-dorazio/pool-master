@@ -36,7 +36,7 @@ function userService(overrides: Partial<UserService> = {}) {
   } satisfies Partial<UserService>;
   return Object.assign(defaults, overrides);
 }
-const authService = { issueSessionForUser: jest.fn(() => Promise.resolve({ accessToken: 'a', refreshToken: 'r', csrfToken: 'c', expiresIn: 900, sessionId: 's' })) };
+const authService = { issueSessionForUser: jest.fn(() => Promise.resolve({ accessToken: 'a', refreshToken: 'r', csrfToken: 'c', accessTokenSeconds: 900, refreshTokenSeconds: 604_800, sessionId: 's' })) };
 const emailPreferences = {
   read: jest.fn((..._args: unknown[]) => Promise.resolve({ preferences: [], emailSuppression: null })),
   set: jest.fn((..._args: unknown[]) => Promise.resolve({ preferences: [{ category: OptionalEmailCategory.RESULTS, enabled: false }], emailSuppression: null })),

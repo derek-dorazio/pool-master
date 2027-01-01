@@ -14,6 +14,7 @@ import { createContestService, createContestSettlementService } from '../../../p
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { passSlotKickoffs } from '../../support/clock-passes';
 import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
+import { testSystemConfig } from '../../support/system-config';
 import { testDomainEvents } from '../../support/domain-events';
 import { expectDefined } from '../../support/expect-defined';
 import { expectEntryStanding } from '../../support/registered-schema';
@@ -46,7 +47,7 @@ type GameRow = Awaited<ReturnType<typeof seedFootballWeek>>['games'][number];
  * database, and that sends no late board, so each later read is the board its inputs give now.
  */
 const freshService = (adapters = integrationAdapters()) =>
-  createContestService(adapters, getApp().log, { planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers(), leaderboardCacheMaxStaleMs: 0 });
+  createContestService(adapters, getApp().log, { planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers(), cache: testSystemConfig({ SYSTEM_CONFIG_CACHE_BOARD_STALE_MS: '0' }).tuning.cache });
 
 /** An OPEN contest of the rules' type on the event, with one submitted entry per list of picks: a side of each game. */
 async function contestWithPicks(sportEventId: string, rules: ContestRules, entryPicks: readonly (readonly [GameRow, number])[][]) {

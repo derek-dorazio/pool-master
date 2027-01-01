@@ -33,17 +33,10 @@ import { type ApiErrorCode } from '@poolmaster/contract';
 import { EMAIL_CHANGE_UNDO_LINK_DAYS } from '@poolmaster/shared/dto';
 import { EmailSubjectKind, EmailMessageStatus, EmailTemplateKey, type User } from '@poolmaster/shared/domain';
 import { emailRecipientOf, type EmailChangedBy, type EmailService } from '../email';
-import { readPerMinuteLimit, SlidingWindowRateLimiter } from '../../core/sliding-window-rate-limiter';
+import { SlidingWindowRateLimiter } from '../../core/sliding-window-rate-limiter';
 import { hashPassword } from './password-hash';
 import { hashResetToken } from './password-reset-service';
 
-/** An account's undo rows older than this are deleted on its next email change. */
-const UNDO_ROW_RETENTION_DAYS = 30;
-/**
- * Per client address, per minute, per core-api task. As with reset links, the token's entropy is
- * what stops guessing. Override with `EMAIL_CHANGE_UNDOS_PER_MIN`.
- */
-const DEFAULT_UNDOS_PER_MINUTE = 10;
 const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
 
@@ -71,13 +64,19 @@ export interface EmailChangeUndoServiceDeps {
   users: Pick<UserRepository, 'findHolderOtherThan' | 'restoreEmail' | 'editProfile'>;
   userCredentials: Pick<UserCredentialsRepository, 'replacePasswordHash'>;
   emailChangeUndoTokens: EmailChangeUndoTokenRepository;
+  /** The system config's `security.passwordHashCost`. */
+  passwordHashCost: number;
   passwordResetTokens: Pick<PasswordResetTokenRepository, 'cancelOpen'>;
   refreshTokens: Pick<RefreshTokenRepository, 'revokeAllOfUser'>;
   email: Pick<EmailService, 'sendMany'>;
   appBaseUrl: string;
   logger?: FastifyBaseLogger;
   now: Clock;
-  undosPerMinute?: number;
+  /** Undo tries one address may make a minute, per core-api task. */
+  undosPerMinute: number;
+  idleSweepKeys: number;
+  /** An account's undo rows older than this are deleted on its next email change. */
+  undoRowKeptDays: number;
 }
 
 /** Owns the email-changed notice to the old address and its undo link. */
@@ -87,11 +86,7 @@ export class EmailChangeUndoService {
 
   constructor(private readonly deps: EmailChangeUndoServiceDeps) {
     this.now = deps.now;
-    this.undoLimiter = new SlidingWindowRateLimiter(
-      deps.undosPerMinute ?? readPerMinuteLimit('EMAIL_CHANGE_UNDOS_PER_MIN', DEFAULT_UNDOS_PER_MINUTE),
-      MINUTE_MS,
-      this.now,
-    );
+    this.undoLimiter = new SlidingWindowRateLimiter(deps.undosPerMinute, MINUTE_MS, this.now, deps.idleSweepKeys);
   }
 
   /**
@@ -113,7 +108,7 @@ export class EmailChangeUndoService {
       oldEmail,
       expiresAt: new Date(changedAt.getTime() + EMAIL_CHANGE_UNDO_LINK_DAYS * DAY_MS),
       createdAt: changedAt,
-      pruneBefore: new Date(changedAt.getTime() - UNDO_ROW_RETENTION_DAYS * DAY_MS),
+      pruneBefore: new Date(changedAt.getTime() - this.deps.undoRowKeptDays * DAY_MS),
     });
     const [email] = await this.deps.email.sendMany(EmailTemplateKey.EMAIL_CHANGED, [{
       to: { ...emailRecipientOf(user), email: oldEmail },
@@ -168,7 +163,7 @@ export class EmailChangeUndoService {
     if (await this.deps.users.findHolderOtherThan(link.oldEmail, link.userId)) this.rejectTakenAddress(link.userId);
     // Hashed before the writes, as bcrypt is slow. Not a null hash: a reset treats an account
     // without one as passwordless and sends nothing.
-    const unknownPasswordHash = await hashPassword(randomBytes(32).toString('base64url'));
+    const unknownPasswordHash = await hashPassword(randomBytes(32).toString('base64url'), this.deps.passwordHashCost);
 
     // The claim and the check are one statement, so two clicks at once cannot both win.
     const issuedAt = await this.deps.emailChangeUndoTokens.claim(tokenHash, now);

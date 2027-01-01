@@ -1,3 +1,4 @@
+import { Credential } from '../../../../packages/core-api/src/core/config';
 import { z } from 'zod';
 import { expect } from '@jest/globals';
 import { JobErrorType, ProviderCode } from '@poolmaster/shared/domain';
@@ -13,6 +14,7 @@ import { pgaTournamentListSchema } from '../../../../packages/core-api/src/modul
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
 import { instanceOf } from '../../../support/narrow';
 import { insideUnitOfWork } from '../../../support/unit-of-work';
+import { TEST_PROVIDER_CALL_TUNING } from '../../../support/system-config';
 
 const BASE_URL = 'https://api.balldontlie.example';
 const rowsSchema = z.object({
@@ -58,8 +60,9 @@ function setup(
   }) as typeof fetch;
   const payloads = new ProviderPayloadRecorder('balldontlie.request', () => new Date());
   const calls = new BalldontlieCalls({
+    tuning: TEST_PROVIDER_CALL_TUNING,
     providerCode: ProviderCode.BALLDONTLIE,
-    apiKey: 'test-key',
+    apiKey: new Credential('test-key'),
     payloads,
     now: () => new Date(clock.now()),
     sleep: clock.sleep,
@@ -124,8 +127,9 @@ describe('BalldontlieClient', () => {
     restore = harness.restore;
     const waits: number[] = [];
     const client = new BalldontlieCalls({
+      tuning: TEST_PROVIDER_CALL_TUNING,
       providerCode: ProviderCode.BALLDONTLIE,
-      apiKey: 'k',
+      apiKey: new Credential('k'),
       payloads: harness.payloads,
       now: () => new Date(5_000),
       sleep: (ms) => { waits.push(ms); return Promise.resolve(); },
@@ -173,7 +177,7 @@ describe('BalldontlieClient', () => {
   });
 
   it('takes this task\'s even share of the plan\'s limit: at 60 a minute over two tasks, a request every 2 seconds', async () => {
-    const harness = setup([Response.json({ data: [] }), Response.json({ data: [] })], { maxTasks: 2 });
+    const harness = setup([Response.json({ data: [] }), Response.json({ data: [] })], { tuning: { ...TEST_PROVIDER_CALL_TUNING, maxTasks: 2 } });
     restore = harness.restore;
 
     await harness.client.get('/a', {}, rowsSchema);
@@ -210,8 +214,8 @@ describe('BalldontlieClient', () => {
       expect(sentAt[1] - sentAt[0]).toBe(7_000);
     });
 
-    it('releases a retryable reply\'s unread body before waiting to retry, so the connection is not held through the back-off', async () => {
-      const throttled = new Response('{"error":"Too many requests"}', { status: 429 });
+    it('releases a retryable reply\'s unread body before waiting to retry, so the connection is not held through the wait', async () => {
+      const throttled = new Response('{"error":"Too many requests"}', { status: 429, headers: { 'retry-after': '1' } });
       const harness = setup([throttled, Response.json({ data: [] })]);
       restore = harness.restore;
 
@@ -220,7 +224,7 @@ describe('BalldontlieClient', () => {
       await expect(throttled.text()).rejects.toThrow();
     });
 
-    it('retries a 5xx three times and fails with the vendor\'s error message once retries run out', async () => {
+    it('retries a 5xx three times and fails with the number of the last try and the vendor\'s error message once retries run out', async () => {
       const harness = setup([
         new Response('{"error":"boom"}', { status: 503 }),
         new Response('{"error":"boom"}', { status: 503 }),
@@ -231,45 +235,55 @@ describe('BalldontlieClient', () => {
 
       const { error } = await settle(harness.client.get('/a', {}, rowsSchema));
 
-      expect(error).toEqual(new BalldontlieRequestError('/a', 503, '503 still down'));
+      expect(error).toBeInstanceOf(BalldontlieRequestError);
+      expect(instanceOf(error, Error).message).toBe('BALLDONTLIE request /a failed on try 4: 503 still down');
       expect(error).toMatchObject({ status: 503, path: '/a', jobErrorType: JobErrorType.PROVIDER_ERROR });
       expect(harness.sent).toHaveLength(4);
     });
 
-    it('ends a request still 429 after every retry as rate limited, so its job is queued again rather than failed', async () => {
-      const harness = setup(Array.from({ length: 4 }, () => new Response('', { status: 429, headers: { 'retry-after': '1' } })));
+    it('ends a request still 429 after the wait it asked for as rate limited, so its job is queued again rather than failed', async () => {
+      const harness = setup(Array.from({ length: 2 }, () => new Response('', { status: 429, headers: { 'retry-after': '1' } })));
       restore = harness.restore;
 
       const { error } = await settle(harness.client.get('/a', {}, rowsSchema));
 
       expect(error).toBeInstanceOf(ProviderRateLimitedError);
       expect(error).toMatchObject({ providerCode: ProviderCode.BALLDONTLIE, jobErrorType: JobErrorType.RATE_LIMITED, cause: expect.objectContaining({ status: 429 }) });
-      expect(harness.sent).toHaveLength(4);
-    });
-
-    it('retries a 429 whose Retry-After is an HTTP date with the ordinary back-off', async () => {
-      const harness = setup([
-        new Response('', { status: 429, headers: { 'retry-after': 'Wed, 11 Nov 2026 07:28:00 GMT' } }),
-        Response.json({ data: [] }),
-      ], { requestsPerMinute: 600 });
-      restore = harness.restore;
-
-      const { value } = await settle(harness.client.get('/a', {}, rowsSchema));
-
-      expect(value).toEqual({ data: [] });
       expect(harness.sent).toHaveLength(2);
     });
 
-    it('retries a request that timed out or never connected, and names the timeout when every try fails', async () => {
+    it('ends a request answered with a 429 whose Retry-After is an HTTP date as rate limited, as with no wait named', async () => {
+      const harness = setup([new Response('', { status: 429, headers: { 'retry-after': 'Wed, 11 Nov 2026 07:28:00 GMT' } })]);
+      restore = harness.restore;
+
+      const { error } = await settle(harness.client.get('/a', {}, rowsSchema));
+
+      expect(error).toBeInstanceOf(ProviderRateLimitedError);
+      expect(harness.sent).toHaveLength(1);
+    });
+
+    it('retries a request whose connection dropped, and names the last try when every one fails', async () => {
+      const dropped = new TypeError('fetch failed');
+      const harness = setup([dropped, dropped, dropped, dropped], { requestsPerMinute: 600 });
+      restore = harness.restore;
+
+      const { error } = await settle(harness.client.get('/a', {}, rowsSchema));
+
+      expect(error).toMatchObject({ status: null, cause: dropped });
+      expect(instanceOf(error, Error).message).toBe('BALLDONTLIE request /a failed on try 4: no response: fetch failed');
+      expect(harness.sent).toHaveLength(4);
+    });
+
+    it('ends a request that timed out after its one try, leaving the job queue to make it again', async () => {
       const timeout = Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' });
-      const harness = setup([timeout, timeout, timeout, timeout]);
+      const harness = setup([timeout]);
       restore = harness.restore;
 
       const { error } = await settle(harness.client.get('/a', {}, rowsSchema));
 
       expect(error).toMatchObject({ status: null, cause: timeout, jobErrorType: JobErrorType.TIMEOUT });
-      expect(instanceOf(error, Error).message).toBe('BALLDONTLIE request /a failed: no response: The operation was aborted due to timeout');
-      expect(harness.sent).toHaveLength(4);
+      expect(instanceOf(error, Error).message).toBe('BALLDONTLIE request /a failed on try 1: no response: The operation was aborted due to timeout');
+      expect(harness.sent).toHaveLength(1);
     });
   });
 
@@ -277,7 +291,7 @@ describe('BalldontlieClient', () => {
     const harness = setup([new Response('{"error":"Unauthorized"}', { status: 401 })]);
     restore = harness.restore;
 
-    await expect(harness.client.get('/a', {}, rowsSchema)).rejects.toThrow('BALLDONTLIE request /a failed: 401 Unauthorized');
+    await expect(harness.client.get('/a', {}, rowsSchema)).rejects.toThrow('BALLDONTLIE request /a failed on try 1: 401 Unauthorized');
     expect(harness.sent).toHaveLength(1);
   });
 
@@ -290,6 +304,17 @@ describe('BalldontlieClient', () => {
 
     await expect(harness.client.get('/a', {}, rowsSchema)).rejects.toThrow('400 Bad Request');
     await expect(harness.client.get('/b', {}, rowsSchema)).rejects.toThrow('404 Not Found');
+  });
+
+  it('names an error answer by its status text when the connection drops before its body arrives', async () => {
+    const dropped = new ReadableStream({ start: (controller) => { controller.error(new TypeError('terminated')); } });
+    const harness = setup([new Response(dropped, { status: 400, statusText: 'Bad Request' })]);
+    restore = harness.restore;
+
+    const error: unknown = await harness.client.get('/a', {}, rowsSchema).catch((thrown: unknown) => thrown);
+
+    expect(error).toBeInstanceOf(BalldontlieRequestError);
+    expect(error).toMatchObject({ status: 400, message: 'BALLDONTLIE request /a failed on try 1: 400 Bad Request' });
   });
 
   it('reports a 200 body that is not JSON as a contract error', async () => {
@@ -371,7 +396,7 @@ describe('BalldontlieClient', () => {
     ]);
   });
 
-  it('uses real time and a ten-second timeout when no clock is injected', async () => {
+  it('uses real time when no wait is injected, and gives each try an abort signal', async () => {
     const originalFetch = global.fetch;
     let signal: AbortSignal | null | undefined;
     global.fetch = jest.fn((_input: string | URL | Request, init?: RequestInit) => {
@@ -380,9 +405,10 @@ describe('BalldontlieClient', () => {
     }) as typeof fetch;
     restore = () => { global.fetch = originalFetch; };
     const client = new BalldontlieCalls({
+      tuning: TEST_PROVIDER_CALL_TUNING,
       now: () => new Date(),
       providerCode: ProviderCode.BALLDONTLIE,
-      apiKey: 'k',
+      apiKey: new Credential('k'),
       payloads: new ProviderPayloadRecorder('balldontlie.request', () => new Date()),
     }).clientFor({ baseUrl: BASE_URL, requestsPerMinute: 6_000 });
 

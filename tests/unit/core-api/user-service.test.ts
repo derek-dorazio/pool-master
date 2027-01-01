@@ -13,6 +13,7 @@
  * Postgres in `tests/integration/core-api/accounts.integration.ts` and
  * `user-lifecycle.integration.ts` (#209); query shapes in `identity-repositories.integration.ts`.
  */
+import { TEST_PASSWORD_HASH_COST } from '../../support/system-config';
 import { expect } from '@jest/globals';
 import bcrypt from 'bcryptjs';
 import { toUserDto } from '../../../packages/core-api/src/mappers/users.mapper';
@@ -83,7 +84,7 @@ function createPorts(passwordHash: string | null = null) {
 }
 
 function userServiceOver(users: UserRepository, ports: ReturnType<typeof createPorts>, emailChanged = quietEmailChanged(), resetLinks = recordingResetLinks(), dependents = fakeUserDependents()): UserService {
-  return new UserService(users, ports.userCredentials, ports.refreshTokens, ports.passwordResetTokens, quietNotifier(), emailChanged, resetLinks, () => new Date(), dependents);
+  return new UserService(users, ports.userCredentials, ports.refreshTokens, ports.passwordResetTokens, quietNotifier(), emailChanged, resetLinks, () => new Date(), dependents, TEST_PASSWORD_HASH_COST);
 }
 
 /** `activeRootAdminIds` are the active root admins the root admins' lock answers. */

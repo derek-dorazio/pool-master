@@ -37,6 +37,7 @@ import { expectJobQueuedAgainWritesNothing } from '../run-twice';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { createEventRounds } from '../../support/slotted-events';
 import { runnableSweep } from '../../support/runnable-sweep';
+import { TEST_TUNING } from '../../support/system-config';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const errorCode = (response: { json: () => unknown }) => zErrorEnvelope.parse(response.json()).error.code;
@@ -56,7 +57,7 @@ afterEach(async () => {
 
 /** The hourly sweep, as index.ts wires it, holding its lock; its jobs wait for the app's runner. */
 function sweep() {
-  return runnableSweep((sweeps) => new SportEventAutoReleaseScheduler({ sweeps, now: () => new Date(),
+  return runnableSweep((sweeps) => new SportEventAutoReleaseScheduler({ intervalMs: TEST_TUNING.checkEvery.housekeepingMs, sweeps, now: () => new Date(),
     unitOfWork: integrationJobUnitOfWork(),
     sportEvents: integrationOwners().events.sportEvents,
     jobs: integrationBackgroundJobs().queue,

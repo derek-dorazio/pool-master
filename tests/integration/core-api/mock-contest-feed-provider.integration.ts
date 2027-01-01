@@ -858,7 +858,7 @@ describe('mock contest feed provider event-first verification', () => {
     // claim the other's jobs and fail them as unexpected.
     const backgroundJobs = integrationBackgroundJobs();
     const domainEvents = testDomainEvents({ queue: backgroundJobs.queue });
-    const eventLifecycleService = createEventLifecycleService(integrationAdapters(), { now: () => new Date(),
+    const eventLifecycleService = createEventLifecycleService(integrationAdapters(), { goLiveRecheckMs: TEST_TUNING.checkEvery.fastMs, now: () => new Date(),
       domainEvents,
       contestSettlement: settlement,
       jobs: backgroundJobs.queue,

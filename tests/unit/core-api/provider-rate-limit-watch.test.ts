@@ -13,6 +13,7 @@ import {
 import { buildEventSyncedLeague, buildProviderMapping } from '../../factories';
 import { BALLDONTLIE_TEST_LEAGUES, balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
 import { fakeLogger } from '../../support/fake-logger';
+import { TEST_TUNING } from '../../support/system-config';
 
 const MINUTE = 60_000;
 const PROVIDER = balldontlieTestProvider();
@@ -66,6 +67,7 @@ function watch(options: { leagues?: ProviderLeagueSettings[]; hasRow?: boolean; 
       if (options.hasRow === false) return [];
       return (options.leagues ?? [NFL, PGA]).map((league) => syncedFrom(league.code, league));
     },
+    recheckMs: TEST_TUNING.checkEvery.fastMs,
     now: () => new Date(clock),
     logger,
   });

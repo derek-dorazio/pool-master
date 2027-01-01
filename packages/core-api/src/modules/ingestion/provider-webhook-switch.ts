@@ -7,12 +7,10 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { ProviderCode, ProviderSettings } from '@poolmaster/shared/domain';
 import type { ProviderSettingsRepository } from '@poolmaster/shared/db';
+import type { Credential } from '../../core/config';
 
-/** Each provider's webhook signing secret, by its code; a provider with none set is left out. */
-export type ProviderWebhookSecrets = Readonly<Partial<Record<ProviderCode, WebhookSigningSecret>>>;
-
-/** A webhook signing secret, from Secrets Manager: a credential, not a display word. */
-type WebhookSigningSecret = string;
+/** Each provider's webhook signing secret, by its code; a provider with none set is null or left out. */
+type ProviderWebhookSecrets = Readonly<Partial<Record<ProviderCode, Credential | null>>>;
 
 /** The row fields that say whether a provider's webhooks are switched on. */
 type WebhookFlags = Pick<ProviderSettings, 'code' | 'isEnabled' | 'webhooksEnabled'>;
@@ -26,15 +24,19 @@ export class ProviderWebhookSwitch {
 
   /** Whether the provider's signing secret is set here. */
   isSecretSet(code: ProviderCode): boolean {
-    return this.secrets[code] !== undefined;
+    return this.secretOf(code) !== null;
   }
 
   /**
    * The provider's signing secret while its webhooks are on, from its row as the caller just read
-   * it; undefined while they are off or the provider has no row.
+   * it; null while they are off or the provider has no row.
    */
-  activeSecret(provider: WebhookFlags | null): string | undefined {
-    return provider !== null && isOn(provider) ? this.secrets[provider.code] : undefined;
+  activeSecret(provider: WebhookFlags | null): Credential | null {
+    return provider !== null && isOn(provider) ? this.secretOf(provider.code) : null;
+  }
+
+  private secretOf(code: ProviderCode): Credential | null {
+    return this.secrets[code] ?? null;
   }
 
   /** Whether the provider's webhooks are on. */

@@ -1,5 +1,5 @@
 import { PrismaClient } from '@prisma/client';
-import { RequiredEnvMissingError } from '../../packages/core-api/src/core/config';
+import { Credential } from '../../packages/core-api/src/core/config';
 import { JobLockKey, PostgresJobLock, jobLockConnectionUrl } from '../../packages/core-api/src/core/job-lock';
 import { fakeLogger } from '../support/fake-logger';
 
@@ -39,7 +39,7 @@ async function tick(lock: PostgresJobLock, key: JobLockKey, held: boolean): Prom
 describe('PostgresJobLock', () => {
   it('logs taking a job lock once, however many ticks keep holding it, and runs the job each tick', async () => {
     const logger = fakeLogger();
-    const lock = new PostgresJobLock(DATABASE_URL, logger);
+    const lock = new PostgresJobLock(new Credential(DATABASE_URL), logger);
 
     expect(await tick(lock, JobLockKey.EVENT_LIFECYCLE_SWEEP, true)).toBe(true);
     expect(await tick(lock, JobLockKey.EVENT_LIFECYCLE_SWEEP, true)).toBe(true);
@@ -50,7 +50,7 @@ describe('PostgresJobLock', () => {
 
   it('warns once when a held lock is lost, stops running the job, and stays quiet while another task keeps it', async () => {
     const logger = fakeLogger();
-    const lock = new PostgresJobLock(DATABASE_URL, logger);
+    const lock = new PostgresJobLock(new Credential(DATABASE_URL), logger);
     await tick(lock, JobLockKey.EVENT_LIFECYCLE_SWEEP, true);
 
     expect(await tick(lock, JobLockKey.EVENT_LIFECYCLE_SWEEP, false)).toBe(false);
@@ -62,7 +62,7 @@ describe('PostgresJobLock', () => {
 
   it('logs taking the lock again after a close, since closing gave up every lock', async () => {
     const logger = fakeLogger();
-    const lock = new PostgresJobLock(DATABASE_URL, logger);
+    const lock = new PostgresJobLock(new Credential(DATABASE_URL), logger);
     await tick(lock, JobLockKey.EVENT_LIFECYCLE_SWEEP, true);
 
     await lock.close();
@@ -73,7 +73,7 @@ describe('PostgresJobLock', () => {
   });
 
   it('opens one connection of its own for all its keys and ticks', async () => {
-    const lock = new PostgresJobLock(DATABASE_URL);
+    const lock = new PostgresJobLock(new Credential(DATABASE_URL));
 
     await tick(lock, JobLockKey.EVENT_LIFECYCLE_SWEEP, true);
     await tick(lock, JobLockKey.SYNC_TICK, false);
@@ -83,23 +83,16 @@ describe('PostgresJobLock', () => {
   });
 
   it('takes and loses locks without a logger', async () => {
-    const lock = new PostgresJobLock(DATABASE_URL);
+    const lock = new PostgresJobLock(new Credential(DATABASE_URL));
 
     expect(await tick(lock, JobLockKey.EVENT_LIFECYCLE_SWEEP, true)).toBe(true);
     expect(await tick(lock, JobLockKey.EVENT_LIFECYCLE_SWEEP, false)).toBe(false);
   });
 
   it('closes without error when it never connected', async () => {
-    await new PostgresJobLock(DATABASE_URL).close();
+    await new PostgresJobLock(new Credential(DATABASE_URL)).close();
 
     expect(disconnect).not.toHaveBeenCalled();
-  });
-
-  it('refuses to run a job without a database URL, naming the missing setting, and runs nothing', async () => {
-    const work = jest.fn(() => Promise.resolve());
-
-    await expect(new PostgresJobLock(undefined).runExclusive(JobLockKey.EVENT_LIFECYCLE_SWEEP, work)).rejects.toThrow(RequiredEnvMissingError);
-    expect(work).not.toHaveBeenCalled();
   });
 });
 

@@ -3,8 +3,6 @@ import { AppEnvironment, readAppEnv } from './config';
 const ACCESS_COOKIE = 'poolmaster_access';
 const REFRESH_COOKIE = 'poolmaster_refresh';
 const CSRF_COOKIE = 'poolmaster_csrf';
-const ACCESS_MAX_AGE_SECONDS = 15 * 60;
-const REFRESH_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
 
 type CookieOptions = {
   httpOnly?: boolean;
@@ -92,19 +90,22 @@ export function createSessionCookieHeaders(tokens: {
   accessToken: string;
   refreshToken: string;
   csrfToken: string;
+  /** The tokens' own lifetimes, which their issuer states, so a cookie never outlives its token. */
+  accessTokenSeconds: number;
+  refreshTokenSeconds: number;
 }): string[] {
   return [
     serializeCookie(ACCESS_COOKIE, tokens.accessToken, {
       httpOnly: true,
-      maxAge: ACCESS_MAX_AGE_SECONDS,
+      maxAge: tokens.accessTokenSeconds,
     }),
     serializeCookie(REFRESH_COOKIE, tokens.refreshToken, {
       httpOnly: true,
-      maxAge: REFRESH_MAX_AGE_SECONDS,
+      maxAge: tokens.refreshTokenSeconds,
     }),
     serializeCookie(CSRF_COOKIE, tokens.csrfToken, {
       httpOnly: false,
-      maxAge: REFRESH_MAX_AGE_SECONDS,
+      maxAge: tokens.refreshTokenSeconds,
     }),
   ];
 }

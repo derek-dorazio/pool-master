@@ -50,16 +50,10 @@ import { createEventRounds, createSlottedEvent } from '../../support/slotted-eve
 
 // The public reads keep what they computed for a TTL; at 0 each read is its own, so the second
 // run counts its read instead of being served the first run's.
-const publicReadCacheTtl = process.env['PUBLIC_READ_CACHE_TTL_MS'];
-beforeAll(async () => {
-  process.env['PUBLIC_READ_CACHE_TTL_MS'] = '0';
-  await setupIntegrationTests();
-});
+beforeAll(() => setupIntegrationTests({ SYSTEM_CONFIG_CACHE_LIVE_MS: '0' }));
 afterAll(async () => {
   await cleanupTestData();
   await teardownIntegrationTests();
-  if (publicReadCacheTtl === undefined) delete process.env['PUBLIC_READ_CACHE_TTL_MS'];
-  else process.env['PUBLIC_READ_CACHE_TTL_MS'] = publicReadCacheTtl;
 });
 beforeEach(() => cleanupTestData());
 

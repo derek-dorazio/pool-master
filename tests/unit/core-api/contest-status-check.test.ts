@@ -1,5 +1,5 @@
 import { ContestStatus, ContestType, SeasonSlotStatus, type ContestStatusSource } from '@poolmaster/shared/domain';
-import { contestStatusCheckOf, contestStatusFactsOf, readContestStatusCacheTtlMs } from '../../../packages/core-api/src/modules/contests/contest-status-check';
+import { contestStatusCheckOf, contestStatusFactsOf } from '../../../packages/core-api/src/modules/contests/contest-status-check';
 
 const LOCK = new Date('2026-04-09T11:35:00.000Z');
 const START = new Date('2026-04-09T11:40:00.000Z');
@@ -70,11 +70,5 @@ describe('contestStatusFactsOf: what the check says of a contest', () => {
     const drawnAt = new Date('2026-04-08T00:00:00.000Z');
 
     expect(contestStatusFactsOf({ ...source, drawnAt, coveredSlots: [] }, [])).toMatchObject({ locksAt: null, startsAt: null, drawnAt });
-  });
-});
-
-describe('readContestStatusCacheTtlMs', () => {
-  it('keeps the facts 30 seconds unless CONTEST_STATUS_CACHE_TTL_MS says otherwise', () => {
-    expect([readContestStatusCacheTtlMs({}), readContestStatusCacheTtlMs({ CONTEST_STATUS_CACHE_TTL_MS: '0' })]).toEqual([30_000, 0]);
   });
 });

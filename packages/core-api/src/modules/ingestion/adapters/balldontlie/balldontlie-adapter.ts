@@ -36,6 +36,7 @@
  */
 
 import type { Clock } from '../../../../core/clock';
+import type { Credential } from '../../../../core/config';
 import type { FastifyBaseLogger } from 'fastify';
 import { ProviderCode, type ProviderDateSpan, type ProviderEventScope, type ProviderPlace, type ProviderSeasonType, type ProviderLeagueRow, type ProviderLeagueWithProvider, type ProviderTimedStart, type ProviderWeekPoll, type Sport } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate, LiveScoreResult } from '@poolmaster/shared/dto';
@@ -80,7 +81,7 @@ import { readSlotGames, type GamesEndpoint } from './provider-slot-places';
 import { NflReader } from './nfl-reader';
 import { NcaafReader } from './ncaaf-reader';
 import { BalldontlieCalls, BalldontlieRequestError, type BalldontlieClient } from './balldontlie-client';
-import type { ProviderRateLimitObserver } from '../../core/provider-call-policy';
+import type { ProviderCallTuning, ProviderRateLimitObserver } from '../../core/provider-call-policy';
 import { PgaReader } from './pga-reader';
 import { F1Reader } from './f1-reader';
 import { BOX_SCORE_ENDPOINTS } from './box-score-contract';
@@ -89,9 +90,8 @@ import { vendorEventIdOf } from './vendor-event-id';
 import { BALLDONTLIE_PATHS, isBalldontlieLeagueCode, type BalldontlieLeagueCode } from './balldontlie-endpoints';
 
 export interface BalldontlieAdapterOptions {
-  apiKey: string;
-  /** The most tasks that run background work at once, each taking an even share of the limit; 1 when unset. */
-  maxTasks?: number;
+  apiKey: Credential;
+  tuning: ProviderCallTuning;
   /** The clock the client paces by and the readers date their reads by (#3082); for tests, the wait. */
   now: Clock;
   sleep?: (ms: number) => Promise<void>;
