@@ -74,13 +74,18 @@ Use the master user only for administrative work.
 ## Rotating the master password
 
 The master password is the `db_password` Terraform variable. An apply sets it on RDS at once and
-writes a new `DATABASE_URL` into new core-api and migrate task definition revisions, but the
-running service picks those up only on its next deploy (`infrastructure/terraform/README.md`
-*How Terraform's Task Definition Env Reaches the Service*). Until then the app cannot open new
-database connections, so apply shortly before a merge to `main`, or run the deploy workflow
-straight after.
+writes the new `DATABASE_URL` to Secrets Manager (`poolmaster-<env>-database-url`), which a task reads
+only as it starts. Until the service's tasks are replaced the app cannot open new database
+connections, so replace them straight after the apply:
 
-From `infrastructure/terraform`, with `TF_VAR_jwt_secret` set to the existing value:
+```bash
+aws ecs update-service --region us-east-2 --cluster poolmaster-<env>-cluster \
+  --service poolmaster-<env>-core-api --force-new-deployment \
+  --query 'service.deployments[0].rolloutState' --output text
+```
+
+From `infrastructure/terraform`, with every other secret exported at the value it has now (the
+`apply-terraform` skill, step 3):
 
 ```bash
 NEWPW=$(openssl rand -hex 24)
@@ -91,9 +96,10 @@ terraform plan -var-file=envs/<env>.tfvars -out=rotate.plan
 
 `sed` rewrites the existing `db_password` line in your local, uncommitted tfvars file, and
 `pbcopy` puts the new password on the clipboard for your password manager. Hex keeps it safe
-inside `DATABASE_URL` without URL encoding. The plan should change only the RDS password and the
-core-api and migrate task definitions; apply it with `terraform apply rotate.plan`. The read-only
-user's password is separate and unaffected.
+inside `DATABASE_URL` without URL encoding. The plan should change only
+`aws_db_instance.postgres` and `aws_secretsmanager_secret_version.database_url` (shown as
+replaced); apply it with `terraform apply rotate.plan`. The read-only user's password is separate and
+unaffected.
 
 ## Troubleshooting
 

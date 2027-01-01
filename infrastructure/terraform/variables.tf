@@ -212,10 +212,14 @@ variable "core_api_bootstrap_image_tag" {
 }
 
 variable "balldontlie_api_key" {
-  description = "BALLDONTLIE API key (#1495). Empty leaves BALLDONTLIE without a key, so core-api does not run it. When set, core-api reads the key from Secrets Manager; its base URL and requests a minute are the Provider row's, set on the root admin Providers page (#2039). Do NOT commit it: set TF_VAR_balldontlie_api_key, reusing the value already in Secrets Manager (apply-terraform skill)."
+  description = "BALLDONTLIE API key (#1495). Required: a deployed core-api does not start without it. core-api reads the key from Secrets Manager; its base URL and requests a minute are the Provider row's, set on the root admin Providers page (#2039). Do NOT commit it: set TF_VAR_balldontlie_api_key, reusing the value already in Secrets Manager (apply-terraform skill)."
   type        = string
   sensitive   = true
-  default     = ""
+
+  validation {
+    condition     = length(trimspace(var.balldontlie_api_key)) > 0
+    error_message = "balldontlie_api_key is required and must be non-empty. Do NOT commit the value: set it via TF_VAR_balldontlie_api_key."
+  }
 }
 
 variable "balldontlie_webhook_secret" {
