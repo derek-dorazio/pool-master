@@ -211,7 +211,8 @@ opened, and at most once when the viewer comes back to the tab. Where an open pa
   are worked out after it: a kept "30 seconds from now" reaches the next reader already due.
 - **The repeated question is a small one about the page's own subject.** A contest page asks for the
   contest's status (`getContestStatus`), not for the whole contest, and reads the contest again only
-  when that answer shows a change.
+  when that answer shows a change. Whether a page repeats its own answer or has a `/status` route is
+  settled by `service-rules.md` §4 *An answer says what the viewer may do, and when to ask again*.
 - **A page never polls something else to learn about its subject.** A contest page does not re-read
   an event, its field or its games to find out how the contest stands. A fact the page needs while
   it repeats is a field of the read it repeats; a change that read does not carry shows at the next

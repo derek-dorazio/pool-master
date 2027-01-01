@@ -1,35 +1,32 @@
 import type { StoryObj } from "@storybook/react-vite";
 import {
   DropdownMenu,
-  DropdownMenuCheck,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuItemText,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./dropdown-menu";
 import { FilterPicker } from "./filter-picker";
+import { LeagueChooser } from "./league-chooser";
 import { PageTabs } from "./page-tabs";
 import { RowActionsMenu } from "./row-actions-menu";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
-function LeagueSwitcher() {
+function AccountActions() {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger aria-label="Switch league" shape="box" testId="story-menu">Weekend Warriors</DropdownMenuTrigger>
+      <DropdownMenuTrigger aria-label="Account" shape="pill" testId="story-menu">SR</DropdownMenuTrigger>
       <DropdownMenuContent testId="story-menu-content" width="md">
-        <DropdownMenuLabel>Your leagues</DropdownMenuLabel>
-        <DropdownMenuItem isSelected>
-          <DropdownMenuItemText detail="Golf · 24 members" name="Weekend Warriors" />
-          <DropdownMenuCheck />
-        </DropdownMenuItem>
         <DropdownMenuItem>
-          <DropdownMenuItemText detail="Football · 12 members" name="Office Pool" />
+          <DropdownMenuItemText detail="Signed in" name="Sam Rivera" />
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem>
-          <DropdownMenuItemText isMuted name="Join a league" />
+          <DropdownMenuItemText name="My account" />
+        </DropdownMenuItem>
+        <DropdownMenuItem>
+          <DropdownMenuItemText name="Sign out" />
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -38,24 +35,25 @@ function LeagueSwitcher() {
 
 const meta = {
   title: "Navigation/DropdownMenu",
-  component: LeagueSwitcher,
+  component: AccountActions,
   decorators: [(Story) => <div className="bg-surface-inverse p-4"><Story /></div>],
   parameters: {
     inventory: [
       {
         piece: { DropdownMenu },
         kind: "primitive",
-        job: "The one dropdown menu: a button that opens a short list of choices. It never opens on hover. The trigger's `shape` is `pill`; `box` is the league chooser's alone and goes when the chooser becomes its own piece (#4397), so use it nowhere else.",
-        useWhen: "The account menu, a league switch, or a short list of actions.",
+        job: "The one dropdown menu: a button that opens a short list of choices. It never opens on hover.",
+        useWhen: "The account menu, or a short list of actions.",
         notWhen: [
           { when: "it is a row's quick actions", use: { RowActionsMenu } },
           { when: "it is a filter", use: { FilterPicker } },
+          { when: "it chooses which league the screen is about", use: { LeagueChooser } },
           { when: "it moves between the pages of an area", use: { PageTabs } },
         ],
       },
     ],
   },
-} satisfies GalleryMeta<typeof LeagueSwitcher>;
+} satisfies GalleryMeta<typeof AccountActions>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

@@ -137,6 +137,35 @@ ruleTester.run('no-bare-ui-controls, every element', noBareUiControls, {
   ].map((testCase) => ({ ...testCase, options: [{ elements: 'all' }] })),
 });
 
+// #4399 — a finished page folder works out no status, rule or time. An open folder runs without the
+// option, where the same lines pass.
+const PAGE_LOGIC = [
+  { code: 'const a = league.status === LeagueStatus.ACTIVE;', errors: [{ messageId: 'enumComparison', data: { member: 'LeagueStatus.ACTIVE' } }] },
+  { code: 'if (LeagueStatus.ACTIVE !== league.status) stop();', errors: [{ messageId: 'enumComparison' }] },
+  { code: "const b = <Row held={league.status !== LeagueStatus['ACTIVE']} />;", errors: [{ messageId: 'enumComparison' }] },
+  { code: 'const c = league.status === (LeagueStatus.ACTIVE as string);', errors: [{ messageId: 'enumComparison' }] },
+  { code: "import { LeagueStatus as Status } from '@poolmaster/contract'; const d = s === Status.ACTIVE;", errors: [{ messageId: 'enumComparison', data: { member: 'LeagueStatus.ACTIVE' } }] },
+  { code: "const e = refusalOf('SlotPicksRefusal', SlotPicksRefusal.NOT_OWN_ENTRY);", errors: [{ messageId: 'writtenRefusal', data: { member: 'SlotPicksRefusal.NOT_OWN_ENTRY' } }] },
+  { code: "const f = refusalOf('SlotPicksRefusal', mine ? null : SlotPicksRefusal.NOT_OWN_ENTRY);", errors: [{ messageId: 'writtenRefusal' }] },
+  { code: 'useQuery({ ...options, refetchInterval: 30_000 });', errors: [{ messageId: 'ownTimer' }] },
+  { code: "useQuery({ 'refetchInterval': wait });", errors: [{ messageId: 'ownTimer' }] },
+];
+
+ruleTester.run('no-bare-ui-controls, no logic', noBareUiControls, {
+  valid: [
+    'switch (league.status) { case LeagueStatus.ACTIVE: break; default: assertNever(league.status); }',
+    "const tone = { [LeagueStatus.ACTIVE]: 'success' };",
+    "const a = refusalOf('SlotPicksRefusal', slot.editRefusal);",
+    "const b = refusalOf('SlotPicksRefusal', slot.editRefusal, { at: slot.locksAt });",
+    // View state and plain objects are the page's own.
+    "const c = tab === 'rules' || tab === TABS.first;",
+    'const { refetchInterval } = options;',
+    // A product piece draws its own elements.
+    'const d = <div />;',
+  ].map((code) => ({ code, options: [{ logic: 'none' }] })).concat(PAGE_LOGIC.map(({ code }) => ({ code, options: [{ elements: 'all' }] }))),
+  invalid: PAGE_LOGIC.map((testCase) => ({ ...testCase, options: [{ logic: 'none' }] })),
+});
+
 ruleTester.run('no-duplicate-extract-error-message', noDuplicateExtractErrorMessage, {
   valid: [
     // Importing and calling the canonical one is the intended usage.

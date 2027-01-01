@@ -273,6 +273,8 @@ sections, each a list of lines the PR can tick:
   the DTO field or route it reads it from. Web-only is for layout, copy, display strings and
   behaviour that decides no fact (interaction, accessibility, the user's own `DataGrid` sort
   and filter); a fact with no API source makes the ticket full stack, and it goes to `main`.
+  **A missing fact stops the build on that point and is raised**, as a missing piece is: the page
+  never works it out meanwhile (`react-ui-rules.md` §3 *The web never reworks an API answer*).
 - **Pieces**, on a ticket that adds or changes a screen — a table that defines each page in four
   fixed parts, in this order (`react-ui-rules.md` §5 *A Page Is Made Of Shared Pieces; A Gap Is
   Raised, Never Built In Place*):
@@ -285,6 +287,8 @@ sections, each a list of lines the PR can tick:
 
   A ticket with no template named, an unapproved gap, or a *Built first* entry not yet merged is
   not ready to build.
+  Once the page is built, `npm run pages:inventory -- <word>` prints the same four parts from the
+  code, so the table is the "before" and the command's entry the "after" a reviewer compares.
 - **Tests** — for each Scope line, the layer or layers that prove it (unit, data
   integration, contract verification, functional API, web unit or MSW integration, browser
   journey: `testing-rules.md` §2 *Test Layers*), plus a pinned query-count case for each list

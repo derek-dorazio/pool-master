@@ -3,11 +3,11 @@ import { LeagueIconKey as LeagueIconKeyEnum } from '@poolmaster/contract';
 import { enumLabel } from '@poolmaster/contract/display-strings';
 
 export const leagueIconSpriteHref = new URL(
-  '../../assets/images/league-icons.svg',
+  '../../../assets/images/league-icons.svg',
   import.meta.url,
 ).href;
 
-export const LEAGUE_ICON_OPTIONS: Array<{
+export const leagueIconOptions: Array<{
   key: LeagueIconKey;
   label: string;
   symbolId: string;
@@ -34,7 +34,7 @@ export const LEAGUE_ICON_OPTIONS: Array<{
   { key: LeagueIconKeyEnum.STOPWATCH, get label() { return enumLabel('LeagueIconKey', LeagueIconKeyEnum.STOPWATCH); }, symbolId: 'league-icon-stopwatch' },
 ];
 
-const leagueIconByKey = new Map(LEAGUE_ICON_OPTIONS.map((icon) => [icon.key, icon]));
+const leagueIconByKey = new Map(leagueIconOptions.map((icon) => [icon.key, icon]));
 const DEFAULT_LEAGUE_ICON = requireIcon(LeagueIconKeyEnum.TROPHY);
 
 function requireIcon(key: LeagueIconKey) {
