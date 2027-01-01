@@ -14,9 +14,8 @@ import {
 import { ContestEntryMethod, GamePickBasis, PickEmMode, ContestType } from '@poolmaster/contract';
 import { SelectionBudgetLineupSummaryDtoSchema, SelectionGroupDtoSchema } from './selections.dto';
 import { GamePickDtoSchema, GamePickGameDtoSchema, GamePicksBracketDtoSchema, GamePickWriteSchema, GamePicksSlateDtoSchema } from './predictions.dto';
+import { PICK_PREVIEW_PICKS_MAX } from '../domain/pick-preview';
 
-/** The most trial picks one preview read takes: a budget roster's ceiling is well under it. */
-export const PICK_PREVIEW_PICKS_MAX = 200;
 
 // --- Roster setups: tiered and budget ---
 

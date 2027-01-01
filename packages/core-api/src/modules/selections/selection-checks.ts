@@ -16,11 +16,12 @@ import {
   isPicksByTierRules,
   type Contest,
   type ContestEntry,
+  PickWindow,
 } from '@poolmaster/shared/domain';
 import type { ContestEntryPickWithParticipant, LockedEntryPick } from '@poolmaster/shared/db';
 import type { EntryChangeResult } from '../contest-entry-picks';
 import { lineupValueShown } from '../contests/entry-lineup';
-import { PickWindow, slotPicksRefusal, type EventTiming, type SlotPicksEntry } from '../contests/entry-window';
+import { slotPicksRefusal, type EventTiming, type SlotPicksEntry } from '../contests/entry-window';
 import type { SportEventTierGroup } from '../events/sport-event-tier-service';
 import { selectionErrors } from './selection-errors';
 import { buildSelectionTiers } from './selection-rules';

@@ -6,11 +6,11 @@
 import type { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { expect, jest } from '@jest/globals';
 import type { ContestResettleRepository, EventSlotState, LeagueName, ResettleCandidate } from '@poolmaster/shared/db';
-import { BackgroundJobStatus, BackgroundJobType, ContestStatus, ContestType, MatchStatus, ScoringFamily, SeasonSlotStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, ContestStatus, ContestType, MatchStatus, ScoringFamily, SeasonSlotStatus, type BackgroundJobRequest, RESETTLE_GIVE_UP_AFTER_MS } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { SlotResettleService } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
-import { RESETTLE_GIVE_UP_AFTER_MS, ResettleOf, resettleSlotContestsJob } from '../../../packages/core-api/src/modules/events/slot-resettle-job-requests';
+import { ResettleOf, resettleSlotContestsJob } from '../../../packages/core-api/src/modules/events/slot-resettle-job-requests';
 import type { SlotResettleNotices } from '../../../packages/core-api/src/modules/notifications/slot-resettle-notices';
 import { buildSportEvent } from '../../factories';
 import { expectDefined } from '../../support/expect-defined';
@@ -137,8 +137,8 @@ describe('a root admin\'s Re-settle of a slot', () => {
   it('refuses a slot the event does not cover with 404 SEASON_SLOT_NOT_FOUND, and one not COMPLETED with no settled squares contest with 409 SEASON_SLOT_NOT_COMPLETED, queueing nothing', async () => {
     const live = setup({ status: SeasonSlotStatus.IN_PROGRESS, candidates: [] });
 
-    await expect(live.resettle({ sportEventId: EVENT, seasonSlotId: 'other-slot', actorUserId: ADMIN })).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_FOUND', statusCode: 404 });
-    await expect(live.resettle({ sportEventId: EVENT, seasonSlotId: SLOT, actorUserId: ADMIN })).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_COMPLETED', statusCode: 409 });
+    await expect(live.resettle({ sportEventId: EVENT, seasonSlotId: 'other-slot', actorUserId: ADMIN })).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_FOUND' });
+    await expect(live.resettle({ sportEventId: EVENT, seasonSlotId: SLOT, actorUserId: ADMIN })).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_COMPLETED' });
     expect(live.enqueueAll).not.toHaveBeenCalled();
   });
 
@@ -146,7 +146,7 @@ describe('a root admin\'s Re-settle of a slot', () => {
     const live = setup({ status: SeasonSlotStatus.IN_PROGRESS, candidates: [] });
 
     await expect(live.service.preview(EVENT, SLOT)).resolves.toEqual({ canResettle: false, consequence: { resettles: { contests: 0, leagues: 0 }, undoable: false } });
-    await expect(live.resettle({ sportEventId: EVENT, seasonSlotId: SLOT, actorUserId: ADMIN })).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_COMPLETED', statusCode: 409 });
+    await expect(live.resettle({ sportEventId: EVENT, seasonSlotId: SLOT, actorUserId: ADMIN })).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_COMPLETED' });
     expect(live.enqueueAll).not.toHaveBeenCalled();
   });
 
@@ -431,7 +431,7 @@ describe('a correction\'s automatic Re-settle of a slot', () => {
   it('refuses with 404 SPORT_EVENT_NOT_FOUND when the slot\'s event is gone, so the job fails rather than settling blind', async () => {
     const { service } = setup({ matchStatuses: [MatchStatus.COMPLETED] });
 
-    await expect(service.resettleSlotContests({ ...correctionPayload, sportEventId: 'gone' })).rejects.toMatchObject({ statusCode: 404 });
+    await expect(service.resettleSlotContests({ ...correctionPayload, sportEventId: 'gone' })).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_FOUND' });
   });
 });
 

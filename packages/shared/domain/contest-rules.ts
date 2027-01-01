@@ -431,6 +431,17 @@ export function contestHasEntryRoom(allEntryCount: number, entriesPerContest: nu
   return entriesPerContest === null || allEntryCount < entriesPerContest;
 }
 
+/** Why a contest's coverage (its event and starting slot) cannot change now (#2014). */
+export const CoverageChangeRefusal = {
+  /** Once a contest opens, what it covers is fixed. */
+  NOT_SET_UP: 'NOT_SET_UP',
+  /**
+   * A squares contest covers its game's slot, chosen with its game at create (#711): moving it
+   * would leave that game on an event it no longer covers, so its event stays.
+   */
+  SQUARES: 'SQUARES',
+} as const;
+export type CoverageChangeRefusal = (typeof CoverageChangeRefusal)[keyof typeof CoverageChangeRefusal];
 /** What decides whether a team may start another entry in a contest now, whoever else has entered it. */
 export interface TeamEntryFacts {
   /** Whether the contest takes entries now (`areContestEntriesOpen`): it is Open and undrawn, its league is active and no event has locked. */

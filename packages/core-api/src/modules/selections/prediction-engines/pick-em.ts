@@ -4,12 +4,11 @@
  * pick locks, and is revealed, at its own game's kickoff; game-picks.ts holds the scoring.
  */
 
-import { PickEmMode, ContestType, isPickEmScoring, type ContestRules, type ContestScoring } from '@poolmaster/shared/domain';
+import { PickEmMode, ContestType, isPickEmScoring, type ContestRules, type ContestScoring, PickWindow, PredictionIssueKind } from '@poolmaster/shared/domain';
 import { predictedSideOf, realSides } from '../../scoring-families/head-to-head/bracket-picks';
 import { holderOf } from '../../scoring-families/head-to-head/pick-holder';
-import { PickWindow } from '../../contests/entry-window';
 import { scoreGamePicks, slotTiebreakerGame, type GamePickScoring } from '../../scoring-families/head-to-head/game-picks';
-import { byKickoffThenPlace, PredictionIssueKind, type PredictionEngine, type PickIssue } from './prediction-engine';
+import { byKickoffThenPlace, type PredictionEngine, type PickIssue } from './prediction-engine';
 
 /** The contest's pick'em mode, or undefined when its stored rules are not pick'em rules. */
 function pickEmMode(configuration: ContestRules | undefined): PickEmMode | undefined {

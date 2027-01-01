@@ -43,7 +43,9 @@
  * A play-in game (the First Four's) is a match of the bracket's first round like any other, and
  * its winner advances into the next round's side its match feeds (#2184).
  */
-import { SeriesFormat, type ProviderCode,
+import {
+  SeriesFormat,
+  type ProviderCode,
   compareMatchPlaces,
   describeMatchPlace,
   matchPlaceOf,
@@ -75,6 +77,8 @@ import { SeriesFormat, type ProviderCode,
   SyncWriteSubject,
   winnerOfSides,
   isMatchStarted,
+  SCORED_STATES,
+  AutoWriteDecision,
 } from '@poolmaster/shared/domain';
 import { seriesStandingOf, type SeriesCount, type SeriesGameState } from './series-standing';
 import { randomUUID } from 'node:crypto';
@@ -99,7 +103,7 @@ import { combineJobsForWrite } from '../../background-jobs/background-job-queue'
 import { DomainEventType, type DomainEvents } from '../../domain-events';
 import type { LiveScoreGameFinding, LiveScorePersistenceResult, LiveScoreRefusedFinal, LiveScoreSeriesFinding } from '../../ingestion/core/score-publisher';
 import { mergeSyncWriteDiagnostics, OVERRIDE_DISPOSITIONS, summarizeSyncWriteRows, type SyncWriteDetailRow } from '../../ingestion/core/sync-write-diagnostics';
-import { AutoWriteDecision, decideAutoWrite, type AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
+import { decideAutoWrite, type AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
 import { ADMIN_OVERRIDE_FACT_POLICIES, sideFinalScoreOf, sidePeriodScoresOf } from '../../admin-overrides/fact-policies';
 import type { LiveScoreTargetEvent } from '../scoring-family-module';
 import type { SettledSlotCorrections } from '../settled-slot-corrections';
@@ -1119,8 +1123,6 @@ function resultFromGame(
   ].sort((left, right) => left.sideNumber - right.sideNumber);
   return { winnerSideNumber: winnerOfSides([home, away]), sides };
 }
-
-const SCORED_STATES: ReadonlySet<ProviderGameState> = new Set([ProviderGameState.FINAL, ProviderGameState.IN_PROGRESS]);
 
 /** The Game's status for each state the provider reports a game in. */
 const GAME_STATUS_BY_STATE: Readonly<Record<ProviderGameState, MatchStatus>> = {

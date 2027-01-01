@@ -2,9 +2,23 @@ import { expect } from '@jest/globals';
 import { apiErrorDefinitions } from '../../support/api-error-definitions';
 import { randomUUID } from 'node:crypto';
 import type { RosterIds, RosterPositionCode, RosterWrite, SportLeagueRosterRepository, SyncableSportLeagueSeason } from '@poolmaster/shared/db';
-import { type BackgroundJobOutcome, JobTrigger, PositionProviderCodeMeaning, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, providerRowOf, SyncWriteDisposition, SyncWriteSubject, type ProviderRowRef } from '@poolmaster/shared/domain';
+import {
+  CodedError,
+  type BackgroundJobOutcome,
+  JobTrigger,
+  PositionProviderCodeMeaning,
+  ProviderCode,
+  ProviderSyncFindingKind,
+  ProviderSyncFindingSeverity,
+  ProviderSyncKind,
+  ProviderSyncRunOutcomeCode,
+  ProviderSyncRunStatus,
+  providerRowOf,
+  SyncWriteDisposition,
+  SyncWriteSubject,
+  type ProviderRowRef,
+} from '@poolmaster/shared/domain';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
-import { ProviderSeasonScheduleError } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import type { ProviderRosterPlayer } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { LeagueRosterSync } from '../../../packages/core-api/src/modules/ingestion/roster/league-roster-sync';
 import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
@@ -475,7 +489,7 @@ describe('LeagueRosterSync', () => {
   });
 
   it('fails for good when the provider\'s plan refuses the league, and records the run as failed', async () => {
-    const refused = jest.fn(async () => { throw new ProviderSeasonScheduleError('Plan refuses NFL', 'PROVIDER_LEAGUE_REFUSED', 422); });
+    const refused = jest.fn(async () => { throw new CodedError('PROVIDER_LEAGUE_REFUSED', 'Plan refuses NFL'); });
     const { run, syncRuns, writes } = build({ listSeasonRoster: refused });
 
     await expect(run()).rejects.toBeInstanceOf(PermanentBackgroundJobError);

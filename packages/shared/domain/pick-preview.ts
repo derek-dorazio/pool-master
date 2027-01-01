@@ -41,3 +41,6 @@ export function pickPreviewRefusal({ code: contestType, neverPreviewedReason }: 
   if (picksByPrice(contestType) && !event.ownTeamSet.isPriced) return PickPreviewRefusal.FIELD_NOT_PRICED;
   return null;
 }
+
+/** The most trial picks one preview read takes: a budget roster's ceiling is well under it. */
+export const PICK_PREVIEW_PICKS_MAX = 200;

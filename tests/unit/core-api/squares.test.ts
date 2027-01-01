@@ -11,7 +11,7 @@ import { gameReadersOver } from '../../support/in-memory-match-reads';
 import { NO_FINAL_BOX_SCORE_WAIT } from '../../support/final-box-score-wait';
 import { expect, jest } from '@jest/globals';
 import {
-  BackgroundJobStatus,
+  CodedError, BackgroundJobStatus,
   BackgroundJobType,
   JobErrorType,
   ContestEntryStatus,
@@ -36,7 +36,6 @@ import {
   BackgroundJobSubjectKind,
 } from '@poolmaster/shared/domain';
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
-import { SelectionError } from '../../../packages/core-api/src/modules/selections/selection-errors';
 import type { DrawnSquares } from '../../../packages/core-api/src/modules/notifications';
 import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
 import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, testJobStarts, calledVia, viaJobHandler, viaMemberRequest, SYSTEM_START } from '../../support/in-memory-background-jobs';
@@ -175,10 +174,10 @@ function setup(options: { status?: ContestStatus; maxSquaresPerEntry?: number } 
   };
 }
 
-async function expectRefused(promise: Promise<unknown>, code: string, statusCode: number): Promise<void> {
+async function expectRefused(promise: Promise<unknown>, code: string): Promise<void> {
   const error = await promise.then(() => undefined, (caught: unknown) => caught);
-  expect(error).toBeInstanceOf(SelectionError);
-  expect(error).toMatchObject({ code, statusCode });
+  if (!(error instanceof CodedError)) throw new Error(`expected a CodedError ${code}, got ${String(error)}`);
+  expect(error).toMatchObject({ code });
 }
 
 /** A quarter's running score on a test match's Game 1, home (side 2) and away (side 1), as the legacy match builder takes it. */
@@ -312,7 +311,7 @@ describe('SquaresService claiming boxes', () => {
 
   it('refuses a member claiming a box for another squad\'s entry, and stores nothing', async () => {
     const context = setup();
-    await expectRefused(context.service.claim(context.contest.id, 0, 0, context.bob.id, context.actor('Alice')), 'ENTRY_ACCESS_DENIED', 403);
+    await expectRefused(context.service.claim(context.contest.id, 0, 0, context.bob.id, context.actor('Alice')), 'ENTRY_ACCESS_DENIED');
     expect(context.squares.boxesOf(context.contest.id)).toEqual([]);
   });
 
@@ -336,7 +335,7 @@ describe('SquaresService claiming boxes', () => {
     const alice = context.actor('Alice');
 
     const said = (await context.service.getBoard(context.contest.id, alice)).entries.find((entry) => entry.contestEntryId === context.alice.id)?.claimRefusal;
-    const refusedWith = await context.service.claim(context.contest.id, 0, 0, context.alice.id, alice).then((): unknown => null, (error: unknown): unknown => (error instanceof SelectionError ? error.code : error));
+    const refusedWith = await context.service.claim(context.contest.id, 0, 0, context.alice.id, alice).then((): unknown => null, (error: unknown): unknown => (error instanceof CodedError ? error.code : error));
 
     expect(said).toBe(expected);
     expect(refusedWith).toBe(expected);
@@ -345,14 +344,14 @@ describe('SquaresService claiming boxes', () => {
   it('refuses a box someone already holds', async () => {
     const context = setup();
     context.squares.addBox(context.contest.id, context.bob.id, 4, 4);
-    await expectRefused(context.service.claim(context.contest.id, 4, 4, context.alice.id, context.actor('Alice')), 'SQUARES_BOX_TAKEN', 409);
+    await expectRefused(context.service.claim(context.contest.id, 4, 4, context.alice.id, context.actor('Alice')), 'SQUARES_BOX_TAKEN');
   });
 
   it('refuses a claim past the contest\'s box limit per entry', async () => {
     const context = setup({ maxSquaresPerEntry: 2 });
     context.squares.addBox(context.contest.id, context.alice.id, 0, 0);
     context.squares.addBox(context.contest.id, context.alice.id, 0, 1);
-    await expectRefused(context.service.claim(context.contest.id, 0, 2, context.alice.id, context.actor('Alice')), 'SQUARES_BOX_LIMIT_REACHED', 409);
+    await expectRefused(context.service.claim(context.contest.id, 0, 2, context.alice.id, context.actor('Alice')), 'SQUARES_BOX_LIMIT_REACHED');
     expect(context.squares.boxesOf(context.contest.id)).toHaveLength(2);
   });
 
@@ -365,7 +364,7 @@ describe('SquaresService claiming boxes', () => {
     // Told in the claim's own answer, the same whoever reads the board.
     expect(refusals(await context.service.claim(context.contest.id, 0, 1, context.alice.id, alice))).toEqual({ Alice: 'SQUARES_BOX_LIMIT_REACHED', Bob: null });
     expect(refusals(await context.service.getBoard(context.contest.id, context.actor('Bob')))).toEqual({ Alice: 'SQUARES_BOX_LIMIT_REACHED', Bob: null });
-    await expectRefused(context.service.claim(context.contest.id, 0, 2, context.alice.id, alice), 'SQUARES_BOX_LIMIT_REACHED', 409);
+    await expectRefused(context.service.claim(context.contest.id, 0, 2, context.alice.id, alice), 'SQUARES_BOX_LIMIT_REACHED');
     expect(refusals(await context.service.clear(context.contest.id, 0, 1, alice))).toEqual({ Alice: null, Bob: null });
 
     context.setNow(KICKOFF);
@@ -384,20 +383,20 @@ describe('SquaresService claiming boxes', () => {
     const context = setup();
     context.squares.addBox(context.contest.id, context.alice.id, 1, 1);
     context.squares.addBox(context.contest.id, context.bob.id, 2, 2);
-    await expectRefused(context.service.clear(context.contest.id, 2, 2, context.actor('Alice')), 'ENTRY_ACCESS_DENIED', 403);
+    await expectRefused(context.service.clear(context.contest.id, 2, 2, context.actor('Alice')), 'ENTRY_ACCESS_DENIED');
     await context.service.clear(context.contest.id, 1, 1, context.actor('Alice'));
     expect(context.squares.boxesOf(context.contest.id).map((box) => box.contestEntryId)).toEqual([context.bob.id]);
   });
 
   it('refuses clearing a box nobody holds', async () => {
     const context = setup();
-    await expectRefused(context.service.clear(context.contest.id, 5, 5, context.actor('Carol')), 'SQUARES_BOX_NOT_CLAIMED', 404);
+    await expectRefused(context.service.clear(context.contest.id, 5, 5, context.actor('Carol')), 'SQUARES_BOX_NOT_CLAIMED');
   });
 
   it('closes claiming at the game\'s kickoff time, even before the game is marked under way', async () => {
     const context = setup();
     context.setNow(later(KICKOFF, 0.1));
-    await expectRefused(context.service.claim(context.contest.id, 0, 0, context.alice.id, context.actor('Alice')), 'SQUARES_CLAIMING_CLOSED', 409);
+    await expectRefused(context.service.claim(context.contest.id, 0, 0, context.alice.id, context.actor('Alice')), 'SQUARES_CLAIMING_CLOSED');
     expect((await context.service.getBoard(context.contest.id, context.actor('Alice'))).claimsOpen).toBe(false);
   });
 
@@ -431,7 +430,7 @@ describe('SquaresService claiming boxes', () => {
 
   it('hides a draft contest from members, as if it did not exist, but shows it to the commissioner', async () => {
     const context = setup({ status: ContestStatus.DRAFT });
-    await expectRefused(context.service.getBoard(context.contest.id, context.actor('Alice')), 'CONTEST_NOT_FOUND', 404);
+    await expectRefused(context.service.getBoard(context.contest.id, context.actor('Alice')), 'CONTEST_NOT_FOUND');
     await expect(context.service.getBoard(context.contest.id, context.actor('Carol'))).resolves.toMatchObject({ claimsOpen: false });
   });
 });
@@ -522,7 +521,7 @@ describe('SquaresService drawing the numbers', () => {
     expect(board.drawOpen).toBe(false);
     expect(context.entryStatus(context.alice)).toBe(ContestEntryStatus.SUBMITTED);
     expect(context.entryStatus(context.bob)).toBe(ContestEntryStatus.DRAFT);
-    await expectRefused(context.service.claim(context.contest.id, 1, 1, context.alice.id, context.actor('Alice')), 'SQUARES_CLAIMING_CLOSED', 409);
+    await expectRefused(context.service.claim(context.contest.id, 1, 1, context.alice.id, context.actor('Alice')), 'SQUARES_CLAIMING_CLOSED');
   });
 
   it('draws the same digits from the same seed, so a draw can be replayed', async () => {
@@ -537,7 +536,7 @@ describe('SquaresService drawing the numbers', () => {
   it('refuses a second draw, keeping the first draw\'s digits', async () => {
     const context = setup();
     const first = await context.service.draw(context.contest.id, context.actor('Carol'));
-    await expectRefused(context.service.draw(context.contest.id, context.actor('Carol')), 'SQUARES_ALREADY_DRAWN', 409);
+    await expectRefused(context.service.draw(context.contest.id, context.actor('Carol')), 'SQUARES_ALREADY_DRAWN');
     expect(context.squares.draws.get(context.contest.id)?.rowDigits).toEqual(first.digits?.rowDigits);
   });
 
@@ -545,7 +544,7 @@ describe('SquaresService drawing the numbers', () => {
     const context = setup();
     context.squares.addBox(context.contest.id, context.alice.id, 0, 0);
     const board = await context.service.draw(context.contest.id, context.actor('Carol'));
-    await expectRefused(context.service.draw(context.contest.id, context.actor('Carol')), 'SQUARES_ALREADY_DRAWN', 409);
+    await expectRefused(context.service.draw(context.contest.id, context.actor('Carol')), 'SQUARES_ALREADY_DRAWN');
 
     expect(context.receipts.map((drawn) => drawn.board)).toEqual([board]);
     expect(context.receipts[0].board.digits).not.toBeNull();
@@ -608,7 +607,7 @@ describe('SquaresService drawing the numbers', () => {
     context.updateGame({ status: MatchStatus.IN_PROGRESS });
     expect((await context.service.getBoard(context.contest.id, context.actor('Carol'))).drawOpen).toBe(true);
     context.updateGame({ periodScores: [period(1, 7, 0)] });
-    await expectRefused(context.service.draw(context.contest.id, context.actor('Carol')), 'SQUARES_DRAW_CLOSED', 409);
+    await expectRefused(context.service.draw(context.contest.id, context.actor('Carol')), 'SQUARES_DRAW_CLOSED');
     expect(context.squares.draws.has(context.contest.id)).toBe(false);
   });
 
@@ -736,8 +735,8 @@ describe('SquaresService drawing the numbers automatically', () => {
     expect(context.squares.draws.get(context.contest.id)).toMatchObject({ drawnByUserId: null });
     expect(context.entryStatus(context.alice)).toBe(ContestEntryStatus.SUBMITTED);
     expect(context.receipts).toHaveLength(1);
-    await expectRefused(context.service.claim(context.contest.id, 1, 1, context.alice.id, context.actor('Alice')), 'SQUARES_CLAIMING_CLOSED', 409);
-    await expectRefused(context.service.clear(context.contest.id, 0, 0, context.actor('Carol')), 'SQUARES_CLAIMING_CLOSED', 409);
+    await expectRefused(context.service.claim(context.contest.id, 1, 1, context.alice.id, context.actor('Alice')), 'SQUARES_CLAIMING_CLOSED');
+    await expectRefused(context.service.clear(context.contest.id, 0, 0, context.actor('Carol')), 'SQUARES_CLAIMING_CLOSED');
   });
 
   it('draws nothing while the Game\'s lock is still ahead, however close', async () => {
@@ -765,7 +764,7 @@ describe('SquaresService drawing the numbers automatically', () => {
 
     await expect(context.repos.squares.findDueForAutoDraw(later(KICKOFF, 2))).resolves.toEqual([context.contest.id]);
     expect((await context.service.getBoard(context.contest.id, context.actor('Alice'))).claimsOpen).toBe(false);
-    await expectRefused(context.service.claim(context.contest.id, 1, 1, context.alice.id, context.actor('Alice')), 'SQUARES_CLAIMING_CLOSED', 409);
+    await expectRefused(context.service.claim(context.contest.id, 1, 1, context.alice.id, context.actor('Alice')), 'SQUARES_CLAIMING_CLOSED');
     await expect(context.service.drawWhenDue(context.contest.id)).resolves.toBe('drawn');
 
     // A new date sent after the lock passed moves nothing: the lock stays where it froze.

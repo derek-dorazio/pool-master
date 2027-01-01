@@ -7,30 +7,8 @@
  * override changes in the same transaction.
  */
 
-import { AdminOverrideCloseReason, AdminOverrideKind, AdminOverrideStatus, ProviderSyncFindingKind, type AdminOverrideSyncEffect, type OverrideFindingKind, type StandingAdminOverride } from '@poolmaster/shared/domain';
-import { AdminOverridePolicy, type AdminOverrideFactPolicy } from './fact-policies';
-
-/** What the automatic writer does with the incoming value. */
-export const AutoWriteDecision = {
-  /** No override stands in the way: write as the writer always does. */
-  WRITE: 'WRITE',
-  /** The admin's value stands: the incoming value is not written. */
-  KEEP_ENTRY: 'KEEP_ENTRY',
-  /** The incoming value replaces the admin's, and the override closes. */
-  CLOSE_ENTRY_AND_WRITE: 'CLOSE_ENTRY_AND_WRITE',
-  /** The incoming value is the stored one: nothing to write, and the override closes. */
-  CLOSE_ENTRY_AGREED: 'CLOSE_ENTRY_AGREED',
-} as const;
-export type AutoWriteDecision = (typeof AutoWriteDecision)[keyof typeof AutoWriteDecision];
-
-/** What the kept or replaced entry asks of the findings list: the finding it raises. */
-export const AutoWriteFlag = {
-  /** The feed differs from a correction nobody has ruled on (S6, S7, S10): raise or bump its warning. */
-  FEED_DISAGREES: ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE,
-  /** The feed's different value replaced a fill (S3): raise its warning. */
-  FILL_REPLACED: ProviderSyncFindingKind.ADMIN_FILL_REPLACED,
-} as const satisfies Record<string, OverrideFindingKind>;
-export type AutoWriteFlag = (typeof AutoWriteFlag)[keyof typeof AutoWriteFlag];
+import { AdminOverrideCloseReason, AdminOverrideKind, AdminOverrideStatus, type AdminOverrideSyncEffect, type StandingAdminOverride, AdminOverridePolicy, AutoWriteDecision, AutoWriteFlag } from '@poolmaster/shared/domain';
+import { type AdminOverrideFactPolicy } from './fact-policies';
 
 /** An override the findings list hears about after a write, and why. */
 export interface AdminOverrideFlagRaise {

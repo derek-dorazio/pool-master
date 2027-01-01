@@ -1,15 +1,10 @@
 import { TEST_SCORING } from '../../support/scoring-fixtures';
-import { LineupIssueKind, ContestType, TemplateCoverageMode, isRosterContestType, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { LineupIssueKind, ContestType, TemplateCoverageMode, isRosterContestType, SportEventParticipantStatus, SelectionRejectCode } from '@poolmaster/shared/domain';
 import type { ContestConfiguration } from '@poolmaster/shared/domain';
 import { budgetPickSelectionEngine } from '../../../packages/core-api/src/modules/selections/selection-engines/budget-pick';
 import { randomDrawSelectionEngine } from '../../../packages/core-api/src/modules/selections/selection-engines/random-draw';
 import { getSelectionEngine } from '../../../packages/core-api/src/modules/selections/selection-engines/registry';
-import {
-  SelectionOutcomeKind,
-  SelectionRejectCode,
-  type EntryPick,
-  type SelectionRequest,
-} from '../../../packages/core-api/src/modules/selections/selection-engines/selection-engine';
+import { SelectionOutcomeKind, type EntryPick, type SelectionRequest } from '../../../packages/core-api/src/modules/selections/selection-engines/selection-engine';
 import {
   resolveTieredPlacement,
   tieredSelectionEngine,

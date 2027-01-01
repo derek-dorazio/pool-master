@@ -13,6 +13,7 @@ import { createEventOnSlots } from '../../support/slotted-events';
 import { syncLeagueTo } from '../../support/league-sync';
 import { nameSlotDefinitionFor, syncSlotsFor } from '../../support/sync-slots';
 import { vendor } from '../../support/provider-places';
+import { eventViewOf } from '../../../packages/core-api/src/modules/events/event-standing';
 
 // Creating and importing events against real Postgres (#1253): each writes its events,
 // their series, rounds and default tiers in a fixed number of queries however many events, and
@@ -189,8 +190,9 @@ describe('Importing a provider\'s Season of events (#1253, #2003)', () => {
     );
     // The events just made are answered without how they are fed, which the read says.
     for (const [index, summary] of created.entries()) {
-      const { sync, ...read } = await sportEvents.requireAdminSummary(summary.event.id);
-      expect(summary).toEqual(read);
+      const answered = await sportEvents.requireAdminSummary(summary.event.id);
+      const { sync } = answered;
+      expect(eventViewOf({ ...summary, sync }, new Date())).toEqual(answered);
       expect(sync.providerMappings).toEqual([{ providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', externalId: slate[index]?.externalId }]);
     }
     const first = expectDefined(created[0]);

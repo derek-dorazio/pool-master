@@ -55,12 +55,13 @@ import {
   tiebreakerDistance,
   openingRoundNumber,
   itemAt,
+  PickHolderKind,
 } from '@poolmaster/shared/domain';
 import type { EventBracketSeats } from '../../events/event-bracket-seats-reader';
 import { proposeRoundMatchups, reseededRounds, type ReseedBye } from '../../events/bracket-reseed';
 import { slotTiebreakerGame } from './game-picks';
 import { byeEntries, upsetBonusFor } from './score-team';
-import { holderIdOf, holderOf, PickHolderKind, sameHolder, teamHolder, type PickHolder, type PickTeamColumns } from './pick-holder';
+import { holderIdOf, holderOf, sameHolder, teamHolder, type PickHolder, type PickTeamColumns } from './pick-holder';
 
 /** One bracket pick: a team, or a play-in-fed seat (10h.2f.2), an entry says wins one game. Exactly one is set. */
 export interface BracketPick extends PickTeamColumns {

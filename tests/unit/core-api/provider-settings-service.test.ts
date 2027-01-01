@@ -114,7 +114,7 @@ describe('ProviderSettingsService (#1997)', () => {
     const { service, table, logger } = await setup();
 
     await expect(service.updateProvider(PROVIDER_ID, { webhooksEnabled: true, connection: { requestsPerMinute: 9 } }))
-      .rejects.toMatchObject({ code: 'PROVIDER_WEBHOOK_SECRET_MISSING', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'PROVIDER_WEBHOOK_SECRET_MISSING'});
     expect(table.byCode(ProviderCode.BALLDONTLIE)?.connection?.requestsPerMinute).toBe(600);
     expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'ingestion.providerSettings.webhookSecretMissing' }), expect.any(String));
   });
@@ -129,8 +129,8 @@ describe('ProviderSettingsService (#1997)', () => {
     const { service } = await setup();
     const missing = '00000000-0000-4000-8000-000000000000';
 
-    await expect(service.updateProvider(missing, { connection: { requestsPerMinute: 9 } })).rejects.toMatchObject({ code: 'PROVIDER_NOT_FOUND', statusCode: 404 });
-    await expect(service.updateProvider(missing, { webhooksEnabled: true })).rejects.toMatchObject({ code: 'PROVIDER_NOT_FOUND', statusCode: 404 });
+    await expect(service.updateProvider(missing, { connection: { requestsPerMinute: 9 } })).rejects.toMatchObject({ code: 'PROVIDER_NOT_FOUND'});
+    await expect(service.updateProvider(missing, { webhooksEnabled: true })).rejects.toMatchObject({ code: 'PROVIDER_NOT_FOUND'});
   });
 
   it('saves one of a provider\'s leagues, and this task takes the provider with it at once', async () => {
@@ -147,7 +147,7 @@ describe('ProviderSettingsService (#1997)', () => {
     const { service } = await setup();
 
     await expect(service.updateLeague(PROVIDER_ID, '00000000-0000-4000-8000-000000000000', { isEnabled: false }))
-      .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_NOT_FOUND', statusCode: 404 });
+      .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_NOT_FOUND'});
   });
 
   describe('turning a provider\'s player stats off while a Clutch Card runs (#3536)', () => {
@@ -173,7 +173,7 @@ describe('ProviderSettingsService (#1997)', () => {
       });
 
       const refused: unknown = await service.updateProvider(PROVIDER_ID, { hasPlayerStats: false }).catch((error: unknown) => error);
-      expect(refused).toMatchObject({ code: 'PROVIDER_CLUTCH_CARD_RUNNING', statusCode: 409 });
+      expect(refused).toMatchObject({ code: 'PROVIDER_CLUTCH_CARD_RUNNING'});
       expect(refused instanceof Error ? refused.message : '').toContain('Masters Clutch Card (PGA Tour)');
       expect(refused).toMatchObject({ details: { strandedClutchCards: [{ contestId: 'c1', name: 'Masters Clutch Card', sportLeagueId: 'sl-PGA Tour', sportLeagueName: 'PGA Tour' }], strandedClutchCardTotal: 1 } });
       expect(clutchCards.findUnfinishedPlayerPickContests).toHaveBeenCalledWith(['sl-PGA Tour']);
@@ -209,7 +209,7 @@ describe('ProviderSettingsService (#1997)', () => {
       const mlb = BALLDONTLIE_TEST_LEAGUES.find((league) => league.code === 'mlb');
 
       await expect(service.updateLeague(PROVIDER_ID, mlb?.id ?? '', { typicalGameMinutes: 200, loadExpectations: EXPECTATIONS }))
-        .rejects.toMatchObject({ code: 'PROVIDER_TAKES_NO_DOCUMENTS', statusCode: 422, message: 'BALLDONTLIE is read over the network, so nothing is loaded for its leagues and they take no expected gap between loads.' });
+        .rejects.toMatchObject({ code: 'PROVIDER_TAKES_NO_DOCUMENTS', message: 'BALLDONTLIE is read over the network, so nothing is loaded for its leagues and they take no expected gap between loads.' });
       expect(table.findLeague(mlb?.id ?? '')?.league).toMatchObject({ typicalGameMinutes: mlb?.typicalGameMinutes, loadExpectations: [] });
     });
 
@@ -228,8 +228,8 @@ describe('ProviderSettingsService (#1997)', () => {
     it('refuses with 422 PROVIDER_NOT_CALLED a change to its connection or switching its webhooks on, saving nothing', async () => {
       const { service, table } = await setup({ rows: [poolmasterTestProvider()] });
 
-      await expect(service.updateProvider(POOLMASTER_ID, { connection: { requestsPerMinute: 9 } })).rejects.toMatchObject({ code: 'PROVIDER_NOT_CALLED', statusCode: 422 });
-      await expect(service.updateProvider(POOLMASTER_ID, { webhooksEnabled: true })).rejects.toMatchObject({ code: 'PROVIDER_NOT_CALLED', statusCode: 422 });
+      await expect(service.updateProvider(POOLMASTER_ID, { connection: { requestsPerMinute: 9 } })).rejects.toMatchObject({ code: 'PROVIDER_NOT_CALLED'});
+      await expect(service.updateProvider(POOLMASTER_ID, { webhooksEnabled: true })).rejects.toMatchObject({ code: 'PROVIDER_NOT_CALLED'});
       expect(table.byCode(ProviderCode.POOLMASTER)).toMatchObject({ connection: null, webhooksEnabled: false });
     });
 
@@ -253,21 +253,21 @@ describe('ProviderSettingsService (#1997)', () => {
       await service.createLeague(POOLMASTER_ID, NEW_LEAGUE);
 
       await expect(service.createLeague(POOLMASTER_ID, { ...NEW_LEAGUE, name: 'Another' }))
-        .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_CODE_TAKEN', statusCode: 409, message: 'PoolMaster already has a league with the code "tour".' });
+        .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_CODE_TAKEN', message: 'PoolMaster already has a league with the code "tour".' });
       expect(table.byCode(ProviderCode.POOLMASTER)?.leagues).toHaveLength(1);
     });
 
     it('refuses with 422 PROVIDER_LEAGUES_NOT_ADDABLE a league for a provider the API calls, whose leagues are the ones its feed reads', async () => {
       const { service, table } = await setup();
 
-      await expect(service.createLeague(PROVIDER_ID, NEW_LEAGUE)).rejects.toMatchObject({ code: 'PROVIDER_LEAGUES_NOT_ADDABLE', statusCode: 422 });
+      await expect(service.createLeague(PROVIDER_ID, NEW_LEAGUE)).rejects.toMatchObject({ code: 'PROVIDER_LEAGUES_NOT_ADDABLE'});
       expect(table.byCode(ProviderCode.BALLDONTLIE)?.leagues.map((league) => league.code)).not.toContain('tour');
     });
 
     it('answers 404 PROVIDER_NOT_FOUND for a league added to a provider with no row', async () => {
       const { service } = await setup({ rows: [poolmasterTestProvider()] });
 
-      await expect(service.createLeague('00000000-0000-4000-8000-000000000000', NEW_LEAGUE)).rejects.toMatchObject({ code: 'PROVIDER_NOT_FOUND', statusCode: 404 });
+      await expect(service.createLeague('00000000-0000-4000-8000-000000000000', NEW_LEAGUE)).rejects.toMatchObject({ code: 'PROVIDER_NOT_FOUND'});
     });
   });
 
@@ -295,7 +295,7 @@ describe('ProviderSettingsService (#1997)', () => {
     it('refuses with 403 TEST_DATA_NOT_ALLOWED where the environment allows no test data, writes no row and logs the refusal', async () => {
       const { service, table, repository, logger } = await setup({ allowsTestData: false });
 
-      await expect(service.createTestDataProvider()).rejects.toMatchObject({ code: 'TEST_DATA_NOT_ALLOWED', statusCode: 403 });
+      await expect(service.createTestDataProvider()).rejects.toMatchObject({ code: 'TEST_DATA_NOT_ALLOWED'});
 
       expect(table.byCode(ProviderCode.TEST_DATA)).toBeUndefined();
       expect((await repository.findAll()).map((row) => row.code)).not.toContain(ProviderCode.TEST_DATA);

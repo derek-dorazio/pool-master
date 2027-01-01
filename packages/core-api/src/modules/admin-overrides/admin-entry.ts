@@ -14,25 +14,12 @@ import {
   type AdminOverrideKey,
   type FactSource,
   type StandingAdminOverride,
+  AdminEntryRefusal,
+  AdminOverridePolicy,
 } from '@poolmaster/shared/domain';
 import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
-import { AdminOverridePolicy, type AdminOverrideFactPolicy } from './fact-policies';
+import { type AdminOverrideFactPolicy } from './fact-policies';
 import { lockScopeOfFacts, type AdminOverrideScopeAtOf, type AdminOverrideScopeLock } from './scope-locks';
-
-/** Why an admin's entry is refused. */
-export const AdminEntryRefusal = {
-  /** The value entered is the one the fact already holds: the feed's, or the standing override's (A3). */
-  SAME_VALUE: 'SAME_VALUE',
-  /** The feed states the full value of a fact an admin may only fill in (A4), or of one no admin writes. */
-  FEED_STATES_IT: 'FEED_STATES_IT',
-  /**
-   * The value entered is the one removing the standing override would write (#3510,
-   * `valueRemovalWrites`): the feed's value it holds out, else the fact's unstated value. The way
-   * back is Remove, so no second override stacks on the first.
-   */
-  REMOVE_TO_RESTORE: 'REMOVE_TO_RESTORE',
-} as const;
-export type AdminEntryRefusal = (typeof AdminEntryRefusal)[keyof typeof AdminEntryRefusal];
 
 export type AdminEntryDecision =
   | { refused: AdminEntryRefusal }

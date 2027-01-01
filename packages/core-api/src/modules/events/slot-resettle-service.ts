@@ -31,7 +31,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { BackgroundJobRepository, ContestResettleRepository, LeagueRepository, ResettleCandidate, ResettleCandidateFilter, SlotPlayReader, SlotStatusRepository, EventSlotState, SportEventRepository } from '@poolmaster/shared/db';
-import { ContestStatus, ContestType, isSlotChangedAfterCompleted, SeasonSlotStatus, type BackgroundJobOutcome, type AutomaticResettle, type BackgroundJobRequest, type QueuedResettle, type SlotResettleConsequence } from '@poolmaster/shared/domain';
+import { CodedError, ContestStatus, ContestType, isSlotChangedAfterCompleted, SeasonSlotStatus, type BackgroundJobOutcome, type AutomaticResettle, type BackgroundJobRequest, type QueuedResettle, type SlotResettleConsequence, type SlotResettleRefusal, RESETTLE_GIVE_UP_AFTER_MS } from '@poolmaster/shared/domain';
 import type { JobRequests } from '../background-jobs/background-job-queue';
 import { QueuesJobs, RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import type { BackgroundJobContext } from '../background-jobs/background-job-runner';
@@ -39,11 +39,9 @@ import { yearClosedRefusal, type ChampionshipYearFrozenRead } from '../champions
 import type { ContestSettlementService } from '../contests/contest-settlement-service';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
-import { SportEventError } from './errors';
 import type { SlotResettleNotices } from '../notifications/slot-resettle-notices';
 import type { SlotResettleContestLine } from '../email/system-email-templates';
 import {
-  RESETTLE_GIVE_UP_AFTER_MS,
   ResettleOf,
   closeResettledSlotFindingsJob,
   resettleContestJob,
@@ -91,9 +89,6 @@ export interface SlotResettlePreview {
   canResettle: boolean;
   consequence: SlotResettleConsequence;
 }
-
-/** Why a Re-settle of the slot is refused, or null when it is allowed. */
-type SlotResettleRefusal = 'SEASON_SLOT_NOT_COMPLETED' | 'CHAMPIONSHIP_YEAR_CLOSED';
 
 /**
  * The one place a Re-settle's refusals are decided, from the slot's status, whether its championship
@@ -155,7 +150,7 @@ export class SlotResettleService {
     const [yearFrozen, consequence] = await Promise.all([this.deps.years.isFrozen({ seasonSlotId }), this.consequenceOf(slot)]);
     const refusal = resettleRefusalOf(slot, yearFrozen, consequence);
     if (refusal === 'SEASON_SLOT_NOT_COMPLETED') {
-      throw new SportEventError(`Season slot ${seasonSlotId} is ${slot.status}, not COMPLETED, and no squares contest on it has settled: it has nothing settled to correct.`, refusal, 409);
+      throw new CodedError(refusal, `Season slot ${seasonSlotId} is ${slot.status}, not COMPLETED, and no squares contest on it has settled: it has nothing settled to correct.`);
     }
     if (refusal === 'CHAMPIONSHIP_YEAR_CLOSED') {
       throw yearClosedRefusal(`Season slot ${seasonSlotId}`);
@@ -381,14 +376,14 @@ export class SlotResettleService {
     const play = await this.deps.slotPlays.findOfSlot({ sportEventId, seasonSlotId });
     if (play === null) return false;
     const event = await this.deps.sportEvents.findScoringFamily(sportEventId);
-    if (!event) throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'SPORT_EVENT_NOT_FOUND', 404);
+    if (!event) throw new CodedError('SPORT_EVENT_NOT_FOUND', `Sport event ${sportEventId} was not found.`);
     return isSlotChangedAfterCompleted(event.scoringFamily, { current: status, ...play });
   }
 
   private async requireSlot(sportEventId: string, seasonSlotId: string) {
     const [slot] = await this.deps.slots.findSlots([{ sportEventId, seasonSlotId }]);
     if (slot === undefined) {
-      throw new SportEventError(`Sport event ${sportEventId} covers no Season slot ${seasonSlotId}.`, 'SEASON_SLOT_NOT_FOUND', 404);
+      throw new CodedError('SEASON_SLOT_NOT_FOUND', `Sport event ${sportEventId} covers no Season slot ${seasonSlotId}.`);
     }
     return slot;
   }

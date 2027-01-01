@@ -1381,7 +1381,14 @@ export const PickPreviewRefusalOrder = explicitOrder<PickPreviewRefusal>({
 export const ProviderSyncRunStatus = {
   SUBMITTED: 'SUBMITTED',
   IN_PROGRESS: 'IN_PROGRESS',
+  /** The run finished and every item it took was done. */
   COMPLETED: 'COMPLETED',
+  /**
+   * The run finished, and at least one item was done and at least one was not (#4476): each item
+   * left undone is recorded with why, and `errorCount` is how many. Final.
+   */
+  COMPLETED_WITH_ITEM_ERRORS: 'COMPLETED_WITH_ITEM_ERRORS',
+  /** The run itself could not do its work: its source did not answer, or nothing it took was done. */
   FAILED: 'FAILED',
   CANCELLED: 'CANCELLED',
 } as const;
@@ -1391,8 +1398,9 @@ export const ProviderSyncRunStatusOrder = explicitOrder<ProviderSyncRunStatus>({
   [ProviderSyncRunStatus.SUBMITTED]: 0,
   [ProviderSyncRunStatus.IN_PROGRESS]: 1,
   [ProviderSyncRunStatus.COMPLETED]: 2,
-  [ProviderSyncRunStatus.FAILED]: 3,
-  [ProviderSyncRunStatus.CANCELLED]: 4,
+  [ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS]: 3,
+  [ProviderSyncRunStatus.FAILED]: 4,
+  [ProviderSyncRunStatus.CANCELLED]: 5,
 });
 
 /** Why a provider sync run ended as it did, where its status alone does not say (#2095). */
@@ -2966,6 +2974,11 @@ export const JobErrorType = {
   BAD_DATA: 'BAD_DATA',
   /** A check the job runs first did not pass, such as an event's ready checks before release. */
   CHECK_FAILED: 'CHECK_FAILED',
+  /**
+   * The source answered and the run took items, and not one of them was done (#4476): in practice
+   * the source changed shape. The items and why each failed are on the job's result.
+   */
+  NO_ITEM_DONE: 'NO_ITEM_DONE',
   /** Anything else. */
   OTHER: 'OTHER',
 } as const;
@@ -2977,7 +2990,8 @@ export const JobErrorTypeOrder = explicitOrder<JobErrorType>({
   [JobErrorType.PROVIDER_ERROR]: 2,
   [JobErrorType.BAD_DATA]: 3,
   [JobErrorType.CHECK_FAILED]: 4,
-  [JobErrorType.OTHER]: 5,
+  [JobErrorType.NO_ITEM_DONE]: 5,
+  [JobErrorType.OTHER]: 6,
 });
 
 /** Where one in-memory ingestion job is; a provider sync run records the job's outcome. */
@@ -4179,9 +4193,15 @@ export const BackgroundJobStatus = {
   QUEUED: 'QUEUED',
   /** Claimed by a server task until its lease ends; a lease that ends unfinished makes it due again. */
   RUNNING: 'RUNNING',
-  /** Its handler finished. */
+  /** Its handler finished, and every item it took was done. */
   SUCCEEDED: 'SUCCEEDED',
-  /** Its last try failed, or its payload was invalid; it will not run again. */
+  /**
+   * Its handler finished, and at least one of its items was done and at least one was not (#4476):
+   * each item left undone is on its result with why, and `itemErrorCount` is how many. Nothing runs
+   * it again by itself.
+   */
+  COMPLETED_WITH_ITEM_ERRORS: 'COMPLETED_WITH_ITEM_ERRORS',
+  /** The job itself could not do its work: its last try threw, its payload was invalid, or not one of its items was done. */
   FAILED: 'FAILED',
   /**
    * A FAILED job a root admin closed without running it again (#3309): its failure is known and
@@ -4195,8 +4215,57 @@ export const BackgroundJobStatusOrder = explicitOrder<BackgroundJobStatus>({
   [BackgroundJobStatus.QUEUED]: 0,
   [BackgroundJobStatus.RUNNING]: 1,
   [BackgroundJobStatus.SUCCEEDED]: 2,
-  [BackgroundJobStatus.FAILED]: 3,
-  [BackgroundJobStatus.CLOSED]: 4,
+  [BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS]: 3,
+  [BackgroundJobStatus.FAILED]: 4,
+  [BackgroundJobStatus.CLOSED]: 5,
+});
+
+/**
+ * What a job type's items are (#4476): the separate things one job of the type does, each of which
+ * can be done or fail on its own. Each job type says it once, on its definition
+ * (`BackgroundJobTypeDefinition.items`). A type with items answers the ones that failed as item
+ * errors; a type with none cannot.
+ */
+export const BackgroundJobItemKind = {
+  /** The job does one thing: it is done or it failed, and it answers no item errors. */
+  NONE: 'NONE',
+  /** The job's own parts, each committed apart from the others (an `InParts` job): one Season of a league's events. */
+  PART: 'PART',
+} as const;
+export type BackgroundJobItemKind = (typeof BackgroundJobItemKind)[keyof typeof BackgroundJobItemKind];
+/** The order the values are declared in. */
+export const BackgroundJobItemKindOrder = explicitOrder<BackgroundJobItemKind>({
+  [BackgroundJobItemKind.NONE]: 0,
+  [BackgroundJobItemKind.PART]: 1,
+});
+
+/**
+ * Who runs a job of the type again after it FAILED (#4476; architecture's answer 2 on #4468): each
+ * job type says it once, on its definition (`BackgroundJobTypeDefinition.rerunBy`). It is not
+ * whether a second run is safe, which is `safeToRerun`.
+ */
+export const BackgroundJobRerunBy = {
+  /**
+   * Work no schedule is sure to find again: follow-up work queued once, and any type a change can
+   * queue for a subject its schedule's pass does not read. The job runner tries it again after each
+   * wait of the system config's `rerun`.
+   */
+  QUEUE: 'QUEUE',
+  /**
+   * Work a schedule starts again anyway (a sync tick, a sweep), whatever queued the job that failed:
+   * its pass picks what is due and not done, never what came due since its last pass. The runner
+   * does not try it again; the next scheduled run is the rerun.
+   */
+  SCHEDULE: 'SCHEDULE',
+  /** Work only a person starts: the runner does not try it again; the person sees the failure and decides. */
+  STARTER: 'STARTER',
+} as const;
+export type BackgroundJobRerunBy = (typeof BackgroundJobRerunBy)[keyof typeof BackgroundJobRerunBy];
+/** The order the values are declared in. */
+export const BackgroundJobRerunByOrder = explicitOrder<BackgroundJobRerunBy>({
+  [BackgroundJobRerunBy.QUEUE]: 0,
+  [BackgroundJobRerunBy.SCHEDULE]: 1,
+  [BackgroundJobRerunBy.STARTER]: 2,
 });
 
 /**

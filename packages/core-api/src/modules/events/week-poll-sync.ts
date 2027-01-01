@@ -38,9 +38,10 @@ import {
   type ProviderWeekPoll,
   type AdminOverrideSyncEffect,
   type WeekPollAsk,
+  type AutoWriteDecision,
 } from '@poolmaster/shared/domain';
 import type { AdminOverrideRepository, SportLeagueParticipantProviderMappingRepository, WeekPollReader, WeekPollWriter } from '@poolmaster/shared/db';
-import { decideAutoWrite, type AdminOverrideFlagRaise, type AutoWriteDecision } from '../admin-overrides/decide-auto-write';
+import { decideAutoWrite, type AdminOverrideFlagRaise } from '../admin-overrides/decide-auto-write';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type WeekPollRank } from '../admin-overrides/fact-policies';
 import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
 import { OVERRIDE_DISPOSITIONS } from '../ingestion/core/sync-write-diagnostics';

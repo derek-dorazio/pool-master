@@ -3,8 +3,8 @@
  * field row or a play-in-fed seat, and `pickedTeamOf` the team a holder means now.
  */
 import { expect } from '@jest/globals';
-import { MatchSideOutcome, type SportEventRoundMatchResults, type SportEventRoundMatchSide } from '@poolmaster/shared/domain';
-import { holderIdOf, holderOf, PickHolderKind } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/pick-holder';
+import { MatchSideOutcome, type SportEventRoundMatchResults, type SportEventRoundMatchSide, PickHolderKind } from '@poolmaster/shared/domain';
+import { holderIdOf, holderOf } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/pick-holder';
 import { pickedTeamOf, type FedSeat } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/bracket-picks';
 
 const SEAT: FedSeat = { seasonSeatId: 'seat-16', sportEventRoundMatchId: 'm1', sideNumber: 2, seed: 16, seedGroupId: null, candidateParticipantIds: ['howard', 'wagner'] };

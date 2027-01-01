@@ -6,9 +6,28 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { ContestCatalogEntry, ContestSetupRepository, ContestSetupEdit, ContestTypeDefinitionReader, SlotDefinitionReader, SlotKindDefinitionReader } from '@poolmaster/shared/db';
 import type { ClutchCardOfferingReader } from '../sport-catalog/clutch-card-offering-reader';
-import type { ApiErrorCode } from '@poolmaster/contract';
 import type { UpdateContestConfigTemplateRequest, ContestConfigTemplateChoiceDto, ContestConfigTemplateDto } from '@poolmaster/shared/dto';
-import { getSportDefinition, keepingUnsentSettings, type ContestRulesLimits, contestRulesLimits, contestRulesProblem, isParticipantScoring, isPickEmScoring, offeredTemplates, playerPickLeagueIds, rankedTopNUnavailable, templateCoverageProblem, TemplateCoverageProblem, type ContestConfigTemplate, type ContestRulesRequest, type ContestType, type Sport, storedContestRules, type TemplateChoice } from '@poolmaster/shared/domain';
+import {
+  CodedError,
+  getSportDefinition,
+  keepingUnsentSettings,
+  contestRulesLimits,
+  contestRulesProblem,
+  isParticipantScoring,
+  isPickEmScoring,
+  offeredTemplates,
+  playerPickLeagueIds,
+  rankedTopNUnavailable,
+  templateCoverageProblem,
+  TemplateCoverageProblem,
+  type ContestConfigTemplate,
+  type ContestRulesLimits,
+  type ContestRulesRequest,
+  type ContestType,
+  type Sport,
+  storedContestRules,
+  type TemplateChoice,
+} from '@poolmaster/shared/domain';
 import { mapContestConfigTemplateDto, mapContestTemplateChoiceDto } from '../../mappers/contest-management.mapper';
 import type { LeaguePollSizes } from '../sport-catalog/league-poll-sizes';
 import { contestRulesProblemRefusal } from '../contest-management/contest-rules-problem';
@@ -24,80 +43,10 @@ function createNoopLogger(): Pick<FastifyBaseLogger, 'debug' | 'info' | 'warn' |
   };
 }
 
-export class ContestConfigTemplateNotFoundError extends Error {
-  constructor(templateId: string) {
-    super(`Contest config template not found: ${templateId}`);
-    this.name = 'ContestConfigTemplateNotFoundError';
-  }
-}
 
-/** A template's rules must be its own contest type's shape (#93). */
-export class ContestConfigTemplateRulesMismatchError extends Error {
-  constructor(templateContestType: string, rulesContestType: string) {
-    super(`This template is ${templateContestType}, so its configuration must be ${templateContestType} rules, not ${rulesContestType}.`);
-    this.name = 'ContestConfigTemplateRulesMismatchError';
-  }
-}
 
-/**
- * A template's scoring settings must be its own definition's (#2018): an edit changes the settings,
- * never the definition, and sends none where its scoring takes none (a survivor's, a squares grid's).
- */
-export class ContestConfigTemplateScoringMismatchError extends Error {
-  constructor(templateScoringDefinition: string, requestedScoringDefinition: string, takesSettings = true) {
-    super(takesSettings
-      ? `This template is scored by ${templateScoringDefinition}, so its scoring settings must be ${templateScoringDefinition} settings, not ${requestedScoringDefinition}.`
-      : `This template is scored by ${templateScoringDefinition}, which takes no settings.`);
-    this.name = 'ContestConfigTemplateScoringMismatchError';
-  }
-}
 
-/**
- * A template's ranked pick'em top N its league cannot take (#2165): its feed sends no weekly poll,
- * or the poll ranks fewer teams.
- */
-export class ContestConfigTemplateRankedTopNError extends Error {
-  readonly code = 'PICK_EM_RANKED_TOP_N_UNAVAILABLE';
-  constructor(rankedTopNMax: number | null) {
-    super(rankedTopNMax === null
-      ? 'This league\'s feed sends no weekly poll, so its pick\'em can\'t be narrowed to ranked games.'
-      : `A ranked pick'em's top N is at most ${rankedTopNMax}, the teams the league's weekly poll ranks.`);
-    this.name = 'ContestConfigTemplateRankedTopNError';
-  }
-}
-
-/**
- * A template's rules no contest could be made from (#2626): the same `contestRulesProblem` a
- * contest is held to, so every Create contest from a saved template can pass it.
- */
-export class ContestConfigTemplateRulesProblemError extends Error {
-  constructor(readonly code: ApiErrorCode, message: string) {
-    super(message);
-    this.name = 'ContestConfigTemplateRulesProblemError';
-  }
-}
-
-/**
- * The slots a template edit lists do not fit it (#2010): a definition not of its sport league, or
- * a coverage the listed slots refuse (`templateCoverageProblem`).
- */
-export class ContestConfigTemplateCoverageError extends Error {
-  constructor(
-    readonly code:
-      | 'CONTEST_CONFIG_TEMPLATE_UNKNOWN_SLOT'
-      | 'CONTEST_CONFIG_TEMPLATE_SPANS_COMPETITIONS'
-      | 'CONTEST_CONFIG_TEMPLATE_SEASON_NOT_ALLOWED'
-      | 'CONTEST_CONFIG_TEMPLATE_COVERAGE_MODE_IN_USE'
-      | 'CONTEST_CONFIG_TEMPLATE_ALL_LISTED_SPANS_EVENTS'
-      | 'CONTEST_CONFIG_TEMPLATE_BRACKET_OUTSIDE_KNOCKOUT',
-    message: string,
-  ) {
-    super(message);
-    this.name = 'ContestConfigTemplateCoverageError';
-  }
-}
-
-const COVERAGE_PROBLEM_ERRORS: Record<TemplateCoverageProblem, { code: ContestConfigTemplateCoverageError['code']; message: string }> = {
+const COVERAGE_PROBLEM_ERRORS: Record<TemplateCoverageProblem, { code: CodedError['code']; message: string }> = {
   [TemplateCoverageProblem.SPANS_COMPETITIONS]: {
     code: 'CONTEST_CONFIG_TEMPLATE_SPANS_COMPETITIONS',
     message: 'A template covering more than one slot per contest (ALL_LISTED, FROM_SLOT) must list slots of one competition: no contest crosses competitions, except a SEASON contest.',
@@ -285,7 +234,7 @@ export class ContestConfigTemplateService {
 
     const existing = await this.repository.findSetupById(templateId);
     if (!existing) {
-      throw new ContestConfigTemplateNotFoundError(templateId);
+      throw new CodedError('CONTEST_CONFIG_TEMPLATE_NOT_FOUND', `Contest config template not found: ${templateId}`);
     }
     if (input.configuration && input.configuration.contestType !== existing.contestType) {
       this.logger.warn({
@@ -293,20 +242,25 @@ export class ContestConfigTemplateService {
         templateContestType: existing.contestType,
         rulesContestType: input.configuration.contestType,
       }, 'contest template admin update refused for rules of another contest type');
-      throw new ContestConfigTemplateRulesMismatchError(existing.contestType, input.configuration.contestType);
+      throw new CodedError(
+        'CONTEST_CONFIG_TEMPLATE_RULES_MISMATCH',
+        `This template is ${existing.contestType}, so its configuration must be ${existing.contestType} rules, not ${input.configuration.contestType}.`,
+      );
     }
 
     await this.assertCoverageFits(existing, input);
     const pollRankCount = (await this.pollSizes.ofLeagues([existing.sportLeagueId])).get(existing.sportLeagueId) ?? null;
     if (input.configuration !== undefined && rankedTopNUnavailable(input.configuration, { rankedTopNMax: pollRankCount })) {
       this.logger.warn({ templateId, pollRankCount }, 'contest template admin update refused for a ranked top N its league cannot take');
-      throw new ContestConfigTemplateRankedTopNError(pollRankCount);
+      throw new CodedError('PICK_EM_RANKED_TOP_N_UNAVAILABLE', pollRankCount === null
+      ? 'This league\'s feed sends no weekly poll, so its pick\'em can\'t be narrowed to ranked games.'
+      : `A ranked pick'em's top N is at most ${pollRankCount}, the teams the league's weekly poll ranks.`);
     }
     const rulesProblem = input.configuration === undefined ? null : contestRulesProblem(input.configuration, input.configuration.maxEntriesPerSquad, existing.typeDefinition);
     if (rulesProblem !== null) {
       this.logger.warn({ templateId, problem: rulesProblem.kind }, 'contest template admin update refused for rules no contest could be made from');
       const { code, message } = contestRulesProblemRefusal(rulesProblem);
-      throw new ContestConfigTemplateRulesProblemError(code, message);
+      throw new CodedError(code, message);
     }
     const scoring = input.configuration?.scoring;
     // Settings of the template's own definition, and only where its scoring takes settings: a
@@ -318,7 +272,9 @@ export class ContestConfigTemplateService {
         templateScoringDefinition: existing.scoring.scoringDefinition,
         requestedScoringDefinition: scoring.scoringDefinition,
       }, 'contest template admin update refused for scoring of another definition');
-      throw new ContestConfigTemplateScoringMismatchError(existing.scoring.scoringDefinition, scoring.scoringDefinition, takesSettings);
+      throw new CodedError('CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH', takesSettings
+          ? `This template is scored by ${existing.scoring.scoringDefinition}, so its scoring settings must be ${existing.scoring.scoringDefinition} settings, not ${scoring.scoringDefinition}.`
+          : `This template is scored by ${existing.scoring.scoringDefinition}, which takes no settings.`);
     }
 
     // Only an active template can be the default: deactivating one takes its default off, and
@@ -363,7 +319,7 @@ export class ContestConfigTemplateService {
       : await this.slotDefinitions.findOfSportLeague(existing.sportLeagueId, input.slotDefinitionIds);
     if (input.slotDefinitionIds !== undefined && slots.length !== new Set(input.slotDefinitionIds).size) {
       this.logger.warn({ templateId: existing.id, asked: input.slotDefinitionIds.length, found: slots.length }, 'contest template admin update refused for a slot not of its sport league');
-      throw new ContestConfigTemplateCoverageError('CONTEST_CONFIG_TEMPLATE_UNKNOWN_SLOT', 'Every slot a template lists must be one of its own sport league\'s.');
+      throw new CodedError('CONTEST_CONFIG_TEMPLATE_UNKNOWN_SLOT', 'Every slot a template lists must be one of its own sport league\'s.');
     }
     const problem = templateCoverageProblem({
       coverageMode: input.coverageMode ?? existing.coverageMode,
@@ -372,13 +328,13 @@ export class ContestConfigTemplateService {
     if (problem !== null) {
       this.logger.warn({ templateId: existing.id, problem }, 'contest template admin update refused for slots that do not fit');
       const { code, message } = COVERAGE_PROBLEM_ERRORS[problem];
-      throw new ContestConfigTemplateCoverageError(code, message);
+      throw new CodedError(code, message);
     }
     // A contest reads its coverage through its template (`ContestConfiguration.coverageMode`), so a template a
     // contest was made from keeps its mode (#2971).
     if (input.coverageMode !== undefined && input.coverageMode !== existing.coverageMode && await this.repository.setupHasContests(existing.id)) {
       this.logger.warn({ templateId: existing.id, coverageMode: existing.coverageMode, requested: input.coverageMode }, 'contest template admin update refused: a contest was made from it, so its coverage mode is fixed');
-      throw new ContestConfigTemplateCoverageError('CONTEST_CONFIG_TEMPLATE_COVERAGE_MODE_IN_USE', 'A contest was made from this template, so its coverage mode cannot change.');
+      throw new CodedError('CONTEST_CONFIG_TEMPLATE_COVERAGE_MODE_IN_USE', 'A contest was made from this template, so its coverage mode cannot change.');
     }
   }
 }

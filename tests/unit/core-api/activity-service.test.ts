@@ -16,7 +16,7 @@ const NOW = new Date('2026-11-18T12:00:00.000Z');
 const HOUR = 60 * 60_000;
 
 function job(id: string, scope: Pick<BackgroundJob, 'sportLeagueId' | 'sportEventId'> = {}): BackgroundJob {
-  return { id, type: BackgroundJobType.SYNC_LEAGUE_EVENTS, payload: {}, status: BackgroundJobStatus.SUCCEEDED, runAt: NOW, attempts: 1, trigger: JobTrigger.SCHEDULE, createdAt: NOW, ...scope };
+  return { id, type: BackgroundJobType.SYNC_LEAGUE_EVENTS, payload: {}, status: BackgroundJobStatus.SUCCEEDED, runAt: NOW, attempts: 1, itemErrorCount: 0, trigger: JobTrigger.SCHEDULE, createdAt: NOW, ...scope };
 }
 
 function build(jobs: BackgroundJob[] = []) {
@@ -64,7 +64,7 @@ describe('ActivityService', () => {
       { sportLeague: { id: 'league-1', sportEventIds: ['event-a', 'event-b'] }, sportEventId: undefined, createdFrom: new Date(NOW.getTime() - 30 * 24 * HOUR), createdTo: NOW },
       attention,
     );
-    expect(attention.statuses).toEqual([BackgroundJobStatus.FAILED]);
+    expect(attention.statuses).toEqual([BackgroundJobStatus.FAILED, BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS]);
     expect(attention.types).toEqual(backgroundJobTypeDefinitions.allDefinitions().filter((definition) => definition.kind === BackgroundJobKind.SYNC).map((definition) => definition.code));
     expect(attention.triggers).toEqual([JobTrigger.ADMIN, JobTrigger.COMMISSIONER]);
     expect(listed.map((row) => row.job.id)).toEqual(['job-1']);
@@ -128,7 +128,7 @@ describe('ActivityService', () => {
   it('refuses a window whose from is after its to with ACTIVITY_WINDOW_INVALID, reading nothing', async () => {
     const { service, findActivity } = build();
 
-    await expect(service.list({ from: NOW, to: new Date(NOW.getTime() - HOUR) })).rejects.toMatchObject({ statusCode: 400, code: 'ACTIVITY_WINDOW_INVALID' });
+    await expect(service.list({ from: NOW, to: new Date(NOW.getTime() - HOUR) })).rejects.toMatchObject({ code: 'ACTIVITY_WINDOW_INVALID' });
     expect(findActivity).not.toHaveBeenCalled();
   });
 
@@ -184,8 +184,8 @@ describe('ActivityService', () => {
   });
 
   it('refuses to retry a job that is not FAILED with 409 ACTIVITY_JOB_NOT_FAILED, and one that does not exist with 404 ACTIVITY_JOB_NOT_FOUND (#2432)', async () => {
-    await expect(build([]).service.retried('job-1', { outcome: 'NOT_FAILED' })).rejects.toMatchObject({ statusCode: 409, code: 'ACTIVITY_JOB_NOT_FAILED' });
-    await expect(build([]).service.retried('job-1', { outcome: 'NOT_FOUND' })).rejects.toMatchObject({ statusCode: 404, code: 'ACTIVITY_JOB_NOT_FOUND' });
+    await expect(build([]).service.retried('job-1', { outcome: 'NOT_FAILED' })).rejects.toMatchObject({ code: 'ACTIVITY_JOB_NOT_FAILED' });
+    await expect(build([]).service.retried('job-1', { outcome: 'NOT_FOUND' })).rejects.toMatchObject({ code: 'ACTIVITY_JOB_NOT_FOUND' });
   });
 
   it('lets a root admin close a FAILED job and no other, deciding it once for every row (#3309)', async () => {
@@ -233,8 +233,8 @@ describe('ActivityService', () => {
 
     expect(await service.close('job-1', 'admin-1')).toMatchObject({ job: closedJob, canRetry: false, canClose: false });
     expect(closeFailed).toHaveBeenCalledWith('job-1', { closedByUserId: 'admin-1', now: NOW });
-    await expect(service.close('job-1', 'admin-1')).rejects.toMatchObject({ statusCode: 409, code: 'ACTIVITY_JOB_NOT_FAILED' });
-    await expect(service.close('job-1', 'admin-1')).rejects.toMatchObject({ statusCode: 404, code: 'ACTIVITY_JOB_NOT_FOUND' });
+    await expect(service.close('job-1', 'admin-1')).rejects.toMatchObject({ code: 'ACTIVITY_JOB_NOT_FAILED' });
+    await expect(service.close('job-1', 'admin-1')).rejects.toMatchObject({ code: 'ACTIVITY_JOB_NOT_FOUND' });
   });
 
   it('answers a job whose league or event is gone with no name rather than failing', async () => {

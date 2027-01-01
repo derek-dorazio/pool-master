@@ -3,8 +3,6 @@ import jwt from 'jsonwebtoken';
 import { AccessRole, PublicReason } from '../../../packages/core-api/src/plugins/route-access';
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
 import {
-  ClientLogBatchTooLargeError,
-  ClientLogRateLimitError,
   ClientLogService,
 } from '../../../packages/core-api/src/modules/client-logs/service';
 import { createClientLogHandlers } from '../../../packages/core-api/src/modules/client-logs/handler';
@@ -157,7 +155,7 @@ describe('client log service', () => {
           ],
         },
       }),
-    ).toThrow(ClientLogBatchTooLargeError);
+    ).toThrow('Client log batch is too large');
   });
 
   it('rate limits repeated batches from the same ip', () => {
@@ -201,7 +199,7 @@ describe('client log service', () => {
         userId: null,
         batch,
       }),
-    ).toThrow(ClientLogRateLimitError);
+    ).toThrow('Client log rate limit exceeded');
   });
 });
 

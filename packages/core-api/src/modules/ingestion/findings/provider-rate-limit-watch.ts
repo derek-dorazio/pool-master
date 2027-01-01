@@ -15,14 +15,11 @@
  */
 import type { Clock } from '../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import { ProviderSyncFindingSeverity, providerRowOf, type ProviderCode, type ProviderRowRef } from '@poolmaster/shared/domain';
+import { ProviderSyncFindingSeverity, providerRowOf, type ProviderCode, type ProviderRowRef, PROVIDER_RATE_LIMITED_WARNING_AFTER_MS } from '@poolmaster/shared/domain';
 import type { EventSyncedLeague, ProviderSettingsRepository, UnitOfWork } from '@poolmaster/shared/db';
 import { errorMessage } from '../../../core/error-message';
 import type { ProviderRateLimitObserver } from '../core/provider-call-policy';
 import type { ProviderSyncFindingService } from './provider-sync-finding-service';
-
-/** How long a Provider rate limits every call before its leagues get a WARNING: when a root admin is told, so a product rule and not system tuning. */
-export const PROVIDER_RATE_LIMITED_WARNING_AFTER_MS = 15 * 60_000;
 
 export interface ProviderRateLimitWatchDeps {
   findings: Pick<ProviderSyncFindingService, 'raiseProviderRateLimited' | 'resolveProviderRateLimited'>;

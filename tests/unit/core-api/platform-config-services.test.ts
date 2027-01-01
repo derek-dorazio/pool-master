@@ -2,7 +2,6 @@ import { expect } from '@jest/globals';
 import { z } from 'zod';
 import {
   AppSettingsService,
-  SettingsConflictError,
   SettingsValidationError,
 } from '../../../packages/core-api/src/modules/platform/app-settings-service';
 import {
@@ -204,8 +203,8 @@ describe('AppSettingsService', () => {
       expectedUpdatedAt: seenBySecond,
     });
 
-    await expect(attempt).rejects.toBeInstanceOf(SettingsConflictError);
-    await expect(attempt).rejects.toMatchObject({ statusCode: 409, code: 'SETTINGS_CONFLICT' });
+    await expect(attempt).rejects.toMatchObject({ code: 'SETTINGS_CONFLICT' });
+    await expect(attempt).rejects.toMatchObject({ code: 'SETTINGS_CONFLICT' });
     expect(repository.rows.get('SAMPLE_CONFIG')?.configJson).toEqual({ enabled: true, limit: 7, label: null });
     expect(repository.history).toHaveLength(1);
   });
@@ -222,7 +221,7 @@ describe('AppSettingsService', () => {
     await expect(second.save(group, { enabled: true, limit: 9, label: null }, {
       changedById: 'admin-2',
       expectedUpdatedAt: null,
-    })).rejects.toBeInstanceOf(SettingsConflictError);
+    })).rejects.toMatchObject({ code: 'SETTINGS_CONFLICT' });
 
     expect(second.get(group).limit).toBe(7);
   });
@@ -268,7 +267,7 @@ describe('AppSettingsService', () => {
     await settings.load();
 
     await expect(settings.save(group, { enabled: true, limit: 0, label: null }, { changedById: 'admin-1' }))
-      .rejects.toMatchObject({ statusCode: 400, code: 'SETTINGS_INVALID' });
+      .rejects.toMatchObject({ code: 'SETTINGS_INVALID' });
     await expect(settings.save(group, { enabled: true, limit: 0, label: null }, { changedById: 'admin-1' }))
       .rejects.toBeInstanceOf(SettingsValidationError);
     expect(repository.rows.size).toBe(0);
@@ -447,7 +446,7 @@ describe('platform config services on the settings registry', () => {
     const service = new IngestionConfigService(settings, fakeLogger());
 
     await expect(service.updateConfig({ EVENTS: { intervals: { OFFSEASON: {} } } }, 'admin-1'))
-      .rejects.toMatchObject({ statusCode: 400, code: 'SETTINGS_INVALID' });
+      .rejects.toMatchObject({ code: 'SETTINGS_INVALID' });
     await expect(service.getConfig()).resolves.toEqual(expect.objectContaining({
       EVENTS: { enabled: true, intervals: seasonal({ intervalMinutes: 360 }, { intervalMinutes: 1440 }) },
     }));

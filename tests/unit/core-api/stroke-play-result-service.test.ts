@@ -3,8 +3,7 @@ import { NO_STANDING_OVERRIDES, factAt, standingOverrideOn } from '../../support
 import { ADMIN_SOURCE as ROOT_ADMIN, ADMIN_SOURCE } from '../../support/fed-facts';
 import { calledVia, viaAdmin, viaJobHandler, adminStart } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
-import { AdminOverrideFact, AdminOverrideKind, MatchStatus, PeriodUnit, Sport, ProviderCode, type StandingAdminOverride } from '@poolmaster/shared/domain';
-import { AutoWriteFlag } from '../../../packages/core-api/src/modules/admin-overrides/decide-auto-write';
+import { AdminOverrideFact, AdminOverrideKind, MatchStatus, PeriodUnit, Sport, ProviderCode, type StandingAdminOverride, AutoWriteFlag } from '@poolmaster/shared/domain';
 import { StrokePlayResultService, type GolfRoundScorePatch, type StrokePlayResultServiceDeps } from '../../../packages/core-api/src/modules/scoring-families/stroke-play/stroke-play-result-service';
 import { scoringFamilyDefinitions } from '../../support/scoring-family-definitions';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
@@ -80,7 +79,7 @@ async function enterRound(store: InMemorySportEvents, service: Pick<StrokePlayRe
 describe('StrokePlayResultService — events of another scoring family', () => {
   it('refuses a golfer\'s round for a horse racing event with 422 EVENT_SCORING_FAMILY_MISMATCH, writing no golf round', async () => {
     const { store, service, event, anaEntry } = setup({ sport: Sport.HORSE_RACING });
-    const mismatch = { code: 'EVENT_SCORING_FAMILY_MISMATCH', statusCode: 422 };
+    const mismatch = { code: 'EVENT_SCORING_FAMILY_MISMATCH' };
 
     await expect(service.updateRoundScore(event.id, 1, anaEntry.id, { strokes: 70, scoreToPar: -2 }, ADMIN_SOURCE)).rejects.toMatchObject(mismatch);
     expect(store.fieldSideRows).toEqual([]);
@@ -189,7 +188,7 @@ describe('StrokePlayResultService — single-cell correction', () => {
     const { service, event } = setup();
 
     await expect(service.updateRoundScore(event.id, 1, 'missing', { strokes: 70 }, ADMIN_SOURCE))
-      .rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND', statusCode: 404 });
+      .rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND' });
   });
 
   // #398 — the server never fills in strokes or to par (#116), so a correction that would
@@ -203,7 +202,7 @@ describe('StrokePlayResultService — single-cell correction', () => {
     const { store, service, event, anaEntry } = setup();
 
     await expect(service.updateRoundScore(event.id, 1, anaEntry.id, patch, ADMIN_SOURCE))
-      .rejects.toMatchObject({ code: 'ROUND_VALUES_REQUIRED', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'ROUND_VALUES_REQUIRED' });
     expect(store.roundRows).toHaveLength(4);
     expect(store.fieldSideRows).toEqual([]);
   });
@@ -258,7 +257,7 @@ describe('StrokePlayResultService — an override\'s round, named by its Game si
     const { service, store, event, anaEntry, at } = await withRoundOne();
 
     await expect(service.correctRound(event.id, { ...at, sideNumber: 99 }, { strokes: 60, scoreToPar: -12, thru: 18, status: 'FINISHED' }, ADMIN_SOURCE, WHEN))
-      .rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND', statusCode: 404 });
+      .rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND' });
     expect(roundsOf(store, anaEntry.id)).toEqual([expect.objectContaining({ score: 70 })]);
   });
 });
@@ -270,7 +269,7 @@ describe('StrokePlayResultService — admin rounds are bounded by the event sche
     const { store, service, event, anaEntry } = setup();
 
     await expect(service.updateRoundScore(event.id, 5, anaEntry.id, { strokes: 70 }, ADMIN_SOURCE))
-      .rejects.toMatchObject({ code: 'ROUND_BEYOND_SCHEDULE', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'ROUND_BEYOND_SCHEDULE' });
     expect(store.roundRows).toHaveLength(4);
     expect(store.fieldSideRows).toEqual([]);
   });
@@ -279,7 +278,7 @@ describe('StrokePlayResultService — admin rounds are bounded by the event sche
     const { store, service, event, anaEntry } = setup({ holes: 18 });
 
     await expect(service.updateRoundScore(event.id, 1, anaEntry.id, { strokes: 70, scoreToPar: -2, thru: 19 }, ADMIN_SOURCE))
-      .rejects.toMatchObject({ code: 'ROUND_THRU_BEYOND_HOLES', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'ROUND_THRU_BEYOND_HOLES' });
     expect(store.fieldSideRows).toEqual([]);
 
     await service.updateRoundScore(event.id, 1, anaEntry.id, { strokes: 70, scoreToPar: -2, thru: 18 }, ADMIN_SOURCE);
@@ -310,7 +309,7 @@ describe('StrokePlayResultService — admin rounds are bounded by the event sche
     const { store, service, event } = setup({ rounds: 0 });
 
     await expect(enterRound(store, service, event.id, 1, [{ participantId: idOf('Ana Park'), ...row() }]))
-      .rejects.toMatchObject({ code: 'ROUND_BEYOND_SCHEDULE', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'ROUND_BEYOND_SCHEDULE' });
     expect(store.roundRows).toEqual([]);
   });
 });
@@ -530,7 +529,7 @@ describe('StrokePlayResultService — provider sync', () => {
     expect(expectDefined(standingOf(store, anaEntry.id))).toMatchObject({ position: 2, displayPosition: 'T2', status: before.status, total: before.total, scoreToPar: before.scoreToPar });
     await service.writePlace(event.id, anaEntry.id, null, admin, new Date());
     expect(expectDefined(standingOf(store, anaEntry.id))).toMatchObject({ position: null, displayPosition: null, total: before.total });
-    await expect(service.writePlace(event.id, 'field-row-none', { position: 1, displayPosition: '1' }, admin, new Date())).rejects.toMatchObject({ code: 'EVENT_PLACE_NO_STANDING', statusCode: 409 });
+    await expect(service.writePlace(event.id, 'field-row-none', { position: 1, displayPosition: '1' }, admin, new Date())).rejects.toMatchObject({ code: 'EVENT_PLACE_NO_STANDING' });
   });
 
   it('hands a root admin\'s changed place to the results step, and nothing for the place written again as it stands (#3113)', async () => {
@@ -654,8 +653,8 @@ describe('StrokePlayResultService — provider sync', () => {
       const { service, event } = await callOffSetup();
 
       expect((await service.roundToCallOff(event.id, 1)).refusal).toMatchObject({ code: 'MATCH_ALREADY_PLAYED', status: 409 });
-      await expect(service.callOffRound(event.id, 1, ROOT_ADMIN, AT)).rejects.toMatchObject({ code: 'MATCH_ALREADY_PLAYED', statusCode: 409 });
-      await expect(service.roundToCallOff(event.id, 5)).rejects.toMatchObject({ code: 'ROUND_BEYOND_SCHEDULE', statusCode: 422 });
+      await expect(service.callOffRound(event.id, 1, ROOT_ADMIN, AT)).rejects.toMatchObject({ code: 'MATCH_ALREADY_PLAYED' });
+      await expect(service.roundToCallOff(event.id, 5)).rejects.toMatchObject({ code: 'ROUND_BEYOND_SCHEDULE' });
     });
 
     it('writes a round\'s Game status back as a removed correction does, putting a called-off round back on the schedule, and refuses a Game that is no round\'s of the event with 404', async () => {
@@ -665,7 +664,7 @@ describe('StrokePlayResultService — provider sync', () => {
       await service.writeGameStatus(event.id, (await gameOf(4)).gameId, MatchStatus.SCHEDULED, ROOT_ADMIN, AT);
 
       expect(roundStatuses(store, event.id)).toEqual([[1, MatchStatus.COMPLETED], [2, null], [3, null], [4, MatchStatus.SCHEDULED]]);
-      await expect(service.writeGameStatus(event.id, 'no-such-game', MatchStatus.SCHEDULED, ROOT_ADMIN, AT)).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
+      await expect(service.writeGameStatus(event.id, 'no-such-game', MatchStatus.SCHEDULED, ROOT_ADMIN, AT)).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND' });
     });
 
     it('holds a called-off round the feed then scores, writing none of its strokes and flagging the correction, while the round the feed sends beside it is written', async () => {

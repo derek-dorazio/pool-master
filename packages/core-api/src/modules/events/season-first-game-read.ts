@@ -24,7 +24,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { FirstGameCompetition, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
-import { ProviderSyncFindingKind, ProviderSyncFindingSeverity } from '@poolmaster/shared/domain';
+import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, DAY_MS } from '@poolmaster/shared/domain';
 import type { ChampionshipYearFrozenRead } from '../championship/year-open';
 import type { ProviderRegularSeasonGame } from '../ingestion/core/provider-interface';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
@@ -37,7 +37,7 @@ import type { ProviderSeasonScheduleReader } from './provider-season-schedule-re
  */
 const FIRST_GAME_READ_WEEKS = 8;
 
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const WEEK_MS = 7 * DAY_MS;
 
 interface SeasonFirstGameReadDeps {
   seasons: Pick<SportLeagueSeasonRepository, 'findCompetitionsAwaitingFirstGame' | 'recordFirstGame'>;

@@ -7,7 +7,8 @@ import type { ProviderDocumentRepository } from '@poolmaster/shared/db';
 import { z } from 'zod';
 import { ProviderDocumentSchema, type ProviderDocumentWire } from '@poolmaster/shared/dto';
 import { ProviderDocumentUnreadableError, readStoredProviderDocument } from './core/stored-provider-document';
-import { ProviderDocumentReadError, type ProviderDocumentQuery, type ProviderDocumentScopes } from './provider-document-scope';
+import { type ProviderDocumentQuery, type ProviderDocumentScopes } from './provider-document-scope';
+import { CodedError } from '@poolmaster/shared/domain';
 
 export interface NewestProviderDocumentReaderDeps {
   scopes: Pick<ProviderDocumentScopes, 'resolve'>;
@@ -30,12 +31,12 @@ export class NewestProviderDocumentReader {
     // An event or Season its provider has no id for has nothing loaded for it.
     const stored = scope === null ? null : await this.deps.documents.findNewest([mapping.providerLeagueId], scope);
     if (stored === null) {
-      throw new ProviderDocumentReadError(`No ${query.kind} document has been loaded for ${league.name} from ${mapping.providerName} for this yet.`, 'PROVIDER_DOCUMENT_NOT_LOADED');
+      throw new CodedError('PROVIDER_DOCUMENT_NOT_LOADED', `No ${query.kind} document has been loaded for ${league.name} from ${mapping.providerName} for this yet.`);
     }
     try {
       return z.encode(ProviderDocumentSchema, readStoredProviderDocument(stored, query.kind));
     } catch (error) {
-      if (error instanceof ProviderDocumentUnreadableError) throw new ProviderDocumentReadError(error.message, 'PROVIDER_DOCUMENT_UNREADABLE');
+      if (error instanceof ProviderDocumentUnreadableError) throw new CodedError('PROVIDER_DOCUMENT_UNREADABLE', error.message);
       throw error;
     }
   }

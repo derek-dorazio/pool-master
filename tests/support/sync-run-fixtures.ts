@@ -1,5 +1,5 @@
 import type { ProviderSyncRunCreate, ProviderSyncRunRepository } from '@poolmaster/shared/db';
-import { ProviderSyncRunStatus, SYNC_RUN_COMPLETE, SYNC_RUN_FAIL, type ProviderSyncRun } from '@poolmaster/shared/domain';
+import { ProviderSyncRunStatus, SYNC_RUN_COMPLETE, SYNC_RUN_COMPLETE_WITH_ITEM_ERRORS, SYNC_RUN_FAIL, type ProviderSyncRun } from '@poolmaster/shared/domain';
 
 /**
  * What every sync run says about itself (#1819), for a test whose run's kind, trigger and scope
@@ -24,9 +24,9 @@ export type SeededSyncRun = Omit<ProviderSyncRunCreate, 'status'> & { status: Pr
 export async function seedSyncRun(repo: Pick<ProviderSyncRunRepository, 'create' | 'move'>, input: SeededSyncRun): Promise<ProviderSyncRun> {
   const { status } = input;
   if (status === ProviderSyncRunStatus.SUBMITTED || status === ProviderSyncRunStatus.IN_PROGRESS) return repo.create({ ...input, status });
-  if (status !== ProviderSyncRunStatus.COMPLETED && status !== ProviderSyncRunStatus.FAILED) throw new Error(`No move reaches a sync run's ${status} status`);
+  if (status === ProviderSyncRunStatus.CANCELLED) throw new Error(`No move reaches a sync run's ${status} status`);
   const run = await repo.create({ ...input, status: ProviderSyncRunStatus.IN_PROGRESS });
-  const move = status === ProviderSyncRunStatus.COMPLETED ? SYNC_RUN_COMPLETE : SYNC_RUN_FAIL;
+  const move = { [ProviderSyncRunStatus.COMPLETED]: SYNC_RUN_COMPLETE, [ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS]: SYNC_RUN_COMPLETE_WITH_ITEM_ERRORS, [ProviderSyncRunStatus.FAILED]: SYNC_RUN_FAIL }[status];
   const { outcomeCode, errorMessage, stats, changedCount, errorCount, startedAt, completedAt } = input;
   if (!await repo.move(run.id, { move, outcomeCode, errorMessage, stats, changedCount, errorCount, startedAt, completedAt })) throw new Error(`Could not seed sync run ${run.id} as ${status}`);
   return { ...run, status };

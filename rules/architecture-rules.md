@@ -639,6 +639,38 @@ provider loops, the email sender), and prod runs more than one task. So that a j
   harm (each carries ids the other does not, and running twice changes nothing), the request
   passes `dedupeKey: null` and the line before says why. The type holds it:
   `BackgroundJobOptions.dedupeKey` is required, so a request that names neither does not compile.
+- **A job ends three ways, and never throws for one item** (#4476). Most jobs and syncs are not
+  all or nothing, so a run has three ends, each a status its owner writes through its move table
+  (the job runner for `BackgroundJob`, `ProviderSyncRunLedger` for `ProviderSyncRun`): completed
+  (every item done), **completed with item errors** (`COMPLETED_WITH_ITEM_ERRORS`: it finished, some
+  items were not done, each recorded with why), and failed (the run itself could not do its work:
+  its source did not answer, its subject is gone, its one write failed).
+  - **The handler answers, the owner decides.** A handler of a job type with items
+    (`BackgroundJobTypeDefinition.items`) answers how many items were done and each that was not
+    (`BackgroundJobOutcomeWithItems.itemErrors`). It never throws for one item: **throwing means the
+    run failed.** The end is worked out once, by `endOfItems` (`packages/shared/domain/background-job-items.ts`),
+    which the runner and the ledger both call: at least one item done and at least one failed is
+    completed with item errors; none done and at least one failed is failed; no failed item is
+    completed. No reader works an end out from a count: `itemErrorCount` and a run's `errorCount`
+    are figures beside the status.
+  - **A type with no items cannot answer item errors.** The handler's outcome type is taken from
+    the definition, so it does not compile. No lint rule or check holds this.
+  - **The failed items are audit data behind one typed codec** (`keptItemErrors`),
+    on the job's `result` and the run's details, capped at 50 with the count carrying
+    the rest. Nothing filters or counts inside them. What needs a person is a finding.
+  - **What runs a job again is a fact of its type.** `rerunBy` says who runs a FAILED job again:
+    the queue (follow-up work queued once: the runner tries it again after each wait of `rerun`), its
+    schedule, or the person who started it (for both, the runner does not try again). A type is its
+    schedule's only when the schedule's pass finds the work again whatever queued the failed job: it
+    picks what is due and not done, and no change queues the type for a subject the pass does not
+    read. Otherwise it is the queue's (the field, scores and events syncs, which a change also queues). The runner
+    reads it through `whoRerunsFailedJob`, in the one place it marks a failure; it has no `if` on a
+    job type. **A job that completed with item errors is not run again by itself**: a scheduled
+    job's next run takes the same items again, and the rest wait for a root admin's Retry.
+  - **Every job type is safe to run again.** `safeToRerun` is required on every definition and its
+    type is the literal `true`: a type that is not safe does not compile, and the runner has no path
+    for one. The first that is not widens the type, builds that path, and comes to architecture
+    review with its reason (`workflow-rules.md` §2 *Architecture review before a cross-cutting change*).
 - **A job never calls the queue** (#3152). A handler whose run queues jobs (its own next run, or
   one job per contest, cup or league of its subject) builds the requests with `JobRequests` and
   answers them in `QueuesJobs`; the runner writes them with the job's outcome in one unit of
@@ -1344,10 +1376,14 @@ when it answers and roll back together when it throws, so no failure leaves half
     The handler answers the list of parts, each a write or a fetch answering its write, and a
     closing write. The runner owns the loop: each part's fetch with no unit open, its write in a
     unit of its own, the lease renewed between parts, then the closing write. A failed part is
-    undone alone and the parts after it still run; the closing write is told which failed, and the
-    job fails with the first failed part's error, so its retry runs every part again. With no
-    failure the closing write commits with the job's outcome. A parts job that outgrows its lease
-    fans out one job per part; it does not take savepoints.
+    undone alone and the parts after it still run; the closing write is told which failed, commits
+    with the job's outcome, and for a type with items answers the failed ones as item errors (§4
+    *A job ends three ways*). A type with no items is all or nothing: the runner fails it of its
+    first failed part's error, whatever its close answered, keeping what the close wrote and
+    queueing none of its jobs. A type is `InParts` exactly when its definition says
+    one try commits more than once (`commitsMoreThanOnce`): the handler registry's type holds both
+    directions. A parts job that outgrows its lease fans out one job per part; it does not take
+    savepoints.
   - Each split job has an integration test in which the write's last statement is refused and none
     of its rows stay, and one job shows a change made between the two steps being read by the write.
 - **Batches commit per batch.** A retention delete or a long import commits each batch on its
@@ -1368,7 +1404,7 @@ when it answers and roll back together when it throws, so no failure leaves half
 - **A step a domain rule may refuse after it began writing** runs in `UnitOfWork.runOrUndo`, the
   one savepoint a service reaches through a port (#3061; a field sync's games, refused, beside the
   field it keeps). A refusal undoes that step only, and the unit carries on to record it. The
-  caller catches only the typed domain refusal (a `SportEventError`) and re-throws everything
+  caller catches only the typed domain refusal (a `CodedError`) and re-throws everything
   else; no provider call or other network wait happens inside the step; never two at once. An
   undone step leaves the unit as it was when the step began: its `afterCommit` hooks are dropped
   and the request's read memo forgets the reads made inside it (`afterUnitOfWork` hooks and kept

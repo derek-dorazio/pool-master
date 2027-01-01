@@ -13,15 +13,14 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, GamePlayerStatRepository, SportEventRepository, SportLeagueParticipantRepository, StatGame } from '@poolmaster/shared/db';
-import { adminOverrideKeyOf, AdminOverrideFact, ProviderSyncKind, SportStatOrder, syncProviderOf, type FactSource, type ProviderCode, type SportStat } from '@poolmaster/shared/domain';
+import { CodedError, adminOverrideKeyOf, AdminOverrideFact, ProviderSyncKind, SportStatOrder, syncProviderOf, type FactSource, type ProviderCode, type SportStat, AdminEntryRefusal } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
-import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
+import { decideAdminEntry, refusalError, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import type { AdminEntryConsequences, SettledResultEntryConsequence } from '../admin-overrides/admin-entry-consequence';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
 import type { GamePlayerStatWriter } from '../ingestion/stats/game-player-stat-writer';
 import { handFactSourceOf } from './admin-entry-source';
-import { SportEventError } from './errors';
 import type { SportLeagueSyncReads } from '../sport-catalog/sport-league-sync-reader';
 
 const GAME_PLAYER_STAT = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_PLAYER_STAT];
@@ -79,7 +78,7 @@ export class BoxScoreStatEntry {
   async enter(place: Omit<PlayerStatPlace, 'stat'>, stats: ReadonlyArray<{ stat: SportStat; value: number }>, admin: { userId: string; note: string | null }): Promise<{ entry: SettledResultEntryConsequence; stats: PlayerStatValue[] }> {
     const { sportEventId, gameId, participantId } = place;
     if (new Set(stats.map((each) => each.stat)).size !== stats.length) {
-      throw new SportEventError('The stats name one stat twice; name each stat once.', 'BAD_REQUEST', 400);
+      throw new CodedError('BAD_REQUEST', 'The stats name one stat twice; name each stat once.');
     }
     const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'Stats entered on a real event need a note saying why.');
     const game = await this.requireGame(place);
@@ -98,8 +97,8 @@ export class BoxScoreStatEntry {
       const decision = decideAdminEntry(GAME_PLAYER_STAT, override, row?.value ?? null, value, null);
       if (decision.refused !== null) {
         throw refusalError(decision.refused, {
-          [AdminEntryRefusal.SAME_VALUE]: () => new SportEventError(`The player already holds ${stat} at ${String(value)}: send only a stat that changes.`, 'ADMIN_OVERRIDE_SAME_AS_FEED', 409),
-          [AdminEntryRefusal.REMOVE_TO_RESTORE]: () => new SportEventError(`The ${stat} entered is the feed's that the standing correction holds out: remove the correction instead.`, 'ADMIN_OVERRIDE_REMOVE_TO_RESTORE', 409),
+          [AdminEntryRefusal.SAME_VALUE]: () => new CodedError('ADMIN_OVERRIDE_SAME_AS_FEED', `The player already holds ${stat} at ${String(value)}: send only a stat that changes.`),
+          [AdminEntryRefusal.REMOVE_TO_RESTORE]: () => new CodedError('ADMIN_OVERRIDE_REMOVE_TO_RESTORE', `The ${stat} entered is the feed's that the standing correction holds out: remove the correction instead.`),
           // A player's stat may always be corrected.
           [AdminEntryRefusal.FEED_STATES_IT]: () => new Error('A player\'s stat was refused as fed in full, which a correctable fact never is.'),
         });
@@ -144,21 +143,21 @@ export class BoxScoreStatEntry {
   /** The place's Game in its event, with the player one of the league's: refused otherwise. */
   private async requireGame({ sportEventId, gameId, participantId }: Omit<PlayerStatPlace, 'stat'>): Promise<StatGame> {
     const event = await this.deps.sportEvents.findRowById(sportEventId);
-    if (event === null) throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
+    if (event === null) throw new CodedError('EVENT_NOT_FOUND', `Sport event ${sportEventId} was not found.`);
     const [games, inLeague] = await Promise.all([
       this.deps.stats.findStatGames({ sportLeagueId: event.sportLeagueId, providerCode: null, sportEventRoundMatchGameIds: [gameId] }),
       this.deps.participants.findIdsInLeague(event.sportLeagueId, [participantId]),
     ]);
     const game = games.find((each) => each.sportEventId === sportEventId);
-    if (game === undefined) throw new SportEventError(`Game ${gameId} is not in event ${sportEventId}.`, 'BOX_SCORE_GAME_NOT_FOUND', 404);
-    if (!inLeague.has(participantId)) throw new SportEventError(`Player ${participantId} is not one of the event's league's participants.`, 'BOX_SCORE_PLAYER_NOT_IN_LEAGUE', 422);
+    if (game === undefined) throw new CodedError('BOX_SCORE_GAME_NOT_FOUND', `Game ${gameId} is not in event ${sportEventId}.`);
+    if (!inLeague.has(participantId)) throw new CodedError('BOX_SCORE_PLAYER_NOT_IN_LEAGUE', `Player ${participantId} is not one of the event's league's participants.`);
     return game;
   }
 
   private async write(game: StatGame, participantId: string, stats: ReadonlyArray<{ stat: SportStat; value: number }>, source: FactSource) {
     const written = await this.deps.writer.writeAdminStats({ sportLeagueId: game.sportLeagueId, game, participantId, stats, source, at: this.deps.now() });
     if (!written.placed) {
-      throw new SportEventError(`Player ${participantId} has no stats in Game ${game.sportEventRoundMatchGameId} and is not a side of it: their first stats come from the feed, which names their team.`, 'BOX_SCORE_PLAYER_NOT_IN_GAME', 422);
+      throw new CodedError('BOX_SCORE_PLAYER_NOT_IN_GAME', `Player ${participantId} has no stats in Game ${game.sportEventRoundMatchGameId} and is not a side of it: their first stats come from the feed, which names their team.`);
     }
     return written.rows;
   }

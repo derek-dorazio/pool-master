@@ -111,7 +111,7 @@ describe('SportEventParticipantService.adminField', () => {
     store.addToField(orphan.id, store.addParticipant(sport.id, 'Solo').id);
 
     await expect(service.adminField(orphan.id)).resolves.toEqual([expect.objectContaining({ affiliatedWithSportLeague: false })]);
-    await expect(service.adminField('missing')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+    await expect(service.adminField('missing')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND' });
   });
 });
 
@@ -124,7 +124,7 @@ describe('SportEventParticipantService — a slot\'s field and who is on the fie
 
     expect((await service.slotField(event.id, slot.seasonSlotId)).map((row) => row.valuation?.price)).toEqual([9]);
     expect((await service.slotField(event.id, 'another-season-slot')).map((row) => row.valuation)).toEqual([null]);
-    await expect(service.slotField('missing', slot.seasonSlotId)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+    await expect(service.slotField('missing', slot.seasonSlotId)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND' });
   });
 
   it('names each team on the field by its field row, a withdrawn one included, and refuses an unknown event with 404', async () => {
@@ -133,7 +133,7 @@ describe('SportEventParticipantService — a slot\'s field and who is on the fie
     const bea = store.addToField(event.id, store.addParticipant(sport.id, 'Bea').id, { seedNumber: 1 });
 
     expect((await service.fieldTeams(event.id)).map((team) => [team.id, team.participant.name])).toEqual([[ana.id, 'Ana'], [bea.id, 'Bea']]);
-    await expect(service.fieldTeams('missing')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+    await expect(service.fieldTeams('missing')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND' });
   });
 
   it('labels an event\'s matches with each team\'s name and seed, in seed order, answers none for an event with no teams yet, and refuses an unknown event with 404', async () => {
@@ -143,7 +143,7 @@ describe('SportEventParticipantService — a slot\'s field and who is on the fie
     store.addToField(event.id, store.addParticipant(sport.id, 'Bea').id, { seedNumber: 1 });
 
     expect((await service.bracketTeams(event.id)).map((team) => [team.name, team.seedNumber])).toEqual([['Bea', 1], ['Ana', undefined]]);
-    await expect(service.bracketTeams('missing')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+    await expect(service.bracketTeams('missing')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND' });
   });
 });
 
@@ -160,8 +160,8 @@ describe('SportEventParticipantService.getEventParticipant', () => {
 
     expect(one).toEqual((await service.adminField(event.id))[1]);
     expect(one).toMatchObject({ participant: { name: 'Ana' }, affiliatedWithSportLeague: true });
-    await expect(service.getEventParticipant(event.id, elsewhere.id)).rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND', statusCode: 404 });
-    await expect(service.getEventParticipant('missing', row.id)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+    await expect(service.getEventParticipant(event.id, elsewhere.id)).rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND' });
+    await expect(service.getEventParticipant('missing', row.id)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND' });
   });
 });
 
@@ -174,7 +174,7 @@ describe('SportEventParticipantService — changing the field', () => {
     await expect(service.updateParticipants(event.id, [
       { sportEventParticipantId: entry.id, ranking: 1 },
       { sportEventParticipantId: other.id, ranking: 2 },
-    ], ADMIN)).rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND', statusCode: 404 });
+    ], ADMIN)).rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND' });
     expect(entry.ranking).toBeUndefined();
 
     const [view] = await service.updateParticipants(event.id, [{ sportEventParticipantId: entry.id, price: 11 }], ADMIN);
@@ -189,7 +189,7 @@ describe('SportEventParticipantService — changing the field', () => {
     const entry = store.addToField(event.id, store.addParticipant(sport.id, 'A').id, { ranking: 4 });
 
     await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: entry.id, tierKey: 'tier-2', price: 11 }], { userId: ADMIN.userId, note: null }))
-      .rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED' });
     const [view] = await service.updateParticipants(event.id, [{ sportEventParticipantId: entry.id, tierKey: 'tier-2', price: 11 }], ADMIN);
 
     const valuationId = expectDefined(store.valuationRows.find((row) => row.sportEventParticipantId === entry.id)).id;
@@ -233,7 +233,7 @@ describe('SportEventParticipantService — changing the field', () => {
     const entry = store.addToField(event.id, store.addParticipant(sport.id, 'A').id, { ranking: 4 });
 
     await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: entry.id, ranking: 1, price: 11 }], ADMIN))
-      .rejects.toMatchObject({ code: 'SPORT_EVENT_TIERS_LOCKED', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'SPORT_EVENT_TIERS_LOCKED' });
     expect(entry.ranking).toBe(4);
     expect(store.valuationRows).toEqual([]);
   });
@@ -244,9 +244,9 @@ describe('SportEventParticipantService — changing the field', () => {
     const withdrawn = store.addToField(event.id, store.addParticipant(sport.id, 'A').id, { ranking: 4, status: SportEventParticipantStatus.WITHDRAWN });
 
     await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: withdrawn.id, price: 11 }], ADMIN))
-      .rejects.toMatchObject({ code: 'FIELD_ROW_NOT_IN_FIELD', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'FIELD_ROW_NOT_IN_FIELD' });
     await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: withdrawn.id, tierKey: 'tier-2' }], ADMIN))
-      .rejects.toMatchObject({ code: 'FIELD_ROW_NOT_IN_FIELD', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'FIELD_ROW_NOT_IN_FIELD' });
     expect(store.valuationRows).toEqual([]);
   });
 
@@ -296,7 +296,7 @@ describe('SportEventParticipantService — changing the field', () => {
       const entry = add('A');
 
       await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: entry.id, ranking: 3, tierKey: 'tier-9' }], ADMIN))
-        .rejects.toMatchObject({ code: 'UNKNOWN_TIER_KEY', statusCode: 422 });
+        .rejects.toMatchObject({ code: 'UNKNOWN_TIER_KEY' });
       expect(entry.ranking).not.toBe(3);
       expect(store.valuationRows).toEqual([]);
     });
@@ -307,7 +307,7 @@ describe('SportEventParticipantService — changing the field', () => {
       const entry = store.addToField(event.id, store.addParticipant(sport.id, 'A').id);
 
       await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: entry.id, tierKey: 'tier-1' }], ADMIN))
-        .rejects.toMatchObject({ code: 'SPORT_EVENT_TIERS_LOCKED', statusCode: 409 });
+        .rejects.toMatchObject({ code: 'SPORT_EVENT_TIERS_LOCKED' });
       expect(store.valuationRows).toEqual([]);
     });
   });
@@ -332,8 +332,8 @@ describe('SportEventParticipantService — changing the field', () => {
     await service.removeParticipant(event.id, free.id);
 
     expect(store.field.map((entry) => entry.id)).toEqual([picked.id]);
-    await expect(service.removeParticipant(event.id, picked.id)).rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_HAS_PICKS', statusCode: 409 });
-    await expect(service.removeParticipant('other-event', picked.id)).rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND', statusCode: 404 });
+    await expect(service.removeParticipant(event.id, picked.id)).rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_HAS_PICKS' });
+    await expect(service.removeParticipant('other-event', picked.id)).rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND' });
   });
 
   it('refuses to remove a team a bracket match names (409 EVENT_PARTICIPANT_IN_BRACKET), keeping the row', async () => {
@@ -344,7 +344,7 @@ describe('SportEventParticipantService — changing the field', () => {
       homeSportEventParticipantId: null, awaySportEventParticipantId: duke.id, isNeutralSite: true,
     }));
 
-    await expect(service.removeParticipant(event.id, duke.id)).rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_IN_BRACKET', statusCode: 409 });
+    await expect(service.removeParticipant(event.id, duke.id)).rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_IN_BRACKET' });
     expect(store.field.map((entry) => entry.id)).toEqual([duke.id]);
   });
 });
@@ -418,7 +418,7 @@ describe('SportEventParticipantService — seeds on a released bracket', () => {
     // The row's read offers no seed entry, with the code the save refuses with (#3894).
     expect((await service.adminActions(event.id, duke.id)).entries.seedNumber.refusal).toBe('SPORT_EVENT_SEEDS_LOCKED');
     await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: duke.id, seedNumber: 2, ranking: 3 }], ADMIN))
-      .rejects.toMatchObject({ code: 'SPORT_EVENT_SEEDS_LOCKED', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'SPORT_EVENT_SEEDS_LOCKED' });
     expect(duke).toMatchObject({ seedNumber: 1, ranking: 1 });
   });
 
@@ -440,7 +440,7 @@ describe('SportEventParticipantService — seeds on a released bracket', () => {
     const { entries } = await service.adminActions(event.id, duke.id);
     expect([entries.seedNumber.refusal, entries.ranking.refusal]).toEqual(['SPORT_EVENT_SEEDS_FROM_SEATS', null]);
     await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: duke.id, seedNumber: 2 }], ADMIN))
-      .rejects.toMatchObject({ code: 'SPORT_EVENT_SEEDS_FROM_SEATS', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'SPORT_EVENT_SEEDS_FROM_SEATS' });
     expect(duke.seedNumber).toBeUndefined();
     // The rest of a seated row still saves.
     const [view] = await service.updateParticipants(event.id, [{ sportEventParticipantId: duke.id, ranking: 2 }], ADMIN);
@@ -555,8 +555,8 @@ describe('SportEventParticipantService status moves (#3300)', () => {
     const other = store.addSlottedEvent({ sportLeagueId: sportLeague.id, sport: Sport.GOLF, status: SportEventStatus.SCHEDULED });
     const entry = store.addToField(other.id, store.addParticipant(sport.id, 'A').id);
 
-    await expect(service.adminActions(event.id, entry.id)).rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND', statusCode: 404 });
-    await expect(service.setStatus(event.id, entry.id, SportEventParticipantStatus.WITHDRAWN, ADMIN)).rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND', statusCode: 404 });
+    await expect(service.adminActions(event.id, entry.id)).rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND' });
+    await expect(service.setStatus(event.id, entry.id, SportEventParticipantStatus.WITHDRAWN, ADMIN)).rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND' });
     expect(entry.status).toBe(SportEventParticipantStatus.ACTIVE);
   });
 });
@@ -596,7 +596,7 @@ describe('SportEventParticipantService — a hand save on a synced event is an a
     const den = store.addToField(event.id, store.addParticipant(sport.id, 'Nuggets').id);
 
     await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: den.id, ranking: 4 }, { sportEventParticipantId: okc.id, seedNumber: 2 }], ADMIN))
-      .rejects.toMatchObject({ code: 'FIELD_ROW_VALUE_FROM_FEED', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'FIELD_ROW_VALUE_FROM_FEED' });
     expect([okc.seedNumber, den.ranking, overrides.rows]).toEqual([1, undefined, []]);
     // A value sent unchanged is no entry, so the rest of the row still saves.
     const [view] = await service.updateParticipants(event.id, [{ sportEventParticipantId: okc.id, seedNumber: 1, ranking: 2 }], ADMIN);
@@ -608,7 +608,7 @@ describe('SportEventParticipantService — a hand save on a synced event is an a
     const ana = store.addToField(event.id, store.addParticipant(sport.id, 'Ana').id, { oddsToWin: 12 });
 
     await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: ana.id, oddsToWin: null }], ADMIN))
-      .rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR' });
     expect(ana.oddsToWin).toBe(12);
   });
 
@@ -619,11 +619,11 @@ describe('SportEventParticipantService — a hand save on a synced event is an a
     const bea = test.store.addToField(test.event.id, test.store.addParticipant(test.sport.id, 'Bea').id);
 
     await expect(synced.service.updateParticipants(synced.event.id, [{ sportEventParticipantId: ana.id, ranking: 3 }], { userId: ADMIN.userId, note: null }))
-      .rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED' });
     await expect(synced.service.setStatus(synced.event.id, ana.id, SportEventParticipantStatus.WITHDRAWN, { userId: ADMIN.userId, note: null }))
-      .rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED' });
     await expect(test.service.updateParticipants(test.event.id, [{ sportEventParticipantId: bea.id, ranking: 3 }], { userId: ADMIN.userId, note: null }))
-      .rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED' });
 
     expect([ana.ranking, ana.status, bea.ranking, synced.overrides.rows, test.overrides.rows]).toEqual([undefined, SportEventParticipantStatus.ACTIVE, undefined, [], []]);
   });

@@ -9,7 +9,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { ContestTypeDefinitionReader, PlatformScoringProfileRepository, SportEventRepository, SportLeagueScoringProfile } from '@poolmaster/shared/db';
 import type { ClutchCardOfferingReader } from '../sport-catalog/clutch-card-offering-reader';
 import {
-  ContestOpening,
+  CodedError, ContestOpening,
   coveredSlotDefinitionsFrom,
   contestRulesLimits,
   type ContestRulesLimits,
@@ -29,15 +29,6 @@ import type { LeaguePollSizes } from '../sport-catalog/league-poll-sizes';
 import type { ContestOpeningSetup, ContestOpeningWindow } from '../contest-management/contest-opening';
 
 type EventPageLogger = Pick<FastifyBaseLogger, 'debug' | 'info' | 'warn'>;
-
-export class EventPageNotFoundError extends Error {
-  readonly code = 'EVENT_PAGE_NOT_FOUND';
-
-  constructor(message: string) {
-    super(message);
-    this.name = 'EventPageNotFoundError';
-  }
-}
 
 /** An offer as the page shows it: with its next Season slot and whether it opens now. */
 export interface EventPageOfferView {
@@ -133,7 +124,7 @@ export class EventPageService {
     const page = await this.pages.findByUrlSegments(lookup);
     if (page === null) {
       this.logger?.info({ action: 'eventPages.get.notFound', ...lookup }, 'Event page not found');
-      throw new EventPageNotFoundError('There is no event page at that address.');
+      throw new CodedError('EVENT_PAGE_NOT_FOUND', 'There is no event page at that address.');
     }
     if (!page.isActive) {
       return { page, offers: [], nextUp: null };

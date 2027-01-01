@@ -459,7 +459,7 @@ describe('ContestManagementService.listContestStarts', () => {
     for (const found of [null, moving({ leagueId: 'league-2' })]) {
       const { service: management } = service([], [FROM_ROUND_CARD], { found });
 
-      await expect(management.listContestStarts('league-1', 'contest-moving')).rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND', statusCode: 404 });
+      await expect(management.listContestStarts('league-1', 'contest-moving')).rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND' });
     }
   });
 });
@@ -556,6 +556,6 @@ describe('ContestManagementService.listOfferingParticipants', () => {
     const management = new ContestManagementService({ ...deps, sportEventReader: { ...deps.sportEventReader, findById: async () => null } });
 
     await expect(management.listOfferingParticipants('league-1', { sportEventId: 'event-gone', seasonSlotIds: ['slot-super-bowl'] }))
-      .rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_FOUND', statusCode: 404 });
+      .rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_FOUND' });
   });
 });
