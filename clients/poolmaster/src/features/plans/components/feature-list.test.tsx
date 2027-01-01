@@ -19,6 +19,12 @@ describe('FeatureList', () => {
     expect(screen.queryAllByTestId(/./)).toEqual([]);
   });
 
+  it('marks a feature a lower plan takes away differently from one a plan has', () => {
+    render(<><FeatureList features={['Championships']} label="Included" testId="has" /><FeatureList features={['Championships']} label="Locked" removed testId="loses" /></>);
+
+    expect(screen.getByTestId('loses-mark').innerHTML).not.toBe(screen.getByTestId('has-mark').innerHTML);
+  });
+
   it('says what the list means behind one (?) beside the label, when given', () => {
     render(
       <MemoryRouter>
