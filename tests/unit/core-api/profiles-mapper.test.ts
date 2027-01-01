@@ -1,11 +1,11 @@
 /**
- * The tier and pricing profile mappers (#1844): every value, the league count and the dates; and
+ * The tier profile mapper (#1844): every value, the league count and the dates; and
  * the platform points and championship profile mappers (#2483).
  */
 import { expect } from '@jest/globals';
-import { PlatformChampionshipProfileListResponseSchema, PlatformPointsProfileListResponseSchema, PlatformPricingProfileDtoSchema, PlatformRatingProfileListResponseSchema, PlatformScoringProfileListResponseSchema, PlatformTierProfileDtoSchema } from '@poolmaster/shared/dto';
+import { PlatformChampionshipProfileListResponseSchema, PlatformPointsProfileListResponseSchema, PlatformRatingProfileListResponseSchema, PlatformScoringProfileListResponseSchema, PlatformTierProfileDtoSchema } from '@poolmaster/shared/dto';
 import { ChampionshipCounting, FieldOrderBasis, PlatformTierProfileLastTier, PointsProfileKind, SportStat, TierProfileType } from '@poolmaster/shared/domain';
-import { toPlatformChampionshipProfileDto, toPlatformPointsProfileDto, toPlatformPricingProfileDto, toPlatformRatingProfileDto, toPlatformScoringProfileDto, toPlatformTierProfileDto } from '../../../packages/core-api/src/mappers/profiles.mapper';
+import { toPlatformChampionshipProfileDto, toPlatformPointsProfileDto, toPlatformRatingProfileDto, toPlatformScoringProfileDto, toPlatformTierProfileDto } from '../../../packages/core-api/src/mappers/profiles.mapper';
 
 const CREATED = new Date('2026-11-18T10:00:00.000Z');
 const UPDATED = new Date('2026-11-18T11:30:00.000Z');
@@ -39,20 +39,6 @@ describe('profile mappers', () => {
       createdAt: '2026-11-18T10:00:00.000Z', updatedAt: '2026-11-18T11:30:00.000Z',
     });
     expect(PlatformTierProfileDtoSchema.safeParse(dto).success).toBe(true);
-  });
-
-  it('maps a pricing profile with its five values, league count and dates, as the DTO schema reads it', () => {
-    const dto = toPlatformPricingProfileDto({
-      id: '0b8f3d0e-21a4-4c55-8f0e-3f6b2b8c7d22', code: 'SMALL', name: 'Small', description: 'A profile for this test.', sources: ODDS_FIRST, salaryCap: 5000, unit: 10,
-      topSharePercent: 24, floorSharePercent: 12, steepness: 4, createdAt: CREATED, updatedAt: UPDATED,
-    }, 0);
-
-    expect(dto).toEqual({
-      id: '0b8f3d0e-21a4-4c55-8f0e-3f6b2b8c7d22', code: 'SMALL', name: 'Small', description: 'A profile for this test.', sources: ['ODDS', 'SEED', 'RANKING'], salaryCap: 5000, unit: 10,
-      topSharePercent: 24, floorSharePercent: 12, steepness: 4, sportLeagueCount: 0,
-      createdAt: '2026-11-18T10:00:00.000Z', updatedAt: '2026-11-18T11:30:00.000Z',
-    });
-    expect(PlatformPricingProfileDtoSchema.safeParse(dto).success).toBe(true);
   });
 
   it('maps a rating profile with its numbers and league count, as the list response schema reads them', () => {

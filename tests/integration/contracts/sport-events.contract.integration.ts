@@ -6,7 +6,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { newEventIds } from '../../support/sport-event-rows';
-import { EventGrouping, unheldFactsWriteOf, MatchFormat, ProviderCode, ScoringFamily, SeasonSlotStatus, Sport, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/shared/domain';
+import { EventGrouping, unheldFactsWriteOf, MatchFormat, PricingProfile, ProviderCode, ScoringFamily, SeasonSlotStatus, Sport, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/shared/domain';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
@@ -96,23 +96,12 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
-    describe('ProfileRepository.findBySportLeague of pricing profiles', () => {
-      it('answers the pricing profile the sport league names, and null for a league that does not exist', async () => {
+    describe('SportLeagueRepository.findPricingProfile', () => {
+      it('answers the pricing profile a league names, and null for a league that does not exist', async () => {
         const w = world();
         const league = await w.sportLeague();
-        const named = (await w.sportLeagues.findSettings(league.id))?.platformPricingProfileId;
-        expect((await w.pricingProfiles.findBySportLeague(league.id))?.id).toBe(named);
-        expect(await w.pricingProfiles.findBySportLeague(randomUUID())).toBeNull();
-      });
-    });
-
-    describe('PlatformPricingProfileRepository.exists', () => {
-      it('says a stored pricing profile exists, and that an id no profile has does not', async () => {
-        const w = world();
-        const league = await w.sportLeague();
-        const named = (await w.sportLeagues.findSettings(league.id))?.platformPricingProfileId ?? '';
-        expect(await w.pricingProfiles.exists(named)).toBe(true);
-        expect(await w.pricingProfiles.exists(randomUUID())).toBe(false);
+        expect(await w.sportLeagues.findPricingProfile(league.id)).toBe(PricingProfile.STANDARD);
+        expect(await w.sportLeagues.findPricingProfile(randomUUID())).toBeNull();
       });
     });
 

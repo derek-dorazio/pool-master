@@ -242,7 +242,6 @@ describe('profile words (#2194)', () => {
       name: enUS.tierProfile.SEEDS_2_5_REST.name,
       description: enUS.tierProfile.SEEDS_2_5_REST.description,
     });
-    expect(profileWords('pricingProfile', { code: 'STANDARD', name: 'Anything' }).name).toBe('Standard');
   });
 
   it('give a profile with no words for its code (one a root admin added) its own name and no line', () => {
@@ -256,6 +255,5 @@ describe('profile words (#2194)', () => {
 
   it('hold each profile entry under tierProfile.<CODE>.name and .description keys', () => {
     expect(lookup('tierProfile.TIERS_6_OF_10.name')).toBe(enUS.tierProfile.TIERS_6_OF_10.name);
-    expect(lookup('pricingProfile.SMALL.description')).toBe(enUS.pricingProfile.SMALL.description);
   });
 });

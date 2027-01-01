@@ -7,7 +7,7 @@
  *
  * Test builders read the same readers from here, so no test writes a definition by hand.
  */
-import { ApiErrorCodeOrder, BackgroundJobTypeOrder, ContestTypeOrder, EmailTemplateKeyOrder, LeaguePaymentKindOrder, LeaguePlanOrder, PlanFeatureOrder, ProviderSyncFindingActionOrder, ProviderSyncFindingKindOrder, ScoringFamilyOrder, SlotKindOrder } from '@poolmaster/contract';
+import { ApiErrorCodeOrder, BackgroundJobTypeOrder, ContestTypeOrder, EmailTemplateKeyOrder, LeaguePaymentKindOrder, LeaguePlanOrder, PlanFeatureOrder, PricingProfileOrder, ProviderSyncFindingActionOrder, ProviderSyncFindingKindOrder, ScoringFamilyOrder, SlotKindOrder } from '@poolmaster/contract';
 import type {
   ApiErrorDefinitionReader,
   BackgroundJobTypeDefinitionReader,
@@ -16,6 +16,7 @@ import type {
   LeaguePaymentKindDefinitionReader,
   LeaguePlanDefinitionReader,
   PlanFeatureDefinitionReader,
+  PricingProfileDefinitionReader,
   ProviderSyncFindingActionDefinitionReader,
   ProviderSyncFindingKindDefinitionReader,
   ScoringFamilyDefinitionReader,
@@ -32,6 +33,7 @@ import { SLOT_KIND_DEFINITIONS } from '@poolmaster/shared/domain/static-data/slo
 import { LEAGUE_PAYMENT_KIND_DEFINITIONS } from '@poolmaster/shared/domain/static-data/league-payment-kind-definition';
 import { LEAGUE_PLAN_DEFINITIONS } from '@poolmaster/shared/domain/static-data/league-plan-definition';
 import { PLAN_FEATURE_DEFINITIONS } from '@poolmaster/shared/domain/static-data/plan-feature-definition';
+import { PRICING_PROFILE_DEFINITIONS } from '@poolmaster/shared/domain/static-data/pricing-profile-definition';
 import { staticDefinitionReader } from '../adapters/static-definition-reader';
 
 /** What each contest type is (#4419). */
@@ -66,3 +68,6 @@ export const apiErrorDefinitions: ApiErrorDefinitionReader = staticDefinitionRea
 
 /** What each system email is (#4441). */
 export const emailTemplateDefinitions: EmailTemplateDefinitionReader = staticDefinitionReader(EMAIL_TEMPLATE_DEFINITIONS, EmailTemplateKeyOrder);
+
+/** What each pricing profile is (#4427). */
+export const pricingProfileDefinitions: PricingProfileDefinitionReader = staticDefinitionReader(PRICING_PROFILE_DEFINITIONS, PricingProfileOrder);

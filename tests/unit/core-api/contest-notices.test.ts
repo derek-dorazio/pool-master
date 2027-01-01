@@ -47,7 +47,7 @@ describe('ContestNotices', () => {
   let outbox: InMemoryEmailMessages;
   let matches: SportEventRoundMatchResults[];
   let tierCount: number;
-  /** The cap of every event's covered slot, as the tier service reads it from the slot's pricing. */
+  /** The cap of every event's covered slot, as the tier service reads it from the slot. */
   let salaryCap: number | null;
   let final: ContestFinalStandings;
   let logger: ReturnType<typeof fakeLogger>;
@@ -252,7 +252,7 @@ describe('ContestNotices', () => {
     });
 
     it.each([
-      ['its covered slot\'s salary cap, read from the slot\'s pricing', 50_000, 'Pick 6 golfers whose prices fit under the $50,000 salary cap.'],
+      ['its covered slot\'s salary cap, read from the slot', 50_000, 'Pick 6 golfers whose prices fit under the $50,000 salary cap.'],
       ['no amount while its slot is not priced', null, 'Pick 6 golfers whose prices fit under the salary cap.'],
     ])('states a budget contest\'s rules with %s, never a cap on its rules', async (_case, cap, rules) => {
       salaryCap = cap;

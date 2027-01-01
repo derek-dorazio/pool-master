@@ -132,6 +132,7 @@ import type {
   EventNameShape,
   ProviderCode,
   SetTemplateListing,
+  PricingProfile,
 } from '@poolmaster/shared/domain';
 import { AutoReleaseCheckOutcome, hasSeasonSlotStarted, NOT_OVER_SPORT_EVENT_STATUSES, CompetitionFieldSource, eventNameOf, choosePlayerSetSlots, duePlayerSetSlots, CURRENT_SPORT_EVENT_STATUSES, tierSetContestTypes, TierSetKind, compareInPlayOrder, isTestEvent, EventGrouping, nextSlotToStart, ProviderSyncKind, slotPeriodsOf, SportEventParticipantStatus, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, soleItem, onlyOne, itemAt, sportEventEndsBy, StartPrecision, AdminOverrideFact, isRoundOfMatchesCalledOff, IN_FIELD_STATUS, DECIDED_MATCH_STATUSES, calendarWeek, SlotProviderMatchType, compareByEnumOrder, ProviderSeasonTypeOrder, FINISHED_SPORT_EVENT_STATUSES } from '@poolmaster/shared/domain';
 import { forgettingReads, fromWiderRead, manyFromWiderReads, memoizedRead, memoizedReadGroups, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
@@ -251,6 +252,11 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
     return this.prisma.sportLeague.findUnique({ where: { id }, select: { currentSeasonId: true, platformRatingProfileId: true, platformScoringProfileId: true } });
   }
 
+  async findPricingProfile(id: string): Promise<PricingProfile | null> {
+    const row = await this.prisma.sportLeague.findUnique({ where: { id }, select: { pricingProfile: true } });
+    return row?.pricingProfile ?? null;
+  }
+
   async findRatedPositions(id: string): Promise<ReadonlyMap<string, number>> {
     const positions = await this.prisma.sportLeaguePosition.findMany({ where: { sportLeagueId: id, isFieldEligible: true }, select: { id: true, baselineRating: true } });
     return new Map(positions.map((position) => [position.id, position.baselineRating] as const));
@@ -277,7 +283,7 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
         ...(updates.name !== undefined && { name: updates.name }),
         ...(updates.autoReleaseDaysBeforeStart !== undefined && { autoReleaseDaysBeforeStart: updates.autoReleaseDaysBeforeStart }),
         ...(updates.platformTierProfileId !== undefined && { platformTierProfileId: updates.platformTierProfileId }),
-        ...(updates.platformPricingProfileId !== undefined && { platformPricingProfileId: updates.platformPricingProfileId }),
+        ...(updates.pricingProfile !== undefined && { pricingProfile: updates.pricingProfile }),
         ...(updates.platformScoringProfileId !== undefined && { platformScoringProfileId: updates.platformScoringProfileId }),
         ...(updates.platformRatingProfileId !== undefined && { platformRatingProfileId: updates.platformRatingProfileId }),
         ...(updates.platformLockProfileId !== undefined && { platformLockProfileId: updates.platformLockProfileId }),
@@ -337,12 +343,6 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
     if (profileIds.length === 0) return new Map();
     const groups = await this.prisma.sportLeague.groupBy({ by: ['platformTierProfileId'], where: { platformTierProfileId: { in: [...profileIds] } }, _count: { _all: true } });
     return new Map(groups.map((group) => [group.platformTierProfileId, group._count._all]));
-  }
-
-  async countNamingPricingProfiles(profileIds: readonly string[]): Promise<Map<string, number>> {
-    if (profileIds.length === 0) return new Map();
-    const groups = await this.prisma.sportLeague.groupBy({ by: ['platformPricingProfileId'], where: { platformPricingProfileId: { in: [...profileIds] } }, _count: { _all: true } });
-    return new Map(groups.map((group) => [group.platformPricingProfileId, group._count._all]));
   }
 
   async countNamingScoringProfiles(profileIds: readonly string[]): Promise<Map<string, number>> {
@@ -2279,7 +2279,7 @@ function toSportLeague(row: Prisma.SportLeagueGetPayload<object>): SportLeague {
     isActive: row.isActive,
     autoReleaseDaysBeforeStart: row.autoReleaseDaysBeforeStart,
     platformTierProfileId: row.platformTierProfileId,
-    platformPricingProfileId: row.platformPricingProfileId,
+    pricingProfile: row.pricingProfile,
     platformScoringProfileId: row.platformScoringProfileId,
     platformRatingProfileId: row.platformRatingProfileId,
     platformLockProfileId: row.platformLockProfileId,

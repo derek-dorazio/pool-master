@@ -1142,7 +1142,7 @@ sends codes and numbers, never these words.
    (`word.<key>`: "Week {{n}}", `round_one` / `round_other`), and the words that differ by
    sport, keyed by sport code and role (`sport.<SPORT>.<role>`: `sport.GOLF.participant_one` is
    golfer), and what commissioners and members read about a platform profile, keyed by the
-   profile's code (`tierProfile.<CODE>.name` and `.description`, the same for `pricingProfile`,
+   profile's code (`tierProfile.<CODE>.name` and `.description`,
    read through `profileWords`, which falls back to the row's name for a code with no entry; see
    `domain-model-conventions-rules.md` §10 *Naming Disambiguation*, the bullet *A profile or definition row describes itself*). Keys
    are codes, never names; nothing is keyed by a league.

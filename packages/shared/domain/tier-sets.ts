@@ -250,8 +250,8 @@ export function contestPlayerSetSlot<Slot extends Pick<SportEventTierSlot, 'hold
  * has no such set. The one test of "is this set priced": what Create contest refuses a budget
  * contest by, an offering waits by and its preview is refused by.
  */
-export function setSalaryCap(slot: Pick<SportEventTierSlot, 'pricing'> | undefined): number | null {
-  return slot?.pricing?.salaryCap ?? null;
+export function setSalaryCap(slot: Pick<SportEventTierSlot, 'salaryCap'> | undefined): number | null {
+  return slot?.salaryCap ?? null;
 }
 
 /**

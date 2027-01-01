@@ -4810,6 +4810,24 @@ export const TierSpreadOrder = explicitOrder<TierSpread>({
   [TierSpread.EVEN]: 1,
 });
 
+/**
+ * How an event's field is priced for budget contests (#4427): the pricing profiles, each sport
+ * league naming one. What a profile is (its budget, what it orders a field by, its curve) is its
+ * `PricingProfileDefinition`, fixed in code; here is only its code.
+ */
+export const PricingProfile = {
+  /** Ordered by odds first. The default, for a field with no seeds. */
+  STANDARD: 'STANDARD',
+  /** Ordered by seed first, for a seeded playoff field. */
+  STANDARD_BY_SEED: 'STANDARD_BY_SEED',
+} as const;
+export type PricingProfile = (typeof PricingProfile)[keyof typeof PricingProfile];
+/** The default first, as a league's settings offer them. */
+export const PricingProfileOrder = explicitOrder<PricingProfile>({
+  [PricingProfile.STANDARD]: 0,
+  [PricingProfile.STANDARD_BY_SEED]: 1,
+});
+
 /** What a tier profile's last tier takes (#1844). */
 export const PlatformTierProfileLastTier = {
   /** Everyone left once the tiers before it are filled. */

@@ -218,9 +218,9 @@ test.describe('the member journey, acts 1-3', () => {
 
     const read = await test.step('read the field: one golfer from each tier, best ranked first, and the prices a budget roster is built from', async () => {
       const { event } = (await (await expectOk(page.request.get(`/api/v1/events/${eventId}`), 'read the tournament')).json()) as {
-        event: { championshipYear: number; pricing: { salaryCap: number } | null };
+        event: { championshipYear: number; salaryCap: number | null };
       };
-      if (event.pricing === null) throw new Error('the loaded tournament is not priced');
+      if (event.salaryCap === null) throw new Error('the loaded tournament is not priced');
       const { participants } = (await (await expectOk(page.request.get(`/api/v1/events/${eventId}/participants`), 'read the field')).json()) as {
         participants: Array<{ id: string; status: string; valuation: { sportEventTierId: string | null; tierOrderIndex: number | null; price: number | null } | null }>;
       };
@@ -233,9 +233,9 @@ test.describe('the member journey, acts 1-3', () => {
       const tierHeads = [...new Map(valued.map((row) => [row.tierId, row] as const)).values()].sort((left, right) => left.order - right.order);
       return {
         championshipYear: event.championshipYear,
-        salaryCap: event.pricing.salaryCap,
+        salaryCap: event.salaryCap,
         fieldEntryIds: tierHeads.map((row) => row.id),
-        budgetPlan: budgetPlanOf(valued, event.pricing.salaryCap),
+        budgetPlan: budgetPlanOf(valued, event.salaryCap),
       };
     });
     Object.assign(journey, read);

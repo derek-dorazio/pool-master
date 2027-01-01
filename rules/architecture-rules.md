@@ -1654,7 +1654,7 @@ that it was already there.
 - Change it in a *later* migration, never by editing an applied one: Prisma records applied
   migrations by checksum, and an edited migration makes the next `migrate deploy` fail.
 - Every reference row that existed when the history was last squashed (2026-12-30) is in
-  `20271221000100_baseline_reference_data`: the sports, sport leagues, tier and pricing profiles,
+  `20271221000100_baseline_reference_data`: the sports, sport leagues, tier profiles,
   contest config templates, event pages and their offers. Later reference data arrives in its own migrations after it.
 - A new sport needs code as well as a row, so its row arrives in the migration that adds its
   support — not in a list of every sport the `Sport` enum names.
@@ -1663,9 +1663,10 @@ that it was already there.
   unique, and let each template find its league by sport and name rather than by a fixed id.
   The template's foreign key restricts the
   league's delete, so test cleanup that empties sport leagues must keep the ones a template names.
-- A new sport league's row names its platform profiles, each a NOT NULL foreign key: tier, pricing
-  and lock (`platformLockProfileId`, #3077: when its slots and Games lock). Point each at an
-  existing profile row, or add the profile first in the same migration.
+- A new sport league's row names its platform profiles, each a NOT NULL foreign key: tier and lock
+  (`platformLockProfileId`, #3077: when its slots and Games lock). Point each at an existing
+  profile row, or add the profile first in the same migration. Its pricing profile is an enum
+  value, `pricing_profile` (#4427), so it names one of the definitions in code.
 
 **The test for "is this reference data" is whether the app breaks without it, not whether it is
 convenient to have.** A row the app merely starts empty without — `platform_runtime_configs`,

@@ -14,6 +14,7 @@ A fact that is true of a member of a **closed set the product defines**, and tha
 with a deployment, by PR:
 
 - what a contest type's format, board and entry method are (`contest-type-definition.ts`);
+- how each pricing profile prices a field (`pricing-profile-definition.ts`);
 - what a background job type is about, and whether its failure for good needs a root admin
   (`background-job-type-definition.ts`);
 - what results a scoring family stores, and whether its feed states places

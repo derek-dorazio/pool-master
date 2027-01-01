@@ -931,7 +931,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
     };
     primeBasketballMocks([basketballEvent({
       contestOpenings: [{ contestType: 'CLUTCH_CARD', opening: 'OPEN', tierSetKind: 'PLAYER', reason: null }],
-      tierSets: [{ seasonSlotId: 'season-slot-bb-1', setKind: 'PLAYER', isTierSetSlot: true, tiersLocked: true, tierCount: 6, pricing: null, tierLayout: null, tieredRosterChoices: tiersOfEight(6) }],
+      tierSets: [{ seasonSlotId: 'season-slot-bb-1', setKind: 'PLAYER', isTierSetSlot: true, tiersLocked: true, tierCount: 6, salaryCap: null, tierLayout: null, tieredRosterChoices: tiersOfEight(6) }],
     })], TOURNAMENT_ROUND_SLOTS, [clutchCardTemplate]);
     createContestMock.mockResolvedValue({ data: { contest: { id: 'contest-clutch' } } });
     renderCreateContestPage(setUpPath('bb-1'));
@@ -1255,7 +1255,6 @@ describe('Commissioner tools › Contests › Create contest › a sport league\
 });
 
 describe('Commissioner tools › Contests › Create contest › Budget format (#93)', () => {
-  const PRICING = { platformPricingProfileId: '00000000-0000-4000-8000-0000000000b2', salaryCap: 50_000, unit: 100, topSharePercent: 24, floorSharePercent: 12, steepness: 4 };
   const BUDGET_TEMPLATE = {
     id: '55555555-5555-4555-8555-555555555555',
     coverageMode: 'ONE_SLOT',
@@ -1276,9 +1275,9 @@ describe('Commissioner tools › Contests › Create contest › Budget format (
   };
 
   /** The common mocks with the budget preset added and the one event priced, or not. */
-  async function primeBudgetMocks(pricing: typeof PRICING | null) {
+  async function primeBudgetMocks(salaryCap: number | null) {
     primeCommonMocks();
-    listEventsMock.mockResolvedValue(singleEvent({ pricing }));
+    listEventsMock.mockResolvedValue(singleEvent({ salaryCap }));
     const { data } = PrimedTemplatesSchema.parse(await listContestConfigTemplatesMock.getMockImplementation()?.());
     listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: [...data.templates, BUDGET_TEMPLATE] } });
   }
@@ -1304,7 +1303,7 @@ describe('Commissioner tools › Contests › Create contest › Budget format (
   });
 
   it('switches to Budget with its default preset, shows the event\'s cap read-only, and creates budget rules', async () => {
-    await primeBudgetMocks(PRICING);
+    await primeBudgetMocks(50_000);
     createContestMock.mockResolvedValue({ data: { contest: { id: 'contest-budget' } } });
 
     renderCreateContestPage();
@@ -1339,7 +1338,7 @@ describe('Commissioner tools › Contests › Create contest › Budget format (
   });
 
   it('says in plain words when even the cheapest picks for every place cost more than the cap', async () => {
-    await primeBudgetMocks(PRICING);
+    await primeBudgetMocks(50_000);
     createContestMock.mockResolvedValue({
       error: { error: { code: 'CONTEST_BUDGET_UNFILLABLE', kind: 'CONFLICT', message: 'Budget rules cannot be filled.' } },
     });
@@ -1621,7 +1620,6 @@ describe('Commissioner tools › Contests › Create contest for a horse race', 
 
 describe('Commissioner tools › Contests › Create contest for a Formula 1 race', () => {
   const FORMULA_1_LEAGUE_ID = '62500000-0000-4000-8000-000000000001';
-  const PRICING = { platformPricingProfileId: '00000000-0000-4000-8000-0000000000b2', salaryCap: 50_000, unit: 100, topSharePercent: 24, floorSharePercent: 12, steepness: 4 };
   const FORMULA_1_SCORING = {
     scoringDefinition: 'FINISH_POSITION_POINTS',
     settings: { places: [25, 18, 15, 12, 10, 8, 6, 4, 2, 1].map((points, index) => ({ place: index + 1, points })), didNotFinishPoints: 0 },
@@ -1661,7 +1659,7 @@ describe('Commissioner tools › Contests › Create contest for a Formula 1 rac
   ];
 
   /** Golf's catalog as before, and one released Formula 1 race, priced or not, set to 4 tiers. */
-  function primeFormula1Mocks(pricing: typeof PRICING | null) {
+  function primeFormula1Mocks(salaryCap: number | null) {
     primeCommonMocks();
     const golfEvents: ((options: unknown) => unknown) | undefined = listEventsMock.getMockImplementation();
     const golfTemplates: ((options: unknown) => unknown) | undefined = listContestConfigTemplatesMock.getMockImplementation();
@@ -1675,7 +1673,7 @@ describe('Commissioner tools › Contests › Create contest for a Formula 1 rac
           participantCount: 22,
           tierCount: 4,
           tieredRosterChoices: tiersOfEight(4),
-          pricing,
+          salaryCap,
         })
         : golfEvents?.(options)
     ));
@@ -1694,7 +1692,7 @@ describe('Commissioner tools › Contests › Create contest for a Formula 1 rac
   });
 
   it('starts a Formula 1 race\'s Budget on the series\' default budget preset and its F1 place points', async () => {
-    primeFormula1Mocks(PRICING);
+    primeFormula1Mocks(50_000);
     createContestMock.mockResolvedValue({ data: { contest: { id: 'contest-f1' } } });
 
     renderCreateContestPage(setUpPath('f1-race-1'));

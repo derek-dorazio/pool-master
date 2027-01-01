@@ -36,6 +36,7 @@ import {
   teardownIntegrationTests,
 } from '../helpers';
 import { contestTypeDefinitions } from '../../support/contest-type-definitions';
+import { pricingProfileDefinitions } from '../../support/budget-pricing';
 
 /** The contest types a roster contest is picked by, read from the one rule that says so. */
 const ROSTER_CONTEST_TYPES = contestTypeDefinitions.allDefinitions().filter(isRosterContestType).map((definition) => definition.code);
@@ -1227,14 +1228,14 @@ describe('Every seeded contest template, whatever its sport', () => {
       select: {
         name: true,
         platformTierProfile: { select: { code: true, sources: { orderBy: { orderIndex: 'asc' }, take: 1, select: { basis: true } } } },
-        platformPricingProfile: { select: { code: true, sources: { orderBy: { orderIndex: 'asc' }, take: 1, select: { basis: true } } } },
+        pricingProfile: true,
       },
     });
 
-    const disagreeing = leagues.flatMap(({ name, platformTierProfile: tiers, platformPricingProfile: prices }) => {
+    const disagreeing = leagues.flatMap(({ name, platformTierProfile: tiers, pricingProfile }) => {
       const tierFirst = tiers.sources.at(0)?.basis;
-      const priceFirst = prices.sources.at(0)?.basis;
-      return tierFirst !== undefined && tierFirst === priceFirst ? [] : [`${name}: ${tiers.code} starts with ${tierFirst ?? 'nothing'}, ${prices.code} with ${priceFirst ?? 'nothing'}`];
+      const priceFirst = pricingProfileDefinitions.definitionOf(pricingProfile).sources.at(0);
+      return tierFirst !== undefined && tierFirst === priceFirst ? [] : [`${name}: ${tiers.code} starts with ${tierFirst ?? 'nothing'}, ${pricingProfile} with ${priceFirst ?? 'nothing'}`];
     });
 
     expect(leagues.length).toBeGreaterThan(30);
@@ -1692,11 +1693,11 @@ describe('Seeded knockout templates follow the template review (#2164)', () => {
   it('points each playoff at its agreed tier and pricing profiles: seed ranges where seeded, equal groups by odds where not', async () => {
     const leagues = await getPrisma().sportLeague.findMany({
       where: { urlSegment: { in: ['nfl', 'ncaamf', 'nba', 'nhl', 'mlb', 'mls', 'ncaamb', 'ncaawb', 'ncaamh', 'world-cup', 'womens-world-cup', 'euro', 'copa-america', 'ucl'] } },
-      select: { urlSegment: true, platformTierProfile: { select: { code: true } }, platformPricingProfile: { select: { code: true } } },
+      select: { urlSegment: true, platformTierProfile: { select: { code: true } }, pricingProfile: true },
       orderBy: { urlSegment: 'asc' },
     });
 
-    expect(leagues.map((league) => [league.urlSegment, league.platformTierProfile.code, league.platformPricingProfile.code])).toEqual([
+    expect(leagues.map((league) => [league.urlSegment, league.platformTierProfile.code, league.pricingProfile])).toEqual([
       ['copa-america', 'TIERS_4_OF_4_BY_ODDS', 'STANDARD'],
       ['euro', 'TIERS_4_OF_4_BY_ODDS', 'STANDARD'],
       ['mlb', 'SEEDS_2_4_REST', 'STANDARD_BY_SEED'],

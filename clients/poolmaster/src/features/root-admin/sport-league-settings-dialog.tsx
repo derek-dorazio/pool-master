@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
+import { PricingProfile } from '@poolmaster/contract';
 import type { SportLeagueSettingsDto } from '@/lib/api';
 import {
   DetailEditModal,
@@ -15,11 +16,11 @@ import {
   type Fact,
 } from '@/features/shared/ui';
 import { errorDetailsOf } from '@poolmaster/contract/error-details';
-import { displayString, profileWords } from '@poolmaster/contract/display-strings';
+import { displayString, enumLabel, profileWords } from '@poolmaster/contract/display-strings';
 import { extractErrorMessage, hasErrorCode, errorAnswerOf } from '@/lib/errors';
 import { ratingProfileWords } from './rating-profile-format';
 import { scoringProfileWords } from './scoring-profile-format';
-import { usePlatformPricingProfilesQuery, usePlatformRatingProfilesQuery, usePlatformScoringProfilesQuery, usePlatformTierProfilesQuery } from './use-profiles';
+import { usePlatformRatingProfilesQuery, usePlatformScoringProfilesQuery, usePlatformTierProfilesQuery, usePricingProfilesQuery } from './use-profiles';
 import { useSportLeagueSettingsQuery } from './use-sport-league-settings';
 import { StrandedClutchCardsRefusal } from './stranded-clutch-cards';
 import { useUpdateSportLeague } from './use-update-sport-league';
@@ -34,7 +35,7 @@ function settingsSchemaFor({ min, max }: SportLeagueSettingsDto['autoReleaseDays
       `Enter ${String(min)} to ${String(max)} days, or leave it empty for no automatic release`,
     ),
     platformTierProfileId: z.string().min(1),
-    platformPricingProfileId: z.string().min(1),
+    pricingProfile: z.enum(PricingProfile),
     /** The scoring profile its players' games are scored by; empty is none. */
     platformScoringProfileId: z.string(),
     /** The rating profile its players are rated by; empty is none. */
@@ -49,7 +50,7 @@ function valuesOf(sportLeague: SportLeagueSettingsDto): SettingsValues {
     isActive: sportLeague.isActive ? 'on' : 'off',
     autoReleaseDays: sportLeague.autoReleaseDaysBeforeStart === null ? '' : String(sportLeague.autoReleaseDaysBeforeStart),
     platformTierProfileId: sportLeague.platformTierProfileId,
-    platformPricingProfileId: sportLeague.platformPricingProfileId,
+    pricingProfile: sportLeague.pricingProfile,
     platformScoringProfileId: sportLeague.platformScoringProfileId ?? '',
     platformRatingProfileId: sportLeague.platformRatingProfileId ?? '',
   };
@@ -94,7 +95,7 @@ export function SportLeagueSettingsDialog({ onClose, sportLeagueId }: { onClose:
 function LoadedSettingsDialog({ onClose, sportLeague }: { onClose: () => void; sportLeague: SportLeagueSettingsDto }) {
   const [mode, setMode] = useState<'view' | 'edit'>('view');
   const platformTierProfilesQuery = usePlatformTierProfilesQuery();
-  const platformPricingProfilesQuery = usePlatformPricingProfilesQuery();
+  const pricingProfilesQuery = usePricingProfilesQuery();
   const platformScoringProfilesQuery = usePlatformScoringProfilesQuery();
   const platformRatingProfilesQuery = usePlatformRatingProfilesQuery();
   const current = valuesOf(sportLeague);
@@ -121,7 +122,7 @@ function LoadedSettingsDialog({ onClose, sportLeague }: { onClose: () => void; s
         autoReleaseDaysBeforeStart: values.autoReleaseDays === '' ? null : Number(values.autoReleaseDays),
       }),
       ...(values.platformTierProfileId !== current.platformTierProfileId && { platformTierProfileId: values.platformTierProfileId }),
-      ...(values.platformPricingProfileId !== current.platformPricingProfileId && { platformPricingProfileId: values.platformPricingProfileId }),
+      ...(values.pricingProfile !== current.pricingProfile && { pricingProfile: values.pricingProfile }),
       ...(values.platformScoringProfileId !== current.platformScoringProfileId && {
         platformScoringProfileId: values.platformScoringProfileId === '' ? null : values.platformScoringProfileId,
       }),
@@ -134,9 +135,6 @@ function LoadedSettingsDialog({ onClose, sportLeague }: { onClose: () => void; s
   // poolmaster-allow-list-lookup: profiles are platform reference data, a handful of rows
   const platformTierProfile = platformTierProfilesQuery.data?.find((profile) => profile.id === sportLeague.platformTierProfileId);
   const platformTierProfileName = platformTierProfile ? profileWords('tierProfile', platformTierProfile).name : '…';
-  // poolmaster-allow-list-lookup: profiles are platform reference data, a handful of rows
-  const platformPricingProfile = platformPricingProfilesQuery.data?.find((profile) => profile.id === sportLeague.platformPricingProfileId);
-  const platformPricingProfileName = platformPricingProfile ? profileWords('pricingProfile', platformPricingProfile).name : '…';
   // poolmaster-allow-list-lookup: profiles are platform reference data, a handful of rows
   const platformScoringProfile = platformScoringProfilesQuery.data?.find((profile) => profile.id === sportLeague.platformScoringProfileId);
   const platformScoringProfileName = sportLeague.platformScoringProfileId === null
@@ -153,7 +151,7 @@ function LoadedSettingsDialog({ onClose, sportLeague }: { onClose: () => void; s
     { id: 'status', label: 'Status', value: sportLeague.isActive ? 'On' : 'Off', testId: 'root-admin-sport-league-settings-status' },
     { id: 'autoRelease', label: 'Auto release', value: autoReleaseText(sportLeague.autoReleaseDaysBeforeStart), testId: 'root-admin-sport-league-settings-auto-release' },
     { id: 'platformTierProfile', label: 'Tier profile', value: platformTierProfileName, testId: 'root-admin-sport-league-settings-tier-profile' },
-    { id: 'platformPricingProfile', label: 'Pricing profile', value: platformPricingProfileName, testId: 'root-admin-sport-league-settings-pricing-profile' },
+    { id: 'pricingProfile', label: 'Pricing profile', value: enumLabel('PricingProfile', sportLeague.pricingProfile), testId: 'root-admin-sport-league-settings-pricing-profile' },
     { id: 'platformScoringProfile', label: 'Scoring profile', value: platformScoringProfileName, testId: 'root-admin-sport-league-settings-scoring-profile' },
     { id: 'platformRatingProfile', label: 'Rating profile', value: platformRatingProfileName, testId: 'root-admin-sport-league-settings-rating-profile' },
   ];
@@ -219,13 +217,11 @@ function LoadedSettingsDialog({ onClose, sportLeague }: { onClose: () => void; s
           </Select>
         </FormField>
         <FormField error={profilesDisagree ? displayString('error.PROFILE_FIRST_SOURCES_DIFFER') : undefined} label="Pricing profile">
-          <Select data-testid="root-admin-sport-league-settings-pricing-profile-input" {...form.register('platformPricingProfileId')}>
-            {(platformPricingProfilesQuery.data ?? []).length === 0
-              ? <option value={current.platformPricingProfileId}>{platformPricingProfileName}</option>
+          <Select data-testid="root-admin-sport-league-settings-pricing-profile-input" {...form.register('pricingProfile')}>
+            {(pricingProfilesQuery.data ?? []).length === 0
+              ? <option value={current.pricingProfile}>{enumLabel('PricingProfile', current.pricingProfile)}</option>
               : null}
-            {(platformPricingProfilesQuery.data ?? []).map((profile) => (
-              <option key={profile.id} value={profile.id}>{profileWords('pricingProfile', profile).name}</option>
-            ))}
+            {(pricingProfilesQuery.data ?? []).map(({ code }) => <option key={code} value={code}>{enumLabel('PricingProfile', code)}</option>)}
           </Select>
         </FormField>
         <FormField label="Scoring profile">

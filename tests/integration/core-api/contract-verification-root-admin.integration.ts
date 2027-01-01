@@ -60,7 +60,6 @@ import type {
   SportEventResponse,
   SportLeagueSeasonSlotResponse,
   SportEventRoundListResponse,
-  SportEventPricePreviewResponse,
   SportLeagueEventOverviewListResponse,
   SportLeagueListResponse,
   SuccessResponse,
@@ -69,7 +68,6 @@ import type {
 } from '@poolmaster/shared/dto';
 import { zErrorEnvelope, zFindingsListResponse } from '@poolmaster/contract/sdk/schemas';
 import type { AddedSportLeagueSeasonProviderIdResponse, CreatedSportLeagueSeasonResponse, NextSportLeagueSeasonProposalResponse, SportLeagueSeasonListResponse } from '@poolmaster/shared/dto';
-import { standardPricingIn } from '../../support/budget-pricing';
 import { ingestionModule } from '../../../packages/core-api/src/modules/ingestion/routes';
 import { participantsModule } from '../../../packages/core-api/src/modules/participants/routes';
 import { eventsModule } from '../../../packages/core-api/src/modules/events/routes';
@@ -1505,35 +1503,11 @@ describe('Contract verification (root admin)', () => {
       expect(SportEventResponseSchema.safeParse(tieredEventRes.json()).success).toBe(true);
       expect(tieredEventRes.json<SportEventResponse>().event.tierLayout).toMatchObject({ type: 'EQUAL_GROUPS', tierSize: null, spread: 'EVEN' });
 
-      // --- previewEventSlotPrices (200, 422): the price dialog's preview, priced by the API (#2107) ---
-      const { salaryCap, unit, topSharePercent, floorSharePercent, steepness } = await standardPricingIn(getPrisma());
-      const previewValues = { salaryCap, unit, topSharePercent, floorSharePercent, steepness };
-      const previewRes = await getApp().inject({
-        method: 'GET',
-        url: `${slotRoute('prices/preview')}?${new URLSearchParams(Object.entries(previewValues).map(([key, value]) => [key, String(value)])).toString()}`,
-        headers: withoutJsonBodyHeaders(rootAdmin.headers),
-      });
-      expect(previewRes.statusCode).toBe(200);
-      // The response schema answers whole-dollar prices for a field that has someone in it.
-      expect(previewRes.json<SportEventPricePreviewResponse>()).toEqual({
-        activeParticipantCount: expect.any(Number) as unknown, bestPrice: expect.any(Number) as unknown, worstPrice: expect.any(Number) as unknown,
-      });
-      expect(previewRes.json<SportEventPricePreviewResponse>().activeParticipantCount).toBeGreaterThan(0);
-      const refusedPreviewRes = await getApp().inject({
-        method: 'GET',
-        url: `${slotRoute('prices/preview')}?${new URLSearchParams(Object.entries({ ...previewValues, floorSharePercent: 90 }).map(([key, value]) => [key, String(value)])).toString()}`,
-        headers: withoutJsonBodyHeaders(rootAdmin.headers),
-      });
-      expect(refusedPreviewRes.statusCode).toBe(422);
-      expect(zErrorEnvelope.safeParse(refusedPreviewRes.json()).success).toBe(true);
-      expect(refusedPreviewRes.json<ErrorEnvelope>().error.code).toBe('PRICING_CONFIG_INVALID');
-
       // --- autoAssignEventSlotPrices: release also needs every active golfer priced (#93) ---
       const autoPriceRes = await getApp().inject({
         method: 'POST',
         url: slotRoute('prices/auto-assign'),
-        headers: rootAdmin.headers,
-        payload: await standardPricingIn(getPrisma()),
+        headers: withoutJsonBodyHeaders(rootAdmin.headers),
       });
       expect(autoPriceRes.statusCode).toBe(200);
       expect(SportEventParticipantListResponseSchema.safeParse(autoPriceRes.json()).success).toBe(true);
@@ -1560,7 +1534,7 @@ describe('Contract verification (root admin)', () => {
         { method: 'PUT', path: 'tiers', payload: { tiers: [{ tierKey: 'tier-1', tierNumber: 1 }] } },
         { method: 'POST', path: 'tiers/auto-assign', payload: {} },
         { method: 'PUT', path: 'tiers/assignments', payload: { assignments: [{ sportEventParticipantId: someEntryId, tierKey: 'tier-1', tierOrderIndex: 1 }], note: null } },
-        { method: 'POST', path: 'prices/auto-assign', payload: await standardPricingIn(getPrisma()) },
+        { method: 'POST', path: 'prices/auto-assign', payload: {} },
       ] as const;
       for (const write of slotWrites) {
         const lockedRes = await getApp().inject({ method: write.method, url: slotRoute(write.path), headers: rootAdmin.headers, payload: write.payload });

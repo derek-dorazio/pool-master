@@ -50,7 +50,6 @@ import type {
   LeagueSetupGuideRepository,
   PasswordResetTokenRepository,
   PlatformLockProfileRepository,
-  PlatformPricingProfileRepository,
   PlatformRatingProfileRepository,
   PlayerRatingRepository,
   PlatformRuntimeConfigRepository,
@@ -132,6 +131,7 @@ import {
   leaguePlanDefinitions,
   planFeatureDefinitions,
   emailTemplateDefinitions,
+  pricingProfileDefinitions,
   scoringFamilyDefinitions,
   slotKindDefinitions,
   syncFindingActionDefinitions,
@@ -169,7 +169,7 @@ import { PrismaPlatformRatingProfileRepository } from '../adapters/prisma-platfo
 import { PrismaPlatformRuntimeConfigRepository } from '../adapters/prisma-platform-runtime-config-repository';
 import { PrismaPlatformScoringProfileRepository } from '../adapters/prisma-platform-scoring-profile-repository';
 import { PrismaChampionshipProfileRepository, PrismaPointsProfileRepository } from '../adapters/prisma-points-profile-repositories';
-import { PrismaPlatformPricingProfileRepository, PrismaPlatformTierProfileRepository } from '../adapters/prisma-profile-repositories';
+import { PrismaPlatformTierProfileRepository } from '../adapters/prisma-profile-repositories';
 import { PrismaPlayerPickContestReader } from '../adapters/prisma-player-pick-contest-reader';
 import { PrismaProviderDefinitionMappingRepository } from '../adapters/prisma-provider-definition-mapping-repository';
 import { PrismaProviderDocumentRepository } from '../adapters/prisma-provider-document-repository';
@@ -290,19 +290,19 @@ function buildPlayerScoresOwner(client: ClientFor<'playerScores'>) {
 }
 
 /**
- * The profiles owner: the platform's tier, pricing, points, championship, lock, rating and scoring
+ * The profiles owner: the platform's tier, points, championship, lock, rating and scoring
  * profiles. A row that names a profile is its own owner's, so how many leagues or event slots name
- * one is asked of the sport catalog and the events.
+ * one is asked of the sport catalog and the events. Pricing profiles are fixed in code (#4427): the
+ * definition reader is handed on beside the others.
  */
 function buildProfilesOwner(client: ClientFor<'profiles'>) {
   const platformTierProfiles: PlatformTierProfileRepository = new PrismaPlatformTierProfileRepository(client);
-  const platformPricingProfiles: PlatformPricingProfileRepository = new PrismaPlatformPricingProfileRepository(client);
   const platformScoringProfiles: PlatformScoringProfileRepository = new PrismaPlatformScoringProfileRepository(client);
   const platformRatingProfiles: PlatformRatingProfileRepository = new PrismaPlatformRatingProfileRepository(client);
   const platformLockProfiles: PlatformLockProfileRepository = new PrismaPlatformLockProfileRepository(client);
   const pointsProfiles: PointsProfileRepository = new PrismaPointsProfileRepository(client);
   const championshipProfiles: ChampionshipProfileRepository = new PrismaChampionshipProfileRepository(client);
-  return { platformTierProfiles, platformPricingProfiles, platformScoringProfiles, platformRatingProfiles, platformLockProfiles, pointsProfiles, championshipProfiles };
+  return { platformTierProfiles, pricingProfileDefinitions, platformScoringProfiles, platformRatingProfiles, platformLockProfiles, pointsProfiles, championshipProfiles };
 }
 
 /**

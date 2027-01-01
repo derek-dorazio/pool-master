@@ -12,7 +12,7 @@ import { cleanupTestData, getApp, getPrisma, setupIntegrationTests, teardownInte
 import { DAY, get, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams, seedTiers } from '../list-route-seeds';
 import { makeSeasonCurrent } from '../../support/current-season';
 import { tierSetSlot, valueByHand } from '../../support/event-tier-sets';
-import { priceTierSetIn, standardPricingIn } from '../../support/budget-pricing';
+import { priceTierSetIn } from '../../support/budget-pricing';
 import { newTemplateScoringConfigurationId, PICK_EM_SCORING, TEST_SCORING } from '../../support/scoring-configuration';
 import { SQUARES_SCORING } from '../../support/scoring-fixtures';
 import { newTemplateRulesConfigurationId, testRules } from '../../support/rules-configuration';
@@ -123,7 +123,7 @@ describe('what Set up is told of each offering on a golf tournament', () => {
     expect((await previewOf(league, event.id, ContestType.BUDGET_PICK)).statusCode).toBe(409);
 
     const tierSet = await tierSetSlot(prisma, event.id);
-    await priceTierSetIn(prisma, tierSet.id, await standardPricingIn(prisma));
+    await priceTierSetIn(prisma, tierSet.id);
     await valueByHand(prisma, tierSet, field.map((row, index) => ({ sportEventParticipantId: row.id, price: 9_000 - index * 100 })));
 
     const priced = (await offeringsOn(event.id, league, names)).named('Budget');

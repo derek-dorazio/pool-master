@@ -2768,10 +2768,12 @@ model SportLeague {
   /// Every league names one; a new league gets its profile from the migration that seeds it.
   /// Source: FK (PlatformTierProfile; MIGRATION | ADMIN, league settings). Write: UPDATED.
   platformTierProfileId       String                 @map("platform_tier_profile_id") @db.Uuid
-  /// The pricing profile an event of the sport league is priced with after a field sync (#1844),
-  /// until an admin prices it with other values. Every league names one.
-  /// Source: FK (PlatformPricingProfile; MIGRATION | ADMIN, league settings). Write: UPDATED.
-  platformPricingProfileId    String                 @map("platform_pricing_profile_id") @db.Uuid
+  /// The pricing profile an event of the sport league is priced with after a field sync (#1844,
+  /// #4427): the league names it by code, and what the profile is (its budget, what it orders a
+  /// field by, its curve) is owned by its `PricingProfileDefinition`, fixed in code
+  /// (`packages/shared/domain/static-data/pricing-profile-definition.ts`). Every league names one.
+  /// Source: MIGRATION | ADMIN (league settings). Write: UPDATED.
+  pricingProfile              PrismaPricingProfile   @map("pricing_profile")
   /// The lock profile the lock times of its slots and Games are worked out by (#3077, epic #3074):
   /// how long before a timed start entries close, and when a start with no time, or a date window,
   /// locks. Every league names one; set by the migration that seeds the league.
@@ -2824,7 +2826,6 @@ model SportLeague {
   sport                       Sport                                   @relation(fields: [sportId], references: [id])
   platformTierProfile         PlatformTierProfile                     @relation("SportLeagueTierProfile", fields: [platformTierProfileId], references: [id], onDelete: Restrict)
   playerPlatformTierProfile   PlatformTierProfile?                    @relation("SportLeaguePlayerTierProfile", fields: [playerPlatformTierProfileId], references: [id], onDelete: Restrict)
-  platformPricingProfile      PlatformPricingProfile                  @relation(fields: [platformPricingProfileId], references: [id], onDelete: Restrict)
   platformLockProfile         PlatformLockProfile                     @relation(fields: [platformLockProfileId], references: [id], onDelete: Restrict)
   platformScoringProfile      PlatformScoringProfile?                 @relation(fields: [platformScoringProfileId], references: [id], onDelete: Restrict)
   platformRatingProfile       PlatformRatingProfile?                  @relation(fields: [platformRatingProfileId], references: [id], onDelete: Restrict)
@@ -2856,7 +2857,6 @@ model SportLeague {
   /// A Season is current for at most its own league.
   @@unique([id, currentSeasonId])
   @@index([platformTierProfileId])
-  @@index([platformPricingProfileId])
   @@index([platformScoringProfileId])
   @@index([platformRatingProfileId])
   @@index([platformLockProfileId])
@@ -2872,6 +2872,15 @@ enum PrismaTierSpread {
   /// Spread evenly, larger tiers first: the event's tier count is not the layout's, or its field
   /// is too small for that size.
   EVEN
+}
+
+/// The pricing profiles (#4427), each sport league naming one. Mirrors the domain `PricingProfile`;
+/// what each one is, is its `PricingProfileDefinition`.
+enum PrismaPricingProfile {
+  /// Ordered by odds first: the default, for a field with no seeds.
+  STANDARD
+  /// Ordered by seed first, for a seeded playoff field.
+  STANDARD_BY_SEED
 }
 
 /// What a tier profile's last tier takes (#1844).
@@ -2995,51 +3004,6 @@ model PlatformTierProfileRange {
 
   @@unique([platformTierProfileId, tierNumber])
   @@map("platform_tier_profile_ranges")
-}
-
-/// A set of budget pricing values (#93), defined once for the platform (#1844): each sport league
-/// names one, which prices its events' fields after a sync. Replaced the Budget pricing app
-/// settings list.
-/// Definitive for: how an event's field is priced for budget contests (a pricing profile).
-/// Bounded: one row a pricing profile, set by migration or a root admin (a handful).
-model PlatformPricingProfile {
-  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  /// The profile's key (#2000): migrations, seed scripts and test data find a profile by it, never
-  /// by its name. Upper case letters, digits and underscores; set when the profile is made.
-  /// A root admin's edit replaces it with the rest of the profile (see the findings).
-  /// Source: MIGRATION | ADMIN (pricing profiles screen). Write: UPDATED.
-  code              String   @unique @db.VarChar(50)
-  /// The root admin's name for the profile. Screens read the display strings keyed by `code`
-  /// (`pricingProfile.<CODE>.name`) and fall back to it only until a change seeds them (#2194).
-  /// Source: MIGRATION | ADMIN (pricing profiles screen). Write: UPDATED.
-  name              String   @unique @db.VarChar(50)
-  /// Plain English for agents and root admins: what the profile is and why it exists. Not
-  /// translated and not shown to commissioners or members (#2194).
-  /// Source: MIGRATION | ADMIN (pricing profiles screen). Write: UPDATED.
-  description       String   @db.VarChar(500)
-  /// Whole dollars: the cap prices are a share of.
-  /// Source: MIGRATION | ADMIN (pricing profiles screen). Write: UPDATED.
-  salaryCap         Int      @map("salary_cap")
-  /// Whole dollars: every price is rounded to a multiple of it.
-  /// Source: MIGRATION | ADMIN (pricing profiles screen). Write: UPDATED.
-  unit              Int
-  /// The share of the cap the top-ordered participant costs.
-  /// Source: MIGRATION | ADMIN (pricing profiles screen). Write: UPDATED.
-  topSharePercent   Float    @map("top_share_percent")
-  /// The share of the cap the cheapest participant costs.
-  /// Source: MIGRATION | ADMIN (pricing profiles screen). Write: UPDATED.
-  floorSharePercent Float    @map("floor_share_percent")
-  /// The curve from the top share to the floor down the ordered field: share = floor + (top - floor) * (1 - x) ^ steepness (`budget-pricing.ts`).
-  /// Source: MIGRATION | ADMIN (pricing profiles screen). Write: UPDATED.
-  steepness         Float
-  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz
-
-  sportLeagues SportLeague[]
-  eventSlots   SportEventSlot[]
-  sources      PlatformPricingProfileSource[]
-
-  @@map("platform_pricing_profiles")
 }
 
 /// A points table for cups and the league championship (#2035, plan §9c): what each finishing
@@ -3235,26 +3199,6 @@ model PlatformScoringProfileWeight {
   @@unique([platformScoringProfileId, stat], map: "platform_scoring_profile_weights_stat_key")
   @@unique([platformScoringProfileId, orderIndex], map: "platform_scoring_profile_weights_order_key")
   @@map("platform_scoring_profile_weights")
-}
-
-/// One value a pricing profile orders the field by before pricing it (#2160), at its place in the
-/// profile's list: the first every participant has orders the field, and the later ones break ties.
-/// Definitive for: the order of a pricing profile's field-ordering values.
-model PlatformPricingProfileSource {
-  id                       String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  /// Source: FK (PlatformPricingProfile). Write: ONCE.
-  platformPricingProfileId String                @map("platform_pricing_profile_id") @db.Uuid
-  /// The source's place in the list, from 0.
-  /// Source: MIGRATION | ADMIN (pricing profiles screen; rows replaced on each save). Write: ONCE.
-  orderIndex               Int                   @map("order_index")
-  /// Source: MIGRATION | ADMIN (pricing profiles screen; rows replaced on each save). Write: ONCE.
-  basis                    PrismaFieldOrderBasis
-
-  platformPricingProfile PlatformPricingProfile @relation(fields: [platformPricingProfileId], references: [id], onDelete: Cascade)
-
-  @@unique([platformPricingProfileId, orderIndex], map: "platform_pricing_profile_sources_order_key")
-  @@unique([platformPricingProfileId, basis], map: "platform_pricing_profile_sources_basis_key")
-  @@map("platform_pricing_profile_sources")
 }
 
 /// A competitor of one sport league (#1853): the provider's ids are per league, so the same
@@ -5691,22 +5635,11 @@ model SportEventSlot {
   /// written with the tiers.
   /// Source: SYSTEM (auto-tiering's placement). Write: UPDATED.
   tierSpread                         PrismaTierSpread? @map("tier_spread")
-  /// The pricing profile the slot's set was last priced from (#2044), and the five values it was
-  /// priced with, which an admin may have changed before pricing. All six are null until the set
-  /// is priced, and set together (a check constraint); written with the prices. The salary cap is
-  /// the cap of every budget contest the set values.
-  /// Source: COPY (SportLeague.platformPricingProfileId) | ADMIN (pricing dialog). Write: UPDATED.
-  platformPricingProfileId           String?           @map("platform_pricing_profile_id") @db.Uuid
-  /// Source: COPY (PlatformPricingProfile.salaryCap) | ADMIN (pricing dialog). Write: UPDATED.
+  /// Whole dollars: the budget the slot's prices were last worked out from (#2044, #4427), and the
+  /// cap of every budget contest the set values. Null until the set is priced; written with the
+  /// prices, so a released event keeps its own when its league's profile or the definition changes.
+  /// Source: COPY (the budget of the `PricingProfileDefinition` that SportLeague.pricingProfile names, when priced). Write: UPDATED.
   salaryCap                          Int?              @map("salary_cap")
-  /// Source: COPY (PlatformPricingProfile.unit) | ADMIN (pricing dialog). Write: UPDATED.
-  pricingUnit                        Int?              @map("pricing_unit")
-  /// Source: COPY (PlatformPricingProfile.topSharePercent) | ADMIN (pricing dialog). Write: UPDATED.
-  topSharePercent                    Float?            @map("top_share_percent")
-  /// Source: COPY (PlatformPricingProfile.floorSharePercent) | ADMIN (pricing dialog). Write: UPDATED.
-  floorSharePercent                  Float?            @map("floor_share_percent")
-  /// Source: COPY (PlatformPricingProfile.steepness) | ADMIN (pricing dialog). Write: UPDATED.
-  steepness                          Float?
   /// When the provider's feed called the slot's play final (a golf tournament's FINAL status,
   /// #2013) or called it off (#2384); null before. Stroke play completes its Season slot on it,
   /// having no known last round: on what was played, or CANCELLED when every round was cancelled.
@@ -5720,7 +5653,6 @@ model SportEventSlot {
   tiebreakerGame         SportEventRoundMatchGame?        @relation("SportEventSlotTiebreakerGame", fields: [tiebreakerGameId], references: [id], onDelete: SetNull)
   tiebreakerGameChosenBy User?                            @relation("SportEventSlotTiebreakerGameChosenBy", fields: [tiebreakerGameChosenByUserId], references: [id], onDelete: SetNull)
   platformTierProfile    PlatformTierProfile?             @relation(fields: [platformTierProfileId], references: [id], onDelete: Restrict)
-  platformPricingProfile PlatformPricingProfile?          @relation(fields: [platformPricingProfileId], references: [id], onDelete: Restrict)
 
   /// A slot belongs to at most one event (slot ids are unique, so the Season adds nothing).
   rounds     SportEventRound[]
@@ -5734,7 +5666,6 @@ model SportEventSlot {
   @@index([sportEventId, sportLeagueSeasonId], map: "sport_event_slots_event_idx")
   @@index([tiebreakerGameChosenByUserId])
   @@index([platformTierProfileId])
-  @@index([platformPricingProfileId])
   @@map("sport_event_slots")
 }
 
@@ -6388,7 +6319,7 @@ model SportEventSlotParticipantValuation {
   /// `AdminOverride` (SLOT_VALUATION_TIER) on this row, and this keeps the calculation's basis.
   /// Source: SYSTEM (the tiering calculation's basis). Write: UPDATED.
   tierAssignedSource      ValuationSource? @map("tier_assigned_source")
-  /// Source: COMPUTED (`budget-pricing.ts`, from the slot's pricing values) | ADMIN (a hand-set price, held by its AdminOverride). Write: UPDATED.
+  /// Source: COMPUTED (`budget-pricing.ts`, from the league's `PricingProfileDefinition`) | ADMIN (a hand-set price, held by its AdminOverride). Write: UPDATED.
   price                   Decimal?         @db.Decimal(10, 2)
   /// The basis the pricing calculation priced it by (#3287): a price a root admin set by hand is an
   /// `AdminOverride` (SLOT_VALUATION_PRICE) on this row, and this keeps the calculation's basis.
