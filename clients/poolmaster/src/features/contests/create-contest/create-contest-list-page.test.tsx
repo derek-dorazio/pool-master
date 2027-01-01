@@ -1,7 +1,7 @@
 import { ContestType } from '@poolmaster/contract';
 import { enumLabel } from '@poolmaster/contract/display-strings';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { chooseOption } from '@/test/choose-option';
@@ -330,6 +330,23 @@ describe('Commissioner tools › Contests › Create contest › the event list'
 
     expect(await screen.findByTestId('destination')).toHaveTextContent(`/league/BIGDAWGS/admin/contests/new/${MASTERS}?template=11111111-1111-4111-8111-111111111111&slot=slot-1`);
     expect(listContestEventsMock).not.toHaveBeenCalled();
+  });
+
+  it('reads the events again when the API says to, so one the league can now set up is listed', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      listContestEventsMock.mockResolvedValue({ data: { ...emptyEvents(), answeredAt: '2026-04-01T12:00:00.000Z', checkAgainAt: '2026-04-01T12:01:00.000Z' } });
+      renderListPage();
+      await waitFor(() => expect(listContestEventsMock).toHaveBeenCalled());
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      expect(screen.queryByTestId('create-contest-group-READY')).not.toBeInTheDocument();
+
+      primeMocks();
+      await act(() => vi.advanceTimersByTimeAsync(61_000));
+      expect(await screen.findByTestId('create-contest-group-READY')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('says the events could not load, with Try again, and lists them once Try again succeeds', async () => {

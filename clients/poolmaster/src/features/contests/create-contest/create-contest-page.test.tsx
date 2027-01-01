@@ -530,6 +530,34 @@ describe('Commissioner tools › Contests › Create contest', () => {
     expect(await screen.findByRole('heading', { name: 'Masters Tournament' })).toBeInTheDocument();
   });
 
+  it('reads the offerings again when the API says to, and keeps what the commissioner has typed when that read fails', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      primeCommonMocks();
+      listContestOfferingsMock.mockImplementation(async (asked: unknown) => {
+        const { data } = await offeringsServedFrom({
+          asked,
+          eventSource: listEventsMock.getMockImplementation(),
+          listTemplates: listContestConfigTemplatesMock.getMockImplementation(),
+          sports: EVERY_SPORT,
+        });
+        return { data: { ...data, answeredAt: '2026-04-01T12:00:00.000Z', checkAgainAt: '2026-04-01T13:00:00.000Z' } };
+      });
+      renderCreateContestPage();
+      await waitForStartingChoices();
+      fireEvent.change(screen.getByTestId('contest-name'), { target: { value: 'Office Masters' } });
+
+      listContestOfferingsMock.mockClear();
+      listContestOfferingsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } }, status: 500 });
+      await act(() => vi.advanceTimersByTimeAsync(3_630_000));
+      expect(listContestOfferingsMock.mock.calls.length).toBeGreaterThan(1);
+      expect(screen.queryByTestId('create-contest-page-error')).not.toBeInTheDocument();
+      expect(screen.getByTestId('contest-name')).toHaveValue('Office Masters');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('creates the contest from the chosen event, preset and rules, then lands on the new contest\'s page', async () => {
     primeCommonMocks();
     createContestMock.mockResolvedValue({ data: { contest: { id: 'contest-90' } } });

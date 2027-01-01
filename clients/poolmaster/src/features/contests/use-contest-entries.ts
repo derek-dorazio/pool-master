@@ -76,7 +76,6 @@ export function useContestEntryQuery(contestId: string, entryId: string, enabled
 export type MyContestEntries = {
   /** The team's entries in the league's open and live contests, in the API's order: by contest, then entry number (#3317). */
   entries: readonly MyContestEntrySummaryDto[];
-  isError: boolean;
   isLoading: boolean;
   /** Whether the entries are known yet, as the rows that describe them read it. */
   state: MyEntriesState;
@@ -104,9 +103,9 @@ export function useMyContestEntries(leagueId: string, enabled: boolean): MyConte
   const query = useQuery({ ...myContestEntriesQueryOptions(leagueId), enabled: enabled && Boolean(leagueId) });
   return {
     entries: query.data ?? [],
-    isError: query.isError,
     isLoading: query.isLoading,
-    state: query.isError ? 'failed' : query.isLoading ? 'loading' : 'ready',
+    // A later read that fails keeps the entries already here.
+    state: query.isLoadingError ? 'failed' : query.isLoading ? 'loading' : 'ready',
   };
 }
 

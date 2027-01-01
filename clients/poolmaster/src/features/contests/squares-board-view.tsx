@@ -95,7 +95,8 @@ export function SquaresBoardView({
   if (boardQuery.isLoading) {
     return <LoadingState body={displayString('page.contests.squaresLoading')} />;
   }
-  if (boardQuery.isError || !boardQuery.data) {
+  // A later read that fails keeps the board already here.
+  if (!boardQuery.data) {
     return (
       <ErrorState
         body={displayString('page.contests.squaresLoadFailed')}

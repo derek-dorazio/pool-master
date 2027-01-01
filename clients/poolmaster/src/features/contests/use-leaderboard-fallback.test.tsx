@@ -44,6 +44,10 @@ describe('useLeaderboardFallback', () => {
     expect(refetch).toHaveBeenCalled();
   });
 
+  it('keeps the board on screen when a later read of it fails', () => {
+    expect(fallbackFor({ ...settled, data: { entries: [] }, error: new Error('boom'), isError: true })).toBeNull();
+  });
+
   it('steps aside once the board is there', () => {
     expect(fallbackFor({ ...settled, data: { entries: [] } })).toBeNull();
   });

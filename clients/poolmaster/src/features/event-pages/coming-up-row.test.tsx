@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
@@ -73,6 +73,22 @@ describe('Coming up row', () => {
     const [offer] = championshipWeekendFixture().offers;
     return championshipWeekendFixture({ offers: [{ ...offer, nextSlot: { ...offer.nextSlot, ...nextSlot } }] });
   };
+
+  it('reads the pages again when the API says to, so a slot that has started says Under way', async () => {
+    vi.useFakeTimers({ now: new Date(ANSWERED.answeredAt), shouldAdvanceTime: true });
+    try {
+      const startDate = '2027-01-01T12:01:00.000Z';
+      listEventPagesMock.mockResolvedValue({ data: { answeredAt: ANSWERED.answeredAt, checkAgainAt: startDate, eventPages: [pageStarting({ startDate, hasStarted: false })] } });
+      renderRow();
+      expect(await screen.findByRole('link')).toHaveAccessibleName(/^1\/1\/2027/);
+
+      listEventPagesMock.mockResolvedValue({ data: { ...ANSWERED, eventPages: [pageStarting({ startDate, hasStarted: true })] } });
+      await act(() => vi.advanceTimersByTimeAsync(61_000));
+      expect(screen.getByRole('link')).toHaveAccessibleName(/^Under way/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it.each([
     ['its date and how far off it is', { startDate: '2027-01-06T18:00:00.000Z', hasStarted: false }, '1/6/2027 · In 5 days'],

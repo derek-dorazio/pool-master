@@ -221,7 +221,7 @@ function primeMocks({
   // The API's own list of recent finals (#3135): its window, years and order.
   listRecentlyFinalContestsMock.mockResolvedValue(apiSuccess({ contests: finals }));
   // The viewer's team's entries across the league's current contests, in one read (#1197).
-  listMyContestEntriesMock.mockResolvedValue(apiSuccess(myContestEntriesData(Object.values(entriesByContest).flat())));
+  listMyContestEntriesMock.mockResolvedValue(apiSuccess({ ...myContestEntriesData(Object.values(entriesByContest).flat()), answeredAt: NOW.toISOString(), checkAgainAt }));
   getLeagueSetupGuideMock.mockResolvedValue(apiSuccess({ guide: setupGuide }));
 }
 
@@ -334,6 +334,24 @@ describe('League Home', () => {
     await act(() => vi.advanceTimersByTimeAsync(90_000));
     expect(listCurrentContestsMock).toHaveBeenCalled();
     expect(screen.getByTestId('league-home-hero-sooner-leaderboard')).toBeInTheDocument();
+  });
+
+  it('keeps Edit picks for a team that is in when a later read of its entries fails', async () => {
+    vi.useFakeTimers({ now: NOW, shouldAdvanceTime: true });
+    primeMocks({
+      contests: [contest('open-1', 'RBC Heritage Tiers', 'OPEN')],
+      entriesByContest: { 'open-1': [entry('open-1', 'team-1')] },
+      checkAgainAt: new Date(NOW.getTime() + 60_000).toISOString(),
+    });
+    renderLeagueHome();
+    const hero = within(await screen.findByTestId('league-home-hero-open-1'));
+    await hero.findByRole('link', { name: 'Edit picks' });
+
+    listMyContestEntriesMock.mockClear();
+    listMyContestEntriesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Boom' } }, response: new Response(null, { status: 500 }) });
+    await act(() => vi.advanceTimersByTimeAsync(90_000));
+    expect(listMyContestEntriesMock.mock.calls.length).toBeGreaterThan(1);
+    expect(hero.getByRole('link', { name: 'Edit picks' })).toBeInTheDocument();
   });
 
   it('offers Edit picks and Add entry on an open hero once the team is in with entries left, saying which entry is in', async () => {

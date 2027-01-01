@@ -364,6 +364,25 @@ describe('Squares board', () => {
     }
   });
 
+  it('reads the board again when the API says to, and keeps the board on screen when that read fails', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      primeMocks();
+      getSquaresBoardMock.mockResolvedValue({ data: { ...squaresBoardFixture(), answeredAt: '2020-03-01T12:00:00.000Z', checkAgainAt: '2020-03-01T12:01:00.000Z' } });
+      renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');
+      await screen.findByTestId('squares-grid');
+
+      getSquaresBoardMock.mockClear();
+      getSquaresBoardMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'boom' } }, response: new Response(null, { status: 500 }) });
+      await act(() => vi.advanceTimersByTimeAsync(90_000));
+      expect(getSquaresBoardMock.mock.calls.length).toBeGreaterThan(1);
+      expect(screen.getByTestId('squares-grid')).toBeInTheDocument();
+      expect(screen.queryByTestId('squares-board-error')).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('tells a viewer with no entry to enter first, and lets no empty box be tapped', async () => {
     primeMocks({ contest: squaresContestFixture({ myEntryIds: [] }) });
     renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');

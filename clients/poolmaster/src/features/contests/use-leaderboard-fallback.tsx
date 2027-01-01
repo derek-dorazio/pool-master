@@ -25,7 +25,7 @@ export function bothReads(whole: BoardRead, shown: BoardRead): BoardRead {
 }
 
 /**
- * What a board shows while its read loads or after it fails, logged once per failure, or null
+ * What a board shows while its first read loads or after that fails, logged once per failure, or null
  * once the board is there. The error's test id carries the refusal's code, so a browser test can
  * tell picks-hidden from a membership refusal or a server failure.
  */
@@ -46,7 +46,8 @@ export function useLeaderboardFallback(
   if (query.isLoading) {
     return <LoadingState body={displayString('page.contests.boardLoading')} />;
   }
-  if (isError || query.data === undefined) {
+  // A later read that fails keeps the board already here.
+  if (query.data === undefined) {
     // A refusal (picks hidden, not a member) will not change on a second read, so it offers no Try again.
     const refusal = leaderboardRefusalOf(error);
     return (
