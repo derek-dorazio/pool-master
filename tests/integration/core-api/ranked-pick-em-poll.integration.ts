@@ -467,7 +467,7 @@ describe('a ranked pick\'em\'s picks against its week\'s stored poll (#2685)', (
     return { ...fixture, pick, savedPicks };
   }
 
-  it('refuses every pick with 422 PREDICTION_SLATE_NOT_SET while the week\'s poll is awaited, and saves none', async () => {
+  it('refuses every pick with 409 PREDICTION_SLATE_NOT_SET while the week\'s poll is awaited, and saves none', async () => {
     const pool = await rankedPool();
 
     await expect(pool.pick(0, 0)).rejects.toMatchObject({ code: 'PREDICTION_SLATE_NOT_SET', statusCode: 422 });

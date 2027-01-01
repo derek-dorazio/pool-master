@@ -5249,6 +5249,18 @@
       "key": "clients/poolmaster/src/features/plans/components/plan-cards.tsx",
       "now": 1,
       "reason": "#4480: plans/plan-cards.tsx moved here; the same 1, a plan card is a tile with its plan as the title"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "inferStatusCode",
+      "now": 0,
+      "reason": "retired by #4434"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PERMANENT_SOURCE_ERRORS",
+      "now": 0,
+      "reason": "retired by #4434"
     }
   ]
 }

@@ -15,7 +15,7 @@ const DEFAULT_FALLBACK = displayString('error.INTERNAL_ERROR');
 
 /**
  * The one runtime check that a value is the backend's standard error envelope
- * (`{ error: { code, message, details? } }`, `zErrorEnvelope` in the
+ * (`{ error: { code, kind, message, details? } }`, `zErrorEnvelope` in the
  * shared DTOs). Every backend error path sends this shape.
  */
 export function isErrorEnvelope(value: unknown): value is ErrorEnvelope {

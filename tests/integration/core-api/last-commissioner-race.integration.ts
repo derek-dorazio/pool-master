@@ -55,7 +55,7 @@ describe('a league keeps an active commissioner', () => {
     expect(answers.filter((answer) => answer.statusCode === 200)).toHaveLength(1);
     const refusal = answers.find((answer) => answer.statusCode !== 200);
     expect([
-      '400 LEAGUE_LAST_COMMISSIONER_REQUIRED',
+      '409 LEAGUE_LAST_COMMISSIONER_REQUIRED',
       '403 LEAGUE_PERMISSION_DENIED',
     ]).toContain(`${String(refusal?.statusCode)} ${String(refusal?.json<ErrorEnvelope>().error.code)}`);
     await expect(getPrisma().leagueMembership.count({ where: { leagueId, role: 'COMMISSIONER', status: 'ACTIVE' } })).resolves.toBe(1);
@@ -68,8 +68,8 @@ describe('a league keeps an active commissioner', () => {
 
     const answers = await Promise.all([leave(first.headers), leave(second.headers)]);
 
-    expect(answers.map((answer) => answer.statusCode).sort((a, b) => a - b)).toEqual([200, 400]);
-    expect(answers.find((answer) => answer.statusCode === 400)?.json<ErrorEnvelope>().error.code).toBe('LEAGUE_LAST_COMMISSIONER_REQUIRED');
+    expect(answers.map((answer) => answer.statusCode).sort((a, b) => a - b)).toEqual([200, 409]);
+    expect(answers.find((answer) => answer.statusCode === 409)?.json<ErrorEnvelope>().error.code).toBe('LEAGUE_LAST_COMMISSIONER_REQUIRED');
     await expect(getPrisma().leagueMembership.count({ where: { leagueId, role: 'COMMISSIONER', status: 'ACTIVE' } })).resolves.toBe(1);
   });
 });

@@ -117,7 +117,7 @@ describe('SDK Functional: Provider switch', () => {
 
     const refused = await queueProviderRemap({ throwOnError: false, client: admin.client, path: { sportLeagueId: league.id }, body: { syncProviderLeagueId: current.id } });
 
-    expectFunctionalError(refused, { status: 422, code: 'PROVIDER_REMAP_NOT_A_SWITCH' });
+    expectFunctionalError(refused, { status: 409, code: 'PROVIDER_REMAP_NOT_A_SWITCH' });
   });
 
   it('maps an unmatched player the new provider league sends to the root admin\'s chosen player, and resolves the finding', async () => {

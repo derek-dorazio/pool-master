@@ -28,6 +28,8 @@ import {
 import { requestLoggers } from '../../support/fake-logger';
 import { asFastifyReply, asFastifyRequest } from '../../support/fastify-doubles';
 import { buildTestFastify } from '../../support/test-fastify';
+import { errorAnsweringServer, kindOf, messageOf } from '../../support/api-error-definitions';
+import type { ApiErrorCode } from '@poolmaster/contract';
 import { type FastifyReply, type FastifyRequest, type preHandlerAsyncHookHandler } from 'fastify';
 
 /** The payload each reply double was sent, read back by the assertions. */
@@ -35,6 +37,7 @@ const sentPayloads = new WeakMap<FastifyReply, unknown>();
 
 function createReply(): FastifyReply {
   const reply: FastifyReply = asFastifyReply({
+    server: errorAnsweringServer,
     statusCode: 200,
     status(code: number) {
       reply.statusCode = code;
@@ -91,17 +94,9 @@ function actorForInvitationSquad(...args: Parameters<typeof invitationSquadInPat
 
 const APP = buildTestFastify();
 
-function expectReplyError(
-  reply: FastifyReply,
-  code: string,
-  message: string,
-) {
-  expect(payloadOf(reply)).toEqual({
-    error: {
-      code,
-      message,
-    },
-  });
+/** The reply is the code's own answer: its kind and its fixed message, both from its definition. */
+function expectReplyError(reply: FastifyReply, code: ApiErrorCode) {
+  expect(payloadOf(reply)).toEqual({ error: { code, kind: kindOf(code), message: messageOf(code) } });
 }
 
 describe('league permissions', () => {
@@ -141,11 +136,7 @@ describe('league permissions', () => {
       reply,
     );
     expect(reply.statusCode).toBe(403);
-    expectReplyError(
-      reply,
-      'LEAGUE_MEMBERSHIP_REQUIRED',
-      'You must be an active member of this league to perform this action',
-    );
+    expectReplyError(reply, 'LEAGUE_MEMBERSHIP_REQUIRED');
   });
 
   it('rejects inactive memberships on the LEAGUE_MEMBER role with the league from the path', async () => {
@@ -166,7 +157,7 @@ describe('league permissions', () => {
       reply,
     );
     expect(reply.statusCode).toBe(403);
-    expectReplyError(reply, 'LEAGUE_MEMBERSHIP_INACTIVE', 'Your membership in this league is inactive');
+    expectReplyError(reply, 'LEAGUE_MEMBERSHIP_INACTIVE');
   });
 
   it('rejects requests without a user identity on the LEAGUE_MEMBER role with the league from the path', async () => {
@@ -183,7 +174,7 @@ describe('league permissions', () => {
       reply,
     );
     expect(reply.statusCode).toBe(401);
-    expectReplyError(reply, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
+    expectReplyError(reply, 'AUTH_SESSION_REQUIRED');
   });
 
   it('fails as a fault (a 500), answering nothing, when the COMMISSIONER role is declared on a route with no league id', async () => {
@@ -244,7 +235,7 @@ describe('league permissions', () => {
       reply,
     );
     expect(reply.statusCode).toBe(403);
-    expectReplyError(reply, 'LEAGUE_PERMISSION_DENIED', 'You do not have permission for this action');
+    expectReplyError(reply, 'LEAGUE_PERMISSION_DENIED');
   });
 });
 
@@ -315,11 +306,7 @@ describe('contest-scoped league permissions (#193)', () => {
     it('rejects a caller with no membership in the contest\'s league with 403', async () => {
       const { reply } = await runContestGate(memberOfContestLeague, { membership: null });
       expect(reply.statusCode).toBe(403);
-      expectReplyError(
-        reply,
-        'LEAGUE_MEMBERSHIP_REQUIRED',
-        'You must be an active member of this league to perform this action',
-      );
+      expectReplyError(reply, 'LEAGUE_MEMBERSHIP_REQUIRED');
     });
 
     it('rejects an inactive membership with 403', async () => {
@@ -327,7 +314,7 @@ describe('contest-scoped league permissions (#193)', () => {
         membership: buildMembership({ status: LeagueMembershipStatus.INACTIVE }),
       });
       expect(reply.statusCode).toBe(403);
-      expectReplyError(reply, 'LEAGUE_MEMBERSHIP_INACTIVE', 'Your membership in this league is inactive');
+      expectReplyError(reply, 'LEAGUE_MEMBERSHIP_INACTIVE');
     });
 
     it('answers 404 for a contest that does not exist, before reading any membership', async () => {
@@ -335,14 +322,14 @@ describe('contest-scoped league permissions (#193)', () => {
         contestFound: false,
       });
       expect(reply.statusCode).toBe(404);
-      expectReplyError(reply, 'CONTEST_NOT_FOUND', 'Contest not found');
+      expectReplyError(reply, 'CONTEST_NOT_FOUND');
       expect(findByLeagueAndUser).not.toHaveBeenCalled();
     });
 
     it('rejects a request without a session with 401', async () => {
       const { reply, findRowById } = await runContestGate(memberOfContestLeague, { authUser: null });
       expect(reply.statusCode).toBe(401);
-      expectReplyError(reply, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
+      expectReplyError(reply, 'AUTH_SESSION_REQUIRED');
       expect(findRowById).not.toHaveBeenCalled();
     });
 
@@ -374,17 +361,13 @@ describe('contest-scoped league permissions (#193)', () => {
         membership: buildMembership({ role: LeagueRole.MEMBER }),
       });
       expect(reply.statusCode).toBe(403);
-      expectReplyError(reply, 'LEAGUE_PERMISSION_DENIED', 'You do not have permission for this action');
+      expectReplyError(reply, 'LEAGUE_PERMISSION_DENIED');
     });
 
     it('rejects a non-member with 403', async () => {
       const { reply } = await runContestGate(commissionerOfContest, { membership: null });
       expect(reply.statusCode).toBe(403);
-      expectReplyError(
-        reply,
-        'LEAGUE_MEMBERSHIP_REQUIRED',
-        'You must be an active member of this league to perform this action',
-      );
+      expectReplyError(reply, 'LEAGUE_MEMBERSHIP_REQUIRED');
     });
 
     it('rejects an inactive commissioner with 403', async () => {
@@ -395,7 +378,7 @@ describe('contest-scoped league permissions (#193)', () => {
         }),
       });
       expect(reply.statusCode).toBe(403);
-      expectReplyError(reply, 'LEAGUE_MEMBERSHIP_INACTIVE', 'Your membership in this league is inactive');
+      expectReplyError(reply, 'LEAGUE_MEMBERSHIP_INACTIVE');
     });
   });
 });
@@ -457,14 +440,14 @@ describe('the team-in-path scope (#292)', () => {
   it('refuses a league member who does not own the squad with 403 SQUAD_OWNER_REQUIRED, handing on no actor', async () => {
     const { reply, request } = await runSquadGate({ squadMembershipStatus: null });
     expect(reply.statusCode).toBe(403);
-    expectReplyError(reply, 'SQUAD_OWNER_REQUIRED', 'Only an active owner can do this');
+    expectReplyError(reply, 'SQUAD_OWNER_REQUIRED');
     expect(request.squadActor).toBeUndefined();
   });
 
   it('refuses a former owner whose squad membership is inactive with 403', async () => {
     const { reply } = await runSquadGate({ squadMembershipStatus: SquadMembershipStatus.INACTIVE });
     expect(reply.statusCode).toBe(403);
-    expectReplyError(reply, 'SQUAD_OWNER_REQUIRED', 'Only an active owner can do this');
+    expectReplyError(reply, 'SQUAD_OWNER_REQUIRED');
   });
 
   it('refuses an owner whose league membership is inactive with 403, before reading the squad membership', async () => {
@@ -473,18 +456,14 @@ describe('the team-in-path scope (#292)', () => {
       squadMembershipStatus: SquadMembershipStatus.ACTIVE,
     });
     expect(reply.statusCode).toBe(403);
-    expectReplyError(reply, 'LEAGUE_MEMBERSHIP_INACTIVE', 'Your membership in this league is inactive');
+    expectReplyError(reply, 'LEAGUE_MEMBERSHIP_INACTIVE');
     expect(findBySquadAndUser).not.toHaveBeenCalled();
   });
 
   it('refuses a caller with no league membership with 403', async () => {
     const { reply } = await runSquadGate({ leagueMembership: null, squadMembershipStatus: SquadMembershipStatus.ACTIVE });
     expect(reply.statusCode).toBe(403);
-    expectReplyError(
-      reply,
-      'LEAGUE_MEMBERSHIP_REQUIRED',
-      'You must be an active member of this league to perform this action',
-    );
+    expectReplyError(reply, 'LEAGUE_MEMBERSHIP_REQUIRED');
   });
 
   it('admits the league commissioner acting for a squad they do not own (access rule A7), handing on a COMMISSIONER actor', async () => {
@@ -506,7 +485,7 @@ describe('the team-in-path scope (#292)', () => {
   it('answers 404 for a squad in another league, so a path cannot pair one league with another\'s squad', async () => {
     const { reply, findByLeagueAndUser } = await runSquadGate({ squadLeagueId: 'league-2' });
     expect(reply.statusCode).toBe(404);
-    expectReplyError(reply, 'SQUAD_NOT_FOUND', 'Squad not found: squad-1');
+    expectReplyError(reply, 'SQUAD_NOT_FOUND');
     expect(findByLeagueAndUser).not.toHaveBeenCalled();
   });
 
@@ -518,7 +497,7 @@ describe('the team-in-path scope (#292)', () => {
   it('rejects a request without a session with 401, before reading the squad', async () => {
     const { reply, findById } = await runSquadGate({ authUser: null });
     expect(reply.statusCode).toBe(401);
-    expectReplyError(reply, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
+    expectReplyError(reply, 'AUTH_SESSION_REQUIRED');
     expect(findById).not.toHaveBeenCalled();
   });
 });
@@ -576,14 +555,14 @@ describe('the caller\'s-team scope and the invitation\'s-team scope (#2410)', ()
   ])('refuses a member who %s with 403 SQUAD_OWNER_REQUIRED, handing on no actor', async (_case, ownSquad) => {
     const { reply, request } = await runGate({ gate: 'league', ownSquad });
     expect(reply.statusCode).toBe(403);
-    expectReplyError(reply, 'SQUAD_OWNER_REQUIRED', 'You must be an active owner of a team in this league');
+    expectReplyError(reply, 'SQUAD_OWNER_REQUIRED');
     expect(request.squadActor).toBeUndefined();
   });
 
   it('refuses someone outside the league with 403 LEAGUE_MEMBERSHIP_REQUIRED', async () => {
     const { reply } = await runGate({ gate: 'league', role: null });
     expect(reply.statusCode).toBe(403);
-    expectReplyError(reply, 'LEAGUE_MEMBERSHIP_REQUIRED', 'You must be an active member of this league to perform this action');
+    expectReplyError(reply, 'LEAGUE_MEMBERSHIP_REQUIRED');
   });
 
   it('admits an owner to their own team\'s invitation and refuses another team\'s with 403 SQUAD_OWNER_SCOPE_FORBIDDEN', async () => {
@@ -592,7 +571,7 @@ describe('the caller\'s-team scope and the invitation\'s-team scope (#2410)', ()
     expect(own.reply.statusCode).toBe(200);
     expect(own.request.squadActor).toEqual(ownerActor('user-1', 'squad-1'));
     expect(other.reply.statusCode).toBe(403);
-    expectReplyError(other.reply, 'SQUAD_OWNER_SCOPE_FORBIDDEN', 'You may only manage your own co-owners');
+    expectReplyError(other.reply, 'SQUAD_OWNER_SCOPE_FORBIDDEN');
     expect(other.request.squadActor).toBeUndefined();
   });
 
@@ -608,7 +587,7 @@ describe('the caller\'s-team scope and the invitation\'s-team scope (#2410)', ()
   ])('answers 404 for an invitation that %s, before reading any membership, even for a root admin', async (_case, invitation) => {
     const { reply, findByLeagueAndUser } = await runGate({ gate: 'invitation', invitation, isRootAdmin: true });
     expect(reply.statusCode).toBe(404);
-    expectReplyError(reply, 'SQUAD_OWNER_INVITATION_NOT_FOUND', 'Co-owner invitation not found: invitation-1');
+    expectReplyError(reply, 'SQUAD_OWNER_INVITATION_NOT_FOUND');
     expect(findByLeagueAndUser).not.toHaveBeenCalled();
   });
 });
@@ -644,7 +623,7 @@ describe('existingLeagueFromPath', () => {
   it('answers 404 LEAGUE_NOT_FOUND for a missing league before reading any membership', async () => {
     const { reply, findByLeagueAndUser } = await runLeagueGate({ leagueExists: false });
     expect(reply.statusCode).toBe(404);
-    expectReplyError(reply, 'LEAGUE_NOT_FOUND', 'League not found');
+    expectReplyError(reply, 'LEAGUE_NOT_FOUND');
     expect(findByLeagueAndUser).not.toHaveBeenCalled();
   });
 
@@ -686,19 +665,19 @@ describe('the LEAGUE_MEMBER role with the league named by :leagueCode (#2825)', 
   it('refuses a caller from another league, who has no membership in this one, with 403 LEAGUE_MEMBERSHIP_REQUIRED', async () => {
     const { reply } = await runCodeGate({ membership: 'none' });
     expect(reply.statusCode).toBe(403);
-    expectReplyError(reply, 'LEAGUE_MEMBERSHIP_REQUIRED', 'You must be an active member of this league to perform this action');
+    expectReplyError(reply, 'LEAGUE_MEMBERSHIP_REQUIRED');
   });
 
   it('refuses a former member with 403 LEAGUE_MEMBERSHIP_INACTIVE', async () => {
     const { reply } = await runCodeGate({ membership: 'inactive' });
     expect(reply.statusCode).toBe(403);
-    expectReplyError(reply, 'LEAGUE_MEMBERSHIP_INACTIVE', 'Your membership in this league is inactive');
+    expectReplyError(reply, 'LEAGUE_MEMBERSHIP_INACTIVE');
   });
 
   it('answers 404 LEAGUE_NOT_FOUND for a code no league has, before reading any membership, to a root admin too', async () => {
     const { reply, findByLeagueAndUser } = await runCodeGate({ membership: 'active', leagueExists: false, isRootAdmin: true });
     expect(reply.statusCode).toBe(404);
-    expectReplyError(reply, 'LEAGUE_NOT_FOUND', 'League not found');
+    expectReplyError(reply, 'LEAGUE_NOT_FOUND');
     expect(findByLeagueAndUser).not.toHaveBeenCalled();
   });
 
@@ -726,10 +705,10 @@ describe('requireWritableLeague with the league from the path', () => {
     return { reply, findById };
   }
 
-  it('refuses a write in an inactive league with 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', async () => {
+  it('refuses a write in an inactive league with 409 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', async () => {
     const { reply } = await runWriteGate({ leagueActive: false });
-    expect(reply.statusCode).toBe(400);
-    expectReplyError(reply, 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', 'Inactive leagues are read-only outside lifecycle actions');
+    expect(reply.statusCode).toBe(409);
+    expectReplyError(reply, 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE');
   });
 
   it('lets a write in an active league through', async () => {

@@ -260,7 +260,7 @@ describe('Commissioner tools guard', () => {
   it('shows the league load error with a way back when the league cannot be loaded', async () => {
     primeMocks();
     getLeagueByCodeMock.mockResolvedValue({
-      error: { error: { code: 'LEAGUE_NOT_FOUND', message: 'Not found' } },
+      error: { error: { code: 'LEAGUE_NOT_FOUND', kind: 'NOT_FOUND', message: 'Not found' } },
       response: { status: 404 },
     });
 
@@ -330,7 +330,7 @@ describe('League settings', () => {
   it('shows the reason inside the confirmation when inactivating fails, leaving the league active', async () => {
     primeMocks();
     inactivateLeagueMock.mockResolvedValue({
-      error: { error: { code: 'INTERNAL_ERROR', message: 'Inactivation unavailable' } },
+      error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Inactivation unavailable' } },
     });
 
     renderCommissionerTools();
@@ -380,7 +380,7 @@ describe('League settings', () => {
   it('shows the reason when activating fails, leaving the league inactive', async () => {
     primeMocks({ isActive: false });
     activateLeagueMock.mockResolvedValue({
-      error: { error: { code: 'INTERNAL_ERROR', message: 'Activation unavailable' } },
+      error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Activation unavailable' } },
     });
 
     renderCommissionerTools();
@@ -433,7 +433,7 @@ describe('League settings', () => {
   it('shows the reason and keeps the league when deleting fails', async () => {
     primeMocks({ isActive: false });
     deleteLeagueMock.mockResolvedValue({
-      error: { error: { code: 'INTERNAL_ERROR', message: 'Delete unavailable' } },
+      error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Delete unavailable' } },
     });
 
     renderCommissionerTools();
@@ -654,7 +654,7 @@ describe('Edit league dialog', () => {
   it('opens clean after a failed save is cancelled, without the old failure reason', async () => {
     primeMocks();
     updateLeagueDetailsMock.mockResolvedValue({
-      error: { error: { code: 'INTERNAL_ERROR', message: 'Save unavailable' } },
+      error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Save unavailable' } },
     });
 
     renderCommissionerTools('/league/BIGDAWGS/admin');
@@ -676,7 +676,7 @@ describe('Edit league dialog', () => {
   it('clears a failed save\'s reason as soon as the commissioner types again', async () => {
     primeMocks();
     updateLeagueDetailsMock.mockResolvedValue({
-      error: { error: { code: 'INTERNAL_ERROR', message: 'Save unavailable' } },
+      error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Save unavailable' } },
     });
 
     renderCommissionerTools('/league/BIGDAWGS/admin?edit=general');
@@ -733,7 +733,7 @@ describe('Edit league dialog', () => {
   it('keeps the dialog open with the reason when saving fails', async () => {
     primeMocks();
     updateLeagueDetailsMock.mockResolvedValue({
-      error: { error: { code: 'INTERNAL_ERROR', message: 'Save unavailable' } },
+      error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Save unavailable' } },
     });
 
     renderCommissionerTools('/league/BIGDAWGS/admin?edit=general');
@@ -934,7 +934,7 @@ describe('Championship settings', () => {
   it('stays on the form with the reason when saving fails', async () => {
     primeMocks();
     updateLeagueChampionshipSettingsMock.mockResolvedValue({
-      error: { error: { code: 'CUP_CUSTOM_POINTS_INVALID', message: 'A place never earns more than the place above it.' } },
+      error: { error: { code: 'CUP_CUSTOM_POINTS_INVALID', kind: 'VALIDATION', message: 'A place never earns more than the place above it.' } },
     });
 
     renderCommissionerTools('/league/BIGDAWGS/admin/championships/edit');
@@ -957,7 +957,7 @@ describe('Championship settings', () => {
 
   it('shows an error with a retry, and no form, when the profiles cannot be read', async () => {
     primeMocks();
-    listChampionshipProfilesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'down' } } });
+    listChampionshipProfilesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'down' } } });
 
     renderCommissionerTools('/league/BIGDAWGS/admin/championships/edit');
 
@@ -992,7 +992,7 @@ describe('Championship settings', () => {
 
   it('says only that the plan leaves Event emails out when the plans cannot be read', async () => {
     primeMocks({ league: { planEntitlements: buildPlanEntitlements({ features: ['EMAIL_CONTEST_OPENED'] }) } });
-    listLeaguePlansMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } });
+    listLeaguePlansMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } } });
 
     renderCommissionerTools();
 
@@ -1228,7 +1228,7 @@ describe('League plan', () => {
 
   it('shows the reason when extending the gift fails, keeping the date', async () => {
     primeMocks({ isRootAdmin: true, league: { planRenewsAt: '2027-04-24T12:00:00.000Z', giftEndsAt: '2027-04-24T12:00:00.000Z' } });
-    extendLeaguePlanRenewalMock.mockResolvedValue({ error: { error: { code: 'LEAGUE_NOT_FOUND', message: 'League not found' } } });
+    extendLeaguePlanRenewalMock.mockResolvedValue({ error: { error: { code: 'LEAGUE_NOT_FOUND', kind: 'NOT_FOUND', message: 'League not found' } } });
 
     renderCommissionerTools();
 
@@ -1297,7 +1297,7 @@ describe('League plan', () => {
   it('says what the league uses now could not load, in red with Try again, and reads it again on Try again', async () => {
     primeMocks({ league: { planEntitlements: PRO_PLAN } });
     primePlanList();
-    getLeaguePlanUsageMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } }, status: 500 });
+    getLeaguePlanUsageMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } }, status: 500 });
 
     renderCommissionerTools('/league/BIGDAWGS/admin/plan');
 
@@ -1492,7 +1492,7 @@ describe('League plan', () => {
     primePlanList();
     primeUsage();
     updateLeaguePlanMock.mockResolvedValue({
-      error: { error: { code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', message: 'Inactive leagues are read-only outside lifecycle actions' } },
+      error: { error: { code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', kind: 'CONFLICT', message: 'Inactive leagues are read-only outside lifecycle actions' } },
     });
 
     renderCommissionerTools('/league/BIGDAWGS/admin/plan');
@@ -1507,7 +1507,7 @@ describe('League plan', () => {
   it('says the plans are unavailable, offering no move, when they cannot be loaded', async () => {
     primeMocks();
     primeUsage();
-    listLeaguePlansMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } });
+    listLeaguePlansMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } } });
 
     renderCommissionerTools('/league/BIGDAWGS/admin/plan');
 
@@ -1742,7 +1742,7 @@ describe('Favorite sports and event emails', () => {
   it('stays on the form with the reason when saving fails', async () => {
     primeMocks();
     updateLeagueEventEmailSettingsMock.mockResolvedValue({
-      error: { error: { code: 'SPORT_LEAGUE_NOT_FOUND', message: 'Not a sport league: sl-gone' } },
+      error: { error: { code: 'SPORT_LEAGUE_NOT_FOUND', kind: 'NOT_FOUND', message: 'Not a sport league: sl-gone' } },
     });
 
     renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
@@ -1755,7 +1755,7 @@ describe('Favorite sports and event emails', () => {
 
   it('shows an error instead of the form when the sport leagues cannot be loaded, offering nothing to save', async () => {
     primeMocks();
-    listSportLeaguesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Sport leagues are down' } } });
+    listSportLeaguesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Sport leagues are down' } } });
 
     renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
 
@@ -1765,7 +1765,7 @@ describe('Favorite sports and event emails', () => {
 
   it('shows an error instead of the form when the favorites cannot be loaded, offering nothing to save', async () => {
     primeMocks();
-    getLeagueSettingsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Favorites are down' } } });
+    getLeagueSettingsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Favorites are down' } } });
 
     renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
 

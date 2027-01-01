@@ -86,7 +86,7 @@ describe('LeagueSetupGuideCard', () => {
   });
 
   it('keeps the question open with the reason when hiding is refused', async () => {
-    dismissLeagueSetupGuideMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Could not hide' } }, status: 500 });
+    dismissLeagueSetupGuideMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Could not hide' } }, status: 500 });
     renderCard();
 
     fireEvent.click(await screen.findByTestId('league-setup-guide-hide'));

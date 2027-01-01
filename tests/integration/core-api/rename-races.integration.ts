@@ -77,19 +77,19 @@ async function contestWithTwoEntries(leagueId: string, squadId: string) {
 }
 
 describe('two renames sent at once to one name', () => {
-  it('updateContestEntry renames one entry and refuses the other with 400 CONTEST_ENTRY_NAME_DUPLICATE when two of a team\'s entries take one name at once, whatever its case', async () => {
+  it('updateContestEntry renames one entry and refuses the other with 409 CONTEST_ENTRY_NAME_DUPLICATE when two of a team\'s entries take one name at once, whatever its case', async () => {
     const { commissioner, leagueId, squadId } = await leagueWithCommissioner();
     const { contestId, first, second } = await contestWithTwoEntries(leagueId, squadId);
     const rename = (entryId: string, name: string) => getApp().inject({ method: 'PATCH', url: `/api/v1/contests/${contestId}/entries/${entryId}`, headers: commissioner.headers, payload: { name } });
 
     const { other } = successAndOther(await Promise.all([rename(first.id, 'Sunday Charge'), rename(second.id, 'sunday charge')]), 200);
 
-    expect(refusal(other)).toEqual([400, 'CONTEST_ENTRY_NAME_DUPLICATE']);
+    expect(refusal(other)).toEqual([409, 'CONTEST_ENTRY_NAME_DUPLICATE']);
     const names = (await getPrisma().contestEntry.findMany({ where: { contestId }, select: { name: true } })).map(({ name }) => name.toLowerCase());
     expect(names.filter((name) => name === 'sunday charge')).toHaveLength(1);
   });
 
-  it('updateLeagueSquad renames one team and refuses the other with 400 SQUAD_NAME_TAKEN when two teams take one name at once, not a 500', async () => {
+  it('updateLeagueSquad renames one team and refuses the other with 409 SQUAD_NAME_TAKEN when two teams take one name at once, not a 500', async () => {
     const { commissioner, leagueId, squadId } = await leagueWithCommissioner();
     const prisma = getPrisma();
     const owner = await createTestUser({ displayName: 'Second Team Owner' });
@@ -100,13 +100,13 @@ describe('two renames sent at once to one name', () => {
 
     const { other } = successAndOther(await Promise.all([rename(squadId, commissioner.headers), rename(otherSquad.id, owner.headers)]), 200);
 
-    expect(refusal(other)).toEqual([400, 'SQUAD_NAME_TAKEN']);
+    expect(refusal(other)).toEqual([409, 'SQUAD_NAME_TAKEN']);
     await expect(prisma.squad.count({ where: { leagueId, name: 'Same Team Name' } })).resolves.toBe(1);
   });
 });
 
 describe('a new entry whose default name is taken', () => {
-  it('enterContest refuses with 400 CONTEST_ENTRY_DEFAULT_NAME_TAKEN, naming no request field, when another entry was renamed to the name the new one would take, and adds no entry', async () => {
+  it('enterContest refuses with 409 CONTEST_ENTRY_DEFAULT_NAME_TAKEN, naming no request field, when another entry was renamed to the name the new one would take, and adds no entry', async () => {
     const { commissioner, leagueId, squadId } = await leagueWithCommissioner();
     const { contestId, first } = await contestWithTwoEntries(leagueId, squadId);
     const { name: teamName } = await getPrisma().squad.findUniqueOrThrow({ where: { id: squadId }, select: { name: true } });
@@ -115,7 +115,7 @@ describe('a new entry whose default name is taken', () => {
 
     const refused = await getApp().inject({ method: 'POST', url: `/api/v1/contests/${contestId}/entries/me`, headers: withoutJsonBodyHeaders(commissioner.headers) });
 
-    expect(refusal(refused)).toEqual([400, 'CONTEST_ENTRY_DEFAULT_NAME_TAKEN']);
+    expect(refusal(refused)).toEqual([409, 'CONTEST_ENTRY_DEFAULT_NAME_TAKEN']);
     expect(refused.json<ErrorEnvelope>().error.details).toBeUndefined();
     expect(await getPrisma().contestEntry.count({ where: { contestId } })).toBe(2);
   });

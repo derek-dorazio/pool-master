@@ -59,7 +59,7 @@ describe('PerpetualTrophies', () => {
   });
 
   it('offers Try again when the read fails', async () => {
-    listPerpetualTrophiesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } }, status: 500 });
+    listPerpetualTrophiesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } }, status: 500 });
     inApp(<PerpetualTrophies leagueId="league-1" />);
 
     expect(within(await screen.findByTestId('perpetual-trophies-error')).getByRole('button', { name: 'Try again' })).toBeInTheDocument();

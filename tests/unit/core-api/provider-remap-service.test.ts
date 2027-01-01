@@ -158,7 +158,7 @@ describe('ProviderRemapService.remapJob', () => {
     expect(events.payload).toEqual({ sportLeagueId: 'nfl', sportLeagueProviderMappingId: NEXT.id, fromSportLeagueProviderMappingId: CURRENT.id });
   });
 
-  it('maps the league to a provider league it is not mapped to yet and re-maps onto that mapping (#3288); refuses one that does not exist as the switch does, with 404, and one it already syncs from, or a league that syncs from none, with 422 PROVIDER_REMAP_NOT_A_SWITCH, mapping nothing', async () => {
+  it('maps the league to a provider league it is not mapped to yet and re-maps onto that mapping (#3288); refuses one that does not exist as the switch does, with 404, and one it already syncs from, or a league that syncs from none, with 409 PROVIDER_REMAP_NOT_A_SWITCH, mapping nothing', async () => {
     const { service, mapsMade } = harness({});
     const fresh = await service.remapJob({ sportLeagueId: 'nfl', syncProviderLeagueId: 'pl-fresh' });
     expect(fresh.payload).toEqual({ sportLeagueId: 'nfl', sportLeagueProviderMappingId: 'mapping-of-pl-fresh', fromSportLeagueProviderMappingId: CURRENT.id });

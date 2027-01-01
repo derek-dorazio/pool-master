@@ -160,7 +160,7 @@ describe('Leaderboard of a contest that picks a lineup', () => {
   });
 
   it('names the round by its number when its name cannot be read, rather than loading for ever', async () => {
-    listEventRoundsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'rounds unavailable' } } });
+    listEventRoundsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'rounds unavailable' } } });
     renderBoard(contest, readOf({ currentRound: { roundNumber: 2, isComplete: false } }));
 
     expect(await screen.findByTestId('contest-leaderboard-round-cue')).toHaveTextContent('Round 2 — In Progress');
@@ -494,7 +494,7 @@ describe('Leaderboard while its read is not there', () => {
     expect(screen.getByText('Loading contest leaderboard...')).toBeInTheDocument();
   });
 
-  it.each(reads({ ...answeredRead(undefined), isError: true, error: new ApiError({ error: { code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN', message: 'Picks are hidden.' } }) }))('says why %s board is refused before its event starts', (_, read) => {
+  it.each(reads({ ...answeredRead(undefined), isError: true, error: new ApiError({ error: { code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN', kind: 'CONFLICT', message: 'Picks are hidden.' } }) }))('says why %s board is refused before its event starts', (_, read) => {
     renderBoard(contest, read);
 
     expect(screen.getByTestId('contest-leaderboard-error-CONTEST_LEADERBOARD_PICKS_HIDDEN')).toHaveTextContent('Scores appear once picks are revealed.');

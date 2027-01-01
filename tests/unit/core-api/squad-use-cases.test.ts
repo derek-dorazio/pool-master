@@ -10,8 +10,8 @@ import {
   type User,
   SquadChangeRefusal,
   SquadStatus,
+  CodedError,
 } from '@poolmaster/shared/domain';
-import { SquadNameTakenError, SquadNotFoundError, SquadOperationError } from '../../../packages/core-api/src/modules/squads/errors';
 import { SquadService, type SquadServiceDeps } from '../../../packages/core-api/src/modules/squads/service';
 import { inMemoryLeagueWorld, type InMemoryLeagueWorld } from '../../support/in-memory-league-world';
 import type { ContestEntryStandingRepository } from '@poolmaster/shared/db';
@@ -71,15 +71,10 @@ async function rejectionCode(promise: Promise<unknown>): Promise<string> {
   try {
     await promise;
   } catch (error) {
-    if (error instanceof SquadOperationError || error instanceof SquadNameTakenError) {
-      return error.code;
-    }
+    if (error instanceof CodedError) return String(error.code);
     // The last-commissioner refusal is the league module's own error, read by its code.
     if (error instanceof Error && 'code' in error && error.code === 'LEAGUE_LAST_COMMISSIONER_REQUIRED') {
       return error.code;
-    }
-    if (error instanceof SquadNotFoundError) {
-      return 'SQUAD_NOT_FOUND';
     }
     throw error;
   }

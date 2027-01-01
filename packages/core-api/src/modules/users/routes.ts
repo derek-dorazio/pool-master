@@ -102,11 +102,11 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
       tags: ['Users'],
       summary: 'Update user preferences',
       description:
-        'Updates the time zone, locale and 12- or 24-hour clock the member sees dates in. An omitted field is left unchanged; an explicit null clears it. An unknown time zone answers 400 TIME_ZONE_UNKNOWN, a malformed locale 400 LOCALE_UNKNOWN.',
+        'Updates the time zone, locale and 12- or 24-hour clock the member sees dates in. An omitted field is left unchanged; an explicit null clears it. An unknown time zone answers 422 TIME_ZONE_UNKNOWN, a malformed locale 422 LOCALE_UNKNOWN.',
       operationId: 'updateUserPreferences',
       params: USER_ID_PARAMS,
       body: schemaRef('UserPreferencesUpdateRequest'),
-      response: withUserErrorResponses({ 200: schemaRef('UserResponse') }, [409]),
+      response: withUserErrorResponses({ 200: schemaRef('UserResponse') }, [409, 422]),
     },
     handler: handlers.updatePreferences,
   });

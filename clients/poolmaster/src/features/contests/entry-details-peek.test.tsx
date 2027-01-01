@@ -103,7 +103,7 @@ describe('EntryDetailsPeek', () => {
   });
 
   it('says so in the peek, in the shared red line with Try again, when the team cannot be read', async () => {
-    getLeagueSquadMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down.' } }, status: 500 });
+    getLeagueSquadMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down.' } }, status: 500 });
     drawEntries([{ entryId: 'entry-1', entryName: 'Ghost 1', squadId: 'team-gone' }]);
 
     fireEvent.click(screen.getByRole('button', { name: 'About Ghost 1' }));

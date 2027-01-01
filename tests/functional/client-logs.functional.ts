@@ -62,7 +62,7 @@ describe('client log ingestion functional API', () => {
       }),
     });
 
-    expect(response.status).toBe(413);
+    expect(response.status).toBe(400);
     expect(zErrorEnvelope.safeParse(await response.json()).success).toBe(true);
   });
 });

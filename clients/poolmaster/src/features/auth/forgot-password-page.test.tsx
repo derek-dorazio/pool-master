@@ -61,7 +61,7 @@ describe('ForgotPasswordPage', () => {
 
   it('tells the person to wait a minute when the address is over its limit', async () => {
     requestPasswordResetMock.mockResolvedValue({
-      error: { error: { code: 'PASSWORD_RESET_RATE_LIMITED', message: 'Rate limited' } },
+      error: { error: { code: 'PASSWORD_RESET_RATE_LIMITED', kind: 'RATE_LIMIT', message: 'Rate limited' } },
       status: 429,
     });
     renderPage();

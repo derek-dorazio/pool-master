@@ -121,7 +121,7 @@ describe('PlanNote and IncludedWithPlan', () => {
   });
 
   it('names no plan when the plans cannot be read', async () => {
-    listLeaguePlansMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Plans are down.' } }, status: 500 });
+    listLeaguePlansMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Plans are down.' } }, status: 500 });
     inApp(<div data-testid="words"><IncludedWithPlan features={[PlanFeature.RECORD_BOOK]} /></div>);
 
     await vi.waitFor(() => expect(screen.getByTestId('words')).toHaveTextContent(/not included/i));

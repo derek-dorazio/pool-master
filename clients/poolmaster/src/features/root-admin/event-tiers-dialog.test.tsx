@@ -121,7 +121,7 @@ describe('the event tiers dialog', () => {
 
   it('shows the refusal and stays open when the save is rejected', async () => {
     const { onClose } = renderDialog();
-    replaceEventSlotTiersMock.mockResolvedValue({ error: { error: { code: 'SPORT_EVENT_TIERS_LOCKED', message: 'Tiers are locked.' } } });
+    replaceEventSlotTiersMock.mockResolvedValue({ error: { error: { code: 'SPORT_EVENT_TIERS_LOCKED', kind: 'CONFLICT', message: 'Tiers are locked.' } } });
 
     await userEvent.click(screen.getByTestId(`${TEST_ID}-down-0`));
     await userEvent.click(screen.getByTestId(`${TEST_ID}-save`));
@@ -132,7 +132,7 @@ describe('the event tiers dialog', () => {
 
   it('says the tiers may have saved and to Save again when the save fails unexpectedly, as when placing the field fails', async () => {
     const { onClose } = renderDialog();
-    replaceEventSlotTiersMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Internal server error' } } });
+    replaceEventSlotTiersMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Internal server error' } } });
 
     await userEvent.click(screen.getByTestId(`${TEST_ID}-down-0`));
     await userEvent.click(screen.getByTestId(`${TEST_ID}-save`));

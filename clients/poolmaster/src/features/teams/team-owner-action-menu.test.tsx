@@ -113,7 +113,7 @@ describe('TeamOwnerActionMenu', () => {
 
   it('shows the server\'s refusal in the promote dialog and lets the viewer try again', async () => {
     changeMemberRoleMock.mockResolvedValue({
-      error: { error: { code: 'LEAGUE_PERMISSION_DENIED', message: 'Only a commissioner can change roles.' } },
+      error: { error: { code: 'LEAGUE_PERMISSION_DENIED', kind: 'NO_ACCESS', message: 'Only a commissioner can change roles.' } },
     });
     renderMenu();
 
@@ -129,7 +129,7 @@ describe('TeamOwnerActionMenu', () => {
       error: {
         error: {
           code: 'LEAGUE_LAST_COMMISSIONER_REQUIRED',
-          message: 'Appoint another active commissioner before removing or demoting the last commissioner.',
+          kind: 'CONFLICT', message: 'Appoint another active commissioner before removing or demoting the last commissioner.',
         },
       },
     });
@@ -222,7 +222,7 @@ describe('TeamOwnerActionMenu', () => {
 
   it('shows the server\'s refusal to remove an owner, and clears it when the dialog is closed', async () => {
     removeSquadOwnerMock.mockResolvedValue({
-      error: { error: { code: 'SQUAD_OWNER_REQUIRED', message: 'Only an active owner can do this' } },
+      error: { error: { code: 'SQUAD_OWNER_REQUIRED', kind: 'NO_ACCESS', message: 'Only an active owner can do this' } },
     });
     renderMenu();
 

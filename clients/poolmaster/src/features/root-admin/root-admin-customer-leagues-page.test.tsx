@@ -106,7 +106,7 @@ describe('RootAdminCustomerLeaguesPage', () => {
   });
 
   it('says why when the leagues cannot load', async () => {
-    mocks.listCustomerLeagues.mockResolvedValue({ error: { error: { code: 'RATE_LIMITED', message: 'Too many reads; try again in a minute.' } } });
+    mocks.listCustomerLeagues.mockResolvedValue({ error: { error: { code: 'RATE_LIMITED', kind: 'RATE_LIMIT', message: 'Too many reads; try again in a minute.' } } });
     renderPage();
 
     expect(await screen.findByText('Too many requests. Wait a minute and try again.')).toBeInTheDocument();
@@ -163,7 +163,7 @@ describe('RootAdminCustomerLeaguesPage', () => {
 
   it('sends only the plan when no extension is picked, and keeps a refused save in the form with its reason', async () => {
     mocks.listCustomerLeagues.mockResolvedValue({ data: { leagues: LEAGUES } });
-    mocks.updateCustomerLeaguePlan.mockResolvedValue({ error: { error: { code: 'LEAGUE_PLAN_NOT_AVAILABLE', message: 'That plan cannot be set.' } } });
+    mocks.updateCustomerLeaguePlan.mockResolvedValue({ error: { error: { code: 'LEAGUE_PLAN_NOT_AVAILABLE', kind: 'VALIDATION', message: 'That plan cannot be set.' } } });
     renderPage();
 
     await openLeague('league-1');
@@ -179,7 +179,7 @@ describe('RootAdminCustomerLeaguesPage', () => {
 
   it('sends only the preview extension when the plan is unchanged, and reports a refused save with no half-saved message', async () => {
     mocks.listCustomerLeagues.mockResolvedValue({ data: { leagues: LEAGUES } });
-    mocks.updateCustomerLeaguePlan.mockResolvedValue({ error: { error: { code: 'LEAGUE_NOT_FOUND', message: 'League was not found.' } } });
+    mocks.updateCustomerLeaguePlan.mockResolvedValue({ error: { error: { code: 'LEAGUE_NOT_FOUND', kind: 'NOT_FOUND', message: 'League was not found.' } } });
     renderPage();
 
     await openLeague('league-1');
@@ -251,7 +251,7 @@ describe('RootAdminCustomerLeaguesPage', () => {
 
   it('keeps the extend dialog open with the reason when extending is refused, and Cancel closes it unsent', async () => {
     mocks.listCustomerLeagues.mockResolvedValue({ data: { leagues: LEAGUES } });
-    mocks.extendRunningPlanRenewals.mockResolvedValue({ error: { error: { code: 'ROOT_ADMIN_ACCESS_REQUIRED', message: 'Root admin access required' } } });
+    mocks.extendRunningPlanRenewals.mockResolvedValue({ error: { error: { code: 'ROOT_ADMIN_ACCESS_REQUIRED', kind: 'NO_ACCESS', message: 'Root admin access required' } } });
     renderPage();
     await screen.findByTestId('root-admin-customer-league-league-1');
 

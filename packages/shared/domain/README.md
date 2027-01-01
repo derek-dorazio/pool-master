@@ -71,7 +71,7 @@ are covered by the `sports/` row, not one row each.
 | Whether a championship year takes no change any more (#4017) | `championship-year-status.ts` | `FROZEN_CHAMPIONSHIP_YEAR_STATUSES`: the statuses from `CLOSING` on. Read for an event, a slot or a Season only through `ChampionshipYearRepository.isFrozen` (one place) and `FrozenPlaces` (`packages/core-api/src/modules/championship/frozen-places.ts`, a page of them); a root admin's write asks it through `requireYearOpen` or `AdminOverrideEntries.lockFor`, each feed write step inside its own unit of work |
 | The status moves of what the feed or a root admin sets (any to any): a participant's roster status, a field row's place in its event, a FIELD side result's status, a standing's status | `feed-status-moves.ts` | `PARTICIPANT_STATUS_MOVES`, `SPORT_EVENT_PARTICIPANT_STATUS_MOVES`, `GAME_SIDE_STATUS_MOVES`, `PARTICIPANT_STANDING_STATUS_MOVES`; each written only in the adapter file its table names |
 | A contest's status moves, the status it is created in, and the statuses it goes live or settles from | `contest-status.ts` | `CONTEST_STATUS_MOVES`, `CONTEST_INITIAL_STATUS`, `ContestStatusMove`, `CONTEST_GOES_LIVE_FROM`, `CONTEST_SETTLES_FROM`; moved only by `ContestLifecycle` through `ContestRepository.moveStatus` |
-| When an answer that changes with time is asked for again | `check-again.ts` | `contestCheckAgainAt`, `boardCheckTimesOf`, `picksCheckTimesOf`, `squaresCheckTimesOf` (`CheckTimes`) |
+| When an answer that changes with time is asked for again | `check-again.ts` | `contestCheckAgainAt`, `boardCheckTimesOf`, `picksCheckTimesOf`, `squaresCheckTimesOf`, `listCheckTimesOf`, `enteredContestCheckFactsOf`, `eventPagesChangeAt`, `contestEventListChangeAt`, `offeringsCheckTimesOf` (`CheckTimes`) |
 | An entry's status moves for a slot | `contest-entry-status.ts` | `CONTEST_ENTRY_STATUS_MOVES`, `CONTEST_ENTRY_INITIAL_STATUS`, `ContestEntryStatusMove`, `contestEntryStatusMoveTo`; written only by `moveEntrySlotStatus`, the one writer in the core-api adapters |
 | Release ready checks and the auto-release window | `release-checks.ts` | `releaseCheckHoldOf`, `isWithinAutoReleaseWindow` |
 | Whether an event has a slot still to start (a contest could still be made on it) | `release-checks.ts` | `hasSlotLeftToStart`, over `isSeasonSlotDue` in the league's time zone (`SportEventRepository.findSlotStartTiming`); read by the synced field valuation (#3278) |
@@ -122,6 +122,7 @@ are covered by the `sports/` row, not one row each.
 | Contest rules in words (app and email alike) | `packages/contract/contest-rules-text.ts` | `formatContestRules`; it words resolved values and holds no default or derivation |
 | Contest scoring settings, score order and ranking | `contest-scoring.ts` | `knockoutRoundPoints`, `isParticipantScoring`, `contestScoringBounds`, `compareScores`, `rankSortedScores` |
 | What a contest type is: its format, its board and how an entry in it is made (#4419) | `contest-type-definition.ts` (the type); the eight definitions are the list in `static-data/contest-type-definition.ts`, read only through `ContestTypeDefinitionReader` (`packages/shared/db/definition-ports.ts`) | `ContestTypeDefinition`. A contest or a template carries its own as `typeDefinition`, so code holding one reads `contest.typeDefinition.contestFormat`, `.board`, `.entryMethod`; code holding only a contest type asks the reader in its service (`definitionOf`, `allDefinitions`). Never a list or a branch keyed by contest type. See `static-data/README.md` |
+| What an error code is: what it means, what kind of answer it is and whether the same request can succeed if sent again (#4434) | `api-error-definition.ts` (the type, and `CodedError`, the one error a service or domain function throws to refuse with a code); the definitions are the list in `static-data/api-error-definition.ts`, read only through `ApiErrorDefinitionReader` (`packages/shared/db/definition-ports.ts`) | `ApiErrorDefinition`, one per `ApiErrorCode`. The API's error handler answers every error from its code's definition, and is the one place a kind becomes an HTTP status (`HTTP_STATUS_BY_KIND`, `packages/core-api/src/core/error-handler.ts`); the syncs read `retryable`. Nothing else keys a list by an error code |
 | Which contest formats fit a league and an event, and whether a type is a roster or a prediction type | `contest-validity.ts` | `isContestFormatValidForEvent`; `isRosterContestType`, `isPredictionContestType`, which take the definition and narrow its code |
 | A template's coverage and the slots a contest covers | `template-coverage.ts` | `resolveCoveredSeasonSlots`, `seasonSlotsRoundCoverage` (the rounds of those Season slots), `coveredSlotDefinitionsFrom` (from a template and a start, with no Season slots), `templateCoverageProblem`, `playsBeforeKnockoutRounds` |
 | The one play order of a Season's slots (phase, competition, slot, id) | `play-order.ts` | `compareInPlayOrder` |
@@ -134,6 +135,9 @@ are covered by the `sports/` row, not one row each.
 | What a league already runs on a contest's slots: the same contest type on exactly the same Season slots, a squares contest on the same Game (#3460), split by preset; a second of the same preset is refused, of another preset confirmed first (#3468) | `contest-already-running.ts` | `contestsRunningOnSlots`, `unconfirmedOtherPresets` |
 | Squares grid, scoring moments, winners and score lines | `squares.ts` | `squaresScoringMoments`, `squaresWinners`, `squaresScoreLines` |
 | Whether a squares entry has room for another box (#4295), which the claim refuses by and the board's `claimRefusal` answers from | `squares.ts` | `hasRoomForSquare` |
+| Whether an entry missed a slot, and whether it went out before one (#4381) | `missed-slot.ts` | `isSlotMissed`, `hasMissedCoveredSlot`, `isOutBeforeSlot` |
+| When one covered slot closes, a cancelled one never | `missed-slot.ts` | `coveredSlotLock` |
+| How a settled pick's team came out of its game: won, lost or tied | `settled-results.ts` | `settledSideOutcome` |
 | What settlement saves of a pick and an entry: a game pick's settled result, a survivor week's settled outcome and what decided it (#3969), a roster pick counted or dropped at its scored value (#3970) | `settled-results.ts` | `SettledPick`, `settledPickResultOf`, `SurvivorWeekCause`, `SettledRosterPick`, `RosterPickResult`; the settle step (`ContestSettlementService`) is their one writer |
 | Cup and championship points: a finish's points on a points profile, a profile's preview, and whether custom points are a points table | `cup-points.ts` | `pointsOf`, `pointsProfilePreview`, `customPointsProblem`, `rankCupTallies`; an open year's profiles in force are `OpenChampionshipReader.readScoring`'s (#2035) |
 | Whether a year has anything for the All years summary to show: a champion or a shown cup | `championship.ts` | `hasYearToShow` (#4392) |
@@ -328,3 +332,63 @@ carry on with the rest, when:
 - a new type for one number;
 - a runtime setting for a value that is fixed today;
 - a rounded or tidied number.
+
+## Copy this: an error code
+
+How a module moves onto `CodedError` (#4434; `rules/service-rules.md` §7 *A refusal is thrown as
+a code*). `packages/core-api/src/modules/squads` is the finished example: read its diff first.
+
+**Per file**
+
+- A throw of one of the module's error classes becomes `throw new CodedError(code, logMessage)`,
+  the same code as before, with the code's details as the third argument where the code has
+  them (`SQUAD_NAME_TAKEN` in `squads/squad-name.ts`). The message stays as it was: it is now
+  only a log line.
+- A function typed to return or throw the old class is typed `CodedError`, or
+  `CodedError<'THE_CODE'>` where callers read its details.
+- Code that tells refusals apart (`instanceof` a class, or a status) reads `error.code` after
+  `error instanceof CodedError`.
+- A handler `catch` that only translates a thrown refusal (`sendError`, or a log line and
+  `sendError`) goes, with the `try` around it: the app's error handler answers and logs it. A
+  `catch` that does real work (releases something, adds context and rethrows) stays.
+- A route's `response` map and description state the status each code now answers: the status
+  of its kind (`HTTP_STATUS_BY_KIND`), which the definitions list gives.
+
+**Delete**
+
+- The module's error classes and the file that declares them, once nothing throws them. Their `statusCode`
+  fields go with them.
+- Every HTTP status number at a throw site, in a handler or in a status table of the module.
+- A helper that maps a code or a class to a status, a message or another code.
+- Nothing is added to the definitions list for a code that already has an entry, and no kind
+  changes in a module PR.
+
+**Test**
+
+- A service test asserts the code (`rejects.toMatchObject({ code })`) and details, never a
+  `statusCode`: a thrown error has none.
+- A handler test that asserted a translated answer asserts the handler passes the refusal on
+  (`rejects.toBe(refused)`); the status is asserted once per kind in
+  `tests/integration/core-api/error-kinds.integration.ts`.
+- A test that states the status or message of an answer reads them from the definition:
+  `statusOf(code)`, `kindOf(code)`, `messageOf(code)` (`tests/support/api-error-definitions.ts`).
+- A hand-built reply or Fastify instance in a test gets its definitions from the same file.
+
+**Stop and ask** (the ticket's architecture thread, before building)
+
+- A class or a call site gives a code a meaning its `description` does not state, or one code
+  is thrown for two different things. That is a second code, and a new code is a decision.
+- You think a code's `kind` or `retryable` is wrong. Don't change it in a module PR.
+- A caller, a job or a test depends on the old status number, or on the thrown message text
+  reaching a client.
+- A `catch` does something besides translate and you cannot tell whether it is still needed.
+- The module's errors are thrown or caught by another module that is not in your ticket.
+
+**Never**
+
+- an HTTP status number outside `HTTP_STATUS_BY_KIND`;
+- a second error class, or a subclass of `CodedError`;
+- a list, table or `Record` keyed by error code outside the definitions list;
+- a value (a name, an id, a count) in an answer's `message`: it goes in the code's details;
+- a changed test number to make a suite pass: a changed status is a changed kind, and that is a
+  decision.

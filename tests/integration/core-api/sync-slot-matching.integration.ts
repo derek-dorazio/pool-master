@@ -1,3 +1,4 @@
+import { apiErrorDefinitions } from '../../support/api-error-definitions';
 import { fetchThenWrite } from '../../support/fetch-then-write';
 import { calledVia } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
@@ -134,6 +135,7 @@ function buildSync(slate: { events: SlateEvent[] } | Pick<ProviderSeasonSchedule
   // One ledger marks the run and records its outcome, as the app wires it.
   const runLedger = new ProviderSyncRunLedger(integrationOwners(prisma).ingestion.providerSyncRuns, () => new Date(), undefined, integrationSyncFindings(prisma, undefined, now));
   return new LeagueEventsSync({
+    errorDefinitions: apiErrorDefinitions,
     years: integrationAdapters().championshipYears,
     sportLeagues: integrationAdapters(prisma).sportLeagueSyncs,
     seasonSchedule: 'events' in slate ? { listSeasonEvents: async () => slate.events, listLeagueTeams: async () => [], listRegularSeasonGames: async () => [], listTimedStarts: async () => [], readSeasonScheduleState: async () => null } : slate,
@@ -1106,11 +1108,11 @@ describe('The events sync asks for each week\'s poll (#2165)', () => {
     });
 
     it.each([
-      ['a team ranked twice', 400, 'WEEK_POLL_TEAM_TWICE', (ranks: Array<{ participantId: string; rank: number }>) => [...ranks.slice(0, 24), { participantId: ranks[0].participantId, rank: 25 }]],
-      ['a rank past the poll\'s 25', 400, 'WEEK_POLL_RANK_OUT_OF_RANGE', (ranks: Array<{ participantId: string; rank: number }>) => [...ranks.slice(0, 24), { participantId: ranks[24].participantId, rank: 26 }]],
-      ['fewer teams than the poll ranks', 400, 'WEEK_POLL_INCOMPLETE', (ranks: Array<{ participantId: string; rank: number }>) => ranks.slice(0, 24)],
-      ['a rank no tie takes up left out (1, 2, 4)', 400, 'WEEK_POLL_INCOMPLETE', (ranks: Array<{ participantId: string; rank: number }>) => ranks.map((rank) => (rank.rank === 3 ? { ...rank, rank: 4 } : rank))],
-      ['a tie that does not skip the rank its teams take up (1, 2, 2, 3)', 400, 'WEEK_POLL_INCOMPLETE', (ranks: Array<{ participantId: string; rank: number }>) => ranks.map((rank) => (rank.rank > 2 ? { ...rank, rank: rank.rank - 1 } : rank))],
+      ['a team ranked twice', 422, 'WEEK_POLL_TEAM_TWICE', (ranks: Array<{ participantId: string; rank: number }>) => [...ranks.slice(0, 24), { participantId: ranks[0].participantId, rank: 25 }]],
+      ['a rank past the poll\'s 25', 422, 'WEEK_POLL_RANK_OUT_OF_RANGE', (ranks: Array<{ participantId: string; rank: number }>) => [...ranks.slice(0, 24), { participantId: ranks[24].participantId, rank: 26 }]],
+      ['fewer teams than the poll ranks', 422, 'WEEK_POLL_INCOMPLETE', (ranks: Array<{ participantId: string; rank: number }>) => ranks.slice(0, 24)],
+      ['a rank no tie takes up left out (1, 2, 4)', 422, 'WEEK_POLL_INCOMPLETE', (ranks: Array<{ participantId: string; rank: number }>) => ranks.map((rank) => (rank.rank === 3 ? { ...rank, rank: 4 } : rank))],
+      ['a tie that does not skip the rank its teams take up (1, 2, 2, 3)', 422, 'WEEK_POLL_INCOMPLETE', (ranks: Array<{ participantId: string; rank: number }>) => ranks.map((rank) => (rank.rank > 2 ? { ...rank, rank: rank.rank - 1 } : rank))],
       ['a team of another league', 422, 'WEEK_POLL_TEAM_NOT_IN_LEAGUE', (ranks: Array<{ participantId: string; rank: number }>) => [...ranks.slice(0, 24), { participantId: randomUUID(), rank: 25 }]],
     ])('refuses a poll with %s, answering %i %s and storing nothing', async (_case, statusCode, code, ranksOf) => {
       const week = await missingPoll();
@@ -2023,7 +2025,7 @@ describe('A root admin confirms a Season slot\'s games through the API, and the 
     const seated = await put(slotIds.get('quarterfinal'), ['sec-title'], rootAdmin);
 
     expect([unknown.statusCode, unknown.json<{ error: { code: string } }>().error.code]).toEqual([422, 'SEASON_SLOT_GAME_NOT_IN_FEED']);
-    expect([seated.statusCode, seated.json<{ error: { code: string } }>().error.code]).toEqual([409, 'SEASON_SLOT_TAKES_NO_CONFIRMED_GAMES']);
+    expect([seated.statusCode, seated.json<{ error: { code: string } }>().error.code]).toEqual([422, 'SEASON_SLOT_TAKES_NO_CONFIRMED_GAMES']);
     expect(await confirmedIn(league.id)).toEqual([]);
   });
 

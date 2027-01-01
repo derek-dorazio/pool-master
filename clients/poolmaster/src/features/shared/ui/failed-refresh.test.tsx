@@ -6,7 +6,7 @@ import { ApiError } from "@/lib/errors";
 import { Page } from "./page";
 import { SectionCard } from "./section-card";
 
-const refusedWith = (status: number) => new ApiError({ error: { code: "RATE_LIMITED", message: "x" } }, status);
+const refusedWith = (status: number) => new ApiError({ error: { code: "RATE_LIMITED", kind: 'RATE_LIMIT', message: "x" } }, status);
 
 /** Each answers the first read, then what the test queues, in a page or in a section. */
 function shown(place: "page" | "section") {

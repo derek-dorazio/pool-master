@@ -120,7 +120,7 @@ export const UpdateProviderRequestSchema = z.object({
     webhookRoundPollMinutes: PollMinutesSchema.optional(),
   }).refine((value) => Object.keys(value).length > 0, { error: 'At least one connection setting must be given.' })
     .optional().describe('Changes to the provider\'s connection. Refused with 422 PROVIDER_NOT_CALLED for a provider that has none (its connection is null).'),
-  webhooksEnabled: z.boolean().optional().describe('true is refused with 422 PROVIDER_WEBHOOK_SECRET_MISSING while the provider\'s signing secret is not set in this environment, and with 422 PROVIDER_NOT_CALLED for a provider with no connection.'),
+  webhooksEnabled: z.boolean().optional().describe('true is refused with 409 PROVIDER_WEBHOOK_SECRET_MISSING while the provider\'s signing secret is not set in this environment, and with 422 PROVIDER_NOT_CALLED for a provider with no connection.'),
   hasPlayerStats: z.boolean().optional(),
   isEnabled: z.boolean().optional(),
 }).refine((value) => Object.keys(value).length > 0, { error: 'At least one provider setting must be given.' })

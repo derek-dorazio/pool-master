@@ -124,7 +124,7 @@ describe('SDK Functional: Create contest refuses a contest its events or rules c
 
   // Each row: the rule, the request, and the refusal it answers.
   const rows: [string, () => CreateBody, { status: number; code: string }][] = [
-    ['an event released whose field is now empty', () => tiered([races.unloaded]), { status: 422, code: 'SPORT_EVENT_FIELD_NOT_LOADED' }],
+    ['an event released whose field is now empty', () => tiered([races.unloaded]), { status: 409, code: 'SPORT_EVENT_FIELD_NOT_LOADED' }],
     ['a template that does not exist', () => tiered([races.first], { templateId: randomUUID() }), { status: 422, code: 'CONTEST_CONFIGURATION_INVALID' }],
     ['an event that does not exist', () => tiered([randomUUID()]), { status: 404, code: 'SPORT_EVENT_NOT_FOUND' }],
     ['events of two sport leagues', () => tiered([races.first, races.otherLeague]), { status: 422, code: 'CONTEST_EVENTS_LEAGUE_MISMATCH' }],
@@ -169,7 +169,7 @@ describe('SDK Functional: Create contest refuses a contest its events or rules c
     const contestId = expectDefined(made.data, 'the tiered contest').contest.id;
     expect((await openContest({ client: commissioner, path: { id: leagueId, contestId } })).data.contest.status).toBe(ContestStatus.OPEN);
 
-    expectFunctionalError(await deleteContest({ throwOnError: false, client: commissioner, path: { contestId } }), { status: 400, code: 'CONTEST_DELETE_STATUS_INVALID' });
+    expectFunctionalError(await deleteContest({ throwOnError: false, client: commissioner, path: { contestId } }), { status: 409, code: 'CONTEST_DELETE_STATUS_INVALID' });
     expect(expectDefined((await getContest({ client: commissioner, path: { contestId } })).data).contest.status).toBe(ContestStatus.OPEN);
   });
 });
@@ -261,7 +261,7 @@ describe('SDK Functional: Create contest refuses a game contest its event or gam
     ['a bracket over two events, though it picks one knockout', () => ({
       name: `Bracket ${RUN}`, sportEventIds: [events.title, events.emptyWeek], contestType: ContestType.BRACKET, templateId: templates.bracket,
     }), { status: 422, code: 'CONTEST_BRACKET_SINGLE_EVENT' }],
-    ['a pick\'em on a week with no games to pick', () => pickEm(events.emptyWeek), { status: 422, code: 'CONTEST_EVENT_HAS_NO_GAMES' }],
+    ['a pick\'em on a week with no games to pick', () => pickEm(events.emptyWeek), { status: 409, code: 'CONTEST_EVENT_HAS_NO_GAMES' }],
   ];
 
   it.each(rows)('refuses %s, and writes no contest', async (_rule, body, refusal) => {

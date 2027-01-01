@@ -129,10 +129,10 @@ test('takes one pick per round, never the same team twice, puts an entry out aft
   };
 
   // --- Wild Card weekend: one pick each, each round submitted on its own ---------------------------
-  expect(refusal(await submitGamePicks({ body: {}, throwOnError: false, client: players.dana.client, path: path('dana', 1) }))).toEqual([409, 'PREDICTION_ONE_PICK_REQUIRED']);
+  expect(refusal(await submitGamePicks({ body: {}, throwOnError: false, client: players.dana.client, path: path('dana', 1) }))).toEqual([422, 'PREDICTION_ONE_PICK_REQUIRED']);
   // A 1 seed is on a bye: it has no Wild Card game to pick.
   expect(refusal(await saveGamePicks({ throwOnError: false, client: players.dana.client, path: path('dana', 1), body: { picks: [{ ...(await pickOf(1, 'Buffalo Bills')), sportEventParticipantId: rowOf('Denver Broncos') }] } })))
-    .toEqual([400, 'PREDICTION_TEAM_NOT_IN_GAME']);
+    .toEqual([422, 'PREDICTION_TEAM_NOT_IN_GAME']);
   for (const [name, team] of [['dana', 'Buffalo Bills'], ['eli', 'Los Angeles Chargers'], ['fran', 'Los Angeles Rams'], ['hal', 'San Francisco 49ers']] as const) {
     await pickRound(name, 1, team);
   }

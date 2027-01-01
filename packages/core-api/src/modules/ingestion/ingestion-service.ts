@@ -136,7 +136,7 @@ export type EventSyncCheck =
  * or why it cannot: for an event no provider syncs, or whose league syncs one of the kinds from
  * none (409 EVENT_NOT_LINKED); for kinds that read different providers (422
  * EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS, #3288), since one Sync now reads the event at one
- * provider; and for a kind it cannot run now (422 EVENT_SYNC_KIND_UNAVAILABLE, #2238), the same
+ * provider; and for a kind it cannot run now (409 EVENT_SYNC_KIND_UNAVAILABLE, #2238), the same
  * rule its DTO's `syncKinds` answers.
  */
 function syncFeedRefOf(event: SyncableEvent, kinds: readonly EventSyncKind[], now: Date): EventFeedRef | SportEventNotSyncedError {

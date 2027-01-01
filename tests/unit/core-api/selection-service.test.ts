@@ -764,7 +764,7 @@ describe('#324 EntryPickChangeService.selectPick and unselectPick — the guards
     expect(addPick).not.toHaveBeenCalled();
   });
 
-  it('answers 400 PARTICIPANT_NOT_IN_EVENT for an unknown field row, and for one from another event', async () => {
+  it('answers 422 PARTICIPANT_NOT_IN_EVENT for an unknown field row, and for one from another event', async () => {
     const { pickChanges } = setup();
     await expect(
       pickChanges.selectPick(pickChange({ sportEventParticipantId: 'sep-nope' })),
@@ -781,7 +781,7 @@ describe('#324 EntryPickChangeService.selectPick and unselectPick — the guards
     });
   });
 
-  it('answers 400 PARTICIPANT_NOT_SELECTABLE for a field row the room\'s selection list does not carry', async () => {
+  it('answers 422 PARTICIPANT_NOT_SELECTABLE for a field row the room\'s selection list does not carry', async () => {
     // The row resolves as part of the event, but the room's field read does not return it —
     // so it is in the event and still not selectable here.
     const { pickChanges, fieldRowOf, addPick } = setup({ field: [fieldRow('sep-b', 'p-b')] });
@@ -795,7 +795,7 @@ describe('#324 EntryPickChangeService.selectPick and unselectPick — the guards
     expect(addPick).not.toHaveBeenCalled();
   });
 
-  it('answers 400 PARTICIPANT_UNAVAILABLE with the field row\'s own reason', async () => {
+  it('answers 409 PARTICIPANT_UNAVAILABLE with the field row\'s own reason', async () => {
     const { pickChanges, addPick } = setup({
       field: [fieldRow('sep-a', 'p-a', false), fieldRow('sep-b', 'p-b')],
     });
@@ -808,7 +808,7 @@ describe('#324 EntryPickChangeService.selectPick and unselectPick — the guards
     expect(addPick).not.toHaveBeenCalled();
   });
 
-  it('answers 400 TIER_MISSING for a selectable participant with no tier assignment', async () => {
+  it('answers 409 TIER_MISSING for a selectable participant with no tier assignment', async () => {
     // A price-only valuation: the row is selectable and priced, but belongs to no tier.
     const { pickChanges, addPick } = setup({
       valuations: [
@@ -867,7 +867,7 @@ describe('#324 EntryPickChangeService.selectPick and unselectPick — the guards
     expect(removePick).not.toHaveBeenCalled();
   });
 
-  it('answers 400 ENTRY_COMPLETE when a full budget-pick entry submits again', async () => {
+  it('answers 409 ENTRY_COMPLETE when a full budget-pick entry submits again', async () => {
     const { pickChanges, addPick } = setup({
       contest: { contestType: ContestType.BUDGET_PICK },
       configuration: { rules: { contestType: ContestType.BUDGET_PICK, rosterSize: 2, countedScores: 2 } },
@@ -883,7 +883,7 @@ describe('#324 EntryPickChangeService.selectPick and unselectPick — the guards
     expect(addPick).not.toHaveBeenCalled();
   });
 
-  it('answers 400 ENTRY_COMPLETE when a full tiered entry has no pick in the target tier to displace', async () => {
+  it('answers 409 ENTRY_COMPLETE when a full tiered entry has no pick in the target tier to displace', async () => {
     const { pickChanges, addPick, removePick } = setup({
       picks: [
         pick('pick-a', 'p-a', 'sep-a'),
@@ -1018,7 +1018,7 @@ describe('#324 EntryPickChangeService.selectPick — placing, replacing, and not
     expect(addPick).toHaveBeenCalledWith(expect.objectContaining({ lineupSlot: 3 }));
   });
 
-  it('refuses a canonical participant id, which names no field row, with 400 PARTICIPANT_NOT_IN_EVENT', async () => {
+  it('refuses a canonical participant id, which names no field row, with 422 PARTICIPANT_NOT_IN_EVENT', async () => {
     const { pickChanges, addPick } = setup();
 
     await expect(pickChanges.selectPick(pickChange({ sportEventParticipantId: 'p-a' })))
@@ -1073,7 +1073,7 @@ describe('SelectionService — rooms with missing or partial data', () => {
       .rejects.toMatchObject({ code: 'CONTEST_EVENT_NOT_IN_CONTEST', statusCode: 404 });
   });
 
-  it('refuses a pick of a golfer from an event the contest does not cover with 400 PARTICIPANT_NOT_IN_EVENT, placing nothing', async () => {
+  it('refuses a pick of a golfer from an event the contest does not cover with 422 PARTICIPANT_NOT_IN_EVENT, placing nothing', async () => {
     const elsewhere = { ...fieldRow('sep-z', 'p-z'), sportEventId: 'event-elsewhere' };
     const { pickChanges, addPick } = setup({ field: [...FIELD, elsewhere] });
 
@@ -1521,7 +1521,7 @@ describe('SelectionService budget rooms (#93): the cap blocks submitting, never 
     expect(result.submitRefusal).toBe(PicksSubmitRefusal.OVER_BUDGET);
   });
 
-  it('refuses 400 PRICE_MISSING for a golfer with no price, placing nothing', async () => {
+  it('refuses 409 PRICE_MISSING for a golfer with no price, placing nothing', async () => {
     const { pickChanges, addPick } = setup({
       ...BUDGET,
       valuations: VALUATIONS.map((valuation) =>
@@ -1838,7 +1838,7 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
     await expect(service.runDraw(runDraw)).rejects.toMatchObject({ code, statusCode: 409 });
   });
 
-  it('refuses 409 SELECTION_DEALT_BY_DRAW for a pick, before the draw and after it, placing nothing', async () => {
+  it('refuses 422 SELECTION_DEALT_BY_DRAW for a pick, before the draw and after it, placing nothing', async () => {
     const before = setup({ ...DRAW, entries: [...DRAW.entries] });
     const after = setup({ ...DRAW, contest: { ...DRAW.contest, drawnAt: DRAWN_AT }, entries: [...DRAW.entries] });
 
@@ -1848,7 +1848,7 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
     }
   });
 
-  it('refuses 409 SELECTION_DEALT_BY_DRAW for unselecting a golfer the draw dealt, so a dealt lineup stays as dealt', async () => {
+  it('refuses 422 SELECTION_DEALT_BY_DRAW for unselecting a golfer the draw dealt, so a dealt lineup stays as dealt', async () => {
     const { pickChanges, removePick } = setup({
       ...DRAW,
       contest: { ...DRAW.contest, drawnAt: DRAWN_AT },
@@ -1860,7 +1860,7 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
     expect(removePick).not.toHaveBeenCalled();
   });
 
-  it('refuses 409 SELECTION_DEALT_BY_DRAW for submitting an entry once the draw has dealt', async () => {
+  it('refuses 422 SELECTION_DEALT_BY_DRAW for submitting an entry once the draw has dealt', async () => {
     const { service } = setup({ ...DRAW, contest: { ...DRAW.contest, drawnAt: DRAWN_AT }, entries: [...DRAW.entries] });
 
     await expect(service.submitEntry({ contestId: CONTEST_ID, entryId: ENTRY_ID, contestSeasonSlotId: ENTRY_SLOT_ID, actorUserId: OWNER_USER_ID }))
@@ -2192,7 +2192,7 @@ describe('SelectionService.previewLineup: a roster setup\'s pick screen before i
       .rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_FOUND', statusCode: 404 });
   });
 
-  it('answers 400 PARTICIPANT_NOT_IN_EVENT for a trial pick outside the event\'s field', async () => {
+  it('answers 422 PARTICIPANT_NOT_IN_EVENT for a trial pick outside the event\'s field', async () => {
     const { service } = previewSetup();
 
     await expect(service.previewLineup({ viewer: MEMBER, sportEventId: EVENT_ID, rules: TIERED_ONE_EACH, sportEventParticipantIds: ['sep-elsewhere'] }))

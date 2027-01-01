@@ -888,7 +888,7 @@ describe('ContestEntryPage', () => {
       ]),
     });
     submitContestEntryMock.mockResolvedValue({
-      error: { error: { code: 'CONTEST_ENTRY_LOCKED', message: 'Entries for this contest are closed.' } },
+      error: { error: { code: 'CONTEST_ENTRY_LOCKED', kind: 'CONFLICT', message: 'Entries for this contest are closed.' } },
       status: 409,
     });
 
@@ -924,7 +924,7 @@ describe('ContestEntryPage', () => {
       ]),
     });
     selectContestPickMock.mockResolvedValue({
-      error: { error: { code: 'CONTEST_ENTRY_LOCKED', message: 'Entries for this contest are closed.' } },
+      error: { error: { code: 'CONTEST_ENTRY_LOCKED', kind: 'CONFLICT', message: 'Entries for this contest are closed.' } },
       status: 409,
     });
 
@@ -1027,7 +1027,7 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
     primeCommonMocks();
     getSelectionStateMock.mockResolvedValue({ data: buildSelectionState([twoPickTier(['sep-1'])]) });
     selectContestPickMock.mockResolvedValue({
-      error: { error: { code: 'CONTEST_ENTRY_LOCKED', message: 'Picks can no longer be changed.' } },
+      error: { error: { code: 'CONTEST_ENTRY_LOCKED', kind: 'CONFLICT', message: 'Picks can no longer be changed.' } },
       response: { status: 409 },
     });
 
@@ -1090,7 +1090,7 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
     primeCommonMocks();
     getSelectionStateMock.mockResolvedValue({ data: buildSelectionState([twoPickTier(['sep-1'])]) });
     selectContestPickMock.mockResolvedValue({
-      error: { error: { code: 'PARTICIPANT_UNAVAILABLE', message: 'Rory McIlroy has withdrawn.' } },
+      error: { error: { code: 'PARTICIPANT_UNAVAILABLE', kind: 'CONFLICT', message: 'Rory McIlroy has withdrawn.' } },
       response: { status: 400 },
     });
 
@@ -1114,7 +1114,7 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
     selectContestPickMock
       .mockResolvedValueOnce(pickAnswer(['sep-1', 'sep-2']))
       .mockResolvedValue({
-        error: { error: { code: 'PARTICIPANT_UNAVAILABLE', message: 'Jordan Spieth has withdrawn.' } },
+        error: { error: { code: 'PARTICIPANT_UNAVAILABLE', kind: 'CONFLICT', message: 'Jordan Spieth has withdrawn.' } },
         response: { status: 400 },
       });
 
@@ -1387,7 +1387,7 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
         error: {
           error: {
             code: 'ENTRY_LINEUP_INCOMPLETE',
-            message: 'Entry entry-1 cannot be submitted until every tier is filled: Tier 2 still need picks',
+            kind: 'CONFLICT', message: 'Entry entry-1 cannot be submitted until every tier is filled: Tier 2 still need picks',
           },
         },
         status: 409,
@@ -1593,7 +1593,7 @@ describe('ContestEntryPage — a budget entry (#93)', () => {
     primeBudgetMocks(['sep-2', 'sep-3']);
     updateContestEntryMock.mockResolvedValue({ data: { entry: { id: 'entry-1' } } });
     submitContestEntryMock.mockResolvedValue({
-      error: { error: { code: 'ENTRY_OVER_BUDGET', message: 'server sentence' } },
+      error: { error: { code: 'ENTRY_OVER_BUDGET', kind: 'CONFLICT', message: 'server sentence' } },
       status: 409,
     });
 

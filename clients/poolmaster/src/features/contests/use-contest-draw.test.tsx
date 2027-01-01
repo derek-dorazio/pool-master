@@ -23,7 +23,7 @@ describe('useContestDrawState', () => {
   });
 
   it('fails the read with the API\'s refusal, without retrying', async () => {
-    getSelectionStateMock.mockResolvedValue({ error: { error: { code: 'CONTEST_NOT_FOUND', message: 'No such contest.' } }, status: 404 });
+    getSelectionStateMock.mockResolvedValue({ error: { error: { code: 'CONTEST_NOT_FOUND', kind: 'NOT_FOUND', message: 'No such contest.' } }, status: 404 });
 
     const { result } = renderHook(() => useContestDrawState('contest-1'), { wrapper });
 

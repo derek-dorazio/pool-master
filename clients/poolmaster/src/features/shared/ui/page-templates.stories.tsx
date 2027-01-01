@@ -107,11 +107,11 @@ export const WithActions: StoryObj = {
 
 export const Loading: StoryObj = { render: () => <PublicInviteJoinPage {...page("loading", () => new Promise(() => undefined))}>{invitationRows}</PublicInviteJoinPage> };
 export const Failed: StoryObj = {
-  render: () => <PublicInviteJoinPage {...page("failed", () => Promise.reject(new ApiError({ error: { code: "INTERNAL_ERROR", message: "" } }, 500)))}>{invitationRows}</PublicInviteJoinPage>,
+  render: () => <PublicInviteJoinPage {...page("failed", () => Promise.reject(new ApiError({ error: { code: "INTERNAL_ERROR", kind: 'INTERNAL', message: "" } }, 500)))}>{invitationRows}</PublicInviteJoinPage>,
 };
 /** A code the API does not know. */
 export const NotFound: StoryObj = {
-  render: () => <PublicInviteJoinPage {...page("not-found", () => Promise.reject(new ApiError({ error: { code: "NOT_FOUND", message: "" } }, 404)))}>{invitationRows}</PublicInviteJoinPage>,
+  render: () => <PublicInviteJoinPage {...page("not-found", () => Promise.reject(new ApiError({ error: { code: "NOT_FOUND", kind: 'INVALID_REQUEST', message: "" } }, 404)))}>{invitationRows}</PublicInviteJoinPage>,
 };
 /** The invitation is there, but its state says it can't be used. */
 export const Ended: StoryObj = {

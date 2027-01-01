@@ -590,7 +590,7 @@ describe('MatchResultService.recordResult', () => {
     expect(bracket.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 }))).toMatchObject({ status: MatchStatus.COMPLETED, homeScore: 1, awayScore: 1 });
   });
 
-  it('refuses (422 MATCH_SIDES_NOT_SET) a match still waiting for a team', async () => {
+  it('refuses (409 MATCH_SIDES_NOT_SET) a match still waiting for a team', async () => {
     const { service, event } = await setup();
 
     await expect(service.recordResult(event.id, { roundNumber: 2, matchNumber: 1 }, homeWins)).rejects.toMatchObject({ code: 'MATCH_SIDES_NOT_SET', statusCode: 422 });
@@ -1277,7 +1277,7 @@ describe('MatchResultService calling off a round (#3700)', () => {
     await expect(service.callOffRound(event.id, 1)).rejects.toMatchObject({ code: 'SPORT_EVENT_TAKES_NO_SCORES', statusCode: 409 });
   });
 
-  it('refuses a round that holds no games with 422 ROUND_HOLDS_NO_GAMES, and one with a game played with 409 MATCH_ALREADY_PLAYED, each read before the write and thrown by it', async () => {
+  it('refuses a round that holds no games with 409 ROUND_HOLDS_NO_GAMES, and one with a game played with 409 MATCH_ALREADY_PLAYED, each read before the write and thrown by it', async () => {
     const { service, event } = await week();
     await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
 
@@ -1487,7 +1487,7 @@ describe('MatchResultService.saveSideLine — refusals and clock', () => {
       .rejects.toMatchObject({ code: 'MATCH_PERIOD_INVALID', statusCode: 422, message: 'Round 1 match 1\'s periods cannot be saved: its game keeps no score by period.' });
   });
 
-  it('refuses (422 MATCH_SIDES_NOT_SET) a side\'s line for a game still waiting for a team, and saves nothing', async () => {
+  it('refuses (409 MATCH_SIDES_NOT_SET) a side\'s line for a game still waiting for a team, and saves nothing', async () => {
     const { service, event, store } = await setup();
 
     await expect(service.saveSideLine(event.id, { roundNumber: 2, matchNumber: 1 }, MatchSide.HOME, { periods: [20] }))

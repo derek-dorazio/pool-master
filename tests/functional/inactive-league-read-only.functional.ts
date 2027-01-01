@@ -22,7 +22,7 @@ import { expectDefined } from '../support/expect-defined';
 // keeps that promise for every write, whatever the screen offers. Activating it lifts it.
 
 const RUN = `read-only-${Date.now()}`;
-const READ_ONLY = [400, 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE'];
+const READ_ONLY = [409, 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE'];
 
 afterAll(async () => {
   await cleanupFunctionalData();
