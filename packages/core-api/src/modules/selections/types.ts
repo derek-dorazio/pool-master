@@ -11,6 +11,7 @@ import type {
   ContestTiebreaker,
   ContestEntry,
   ContestEntryStatus,
+  PicksSubmitRefusal,
   SelectionStatus,
   ContestType,
   SquadMembership,
@@ -180,6 +181,8 @@ export interface SelectionView {
   /** Whether the entry asked for is one the viewer may not see yet, so the room answers their own instead (#3133). */
   askedEntryHidden: boolean;
   selectedEntryName: string | null;
+  /** Why the viewer cannot submit the viewed entry's picks now (`rosterSubmitRefusal`); null when they can. */
+  submitRefusal: PicksSubmitRefusal | null;
   tiebreakerValue: number | null;
   /** The contest's tiebreaker (#368); null when it has none. */
   tiebreaker: ContestTiebreaker | null;
@@ -215,23 +218,6 @@ export interface LineupShortfall {
   rosterSize: number;
   shortTierNames: string[];
 }
-
-/** The kinds of thing that stop a lineup being submitted. */
-export const LineupIssueKind = {
-  /** The lineup does not hold exactly the roster's picks, or the roster has no places. */
-  ROSTER_SHORT: 'ROSTER_SHORT',
-  /** Tiers still owed picks (tiered). */
-  TIER_SHORT: 'TIER_SHORT',
-  /** The picks cost more than the salary cap (budget, #93). */
-  OVER_BUDGET: 'OVER_BUDGET',
-} as const;
-export type LineupIssueKind = (typeof LineupIssueKind)[keyof typeof LineupIssueKind];
-
-/** One thing that stops a lineup being submitted. Money is in dollars, summed in cents. */
-export type LineupIssue =
-  | { kind: typeof LineupIssueKind.ROSTER_SHORT; pickCount: number; rosterSize: number }
-  | { kind: typeof LineupIssueKind.TIER_SHORT; tierNames: string[] }
-  | { kind: typeof LineupIssueKind.OVER_BUDGET; spent: number; salaryCap: number };
 
 /** A group of the field as an engine lists it, before the room marks the viewed entry's picks. */
 export interface FieldGroup {
@@ -275,6 +261,8 @@ export interface SelectionPickResult {
   entryStatus: ContestEntryStatus;
   /** This change sent the entry's submitted lineup back to DRAFT: it could no longer be submitted with it. */
   returnedToDraft: boolean;
+  /** Why the entry's picks cannot be submitted after the change (`rosterSubmitRefusal`); null when they can. */
+  submitRefusal: PicksSubmitRefusal | null;
   picks: PickHistoryRow[];
   lineupSummary: LineupSummary | null;
 }

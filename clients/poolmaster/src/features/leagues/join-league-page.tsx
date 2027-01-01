@@ -1,34 +1,17 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
 import { TeamIconKey } from '@poolmaster/contract';
+import { zAcceptInvitationRequest } from '@poolmaster/contract/sdk/schemas';
+import { useNavigate, useParams } from 'react-router';
 import { acceptInvitationMutation } from '@/lib/api';
-import { apiWrite, useWrite } from '@/lib/api-writes';
+import { apiWrite } from '@/lib/api-writes';
 import { useAuth } from '@/features/auth/auth-context';
-import { getLogger } from '@/lib/logger';
-import {
-  ErrorState,
-  FormField,
-  Input,
-  LinkButton,
-  LoadingState,
-  Notice,
-  PublicInviteJoinPage,
-  SectionCard,
-  formText,
-} from '@/features/shared/ui';
-import { InvitationCard } from './invitation-card';
-import { describeUnusableInvitation, UNKNOWN_INVITATION } from './unusable-invitation';
-import { InvitationStatusPage } from './invitation-status-page';
-import {
-  buildInvitePath,
-  buildLeaguePath,
-  rememberRecentLeagueCode,
-} from './league-routing';
-import { useInvitationPreviewQuery } from './use-invitation-preview-query';
-import { TeamIconField } from '@/features/teams/team-icon-field';
+import { actionOf, joinForm, PublicInviteJoinPage } from '@/features/shared/ui';
+import { teamIconField } from '@/features/teams/team-form';
 import { teamReads } from '@/features/teams/use-league-squads-query';
-import { extractErrorMessage, hasErrorCode } from '@/lib/errors';
+import { InvitationCard } from './invitation-card';
+import { buildInvitePath, buildLeaguePath, buildRefusalOfferPath, rememberRecentLeagueCode } from './league-routing';
+import { endedInvitation, invitationWayBack } from './unusable-invitation';
+import { invitationPreviewQueryOptions } from './use-invitation-preview-query';
 import { leagueListReads } from './use-leagues-query';
 
 const acceptInviteWrite = apiWrite(acceptInvitationMutation, {
@@ -38,201 +21,82 @@ const acceptInviteWrite = apiWrite(acceptInvitationMutation, {
     ...teamReads(answer.membership.leagueId),
   ],
   saved: (answer) => ({ title: displayString('page.leagues.joinLeagueJoined', { name: answer.league.name }), tone: 'success' }),
+  refused: { fallback: displayString('page.leagues.joinLeagueAcceptFailed') },
   log: { feature: 'join-league-page', action: 'leagueInvite.accept' },
 });
 
-/** Why the join was refused. Someone already in the league (#3436) is told which league, with the way to it. */
-function JoinRefusal({ error, league }: { error: Error; league: { leagueCode: string; name: string } }) {
-  if (hasErrorCode(error, 'LEAGUE_ALREADY_MEMBER')) {
-    return (
-      <Notice
-        action={(
-          <LinkButton size="sm" to={buildLeaguePath(league.leagueCode)} variant="secondary">
-            {displayString('page.leagues.joinLeagueGoToLeague', { name: league.name })}
-          </LinkButton>
-        )}
-        data-testid="join-league-already-member"
-        tone="info"
-      >
-        {displayString('page.leagues.joinLeagueAlreadyMember', { name: league.name })}
-      </Notice>
-    );
-  }
-  return (
-    <Notice data-testid="join-league-accept-error" tone="danger">
-      {extractErrorMessage(error, { fallback: displayString('page.leagues.joinLeagueAcceptFailed') })}
-    </Notice>
-  );
-}
+/** The team the joiner starts with: what the form asks. The invite code is the page's own. */
+const zNewTeam = zAcceptInvitationRequest.pick({ teamName: true, teamIconKey: true });
 
+/**
+ * Join a league from an invite link. Signed in, the join is one request (#3131): the joining, the
+ * team's name and its icon commit together, so a refused name refuses the join and the viewer can
+ * change it and try again. Signed out, the invitation shows with the two ways in, which come back here.
+ */
 export function JoinLeaguePage() {
   const { inviteCode = '' } = useParams<{ inviteCode: string }>();
-  // Keyed by the invite, so another invite starts with a fresh team name and icon.
-  return <JoinLeagueByInvite inviteCode={inviteCode} key={inviteCode} />;
-}
-
-function JoinLeagueByInvite({ inviteCode }: { inviteCode: string }) {
-  const logger = getLogger().child({
-    feature: 'join-league-page',
-  });
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
-  // Blank until the viewer types: a blank name keeps the one the API gave the team on joining,
-  // after the member and unique in the league (#2638).
-  const [teamName, setTeamName] = useState('');
-  const [selectedIconKey, setSelectedIconKey] = useState<TeamIconKey>(TeamIconKey.CAPTAIN_SMILE_FIELD);
-  const invitationQuery = useInvitationPreviewQuery(inviteCode);
-
-  useEffect(() => {
-    if (!invitationQuery.isError) {
-      return;
-    }
-
-    logger.warn(
-      {
-        action: 'leagueInvite.preview.failed',
-        data: {
-          inviteCode,
-        },
-        err: invitationQuery.error,
-      },
-      'League invitation preview failed to load',
-    );
-  }, [inviteCode, invitationQuery.error, invitationQuery.isError, logger]);
-
-  useEffect(() => {
-    if (!invitationQuery.data) {
-      return;
-    }
-
-    logger.info(
-      {
-        action: 'leagueInvite.preview.loaded',
-        data: {
-          inviteCode,
-          leagueId: invitationQuery.data.league.id,
-          leagueCode: invitationQuery.data.league.leagueCode,
-          isAuthenticated,
-        },
-      },
-      'League invitation preview loaded',
-    );
-  }, [inviteCode, invitationQuery.data, isAuthenticated, logger]);
-
-  const accept = useWrite(acceptInviteWrite);
-  const joinLeague = async (league: { leagueCode: string; name: string }) => {
-    const nextTeamName = formText().parse(teamName);
-    // One request (#3131): the join, the team's name and its icon commit together, so a refused
-    // name refuses the join and the viewer can change it and try again.
-    const outcome = await accept.run({
-      body: {
-        inviteCode,
-        ...(nextTeamName !== '' ? { teamName: nextTeamName } : {}),
-        teamIconKey: selectedIconKey,
-      },
-    });
-    if (!outcome.saved) return;
-    rememberRecentLeagueCode(league.leagueCode);
-    void navigate(buildLeaguePath(league.leagueCode));
+  const page = {
+    ended: endedInvitation,
+    failed: displayString('page.leagues.joinLeagueWeCouldNot'),
+    loading: displayString('page.leagues.joinLeagueLoadingInvitation'),
+    reads: invitationPreviewQueryOptions(inviteCode),
+    testId: 'join-league',
+    title: ({ league }: { league: { name: string } }) => displayString('page.leagues.joinLeagueNamed', { name: league.name }),
+    wayBack: invitationWayBack(isAuthenticated),
   };
-
-  // A link with no code is as unusable as one the server doesn't know.
-  const unusableInvitation = !inviteCode || hasErrorCode(invitationQuery.error, 'LEAGUE_INVITATION_NOT_FOUND')
-    ? UNKNOWN_INVITATION
-    : describeUnusableInvitation(invitationQuery.data);
-
-  if (unusableInvitation) {
-    return <InvitationStatusPage invitation={unusableInvitation} />;
-  }
-
-  const title = invitationQuery.data ? displayString('page.leagues.joinLeagueNamed', { name: invitationQuery.data.league.name }) : displayString('page.leagues.joinLeagueTitle');
-  const invitationCard = invitationQuery.data ? (
-    <InvitationCard inviteCode={invitationQuery.data.inviteCode} leagueName={invitationQuery.data.league.name} />
-  ) : null;
-  const invitationState = (
-    <>
-      {invitationQuery.isLoading ? <LoadingState body={displayString('page.leagues.joinLeagueLoadingInvitation')} size="plain" testId="join-league-invitation-loading" /> : null}
-      {invitationQuery.isError ? (
-        <ErrorState
-          body={displayString('page.leagues.joinLeagueWeCouldNot')}
-          onRetry={() => void invitationQuery.refetch()}
-          size="plain"
-          testId="join-league-invitation-error"
-        />
-      ) : null}
-    </>
-  );
-
   if (!isAuthenticated) {
+    const from = buildInvitePath(inviteCode);
     return (
       <PublicInviteJoinPage
-        primaryAction={{
-          label: displayString('page.leagues.invitationStatusSignIn'),
-          state: { from: buildInvitePath(inviteCode) },
-          testId: 'invite-sign-in',
-          to: '/',
-        }}
-        secondaryAction={(
-          <LinkButton
-            data-testid="invite-create-account"
-            state={{ authMode: 'register', from: buildInvitePath(inviteCode) }}
-            to="/"
-            variant="secondary"
-          >
-            {displayString('page.leagues.joinLeagueCreateAccount')}
-          </LinkButton>
-        )}
-        testId="join-league-signed-out"
-        title={title}
+        {...page}
+        key={inviteCode}
+        // Most people who follow an invite have no account yet, so that way in comes first.
+        actions={() => [
+          actionOf.goes({
+            label: displayString('page.leagues.joinLeagueCreateAccount'),
+            state: { authMode: 'register', from },
+            testId: 'invite-create-account',
+            to: '/',
+          }),
+          actionOf.goes({ label: displayString('page.leagues.invitationStatusSignIn'), state: { from }, testId: 'invite-sign-in', to: '/' }),
+        ]}
       >
-        {invitationState}
-        {invitationCard}
+        {({ league }) => <InvitationCard inviteCode={inviteCode} leagueName={league.name} />}
       </PublicInviteJoinPage>
     );
   }
-
-  const league = invitationQuery.data?.league;
   return (
     <PublicInviteJoinPage
-      primaryAction={league ? {
-        disabled: false,
-        isBusy: accept.isPending,
-        label: accept.isPending ? displayString('page.leagues.joinLeagueJoining') : displayString('page.leagues.joinLeagueJoinLeague'),
-        onClick: () => void joinLeague(league),
-        testId: 'invite-accept',
-      } : null}
-      refusal={league && accept.error !== null ? <JoinRefusal error={accept.error} league={league} /> : null}
-      secondaryAction={invitationQuery.data ? (
-        <LinkButton data-testid="invite-not-now" to="/welcome" variant="secondary">
-          {displayString('page.leagues.joinLeagueNotNow')}
-        </LinkButton>
-      ) : null}
-      testId="join-league-page"
-      title={title}
+      {...page}
+      form={({ league }) => joinForm({
+        schema: zNewTeam,
+        write: acceptInviteWrite,
+        cancelTo: '/welcome',
+        creates: displayString('page.leagues.joinLeagueJoinLeague'),
+        fields: (field) => [
+          field.text('teamName', {
+            label: displayString('page.leagues.joinLeagueYourTeamName'),
+            helperText: displayString('page.leagues.joinLeagueTeamNameBlank'),
+          }),
+          field.icon('teamIconKey', teamIconField({ isViewerOwn: true })),
+        ],
+        help: displayString('page.leagues.joinLeagueEveryMemberPlays'),
+        offerTo: (offer) => buildRefusalOfferPath(offer, league.leagueCode),
+        request: (values) => ({ body: { ...values, inviteCode } }),
+        testId: 'join-league-team',
+        then: () => {
+          rememberRecentLeagueCode(league.leagueCode);
+          void navigate(buildLeaguePath(league.leagueCode));
+        },
+        title: displayString('page.leagues.joinLeagueYourTeam'),
+        values: { teamName: '', teamIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD },
+      })}
+      // Another invite starts again with nothing typed.
+      key={inviteCode}
     >
-      <div className="space-y-5">
-        {invitationState}
-        {invitationCard}
-        <SectionCard
-          headingLevel={3}
-          help={displayString('page.leagues.joinLeagueEveryMemberPlays')}
-          padded
-          testId="join-league-your-team"
-          title={displayString('page.leagues.joinLeagueYourTeam')}
-        >
-          <div className="space-y-4">
-            <FormField helperText={displayString('page.leagues.joinLeagueTeamNameBlank')} optional label={displayString('page.leagues.joinLeagueYourTeamName')}>
-              <Input
-                data-testid="join-league-team-name"
-                maxLength={100}
-                onChange={(event) => setTeamName(event.target.value)}
-                value={teamName}
-              />
-            </FormField>
-            <TeamIconField isViewerOwn onChange={setSelectedIconKey} value={selectedIconKey} />
-          </div>
-        </SectionCard>
-      </div>
+      {({ league }) => <InvitationCard inviteCode={inviteCode} leagueName={league.name} />}
     </PublicInviteJoinPage>
   );
 }

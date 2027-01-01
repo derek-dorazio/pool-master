@@ -65,6 +65,7 @@ export function WeeklyLeaderboard<Board extends WeeklyBoard>({ action, contest, 
     <LeaderboardFrame
       contest={contest}
       finalRows={board.entries.map((entry) => ({
+        entryId: entry.id,
         entryName: entry.name,
         isMine: isMySquadsEntry(mySquadId)(toBoardRow(entry)),
         position: entry.position,

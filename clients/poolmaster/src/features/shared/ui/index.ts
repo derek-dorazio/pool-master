@@ -147,6 +147,7 @@ export {
   ReadOnlyDetailModal,
   type DetailAction,
 } from "./modal-templates";
+export { joinForm } from "./join-form";
 export { PublicInviteJoinPage } from "./page-templates";
 export type { PrimaryAction } from "./primary-action";
 export { LinkTile } from "./link-tile";
@@ -170,6 +171,6 @@ export { Icon, type IconProps } from "./icon";
 export { SeedChip } from "./seed-chip";
 export { TeamLine, type TeamLineMark, type TeamLineProps } from "./team-line";
 export { TrophyMark, type TrophyMetal } from "./trophy-mark";
-export { WinnersBanner, type WinnersPlace } from "./winners-banner";
+export { WinnersBanner, type WinnersRow } from "./winners-banner";
 export { WIDE_SCREEN_QUERY, useMediaQuery } from "./use-media-query";
 export { useMinuteClock } from "./use-minute-clock";

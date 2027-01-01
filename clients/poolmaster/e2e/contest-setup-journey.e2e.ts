@@ -257,10 +257,10 @@ test('act 3: a new member joins by the link and enters every contest through its
     await page.goto(state.joinUrl ?? '');
     await page.getByTestId('invite-create-account').click();
     await registerFreshUser(page, state.member);
-    await expect(page.getByTestId('join-league-page')).toBeVisible();
-    await page.getByTestId('join-league-team-name').fill(e2eName('Setup Squad', state.runId));
-    await chooseTeamIcon(page, 'CAPTAIN_SMILE_OCEAN');
-    await page.getByTestId('invite-accept').click();
+    await expect(page.getByTestId('join-league-team-form')).toBeVisible();
+    await page.getByTestId('join-league-team-teamName').fill(e2eName('Setup Squad', state.runId));
+    await chooseTeamIcon(page, 'CAPTAIN_SMILE_OCEAN', 'join-league-team-teamIconKey');
+    await page.getByTestId('join-league-team-save').click();
     await expect(page.getByTestId('league-home')).toBeVisible();
   });
 

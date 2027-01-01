@@ -197,7 +197,8 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
   );
   const formElement = (
     <form
-      className="space-y-6 pb-20 md:pb-0"
+      // Room under the form for the phone's bar. In a section that room is the page's own, outside the card.
+      className={inSection ? "space-y-6" : "space-y-6 pb-20 md:pb-0"}
       data-testid={`${formOf.testId}-form`}
       noValidate
       onSubmit={(event) => {

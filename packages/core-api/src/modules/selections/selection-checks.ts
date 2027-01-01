@@ -10,6 +10,7 @@ import {
   type SlotPicksRefusal,
   ContestStatus,
   LineupValue,
+  type LineupIssue,
   type RosterContestType,
   currentCoveredSlot,
   eventOfCoveredSlot,
@@ -25,7 +26,7 @@ import type { SportEventTierGroup } from '../events/sport-event-tier-service';
 import { selectionErrors } from './selection-errors';
 import { buildSelectionTiers } from './selection-rules';
 import type { EngineRules, SelectionEngine } from './selection-engines/selection-engine';
-import type { LineupIssue, PickHistoryRow, PickSheetParticipant, SelectionTierConfig } from './types';
+import type { PickHistoryRow, PickSheetParticipant, SelectionTierConfig } from './types';
 
 /**
  * The set's tiers as a contest picking by tier takes them (a tiered contest from its field set, a
@@ -74,6 +75,11 @@ export interface LineupCheck extends FieldRows {
   configuration: EngineRules;
   salaryCap: number | null;
   tiers: readonly SelectionTierConfig[];
+}
+
+/** A pick read back with its participant, as `lineupIssues` judges it. */
+export function lineupPickOf(pick: ContestEntryPickWithParticipant): Pick<LockedEntryPick, 'participantId' | 'sportEventParticipantId'> {
+  return { participantId: pick.participant.participantId, sportEventParticipantId: pick.sportEventParticipantId };
 }
 
 /** What stops an entry's lineup, of `picks` (its picks in the event checked), being submitted. */
