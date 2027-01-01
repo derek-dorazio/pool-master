@@ -29,6 +29,11 @@ describe('the two ports of the email outbox', () => {
     expect([claimDue, markSent, markRetry, markThrottled, markSkipped, markFailed]).toEqual(delivery);
   });
 
+  it('share no method, so one added to the sender\'s port cannot also be put on the record port without failing to compile', () => {
+    const apart: [Extract<RecordMethod, DeliveryMethod>] extends [never] ? true : false = true;
+    expect(apart).toBe(true);
+  });
+
   it('hand a module the record port only, so a module factory that asks for the sender\'s port does not compile', () => {
     const record: ModulePort = 'emailMessages';
     // @ts-expect-error The sender's port is not among the ports modules are handed.
