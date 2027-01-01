@@ -1,6 +1,6 @@
 import { displayString } from "@poolmaster/contract/display-strings";
 import type { QueryKey } from "@tanstack/react-query";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import type { ActionData } from "./action-data";
 import { DataGrid, type DataGridProps, type DataGridViews } from "./data-grid";
@@ -10,6 +10,7 @@ import { Page, type PageFacts } from "./page";
 import { RowActionsMenu } from "./row-actions-menu";
 import type { RowNoun } from "./row-count-text";
 import { ReadStates } from "./read-states";
+import { RowsLeaving } from "./row-focus";
 import { EmptyState } from "./state";
 import { useListCreate, type ListCreate } from "./use-list-create";
 import { useReads, type ReadsState } from "./use-reads";
@@ -79,7 +80,7 @@ export type ListProps<TRow extends { id: string }> = {
   search?: string;
   /**
    * The list's own test id, which names its parts: `-table`, `-row-<id>`, `-actions-<id>`,
-   * `-search`, `-create`, `-loading`, `-error`, `-empty` (nothing in it yet).
+   * `-search`, `-create`, `-loading`, `-error`, `-empty` and `-first-use` (nothing in it yet).
    */
   testId: string;
   /** Names what the list keeps in the link: its sort and filters, and `<urlKey>-row`. Two lists on one page take different ones. */
@@ -130,14 +131,26 @@ export function List<TRow extends { id: string }>(props: ListProps<TRow>) {
   const state = useReads(read);
   const opened = useRowInLink(`${urlKey}-row`);
   const { noneInAnyView, rows } = rowsIn(state, views);
+  // Whether the grid left with the keyboard in one of its rows, until the first-use words that replace it take it.
+  const isFocusOwed = useRef(false);
+  const noteLeaving = useCallback((isFocusHeld: boolean) => { isFocusOwed.current = isFocusHeld; }, []);
+  const takeFocus = useCallback(() => {
+    const isOwed = isFocusOwed.current;
+    isFocusOwed.current = false;
+    return isOwed;
+  }, []);
   const noMatch = displayString("page.shared.gridNoMatch", { rows: displayString(rowNoun, { count: 0 }) });
   return (
     <>
       {firstUse && noneInAnyView ? (
         <ReadStates size="tile" state={state} testId={testId}>
-          {() => <EmptyState body={firstUse.body} testId={`${testId}-empty`} title={firstUse.title} />}
+          {() => (
+            <FirstUseWords takeFocus={takeFocus} testId={`${testId}-first-use`}>
+              <EmptyState body={firstUse.body} testId={`${testId}-empty`} title={firstUse.title} />
+            </FirstUseWords>
+          )}
         </ReadStates>
-      ) : <DataGrid
+      ) : <RowsLeaving value={noteLeaving}><DataGrid
         {...(row?.dialog ? { openRowDialog: ({ id }: TRow) => opened.open(id) } : { getRowLink: row?.to })}
         columns={columns}
         data={rows}
@@ -159,10 +172,19 @@ export function List<TRow extends { id: string }>(props: ListProps<TRow>) {
         viewFilter={viewFilter}
         views={views}
         waits={{ failed, loading, state, testId }}
-      />}
+      /></RowsLeaving>}
       {row?.dialog && opened.rowId !== null ? row.dialog(opened.rowId, opened.close) : null}
     </>
   );
+}
+
+/** The first-use words, which take the keyboard when the grid they replace left with it in its last row. */
+function FirstUseWords({ children, takeFocus, testId }: { children: ReactNode; takeFocus: () => boolean; testId: string }) {
+  const wordsRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (takeFocus()) wordsRef.current?.focus();
+  }, [takeFocus]);
+  return <div className="rounded-lg" data-testid={testId} ref={wordsRef} tabIndex={-1}>{children}</div>;
 }
 
 /**
