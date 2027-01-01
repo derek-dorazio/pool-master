@@ -4,10 +4,8 @@ import { describe, expect, it } from 'vitest';
 import type { ContestConfigTemplateDto } from '@/lib/api';
 import {
   createContestFormSchema,
-  creatableContestTypes,
   defaultPresetOf,
   formatChoicesFor,
-  isCreatableContestType,
   pickSetOf,
 } from './create-contest-helpers';
 import { sportEventFixture, tierSetFixture } from '@/features/root-admin/sport-test-fixtures';
@@ -25,7 +23,7 @@ describe('formatChoicesFor', () => {
     expect(choices.every((choice) => typeof choice.icon === 'object' || typeof choice.icon === 'function')).toBe(true);
   });
 
-  it('offers every format a sport with an entry screen for each one plays, squares and survivor included', () => {
+  it('offers every format a sport plays, squares and survivor included', () => {
     expect(formatChoicesFor(sportContestTypes(Sport.FOOTBALL)).map((choice) => choice.contestType)).toEqual([
       ContestType.TIERED,
       ContestType.BUDGET_PICK,
@@ -39,7 +37,7 @@ describe('formatChoicesFor', () => {
 });
 
 describe('the Clutch Card on create', () => {
-  it('offers a Clutch Card card where the API offers the contest type, since its entries pick on the tiered entry screen', () => {
+  it('offers a Clutch Card card where the API offers the contest type', () => {
     const choices = formatChoicesFor([ContestType.TIERED, ContestType.CLUTCH_CARD]);
 
     expect(choices.map((choice) => choice.contestType)).toEqual([ContestType.TIERED, ContestType.CLUTCH_CARD]);
@@ -65,15 +63,6 @@ describe('the Clutch Card on create', () => {
     expect(pickSetOf(event, ContestType.CLUTCH_CARD, 'slot-2')).toEqual({ tierCount: 4, tieredRosterChoices: [choice] });
     expect(pickSetOf(event, ContestType.CLUTCH_CARD, 'slot-3')).toEqual({ tierCount: 0, tieredRosterChoices: [] });
     expect(pickSetOf(event, ContestType.TIERED, 'slot-2')).toEqual({ tierCount: 6, tieredRosterChoices: [] });
-  });
-});
-
-describe('isCreatableContestType', () => {
-  it('accepts exactly the formats the page has a card for', () => {
-    for (const contestType of Object.values(ContestType)) {
-      expect(isCreatableContestType(contestType)).toBe(creatableContestTypes.some((creatable) => creatable === contestType));
-    }
-    expect(isCreatableContestType(ContestType.TIERED)).toBe(true);
   });
 });
 

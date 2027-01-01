@@ -14,7 +14,7 @@ import { parseTiebreakerGuess } from './contest-tiebreaker';
 import { BracketView } from './bracket-view';
 import { drawBracket } from './bracket-view-model';
 import { getNextIncompleteGroupId, rosterProgressItems } from './contest-entry-helpers';
-import type { ContestRulesDraft } from './contest-rules-form';
+import type { ContestRulesDraft } from './contest-rules/rules-module';
 import { contestScoreUnit } from './contest-sport';
 import { PickEmGames } from './pick-em-games';
 import {

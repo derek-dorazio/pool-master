@@ -1,4 +1,4 @@
-import { ContestStatus, formatContestRules, formatEntriesPerTeam, formatContestTypeName, ContestType, formatParticipantCount, type SportNoun, sportVocabulary, LeagueStatus } from '@poolmaster/contract';
+import { ContestStatus, formatContestRules, formatEntriesPerTeam, formatContestTypeName, formatParticipantCount, type SportNoun, sportVocabulary, LeagueStatus } from '@poolmaster/contract';
 import { eventNameLabel, slotLabel, displayString } from '@poolmaster/contract/display-strings';
 import { Lock, Trophy } from 'lucide-react';
 import { useState } from 'react';
@@ -33,6 +33,7 @@ import {
   InlinePair,
 } from '@/features/shared/ui';
 import { eventOfFirstSlot, eventOfSlot } from './contest-events';
+import { squaresBoxLimitRulesOf } from './contest-rules/squares';
 import { ContestStatusCard } from './contest-status-card';
 import { ChangeContestEventDialog } from './change-contest-event-dialog';
 import { SquaresBoxLimitDialog } from './squares-box-limit-dialog';
@@ -147,6 +148,8 @@ export function ManageContestPage() {
   // A tiered contest and a Clutch Card pick by tier (#2054): the API says so, with the tiers each picks from.
   const isTiered = managedContest.picksByTier;
   const { configuration } = managedContest;
+  // A squares contest's rules as its box limit row and dialog read them; null for any other contest.
+  const boxLimitRules = squaresBoxLimitRulesOf(configuration);
   const rules = formatContestRules(
     configuration,
     { tierCount: managedContest.tierCount, rosterSize: managedContest.rosterSize },
@@ -237,9 +240,10 @@ export function ManageContestPage() {
                 <Text as="div" variant="caption">
                   {isMultiEvent ? displayString('page.contests.manageFirstEventStarts') : displayString('page.contests.manageStarts')}{' '}
                   <DateDisplay tone="inherit" value={event.startDate} />.
-                  {contest.contestType === ContestType.RANDOM_DRAW
-                    ? ` ${displayString('page.contests.manageEntriesCloseAtDraw')}`
-                    : ` ${displayString('page.contests.manageEntriesCloseThen')}`}
+                  {/* Where members do not pick, as the API says, the draw closes entries. */}
+                  {contest.membersPick
+                    ? ` ${displayString('page.contests.manageEntriesCloseThen')}`
+                    : ` ${displayString('page.contests.manageEntriesCloseAtDraw')}`}
                 </Text>
               </>
             )}
@@ -252,7 +256,7 @@ export function ManageContestPage() {
             value={formatContestTypeName(contest.contestType)}
           />
           <SectionRow layout="setting" name={displayString('page.contests.manageRules')} testId="manage-contest-rules" value={rules} />
-          {configuration.contestType === ContestType.SQUARES ? (
+          {boxLimitRules !== null ? (
             <SectionRow
               layout="setting"
               // An open squares contest's box limit changes until the draw (#711), as the API says.
@@ -270,7 +274,7 @@ export function ManageContestPage() {
               ) : undefined}
               name={displayString('page.contests.manageBoxesPerTeam')}
               testId="manage-contest-box-limit"
-              value={configuration.maxSquaresPerEntry}
+              value={boxLimitRules.maxSquaresPerEntry}
             />
           ) : null}
           <SectionRow
@@ -354,17 +358,17 @@ export function ManageContestPage() {
         />
       ) : null}
 
-      {configuration.contestType === ContestType.SQUARES && managedContest.canChangeBoxLimit ? (
+      {boxLimitRules !== null && managedContest.canChangeBoxLimit ? (
         <SquaresBoxLimitDialog
           contestId={contestId}
           fixedEntryLimit={managedContest.fixedEntryLimit}
-          key={configuration.maxSquaresPerEntry}
+          key={boxLimitRules.maxSquaresPerEntry}
           leagueCode={leagueCode}
           leagueId={leagueId}
           maxBoxes={managedContest.rulesLimits.maxSquaresPerEntryMax}
           onOpenChange={setIsBoxLimitOpen}
           open={isBoxLimitOpen}
-          rules={{ contestType: ContestType.SQUARES, maxSquaresPerEntry: configuration.maxSquaresPerEntry }}
+          rules={boxLimitRules}
         />
       ) : null}
     </section>

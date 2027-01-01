@@ -4,10 +4,10 @@ import type { ContestScoringDto,
   ContestTiebreakerDto,
   GamePickPreviewRequest,
   GamePickPreviewResponse,
-  RosterPickPreviewRequest,
   RosterPickPreviewResponse,
   SportEventDto } from '@/lib/api';
-import type { ContestRulesDraft } from './contest-rules-form';
+import type { ContestRulesDraft, PreviewRules } from './contest-rules/rules-module';
+import { contestRulesOf } from './contest-type-table';
 import { isPickEmScoring } from './contest-scoring-settings';
 import type { SelectionGroup } from './contest-entry-selection';
 import { getNextBudgetSelectedParticipantIds, getNextSelectedParticipantIds } from './contest-entry-lineup';
@@ -22,56 +22,17 @@ import type { PickEmGame, PickEmWeek } from './pick-em-week';
 
 type GamePickWrite = GamePickPreviewRequest['picks'][number];
 
-/** The setup's rules as a preview reads them: a roster setup's, or a game setup's. */
-export type PreviewRules =
-  | { kind: 'roster'; rules: RosterPickPreviewRequest['rules'] }
-  | { kind: 'games'; rules: GamePickPreviewRequest['rules']; pickBasis: GamePickPreviewRequest['pickBasis'] };
-
 /**
- * The formats with a pick screen to preview: tiered and budget lineups, and game picks. A game
- * setup's picks count against the spread or not by its scoring's pick basis (#2018), the API's,
- * from its template or its contest; none is sent for a setup with no pick'em settings.
+ * The formats with a pick screen to preview: tiered and budget lineups, and game picks, each as
+ * its rules module shapes it. A game setup's picks count against the spread or not by its
+ * scoring's pick basis (#2018), the API's, from its template or its contest; none is sent for a
+ * setup with no pick'em settings.
  */
 export function previewRulesFor(configuration: ContestRulesDraft, scoring: ContestScoringDto | null): PreviewRules | null {
   // The pick basis the API stored on a pick'em's settings; none for any other scoring, which the
   // server previews straight up.
   const pickBasis = scoring !== null && isPickEmScoring(scoring) ? scoring.settings.pickBasis : undefined;
-  switch (configuration.contestType) {
-    case ContestType.TIERED:
-      return {
-        kind: 'roster',
-        rules: {
-          contestType: ContestType.TIERED,
-          picksPerTier: configuration.picksPerTier,
-          countedScores: configuration.countedScores,
-        },
-      };
-    // A Clutch Card's pick screen is #2054's: there is no preview of it yet.
-    case ContestType.CLUTCH_CARD:
-      return null;
-    case ContestType.BUDGET_PICK:
-      return {
-        kind: 'roster',
-        rules: { contestType: ContestType.BUDGET_PICK, rosterSize: configuration.rosterSize, countedScores: configuration.countedScores },
-      };
-    case ContestType.PICK_EM:
-      return {
-        kind: 'games',
-        rules: { contestType: ContestType.PICK_EM, mode: configuration.mode, rankedTopN: configuration.rankedTopN },
-        pickBasis,
-      };
-    case ContestType.BRACKET:
-      return { kind: 'games', rules: { contestType: ContestType.BRACKET }, pickBasis };
-    case ContestType.SURVIVOR:
-      return {
-        kind: 'games',
-        rules: { contestType: ContestType.SURVIVOR, lives: configuration.lives, reuseTeamsOnceAllUsed: configuration.reuseTeamsOnceAllUsed },
-        pickBasis,
-      };
-    case ContestType.RANDOM_DRAW:
-    case ContestType.SQUARES:
-      return null;
-  }
+  return contestRulesOf(configuration.contestType).preview(configuration, pickBasis);
 }
 
 /** The event facts that decide whether its pick screen can be shown yet. */
