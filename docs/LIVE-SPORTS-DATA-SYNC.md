@@ -650,9 +650,10 @@ none; an event across several slots has one round per slot. A scheduled game in 
 several of its event's rounds states `roundInPlace`, the round within that place from 1 in play
 order, and the slate puts it in that round of the slot (`slotRoundsOf`, the one owner from slot to
 round, for every way a game finds its slot). A game there that states none is left out and the
-event's `GAMES_UNPLACED` finding is raised, resolved by the load that states it; a round the slot
-does not have refuses the slate (`GAME_ROUND_NOT_IN_SLOT`, recorded as `GAMES_NOT_SYNCED`), and so
-does any value but 1 on a one-round slot. The round is never worked out from dates or winners.
+event's `GAMES_UNPLACED` finding is raised, resolved by the load that states it; a game
+naming a round the slot does not have (any value but 1 on a one-round slot) is set aside before the
+write (#4494): a `FAILED` row of the run (`ROUND_NOT_IN_SLOT`), its stored match kept, while the
+event's other games are written. The round is never worked out from dates or winners.
 
 One provider event's games can reach several competitions (a
 season's slate reaches its bowls, its title games and its CFP); the sync makes one event per
@@ -1394,7 +1395,8 @@ closed in its row with the actions the API offers, and shows the information-onl
 
 - **One row per kind and subject.** A NULLS NOT DISTINCT unique index on (kind, league, event,
   Provider, value, sync kind) dedupes: a finding seen again counts the sighting and takes the new
-  severity. Only `SYNC_FAILED` has a sync kind (a check constraint says so).
+  severity. Only `SYNC_FAILED` and `SYNC_ROWS_FAILED` have a sync kind (a
+  check constraint says so).
 - **Status.** `OPEN`, `RESOLVED` or `WAIVED` (a waive needs a note, a CHECK constraint). A resolved
   finding the sync sees again opens again; a waived one stays waived.
 - **Kinds.** `PROVIDER_RATE_LIMITED` (WARNING after 15 minutes of every call rate limited, ERROR
@@ -1434,6 +1436,25 @@ closed in its row with the actions the API offers, and shows the information-onl
   The Sports page's Sync chip lists a league's open `SYNC_FAILED` findings, each opening its run,
   and its health is ERROR while any is open; the Findings chip counts the rest, a `SYNC_FAILED`
   whose run the history has cleared among them.
+- **Rows a sync could not use (#4494).** One bad row never fails a feed sync. A row is what a result
+  is decided on: a game's score, a golfer with all of their rounds, a race session, a game of the
+  field, a competitor of a golf field, a Game's whole box score, a roster's player. Each is checked
+  on its own, by the provider's adapter as it is read or by the sync before its write, and one that
+  fails is set aside (`FailedSyncRow`) so the rest are written, in the one transaction they always
+  were. The run keeps it as a `FAILED` change row with its `failureReason` and what was wrong, and
+  its `errorCount` is how many there were. The run ends by the one rule (`endOfItems`): some used and
+  some failed is `COMPLETED_WITH_ITEM_ERRORS`, none used is `FAILED`, and a row our own data does not
+  match (`NOT_MATCHED`) is no failure. Its job ends as it did; neither is run again for a failed row,
+  since the next sync reads it again. The run raises `SYNC_ROWS_FAILED`, an ERROR on the same subject
+  as `SYNC_FAILED` with the number of rows, resolved by the next run whose rows all read.
+  A failed row is a row missing, never the feed saying a thing is not there, so what a sync reads
+  from a row's absence waits: the stored game and its match stay, no other game is taken for its
+  re-issue and a draft's pairings are not rebuilt (`provider-game-slate.ts`); a series with the game
+  is neither found unfit nor fit (`game-score-writer.ts`); no roster warning is resolved by absence
+  (`league-roster-sync.ts`); and the feed's last word on a golf event is not taken while the
+  golfer lacks a round it ends on (`lastWordWaitsOn`), so their slot does not complete without them.
+  The way out is the feed's corrected row, or a root admin entering the golfer's or the game's result:
+  what is stored is what is asked, whoever sent it.
 - **Unknown conferences (#2052).** A field sync's team in a conference code the league's mapping
   has no row for gets no Season conference row and raises `CONFERENCE_UNMAPPED`; one in a division
   code its conference has no row for is written with its conference alone and raises

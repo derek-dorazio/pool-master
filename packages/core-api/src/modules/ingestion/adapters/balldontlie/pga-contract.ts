@@ -109,11 +109,6 @@ export const pgaTournamentCompetitorSchema = z.object({
 });
 export type PgaTournamentCompetitor = z.infer<typeof pgaTournamentCompetitorSchema>;
 
-export const pgaTournamentCompetitorListSchema = z.object({
-  data: z.array(pgaTournamentCompetitorSchema),
-  meta: balldontliePaginationSchema.optional(),
-});
-
 /**
  * `PGAPlayer` from `/pga/v1/players`: a golfer, with the world ranking a field's tiers are built
  * from. The vendor lists no field of it as required, so all but the id and name may be missing:
@@ -159,11 +154,6 @@ export const pgaTournamentResultSchema = z.object({
   rounds: z.array(pgaResultRoundSchema),
 });
 export type PgaTournamentResult = z.infer<typeof pgaTournamentResultSchema>;
-
-export const pgaTournamentResultListSchema = z.object({
-  data: z.array(pgaTournamentResultSchema),
-  meta: balldontliePaginationSchema.optional(),
-});
 
 /**
  * `PGATeeGroupV2` from `/pga/v2/tee_times` (GOAT, as `tournament_competitors` is): one tee group of

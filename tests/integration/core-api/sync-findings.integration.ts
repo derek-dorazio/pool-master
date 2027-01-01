@@ -65,6 +65,7 @@ import { providerRowsReading } from '../../support/provider-rows-reading';
 import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 import { JOB_UNIT_OF_WORK, TEST_TUNING } from '../../support/system-config';
 import { syncFindingActionDefinitions, syncFindingKindDefinitions } from '../../support/sync-finding-definitions';
+import { syncWriteDispositionDefinitions } from '../../../packages/core-api/src/composition/definitions';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -1046,14 +1047,14 @@ describe('the failed sync finding (#2092)', () => {
       now: () => NOW,
     });
     // Each mark of a run commits alone, as a fetching job's marks do (#3697).
-    const ledger = asWriteRouteCalls(new ProviderSyncRunLedger(syncRuns, () => new Date(), undefined, findings));
+    const ledger = asWriteRouteCalls(new ProviderSyncRunLedger(syncRuns, syncWriteDispositionDefinitions, () => new Date(), undefined, findings));
     const submitted = (kind: 'FIELD' | 'SCORES') => asWriteRoute(() => syncRuns.create({
       providerCode: ProviderCode.BALLDONTLIE, kind, trigger: JobTrigger.SCHEDULE, sportLeagueId: league.id, sportEventId: event.id,
       backgroundJobId: null, status: ProviderSyncRunStatus.SUBMITTED, startedAt: null, completedAt: null, ...syncRunOutcome(),
     }));
     const completedJob = (): IngestionJobRecord => ({
       jobType: 'EVENT_PARTICIPANTS_SYNC', providerCode: ProviderCode.BALLDONTLIE, sport: Sport.GOLF, eventExternalId: 'failing-open', status: 'COMPLETED',
-      startedAt: NOW, completedAt: NOW, recordsProcessed: 0, errors: 0, errorLog: [], stats: {}, warnings: [], writeDiagnostics: emptySyncWriteDiagnostics(),
+      startedAt: NOW, completedAt: NOW, recordsProcessed: 0, usedRows: 0, errors: 0, errorLog: [], stats: {}, warnings: [], writeDiagnostics: emptySyncWriteDiagnostics(),
     });
     const failedFindings = () => prisma.providerSyncFinding.findMany({
       where: { sportLeagueId: league.id, kind: ProviderSyncFindingKind.SYNC_FAILED },
@@ -1089,7 +1090,7 @@ describe('the failed sync finding (#2092)', () => {
     const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { sportLeagueId: league.id })), name: 'Abandoned Open', slots: [{ startsAt: NOW }] });
     const provider = await balldontlie();
     const syncRuns = integrationOwners().ingestion.providerSyncRuns;
-    const ledger = new ProviderSyncRunLedger(syncRuns, () => new Date(), undefined, new ProviderSyncFindingService({
+    const ledger = new ProviderSyncRunLedger(syncRuns, syncWriteDispositionDefinitions, () => new Date(), undefined, new ProviderSyncFindingService({
       kindDefinitions: syncFindingKindDefinitions,
       actionDefinitions: syncFindingActionDefinitions,
       jobs: testJobQueue(),
@@ -1144,7 +1145,7 @@ describe('the failed sync finding (#2092)', () => {
 
     const completedJob = (): IngestionJobRecord => ({
       jobType: 'EVENT_PARTICIPANTS_SYNC', providerCode: ProviderCode.BALLDONTLIE, sport: Sport.GOLF, eventExternalId: 'abandoned-open', status: 'COMPLETED',
-      startedAt: NOW, completedAt: NOW, recordsProcessed: 0, errors: 0, errorLog: [], stats: {}, warnings: [], writeDiagnostics: emptySyncWriteDiagnostics(),
+      startedAt: NOW, completedAt: NOW, recordsProcessed: 0, usedRows: 0, errors: 0, errorLog: [], stats: {}, warnings: [], writeDiagnostics: emptySyncWriteDiagnostics(),
     });
     await executeFeedRun(asWriteRouteCalls(ledger), await run(null, ProviderSyncRunStatus.SUBMITTED), async () => completedJob());
 

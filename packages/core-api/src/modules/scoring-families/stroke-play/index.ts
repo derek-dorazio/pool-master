@@ -39,12 +39,12 @@ export const strokePlayScoringFamily: ScoringFamilyModule = {
 
   liveScores: {
     category: 'GOLF',
-    persist(deps, event, result) {
+    persist(deps, event, result, unread) {
       return createStrokePlayResultService(deps.ports, deps.findings, deps.derivations, deps.logger).persistRoundUpdatesForSportEvent(
         event.id,
         result.rounds,
         deps.providerCode,
-        { final: result.final ?? false, cancelled: result.cancelled ?? false },
+        { final: result.final ?? false, cancelled: result.cancelled ?? false, unread },
       );
     },
     differsFromStored(deps, event, result) {

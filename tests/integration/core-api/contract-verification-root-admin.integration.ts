@@ -106,7 +106,6 @@ import type {
   SportEvent,
   SportEventDetail,
 } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
-import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import { fixtureTourId, freshEventEdition, mapEventToProvider, withCurrentSeason } from '../../support/event-edition';
 import { expectDefined } from '../../support/expect-defined';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -129,9 +128,12 @@ import { requestJobStart } from '../../../packages/core-api/src/plugins/request-
 import { testJobStarts } from '../../support/in-memory-background-jobs';
 import { NO_WEEK_POLLS } from '../../support/week-polls';
 import { ROUTE_UNIT_OF_WORK, TEST_JWT_CREDENTIAL, TEST_TUNING } from '../../support/system-config';
+import { syncWriteDispositionDefinitions } from '../../../packages/core-api/src/composition/definitions';
+import type { ProviderLiveScores } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 
 function emptyLiveScorePersistenceResult() {
   return {
+    usedRows: 0,
     updatesReturned: 0,
     updatesPersisted: 0,
     changed: [],
@@ -181,6 +183,7 @@ class OperationalContractProvider implements SportDataProvider {
     }
 
     return {
+      failedRows: [],
       externalId: 'event-1',
       idKind: ProviderEventIdKind.EVENT,
       providerCode: this.providerCode,
@@ -217,8 +220,8 @@ class OperationalContractProvider implements SportDataProvider {
     };
   }
 
-  async getLiveScores(): Promise<LiveScoreResult> {
-    return { category: 'GOLF', externalEventId: 'unused', rounds: [] };
+  async getLiveScores(): Promise<ProviderLiveScores> {
+    return { category: 'GOLF', golfersNotStarted: 0, failedRows: [], externalEventId: 'unused', rounds: [] };
   }
 }
 
@@ -231,9 +234,9 @@ class EmptyDiagnosticsProvider extends OperationalContractProvider implements Pr
     return this.payloads.beginProviderPayloadCapture();
   }
 
-  override async getLiveScores(): Promise<LiveScoreResult> {
+  override async getLiveScores(): Promise<ProviderLiveScores> {
     this.payloads.record('/test/scores', 18, { contestants: [] });
-    return { category: 'GOLF', externalEventId: 'empty-diagnostics-event', rounds: [] };
+    return { category: 'GOLF', golfersNotStarted: 0, failedRows: [], externalEventId: 'empty-diagnostics-event', rounds: [] };
   }
 }
 
@@ -296,11 +299,13 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
   const registry = new ProviderRegistry();
   if (provider) registry.register(provider);
   const eventSyncJobs = integrationEventSyncJobs(registry, {
-    onEventDetail: async () => ({ writeDiagnostics: emptySyncWriteDiagnostics() }),
+    onEventDetail: async () => ({ usedRows: 0, writeDiagnostics: emptySyncWriteDiagnostics() }),
     onLiveScores: async () => emptyLiveScorePersistenceResult(),
   });
   const backgroundJobs = integrationBackgroundJobs();
   const providerRows = integrationProviderSettings(getAppPrisma(), registry);
+  // One ledger marks the run and records its outcome, as the app wires it.
+  const runLedger = new ProviderSyncRunLedger(integrationOwners().ingestion.providerSyncRuns, syncWriteDispositionDefinitions, () => new Date(), undefined, integrationSyncFindings(getAppPrisma(), providerRows.rows));
   const ingestionService = new IngestionService({
     years: integrationAdapters().championshipYears,
     now: () => new Date(),
@@ -312,9 +317,8 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     webhooks: providerRows.webhooks,
     jobHistory: integrationOwners().jobQueue.backgroundJobs,
     syncNowJobs: backgroundJobs.queue.as(JobStartedAs.OWN_REQUEST),
+    syncRunLedger: runLedger,
   });
-  // One ledger marks the run and records its outcome, as the app wires it.
-  const runLedger = new ProviderSyncRunLedger(integrationOwners().ingestion.providerSyncRuns, () => new Date(), undefined, integrationSyncFindings(getAppPrisma(), providerRows.rows));
   const leagueEventsSync = new LeagueEventsSync({
     errorDefinitions: apiErrorDefinitions,
     years: integrationAdapters().championshipYears,

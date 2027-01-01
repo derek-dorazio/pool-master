@@ -160,8 +160,8 @@ export class EventSyncJobs {
     return async () => {
       try {
         const record = await write();
-        await this.deps.syncRunLedger.recordFeedRun(marked.run, marked.startedAt, record);
-        return { changedCount: syncChangedRows(record.writeDiagnostics) };
+        const feedRows = await this.deps.syncRunLedger.recordFeedRun(marked.run, marked.startedAt, record);
+        return { changedCount: syncChangedRows(record.writeDiagnostics), feedRows };
       } catch (error) {
         // Marked once the job's unit of work has rolled back: the run was started before it, and still stands.
         await marked.fail(error);

@@ -16,6 +16,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { recordingDerivations } from '../../support/event-derivations';
 import { testEventResults } from '../../support/event-results';
 import { UNCONTENDED_EVENT_ROWS } from '../../support/in-memory-sport-events';
+import type { GolfRoundUpdate } from '@poolmaster/shared/dto';
 
 /** A test participant's id, fixed by its name, so a row names it by id as the feed does (#2114). */
 const idOf = (name: string): string => `participant-${name.toLowerCase().replace(/\s+/g, '-')}`;
@@ -721,6 +722,46 @@ describe('StrokePlayResultService — provider sync', () => {
     expect(calledOffAt).toBeInstanceOf(Date);
     expect(store.feedFinalAtByEvent.get(event.id)).toBe(calledOffAt);
     expect(store.backgroundJobs).toEqual([]);
+  });
+
+  describe('the feed\'s last word while a golfer\'s row could not be read (#4494)', () => {
+    const played = (golfer: string, count: number) => Array.from({ length: count }, (_, index) => update(golfer, index + 1, -1));
+    const unread = { golferExternalIds: ['ext-ben'], unnamed: false };
+    const lastWordAfter = async (...batches: [GolfRoundUpdate[], Parameters<StrokePlayResultService['persistRoundUpdatesForSportEvent']>[3]][]) => {
+      const { store, service, event } = await syncSetup();
+      await store.addRounds(event.id, fourRounds);
+      for (const [rounds, sent] of batches) await service.persistRoundUpdatesForSportEvent(event.id, rounds, ProviderCode.BALLDONTLIE, sent);
+      return store.feedFinalAtByEvent.has(event.id);
+    };
+
+    it('is not taken while that golfer has no result for the last round, and is taken by the next batch that reads them', async () => {
+      await expect(lastWordAfter([[...played('ext-ana', 4)], { final: true, unread }])).resolves.toBe(false);
+      await expect(lastWordAfter([[...played('ext-ana', 4), ...played('ext-ben', 3)], {}], [played('ext-ana', 4), { final: true, unread }])).resolves.toBe(false);
+      await expect(lastWordAfter([played('ext-ana', 4), { final: true, unread }], [[...played('ext-ana', 4), ...played('ext-ben', 4)], { final: true }])).resolves.toBe(true);
+    });
+
+    it('is taken when that golfer\'s stored rounds already reach the last one, or they were cut', async () => {
+      await expect(lastWordAfter([[...played('ext-ana', 4), ...played('ext-ben', 4)], {}], [played('ext-ana', 4), { final: true, unread }])).resolves.toBe(true);
+      await expect(lastWordAfter([[...played('ext-ana', 4), ...played('ext-ben', 1), { ...update('ext-ben', 2, 9), missedCut: true }], {}], [played('ext-ana', 4), { final: true, unread }])).resolves.toBe(true);
+    });
+
+    it('waits on every golfer the batch says nothing of when the row names none, and on nobody for a golfer our field does not hold', async () => {
+      await expect(lastWordAfter([[...played('ext-ana', 3), ...played('ext-ben', 3)], {}], [played('ext-ana', 4), { final: true, unread: { golferExternalIds: [], unnamed: true } }])).resolves.toBe(false);
+      await expect(lastWordAfter([played('ext-ana', 4), { final: true, unread: { golferExternalIds: ['ext-unknown'], unnamed: false } }])).resolves.toBe(true);
+    });
+
+    it('holds a call-off the same way: not while that golfer lacks the last round everyone finished, and taken once they have it', async () => {
+      await expect(lastWordAfter([[...played('ext-ana', 2), ...played('ext-ben', 1)], {}], [played('ext-ana', 2), { cancelled: true, unread }])).resolves.toBe(false);
+      await expect(lastWordAfter([[...played('ext-ana', 2), ...played('ext-ben', 2)], {}], [played('ext-ana', 2), { cancelled: true, unread }])).resolves.toBe(true);
+    });
+
+    it('counts no round a golfer who read is still playing, nor one already called off: a call-off in round 2 is taken on the round 1 that golfer has, and one in round 1 on nobody\'s', async () => {
+      const halfway = (round: number): GolfRoundUpdate => ({ ...update('ext-ana', round, 0), thru: 9, status: null });
+      await expect(lastWordAfter([[...played('ext-ana', 1), ...played('ext-ben', 1)], {}], [[...played('ext-ana', 1), halfway(2)], { cancelled: true, unread }])).resolves.toBe(true);
+      await expect(lastWordAfter([[...played('ext-ana', 1)], {}], [[...played('ext-ana', 1), halfway(2)], { cancelled: true, unread }])).resolves.toBe(false);
+      await expect(lastWordAfter([[halfway(1)], { cancelled: true, unread }])).resolves.toBe(true);
+      await expect(lastWordAfter([[...played('ext-ana', 1), ...played('ext-ben', 1), halfway(2)], { cancelled: true }], [played('ext-ana', 1), { cancelled: true, unread }])).resolves.toBe(true);
+    });
   });
 
   it('cancels every round of a tournament the feed calls off before a shot is played, so its slot is cancelled', async () => {

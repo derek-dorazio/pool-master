@@ -202,6 +202,7 @@ export const ENUM_TONES = {
     [SyncWriteDisposition.ENTRY_AGREED]: "neutral",
     [SyncWriteDisposition.ENTRY_REPLACED]: "warning",
     [SyncWriteDisposition.YEAR_CLOSED]: "neutral",
+    [SyncWriteDisposition.FAILED]: "danger",
   },
   UserStatus: {
     [UserStatus.ACTIVE]: "active",

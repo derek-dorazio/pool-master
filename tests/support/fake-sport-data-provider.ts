@@ -1,7 +1,7 @@
 import { ProviderCode } from '@poolmaster/shared/domain';
-import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type { SportDataProvider } from '../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { ProviderRegistry } from '../../packages/core-api/src/modules/ingestion/core/provider-registry';
+import type { ProviderLiveScores } from '../../packages/core-api/src/modules/ingestion/core/provider-interface';
 
 /**
  * A whole `SportDataProvider` of `jest.fn()`s with neutral defaults (#345 Phase 2 PR 3).
@@ -24,7 +24,7 @@ export function fakeSportDataProvider(overrides: Partial<SportDataProvider> = {}
     hasReaderFor: jest.fn().mockReturnValue(true),
     getUpcomingEvents: jest.fn().mockResolvedValue([]),
     getEventDetails: jest.fn().mockResolvedValue(null),
-    getLiveScores: jest.fn().mockResolvedValue({ category: 'GOLF', externalEventId: 'evt-ext', rounds: [] } satisfies LiveScoreResult),
+    getLiveScores: jest.fn().mockResolvedValue({ category: 'GOLF', golfersNotStarted: 0, failedRows: [], externalEventId: 'evt-ext', rounds: [] } satisfies ProviderLiveScores),
     ...overrides,
   };
 }

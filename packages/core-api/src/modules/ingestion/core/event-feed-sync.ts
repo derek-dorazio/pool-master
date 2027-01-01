@@ -15,14 +15,14 @@ import type { SyncWriteDiagnostics } from './sync-write-diagnostics';
 import { emptySyncWriteDiagnostics, syncWriteStats } from './sync-write-diagnostics';
 import type {
   ProviderPayloadCapture,
+  ProviderLiveScores,
   ProviderPayloadCaptureSession,
   SportDataProvider,
   SportEventDetail,
 } from './provider-interface';
 import { supportsProviderPayloadDiagnostics } from './provider-interface';
-import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type { ApiErrorCode } from '@poolmaster/contract';
-import type { LiveScorePersistenceResult } from './score-publisher';
+import type { PublishedLiveScores } from './score-publisher';
 import { countLiveScoreUpdates } from './live-score-count';
 import { jobDeferredUntilOf } from '../../background-jobs/job-error-type';
 
@@ -52,6 +52,8 @@ export interface IngestionJobRecord {
   warnings: IngestionJobWarning[];
   /** What the run wrote, row by row (#3283); a failed run wrote nothing it can vouch for, and holds none. */
   writeDiagnostics: SyncWriteDiagnostics;
+  /** How many of the provider's rows passed their checks (#4494): with the FAILED rows among `writeDiagnostics`, how the run ends. */
+  usedRows: number;
 }
 
 /** A problem a feed run found; one whose code is a finding kind is raised as that finding by the ledger. */
@@ -109,6 +111,8 @@ export interface EventFeedScope {
  */
 export interface EventDetailPersisted {
   writeDiagnostics: SyncWriteDiagnostics;
+  /** How many of the detail's rows (its participants and its games) passed their checks (#4494). */
+  usedRows: number;
   /**
    * What the write found wrong with the detail (#3433): a games slate a domain rule refused is a
    * GAMES_NOT_SYNCED warning naming the refusal. Kept with the run's other warnings.
@@ -118,7 +122,7 @@ export interface EventDetailPersisted {
 
 export interface IngestionCallbacks {
   onEventDetail(detail: SportEventDetail, scope: EventFeedScope): Promise<EventDetailPersisted>;
-  onLiveScores(result: LiveScoreResult, scope: EventFeedScope & { providerCode: ProviderCode }): Promise<LiveScorePersistenceResult>;
+  onLiveScores(result: ProviderLiveScores, scope: EventFeedScope & { providerCode: ProviderCode }): Promise<PublishedLiveScores>;
 }
 
 /**
@@ -176,7 +180,7 @@ export class EventFeedSync {
     return {
       write: async () => {
         const updateCount = countLiveScoreUpdates(fetched);
-        const { writeDiagnostics, updatesPersisted, updatesSkipped } = await this.callbacks.onLiveScores(fetched, { sportEventId, providerRowId: scope.providerLeague.provider.id, providerCode: provider.providerCode });
+        const { writeDiagnostics, usedRows, updatesPersisted, updatesSkipped } = await this.callbacks.onLiveScores(fetched, { sportEventId, providerRowId: scope.providerLeague.provider.id, providerCode: provider.providerCode });
         this.logger?.info({
           sport,
           eventId,
@@ -196,6 +200,7 @@ export class EventFeedSync {
             ...syncWriteStats(writeDiagnostics),
           },
           writeDiagnostics,
+          usedRows,
           warnings: updateCount === 0
             ? [{
                 code: ProviderSyncFindingKind.NO_PROVIDER_LIVE_SCORES,
@@ -241,7 +246,7 @@ export class EventFeedSync {
 
     return {
       write: async () => {
-        const { writeDiagnostics, warnings = [] } = await this.callbacks.onEventDetail(fetched, { sportEventId, providerRowId: scope.providerLeague.provider.id });
+        const { writeDiagnostics, usedRows, warnings = [] } = await this.callbacks.onEventDetail(fetched, { sportEventId, providerRowId: scope.providerLeague.provider.id });
         this.logger?.info({
           sport,
           eventId,
@@ -258,6 +263,7 @@ export class EventFeedSync {
             ...syncWriteStats(writeDiagnostics),
           },
           writeDiagnostics,
+          usedRows,
           warnings: [
             ...(fetched.participants.length === 0
               ? [{
@@ -295,6 +301,7 @@ export class EventFeedSync {
       errorLog: [],
       warnings: [],
       writeDiagnostics: emptySyncWriteDiagnostics(),
+      usedRows: 0,
     };
 
     const finish = (): IngestionJobRecord => {
@@ -367,6 +374,7 @@ function noProvider(
     errorLog: [{ error: error.message, at }],
     warnings: [],
     writeDiagnostics: emptySyncWriteDiagnostics(),
+    usedRows: 0,
   };
   return { failed, error };
 }

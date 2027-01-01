@@ -434,6 +434,11 @@ export const enUS = {
       ENTRY_REPLACED: 'Replaced an entry',
       ENTRY_AGREED: 'Agreed with an entry',
       YEAR_CLOSED: 'Not written, year closed',
+      FAILED: 'Failed',
+    },
+    SyncRowFailureReason: {
+      UNREADABLE: 'The provider sent a row that cannot be read',
+      ROUND_NOT_IN_SLOT: 'The game names a round its slot does not have',
     },
     SyncWriteSubject: {
       SportEvent: 'Event',
@@ -610,6 +615,7 @@ export const enUS = {
       TIEBREAKER_GAME_REPLACED: 'Tiebreaker game chosen again',
       FIELD_TEAM_WITHOUT_GAME: 'Released field holds a team with no game',
       SYNC_FAILED: 'Sync failed',
+      SYNC_ROWS_FAILED: 'Sync could not use some rows',
       CONFERENCE_UNMAPPED: 'Unknown conference',
       DIVISION_UNMAPPED: 'Unknown division',
       SEED_GROUP_UNMAPPED: 'Unknown seed group',
@@ -1791,7 +1797,6 @@ export const enUS = {
     GAME_KICKOFF_FED: 'The feed already sends this game\'s kickoff with its time.',
     GAME_KICKOFF_GAME_NOT_FOUND: 'That game is not in this event.',
     GAME_NOT_UNDER_WAY: 'This game has not been played yet, so it has no score.',
-    GAME_ROUND_NOT_IN_SLOT: 'This game names a round its slot does not have, so the provider\'s games were not synced.',
     GAME_STATUS_INVALID: 'That status cannot be set by hand for this game: only a single game can be called off, and it is put back only from cancelled.',
     INTERNAL_ERROR: 'Something went wrong. Please try again.',
     INVALID_CREDENTIALS: 'Invalid username, email, or password.',

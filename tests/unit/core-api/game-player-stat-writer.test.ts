@@ -11,6 +11,7 @@ import type { ProviderPlayerGameStats } from '../../../packages/core-api/src/mod
 import type { ScoreGamesInput } from '../../../packages/core-api/src/modules/player-scores/game-player-score-service';
 import type { UnmappedFeedParticipant } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { AutoWriteFlag } from '@poolmaster/shared/domain';
+import { writtenRowsOf } from '../../support/feed-rows';
 
 /** The Provider row (`providers.id`) the sync read, as its findings are raised under it (#3406). */
 const PROVIDER_ROW_ID = '0b3c1f9e-6d1a-4c55-9a5e-2f1d8e7c6b40';
@@ -248,7 +249,7 @@ describe('GamePlayerStatWriter', () => {
 
     expect(counts).toMatchObject({ gamesRead: 2, playersNotInGame: 0, playersNotInGameTeamUnmapped: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 });
     // One change row per Game whose stat rows it wrote (#3283).
-    expect(counts.writeDiagnostics.rows.map((row) => [row.entityType, row.internalId, row.externalId, row.disposition, row.after])).toEqual([
+    expect(writtenRowsOf(counts.writeDiagnostics).map((row) => [row.entityType, row.internalId, row.externalId, row.disposition, row.after])).toEqual([
       [SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME_PLAYER_STAT, 'game-1', '7001', SyncWriteDisposition.CREATED, { statRows: 3 }],
       [SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME_PLAYER_STAT, 'game-2', '7002', SyncWriteDisposition.CREATED, { statRows: 1 }],
     ]);

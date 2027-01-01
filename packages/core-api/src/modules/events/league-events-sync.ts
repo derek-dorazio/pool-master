@@ -415,6 +415,8 @@ export class LeagueEventsSync {
       outcomeCode: seasons.length === 0 ? ProviderSyncRunOutcomeCode.NOTHING_MAPPED : null,
       stats: counts,
       writeDiagnostics,
+      // Its rows are its Seasons: every one of them was read and written.
+      usedRows: seasons.length,
       details: { seasons: synced.map(seasonDetails) },
     });
     this.options.logger?.info({

@@ -30,7 +30,6 @@ import { expectDefined } from '../../support/expect-defined';
 import { recordStatements, statementCounts } from '../statement-log';
 import { ContestStatus, JobTrigger, LockSource, MatchStatus, ProviderSyncKind, ProviderSyncRunStatus, SlotWindowStatus, slotDatesFromKickoffs, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import { ProviderSyncRunDetailDtoSchema, ProviderSyncRunDetailsDtoSchema, SeasonSlotGamesResponseSchema } from '@poolmaster/shared/dto';
-import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, SportDataProvider, SportEvent, SportEventDetail } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { unexercised } from '../../support/unexercised';
 import { IngestionPersistence } from '../../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
@@ -55,6 +54,8 @@ import { timed, timedPrecisionOf } from '../../support/timed-starts';
 import { NO_WEEK_POLLS } from '../../support/week-polls';
 import { WeekPollSync } from '../../../packages/core-api/src/modules/events/week-poll-sync';
 import { TEST_PROVIDER_CALL_TUNING } from '../../support/system-config';
+import { syncWriteDispositionDefinitions } from '../../../packages/core-api/src/composition/definitions';
+import type { ProviderLiveScores } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
 let PROVIDER_ROW_ID: string;
@@ -138,7 +139,7 @@ function buildSync(slate: { events: SlateEvent[] } | Pick<ProviderSeasonSchedule
   const prisma = getAppPrisma();
   const backgroundJobs = integrationBackgroundJobs(prisma);
   // One ledger marks the run and records its outcome, as the app wires it.
-  const runLedger = new ProviderSyncRunLedger(integrationOwners(prisma).ingestion.providerSyncRuns, () => new Date(), undefined, integrationSyncFindings(prisma, undefined, now));
+  const runLedger = new ProviderSyncRunLedger(integrationOwners(prisma).ingestion.providerSyncRuns, syncWriteDispositionDefinitions, () => new Date(), undefined, integrationSyncFindings(prisma, undefined, now));
   return new LeagueEventsSync({
     errorDefinitions: apiErrorDefinitions,
     years: integrationAdapters().championshipYears,
@@ -1964,8 +1965,8 @@ class SeasonFeedProvider implements SportDataProvider {
     return null;
   }
 
-  async getLiveScores(eventId: string): Promise<LiveScoreResult> {
-    return { category: 'GOLF', externalEventId: eventId, rounds: [] };
+  async getLiveScores(eventId: string): Promise<ProviderLiveScores> {
+    return { category: 'GOLF', golfersNotStarted: 0, failedRows: [], externalEventId: eventId, rounds: [] };
   }
 }
 
@@ -2013,6 +2014,7 @@ describe('A root admin confirms a Season slot\'s games through the API, and the 
     const event = await getPrisma().sportEvent.findFirstOrThrow({ where: { sportLeagueId: league.id, slots: { some: { sportLeagueSeasonCompetitionSlotId: slotIds.get('titles') } } }, select: { id: true } });
     const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents({ queue: integrationBackgroundJobs().queue }), () => new Date()), viaFieldSyncUnit);
     const { games } = await persistence.persistEventDetailWithDiagnostics({
+      failedRows: [],
       ...feedSlate(slate), providerCode: SYNCED_PROVIDER_CODE, sport: Sport.FOOTBALL, venue: undefined, location: undefined, end: undefined,
       participants: ['sec-1', 'sec-2', 'army', 'navy', 'seed-1', 'seed-4'].map(team),
       games: [game('sec-title', 'sec-1', 'sec-2'), game('army-navy', 'army', 'navy'), game('quarterfinal', 'seed-1', 'seed-4')],
@@ -2539,6 +2541,7 @@ describe('the sync jobs run twice over the same feed', () => {
   const team = (externalId: string): ProviderParticipant => ({ externalId, providerCode: SYNCED_PROVIDER_CODE, sport: Sport.FOOTBALL, name: `Team ${externalId}`, status: SportEventParticipantStatus.ACTIVE });
   /** Week 5's detail as the feed sends it: four teams and two games coded to the week. */
   const weekFiveDetail = (externalId: string): SportEventDetail => ({
+    failedRows: [],
     ...weekFive(), idKind: ProviderEventIdKind.EVENT, externalId, providerCode: SYNCED_PROVIDER_CODE, sport: Sport.FOOTBALL, name: 'NFL Week 5', venue: undefined, location: undefined, end: undefined,
     participants: ['kc', 'buf', 'bal', 'pit'].map(team),
     games: [

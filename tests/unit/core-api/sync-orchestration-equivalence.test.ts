@@ -15,6 +15,7 @@ import type { IngestionJobRecord } from '../../../packages/core-api/src/modules/
 import type { EventSyncKind, NormalizedSyncRequest } from '../../../packages/core-api/src/modules/ingestion/core/sync-orchestrator';
 import { TEST_PROVIDER_ROWS } from '../../support/balldontlie-provider-rows';
 import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
+import { syncWriteDispositionDefinitions } from '../../../packages/core-api/src/composition/definitions';
 
 function createLedgerStore() {
   const rows = new Map<string, ProviderSyncRun>();
@@ -61,7 +62,7 @@ function createLedgerStore() {
   };
 
   return {
-    ledger: new ProviderSyncRunLedger(syncRuns, () => new Date()),
+    ledger: new ProviderSyncRunLedger(syncRuns, syncWriteDispositionDefinitions, () => new Date()),
     rowFor: (syncRun: ProviderSyncRun) => {
       const row = rows.get(syncRun.id);
       if (!row) {
@@ -114,6 +115,7 @@ function createJob(input: {
     sport: Sport.GOLF,
     eventExternalId: input.eventId,
     status: input.status ?? 'COMPLETED',
+    usedRows: input.recordsProcessed,
     writeDiagnostics: emptySyncWriteDiagnostics(),
     startedAt: new Date('2026-05-30T12:00:01.000Z'),
     completedAt: new Date('2026-05-30T12:00:02.000Z'),

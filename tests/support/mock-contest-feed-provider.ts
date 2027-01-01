@@ -1,5 +1,5 @@
 import { SportEventParticipantStatus, ProviderCode, Sport, ProviderEventIdKind, StartPrecision } from '@poolmaster/shared/domain';
-import type { LiveScoreResult, GolfRoundUpdate } from '@poolmaster/shared/dto';
+import type { GolfRoundUpdate } from '@poolmaster/shared/dto';
 import type {
   DateRange,
   ProviderParticipant,
@@ -26,6 +26,7 @@ import {
   scenarioListResponseSchema,
   type MockEventStateKind,
 } from '../../packages/mock-contest-feed-provider/src/contracts';
+import type { ProviderLiveScores } from '../../packages/core-api/src/modules/ingestion/core/provider-interface';
 
 type ScenarioSummaryResponse = ListMockContestFeedScenariosResponse;
 type EventListResponse = ListMockContestFeedScenarioEventsResponse;
@@ -136,6 +137,7 @@ export class MockContestFeedAdapter implements SportDataProvider, ProviderPayloa
     const participants = resolveParticipants(detail);
 
     return {
+      failedRows: [],
       ...toSportEvent(this.providerCode, detail),
       participants: participants.map((contestant) =>
         toProviderParticipant(this.providerCode, detail.sport, contestant, detail.event.eventId),
@@ -152,8 +154,8 @@ export class MockContestFeedAdapter implements SportDataProvider, ProviderPayloa
   // requirements/product-requirements/features/contest-event-feed-integration/overview.md
   // — an earlier attempt put per-state scoring logic here and got it
   // backwards.
-  async getLiveScores(eventId: string): Promise<LiveScoreResult> {
-    const empty: LiveScoreResult = { category: 'GOLF', externalEventId: eventId, rounds: [] };
+  async getLiveScores(eventId: string): Promise<ProviderLiveScores> {
+    const empty: ProviderLiveScores = { category: 'GOLF', golfersNotStarted: 0, failedRows: [], externalEventId: eventId, rounds: [] };
     const match = await this.findEventById(eventId);
     if (!match) {
       return empty;
@@ -182,7 +184,7 @@ export class MockContestFeedAdapter implements SportDataProvider, ProviderPayloa
         }));
       });
 
-    return { category: 'GOLF', externalEventId: eventId, rounds };
+    return { category: 'GOLF', golfersNotStarted: 0, failedRows: [], externalEventId: eventId, rounds };
   }
 
   /**

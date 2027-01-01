@@ -55,6 +55,7 @@ import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 import { sportEventReadsOf, type WholeSportEvent } from '../../support/sport-event-reads';
 import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
+import { syncWriteDispositionDefinitions } from '../../../packages/core-api/src/composition/definitions';
 
 const EVENT_ID = '0b6f3d2a-4c1e-4a8b-9d27-5e3f1c8a6b40';
 
@@ -74,7 +75,7 @@ function linkedEvent(overrides: Partial<WholeSportEvent> = {}): WholeSportEvent 
 const COMPLETED_FEED: IngestionJobRecord = {
   jobType: 'EVENT_LIVE_SCORES_SYNC', providerCode: ProviderCode.BALLDONTLIE, sport: Sport.GOLF, eventExternalId: 'golf-open-2026',
   status: 'COMPLETED', startedAt: new Date('2026-05-30T12:00:00.000Z'), completedAt: new Date('2026-05-30T12:00:01.000Z'),
-  recordsProcessed: 0, errors: 0, errorLog: [], warnings: [], writeDiagnostics: emptySyncWriteDiagnostics(),
+  recordsProcessed: 0, usedRows: 0, errors: 0, errorLog: [], warnings: [], writeDiagnostics: emptySyncWriteDiagnostics(),
 };
 
 /** What the provider's read failed of, where the scripted feed answers a FAILED record. */
@@ -106,7 +107,7 @@ function setup(options: {
     findFeedScope: async () => (options.feedScope === undefined ? feedScope('nfl', null) : options.feedScope),
   });
   const checkRunOutcome = jest.fn(async (_run: unknown, _status: ProviderSyncRunStatus) => undefined);
-  const ledger = new ProviderSyncRunLedger(runs, () => new Date(), undefined, { checkRunOutcome, checkEvent: async () => undefined });
+  const ledger = new ProviderSyncRunLedger(runs, syncWriteDispositionDefinitions, () => new Date(), undefined, { checkRunOutcome, checkEvent: async () => undefined });
   const defaults = INGESTION_SCHEDULE_SETTINGS.defaults('test');
   const eventSyncJobs = new EventSyncJobs({
     now: () => new Date(),
@@ -313,7 +314,7 @@ describe('the tick\'s and a webhook\'s event sync jobs (#2009)', () => {
     const { runs, runEventSync, eventSyncJobs } = setup();
 
     await expect(fetchThenWrite(eventSyncJobs.fetchField({ of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, { jobId: 'job-7', attempt: 1, trigger: JobTrigger.SCHEDULE })))
-      .resolves.toEqual({ changedCount: 0 });
+      .resolves.toEqual({ changedCount: 0, feedRows: { done: 0, failed: 0 } });
 
     expect(runEventSync).toHaveBeenCalledWith({ sport: Sport.GOLF, providerCode: ProviderCode.BALLDONTLIE, eventId: 'golf-open-2026', sportEventId: EVENT_ID, scope: feedScope('nfl', null), kinds: [ProviderSyncKind.FIELD] });
     expect(runs.rows).toEqual([expect.objectContaining({

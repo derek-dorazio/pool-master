@@ -331,6 +331,21 @@ export const PROVIDER_SYNC_FINDING_KIND_DEFINITIONS = {
     isStartFinding: false,
     setupCheck: { check: SportLeagueSetupCheckKey.SYNC_PROVIDERS, action: SportLeagueSetupAction.OPEN_FINDING },
   },
+  [ProviderSyncFindingKind.SYNC_ROWS_FAILED]: {
+    code: ProviderSyncFindingKind.SYNC_ROWS_FAILED,
+    description: 'A sync run completed but could not use some of the rows the provider sent; each is on the run with its reason, and the rest were written. Wait for the feed to correct the row, or enter that golfer\'s or game\'s result by hand.',
+    actions: [],
+    // The sync kind, in syncKind, as SYNC_FAILED names its own.
+    ownSubjects: [],
+    optionalOwnSubjects: [],
+    isAboutOverride: false,
+    isIdentityMappedValue: false,
+    isSettledSlotCorrection: false,
+    resolvesOnSlotFinish: false,
+    isOverdueGame: false,
+    isStartFinding: false,
+    setupCheck: null,
+  },
   [ProviderSyncFindingKind.CONFERENCE_UNMAPPED]: {
     code: ProviderSyncFindingKind.CONFERENCE_UNMAPPED,
     description: 'The feed put a team in a conference code the league\'s mapping has no row for, so the team gets no conference for the Season.',
