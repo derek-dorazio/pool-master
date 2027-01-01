@@ -1,10 +1,10 @@
 import { expect } from '@jest/globals';
 import { API_ERROR_CODES, ApiErrorKind, type ApiErrorCode } from '@poolmaster/contract';
 import { CodedError, PlanFeature } from '@poolmaster/shared/domain';
-import { globalErrorHandler, HTTP_STATUS_BY_KIND, type ErrorLike } from '../../../packages/core-api/src/core/error-handler';
+import { globalErrorHandler, HTTP_STATUS_BY_KIND, sendError, type ErrorLike } from '../../../packages/core-api/src/core/error-handler';
 import { PlanFeatureNotIncludedError } from '../../../packages/core-api/src/modules/plans/plan-feature-error';
 import type { ErrorEnvelope } from '@poolmaster/shared/dto';
-import { apiErrorDefinitions, errorAnsweringServer, messageOf } from '../../support/api-error-definitions';
+import { apiErrorDefinitions, errorAnsweringServer, messageOf, statusOf } from '../../support/api-error-definitions';
 import { asFastifyReply } from '../../support/fastify-doubles';
 import { stubRequest } from '../../support/handler-call';
 
@@ -169,5 +169,19 @@ describe('typed error details (#3557)', () => {
     const wrong = new CodedError('PROVIDER_SWITCH_NOT_READY', 'not ready', stranded);
 
     expect([missing.details, extra.details, wrong.details]).toEqual([undefined, stranded, stranded]);
+  });
+});
+
+describe('a refusal a hook or handler sends (#4526)', () => {
+  it('answers the code with its kind\'s status, its definition\'s message and the details given', () => {
+    const send = jest.fn();
+    const status = jest.fn().mockReturnValue({ send });
+
+    sendError(asFastifyReply({ server: errorAnsweringServer, status }), 'LEAGUE_FEATURE_SWITCHED_OFF', { feature: PlanFeature.CUP_STANDINGS });
+
+    expect(status).toHaveBeenCalledWith(statusOf('LEAGUE_FEATURE_SWITCHED_OFF'));
+    expect(send).toHaveBeenCalledWith({
+      error: expect.objectContaining({ code: 'LEAGUE_FEATURE_SWITCHED_OFF', message: messageOf('LEAGUE_FEATURE_SWITCHED_OFF'), details: { feature: PlanFeature.CUP_STANDINGS } }),
+    });
   });
 });
