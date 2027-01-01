@@ -20,10 +20,50 @@ export const PUBLIC_PAGES = {
   joinTeam: { path: '/team-invite/:inviteCode', guard: 'anyone', title: 'page.pageNames.joinTeam' },
 } as const satisfies Record<string, PageRow>;
 
-/** A signed-in member's own pages, outside any league. */
+/** My account: one page for each part of it, which the shell draws as the row under its bar. */
+export const ACCOUNT_PAGES = {
+  myAccount: {
+    path: '/my-account',
+    guard: 'member',
+    title: 'page.pageNames.myAccount',
+    menuTitle: 'page.pageNames.myAccountProfile',
+    purpose: 'Where a member changes their own name, email and username.',
+  },
+  myAccountPreferences: {
+    path: '/my-account/preferences',
+    guard: 'member',
+    title: 'page.pageNames.myAccountPreferences',
+    purpose: 'Where a member sets their time zone, number and date style, clock and theme.',
+  },
+  myAccountSignIn: {
+    path: '/my-account/sign-in',
+    guard: 'member',
+    title: 'page.pageNames.myAccountSignIn',
+    purpose: 'Where a member changes their password.',
+  },
+  myAccountEmails: {
+    path: '/my-account/emails',
+    guard: 'member',
+    title: 'page.pageNames.myAccountEmails',
+    purpose: 'Where a member turns each kind of optional email on or off for every league.',
+  },
+  myAccountPayments: {
+    path: '/my-account/payments',
+    guard: 'member',
+    title: 'page.pageNames.myAccountPayments',
+    purpose: 'Where a member sees what they have paid in their leagues.',
+  },
+  myAccountAccount: {
+    path: '/my-account/account',
+    guard: 'member',
+    title: 'page.pageNames.myAccountAccount',
+    purpose: 'Where a member hides their account from their leagues, shows it again or deletes it.',
+  },
+} as const satisfies Record<string, PageRow>;
+
+/** A signed-in member's other pages, outside any league. */
 export const MEMBER_PAGES = {
   welcome: { path: '/welcome', guard: 'member', title: 'page.pageNames.welcome' },
-  myAccount: { path: '/my-account', guard: 'member', title: 'page.pageNames.myAccount' },
   // A link to a user, which opens that user where the viewer may see them.
   userLink: { path: '/users/:userId', guard: 'member', title: 'page.pageNames.userLink' },
   // A link to an entry that names no league, which opens the entry in its league.

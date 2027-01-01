@@ -32,7 +32,12 @@ export const PAGE_MODULES: Record<PageKey, () => Promise<LoadedRoute>> = {
   joinLeague: () => import('@/features/leagues/join-league-page').then((module) => ({ Component: module.JoinLeaguePage })),
   joinTeam: () => import('@/features/teams/join-team-owner-page').then((module) => ({ Component: module.JoinTeamOwnerPage })),
   welcome: () => import('@/features/leagues/leagues-page').then((module) => ({ Component: module.WelcomePage })),
-  myAccount: () => import('@/features/account/my-account/my-account-page').then((module) => ({ Component: module.MyAccountPage })),
+  myAccount: () => import('@/features/account/my-account/my-account-profile-page').then((module) => ({ Component: module.MyAccountProfilePage })),
+  myAccountPreferences: () => import('@/features/account/my-account/my-account-preferences-page').then((module) => ({ Component: module.MyAccountPreferencesPage })),
+  myAccountSignIn: () => import('@/features/account/my-account/my-account-sign-in-page').then((module) => ({ Component: module.MyAccountSignInPage })),
+  myAccountEmails: () => import('@/features/account/my-account/my-account-emails-page').then((module) => ({ Component: module.MyAccountEmailsPage })),
+  myAccountPayments: () => import('@/features/account/my-account/my-account-payments-page').then((module) => ({ Component: module.MyAccountPaymentsPage })),
+  myAccountAccount: () => import('@/features/account/my-account/my-account-account-page').then((module) => ({ Component: module.MyAccountAccountPage })),
   userLink: () => import('@/features/account/user-page-redirect').then((module) => ({ Component: module.UserPageRedirect })),
   contestEntryLink: () => import('@/features/contests/contest-entry-league-redirect').then((module) => ({ Component: module.ContestEntryLeagueRedirect })),
   // League Home takes the league's code in any case and moves the address to the stored one.
