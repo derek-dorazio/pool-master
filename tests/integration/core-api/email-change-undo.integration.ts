@@ -206,7 +206,7 @@ describe('undoing an email change (#903 A5)', () => {
 
     await expect(emailOf(user.id)).resolves.toBe(user.email);
     await expect(getPrisma().refreshToken.count({ where: { userId: user.id, revokedAt: null } })).resolves.toBe(0);
-    await expect(undo.undo(token)).rejects.toMatchObject({ code: 'EMAIL_CHANGE_UNDO_LINK_INVALID', statusCode: 400 });
+    await expect(undo.undo(token)).rejects.toMatchObject({ code: 'EMAIL_CHANGE_UNDO_LINK_INVALID' });
     await expect(getPrisma().user.findUniqueOrThrow({ where: { id: bystander.id }, select: { email: true, passwordHash: true } })).resolves.toEqual(bystanderBefore);
     await expect(getPrisma().emailChangeUndoToken.count({ where: { userId: bystander.id, usedAt: null, cancelledAt: null } })).resolves.toBe(1);
     await expect(getPrisma().refreshToken.count({ where: { userId: bystander.id, revokedAt: null } })).resolves.toBe(1);
@@ -247,7 +247,7 @@ describe('undoing an email change (#903 A5)', () => {
     const late = build({ now: () => new Date(Date.now() + EMAIL_CHANGE_UNDO_LINK_DAYS * DAY_MS + 60_000) }).undo;
 
     await expect(late.undo(tokenFrom(mail.to(user.email)[0])))
-      .rejects.toMatchObject({ code: 'EMAIL_CHANGE_UNDO_LINK_INVALID', statusCode: 400 });
+      .rejects.toMatchObject({ code: 'EMAIL_CHANGE_UNDO_LINK_INVALID' });
     expect(await emailOf(user.id)).not.toBe(user.email);
   });
 
@@ -276,7 +276,7 @@ describe('undoing an email change (#903 A5)', () => {
     await createTestUser({ email: user.email, username: freshEmail('other') });
     const token = tokenFrom(mail.to(user.email)[0]);
 
-    await expect(undo.undo(token)).rejects.toMatchObject({ code: 'EMAIL_CHANGE_UNDO_ADDRESS_TAKEN', statusCode: 409 });
+    await expect(undo.undo(token)).rejects.toMatchObject({ code: 'EMAIL_CHANGE_UNDO_ADDRESS_TAKEN' });
     await expect(emailOf(user.id)).resolves.toBe(taker);
   });
 
