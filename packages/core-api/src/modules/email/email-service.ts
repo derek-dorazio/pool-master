@@ -43,6 +43,7 @@ import {
   type EmailTemplateScope,
   type EmailTemplateScopeOf,
   itemAt,
+  RESERVED_LEAGUE_CODES
 } from '@poolmaster/shared/domain';
 import type { EmailAboutInput, EmailSubjectByTemplate } from './email-subjects';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
@@ -108,22 +109,6 @@ export type EmailSendInput<Key extends SystemEmailTemplateKey> = {
   data: SystemEmailTemplateDataByKey[Key];
   refs?: EmailRefs;
 } & EmailAboutInput<Key> & LeagueOf<Key>;
-
-/**
- * League codes that are role addresses (RFC 2142 and common practice). A league can't take one,
- * since its email would come from that address.
- */
-export const RESERVED_LEAGUE_CODES: ReadonlySet<string> = new Set([
-  'NOREPLY',
-  'POSTMASTER',
-  'ABUSE',
-  'ADMIN',
-  'SUPPORT',
-  'SECURITY',
-  'BOUNCE',
-  'HOSTMASTER',
-  'WEBMASTER',
-]);
 
 /** Where an email's "Stop these emails" page and one-click unsubscribe live (#844 slice 5). */
 export const UNSUBSCRIBE_PAGE_PATH = '/email/unsubscribe';

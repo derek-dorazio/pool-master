@@ -1,9 +1,7 @@
 import { type FastifyInstance } from 'fastify';
 import { emailUnsubscribeModule } from '../../../packages/core-api/src/modules/email/email-unsubscribe-routes';
-import {
-  EmailUnsubscribeLinkInvalidError,
-  EmailPreferencesService,
-} from '../../../packages/core-api/src/modules/email/email-preferences-service';
+import { EmailPreferencesService } from '../../../packages/core-api/src/modules/email/email-preferences-service';
+import { CodedError } from '@poolmaster/shared/domain';
 import { stubInstance } from '../../support/stub-instance';
 import { buildTestFastify } from '../../support/test-fastify';
 
@@ -53,7 +51,7 @@ describe('POST /unsubscribe', () => {
   });
 
   it('refuses a link this app did not issue with 400 EMAIL_UNSUBSCRIBE_LINK_INVALID', async () => {
-    unsubscribe.mockRejectedValue(new EmailUnsubscribeLinkInvalidError());
+    unsubscribe.mockRejectedValue(new CodedError('EMAIL_UNSUBSCRIBE_LINK_INVALID', 'This unsubscribe link is not valid.'));
 
     const response = await post();
 

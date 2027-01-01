@@ -10,6 +10,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { EmailOptOutRepository, EmailSuppressionRepository, UserRepository } from '@poolmaster/shared/db';
 import {
+  CodedError,
   OptionalEmailCategory,
   type EmailSuppressionReason,
   type User,
@@ -20,15 +21,6 @@ export interface EmailPreferences {
   preferences: { category: OptionalEmailCategory; enabled: boolean }[];
   /** Why the account's address gets no email at all, when it bounced for good or complained. */
   emailSuppression: EmailSuppressionReason | null;
-}
-
-export class EmailUnsubscribeLinkInvalidError extends Error {
-  readonly code = 'EMAIL_UNSUBSCRIBE_LINK_INVALID';
-
-  constructor() {
-    super('This unsubscribe link is not valid.');
-    this.name = 'EmailUnsubscribeLinkInvalidError';
-  }
 }
 
 export interface EmailPreferencesServiceOptions {
@@ -85,7 +77,7 @@ export class EmailPreferencesService {
     const user = target ? await this.options.users.findById(target.userId) : null;
     if (!target || !user) {
       logger?.warn({ action: 'emailPreferences.unsubscribe.invalid' }, 'Refused an unsubscribe link this app did not issue');
-      throw new EmailUnsubscribeLinkInvalidError();
+      throw new CodedError('EMAIL_UNSUBSCRIBE_LINK_INVALID', 'This unsubscribe link is not valid.');
     }
     await this.options.optOuts.setOptedOut(user.id, target.category, true);
     logger?.info({
