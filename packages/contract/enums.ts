@@ -2989,8 +2989,7 @@ export const JobStartedAsOrder = explicitOrder<JobStartedAs>({
  */
 export const JobSchedule = {
   SYNC_TICK: 'SYNC_TICK',
-  SQUARES_AUTO_DRAW: 'SQUARES_AUTO_DRAW',
-  SWEEPSTAKES_AUTO_DRAW: 'SWEEPSTAKES_AUTO_DRAW',
+  CONTEST_AUTO_DRAW: 'CONTEST_AUTO_DRAW',
   CHAMPIONSHIP_YEAR_CHECK: 'CHAMPIONSHIP_YEAR_CHECK',
   EVENT_LIFECYCLE: 'EVENT_LIFECYCLE',
   SPORT_EVENT_AUTO_RELEASE: 'SPORT_EVENT_AUTO_RELEASE',
@@ -3005,17 +3004,16 @@ export type JobSchedule = (typeof JobSchedule)[keyof typeof JobSchedule];
 /** The order the values are declared in. */
 export const JobScheduleOrder = explicitOrder<JobSchedule>({
   [JobSchedule.SYNC_TICK]: 0,
-  [JobSchedule.SQUARES_AUTO_DRAW]: 1,
-  [JobSchedule.SWEEPSTAKES_AUTO_DRAW]: 2,
-  [JobSchedule.CHAMPIONSHIP_YEAR_CHECK]: 3,
-  [JobSchedule.EVENT_LIFECYCLE]: 4,
-  [JobSchedule.SPORT_EVENT_AUTO_RELEASE]: 5,
-  [JobSchedule.ENTRY_REMINDERS]: 6,
-  [JobSchedule.DRAFT_EVENT_NOTICES]: 7,
-  [JobSchedule.PLAN_PREVIEW_NOTICES]: 8,
-  [JobSchedule.COMMISSIONER_NOTICES]: 9,
-  [JobSchedule.MEMBER_JOINED_NOTICES]: 10,
-  [JobSchedule.FINAL_BOX_SCORE_WAIT]: 11,
+  [JobSchedule.CONTEST_AUTO_DRAW]: 1,
+  [JobSchedule.CHAMPIONSHIP_YEAR_CHECK]: 2,
+  [JobSchedule.EVENT_LIFECYCLE]: 3,
+  [JobSchedule.SPORT_EVENT_AUTO_RELEASE]: 4,
+  [JobSchedule.ENTRY_REMINDERS]: 5,
+  [JobSchedule.DRAFT_EVENT_NOTICES]: 6,
+  [JobSchedule.PLAN_PREVIEW_NOTICES]: 7,
+  [JobSchedule.COMMISSIONER_NOTICES]: 8,
+  [JobSchedule.MEMBER_JOINED_NOTICES]: 9,
+  [JobSchedule.FINAL_BOX_SCORE_WAIT]: 10,
 });
 
 /**
@@ -4142,8 +4140,8 @@ export const BackgroundJobType = {
   FLAG_CROWNED_CUP_CORRECTION: 'FLAG_CROWNED_CUP_CORRECTION',
   /** Re-maps one sport league's provider-keyed rows onto a provider league it is mapped to but does not yet sync, before a switch (#2032). */
   REMAP_PROVIDER: 'REMAP_PROVIDER',
-  /** Draws one squares board's numbers once its game is about to kick off, unless they are drawn already (#1773): queued by the automatic draw sweep. */
-  DRAW_SQUARES_BOARD: 'DRAW_SQUARES_BOARD',
+  /** Draws one contest still undrawn at its lock, by its type's own draw (#4560): queued by the automatic draw sweep. */
+  DRAW_CONTEST: 'DRAW_CONTEST',
   /** Looks again at the entry reminders of every open and live contest, after a root admin changed the entry reminder hours (#1366). */
   RECHECK_ALL_REMINDERS: 'RECHECK_ALL_REMINDERS',
   /** Checks one contest's entry reminders and queues those due (#2848): queued by the entry reminder sweep, one job per contest whose check has come. */
@@ -4174,8 +4172,6 @@ export const BackgroundJobType = {
   CONTEST_STANDINGS_MOMENT: 'CONTEST_STANDINGS_MOMENT',
   /** Tells every active root admin what one draft event still needs before release (#2917): queued by the draft event notices sweep, one job per draft and day. */
   SPORT_EVENT_STILL_DRAFT_EMAILS: 'SPORT_EVENT_STILL_DRAFT_EMAILS',
-  /** Draws one Sweepstakes still undrawn as its cutoff comes, unless it is drawn already (#2700): queued by the Sweepstakes automatic draw sweep. */
-  DRAW_SWEEPSTAKES: 'DRAW_SWEEPSTAKES',
   /** Raises and resolves one provider's clock-driven sync findings (#2921): queued by the sync tick, one job per provider with a synced league. */
   CHECK_PROVIDER_FINDINGS: 'CHECK_PROVIDER_FINDINGS',
   /** Sends back to draft one contest's weeks a void of its picks on an event's games left short (#2916): queued by the void, one job per contest it voided in. */

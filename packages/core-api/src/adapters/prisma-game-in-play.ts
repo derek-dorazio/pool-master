@@ -10,7 +10,7 @@
  * picks (#2008), so the quiet check and the notification agree on which Games are in play.
  */
 import type { Prisma } from '@prisma/client';
-import { DAY_MS, DAY_ONLY_BAND_MS, gameKickoffWithPrecisionOf, isScheduledGameDueForScores, MatchStatus, scoresDueSince, StartPrecision } from '@poolmaster/shared/domain';
+import { DAY_MS, DAY_ONLY_BAND_MS, DECIDED_MATCH_STATUSES, gameKickoffWithPrecisionOf, isScheduledGameDueForScores, MatchStatus, PeriodKind, scoresDueSince, StartPrecision } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
 import type { RepositoryClient } from '../core/repository-client';
 import { gameKickoffWhere } from './prisma-game-kickoff';
@@ -78,3 +78,13 @@ export function gameInPlayWhere(now: Date, dayOnlyDue: readonly string[]): Prism
     ],
   };
 }
+
+/**
+ * The Games still before their first period's score: `isBeforeFirstPeriodScore` in a query. For
+ * which contests played on one Game can still be drawn (#1773, #4560).
+ * Don't use for: whether a Game is under way or due for scores (`gameInPlayWhere`).
+ */
+export const GAME_BEFORE_FIRST_PERIOD_SCORE_WHERE = {
+  status: { notIn: [...DECIDED_MATCH_STATUSES] },
+  sideResults: { none: { periodScores: { some: { kind: PeriodKind.REGULAR, periodNumber: 1 } } } },
+} satisfies Prisma.SportEventRoundMatchGameWhereInput;

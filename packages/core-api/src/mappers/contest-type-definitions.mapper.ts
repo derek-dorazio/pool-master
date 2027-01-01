@@ -26,6 +26,8 @@ function toContestTypeDefinitionDto(definition: ContestTypeDefinition): ContestT
     coversOneEvent: definition.coversOneEvent,
     picksSlotBySlot: definition.picksSlotBySlot,
     needsGameChosen: definition.needsGameChosen,
+    hasAutomaticDraw: definition.hasAutomaticDraw,
+    drawsWhenFull: definition.drawsWhenFull,
     fixedEntryLimit: definition.fixedEntryLimit,
     neverPreviewedReason: definition.neverPreviewedReason,
     rosterSizeMin: definition.rulesLimits.rosterSizeMin,

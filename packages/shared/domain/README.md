@@ -141,6 +141,9 @@ are covered by the `sports/` row, not one row each.
 | A contest's events and an entry's status per slot | `contest-events.ts` | `contestEntrySlotStatus` |
 | The entry slot a covered slot is picked on: its own for a week of pick'em or survivor, the contest's one otherwise (18.A0) | `contest-events.ts` | `entrySlotOfCoveredSlot`, `entryOnlySlotOf`, `entrySlotScope` |
 | Whether a contest is created on a game its commissioner chooses (#4378) | `contest-type-definition.ts` | `ContestTypeDefinition.needsGameChosen` |
+| Whether the app draws a contest at its lock when its commissioner has not (#4560) | `contest-type-definition.ts` | `ContestTypeDefinition.hasAutomaticDraw`, and `drawsWhenFull` for one drawn once full; which contests are due is `ContestRepository.findDueForDraw` |
+| Whether a Game is still before its first period's score, so a draw on its scores is fair | `match-sides.ts` | `isBeforeFirstPeriodScore` |
+| Whether a squares contest is full | `squares.ts` | `isSquaresGridFull` |
 | The current covered slot | `current-covered-slot.ts` | `currentCoveredSlot` |
 | Contests on one event (root admin) | `sport-event-contests.ts` | |
 | What a league already runs on a contest's slots: the same contest type on exactly the same Season slots, a squares contest on the same Game (#3460), split by preset; a second of the same preset is refused, of another preset confirmed first (#3468) | `contest-already-running.ts` | `contestsRunningOnSlots`, `unconfirmedOtherPresets` |

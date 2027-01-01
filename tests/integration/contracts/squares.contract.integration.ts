@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { ContestRepository, ContestSquaresRepository } from '@poolmaster/shared/db';
-import { ContestStatus, ContestType, MatchStatus, Sport, StartPrecision } from '@poolmaster/shared/domain';
+import { ContestStatus, ContestType, Sport } from '@poolmaster/shared/domain';
 import { expectDefined } from '../../support/expect-defined';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { InMemoryGamePicks } from '../../support/in-memory-game-picks';
@@ -13,12 +13,8 @@ import { squaresGameOf } from '../../support/match-sides';
 import { integrationAdapters, asWriteRouteCalls, cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
 import { seedSquaresContest, SQUARES_KICKOFF } from '../squares-fixture';
-import { gameLocksAt, refreshEventLocks } from '../event-locks';
 
-const HOUR = 60 * 60 * 1000;
 const KICKOFF = SQUARES_KICKOFF;
-/** A day before kickoff: before any board's lock, in either world. */
-const EARLIER = new Date(KICKOFF.getTime() - 24 * HOUR);
 const DRAWN_AT = new Date('2030-02-01T12:00:00.000Z');
 const IN_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
@@ -38,10 +34,6 @@ interface SquaresWorld {
   contests: Pick<ContestRepository, 'findSquaresOnGames'>;
   /** A new open squares board on its own game, kicking off at KICKOFF. */
   board(): Promise<Board>;
-  /** Sets the status of the board's game. */
-  setGameStatus(board: Board, status: MatchStatus): Promise<void>;
-  /** Moves the board's match (and so its Game 1) to a kickoff of its own before its lock passes, answering the Game's new lock. */
-  moveMatch(board: Board, kickoff: Date): Promise<Date>;
   setContestStatus(board: Board, status: ContestStatus): Promise<void>;
 }
 
@@ -53,26 +45,12 @@ afterAll(async () => {
 
 async function postgresWorld(): Promise<SquaresWorld> {
   const prisma = getPrisma();
-  const games = new Map<string, string>();
   return {
     squares: asWriteRouteCalls(integrationOwners().contests.squares),
     contests: asWriteRouteCalls(integrationAdapters().contests),
     board: async () => {
       const fixture = await seedSquaresContest();
-      games.set(fixture.contestId, fixture.gameId);
       return { contestId: fixture.contestId, entryIds: fixture.entryIds, userId: fixture.userId, sportEventId: fixture.sportEventId, gameId: fixture.gameOneId, locksAt: fixture.locksAt };
-    },
-    setGameStatus: async (board, status) => {
-      await prisma.sportEventRoundMatchGame.updateMany({
-        where: { sportEventRoundMatchId: expectDefined(games.get(board.contestId)) },
-        data: { status, ...(status === MatchStatus.COMPLETED && { completedAt: KICKOFF }) },
-      });
-    },
-    moveMatch: async (board, kickoff) => {
-      await prisma.sportEventRoundMatch.update({ where: { id: expectDefined(games.get(board.contestId)) }, data: { scheduledDate: kickoff, scheduledDatePrecision: StartPrecision.DATE_TIME } });
-      // The feed's move queues the lock-time job, which moves a lock that has not passed.
-      await refreshEventLocks([board.sportEventId]);
-      return expectDefined(await gameLocksAt(board.gameId), 'moved lock');
     },
     setContestStatus: async (board, status) => {
       await prisma.contest.update({ where: { id: board.contestId }, data: { status } });
@@ -83,13 +61,8 @@ async function postgresWorld(): Promise<SquaresWorld> {
 function inMemoryWorld(): SquaresWorld {
   const world = new InMemoryContestWorld();
   const games = new InMemoryGamePicks(world);
-  const squares = new InMemorySquares(world, DRAWN_AT, games);
-  const matchOf = new Map<string, string>();
+  const squares = new InMemorySquares(world, DRAWN_AT);
   let matchNumber = 0;
-  const putMatch = (board: Board, change: (match: ReturnType<InMemoryGamePicks['addGame']>) => ReturnType<InMemoryGamePicks['addGame']>) => {
-    const match = expectDefined(games.matches.get(expectDefined(matchOf.get(board.contestId))));
-    games.putMatches([change(match)]);
-  };
   return {
     squares: squares.repo(),
     contests: world.contestRepo(),
@@ -107,16 +80,7 @@ function inMemoryWorld(): SquaresWorld {
         // Made in order, as the database stamps each row's createdAt.
         createdAt: new Date(Date.now() - 60_000 + matchNumber),
       });
-      matchOf.set(contest.id, match.id);
       return { contestId: contest.id, entryIds: [randomUUID(), randomUUID()], userId: randomUUID(), sportEventId: event.id, gameId: squaresGameOf(match.id).sportEventRoundMatchGameId, locksAt: KICKOFF };
-    },
-    setGameStatus: async (board, status) => {
-      putMatch(board, (match) => ({ ...match, status, games: match.games.map((game) => ({ ...game, status })) }));
-    },
-    moveMatch: async (board, kickoff) => {
-      // The lock follows a kickoff that moves before it passes, as the lock-time job moves it.
-      putMatch(board, (match) => ({ ...match, scheduledDate: kickoff, games: match.games.map((game) => ({ ...game, locksAt: kickoff })) }));
-      return kickoff;
     },
     setContestStatus: async (board, status) => {
       const contest = expectDefined(world.contests.get(board.contestId));
@@ -230,71 +194,6 @@ describeRepositoryContract<SquaresWorld>(
         expect(drawn === 'alreadyDrawn' ? drawn : placed(drawn)).toEqual([[board.entryIds[0], 0, 9], [board.entryIds[1], 2, 2]]);
         expect(await w.squares.recordDraw(drawOf(board))).toBe('alreadyDrawn');
         expect(await w.squares.claim(claimOf(other, 0, 1, 1))).toBe('claimed');
-      });
-    });
-
-    describe('ContestSquaresRepository.findDueForAutoDraw', () => {
-      const justBefore = (at: Date) => new Date(at.getTime() - 1);
-
-      it('finds an undrawn open board at its Game\'s stored lock, and not a moment before (#3078)', async () => {
-        const w = world();
-        const board = await w.board();
-        expect(await w.squares.findDueForAutoDraw(justBefore(board.locksAt))).not.toContain(board.contestId);
-        expect(await w.squares.findDueForAutoDraw(board.locksAt)).toContain(board.contestId);
-      });
-
-      it('follows a kickoff moved before the lock passed, the board drawing at the new lock', async () => {
-        const w = world();
-        const board = await w.board();
-        const newLock = await w.moveMatch(board, new Date(KICKOFF.getTime() + 2 * HOUR));
-        expect(await w.squares.findDueForAutoDraw(board.locksAt)).not.toContain(board.contestId);
-        expect(await w.squares.findDueForAutoDraw(newLock)).toContain(board.contestId);
-      });
-
-      it('finds no board before its lock whatever its game\'s status, and at the lock none whose game is over or cancelled (#3074 rule 9)', async () => {
-        const w = world();
-        const [underWay, over, cancelled] = [await w.board(), await w.board(), await w.board()];
-        await w.setGameStatus(underWay, MatchStatus.IN_PROGRESS);
-        await w.setGameStatus(over, MatchStatus.COMPLETED);
-        await w.setGameStatus(cancelled, MatchStatus.CANCELLED);
-        expect(await w.squares.findDueForAutoDraw(justBefore(underWay.locksAt))).not.toContain(underWay.contestId);
-        expect(await w.squares.findDueForAutoDraw(underWay.locksAt)).toContain(underWay.contestId);
-        expect(await w.squares.findDueForAutoDraw(KICKOFF)).not.toContain(over.contestId);
-        expect(await w.squares.findDueForAutoDraw(KICKOFF)).not.toContain(cancelled.contestId);
-      });
-
-      it('keeps a postponed game\'s board due once its lock has passed (#2701 reversed)', async () => {
-        const w = world();
-        const board = await w.board();
-        await w.setGameStatus(board, MatchStatus.POSTPONED);
-        expect(await w.squares.findDueForAutoDraw(board.locksAt)).toContain(board.contestId);
-        expect(await w.squares.findDueForAutoDraw(new Date(KICKOFF.getTime() + HOUR))).toContain(board.contestId);
-      });
-
-      it('finds no board that is drawn already, a draft, or completed', async () => {
-        const w = world();
-        const [drawn, draft, done] = [await w.board(), await w.board(), await w.board()];
-        await w.squares.recordDraw(drawOf(drawn));
-        await w.setContestStatus(draft, ContestStatus.DRAFT);
-        await w.setContestStatus(done, ContestStatus.COMPLETED);
-        const due = await w.squares.findDueForAutoDraw(KICKOFF);
-        expect(due).not.toContain(drawn.contestId);
-        expect(due).not.toContain(draft.contestId);
-        expect(due).not.toContain(done.contestId);
-      });
-
-      it('finds a full board before its lock', async () => {
-        const w = world();
-        const [full, partly] = [await w.board(), await w.board()];
-        for (let row = 0; row < 10; row += 1) {
-          for (let column = 0; column < 10; column += 1) {
-            await w.squares.claim(claimOf(full, ((row + column) % 2) as 0 | 1, row, column, 100));
-            if (row === 0) await w.squares.claim(claimOf(partly, 0, row, column, 100));
-          }
-        }
-        const due = await w.squares.findDueForAutoDraw(EARLIER);
-        expect(due).toContain(full.contestId);
-        expect(due).not.toContain(partly.contestId);
       });
     });
   },

@@ -9,6 +9,7 @@ import type { Credential } from './config';
  */
 export const JobLockKey = {
   CHAMPIONSHIP_YEAR_SETTLE: 'championship-year-settle',
+  CONTEST_AUTO_DRAW: 'contest-auto-draw',
   EVENT_LIFECYCLE_SWEEP: 'event-lifecycle-sweep',
   NIGHTLY_CLEANUP: 'nightly-cleanup',
   NOTIFICATIONS_DUE_COMMISSIONER_NOTICES: 'notifications-due:COMMISSIONER_NOTICES',
@@ -17,8 +18,6 @@ export const JobLockKey = {
   NOTIFICATIONS_DUE_MEMBER_JOINED_NOTICES: 'notifications-due:MEMBER_JOINED_NOTICES',
   NOTIFICATIONS_DUE_PLAN_PREVIEW_NOTICES: 'notifications-due:PLAN_PREVIEW_NOTICES',
   SPORT_EVENT_AUTO_RELEASE: 'sport-event-auto-release',
-  SQUARES_AUTO_DRAW: 'squares-auto-draw',
-  SWEEPSTAKES_AUTO_DRAW: 'sweepstakes-auto-draw',
   SYNC_TICK: 'sync-tick',
 } as const;
 export type JobLockKey = (typeof JobLockKey)[keyof typeof JobLockKey];

@@ -22,6 +22,8 @@ const ContestTypeDefinitionDtoSchema = oneShapeSchema('ContestTypeDefinitionDto'
   coversOneEvent: z.boolean().describe('Whether a contest of the type covers exactly one event, so its events never change.'),
   picksSlotBySlot: z.boolean().describe('Whether the type\'s entries pick and submit each covered slot on its own (a week at a time) rather than once for the whole contest.'),
   needsGameChosen: z.boolean().describe('Whether a contest of the type is played on one game its commissioner chooses as they create it: true for squares.'),
+  hasAutomaticDraw: z.boolean().describe('Whether a contest of the type is drawn by the app at its lock when its commissioner has not drawn it: a squares board\'s numbers, a Sweepstakes\' deal.'),
+  drawsWhenFull: z.boolean().describe('Whether a contest of the type is drawn as soon as it is full, before its lock: true for squares, once every box is claimed.'),
   fixedEntryLimit: z.number().int().nullable().describe('The entries-per-team limit the type fixes; null where the commissioner sets it.'),
   neverPreviewedReason: z.enum(PickPreviewRefusal).nullable().describe('Why a setup of the type never has a pick preview, whatever its event holds; null for a type whose picks can be previewed. Whether one can be previewed now is the setup\'s own `previewRefusal`.'),
   rosterSizeMin: z.number().int().nullable().describe('The rules limit: the fewest field members a roster may hold; null for a type with no such limit.'),

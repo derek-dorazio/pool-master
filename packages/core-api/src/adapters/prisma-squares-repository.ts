@@ -11,10 +11,9 @@ import type {
   ContestSquaresDrawWrite,
   ContestSquaresRepository,
 } from '@poolmaster/shared/db';
-import { ContestEntryStatus, contestEntryStatusMoveTo, ContestType, PeriodKind, SQUARES_GRID_SIZE, hasRoomForSquare, type ContestEntrySquare, type ContestSquaresDraw, type ContestSquaresWinner, ACTIVE_LEAGUE_CONTEST_STATUSES, DECIDED_MATCH_STATUSES } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, contestEntryStatusMoveTo, hasRoomForSquare, type ContestEntrySquare, type ContestSquaresDraw, type ContestSquaresWinner } from '@poolmaster/shared/domain';
 import { moveEntrySlotStatus } from './contest-entry-slot-status';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
-import { lockedWhere } from './prisma-lock';
 import { mayFailOnConstraint } from '../core/unit-of-work';
 import type { ContestClient } from '../composition/model-owners';
 import type { RowLocks } from './row-locks';
@@ -111,34 +110,6 @@ export class PrismaSquaresRepository implements ContestSquaresRepository {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return 'alreadyDrawn';
       throw error;
     }
-  }
-
-  async findDueForAutoDraw(now: Date): Promise<string[]> {
-    // The draw is still open (#1773), as `isDrawOpen` in the squares service has it: the game is not
-    // over or cancelled, and its first period is not scored. A closed board is not due, so the sweep
-    // queues no job for it every minute.
-    const drawOpenGame = {
-      status: { notIn: [...DECIDED_MATCH_STATUSES] },
-      sideResults: { none: { periodScores: { some: { kind: PeriodKind.REGULAR, periodNumber: 1 } } } },
-    } satisfies Prisma.SportEventRoundMatchGameWhereInput;
-    const undrawn = {
-      contestType: ContestType.SQUARES,
-      status: { in: [...ACTIVE_LEAGUE_CONTEST_STATUSES] },
-      squaresDraw: { is: null },
-      squaresGame: { is: { game: drawOpenGame } },
-    } satisfies Prisma.ContestWhereInput;
-    const [lockDue, full] = await Promise.all([this.prisma.contest.findMany({
-      // The numbers draw at the Game's stored lock (#3078), never its kickoff or its feed status.
-      where: { ...undrawn, squaresGame: { is: { game: { ...drawOpenGame, ...lockedWhere(now) } } } },
-      select: { id: true },
-    }),
-    // A full board whose draw at the claim that filled it failed (#1760).
-    this.prisma.contestEntrySquare.groupBy({
-      by: ['contestId'],
-      where: { contest: undrawn },
-      having: { contestId: { _count: { equals: SQUARES_GRID_SIZE * SQUARES_GRID_SIZE } } },
-    })]);
-    return [...new Set([...lockDue.map((row) => row.id), ...full.map((row) => row.contestId)])].sort();
   }
 
   async findWinners(contestId: string): Promise<ContestSquaresWinner[]> {
