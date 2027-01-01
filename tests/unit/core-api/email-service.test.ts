@@ -1,9 +1,16 @@
-import { EmailSubjectKind, LeaguePlan, NO_EMAIL_SUBJECT, PlanFeature, TimeFormat, type EmailSkipReason } from '@poolmaster/shared/domain';
+import {
+  EmailSubjectKind,
+  LeaguePlan,
+  NO_EMAIL_SUBJECT,
+  PlanFeature,
+  TimeFormat,
+  type EmailSkipReason,
+  EntryReceiptKind,
+} from '@poolmaster/shared/domain';
 import type { EmailConfig, PlanConfig } from '@poolmaster/shared/dto';
 import {
   EMAIL_SETTINGS,
   EmailService,
-  EntryReceiptKind,
   type EmailLeague,
   type EmailSendInput,
   type MailDeliveryProviderName,

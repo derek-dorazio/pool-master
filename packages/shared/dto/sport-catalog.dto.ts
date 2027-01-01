@@ -265,11 +265,14 @@ export type SyncProvidersResponse = z.infer<typeof SyncProvidersResponseSchema>;
 
 // --- A sport league's roster: its participants and their ranks (#1853) ----------
 
+/** The most participants one re-rank request carries: a bound on the request, above any league's roster. */
+const RERANKED_PARTICIPANTS_MAX = 500;
+
 export const SportLeagueParticipantRankingsRequestSchema = z.object({
   rankings: z.array(z.object({
     participantId: z.uuid(),
     ranking: z.number().int().nullable().describe('null unranks.'),
-  })).min(1).max(500).describe('Participants of the sport league to re-rank, all or none.'),
+  })).min(1).max(RERANKED_PARTICIPANTS_MAX).describe('Participants of the sport league to re-rank, all or none.'),
 }).describe('Re-ranks participants of the sport league.');
 export type SportLeagueParticipantRankingsRequest = z.infer<typeof SportLeagueParticipantRankingsRequestSchema>;
 

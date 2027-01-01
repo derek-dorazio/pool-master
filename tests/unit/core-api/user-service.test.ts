@@ -13,6 +13,7 @@
  * Postgres in `tests/integration/core-api/accounts.integration.ts` and
  * `user-lifecycle.integration.ts` (#209); query shapes in `identity-repositories.integration.ts`.
  */
+import { EmailChangedBy } from '@poolmaster/shared/domain';
 import { TEST_PASSWORD_HASH_COST } from '../../support/system-config';
 import { expect } from '@jest/globals';
 import bcrypt from 'bcryptjs';
@@ -24,7 +25,6 @@ import { ColorScheme, PasswordResetLinkOutcome, TimeFormat, type User, UserStatu
 import { stubInstance } from '../../support/stub-instance';
 import { PasswordChangedNotifier } from '../../../packages/core-api/src/modules/auth/password-changed-notifier';
 import type { EmailChange } from '../../../packages/core-api/src/modules/auth/email-change-undo-service';
-import { EmailChangedBy } from '../../../packages/core-api/src/modules/email';
 import { UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
 import { takenKeyError } from '../../support/unique-key-taken';
 

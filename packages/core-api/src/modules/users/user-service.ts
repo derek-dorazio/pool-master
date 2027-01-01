@@ -36,12 +36,12 @@ import {
   type TimeFormat,
   type User,
   CodedError,
+  EmailChangedBy,
 } from '@poolmaster/shared/domain';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
 import type { PasswordChangedNotifier } from '../auth/password-changed-notifier';
 import type { EmailChangeUndoService } from '../auth/email-change-undo-service';
 import type { PasswordResetService } from '../auth/password-reset-service';
-import { EmailChangedBy } from '../email';
 import { hashPassword, isPasswordOf } from '../auth/password-hash';
 import { hashRefreshToken } from '../auth/refresh-token-hash';
 import { hasUserDeleteDependencies, requireRootAdminLeft, type UserDeleteDependencyCounts } from './user-lifecycle';

@@ -53,7 +53,6 @@
   "own:packages/core-api/src/modules/domain-events/domain-event-table.ts": 2,
   "own:packages/core-api/src/modules/email/mail-delivery.ts": 3,
   "own:packages/core-api/src/modules/email/member-link-redaction.ts": 2,
-  "own:packages/core-api/src/modules/email/system-email-admin-service.ts": 3,
   "own:packages/core-api/src/modules/events/release-sport-event-job.ts": 2,
   "own:packages/core-api/src/modules/events/wiring.ts": 3,
   "own:packages/core-api/src/modules/history/service.ts": 1,

@@ -4,8 +4,6 @@ import {
   EMAIL_SETTINGS,
   EmailService,
   SystemEmailAdminService,
-  SystemEmailNotSentError,
-  SystemEmailRequesterNotFoundError,
 } from '../../../packages/core-api/src/modules/email';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
 import { fakeLogger } from '../../support/fake-logger';
@@ -167,15 +165,11 @@ describe('system email admin service: the latest send', () => {
     expect(latest).toMatchObject({ id: kept, subject: 'Subject of kept', htmlBody: '<p>HTML of kept</p>', sentAt: daysAgo(2) });
   });
 
-  it('throws SystemEmailNotSentError (404 SYSTEM_EMAIL_NOT_SENT) for an email never sent', async () => {
+  it('refuses an email never sent with SYSTEM_EMAIL_NOT_SENT', async () => {
     const outbox = inMemoryEmailMessages(() => NOW);
     await seedSent(outbox, 'CONTEST_RESULTS', daysAgo(1));
 
-    await expect(adminService({ outbox }).latestSend('CONTEST_STANDINGS')).rejects.toMatchObject({
-      constructor: SystemEmailNotSentError,
-      statusCode: 404,
-      code: 'SYSTEM_EMAIL_NOT_SENT',
-    });
+    await expect(adminService({ outbox }).latestSend('CONTEST_STANDINGS')).rejects.toMatchObject({ code: 'SYSTEM_EMAIL_NOT_SENT' });
   });
 });
 
@@ -200,10 +194,10 @@ describe('system email admin service: send me this email', () => {
     });
   });
 
-  it('throws SystemEmailNotSentError and queues nothing when the email was never sent', async () => {
+  it('refuses with SYSTEM_EMAIL_NOT_SENT and queues nothing when the email was never sent', async () => {
     const outbox = inMemoryEmailMessages(() => NOW);
 
-    await expect(adminService({ outbox }).sendLatestTo('CONTEST_RESULTS', ADMIN.id)).rejects.toBeInstanceOf(SystemEmailNotSentError);
+    await expect(adminService({ outbox }).sendLatestTo('CONTEST_RESULTS', ADMIN.id)).rejects.toMatchObject({ code: 'SYSTEM_EMAIL_NOT_SENT' });
     expect(outbox.rows).toHaveLength(0);
   });
 
@@ -242,13 +236,10 @@ describe('system email admin service: send me this email', () => {
     expect((await service.latestSend('CONTEST_RESULTS')).id).toBe(sent);
   });
 
-  it('throws SystemEmailRequesterNotFoundError (404 USER_NOT_FOUND) when the admin\'s account is gone', async () => {
+  it('refuses with USER_NOT_FOUND when the admin\'s account is gone', async () => {
     const outbox = inMemoryEmailMessages(() => NOW);
     await seedSent(outbox, 'CONTEST_RESULTS', daysAgo(1));
 
-    await expect(adminService({ outbox, users: [] }).sendLatestTo('CONTEST_RESULTS', ADMIN.id)).rejects.toMatchObject({
-      constructor: SystemEmailRequesterNotFoundError,
-      code: 'USER_NOT_FOUND',
-    });
+    await expect(adminService({ outbox, users: [] }).sendLatestTo('CONTEST_RESULTS', ADMIN.id)).rejects.toMatchObject({ code: 'USER_NOT_FOUND' });
   });
 });
