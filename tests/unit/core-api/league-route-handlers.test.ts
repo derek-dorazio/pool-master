@@ -46,7 +46,6 @@ function leagueService(overrides: Partial<LeagueService> = {}) {
 function planService(overrides: Partial<LeaguePlanService> = {}) {
   const defaults = {
     changePlan: jest.fn((..._args: unknown[]) => Promise.resolve(league)),
-    extendRenewal: jest.fn((..._args: unknown[]) => Promise.resolve(league)),
     extendRunningRenewals: jest.fn((..._args: unknown[]) => Promise.resolve({ extendedCount: 3, renewsAt: AT })),
     saveAsRootAdmin: jest.fn((..._args: unknown[]) => Promise.resolve(league)),
   } satisfies Partial<LeaguePlanService>;
@@ -305,7 +304,7 @@ describe('league write handlers', () => {
 
 describe('league plan handlers', () => {
   const planChange = (user = me) => stubRequest({ params: { id: 'league-1' }, body: { plan: 'PRO' }, authUser: user });
-  const renewal = (user = admin) => stubRequest({ params: { id: 'league-1' }, body: { months: 6 }, authUser: user });
+  const renewal = (user = admin) => stubRequest({ params: { id: 'league-1' }, body: { extendRenewalMonths: 6 }, authUser: user });
 
   it('changes a league\'s plan as the caller, answering with the league', async () => {
     const plans = planService();
@@ -329,16 +328,13 @@ describe('league plan handlers', () => {
     await expect(callHandler(handlers.updateLeaguePlan, planChange())).rejects.toBe(refused);
   });
 
-  it('extends a league\'s plan renewal as the root admin, and every running renewal at once', async () => {
+  it('extends every running plan renewal at once as the root admin', async () => {
     const plans = planService();
     const handlers = handlersOver(leagueService(), plans);
 
-    const one = await callHandler(handlers.extendLeaguePlanRenewal, renewal(admin));
     const all = await callHandler(handlers.extendRunningPlanRenewals, stubRequest({ body: { months: 6 }, authUser: admin }));
 
-    expect(plans.extendRenewal).toHaveBeenCalledWith('league-1', 6, 'admin');
     expect(plans.extendRunningRenewals).toHaveBeenCalledWith(6, 'admin');
-    expect(one.body).toMatchObject({ league: { id: 'league-1' } });
     expect(all.body).toEqual({ extendedCount: 3, renewsAt: AT.toISOString() });
   });
 
@@ -353,17 +349,17 @@ describe('league plan handlers', () => {
     expect(answer.body).toMatchObject({ league: { id: 'league-1' } });
   });
 
-  it('leaves a renewal extension for a missing league, LEAGUE_NOT_FOUND, to the global error handler', async () => {
-    const handlers = handlersOver(leagueService(), planService({ extendRenewal: () => Promise.reject(leagueNotFoundError('league-1')) }));
+  it('leaves a root admin\'s save of a missing league, LEAGUE_NOT_FOUND, to the global error handler', async () => {
+    const handlers = handlersOver(leagueService(), planService({ saveAsRootAdmin: () => Promise.reject(leagueNotFoundError('league-1')) }));
 
-    await expect(callHandler(handlers.extendLeaguePlanRenewal, renewal())).rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND' });
+    await expect(callHandler(handlers.updateCustomerLeaguePlan, renewal())).rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND' });
   });
 
   it('passes an unexpected plan failure on to the global error handler', async () => {
-    const handlers = handlersOver(leagueService(), planService({ changePlan: () => Promise.reject(boom), extendRenewal: () => Promise.reject(boom) }));
+    const handlers = handlersOver(leagueService(), planService({ changePlan: () => Promise.reject(boom), saveAsRootAdmin: () => Promise.reject(boom) }));
 
     await expect(callHandler(handlers.updateLeaguePlan, planChange())).rejects.toBe(boom);
-    await expect(callHandler(handlers.extendLeaguePlanRenewal, renewal())).rejects.toBe(boom);
+    await expect(callHandler(handlers.updateCustomerLeaguePlan, renewal())).rejects.toBe(boom);
   });
 
   it('refuses each plan write with no session with 401 AUTH_SESSION_REQUIRED, changing nothing', async () => {
@@ -371,11 +367,10 @@ describe('league plan handlers', () => {
     const handlers = handlersOver(leagueService(), plans);
     const anonymous = () => stubRequest({ params: { id: 'league-1' }, body: { plan: 'PRO', months: 6 } });
 
-    for (const handler of ['updateLeaguePlan', 'extendLeaguePlanRenewal', 'extendRunningPlanRenewals', 'updateCustomerLeaguePlan'] as const) {
+    for (const handler of ['updateLeaguePlan', 'extendRunningPlanRenewals', 'updateCustomerLeaguePlan'] as const) {
       expect(await callHandler(handlers[handler], anonymous())).toMatchObject({ statusCode: 401, body: { error: { code: 'AUTH_SESSION_REQUIRED' } } });
     }
     expect(plans.changePlan).not.toHaveBeenCalled();
-    expect(plans.extendRenewal).not.toHaveBeenCalled();
     expect(plans.extendRunningRenewals).not.toHaveBeenCalled();
     expect(plans.saveAsRootAdmin).not.toHaveBeenCalled();
   });
