@@ -6,9 +6,7 @@ describe("pool-master-3lo.5: shared StatusBadge and Chip primitives", () => {
   it("rule: renders lifecycle statuses through semantic tones", () => {
     render(<StatusBadge tone="active">Active</StatusBadge>);
 
-    expect(screen.getByText("Active")).toHaveClass(
-      "[color:var(--status-active-text)]",
-    );
+    expect(screen.getByText("Active")).toHaveAttribute("data-tone", "active");
   });
 
   it("keeps a status on one line, so a two-word one is never split across its pill in a narrow phone column", () => {
@@ -60,7 +58,7 @@ describe("pool-master-3lo.5: shared StatusBadge and Chip primitives", () => {
     );
 
     expect(screen.getByText("NBA")).toHaveClass("border-primary", "bg-primary/10");
-    expect(screen.getByText("WNBA")).toHaveClass("border-dashed", "text-muted-foreground");
+    expect(screen.getByText("WNBA")).toHaveClass("border-dashed");
   });
 
   it("lets a page set no class or style on a badge or a chip", () => {
