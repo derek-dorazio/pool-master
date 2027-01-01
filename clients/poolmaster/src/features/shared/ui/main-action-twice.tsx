@@ -24,7 +24,7 @@ export function MainActionTwice({ actions, barTestId, place, rowTestId }: {
   const row = useRef<HTMLDivElement>(null);
   if (actions.length === 0) return null;
   const [main, ...others] = actions.map((action) => ActionData.drawnOf(action));
-  const rest = (place === "cardEnd" ? others.reverse() : others).map((action) => <span className="contents" key={action.label}>{action.button({ isMain: false, size: "md" })}</span>);
+  const rest = (place === "cardEnd" ? others.reverse() : others).map((action) => <span className="contents" key={action.label}><OtherButton action={action} /></span>);
   const given = { action: main, barTestId, place, rest, row, rowTestId };
   const { menu } = main;
   if (main.refusal === null && "useRun" in menu) return <RunningMain {...given} useRun={menu.useRun} />;
@@ -49,11 +49,18 @@ function MainInBothPlaces({ action, barTestId, draw, place, rest, row, rowTestId
   );
 }
 
-/** A main action that goes or opens somewhere, or cannot be pressed now. */
-function StillButton({ action: { label, menu, refusal }, placement, testId }: Copy & { action: DrawnAction }) {
-  if (refusal) return <Button data-testid={testId} placement={placement} refusal={refusal}>{label}</Button>;
-  if ("to" in menu) return <LinkButton data-testid={testId} placement={placement} state={menu.state} to={menu.to}>{label}</LinkButton>;
-  return <Button data-testid={testId} onClick={"onSelect" in menu ? menu.onSelect : undefined} placement={placement}>{label}</Button>;
+/** Any action but the main one: outlined, whatever its standard button looks like, so the row has one gold button. */
+function OtherButton({ action }: { action: DrawnAction }) {
+  // A write's own button runs it and is never gold here; a destructive one keeps its red.
+  if (action.tone === "danger" || "useRun" in action.menu) return action.button({ isMain: false, size: "md" });
+  return <StillButton action={action} testId={action.testId} variant="secondary" />;
+}
+
+/** An action that goes or opens somewhere, or cannot be pressed now. */
+function StillButton({ action: { label, menu, refusal }, placement, testId, variant = "primary" }: Copy & { action: DrawnAction; variant?: "primary" | "secondary" }) {
+  if (refusal) return <Button data-testid={testId} placement={placement} refusal={refusal} variant={variant}>{label}</Button>;
+  if ("to" in menu) return <LinkButton data-testid={testId} placement={placement} state={menu.state} to={menu.to} variant={variant}>{label}</LinkButton>;
+  return <Button data-testid={testId} onClick={"onSelect" in menu ? menu.onSelect : undefined} placement={placement} variant={variant}>{label}</Button>;
 }
 
 /** A main action that runs a write: one run behind both of its buttons, so it cannot be sent once from each. */

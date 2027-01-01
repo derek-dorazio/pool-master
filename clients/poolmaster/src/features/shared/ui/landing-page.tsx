@@ -100,7 +100,7 @@ function ReadingLandingPage<TReads extends Reads>({ children, hero, smallPrint, 
       // One element, waiting or not, so the body keeps its place and with it the focus after Try again.
       frame={(data, body) => (
         <Frame testId={testId}>
-          {data === undefined ? <TitlePlaceholder /> : null}
+          {data === undefined ? <TitlePlaceholder testId={`${testId}-title-placeholder`} /> : null}
           {body}
         </Frame>
       )}

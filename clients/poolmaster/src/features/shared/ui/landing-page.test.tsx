@@ -73,6 +73,13 @@ describe("LandingPage", () => {
     expect(within(screen.getByTestId("event-sticky")).getAllByRole("link")).toHaveLength(1);
   });
 
+  it("outlines a second action that is gold anywhere else, so the hero has one gold button", () => {
+    renderHero({ secondAction: actionOf.create({ label: "Create contest", testId: "create", to: "/contests/new" }) });
+
+    expect(screen.getByTestId("create")).toHaveAttribute("data-variant", "secondary");
+    expect(screen.getByTestId("create")).toHaveAttribute("href", "/contests/new");
+  });
+
   it("makes the hero's title the page's one top heading, and reads a title of two lines as one name", () => {
     renderHero({ title: ["Who shows up", "when it counts?"] });
 
@@ -94,6 +101,7 @@ describe("LandingPage", () => {
     expect(screen.getByTestId("event-facts")).toHaveTextContent("Opens once the game time is set");
     expect(screen.getByTestId("event-facts")).toHaveTextContent(/Entries close Jan 24/);
     expect(screen.getByTestId("event-note")).toHaveTextContent("Your first league is free");
+    expect(screen.getByTestId("event-note")).toHaveAttribute("data-tone", "active");
   });
 
   it("leaves out the facts, note and small print a page has none of", () => {
@@ -128,6 +136,7 @@ describe("LandingPage", () => {
     scroll(false);
 
     expect(screen.getByTestId("event-loading")).toBeInTheDocument();
+    expect(screen.getByTestId("event-title-placeholder")).toHaveAttribute("aria-hidden", "true");
     for (const part of ["event-hero", "event-sticky"]) expect(screen.queryByTestId(part)).not.toBeInTheDocument();
     expect(screen.queryByText(/Ways to play/)).not.toBeInTheDocument();
   });

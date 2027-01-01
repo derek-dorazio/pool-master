@@ -67,6 +67,7 @@ describe('Clutch Card page', () => {
     expect(screen.getByTestId('clutch-card-calendar-super-bowl-state')).toHaveTextContent('Opens soon');
     expect(screen.getByTestId('clutch-card-calendar-championship-weekend-closes')).toHaveTextContent('Picks close');
     expect(screen.getByTestId('clutch-card-start')).toHaveAttribute('href', expect.stringContaining('template-nfl-clutch'));
+    expect(screen.getByRole('link', { name: 'See the cards' })).toHaveAttribute('href', '/play/clutch-card#card-types');
     expect(listEventPagesMock).toHaveBeenCalledWith(expect.objectContaining({ query: { contestType: 'CLUTCH_CARD' } }));
     expect(getEventPageScoringProfilesMock).toHaveBeenCalledWith(expect.objectContaining({ query: { contestType: 'CLUTCH_CARD' } }));
   });
@@ -89,6 +90,8 @@ describe('Clutch Card page', () => {
     expect(await screen.findByTestId('clutch-card-no-cards')).toBeInTheDocument();
     expect(screen.getByTestId('clutch-card-page-title')).toHaveTextContent('The biggest stars on the biggest stage.');
     expect(screen.queryByTestId('clutch-card-types')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'See the cards' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('clutch-card-page-small-print')).toHaveTextContent('Not affiliated with any sports league.');
     expect(screen.queryByTestId('clutch-card-calendar')).not.toBeInTheDocument();
     expect(screen.getByTestId('clutch-card-how-it-plays')).toBeInTheDocument();
     expect(screen.getByTestId('clutch-card-faq')).toBeInTheDocument();
