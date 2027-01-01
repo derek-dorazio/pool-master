@@ -8,7 +8,6 @@ import { getLogger } from '@/lib/logger';
 import { useAuth } from '@/features/auth/auth-context';
 import { useContestOfferingAtSlotQuery } from '@/features/contests/use-contest-offering-at-slot-query';
 import { CreateLeagueModal } from '@/features/leagues/create-league-modal';
-import { LeagueIcon } from '@/features/leagues/league-icon';
 import { buildLeagueAdminContestPath, buildLeagueAdminPlanPath } from '@/features/leagues/league-routing';
 import { useLeaguesQuery } from '@/features/leagues/use-leagues-query';
 import {
@@ -18,6 +17,7 @@ import {
   ErrorState,
   Eyebrow,
   Heading,
+  LeagueIcon,
   LinkButton,
   LoadingState,
   PanelCard,

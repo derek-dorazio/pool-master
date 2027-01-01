@@ -1,9 +1,11 @@
 import { render, screen } from '@testing-library/react';
+import { useState } from 'react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import type { ActionData } from './action-data';
 import { actionOf } from './action-of';
+import { Modal } from './modal-templates';
 import { RowActionsMenu } from './row-actions-menu';
 
 function renderMenu(actions: ActionData[]) {
@@ -62,5 +64,48 @@ describe('RowActionsMenu', () => {
     expect(await screen.findByRole('menu')).toBeInTheDocument();
     await user.keyboard('{ArrowDown}');
     expect(screen.getByRole('menuitem', { name: 'Cancel invite' })).toHaveFocus();
+  });
+
+  /** A page that opens its own dialog from a row's menu, as an Edit or a Details row does. */
+  function RowWithDialog({ kind }: { kind: 'opens' | 'edit' }) {
+    const [isOpen, setIsOpen] = useState(false);
+    const open = () => setIsOpen(true);
+    const action = kind === 'opens'
+      ? actionOf.opens({ label: 'Details', opens: open, testId: 'row-open-dialog' })
+      : actionOf.edit({ opens: open, testId: 'row-open-dialog' });
+    return (
+      <MemoryRouter>
+        <RowActionsMenu actions={[action]} label="Actions for Masters Pool" testId="row-actions" />
+        <Modal onOpenChange={setIsOpen} open={isOpen} title="Masters Pool">
+          <button onClick={() => setIsOpen(false)} type="button">Done</button>
+        </Modal>
+      </MemoryRouter>
+    );
+  }
+
+  /** Lets the frames the dialog waits on run. */
+  async function settleFocus() {
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await new Promise((resolve) => window.requestAnimationFrame(resolve));
+  }
+
+  it.each([
+    ['opens', 'Escape'],
+    ['opens', 'its own button'],
+    ['edit', 'Escape'],
+  ] as const)('gives the keyboard back to the row\'s "⋯" when a dialog a row of kind %s opened closes by %s', async (kind, closedBy) => {
+    const user = userEvent.setup();
+    render(<RowWithDialog kind={kind} />);
+
+    await user.click(screen.getByRole('button', { name: 'Actions for Masters Pool' }));
+    await user.click(await screen.findByTestId('row-open-dialog'));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    await vi.waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
+
+    if (closedBy === 'Escape') await user.keyboard('{Escape}');
+    else await user.click(screen.getByRole('button', { name: 'Done' }));
+    await settleFocus();
+
+    expect(screen.getByRole('button', { name: 'Actions for Masters Pool' })).toHaveFocus();
   });
 });
