@@ -1,7 +1,6 @@
 /** What a contest's status says of it: each group and predicate over every status. */
 import { describe, expect, it } from '@jest/globals';
 import {
-  BEGUN_CONTEST_STATUSES,
   ContestEntryStatus,
   ContestStatus,
   doesBoardStandLevel,
@@ -24,7 +23,7 @@ describe('contest status predicates', () => {
   it('counts a live or final contest as begun and every other status as not begun, with none in both or neither', () => {
     expect(statusesWhere(hasContestBegun)).toEqual(['ACTIVE', 'COMPLETED']);
     expect([...NOT_BEGUN_CONTEST_STATUSES].sort()).toEqual(['DRAFT', 'OPEN']);
-    expect([...BEGUN_CONTEST_STATUSES, ...NOT_BEGUN_CONTEST_STATUSES].sort()).toEqual([...ALL].sort());
+    expect([...statusesWhere(hasContestBegun), ...NOT_BEGUN_CONTEST_STATUSES].sort()).toEqual([...ALL].sort());
   });
 
   it('counts only a draft as in Set up, so nothing else can be set up again, opened or deleted', () => {

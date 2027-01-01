@@ -48,7 +48,7 @@ export const UNFINISHED_CONTEST_STATUSES: readonly ContestStatus[] = [ContestSta
  * The statuses of a contest that has begun: Live or final. Its picks are revealed slot by slot and
  * it has a leaderboard.
  */
-export const BEGUN_CONTEST_STATUSES: readonly ContestStatus[] = [ContestStatus.ACTIVE, ContestStatus.COMPLETED];
+const BEGUN_CONTEST_STATUSES: readonly ContestStatus[] = [ContestStatus.ACTIVE, ContestStatus.COMPLETED];
 
 /** Whether a contest has begun, by its status: Live or final (`BEGUN_CONTEST_STATUSES`). */
 export function hasContestBegun(contest: { status: ContestStatus }): boolean {
