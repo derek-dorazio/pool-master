@@ -1,4 +1,3 @@
-import { CALCULATED_PRICES } from '../../support/calculated-writes';
 import { overrideDepsOf } from '../../support/tier-overrides';
 import { calledVia, viaAdmin, viaJobHandler, adminStart, SYSTEM_START } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
@@ -67,7 +66,7 @@ import { SportLeagueService } from '../../../packages/core-api/src/modules/sport
 import { asFastifyRequest } from '../../support/fastify-doubles';
 import { stubInstance } from '../../support/stub-instance';
 import { eventOwnFacts, slotDatesOver, IN_MEMORY_SEASON_ID, InMemorySportEvents, NO_BRACKET_SEATS, UNCONTENDED_EVENT_ROWS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
-import { pricingProfileDefinitions, STANDARD_PRICING } from '../../support/budget-pricing';
+import { pricingProfileDefinitions, samePriceForEverySize, STANDARD_PRICING } from '../../support/budget-pricing';
 import {
   fakeContestRepo,
 } from '../../support/repo-fakes';
@@ -1439,10 +1438,11 @@ describe('SportEventService.releaseEvent (#431)', () => {
       source: 'MANUAL',
     })));
     if (priced !== null) {
-      await store.valuationRepo().assignSlotPrices({ write: CALCULATED_PRICES,
+      await store.valuationRepo().replaceSlotPrices({
         slot: store.tierSetSlotOf(event.id),
         salaryCap: STANDARD_PRICING.budget,
-        assignments: entries.slice(0, priced).map((entry) => ({ sportEventParticipantId: entry.id, price: 6000, source: 'AUTO_RANKING' })),
+        source: 'AUTO_RANKING',
+        prices: samePriceForEverySize(entries.slice(0, priced).map((entry) => ({ sportEventParticipantId: entry.id, price: 6000 }))),
       });
     }
     return event;

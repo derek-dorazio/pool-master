@@ -142,13 +142,14 @@ describe('batchedCoverageReads', () => {
     const askedBy = async (ask: ContestSetAsk) => ({
       caps: await batched.tiers.salaryCapOfEach([ask]),
       sizes: await batched.tiers.tierSizes([ask]),
-      prices: await batched.events.findActiveFieldPrices([ask]),
+      prices: await batched.events.findActiveFieldPrices([{ ...ask, rosterSize: 4 }]),
     });
     const [whole, last] = await Promise.all([askedBy(wholeRun), askedBy(lastRound)]);
 
     expect(whole).toEqual({ caps: [200], sizes: [[2]], prices: [[2, 9_000]] });
     expect(last).toEqual({ caps: [100], sizes: [[1]], prices: [[1, 9_000]] });
-    for (const read of [recorded.caps, recorded.tierSizes, recorded.prices]) expect(read.calls).toEqual([[wholeRun, lastRound]]);
+    for (const read of [recorded.caps, recorded.tierSizes]) expect(read.calls).toEqual([[wholeRun, lastRound]]);
+    expect(recorded.prices.calls).toEqual([[{ ...wholeRun, rosterSize: 4 }, { ...lastRound, rosterSize: 4 }]]);
   });
 
   it('values every Season pool asked side by side in one read, each answer carrying the request it answers', async () => {

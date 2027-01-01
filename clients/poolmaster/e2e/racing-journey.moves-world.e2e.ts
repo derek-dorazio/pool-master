@@ -156,10 +156,10 @@ test('act 1: the root admin finds the loaded race released for contests, its fie
 
   journey.picks = await test.step('read the field: one driver from each tier, best ranked first', async () => {
     const { participants } = (await (await expectOk(page.request.get(`/api/v1/events/${race.id}/participants`), 'read the field')).json()) as {
-      participants: Array<{ id: string; status: string; participant: { name: string }; valuation: { sportEventTierId: string | null; tierOrderIndex: number | null; price: number | null } | null }>;
+      participants: Array<{ id: string; status: string; participant: { name: string }; valuation: { sportEventTierId: string | null; tierOrderIndex: number | null } | null }>;
     };
     const valued = participants.flatMap((row) => (
-      row.status === 'ACTIVE' && row.valuation?.sportEventTierId && row.valuation.tierOrderIndex !== null && row.valuation.price !== null
+      row.status === 'ACTIVE' && row.valuation?.sportEventTierId && row.valuation.tierOrderIndex !== null
         ? [{ fieldEntryId: row.id, name: row.participant.name, tierId: row.valuation.sportEventTierId, order: row.valuation.tierOrderIndex }]
         : []
     )).sort((left, right) => left.order - right.order);

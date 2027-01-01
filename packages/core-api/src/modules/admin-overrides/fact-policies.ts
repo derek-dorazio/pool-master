@@ -94,8 +94,6 @@ export interface AdminOverrideFactValues {
   [AdminOverrideFact.PARTICIPANT_STATUS]: ParticipantStatus;
   /** A field row's tier in one slot's tier set, by the tier's key (#3287): where in the tier the calculation orders it is not part of the value. */
   [AdminOverrideFact.SLOT_VALUATION_TIER]: string;
-  /** A field row's price in one slot's tier set (#3287). */
-  [AdminOverrideFact.SLOT_VALUATION_PRICE]: number;
   /** A sport event's own name, where the feed sets it (#3285). */
   [AdminOverrideFact.EVENT_NAME]: string;
   /** A sport event's venue (#3285). */
@@ -351,23 +349,20 @@ const seasonSlotStart: AdminOverrideFactPolicy<StartWithPrecision> = {
 };
 
 /**
- * A field row's tier or price in a slot's tier set (#3287): written by the tiering or pricing
- * calculation, which re-runs with each field sync, and a correction when a root admin places the
- * row by hand, so the calculation's differing value is held out until it agrees or the admin
+ * A field row's tier in a slot's tier set (#3287): written by the tiering calculation, which
+ * re-runs with each field sync, and a correction when a root admin places the row by hand, so the calculation's differing value is held out until it agrees or the admin
  * removes the entry. Written by the event's valuation run, so its lock is the event's.
  */
-function slotValuation<Value extends string | number>(fact: AdminOverrideFact, schema: z.ZodType<Value>): AdminOverrideFactPolicy<Value> {
-  return {
-    policy: AdminOverridePolicy.CORRECT,
-    // The field sync's write is followed by the valuation run that writes it (#1822).
-    syncKinds: [ProviderSyncKind.FIELD],
-    lockScope: AdminOverrideLockScope.SPORT_EVENT,
-    isFull: () => true,
-    equal: (a, b) => a === b,
-    toStored: (value) => value,
-    fromStored: (stored, overrideId) => readStored(schema, fact, stored, overrideId),
-  };
-}
+const SLOT_VALUATION_TIER_POLICY: AdminOverrideFactPolicy<string> = {
+  policy: AdminOverridePolicy.CORRECT,
+  // The field sync's write is followed by the valuation run that writes it (#1822).
+  syncKinds: [ProviderSyncKind.FIELD],
+  lockScope: AdminOverrideLockScope.SPORT_EVENT,
+  isFull: () => true,
+  equal: (a, b) => a === b,
+  toStored: (value) => value,
+  fromStored: (stored, overrideId) => readStored(z.string().min(1), AdminOverrideFact.SLOT_VALUATION_TIER, stored, overrideId),
+};
 
 /** A participant's own fact (#3285): fed by its league's participant syncs, a correction when a root admin enters it. */
 function participantFact<Value>(codec: Pick<AdminOverrideFactPolicy<Value>, 'equal' | 'toStored' | 'fromStored'>): AdminOverrideFactPolicy<Value> {
@@ -484,9 +479,7 @@ export const ADMIN_OVERRIDE_FACT_POLICIES: { readonly [Fact in AdminOverrideFact
     toStored: (value) => value,
     fromStored: (stored, overrideId) => readStored(z.enum(ParticipantStatus), AdminOverrideFact.PARTICIPANT_STATUS, stored, overrideId),
   }),
-  [AdminOverrideFact.SLOT_VALUATION_TIER]: slotValuation(AdminOverrideFact.SLOT_VALUATION_TIER, z.string().min(1)),
-  // A price is a decimal (two places): the number, never its spelling.
-  [AdminOverrideFact.SLOT_VALUATION_PRICE]: slotValuation(AdminOverrideFact.SLOT_VALUATION_PRICE, z.coerce.number()),
+  [AdminOverrideFact.SLOT_VALUATION_TIER]: SLOT_VALUATION_TIER_POLICY,
   [AdminOverrideFact.EVENT_NAME]: eventText(AdminOverrideFact.EVENT_NAME),
   [AdminOverrideFact.EVENT_VENUE]: eventText(AdminOverrideFact.EVENT_VENUE),
   [AdminOverrideFact.EVENT_LOCATION]: eventText(AdminOverrideFact.EVENT_LOCATION),

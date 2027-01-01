@@ -2096,12 +2096,12 @@ describe('ContestService', () => {
   });
 
   describe('entry lineups (#3140)', () => {
-    function lineupService(contestType: ContestType, pickValuesForSportEvents: jest.Mock) {
+    function lineupService(contestType: ContestType, pickValuesForSportEvents: jest.Mock, configurations = createMockContestConfigurationRepo()) {
       return buildService({
         contests: createMockContestRepo({
           findWithSportById: jest.fn().mockResolvedValue(buildContest({ id: 'contest-1', leagueId: 'league-1', contestType, sportEventIds: ['event-1'], coveredSlotDefinitionIds: ['def-1'], status: ContestStatus.ACTIVE })),
         }),
-        configurations: createMockContestConfigurationRepo(),
+        configurations,
         memberships: createMockMembershipRepo({ findByLeagueAndUser: jest.fn().mockResolvedValue(buildMembership()) }),
         squads: createMockSquadRepo(),
         squadMemberships: createMockSquadMembershipRepo({ findByLeagueAndUser: jest.fn().mockResolvedValue(ACTIVE_SQUAD_MEMBERSHIP) }),
@@ -2130,7 +2130,7 @@ describe('ContestService', () => {
       expect(entry.participants.map((pick) => [pick.participantName, pick.tierNumber])).toEqual([['Scottie Scheffler', 1], ['Rory McIlroy', 2]]);
       expect(entry.spends).toEqual([]);
       expect(pickValuesForSportEvents).toHaveBeenCalledTimes(1);
-      expect(pickValuesForSportEvents).toHaveBeenCalledWith(['event-1'], { coveredSlotDefinitionIds: ['def-1'], setKind: TierSetKind.FIELD });
+      expect(pickValuesForSportEvents).toHaveBeenCalledWith(['event-1'], { coveredSlotDefinitionIds: ['def-1'], setKind: TierSetKind.FIELD }, null);
     });
 
     it('lists a budget entry\'s picks dearest first with its spend against the cap', async () => {
@@ -2138,13 +2138,16 @@ describe('ContestService', () => {
         salaryCap: 50_000,
         byRowId: new Map([['sep-1', { tierNumber: null, price: 12_000 }], ['sep-2', { tierNumber: null, price: 9_500 }]]),
       }]]));
-      const service = lineupService(ContestType.BUDGET_PICK, pickValuesForSportEvents);
+      const service = lineupService(ContestType.BUDGET_PICK, pickValuesForSportEvents, createMockContestConfigurationRepo({
+        findRulesByContest: jest.fn().mockResolvedValue({ contestType: ContestType.BUDGET_PICK, rosterSize: 4, countedScores: 4 }),
+      }));
 
       const { entry } = await service.getEntryDetail('contest-1', 'entry-1', 'user-1');
 
       expect(entry.participants.map((pick) => [pick.participantName, pick.price])).toEqual([['Rory McIlroy', 12_000], ['Scottie Scheffler', 9_500]]);
       expect(entry.spends).toEqual([{ sportEventId: 'event-1', spent: 21_500, salaryCap: 50_000 }]);
-      expect(pickValuesForSportEvents).toHaveBeenCalledTimes(1);
+      // The prices of the contest's own number of picks (#4428).
+      expect(pickValuesForSportEvents.mock.calls).toEqual([[['event-1'], { coveredSlotDefinitionIds: ['def-1'], setKind: TierSetKind.FIELD }, 4]]);
     });
 
     it('reads no set for a contest whose picks show neither tier nor price', async () => {

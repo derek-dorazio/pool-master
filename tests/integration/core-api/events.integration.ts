@@ -253,7 +253,7 @@ describe('events routes', () => {
       });
       expect(pricesRes.statusCode).toBe(200);
       expect(SportEventParticipantListResponseSchema.safeParse(pricesRes.json()).success).toBe(true);
-      expect(pricesRes.json()).toMatchObject({ participants: [{ valuation: { price: 12000, priceAssignedSource: 'AUTO_RANKING' } }] });
+      expect(pricesRes.json()).toMatchObject({ participants: [{ valuation: { priceAssignedSource: 'AUTO_RANKING' } }] });
 
       // The sweep held it earlier; the root admin's release replaces that judgement.
       await getPrisma().sportEvent.update({
@@ -454,8 +454,8 @@ describe('each slot a tiered or budget template lists holds its own tier set (#2
       const laterTierList = laterTiers.json<{ tiers: Array<{ id: string; tierKey: string }> }>().tiers;
       expect(laterTierList.map((tier) => tier.tierKey)).toEqual(['A', 'B']);
       expect(tierSetTiers.json<{ tiers: unknown[] }>().tiers).not.toHaveLength(2);
-      expect(laterField.json()).toMatchObject({ participants: [{ valuation: { price: 12000, sportEventTierId: laterTierList[0]?.id } }] });
-      expect(tierSetField.json<{ participants: Array<{ valuation?: { price?: number | null } | null }> }>().participants[0]?.valuation?.price ?? null).toBeNull();
+      expect(laterField.json()).toMatchObject({ participants: [{ valuation: { priceAssignedSource: 'AUTO_RANKING', sportEventTierId: laterTierList[0]?.id } }] });
+      expect(tierSetField.json<{ participants: Array<{ valuation?: { priceAssignedSource?: string | null } | null }> }>().participants[0]?.valuation?.priceAssignedSource ?? null).toBeNull();
       expect(await prisma.sportEventSlotTier.count({ where: { sportEventSlotId: roundOf32.id } })).toBe(2);
       expect(await prisma.sportEventSlotTier.count({ where: { sportEventSlotId: roundOf64.id, tierKey: 'B', tierNumber: 2 } })).toBe(0);
 

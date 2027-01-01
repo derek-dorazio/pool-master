@@ -148,12 +148,14 @@ export interface ContestTypeDefinition {
    * whose picks are. Whether one can be previewed on an event is `pickPreviewRefusal`.
    */
   readonly neverPreviewedReason: PickPreviewRefusal | null;
-  /** The most the type's own rules may be set to. What the rules schemas check, and `contestRulesLimits` sends. */
+  /** What the type's own rules may be set to. What the rules schemas check, and `contestRulesLimits` sends. */
   readonly rulesLimits: ContestTypeRulesLimits;
 }
 
-/** The most each rule a commissioner sets may be (#2107); null for a rule the contest type does not have. */
+/** The bounds of each rule a commissioner sets (#2107); null for a rule the contest type does not have. */
 export interface ContestTypeRulesLimits {
+  /** The fewest field members a budget roster may hold (#4428). */
+  readonly rosterSizeMin: number | null;
   /** The most field members a budget roster may hold. */
   readonly rosterSizeMax: number | null;
   /** The most field members a draw deals one entry. */

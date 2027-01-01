@@ -17,6 +17,9 @@ export interface ContestSetChoice { coveredSlotDefinitionIds: readonly string[];
 /** A contest asking which slot's set it picks from: its event, and what it chooses by. */
 export interface ContestSetAsk extends ContestSetChoice { sportEventId: string }
 
+/** A budget contest asking for the prices of the set it picks from: those for its number of picks (#4428). */
+export interface ContestPriceAsk extends ContestSetAsk { rosterSize: number }
+
 /** The event's own team set, its tier-set slot's, before any contest covers a slot. */
 export const OWN_TEAM_SET: ContestSetChoice = { coveredSlotDefinitionIds: [], setKind: TierSetKind.FIELD };
 

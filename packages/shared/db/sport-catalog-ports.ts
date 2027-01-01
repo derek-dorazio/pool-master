@@ -1211,7 +1211,8 @@ export interface SportEventRepository {
    * Active field rows with no price in one event slot's set (#2044): a root admin's readiness
    * count of the one event they open (#3974). An event can't be released while any remain in its
    * first slot's set (#93). Don't use for a list of events: no list shows it. Nor for tiers
-   * (`countUntieredActiveParticipants`).
+   * (`countUntieredActiveParticipants`). A row is priced for every number of picks in one write
+   * (`replaceSlotPrices`), so the fewest picks allowed answers for all (#4428).
    */
   countUnpricedActiveParticipants(slot: ValuedSlot): Promise<number>;
   /**
@@ -1430,7 +1431,7 @@ export type FedFieldFactsWrite = FedFactsWrite;
 /**
  * One save of field rows outside the sync (#3286): a save that writes any of a row's ranking, seed,
  * odds or status says who writes them (a root admin's, or the feed's value a removed correction
- * held out, #3502); one that writes only prices and tier moves carries none of them.
+ * held out, #3502); one that writes only tier moves carries none of them.
  */
 export type SportEventParticipantFieldUpdates =
   | { enterableFacts: EnterableFactsWrite; entries: readonly SportEventParticipantFieldUpdate[] }
@@ -1448,10 +1449,8 @@ export interface SportEventParticipantFieldUpdate<Patch extends SportEventPartic
    */
   valuation?: {
     slot: Pick<SportEventTierSlot, 'id' | 'sportEventId'>;
-    /** A manually set price, or null to clear it; undefined leaves the price alone. */
-    price?: number | null;
-    /** A manual move into another tier of the set, at this place in it; undefined leaves the tier alone. */
-    tier?: { sportEventSlotTierId: string; tierOrderIndex: number };
+    /** A manual move into another tier of the set, at this place in it. */
+    tier: { sportEventSlotTierId: string; tierOrderIndex: number };
   };
 }
 
@@ -1502,14 +1501,14 @@ export interface SportEventParticipantView {
 }
 
 /**
- * A field row with the standing root admin overrides that hold its valuation's tier and price by hand
+ * A field row with the standing root admin overrides that hold its valuation's tier by hand
  * (#3287), each null where the calculation's value stands: the root admin's field tab, a slot's field
  * on the pick page and what a write to a row answers with.
  *
  * Don't use for: a leaderboard, which shows no hand value (use `SportEventParticipantView`).
  */
 export interface FieldRowWithHandValues extends SportEventParticipantView {
-  handValues: { tierOverrideId: string | null; priceOverrideId: string | null };
+  handValues: { tierOverrideId: string | null };
 }
 
 /**
@@ -1674,7 +1673,7 @@ export interface SportEventParticipantRepository {
   findBySportEvents(sportEventIds: readonly string[]): Promise<SportEventParticipant[]>;
   /**
    * An event's field with everything a field screen shows of a row, in seed order, unseeded last
-   * (#1163) and what holds its tier and price by hand: the root admin's field tab. Each row's valuation
+   * (#1163) and what holds its tier by hand: the root admin's field tab. Each row's valuation
    * is in the set of the event slot `sportEventSlotId`, the event's tier-set slot, which the caller
    * asks `EventSetSlotReader.findContestSetSlots` for (#2044); none for an event with no such slot.
    *
@@ -1826,7 +1825,7 @@ export interface SportEventParticipantRepository {
    */
   createMany(sportEventId: string, rows: readonly SportEventParticipantCreate[], jobs?: readonly BackgroundJobRequest[]): Promise<void>;
   /**
-   * Patches field rows and their manual prices, all or none, in the name of who writes them by hand
+   * Patches field rows and their tier moves, all or none, in the name of who writes them by hand
    * (#3286): a row's ranking, seed, odds and status are facts the feed also writes.
    */
   updateMany(write: SportEventParticipantFieldUpdates, jobs?: readonly BackgroundJobRequest[]): Promise<void>;
@@ -1914,6 +1913,8 @@ export interface PickSheetScope {
   setKind: TierSetKind;
   /** The slot whose set values the rows; null when the event holds no set, so no row has a valuation. */
   sportEventSlotId: string | null;
+  /** The number of picks whose prices the rows show (`pricedRosterSizeOf`, #4428); null for a contest that picks without prices, whose rows show none. */
+  rosterSize: number | null;
 }
 
 /** Which rows `findPickSheetRows` reads: the named rows of one pick sheet. */
@@ -1933,7 +1934,7 @@ export interface PickSheetFieldRow {
   id: string;
   participantId: string;
   status: SportEventParticipantStatus;
-  /** Its valuation in the asked slot's set, or null where it has none there. */
+  /** Its valuation in the asked slot's set, its price the one for the asked number of picks, or null where it has none there. */
   valuation: { sportEventSlotTierId: string | null; price: number | null } | null;
 }
 
@@ -2044,10 +2045,23 @@ export interface TierAssignment {
   source: ValuationSource;
 }
 
-export interface PriceAssignment {
+/** A field row's price for budget contests of one number of picks (#4428). */
+export interface RosterSizePrice {
+  sportEventParticipantId: string;
+  rosterSize: number;
+  price: number;
+}
+
+/** A slot's prices asked for: those of budget contests of one number of picks (`findSlotPrices`). */
+export interface SlotPriceAsk {
+  sportEventSlotId: string;
+  rosterSize: number;
+}
+
+/** A field row's price in a slot and for a number of picks asked about (`findSlotPrices`). */
+export interface SlotPrice extends SlotPriceAsk {
   sportEventParticipantId: string;
   price: number;
-  source: ValuationSource;
 }
 
 /**
@@ -2057,22 +2071,21 @@ export interface PriceAssignment {
  */
 export type HandTierPlacement = Omit<TierAssignment, 'source' | 'sportEventSlotTierId'> & { sportEventSlotTierId: string };
 
-/** A valuation's tier, by its key, and its price: null for none. */
-export interface ValuationTierKeyAndPrice {
+/** A valuation's tier, by its key: null for none. */
+export interface ValuationTierKey {
   id: string;
   tierKey: string | null;
-  price: number | null;
 }
 
 /** The slot a valuation write is on: its id, and its event's, which its field rows are of. */
 export type ValuedSlot = Pick<SportEventTierSlot, 'id' | 'sportEventId'>;
 
-/** A field row's valuation in a slot's set: its id, the row, its tier's key and its price. */
-export interface RowValuation extends ValuationTierKeyAndPrice {
+/** A field row's valuation in a slot's set: its id, the row and its tier's key. */
+export interface RowValuation extends ValuationTierKey {
   sportEventParticipantId: string;
 }
 
-/** What a picked row shows of a slot's set: its tier's number and its price, each null where the set gives none. */
+/** What a picked row shows of a slot's set: its tier's number and its price for the number of picks asked about, each null where the set gives none. */
 export interface PickedRowValue {
   sportEventParticipantId: string;
   tierNumber: number | null;
@@ -2094,7 +2107,7 @@ export interface SeasonPoolRows {
 export interface SportEventSlotParticipantValuationRepository {
   /**
    * Every valuation in the slot's set of `setKind` (#2030), with or without a tier.
-   * Don't use for: where a tier's order ends (`findLastPlaces`).
+   * Don't use for: where a tier's order ends (`findLastPlaces`), or the rows' prices (`findSlotPrices`).
    */
   findBySlot(sportEventSlotId: string, setKind: TierSetKind): Promise<SportEventSlotParticipantValuation[]>;
   /**
@@ -2102,6 +2115,16 @@ export interface SportEventSlotParticipantValuationRepository {
    * Don't use for: one slot (`findBySlot`).
    */
   findBySlots(sportEventSlotIds: readonly string[], setKind: TierSetKind): Promise<SportEventSlotParticipantValuation[]>;
+  /**
+   * Each priced row of the slots asked about, with its price for budget contests of the number of
+   * picks each ask names (#4428), in one read however many asks: a budget contest's room, lineups
+   * and the check that a roster fits its cap. Never a size nobody asked for. A row not priced is
+   * left out; none for no asks.
+   * Don't use for: an entry's own picks (`findPickValuesOfRows`), the cheapest rows still open
+   * (`SportEventParticipantRepository.findCheapestOpenRows`), or whether a slot is priced
+   * (`SportEventRepository.countUnpricedActiveParticipants`).
+   */
+  findSlotPrices(asks: readonly SlotPriceAsk[]): Promise<SlotPrice[]>;
   /**
    * The highest place held in each of these tiers by a field row other than `exceptRowIds`, by
    * tier id, in one grouped read: where a row moved into the tier by hand is placed after. A tier
@@ -2111,7 +2134,8 @@ export interface SportEventSlotParticipantValuationRepository {
   findLastPlaces(sportEventSlotTierIds: readonly string[], exceptRowIds: readonly string[]): Promise<ReadonlyMap<string, number>>;
   /**
    * Each slot's team set as a whole-Season pool reads it (#3075), by slot, in one read however many
-   * slots: which of its field rows hold a tier and which a price. A slot id with no row is left out.
+   * slots: which of its field rows hold a tier and which a price. A row is priced for every number
+   * of picks in one write, so the fewest picks allowed answers for all. A slot id with no row is left out.
    * Returns: each row's team by participant id, and the Season the slot's event is in, whose teams
    * the pool is checked against.
    * Called by: `seasonPoolValues`, which asks the sport catalog for those Seasons' teams.
@@ -2119,25 +2143,26 @@ export interface SportEventSlotParticipantValuationRepository {
    */
   findSeasonPoolRows(sportEventSlotIds: readonly string[]): Promise<ReadonlyMap<string, SeasonPoolRows>>;
   /**
-   * Each valuation's tier, by its key, and its price, in one read (#3287): what a root admin
-   * override of either holds now. A valuation id with no row is left out.
+   * Each valuation's tier, by its key, in one read (#3287): what a root admin override of it holds
+   * now. A valuation id with no row is left out.
    */
-  findTierKeysAndPrices(valuationIds: readonly string[]): Promise<ValuationTierKeyAndPrice[]>;
+  findTierKeys(valuationIds: readonly string[]): Promise<ValuationTierKey[]>;
   /**
    * What the slot's set of `setKind` holds of these field rows, each by its row, in one read: the
    * values a root admin's save of those rows is compared with. A row with no valuation is left out;
    * none for no rows.
    * Don't use for: the whole set (`findBySlot`), valuations known by their own ids
-   * (`findTierKeysAndPrices`), or the ids alone (`findIdsOfRows`).
+   * (`findTierKeys`), or the ids alone (`findIdsOfRows`).
    */
   findOfRows(sportEventSlotId: string, setKind: TierSetKind, sportEventParticipantIds: readonly string[]): Promise<RowValuation[]>;
   /**
    * What the slot's set of `setKind` shows of these picked rows (#4096), each by its row, in one
-   * read: its tier's number and its price, for one entry's lineup on its opened leaderboard row. A
+   * read: its tier's number, and its price for a contest of `rosterSize` picks (null for one that
+   * picks without prices, which reads none), for one entry's lineup on its opened leaderboard row. A
    * row with no valuation is left out; none for no rows.
    * Don't use for: the whole set (`findBySlot`), or what a root admin's save compares (`findOfRows`).
    */
-  findPickValuesOfRows(sportEventSlotId: string, setKind: TierSetKind, sportEventParticipantIds: readonly string[]): Promise<PickedRowValue[]>;
+  findPickValuesOfRows(sportEventSlotId: string, setKind: TierSetKind, sportEventParticipantIds: readonly string[], rosterSize: number | null): Promise<PickedRowValue[]>;
   /**
    * The ids of these field rows' valuations in the slot's set of `setKind`, by field row, in one
    * read: what the overrides a save opens are keyed by, once the save has written each row's
@@ -2163,16 +2188,19 @@ export interface SportEventSlotParticipantValuationRepository {
     write: CalculatedFactsWrite;
   }): Promise<void>;
   /**
-   * The pricing calculation's prices, and on the slot the budget they were worked out from, all or
-   * none (#93, #2044), with what the calculation does to the overrides it met, as
-   * `assignSlotTiers`. Tiers are untouched.
+   * The pricing calculation's prices of these field rows, for every number of picks, in place of
+   * the ones they held, and on the slot the budget they were worked out from, all or none (#93,
+   * #4428). `source` is what put the field in the order they were priced in. Writes nothing when
+   * the slot and the rows already hold exactly these, and says so. A fixed number of statements
+   * however many rows and sizes. Tiers, and rows not named, are untouched.
+   * Called by: `SportEventTierService`, under the event's lock.
    */
-  assignSlotPrices(input: {
+  replaceSlotPrices(input: {
     slot: ValuedSlot;
     salaryCap: number;
-    assignments: readonly PriceAssignment[];
-    write: CalculatedFactsWrite;
-  }): Promise<void>;
+    source: ValuationSource;
+    prices: readonly RosterSizePrice[];
+  }): Promise<'MADE' | 'UNCHANGED'>;
 }
 
 /** A player row a player tier set places (#2030): the row, its player, and the team row it is on. */

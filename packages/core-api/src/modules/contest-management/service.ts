@@ -14,7 +14,7 @@ import type {
 } from '@poolmaster/shared/db';
 import type { ClutchCardOfferingReader } from '../sport-catalog/clutch-card-offering-reader';
 import type { SeasonSlotEventsReads } from '../events/season-slot-events-reader';
-import { OWN_TEAM_SET, type ContestSetAsk } from '../events/event-set-slot-reader';
+import { OWN_TEAM_SET, type ContestPriceAsk, type ContestSetAsk } from '../events/event-set-slot-reader';
 import type { SportEventTierGroup, SportEventTierService } from '../events/sport-event-tier-service';
 import type { ContestOpenedNotice, OpeningFacts } from '../notifications/contest-notices';
 import type { DomainEvents } from '../domain-events';
@@ -239,10 +239,10 @@ export interface ContestCreateSportEventReader {
   findSlots(sportEventIds: readonly string[]): Promise<Map<string, SportLeagueSeasonSlot[]>>;
   /**
    * The prices of the event's active golfers in the set each contest asked about picks from (#4416),
-   * in the order asked, in whole dollars, unpriced golfers left out: read together whatever the
+   * for a contest of its number of picks (#4428), in the order asked, in whole dollars, unpriced golfers left out: read together whatever the
    * number of asks (#3738). Empty where there are none.
    */
-  findActiveFieldPrices(asks: readonly ContestSetAsk[]): Promise<number[][]>;
+  findActiveFieldPrices(asks: readonly ContestPriceAsk[]): Promise<number[][]>;
   /**
    * Each event's games as the week-by-week checks count them (`EventGames`), read together whatever
    * the number of events (#3738), cancelled games left out: by slot definition, so each contest
@@ -1929,7 +1929,7 @@ export class ContestManagementService {
     // Every event's cap and prices in one read each, however many events (#3738), both of the set the contest picks from (#4416).
     const asks = sportEvents.map(({ id }) => ({ sportEventId: id, coveredSlotDefinitionIds: coverage.slotDefinitionIds, setKind: TierSetKind.FIELD }));
     const caps = await reads.tiers.salaryCapOfEach(asks);
-    const prices = await reads.events.findActiveFieldPrices(asks);
+    const prices = await reads.events.findActiveFieldPrices(asks.map((ask) => ({ ...ask, rosterSize: rules.rosterSize })));
     const salaryCaps = sportEvents.map((sportEvent, index) => this.assertBudgetRulesFit(sportEvent, rules, itemAt(caps, index, 'salary cap'), itemAt(prices, index, 'prices')));
     if (salaryCaps.some((salaryCap) => salaryCap !== salaryCaps[0])) {
       this.logger.warn({ salaryCaps }, 'contest management budget rules refused for events priced against different caps');

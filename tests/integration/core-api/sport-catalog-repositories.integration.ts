@@ -1372,7 +1372,7 @@ describe('SportEvent core repositories', () => {
       { sportEventId: oneSlot.id, sportLeagueId: oneSlot.sportLeagueId, playsField: true },
     ], await ownSetSlotIds([event.id, oneSlot.id]));
 
-    expect(fields.map((field) => [field.entry.sportEventId, field.valuation?.price])).toEqual([[event.id, 9000], [oneSlot.id, 5000]]);
+    expect(fields.map((field) => [field.entry.sportEventId, field.valuation?.sportEventSlotId])).toEqual([[event.id, semifinalSlotId], [oneSlot.id, oneSlotId]]);
   });
 
   it('keeps an event\'s tier set on the first slot an active tiered or budget template lists, not a play-in before it, prices its field from there, and reads another slot\'s prices when named (#2044)', async () => {
@@ -1416,7 +1416,7 @@ describe('SportEvent core repositories', () => {
     expect(tierSlots.map((slot) => [slot.id, slot.slotDefinitionId, slot.holdsTierSet, slot.isTierSetSlot])).toEqual([
       [playInSlotId, playInDefinition, false, false], [roundOf64SlotId, roundOf64Definition, true, true],
     ]);
-    expect([field.map((fieldRow) => fieldRow.valuation?.price), playInField.map((fieldRow) => fieldRow.valuation?.price)]).toEqual([[9000], [7000]]);
+    expect([field.map((fieldRow) => fieldRow.valuation?.sportEventSlotId), playInField.map((fieldRow) => fieldRow.valuation?.sportEventSlotId)]).toEqual([[roundOf64SlotId], [playInSlotId]]);
   });
 
   it('keeps a released event\'s tier set on the slot it was built for when its tiered template is switched off, the field still priced from there after the next field sync (#2226)', async () => {
@@ -1457,7 +1457,7 @@ describe('SportEvent core repositories', () => {
     // the round of 64, and the play-in holds no set, so the sync builds none there to take over.
     for (const [tierSlots, field] of [before, after]) {
       expect(tierSlots.map((slot) => [slot.id, slot.holdsTierSet, slot.isTierSetSlot])).toEqual([[playInSlotId, false, false], [roundOf64SlotId, true, true]]);
-      expect(field.map((fieldRow) => fieldRow.valuation?.price)).toEqual([9000]);
+      expect(field.map((fieldRow) => fieldRow.valuation?.sportEventSlotId)).toEqual([roundOf64SlotId]);
     }
     expect(await getPrisma().sportEventSlot.findUniqueOrThrow({ where: { id: playInSlotId }, select: { platformTierProfileId: true, salaryCap: true } }))
       .toEqual({ platformTierProfileId: null, salaryCap: null });
@@ -1501,7 +1501,7 @@ describe('SportEvent core repositories', () => {
 
     for (const [tierSlots, field] of [before, after]) {
       expect(tierSlots.map((slot) => [slot.id, slot.holdsTierSet, slot.isTierSetSlot])).toEqual([[roundOf64SlotId, false, false], [roundOf32SlotId, true, true]]);
-      expect(field.map((fieldRow) => fieldRow.valuation?.price)).toEqual([9000]);
+      expect(field.map((fieldRow) => fieldRow.valuation?.sportEventSlotId)).toEqual([roundOf32SlotId]);
     }
     expect(await getPrisma().sportEventSlot.findUniqueOrThrow({ where: { id: roundOf64SlotId }, select: { platformTierProfileId: true, salaryCap: true } }))
       .toEqual({ platformTierProfileId: null, salaryCap: null });

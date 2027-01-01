@@ -16,8 +16,8 @@ export interface RowsHeldByOverrides {
 }
 
 /**
- * Which of these field rows of one event a standing override holds: one on the row itself, or on its tier or
- * price in any slot's set (#3287). Two reads for the batch, none for no rows.
+ * Which of these field rows of one event a standing override holds: one on the row itself, or on its
+ * tier in any slot's set (#3287). Two reads for the batch, none for no rows.
  */
 export async function fieldRowsHeldByOverrides(
   overrides: Pick<AdminOverrideRepository, 'standingOverridesOn' | 'standingOverridesOnValuationsOf'>,
@@ -30,7 +30,7 @@ export async function fieldRowsHeldByOverrides(
   return { held: new Set(standing.map(fieldRowOfOverride)), overrides: standing };
 }
 
-/** The field row an override of a field row, or of its tier or price, is about; an override of anything else was asked by mistake. */
+/** The field row an override of a field row, or of its tier, is about; an override of anything else was asked by mistake. */
 function fieldRowOfOverride({ id, where }: StandingAdminOverride): string {
   switch (where.subject) {
     case AdminOverrideSubject.FIELD_ROW:

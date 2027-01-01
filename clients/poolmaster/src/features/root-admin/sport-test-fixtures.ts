@@ -186,7 +186,7 @@ export function fieldEntryFixture(
   };
 }
 
-/** A valuation for a field entry: its tier (by id), place in the tier, and price. */
+/** A valuation for a field entry: its tier (by id) and place in the tier. */
 export function valuationFixture(
   overrides: Partial<NonNullable<SportEventParticipantDto['valuation']>> = {},
 ): NonNullable<SportEventParticipantDto['valuation']> {
@@ -196,9 +196,7 @@ export function valuationFixture(
     tierOrderIndex: null,
     tierAssignedSource: null,
     tierOverrideId: null,
-    price: null,
     priceAssignedSource: null,
-    priceOverrideId: null,
     ...overrides,
   };
 }
@@ -308,10 +306,10 @@ export const GOLF_SPORT_FIXTURE: SportDto = {
 
 /** The two pricing profiles (#4427), the default first, as `listPricingProfiles` answers them. */
 export function pricingProfilesFixture(): PricingProfileDefinitionDto[] {
-  const curve = { budget: 50000, unit: 100, topSharePercent: 24, floorSharePercent: 12, steepness: 4 };
+  const bands = { budget: 50000, bandWidthGrowth: 1.5, bandPriceStep: 0.65 };
   return [
-    { code: 'STANDARD', description: 'The default, ordered by odds first.', sources: ['ODDS', 'SEED', 'RANKING'], ...curve },
-    { code: 'STANDARD_BY_SEED', description: 'Ordered by seed first.', sources: ['SEED', 'ODDS', 'RANKING'], ...curve },
+    { code: 'STANDARD', description: 'The default, ordered by odds first.', sources: ['ODDS', 'SEED', 'RANKING'], ...bands },
+    { code: 'STANDARD_BY_SEED', description: 'Ordered by seed first.', sources: ['SEED', 'ODDS', 'RANKING'], ...bands },
   ];
 }
 

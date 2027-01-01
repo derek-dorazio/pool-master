@@ -1,4 +1,3 @@
-import { CALCULATED_PRICES } from '../../support/calculated-writes';
 import { overrideDepsOf } from '../../support/tier-overrides';
 import { recordingDerivations } from '../../support/event-derivations';
 import { expect, jest } from '@jest/globals';
@@ -26,7 +25,7 @@ import { SportEventAutoReleaseScheduler } from '../../../packages/core-api/src/m
 import { SportEventBracketService } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { SportEventRoundService } from '../../../packages/core-api/src/modules/events/sport-event-round-service';
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
-import { pricingProfileDefinitions, STANDARD_PRICING } from '../../support/budget-pricing';
+import { pricingProfileDefinitions, samePriceForEverySize, STANDARD_PRICING } from '../../support/budget-pricing';
 import { inMemoryBackgroundJobs, testCurrentJobStart, calledVia, viaSweep, viaAdmin, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { eventOwnFacts, slotDatesOver, InMemorySportEvents, NO_BRACKET_SEATS, UNCONTENDED_EVENT_ROWS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { fakeContestRepo } from '../../support/repo-fakes';
@@ -121,10 +120,11 @@ async function readySyncedDraft(store: InMemorySportEvents, sportLeagueId: strin
     return store.addToField(event.id, participantId);
   });
   await store.valuationRepo().assignTiers(store.tierSetSlotOf(event.id), entries.map((entry, index) => ({ sportEventParticipantId: entry.id, sportEventSlotTierId: tierId, tierOrderIndex: index + 1, source: 'MANUAL' })));
-  await store.valuationRepo().assignSlotPrices({ write: CALCULATED_PRICES,
+  await store.valuationRepo().replaceSlotPrices({
     slot: store.tierSetSlotOf(event.id),
     salaryCap: STANDARD_PRICING.budget,
-    assignments: entries.map((entry) => ({ sportEventParticipantId: entry.id, price: 6000, source: 'AUTO_RANKING' })),
+    source: 'AUTO_RANKING',
+    prices: samePriceForEverySize(entries.map((entry) => ({ sportEventParticipantId: entry.id, price: 6000 }))),
   });
   return event;
 }

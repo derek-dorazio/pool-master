@@ -37,6 +37,7 @@ import {
   ParticipantPickRefusal,
   participantPickRefusal,
   ContestEntryMethod,
+  pricedRosterSizeOf,
 } from '@poolmaster/shared/domain';
 import {
   type SportEventRow,
@@ -294,7 +295,7 @@ export class EntryPickChangeService {
     const [membership, sheet] = await Promise.all([
       this.deps.squadMemberships.findBySquadAndUser(entry.squadId, actorUserId),
       // The set the contest picks from: the first slot it covers holding one (#2044).
-      this.deps.tiers.getPickSheet(sportEvent.id, contestSetChoice(typeDefinition, contestRoundCoverage(contest).slotDefinitionIds)),
+      this.deps.tiers.getPickSheet(sportEvent.id, contestSetChoice(typeDefinition, contestRoundCoverage(contest).slotDefinitionIds), pricedRosterSizeOf(configuration?.rules)),
     ]);
     if (!isActiveSquadMembership(membership)) throw selectionErrors.entryAccessDenied();
 

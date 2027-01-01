@@ -21,7 +21,7 @@ describe('contest rules sentence', () => {
     expect(formatContestRules({ contestType: ContestType.RANDOM_DRAW, picksPerEntry: 2, countedScores: 1 }, { tierCount: 3, rosterSize: null }, HORSE, null))
       .toBe('The draw deals each entry 2 horses at random. The best score counts.');
     expect(parseContestRules({ ...SETUP_RULES_VALUES, rosterSize: '13' }, ContestType.BUDGET_PICK, NO_TIERS, HORSE).error)
-      .toMatch(/^Horses per entry must be between 1 and/);
+      .toMatch(/^Horses per entry must be between 3 and/);
   });
 
   it('names every contest type in plain words, so a new type without a name fails', () => {

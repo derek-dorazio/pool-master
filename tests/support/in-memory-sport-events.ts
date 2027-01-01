@@ -46,6 +46,7 @@ import type {
   SportEventRoundSchedule,
   SportEventSlotTierDefinition,
   ValuedSlot,
+  SlotPrice,
   HandTierPlacement,
   TierAssignment,
   SportEventSlotTierRepository,
@@ -68,7 +69,7 @@ import { EventFactEntries } from '../../packages/core-api/src/modules/events/eve
 import { AdminOverrideEntries } from '../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { factAt } from './standing-overrides';
 import { AdminOverrideStatus, type AdminOverrideFact, type AdminOverrideKey, type AdminOverrideScope, type StandingAdminOverride, isInField } from '@poolmaster/shared/domain';
-import { type CompetitionFormat, ContestType, PricingProfile, type HandEntryState, StartPrecision, sportEventEndsBy, type StartWithPrecision, eventSlotSets, contestPlayerSetSlot, contestTierSetSlot, type ContestSetSlot, EventGrouping, eventNameOf, compareMatchPlaces, compareInPlayOrder, LeaguePhase, type PlayOrderSlot, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, type ProviderCode, ProviderSyncKind, ProviderSyncStart, syncProviderOf, isScheduledGameDueForScores, gameKickoffWithPrecisionOf, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isRoundCalledOff, isRoundOfMatchesCalledOff, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing, homeAwayOf } from '@poolmaster/shared/domain';
+import { BUDGET_RULES_LIMITS, type CompetitionFormat, ContestType, PricingProfile, type HandEntryState, StartPrecision, sportEventEndsBy, type StartWithPrecision, eventSlotSets, contestPlayerSetSlot, contestTierSetSlot, type ContestSetSlot, EventGrouping, eventNameOf, compareMatchPlaces, compareInPlayOrder, LeaguePhase, type PlayOrderSlot, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, type ProviderCode, ProviderSyncKind, ProviderSyncStart, syncProviderOf, isScheduledGameDueForScores, gameKickoffWithPrecisionOf, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isRoundCalledOff, isRoundOfMatchesCalledOff, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing, homeAwayOf } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   AutoReleaseCheck,
@@ -552,6 +553,8 @@ export class InMemorySportEvents {
   /** Each event slot's team tier set (#2044); in the store an event slot's id is its Season slot's. */
   tierRows: SportEventSlotTier[] = [];
   valuationRows: SportEventSlotParticipantValuation[] = [];
+  /** Each priced row's price for every number of picks (#4428), by event slot. */
+  priceRows: SlotPrice[] = [];
   /** What each event slot's set was last tiered and priced with, by slot id; absent until it is. */
   slotTierSettings = new Map<string, SlotTierSettings>();
   slotSalaryCaps = new Map<string, number>();
@@ -1029,7 +1032,7 @@ export class InMemorySportEvents {
       countUnpricedActiveParticipants: async (slot: ValuedSlot) => this.field.filter((row) => (
         row.sportEventId === slot.sportEventId
         && row.status === SportEventParticipantStatus.ACTIVE
-        && !this.valuationRows.some((valuation) => valuation.sportEventSlotId === slot.id && valuation.sportEventParticipantId === row.id && valuation.price !== null)
+        && !this.priceRows.some((price) => price.sportEventSlotId === slot.id && price.sportEventParticipantId === row.id && price.rosterSize === BUDGET_RULES_LIMITS.rosterSizeMin)
       )).length,
       // The fake keeps team (FIELD) sets only, as its tier reads do.
       countTiers: async (ids, setKinds) => new Map(setKinds.map((setKind) => [setKind, count(ids, (id) => (setKind === TierSetKind.FIELD ? this.tierRows.filter((row) => row.sportEventSlotId === id).length : 0))] as const)),
@@ -1168,11 +1171,6 @@ export class InMemorySportEvents {
         if (value !== undefined) Reflect.set(row, key, nullable(value));
       }
     };
-    const setPrice = (slot: ValuedSlot, id: string, price: number | null) => {
-      const valuation = this.valuationIn(slot, id);
-      // A hand price leaves the calculation's basis as it was: the admin override says who set it (#3287).
-      valuation.price = price;
-    };
     const setTier = (slot: ValuedSlot, id: string, tier: { sportEventSlotTierId: string; tierOrderIndex: number }) => {
       Object.assign(this.valuationIn(slot, id), tier);
     };
@@ -1254,14 +1252,14 @@ export class InMemorySportEvents {
         for (const entry of entries) {
           apply(this.field.find((row) => row.id === entry.id) as SportEventParticipant, entry.updates);
           const { valuation } = entry;
-          if (valuation?.price !== undefined) setPrice(valuation.slot, entry.id, valuation.price);
-          if (valuation?.tier !== undefined) setTier(valuation.slot, entry.id, valuation.tier);
+          if (valuation !== undefined) setTier(valuation.slot, entry.id, valuation.tier);
         }
       },
       delete: async (id, jobs) => {
         this.backgroundJobs.push(...(jobs ?? []));
         this.field = this.field.filter((row) => row.id !== id);
         this.valuationRows = this.valuationRows.filter((row) => row.sportEventParticipantId !== id);
+        this.priceRows = this.priceRows.filter((row) => row.sportEventParticipantId !== id);
       },
       deleteMany: async (ids, jobs) => {
         this.backgroundJobs.push(...(jobs ?? []));
@@ -1374,11 +1372,16 @@ export class InMemorySportEvents {
     };
   }
 
+  /** A field row's price in its event's sets for a contest of `rosterSize` picks (#4428), the fewest when none is named; null when unpriced. */
+  priceOf(sportEventParticipantId: string, rosterSize = 3): number | null {
+    return this.priceRows.find((row) => row.sportEventParticipantId === sportEventParticipantId && row.rosterSize === rosterSize)?.price ?? null;
+  }
+
   /** A field row's valuation in the slot's set, made empty when it has none. */
   private valuationIn(slot: ValuedSlot, sportEventParticipantId: string): SportEventSlotParticipantValuation {
     let row = this.valuationRows.find((candidate) => candidate.sportEventSlotId === slot.id && candidate.sportEventParticipantId === sportEventParticipantId);
     if (!row) {
-      row = stamp({ id: this.id('valuation'), sportEventSlotId: slot.id, sportEventParticipantId, sportEventSlotTierId: null, tierOrderIndex: null, tierAssignedSource: null, price: null, priceAssignedSource: null });
+      row = stamp({ id: this.id('valuation'), sportEventSlotId: slot.id, sportEventParticipantId, sportEventSlotTierId: null, tierOrderIndex: null, tierAssignedSource: null, priceAssignedSource: null });
       this.valuationRows.push(row);
     }
     return row;
@@ -1465,10 +1468,10 @@ export class InMemorySportEvents {
       },
       findOfRows: async (slotId, _setKind, rowIds) => this.valuationRows
         .filter((row) => row.sportEventSlotId === slotId && rowIds.includes(row.sportEventParticipantId))
-        .map((row) => ({ id: row.id, sportEventParticipantId: row.sportEventParticipantId, tierKey: this.tierRows.find((tier) => tier.id === row.sportEventSlotTierId)?.tierKey ?? null, price: row.price })),
-      findPickValuesOfRows: async (slotId, _setKind, rowIds) => this.valuationRows
+        .map((row) => ({ id: row.id, sportEventParticipantId: row.sportEventParticipantId, tierKey: this.tierRows.find((tier) => tier.id === row.sportEventSlotTierId)?.tierKey ?? null })),
+      findPickValuesOfRows: async (slotId, _setKind, rowIds, rosterSize) => this.valuationRows
         .filter((row) => row.sportEventSlotId === slotId && rowIds.includes(row.sportEventParticipantId))
-        .map((row) => ({ sportEventParticipantId: row.sportEventParticipantId, tierNumber: this.tierRows.find((tier) => tier.id === row.sportEventSlotTierId)?.tierNumber ?? null, price: row.price })),
+        .map((row) => ({ sportEventParticipantId: row.sportEventParticipantId, tierNumber: this.tierRows.find((tier) => tier.id === row.sportEventSlotTierId)?.tierNumber ?? null, price: rosterSize === null ? null : this.priceOf(row.sportEventParticipantId, rosterSize) })),
       findIdsOfRows: async (slotId, _setKind, rowIds) => new Map(this.valuationRows
         .filter((row) => row.sportEventSlotId === slotId && rowIds.includes(row.sportEventParticipantId))
         .map((row) => [row.sportEventParticipantId, row.id])),
@@ -1480,15 +1483,26 @@ export class InMemorySportEvents {
         place(slot, assignments);
         this.slotTierSettings.set(slot.id, { ...tierSettings });
       },
-      assignSlotPrices: async ({ slot, salaryCap, assignments }) => {
-        for (const assignment of assignments) {
-          Object.assign(this.valuationIn(slot, assignment.sportEventParticipantId), { price: assignment.price, priceAssignedSource: assignment.source });
-        }
+      findSlotPrices: async (asks) => this.priceRows
+        .filter((row) => asks.some((ask) => ask.sportEventSlotId === row.sportEventSlotId && ask.rosterSize === row.rosterSize))
+        .map((row) => ({ ...row })),
+      replaceSlotPrices: async ({ slot, salaryCap, source, prices }) => {
+        const ids = new Set(prices.map((price) => price.sportEventParticipantId));
+        const replaced = (row: SlotPrice) => row.sportEventSlotId === slot.id && ids.has(row.sportEventParticipantId);
+        const held = this.priceRows.filter(replaced);
+        const same = this.slotSalaryCaps.get(slot.id) === salaryCap
+          && held.length === prices.length
+          && prices.every((price) => held.some((row) => row.sportEventParticipantId === price.sportEventParticipantId && row.rosterSize === price.rosterSize && row.price === price.price))
+          && [...ids].every((id) => this.valuationIn(slot, id).priceAssignedSource === source);
+        if (same) return 'UNCHANGED';
+        for (const id of ids) this.valuationIn(slot, id).priceAssignedSource = source;
+        this.priceRows = [...this.priceRows.filter((row) => !replaced(row)), ...prices.map((price) => ({ sportEventSlotId: slot.id, ...price }))];
         this.slotSalaryCaps.set(slot.id, salaryCap);
+        return 'MADE';
       },
-      findTierKeysAndPrices: async (valuationIds) => this.valuationRows
+      findTierKeys: async (valuationIds) => this.valuationRows
         .filter((row) => valuationIds.includes(row.id))
-        .map((row) => ({ id: row.id, tierKey: this.tierRows.find((tier) => tier.id === row.sportEventSlotTierId)?.tierKey ?? null, price: row.price })),
+        .map((row) => ({ id: row.id, tierKey: this.tierRows.find((tier) => tier.id === row.sportEventSlotTierId)?.tierKey ?? null })),
     };
   }
 
@@ -1508,7 +1522,7 @@ export class InMemorySportEvents {
       participant: { ...(this.participants.find((participant) => participant.id === entry.participantId) as SportLeagueParticipant) },
       valuation: valuation ? { ...valuation } : null,
       // The fake holds no admin overrides.
-      handValues: { tierOverrideId: null, priceOverrideId: null },
+      handValues: { tierOverrideId: null },
       standing: standing ? { ...standing } : null,
       fieldResults: this.fieldSideRows
         .filter((row) => row.sportEventParticipantId === entry.id)

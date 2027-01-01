@@ -356,7 +356,7 @@ describe('horse racing contest — read and settled from the finishing order', (
         }),
         contestId: contest.id,
         templateId: await contestTemplateId(prisma, contest.id),
-        rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: 'BUDGET_PICK', rosterSize: 2, countedScores: 2 }),
+        rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: 'BUDGET_PICK', rosterSize: 3, countedScores: 2 }),
       },
     });
     const [winners, scratch] = await Promise.all([

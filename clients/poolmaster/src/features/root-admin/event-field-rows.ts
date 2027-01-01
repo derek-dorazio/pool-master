@@ -16,19 +16,18 @@ export type EventFieldRow = {
   /** The tier's number, so the column sorts tier 1 first; null when untiered. */
   tierNumber: number | null;
   tierLabel: string | null;
-  price: number | null;
   setBy: FieldValueSetBy | null;
   feedId: string | null;
   lastInFeedAt: string | null;
 };
 
 /**
- * Manual when a standing admin override holds its tier or price, so automatic tiering or pricing
- * keeps that value; Auto when either was set by the calculation; null when neither is set.
+ * Manual when a standing admin override holds its tier, so automatic tiering keeps it; Auto when
+ * its tier or its prices were set by the calculation; null when neither is set.
  */
 export function fieldValueSetBy(valuation: SportEventParticipantDto['valuation']): FieldValueSetBy | null {
   if (valuation === null) return null;
-  if (valuation.tierOverrideId !== null || valuation.priceOverrideId !== null) return FieldValueSetBy.MANUAL;
+  if (valuation.tierOverrideId !== null) return FieldValueSetBy.MANUAL;
   return valuation.tierAssignedSource !== null || valuation.priceAssignedSource !== null ? FieldValueSetBy.AUTO : null;
 }
 
@@ -55,7 +54,6 @@ export function eventFieldRows(
       oddsToWin: entry.oddsToWin,
       tierNumber: tier?.tierNumber ?? null,
       tierLabel: tier === undefined ? null : tierLabel(tier.tierNumber),
-      price: entry.valuation?.price ?? null,
       setBy: fieldValueSetBy(entry.valuation),
       feedId: feed?.feedId ?? null,
       lastInFeedAt: feed?.lastInFeedAt ?? null,

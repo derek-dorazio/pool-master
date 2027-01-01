@@ -1,5 +1,5 @@
 /**
- * A root admin's overrides of Event Field rows and of their tier and price in a slot's set, kept in
+ * A root admin's overrides of Event Field rows and of their tier in a slot's set, kept in
  * memory (#3286, #3287): what the field and tier services read standing and record entries through,
  * for unit tests of the hand writes and of the calculation that keeps them.
  */
@@ -36,7 +36,7 @@ export class InMemoryFieldRowOverrides implements FieldRowOverrides {
 
   /**
    * `eventOf` names the event a field row is on: where an override of it stands; `valuationOf` where
-   * a valuation stands, for an override of its tier or price.
+   * a valuation stands, for an override of its tier.
    */
   constructor(
     private readonly eventOf: (sportEventParticipantId: string) => string,
@@ -114,7 +114,7 @@ export class InMemoryFieldRowOverrides implements FieldRowOverrides {
 
   /** A fact's location: on its field row, or on the valuation its subject id names. */
   private placeOf(fact: AdminOverrideFact, subjectId: string) {
-    if (fact === AdminOverrideFactValue.SLOT_VALUATION_TIER || fact === AdminOverrideFactValue.SLOT_VALUATION_PRICE) {
+    if (fact === AdminOverrideFactValue.SLOT_VALUATION_TIER) {
       const { sportEventId, sportEventParticipantId, seasonSlotId } = this.valuationOf(subjectId);
       return factAt(fact, { sportEventId, sportEventParticipantId, seasonSlotId, valuationId: subjectId });
     }
