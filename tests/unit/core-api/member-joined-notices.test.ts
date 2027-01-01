@@ -17,6 +17,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { inMemoryEmailMessages, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
 import { inMemoryLeagueWorld, type InMemoryLeagueWorld } from '../../support/in-memory-league-world';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
+import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
 
 /** 9am US Eastern (daylight time) on Thursday 2026-10-22. */
@@ -68,7 +69,7 @@ describe('MemberJoinedNotices', () => {
      */
     const sweep = async (now: Date): Promise<void> => {
       await sweepPart.queueDue(now);
-      await new BackgroundJobRunner({ tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
+      await new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
         unitOfWork: passThroughUnitOfWork,
         jobs: jobRows,
         handlers: jobHandlers({ LEAGUE_MEMBER_JOINED_EMAILS: memberJoinedNextDayJobHandler(service) }),

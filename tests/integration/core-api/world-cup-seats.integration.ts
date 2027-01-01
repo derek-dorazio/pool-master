@@ -13,6 +13,7 @@ import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
 import { asRootAdminRequest, cleanupTestData, createTestUser, getApp, getPrisma, getProviderRegistry, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { okBody } from '../list-route-seeds';
 import { selectSyncProvider } from '../../support/league-sync';
+import { kindDefinitionOf } from '../../support/slot-kind-definitions';
 
 /** The FIFA World Cup league the baseline seeds. */
 const WORLD_CUP = '1015d5a8-22d1-482d-ba6a-d41c672e32b8';
@@ -104,7 +105,7 @@ describe('the World Cup\'s round-of-32 seats (migration 043800)', () => {
   it('reads as a bracket from the round of 32 to the final with no shape problem', async () => {
     const { slots } = await postseason();
     const { matches, problems } = bracketFromSeats(
-      slots.map((slot) => ({ slotId: slot.id, slotKind: slot.slotKind, pairing: slot.pairing })),
+      slots.map((slot) => ({ slotId: slot.id, kindDefinition: kindDefinitionOf(slot.slotKind), pairing: slot.pairing })),
       slots.flatMap((slot) => slot.bracketSeats.map(({ id, ...seat }) => ({ ...seat, seatId: id, slotId: slot.id, participantId: null, teamSetAt: null }))),
     );
     expect(problems).toEqual([]);
@@ -116,7 +117,7 @@ describe('the World Cup\'s round-of-32 seats (migration 043800)', () => {
   it('gives FIFA\'s published pairings from the round of 16 to the final under the generic rule', async () => {
     const { slots, codeOf } = await postseason();
     const { matches } = bracketFromSeats(
-      slots.map((slot) => ({ slotId: slot.id, slotKind: slot.slotKind, pairing: slot.pairing })),
+      slots.map((slot) => ({ slotId: slot.id, kindDefinition: kindDefinitionOf(slot.slotKind), pairing: slot.pairing })),
       slots.flatMap((slot) => slot.bracketSeats.map(({ id, ...seat }) => ({ ...seat, seatId: id, slotId: slot.id, participantId: null, teamSetAt: null }))),
     );
     const roundOf32Slot = slots.find((slot) => slot.slotKind === SlotKind.ROUND_OF_32);

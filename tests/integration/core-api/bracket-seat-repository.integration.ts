@@ -1,3 +1,4 @@
+import { kindDefinitionOf } from '../../support/slot-kind-definitions';
 import { StartPrecision } from '@poolmaster/shared/domain';
 /**
  * The Prisma adapter for a postseason event's bracket seats (#2182) against real Postgres: the
@@ -106,8 +107,8 @@ describe('PrismaBracketSeatRepository, and the readers that join its seats to th
     const read = await asWriteRouteCalls(seatsOver(getAppPrisma())).findForEvent(playoff.eventId);
 
     expect(read?.rounds).toEqual([
-      { roundNumber: 1, seasonSlotId: playoff.semifinalId, slotKind: SlotKind.SEMIFINAL, pairing: SlotPairing.FIXED },
-      { roundNumber: 2, seasonSlotId: playoff.finalId, slotKind: SlotKind.FINAL, pairing: SlotPairing.FIXED },
+      { roundNumber: 1, seasonSlotId: playoff.semifinalId, kindDefinition: kindDefinitionOf(SlotKind.SEMIFINAL), pairing: SlotPairing.FIXED },
+      { roundNumber: 2, seasonSlotId: playoff.finalId, kindDefinition: kindDefinitionOf(SlotKind.FINAL), pairing: SlotPairing.FIXED },
     ]);
     expect(read?.seats.map((seat) => [seat.slotId, seat.seed, seat.matchNumber, seat.startingSideNumber, seat.participantId]).sort()).toEqual([
       [playoff.semifinalId, 1, 1, 1, null], [playoff.semifinalId, 2, 1, 2, null], [playoff.semifinalId, 3, 2, 1, null], [playoff.semifinalId, 4, 2, 2, null],

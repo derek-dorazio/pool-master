@@ -38,6 +38,7 @@ import { routeUnitOfWorkOverADouble } from '../../support/unit-of-work';
 import { testDomainEvents } from '../../support/domain-events';
 import { inUnitOfWork } from '../../../packages/core-api/src/core/unit-of-work';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
+import { kindDefinitionOf } from '../../support/slot-kind-definitions';
 
 const EVENT_ID = 'event-1';
 const LEAGUE_ID = 'league-1';
@@ -50,8 +51,8 @@ function seat(slotId: string, seedGroupId: string, seed: number, matchNumber: nu
 function playoff(seats: BracketSeat[], fieldSource: CompetitionFieldSource = CompetitionFieldSource.FEED): EventBracketSeats {
   return {
     rounds: [
-      { roundNumber: 1, seasonSlotId: 'SF', slotKind: SlotKind.SEMIFINAL, pairing: SlotPairing.FIXED },
-      { roundNumber: 2, seasonSlotId: 'F', slotKind: SlotKind.FINAL, pairing: SlotPairing.FIXED },
+      { roundNumber: 1, seasonSlotId: 'SF', kindDefinition: kindDefinitionOf(SlotKind.SEMIFINAL), pairing: SlotPairing.FIXED },
+      { roundNumber: 2, seasonSlotId: 'F', kindDefinition: kindDefinitionOf(SlotKind.FINAL), pairing: SlotPairing.FIXED },
     ],
     seats,
     seedGroups: [{ id: 'LEAGUE', name: 'League', conferenceId: null }],
@@ -288,9 +289,9 @@ describe('BracketSeatService', () => {
   it('raises a THIRD_PLACE_SOURCE_MISMATCH error, not the seats error, and loads no bracket when a third-place round follows no pair of semifinals', async () => {
     const seats = playoff([seat('QF', 'LEAGUE', 1, 1, 1), seat('QF', 'LEAGUE', 4, 1, 2), seat('QF', 'LEAGUE', 2, 2, 1), seat('QF', 'LEAGUE', 3, 2, 2)]);
     seats.rounds = [
-      { roundNumber: 1, seasonSlotId: 'QF', slotKind: SlotKind.QUARTERFINAL, pairing: SlotPairing.FIXED },
-      { roundNumber: 2, seasonSlotId: '3P', slotKind: SlotKind.THIRD_PLACE, pairing: SlotPairing.FIXED },
-      { roundNumber: 3, seasonSlotId: 'F', slotKind: SlotKind.FINAL, pairing: SlotPairing.FIXED },
+      { roundNumber: 1, seasonSlotId: 'QF', kindDefinition: kindDefinitionOf(SlotKind.QUARTERFINAL), pairing: SlotPairing.FIXED },
+      { roundNumber: 2, seasonSlotId: '3P', kindDefinition: kindDefinitionOf(SlotKind.THIRD_PLACE), pairing: SlotPairing.FIXED },
+      { roundNumber: 3, seasonSlotId: 'F', kindDefinition: kindDefinitionOf(SlotKind.FINAL), pairing: SlotPairing.FIXED },
     ];
     const { service, event, raised } = harness({ seats });
 
@@ -624,7 +625,7 @@ describe('a root admin\'s Season play-in links (10h.2f.2)', () => {
   const FOUR_SEAT = 'SF-LEAGUE-4';
   const eventSeats: EventBracketSeats = {
     ...playoff(SEATS, CompetitionFieldSource.SEATS),
-    rounds: [{ roundNumber: 1, seasonSlotId: 'PI', slotKind: SlotKind.PLAY_IN, pairing: SlotPairing.FIXED }, ...playoff([]).rounds.map((round) => ({ ...round, roundNumber: round.roundNumber + 1 }))],
+    rounds: [{ roundNumber: 1, seasonSlotId: 'PI', kindDefinition: kindDefinitionOf(SlotKind.PLAY_IN), pairing: SlotPairing.FIXED }, ...playoff([]).rounds.map((round) => ({ ...round, roundNumber: round.roundNumber + 1 }))],
   };
   const playInSlot = (event: SeasonSlotBracketSeats['event']): SeasonSlotBracketSeats => ({
     ...season(SEATS, event),

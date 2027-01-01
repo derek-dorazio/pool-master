@@ -152,6 +152,7 @@ import { EventReleaseFactsReader } from '../../packages/core-api/src/modules/eve
 import { OWN_TEAM_SET } from '../../packages/core-api/src/modules/events/event-set-slot-reader';
 import type { CompetitionFormat } from '@poolmaster/shared/domain';
 import type { SystemConfig } from '../../packages/core-api/src/core/config';
+import { backgroundJobTypeDefinitions } from '../support/background-job-type-definitions';
 import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, TEST_JOB_RUNNER_TUNING, TEST_TUNING, TEST_JWT_CREDENTIAL, TEST_JWT_SECRET, testSystemConfig, type SystemConfigOverrides } from '../support/system-config';
 
 const JWT_SECRET = TEST_JWT_SECRET;
@@ -255,6 +256,7 @@ export function integrationIdentityMappings(findings: ProviderSyncFindingService
     games: ports.sportEventRoundMatchGames,
     participants: ports.participantProviderMappings,
     findings,
+    kindDefinitions: ports.syncFindingKindDefinitions,
   });
 }
 
@@ -552,7 +554,7 @@ export function integrationBackgroundJobs(prisma: AppDatabase = getAppPrisma()):
     // A job given up after its leases kept lapsing fails the sync runs it left in progress (#1828).
     runWith(handlers, abandonedRuns = buildProviderSyncRunLedger(adapters, { now: () => new Date() })) {
       // A real unit of work, as index.ts wires it: a handler that throws rolls its writes back.
-      const runner = new BackgroundJobRunner({ tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
+      const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
         unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
         jobs: adapters.backgroundJobs,
         handlers: jobHandlers(handlers),
@@ -996,7 +998,7 @@ async function buildTestApp(prisma: AppDatabase): Promise<FastifyInstance> {
   emailSender = parts.emailSender;
   // The job runner has no timer here: a queued job wakes it, as in the app, unless a test holds it.
   const expected: Partial<BackgroundJobHandlers> = Object.fromEntries(TEST_APP_JOB_TYPES.map((type) => [type, parts.jobHandlers[type]]));
-  const runner = new BackgroundJobRunner({ tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, 
+  const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, 
     now,
     unitOfWork: parts.jobUnitOfWork,
     jobs: adapters.backgroundJobs,
@@ -1006,7 +1008,7 @@ async function buildTestApp(prisma: AppDatabase): Promise<FastifyInstance> {
   });
   backgroundJobRunner = runner;
   // The same runner over every handler the app has, for a test that follows a whole chain of jobs.
-  everyJobRunner = new BackgroundJobRunner({ tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, 
+  everyJobRunner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, 
     now,
     unitOfWork: parts.jobUnitOfWork,
     jobs: adapters.backgroundJobs,

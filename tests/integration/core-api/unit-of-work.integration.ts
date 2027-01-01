@@ -29,6 +29,7 @@ import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma
 import { jobHandlers, testCurrentJobStart, testJobStarts, asTestLaidJob } from '../../support/in-memory-background-jobs';
 import { callsLogging, fakeLogger, loggedEntries } from '../../support/fake-logger';
 import { expectingRefusedWrite } from '../refused-write-collector';
+import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
 
 /** These apps register no auth guard, so no request has a signed-in actor whose row the unit would hold. */
@@ -769,7 +770,7 @@ describe('unit of work for a job that lost its claim', () => {
     const logger = fakeLogger();
     const jobs = integrationOwners(refusing).jobQueue.backgroundJobs;
     const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
-    const runner = new BackgroundJobRunner({ tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
+    const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
       unitOfWork: new PrismaUnitOfWork(refusing, JOB_UNIT_OF_WORK),
       jobs,
       logger,

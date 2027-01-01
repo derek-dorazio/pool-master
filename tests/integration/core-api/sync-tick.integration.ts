@@ -51,6 +51,7 @@ import { runnableSweep } from '../../support/runnable-sweep';
 import { timedPrecisionOf } from '../../support/timed-starts';
 import { providerRowsReading } from '../../support/provider-rows-reading';
 import { JOB_UNIT_OF_WORK, TEST_TUNING } from '../../support/system-config';
+import { syncFindingActionDefinitions, syncFindingKindDefinitions } from '../../support/sync-finding-definitions';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -1039,6 +1040,8 @@ describe('the Games that may be overdue (#2013)', () => {
     const provider = await getPrisma().provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } });
     let now = NOW;
     const findings = new ProviderSyncFindingService({
+      kindDefinitions: syncFindingKindDefinitions,
+      actionDefinitions: syncFindingActionDefinitions,
       jobs: testJobQueue(),
       domainEvents: testDomainEvents(),
       repository: integrationOwners().ingestion.providerSyncFindings,
@@ -1064,6 +1067,7 @@ describe('the Games that may be overdue (#2013)', () => {
       now: () => now,
     }));
     const check = new ProviderFindingsCheck({
+      kindDefinitions: syncFindingKindDefinitions,
       sportLeagues: integrationAdapters(getAppPrisma()).sportLeagueSyncs,
       dueWork: integrationAdapters().syncDueWork,
       registry: registryWith(fakeSportDataProvider()),

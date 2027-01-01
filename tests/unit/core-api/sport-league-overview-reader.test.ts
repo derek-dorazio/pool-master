@@ -15,6 +15,7 @@ import { fakeSportLeagueRepo } from '../../support/repo-fakes';
 import { LeagueMembershipCache } from '../../../packages/core-api/src/core/league-membership-cache';
 import { buildOwners } from '../../../packages/core-api/src/composition/owners';
 import { TEST_TUNING } from '../../support/system-config';
+import { syncFindingKindDefinitions } from '../../support/sync-finding-definitions';
 
 const NOW = new Date('2027-04-15T12:00:00.000Z');
 const SPAN = { start: new Date('2027-01-01T00:00:00.000Z'), end: new Date('2027-12-31T00:00:00.000Z') };
@@ -79,7 +80,7 @@ describe('SportLeagueOverviewReader.readFacts', () => {
 });
 
 describe('the overview\'s reads over rows the constraints forbid', () => {
-  const findings = (rows: unknown[]) => new PrismaProviderSyncFindingRepository(asOwnerClient<'ingestion'>({ providerSyncFinding: { findMany: async () => rows } }), { jobQueue: { enqueueAll: notAsked }, eventNames: { namesOf: notAsked, findNamed: notAsked } });
+  const findings = (rows: unknown[]) => new PrismaProviderSyncFindingRepository(asOwnerClient<'ingestion'>({ providerSyncFinding: { findMany: async () => rows } }), { jobQueue: { enqueueAll: notAsked }, eventNames: { namesOf: notAsked, findNamed: notAsked }, kindDefinitions: syncFindingKindDefinitions });
 
   it('refuses a Sync failed finding with no sync kind rather than showing it under no sync', async () => {
     await expect(findings([{ sportLeagueId: 'tour', syncKind: null, lastSeenAt: NOW, syncRun: null }]).findFailedSyncs())

@@ -44,6 +44,7 @@ import type {
   FieldSideResult,
   FieldSideWrite,
   FieldStandingWrite,
+  ScoringFamilyDefinitionReader,
   SportEventParticipantRepository,
   SportEventRepository,
   SportEventRoundRepository,
@@ -52,7 +53,6 @@ import type {
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { RaceSessionUpdate } from '@poolmaster/shared/dto';
 import { displayPlace, standingStatusForResult } from './race-order';
-import type { ScoringFamilyEvent } from '../scoring-family-module';
 import type { SettledSlotCorrections, SettledSlotsAsked } from '../settled-slot-corrections';
 import { DomainEventType } from '../../domain-events';
 import { emptySyncWriteDiagnostics, mergeSyncWriteDiagnostics, OVERRIDE_DISPOSITIONS, summarizeSyncWriteRows, type SyncWriteDiagnostics, type SyncWriteDetailRow } from '../../ingestion/core/sync-write-diagnostics';
@@ -101,10 +101,10 @@ export interface RaceResultServiceDeps {
   /** The standing overrides of the runners' results a feed write meets (#3284): read once per write, under the event's lock. */
   overrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>;
   /**
-   * Whether an event of this sport keeps race results, by its sport's scoring family. Any other
-   * event is refused rather than given rows its leaderboard never reads.
+   * What the event's scoring family is: an event whose family does not keep race results is
+   * refused rather than given rows its leaderboard never reads.
    */
-  storesRaceResults: (event: Pick<ScoringFamilyEvent, 'scoringFamily'>) => boolean;
+  scoringFamilyDefinitions: Pick<ScoringFamilyDefinitionReader, 'definitionOf'>;
   /**
    * The event's lock (#3113), taken before its first result write, so two writers of one event's
    * results come one after the other and each gives it its own results version.
@@ -370,7 +370,7 @@ export class RaceResultService {
    */
   async requireRaceScoredEvent(sportEventId: string): Promise<void> {
     const event = await this.deps.events.findScoringFamily(sportEventId);
-    if (event && !this.deps.storesRaceResults(event)) {
+    if (event && !this.deps.scoringFamilyDefinitions.definitionOf(event.scoringFamily).storesRaceResults) {
       const sport = await this.deps.events.findSport(sportEventId);
       this.deps.logger?.warn({ sportEventId, sport }, 'Refused a race result for an event whose scoring family does not keep them');
       throw new RaceResultError(

@@ -1,7 +1,8 @@
 /**
  * Which module serves which scoring family (#606). Exhaustive over `ScoringFamily`, so a family
  * added to the enum fails the typecheck until it has a module. Callers reach a module through
- * the event's sport league definition, never by comparing sports.
+ * the event's sport league definition, never by comparing sports. This is the one registry of what
+ * a family does; what a family is (the facts about it) is `ScoringFamilyDefinition` (#4420).
  */
 import { ScoringFamily } from '@poolmaster/shared/domain';
 import type { ScoringFamilyEvent, ScoringFamilyModule } from './scoring-family-module';

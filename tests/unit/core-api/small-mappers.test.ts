@@ -62,6 +62,7 @@ import type { SelectionGroup } from '../../../packages/core-api/src/modules/sele
 import type { SportLeagueSummary } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import { weekGameSidesOf } from '../../../packages/core-api/src/modules/selections/week-games';
 import { weekRoundSlot } from '../../support/round-slots';
+import { platinumEntitlements } from '../../support/plan-entitlements';
 
 const AT = new Date('2026-03-01T12:00:00.000Z');
 const ISO = AT.toISOString();
@@ -349,7 +350,7 @@ describe('auth mappers', () => {
 
 describe('toPlanFeatureGroupDtos', () => {
   it('lists the groups in their declared order and each group\'s features in PlanFeatureOrder, every feature in exactly one group', () => {
-    const groups = toPlanFeatureGroupDtos([]);
+    const groups = toPlanFeatureGroupDtos(platinumEntitlements().featureGroups([]));
 
     expect(groups.map((entry) => entry.group)).toEqual(explicitOrderValues(PlanFeatureGroupOrder));
     expect(groups.map((entry) => entry.group)).toEqual(['EMAILS', 'CHAMPIONSHIPS', 'HISTORY']);
@@ -359,12 +360,12 @@ describe('toPlanFeatureGroupDtos', () => {
 
   it('counts how many of a group\'s features each plan has, and how many the group has', () => {
     const plan = (name: LeaguePlan, features: PlanFeature[]): PlanEntitlements => ({
-      plan: name, caps: { ENTRIES_PER_CONTEST: null, SPORTS_LEAGUES_PER_YEAR: null }, features: new Set(features), switchedOff: new Set(), commissionerSelectable: true,
+      plan: name, caps: { ENTRIES_PER_CONTEST: null, SPORTS_LEAGUES_PER_YEAR: null }, features: new Set(features), switchedOff: new Set(), commissionerSelectable: true, favoriteSportEmailFeatures: [],
     });
-    const history = toPlanFeatureGroupDtos([
+    const history = toPlanFeatureGroupDtos(platinumEntitlements().featureGroups([
       plan(LeaguePlan.FREE, [PlanFeature.EMAIL_CONTEST_OPENED]),
       plan(LeaguePlan.PRO, [PlanFeature.EMAIL_CONTEST_OPENED, PlanFeature.RECORD_BOOK]),
-    ]).find((entry) => entry.group === 'HISTORY');
+    ])).find((entry) => entry.group === 'HISTORY');
 
     expect(history?.featureCount).toBe(history?.features.length);
     expect(history?.planCounts).toEqual([{ plan: LeaguePlan.FREE, includedCount: 0 }, { plan: LeaguePlan.PRO, includedCount: 1 }]);
@@ -377,7 +378,7 @@ describe('toLeagueDto', () => {
     caps: { [PlanCap.ENTRIES_PER_CONTEST]: 5, [PlanCap.SPORTS_LEAGUES_PER_YEAR]: null },
     features: new Set([PlanFeature.EMAIL_CONTEST_RESULTS, PlanFeature.EMAIL_CONTEST_OPENED]),
     switchedOff: new Set([PlanFeature.CUP_STANDINGS]),
-    commissionerSelectable: true,
+    commissionerSelectable: true, favoriteSportEmailFeatures: [],
   };
   const league = (description: string | undefined) => buildLeague({
     leagueCode: 'ABC',
@@ -395,7 +396,7 @@ describe('toLeagueDto', () => {
       caps: { [PlanCap.ENTRIES_PER_CONTEST]: 5, [PlanCap.SPORTS_LEAGUES_PER_YEAR]: null },
       features: [PlanFeature.EMAIL_CONTEST_OPENED, PlanFeature.EMAIL_CONTEST_RESULTS],
       switchedOff: [PlanFeature.CUP_STANDINGS],
-      commissionerSelectable: true,
+      commissionerSelectable: true, favoriteSportEmailFeatures: [],
     });
     expect(dto).toEqual(expect.objectContaining({ championshipSwitch: 'ON', cupsSwitch: 'ON' }));
     expect(dto).toEqual(expect.objectContaining({ description: 'Our pool', planRenewsAt: ISO, giftEndsAt: ISO }));
@@ -651,7 +652,7 @@ describe('toLeaguePlanUsageResponse', () => {
         sportLeaguesOver: { championshipYear: 2026, sportLeagueIds: ['sl-1', 'sl-2'], limit: 1 },
         hiddenFeatures: [PlanFeature.CHAMPIONSHIP],
       }],
-      [{ plan: LeaguePlan.FREE, caps: { ENTRIES_PER_CONTEST: 20, SPORTS_LEAGUES_PER_YEAR: 5 }, features: new Set(), switchedOff: new Set(), commissionerSelectable: true }],
+      [{ plan: LeaguePlan.FREE, caps: { ENTRIES_PER_CONTEST: 20, SPORTS_LEAGUES_PER_YEAR: 5 }, features: new Set(), switchedOff: new Set(), commissionerSelectable: true, favoriteSportEmailFeatures: [] }],
     );
     expect(dto.plansBelowUse).toEqual({ ENTRIES_PER_CONTEST: [LeaguePlan.FREE], SPORTS_LEAGUES_PER_YEAR: [] });
     expect(dto.fullestOpenContest).toEqual(over);
