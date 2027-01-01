@@ -3,7 +3,6 @@ import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ContestStatus } from '@poolmaster/contract';
 import { AuthProvider } from '@/features/auth/auth-provider';
 import {
   apiSuccess,
@@ -116,7 +115,7 @@ describe('ShellNavigation', () => {
   });
 
   it('reads a contest for its page\'s way back, and shows none until it answers', async () => {
-    getContestMock.mockResolvedValue(apiSuccess({ contest: { id: 'c1', status: ContestStatus.COMPLETED, championshipYear: 2025 } }));
+    getContestMock.mockResolvedValue(apiSuccess({ contest: { id: 'c1', historyYear: 2025 } }));
 
     showShellAt('/league/BIGDAWGS/contests/c1');
 
@@ -139,7 +138,7 @@ describe('ShellNavigation', () => {
   });
 
   it('goes back from an entry\'s page to its contest, named once the contest has been read', async () => {
-    getContestMock.mockResolvedValue(apiSuccess({ contest: { id: 'c1', name: 'Masters Pool', status: ContestStatus.ACTIVE, championshipYear: 2026 } }));
+    getContestMock.mockResolvedValue(apiSuccess({ contest: { id: 'c1', name: 'Masters Pool', historyYear: null } }));
 
     showShellAt('/league/BIGDAWGS/contests/c1/entries/e1');
 
@@ -232,7 +231,7 @@ describe('the tab title and description, written by the shell from the page\'s r
     showShellAt('/league/BIGDAWGS/contests/c1');
 
     await vi.waitFor(() => expect(document.title).toBe('Contest · Primetime Commissioner'));
-    await act(async () => { answer(apiSuccess({ contest: { id: 'c1', name: 'Masters Pool', status: ContestStatus.ACTIVE, championshipYear: 2026 } })); await Promise.resolve(); });
+    await act(async () => { answer(apiSuccess({ contest: { id: 'c1', name: 'Masters Pool', historyYear: null } })); await Promise.resolve(); });
     await vi.waitFor(() => expect(document.title).toBe('Masters Pool · Primetime Commissioner'));
   });
 

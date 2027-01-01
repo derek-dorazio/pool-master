@@ -1,4 +1,3 @@
-import { ContestStatus } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
 import { LEAGUE_MENU } from './league-menu';
 import { MANAGE_MENU } from './manage-menu';
@@ -10,7 +9,7 @@ const commissioner: MenuViewer = { mayOpen: () => true, nameFacts: [], counts: {
 const unread = { answer: undefined, failed: false };
 const league = { leagueCode: 'BIGDAWGS' };
 /** A contest's read, answered: only what the way back reads of it. */
-const contestRead = (status: string, championshipYear: number | null = 2026) => ({ answer: { contest: { id: 'c1', name: 'Masters Pool', status, championshipYear } }, failed: false });
+const contestRead = (historyYear: number | null = null) => ({ answer: { contest: { id: 'c1', name: 'Masters Pool', historyYear } }, failed: false });
 
 describe('the league menu', () => {
   it('names each bar item by its page and links it to the page\'s address in this league', () => {
@@ -80,16 +79,14 @@ describe('the league menu', () => {
     expect(resolved.bar.second).toEqual({ label: 'Members', items: [], current: null, wayBack: { label: 'Members', testId: 'navigation-way-back', to: '/league/BIGDAWGS/teams' } });
   });
 
-  it('goes back from a contest that is not final to Home, with the contest in focus', () => {
-    for (const status of [ContestStatus.DRAFT, ContestStatus.OPEN, ContestStatus.ACTIVE]) {
-      const resolved = resolveMenu(LEAGUE_MENU, 'contest', { ...league, contestId: 'c1' }, member, contestRead(status));
-      expect(resolved.bar.second?.wayBack).toEqual({ label: 'Home', testId: 'navigation-way-back', to: '/league/BIGDAWGS?focus=c1' });
-    }
+  it('goes back from a contest the API lists in no past year to Home, with the contest in focus', () => {
+    const resolved = resolveMenu(LEAGUE_MENU, 'contest', { ...league, contestId: 'c1' }, member, contestRead(null));
+    expect(resolved.bar.second?.wayBack).toEqual({ label: 'Home', testId: 'navigation-way-back', to: '/league/BIGDAWGS?focus=c1' });
   });
 
-  it('goes back from a final contest to My team\'s past contests at its championship year, with the contest in focus, however late it went final', () => {
+  it('goes back from a contest the API lists in a past year to My team\'s past contests at that year, with the contest in focus, however late it went final', () => {
     // An NFL 2025 contest settled with the Super Bowl in February 2026 is still in 2025.
-    const resolved = resolveMenu(LEAGUE_MENU, 'contest', { ...league, contestId: 'c1' }, member, contestRead(ContestStatus.COMPLETED, 2025));
+    const resolved = resolveMenu(LEAGUE_MENU, 'contest', { ...league, contestId: 'c1' }, member, contestRead(2025));
 
     expect(resolved.bar.second?.wayBack).toEqual({ label: 'My team', testId: 'navigation-way-back', to: '/league/BIGDAWGS/team?past=all&pastYear=2025&focus=c1' });
   });
@@ -103,14 +100,14 @@ describe('the league menu', () => {
   it('goes back from an entry to its contest, by the page\'s name until the contest is read and by the contest\'s name after', () => {
     const on = { ...league, contestId: 'c1', entryId: 'e1' };
     expect(resolveMenu(LEAGUE_MENU, 'contestEntry', on, member, unread).bar.second?.wayBack).toEqual({ label: 'Contest', testId: 'navigation-way-back', to: '/league/BIGDAWGS/contests/c1' });
-    expect(resolveMenu(LEAGUE_MENU, 'contestEntry', on, member, contestRead(ContestStatus.ACTIVE)).bar.second?.wayBack?.label).toBe('Masters Pool');
+    expect(resolveMenu(LEAGUE_MENU, 'contestEntry', on, member, contestRead()).bar.second?.wayBack?.label).toBe('Masters Pool');
   });
 
   it('gives a record\'s own name for the tab title once its read has answered', () => {
     const { record } = resolveMenu(LEAGUE_MENU, 'contest', { ...league, contestId: 'c1' }, member, unread);
 
     expect(record?.name?.(unread)).toBeUndefined();
-    expect(record?.name?.(contestRead(ContestStatus.ACTIVE))).toBe('Masters Pool');
+    expect(record?.name?.(contestRead())).toBe('Masters Pool');
   });
 });
 
