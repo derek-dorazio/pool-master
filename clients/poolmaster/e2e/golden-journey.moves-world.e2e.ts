@@ -415,11 +415,10 @@ test.describe('the member journey, acts 1-3', () => {
       // Commissioner tools, reached from the league menu, holds the league's settings.
       await page.goto(`/league/${run.leagueCode}`);
       await page.getByTestId('league-menu-commissioner-tools').click();
-      await page.getByTestId('league-settings-edit').click();
-      await page.getByTestId('edit-league-description').fill(description);
+      await page.getByTestId('league-settings-general-description').fill(description);
       const saved = await submitAndRead<{ league: { description: string | null } }>(
         page,
-        'edit-league-save',
+        'league-settings-general-save',
         'PUT',
         `/api/v1/leagues/${state.leagueId}/details`,
       );
@@ -432,7 +431,7 @@ test.describe('the member journey, acts 1-3', () => {
     await test.step('set the championship points table to Top ten', async () => {
       // The Championship settings page holds the points profile every cup and the championship score on.
       await page.goto(`/league/${run.leagueCode}/admin`);
-      await page.getByTestId('league-settings-championships-edit').click();
+      await page.getByTestId('commissioner-tools-settings-championships').click();
       await page.getByTestId('edit-championships-points-TOP_TEN').click();
       await expect(page.getByTestId('championship-points-preview-1st')).toContainText('25');
       const settings = await submitAndRead<{ league: { platformPointsProfileId: string } }>(
@@ -442,7 +441,7 @@ test.describe('the member journey, acts 1-3', () => {
         `/api/v1/leagues/${state.leagueId}/championship-settings`,
       );
       expect(settings.league.platformPointsProfileId).toEqual(expect.any(String));
-      await page.getByTestId('league-settings-championships-edit').click();
+      await page.getByTestId('commissioner-tools-settings-championships').click();
       await expect(page.getByTestId('edit-championships-points-TOP_TEN')).toHaveAttribute('aria-checked', 'true');
     });
 
