@@ -13,8 +13,8 @@ import { EMAIL_SETTINGS, EmailSender } from '../../../packages/core-api/src/modu
 import { queryBudgetViolation } from '../../support/query-budget';
 import { buildTestFastify } from '../../support/test-fastify';
 import { z } from 'zod';
-import { ROUTE_UNIT_OF_WORK, TEST_TUNING } from '../../support/system-config';
 import { emailTemplateDefinitions } from '../../support/email-template-definitions';
+import { ROUTE_UNIT_OF_WORK, TEST_EMAIL_TUNING } from '../../support/system-config';
 
 // The per-request query budget against Postgres (#1244): each request counts the Prisma queries
 // it makes, its log line carries the count and the database time, and a request over the budget
@@ -41,7 +41,7 @@ let lastUsage: RequestQueryUsage | undefined;
 const usageByUrl = new Map<string, RequestQueryUsage | undefined>();
 let backgroundDone: Promise<void>;
 // The app's email sender over the counted client: a request that queues an email wakes it.
-const emailSender = new EmailSender({ emailTemplateDefinitions, now: () => new Date(), tickMs: TEST_TUNING.checkEvery.queueMs,
+const emailSender = new EmailSender({ emailTemplateDefinitions, now: () => new Date(), tuning: TEST_EMAIL_TUNING.sender,
   messages: integrationOwners(unitOfWorkClient(prisma, ROUTE_UNIT_OF_WORK)).email.emailMessages,
   transport: { providerName: 'smtp', send: () => Promise.resolve({ provider: 'smtp' }) },
   readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),

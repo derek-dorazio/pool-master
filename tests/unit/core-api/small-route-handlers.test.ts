@@ -3,6 +3,7 @@
  * the request becomes as a service call, the status each service error is sent with, and that an
  * error the handler does not own reaches the global error handler unchanged.
  */
+import { TEST_TUNING } from '../../support/system-config';
 import { legacyMatch } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import { ContestEntryStatus, PicksSubmitRefusal, ContestStatus, ContestType, PeriodUnit, SelectionStatus, Sport } from '@poolmaster/shared/domain';
@@ -273,7 +274,7 @@ describe('contest config template handlers', () => {
 describe('event page handler errors', () => {
   const handlersWith = (getPage: EventPageService['getPage']) => createEventPageHandlers(
     stubInstance(EventPageService, { getPage }),
-    { lists: new ReadCache<KeptRead<EventPageView[]>>(60_000), pages: new ReadCache<KeptRead<EventPageReadView>>(60_000) }, () => new Date(),
+    { lists: new ReadCache<KeptRead<EventPageView[]>>(60_000), pages: new ReadCache<KeptRead<EventPageReadView>>(60_000) }, () => new Date(), TEST_TUNING.cache.public.browserMs,
   );
 
   it('answers an address with no page with 404 EVENT_PAGE_NOT_FOUND', async () => {

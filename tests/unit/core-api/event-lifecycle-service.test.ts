@@ -38,6 +38,7 @@ import { NO_SETTLE_JOBS } from '../../support/event-settlement';
 import { slotOfRound } from '../../support/round-slots';
 import { endOfAnswer } from '../../support/job-answers';
 import { ofKind } from '../../support/slot-kind-definitions';
+import { TEST_TUNING } from '../../support/system-config';
 
 
 const STARTED_EVENT_START = new Date('2026-05-02T20:00:00.000Z');
@@ -130,7 +131,7 @@ function lifecycleService(
     slots: { findSlots: async (asked) => [{ sportEventId: 'sport-event-1', seasonSlotId: 'season-slot-1', sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', status: slotStatus, isTestData: false }].filter((slot) => asked.some((each) => each.sportEventId === slot.sportEventId && each.seasonSlotId === slot.seasonSlotId)),
       findStatus: async (seasonSlotId) => (seasonSlotId === 'season-slot-1' ? slotStatus : null),
     },
-  }, () => clockAt ?? new Date(), logger), viaJobHandler);
+  }, () => clockAt ?? new Date(), TEST_TUNING.checkEvery.fastMs, logger), viaJobHandler);
   // Each job as the runner ends it: the jobs it answers are written through the queue, in one insert.
   const ended = <Payload>(answer: (payload: Payload) => Promise<BackgroundJobAnswer>) =>
     async (payload: Payload) => endOfAnswer(await answer(payload), (requests) => queue.enqueueAll(requests));

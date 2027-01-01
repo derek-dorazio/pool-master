@@ -43,7 +43,6 @@ import type { NoticeOfferingsReader, NoticeSetupsRead, OfferedNoticeSetup } from
 import { readCutoffLocks } from '../contests/cutoff-locks';
 import { contestCutoff, cutoffTiming } from '../contests/entry-window';
 import type { EventGamesReads } from '../events/event-games-reader';
-import { COMMISSIONER_NOTICES_PAGE_SIZE } from './commissioner-notices-job';
 
 /** Whether a league hears about a sport league's events (#2709): its favorites while it has any, else every one. */
 export function hearsAbout(favorites: ReadonlyMap<string, ReadonlySet<string>>, leagueId: string, sportLeagueId: string): boolean {
@@ -55,6 +54,8 @@ export function hearsAbout(favorites: ReadonlyMap<string, ReadonlySet<string>>, 
 export interface CommissionerNoticesDueDeps {
   /** When each notice goes: how long before a start or a close, and the digest's window (#4441). */
   emailTemplateDefinitions: Pick<EmailTemplateDefinitionReader, 'definitionOf'>;
+  /** How many leagues one run of the sweep takes. */
+  pageSize: number;
   /** The lock of the Game a draft squares contest closes at. */
   eventGames: Pick<EventGamesReads, 'gameLocks'>;
   /** A draft contest's first event. */
@@ -303,7 +304,7 @@ export class CommissionerNoticesDue {
     let leaguesRead: Promise<League[]> | undefined;
     let ownFavorites: Promise<ReadonlyMap<string, ReadonlySet<string>>> | undefined;
     const readLeagues = () => (leaguesRead ??= leagueId === null
-      ? this.deps.leagues.findPage(afterLeagueId, COMMISSIONER_NOTICES_PAGE_SIZE)
+      ? this.deps.leagues.findPage(afterLeagueId, this.deps.pageSize)
       : this.deps.leagues.findByIds([leagueId]));
     const favoritesOf = (leagueIds: readonly string[]) => (leagueId !== null && leagueIds.length === 1 && leagueIds[0] === leagueId
       ? (ownFavorites ??= this.deps.favorites.findByLeagues([leagueId]))
@@ -348,7 +349,7 @@ export class CommissionerNoticesDue {
         .map((league) => league.id)),
     ]);
     const page = await run.leaguesRead();
-    const last = page === undefined || page.length < COMMISSIONER_NOTICES_PAGE_SIZE ? undefined : page.at(-1);
+    const last = page === undefined || page.length < this.deps.pageSize ? undefined : page.at(-1);
     return { leagueIds: [...leagueIds], nextAfterLeagueId: last?.id ?? null };
   }
 

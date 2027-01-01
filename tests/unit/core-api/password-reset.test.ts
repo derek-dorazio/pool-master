@@ -6,7 +6,7 @@
  */
 import { expect } from '@jest/globals';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { readPerMinuteLimit, SlidingWindowRateLimiter } from '../../../packages/core-api/src/core/sliding-window-rate-limiter';
+import { SlidingWindowRateLimiter } from '../../../packages/core-api/src/core/sliding-window-rate-limiter';
 import {
   PasswordResetService,
 } from '../../../packages/core-api/src/modules/auth/password-reset-service';
@@ -29,6 +29,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { stubInstance } from '../../support/stub-instance';
 import { asFastifyReply, asFastifyRequest } from '../../support/fastify-doubles';
 import { emailTemplateDefinitions } from '../../support/email-template-definitions';
+import { TEST_SIGN_IN_LIMITS, TEST_PASSWORD_RESET_TUNING } from '../../support/system-config';
 
 const USER: User = {
   id: 'user-1',
@@ -64,6 +65,7 @@ function buildService(overrides: {
   if (overrides.recordEmail) outbox.record = overrides.recordEmail;
   const logger = fakeLogger();
   const service = new PasswordResetService({ emailTemplateDefinitions,
+    ...TEST_PASSWORD_RESET_TUNING,
     users: fakeUserRepo({ findByIdentifier: jest.fn().mockResolvedValue(overrides.user === undefined ? USER : overrides.user), findById: jest.fn().mockResolvedValue(USER) }),
     userCredentials: fakeUserCredentialsRepo({ findByUserId: findCredentials, setPasswordHash }),
     passwordResetTokens: fakePasswordResetTokenRepo({
@@ -94,7 +96,7 @@ function buildService(overrides: {
 
 describe('SlidingWindowRateLimiter', () => {
   it('allows hits up to the limit inside the window and refuses the next one', () => {
-    const limiter = new SlidingWindowRateLimiter(2, 60_000, () => new Date(1_000));
+    const limiter = new SlidingWindowRateLimiter(2, 60_000, () => new Date(1_000), 1_000);
 
     expect(limiter.hit('a').allowed).toBe(true);
     expect(limiter.hit('a').allowed).toBe(true);
@@ -102,7 +104,7 @@ describe('SlidingWindowRateLimiter', () => {
   });
 
   it('counts each key on its own', () => {
-    const limiter = new SlidingWindowRateLimiter(1, 60_000, () => new Date(1_000));
+    const limiter = new SlidingWindowRateLimiter(1, 60_000, () => new Date(1_000), 1_000);
 
     expect(limiter.hit('a').allowed).toBe(true);
     expect(limiter.hit('b').allowed).toBe(true);
@@ -110,7 +112,7 @@ describe('SlidingWindowRateLimiter', () => {
 
   it('lets a refused key back in once its oldest hit leaves the window', () => {
     let now = 1_000;
-    const limiter = new SlidingWindowRateLimiter(1, 60_000, () => new Date(now));
+    const limiter = new SlidingWindowRateLimiter(1, 60_000, () => new Date(now), 1_000);
     limiter.hit('a');
     expect(limiter.hit('a').allowed).toBe(false);
 
@@ -123,7 +125,7 @@ describe('SlidingWindowRateLimiter', () => {
 describe('SlidingWindowRateLimiter idle keys', () => {
   it('forgets keys with no hit inside the window once a thousand are held, keeping the ones still in it', () => {
     let now = 0;
-    const limiter = new SlidingWindowRateLimiter(1, 60_000, () => new Date(now));
+    const limiter = new SlidingWindowRateLimiter(1, 60_000, () => new Date(now), 1_000);
     for (let key = 0; key < 999; key += 1) limiter.hit(`idle-${String(key)}`);
     now = 30_000;
     limiter.hit('recent');
@@ -225,22 +227,6 @@ describe('PasswordResetService.requestReset, the requests it drops', () => {
   });
 });
 
-describe('readPerMinuteLimit', () => {
-  afterEach(() => { delete process.env['TEST_PER_MIN']; });
-
-  it('reads a whole number from the environment, falls back when unset or blank, and refuses anything below 1', () => {
-    expect(readPerMinuteLimit('TEST_PER_MIN', 5)).toBe(5);
-    process.env['TEST_PER_MIN'] = ' ';
-    expect(readPerMinuteLimit('TEST_PER_MIN', 5)).toBe(5);
-    process.env['TEST_PER_MIN'] = '12';
-    expect(readPerMinuteLimit('TEST_PER_MIN', 5)).toBe(12);
-    process.env['TEST_PER_MIN'] = '0';
-    expect(() => readPerMinuteLimit('TEST_PER_MIN', 5)).toThrow('TEST_PER_MIN must be a whole number of at least 1, got "0".');
-    process.env['TEST_PER_MIN'] = 'lots';
-    expect(() => readPerMinuteLimit('TEST_PER_MIN', 5)).toThrow('got "lots"');
-  });
-});
-
 describe('PasswordResetService.confirmReset', () => {
   it('refuses a dead link with PASSWORD_RESET_LINK_INVALID before hashing or claiming it', async () => {
     const { service, ports } = buildService();
@@ -305,7 +291,7 @@ describe('password reset request handler', () => {
         return Promise.resolve();
       }),
     });
-    const handlers = createAuthHandlers(stubInstance(AuthService, {}), passwordResets, stubInstance(EmailChangeUndoService, {}), new SignInRateLimit({ now: () => new Date() }));
+    const handlers = createAuthHandlers(stubInstance(AuthService, {}), passwordResets, stubInstance(EmailChangeUndoService, {}), new SignInRateLimit({ now: () => new Date(), ...TEST_SIGN_IN_LIMITS }));
     const reply = createReply(order);
 
     await handlers.requestPasswordReset(createRequest(), reply);

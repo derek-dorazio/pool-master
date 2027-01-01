@@ -14,6 +14,7 @@ export class SlidingWindowRateLimiter {
     private readonly limit: number,
     private readonly windowMs: number,
     private readonly now: Clock,
+    private readonly idleSweepKeys: number,
   ) {}
 
   /**
@@ -38,26 +39,9 @@ export class SlidingWindowRateLimiter {
 
   /** Drops keys with no hit inside the window, so addresses seen once do not pile up forever. */
   private forgetIdleKeys(windowStart: number): void {
-    if (this.windows.size < IDLE_SWEEP_THRESHOLD) return;
+    if (this.windows.size < this.idleSweepKeys) return;
     for (const [key, timestamps] of this.windows) {
       if (timestamps.every((timestamp) => timestamp <= windowStart)) this.windows.delete(key);
     }
   }
-}
-
-const IDLE_SWEEP_THRESHOLD = 1_000;
-
-/**
- * A per-minute limit from the environment, or `fallback` when it isn't set: how every
- * `SlidingWindowRateLimiter` caller reads its override. Refuses anything but a whole number of at
- * least 1, so a typo fails at startup rather than lifting the limit.
- */
-export function readPerMinuteLimit(name: string, fallback: number): number {
-  const raw = process.env[name];
-  if (raw === undefined || raw.trim() === '') return fallback;
-  const parsed = Number.parseInt(raw, 10);
-  if (!Number.isInteger(parsed) || parsed < 1) {
-    throw new Error(`${name} must be a whole number of at least 1, got "${raw}".`);
-  }
-  return parsed;
 }

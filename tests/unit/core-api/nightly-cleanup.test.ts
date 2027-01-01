@@ -1,13 +1,12 @@
 import { NO_EMAIL_SUBJECT } from '@poolmaster/shared/domain';
 import {
-  CLEANUP_BATCH_SIZE,
   NightlyCleanupScheduler,
   deleteInBatches,
   deleteInPages,
   type NightlyCleanupStep,
   type NightlyCleanupStepName,
 } from '../../../packages/core-api/src/core/nightly-cleanup';
-import { EMAIL_MESSAGES_KEPT_DAYS, EmailMessageRetention } from '../../../packages/core-api/src/modules/email';
+import { EmailMessageRetention } from '../../../packages/core-api/src/modules/email';
 import {
   SyncRunDetailsRetention,
   SyncRunRetention,
@@ -18,6 +17,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger } from '../../support/fake-logger';
 import { heldElsewhere, heldHere } from '../../support/job-locks';
 import { inMemoryEmailMessages } from '../../support/in-memory-email-messages';
+import { TEST_TUNING, testSystemConfig } from '../../support/system-config';
 
 const RUN_HOUR = new Date('2026-10-29T08:05:00.000Z');
 const HOUR_MS = 60 * 60_000;
@@ -39,7 +39,7 @@ function schedulerAt(times: Date[], steps: NightlyCleanupStep[], options: { lock
   const logger = fakeLogger();
   let tick = 0;
   const jobLock = options.lockHeld === false ? heldElsewhere() : heldHere();
-  const scheduler = new NightlyCleanupScheduler({
+  const scheduler = new NightlyCleanupScheduler({ tickMs: TEST_TUNING.checkEvery.housekeepingMs,
     steps,
     jobLock,
     logger,
@@ -68,7 +68,7 @@ describe('nightly cleanup scheduler', () => {
     jest.useFakeTimers();
     try {
       const logger = fakeLogger();
-      const scheduler = new NightlyCleanupScheduler({ steps: [], jobLock: heldHere(), logger, now: () => new Date() });
+      const scheduler = new NightlyCleanupScheduler({ tickMs: TEST_TUNING.checkEvery.housekeepingMs, steps: [], jobLock: heldHere(), logger, now: () => new Date() });
 
       scheduler.start();
       scheduler.start();
@@ -181,7 +181,7 @@ describe('email retention', () => {
     now = new Date('2026-09-30T00:00:00.000Z');
     await outbox.record({ ...base, subject: 'Kept' });
 
-    const deleted = await new EmailMessageRetention(outbox).purge(new Date('2026-10-29T08:00:00.000Z'));
+    const deleted = await new EmailMessageRetention(outbox, TEST_TUNING.kept.operatorRowsDays, TEST_TUNING.size.deleteBatch).purge(new Date('2026-10-29T08:00:00.000Z'));
 
     expect(deleted).toBe(1);
     expect(outbox.rows.map((row) => row.subject)).toEqual(['Kept']);
@@ -193,7 +193,8 @@ describe('email retention floor', () => {
     // The 30-day reminder's row is read by every daily sweep until the 7-day one is due.
     const [first, second] = emailTemplateOf('LEAGUE_PLAN_PREVIEW_ENDING').reminderDaysBefore;
 
-    expect(EMAIL_MESSAGES_KEPT_DAYS).toBeGreaterThanOrEqual(expectDefined(first) - expectDefined(second));
+    expect(TEST_TUNING.kept.operatorRowsDays).toBeGreaterThanOrEqual(expectDefined(first) - expectDefined(second));
+    expect(() => testSystemConfig({ SYSTEM_CONFIG_KEPT_OPERATOR_ROWS_DAYS: String(expectDefined(first) - expectDefined(second) - 1) })).toThrow('SYSTEM_CONFIG_KEPT_OPERATOR_ROWS_DAYS');
   });
 });
 
@@ -205,20 +206,20 @@ describe('sync-run retention', () => {
     const clearDetailsBatchSubmittedBefore = jest.fn((_before: Date, _limit: number) =>
       Promise.resolve(batches.shift() ?? 0));
 
-    const cleared = await new SyncRunDetailsRetention({ clearDetailsBatchSubmittedBefore }).purge(NOW);
+    const cleared = await new SyncRunDetailsRetention({ clearDetailsBatchSubmittedBefore }, TEST_TUNING.kept.operatorRowsDays, TEST_TUNING.size.deleteBatch).purge(NOW);
 
     expect(cleared).toBe(2012);
     expect(clearDetailsBatchSubmittedBefore).toHaveBeenCalledTimes(3);
-    expect(clearDetailsBatchSubmittedBefore).toHaveBeenCalledWith(new Date('2026-09-29T08:00:00.000Z'), CLEANUP_BATCH_SIZE);
+    expect(clearDetailsBatchSubmittedBefore).toHaveBeenCalledWith(new Date('2026-09-29T08:00:00.000Z'), TEST_TUNING.size.deleteBatch);
   });
 
   it('deletes runs submitted before the same day a year ago', async () => {
     const deleteBatchSubmittedBefore = jest.fn((_before: Date, _limit: number) => Promise.resolve(0));
 
-    const deleted = await new SyncRunRetention({ deleteBatchSubmittedBefore }).purge(NOW);
+    const deleted = await new SyncRunRetention({ deleteBatchSubmittedBefore }, TEST_TUNING.kept.syncRunMonths, TEST_TUNING.size.deleteBatch).purge(NOW);
 
     expect(deleted).toBe(0);
-    expect(deleteBatchSubmittedBefore).toHaveBeenCalledWith(new Date('2025-10-29T08:00:00.000Z'), CLEANUP_BATCH_SIZE);
+    expect(deleteBatchSubmittedBefore).toHaveBeenCalledWith(new Date('2025-10-29T08:00:00.000Z'), TEST_TUNING.size.deleteBatch);
   });
 });
 
@@ -231,13 +232,13 @@ describe('provider document retention (#3372)', () => {
     const deleteReplacedPageLoadedBefore = jest.fn((_before: Date, _limit: number, _after: ReturnType<typeof cursor> | null) =>
       Promise.resolve(pages.shift() ?? { deleted: 0, next: null }));
 
-    const deleted = await new ProviderDocumentRetention({ deleteReplacedPageLoadedBefore }).purge(NOW);
+    const deleted = await new ProviderDocumentRetention({ deleteReplacedPageLoadedBefore }, TEST_TUNING.kept.operatorRowsDays, TEST_TUNING.size.deleteBatch).purge(NOW);
 
     expect(deleted).toBe(9);
     expect(deleteReplacedPageLoadedBefore.mock.calls).toEqual([
-      [new Date('2026-09-29T08:00:00.000Z'), CLEANUP_BATCH_SIZE, null],
-      [new Date('2026-09-29T08:00:00.000Z'), CLEANUP_BATCH_SIZE, cursor('a')],
-      [new Date('2026-09-29T08:00:00.000Z'), CLEANUP_BATCH_SIZE, cursor('b')],
+      [new Date('2026-09-29T08:00:00.000Z'), TEST_TUNING.size.deleteBatch, null],
+      [new Date('2026-09-29T08:00:00.000Z'), TEST_TUNING.size.deleteBatch, cursor('a')],
+      [new Date('2026-09-29T08:00:00.000Z'), TEST_TUNING.size.deleteBatch, cursor('b')],
     ]);
   });
 });

@@ -8,12 +8,14 @@
  * no seats. Each BALLDONTLIE league code the adapter reads is held to the seeded team league mapped
  * to it; no league is named here.
  */
+import { Credential } from '../../../packages/core-api/src/core/config';
 import { ParticipantType, ProviderCode, ProviderSeasonType } from '@poolmaster/shared/domain';
 import { BalldontlieAdapter } from '../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { BALLDONTLIE_PATHS, isBalldontlieLeagueCode } from '../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
 import { getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import type { Sport } from '@poolmaster/shared/domain';
 import { balldontlieLeague } from '../../support/balldontlie-provider-rows';
+import { TEST_PROVIDER_CALL_TUNING } from '../../support/system-config';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(() => teardownIntegrationTests());
@@ -35,8 +37,9 @@ async function readsRegularSeasonGames(league: { code: string; sport: Sport; nam
   };
   try {
     const adapter = new BalldontlieAdapter({
+      tuning: TEST_PROVIDER_CALL_TUNING,
       now: () => new Date(),
-      apiKey: 'test-api-key',
+      apiKey: new Credential('test-api-key'),
     });
     await adapter.getRegularSeasonGames(league.sport, { startsAt: new Date('2025-10-01T00:00:00Z'), endsAt: new Date('2025-10-08T00:00:00Z') }, { providerLeague: balldontlieLeague(league.code, { sport: league.sport, name: league.name }, { requestsPerMinute: 6000 }), providerSeasonId: '2025' });
     return requests > 0;
@@ -59,8 +62,9 @@ async function slateRequests(league: { code: string; sport: Sport; name: string 
   };
   try {
     const adapter = new BalldontlieAdapter({
+      tuning: TEST_PROVIDER_CALL_TUNING,
       now: () => new Date(),
-      apiKey: 'test-api-key',
+      apiKey: new Credential('test-api-key'),
     });
     await adapter.getUpcomingEvents(league.sport, undefined, { providerLeague: balldontlieLeague(league.code, { sport: league.sport, name: league.name }, { requestsPerMinute: 6000 }), providerSeasonId: '2025', seasonTypes, dateWindow: null });
     return requests.sort();

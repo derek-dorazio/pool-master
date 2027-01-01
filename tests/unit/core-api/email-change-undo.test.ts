@@ -22,6 +22,7 @@ import { mockFn } from '../../support/mock-fn';
 import { buildUser } from '../../factories';
 import { expectDefined } from '../../support/expect-defined';
 import { emailTemplateDefinitions } from '../../support/email-template-definitions';
+import { TEST_SIGN_IN_LIMITS, TEST_EMAIL_CHANGE_UNDO_TUNING } from '../../support/system-config';
 
 const DATA: EmailChangedEmailData = {
   firstName: 'Riley',
@@ -70,7 +71,7 @@ describe('EMAIL_CHANGED email', () => {
 describe('undo link rate limit', () => {
   function undoService() {
     const undo = jest.fn(() => Promise.resolve());
-    const service = new EmailChangeUndoService({ emailTemplateDefinitions, now: () => new Date(),
+    const service = new EmailChangeUndoService({ emailTemplateDefinitions, ...TEST_EMAIL_CHANGE_UNDO_TUNING, now: () => new Date(),
       users: fakeUserRepo(),
       userCredentials: fakeUserCredentialsRepo(),
       emailChangeUndoTokens: fakeEmailChangeUndoTokenRepo(),
@@ -95,7 +96,7 @@ describe('undo link rate limit', () => {
 
   it('answers 429 and tries no link once an address has tried too many in a minute', async () => {
     const { service, undo } = undoService();
-    const handlers = createAuthHandlers(stubInstance(AuthService, {}), stubInstance(PasswordResetService, {}), service, new SignInRateLimit({ now: () => new Date() }));
+    const handlers = createAuthHandlers(stubInstance(AuthService, {}), stubInstance(PasswordResetService, {}), service, new SignInRateLimit({ now: () => new Date(), ...TEST_SIGN_IN_LIMITS }));
 
     await handlers.undoEmailChange(request(), reply());
     await handlers.undoEmailChange(request(), reply());
@@ -109,7 +110,7 @@ describe('undo link rate limit', () => {
 
 describe('undo race for the old address', () => {
   it('answers EMAIL_CHANGE_UNDO_ADDRESS_TAKEN, not a server error, when another account takes the address between the check and the write', async () => {
-    const service = new EmailChangeUndoService({ emailTemplateDefinitions, now: () => new Date(),
+    const service = new EmailChangeUndoService({ emailTemplateDefinitions, ...TEST_EMAIL_CHANGE_UNDO_TUNING, now: () => new Date(),
       // Nobody holds the address when it is checked; another account takes it before the write,
       // which the repository answers as not restored.
       users: fakeUserRepo({ restoreEmail: jest.fn().mockResolvedValue(false) }),
@@ -167,7 +168,7 @@ describe('changing an account\'s email address', () => {
       return repos.emails.recordMany(inputs.map((input) => emailRecord(templateKey, input.to.email, input.about, status)));
     }
     const logger = fakeLogger();
-    const service = new EmailChangeUndoService({ emailTemplateDefinitions, now: () => new Date(),
+    const service = new EmailChangeUndoService({ emailTemplateDefinitions, ...TEST_EMAIL_CHANGE_UNDO_TUNING, now: () => new Date(),
       users: fakeUserRepo({ editProfile: repos.users.editProfile }),
       userCredentials: fakeUserCredentialsRepo(),
       emailChangeUndoTokens: fakeEmailChangeUndoTokenRepo({ issue: repos.undoTokens.issue }),
@@ -233,7 +234,7 @@ describe('using an undo link', () => {
       revokeAllOfUser: jest.fn(async () => 2),
     };
     const logger = fakeLogger();
-    const service = new EmailChangeUndoService({ emailTemplateDefinitions, now: () => new Date(),
+    const service = new EmailChangeUndoService({ emailTemplateDefinitions, ...TEST_EMAIL_CHANGE_UNDO_TUNING, now: () => new Date(),
       users: fakeUserRepo({ findHolderOtherThan: jest.fn(async () => (options.holder ? buildUser({ id: 'someone-else' }) : null)), restoreEmail: ports.restoreEmail }),
       userCredentials: fakeUserCredentialsRepo({ replacePasswordHash: ports.replacePasswordHash }),
       emailChangeUndoTokens: fakeEmailChangeUndoTokenRepo({

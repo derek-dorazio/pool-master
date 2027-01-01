@@ -10,12 +10,12 @@ import {
 import { createClientLogHandlers } from '../../../packages/core-api/src/modules/client-logs/handler';
 import { fakeLogger } from '../../support/fake-logger';
 import { buildTestFastify } from '../../support/test-fastify';
-import { TEST_JWT_CREDENTIAL } from '../../support/system-config';
+import { TEST_JWT_CREDENTIAL, TEST_CLIENT_LOG_TUNING } from '../../support/system-config';
 
 describe('client log service', () => {
   it('re-emits client log entries at their original levels', () => {
     const logger = fakeLogger();
-    const service = new ClientLogService({ logger: logger, now: () => new Date() });
+    const service = new ClientLogService({ logger: logger, now: () => new Date(), ...TEST_CLIENT_LOG_TUNING });
 
     service.ingestBatch({
       ip: '127.0.0.1',
@@ -83,7 +83,7 @@ describe('client log service', () => {
 
   it('keeps the token\'s user, session and client source when an entry\'s free-form data names its own', () => {
     const logger = fakeLogger();
-    const service = new ClientLogService({ logger: logger, now: () => new Date() });
+    const service = new ClientLogService({ logger: logger, now: () => new Date(), ...TEST_CLIENT_LOG_TUNING });
 
     service.ingestBatch({
       ip: '127.0.0.1',
@@ -128,6 +128,7 @@ describe('client log service', () => {
   it('rejects oversized batches', () => {
     const logger = fakeLogger();
     const service = new ClientLogService({
+      ...TEST_CLIENT_LOG_TUNING,
       logger: logger,
       now: () => new Date(),
       maxBatchBytes: 64,
@@ -162,6 +163,7 @@ describe('client log service', () => {
   it('rate limits repeated batches from the same ip', () => {
     const logger = fakeLogger();
     const service = new ClientLogService({
+      ...TEST_CLIENT_LOG_TUNING,
       logger: logger,
       rateLimitPerMinute: 1,
       now: (() => {
@@ -251,7 +253,7 @@ describe('auth guard optional auth binding for client logs', () => {
   // carry the JWT's values and ignore the body entirely.
   it('stamps log lines with the JWT identity, not the identity the batch claims', async () => {
     const logger = fakeLogger();
-    const service = new ClientLogService({ logger: logger, now: () => new Date() });
+    const service = new ClientLogService({ logger: logger, now: () => new Date(), ...TEST_CLIENT_LOG_TUNING });
     const handler = createClientLogHandlers(service);
 
     const app = buildTestFastify();
@@ -318,7 +320,7 @@ describe('auth guard optional auth binding for client logs', () => {
 
   it('leaves identity null for an anonymous caller', async () => {
     const logger = fakeLogger();
-    const service = new ClientLogService({ logger: logger, now: () => new Date() });
+    const service = new ClientLogService({ logger: logger, now: () => new Date(), ...TEST_CLIENT_LOG_TUNING });
     const handler = createClientLogHandlers(service);
 
     const app = buildTestFastify();

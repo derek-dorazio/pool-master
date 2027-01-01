@@ -11,38 +11,38 @@ import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { EmailMessageRepository, EmailTemplateDefinitionReader } from '@poolmaster/shared/db';
 import { EmailSkipReason, type EmailMessage, EmailMessageStatus, type EmailTemplateKey } from '@poolmaster/shared/domain';
 import { emailSwitchedOffReason, mayReceive } from './email-settings';
-import { MailDeliveryError, MailDeliveryThrottledError, TRANSPORT_SEND_LIMIT_MS, type MailDeliveryMessage, type MailDeliveryProvider, type MailDeliveryResult } from './mail-delivery';
+import { MailDeliveryError, MailDeliveryThrottledError, type MailDeliveryMessage, type MailDeliveryProvider, type MailDeliveryResult } from './mail-delivery';
 import { errorMessageWithCause } from '../../core/error-message';
 import { outsideRequest } from '../../core/request-scope';
 import { afterCommit, writesCommitOneByOne } from '../../core/unit-of-work';
 
-/** How long after each failed try the next one is due: 1, 5 and 30 minutes, then FAILED. */
-const RETRY_DELAYS_MS = [60_000, 5 * 60_000, 30 * 60_000];
-const MAX_ATTEMPTS = RETRY_DELAYS_MS.length + 1;
-/**
- * A claim lapses after this, so an email a stopped task held is sent by another. It is five times
- * `TRANSPORT_SEND_LIMIT_MS`, where a send is cut off (#3052), so a send is always cut off long
- * before its claim lapses and never overlaps the next claim's try of the same email.
- */
-const EMAIL_CLAIM_MS = 5 * TRANSPORT_SEND_LIMIT_MS;
-/** A throttled email is tried again this soon, without counting the try. */
-const THROTTLED_DELAY_MS = 10_000;
 const SECOND_MS = 1000;
-/**
- * Subjects and bodies are cleared this long after an email is created; the row stays. Nearly
- * every email is about something happening now or within days, so a week is enough to answer
- * what an email said.
- */
-const CONTENT_KEPT_MS = 7 * 24 * 60 * 60_000;
-const CONTENT_SWEEP_EVERY_MS = 60 * 60_000;
-/**
- * Each hourly sweep clears the emails that crossed CONTENT_KEPT_MS in the last week, not every
- * email ever created before it (#1175): the ones older than the window were cleared by earlier
- * sweeps, and the window keeps the sweep on the `created_at` index. A week covers any outage.
- */
-const CONTENT_SWEEP_WINDOW_MS = 7 * 24 * 60 * 60_000;
+const DAY_MS = 24 * 60 * 60_000;
 
 const EACH_WRITE_COMMITS_ALONE = 'email sender: each claim and mark is one statement around a send to the mail provider';
+
+/** The sender's part of the system config. */
+export interface EmailSenderTuning {
+  /** How often the timer looks for due email; an email queued on this task is sent at once. */
+  tickMs: number;
+  /** The wait after each failed try before the next; once they are spent, the email is FAILED. */
+  retryDelaysMs: readonly number[];
+  /** A claim lapses after this, so an email a stopped task held is sent by another. */
+  claimMs: number;
+  /** A send is cut off here (#3052). */
+  sendLimitMs: number;
+  /** A throttled email is tried again this soon, without counting the try. */
+  throttledWaitMs: number;
+  /** How often the content of old emails is cleared. */
+  contentSweepEveryMs: number;
+  /** Subjects and bodies are cleared this long after an email is created; the row stays. */
+  contentKeptDays: number;
+  /**
+   * Each sweep clears the emails that crossed the kept days within this long, not every email ever
+   * created before them (#1175): the older ones were cleared by earlier sweeps.
+   */
+  contentSweepWindowDays: number;
+}
 
 export interface EmailSenderOptions {
   /** What each system email is (#4441): how long it may still go out, and whether its content is kept. */
@@ -56,8 +56,7 @@ export interface EmailSenderOptions {
   logger?: FastifyBaseLogger;
   now: Clock;
   sleep?: (ms: number) => Promise<void>;
-  /** How often the timer looks for due email; an email queued on this task is sent at once. */
-  tickMs: number;
+  tuning: EmailSenderTuning;
 }
 
 export class EmailSender {
@@ -85,7 +84,7 @@ export class EmailSender {
    */
   start(): void {
     if (this.timer) return;
-    this.timer = setInterval(() => { void this.drain(); }, this.options.tickMs);
+    this.timer = setInterval(() => { void this.drain(); }, this.options.tuning.tickMs);
     this.timer.unref();
     void this.drain();
     this.options.logger?.info({ action: 'email.sender.start' }, 'Email sender started');
@@ -155,7 +154,7 @@ export class EmailSender {
       const batch = await this.options.messages.claimDue({
         now: new Date(startedAt),
         limit: rate,
-        claimUntil: new Date(startedAt + EMAIL_CLAIM_MS),
+        claimUntil: new Date(startedAt + this.options.tuning.claimMs),
         firstTemplateKeys: this.timeCriticalKeys,
       });
       await Promise.all(batch.map((message) => this.sendOne(message, config)));
@@ -186,7 +185,7 @@ export class EmailSender {
         await this.giveUpLate(message);
         return;
       }
-      if (message.attempts > MAX_ATTEMPTS) {
+      if (message.attempts > this.options.tuning.retryDelaysMs.length + 1) {
         // Only a claim that lapsed again and again gets here: each task holding it stopped mid-send.
         if (!await this.marked(message, EmailMessageStatus.FAILED, this.options.messages.markFailed(message, {
           error: 'Gave up: every claim on this email lapsed',
@@ -233,19 +232,20 @@ export class EmailSender {
   }
 
   /**
-   * The transport's send, cut off at `TRANSPORT_SEND_LIMIT_MS` (#3052): the cut-off aborts the
+   * The transport's send, cut off at `sendLimitMs` (#3052): the cut-off aborts the
    * transport's request and fails the try, which takes the retry path under this claim, while the
    * claim still holds. A transport that does not stop on the abort is still not waited for.
    */
   private async sendWithinLimit(mail: MailDeliveryMessage): Promise<MailDeliveryResult> {
+    const { sendLimitMs } = this.options.tuning;
     const cutOff = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timedOut = new Promise<never>((_resolve, reject) => {
       timer = setTimeout(() => {
-        const error = new MailDeliveryError(`The mail transport did not answer within ${String(TRANSPORT_SEND_LIMIT_MS)} ms`, this.options.transport.providerName);
+        const error = new MailDeliveryError(`The mail transport did not answer within ${String(sendLimitMs)} ms`, this.options.transport.providerName);
         cutOff.abort(error);
         reject(error);
-      }, TRANSPORT_SEND_LIMIT_MS);
+      }, sendLimitMs);
     });
     try {
       return await Promise.race([this.options.transport.send(mail, cutOff.signal), timedOut]);
@@ -283,16 +283,17 @@ export class EmailSender {
     const now = this.now().getTime();
     try {
       if (err instanceof MailDeliveryThrottledError) {
-        if (this.isPastSendBy(message, now + THROTTLED_DELAY_MS)) {
+        const { throttledWaitMs } = this.options.tuning;
+        if (this.isPastSendBy(message, now + throttledWaitMs)) {
           await this.giveUpLate(message);
           return;
         }
-        if (!await this.marked(message, EmailMessageStatus.QUEUED, this.options.messages.markThrottled(message, new Date(now + THROTTLED_DELAY_MS)))) return;
+        if (!await this.marked(message, EmailMessageStatus.QUEUED, this.options.messages.markThrottled(message, new Date(now + throttledWaitMs)))) return;
         this.options.logger?.warn({ action: 'email.sender.throttled', data: refs }, 'Email transport throttled; trying again shortly');
         return;
       }
       // The delay before the next try, none once every retry is spent.
-      const retryDelay = RETRY_DELAYS_MS[message.attempts - 1];
+      const retryDelay = this.options.tuning.retryDelaysMs[message.attempts - 1];
       if (retryDelay !== undefined) {
         if (this.isPastSendBy(message, now + retryDelay)) {
           await this.giveUpLate(message);
@@ -335,12 +336,13 @@ export class EmailSender {
 
   private async clearOldContent(): Promise<void> {
     const now = this.now().getTime();
-    if (this.lastContentSweepAt !== undefined && now - this.lastContentSweepAt < CONTENT_SWEEP_EVERY_MS) return;
+    const { contentSweepEveryMs, contentKeptDays, contentSweepWindowDays } = this.options.tuning;
+    if (this.lastContentSweepAt !== undefined && now - this.lastContentSweepAt < contentSweepEveryMs) return;
     this.lastContentSweepAt = now;
-    // A failed sweep is logged and left to the next hour; it never holds up this pass's sends.
+    // A failed sweep is logged and left to the next one; it never holds up this pass's sends.
     try {
-      const before = now - CONTENT_KEPT_MS;
-      const cleared = await this.options.messages.clearContentCreatedBetween(new Date(before - CONTENT_SWEEP_WINDOW_MS), new Date(before));
+      const before = now - contentKeptDays * DAY_MS;
+      const cleared = await this.options.messages.clearContentCreatedBetween(new Date(before - contentSweepWindowDays * DAY_MS), new Date(before));
       if (cleared > 0) {
         this.options.logger?.info({ action: 'email.sender.contentCleared', data: { cleared } }, 'Cleared the content of old emails');
       }

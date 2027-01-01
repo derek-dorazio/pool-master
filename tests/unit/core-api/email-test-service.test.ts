@@ -17,8 +17,8 @@ import {
 } from '../../support/in-memory-email-messages';
 import { buildEmailMessage } from '../../factories';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
-import { TEST_TUNING } from '../../support/system-config';
 import { emailTemplateDefinitions } from '../../support/email-template-definitions';
+import { TEST_EMAIL_TUNING } from '../../support/system-config';
 
 const NOW = new Date('2026-10-23T16:20:00.000Z');
 const ADMIN: User = {
@@ -44,7 +44,7 @@ function testService(
   const messages = inMemoryEmailMessages(now);
   const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
   const transport: MailDeliveryProvider = { providerName: 'ses', send };
-  const sender = new EmailSender({ emailTemplateDefinitions, messages, transport, readConfig, logger: fakeLogger(), now, tickMs: TEST_TUNING.checkEvery.queueMs });
+  const sender = new EmailSender({ emailTemplateDefinitions, messages, transport, readConfig, logger: fakeLogger(), now, tuning: TEST_EMAIL_TUNING.sender });
   const email = new EmailService({ emailTemplateDefinitions,
     messages,
     suppressions: inMemoryEmailSuppressions(),
@@ -57,7 +57,7 @@ function testService(
     now,
   });
   const users = { findById: (id: string) => Promise.resolve(id === ADMIN.id ? ADMIN : null) };
-  return new EmailTestService({
+  return new EmailTestService({ settle: TEST_EMAIL_TUNING.test,
     unitOfWork: passThroughUnitOfWork,
     email,
     sender: overrides.sender?.(messages) ?? sender,
@@ -145,7 +145,7 @@ describe('the root admin test email', () => {
     const skipped = buildEmailMessage({ id: 'email-1', status: EmailMessageStatus.SKIPPED });
     const send = jest.fn(async (_templateKey: string, _input: { data?: unknown }) => skipped);
     const messages = { findById: jest.fn() };
-    const service = new EmailTestService({ now: () => new Date(), unitOfWork: passThroughUnitOfWork, email: { send }, messages, users: { findById: async () => null }, environment: 'qa' });
+    const service = new EmailTestService({ settle: TEST_EMAIL_TUNING.test, now: () => new Date(), unitOfWork: passThroughUnitOfWork, email: { send }, messages, users: { findById: async () => null }, environment: 'qa' });
 
     await expect(service.send('derek@gmail.com', 'gone-admin')).resolves.toBe(skipped);
 
@@ -156,7 +156,7 @@ describe('the root admin test email', () => {
   it('keeps the email as it stood when a poll cannot find it, and returns it after the last poll', async () => {
     const queued = buildEmailMessage({ id: 'email-1', status: EmailMessageStatus.QUEUED, attempts: 0 });
     const sleep = jest.fn(async (_ms: number) => undefined);
-    const service = new EmailTestService({
+    const service = new EmailTestService({ settle: TEST_EMAIL_TUNING.test,
       unitOfWork: passThroughUnitOfWork,
       email: { send: async () => queued }, messages: { findById: async () => undefined }, users: { findById: async () => ADMIN }, environment: 'qa', now: () => NOW, sleep,
     });

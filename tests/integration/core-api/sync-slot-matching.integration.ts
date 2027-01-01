@@ -1,3 +1,4 @@
+import { Credential } from '../../../packages/core-api/src/core/config';
 import { apiErrorDefinitions } from '../../support/api-error-definitions';
 import { fetchThenWrite } from '../../support/fetch-then-write';
 import { calledVia } from '../../support/in-memory-background-jobs';
@@ -50,6 +51,7 @@ import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/ev
 import { timed, timedPrecisionOf } from '../../support/timed-starts';
 import { NO_WEEK_POLLS } from '../../support/week-polls';
 import { WeekPollSync } from '../../../packages/core-api/src/modules/events/week-poll-sync';
+import { TEST_PROVIDER_CALL_TUNING } from '../../support/system-config';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
 let PROVIDER_ROW_ID: string;
@@ -2264,8 +2266,9 @@ describe('The season types a league\'s games are read by follow its slot mapping
     try {
       const registry = new ProviderRegistry();
       registry.register(new BalldontlieAdapter({
+        tuning: TEST_PROVIDER_CALL_TUNING,
         now: () => new Date(),
-        apiKey: 'test-api-key',
+        apiKey: new Credential('test-api-key'),
       }));
       await integrationSeasonSchedule(getAppPrisma(), registry).listSeasonEvents(sportLeagueId, '2027');
     } finally {
@@ -2295,7 +2298,7 @@ describe('The season types a league\'s games are read by follow its slot mapping
       where: { providerLeague: { provider: { code: ProviderCode.BALLDONTLIE } } },
       select: { id: true, providerLeague: { select: { code: true } }, sportLeague: { select: { sport: { select: { sport: true } } } } },
     });
-    const adapter = new BalldontlieAdapter({ now: () => new Date(), apiKey: 'test-api-key' });
+    const adapter = new BalldontlieAdapter({ tuning: TEST_PROVIDER_CALL_TUNING, now: () => new Date(), apiKey: new Credential('test-api-key') });
     const requestsOf = async (mapping: (typeof mappings)[number]) => {
       const requests: string[] = [];
       const originalFetch = global.fetch;
@@ -2338,7 +2341,7 @@ describe('The events sync reads only a league its provider reads (#2005)', () =>
     const restoreLeague = await switchOffMappedProviderLeague(league.id);
     try {
       const registry = new ProviderRegistry();
-      registry.register(new BalldontlieAdapter({ now: () => new Date(), apiKey: 'test-api-key' }));
+      registry.register(new BalldontlieAdapter({ tuning: TEST_PROVIDER_CALL_TUNING, now: () => new Date(), apiKey: new Credential('test-api-key') }));
       const sync = buildSync(integrationSeasonSchedule(getAppPrisma(), registry));
 
       await expect(runSync(sync, league.id)).rejects.toMatchObject({ name: 'PermanentBackgroundJobError', message: expect.stringContaining('PROVIDER_LEAGUE_UNKNOWN') as unknown });
@@ -2363,7 +2366,7 @@ describe('The events sync reads only a league its provider reads (#2005)', () =>
     const { league } = await footballLeague([{ place: reg(5) }]);
     const provider = await prisma.provider.findFirstOrThrow({ where: { code: 'BALLDONTLIE' }, select: { id: true } });
     const registry = new ProviderRegistry();
-    registry.register(new BalldontlieAdapter({ now: () => new Date(), apiKey: 'test-api-key' }));
+    registry.register(new BalldontlieAdapter({ tuning: TEST_PROVIDER_CALL_TUNING, now: () => new Date(), apiKey: new Credential('test-api-key') }));
     const restoreLeague = await switchOffMappedProviderLeague(league.id);
     try {
       await expect(runSync(buildSync(integrationSeasonSchedule(getAppPrisma(), registry)), league.id)).rejects.toMatchObject({ name: 'PermanentBackgroundJobError' });

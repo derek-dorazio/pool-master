@@ -26,14 +26,6 @@ const SIGNATURE_ALGORITHMS = { '1': 'RSA-SHA1', '2': 'RSA-SHA256' } as const;
 /** SNS serves its signing certificates under this path, on the topic's own region's host. */
 const CERTIFICATE_PATH_PREFIX = '/SimpleNotificationService-';
 
-/**
- * How old a message may be. SNS retries a failed delivery within minutes, so anything older is a
- * replay of a captured message, not a retry.
- */
-export const SNS_MESSAGE_MAX_AGE_MS = 60 * 60 * 1000;
-
-/** How long fetching a certificate or confirming a subscription may take. */
-export const SNS_FETCH_TIMEOUT_MS = 5000;
 
 /** Whether `url` is an https URL on an SNS host, as a signing certificate or subscribe URL must be. */
 export function isSnsUrl(url: string, pathSuffix?: string): boolean {
@@ -50,19 +42,23 @@ export function isSnsUrl(url: string, pathSuffix?: string): boolean {
 }
 
 export interface SnsMessageVerifierOptions {
-  /** Fetches a signing certificate (PEM). The app's uses fetch; tests pass their own. */
-  fetchCertificate?: (url: string) => Promise<string>;
+  /** Fetches a signing certificate (PEM): `fetchSnsCertificate` in the app. */
+  fetchCertificate: (url: string) => Promise<string>;
   now: Clock;
+  /** A message older than this is refused. SNS retries a failed delivery within minutes, so anything older is a replay of a captured message. */
+  maxAgeMs: number;
 }
 
 export class SnsMessageVerifier {
   private readonly certificates = new Map<string, Promise<string>>();
   private readonly fetchCertificate: (url: string) => Promise<string>;
   private readonly now: Clock;
+  private readonly maxAgeMs: number;
 
   constructor(options: SnsMessageVerifierOptions) {
-    this.fetchCertificate = options.fetchCertificate ?? fetchText;
+    this.fetchCertificate = options.fetchCertificate;
     this.now = options.now;
+    this.maxAgeMs = options.maxAgeMs;
   }
 
   /**
@@ -90,7 +86,7 @@ export class SnsMessageVerifier {
 
   private isRecent(timestamp: string): boolean {
     const age = this.now().getTime() - Date.parse(timestamp);
-    return age <= SNS_MESSAGE_MAX_AGE_MS;
+    return age <= this.maxAgeMs;
   }
 
   /** Certificates rarely change, so each is fetched once; a failed fetch is tried again next time. */
@@ -123,10 +119,4 @@ function stringToSign(message: SnsMessage): string {
     if (value !== undefined) signed += `${field}\n${value}\n`;
   }
   return signed;
-}
-
-async function fetchText(url: string): Promise<string> {
-  const response = await fetch(url, { signal: AbortSignal.timeout(SNS_FETCH_TIMEOUT_MS) });
-  if (!response.ok) throw new Error(`Fetching ${url} answered ${String(response.status)}`);
-  return response.text();
 }

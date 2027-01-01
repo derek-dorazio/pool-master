@@ -182,6 +182,8 @@ export function createCommissionerNotices(ports: Pick<NotificationPorts, 'emailT
   eventPages: CommissionerNoticeDeps['eventPages'];
   /** The default setups' offerings the notices are about (#3955), built by the steps Create contest's are: the app's one notices offerings reader. */
   offerings: CommissionerNoticeDeps['offerings'];
+  /** How many leagues one run of the sweep takes. */
+  pageSize: number;
 }): CommissionerNotices {
   return new CommissionerNotices({
     emailTemplateDefinitions: ports.emailTemplateDefinitions,
@@ -326,6 +328,8 @@ export function createDueNotificationSweeps(ports: Pick<NotificationPorts, 'emai
   readConfig: () => EmailConfig;
   /** The default setups' offerings the notices are about (#3955), built by the steps Create contest's are: the app's one notices offerings reader. */
   offerings: CommissionerNoticesDueDeps['offerings'];
+  /** How many leagues one run of the commissioner notices' sweep takes. */
+  pageSize: number;
   logger?: FastifyBaseLogger;
 }): NamedDueNotifications[] {
   const { email, jobs, readConfig, logger } = options;
@@ -342,6 +346,7 @@ export function createDueNotificationSweeps(ports: Pick<NotificationPorts, 'emai
         leagues: ports.leagues,
         favorites: ports.leagueFavoriteSportLeagues,
         offerings: options.offerings,
+        pageSize: options.pageSize,
         readConfig,
         email,
         jobs,

@@ -111,7 +111,6 @@ async function drawSeasonTeams(fixture: SeasonDraw): Promise<void> {
     fieldOrder: [inBoth, groupOnly, undealt],
     entryOrder: [first, second],
     drawnByUserId: fixture.userId,
-    receiptsContestSeasonSlotId: (await entrySlotIdsOfRow(getPrisma(), fixture.contestId)).at(0) ?? null,
     entries: [{ entryId: first, dealtIds: [inBoth] }, { entryId: second, dealtIds: [groupOnly] }],
   });
 }
@@ -223,7 +222,7 @@ describe('RosterPicks over both pick tables (#2971)', () => {
     const [groupStage] = event.eventIds;
     const rows = event.seasonTeamIds.map((seasonTeamId) => expectDefined(event.fieldRowOf(groupStage, seasonTeamId)));
     await integrationPickWrites().recordDraw({
-      contestId: event.contestId, seed: 'event-seed', pool: RosterPickPool.EVENT_FIELD, fieldOrder: rows, entryOrder: [...event.entryIds], drawnByUserId: event.userId, receiptsContestSeasonSlotId: (await entrySlotIdsOfRow(getPrisma(), event.contestId)).at(0) ?? null,
+      contestId: event.contestId, seed: 'event-seed', pool: RosterPickPool.EVENT_FIELD, fieldOrder: rows, entryOrder: [...event.entryIds], drawnByUserId: event.userId,
       entries: [{ entryId: event.entryIds[0], dealtIds: [rows[0], rows[2]] }, { entryId: event.entryIds[1], dealtIds: [rows[1]] }],
     });
 

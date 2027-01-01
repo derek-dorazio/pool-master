@@ -8,12 +8,12 @@ import { systemClock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { EmailMessageRepository, EmailOptOutRepository, EmailSuppressionRepository, EmailTemplateDefinitionReader, UserRepository } from '@poolmaster/shared/db';
-import { readAppEnv, type Credential } from '../../core/config';
+import { readAppEnv, type Credential, type SmtpLogin } from '../../core/config';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { EmailDeliveryEvents } from './email-delivery-events';
 import { EmailMessageRetention } from './email-message-retention';
 import { EmailPreferencesService } from './email-preferences-service';
-import { EmailSender } from './email-sender';
+import { EmailSender, type EmailSenderTuning } from './email-sender';
 import { createEmailService, type EmailService } from './email-service';
 import { EmailTestService, type EmailTestServiceOptions } from './email-test-service';
 import { SystemEmailAdminService } from './system-email-admin-service';
@@ -45,6 +45,15 @@ export interface EmailPorts {
   readonly users: Pick<UserRepository, 'findById'>;
 }
 
+/** The outbox's part of the system config. */
+export interface EmailOutboxTuning {
+  sender: EmailSenderTuning;
+  /** How a root admin's test email waits for its first try. */
+  test: EmailTestServiceOptions['settle'];
+  /** What the nightly cleanup deletes of the outbox's rows. */
+  retention: { keptDays: number; deleteBatchSize: number };
+}
+
 export function createEmailOutbox(options: {
   ports: EmailPorts;
   /** The unit of work a root admin's test email is recorded in: the composition root's, over the app's client. */
@@ -58,12 +67,13 @@ export function createEmailOutbox(options: {
    * waking this task's, which never starts. True unless set.
    */
   wakesSender?: boolean;
-  /** How often the sender's timer looks for due email. */
-  senderTickMs: number;
+  tuning: EmailOutboxTuning;
   /** Signs the links that stop an email. */
   jwtSecret: Credential;
+  /** The mail server's sign-in, used where the emails go out by SMTP; null for one that takes none. */
+  smtpLogin: SmtpLogin | null;
 }): EmailOutbox {
-  const mailConfig = readMailDeliveryConfig(options.env);
+  const mailConfig = readMailDeliveryConfig(options.tuning.sender.sendLimitMs, options.env ?? process.env, options.smtpLogin);
   const transport = createMailDeliveryProvider(mailConfig, options.logger);
   const { emailMessages: messages, emailSuppressions: suppressions, emailOptOuts: optOuts, emailTemplateDefinitions, users } = options.ports;
   const unsubscribeTokens = new UnsubscribeTokens(options.jwtSecret);
@@ -73,7 +83,7 @@ export function createEmailOutbox(options: {
     transport,
     readConfig: options.readConfig,
     logger: options.logger,
-    tickMs: options.senderTickMs,
+    tuning: options.tuning.sender,
   });
   const wakesSender = options.wakesSender ?? true;
   const email = createEmailService(options.ports, { now: systemClock,
@@ -99,9 +109,10 @@ export function createEmailOutbox(options: {
     messages,
     users,
     environment: readAppEnv(options.env ?? process.env),
+    settle: options.tuning.test,
     unitOfWork: options.unitOfWork,
   });
-  const retention = new EmailMessageRetention(messages);
+  const retention = new EmailMessageRetention(messages, options.tuning.retention.keptDays, options.tuning.retention.deleteBatchSize);
   const systemEmails = new SystemEmailAdminService({ now: systemClock,
     emailTemplateDefinitions,
     messages,

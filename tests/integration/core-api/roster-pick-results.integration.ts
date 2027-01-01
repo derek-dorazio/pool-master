@@ -13,6 +13,7 @@ import { createContestService, createContestSettlementService } from '../../../p
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { moveEventStart } from '../../support/clock-passes';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
+import { TEST_TUNING } from '../../support/system-config';
 import { testDomainEvents } from '../../support/domain-events';
 import { defineTiersByHand, tierSetSlot, valueByHand } from '../../support/event-tier-sets';
 import { expectDefined } from '../../support/expect-defined';
@@ -224,7 +225,7 @@ describe('a settled event\'s roster board answers from what its settle saved (#4
     await roster.finish(roster.first.event.id);
     await roster.settle();
     const read = async () => {
-      const service = createContestService(integrationAdapters(), getApp().log, { planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers() });
+      const service = createContestService(integrationAdapters(), getApp().log, { planEntitlements: integrationPlanEntitlements(), tiers: integrationTiers(), cache: TEST_TUNING.cache });
       const { board } = await service.getLeaderboard(roster.contest.id, roster.viewerId, roster.first.event.id);
       return board.entries.map((entry) => entry.totalText);
     };

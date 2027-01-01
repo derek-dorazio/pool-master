@@ -6,15 +6,17 @@ import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
 import { etagPlugin } from '../../../packages/core-api/src/plugins/etag-support';
 import {
   PRIVATE_CACHE_CONTROL,
-  PUBLIC_CACHE_CONTROL,
+  publicCacheControlOf,
   PUBLIC_CACHED_READS,
   PublicReadPath,
   keepPublicUntil,
-  readPublicReadCacheTtlMs,
 } from '../../../packages/core-api/src/core/public-cache';
 import { buildTestFastify } from '../../support/test-fastify';
 import { AccessRole, PublicReason, type RouteAccess } from '../../../packages/core-api/src/plugins/route-access';
-import { TEST_JWT_CREDENTIAL, TEST_JWT_SECRET } from '../../support/system-config';
+import { TEST_JWT_CREDENTIAL, TEST_JWT_SECRET, TEST_TUNING } from '../../support/system-config';
+
+/** The header of a public answer nothing is due to change, at the default lifetimes. */
+const PUBLIC_HEADER = publicCacheControlOf(TEST_TUNING.cache.public);
 
 // #1181 — which GET answers CloudFront and the browser may keep. Stand-in routes at the public
 // reads' real addresses, behind the real auth guard and ETag plugin, as index.ts registers them.
@@ -27,7 +29,7 @@ function accessToken(): string {
 
 async function buildApp(): Promise<FastifyInstance> {
   const app = buildTestFastify();
-  await app.register(etagPlugin, { now: () => new Date() });
+  await app.register(etagPlugin, { now: () => new Date(), publicLifetimes: TEST_TUNING.cache.public });
   await app.register(authGuard, { jwtSecret: TEST_JWT_CREDENTIAL });
   // Each stand-in declares the access its real route does.
   const publicRoute = { access: { roles: [AccessRole.PUBLIC], reason: PublicReason.REFERENCE_DATA } } as const;
@@ -72,8 +74,8 @@ describe('Cache-Control on GET answers (#1181)', () => {
     const response = await app.inject({ method: 'GET', url });
 
     expect(response.statusCode).toBe(200);
-    expect(response.headers['cache-control']).toBe(PUBLIC_CACHE_CONTROL);
-    expect(PUBLIC_CACHE_CONTROL).toBe('public, max-age=300, s-maxage=3600, stale-while-revalidate=60');
+    expect(response.headers['cache-control']).toBe(PUBLIC_HEADER);
+    expect(publicCacheControlOf(TEST_TUNING.cache.public)).toBe('public, max-age=300, s-maxage=3600, stale-while-revalidate=60');
   });
 
   it('keeps a public read private when it is asked for with the session cookie, so no shared cache stores a signed-in answer', async () => {
@@ -110,7 +112,7 @@ describe('Cache-Control on GET answers (#1181)', () => {
     const revalidated = await app.inject({ method: 'GET', url: '/api/v1/plans', headers: { 'if-none-match': etag } });
 
     expect(revalidated.statusCode).toBe(304);
-    expect(revalidated.headers['cache-control']).toBe(PUBLIC_CACHE_CONTROL);
+    expect(revalidated.headers['cache-control']).toBe(PUBLIC_HEADER);
   });
 });
 
@@ -118,7 +120,7 @@ describe('an event page is never kept past an offer\'s cutoff (#1181)', () => {
   it.each([
     ['closes-in-2-minutes', 'public, max-age=120, s-maxage=120'],
     ['closes-in-20-minutes', 'public, max-age=300, s-maxage=1200'],
-    ['closes-in-2-hours', PUBLIC_CACHE_CONTROL],
+    ['closes-in-2-hours', PUBLIC_HEADER],
     ['closed-a-second-ago', PRIVATE_CACHE_CONTROL],
   ])('a page that is %s gets %s, so neither CloudFront nor the browser shows a closed contest as open', async (urlSegment, expected) => {
     const response = await app.inject({ method: 'GET', url: `/api/v1/event-pages/football/${urlSegment}` });
@@ -168,13 +170,5 @@ describe('the public read list stays in step with the auth guard and CloudFront 
     expect(body).toContain('items = ["poolmaster_access"]');
     expect(body).toContain('items = ["Authorization"]');
     expect(body).toContain('max_ttl     = 3600');
-  });
-});
-
-describe('PUBLIC_READ_CACHE_TTL_MS', () => {
-  it('keeps a public read 30 seconds in each API task unless the environment says otherwise, and none at 0', () => {
-    expect(readPublicReadCacheTtlMs({})).toBe(30_000);
-    expect(readPublicReadCacheTtlMs({ PUBLIC_READ_CACHE_TTL_MS: '0' })).toBe(0);
-    expect(() => readPublicReadCacheTtlMs({ PUBLIC_READ_CACHE_TTL_MS: 'soon' })).toThrow('PUBLIC_READ_CACHE_TTL_MS must be a whole number');
   });
 });

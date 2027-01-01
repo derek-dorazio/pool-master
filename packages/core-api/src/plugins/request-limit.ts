@@ -3,9 +3,10 @@
  *
  * When a route registers, this reads the access it declared (#3161; the auth guard has copied it
  * into the route's config by then) and gives the route the limit of its role from
- * `REQUEST_LIMITS` (`route-access.ts`, beside the roles it is typed by). A route of several roles takes the tightest of them. A route may declare a
- * tighter limit with its access (`access.limit`); a looser one stops the app from starting, and no
- * route opts out, webhooks included.
+ * `REQUEST_LIMIT_PROFILE` (`route-access.ts`, beside the roles it is typed by). A route of several
+ * roles takes the tightest of them. A route may name a tighter profile with its access
+ * (`access.limit`); a looser one stops the app from starting, and no route opts out, webhooks
+ * included. The numbers are the system config's, handed in by the composition root (#4468).
  *
  * A role that needs a session counts per user: the limit runs after the guard has admitted the
  * session, so a whole office behind one address is many callers, not one. `PUBLIC`,
@@ -26,21 +27,28 @@ import fp from 'fastify-plugin';
 import type { FastifyInstance, FastifyRequest, RouteOptions } from 'fastify';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
-import { admitsWithoutSession, REQUEST_LIMITS, type RequestLimit, type RouteAccess } from './route-access';
+import { admitsWithoutSession, REQUEST_LIMIT_PROFILE, RequestLimitProfile, type RouteAccess } from './route-access';
 
 const MINUTE_MS = 60_000;
 
-/** The limit of a route's roles: the tightest, when it names several. */
-function roleLimit(access: RouteAccess): RequestLimit {
-  return { perMinute: Math.min(...access.roles.map((role) => REQUEST_LIMITS[role].perMinute)) };
+/** How strict a profile is: its place in the declared order, loosest first. */
+function strictness(profile: RequestLimitProfile): number {
+  return Object.values(RequestLimitProfile).indexOf(profile);
 }
 
-/** A route's limit: its own when it declares one, else its roles'. A declared limit looser than its roles' refuses to start. */
-function routeLimit(access: RouteAccess, route: string): RequestLimit {
+/** The limit of a route's roles: the tightest, when it names several. */
+function roleLimit(access: RouteAccess): RequestLimitProfile {
+  return access.roles
+    .map((role) => REQUEST_LIMIT_PROFILE[role])
+    .reduce((tightest, profile) => (strictness(profile) > strictness(tightest) ? profile : tightest));
+}
+
+/** A route's limit: its own when it names one, else its roles'. A named profile looser than its roles' refuses to start. */
+function routeLimit(access: RouteAccess, route: string): RequestLimitProfile {
   const fromRoles = roleLimit(access);
   if (access.limit === undefined) return fromRoles;
-  if (access.limit.perMinute > fromRoles.perMinute) {
-    throw new Error(`${route} declares ${String(access.limit.perMinute)} requests a minute, looser than its role's ${String(fromRoles.perMinute)}: a route may only tighten its limit`);
+  if (strictness(access.limit) < strictness(fromRoles)) {
+    throw new Error(`${route} declares the ${access.limit} request limit, looser than its role's ${fromRoles}: a route may only tighten its limit`);
   }
   return access.limit;
 }
@@ -61,19 +69,25 @@ function callerKey(perUser: boolean): (request: FastifyRequest) => string {
   return perUser ? (request) => request.authUser?.userId ?? request.ip : (request) => request.ip;
 }
 
+/** Requests one caller may make to one route in a minute, by profile. */
+export interface RequestLimitOptions {
+  readonly requestLimits: { readonly [Profile in RequestLimitProfile]: { readonly perMinute: number } };
+}
+
 /**
- * Every route documents its 429, says what sets it off, and states its limit as `x-rate-limit`
- * (the route table test reads it there, as it reads `x-roles`).
+ * Every route documents its 429, says what sets it off, and names its limit's profile as
+ * `x-rate-limit` (the route table test reads it there, as it reads `x-roles`). It is handed no
+ * number, so the API document is the same under every override.
  */
-function documentLimit(routeOptions: RouteOptions, limit: RequestLimit, perUser: boolean): void {
+function documentLimit(routeOptions: RouteOptions, profile: RequestLimitProfile, perUser: boolean): void {
   const schema = routeOptions.schema;
   if (schema === undefined) return;
   const caller = perUser ? 'one signed-in user' : 'one address';
-  const note = ` More than ${String(limit.perMinute)} requests a minute from ${caller} answer 429 RATE_LIMITED.`;
+  const note = ` Requests from ${caller} are limited by the \`${profile}\` profile; over it the answer is 429 RATE_LIMITED with Retry-After.`;
   // A new schema object, never a write into one: modules share response maps between routes.
   const documented = {
     ...schema,
-    'x-rate-limit': { perMinute: limit.perMinute, per: perUser ? 'user' : 'address' },
+    'x-rate-limit': { profile, per: perUser ? 'user' : 'address' },
     ...(typeof schema.description === 'string' ? { description: schema.description + note } : {}),
     // A route with no response map (the health check) gets one holding only the 429.
     response: { ...(schema.response as Record<string, unknown> | undefined), 429: schemaRef('ErrorEnvelope') },
@@ -81,19 +95,19 @@ function documentLimit(routeOptions: RouteOptions, limit: RequestLimit, perUser:
   routeOptions.schema = documented;
 }
 
-export const requestLimitPlugin = fp(async (fastify: FastifyInstance) => {
+export const requestLimitPlugin = fp(async (fastify: FastifyInstance, { requestLimits }: RequestLimitOptions) => {
   // Added before the limiter's own route hook, so the limiter reads the config set here.
   fastify.addHook('onRoute', function setRequestLimit(routeOptions) {
     const access = routeOptions.config?.access;
     // The auth guard refuses a route without access before this runs; an unknown path has no route.
     if (access === undefined) return;
-    const limit = routeLimit(access, `${String(routeOptions.method)} ${routeOptions.url}`);
+    const profile = routeLimit(access, `${String(routeOptions.method)} ${routeOptions.url}`);
     const perUser = !admitsWithoutSession(access);
     routeOptions.config = {
       ...routeOptions.config,
-      rateLimit: { max: limit.perMinute, timeWindow: MINUTE_MS, keyGenerator: callerKey(perUser) },
+      rateLimit: { max: requestLimits[profile].perMinute, timeWindow: MINUTE_MS, keyGenerator: callerKey(perUser) },
     };
-    if (routeOptions.method !== 'HEAD') documentLimit(routeOptions, limit, perUser);
+    if (routeOptions.method !== 'HEAD') documentLimit(routeOptions, profile, perUser);
   });
   // `preHandler`, after the guard's own, so a session route counts the user it admitted.
   await fastify.register(rateLimit, {

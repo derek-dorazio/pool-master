@@ -11,8 +11,8 @@ import {
 } from '../../../packages/core-api/src/modules/email';
 import { fakeLogger } from '../../support/fake-logger';
 import { inMemoryEmailMessages, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
-import { TEST_TUNING } from '../../support/system-config';
 import { emailTemplateDefinitions } from '../../support/email-template-definitions';
+import { TEST_EMAIL_TUNING } from '../../support/system-config';
 
 type QueuedRecord = Extract<EmailMessageRecord, { status: 'QUEUED' }>;
 
@@ -86,7 +86,7 @@ function sender(options: {
     logger: options.logger ?? fakeLogger(),
     now: options.time.now,
     sleep: options.time.sleep,
-    tickMs: TEST_TUNING.checkEvery.queueMs,
+    tuning: TEST_EMAIL_TUNING.sender,
   });
 }
 
@@ -584,7 +584,7 @@ describe('email sender', () => {
         logger: fakeLogger(),
         now: time.now,
         sleep: time.sleep,
-        tickMs: 1000,
+        tuning: { ...TEST_EMAIL_TUNING.sender, tickMs: 1000 },
       });
       worker.start();
       await jest.advanceTimersByTimeAsync(0);

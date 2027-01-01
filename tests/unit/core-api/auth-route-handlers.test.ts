@@ -14,9 +14,10 @@ import { buildUser } from '../../factories';
 import { callHandler, stubRequest } from '../../support/handler-call';
 import { refusal } from '../../support/refusal';
 import { stubInstance } from '../../support/stub-instance';
+import { TEST_SIGN_IN_LIMITS } from '../../support/system-config';
 
 const boom = new Error('database down');
-const tokens = { accessToken: 'a', refreshToken: 'r', csrfToken: 'c', expiresIn: 900, sessionId: 's' };
+const tokens = { accessToken: 'a', refreshToken: 'r', csrfToken: 'c', accessTokenSeconds: 900, refreshTokenSeconds: 604_800, sessionId: 's' };
 const session = { user: buildUser({ id: 'user-1' }), tokens };
 const cookie = 'poolmaster_refresh=cookie-token';
 const rejected = new AuthError('Wrong password', 'INVALID_CREDENTIALS');
@@ -47,7 +48,7 @@ const handlersOver = (a = auth(), r = resets(), u = undos()) => createAuthHandle
   stubInstance(AuthService, a),
   stubInstance(PasswordResetService, r),
   stubInstance(EmailChangeUndoService, u),
-  new SignInRateLimit({ now: () => new Date() }),
+  new SignInRateLimit({ now: () => new Date(), ...TEST_SIGN_IN_LIMITS }),
 );
 const registration = { username: 'ada', email: 'Ada@Example.test', password: 'pw', firstName: 'Ada', lastName: 'L', timezone: 'UTC' };
 const sessionCookies = expect.arrayContaining([expect.stringContaining('poolmaster_refresh=r')]) as unknown;
