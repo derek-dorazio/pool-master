@@ -5,12 +5,38 @@
  * would refuse. For every live contest picked slot by slot together, in the same statements however
  * many.
  */
-import { ContestEntryStatus, contestEntrySlotStatus, ContestStatus, ContestType, entrySlotScope, isOutBeforeSlot, isPredictionContestType, isSportEventStatusFinished, picksSlotBySlot, PickWindowScope, survivorLivesOf, type ContestCoveredSlot, type ContestEntry, type ContestRoundCoverage, type ContestWithDraw, type SportEvent, PickWindow } from '@poolmaster/shared/domain';
+import {
+  ContestEntryStatus,
+  contestEntrySlotStatus,
+  ContestStatus,
+  ContestType,
+  entrySlotScope,
+  isOutBeforeSlot,
+  isPredictionContestType,
+  isSportEventStatusFinished,
+  picksSlotBySlot,
+  PickWindowScope,
+  survivorLivesOf,
+  type ContestCoveredSlot,
+  type ContestEntry,
+  type ContestRoundCoverage,
+  type ContestWithDraw,
+  type SportEvent,
+  PickWindow,
+} from '@poolmaster/shared/domain';
 import type { ContestConfigurationRepository } from '@poolmaster/shared/db';
 import type { EventGamesReads } from '../events/event-games-reader';
 import { contestPickedGames, getPredictionEngine } from '../selections/prediction-engines/registry';
 import type { PredictionEngine } from '../selections/prediction-engines/prediction-engine';
-import { contestCutoff, lockedOnlyPick, slotPicksRefusal, slotPickWindow, slotWindowNeedsMatchups, type EventTiming, type SlotPicksEntry } from './entry-window';
+import {
+  contestCutoff,
+  lockedOnlyPick,
+  slotPicksRefusal,
+  slotPickWindow,
+  slotWindowNeedsMatchups,
+  type EventTiming,
+  type SlotPicksEntry,
+} from './entry-window';
 import { slotsTakingPicks, type SlotsTakingPicksDeps } from './slots-taking-picks';
 import { loadSurvivorRecordsByContests, survivorRunOf, survivorWeekStarted, type SurvivorRecordsReadDeps } from './survivor-standings';
 

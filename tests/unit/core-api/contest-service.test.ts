@@ -2282,13 +2282,13 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
       .rejects.toMatchObject({ code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN' });
   });
 
-  it('answers a leaderboard for a contest that does not exist with ContestNotFoundError', async () => {
+  it('answers a leaderboard for a contest that does not exist with CONTEST_NOT_FOUND', async () => {
     const service = buildService({ contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue(null) }), memberships: member() });
 
     await expect(service.getLeaderboard('contest-1', 'user-1')).rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND' });
   });
 
-  it('answers ContestNotFoundError when the contest is deleted between reading its row and reading it whole to build the board', async () => {
+  it('answers CONTEST_NOT_FOUND when the contest is deleted between reading its row and reading it whole to build the board', async () => {
     const contests = contestRepoFor();
     contests.findRowById = jest.fn().mockResolvedValue({ id: 'contest-1', leagueId: 'league-1', updatedAt: new Date() });
     contests.findWithDrawById = jest.fn().mockResolvedValue(null);

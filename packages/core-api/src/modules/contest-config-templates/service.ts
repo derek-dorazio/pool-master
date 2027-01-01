@@ -7,7 +7,26 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { ContestCatalogEntry, ContestSetupRepository, ContestSetupEdit, SlotDefinitionReader } from '@poolmaster/shared/db';
 import type { ClutchCardOfferingReader } from '../sport-catalog/clutch-card-offering-reader';
 import type { UpdateContestConfigTemplateRequest, ContestConfigTemplateChoiceDto, ContestConfigTemplateDto } from '@poolmaster/shared/dto';
-import { CodedError, getSportDefinition, keepingUnsentSettings, contestRulesLimits, contestRulesProblem, isParticipantScoring, isPickEmScoring, offeredTemplates, playerPickLeagueIds, rankedTopNUnavailable, templateCoverageProblem, TemplateCoverageProblem, type ContestConfigTemplate, type ContestRulesRequest, type ContestType, type Sport, storedContestRules, type TemplateChoice } from '@poolmaster/shared/domain';
+import {
+  CodedError,
+  getSportDefinition,
+  keepingUnsentSettings,
+  contestRulesLimits,
+  contestRulesProblem,
+  isParticipantScoring,
+  isPickEmScoring,
+  offeredTemplates,
+  playerPickLeagueIds,
+  rankedTopNUnavailable,
+  templateCoverageProblem,
+  TemplateCoverageProblem,
+  type ContestConfigTemplate,
+  type ContestRulesRequest,
+  type ContestType,
+  type Sport,
+  storedContestRules,
+  type TemplateChoice,
+} from '@poolmaster/shared/domain';
 import { mapContestConfigTemplateDto, mapContestTemplateChoiceDto } from '../../mappers/contest-management.mapper';
 import type { LeaguePollSizes } from '../sport-catalog/league-poll-sizes';
 import { contestRulesProblemRefusal } from '../contest-management/contest-rules-problem';

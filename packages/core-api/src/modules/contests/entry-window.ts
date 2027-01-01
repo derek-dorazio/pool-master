@@ -19,7 +19,40 @@
  * A random draw closes entries early (#601): once it has dealt, nobody may enter, leave or
  * change an entry, or the deal would no longer be the one every entry was given.
  */
-import { compareByEnumOrder, SlotPicksRefusal, SlotPicksRefusalOrder, ContestStatus, MatchFormat, MatchStatus, SeasonSlotStatus, ContestType, SportEventStatus, hasSportEventStarted, isSportEventStatusFinished, ACTIVE_LEAGUE_CONTEST_STATUSES, contestRoundCoverage, coveredSlotLock, entryOnlySlotOf, isLocked, isSlotMissed, entrySlotScope, picksSlotBySlot, PickWindowScope, type ContestRoundCoverage, type SportEventRoundMatchStructure, type Contest, type ContestCoveredSlot, type ContestRules, type ContestRulesInput, type ContestSquaresGame, type SportEventRoundMatchGame, type SportEventSlotDefinition, isLeagueReadOnly, ContestCutoffKind, PickWindow } from '@poolmaster/shared/domain';
+import {
+  compareByEnumOrder,
+  SlotPicksRefusal,
+  SlotPicksRefusalOrder,
+  ContestStatus,
+  MatchFormat,
+  MatchStatus,
+  SeasonSlotStatus,
+  ContestType,
+  SportEventStatus,
+  hasSportEventStarted,
+  isSportEventStatusFinished,
+  ACTIVE_LEAGUE_CONTEST_STATUSES,
+  contestRoundCoverage,
+  coveredSlotLock,
+  entryOnlySlotOf,
+  isLocked,
+  isSlotMissed,
+  entrySlotScope,
+  picksSlotBySlot,
+  PickWindowScope,
+  type ContestRoundCoverage,
+  type SportEventRoundMatchStructure,
+  type Contest,
+  type ContestCoveredSlot,
+  type ContestRules,
+  type ContestRulesInput,
+  type ContestSquaresGame,
+  type SportEventRoundMatchGame,
+  type SportEventSlotDefinition,
+  isLeagueReadOnly,
+  ContestCutoffKind,
+  PickWindow,
+} from '@poolmaster/shared/domain';
 import type { GameLock, GameTimes } from '@poolmaster/shared/db';
 
 /**

@@ -17,7 +17,16 @@ import type { SportEventTierGroup, SportEventTierService } from '../events/sport
 import type { ContestOpenedNotice, OpeningFacts } from '../notifications/contest-notices';
 import type { DomainEvents } from '../domain-events';
 import type { ContestTurnout, SquadsYetToEnterReader } from './squads-yet-to-enter';
-import { offeringAtSlot, offeringLabel, startDateOf, startSlotsOf, type ContestOffering, type LeagueContestOffering, type OfferingEvent, type OfferingRunning } from './offerings';
+import {
+  offeringAtSlot,
+  offeringLabel,
+  startDateOf,
+  startSlotsOf,
+  type ContestOffering,
+  type LeagueContestOffering,
+  type OfferingEvent,
+  type OfferingRunning,
+} from './offerings';
 import { ContestOfferingsReader } from './offerings-reader';
 import type { OfferingParticipant, OfferingParticipantsReader } from './offering-participants-reader';
 import { batchedCoverageReads, tierSizesReadOnce, type CoverageCheckReads } from './coverage-check-reads';
@@ -27,7 +36,14 @@ import { ContestLifecycle } from '../contests/contest-lifecycle';
 import type { CupService } from '../cups/service';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import type { PlainErrorCode } from '@poolmaster/contract';
-import type { ContestManagementDetailDto, ContestManagementSportEventDto, ContestConfigurationRequest, UpdateContestConfigurationRequest, CreateContestRequest, SetContestCoverageRequest } from '@poolmaster/shared/dto';
+import type {
+  ContestManagementDetailDto,
+  ContestManagementSportEventDto,
+  ContestConfigurationRequest,
+  UpdateContestConfigurationRequest,
+  CreateContestRequest,
+  SetContestCoverageRequest,
+} from '@poolmaster/shared/dto';
 import {
   CONTEST_ALREADY_RUNNING,
   CONTEST_SAME_FORMAT_RUNNING,
@@ -61,7 +77,40 @@ import {
   CONTEST_SQUARES_GAME_REQUIRED,
   CONTEST_SQUARES_SINGLE_EVENT,
 } from '@poolmaster/shared/dto';
-import { type BudgetContestRules, type Contest, type ContestRow, type ContestWithCoverage, type ContestWithDraw, type ContestConfigTemplate, type ContestConfiguration, type ContestTypeDefinition, type ContestRoundCoverage, type ContestScoring, type ContestScoringSettings, type ContestScoringRequest, type PickEmScoring, type ContestRules, type ParticipantType, type ScoringFamily, type SportEventStatus, type EventWeekName, type TieredContestRules, type TieredRosterChoice, type Sport, type OneEventContestType, type CoverableSeasonSlot, type SportLeagueSeasonSlot, type ContestTiebreaker, type ContestRulesInput, type RunningContestShape, type League, type SportEventRoundMatchStructure, type CheckTimes, CoverageChangeRefusal, ContestCutoffKind } from '@poolmaster/shared/domain';
+import {
+  type BudgetContestRules,
+  type Contest,
+  type ContestRow,
+  type ContestWithCoverage,
+  type ContestWithDraw,
+  type ContestConfigTemplate,
+  type ContestConfiguration,
+  type ContestTypeDefinition,
+  type ContestRoundCoverage,
+  type ContestScoring,
+  type ContestScoringSettings,
+  type ContestScoringRequest,
+  type PickEmScoring,
+  type ContestRules,
+  type ParticipantType,
+  type ScoringFamily,
+  type SportEventStatus,
+  type EventWeekName,
+  type TieredContestRules,
+  type TieredRosterChoice,
+  type Sport,
+  type OneEventContestType,
+  type CoverableSeasonSlot,
+  type SportLeagueSeasonSlot,
+  type ContestTiebreaker,
+  type ContestRulesInput,
+  type RunningContestShape,
+  type League,
+  type SportEventRoundMatchStructure,
+  type CheckTimes,
+  CoverageChangeRefusal,
+  ContestCutoffKind,
+} from '@poolmaster/shared/domain';
 import {
   CodedError, contestRulesLimits,
   rankedTopNUnavailable,

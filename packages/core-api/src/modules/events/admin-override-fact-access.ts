@@ -10,13 +10,60 @@
  * Built once, in the composition root.
  */
 import type { RoundCallOffOwner, RoundCallOffOwners } from '../scoring-families/round-call-off';
-import type { FieldGameRepository, FieldSideResult, GamePlayerStatRepository, SportLeagueParticipantRepository, WeekPollReader, ContestRepository, EventSlotState, SportEventParticipantRepository, SportEventFactValues, SportEventRepository, SportLeagueSeasonRepository, SportEventSlotParticipantValuationRepository, ValuationTierKeyAndPrice, SportEventRow } from '@poolmaster/shared/db';
-import { CodedError, AdminOverrideFact, atMostOne, ContestStatus, gameKickoffWithPrecisionOf, ProviderSyncKind, MATCH_INITIAL_STATUS, SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS, syncProviderOf, type AdminOverrideFactsOf, type AdminOverrideRecord, type AdminOverrideSubject, type FactSource, type GameResult, type MatchStatus, type NamedScheduledGame, type SportLeagueParticipant, type SportEventParticipant, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
-import { AdminOverrideFeedReturn, type AdminOverrideFactAccess, type AdminOverrideFactAccesses, type AdminOverrideFactReads, type AdminOverrideFactReadsByFact, type AdminOverrideWhere } from '../admin-overrides/admin-override-actions';
+import type {
+  FieldGameRepository,
+  FieldSideResult,
+  GamePlayerStatRepository,
+  SportLeagueParticipantRepository,
+  WeekPollReader,
+  ContestRepository,
+  EventSlotState,
+  SportEventParticipantRepository,
+  SportEventFactValues,
+  SportEventRepository,
+  SportLeagueSeasonRepository,
+  SportEventSlotParticipantValuationRepository,
+  ValuationTierKeyAndPrice,
+  SportEventRow,
+} from '@poolmaster/shared/db';
+import {
+  CodedError,
+  AdminOverrideFact,
+  atMostOne,
+  ContestStatus,
+  gameKickoffWithPrecisionOf,
+  ProviderSyncKind,
+  MATCH_INITIAL_STATUS,
+  SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS,
+  syncProviderOf,
+  type AdminOverrideFactsOf,
+  type AdminOverrideRecord,
+  type AdminOverrideSubject,
+  type FactSource,
+  type GameResult,
+  type MatchStatus,
+  type NamedScheduledGame,
+  type SportLeagueParticipant,
+  type SportEventParticipant,
+  type SportEventRoundMatchStructure,
+} from '@poolmaster/shared/domain';
+import {
+  AdminOverrideFeedReturn,
+  type AdminOverrideFactAccess,
+  type AdminOverrideFactAccesses,
+  type AdminOverrideFactReads,
+  type AdminOverrideFactReadsByFact,
+  type AdminOverrideWhere,
+} from '../admin-overrides/admin-override-actions';
 import type { SportEventParticipantService } from './sport-event-participant-service';
 import type { SportEventTierService, ValuationFact } from './sport-event-tier-service';
 import type { FieldRowNumberColumn } from './field-row-facts';
-import { gameStatusChangeOf, sideFinalChangeOf, sidePeriodScoresChangeOf, type MatchResultService } from '../scoring-families/head-to-head/match-result-service';
+import {
+  gameStatusChangeOf,
+  sideFinalChangeOf,
+  sidePeriodScoresChangeOf,
+  type MatchResultService,
+} from '../scoring-families/head-to-head/match-result-service';
 import { settledSlotsOf, type ResultChange, type SettledSlotCorrectionsDeps } from '../scoring-families/settled-slot-corrections';
 import { writeAdminGameKickoff, type GameKickoffWriterDeps } from './game-kickoff-writer';
 import { ADMIN_OVERRIDE_FACT_POLICIES, sideFinalScoreOf, sidePeriodScoresOf, type FieldRowPlace } from '../admin-overrides/fact-policies';

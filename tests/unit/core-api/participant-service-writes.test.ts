@@ -52,7 +52,7 @@ function serviceOver(overrides: Partial<ParticipantServiceDeps> = {}): Participa
 }
 
 describe('participant service', () => {
-  it('throws ParticipantNotFoundError when update target is missing', async () => {
+  it('throws PARTICIPANT_NOT_FOUND when update target is missing', async () => {
     const participantRepo = {
       findById: jest.fn().mockResolvedValue(null),
     };

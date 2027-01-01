@@ -20,12 +20,43 @@ import { NO_POLLS } from '../../support/week-polls';
 import { AWAY_SIDE, HOME_SIDE, homeAwayOf, legacyMatch, MatchSide, type HomeAwayFields, withHomeAway } from '../../support/match-sides';
 import { fakeLogger } from '../../support/fake-logger';
 import { expect, jest } from '@jest/globals';
-import { CodedError, PicksSubmitRefusal, BackgroundJobType, ContestEntryStatus, GameSidePickRefusal, PredictionVoidReason, ContestStatus, HomeAway, LeaderboardKind, MatchSideOutcome, MatchStatus, ContestType, SeasonSlotStatus, SportEventStatus, SurvivorWeekOutcome, type ContestEntry, type SportEventRoundMatchResults, matchParticipantIds, firstCoveredSlotOfEvent, storedContestRules, PickOutcome, SurvivorWeekCause, SlotPicksRefusal, PredictionIssueKind } from '@poolmaster/shared/domain';
+import {
+  CodedError,
+  PicksSubmitRefusal,
+  BackgroundJobType,
+  ContestEntryStatus,
+  GameSidePickRefusal,
+  PredictionVoidReason,
+  ContestStatus,
+  HomeAway,
+  LeaderboardKind,
+  MatchSideOutcome,
+  MatchStatus,
+  ContestType,
+  SeasonSlotStatus,
+  SportEventStatus,
+  SurvivorWeekOutcome,
+  type ContestEntry,
+  type SportEventRoundMatchResults,
+  matchParticipantIds,
+  firstCoveredSlotOfEvent,
+  storedContestRules,
+  PickOutcome,
+  SurvivorWeekCause,
+  SlotPicksRefusal,
+  PredictionIssueKind,
+} from '@poolmaster/shared/domain';
 import { DEFAULT_BOARD } from '../../../packages/core-api/src/modules/contests/leaderboard-kinds';
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { ContestService } from '../../../packages/core-api/src/modules/contests/service';
 import { entrySlotRefusals } from '../../../packages/core-api/src/modules/contests/entry-slot-edits';
-import { survivorPickResult, survivorRun, survivorTeamsUsedInCycle, type SurvivorSavedWeek, type SurvivorWeek } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/survivor';
+import {
+  survivorPickResult,
+  survivorRun,
+  survivorTeamsUsedInCycle,
+  type SurvivorSavedWeek,
+  type SurvivorWeek,
+} from '../../../packages/core-api/src/modules/scoring-families/head-to-head/survivor';
 import { survivorPredictionEngine } from '../../../packages/core-api/src/modules/selections/prediction-engines/survivor';
 import { PredictionService } from '../../../packages/core-api/src/modules/selections/prediction-service';
 import { expectDefined } from '../../support/expect-defined';
@@ -978,7 +1009,7 @@ describe('ContestService.getSurvivorLeaderboard', () => {
   it('refuses a contest that is not a survivor contest', async () => {
     const context = setup();
     context.world.contests.set(context.contest.id, withTypeDefinition({ ...context.contest, contestType: ContestType.PICK_EM }));
-    await expect(context.standings()).rejects.toBeInstanceOf(CodedError);
+    await expect(context.standings()).rejects.toMatchObject({ code: 'CONTEST_FORMAT_MISMATCH' });
   });
 
   it('refuses the board of a survivor contest with no stored rules, rather than assume one life for it', async () => {

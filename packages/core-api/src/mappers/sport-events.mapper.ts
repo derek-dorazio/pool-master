@@ -24,7 +24,7 @@ import {
 } from '@poolmaster/shared/dto/events.dto';
 import type { SportEventRoundSchedule } from '@poolmaster/shared/db';
 import { mapRoundSlotToDto } from './sport-event-matches.mapper';
-import { mapSportLeagueSeasonSlotToDto } from './sport-catalog.mapper';
+import { mapSportLeagueSeasonSlotToDto, slotStatusMovesOf } from './sport-catalog.mapper';
 import type { DroppedHandPlacement, SetTier } from '../modules/events/sport-event-tier-service';
 import type { SportEventView } from '../modules/events/event-standing';
 import { toEventReleaseConsequenceDto } from './admin-consequence.mapper';
@@ -100,7 +100,7 @@ function eventFieldsOf({
     scoringFamily: event.scoringFamily,
     playsMatches: eventPlaysMatches(event),
     isTestData: isTestEvent(slots),
-    slots: slots.map((slot) => mapSportLeagueSeasonSlotToDto(slot, slotStatusMoves.get(slot.id) ?? [])),
+    slots: slots.map((slot) => mapSportLeagueSeasonSlotToDto(slot, slotStatusMovesOf(slotStatusMoves, slot.id))),
     autoLifecycleEnabled: event.autoLifecycleEnabled,
     tierCount,
     tieredRosterChoices: tieredRosterChoices(tierSizes),

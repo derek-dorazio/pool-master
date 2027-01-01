@@ -351,14 +351,14 @@ describe('EventPageService', () => {
     expect([view.page.redirectTo, view.offers, view.nextUp, asked]).toEqual([{ sport: Sport.FOOTBALL, sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' }, [], null, []]);
   });
 
-  it('refuses an address no page has with EventPageNotFoundError', async () => {
+  it('refuses an address no page has with EVENT_PAGE_NOT_FOUND', async () => {
     const { service } = build({});
 
     await expect(service.getPage({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'super-bowl' })).rejects.toMatchObject({ code: 'EVENT_PAGE_NOT_FOUND' });
     await expect(service.getPage({ sportUrlSegment: 'basketball', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' })).rejects.toMatchObject({ code: 'EVENT_PAGE_NOT_FOUND' });
   });
 
-  it('refuses an address naming another league than the page\'s with EventPageNotFoundError', async () => {
+  it('refuses an address naming another league than the page\'s with EVENT_PAGE_NOT_FOUND', async () => {
     const { service } = build({});
 
     await expect(service.getPage({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'ncaaf', urlSegment: 'championship-weekend' })).rejects.toMatchObject({ code: 'EVENT_PAGE_NOT_FOUND' });

@@ -10,7 +10,26 @@ import { AdminSlotStatusService } from '../../../packages/core-api/src/modules/e
 import { SlotResettleService } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
 import { expect, jest } from '@jest/globals';
 import { testDomainEvents } from '../../support/domain-events';
-import { CodedError, BackgroundJobType, CompetitionFormat, EventGrouping, MatchFormat, SeasonSlotStatus, SlotKind, SlotWindowStatus, Sport, SportEventStatus, type SportLeague, HomeAway, SportEventParticipantStatus, ProviderEventIdKind, ProviderCode, StartPrecision, MatchStatus, ScoringFamily } from '@poolmaster/shared/domain';
+import {
+  CodedError,
+  BackgroundJobType,
+  CompetitionFormat,
+  EventGrouping,
+  MatchFormat,
+  SeasonSlotStatus,
+  SlotKind,
+  SlotWindowStatus,
+  Sport,
+  SportEventStatus,
+  type SportLeague,
+  HomeAway,
+  SportEventParticipantStatus,
+  ProviderEventIdKind,
+  ProviderCode,
+  StartPrecision,
+  MatchStatus,
+  ScoringFamily,
+} from '@poolmaster/shared/domain';
 import { legacyMatch } from '../../support/match-sides';
 import type { ContestRepository } from '@poolmaster/shared/db';
 import { EventLifecycleService } from '../../../packages/core-api/src/modules/events/event-lifecycle-service';
@@ -47,7 +66,17 @@ import { RoundCallOffEntry } from '../../../packages/core-api/src/modules/events
 import { SportLeagueService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import { asFastifyRequest } from '../../support/fastify-doubles';
 import { stubInstance } from '../../support/stub-instance';
-import { eventOwnFacts, slotDatesOver, IN_MEMORY_SEASON_ID, InMemorySportEvents, NO_BRACKET_SEATS, UNCONTENDED_EVENT_ROWS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
+import {
+  eventOwnFacts,
+  slotDatesOver,
+  IN_MEMORY_SEASON_ID,
+  InMemorySportEvents,
+  NO_BRACKET_SEATS,
+  UNCONTENDED_EVENT_ROWS,
+  NO_HELD_MATCHES,
+  UTC_BRACKET_LOCK_RULE,
+  NO_PICKS_ON_EVENT,
+} from '../../support/in-memory-sport-events';
 import { inMemoryStandardPricing } from '../../support/budget-pricing';
 import {
   fakeContestConfigurationRepo,

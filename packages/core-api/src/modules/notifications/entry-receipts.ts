@@ -21,7 +21,25 @@ import type {
   SquadMembershipRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
-import { EmailSubjectKind, isActiveAccount, formatPersonName, type ContestRow, formatSpread, type League, PickEmMode, ContestType, type SportEvent, type SportEventRoundMatchStructure, sportVocabulary, type SquadMembership, type User, matchSpread, sideOfParticipant, itemAt, PickHolderKind } from '@poolmaster/shared/domain';
+import {
+  EmailSubjectKind,
+  isActiveAccount,
+  formatPersonName,
+  type ContestRow,
+  formatSpread,
+  type League,
+  PickEmMode,
+  ContestType,
+  type SportEvent,
+  type SportEventRoundMatchStructure,
+  sportVocabulary,
+  type SquadMembership,
+  type User,
+  matchSpread,
+  sideOfParticipant,
+  itemAt,
+  PickHolderKind,
+} from '@poolmaster/shared/domain';
 import {
   emailRecipientOf,
   EntryReceiptKind,

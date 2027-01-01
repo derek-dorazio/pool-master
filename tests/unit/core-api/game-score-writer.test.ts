@@ -1,11 +1,45 @@
-import type { FedFinalRefusalCode, FedGameStatusMove, FedGameStatusOutcome, MatchResultInput, MatchResultRecorded } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
+import type {
+  FedFinalRefusalCode,
+  FedGameStatusMove,
+  FedGameStatusOutcome,
+  MatchResultInput,
+  MatchResultRecorded,
+} from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { viaJobHandler, SYSTEM_START } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
-import { CodedError, BackgroundJobType, CompetitionFieldSource, ProviderSyncFindingKind, ProviderSyncFindingReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, AdminOverrideSubject, HomeAway, MatchStatus, PeriodKind, ProviderCode, ProviderGameState, SeriesFormat, SyncWriteSubject, type AdminOverrideScope, type BackgroundJobRequest, type SportEventRoundMatchResults, type StandingAdminOverride, type MatchPlace, type FedFactsWrite, isCodedError } from '@poolmaster/shared/domain';
+import {
+  CodedError,
+  BackgroundJobType,
+  CompetitionFieldSource,
+  ProviderSyncFindingKind,
+  ProviderSyncFindingReason,
+  AdminOverrideFact,
+  AdminOverrideKind,
+  AdminOverrideLockScope,
+  AdminOverrideSubject,
+  HomeAway,
+  MatchStatus,
+  PeriodKind,
+  ProviderCode,
+  ProviderGameState,
+  SeriesFormat,
+  SyncWriteSubject,
+  type AdminOverrideScope,
+  type BackgroundJobRequest,
+  type SportEventRoundMatchResults,
+  type StandingAdminOverride,
+  type MatchPlace,
+  type FedFactsWrite,
+  isCodedError,
+} from '@poolmaster/shared/domain';
 import type { GamePeriodScoreUpdate, GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { MatchStatusWrite, ProviderMappedGame, SportEventRoundMatchGameScoreWrite, SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
-import { countGameResultsDiffering, writeGameScores as writeScores, type GameScoreWriterDeps } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/game-score-writer';
+import {
+  countGameResultsDiffering,
+  writeGameScores as writeScores,
+  type GameScoreWriterDeps,
+} from '../../../packages/core-api/src/modules/scoring-families/head-to-head/game-score-writer';
 import { bracketMatches } from '../../support/bracket-fixtures';
 import { bracketRoundSlots } from '../../support/round-slots';
 import { expectDefined } from '../../support/expect-defined';

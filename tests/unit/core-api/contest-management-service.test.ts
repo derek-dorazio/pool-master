@@ -4,7 +4,46 @@ import { countWeekGames, gameReadersOver, inMemoryMatchReads } from '../../suppo
 import { calledVia, viaCommissioner } from '../../support/in-memory-background-jobs';
 import { legacyMatch, MatchSide, sideNumberOfMatchSide, squaresGameOf, withHomeAway } from '../../support/match-sides';
 import { expect } from '@jest/globals';
-import { LeagueStatus, ContestOpening, ContestOpeningReason, type ContestCoveredSlot, type ContestSetSlot, ContestStatus, type ContestRules, type ContestScoring, type ContestScoringSettings, ScoringDefinition, GamePickBasis, SlotKind, MatchStatus, type ParticipantType, PickEmMode, ScoringFamily, ContestType, Sport, SportEventStatus, TemplateCoverageMode, LeaguePlan, LeaguePhase, MatchFormat, type ContestTemplateSlot, SeasonSlotStatus, TiebreakerKind, TierSetKind, PlayInOutcome, PlayInLinkTargetKind, CompetitionFieldSource, type SportEventParticipant, type SportEventRound, type SportEventRoundMatchResults, type SportEventRoundMatchStructure, type SportEventSlotParticipantValuation, RefusalOffer, canOpenContest, ContestCutoffKind } from '@poolmaster/shared/domain';
+import {
+  LeagueStatus,
+  ContestOpening,
+  ContestOpeningReason,
+  type ContestCoveredSlot,
+  type ContestSetSlot,
+  ContestStatus,
+  type ContestRules,
+  type ContestScoring,
+  type ContestScoringSettings,
+  ScoringDefinition,
+  GamePickBasis,
+  SlotKind,
+  MatchStatus,
+  type ParticipantType,
+  PickEmMode,
+  ScoringFamily,
+  ContestType,
+  Sport,
+  SportEventStatus,
+  TemplateCoverageMode,
+  LeaguePlan,
+  LeaguePhase,
+  MatchFormat,
+  type ContestTemplateSlot,
+  SeasonSlotStatus,
+  TiebreakerKind,
+  TierSetKind,
+  PlayInOutcome,
+  PlayInLinkTargetKind,
+  CompetitionFieldSource,
+  type SportEventParticipant,
+  type SportEventRound,
+  type SportEventRoundMatchResults,
+  type SportEventRoundMatchStructure,
+  type SportEventSlotParticipantValuation,
+  RefusalOffer,
+  canOpenContest,
+  ContestCutoffKind,
+} from '@poolmaster/shared/domain';
 import {
   CONTEST_BUDGET_FIELD_OUT_OF_RANGE,
   CONTEST_BRACKET_SINGLE_EVENT,
@@ -55,7 +94,10 @@ function testSlotsLockedAtStart(cutoff: ContestCutoff, sportEvent: { startDate: 
     ? { ...cutoff, coveredSlots: cutoff.coveredSlots.map((slot) => ({ ...slot, locksAt: slot.locksAt ?? sportEvent.startDate })) }
     : cutoff;
 }
-import { createBatchedContestOpeningReader, createContestSportEventReader } from '../../../packages/core-api/src/modules/contest-management/contest-sport-event-reader';
+import {
+  createBatchedContestOpeningReader,
+  createContestSportEventReader,
+} from '../../../packages/core-api/src/modules/contest-management/contest-sport-event-reader';
 import type { SeasonSlotEventsReads } from '../../../packages/core-api/src/modules/events/season-slot-events-reader';
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import {
@@ -64,7 +106,14 @@ import {
   fakeSportEventParticipantRepo,
 } from '../../support/repo-fakes';
 import { mockFn } from '../../support/mock-fn';
-import { CORRECT_PICK_SCORING, DOUBLING_KNOCKOUT_SCORING, PICK_EM_ATS_SCORING, PICK_EM_SCORING, SQUARES_SCORING, knockoutScoring } from '../../support/scoring-fixtures';
+import {
+  CORRECT_PICK_SCORING,
+  DOUBLING_KNOCKOUT_SCORING,
+  PICK_EM_ATS_SCORING,
+  PICK_EM_SCORING,
+  SQUARES_SCORING,
+  knockoutScoring,
+} from '../../support/scoring-fixtures';
 import { fakeLogger } from '../../support/fake-logger';
 import { inMemoryStandardPricing } from '../../support/budget-pricing';
 import { expectDefined } from '../../support/expect-defined';

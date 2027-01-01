@@ -66,6 +66,11 @@ export function isMatchDecided(status: MatchStatus): boolean {
   return DECIDED_MATCH_STATUSES.includes(status);
 }
 
+/** Whether a Match or Game has its result. A cancelled one is not final: it was decided without one (`isMatchDecided`). */
+export function isMatchFinal(status: MatchStatus): boolean {
+  return status === MatchStatus.COMPLETED;
+}
+
 /** Statuses of a Match or Game still without its result: to be played, postponed or under way. A live status is written only over one of these. */
 export const UNDECIDED_MATCH_STATUSES: readonly MatchStatus[] = Object.values(MatchStatus)
   .filter((status) => !isMatchDecided(status));

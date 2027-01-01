@@ -407,7 +407,7 @@ export function mapSportLeagueSeasonToDto(season: SportLeagueSeasonDetail, count
         const event = coveringEvent(counts.events, read.sportEventId);
         const slot = { ...read, sportEventId: event?.id ?? null };
         return {
-        ...mapSportLeagueSeasonSlotToDto(slot, counts.slotStatusMoves.get(slot.id) ?? []),
+        ...mapSportLeagueSeasonSlotToDto(slot, slotStatusMovesOf(counts.slotStatusMoves, slot.id)),
         sportEventId: slot.sportEventId,
         placedByWindow: slot.placedByWindow,
         placedByConfirmedGames: slot.placedByConfirmedGames,
@@ -463,11 +463,20 @@ export function mapSeasonScheduleCompleteEntryToDto(entry: SeasonScheduleComplet
   return { scheduleState: entry.scheduleState, adminOverrideId: entry.adminOverrideId, entry: toSeasonScheduleEntryDto(entry.entry) };
 }
 
+/** The status moves a read decided for one of its slots. Every slot it answers has an entry, so a missing one is a fault. */
+export function slotStatusMovesOf(
+  slotStatusMoves: ReadonlyMap<string, readonly AdminSlotStatusTarget[]>,
+  slotId: string,
+): readonly AdminSlotStatusTarget[] {
+  const moves = slotStatusMoves.get(slotId);
+  if (!moves) throw new Error(`No status moves were decided for season slot ${slotId}.`);
+  return moves;
+}
+
 /**
  * One Season slot for the wire: the Structure tab's, an event's Slots tab's and a test slot create's.
- * `yearClosed` is a root admin's one-event read's (#4017): no status move is offered then. The other
- * two don't pass it and list the moves by status alone: no screen offers a move from them, and a slot
- * no event plays is offered its own by `listSeasonSlotStatusMoves`, which reads the year.
+ * `allowedStatusMoves` are the status moves the read offers on the slot, decided before the mapper
+ * and copied as given. A slot no event plays is offered its own by `listSeasonSlotStatusMoves`.
  */
 export function mapSportLeagueSeasonSlotToDto(slot: SportLeagueSeasonSlot, allowedStatusMoves: readonly AdminSlotStatusTarget[]): SportLeagueSeasonSlotDto {
   return {

@@ -32,7 +32,32 @@
  * - **The tiebreaker** is the total points scored in the final, both teams together (design §5.2);
  *   the entry closest to it ranks first among entries with the same points.
  */
-import { MatchSideOutcome, opposingSideOf, sideParticipantId, winningSide, MatchStatus, PickOutcome, SlotKind, PlayInLinkTargetKind, PlayInOutcome, playInSeatsFeeding, finalRoundsOfMatches, coveredRoundPoints, coversMatchRound, playsKnockoutRounds, type ContestRoundCoverage, type KnockoutRoundPointsSettings, type SportEventRoundMatchStructure, compareTieOrders, rankSortedStandings, tiebreakerDistance, openingRoundNumber, itemAt, soleItem, PickHolderKind } from '@poolmaster/shared/domain';
+import {
+  MatchSideOutcome,
+  opposingSideOf,
+  sideParticipantId,
+  winningSide,
+  MatchStatus,
+  PickOutcome,
+  SlotKind,
+  PlayInLinkTargetKind,
+  PlayInOutcome,
+  playInSeatsFeeding,
+  finalRoundsOfMatches,
+  coveredRoundPoints,
+  coversMatchRound,
+  playsKnockoutRounds,
+  type ContestRoundCoverage,
+  type KnockoutRoundPointsSettings,
+  type SportEventRoundMatchStructure,
+  compareTieOrders,
+  rankSortedStandings,
+  tiebreakerDistance,
+  openingRoundNumber,
+  itemAt,
+  soleItem,
+  PickHolderKind,
+} from '@poolmaster/shared/domain';
 import type { EventBracketSeats } from '../../events/event-bracket-seats-reader';
 import { proposeRoundMatchups, reseededRounds, type ReseedBye } from '../../events/bracket-reseed';
 import { slotTiebreakerGame } from './game-picks';

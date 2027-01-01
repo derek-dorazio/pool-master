@@ -5,7 +5,9 @@ import { RosterPickPool } from '@poolmaster/shared/db';
  * and what the reads show to whom. Tests assert the stored rows, not the calls made.
  */
 import { ContestService, type EntrySubmittedReceiptInput } from '../../../packages/core-api/src/modules/contests/service';
-import { CodedError, LeagueStatus, PlanCap,
+import {
+  LeagueStatus,
+  PlanCap,
   ContestEntryStatus,
   ContestStatus,
   SeasonSlotStatus,
@@ -107,7 +109,7 @@ describe('ContestService entries — entering a contest', () => {
     expect(world.entriesOf(contest.id, squad.id)).toHaveLength(1);
   });
 
-  it('refuses entering an unknown contest with ContestNotFoundError', async () => {
+  it('refuses entering an unknown contest with CONTEST_NOT_FOUND', async () => {
     const { owner, service } = setup();
 
     await expect(service.createEntry('no-such-contest', owner.id)).rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND' });
@@ -218,7 +220,7 @@ describe('ContestService entries — leaving a contest', () => {
     expect([...world.picks.values()].filter((pick) => pick.entryId === kept.id)).toHaveLength(1);
   });
 
-  it('answers ContestEntryNotFoundError and withdraws nothing for an entry of another team', async () => {
+  it('answers CONTEST_ENTRY_NOT_FOUND and withdraws nothing for an entry of another team', async () => {
     const { world, owner, rival, squad, contest, service } = setup();
     const mine = await service.createEntry(contest.id, owner.id);
     const theirs = await service.createEntry(contest.id, rival.id);
@@ -323,7 +325,7 @@ describe('ContestService entries — leaving a contest', () => {
     await expect(service.withdrawEntry(contest.id, 'entry-1', commissioner.id)).rejects.toThrow(/with no active team/);
   });
 
-  it('answers ContestEntryNotFoundError when the squad never entered', async () => {
+  it('answers CONTEST_ENTRY_NOT_FOUND when the squad never entered', async () => {
     const { owner, contest, service } = setup();
 
     await expect(service.withdrawEntry(contest.id, 'entry-1', owner.id)).rejects.toMatchObject({ code: 'CONTEST_ENTRY_NOT_FOUND' });
@@ -394,7 +396,7 @@ describe('ContestService entries — renaming and tiebreakers', () => {
     expect(world.entries.get(theirs.id)?.name).toBe('Green Jacket');
   });
 
-  it('refuses changing another squad\'s entry with ContestEntryNotFoundError and leaves it untouched', async () => {
+  it('refuses changing another squad\'s entry with CONTEST_ENTRY_NOT_FOUND and leaves it untouched', async () => {
     const { world, owner, rival, contest, service } = setup();
     const theirs = await service.createEntry(contest.id, rival.id);
 
@@ -409,7 +411,7 @@ describe('ContestService entries — renaming and tiebreakers', () => {
     world.contests.set(contest.id, { ...contest, status: ContestStatus.ACTIVE });
 
     await expect(service.updateEntry(contest.id, created.id, owner.id, { tiebreakerValue: -3 }))
-      .rejects.toBeInstanceOf(CodedError);
+      .rejects.toMatchObject({ code: 'CONTEST_ENTRY_LOCKED' });
     expect(world.entries.get(created.id)?.slots.every((slot) => slot.tiebreakerValue === undefined)).toBe(true);
   });
 
@@ -632,7 +634,7 @@ describe('ContestService entries — reads', () => {
     expect(asOther.entry.participants).toEqual([]);
   });
 
-  it('answers ContestEntryNotFoundError for an entry that belongs to another contest', async () => {
+  it('answers CONTEST_ENTRY_NOT_FOUND for an entry that belongs to another contest', async () => {
     const { world, league, owner, contest, service } = setup();
     const other = world.addContest(league.id);
     world.addConfiguration(other.id);
@@ -1082,7 +1084,7 @@ describe('ContestService — draft visibility and contest edits', () => {
     expect(world.contests.get(contest.id)?.name).toBe('Masters Pool');
   });
 
-  it('deletes a draft contest, and answers ContestNotFoundError for an unknown one', async () => {
+  it('deletes a draft contest, and answers CONTEST_NOT_FOUND for an unknown one', async () => {
     const { world, league, service } = setup();
     const draft = world.addContest(league.id, { status: ContestStatus.DRAFT });
 
