@@ -490,9 +490,9 @@ administration area (root admin included), reusing the same shared components.
    dialog is opened by a query parameter so Back and links still work; a save closes it and
    confirms with a toast, never a success box. The only other dialogs are the question a
    destructive or irreversible action asks: inactivate, delete, leave, remove.
-   A form page's parts are `FormSection`s, numbered in a filled circle only when
-   the form is a sequence (Create contest), each with its how-it-works behind
-   the title's (?). A setup form whose result members see shows it as they will,
+   A form page's parts are `FormSection`s (`field.section` in a `FormPage`), numbered in
+   a filled circle only when the form is a sequence (Create contest), each with its
+   how-it-works behind the title's (?). A setup form whose result members see shows it as they will,
    in `HandWiredFormPage`'s `preview` slot under the fields (`MemberPreview` for a
    contest); a pick from a list is selectable `SectionRow`s with "N chosen" in
    the `SectionCard` title's trailing slot, never a raw checkbox list.

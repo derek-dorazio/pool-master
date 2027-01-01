@@ -1910,13 +1910,13 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
 
     expect(await screen.findByText(/Under way · Super Bowl next/)).toBeInTheDocument();
     await chooseFormat(ContestType.SQUARES);
-    await waitFor(() => expect(screen.getByTestId('contest-covers-slot-conference')).toBeChecked());
-    // The count opens a peek of its own, so it sits beside the card, never inside its button.
-    const count = screen.getByTestId('contest-covers-count-slot-conference');
+    await waitFor(() => expect(screen.getByTestId('contest-covers-slot-conference')).toHaveAttribute('aria-current', 'true'));
+    // The count opens a peek of its own, so it sits beside the card, never inside its link.
+    const count = screen.getByTestId('contest-covers-slot-conference-count');
     expect(count).toHaveTextContent('4 teams');
     expect(screen.getByTestId('contest-covers-slot-conference')).not.toContainElement(count);
     // The Super Bowl's teams are not known yet, so it says no number.
-    expect(screen.queryByTestId('contest-covers-count-slot-super-bowl')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('contest-covers-slot-super-bowl-count')).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId('contest-name')).toHaveValue('Conference Championship Squares'));
 
     fireEvent.click(screen.getByTestId('contest-covers-slot-super-bowl'));
@@ -1942,7 +1942,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
     renderCreateContestPage(setUpPath(playoffs.id, `?template=${NFL_SQUARES_TEMPLATE.id}&slot=slot-super-bowl`));
 
     await waitFor(() => expect(screen.getByTestId('contest-format-SQUARES')).toBeChecked());
-    await waitFor(() => expect(screen.getByTestId('contest-covers-slot-super-bowl')).toBeChecked());
+    await waitFor(() => expect(screen.getByTestId('contest-covers-slot-super-bowl')).toHaveAttribute('aria-current', 'true'));
     await waitFor(() => expect(screen.getByTestId('contest-name')).toHaveValue('Super Bowl Squares'));
   });
 

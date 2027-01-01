@@ -50,6 +50,7 @@ export type FormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends
  *   - `select`: one of a list, as a drop-down.
  *   - `choice`: one of a few, all on show: segments, or `look: "cards"`. An option may be
  *     refused, with the API's `refusal`.
+ *   - `numbers`: a few whole numbers in one box, separated by commas.
  *   - `checks`: any number of a list, a tick each. An option may be `locked` with the API's
  *     reason.
  *   - `yesNo`: one yes or no saved with the form, as a checkbox. Not when it takes effect at once:
@@ -94,7 +95,8 @@ function OpenFormDialog<Schema extends FormSchema, TAnswer, TRequest extends Wri
     <>
       <Modal
         description={description}
-        footer={(
+        footer={(<>
+          {engine.checkButton}
           <DialogActions
             actionLabel={engine.actionLabel ?? displayString('page.shared.buttonSave')}
             actionTestId={`${formOf.testId}-save`}
@@ -108,7 +110,7 @@ function OpenFormDialog<Schema extends FormSchema, TAnswer, TRequest extends Wri
             onCancel={engine.leave}
             submitsForm
           />
-        )}
+        </>)}
         isCloseDisabled={engine.isBusy}
         // The X and Escape leave as Cancel does, asking first when something was changed.
         onOpenChange={(isOpen) => {

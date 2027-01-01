@@ -283,7 +283,6 @@ export function CreateContestPage() {
         waitingFormats={draft.waitingFormats}
         onSelectFormat={draft.selectFormat}
         onSelectPreset={draft.selectPreset}
-        onSelectStartingSlot={draft.selectStartingSlot}
         selectedStart={draft.selectedStart}
         sportEventId={event.sportEventId}
         templateStarts={draft.templateStarts}

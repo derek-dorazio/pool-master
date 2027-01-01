@@ -11,7 +11,7 @@ import { SegmentedControl } from "./tabs";
 import { Text } from "./text";
 
 /**
- * What the form's group kinds draw (`form.tsx`): a choice, a set of ticks, many emails, and a
+ * What the form's group kinds draw (`form.tsx`): a choice, a set of ticks, many emails, a few numbers, and a
  * value that cannot change. Used by the form engine only. A screen names a kind through a frame's
  * `fields` and never draws one of these.
  */
@@ -205,6 +205,34 @@ export function FormEmails({ label, notValid, onChange, testId, value, ...link }
         {...link}
       />
     </div>
+  );
+}
+
+/** What was typed as the list it means: an item between each comma, a whole or decimal number as itself and anything else as its text, for the schema to refuse. */
+function numbersIn(text: string): (number | string)[] {
+  return text.split(",").map((item) => item.trim()).filter((item) => item !== "").map((item) => (Number.isFinite(Number(item)) ? Number(item) : item));
+}
+
+/**
+ * A few whole numbers in one box, separated by commas. The text stays as typed: spaces and a comma
+ * at the end change nothing. The keyboard is the ordinary one, since a phone's number keyboard may
+ * have no comma. Which numbers are allowed is the API's check, said after Save.
+ */
+export function FormNumbers({ onChange, testId, value, ...link }: FieldLink & { onChange: (value: (number | string)[]) => void; testId: string; value: readonly string[] }) {
+  const [typed, setTyped] = useState(value.join(", "));
+  return (
+    <Input
+      autoComplete="off"
+      data-testid={testId}
+      inputMode="text"
+      onChange={(event) => {
+        setTyped(event.target.value);
+        onChange(numbersIn(event.target.value));
+      }}
+      type="text"
+      value={typed}
+      {...link}
+    />
   );
 }
 

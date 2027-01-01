@@ -15,6 +15,7 @@ import {
   scoringSettingsUiFor,
 } from '../contest-scoring-settings';
 import { membersWillSeeRules } from '../members-will-see';
+import { useAddressChoice } from '@/features/shared/ui';
 import { useCreateContestSetUpQuery } from '../use-contest-offerings-query';
 import { useSquaresGameChoices } from '../use-squares-game-choices';
 import {
@@ -25,6 +26,9 @@ import {
   pickSetOf,
 } from './create-contest-helpers';
 
+/** Where the address keeps the slot a contest starts at: the cards set it, and an event email's link names it. */
+export const STARTING_SLOT_PARAM = 'slot';
+
 /** A format no contest can be set up of on the event yet, and what the API says it waits for. */
 export interface WaitingFormat {
   contestType: CreatableContestType;
@@ -34,9 +38,9 @@ export interface WaitingFormat {
 /**
  * Create contest's Set up draft for one event (#3960) and everything read from it: the event, what
  * it offers, the chosen format's presets, the parsed rules and scoring, and the choices that move
- * the draft (format, preset, starting slot). Nothing is chosen until the commissioner picks a
- * format, unless the link names one (`?format=`) or a template (`?template=`, its format), with its
- * starting slot (`?slot=`). A preset is applied when the format's presets arrive, and the name
+ * the draft (format, preset). Nothing is chosen until the commissioner picks a
+ * format, unless the link names one (`?format=`) or a template (`?template=`, its format). Where
+ * it starts is kept in the address (`?slot=`), which its cards change. A preset is applied when the format's presets arrive, and the name
  * follows the chosen start until the commissioner types their own. The page draws it and owns the save.
  */
 export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitlements'> | null, sportEventId: string) {
@@ -48,13 +52,12 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
       contestType: null,
       sportEventId,
       sportEventRoundMatchGameId: '',
-      startingSlotId: '',
       ...EMPTY_CONTEST_RULES,
       ...EMPTY_SCORING_SETTINGS_VALUES,
     },
   });
   const values = form.watch();
-  const { selectedTemplateId, contestType, sportEventRoundMatchGameId, startingSlotId } = values;
+  const { selectedTemplateId, contestType, sportEventRoundMatchGameId } = values;
   const [isNameEdited, setIsNameEdited] = useState(false);
   // The format whose default preset was applied last: applied when its presets arrive and again on
   // switching back to it; while it stays, Custom stays Custom.
@@ -67,11 +70,10 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   }, [form]);
 
   // What the link starts on: a format from the event list's picture, a template from an event
-  // email, event page or contest types link, and the slot it starts at. Applied once.
+  // email, event page or contest types link. Applied once.
   const [searchParams] = useSearchParams();
   const requestedFormat = searchParams.get('format');
   const requestedTemplateId = searchParams.get('template');
-  const requestedStartingSlotId = searchParams.get('slot');
   const requestSettled = useRef(false);
 
   // What the league can set a contest up as on the event (#4569), and the event as the page's
@@ -105,12 +107,13 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   const { participant } = sportVocabulary(sport);
   const setUpPresets = useMemo(() => setUpTypes.flatMap((type) => type.presets.map((preset) => ({ ...preset, contestType: type.contestType }))), [setUpTypes]);
   const offeredTemplateIds = useMemo(() => new Set(setUpPresets.map((preset) => preset.templateId)), [setUpPresets]);
-  // Where a contest of the chosen setup can start. The start chosen, else the first, is the contest's (#2014).
+  // Where a contest of the chosen setup can start. The one the address names, else the first, is the contest's (#2014).
   const templateStarts = useMemo(
     () => setUpPresets.find((preset) => preset.templateId === selectedTemplateId)?.starts ?? [],
     [setUpPresets, selectedTemplateId],
   );
-  const selectedStart = templateStarts.find((start) => start.startingSlotId === startingSlotId) ?? templateStarts.at(0) ?? null;
+  const [startingSlotId] = useAddressChoice(STARTING_SLOT_PARAM, templateStarts.map((start) => start.startingSlotId));
+  const selectedStart = templateStarts.find((start) => start.startingSlotId === startingSlotId) ?? null;
   // Whether the contest is made on one game, and why its picks cannot be previewed, are the API's answers on its type (#4378).
   const selectedType = selectedStart === null ? null : setUpTypes.find((type) => type.contestType === contestType) ?? null;
   const needsGame = selectedType?.needsGame ?? false;
@@ -221,11 +224,6 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     });
   }, [presetValues, presetsFor, setFormValues]);
 
-  // The slot a contest of the chosen setup starts at, when it can start at more than one.
-  const selectStartingSlot = useCallback((next: string) => {
-    setFormValues({ startingSlotId: next });
-  }, [setFormValues]);
-
   // A squares contest starts on the API's default Game: the event's final when it is to come.
   const defaultSquaresGameId = squaresGames.defaultGameId;
   useEffect(() => {
@@ -255,7 +253,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   }, [contestType, form, offeredTemplates, presets, presetsKey, selectPreset]);
 
   // What the link starts on is settled once, when what the event offers and its templates arrive:
-  // a template's format and preset, at its slot, else a format the event offers. A template or
+  // a template's format and preset, else a format the event offers. A template or
   // format the event cannot open now leaves the format unchosen.
   useEffect(() => {
     if (requestSettled.current || setUpQuery.data === undefined || offeredTemplates === undefined) {
@@ -277,9 +275,8 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
       contestType: format,
       selectedTemplateId: preset.id,
       ...presetValues(preset),
-      ...(requestedStartingSlotId === null ? {} : { startingSlotId: requestedStartingSlotId }),
     });
-  }, [offeredContestTypes, offeredTemplates, presetValues, presetsFor, presetsKey, requestedFormat, requestedStartingSlotId, requestedTemplateId, selectFormat, setFormValues, setUpPresets, setUpQuery.data]);
+  }, [offeredContestTypes, offeredTemplates, presetValues, presetsFor, presetsKey, requestedFormat, requestedTemplateId, selectFormat, setFormValues, setUpPresets, setUpQuery.data]);
 
   // A preset the chosen event does not offer, or none at all, gives way to the format's default
   // among the presets it does (#802): every contest starts from one (#2014).
@@ -359,7 +356,6 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     scoresPicks,
     selectFormat,
     selectPreset,
-    selectStartingSlot,
     selectedEvent,
     selectedStart,
     setFormValues,

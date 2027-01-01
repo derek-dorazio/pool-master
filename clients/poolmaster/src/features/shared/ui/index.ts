@@ -27,6 +27,7 @@ export { useAddressChoice } from "./use-address-choice";
 export { YearPicker } from "./year-picker";
 export { yearPickerProps } from "./year-picker-props";
 export { ChoiceCard, ChoiceCardText } from "./choice-card";
+export { ChoiceCards, type ChoiceCardsOption } from "./choice-cards";
 export { ChoiceList, type ChoiceListItem } from "./choice-list";
 export { LockedChoice } from "./locked-choice";
 export { ConfirmDialog, type ConfirmationInput, type ConfirmDialogProps } from "./modal-templates";

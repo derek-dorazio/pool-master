@@ -2,7 +2,8 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import { useEffect, useRef } from "react";
 import { useBlocker, useNavigate, type Blocker } from "react-router";
 import type { WriteRequest } from "@/lib/api-writes";
-import { useFormEngine, type FormOf, type FormSchema, type FormStart } from "./form";
+import { cn, TOP_EDGE_WHEN_REFUSED } from "./class-names";
+import { useFormEngine, type FormPageOf, type FormSchema, type FormStart } from "./form";
 import { RefusableFields } from "./form-refusal";
 import { CancelButton, SaveButton } from "./frame-buttons";
 import { HelpTip } from "./help-tip";
@@ -41,7 +42,7 @@ type FormPageFrame = {
     }
 );
 
-export type FormPageProps<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest> = FormPageFrame & FormOf<Schema, TAnswer, TRequest> & OnceSaved<Schema, TAnswer>;
+export type FormPageProps<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest> = FormPageFrame & FormPageOf<Schema, TAnswer, TRequest> & OnceSaved<Schema, TAnswer>;
 
 /**
  * What the page does once saved: it goes where `then` says, or stays and shows what was saved. A
@@ -69,6 +70,10 @@ export type OnceSaved<Schema extends FormSchema, TAnswer> =
  * handler. Leaving with changes asks first, by Cancel, a link, the browser's Back or closing the
  * tab. Once saved, the page goes where the screen's `then` says, or stays and starts again from
  * `savedValues`, the values as the API answered them.
+ *
+ * A long form stands in titled parts: `field.section({ title, help, step }, [fields])` among the
+ * `fields`, numbered where the form is filled in order. `check` adds the one button that shows
+ * what has been filled in before it is kept ("Preview picks").
  *
  * `inSection` makes it one section of a page that has its own header (sign in, a join page, the
  * entry box on a pick screen): the title is the section's heading and Cancel is drawn only when
@@ -199,7 +204,8 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
   );
   const actions = (
     <div ref={footer}>
-      <div className="flex flex-wrap items-center justify-end gap-3">
+      <div className={cn("flex flex-wrap items-center justify-end gap-3", TOP_EDGE_WHEN_REFUSED)}>
+        {engine.checkButton}
         {inSection && cancelTo === undefined ? null : <CancelButton disabled={engine.isBusy} onClick={leave} type="button" />}
         <SaveButton data-testid={`${formOf.testId}-save`} {...save} />
       </div>
