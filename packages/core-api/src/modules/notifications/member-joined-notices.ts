@@ -18,12 +18,24 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { EmailTemplateDefinitionReader, LeagueMembershipRepository, LeagueRepository, SquadMembershipRepository, UserRepository } from '@poolmaster/shared/db';
-import { isActiveMembership, isActiveLeague, EmailSubjectKind, emailDay, LeagueRole, type EmailSubjectOf, type League, type LeagueMembership, formatPersonName, itemAt, onlyOne } from '@poolmaster/shared/domain';
+import {
+  isActiveMembership,
+  isActiveLeague,
+  EmailSubjectKind,
+  emailDay,
+  LeagueRole,
+  type EmailSubjectOf,
+  type League,
+  type LeagueMembership,
+  formatPersonName,
+  itemAt,
+  onlyOne,
+  MemberJoinedTiming,
+} from '@poolmaster/shared/domain';
 import type { EmailSubjectByTemplate } from '../email/email-subjects';
 import {
   emailRecipientOf,
   buildLeagueMembersAdminUrl,
-  MemberJoinedTiming,
   type EmailService,
   type JoinedMember,
 } from '../email';
