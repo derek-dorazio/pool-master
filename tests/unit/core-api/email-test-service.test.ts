@@ -18,6 +18,7 @@ import {
 import { buildEmailMessage } from '../../factories';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { TEST_TUNING } from '../../support/system-config';
+import { emailTemplateDefinitions } from '../../support/email-template-definitions';
 
 const NOW = new Date('2026-10-23T16:20:00.000Z');
 const ADMIN: User = {
@@ -43,8 +44,8 @@ function testService(
   const messages = inMemoryEmailMessages(now);
   const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
   const transport: MailDeliveryProvider = { providerName: 'ses', send };
-  const sender = new EmailSender({ messages, transport, readConfig, logger: fakeLogger(), now, tickMs: TEST_TUNING.checkEvery.queueMs });
-  const email = new EmailService({
+  const sender = new EmailSender({ emailTemplateDefinitions, messages, transport, readConfig, logger: fakeLogger(), now, tickMs: TEST_TUNING.checkEvery.queueMs });
+  const email = new EmailService({ emailTemplateDefinitions,
     messages,
     suppressions: inMemoryEmailSuppressions(),
     optOuts: inMemoryEmailOptOuts(),

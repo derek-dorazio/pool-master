@@ -28,9 +28,9 @@ import type {
   UserCredentialsRepository,
   UserProfileEdit,
   UserRepository,
+  EmailTemplateDefinitionReader,
 } from '@poolmaster/shared/db';
 import { type ApiErrorCode } from '@poolmaster/contract';
-import { EMAIL_CHANGE_UNDO_LINK_DAYS } from '@poolmaster/shared/dto';
 import { EmailSubjectKind, EmailMessageStatus, EmailTemplateKey, type User } from '@poolmaster/shared/domain';
 import { emailRecipientOf, type EmailChangedBy, type EmailService } from '../email';
 import { readPerMinuteLimit, SlidingWindowRateLimiter } from '../../core/sliding-window-rate-limiter';
@@ -68,6 +68,8 @@ export interface EmailChange {
 }
 
 export interface EmailChangeUndoServiceDeps {
+  /** How many days the undo link works (#4441). */
+  emailTemplateDefinitions: Pick<EmailTemplateDefinitionReader, 'definitionOf'>;
   users: Pick<UserRepository, 'findHolderOtherThan' | 'restoreEmail' | 'editProfile'>;
   userCredentials: Pick<UserCredentialsRepository, 'replacePasswordHash'>;
   emailChangeUndoTokens: EmailChangeUndoTokenRepository;
@@ -102,6 +104,7 @@ export class EmailChangeUndoService {
   async changeEmail(change: EmailChange): Promise<User> {
     const { user, updates, changedBy, changedAt } = change;
     const oldEmail = user.email;
+    const { undoLinkDays } = this.deps.emailTemplateDefinitions.definitionOf('EMAIL_CHANGED');
     const token = randomBytes(32).toString('base64url');
     // Chosen here, so the email can be about the link before the link is written.
     const undoTokenId = randomUUID();
@@ -111,7 +114,7 @@ export class EmailChangeUndoService {
       userId: user.id,
       tokenHash: hashResetToken(token),
       oldEmail,
-      expiresAt: new Date(changedAt.getTime() + EMAIL_CHANGE_UNDO_LINK_DAYS * DAY_MS),
+      expiresAt: new Date(changedAt.getTime() + undoLinkDays * DAY_MS),
       createdAt: changedAt,
       pruneBefore: new Date(changedAt.getTime() - UNDO_ROW_RETENTION_DAYS * DAY_MS),
     });
@@ -125,7 +128,7 @@ export class EmailChangeUndoService {
         changedAt,
         changedBy,
         undoUrl: buildUndoUrl(this.deps.appBaseUrl, token),
-        undoDays: EMAIL_CHANGE_UNDO_LINK_DAYS,
+        undoDays: undoLinkDays,
       },
     }]);
     // One email in, one state out: an address changed with no notice recorded must fail the change.

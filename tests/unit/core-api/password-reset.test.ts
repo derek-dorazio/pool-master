@@ -19,7 +19,7 @@ import {
   EmailService,
   renderSystemEmailTemplate,
 } from '../../../packages/core-api/src/modules/email';
-import { PASSWORD_RESET_LINK_MINUTES, type EmailConfig, type PasswordResetRequest } from '../../../packages/shared/dto';
+import type { EmailConfig, PasswordResetRequest } from '../../../packages/shared/dto';
 import { PasswordChangedNotifier } from '../../../packages/core-api/src/modules/auth/password-changed-notifier';
 import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions } from '../../support/in-memory-email-messages';
 import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
@@ -28,6 +28,7 @@ import { fakePasswordResetTokenRepo, fakeRefreshTokenRepo, fakeUserCredentialsRe
 import { fakeLogger } from '../../support/fake-logger';
 import { stubInstance } from '../../support/stub-instance';
 import { asFastifyReply, asFastifyRequest } from '../../support/fastify-doubles';
+import { emailTemplateDefinitions } from '../../support/email-template-definitions';
 
 const USER: User = {
   id: 'user-1',
@@ -62,7 +63,7 @@ function buildService(overrides: {
   const outbox = inMemoryEmailMessages();
   if (overrides.recordEmail) outbox.record = overrides.recordEmail;
   const logger = fakeLogger();
-  const service = new PasswordResetService({
+  const service = new PasswordResetService({ emailTemplateDefinitions,
     users: fakeUserRepo({ findByIdentifier: jest.fn().mockResolvedValue(overrides.user === undefined ? USER : overrides.user), findById: jest.fn().mockResolvedValue(USER) }),
     userCredentials: fakeUserCredentialsRepo({ findByUserId: findCredentials, setPasswordHash }),
     passwordResetTokens: fakePasswordResetTokenRepo({
@@ -73,7 +74,7 @@ function buildService(overrides: {
       cancelOpen,
     }),
     refreshTokens: fakeRefreshTokenRepo({ revokeAllOfUser }),
-    email: new EmailService({ now: () => new Date(),
+    email: new EmailService({ emailTemplateDefinitions, now: () => new Date(),
       messages: outbox,
       suppressions: inMemoryEmailSuppressions(),
       optOuts: inMemoryEmailOptOuts(),
@@ -297,6 +298,7 @@ describe('password reset request handler', () => {
   it('answers 202 before it looks the account up, so a match is not slower than no match', async () => {
     const order: string[] = [];
     const passwordResets = stubInstance(PasswordResetService, {
+      linkMinutes: 10,
       assertRequestAllowed: jest.fn(),
       requestReset: jest.fn().mockImplementation(() => {
         order.push('lookup');
@@ -309,7 +311,7 @@ describe('password reset request handler', () => {
     await handlers.requestPasswordReset(createRequest(), reply);
 
     expect(reply.status).toHaveBeenCalledWith(202);
-    expect(reply.send).toHaveBeenCalledWith({ success: true, linkValidMinutes: PASSWORD_RESET_LINK_MINUTES });
+    expect(reply.send).toHaveBeenCalledWith({ success: true, linkValidMinutes: 10 });
     expect(order).toEqual(['reply', 'lookup']);
   });
 });
@@ -382,7 +384,7 @@ describe('PasswordChangedNotifier', () => {
     const outbox = inMemoryEmailMessages();
     const notifier = new PasswordChangedNotifier(
       fakeUserRepo({ findById: jest.fn().mockResolvedValue(user) }),
-      new EmailService({ now: () => new Date(),
+      new EmailService({ emailTemplateDefinitions, now: () => new Date(),
         messages: outbox,
         suppressions: inMemoryEmailSuppressions(),
         optOuts: inMemoryEmailOptOuts(),

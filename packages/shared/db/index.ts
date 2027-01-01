@@ -419,6 +419,7 @@ export type {
   PlanFeatureDefinitionReader,
   ProviderSyncFindingActionDefinitionReader,
   ProviderSyncFindingKindDefinitionReader,
+  EmailTemplateDefinitionReader,
   ScoringFamilyDefinitionReader,
   SlotKindDefinitionReader,
 } from './definition-ports';

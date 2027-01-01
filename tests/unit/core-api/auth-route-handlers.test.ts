@@ -12,7 +12,6 @@ import { createAuthHandlers } from '../../../packages/core-api/src/modules/auth/
 import { PasswordResetService } from '../../../packages/core-api/src/modules/auth/password-reset-service';
 import { buildUser } from '../../factories';
 import { callHandler, stubRequest } from '../../support/handler-call';
-import { PASSWORD_RESET_LINK_MINUTES } from '@poolmaster/shared/dto';
 import { refusal } from '../../support/refusal';
 import { stubInstance } from '../../support/stub-instance';
 
@@ -33,6 +32,7 @@ function auth(overrides: Partial<AuthService> = {}) {
 }
 function resets(overrides: Partial<PasswordResetService> = {}) {
   return {
+    linkMinutes: 10,
     assertRequestAllowed: jest.fn(),
     requestReset: jest.fn((..._args: unknown[]) => Promise.resolve()),
     assertConfirmAllowed: jest.fn(),
@@ -143,7 +143,7 @@ describe('password reset and email change undo handlers', () => {
 
     expect(r.assertRequestAllowed).toHaveBeenCalledWith('10.0.0.1');
     expect(r.requestReset).toHaveBeenCalledWith('ada@example.test');
-    expect(reply).toMatchObject({ statusCode: 202, body: { success: true, linkValidMinutes: PASSWORD_RESET_LINK_MINUTES } });
+    expect(reply).toMatchObject({ statusCode: 202, body: { success: true, linkValidMinutes: 10 } });
   });
 
   it('refuses a rate-limited reset request with its own status and code, and runs no reset', async () => {

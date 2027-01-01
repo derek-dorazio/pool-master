@@ -1006,7 +1006,9 @@ link preview and shell (item 5).
 ## 14. System Email
 
 The emails the app sends are typed renderers in `system-email-templates.ts`, built from shared
-pieces so every email draws the same thing the same way. How they are sent, previewed and
+pieces so every email draws the same thing the same way. What each one *is* (its category, plan
+feature, scope, and numbers of its own such as how many days ahead it goes) is its
+`EmailTemplateDefinition`; a new email adds a definition and a renderer, per the `add-email` skill. How they are sent, previewed and
 tested is `docs/EMAIL-DELIVERY.md`; this section is what an email looks like and may say.
 
 1. **The brand bar opens every email.** `PRODUCT_NAME` with `PRODUCT_TAGLINE` under it on the

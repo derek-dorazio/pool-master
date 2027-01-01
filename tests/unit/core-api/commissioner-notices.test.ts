@@ -47,6 +47,7 @@ import type { WholeSportEvent } from '../../support/sport-event-reads';
 import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
 import { ofKind } from '../../support/slot-kind-definitions';
+import { emailTemplateDefinitions } from '../../support/email-template-definitions';
 
 /** The tests' clock, a day after the world's contests were created. */
 const NOW = new Date('2026-04-02T12:00:00.000Z');
@@ -115,7 +116,7 @@ describe('CommissionerNotices', () => {
   function notices(overrides: Partial<CommissionerNoticeDeps> = {}, wrapEmail: (email: EmailService) => CommissionerNoticeDeps['email'] = (email) => email) {
     const config = EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
     const logger = fakeLogger();
-    const email = new EmailService({ now: () => new Date(),
+    const email = new EmailService({ emailTemplateDefinitions, now: () => new Date(),
       messages: outbox,
       providerName: 'smtp',
       readConfig: () => config,
@@ -130,6 +131,7 @@ describe('CommissionerNotices', () => {
     const jobs = new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart });
     const events = world.sportEventRepo();
     const deps: CommissionerNoticeDeps = {
+      emailTemplateDefinitions,
       jobs,
       sportEvents: { ...events, findNoticeEvents: (ids) => { noticeEventReads += 1; return events.findNoticeEvents(ids); } },
       contests: world.contestRepo(),

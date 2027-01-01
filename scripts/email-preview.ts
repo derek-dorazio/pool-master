@@ -14,15 +14,14 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { DEFAULT_DISPLAY_TIME_ZONE, EmailCategory } from '@poolmaster/shared/domain';
 import {
-  EMAIL_TEMPLATES,
   SmtpMailDeliveryProvider,
   TRANSPORT_SEND_LIMIT_MS,
   createMailDeliveryProvider,
   readMailDeliveryConfig,
   renderSystemEmailTemplate,
   type MailDeliveryProvider,
-  type SystemEmailTemplateKey,
 } from '../packages/core-api/src/modules/email';
+import { emailTemplateDefinitions } from '../packages/core-api/src/composition/definitions';
 import { EMAIL_TEMPLATE_FIXTURES } from '../tests/support/email-template-fixtures';
 
 const OUTPUT_DIR = path.resolve('tmp/email-preview');
@@ -87,8 +86,9 @@ async function main(): Promise<void> {
   });
   const category = parseCategory(values.category);
   const target = previewTarget({ send: values.send, to: parseTo(values.to) });
-  const templateKeys = (Object.keys(EMAIL_TEMPLATES) as SystemEmailTemplateKey[])
-    .filter((templateKey) => category === undefined || EMAIL_TEMPLATES[templateKey].category === category);
+  const templateKeys = emailTemplateDefinitions.allDefinitions()
+    .filter((template) => category === undefined || template.category === category)
+    .map((template) => template.code);
   await mkdir(OUTPUT_DIR, { recursive: true });
 
   for (const templateKey of templateKeys) {

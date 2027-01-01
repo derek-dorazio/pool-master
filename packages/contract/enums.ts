@@ -3866,19 +3866,17 @@ export const EmailAudienceOrder = explicitOrder<EmailAudience>({
   [EmailAudience.ROOT_ADMINS]: 4,
 });
 
-/**
- * The emails EMAIL_CONFIG has a switch for. Account emails (the password reset and the
- * password-changed and email-changed notices) have none: switching one off would silently break
- * password recovery or hide a takeover. Nor does the test email: it tests the setup as it stands. They all still
- * obey the overall switch.
- */
-export type SwitchableEmailTemplateKey = Exclude<
-  EmailTemplateKey,
-  | typeof EmailTemplateKey.PASSWORD_RESET
-  | typeof EmailTemplateKey.PASSWORD_CHANGED
-  | typeof EmailTemplateKey.EMAIL_CHANGED
-  | typeof EmailTemplateKey.EMAIL_TEST
->;
+/** Whom a system email is about: one league, whose address it comes from, or the app itself. */
+export const EmailTemplateScope = {
+  LEAGUE: 'LEAGUE',
+  PLATFORM: 'PLATFORM',
+} as const;
+export type EmailTemplateScope = (typeof EmailTemplateScope)[keyof typeof EmailTemplateScope];
+/** A league's emails first, then the app's own. */
+export const EmailTemplateScopeOrder = explicitOrder<EmailTemplateScope>({
+  [EmailTemplateScope.LEAGUE]: 0,
+  [EmailTemplateScope.PLATFORM]: 1,
+});
 
 /** Where one email in the outbox stands. */
 export const EmailMessageStatus = {

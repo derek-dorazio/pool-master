@@ -52,6 +52,7 @@ import {
   emailDay,
   emailSlotSet,
   onlyOne,
+  DAY_MS,
 } from '@poolmaster/shared/domain';
 import type { EventPageService } from '../event-pages/service';
 import {
@@ -76,7 +77,6 @@ import type { JobRequests } from '../background-jobs/background-job-queue';
 import { CommissionerNoticeOf, commissionerNoticeJob, noticesPageRequests, type CommissionerNoticeJobPayload, type CommissionerNoticesPageJobPayload } from './commissioner-notices-job';
 import {
   CommissionerNoticesDue,
-  DIGEST_WEEK_MS,
   hearsAbout,
   isOpen,
   leagueIdsBySlotSet,
@@ -246,7 +246,7 @@ export class CommissionerNotices {
     const contestLeagues = leagueIdsBySlotSet(await this.due.contestsOn(run, upcomingEventIds));
     const sportEvents = await this.eventsOf(upcoming);
     const pages = await this.deps.eventPages.pagesByEvent(upcomingEventIds);
-    const nextWeekFrom = now.getTime() + DIGEST_WEEK_MS;
+    const nextWeekFrom = now.getTime() + this.deps.emailTemplateDefinitions.definitionOf('EVENT_WEEKLY_DIGEST').weekDays * DAY_MS;
     try {
       const listed = upcoming.flatMap((set): WeeklyDigestEvent[] => {
           const sportEvent = sportEvents.get(set.sportEventId);

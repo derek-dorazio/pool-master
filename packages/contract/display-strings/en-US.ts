@@ -1197,6 +1197,10 @@ export const enUS = {
       PEOPLE_INVITED: 'People invited',
       ACCOUNT_HOLDERS: 'Account holders',
     },
+    EmailTemplateScope: {
+      LEAGUE: 'From a league',
+      PLATFORM: 'From the app',
+    },
     EmailMessageStatus: {
       QUEUED: 'Sending email',
       SENDING: 'Sending email',

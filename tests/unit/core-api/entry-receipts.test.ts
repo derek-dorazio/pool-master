@@ -24,6 +24,7 @@ import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-se
 import { expectDefined } from '../../support/expect-defined';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { namedSlotOfRound } from '../../support/round-slots';
+import { emailTemplateDefinitions } from '../../support/email-template-definitions';
 
 /** The names of the slots a bracket's rounds are played in, first to final, as a test sets them (#2006). */
 let slotNames: readonly string[] = [];
@@ -144,7 +145,7 @@ describe('EntryReceipts', () => {
     users: world.userRepo(),
   }): EntryReceipts {
     const config = EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
-    const email = new EmailService({ now: () => new Date(),
+    const email = new EmailService({ emailTemplateDefinitions, now: () => new Date(),
       messages: outbox,
       providerName: 'smtp',
       readConfig: () => config,
@@ -155,7 +156,7 @@ describe('EntryReceipts', () => {
       unsubscribe: TEST_UNSUBSCRIBE,
       logger,
     });
-    return new EntryReceipts({
+    return new EntryReceipts({ emailTemplateDefinitions,
       leagues: world.leagueRepo(),
       ...reads,
       sportEvents: world.sportEventRepo(),

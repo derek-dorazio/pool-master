@@ -131,6 +131,7 @@ import {
   leaguePaymentKindDefinitions,
   leaguePlanDefinitions,
   planFeatureDefinitions,
+  emailTemplateDefinitions,
   scoringFamilyDefinitions,
   slotKindDefinitions,
   syncFindingActionDefinitions,
@@ -313,12 +314,12 @@ function buildEventPagesOwner(client: ClientFor<'eventPages'>) {
   return { eventPages };
 }
 
-/** The email owner: each system email with what it was about, and who is not emailed. */
+/** The email owner: what each system email is (#4441), each one sent with what it was about, and who is not emailed. */
 function buildEmailOwner(client: ClientFor<'email'>, claims: DueRowClaims) {
   const emailMessages: EmailMessageRepository = new PrismaEmailMessageRepository(client, claims);
   const emailOptOuts: EmailOptOutRepository = new PrismaEmailOptOutRepository(client);
   const emailSuppressions: EmailSuppressionRepository = new PrismaEmailSuppressionRepository(client);
-  return { emailMessages, emailOptOuts, emailSuppressions };
+  return { emailMessages, emailOptOuts, emailSuppressions, emailTemplateDefinitions };
 }
 
 /**

@@ -8,11 +8,10 @@
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { EmailConfig } from '@poolmaster/shared/dto';
-import type { EmailMessageRepository } from '@poolmaster/shared/db';
+import type { EmailMessageRepository, EmailTemplateDefinitionReader } from '@poolmaster/shared/db';
 import { EmailSkipReason, type EmailMessage, EmailMessageStatus, type EmailTemplateKey } from '@poolmaster/shared/domain';
 import { emailSwitchedOffReason, mayReceive } from './email-settings';
 import { MailDeliveryError, MailDeliveryThrottledError, TRANSPORT_SEND_LIMIT_MS, type MailDeliveryMessage, type MailDeliveryProvider, type MailDeliveryResult } from './mail-delivery';
-import { EMAIL_TEMPLATES } from './system-email-templates';
 import { errorMessageWithCause } from '../../core/error-message';
 import { outsideRequest } from '../../core/request-scope';
 import { afterCommit, writesCommitOneByOne } from '../../core/unit-of-work';
@@ -46,6 +45,8 @@ const CONTENT_SWEEP_WINDOW_MS = 7 * 24 * 60 * 60_000;
 const EACH_WRITE_COMMITS_ALONE = 'email sender: each claim and mark is one statement around a send to the mail provider';
 
 export interface EmailSenderOptions {
+  /** What each system email is (#4441): how long it may still go out, and whether its content is kept. */
+  emailTemplateDefinitions: EmailTemplateDefinitionReader;
   messages: Pick<
     EmailMessageRepository,
     'claimDue' | 'markSent' | 'markRetry' | 'markThrottled' | 'markSkipped' | 'markFailed' | 'clearContentCreatedBetween'
@@ -67,9 +68,14 @@ export class EmailSender {
   private lastContentSweepAt?: number;
   private readonly now: Clock;
   private readonly sleep: (ms: number) => Promise<void>;
+  /** Emails with a send-by window, claimed ahead of the rest so a backlog never holds them. */
+  private readonly timeCriticalKeys: readonly EmailTemplateKey[];
 
   constructor(private readonly options: EmailSenderOptions) {
     this.now = options.now;
+    this.timeCriticalKeys = options.emailTemplateDefinitions.allDefinitions()
+      .filter((template) => template.sendWithinMs !== null)
+      .map((template) => template.code);
     this.sleep = options.sleep ?? ((ms) => new Promise((resolve) => { setTimeout(resolve, ms); }));
   }
 
@@ -150,7 +156,7 @@ export class EmailSender {
         now: new Date(startedAt),
         limit: rate,
         claimUntil: new Date(startedAt + EMAIL_CLAIM_MS),
-        firstTemplateKeys: TIME_CRITICAL_TEMPLATE_KEYS,
+        firstTemplateKeys: this.timeCriticalKeys,
       });
       await Promise.all(batch.map((message) => this.sendOne(message, config)));
       if (batch.length < rate) return;
@@ -164,7 +170,7 @@ export class EmailSender {
     try {
       // An admin may switch email off or tighten "Only send to" while it waits here; either stops
       // it as it would a new one (#1503, #1512).
-      const stopped = emailSwitchedOffReason(config, message.templateKey)
+      const stopped = emailSwitchedOffReason(config, this.options.emailTemplateDefinitions.definitionOf(message.templateKey))
         ?? (mayReceive(message.recipientEmail, config, this.options.transport.providerName)
           ? undefined
           : EmailSkipReason.NOT_ALLOWED_IN_ENVIRONMENT);
@@ -184,7 +190,7 @@ export class EmailSender {
         // Only a claim that lapsed again and again gets here: each task holding it stopped mid-send.
         if (!await this.marked(message, EmailMessageStatus.FAILED, this.options.messages.markFailed(message, {
           error: 'Gave up: every claim on this email lapsed',
-          clearContent: carriesSecret(message),
+          clearContent: this.carriesSecret(message),
         }))) return;
         this.options.logger?.error({ action: 'email.sender.abandoned', data: refs }, 'Gave up on an email whose claims kept lapsing');
         return;
@@ -215,7 +221,7 @@ export class EmailSender {
       if (!await this.marked(message, EmailMessageStatus.SENT, this.options.messages.markSent(message, {
         providerMessageId: result.messageId,
         sentAt: this.now(),
-        clearContent: carriesSecret(message),
+        clearContent: this.carriesSecret(message),
       }))) return;
       this.options.logger?.info({
         action: 'email.sender.sent',
@@ -248,9 +254,14 @@ export class EmailSender {
     }
   }
 
+  /** An email whose content is a secret (a reset link) keeps no copy once it is sent or given up on. */
+  private carriesSecret(message: EmailMessage): boolean {
+    return !this.options.emailTemplateDefinitions.definitionOf(message.templateKey).keepsContent;
+  }
+
   /** Whether `at` is past the time the email may still go out (its template's send-by window). */
   private isPastSendBy(message: EmailMessage, at: number): boolean {
-    const sendWithinMs = EMAIL_TEMPLATES[message.templateKey].sendWithinMs;
+    const { sendWithinMs } = this.options.emailTemplateDefinitions.definitionOf(message.templateKey);
     return sendWithinMs !== null && at > message.createdAt.getTime() + sendWithinMs;
   }
 
@@ -258,7 +269,7 @@ export class EmailSender {
   private async giveUpLate(message: EmailMessage): Promise<void> {
     if (!await this.marked(message, EmailMessageStatus.FAILED, this.options.messages.markFailed(message, {
       error: 'Not sent within its send-by window',
-      clearContent: carriesSecret(message),
+      clearContent: this.carriesSecret(message),
     }))) return;
     this.options.logger?.warn({
       action: 'email.sender.expired',
@@ -294,7 +305,7 @@ export class EmailSender {
         }, 'Email send failed; it will be tried again');
         return;
       }
-      if (!await this.marked(message, EmailMessageStatus.FAILED, this.options.messages.markFailed(message, { error, clearContent: carriesSecret(message) }))) return;
+      if (!await this.marked(message, EmailMessageStatus.FAILED, this.options.messages.markFailed(message, { error, clearContent: this.carriesSecret(message) }))) return;
       this.options.logger?.error({
         action: 'email.sender.failed',
         data: { ...refs, attempts: message.attempts, error },
@@ -340,15 +351,6 @@ export class EmailSender {
       }, 'Could not clear the content of old emails; the next sweep tries again');
     }
   }
-}
-
-/** Templates with a send-by window, claimed ahead of the rest so a backlog never holds them. */
-const TIME_CRITICAL_TEMPLATE_KEYS: readonly EmailTemplateKey[] = (Object.keys(EMAIL_TEMPLATES) as EmailTemplateKey[])
-  .filter((templateKey) => EMAIL_TEMPLATES[templateKey].sendWithinMs !== null);
-
-/** An email whose content is a secret (a reset link) keeps no copy once it is sent or given up on. */
-function carriesSecret(message: EmailMessage): boolean {
-  return !EMAIL_TEMPLATES[message.templateKey].keepsContent;
 }
 
 /** Ids only: never the address or the content. */

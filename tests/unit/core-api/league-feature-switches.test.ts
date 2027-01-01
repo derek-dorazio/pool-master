@@ -9,7 +9,7 @@ import { join } from 'path';
 import { LeagueStatus, LeagueFeatureSwitch, LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
 import type { LeagueFeatureSwitches } from '@poolmaster/shared/db';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
-import { EMAIL_TEMPLATES } from '../../../packages/core-api/src/modules/email/system-email-templates';
+import { emailTemplateDefinitions } from '../../support/email-template-definitions';
 import { LeagueFeatureSwitchService } from '../../../packages/core-api/src/modules/leagues/feature-switch-service';
 import { LeagueNotFoundError } from '../../../packages/core-api/src/modules/leagues/service';
 import { createLeagueChampionshipSettingsHandler } from '../../../packages/core-api/src/modules/leagues/championship-settings-handler';
@@ -69,7 +69,7 @@ describe('plan entitlements with the league switches (#2667)', () => {
 
   it('switches no email\'s plan feature, so an email league needs only its plan', () => {
     const switchable = new Set(planFeatureDefinitions.allDefinitions().filter((feature) => feature.leagueSwitch !== null).map((feature) => feature.code));
-    const emailFeatures = Object.values(EMAIL_TEMPLATES).flatMap((template) => (template.planFeature === null ? [] : [template.planFeature]));
+    const emailFeatures = emailTemplateDefinitions.allDefinitions().flatMap((template) => (template.planFeature === null ? [] : [template.planFeature]));
 
     expect(emailFeatures.filter((feature) => switchable.has(feature))).toEqual([]);
   });

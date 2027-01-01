@@ -58,6 +58,7 @@ import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { JOB_UNIT_OF_WORK } from '../../support/system-config';
+import { emailTemplateDefinitions } from '../../support/email-template-definitions';
 
 let jobLock: PostgresJobLock;
 
@@ -614,7 +615,7 @@ describe('commissioner notices, a page of leagues at a time (#2825)', () => {
     const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
     const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig, planEntitlements: integrationPlanEntitlements(prisma), env: process.env, logger: fakeLogger(), wakesSender: false });
     const adapters = integrationAdapters(prisma);
-    const due = new CommissionerNoticesDue({
+    const due = new CommissionerNoticesDue({ emailTemplateDefinitions,
       sportEvents: adapters.sportEvents,
       contests: adapters.contests,
       configurations: adapters.contestConfigurations,

@@ -32,6 +32,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { deliverQueuedEmail, emailServiceOver } from '../../support/email-service';
 import { inMemoryEmailMessages, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
 import { buildContest } from '../../factories';
+import { emailTemplateDefinitions } from '../../support/email-template-definitions';
 
 /**
  * League invitation use cases — invite by email, invite link, revoke, preview, accept — against
@@ -91,7 +92,7 @@ function setup(options: {
     squadMemberships: world.squadMemberships,
     ...(options.appBaseUrl ? { appBaseUrl: options.appBaseUrl } : {}),
   }), viaMemberRequest);
-  const notices = new MemberJoinedNotices({
+  const notices = new MemberJoinedNotices({ emailTemplateDefinitions,
     memberships: world.memberships,
     leagues: world.leagues,
     squadMemberships: world.squadMemberships,

@@ -15,9 +15,8 @@
 import type { Clock } from '../../core/clock';
 import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
-import type { PasswordResetTokenRepository, RefreshTokenRepository, UserCredentialsRepository, UserRepository } from '@poolmaster/shared/db';
+import type { EmailTemplateDefinitionReader, PasswordResetTokenRepository, RefreshTokenRepository, UserCredentialsRepository, UserRepository } from '@poolmaster/shared/db';
 import { type ApiErrorCode } from '@poolmaster/contract';
-import { PASSWORD_RESET_LINK_MINUTES } from '@poolmaster/shared/dto';
 import { EmailSubjectKind, EmailMessageStatus, EmailTemplateKey, PasswordResetLinkOutcome, type User } from '@poolmaster/shared/domain';
 import { emailRecipientOf, type EmailService } from '../email';
 import { readPerMinuteLimit, SlidingWindowRateLimiter } from '../../core/sliding-window-rate-limiter';
@@ -52,6 +51,8 @@ class PasswordResetError extends Error {
 }
 
 export interface PasswordResetServiceDeps {
+  /** How many minutes the emailed link works (#4441). */
+  emailTemplateDefinitions: Pick<EmailTemplateDefinitionReader, 'definitionOf'>;
   users: Pick<UserRepository, 'findById' | 'findByIdentifier'>;
   userCredentials: Pick<UserCredentialsRepository, 'findByUserId' | 'setPasswordHash'>;
   passwordResetTokens: Pick<PasswordResetTokenRepository, 'countIssuedSince' | 'deleteIssuedBefore' | 'cancelOpen' | 'issue' | 'isLive' | 'claim'>;
@@ -66,6 +67,8 @@ export interface PasswordResetServiceDeps {
 
 /** Owns password recovery: the reset link, its token and setting the new password. */
 export class PasswordResetService {
+  /** How many minutes an emailed reset link works, which the API tells the screen that asked for one. */
+  readonly linkMinutes: number;
   private readonly now: Clock;
   private readonly requestLimiter: SlidingWindowRateLimiter;
   private readonly confirmLimiter: SlidingWindowRateLimiter;
@@ -73,6 +76,7 @@ export class PasswordResetService {
 
   constructor(private readonly deps: PasswordResetServiceDeps) {
     this.now = deps.now;
+    this.linkMinutes = deps.emailTemplateDefinitions.definitionOf('PASSWORD_RESET').linkMinutes;
     this.passwordChanged = new PasswordChangedNotifier(
       deps.users,
       deps.email,
@@ -163,7 +167,7 @@ export class PasswordResetService {
     const issued = await resetTokens.issue({
       userId: user.id,
       tokenHash: hashResetToken(token),
-      expiresAt: new Date(now.getTime() + PASSWORD_RESET_LINK_MINUTES * MINUTE_MS),
+      expiresAt: new Date(now.getTime() + this.linkMinutes * MINUTE_MS),
       createdAt: now,
     });
     logger?.info({
@@ -171,7 +175,7 @@ export class PasswordResetService {
       data: { userId: user.id },
     }, 'Issued password reset link');
 
-    // Queuing wakes the sender, so the email goes out at once; the link is dead in 10 minutes.
+    // Queuing wakes the sender, so the email goes out at once; the link is soon dead.
     const email = await this.deps.email.send(EmailTemplateKey.PASSWORD_RESET, {
       to: emailRecipientOf(user),
       about: { kind: EmailSubjectKind.PASSWORD_RESET_TOKEN, passwordResetTokenId: issued.id },
@@ -179,7 +183,7 @@ export class PasswordResetService {
         firstName: user.firstName,
         username: user.username,
         resetUrl: buildResetUrl(this.deps.appBaseUrl, token),
-        expiresInMinutes: PASSWORD_RESET_LINK_MINUTES,
+        expiresInMinutes: this.linkMinutes,
       },
     });
     if (email.status === EmailMessageStatus.SKIPPED) {

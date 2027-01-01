@@ -23,6 +23,8 @@ with a deployment, by PR:
   (`provider-sync-finding-action-definition.ts`);
 - what an error code means, what kind of answer it is and whether the same request can succeed
   if sent again (`api-error-definition.ts`);
+- what a system email's category, plan feature and scope are, and the facts one email has of its
+  own: how long before a start it goes, how long its link works (`email-template-definition.ts`);
 - a yes or no, a number, another enum's value, or a list of them, about one member of the set.
 
 ## What does not belong here

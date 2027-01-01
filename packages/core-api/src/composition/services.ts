@@ -333,9 +333,10 @@ export function buildProviderSyncFindingService(adapters: ModulePorts, deps: Omi
   });
 }
 
-function buildPasswordResetService(adapters: ModulePorts, deps: Omit<PasswordResetServiceDeps, 'users' | 'userCredentials' | 'passwordResetTokens' | 'refreshTokens'>): PasswordResetService {
+function buildPasswordResetService(adapters: ModulePorts, deps: Omit<PasswordResetServiceDeps, 'users' | 'userCredentials' | 'passwordResetTokens' | 'refreshTokens' | 'emailTemplateDefinitions'>): PasswordResetService {
   return new PasswordResetService({
     ...deps,
+    emailTemplateDefinitions: adapters.emailTemplateDefinitions,
     users: adapters.users,
     userCredentials: adapters.userCredentials,
     passwordResetTokens: adapters.passwordResetTokens,
@@ -343,9 +344,10 @@ function buildPasswordResetService(adapters: ModulePorts, deps: Omit<PasswordRes
   });
 }
 
-function buildEmailChangeUndoService(adapters: ModulePorts, deps: Omit<EmailChangeUndoServiceDeps, 'users' | 'userCredentials' | 'emailChangeUndoTokens' | 'passwordResetTokens' | 'refreshTokens'>): EmailChangeUndoService {
+function buildEmailChangeUndoService(adapters: ModulePorts, deps: Omit<EmailChangeUndoServiceDeps, 'users' | 'userCredentials' | 'emailChangeUndoTokens' | 'passwordResetTokens' | 'refreshTokens' | 'emailTemplateDefinitions'>): EmailChangeUndoService {
   return new EmailChangeUndoService({
     ...deps,
+    emailTemplateDefinitions: adapters.emailTemplateDefinitions,
     users: adapters.users,
     userCredentials: adapters.userCredentials,
     emailChangeUndoTokens: adapters.emailChangeUndoTokens,

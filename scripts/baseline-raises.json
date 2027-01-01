@@ -5429,6 +5429,84 @@
       "key": "kindTakesPoll",
       "now": 0,
       "reason": "retired by #4515"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "EMAIL_TEMPLATES",
+      "now": 0,
+      "reason": "retired by #4441"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "EmailTemplateScopeByKey",
+      "now": 0,
+      "reason": "retired by #4441"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PLAN_PREVIEW_REMINDER_DAYS",
+      "now": 0,
+      "reason": "retired by #4441"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PlanPreviewReminderDays",
+      "now": 0,
+      "reason": "retired by #4441"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PASSWORD_RESET_LINK_MINUTES",
+      "now": 0,
+      "reason": "retired by #4441"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "EMAIL_CHANGE_UNDO_LINK_DAYS",
+      "now": 0,
+      "reason": "retired by #4441"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "DIGEST_WEEK_MS",
+      "now": 0,
+      "reason": "retired by #4441"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "COMING_UP_MS",
+      "now": 0,
+      "reason": "retired by #4441"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ENTRY_REMINDER_GRACE_MS",
+      "now": 0,
+      "reason": "retired by #4441"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "STANDINGS_GRACE_MS",
+      "now": 0,
+      "reason": "retired by #4441"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "STANDINGS_LEADERS",
+      "now": 0,
+      "reason": "retired by #4441"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "BRACKET_RECEIPT_ROUNDS",
+      "now": 0,
+      "reason": "retired by #4441"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "AT_ONCE_PER_DAY",
+      "now": 0,
+      "reason": "retired by #4441"
     }
   ]
 }

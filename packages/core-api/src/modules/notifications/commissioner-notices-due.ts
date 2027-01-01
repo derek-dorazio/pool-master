@@ -13,6 +13,7 @@ import type {
   LeagueFavoriteSportLeagueRepository,
   LeagueRepository,
   SportEventRepository,
+  EmailTemplateDefinitionReader,
 } from '@poolmaster/shared/db';
 import { isActiveLeague,
   type ContestRow,
@@ -29,6 +30,9 @@ import { isActiveLeague,
   itemAt,
   onlyOne,
   startingSlotOf,
+  DAY_MS,
+  HOUR_MS,
+  type EmailTemplateDefinitionOf,
 } from '@poolmaster/shared/domain';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { EmailService } from '../email';
@@ -41,23 +45,6 @@ import { contestCutoff, cutoffTiming } from '../contests/entry-window';
 import type { EventGamesReads } from '../events/event-games-reader';
 import { COMMISSIONER_NOTICES_PAGE_SIZE } from './commissioner-notices-job';
 
-const HOUR_MS = 60 * 60_000;
-const DAY_MS = 24 * HOUR_MS;
-
-/** C1 goes this long before an event starts. */
-const COMING_UP_MS = 10 * DAY_MS;
-/** C2 goes once an event starts within this long, and C1 no longer does. */
-const READY_MS = 7 * DAY_MS;
-/** C4 goes this long before a draft contest's picks close. */
-const NOT_OPEN_MS = 48 * HOUR_MS;
-/** A contest created this recently is being set up right now; C4 leaves its commissioner alone. */
-const JUST_CREATED_MS = 6 * HOUR_MS;
-/** The digest lists the events starting within this long, the first 7 days as "This week". */
-const DIGEST_WINDOW_MS = 14 * DAY_MS;
-export const DIGEST_WEEK_MS = 7 * DAY_MS;
-/** The farthest ahead any of C1, C2 and the digest looks: a slot set starting later is told of by none yet (#3955). */
-const NOTICES_LOOK_AHEAD_MS = Math.max(COMING_UP_MS, DIGEST_WINDOW_MS);
-
 /** Whether a league hears about a sport league's events (#2709): its favorites while it has any, else every one. */
 export function hearsAbout(favorites: ReadonlyMap<string, ReadonlySet<string>>, leagueId: string, sportLeagueId: string): boolean {
   const favored = favorites.get(leagueId);
@@ -66,6 +53,8 @@ export function hearsAbout(favorites: ReadonlyMap<string, ReadonlySet<string>>, 
 
 /** The reads that find who is due a notice: every league's for the sweep, a league's own for its job. */
 export interface CommissionerNoticesDueDeps {
+  /** When each notice goes: how long before a start or a close, and the digest's window (#4441). */
+  emailTemplateDefinitions: Pick<EmailTemplateDefinitionReader, 'definitionOf'>;
   /** The lock of the Game a draft squares contest closes at. */
   eventGames: Pick<EventGamesReads, 'gameLocks'>;
   /** A draft contest's first event. */
@@ -188,17 +177,22 @@ export function leagueIdsBySlotSet(contests: readonly ContestWithCoverage[]): Ma
   return bySet;
 }
 
-/** Which slot set email is due: C1 while the set is more than 7 days out, then C2 once a setup can open. */
+/** Which slot set email is due: C1 until the set is within C2's days of its start, then C2 once a setup can open. */
 export type EventNoticeKey = 'EVENT_COMING_UP' | 'EVENT_READY_FOR_CONTESTS';
 
 /**
- * The slot set email `set`'s start makes due now, or null: C1 while it is more than 7 days out,
- * C2 after. A C2 is sent only once a setup can open, which its checked offerings say.
+ * The slot set email `set`'s start makes due now, or null: C1 while it is further out than C2's
+ * days, C2 after. A C2 is sent only once a setup can open, which its checked offerings say.
  */
-function noticeByStart(set: SlotSetFacts, now: Date): EventNoticeKey | null {
+function noticeByStart(
+  set: SlotSetFacts,
+  now: Date,
+  comingUp: EmailTemplateDefinitionOf<'EVENT_COMING_UP'>,
+  ready: EmailTemplateDefinitionOf<'EVENT_READY_FOR_CONTESTS'>,
+): EventNoticeKey | null {
   const startsIn = set.startsAt.getTime() - now.getTime();
-  if (startsIn <= 0 || startsIn > COMING_UP_MS) return null;
-  return startsIn > READY_MS ? 'EVENT_COMING_UP' : 'EVENT_READY_FOR_CONTESTS';
+  if (startsIn <= 0 || startsIn > comingUp.comingUpDays * DAY_MS) return null;
+  return startsIn > ready.readyDays * DAY_MS ? comingUp.code : ready.code;
 }
 
 export function isOpen({ offering }: SlotSetSetup): boolean {
@@ -273,7 +267,10 @@ export class CommissionerNoticesDue {
    * at one page of the active leagues, those after `afterLeagueId` in id order (#2825).
    */
   runFor(now: Date, leagueId: string | null, afterLeagueId: string | null = null): DueRun {
-    const startsBy = new Date(now.getTime() + NOTICES_LOOK_AHEAD_MS);
+    // The farthest ahead any of C1, C2 and the digest looks: a slot set starting later is told of by none yet (#3955).
+    const { comingUpDays } = this.deps.emailTemplateDefinitions.definitionOf('EVENT_COMING_UP');
+    const { windowDays } = this.deps.emailTemplateDefinitions.definitionOf('EVENT_WEEKLY_DIGEST');
+    const startsBy = new Date(now.getTime() + Math.max(comingUpDays, windowDays) * DAY_MS);
     // Only the default setups' offerings that can start within the notices' look-ahead (#3955):
     // the sweep's of every sport league, a league's job's of only the sport leagues it hears about.
     return this.run(now, leagueId, afterLeagueId, async (favoritesOf) => {
@@ -364,15 +361,17 @@ export class CommissionerNoticesDue {
   }
 
   /**
-   * C1 and C2, for every slot set starting within 10 days, each with the leagues not told of it
+   * C1 and C2, for every slot set starting within C1's days, each with the leagues not told of it
    * yet: every league for the sweep, the job's own for a job.
    */
   async eventNotices(run: DueRun): Promise<EventNoticeDue[]> {
     const { now, leagueId } = run;
+    const comingUpEmail = this.deps.emailTemplateDefinitions.definitionOf('EVENT_COMING_UP');
+    const readyEmail = this.deps.emailTemplateDefinitions.definitionOf('EVENT_READY_FOR_CONTESTS');
     // Who is still to be told is asked before any game is read (#3955): only the sets left are
     // checked against their events, which decides what each names and whether a C2 can go.
     const due = (await run.offeredSets()).flatMap((set) => {
-      const templateKey = noticeByStart(set, now);
+      const templateKey = noticeByStart(set, now, comingUpEmail, readyEmail);
       return templateKey === null ? [] : [{ set, templateKey }];
     });
     if (due.length === 0) return [];
@@ -431,7 +430,7 @@ export class CommissionerNoticesDue {
       .filter((league) => league.eventEmailDelivery === EventEmailDelivery.WEEKLY_DIGEST && !told.has(league.id));
     if (due.length === 0) return null;
     const favorites = await run.favoritesOf(due.map((league) => league.id));
-    const windowEnd = now.getTime() + DIGEST_WINDOW_MS;
+    const windowEnd = now.getTime() + this.deps.emailTemplateDefinitions.definitionOf('EVENT_WEEKLY_DIGEST').windowDays * DAY_MS;
     const upcoming = (await run.offeredSets())
       .filter((set) => set.startsAt > now && set.startsAt.getTime() < windowEnd)
       .filter((set) => due.some((league) => hearsAbout(favorites, league.id, set.sportLeagueId)))
@@ -456,12 +455,14 @@ export class CommissionerNoticesDue {
    */
   async contestsNotOpen(run: DueRun): Promise<ContestNotOpenDue[]> {
     const { now } = run;
-    // Only the drafts past their first hour covering a slot that locks within 48 hours are read
+    const { hoursBeforeClose, quietHoursAfterCreated } = this.deps.emailTemplateDefinitions.definitionOf('CONTEST_NOT_OPEN');
+    const warnWithinMs = hoursBeforeClose * HOUR_MS;
+    // Only the drafts past their quiet hours covering a slot that locks within the warning's are read
     // (#1170, #2694, #3078), never every draft ever left unopened.
     const query = {
       locksAfter: now,
-      locksBy: new Date(now.getTime() + NOT_OPEN_MS),
-      createdBy: new Date(now.getTime() - JUST_CREATED_MS),
+      locksBy: new Date(now.getTime() + warnWithinMs),
+      createdBy: new Date(now.getTime() - quietHoursAfterCreated * HOUR_MS),
     };
     const drafts = run.leagueId === null
       ? await this.deps.contests.findDraftsLockingBy(query)
@@ -488,7 +489,7 @@ export class CommissionerNoticesDue {
       // A draft whose slot is not scheduled yet has no close to warn of.
       if (closesAt === null) return [];
       const closesIn = closesAt.getTime() - now.getTime();
-      return closesIn > 0 && closesIn <= NOT_OPEN_MS ? [{ contest, closesAt }] : [];
+      return closesIn > 0 && closesIn <= warnWithinMs ? [{ contest, closesAt }] : [];
     });
     if (closing.length === 0) return [];
     const told = await this.deps.email.toldAbout('CONTEST_NOT_OPEN', closing.map(({ contest }) => ({ kind: EmailSubjectKind.CONTEST, contestId: contest.id })));

@@ -35,6 +35,7 @@ import { gameReadersOver, inMemoryMatchReads, noGames } from '../../support/in-m
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { ContestEventChangedEmailsJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/contest-email-job-requests';
 import type { WholeSportEvent } from '../../support/sport-event-reads';
+import { emailTemplateDefinitions } from '../../support/email-template-definitions';
 
 const STARTS_AT = new Date('2026-04-09T11:40:00.000Z');
 /** A start an event moved from, before `STARTS_AT`. */
@@ -77,7 +78,7 @@ describe('ContestNotices', () => {
 
   function notices(overrides: Partial<ContestNoticeDeps> = {}): ContestNotices {
     const config = EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
-    const email = new EmailService({ now: () => new Date(),
+    const email = new EmailService({ emailTemplateDefinitions, now: () => new Date(),
       messages: outbox,
       providerName: 'smtp',
       readConfig: () => config,
@@ -89,7 +90,7 @@ describe('ContestNotices', () => {
       logger,
     });
     // An event change the feed sync job writes builds these notices (#3414).
-    return calledVia(new ContestNotices({
+    return calledVia(new ContestNotices({ emailTemplateDefinitions,
       contests: world.contestRepo(),
       configurations: world.configurationRepo(),
       sportEvents: {

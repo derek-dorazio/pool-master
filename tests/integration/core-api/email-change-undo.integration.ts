@@ -14,7 +14,6 @@ import { expectDefined } from '../../support/expect-defined';
 import { deliverQueuedEmail, emailServiceOver } from '../../support/email-service';
 import { inMemoryEmailMessages, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
 import type { UserService } from '../../../packages/core-api/src/modules/users/user-service';
-import { EMAIL_CHANGE_UNDO_LINK_DAYS } from '@poolmaster/shared/dto';
 import { hashResetToken } from '../../../packages/core-api/src/modules/auth/password-reset-service';
 import type {
   MailDeliveryMessage,
@@ -22,6 +21,7 @@ import type {
   MailDeliveryResult,
 } from '../../../packages/core-api/src/modules/email';
 import { hashRefreshToken } from '../../../packages/core-api/src/modules/auth/refresh-token-hash';
+import { emailTemplateOf } from '../../support/email-template-definitions';
 
 const APP_BASE_URL = 'https://app.example.test';
 const DAY_MS = 24 * 60 * 60_000;
@@ -135,7 +135,7 @@ describe('the email-changed email (#903 A5)', () => {
     const row = expectDefined(rows[0]);
     expect(row.tokenHash).toBe(hashResetToken(tokenFrom(message)));
     expect(row.oldEmail).toBe(user.email);
-    expect(row.expiresAt.getTime() - row.createdAt.getTime()).toBe(EMAIL_CHANGE_UNDO_LINK_DAYS * DAY_MS);
+    expect(row.expiresAt.getTime() - row.createdAt.getTime()).toBe(emailTemplateOf('EMAIL_CHANGED').undoLinkDays * DAY_MS);
     expect(row.createdAt.getTime()).toBeGreaterThanOrEqual(changedAt - 1000);
   });
 
@@ -244,7 +244,7 @@ describe('undoing an email change (#903 A5)', () => {
     const { userService, mail } = build();
     const { user } = await createTestUser();
     await changeEmail(userService, user.id, freshEmail('taker'));
-    const late = build({ now: () => new Date(Date.now() + EMAIL_CHANGE_UNDO_LINK_DAYS * DAY_MS + 60_000) }).undo;
+    const late = build({ now: () => new Date(Date.now() + emailTemplateOf('EMAIL_CHANGED').undoLinkDays * DAY_MS + 60_000) }).undo;
 
     await expect(late.undo(tokenFrom(mail.to(user.email)[0])))
       .rejects.toMatchObject({ code: 'EMAIL_CHANGE_UNDO_LINK_INVALID', statusCode: 400 });

@@ -217,6 +217,7 @@ export type SharedEnums = {
   TierProfileType: Enums.TierProfileType;
   ChampionshipTile: Enums.ChampionshipTile;
   PasswordResetLinkOutcome: Enums.PasswordResetLinkOutcome;
+  EmailTemplateScope: Enums.EmailTemplateScope;
 };
 
 /** The name of a shared enum: `'ContestStatus'`. */

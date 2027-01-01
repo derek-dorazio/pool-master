@@ -24,6 +24,7 @@ export * from './plan-feature-definition';
 export * from './league-plan-definition';
 export * from './league-payment-kind-definition';
 export * from './api-error-definition';
+export * from './email-template-definition';
 export * from './contest-validity';
 export * from './tiered-roster';
 export * from './current-covered-slot';

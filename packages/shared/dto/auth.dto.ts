@@ -51,18 +51,6 @@ export const LogoutRequestSchema = z.object({
 }).optional().describe('Optional logout payload. Normally omitted when the refresh cookie is present.');
 export type LogoutRequest = z.infer<typeof LogoutRequestSchema>;
 
-/**
- * How long an emailed reset link works (#847). Short, so a forwarded or leaked link is soon
- * useless. The API sets it; the screens quote it.
- */
-export const PASSWORD_RESET_LINK_MINUTES = 10;
-
-/**
- * How long the "put my address back" link works, in the email an account's old address gets when
- * its email changes (#903 A5). Long enough to notice the email after a few days away.
- */
-export const EMAIL_CHANGE_UNDO_LINK_DAYS = 7;
-
 const PasswordResetRequestSchema = z.object({
   identifier: AccountIdentifierInputSchema
     .toLowerCase()

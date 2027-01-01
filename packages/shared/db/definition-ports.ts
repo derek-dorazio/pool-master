@@ -26,6 +26,8 @@ import type {
   BackgroundJobTypeDefinition,
   ContestType,
   ContestTypeDefinition,
+  EmailTemplateDefinition,
+  EmailTemplateKey,
   LeaguePaymentKind,
   LeaguePaymentKindDefinition,
   LeaguePlan,
@@ -164,3 +166,14 @@ export type LeaguePaymentKindDefinitionReader = DefinitionReader<LeaguePaymentKi
  * strings).
  */
 export type ApiErrorDefinitionReader = DefinitionReader<ApiErrorCode, ApiErrorDefinition>;
+
+/**
+ * What each system email is (#4441): its category, plan feature, settings switch, how long it may
+ * wait and be kept, whom it is about, and the facts one email has of its own (`comingUpDays` on
+ * EVENT_COMING_UP). The email service, the sender and the Notifications page ask it about any
+ * email; each notice's service and sweep ask it about their own, and the password reset and email
+ * change services for how long their link works.
+ * Don't use for: whether an email is switched on, or any hour a root admin sets (EMAIL_CONFIG), or
+ * how an email is drawn (`renderSystemEmailTemplate`).
+ */
+export type EmailTemplateDefinitionReader = DefinitionReader<EmailTemplateKey, EmailTemplateDefinition>;
