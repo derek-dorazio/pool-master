@@ -541,6 +541,7 @@ export function buildContestManagementDetailDto(overrides: Partial<ContestManage
     byeCountsAsWin: true,
     salaryCap: null,
     openBlockedBy: null,
+    previewRefusal: null,
     squadsYetToEnter: [],
     nobodyHasEntered: false,
     canEditRules: true,

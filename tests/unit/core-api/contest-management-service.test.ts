@@ -1304,7 +1304,12 @@ describe('ContestManagementService', () => {
       const { service, tiers } = buildService();
 
       await expect(service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ openBlockedBy: null });
-      expect(tiers.tierSizes).toHaveBeenCalledWith([{ sportEventId: '11111111-1111-1111-1111-111111111111', coveredSlotDefinitionIds: ['tournament'], setKind: TierSetKind.FIELD }]);
+      expect(tiers.tierSizes).toHaveBeenCalledWith([
+        { sportEventId: '11111111-1111-1111-1111-111111111111', coveredSlotDefinitionIds: ['tournament'], setKind: TierSetKind.FIELD },
+        // The event's own team set, which the preview picks from (#4376), counted in the same read.
+        { sportEventId: '11111111-1111-1111-1111-111111111111', coveredSlotDefinitionIds: [], setKind: TierSetKind.FIELD },
+      ]);
+      expect(tiers.tierSizes).toHaveBeenCalledTimes(1);
     });
 
     it.each([
@@ -1328,6 +1333,30 @@ describe('ContestManagementService', () => {
       await expect(service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ openBlockedBy: 'RULES_DO_NOT_FIT_TIERS' });
       await expect(service.openContest('league-1', 'contest-1')).rejects.toMatchObject({ code: 'CONTEST_TIER_FIELD_OUT_OF_RANGE', statusCode: 409 });
       expect(contestCoreRepo.moveStatus).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['a tiered contest whose field is tiered', {}, null],
+      ['a tiered contest whose event has no tiers yet', { tierSizes: [] }, 'PICKS_NOT_TIERED'],
+      ['a tiered contest whose event has no field yet', { reader: createSportEventReader({ participantCount: 0 }) }, 'FIELD_NOT_LOADED'],
+      ['a budget contest whose field is not priced yet', { contestType: ContestType.BUDGET_PICK, configuration: { rules: { contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 4 }, scoring: GOLF_TEMPLATE_SCORING } }, 'FIELD_NOT_PRICED'],
+      ['a draw, which deals its picks', { contestType: ContestType.RANDOM_DRAW, configuration: { rules: { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 2, countedScores: 1 }, scoring: GOLF_TEMPLATE_SCORING } }, 'PICKS_DEALT'],
+      ['a squares contest, whose entries claim boxes', { contestType: ContestType.SQUARES }, 'BOXES_CLAIMED'],
+    ] as const)('tells the commissioner why the picks of %s can or cannot be previewed, as Create contest\'s offerings do (#4376)', async (_case, options, previewRefusal) => {
+      await expect(buildService(options).service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ previewRefusal });
+    });
+
+    it('reads no team set for a preview of a contest type whose picks are never by tier or price, nor for any contest past Set up (#4376)', async () => {
+      const squares = buildService({ contestType: ContestType.SQUARES });
+      await squares.service.getContest('league-1', 'contest-1');
+      expect(squares.tiers.tierSizes).toHaveBeenCalledWith([]);
+      expect(squares.tiers.salaryCapOfEach).toHaveBeenCalledWith([]);
+
+      const open = buildService({ status: ContestStatus.OPEN });
+      await expect(open.service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ previewRefusal: null });
+      expect(open.tiers.tierSizes).toHaveBeenCalledTimes(1);
+      expect(jest.mocked(open.tiers.tierSizes).mock.calls[0]?.[0]).toHaveLength(1);
+      expect(open.tiers.salaryCapOfEach).not.toHaveBeenCalled();
     });
 
     it('reads nothing for openBlockedBy once a contest is open, which has nothing left to open', async () => {

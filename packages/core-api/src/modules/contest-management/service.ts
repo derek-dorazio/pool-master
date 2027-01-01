@@ -12,7 +12,7 @@ import type {
 } from '@poolmaster/shared/db';
 import type { ClutchCardOfferingReader } from '../sport-catalog/clutch-card-offering-reader';
 import type { SeasonSlotEventsReads } from '../events/season-slot-events-reader';
-import type { ContestSetAsk } from '../events/event-set-slot-reader';
+import { OWN_TEAM_SET, type ContestSetAsk } from '../events/event-set-slot-reader';
 import type { SportEventTierGroup, SportEventTierService } from '../events/sport-event-tier-service';
 import type { ContestOpenedNotice, OpeningFacts } from '../notifications/contest-notices';
 import type { DomainEvents } from '../domain-events';
@@ -26,7 +26,7 @@ import { readCurrent, type KeptRead, type ReadCache } from '../../core/read-cach
 import { ContestLifecycle } from '../contests/contest-lifecycle';
 import type { CupService } from '../cups/service';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
-import type { ApiErrorDetails, PlainErrorCode } from '@poolmaster/contract';
+import type { ApiErrorDetails, PickPreviewRefusal, PlainErrorCode } from '@poolmaster/contract';
 import type { ContestManagementDetailDto, ContestManagementSportEventDto, ContestConfigurationRequest, UpdateContestConfigurationRequest, CreateContestRequest, SetContestCoverageRequest } from '@poolmaster/shared/dto';
 import {
   CONTEST_ALREADY_RUNNING,
@@ -135,7 +135,10 @@ import {
   soleItem,
   startingSlotOf,
   needsGameChosen,
+  picksByPrice,
   picksByTier,
+  pickPreviewRefusal,
+  previewsFromTeamSet,
   contestTierCounts,
   isPicksByTierRules,
   contestsRunningOnSlots,
@@ -428,6 +431,12 @@ const NOT_OPEN_REFUSALS: Readonly<Record<Exclude<EventOpeningReason, 'EVENT_STAR
  */
 type ContestOpenRefusal = typeof ContestOpeningReason.EVENT_STARTED | typeof ContestOpeningReason.EVENT_NOT_RELEASED | typeof ContestOpeningReason.FIELD_NOT_LOADED
   | typeof ContestOpeningReason.FIELD_NOT_DECIDED | typeof ContestOpeningReason.PICKS_NOT_TIERED | typeof ContestOpeningReason.RULES_DO_NOT_FIT_TIERS;
+
+/** What a contest in Set up still waits for, as its commissioner's page shows it (`setUpWaits`). */
+interface ContestSetUpWaits {
+  openBlockedBy: ContestOpenRefusal | null;
+  previewRefusal: PickPreviewRefusal | null;
+}
 
 /** What the server says when "Open to league" is refused, one code per reason. */
 const OPEN_REFUSALS: Readonly<Record<ContestOpenRefusal, { message: string; code: PlainErrorCode }>> = {
@@ -928,11 +937,21 @@ export class ContestManagementService {
    * read behind the choices the manage page shows, `openBlockedBy` and Open. Empty, reading
    * nothing, for a contest that does not pick by tier.
    */
-  private async tieredChoicesOf(contest: ContestWithCoverage, reads: CoverageCheckReads = this.coverageReads): Promise<TieredChoicesByEvent> {
-    const choice = contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds);
-    if (choice === null || !picksByTier(contest.contestType)) return new Map();
-    const sizes = await reads.tiers.tierSizes(contest.sportEventIds.map((sportEventId) => ({ sportEventId, ...choice })));
-    return new Map(contest.sportEventIds.map((sportEventId, index) => [sportEventId, tieredRosterChoices(itemAt(sizes, index, 'tier sizes'))]));
+  private async tieredChoicesOf(contest: ContestWithCoverage, reads: CoverageCheckReads): Promise<TieredChoicesByEvent> {
+    const asks = tierSizeAsksOf(contest);
+    return choicesOfSizes(asks, await reads.tiers.tierSizes(asks));
+  }
+
+  /**
+   * What a contest's answer shows of its tiers: `tieredChoicesOf`'s choices and, for a contest in
+   * Set up whose preview picks by tier, the sizes of its first event's own team set, which that
+   * preview picks from (#4376). One read of the sizes for both.
+   */
+  private async answerTiersOf(contest: ContestWithCoverage): Promise<AnswerTiers> {
+    const asks = tierSizeAsksOf(contest);
+    const previewed = canOpenContest(contest) && picksByTier(contest.contestType) ? previewSetAsksOf(contest.contestType, itemAt(contest.sportEventIds, 0, 'contest events')) : [];
+    const sizes = await this.coverageReads.tiers.tierSizes([...asks, ...previewed]);
+    return { choicesByEvent: choicesOfSizes(asks, sizes), previewTierSizes: sizes.at(asks.length) ?? [] };
   }
 
   /**
@@ -983,17 +1002,17 @@ export class ContestManagementService {
       contestType: contest.contestType,
       templateId: configuration.templateId,
     }, 'contest management get contest completed');
-    return this.detailOf(contest, configuration, await this.turnoutOf(contest), await this.tieredChoicesOf(contest));
+    return this.detailOf(contest, configuration, await this.turnoutOf(contest), await this.answerTiersOf(contest));
   }
 
-  /** The commissioner's view of a contest whose configuration, turnout and tier choices the caller has already read. */
-  private async detailOf(contest: ContestWithDraw, configuration: ContestConfiguration, turnout: ContestTurnout, choicesByEvent: TieredChoicesByEvent): Promise<ContestManagementDetailDto> {
+  /** The commissioner's view of a contest whose configuration, turnout and tiers the caller has already read. */
+  private async detailOf(contest: ContestWithDraw, configuration: ContestConfiguration, turnout: ContestTurnout, tiers: AnswerTiers): Promise<ContestManagementDetailDto> {
     return buildContestManagementDetail(
       contest,
       configuration,
-      await this.resolveContestSportEvents(contest, choicesByEvent),
+      await this.resolveContestSportEvents(contest, tiers.choicesByEvent),
       await this.contestSalaryCap(contest),
-      await this.openBlockedBy(contest, configuration, choicesByEvent),
+      await this.setUpWaits(contest, configuration, tiers),
       await this.pollRankCountOf(contest),
       turnout,
     );
@@ -1056,13 +1075,13 @@ export class ContestManagementService {
       contestId,
       contestType: contest.contestType,
     }, 'contest management update configuration completed');
-    const choicesByEvent = await this.tieredChoicesOf(contest);
+    const tiers = await this.answerTiersOf(contest);
     return buildContestManagementDetail(
       renamed,
       refreshedConfiguration,
-      await this.resolveContestSportEvents(contest, choicesByEvent),
+      await this.resolveContestSportEvents(contest, tiers.choicesByEvent),
       await this.contestSalaryCap(contest),
-      await this.openBlockedBy(contest, refreshedConfiguration, choicesByEvent),
+      await this.setUpWaits(contest, refreshedConfiguration, tiers),
       await this.pollRankCountOf(contest),
       await this.turnoutOf(contest),
     );
@@ -1144,7 +1163,7 @@ export class ContestManagementService {
     if (!openContest) {
       throw new ContestManagementError('Contest not found', 'CONTEST_NOT_FOUND', 404);
     }
-    return this.detailOf(openContest, configuration, await this.squadsYetToEnter.ofContestJustOpened(openContest.leagueId), choicesByEvent);
+    return this.detailOf(openContest, configuration, await this.squadsYetToEnter.ofContestJustOpened(openContest.leagueId), { choicesByEvent, previewTierSizes: [] });
   }
 
   /**
@@ -1396,13 +1415,30 @@ export class ContestManagementService {
   }
 
   /**
-   * A draft's `openBlockedBy`: what holds Open back now; null for a contest past its draft. It reads
-   * the contest's events as Open does (`findContestSportEvents`), so an event gone is the same 404
-   * here as there, never a check quietly skipped (#2302).
+   * What a contest in Set up still waits for: `openBlockedBy`, what holds Open back now, and
+   * `previewRefusal`, why its picks cannot be previewed (#4376). Both null, reading nothing, for a
+   * contest past its draft. It reads the contest's events once for both, as Open does
+   * (`findContestSportEvents`), so an event gone is the same 404 here as there, never a check
+   * quietly skipped (#2302).
    */
-  private async openBlockedBy(contest: ContestWithDraw, configuration: { rules: ContestRules }, choicesByEvent: TieredChoicesByEvent): Promise<ContestOpenRefusal | null> {
-    if (!canOpenContest(contest)) return null;
-    return this.openingRefusal(contest, await this.findContestSportEvents(contest), configuration.rules, contestCutoff(configuration.rules, contest), choicesByEvent);
+  private async setUpWaits(contest: ContestWithDraw, configuration: { rules: ContestRules }, { choicesByEvent, previewTierSizes }: AnswerTiers): Promise<ContestSetUpWaits> {
+    if (!canOpenContest(contest)) return { openBlockedBy: null, previewRefusal: null };
+    const sportEvents = await this.findContestSportEvents(contest);
+    return {
+      openBlockedBy: await this.openingRefusal(contest, sportEvents, configuration.rules, contestCutoff(configuration.rules, contest), choicesByEvent),
+      previewRefusal: await this.previewRefusalOn(contest.contestType, itemAt(sportEvents, 0, 'contest events'), previewTierSizes),
+    };
+  }
+
+  /**
+   * Why the picks of a contest in Set up cannot be previewed on its first event, by the rule Create
+   * contest's offerings answer by (`pickPreviewRefusal`, #4378). The preview picks from the event's
+   * own team set: its tier sizes come from the caller's read, and whether it is priced is asked
+   * only for a contest type whose picks are by price.
+   */
+  private async previewRefusalOn(contestType: ContestType, event: ContestCreateSportEventState, tierSizes: readonly number[]): Promise<PickPreviewRefusal | null> {
+    const caps = await this.sportEventTierService.salaryCapOfEach(picksByPrice(contestType) ? previewSetAsksOf(contestType, event.id) : []);
+    return pickPreviewRefusal(contestType, { ...event, ownTeamSet: { tierSizes, isPriced: caps.some((cap) => cap !== null) } });
   }
 
   /**
@@ -2144,6 +2180,29 @@ type TierPickRules = Pick<TieredContestRules, 'picksPerTier' | 'countedScores'>;
 /** The choices of picks per tier each event of a contest offers (`tieredRosterChoices`), by event id. */
 type TieredChoicesByEvent = ReadonlyMap<string, readonly TieredRosterChoice[]>;
 
+/** A contest's tiers as its answer reads them (`answerTiersOf`). */
+interface AnswerTiers {
+  choicesByEvent: TieredChoicesByEvent;
+  /** How many each tier of the set a preview picks from holds; empty where no preview reads it. */
+  previewTierSizes: readonly number[];
+}
+
+/** The sets whose tier sizes a contest's picks per tier are checked against, one for each of its events; none for a contest that does not pick by tier. */
+function tierSizeAsksOf(contest: ContestWithCoverage): ContestSetAsk[] {
+  const choice = contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds);
+  return choice === null || !picksByTier(contest.contestType) ? [] : contest.sportEventIds.map((sportEventId) => ({ sportEventId, ...choice }));
+}
+
+/** The picks per tier each ask's sizes allow, by event; `sizes` holds the asks' answers first, in their order. */
+function choicesOfSizes(asks: readonly ContestSetAsk[], sizes: readonly (readonly number[])[]): TieredChoicesByEvent {
+  return new Map(asks.map(({ sportEventId }, index) => [sportEventId, tieredRosterChoices(itemAt(sizes, index, 'tier sizes'))]));
+}
+
+/** The set a preview of this contest type's picks reads on the event, its own team set; none for a type whose preview reads none. */
+function previewSetAsksOf(contestType: ContestType, sportEventId: string): ContestSetAsk[] {
+  return previewsFromTeamSet(contestType) ? [{ sportEventId, ...OWN_TEAM_SET }] : [];
+}
+
 /** 422 CONTEST_TIER_FIELD_OUT_OF_RANGE when tiered rules do not fit tiers of these sizes (`tieredRulesProblem`). */
 function assertTieredRulesFitTiers(rules: TierPickRules, tierSizes: readonly number[]): void {
   const problem = tieredRulesProblem(rules, tieredRosterChoices(tierSizes));
@@ -2201,7 +2260,7 @@ function buildContestManagementDetail(
   },
   sportEvents: ContestManagementSportEventDto[],
   salaryCap: number | null,
-  openBlockedBy: ContestOpenRefusal | null,
+  { openBlockedBy, previewRefusal }: ContestSetUpWaits,
   /** How many teams the contest's league's weekly poll ranks (#2165); null with no poll. */
   pollRankCount: number | null,
   { squadsYetToEnter, nobodyHasEntered }: ContestTurnout,
@@ -2222,6 +2281,7 @@ function buildContestManagementDetail(
     byeCountsAsWin: byeCountsAsWin(contest.typeDefinition),
     salaryCap,
     openBlockedBy,
+    previewRefusal,
     squadsYetToEnter: squadsYetToEnter.map(({ squadId, name, hasUnsubmittedEntry }) => ({ squadId, name, hasUnsubmittedEntry })),
     nobodyHasEntered,
     canEditRules: canChangeRules(contest),
