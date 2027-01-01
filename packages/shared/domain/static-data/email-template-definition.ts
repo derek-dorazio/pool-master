@@ -97,6 +97,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS = {
     scope: EmailTemplateScope.LEAGUE,
     graceMinutes: 60,
     quietHoursAfterOpened: 6,
+    closingTimeGivenWithinHours: 24,
   },
   [EmailTemplateKey.CONTEST_OPENED]: {
     code: EmailTemplateKey.CONTEST_OPENED,

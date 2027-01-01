@@ -8,7 +8,7 @@
 
 import { EmailConfigSchema } from '@poolmaster/shared/dto';
 import type { EmailConfig } from '@poolmaster/shared/dto';
-import { EmailSkipReason, type EmailTemplateDefinition, type EmailTemplateDefinitionOf, type SwitchableEmailTemplateKey } from '@poolmaster/shared/domain';
+import { EmailSkipReason, type EmailTemplateDefinition, type EmailTemplateDefinitionOf, type SwitchableEmailTemplateKey, RESERVED_EMAIL_DOMAINS, RESERVED_EMAIL_TOP_LEVEL_DOMAINS } from '@poolmaster/shared/domain';
 import { AppEnvironment } from '../../core/config';
 import { defineSettingsGroup } from '../platform/settings-group';
 import type { MailDeliveryProviderName } from './mail-delivery';
@@ -84,13 +84,6 @@ export function emailSwitchedOffReason(config: EmailConfig, template: EmailTempl
 }
 
 /**
- * Domains reserved by RFC 2606 and RFC 6761: no mail server answers for them, so a real transport
- * would only collect hard bounces. The e2e smoke users on QA are `@e2e.invalid`.
- */
-const RESERVED_TOP_LEVEL_DOMAINS = ['invalid', 'test', 'example', 'localhost'];
-const RESERVED_DOMAINS = ['example.com', 'example.net', 'example.org'];
-
-/**
  * Whether `address` may be emailed here: on the "Only send to" list when it has one, and not at a
  * reserved domain on SES. Asked when an email is recorded and again just before it is sent
  * (#1512), so tightening the list while email waits in the outbox stops it too. Reserved domains
@@ -113,6 +106,6 @@ export function domainOf(address: string): string {
 
 function isReservedDomain(domain: string): boolean {
   const topLevel = domain.slice(domain.lastIndexOf('.') + 1);
-  return RESERVED_TOP_LEVEL_DOMAINS.includes(topLevel)
-    || RESERVED_DOMAINS.some((reserved) => domain === reserved || domain.endsWith(`.${reserved}`));
+  return RESERVED_EMAIL_TOP_LEVEL_DOMAINS.includes(topLevel)
+    || RESERVED_EMAIL_DOMAINS.some((reserved) => domain === reserved || domain.endsWith(`.${reserved}`));
 }
