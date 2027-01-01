@@ -96,6 +96,7 @@
     "rules:check:no-plan-files": "node scripts/check-no-plan-files.mjs",
     "rules:check:text-styles": "node scripts/check-text-styles.mjs",
     "gallery:inventory": "npm run -s gallery:inventory --workspace @poolmaster/poolmaster --",
+    "pages:inventory": "npm run -s pages:inventory --workspace @poolmaster/poolmaster --",
     "rules:check:gallery-stories": "node scripts/check-gallery-stories.mjs",
     "rules:check:titled-tiles": "node scripts/check-titled-tiles.mjs",
     "rules:check:card-corners": "node scripts/check-card-corners.mjs",

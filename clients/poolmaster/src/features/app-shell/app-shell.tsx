@@ -1,7 +1,6 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useEffect } from "react";
 import {
-  Link,
   Outlet,
   useLocation,
   useNavigate,
@@ -17,18 +16,26 @@ import { CreateLeagueModal } from "@/features/leagues/create-league-modal";
 import { JoinLeagueModal } from "@/features/leagues/join-league-modal";
 import { buildCreateLeagueDestination } from "@/features/leagues/create-league-form";
 import { useLeaguesQuery } from "@/features/leagues/use-leagues-query";
-import { LeagueSelector } from "./league-selector";
+import { leagueChooserOf } from "./league-chooser-rows";
 import { FORWARDS, pathTo } from "./navigation/pages";
 import { ShellNavigation } from "./navigation/shell-navigation";
 import { useOpenAtTop } from "./use-open-at-top";
-import { PRODUCT_NAME, PRODUCT_TAGLINE } from "@poolmaster/contract";
-import { StatusBadge, Text, TextLink } from "@/features/shared/ui";
+import { AppFrame, type AppFrameLink } from "@/features/shared/ui";
 
-/** The public How to Play page (#803): linked from the signed-out header and from every page's footer. */
-const HOW_TO_PLAY_PATH = pathTo("howToPlay");
+/** The public How to Play (#803) and Plans (#973) pages: a signed-out visitor's links in the bar, and every page's footer. */
+function publicLinks(place: "app-shell" | "app-shell-footer"): AppFrameLink[] {
+  return [
+    { label: displayString('page.appShell.appShellHowToPlay'), testId: `${place}-how-to-play`, to: pathTo("howToPlay") },
+    { label: displayString('page.appShell.appShellPlans'), testId: `${place}-plans`, to: pathTo("plans") },
+  ];
+}
 
-/** The public Plans page (#973): linked beside How to Play in the signed-out header and the footer. */
-const PLANS_PATH = pathTo("plans");
+/** The address on screen with one more search param set: where a dialog the shell opens by a param is opened from. */
+function withParam(searchParams: URLSearchParams, name: string): string {
+  const next = new URLSearchParams(searchParams);
+  next.set(name, "1");
+  return `?${next.toString()}`;
+}
 
 export function AppShell() {
   useOpenAtTop();
@@ -51,21 +58,6 @@ export function AppShell() {
   const activeLeagueCode = leagueCode ?? null;
   const isCreateLeagueOpen = searchParams.get("createLeague") === "1";
   const isJoinLeagueOpen = searchParams.get("joinLeague") === "1";
-  function openCreateLeague() {
-    logger.info(
-      {
-        action: "appShell.createLeagueModal.opened",
-        data: {
-          from: location.pathname,
-        },
-      },
-      "Opened create-league modal from app shell",
-    );
-    const nextParams = new URLSearchParams(searchParams);
-    nextParams.set("createLeague", "1");
-    setSearchParams(nextParams, { replace: true });
-  }
-
   function closeCreateLeague() {
     logger.debug(
       {
@@ -81,23 +73,19 @@ export function AppShell() {
     setSearchParams(nextParams, { replace: true });
   }
 
-  /** Join a league by code (#3436), opened from the league selector like Create league. */
-  function setJoinLeagueOpen(isOpen: boolean) {
+  /** Join a league by code (#3436), opened from the league chooser like Create league. */
+  function closeJoinLeague() {
     logger.debug(
       {
-        action: isOpen ? "appShell.joinLeagueModal.opened" : "appShell.joinLeagueModal.closed",
+        action: "appShell.joinLeagueModal.closed",
         data: {
           from: location.pathname,
         },
       },
-      isOpen ? "Opened join-league modal from app shell" : "Closed join-league modal from app shell",
+      "Closed join-league modal from app shell",
     );
     const nextParams = new URLSearchParams(searchParams);
-    if (isOpen) {
-      nextParams.set("joinLeague", "1");
-    } else {
-      nextParams.delete("joinLeague");
-    }
+    nextParams.delete("joinLeague");
     setSearchParams(nextParams, { replace: true });
   }
 
@@ -149,120 +137,61 @@ export function AppShell() {
     shouldLoadLeagueShell,
   ]);
 
+  const account = auth.isAuthenticated ? (
+    <AccountMenu
+      initials={formatUserInitials(auth.user?.firstName, auth.user?.lastName)}
+      isRootAdmin={auth.isRootAdmin}
+      profilePath={MY_ACCOUNT_PATH}
+      userName={auth.user?.name ?? displayString('page.appShell.appShellAccount')}
+      onLogout={async () => {
+        logger.info(
+          {
+            action: "appShell.logout.started",
+            data: {
+              userId: auth.user?.id ?? null,
+            },
+          },
+          "Started logout from the app shell",
+        );
+
+        await auth.clearSession();
+        void navigate(pathTo("landing"), { replace: true });
+        logger.info(
+          {
+            action: "appShell.logout.completed",
+            data: {
+              userId: auth.user?.id ?? null,
+            },
+          },
+          "Completed logout from the app shell",
+        );
+      }}
+    />
+  ) : null;
+
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="border-b-4 border-primary bg-surface-inverse text-on-inverse shadow-lg">
-        {/* On a phone the title and account share the first row and the league selector takes
-            the full second row, so the header never runs wider than the screen. */}
-        <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 px-4 py-4 sm:px-6 sm:py-5 lg:flex lg:justify-between">
-          <div className="flex min-w-0 flex-1 items-center gap-5 max-lg:contents">
-            {/* The brand goes home (#1395): `/` lands a signed-out visitor on the welcome page and
-                a member on their league's home, so every page has a way back there. */}
-            <Link aria-label={displayString('page.appShell.appShellHome')} className="group block min-w-0 space-y-1" data-testid="app-shell-home" to={pathTo("landing")}>
-              <span className="hidden sm:inline">
-                <StatusBadge tone="brandTagline">{PRODUCT_TAGLINE}</StatusBadge>
-              </span>
-              <Text as="div" hoverTone="primary" variant="wordmark">
-                {PRODUCT_NAME}
-              </Text>
-            </Link>
-
-            {shouldLoadLeagueShell ? (
-              <div className="col-span-2 w-full min-w-0 lg:max-w-[34rem] lg:flex-1">
-                {/* Its own full-width row on a phone. */}
-                <LeagueSelector
-                  activeLeagueCode={activeLeagueCode}
-                  commissionerLeagueIds={commissionerLeagueIds}
-                  leagues={leagues ?? []}
-                  offeredLeagues={offeredLeagues ?? []}
-                  onCreateLeague={openCreateLeague}
-                  onJoinLeague={() => setJoinLeagueOpen(true)}
-                  onNavigate={(path) => {
-                    logger.info(
-                      {
-                        action: "appShell.league.navigate",
-                        data: {
-                          from: location.pathname,
-                          to: path,
-                        },
-                      },
-                      "Navigating to selected league from app shell",
-                    );
-                    void navigate(path);
-                  }}
-                />
-              </div>
-            ) : null}
-          </div>
-
-          <div className="col-start-2 row-start-1 flex items-center justify-end gap-3">
-            {auth.isAuthenticated ? (
-              <>
-                <AccountMenu
-                  initials={formatUserInitials(auth.user?.firstName, auth.user?.lastName)}
-                  isRootAdmin={auth.isRootAdmin}
-                  profilePath={MY_ACCOUNT_PATH}
-                  userName={auth.user?.name ?? displayString('page.appShell.appShellAccount')}
-                  onLogout={async () => {
-                    logger.info(
-                      {
-                        action: "appShell.logout.started",
-                        data: {
-                          userId: auth.user?.id ?? null,
-                        },
-                      },
-                      "Started logout from the app shell",
-                    );
-
-                    await auth.clearSession();
-                    void navigate(pathTo("landing"), { replace: true });
-                    logger.info(
-                      {
-                        action: "appShell.logout.completed",
-                        data: {
-                          userId: auth.user?.id ?? null,
-                        },
-                      },
-                      "Completed logout from the app shell",
-                    );
-                  }}
-                />
-              </>
-            ) : (
-              <>
-                <Text asChild hoverTone="primary" variant="nav">
-                  <Link data-testid="app-shell-how-to-play" to={HOW_TO_PLAY_PATH}>
-                    {displayString('page.appShell.appShellHowToPlay')}
-                  </Link>
-                </Text>
-                <Text asChild hoverTone="primary" variant="nav">
-                  <Link data-testid="app-shell-plans" to={PLANS_PATH}>
-                    {displayString('page.appShell.appShellPlans')}
-                  </Link>
-                </Text>
-              </>
-            )}
-          </div>
-        </div>
-      </header>
-
-      <ShellNavigation />
-
-      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
-        <main>
-          <Outlet />
-        </main>
-      </div>
-
-      <footer className="border-t border-border">
-        <Text as="div" variant="meta"><div className="mx-auto flex max-w-6xl flex-wrap gap-4 px-4 py-6 sm:px-6">
-          <TextLink testId="app-shell-footer-how-to-play" to={HOW_TO_PLAY_PATH}>{displayString('page.appShell.appShellHowToPlay')}</TextLink>
-          <TextLink testId="app-shell-footer-plans" to={PLANS_PATH}>{displayString('page.appShell.appShellPlans')}</TextLink>
-        </div></Text>
-      </footer>
+    <>
+      <AppFrame
+        chooser={shouldLoadLeagueShell
+          ? leagueChooserOf({
+            activeLeagueCode,
+            commissionerLeagueIds,
+            leagues: leagues ?? [],
+            offeredLeagues: offeredLeagues ?? [],
+            createLeague: { search: withParam(searchParams, "createLeague") },
+            joinLeague: { search: withParam(searchParams, "joinLeague") },
+          })
+          : undefined}
+        end={account === null ? { links: publicLinks("app-shell") } : { account }}
+        footerLinks={publicLinks("app-shell-footer")}
+        home={pathTo("landing")}
+        navigation={<ShellNavigation />}
+      >
+        <Outlet />
+      </AppFrame>
 
       {shouldLoadLeagueShell ? (
-        <JoinLeagueModal isOpen={isJoinLeagueOpen} onClose={() => setJoinLeagueOpen(false)} />
+        <JoinLeagueModal isOpen={isJoinLeagueOpen} onClose={closeJoinLeague} />
       ) : null}
       {shouldLoadLeagueShell ? (
         <CreateLeagueModal
@@ -285,6 +214,6 @@ export function AppShell() {
           }}
         />
       ) : null}
-    </div>
+    </>
   );
 }

@@ -5,6 +5,7 @@ import { LeagueStatus } from '@poolmaster/contract';
 import { useMyContestEntries } from '@/features/contests/use-contest-entries';
 import { useLeagueContestsQuery } from '@/features/contests/use-league-contests-query';
 import {
+  LeagueIcon,
   Notice,
   ErrorState,
   PageHeader,
@@ -17,7 +18,6 @@ import { splitHomeContests } from './league-home';
 import { useRecentlyFinalContests } from './use-recently-final-contests';
 import { MoreContestsCard } from './league-home-cards';
 import { ContestHeroes } from './league-home-heroes';
-import { LeagueIcon } from './league-icon';
 import { useLeagueContext } from './use-league-context';
 import { OpensSoonCard } from '@/features/event-pages/opens-soon-card';
 import { LeagueSetupGuideCard } from './league-setup-guide-card';
