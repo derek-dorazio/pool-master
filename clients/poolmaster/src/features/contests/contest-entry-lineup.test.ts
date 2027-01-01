@@ -1,9 +1,9 @@
-import { ContestType, SportEventParticipantStatus } from '@poolmaster/contract';
+import { ContestType, PicksSubmitRefusal, SportEventParticipantStatus } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
 import type { SelectionPickResponse, SelectionStateResponse } from '@/lib/api';
 
 type PickHistoryDto = SelectionPickResponse['picks'][number];
-import { LINEUP_RULES, lineupRulesFor, mergePickChange } from './contest-entry-lineup';
+import { LINEUP_RULES, lineupRulesFor, lineupSubmitRefusalHint, mergePickChange } from './contest-entry-lineup';
 import { buildSelectionState } from './test/contest-admin-fixtures';
 
 function golfer(id: string, price: number, isSelected: boolean) {
@@ -85,15 +85,20 @@ describe('budget lineup rules on the entry page', () => {
     expect(next.selectionGroups?.[0]?.selectedParticipantIds).toEqual(['a', 'b']);
   });
 
-  it('blocks submitting only while the lineup costs more than the cap, naming both amounts', () => {
-    const fits = budgetRoom(['a', 'b']);
-    expect(budget.submitBlockedReason(fits)).toBeNull();
-    const summary = fits.lineupSummary ?? null;
+});
+
+describe('the words for why a lineup cannot be submitted', () => {
+  it('names what an over-budget lineup costs and its cap', () => {
+    const summary = budgetRoom(['a', 'b']).lineupSummary ?? null;
     expect(summary).not.toBeNull();
-    expect(budget.submitBlockedReason({ ...fits, lineupSummary: summary && { ...summary, spent: 120, isOverBudget: true } }))
+    expect(lineupSubmitRefusalHint({ lineupSummary: summary && { ...summary, spent: 120 } }, PicksSubmitRefusal.OVER_BUDGET))
       .toBe('Your picks cost $120, over the $100 salary cap. Remove one to get under it, then submit.');
   });
 
+  it('asks for a full lineup for one with a place to fill, and says closed picks are closed', () => {
+    expect(lineupSubmitRefusalHint({ lineupSummary: null }, PicksSubmitRefusal.PICKS_INCOMPLETE)).toBe('Pick a full lineup to submit.');
+    expect(lineupSubmitRefusalHint({ lineupSummary: null }, PicksSubmitRefusal.PICKS_CLOSED)).toBe('These picks can’t be submitted any more.');
+  });
 });
 
 describe('random-draw lineup rules on the entry page', () => {
@@ -103,14 +108,6 @@ describe('random-draw lineup rules on the entry page', () => {
     const room = { ...budgetRoom(['a']), contestType: ContestType.RANDOM_DRAW, lineupSummary: undefined };
 
     expect(draw.applySelection(room, 'b', 'entry-1')).toBe(room);
-  });
-
-  it('always blocks submitting by hand, saying the commissioner\'s draw deals the golfers', () => {
-    const room = { ...budgetRoom(['a', 'b']), contestType: ContestType.RANDOM_DRAW, lineupSummary: undefined };
-
-    expect(draw.submitBlockedReason(room)).toBe(
-      'Picks in this contest are dealt by the commissioner’s draw, so there is nothing to submit.',
-    );
   });
 });
 
@@ -168,6 +165,7 @@ describe('merging one pick change\'s answer into the room', () => {
       sportEventId: 'event-1',
       entryStatus: 'DRAFT',
       returnedToDraft: false,
+      submitRefusal: PicksSubmitRefusal.PICKS_INCOMPLETE,
       picks: picked.map((id) => pick('entry-1', id, '2026-04-15T11:00:00.000Z')),
       lineupSummary: summary ? { ...summary, cheapestFill: 40.01 } : null,
       ...overrides,
@@ -185,6 +183,7 @@ describe('merging one pick change\'s answer into the room', () => {
     // One pick left, but the room's completeness stays as the server last sent it.
     expect(merged.isComplete).toBe(true);
     expect(merged.entries.find((entry) => entry.id === 'entry-1')?.status).toBe('DRAFT');
+    expect(merged.submitRefusal).toBe(PicksSubmitRefusal.PICKS_INCOMPLETE);
     expect(merged.lineupSummary).toMatchObject({ spent: 40.01, openSlots: 1, cheapestFill: 40.01 });
   });
 

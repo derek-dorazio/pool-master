@@ -12,10 +12,10 @@ import { formatDateTimeDisplay, PicksSavedLine, StatStrip, Text, useDisplayPrefe
 import { buildHowToPlayFormatPath } from '@/features/event-pages/event-page-paths';
 import {
   lineupRulesFor,
+  lineupSubmitRefusalHint,
   mergePickChange,
 } from './contest-entry-lineup';
 import {
-  getCompletionStats,
   drawProgressItems,
   getContestPhaseLabel,
   getNextIncompleteGroupId,
@@ -407,10 +407,6 @@ function SelectionRoom({ closes, contest, entry: savedEntry, onChangeEvent, room
   const isEditable = selectionState.acceptsPicks;
   const entryStatus = roomEntryStatus(contest, savedEntry, selectionState);
   const isSubmitted = entryStatus === ContestEntryStatus.SUBMITTED;
-  const completionStats = getCompletionStats(selectionGroups);
-  const lineupComplete =
-    completionStats.requiredSelections > 0
-    && completionStats.totalSelections >= completionStats.requiredSelections;
   const selectedTiebreakerValue =
     formText().parse(tiebreakerDraft).length > 0
       ? Number.parseInt(formText().parse(tiebreakerDraft), 10)
@@ -422,12 +418,12 @@ function SelectionRoom({ closes, contest, entry: savedEntry, onChangeEvent, room
     && tiebreaker.options.includes(selectedTiebreakerValue);
   const isBudget = contest.contestType === ContestType.BUDGET_PICK;
   const lineupSummary = selectionState.lineupSummary ?? null;
-  const submitBlockedReason = lineupRulesFor(selectionState.contestType).submitBlockedReason(selectionState);
+  // Why Submit is off, or null: the API's reason (#4364), else a tiebreaker not chosen, which the submit must carry.
+  const submitHint = selectionState.submitRefusal !== null
+    ? lineupSubmitRefusalHint(selectionState, selectionState.submitRefusal)
+    : tiebreaker !== null && detailsEditable && !hasSelectedTiebreaker ? displayString('page.contests.rosterChooseTiebreaker') : null;
   const finalSubmitDisabled =
-    !isEditable
-    || !lineupComplete
-    || submitBlockedReason !== null
-    || (tiebreaker !== null && detailsEditable && !hasSelectedTiebreaker)
+    submitHint !== null
     || saveEntryDetailsMutation.isPending
     || submitEntryMutation.isPending
     || pickChangeMutation.isPending
@@ -455,10 +451,6 @@ function SelectionRoom({ closes, contest, entry: savedEntry, onChangeEvent, room
     }
   }
 
-  // What still blocks Submit, in the order the entry would fix it.
-  const submitHint = !lineupComplete
-    ? displayString('page.contests.rosterPickFullLineup')
-    : submitBlockedReason ?? (tiebreaker !== null && detailsEditable && !hasSelectedTiebreaker ? displayString('page.contests.rosterChooseTiebreaker') : null);
   // Picks come first, then the entry's name, its tiebreaker and the one Submit for all of it.
   const showFinish = isRandomDraw ? detailsEditable : detailsEditable || isEditable || tiebreaker !== null;
 

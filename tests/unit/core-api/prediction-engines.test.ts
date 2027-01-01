@@ -93,10 +93,10 @@ describe('pick\'em engine — findWeekIssues', () => {
     })).toEqual([{ kind: PredictionIssueKind.WEEK_INCOMPLETE, pickedCount: 2, gameCount: 3 }]);
   });
 
-  it('reports invalid confidence when a confidence pick has no value', () => {
+  it('reports a missing confidence value when a confidence pick has none, though another value is also used twice', () => {
     expect(pickEmPredictionEngine.findWeekIssues({
-      configuration: CONFIDENCE, gameMatchIds: GAMES, ...COUNTED, predictions: picks(1, null, 3),
-    })).toEqual([{ kind: PredictionIssueKind.CONFIDENCE_INVALID }]);
+      configuration: CONFIDENCE, gameMatchIds: GAMES, ...COUNTED, predictions: picks(1, null, 1),
+    })).toEqual([{ kind: PredictionIssueKind.CONFIDENCE_MISSING }]);
   });
 
   it('reports invalid confidence when a value is above the game count', () => {
