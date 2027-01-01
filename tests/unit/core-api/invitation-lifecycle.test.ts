@@ -3,16 +3,14 @@
  * new or resent invitation, and the accept guard (status, expiry, uses, the invited address).
  */
 import { expect } from '@jest/globals';
-import { InviteType } from '@poolmaster/shared/domain';
+import { DAY_MS, InvitationRefusal, InviteType } from '@poolmaster/shared/domain';
 import {
   acceptRefusalOf,
   freshInviteTerms,
   inviteEmailRefusal,
-  InvitationRefusal,
 } from '../../../packages/core-api/src/modules/invitations/invitation-lifecycle';
 
 const NOW = new Date('2026-12-03T12:00:00.000Z');
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 describe('freshInviteTerms', () => {
   it('gives a new 12-character code and an expiry seven days from now', () => {

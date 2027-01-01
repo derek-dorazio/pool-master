@@ -11,13 +11,12 @@
  * leaves it scheduled, so it is overdue instead.
  */
 import { MatchStatus, StartPrecision } from '@poolmaster/contract';
+import { DAY_MS, HOUR_MS, MINUTE_MS } from './durations';
 import { dayOnlyDay } from './lock-time';
 import type { StartWithPrecision } from './slot-matching';
 
 /** How long after its expected end a Game's missing result counts as overdue: 4 hours (Derek, 2026-11-18). */
-export const OVERDUE_AFTER_MS = 4 * 60 * 60 * 1000;
-
-const MINUTE_MS = 60 * 1000;
+export const OVERDUE_AFTER_MS = 4 * HOUR_MS;
 
 /** The Game statuses still waiting on a result: the ones a Game can be overdue in. */
 const AWAITING_RESULT_STATUSES: readonly MatchStatus[] = [MatchStatus.SCHEDULED, MatchStatus.IN_PROGRESS];
@@ -62,7 +61,7 @@ export function gameOverdueExpectedEnd(game: OverdueGameFacts, typicalGameMinute
  * How long after its scheduled start a postponed Game may wait for its new date before it counts
  * as having none: 24 hours, since a league usually reschedules a postponed game within a day.
  */
-export const POSTPONED_NO_DATE_AFTER_MS = 24 * 60 * 60 * 1000;
+export const POSTPONED_NO_DATE_AFTER_MS = DAY_MS;
 
 /**
  * When a postponed Game's wait for a new date began, or null while it is not waiting past
