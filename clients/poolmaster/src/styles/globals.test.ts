@@ -213,6 +213,10 @@ describe('theme file', () => {
       expect(roles.filter((name) => !(contrast(colourOf(`var(${name})`, mode, card), card) >= 4.5))).toEqual(exempt);
     });
 
+    it('draws a yellow mark in the mark colour, so a numeral or an icon does not fall back to the text colour', () => {
+      expect(themeCss).toMatch(/\.accent-mark \{\s*color: var\(--mark-accent\);\s*\}/);
+    });
+
     it('has no gold fill among the text colours, so a word drawn in it is not a class that exists', async () => {
       const { textColor } = resolveConfig(tailwindConfig).theme;
 
