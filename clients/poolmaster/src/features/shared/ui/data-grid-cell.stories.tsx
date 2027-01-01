@@ -1,6 +1,7 @@
 import type { StoryObj } from "@storybook/react-vite";
 import type { ColumnDef } from "@tanstack/react-table";
-import { ContestStatus, ContestStatusOrder, PickOutcome } from "@poolmaster/contract";
+import { ContestStatus, ContestStatusOrder, LeaguePlan, LeaguePlanOrder, PickOutcome } from "@poolmaster/contract";
+import { enumLabel } from "@poolmaster/contract/display-strings";
 import { LinkButton } from "./button";
 import { DataGrid } from "./data-grid";
 import { DataGridCell } from "./data-grid-cell";
@@ -182,4 +183,20 @@ export const LeaderboardColumns: Story = {};
 /** Leaderboard at phone width: the pinned name keeps to one line while the rest scroll under it. */
 export const LeaderboardAtPhoneWidth: Story = {
   parameters: { viewport: { defaultViewport: "mobile1" } },
+};
+
+/** A plain `enum` column: the column's own words for the value, never the API's code, and a dash for a row with none. */
+export const EnumInWords: StoryObj = {
+  render: () => (
+    <DataGrid
+      columns={[
+        { accessorKey: "name", header: "League", meta: { type: { kind: "name" } } },
+        { accessorKey: "plan", header: "Plan", meta: { type: { kind: "enum", order: LeaguePlanOrder, label: (plan) => enumLabel("LeaguePlan", plan as LeaguePlan) } } },
+      ] satisfies ColumnDef<{ id: string; name: string; plan: LeaguePlan | null }>[]}
+      data={[{ id: "1", name: "Big Dawgs", plan: LeaguePlan.PRO }, { id: "2", name: "Birdie Bandits", plan: null }]}
+      emptyMessage="No leagues."
+      getRowId={({ id }) => id}
+      rowNoun="page.shared.gridRowLeague"
+    />
+  ),
 };

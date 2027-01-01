@@ -5,7 +5,10 @@ export const PUBLIC_PAGES = {
   // The landing page's head is the built shell's own.
   landing: { path: '/', guard: 'anyone', title: 'page.pageNames.landing', head: 'ownedByPage' },
   howToPlay: { path: '/how-to-play', guard: 'anyone', title: 'page.pageNames.howToPlay', description: 'page.pageDescriptions.howToPlay' },
-  plans: { path: '/plans', guard: 'anyone', title: 'page.pageNames.plans' },
+  plans: {
+    path: '/plans', guard: 'anyone', title: 'page.pageNames.plans',
+    purpose: 'What each league plan allows, adds and costs, side by side, for anyone deciding whether to start a league or move one to another plan.',
+  },
   // A contest-type page, not an event page: its address was kept (rules/ux-rules.md §13 item 7).
   clutchCard: { path: '/play/clutch-card', guard: 'anyone', title: 'page.pageNames.clutchCard', head: 'ownedByPage' },
   eventPage: { path: '/play/:sportUrlSegment/:sportLeagueUrlSegment/:urlSegment', guard: 'anyone', title: 'page.pageNames.eventPage', head: 'ownedByPage' },

@@ -4,9 +4,10 @@ import type { AnchorHTMLAttributes } from "react";
 import { Link, useLocation, useResolvedPath } from "react-router";
 import { LinkButton } from "./button";
 import { cn } from "./class-names";
-import { asText, type DataGridColumnType } from "./data-grid-filters";
+import { asText, enumWords, type DataGridColumnType } from "./data-grid-filters";
 import type { TonedEnum } from "./enum-tones";
 import { FactValue, type DateRangeValue, type Fact } from "./fact-kinds";
+import { NOTHING_YET } from "./format";
 import { Text } from "./text";
 
 /** The row's own link, for the cell that carries it. */
@@ -32,8 +33,9 @@ function factOf<TData>(type: DataGridColumnType<TData>, value: unknown, row: TDa
       return { kind: "team", name: asText(value ?? "") || null, outcome: type.outcome?.(row), seed: type.seed?.(row) };
     case "name":
       return { kind: "name", detail: type.detail?.(row), isMine: type.isMine?.(row), name: asText(value ?? ""), peek: type.peek?.(row), to: type.to?.(row) };
-    case "count":
     case "enum":
+      return { kind: "text", text: enumWords(type, value) || NOTHING_YET };
+    case "count":
     case "number":
       return null;
   }
