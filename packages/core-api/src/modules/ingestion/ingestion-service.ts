@@ -7,7 +7,7 @@
  * competitors a provider reports) comes from the provider registry, not from storage.
  */
 
-import { type ProviderCode,
+import { CodedError, isCodedError, type ProviderCode,
   eventFeedRef,
   feedEventIdOf,
   eventSyncKindsOf,
@@ -20,10 +20,12 @@ import { type ProviderCode,
   type ProviderSyncRun,
   type ProviderSyncRunWithDetails,
   type ProviderSettings,
-  providerHealthOfRuns, itemAt, type CodedError } from '@poolmaster/shared/domain';
+  providerHealthOfRuns, itemAt,
+  DAY_MS,
+  HOUR_MS,
+} from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
-import type { ApiErrorCode } from '@poolmaster/contract';
 import type {
   BackgroundJobRepository,
   BackgroundJobScopeCount,
@@ -40,10 +42,6 @@ import { eventSyncJob, EventSyncOf } from './event-sync-job-requests';
 import type { ProviderWebhookSwitch } from './provider-webhook-switch';
 import { yearClosedRefusal, type ChampionshipYearFrozenRead } from '../championship/year-open';
 import type { SportLeagueSyncReads } from '../sport-catalog/sport-league-sync-reader';
-
-/** The window the provider list counts rate-limited jobs over (#1881). */
-const HOUR_MS = 3_600_000;
-const DAY_MS = 24 * HOUR_MS;
 
 // ---------------------------------------------------------------------------
 // Types
@@ -77,45 +75,6 @@ export interface ProviderManualSyncSubmissionResult {
   syncRuns: ProviderSyncRun[];
 }
 
-// ---------------------------------------------------------------------------
-// Errors
-// ---------------------------------------------------------------------------
-
-/** A manual sync asked of a provider that is not running here (404 SPORT_PROVIDER_NOT_FOUND). */
-class SportProviderNotFoundError extends Error {
-  readonly code: ApiErrorCode = 'SPORT_PROVIDER_NOT_FOUND';
-  readonly statusCode = 404;
-
-  constructor(sport: Sport, providerCode: ProviderCode) {
-    super(`Provider ${providerCode}, which syncs this ${sport} event, is not running here`);
-    this.name = 'SportProviderNotFoundError';
-  }
-}
-
-export class ProviderSyncRunNotFoundError extends Error {
-  constructor(syncRunId: string) {
-    super(`No sync run ${syncRunId}`);
-    this.name = 'ProviderSyncRunNotFoundError';
-  }
-}
-
-/**
- * A manual sync of one of our events (#2004) that no provider can read (409 EVENT_NOT_LINKED: its
- * league's sync of the kind is turned off, or its provider has no id for it or its Season), that
- * does not exist (404 EVENT_NOT_FOUND), or that asks for a kind the event cannot run now (422
- * EVENT_SYNC_KIND_UNAVAILABLE, #2238: `eventSyncKindsOf`).
- */
-class SportEventNotSyncedError extends Error {
-  constructor(
-    message: string,
-    readonly code: 'EVENT_NOT_FOUND' | 'EVENT_NOT_LINKED' | 'EVENT_SYNC_KIND_UNAVAILABLE' | 'EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS',
-    readonly statusCode: 404 | 409 | 422,
-  ) {
-    super(message);
-    this.name = 'SportEventNotSyncedError';
-  }
-}
-
 /** An event as a root admin's Sync now reads it: whether its syncs can run now and the provider each reads. */
 export type SyncableEvent = Parameters<typeof eventSyncKindsOf>[0] & Parameters<typeof eventFeedRef>[0] & { readonly id: string };
 
@@ -128,7 +87,7 @@ export type SyncableEvent = Parameters<typeof eventSyncKindsOf>[0] & Parameters<
  */
 export type EventSyncCheck =
   | { readonly runs: true; readonly provider: SportDataProvider; readonly eventId: string }
-  | { readonly runs: false; readonly refusal: SportEventNotSyncedError | CodedError<'CHAMPIONSHIP_YEAR_CLOSED'> }
+  | { readonly runs: false; readonly refusal: CodedError }
   | { readonly runs: false; readonly refusal: 'PROVIDER_NOT_RUNNING'; readonly providerCode: ProviderCode };
 
 /**
@@ -139,27 +98,19 @@ export type EventSyncCheck =
  * provider; and for a kind it cannot run now (409 EVENT_SYNC_KIND_UNAVAILABLE, #2238), the same
  * rule its DTO's `syncKinds` answers.
  */
-function syncFeedRefOf(event: SyncableEvent, kinds: readonly EventSyncKind[], now: Date): EventFeedRef | SportEventNotSyncedError {
+function syncFeedRefOf(event: SyncableEvent, kinds: readonly EventSyncKind[], now: Date): EventFeedRef | CodedError {
   const feedRefs = kinds.map((kind) => eventFeedRef(event, kind));
   const feedRef = feedRefs[0];
   if (feedRef === undefined || feedRefs.some((each) => each === undefined)) {
-    return new SportEventNotSyncedError(`Sport event ${event.id} is synced by no provider for ${kinds.join(', ')}, so nothing syncs it.`, 'EVENT_NOT_LINKED', 409);
+    return new CodedError('EVENT_NOT_LINKED', `Sport event ${event.id} is synced by no provider for ${kinds.join(', ')}, so nothing syncs it.`);
   }
   if (feedRefs.some((each) => each?.providerCode !== feedRef.providerCode)) {
-    return new SportEventNotSyncedError(
-      `Sport event ${event.id}'s ${kinds.join(', ')} syncs read different providers: sync them one at a time.`,
-      'EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS',
-      422,
-    );
+    return new CodedError('EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS', `Sport event ${event.id}'s ${kinds.join(', ')} syncs read different providers: sync them one at a time.`);
   }
   const available = eventSyncKindsOf(event, now);
   const unavailable = kinds.filter((kind) => !available.includes(kind));
   if (unavailable.length > 0) {
-    return new SportEventNotSyncedError(
-      `Sport event ${event.id} cannot run a ${unavailable.join(', ')} sync while it is ${event.status}${event.status === SportEventStatus.COMPLETED ? ' and past its correction window' : ''}.`,
-      'EVENT_SYNC_KIND_UNAVAILABLE',
-      422,
-    );
+    return new CodedError('EVENT_SYNC_KIND_UNAVAILABLE', `Sport event ${event.id} cannot run a ${unavailable.join(', ')} sync while it is ${event.status}${event.status === SportEventStatus.COMPLETED ? ' and past its correction window' : ''}.`);
   }
   return feedRef;
 }
@@ -292,7 +243,7 @@ export class IngestionService {
   /** One run with its detailed diagnostics, which the list leaves out (#1174). */
   async getSyncRun(syncRunId: string): Promise<ProviderSyncRunWithDetails> {
     const run = await this.syncRuns.findById(syncRunId);
-    if (!run) throw new ProviderSyncRunNotFoundError(syncRunId);
+    if (!run) throw new CodedError('SYNC_RUN_NOT_FOUND', `No sync run ${syncRunId}`);
     return run;
   }
 
@@ -307,14 +258,14 @@ export class IngestionService {
    */
   async eventSyncCheckOf(event: SyncableEvent, kinds: readonly EventSyncKind[]): Promise<EventSyncCheck> {
     const feedRef = syncFeedRefOf(event, kinds, this.now());
-    if (feedRef instanceof SportEventNotSyncedError) return { runs: false, refusal: feedRef };
+    if (isCodedError(feedRef)) return { runs: false, refusal: feedRef };
     if (await this.years.isFrozen({ sportEventId: event.id })) return { runs: false, refusal: yearClosedRefusal(`sport event ${event.id}`) };
     const feedScope = await this.sportEvents.findFeedScope(event.id, feedRef.providerCode, itemAt(kinds, 0, 'sync kind'));
     const provider = this.registry.forEvent(feedScope);
     if (provider === null) return { runs: false, refusal: 'PROVIDER_NOT_RUNNING', providerCode: feedRef.providerCode };
     const eventId = feedEventIdOf(feedRef, feedScope);
     if (eventId === null) {
-      return { runs: false, refusal: new SportEventNotSyncedError(`Sport event ${event.id} has no id at its provider and no Season provider id to read it by.`, 'EVENT_NOT_LINKED', 409) };
+      return { runs: false, refusal: new CodedError('EVENT_NOT_LINKED', `Sport event ${event.id} has no id at its provider and no Season provider id to read it by.`) };
     }
     return { runs: true, provider, eventId };
   }
@@ -332,12 +283,12 @@ export class IngestionService {
     rootAdminEmail: string,
   ): Promise<ProviderManualSyncSubmissionResult> {
     const event = await this.sportEvents.findSyncDetail(sportEventId);
-    if (!event) throw new SportEventNotSyncedError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
+    if (!event) throw new CodedError('EVENT_NOT_FOUND', `Sport event ${sportEventId} was not found.`);
     const check = await this.eventSyncCheckOf(event, kinds);
     if (!check.runs) {
       if (check.refusal !== 'PROVIDER_NOT_RUNNING') throw check.refusal;
       this.logger?.error({ sport: event.sport, providerCode: check.providerCode, sportEventId }, 'Manual event sync was requested without a configured provider');
-      throw new SportProviderNotFoundError(event.sport, check.providerCode);
+      throw new CodedError('SPORT_PROVIDER_NOT_FOUND', `Provider ${check.providerCode}, which syncs this ${event.sport} event, is not running here`);
     }
     const { provider, eventId } = check;
     const scope = { type: 'EVENT', sport: event.sport, providerCode: provider.providerCode, eventId } as const;

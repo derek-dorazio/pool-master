@@ -6,7 +6,7 @@
  */
 
 import type { ProviderDateSpan, ProviderEventScope, ProviderSeasonType, Sport } from '@poolmaster/shared/domain';
-import { StartPrecision } from '@poolmaster/shared/domain';
+import { StartPrecision, DAY_MS } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderRegularSeasonGame, ProviderRosterPlayer, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import type { BalldontlieClient } from './balldontlie-client';
@@ -28,7 +28,6 @@ import {
 } from './ncaa-tournament-mapping';
 import { weekEventDetail } from './week-event-detail';
 
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 /** A `format: date` query value: the UTC calendar date. */
 
@@ -108,7 +107,7 @@ export class NcaaTournamentReader {
    */
   async liveScores(season: number, _seasonTypes: readonly ProviderSeasonType[], dateWindow: ProviderEventScope['dateWindow']): Promise<LiveScoreResult> {
     const now = this.now();
-    const dates = [now - MS_PER_DAY, now, now + MS_PER_DAY].map((moment) => calendarDate(new Date(moment)));
+    const dates = [now - DAY_MS, now, now + DAY_MS].map((moment) => calendarDate(new Date(moment)));
     const listed = this.client.getAllPages(this.league.paths.games, { 'dates[]': dates }, this.league.gameListSchema);
     if (dateWindow !== null) return { category: 'GAME', games: toNcaaListedGameScoreUpdates(this.league, await listed) };
     const [games, rows] = await Promise.all([this.bracketOf(season), listed]);

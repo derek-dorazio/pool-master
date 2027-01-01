@@ -20,10 +20,7 @@ import {
 import { type ProviderSettingsService } from './provider-settings-service';
 import { requireCurrentShapeVersion, type ProviderDocumentService } from './provider-document-service';
 import type { IngestionService } from './ingestion-service';
-import {
-  ProviderSyncRunNotFoundError,
-} from './ingestion-service';
-import { sendError, sendValidationIssues } from '../../core/error-handler';
+import { sendValidationIssues } from '../../core/error-handler';
 import { requireAuthUser } from '../../plugins/auth-guard';
 import {
   toProviderLeagueDto,
@@ -132,22 +129,13 @@ export function createIngestionHandlers(
 
   async function getSyncRun(
     request: FastifyRequest<{ Params: { syncRunId: string } }>,
-    reply: FastifyReply,
   ) {
     const logger = request.contextLogger;
     const { syncRunId } = request.params;
     logger.debug({ syncRunId }, 'Reading provider sync run');
-    try {
-      const run = await ingestionService.getSyncRun(syncRunId);
-      logger.info({ syncRunId, hasDetails: run.details !== null }, 'Read provider sync run');
-      return toProviderSyncRunDetailDto(run);
-    } catch (err) {
-      if (err instanceof ProviderSyncRunNotFoundError) {
-        logger.warn({ syncRunId }, 'Provider sync run not found');
-        return sendError(reply, 'SYNC_RUN_NOT_FOUND');
-      }
-      throw err;
-    }
+    const run = await ingestionService.getSyncRun(syncRunId);
+    logger.info({ syncRunId, hasDetails: run.details !== null }, 'Read provider sync run');
+    return toProviderSyncRunDetailDto(run);
   }
 
   async function submitEventSync(

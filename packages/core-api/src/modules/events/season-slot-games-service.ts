@@ -8,10 +8,9 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { BracketSeatRepository, EventOnSlot, ProviderDefinitionMappingRepository, ProviderSyncFindingRepository, SeasonSlotGameChoices, SlotPlayReader, SportLeagueParticipantProviderMappingRepository, SportLeagueSeasonRepository, UnitOfWork } from '@poolmaster/shared/db';
-import { isRoundlessPostseason, isWholeSeasonWeek, ProviderSyncFindingKind } from '@poolmaster/shared/domain';
+import { CodedError, isRoundlessPostseason, isWholeSeasonWeek, ProviderSyncFindingKind } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingService, ProviderSyncFindingView } from '../ingestion/findings/provider-sync-finding-service';
 import type { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
-import { SportEventError } from './errors';
 import { ServerBusyError } from '../../core/unit-of-work';
 import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
 
@@ -121,7 +120,7 @@ export class SeasonSlotGamesService {
       const unknown = listed.filter((gameId) => !known.has(gameId));
       if (unknown.length > 0) {
         this.deps.logger?.warn({ seasonSlotId, unknown }, 'Refused a root admin\'s slot games: not the Season\'s feed games');
-        throw new SportEventError(`Games ${unknown.join(', ')} are not games of the Season's feed with no place of their own.`, 'SEASON_SLOT_GAME_NOT_IN_FEED', 422);
+        throw new CodedError('SEASON_SLOT_GAME_NOT_IN_FEED', `Games ${unknown.join(', ')} are not games of the Season's feed with no place of their own.`);
       }
       await this.deps.seasons.setSlotGames({
         sportLeagueId: choices.sportLeagueId,
@@ -143,10 +142,10 @@ export class SeasonSlotGamesService {
   private async refuseSlotGames(choices: SlotChoices, gameIds: readonly string[]): Promise<NonNullable<SeasonSlotGameChoices['provider']>> {
     const seasonSlotId = choices.seasonSlotId;
     if (!choices.confirmable || choices.provider === null) {
-      throw new SportEventError(`Season slot ${seasonSlotId} is placed by its provider's codes or seats, not by confirmed games.`, 'SEASON_SLOT_TAKES_NO_CONFIRMED_GAMES', 409);
+      throw new CodedError('SEASON_SLOT_TAKES_NO_CONFIRMED_GAMES', `Season slot ${seasonSlotId} is placed by its provider's codes or seats, not by confirmed games.`);
     }
     if (choices.event !== null && !choices.event.isDraft) {
-      throw new SportEventError(`Sport event ${choices.event.id} has been released, so its games are locked.`, 'SPORT_EVENT_GAMES_LOCKED', 409);
+      throw new CodedError('SPORT_EVENT_GAMES_LOCKED', `Sport event ${choices.event.id} has been released, so its games are locked.`);
     }
     // A listed game confirmed on another slot would leave that slot's event: never a released one's.
     const elsewhere = [...new Set(gameIds)].flatMap((gameId) => {
@@ -156,14 +155,14 @@ export class SeasonSlotGamesService {
     const released = await this.deps.slotPlays.findReleasedSlotIds(elsewhere.map(({ slotId }) => slotId));
     const lockedElsewhere = elsewhere.filter(({ slotId }) => released.has(slotId)).map(({ gameId }) => gameId);
     if (lockedElsewhere.length > 0) {
-      throw new SportEventError(`Games ${lockedElsewhere.join(', ')} are confirmed on a slot whose event has been released, so they are locked there.`, 'SPORT_EVENT_GAMES_LOCKED', 409);
+      throw new CodedError('SPORT_EVENT_GAMES_LOCKED', `Games ${lockedElsewhere.join(', ')} are confirmed on a slot whose event has been released, so they are locked there.`);
     }
     return choices.provider;
   }
 
   private async readSlot(seasonSlotId: string): Promise<SlotChoices> {
     const choices = await this.deps.seasons.findSlotGameChoices(seasonSlotId);
-    if (choices === null) throw new SportEventError(`Season slot ${seasonSlotId} was not found.`, 'SEASON_SLOT_NOT_FOUND', 404);
+    if (choices === null) throw new CodedError('SEASON_SLOT_NOT_FOUND', `Season slot ${seasonSlotId} was not found.`);
     const [confirmable, event] = await Promise.all([
       choices.provider === null ? false : this.deps.placements.isPlacedByConfirmedGames(choices.provider.sportLeagueProviderMappingId, choices.slotDefinitionId),
       this.deps.slotPlays.findEventOnSlot(seasonSlotId),
@@ -204,7 +203,7 @@ export class SeasonSlotGamesService {
   private async feedGames(choices: SlotChoices): Promise<Array<{ gameId: string; startsAt: Date; teams: readonly string[] }>> {
     const providerSeasonId = choices.provider?.providerSeasonId ?? null;
     if (providerSeasonId === null) {
-      throw new SportEventError(`The provider has no id for Season slot ${choices.seasonSlotId}'s Season.`, 'SPORT_LEAGUE_SEASON_NOT_MAPPED', 422);
+      throw new CodedError('SPORT_LEAGUE_SEASON_NOT_MAPPED', `The provider has no id for Season slot ${choices.seasonSlotId}'s Season.`);
     }
     const providerEvents = await this.deps.seasonSchedule.listSeasonEvents(choices.sportLeagueId, providerSeasonId);
     const games = new Map<string, { gameId: string; startsAt: Date; teams: readonly string[] }>();

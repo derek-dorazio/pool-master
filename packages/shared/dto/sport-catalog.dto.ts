@@ -9,6 +9,7 @@
  * product's League is a pool of players; a SportLeague is the PGA Tour or the NFL.
  */
 import { z } from 'zod';
+import { NOTE_MAX_LENGTH } from '../domain/text-lengths';
 import { registerSchema } from './schema-registry';
 import { oneShapeSchema } from './summary-detail';
 import {
@@ -633,7 +634,7 @@ export type SeasonSlotStartConsequenceDto = z.infer<typeof SeasonSlotStartConseq
 
 const EnterSeasonSlotStartRequestSchema = z.object({
   startsAt: DateTimeSchema.describe('The slot\'s start, a time of day: the league\'s published start, such as a tournament\'s first tee time.'),
-  note: z.string().trim().min(1).max(500).describe('Why the admin is entering the start, such as where the league published it.'),
+  note: z.string().trim().min(1).max(NOTE_MAX_LENGTH).describe('Why the admin is entering the start, such as where the league published it.'),
 }).describe('A root admin\'s start for a Season slot whose feed has sent none, or its day only, and which has no Game to carry a kickoff (#3498).');
 export type EnterSeasonSlotStartRequest = z.infer<typeof EnterSeasonSlotStartRequestSchema>;
 
@@ -658,7 +659,7 @@ const WeekPollRankDtoSchema = z.object({
 
 const EnterWeekPollRequestSchema = z.object({
   ranks: z.array(WeekPollRankDtoSchema).min(1).describe('The week\'s poll as the league published it: at least as many teams as it ranks (422 WEEK_POLL_INCOMPLETE), each once (422 WEEK_POLL_TEAM_TWICE).'),
-  note: z.string().trim().min(1).max(500).describe('Why the admin is entering the poll, such as where it was published.'),
+  note: z.string().trim().min(1).max(NOTE_MAX_LENGTH).describe('Why the admin is entering the poll, such as where it was published.'),
 }).describe('A root admin\'s poll for a week whose feed sent none (#3898).');
 export type EnterWeekPollRequest = z.infer<typeof EnterWeekPollRequestSchema>;
 
@@ -942,7 +943,7 @@ export type SeasonScheduleStateResponse = z.infer<typeof SeasonScheduleStateResp
 
 const SetSeasonScheduleStateRequestSchema = z.object({
   scheduleState: z.literal(SeasonScheduleState.COMPLETE).describe('COMPLETE: the only value a root admin enters. Undo is removeAdminOverride.'),
-  note: z.string().trim().min(1).max(500).describe('Why: where the league published its whole schedule. Kept with the override.'),
+  note: z.string().trim().min(1).max(NOTE_MAX_LENGTH).describe('Why: where the league published its whole schedule. Kept with the override.'),
 }).describe('A root admin states a Season\'s schedule complete (#2644).');
 export type SetSeasonScheduleStateRequest = z.infer<typeof SetSeasonScheduleStateRequestSchema>;
 

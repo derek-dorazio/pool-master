@@ -67,7 +67,7 @@ describe('GamePlayerScoreService.scoreGames when another scoring of the same Gam
   it('fails with a conflict, leaving the job retry to score again and marking no Game final, when the second write is refused too', async () => {
     const { service, writes, markedFinal } = scorerOver({ conflicts: 2, statRows: goalsGrowing() });
     await expect(service.scoreGames({ sportLeagueId: 'league-1', sportEventRoundMatchGameIds: ['game-1'], finalBoxScoreGameIds: ['game-1'] }))
-      .rejects.toMatchObject({ name: 'GamePlayerScoreConflictError' });
+      .rejects.toThrow('wrote first twice');
     expect(writes).toHaveLength(2);
     expect(markedFinal).toEqual([]);
   });

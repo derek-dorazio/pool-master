@@ -41,7 +41,7 @@ import { createContestRow } from '../../support/contest-rows';
 import { playerPickTemplate } from '../../support/player-pick-template';
 import { ensureChampionshipYears } from '../../support/championship-years';
 import { mapGameAtProvider } from '../../support/game-provider-mappings';
-import { inParts } from '../../support/fetch-then-write';
+import { inParts, inPartsStoppedAfter } from '../../support/fetch-then-write';
 import { whileTableRefuses } from '../refused-writes';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
@@ -662,6 +662,20 @@ describe('the synced events whose Games are due or in play', () => {
 });
 
 describe('when a live event\'s scores last changed (#2094)', () => {
+  it('counts a scores run that completed with item errors and changed something: what it wrote is kept', async () => {
+    const league = await syncedLeague();
+    const live = await linkedEventStarting(league, at(-HOUR));
+    await gameOf(live, { status: MatchStatus.IN_PROGRESS, scheduledDate: at(-HOUR) });
+    const run = (status: 'COMPLETED' | 'COMPLETED_WITH_ITEM_ERRORS', changedCount: number, createdAt: Date) => ({
+      kind: 'SCORES' as const, status, changedCount, createdAt, errorCount: status === 'COMPLETED' ? 0 : 1, trigger: JobTrigger.SCHEDULE, providerId: BALLDONTLIE_TEST_PROVIDER_ID, sportLeagueId: league.sportLeagueId, sportEventId: live.id,
+    });
+    await getPrisma().providerSyncRun.createMany({ data: [run('COMPLETED', 2, at(-40 * 60_000)), run('COMPLETED_WITH_ITEM_ERRORS', 1, at(-10 * 60_000)), run('COMPLETED_WITH_ITEM_ERRORS', 0, at(-5 * 60_000))] });
+
+    const events = await integrationAdapters().syncDueWork.findLiveEvents({ leagues: [league], now: NOW });
+
+    expect(events.at(0)?.lastScoresChangedAt).toEqual(at(-10 * 60_000));
+  });
+
   it('is its latest completed scores run that changed something, not a run that changed nothing, a failed one or a field run', async () => {
     const league = await syncedLeague();
     const live = await linkedEventStarting(league, at(-HOUR));
@@ -1086,12 +1100,20 @@ describe('the Games that may be overdue (#2013)', () => {
       await getPrisma().backgroundJob.deleteMany({ where: { id: { in: queued.map((job) => job.id) } } });
       return answers;
     };
+    /** The findings check a tick queued, stopped as a task that stops mid-job leaves it: `committed` of its parts saved, no closing write. */
+    const stopCheckAfter = async (committed: number) => {
+      const queued = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.CHECK_PROVIDER_FINDINGS, status: 'QUEUED' } });
+      expect(queued).toHaveLength(1);
+      const stopped = await inPartsStoppedAfter(check.parts(CheckProviderFindingsJobPayloadSchema.parse(expectDefined(queued[0]).payload)), committed, new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK));
+      await getPrisma().backgroundJob.deleteMany({ where: { id: { in: queued.map((job) => job.id) } } });
+      return stopped;
+    };
     /** One tick through its starter, the sweep (#3697), then each findings check it queued. */
     const tickAndCheck = async () => {
       await syncTick.runSweep();
       return runChecks();
     };
-    return { provider, syncTick: { tick: tickAndCheck, tickOnly: () => syncTick.runSweep() }, runChecks, advance: (ms: number) => { now = new Date(now.getTime() + ms); } };
+    return { provider, syncTick: { tick: tickAndCheck, tickOnly: () => syncTick.runSweep() }, runChecks, stopCheckAfter, advance: (ms: number) => { now = new Date(now.getTime() + ms); } };
   }
 
   const findingsOf = (kind: ProviderSyncFindingKind, sportLeagueId: string) => getPrisma().providerSyncFinding.findMany({
@@ -1245,6 +1267,51 @@ describe('the Games that may be overdue (#2013)', () => {
     expect(await findingsOf(ProviderSyncFindingKind.GAME_OVERDUE, league.sportLeagueId)).toEqual([]);
     expect(await findingsOf(ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE, league.sportLeagueId)).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.OPEN })]);
     expect(await findingsOf(ProviderSyncFindingKind.SLOT_HAS_NO_GAMES, league.sportLeagueId)).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.OPEN })]);
+  });
+
+  it('CHECK_PROVIDER_FINDINGS [stopped-halfway]: a check stopped after any number of its parts committed leaves nothing the next check cannot finish: each finding is open once, and a check after that opens and resolves nothing', async () => {
+    const { syncTick, stopCheckAfter, advance } = await realTick();
+    /** A league with an overdue Game and an empty covered slot, which two of the check's parts each raise a finding for. */
+    const leagueWithTwoFindings = async (label: string) => {
+      const league = await syncedLeague();
+      const event = await linkedEventStarting(league, at(-30 * HOUR));
+      const game = await gameOf(event, { status: MatchStatus.IN_PROGRESS, scheduledDate: startEnding(OVERDUE_AFTER_MS + 30_000) });
+      await mapGame(game.id, `bdl-stopped-${label}`);
+      await coveredSlotEnded(league, OVERDUE_AFTER_MS + 30_000);
+      return league;
+    };
+    const findingsOfLeague = (sportLeagueId: string) => getPrisma().providerSyncFinding.findMany({
+      where: { sportLeagueId },
+      select: { id: true, kind: true, status: true, firstSeenAt: true },
+      orderBy: { kind: 'asc' },
+    });
+    await leagueWithTwoFindings('count');
+    await syncTick.tickOnly();
+    const { partCount } = await stopCheckAfter(0);
+    expect(partCount).toBeGreaterThan(1);
+
+    for (let committed = 1; committed <= partCount; committed += 1) {
+      // Each stop point starts from no league and no finding, as the test did.
+      await cleanupTickData();
+      const league = await leagueWithTwoFindings(String(committed));
+      advance(60_000);
+      await syncTick.tickOnly();
+      // The task stops: these checks' findings are saved, and the rest and the closing write never run.
+      await stopCheckAfter(committed);
+
+      advance(60_000);
+      await syncTick.tick();
+
+      const afterClean = await findingsOfLeague(league.sportLeagueId);
+      expect({ committed, findings: afterClean.map((finding) => [finding.kind, finding.status]) }).toEqual({ committed, findings: [
+        [ProviderSyncFindingKind.GAME_OVERDUE, ProviderSyncFindingStatus.OPEN],
+        [ProviderSyncFindingKind.SLOT_HAS_NO_GAMES, ProviderSyncFindingStatus.OPEN],
+      ] });
+      advance(60_000);
+      const [again] = await syncTick.tick();
+      expect(again).toBe(DISCARD_BACKGROUND_JOB);
+      expect(await findingsOfLeague(league.sportLeagueId)).toEqual(afterClean);
+    }
   });
 
   it('CHECK_PROVIDER_FINDINGS [run-twice]: a second run over the same overdue Game and empty covered slot opens and resolves nothing, leaves no row, and keeps both findings open as they were', async () => {

@@ -5,7 +5,7 @@
 import { syncRunOutcome } from '../../support/sync-run-payload';
 import { SCHEDULED_SCORES_RUN, seedSyncRun } from '../../support/sync-run-fixtures';
 import { Prisma } from '@prisma/client';
-import { ProviderCode, ProviderSyncRunStatus, SYNC_RUN_COMPLETE, SYNC_RUN_START } from '@poolmaster/shared/domain';
+import { ProviderCode, ProviderSyncRunStatus, SYNC_RUN_COMPLETE, SYNC_RUN_COMPLETE_WITH_ITEM_ERRORS, SYNC_RUN_DEFER, SYNC_RUN_FAIL, SYNC_RUN_START } from '@poolmaster/shared/domain';
 import {
   SyncRunDetailsRetention,
   SyncRunRetention,
@@ -141,7 +141,7 @@ describe('sync-run retention (#1174)', () => {
 });
 
 describe('PrismaProviderSyncRunRepository.countFinishedByProvider (#1999)', () => {
-  it('counts each Provider\'s runs submitted since the time that finished, and how many failed, leaving out older and unfinished runs', async () => {
+  it('counts each Provider\'s runs submitted since the time that finished, one that completed with item errors among them, and how many failed, leaving out older and unfinished runs', async () => {
     const repo = eachCallAsWriteRoute(integrationOwners().ingestion.providerSyncRuns, ['create', 'move']);
     const write = (status: ProviderSyncRunStatus, createdAt: Date) => seedSyncRun(repo, {
       ...SCHEDULED_SCORES_RUN, providerCode: ProviderCode.BALLDONTLIE, status,
@@ -152,10 +152,12 @@ describe('PrismaProviderSyncRunRepository.countFinishedByProvider (#1999)', () =
     await write(ProviderSyncRunStatus.FAILED, new Date(since.getTime() + 120_000));
     await write(ProviderSyncRunStatus.COMPLETED, new Date(since.getTime() + 180_000));
     await write(ProviderSyncRunStatus.IN_PROGRESS, new Date(since.getTime() + 240_000));
+    // A run that completed with item errors finished, and did not fail.
+    await write(ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS, new Date(since.getTime() + 300_000));
     await write(ProviderSyncRunStatus.FAILED, daysAgo(1));
     const provider = await getPrisma().provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } });
 
-    await expect(repo.countFinishedByProvider(since)).resolves.toEqual([{ providerId: provider.id, finished: 3, failed: 1 }]);
+    await expect(repo.countFinishedByProvider(since)).resolves.toEqual([{ providerId: provider.id, finished: 4, failed: 1 }]);
     await expect(repo.countFinishedByProvider(NOW)).resolves.toEqual([]);
   });
 });
@@ -178,5 +180,33 @@ describe('PrismaProviderSyncRunRepository.move (#3160)', () => {
     await expect(statusOf(submitted.id)).resolves.toEqual({ status: ProviderSyncRunStatus.IN_PROGRESS, startedAt: NOW });
     await expect(statusOf(finished.id)).resolves.toEqual({ status: ProviderSyncRunStatus.COMPLETED, startedAt: null });
     await expect(statusOf(neighbour.id)).resolves.toEqual({ status: ProviderSyncRunStatus.SUBMITTED, startedAt: null });
+  });
+
+  it('[leaves-others] the ledger\'s move to completed with item errors ends only an IN_PROGRESS run, keeping its count of failed items and what it changed, and no move leaves that end', async () => {
+    const repo = eachCallAsWriteRoute(integrationOwners().ingestion.providerSyncRuns, ['create', 'move']);
+    const create = (status: ProviderSyncRunStatus) => seedSyncRun(repo, {
+      ...SCHEDULED_SCORES_RUN, providerCode: ProviderCode.BALLDONTLIE, status,
+      startedAt: null, completedAt: null, ...syncRunOutcome(), createdAt: NOW,
+    });
+    const running = await create(ProviderSyncRunStatus.IN_PROGRESS);
+    const neighbour = await create(ProviderSyncRunStatus.IN_PROGRESS);
+    const submitted = await create(ProviderSyncRunStatus.SUBMITTED);
+    const finished = await create(ProviderSyncRunStatus.COMPLETED);
+    const failed = await create(ProviderSyncRunStatus.FAILED);
+    const withItemErrors = { move: SYNC_RUN_COMPLETE_WITH_ITEM_ERRORS, ...syncRunOutcome({ changedCount: 4, errorCount: 2 }), completedAt: NOW };
+
+    await expect(repo.move(running.id, withItemErrors)).resolves.toBe(true);
+    for (const other of [submitted, finished, failed]) await expect(repo.move(other.id, withItemErrors)).resolves.toBe(false);
+    // The end is final: it is not started, completed, failed or deferred again.
+    for (const move of [SYNC_RUN_START, SYNC_RUN_COMPLETE, SYNC_RUN_FAIL, SYNC_RUN_DEFER, SYNC_RUN_COMPLETE_WITH_ITEM_ERRORS]) {
+      await expect(repo.move(running.id, { move, ...syncRunOutcome() })).resolves.toBe(false);
+    }
+
+    const rowOf = (id: string) => getPrisma().providerSyncRun.findUniqueOrThrow({ where: { id }, select: { status: true, errorCount: true, changedCount: true, completedAt: true } });
+    await expect(rowOf(running.id)).resolves.toEqual({ status: ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS, errorCount: 2, changedCount: 4, completedAt: NOW });
+    await expect(rowOf(neighbour.id)).resolves.toMatchObject({ status: ProviderSyncRunStatus.IN_PROGRESS, errorCount: 0 });
+    await expect(rowOf(submitted.id)).resolves.toMatchObject({ status: ProviderSyncRunStatus.SUBMITTED });
+    await expect(rowOf(finished.id)).resolves.toMatchObject({ status: ProviderSyncRunStatus.COMPLETED, errorCount: 0 });
+    await expect(rowOf(failed.id)).resolves.toMatchObject({ status: ProviderSyncRunStatus.FAILED });
   });
 });

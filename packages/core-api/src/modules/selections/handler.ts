@@ -5,10 +5,8 @@
  * request and the entry off the path and body happens here, and `SelectionService` takes them as
  * arguments. The projection onto the published shape is `mappers/selections.mapper.ts`.
  *
- * Status codes: a `SelectionError` carries its own `code` and `statusCode`, so letting it
- * propagate to `core/error-handler`'s `globalErrorHandler` produces exactly the envelope the
- * route used to build by hand — the same convention `SportEventError` follows. That is why
- * there is no catch here and no `sendWithStatus` any more.
+ * Status codes: a refusal is a `CodedError`, so letting it
+ * propagate to the app's error handler answers it from the code's definition.
  */
 
 import type { FastifyRequest } from 'fastify';

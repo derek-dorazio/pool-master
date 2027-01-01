@@ -305,7 +305,7 @@ describe('Player tier sets (#2030)', () => {
     // A contest's tier count is of its own kind of set (#3988).
     expect(counts).toEqual([playerTiers.length, teamTiers.length]);
     expect(playerTiers.some((tier) => teamTiers.some((team) => team.id === tier.id))).toBe(false);
-    const dto = mapSportEventToDto(summary, new Date());
+    const dto = mapSportEventToDto(summary);
     const playerDtos = dto.tierSets.filter((set) => set.setKind === TierSetKind.PLAYER);
     expect(playerDtos.map((set) => [set.isTierSetSlot, set.tiersLocked])).toEqual([[false, true], [false, true]]);
     // The built set offers a Clutch Card its picks per tier; the final's, not built yet, offers none.

@@ -17,14 +17,13 @@ import { verify, type JwtPayload } from 'jsonwebtoken';
 import type { FastifyInstance, FastifyReply, FastifyRequest, RouteOptions } from 'fastify';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import type { Credential } from '../core/config';
-import { sendError } from '../core/error-handler';
 import {
   isStateChangingMethod,
   readAccessCookie,
   readCsrfCookie,
 } from '../core/session-cookies';
 import type { ApiErrorCode } from '@poolmaster/contract';
-import { JobTrigger } from '@poolmaster/shared/domain';
+import { CodedError, JobTrigger } from '@poolmaster/shared/domain';
 import { actsAs } from './request-job-start';
 import {
   AccessRole,
@@ -193,18 +192,16 @@ function declaredReadsWhole(routeOptions: RouteOptions, access: RouteAccess): Re
  * validation, so it reads the token itself here. A root admin's request records ADMIN and the
  * admin on any job it queues (#1861).
  */
-async function admitRootAdmin(request: FastifyRequest, reply: FastifyReply, jwtSecret: Credential): Promise<void> {
+function admitRootAdmin(request: FastifyRequest, jwtSecret: Credential): void {
   const accessToken = readRequestAccessToken(request);
   if (!accessToken) {
-    await sendError(reply, 'AUTH_SESSION_REQUIRED');
-    return;
+    throw new CodedError('AUTH_SESSION_REQUIRED', 'Authenticated session required');
   }
   let user: AuthUser;
   try {
     user = verifyAccessToken(accessToken, jwtSecret);
   } catch {
-    await sendError(reply, 'AUTH_ACCESS_TOKEN_INVALID');
-    return;
+    throw new CodedError('AUTH_ACCESS_TOKEN_INVALID', 'Invalid or expired access token');
   }
   if (user.isRootAdmin) {
     actsAs(request, JobTrigger.ADMIN);
@@ -214,7 +211,7 @@ async function admitRootAdmin(request: FastifyRequest, reply: FastifyReply, jwtS
     { action: 'rootAdmin.route.forbidden', data: { method: request.method, route: request.routeOptions.url } },
     'Rejected a root-admin route from a caller without the claim',
   );
-  await sendError(reply, 'ROOT_ADMIN_ACCESS_REQUIRED');
+  throw new CodedError('ROOT_ADMIN_ACCESS_REQUIRED', 'Root-admin access is required');
 }
 
 /** What an unknown path asks for: a session, as before it answers 404 (no route, so no scope). */
@@ -246,8 +243,9 @@ function authGuardPlugin(fastify: FastifyInstance, { jwtSecret }: AuthGuardOptio
     if (routeOptions.method !== 'HEAD') documentAccess(routeOptions, access);
   });
 
-  fastify.addHook('onRequest', async (request: FastifyRequest, reply: FastifyReply) => {
-    if (isRootAdminOnly(accessOf(request))) await admitRootAdmin(request, reply, jwtSecret);
+  fastify.addHook('onRequest', (request: FastifyRequest, _reply: FastifyReply, done: () => void) => {
+    if (isRootAdminOnly(accessOf(request))) admitRootAdmin(request, jwtSecret);
+    done();
   });
 
   fastify.addHook('preValidation', async (request: FastifyRequest, reply: FastifyReply) => {
@@ -281,17 +279,14 @@ function authGuardPlugin(fastify: FastifyInstance, { jwtSecret }: AuthGuardOptio
     const authHeader = request.headers.authorization;
     const accessToken = readRequestAccessToken(request);
     if (!accessToken) {
-      return sendError(reply, 'AUTH_SESSION_REQUIRED');
+      throw new CodedError('AUTH_SESSION_REQUIRED', 'Authenticated session required');
     }
 
     let authUser: ReturnType<typeof verifyAccessToken>;
     try {
       authUser = verifyAccessToken(accessToken, jwtSecret);
     } catch {
-      return sendError(
-        reply,
-        'AUTH_ACCESS_TOKEN_INVALID',
-      );
+      throw new CodedError('AUTH_ACCESS_TOKEN_INVALID', 'Invalid or expired access token');
     }
 
     const usingCookieSession = !authHeader?.startsWith('Bearer ');
@@ -299,7 +294,7 @@ function authGuardPlugin(fastify: FastifyInstance, { jwtSecret }: AuthGuardOptio
       const csrfCookie = readCsrfCookie(request.headers.cookie);
       const csrfHeader = request.headers['x-csrf-token'];
       if (!csrfCookie || csrfHeader !== csrfCookie) {
-        return sendError(reply, 'AUTH_CSRF_INVALID');
+        throw new CodedError('AUTH_CSRF_INVALID', 'Missing or invalid CSRF token');
       }
     }
 

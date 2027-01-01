@@ -170,3 +170,9 @@ export const TEST_DATA_PROVIDER: ProviderSettingsCreate = {
 export function isTestDataProvider(provider: Pick<ProviderSettings, 'code'>): boolean {
   return provider.code === TEST_DATA_PROVIDER.code;
 }
+
+/** The most days before a Season starts that its league's syncs may go in season (#2259): a typo cannot keep every league in season all year. */
+export const SEASON_LEAD_DAYS_MAX = 60;
+
+/** The most days before a sport league's current Season ends that the next one may be asked for (#3303). */
+export const NEXT_SEASON_LEAD_DAYS_MAX = 365;

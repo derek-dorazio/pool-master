@@ -21,6 +21,8 @@ import { calledVia, viaAdmin } from '../../support/in-memory-background-jobs';
 import { factAt, standingOverrideOn } from '../../support/standing-overrides';
 import { seasonPollSizeOf } from '../../support/week-polls';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
+import { statusOf } from '../../support/api-error-definitions';
+import type { ApiErrorCode } from '@poolmaster/contract';
 
 // A root admin's poll for a week whose feed sends none (#3898): checked against the league's poll
 // size and teams, written through the poll's one writer with a FILL on the week's Season slot, the
@@ -145,17 +147,18 @@ describe('WeekPollFillService', () => {
   });
 
   it.each([
-    ['a team ranked twice', [{ participantId: 'team-1', rank: 1 }, { participantId: 'team-2', rank: 2 }, { participantId: 'team-1', rank: 3 }], 'WEEK_POLL_TEAM_TWICE', 400],
-    ['a rank past the poll size', pollOf([1, 2, 4]), 'WEEK_POLL_RANK_OUT_OF_RANGE', 400],
-    ['a rank below 1', pollOf([0, 1, 2]), 'WEEK_POLL_RANK_OUT_OF_RANGE', 400],
-    ['fewer teams than the poll size', pollOf([1, 2]), 'WEEK_POLL_INCOMPLETE', 400],
-    ['a rank no tie takes up left out (1, 3, 3)', pollOf([1, 3, 3]), 'WEEK_POLL_INCOMPLETE', 400],
-    ['a tie that does not skip its rank (1, 1, 2)', pollOf([1, 1, 2]), 'WEEK_POLL_INCOMPLETE', 400],
+    ['a team ranked twice', [{ participantId: 'team-1', rank: 1 }, { participantId: 'team-2', rank: 2 }, { participantId: 'team-1', rank: 3 }], 'WEEK_POLL_TEAM_TWICE', 422],
+    ['a rank past the poll size', pollOf([1, 2, 4]), 'WEEK_POLL_RANK_OUT_OF_RANGE', 422],
+    ['a rank below 1', pollOf([0, 1, 2]), 'WEEK_POLL_RANK_OUT_OF_RANGE', 422],
+    ['fewer teams than the poll size', pollOf([1, 2]), 'WEEK_POLL_INCOMPLETE', 422],
+    ['a rank no tie takes up left out (1, 3, 3)', pollOf([1, 3, 3]), 'WEEK_POLL_INCOMPLETE', 422],
+    ['a tie that does not skip its rank (1, 1, 2)', pollOf([1, 1, 2]), 'WEEK_POLL_INCOMPLETE', 422],
     ['a team of another league', pollOf([1, 2, 3, 3, 3]), 'WEEK_POLL_TEAM_NOT_IN_LEAGUE', 422],
   ])('refuses a poll with %s (%s) and stores nothing', async (_case, ranks, code, statusCode) => {
     const { service, written, opened } = fill();
 
-    await expect(service.enter(SLOT_ID, ranks, ADMIN)).rejects.toMatchObject({ code, statusCode });
+    await expect(service.enter(SLOT_ID, ranks, ADMIN)).rejects.toMatchObject({ code });
+    expect(statusOf(code as ApiErrorCode)).toBe(statusCode);
     expect([written, opened]).toEqual([[], []]);
   });
 
@@ -167,8 +170,10 @@ describe('WeekPollFillService', () => {
   ])('refuses an entry for %s (%s), as its preview does', async (_case, options, code, statusCode) => {
     const { service, written } = fill(options);
 
-    await expect(service.enter(SLOT_ID, pollOf([1, 2, 3]), ADMIN)).rejects.toMatchObject({ code, statusCode });
-    await expect(service.preview(SLOT_ID)).rejects.toMatchObject({ code, statusCode });
+    await expect(service.enter(SLOT_ID, pollOf([1, 2, 3]), ADMIN)).rejects.toMatchObject({ code });
+    expect(statusOf(code as ApiErrorCode)).toBe(statusCode);
+    await expect(service.preview(SLOT_ID)).rejects.toMatchObject({ code });
+    expect(statusOf(code as ApiErrorCode)).toBe(statusCode);
     expect(written).toEqual([]);
   });
 
@@ -206,7 +211,7 @@ describe('WeekPollFillService', () => {
 
   it('refuses a removed fill\'s clear with 409 ADMIN_OVERRIDE_ACTION_NOT_OFFERED, keeping the poll, when an entry or a lock came on the week before its locks were taken', async () => {
     const entered = fill({ stored: pollOf([1, 2, 3]), pastRemoval: true });
-    await expect(entered.service.writeByAdmin(WHERE, null)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED', statusCode: 409 });
+    await expect(entered.service.writeByAdmin(WHERE, null)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED' });
     expect([entered.cleared, entered.derivations.calls]).toEqual([[], []]);
   });
 

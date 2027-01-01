@@ -39,6 +39,7 @@ import {
   matchSpread,
   sideOfParticipant,
   itemAt,
+  PickHolderKind,
   type EmailTemplateDefinitionOf,
 } from '@poolmaster/shared/domain';
 import {
@@ -54,7 +55,7 @@ import {
   type GamePickLine,
 } from '../email';
 import { pickedSideOf, type GamePickGame, type GamePickTeam, type GamePicksView } from '../selections/prediction-service';
-import { holderOf, PickHolderKind } from '../scoring-families/head-to-head/pick-holder';
+import { holderOf } from '../scoring-families/head-to-head/pick-holder';
 import type { SquaresBoard } from '../selections/squares-service';
 import { errorMessage } from '../../core/error-message';
 

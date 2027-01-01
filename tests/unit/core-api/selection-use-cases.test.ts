@@ -470,7 +470,6 @@ describe('Tiered selection — a member building an entry', () => {
 
     await expect(world.pickFor(ENTRY_A, 'a', ALICE)).rejects.toMatchObject({
       code: 'ENTRY_ACCESS_DENIED',
-      statusCode: 403,
     });
     expect(world.held(ENTRY_A)).toEqual([]);
   });
@@ -482,7 +481,6 @@ describe('Tiered selection — withdrawn golfers', () => {
 
     await expect(world.pickFor(ENTRY_A, 'b')).rejects.toMatchObject({
       code: 'PARTICIPANT_UNAVAILABLE',
-      statusCode: 400,
     });
     expect(world.held(ENTRY_A)).toEqual([]);
   });
@@ -513,7 +511,6 @@ describe('Tiered selection — picks change only while the contest takes them', 
 
     await expect(world.pickFor(ENTRY_A, 'a')).rejects.toMatchObject({
       code: 'CONTEST_ENTRY_LOCKED',
-      statusCode: 409,
     });
     expect(world.held(ENTRY_A)).toEqual([]);
   });
@@ -544,7 +541,7 @@ describe('Tiered selection — an ACTIVE contest still takes picks for an event 
   it('refuses a pick on an ACTIVE contest with 409 CONTEST_ENTRY_LOCKED once its event has started', async () => {
     const world = buildWorld({ status: ContestStatus.ACTIVE, eventStartDate: new Date(NOW.getTime() - 60 * 1000) });
 
-    await expect(world.pickFor(ENTRY_A, 'a')).rejects.toMatchObject({ code: 'CONTEST_ENTRY_LOCKED', statusCode: 409 });
+    await expect(world.pickFor(ENTRY_A, 'a')).rejects.toMatchObject({ code: 'CONTEST_ENTRY_LOCKED' });
     expect(world.held(ENTRY_A)).toEqual([]);
   });
 });
@@ -565,7 +562,6 @@ describe('Tiered selection — picks close when the event starts, whatever the c
 
     await expect(world.pickFor(ENTRY_A, 'a')).rejects.toMatchObject({
       code: 'CONTEST_ENTRY_LOCKED',
-      statusCode: 409,
     });
     expect(world.held(ENTRY_A)).toEqual([]);
   });
@@ -668,7 +664,6 @@ describe('Selection room — what a member may see', () => {
 
     await expect(world.service.getSelectionState({ contestId: CONTEST_ID, actorUserId: BOB })).rejects.toMatchObject({
       code: 'CONTEST_NOT_FOUND',
-      statusCode: 404,
     });
   });
 

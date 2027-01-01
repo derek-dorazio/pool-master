@@ -10,7 +10,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { BalldontlieWebhookNotification } from '@poolmaster/shared/dto';
-import { ProviderCode, type ProviderSettings } from '@poolmaster/shared/domain';
+import { CodedError, ProviderCode, type ProviderSettings } from '@poolmaster/shared/domain';
 import type { ProviderSettingsRepository } from '@poolmaster/shared/db';
 // Registers ErrorEnvelope and SuccessResponse, which this module's responses $ref (#192).
 import '@poolmaster/shared/dto/errors.dto';
@@ -19,7 +19,6 @@ import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 // Registers the named components this module's routes $ref (#192).
 import '@poolmaster/shared/dto/provider-webhooks.dto';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-import { sendError } from '../../core/error-handler';
 import { checkBalldontlieSignature, readBalldontlieNotification, type BalldontlieWebhookLeague } from './adapters/balldontlie/balldontlie-webhooks';
 import type { ProviderNotificationService } from './provider-notifications';
 import type { ProviderWebhookSwitch } from './provider-webhook-switch';
@@ -65,7 +64,7 @@ export function providerWebhooksModule(fastify: FastifyInstance, opts: ProviderW
 
   /** Admits only a delivery signed, recently, with the provider's active endpoint secret. */
   const signedWithEndpointSecret: DeliveryVerifier = {
-    async verify(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+    async verify(request: FastifyRequest): Promise<void> {
       const logger = request.contextLogger;
       const provider = await opts.providers.findByCode(ProviderCode.BALLDONTLIE);
       if (provider !== null) providerRows.set(request, provider);
@@ -82,7 +81,7 @@ export function providerWebhooksModule(fastify: FastifyInstance, opts: ProviderW
         action: 'ingestion.balldontlieWebhook.unverified',
         data: { reason: check, deliveryId: singleHeader(request.headers['x-bdl-webhook-id']) ?? null },
       }, 'Refused a BALLDONTLIE webhook delivery without a valid, current signature');
-      await sendError(reply, 'PROVIDER_WEBHOOK_UNVERIFIED');
+      throw new CodedError('PROVIDER_WEBHOOK_UNVERIFIED', 'This delivery is not signed with the BALLDONTLIE endpoint secret.');
     },
   };
 

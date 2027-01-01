@@ -50,6 +50,7 @@ import {
   type BackgroundJobRequest,
   type ProviderCode,
   type SyncSeasonState,
+  HOUR_MS,
 } from '@poolmaster/shared/domain';
 import type { IngestionAlwaysOnSchedulePolicy, IngestionFeedSchedulePolicy, IngestionScheduleConfig } from '@poolmaster/shared/dto/config.dto';
 import { JobLockKey, type JobLock } from '../../core/job-lock';
@@ -80,9 +81,6 @@ export interface NotifiedProviderPace {
 
 /** Each provider sending notifications, by its code, with its own pace from its row. */
 export type NotifiedProviderCadence = ReadonlyMap<ProviderCode, NotifiedProviderPace>;
-
-/** One hour, for the stat correction window's hours. */
-const HOUR_MS = 60 * 60_000;
 
 export interface SyncTickOptions {
   sportLeagues: Pick<SportLeagueSyncReads, 'findEventSynced'>;

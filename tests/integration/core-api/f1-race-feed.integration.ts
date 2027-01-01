@@ -1,6 +1,6 @@
 import { apiErrorDefinitions } from '../../support/api-error-definitions';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
-import { inParts } from '../../support/fetch-then-write';
+import { inPartsWithItems } from '../../support/fetch-then-write';
 import { resultsVersionsSince } from '../results-version';
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
@@ -121,7 +121,7 @@ async function runEventsSync(sportLeagueId: string, events: Array<ProviderEventD
     jobs: integrationBackgroundJobs(prisma).queue,
     now: () => NOW,
   });
-  await endJobAnswer(() => inParts(sync.parts({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { jobId: randomUUID(), attempt: 1, renewLease: async () => true, trigger: JobTrigger.SCHEDULE }), integrationJobUnitOfWork(getAppPrisma())));
+  await endJobAnswer(() => inPartsWithItems(sync.parts({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { jobId: randomUUID(), attempt: 1, renewLease: async () => true, trigger: JobTrigger.SCHEDULE }), integrationJobUnitOfWork(getAppPrisma())));
 }
 
 const eventsOf = (sportLeagueId: string) => getPrisma().sportEvent.findMany({

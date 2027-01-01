@@ -13,7 +13,7 @@ import { calledVia, viaJobHandler, viaMemberRequest } from '../../support/in-mem
 import { NO_FINAL_BOX_SCORE_WAIT } from '../../support/final-box-score-wait';
 import { expect } from '@jest/globals';
 import {
-  CompetitionFieldSource,
+  CodedError, CompetitionFieldSource,
   ContestEntryStatus,
   ContestStatus,
   PickOutcome,
@@ -30,11 +30,7 @@ import {
 import type { ContestEntryStandingSummaryDto } from '@poolmaster/shared/dto';
 import { loadBracketStandings } from '../../../packages/core-api/src/modules/contests/bracket-standings';
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
-import {
-  ContestOperationError,
-  ContestService,
-} from '../../../packages/core-api/src/modules/contests/service';
-import { ContestEntryOperationError } from '../../../packages/core-api/src/modules/contests/entry-operation-error';
+import { ContestService } from '../../../packages/core-api/src/modules/contests/service';
 import {
   EIGHT_SEEDS,
   eightTeamBracket,
@@ -532,7 +528,7 @@ describe('ContestService.getBracketLeaderboard', () => {
 
     const error = await refusal(context.contestService.getBracketLeaderboard(context.contest.id, context.viewer.id));
 
-    expect(error).toBeInstanceOf(ContestOperationError);
+    expect(error).toBeInstanceOf(CodedError);
     expect(error).toMatchObject({ code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN' });
   });
 
@@ -695,7 +691,7 @@ describe('ContestService — roster reads and writes a prediction contest refuse
 
     const error = await context.contestService.getLeaderboard(context.contest.id, context.viewer.id).then(() => undefined, (caught: unknown) => caught);
 
-    expect(error).toBeInstanceOf(ContestOperationError);
+    expect(error).toBeInstanceOf(CodedError);
     expect(error).toMatchObject({ code: 'CONTEST_FORMAT_MISMATCH' });
   });
 
@@ -719,7 +715,7 @@ describe('ContestService — roster reads and writes a prediction contest refuse
     const error = await context.contestService.updateEntry(context.contest.id, alice.id, owner.id, { tiebreakerValue: 99 })
       .then(() => undefined, (caught: unknown) => caught);
 
-    expect(error).toBeInstanceOf(ContestEntryOperationError);
+    expect(error).toBeInstanceOf(CodedError);
     expect(error).toMatchObject({ code: 'CONTEST_FORMAT_MISMATCH' });
     expect(contestEntrySlotTiebreaker(expectDefined(context.world.entries.get('entry-alice')), context.entrySlotId)).toBe(140);
   });

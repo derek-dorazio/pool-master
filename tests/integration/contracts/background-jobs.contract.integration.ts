@@ -3,8 +3,9 @@
  * the in-memory fake the runner and queue tests use (rules/testing-rules.md §2 *In-memory fakes*).
  */
 import { randomUUID } from 'node:crypto';
+import { keptItemErrorsIn } from '../../support/kept-item-errors';
 import type { BackgroundJobRepository } from '@poolmaster/shared/db';
-import { BackgroundJobStatus, BackgroundJobType, JobErrorType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, JobErrorType, keptItemErrors, type BackgroundJobItemError, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { expectDefined } from '../../support/expect-defined';
 import { inMemoryBackgroundJobs, TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { asWriteRouteCalls, createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
@@ -18,6 +19,9 @@ const MINUTE = 60_000;
 const NOW = new Date('2031-03-01T12:00:00.000Z');
 const minutesFromNow = (minutes: number) => new Date(NOW.getTime() + minutes * MINUTE);
 
+/** One failed item, as a job's result keeps it. */
+const ITEM: BackgroundJobItemError = { name: 'season', subjectId: 'season-1', errorType: JobErrorType.PROVIDER_ERROR, error: 'The provider did not answer' };
+
 interface JobState {
   status: string;
   attempts: number;
@@ -25,6 +29,9 @@ interface JobState {
   lastError: string | null;
   errorType: string | null;
   completedAt: Date | null;
+  itemErrorCount: number;
+  changedCount: number | null;
+  result: unknown;
 }
 
 interface JobsWorld {
@@ -66,7 +73,7 @@ describeRepositoryContract<JobsWorld>(
         jobs: asWriteRouteCalls(integrationOwners().jobQueue.backgroundJobs),
         state: async (id) => getPrisma().backgroundJob.findUnique({
           where: { id },
-          select: { status: true, attempts: true, runAt: true, lastError: true, errorType: true, completedAt: true },
+          select: { status: true, attempts: true, runAt: true, lastError: true, errorType: true, completedAt: true, itemErrorCount: true, changedCount: true, result: true },
         }),
         closer: (await createTestUser()).user.id,
       };
@@ -84,6 +91,9 @@ describeRepositoryContract<JobsWorld>(
             lastError: row.lastError ?? null,
             errorType: row.errorType ?? null,
             completedAt: row.completedAt ?? null,
+            itemErrorCount: row.itemErrorCount,
+            changedCount: row.changedCount ?? null,
+            result: row.result ?? null,
           } : null;
         },
         closer: randomUUID(),
@@ -195,6 +205,13 @@ describeRepositoryContract<JobsWorld>(
     });
 
     describe('BackgroundJobRepository.markSucceeded', () => {
+      it('ends the try succeeded with no item error count', async () => {
+        const { jobs, state } = world();
+        const claim = await claimed(jobs);
+        await jobs.markSucceeded(claim, NOW, { changedCount: 3 });
+        expect(await state(claim.id)).toMatchObject({ status: BackgroundJobStatus.SUCCEEDED, itemErrorCount: 0, changedCount: 3 });
+      });
+
       it('writes only on the claim of the try that runs: a late mark of an older attempt changes nothing', async () => {
         const { jobs, state } = world();
         const stale = await claimed(jobs);
@@ -211,6 +228,37 @@ describeRepositoryContract<JobsWorld>(
         const other = await claimed(jobs);
         await jobs.markSucceeded(mine, NOW, { changedCount: 1 });
         expect((await state(other.id))?.status).toBe(BackgroundJobStatus.RUNNING);
+      });
+    });
+
+    describe('BackgroundJobRepository.markCompletedWithItemErrors', () => {
+      const outcome = { changedCount: 2, result: { syncRunId: 'run-1', ...keptItemErrors([ITEM]) }, itemErrorCount: 1 };
+
+      it('ends the running try completed with item errors, keeping its count, what it changed and its result, and refuses a stale claim', async () => {
+        const { jobs, state } = world();
+        const stale = await claimed(jobs);
+        const [current] = await jobs.claimDue({ now: minutesFromNow(11), limit: 1, leaseUntil: minutesFromNow(20) });
+        expect(await jobs.markCompletedWithItemErrors(stale, NOW, outcome)).toBe(false);
+        expect(await state(stale.id)).toMatchObject({ status: BackgroundJobStatus.RUNNING, itemErrorCount: 0 });
+        expect(await jobs.markCompletedWithItemErrors(expectDefined(current), NOW, outcome)).toBe(true);
+        const ended = await state(stale.id);
+        expect(ended).toMatchObject({ status: BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS, completedAt: NOW, itemErrorCount: 1, changedCount: 2, lastError: null, errorType: null });
+        expect(keptItemErrorsIn(ended?.result)).toEqual({ count: 1, items: [ITEM] });
+      });
+
+      it('[leaves-others] leaves another running job alone, and is final: the job is not claimed, requeued, closed or ended again', async () => {
+        const { jobs, state, closer } = world();
+        const mine = await claimed(jobs);
+        const other = await claimed(jobs);
+        await jobs.markCompletedWithItemErrors(mine, NOW, outcome);
+
+        expect(await state(other.id)).toMatchObject({ status: BackgroundJobStatus.RUNNING, itemErrorCount: 0 });
+        expect((await jobs.claimDue({ now: minutesFromNow(600), limit: 5, leaseUntil: minutesFromNow(610) })).map((job) => job.id)).toEqual([other.id]);
+        expect((await jobs.requeueFailed(mine.id, NOW)).outcome).toBe('NOT_FAILED');
+        expect((await jobs.closeFailed(mine.id, { closedByUserId: closer, now: NOW })).outcome).toBe('NOT_FAILED');
+        expect(await jobs.markSucceeded(mine, NOW, { changedCount: 0 })).toBe(false);
+        expect(await jobs.markFailed(mine, { error: 'late', errorType: JobErrorType.OTHER, completedAt: NOW })).toBe(false);
+        expect(await state(mine.id)).toMatchObject({ status: BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS, itemErrorCount: 1 });
       });
     });
 
@@ -265,6 +313,19 @@ describeRepositoryContract<JobsWorld>(
         expect(await state(claim.id)).toMatchObject({ status: BackgroundJobStatus.FAILED, lastError: 'bad', errorType: JobErrorType.BAD_DATA, completedAt: NOW });
         expect(await jobs.markFailed(claim, { error: 'bad', errorType: JobErrorType.BAD_DATA, completedAt: NOW })).toBe(false);
       });
+
+      it('keeps the items of a try not one of which was done, and their count, and no count for a try that failed whole', async () => {
+        const { jobs, state } = world();
+        const ofItems = await claimed(jobs);
+        const whole = await claimed(jobs);
+        await jobs.markFailed(ofItems, { error: 'Not one item was done', errorType: JobErrorType.NO_ITEM_DONE, completedAt: NOW, result: keptItemErrors([ITEM, ITEM]), itemErrorCount: 2 });
+        await jobs.markFailed(whole, { error: 'down', errorType: JobErrorType.PROVIDER_ERROR, completedAt: NOW });
+
+        const failed = await state(ofItems.id);
+        expect(failed).toMatchObject({ status: BackgroundJobStatus.FAILED, errorType: JobErrorType.NO_ITEM_DONE, itemErrorCount: 2 });
+        expect(keptItemErrorsIn(failed?.result)).toEqual({ count: 2, items: [ITEM, ITEM] });
+        expect(await state(whole.id)).toMatchObject({ status: BackgroundJobStatus.FAILED, itemErrorCount: 0, result: null });
+      });
     });
 
     describe('BackgroundJobRepository.requeueFailed', () => {
@@ -316,9 +377,10 @@ describeRepositoryContract<JobsWorld>(
     describe('BackgroundJobRepository.deleteBatchCompletedBefore', () => {
       it('[leaves-others] deletes the earliest-completed jobs of the status before the cutoff up to the limit, and leaves later, other-status and unfinished jobs', async () => {
         const { jobs, state } = world();
-        const finish = async (completedAt: Date, failed = false) => {
+        const finish = async (completedAt: Date, failed = false, withItemErrors = false) => {
           const claim = await claimed(jobs);
-          if (failed) await jobs.markFailed(claim, { error: 'x', errorType: JobErrorType.OTHER, completedAt });
+          if (withItemErrors) await jobs.markCompletedWithItemErrors(claim, completedAt, { changedCount: 1, result: keptItemErrors([ITEM]), itemErrorCount: 1 });
+          else if (failed) await jobs.markFailed(claim, { error: 'x', errorType: JobErrorType.OTHER, completedAt });
           else await jobs.markSucceeded(claim, completedAt, { changedCount: 0 });
           return claim.id;
         };
@@ -328,10 +390,15 @@ describeRepositoryContract<JobsWorld>(
         const failed = await finish(minutesFromNow(-400), true);
         const older = await finish(minutesFromNow(-200));
         const waiting = await queued(jobs, { runAt: minutesFromNow(30) });
+        const withItemErrors = await finish(minutesFromNow(-350), false, true);
 
         expect(await jobs.deleteBatchCompletedBefore(BackgroundJobStatus.SUCCEEDED, minutesFromNow(-50), 2)).toBe(2);
         expect(await state(oldest)).toBeNull();
         expect(await state(older)).toBeNull();
+        for (const kept of [newer, afterCutoff, failed, waiting, withItemErrors]) expect(await state(kept)).not.toBeNull();
+        // A job that completed with item errors goes by the same age, asked for by its own status.
+        expect(await jobs.deleteBatchCompletedBefore(BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS, minutesFromNow(-50), 2)).toBe(1);
+        expect(await state(withItemErrors)).toBeNull();
         for (const kept of [newer, afterCutoff, failed, waiting]) expect(await state(kept)).not.toBeNull();
       });
     });

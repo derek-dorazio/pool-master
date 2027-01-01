@@ -34,8 +34,8 @@ import {
   type ProviderSyncFindingRaise,
   ProviderCode,
   type ProviderRowRef,
+  AutoWriteFlag,
 } from '@poolmaster/shared/domain';
-import { AutoWriteFlag } from '../../../packages/core-api/src/modules/admin-overrides/decide-auto-write';
 import { ResettleOf } from '../../../packages/core-api/src/modules/events/slot-resettle-job-requests';
 import {
   ProviderSyncFindingService,
@@ -1086,7 +1086,7 @@ describe('ProviderSyncFindingService reads', () => {
   });
 
   it('answers 404 SYNC_FINDING_NOT_FOUND for an unknown finding', async () => {
-    await expect(service().findings.get('missing')).rejects.toMatchObject({ code: 'SYNC_FINDING_NOT_FOUND', statusCode: 404 });
+    await expect(service().findings.get('missing')).rejects.toMatchObject({ code: 'SYNC_FINDING_NOT_FOUND'});
   });
 });
 
@@ -1105,7 +1105,7 @@ describe('ProviderSyncFindingService.changeStatus', () => {
     const { findings } = service({ repository: table.repository });
 
     await expect(findings.changeStatus('finding-1', { seenStatus: ProviderSyncFindingStatus.OPEN, action: ProviderSyncFindingAction.WAIVE, waiveNote: '   ', userId: 'admin-1' }))
-      .rejects.toMatchObject({ code: 'SYNC_FINDING_WAIVE_NOTE_REQUIRED', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'SYNC_FINDING_WAIVE_NOTE_REQUIRED'});
     expect(table.rows[0]?.status).toBe(ProviderSyncFindingStatus.OPEN);
   });
 
@@ -1124,7 +1124,7 @@ describe('ProviderSyncFindingService.changeStatus', () => {
     const { findings } = service({ repository: table.repository });
 
     await expect(findings.changeStatus('finding-1', { seenStatus: ProviderSyncFindingStatus.OPEN, action: ProviderSyncFindingAction.REOPEN, waiveNote: null, userId: 'admin-1' }))
-      .rejects.toMatchObject({ code: 'SYNC_FINDING_ACTION_NOT_OFFERED', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'SYNC_FINDING_ACTION_NOT_OFFERED'});
   });
 
   it('answers 404 when the finding is gone by the time its status is saved', async () => {
@@ -1132,7 +1132,7 @@ describe('ProviderSyncFindingService.changeStatus', () => {
     const { findings } = service({ repository: { ...table.repository, setStatus: async (id) => { table.rows.splice(table.rows.findIndex((row) => row.id === id), 1); return null; } } });
 
     await expect(findings.changeStatus('finding-1', { seenStatus: ProviderSyncFindingStatus.OPEN, action: ProviderSyncFindingAction.RESOLVE, waiveNote: null, userId: 'admin-1' }))
-      .rejects.toMatchObject({ code: 'SYNC_FINDING_NOT_FOUND', statusCode: 404 });
+      .rejects.toMatchObject({ code: 'SYNC_FINDING_NOT_FOUND'});
   });
 });
 
@@ -1142,7 +1142,7 @@ describe('ProviderSyncFindingService, a status the admin saw that has changed (#
     const { findings } = service({ repository: table.repository });
 
     await expect(findings.changeStatus('finding-1', { seenStatus: ProviderSyncFindingStatus.OPEN, action: ProviderSyncFindingAction.WAIVE, waiveNote: 'Never scores', userId: 'admin-1' }))
-      .rejects.toMatchObject({ code: 'SYNC_FINDING_STATUS_CHANGED', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'SYNC_FINDING_STATUS_CHANGED'});
     expect(table.rows[0]).toMatchObject({ status: ProviderSyncFindingStatus.RESOLVED, waiveNote: null });
   });
 
@@ -1155,7 +1155,7 @@ describe('ProviderSyncFindingService, a status the admin saw that has changed (#
     } } });
 
     await expect(findings.changeStatus('finding-1', { seenStatus: ProviderSyncFindingStatus.OPEN, action: ProviderSyncFindingAction.WAIVE, waiveNote: 'Never scores', userId: 'admin-1' }))
-      .rejects.toMatchObject({ code: 'SYNC_FINDING_STATUS_CHANGED', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'SYNC_FINDING_STATUS_CHANGED'});
     expect(table.rows[0]).toMatchObject({ status: ProviderSyncFindingStatus.RESOLVED, waiveNote: null });
   });
 });
@@ -1191,7 +1191,7 @@ describe('ProviderSyncFindingService "link to existing" (#2011)', () => {
     const table = inMemoryFindings([unmatched()]);
     const { findings, patterns } = service({ repository: table.repository });
 
-    await expect(findings.linkSlot('finding-1', { slotDefinitionId: 'week-1', userId: 'admin-1' })).rejects.toMatchObject({ code: 'SLOT_DEFINITION_NOT_FOUND', statusCode: 404 });
+    await expect(findings.linkSlot('finding-1', { slotDefinitionId: 'week-1', userId: 'admin-1' })).rejects.toMatchObject({ code: 'SLOT_DEFINITION_NOT_FOUND'});
     expect(patterns.added).toEqual([]);
   });
 
@@ -1199,7 +1199,7 @@ describe('ProviderSyncFindingService "link to existing" (#2011)', () => {
     const table = inMemoryFindings([unmatched({ providerValue: 'masters tournament' })]);
     const { findings } = service({ repository: table.repository });
 
-    await expect(findings.linkSlot('finding-1', { slotDefinitionId: 'masters', userId: 'admin-1' })).rejects.toMatchObject({ code: 'SLOT_NAME_PATTERN_TAKEN', statusCode: 409 });
+    await expect(findings.linkSlot('finding-1', { slotDefinitionId: 'masters', userId: 'admin-1' })).rejects.toMatchObject({ code: 'SLOT_NAME_PATTERN_TAKEN'});
     expect(table.rows[0].status).toBe(ProviderSyncFindingStatus.OPEN);
   });
 
@@ -1216,8 +1216,8 @@ describe('ProviderSyncFindingService "link to existing" (#2011)', () => {
     const table = inMemoryFindings([unmatched({ status: ProviderSyncFindingStatus.RESOLVED })]);
     const { findings } = service({ repository: table.repository });
 
-    await expect(findings.slotLinkChoices('finding-1')).rejects.toMatchObject({ code: 'SYNC_FINDING_ACTION_NOT_OFFERED', statusCode: 409 });
-    await expect(findings.linkSlot('finding-1', { slotDefinitionId: 'masters', userId: 'admin-1' })).rejects.toMatchObject({ code: 'SYNC_FINDING_ACTION_NOT_OFFERED', statusCode: 409 });
+    await expect(findings.slotLinkChoices('finding-1')).rejects.toMatchObject({ code: 'SYNC_FINDING_ACTION_NOT_OFFERED'});
+    await expect(findings.linkSlot('finding-1', { slotDefinitionId: 'masters', userId: 'admin-1' })).rejects.toMatchObject({ code: 'SYNC_FINDING_ACTION_NOT_OFFERED'});
   });
 });
 
@@ -1237,7 +1237,7 @@ describe('ProviderSyncFindingService.mapParticipant', () => {
     const { findings, bound } = service({ repository: table.repository });
 
     await expect(findings.mapParticipant('finding-1', { participantId: 'elsewhere', userId: 'admin-1' }))
-      .rejects.toMatchObject({ code: 'SYNC_FINDING_PARTICIPANT_OTHER_LEAGUE', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'SYNC_FINDING_PARTICIPANT_OTHER_LEAGUE'});
     expect(bound).toEqual([]);
   });
 
@@ -1245,7 +1245,7 @@ describe('ProviderSyncFindingService.mapParticipant', () => {
     const table = inMemoryFindings([finding()]);
 
     await expect(service({ repository: table.repository }).findings.mapParticipant('finding-1', { participantId: 'nobody', userId: 'admin-1' }))
-      .rejects.toMatchObject({ code: 'PARTICIPANT_NOT_FOUND', statusCode: 404 });
+      .rejects.toMatchObject({ code: 'PARTICIPANT_NOT_FOUND'});
   });
 
   it('refuses mapping a finding whose kind has no map action, or one already resolved, as 409', async () => {
@@ -1257,7 +1257,7 @@ describe('ProviderSyncFindingService.mapParticipant', () => {
 
     for (const id of ['webhook', 'resolved']) {
       await expect(findings.mapParticipant(id, { participantId: 'participant-1', userId: 'admin-1' }))
-        .rejects.toMatchObject({ code: 'SYNC_FINDING_ACTION_NOT_OFFERED', statusCode: 409 });
+        .rejects.toMatchObject({ code: 'SYNC_FINDING_ACTION_NOT_OFFERED'});
     }
   });
 
@@ -1274,7 +1274,7 @@ describe('ProviderSyncFindingService.mapParticipant', () => {
     const { findings } = service({ repository: { ...table.repository, setStatus: async (id) => { table.rows.splice(table.rows.findIndex((row) => row.id === id), 1); return null; } } });
 
     await expect(findings.mapParticipant('finding-1', { participantId: 'participant-1', userId: 'admin-1' }))
-      .rejects.toMatchObject({ code: 'SYNC_FINDING_NOT_FOUND', statusCode: 404 });
+      .rejects.toMatchObject({ code: 'SYNC_FINDING_NOT_FOUND'});
   });
 });
 
@@ -1304,7 +1304,7 @@ describe('ProviderSyncFindingService.rerunRatingsJob', () => {
     const { findings } = service({ repository: table.repository, jobs: new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart }) });
 
     for (const id of ['unmapped', 'resolved']) {
-      await expect(findings.rerunRatingsJob(id, { userId: 'admin-1' })).rejects.toMatchObject({ code: 'SYNC_FINDING_ACTION_NOT_OFFERED', statusCode: 409 });
+      await expect(findings.rerunRatingsJob(id, { userId: 'admin-1' })).rejects.toMatchObject({ code: 'SYNC_FINDING_ACTION_NOT_OFFERED'});
     }
     expect(jobs.rows).toEqual([]);
   });

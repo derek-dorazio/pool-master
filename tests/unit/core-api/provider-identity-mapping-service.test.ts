@@ -169,7 +169,7 @@ describe('ProviderIdentityMappingService (#3282)', () => {
 
     const refusal = service.apply(LEAGUE_ID);
 
-    await expect(refusal).rejects.toMatchObject({ code: 'PROVIDER_NAMES_ITS_OWN_VALUES', statusCode: 422 });
+    await expect(refusal).rejects.toMatchObject({ code: 'PROVIDER_NAMES_ITS_OWN_VALUES'});
     await expect(refusal).rejects.toThrow('The Tour syncs from BALLDONTLIE');
     expect(addMissing).not.toHaveBeenCalled();
     expect(resolveValuesOfProviders).not.toHaveBeenCalled();
@@ -180,7 +180,7 @@ describe('ProviderIdentityMappingService (#3282)', () => {
 
     const refusal = service.apply(LEAGUE_ID);
 
-    await expect(refusal).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_SYNCED', statusCode: 422 });
+    await expect(refusal).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_SYNCED'});
     await expect(refusal).rejects.toThrow('The Tour syncs from no provider');
     expect(addMissing).not.toHaveBeenCalled();
   });
@@ -188,6 +188,6 @@ describe('ProviderIdentityMappingService (#3282)', () => {
   it('answers 404 SPORT_LEAGUE_NOT_FOUND for a league that does not exist', async () => {
     const { service } = setup({ league: () => null });
 
-    await expect(service.apply(LEAGUE_ID)).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
+    await expect(service.apply(LEAGUE_ID)).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND'});
   });
 });

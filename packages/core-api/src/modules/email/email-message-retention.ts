@@ -9,8 +9,8 @@
 
 import type { EmailMessageRepository } from '@poolmaster/shared/db';
 import { deleteInBatches, type NightlyCleanupStep } from '../../core/nightly-cleanup';
+import { DAY_MS } from '@poolmaster/shared/domain';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 export class EmailMessageRetention implements NightlyCleanupStep {
   readonly name = 'emailMessages';

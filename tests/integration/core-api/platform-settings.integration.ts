@@ -6,10 +6,7 @@
  * its own `AppSettingsService` on the shared Prisma client; the refresh that would run on its
  * 30-second timer is called directly.
  */
-import {
-  AppSettingsService,
-  SettingsConflictError,
-} from '../../../packages/core-api/src/modules/platform/app-settings-service';
+import { AppSettingsService } from '../../../packages/core-api/src/modules/platform/app-settings-service';
 import { BILLING_SETTINGS } from '../../../packages/core-api/src/modules/billing/billing-settings';
 import { EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email/email-settings';
 import {
@@ -141,7 +138,7 @@ describe('settings registry on Postgres', () => {
     await expect(second.save(EMAIL_SETTINGS, { ...defaults, allowedRecipients: ['second@example.test'] }, {
       changedById: admin.user.id,
       expectedUpdatedAt: seenBySecond,
-    })).rejects.toBeInstanceOf(SettingsConflictError);
+    })).rejects.toMatchObject({ code: 'SETTINGS_CONFLICT' });
     const stored = await getPrisma().platformRuntimeConfig.findUnique({ where: { configKey: EMAIL_SETTINGS.key } });
     expect((stored?.configJson as { allowedRecipients: string[] }).allowedRecipients).toEqual(['first@example.test']);
     expect(await getPrisma().platformRuntimeConfigHistory.count()).toBe(1);

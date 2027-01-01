@@ -1,11 +1,12 @@
 import { expect } from '@jest/globals';
+import { keptItemErrorsIn } from '../../support/kept-item-errors';
 import { apiErrorDefinitions } from '../../support/api-error-definitions';
 import { syncRunOutcome } from '../../support/sync-run-payload';
 import { randomUUID } from 'node:crypto';
 import type { SyncableSportLeagueSeason } from '@poolmaster/shared/db';
 import type { RatingWeekSlot } from '../../../packages/core-api/src/modules/player-ratings/rating-facts-reader';
 import {
-  AdminOverrideCloseReason,
+  CodedError, AdminOverrideCloseReason,
   BackgroundJobStatus,
   BackgroundJobType,
   CompetitionFormat,
@@ -28,10 +29,10 @@ import {
   SyncWriteSubject,
   StartPrecision,
   SeasonScheduleState,
+  JobErrorType,
 } from '@poolmaster/shared/domain';
 import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
-import { ProviderSeasonScheduleError } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
 import type { SeasonScheduleFeedWrite, SeasonScheduleStateService } from '../../../packages/core-api/src/modules/sport-catalog/season-schedule-state-service';
 import { type CoveredEventUnlisted, type ProviderEventsKeptCurrent, type ProviderSeasonImport, type SlotCheck, type SportEventService } from '../../../packages/core-api/src/modules/events/service';
@@ -41,7 +42,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, testJobStarts, withTestJobStart, viaSweep, calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { inMemorySyncRuns } from '../../support/in-memory-sync-runs';
 import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
-import { inParts } from '../../support/fetch-then-write';
+import { inPartsWithItems } from '../../support/fetch-then-write';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { post, reg } from '../../support/provider-places';
 import { mockFn } from '../../support/mock-fn';
@@ -127,6 +128,8 @@ function build(options: {
   teams?: ProviderParticipant[];
   /** The weeks a short rating window names, newest first; none when omitted. */
   ratingWeeks?: RatingWeekSlot[];
+  /** The read of each calendar-week competition's first game; it reads none unless given. */
+  firstGamesRead?: () => Promise<never[]>;
   /** The regular-season games the provider lists in any week asked for; none when omitted. */
   regularSeasonGames?: ProviderRegularSeasonGame[];
   /** Whether the Season already has team rows; none when omitted. */
@@ -218,7 +221,7 @@ function build(options: {
     sportLeagues,
     seasons,
     seasonSchedule,
-    firstGames: { read: async () => [], write: async () => [] },
+    firstGames: { read: options.firstGamesRead ?? (async () => []), write: async () => [] },
     seasonScheduleStates,
     ratingWindow: { windowSlotsNeeded: async () => options.ratingWeeks ?? [] },
     slotStatuses,
@@ -234,7 +237,7 @@ function build(options: {
     ...(options.ownClock ? {} : { now: () => now }),
   }), { parts: viaJobHandler });
   // The job's parts as the runner runs them, for a test about what the job does.
-  const sync = Object.assign(job, { run: (...args: Parameters<LeagueEventsSync['parts']>) => viaJobHandler(() => inParts(job.parts(...args))) });
+  const sync = Object.assign(job, { run: (...args: Parameters<LeagueEventsSync['parts']>) => viaJobHandler(() => inPartsWithItems(job.parts(...args))) });
   const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, 
     unitOfWork: passThroughUnitOfWork,
     jobs,
@@ -398,9 +401,9 @@ describe('LeagueEventsSync', () => {
       const { syncNow, jobs } = build({ leagues: [unsynced], seasons });
 
       await expect(syncNow({ sportLeagueId: randomUUID(), requestedByUserId: randomUUID() }))
-        .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
+        .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND' });
       await expect(syncNow({ sportLeagueId: unsynced.id, requestedByUserId: randomUUID() }))
-        .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_SYNCED', statusCode: 422 });
+        .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_SYNCED' });
       expect(jobs.rows).toHaveLength(0);
     });
 
@@ -440,9 +443,9 @@ describe('LeagueEventsSync', () => {
       const { syncNow, jobs } = build({ leagues: [pga], seasons, wakes: false });
 
       await expect(syncNow({ sportLeagueId: pga.id, sportLeagueSeasonId: randomUUID(), requestedByUserId: randomUUID() }))
-        .rejects.toMatchObject({ code: 'SPORT_LEAGUE_SEASON_NOT_FOUND', statusCode: 404 });
+        .rejects.toMatchObject({ code: 'SPORT_LEAGUE_SEASON_NOT_FOUND' });
       await expect(syncNow({ sportLeagueId: pga.id, sportLeagueSeasonId: own.next.id, requestedByUserId: randomUUID() }))
-        .rejects.toMatchObject({ code: 'SPORT_LEAGUE_SEASON_NOT_MAPPED', statusCode: 422 });
+        .rejects.toMatchObject({ code: 'SPORT_LEAGUE_SEASON_NOT_MAPPED' });
       expect(jobs.rows).toHaveLength(0);
     });
   });
@@ -1055,7 +1058,10 @@ describe('LeagueEventsSync', () => {
         .mockRejectedValue(new Error('The provider answered 500'));
       const { sync, findings } = build({ leagues: [pga], seasons, listSeasonEvents });
 
-      await expect(sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: pga.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE })).rejects.toThrow('The provider answered 500');
+      const answer = await endOfAnswer(await sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: pga.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE }));
+
+      // Every Season's read failed: not one item done, which the runner ends FAILED.
+      expect(answer).toMatchObject({ itemErrors: { done: 0, failed: [{ error: 'The provider answered 500' }, { error: 'The provider answered 500' }] } });
 
       expect(findings.resolveOfLeagueOfProviderNotSeenSince).not.toHaveBeenCalledWith(PROVIDER_ROW, expect.objectContaining({ kind: ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON }));
     });
@@ -1481,17 +1487,17 @@ describe('LeagueEventsSync', () => {
       expect(inProgress.map(([, update]) => [update.stats['seasonsDone'], update.stats['seasonCount'], update.changedCount])).toEqual([[1, 2, null], [2, 2, null]]);
     });
 
-    it('fails the job at once, with no retry, when the provider\'s plan refuses the league, and marks its run FAILED with the code', async () => {
+    it('fails the job at once, with no retry and not one Season done, when the provider\'s plan refuses the league, and marks its run FAILED with the code', async () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const pga = syncedLeague(seasons);
       const listSeasonEvents = jest.fn<ReturnType<ListSeasonEvents>, Parameters<ListSeasonEvents>>()
-        .mockRejectedValue(new ProviderSeasonScheduleError('Your plan does not include the PGA TOUR.', 'PROVIDER_LEAGUE_REFUSED', 422));
+        .mockRejectedValue(new CodedError('PROVIDER_LEAGUE_REFUSED', 'Your plan does not include the PGA TOUR.'));
       const { runner, jobs, syncRuns, logger, queueScheduled } = build({ leagues: [pga], seasons, listSeasonEvents });
 
       await queueScheduled();
       await runner.drain();
 
-      expect(jobs.rows[0]).toMatchObject({ status: BackgroundJobStatus.FAILED, attempts: 1, lastError: expect.stringContaining('PROVIDER_LEAGUE_REFUSED') });
+      expect(jobs.rows[0]).toMatchObject({ status: BackgroundJobStatus.FAILED, attempts: 1, itemErrorCount: 2, errorType: JobErrorType.NO_ITEM_DONE, lastError: expect.stringContaining('Your plan does not include the PGA TOUR.') });
       expect(syncRuns.rows[0]).toMatchObject({ status: ProviderSyncRunStatus.FAILED });
       expect(syncRuns.move.mock.calls.at(-1)?.[1].details).toMatchObject({
         failurePayload: { error: { code: 'PROVIDER_LEAGUE_REFUSED', message: 'Your plan does not include the PGA TOUR.' } },
@@ -1503,7 +1509,7 @@ describe('LeagueEventsSync', () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const pga = syncedLeague(seasons);
       const listSeasonEvents = jest.fn<ReturnType<ListSeasonEvents>, Parameters<ListSeasonEvents>>()
-        .mockRejectedValue(new ProviderSeasonScheduleError('BALLDONTLIE reads no enabled league with the code "xfl" for this sport.', 'PROVIDER_LEAGUE_UNKNOWN', 422));
+        .mockRejectedValue(new CodedError('PROVIDER_LEAGUE_UNKNOWN', 'BALLDONTLIE reads no enabled league with the code "xfl" for this sport.'));
       const { runner, jobs, syncRuns, findings, sourceResolves, queueScheduled } = build({ leagues: [pga], seasons, listSeasonEvents });
 
       await queueScheduled();
@@ -1519,7 +1525,7 @@ describe('LeagueEventsSync', () => {
       }]);
       // Only the check of the league's own Seasons, which a failed read does not touch, resolves anything.
       expect(sourceResolves().map(([, , subject]) => subject.kind)).toEqual([ProviderSyncFindingKind.SEASON_MISSING]);
-      expect(jobs.rows[0]).toMatchObject({ status: BackgroundJobStatus.FAILED, attempts: 1, lastError: expect.stringContaining('PROVIDER_LEAGUE_UNKNOWN') });
+      expect(jobs.rows[0]).toMatchObject({ status: BackgroundJobStatus.FAILED, attempts: 1, itemErrorCount: 2, lastError: expect.stringContaining('reads no enabled league with the code') });
       expect(syncRuns.rows[0]).toMatchObject({ status: ProviderSyncRunStatus.FAILED });
     });
 
@@ -1539,7 +1545,7 @@ describe('LeagueEventsSync', () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const pga = syncedLeague(seasons);
       const listSeasonEvents = jest.fn<ReturnType<ListSeasonEvents>, Parameters<ListSeasonEvents>>()
-        .mockRejectedValue(new ProviderSeasonScheduleError('Your plan does not include the PGA TOUR.', 'PROVIDER_LEAGUE_REFUSED', 422));
+        .mockRejectedValue(new CodedError('PROVIDER_LEAGUE_REFUSED', 'Your plan does not include the PGA TOUR.'));
       const { runner, findings, queueScheduled } = build({ leagues: [pga], seasons, listSeasonEvents });
 
       await queueScheduled();
@@ -1548,7 +1554,7 @@ describe('LeagueEventsSync', () => {
       expect(findings.raiseOfProvider).not.toHaveBeenCalledWith(expect.anything(), [expect.objectContaining({ kind: ProviderSyncFindingKind.PROVIDER_LEAGUE_UNKNOWN })]);
     });
 
-    it('leaves a failure a retry may fix, such as the provider being unreachable, for the runner to try again, keeping the Seasons it finished on the run', async () => {
+    it('completes the job and its run with item errors when the provider is unreachable for one Season, queues no retry, and keeps the Seasons it finished on the run', async () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const pga = syncedLeague(seasons);
       const listSeasonEvents = jest.fn<ReturnType<ListSeasonEvents>, Parameters<ListSeasonEvents>>(async (sportLeagueId, providerSeasonId) => {
@@ -1560,11 +1566,12 @@ describe('LeagueEventsSync', () => {
       await queueScheduled();
       await runner.drain();
 
-      expect(jobs.rows[0]).toMatchObject({ status: BackgroundJobStatus.QUEUED, attempts: 1, lastError: 'vendor unavailable' });
-      expect(syncRuns.rows[0]).toMatchObject({ status: ProviderSyncRunStatus.FAILED, errorMessage: 'vendor unavailable', stats: { skipped: 1, alreadyStarted: 0, writeRows: 1, writeCreated: 1 }, changedCount: null, errorCount: 1 });
-      // The failed run opens its SYNC_FAILED finding (#2092).
-      expect(findings.checkRunOutcome).toHaveBeenCalledWith(expect.objectContaining({ id: syncRuns.rows[0]?.id }), ProviderSyncRunStatus.FAILED);
-      expect(findings.checkRunOutcome).not.toHaveBeenCalledWith(expect.anything(), ProviderSyncRunStatus.COMPLETED);
+      expect(jobs.rows[0]).toMatchObject({ status: BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS, attempts: 1, itemErrorCount: 1, changedCount: 1 });
+      expect(jobs.rows[0]?.lastError).toBeUndefined();
+      expect(syncRuns.rows[0]).toMatchObject({ status: ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS, errorMessage: null, stats: { skipped: 1, alreadyStarted: 0, writeRows: 1, writeCreated: 1 }, changedCount: 1, errorCount: 1 });
+      // The run's outcome is checked as what it is; until the item-errors finding is built the failed-sync finding stands for it.
+      expect(findings.checkRunOutcome).toHaveBeenCalledTimes(1);
+      expect(findings.checkRunOutcome).toHaveBeenCalledWith(expect.objectContaining({ id: syncRuns.rows[0]?.id }), ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS);
     });
 
     it('marks the run an earlier try left IN_PROGRESS as interrupted, then records its own', async () => {
@@ -1591,7 +1598,7 @@ describe('LeagueEventsSync', () => {
 
     // The lease between Seasons is the runner's, renewed between parts (#3005): proved in
     // background-job-runner.test.ts for every job in parts.
-    it('still syncs the next Season when one Season\'s read fails, then fails the run naming the failed parts and leaves the job for a retry (#3005)', async () => {
+    it('still syncs the next Season when one Season\'s read fails, then ends the run and the job completed with item errors, naming the failed Season once though two of its parts failed', async () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const own = seasonsOf();
       const pga = syncedLeague(seasons, {}, own);
@@ -1606,10 +1613,27 @@ describe('LeagueEventsSync', () => {
 
       // The current Season's read failed first; the next Season was still read and imported.
       expect(importInputs(sportEvents).map((input) => input.sportLeagueSeasonId)).toEqual([own.next.id]);
-      expect(jobs.rows[0]).toMatchObject({ status: BackgroundJobStatus.QUEUED, attempts: 1, lastError: 'vendor unavailable' });
-      expect(syncRuns.rows[0]).toMatchObject({ status: ProviderSyncRunStatus.FAILED, errorMessage: 'vendor unavailable' });
-      // The closing write names the failed part, and keeps what the Season that ran wrote.
-      expect(syncRuns.move.mock.calls.at(-1)?.[1].details).toMatchObject({ failedParts: [`season-teams:${own.current.id}`, `season:${own.current.id}`], seasons: [expect.objectContaining({ sportLeagueSeasonId: own.next.id })] });
+      const failedSeason = { name: 'season', subjectId: own.current.id, errorType: JobErrorType.OTHER, error: 'vendor unavailable' };
+      expect(jobs.rows[0]).toMatchObject({ status: BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS, attempts: 1, itemErrorCount: 1 });
+      expect(keptItemErrorsIn(jobs.rows[0]?.result)).toEqual({ count: 1, items: [failedSeason] });
+      expect(syncRuns.rows[0]).toMatchObject({ status: ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS, errorMessage: null, errorCount: 1 });
+      // The closing write names the failed Season, and keeps what the Season that ran wrote.
+      const details = syncRuns.move.mock.calls.at(-1)?.[1].details;
+      expect(details).toMatchObject({ itemErrors: { count: 1, items: [failedSeason] }, seasons: [expect.objectContaining({ sportLeagueSeasonId: own.next.id })] });
+      expect(details).not.toHaveProperty('failedParts');
+    });
+
+    it('answers a failed part that is no Season as an item of its own, by the part\'s name, with every Season done', async () => {
+      const seasons = new Map<string, SyncableSportLeagueSeason[]>();
+      const pga = syncedLeague(seasons);
+      const { runner, jobs, syncRuns, queueScheduled } = build({ leagues: [pga], seasons, firstGamesRead: () => Promise.reject(new Error('first games unavailable')) });
+
+      await queueScheduled();
+      await runner.drain();
+
+      expect(jobs.rows[0]).toMatchObject({ status: BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS, itemErrorCount: 1 });
+      expect(keptItemErrorsIn(jobs.rows[0]?.result)).toEqual({ count: 1, items: [{ name: 'first-games', errorType: JobErrorType.OTHER, error: 'first games unavailable' }] });
+      expect(syncRuns.rows[0]).toMatchObject({ status: ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS, errorCount: 1 });
     });
 
     it('fails at once, recording no run, for a league gone or no longer synced', async () => {

@@ -15,7 +15,7 @@
  */
 import type { EventLockGame, GameLockWrites, SlotLockWrites, SlotPlayWriter, SportEventRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import {
-  adminLockLatest,
+  CodedError, adminLockLatest,
   adminLockOptions,
   adminLockSetRefusal,
   earliestLock,
@@ -48,7 +48,6 @@ import { DomainEventType, type ContestLocksMoved } from '../domain-events/domain
 import type { EventLockRule } from '../sport-catalog/lock-rule-reader';
 import type { EventLocks, EventLocksReads, EventLockSlot } from './event-locks-reader';
 import type { SportEventChangedNotice } from '../notifications/contest-notices';
-import { SportEventError } from './errors';
 import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
 
 /**
@@ -104,16 +103,6 @@ export interface LockTimeServiceDeps {
   /** The clock a lock is judged passed by (one clock, #3082). */
   now: Clock;
 }
-
-const REFUSAL_STATUS: { readonly [Refusal in LockSetRefusal | LockClearRefusal]: number } = {
-  CHAMPIONSHIP_YEAR_CLOSED: 409,
-  LOCK_NOT_TAKEN: 409,
-  LOCK_PASSED: 409,
-  LOCK_NOT_SET_BY_ADMIN: 409,
-  LOCK_NOT_COMPUTED: 409,
-  LOCK_NOT_AHEAD: 422,
-  LOCK_AFTER_START: 422,
-};
 
 const REFUSAL_MESSAGE: { readonly [Refusal in LockSetRefusal | LockClearRefusal]: string } = {
   CHAMPIONSHIP_YEAR_CLOSED: 'Its championship year is closing or settled: nothing in it is changed any more.',
@@ -265,7 +254,7 @@ export class LockTimeService {
       ? await this.deps.eventLocks.findSlotLocks({ sportEventId, seasonSlotId: subject.seasonSlotId })
       : await this.deps.eventLocks.findGameSlotLocks(sportEventId, subject.gameId);
     if (event !== null) return event;
-    if (!await this.deps.sportEvents.existsById(sportEventId)) throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
+    if (!await this.deps.sportEvents.existsById(sportEventId)) throw new CodedError('EVENT_NOT_FOUND', `Sport event ${sportEventId} was not found.`);
     throw rowNotFound(sportEventId, subject);
   }
 
@@ -305,14 +294,14 @@ interface EventLockMove {
   writes: LockWrites;
 }
 
-function refused(refusal: LockSetRefusal | LockClearRefusal): SportEventError {
-  return new SportEventError(REFUSAL_MESSAGE[refusal], refusal satisfies ApiErrorCode, REFUSAL_STATUS[refusal]);
+function refused(refusal: LockSetRefusal | LockClearRefusal): CodedError {
+  return new CodedError(refusal satisfies ApiErrorCode, REFUSAL_MESSAGE[refusal]);
 }
 
-function rowNotFound(sportEventId: string, subject: AdminLockSubject): SportEventError {
+function rowNotFound(sportEventId: string, subject: AdminLockSubject): CodedError {
   return 'seasonSlotId' in subject
-    ? new SportEventError(`Sport event ${sportEventId} plays no Season slot ${subject.seasonSlotId}.`, 'LOCK_SLOT_NOT_FOUND', 404)
-    : new SportEventError(`Sport event ${sportEventId} has no Game ${subject.gameId}.`, 'LOCK_GAME_NOT_FOUND', 404);
+    ? new CodedError('LOCK_SLOT_NOT_FOUND', `Sport event ${sportEventId} plays no Season slot ${subject.seasonSlotId}.`)
+    : new CodedError('LOCK_GAME_NOT_FOUND', `Sport event ${sportEventId} has no Game ${subject.gameId}.`);
 }
 
 function rowOf(event: EventLocks, subject: AdminLockSubject): AdminLockRow {

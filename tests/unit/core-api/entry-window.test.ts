@@ -4,13 +4,24 @@
  * contest's pages open on.
  */
 import { squaresGameOf } from '../../support/match-sides';
-import { LeagueStatus, ContestStatus, MatchFormat, SeasonSlotStatus, ContestType, SportEventStatus, hasSportEventStarted, PickWindowScope, SlotPicksRefusal } from '@poolmaster/shared/domain';
 import {
+  LeagueStatus,
+  ContestStatus,
+  MatchFormat,
+  SeasonSlotStatus,
+  ContestType,
+  SportEventStatus,
+  hasSportEventStarted,
+  PickWindowScope,
+  SlotPicksRefusal,
   ContestCutoffKind,
   PickWindow,
+} from '@poolmaster/shared/domain';
+import {
   areContestEntriesOpen,
   areEventPicksOpen,
-  areEventPicksRevealed, picksRevealOf,
+  areEventPicksRevealed,
+  picksRevealOf,
   areMatchPicksOpen,
   areMatchPicksRevealed,
   contestCutoff,

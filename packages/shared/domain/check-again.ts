@@ -7,6 +7,7 @@ import { ContestStatus, SeasonSlotStatus } from '@poolmaster/contract';
 import { comingSoonFrom } from './contest-event-group';
 import { startingSlotOf } from './contest-events';
 import type { ContestCoveredSlot } from './types';
+import { MINUTE_MS } from './durations';
 import { hasContestBegun, isContestInSetUp } from './contest-status';
 
 /** When an answer was given and when to read it again, worked out for one request and never kept with it. */
@@ -16,7 +17,7 @@ export interface CheckTimes {
 }
 
 /** How long before its lock a contest is watched (Derek 2026-12-28): until then nothing moves its status on its own. */
-const WATCH_BEFORE_LOCK_MS = 30 * 60 * 1000;
+const WATCH_BEFORE_LOCK_MS = 30 * MINUTE_MS;
 /** How often what is watched is read again (Derek 2026-12-28). */
 const WATCH_EVERY_MS = 30 * 1000;
 

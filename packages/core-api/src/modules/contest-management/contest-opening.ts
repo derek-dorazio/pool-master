@@ -25,9 +25,10 @@ import {
   type SportLeagueEvent,
   type SportLeagueSeasonSlot,
   type SportEvent,
+  ContestCutoffKind,
 } from '@poolmaster/shared/domain';
 import { evaluateEventOperationalState } from '../events/operational-timing';
-import { ContestCutoffKind, cutoffTiming, slotWaitsForFeedingGames, type EventTiming } from '../contests/entry-window';
+import { cutoffTiming, slotWaitsForFeedingGames, type EventTiming } from '../contests/entry-window';
 import type { ContestCreateSportEventReader, ContestCreateSportEventState } from './service';
 import { picksWeekByWeek, weeklyGamesWait } from './event-games';
 

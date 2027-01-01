@@ -13,7 +13,7 @@ import type {
   ProviderSyncRunMoveWrite,
   ProviderSyncRunOfJob,
 } from '@poolmaster/shared/db';
-import { ProviderSyncKind, ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, SYNC_RUN_FAIL, type BackgroundJobRequest, type ProviderCode, type ProviderSyncRun, type ProviderSyncRunCounts, type ProviderSyncRunOutcome, type ProviderSyncRunWithDetails } from '@poolmaster/shared/domain';
+import { ProviderSyncKind, ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, SYNC_RUN_FAIL, SYNC_RUN_FINISHED_STATUSES, syncRunFinished, type BackgroundJobRequest, type ProviderCode, type ProviderSyncRun, type ProviderSyncRunCounts, type ProviderSyncRunOutcome, type ProviderSyncRunWithDetails } from '@poolmaster/shared/domain';
 import { SPORT_LEAGUE_SPORT_SELECT, type SportLeagueSportRow } from './sport-of';
 import { toJsonValue } from './prisma-json-value';
 import type { ClientFor, TransactionClientFor } from '../composition/model-owners';
@@ -22,10 +22,10 @@ import type { ClientFor, TransactionClientFor } from '../composition/model-owner
 const PAGE_RUN_SELECT = { id: true, kind: true, status: true, createdAt: true, startedAt: true, outcomeCode: true, errorMessage: true, changedCount: true } as const satisfies Prisma.ProviderSyncRunSelect;
 type PageRunRow = Prisma.ProviderSyncRunGetPayload<{ select: typeof PAGE_RUN_SELECT }>;
 
-/** Each kind's run: of two written in the same instant either is the latest, and the first read is kept. A run that did not complete says nothing of what it changed. */
+/** Each kind's run: of two written in the same instant either is the latest, and the first read is kept. A run that did not finish its work says nothing of what it changed. */
 function oneRunPerKind(runs: readonly PageRunRow[]): SportLeaguePageRun[] {
   const byKind = new Map<string, SportLeaguePageRun>();
-  for (const run of runs) if (!byKind.has(run.kind)) byKind.set(run.kind, { ...run, changedCount: run.status === ProviderSyncRunStatus.COMPLETED ? run.changedCount : null });
+  for (const run of runs) if (!byKind.has(run.kind)) byKind.set(run.kind, { ...run, changedCount: syncRunFinished(run.status) ? run.changedCount : null });
   return [...byKind.values()];
 }
 
@@ -64,7 +64,7 @@ export class PrismaProviderSyncRunRepository implements ProviderSyncRunRepositor
     if (sportEventIds.length === 0) return new Map();
     const changed = await this.prisma.providerSyncRun.groupBy({
       by: ['sportEventId'],
-      where: { sportEventId: { in: [...sportEventIds] }, kind: ProviderSyncKind.SCORES, status: ProviderSyncRunStatus.COMPLETED, changedCount: { gt: 0 } },
+      where: { sportEventId: { in: [...sportEventIds] }, kind: ProviderSyncKind.SCORES, status: { in: [...SYNC_RUN_FINISHED_STATUSES] }, changedCount: { gt: 0 } },
       _max: { createdAt: true },
     });
     return new Map(changed.flatMap(({ sportEventId, _max }) => (sportEventId === null || _max.createdAt === null ? [] : [[sportEventId, _max.createdAt] as const])));
@@ -206,7 +206,7 @@ export class PrismaProviderSyncRunRepository implements ProviderSyncRunRepositor
     // One grouped read over the window, on the created_at index.
     const groups = await this.prisma.providerSyncRun.groupBy({
       by: ['providerId', 'status'],
-      where: { createdAt: { gte: since }, status: { in: [ProviderSyncRunStatus.COMPLETED, ProviderSyncRunStatus.FAILED] } },
+      where: { createdAt: { gte: since }, status: { in: [...SYNC_RUN_FINISHED_STATUSES, ProviderSyncRunStatus.FAILED] } },
       _count: { _all: true },
     });
     const counts = new Map<string, ProviderSyncRunCounts>();

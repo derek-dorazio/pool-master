@@ -17,7 +17,7 @@
  * only while no side of its round names it, so a set round never counts it twice.
  */
 
-import { isMatchUnplayed, reseedsNextSlot, MatchStatus, sideParticipantId, winnerParticipantId, type SportEventRoundMatchStructure, itemAt } from '@poolmaster/shared/domain';
+import { isMatchUnplayed, reseedsNextSlot, MatchStatus, sideParticipantId, winnerParticipantId, type SportEventRoundMatchStructure, itemAt, RESEED_HOST_SIDE_NUMBER, RESEED_VISITOR_SIDE_NUMBER, RESEED_SIDE_NUMBERS } from '@poolmaster/shared/domain';
 
 /** Both sides of one match of a reseeded round, as the admin sets them: the host on side 2. */
 export interface RoundMatchup {
@@ -37,7 +37,7 @@ export interface ReseedBye {
 
 /** The byes entering a round that no side of the round names yet: once placed, a bye holds its side. */
 function byesToCome(round: readonly Pick<SportEventRoundMatchStructure, 'id' | 'sides' | 'roundNumber'>[], roundNumber: number, byes: readonly ReseedBye[]): ReseedBye[] {
-  const named = new Set(round.flatMap((match) => SIDES.map((side) => sideOf(match, side))));
+  const named = new Set(round.flatMap((match) => RESEED_SIDE_NUMBERS.map((side) => sideOf(match, side))));
   return byes.filter((bye) => bye.roundNumber === roundNumber && !named.has(bye.sportEventParticipantId));
 }
 
@@ -61,7 +61,7 @@ function teamGroupsOf(bracket: readonly Pick<SportEventRoundMatchStructure, 'id'
   const ordered = [...bracket].sort((left, right) => left.roundNumber - right.roundNumber || left.matchNumber - right.matchNumber);
   for (const match of ordered) {
     if (match.seedGroupId === null) continue;
-    for (const side of SIDES) {
+    for (const side of RESEED_SIDE_NUMBERS) {
       const rowId = sideOf(match, side);
       if (rowId !== null && !groups.has(rowId)) groups.set(rowId, { seedGroupId: match.seedGroupId, seedGroupName: match.seedGroupName });
     }
@@ -89,15 +89,6 @@ interface EnteringTeam {
   /** The match and side it already holds in the round: a bye's, or a link's winner's. */
   fixedAt: { matchNumber: number; sideNumber: number } | null;
 }
-
-/**
- * The side the host of a reseeded game takes, and its visitor's (#2016): side 2 is the home side,
- * as the sync places a home team.
- */
-const HOST_SIDE = 2;
-const VISITOR_SIDE = 1;
-/** A match's sides by number, the host's first. */
-const SIDES = [HOST_SIDE, VISITOR_SIDE] as const;
 
 function sideOf(match: Pick<SportEventRoundMatchStructure, 'id' | 'sides'>, sideNumber: number): string | null {
   return sideParticipantId(match, sideNumber);
@@ -196,7 +187,7 @@ export function findReseededPlaceGaps(bracket: readonly SportEventRoundMatchStru
     for (const group of seedGroupsOf([...round, ...unlinkedBefore, ...comingByes])) {
       const openPlaces = round
         .filter((match) => match.seedGroupId === group.seedGroupId)
-        .flatMap((match) => SIDES.filter((side) => sideOf(match, side) === null && !isLinked(fedSides, match.id, side)))
+        .flatMap((match) => RESEED_SIDE_NUMBERS.filter((side) => sideOf(match, side) === null && !isLinked(fedSides, match.id, side)))
         .length;
       const winnersToCome = unlinkedBefore.filter((match) => match.seedGroupId === group.seedGroupId).length
         + comingByes.filter((bye) => bye.seedGroupId === group.seedGroupId).length;
@@ -230,9 +221,9 @@ export function findUnevenReseedGroups(bracket: readonly SportEventRoundMatchStr
     // A team already named on a groupless match of the round that did not play the round before
     // (a bye placed there) counts with them; a placed winner is counted by its match already.
     const previous = bracket.filter((match) => match.roundNumber === roundNumber - 1);
-    const playedBefore = new Set(previous.flatMap((match) => SIDES.map((side) => sideOf(match, side))));
+    const playedBefore = new Set(previous.flatMap((match) => RESEED_SIDE_NUMBERS.map((side) => sideOf(match, side))));
     const named = round.filter((match) => match.seedGroupId === null)
-      .flatMap((match) => SIDES.map((side) => sideOf(match, side)))
+      .flatMap((match) => RESEED_SIDE_NUMBERS.map((side) => sideOf(match, side)))
       .flatMap((rowId) => (rowId === null || playedBefore.has(rowId) ? [] : [owners.get(rowId) ?? NO_GROUP]));
     const toCome = [
       ...bracket.filter((match) => match.roundNumber === roundNumber - 1 && match.advancesToMatchId === null),
@@ -373,13 +364,13 @@ function enteringTeams(bracket: readonly SportEventRoundMatchStructure[], roundN
   const byMatchNumber = (left: SportEventRoundMatchStructure, right: SportEventRoundMatchStructure) => left.matchNumber - right.matchNumber;
   const previous = bracket.filter((match) => match.roundNumber === roundNumber - 1).sort(byMatchNumber);
   const round = bracket.filter((match) => match.roundNumber === roundNumber).sort(byMatchNumber);
-  const playedBefore = new Set(previous.flatMap((match) => SIDES.map((side) => sideOf(match, side))).filter((id): id is string => id !== null));
+  const playedBefore = new Set(previous.flatMap((match) => RESEED_SIDE_NUMBERS.map((side) => sideOf(match, side))).filter((id): id is string => id !== null));
   const fedSides = linkedSides(previous);
   const owners = teamGroupsOf(bracket, byes);
   const ownGroupOf = (rowId: string, fallback: SeedGroupRef): SeedGroupRef => owners.get(rowId) ?? fallback;
   const fixed = new Map<string, EnteringTeam>();
   for (const match of round) {
-    for (const side of SIDES) {
+    for (const side of RESEED_SIDE_NUMBERS) {
       const rowId = sideOf(match, side);
       if (rowId === null) continue;
       if (isLinked(fedSides, match.id, side) || !playedBefore.has(rowId)) {
@@ -447,7 +438,7 @@ export function proposeRoundMatchups(
       const [better, worse] = pair;
       const other = holder === better ? worse : better;
       const [host, visitor] = holder === undefined ? [better, worse] as const
-        : holder.fixedAt?.sideNumber === VISITOR_SIDE ? [other, holder] as const : [holder, other] as const;
+        : holder.fixedAt?.sideNumber === RESEED_VISITOR_SIDE_NUMBER ? [other, holder] as const : [holder, other] as const;
       placed.set(matchNumber, { host: host.sportEventParticipantId, visitor: visitor.sportEventParticipantId });
     }
   }
@@ -457,8 +448,8 @@ export function proposeRoundMatchups(
       ? [{
         matchNumber: match.matchNumber,
         sides: [
-          { sideNumber: VISITOR_SIDE, sportEventParticipantId: sides.visitor },
-          { sideNumber: HOST_SIDE, sportEventParticipantId: sides.host },
+          { sideNumber: RESEED_VISITOR_SIDE_NUMBER, sportEventParticipantId: sides.visitor },
+          { sideNumber: RESEED_HOST_SIDE_NUMBER, sportEventParticipantId: sides.host },
         ].sort((left, right) => left.sideNumber - right.sideNumber),
       }]
       : [];
@@ -500,7 +491,7 @@ export function findRoundMatchupProblems(
   for (const matchup of given.values()) {
     const match = byNumber.get(matchup.matchNumber);
     if (!match) continue;
-    for (const side of SIDES) {
+    for (const side of RESEED_SIDE_NUMBERS) {
       const rowId = matchup.sides.find((each) => each.sideNumber === side)?.sportEventParticipantId;
       const where = `match ${matchup.matchNumber} side ${side}`;
       const team = rowId === undefined ? undefined : teams.get(rowId);
@@ -512,7 +503,7 @@ export function findRoundMatchupProblems(
       seen.add(rowId);
       if (team.seedGroupId !== match.seedGroupId) {
         problems.push(`${where} names a team from ${team.seedGroupName ?? 'no region'}, but the match is in ${match.seedGroupName ?? 'no region'}`);
-      } else if (match.seedGroupId === null && side === HOST_SIDE) {
+      } else if (match.seedGroupId === null && side === RESEED_HOST_SIDE_NUMBER) {
         const problem = crossGroupProblem(matchup, teams, poolCounts);
         if (problem !== null) problems.push(`match ${matchup.matchNumber} ${problem}`);
       }

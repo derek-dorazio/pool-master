@@ -1,5 +1,5 @@
 import type { Clock } from '../../core/clock';
-import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyRequest } from 'fastify';
 import type {
   ContestConfigTemplateChoiceDto,
   ContestConfigTemplateDto,
@@ -10,18 +10,8 @@ import type {
   ListContestConfigTemplatesQuery,
 } from '@poolmaster/shared/dto';
 import { toContestTypesCatalogResponse, toHowToPlayCatalogResponse } from '../../mappers/contest-management.mapper';
-import { sendError } from '../../core/error-handler';
 import type { ReadCache } from '../../core/read-cache';
-import {
-  ContestConfigTemplateNotFoundError,
-  ContestConfigTemplateCoverageError,
-  ContestConfigTemplateRankedTopNError,
-  ContestConfigTemplateRulesProblemError,
-  ContestConfigTemplateRulesMismatchError,
-  ContestConfigTemplateScoringMismatchError,
-  type ContestConfigTemplateService,
-  type ContestTypeCatalogSport,
-} from './service';
+import { type ContestConfigTemplateService, type ContestTypeCatalogSport } from './service';
 
 /** The public reads this container answered lately (#1181), by what each asked; an update that lands clears them. */
 export interface ContestConfigTemplateReadCaches {
@@ -82,38 +72,14 @@ export function createContestConfigTemplateHandlers(
       Params: { templateId: string };
       Body: UpdateContestConfigTemplateRequest;
     }>,
-    reply: FastifyReply,
   ) {
-    try {
-      const template = await service.updateTemplate(
-        request.params.templateId,
-        request.body,
-      );
-      lists.clear();
-      caches.choices.clear();
-      caches.catalog.clear();
-      return { template };
-    } catch (error) {
-      if (error instanceof ContestConfigTemplateNotFoundError) {
-        return sendError(reply, 'CONTEST_CONFIG_TEMPLATE_NOT_FOUND');
-      }
-      if (error instanceof ContestConfigTemplateRulesMismatchError) {
-        return sendError(reply, 'CONTEST_CONFIG_TEMPLATE_RULES_MISMATCH');
-      }
-      if (error instanceof ContestConfigTemplateScoringMismatchError) {
-        return sendError(reply, 'CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH');
-      }
-      if (error instanceof ContestConfigTemplateRankedTopNError) {
-        return sendError(reply, error.code);
-      }
-      if (error instanceof ContestConfigTemplateRulesProblemError) {
-        return sendError(reply, error.code);
-      }
-      if (error instanceof ContestConfigTemplateCoverageError) {
-        return sendError(reply, error.code);
-      }
-
-      throw error;
-    }
+    const template = await service.updateTemplate(
+      request.params.templateId,
+      request.body,
+    );
+    lists.clear();
+    caches.choices.clear();
+    caches.catalog.clear();
+    return { template };
   }
 }

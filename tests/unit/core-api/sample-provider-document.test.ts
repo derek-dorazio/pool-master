@@ -78,20 +78,20 @@ describe('SampleProviderDocumentReader.read', () => {
   it('refuses 422 PROVIDER_TAKES_NO_DOCUMENTS where the kind\'s provider syncs on the schedule', async () => {
     const league = buildSportLeague({ id: LEAGUE.id, currentSeasonId: 'season-2026', syncProviders: syncedBy(SCHEDULED) });
 
-    await expect(sampleOf(asked(), { league })).rejects.toMatchObject({ statusCode: 422, code: 'PROVIDER_TAKES_NO_DOCUMENTS' });
+    await expect(sampleOf(asked(), { league })).rejects.toMatchObject({ code: 'PROVIDER_TAKES_NO_DOCUMENTS' });
   });
 
   it('refuses 409 PROVIDER_DOCUMENT_SCOPE_NOT_NAMED for a Season or an event the provider has no id for yet', async () => {
     const unnamed = buildSportEvent({ sportLeagueId: LEAGUE.id, syncProviderCode: ProviderCode.POOLMASTER, providerMappings: [] });
 
-    await expect(sampleOf(asked({ sportLeagueSeasonId: 'season-2027' }))).rejects.toMatchObject({ statusCode: 422, code: 'PROVIDER_DOCUMENT_SCOPE_NOT_NAMED' });
-    await expect(sampleOf(asked({ kind: ProviderSyncKind.FIELD, sportEventId: unnamed.id }), { event: unnamed })).rejects.toMatchObject({ statusCode: 422, code: 'PROVIDER_DOCUMENT_SCOPE_NOT_NAMED' });
+    await expect(sampleOf(asked({ sportLeagueSeasonId: 'season-2027' }))).rejects.toMatchObject({ code: 'PROVIDER_DOCUMENT_SCOPE_NOT_NAMED' });
+    await expect(sampleOf(asked({ kind: ProviderSyncKind.FIELD, sportEventId: unnamed.id }), { event: unnamed })).rejects.toMatchObject({ code: 'PROVIDER_DOCUMENT_SCOPE_NOT_NAMED' });
   });
 
   it('refuses as the last loaded download does for a league, Season or event that is not there', async () => {
-    await expect(sampleOf(asked(), { league: null })).rejects.toMatchObject({ statusCode: 404, code: 'SPORT_LEAGUE_NOT_FOUND' });
-    await expect(sampleOf(asked({ kind: ProviderSyncKind.SCORES }))).rejects.toMatchObject({ statusCode: 422, code: 'PROVIDER_DOCUMENT_EVENT_REQUIRED' });
-    await expect(sampleOf(asked({ sportLeagueSeasonId: 'season-elsewhere' }))).rejects.toMatchObject({ statusCode: 404, code: 'SPORT_LEAGUE_SEASON_NOT_FOUND' });
+    await expect(sampleOf(asked(), { league: null })).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND' });
+    await expect(sampleOf(asked({ kind: ProviderSyncKind.SCORES }))).rejects.toMatchObject({ code: 'PROVIDER_DOCUMENT_EVENT_REQUIRED' });
+    await expect(sampleOf(asked({ sportLeagueSeasonId: 'season-elsewhere' }))).rejects.toMatchObject({ code: 'SPORT_LEAGUE_SEASON_NOT_FOUND' });
   });
 });
 

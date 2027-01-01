@@ -103,8 +103,8 @@ describe('SeasonScheduleStateService.read', () => {
   });
 
   it('refuses an unknown sport league with 404 SPORT_LEAGUE_NOT_FOUND and a Season not of the league with 404 SPORT_LEAGUE_SEASON_NOT_FOUND', async () => {
-    await expect(build({ league: false }).service.read(LEAGUE, SEASON)).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
-    await expect(build().service.read(LEAGUE, 'season-elsewhere')).rejects.toMatchObject({ code: 'SPORT_LEAGUE_SEASON_NOT_FOUND', statusCode: 404 });
+    await expect(build({ league: false }).service.read(LEAGUE, SEASON)).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND' });
+    await expect(build().service.read(LEAGUE, 'season-elsewhere')).rejects.toMatchObject({ code: 'SPORT_LEAGUE_SEASON_NOT_FOUND' });
   });
 });
 
@@ -134,8 +134,8 @@ describe('SeasonScheduleStateService.enterComplete', () => {
     const complete = build({ scheduleState: SeasonScheduleState.COMPLETE });
     const fed = build({ scheduleState: SeasonScheduleState.INCOMPLETE });
 
-    await expect(complete.service.enterComplete(LEAGUE, SEASON, ADMIN)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_SAME_AS_FEED', statusCode: 409 });
-    await expect(fed.service.enterComplete(LEAGUE, SEASON, ADMIN)).rejects.toMatchObject({ code: 'SEASON_SCHEDULE_STATE_FED', statusCode: 409 });
+    await expect(complete.service.enterComplete(LEAGUE, SEASON, ADMIN)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_SAME_AS_FEED' });
+    await expect(fed.service.enterComplete(LEAGUE, SEASON, ADMIN)).rejects.toMatchObject({ code: 'SEASON_SCHEDULE_STATE_FED' });
     expect([complete.written, complete.opened, fed.written, fed.opened]).toEqual([[], [], [], []]);
   });
 });
@@ -153,7 +153,7 @@ describe('SeasonScheduleStateService.writeByAdmin', () => {
   it('refuses a Season that is gone with 404 SPORT_LEAGUE_SEASON_NOT_FOUND', async () => {
     const { service } = build();
 
-    await expect(service.writeByAdmin({ ...SEASON_WHERE, sportLeagueSeasonId: 'season-gone' }, null, ADMIN, NOW)).rejects.toMatchObject({ code: 'SPORT_LEAGUE_SEASON_NOT_FOUND', statusCode: 404 });
+    await expect(service.writeByAdmin({ ...SEASON_WHERE, sportLeagueSeasonId: 'season-gone' }, null, ADMIN, NOW)).rejects.toMatchObject({ code: 'SPORT_LEAGUE_SEASON_NOT_FOUND' });
   });
 });
 
@@ -204,7 +204,7 @@ describe('SeasonScheduleStateService.fromFeed', () => {
   it('refuses a Season that is gone with 404 SPORT_LEAGUE_SEASON_NOT_FOUND, writing nothing', async () => {
     const { service, written } = build();
 
-    await expect(service.fromFeed({ sportLeagueId: LEAGUE, sportLeagueSeasonId: 'season-gone' }, SeasonScheduleState.COMPLETE, FEED)).rejects.toMatchObject({ code: 'SPORT_LEAGUE_SEASON_NOT_FOUND', statusCode: 404 });
+    await expect(service.fromFeed({ sportLeagueId: LEAGUE, sportLeagueSeasonId: 'season-gone' }, SeasonScheduleState.COMPLETE, FEED)).rejects.toMatchObject({ code: 'SPORT_LEAGUE_SEASON_NOT_FOUND' });
     expect(written).toEqual([]);
   });
 });

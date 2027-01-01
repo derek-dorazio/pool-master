@@ -61,7 +61,7 @@ describe('SportEventRoundService', () => {
     const { store, event, service } = setup();
 
     await expect(service.reschedule(event.id, [{ roundNumber: 5, scheduledDate: START }]))
-      .rejects.toMatchObject({ code: 'ROUND_NOT_FOUND', statusCode: 404 });
+      .rejects.toMatchObject({ code: 'ROUND_NOT_FOUND' });
     expect(store.roundRows).toEqual([]);
   });
 });

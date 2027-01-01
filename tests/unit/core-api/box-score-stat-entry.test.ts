@@ -9,6 +9,7 @@ import { factAt, standingOverrideOn } from '../../support/standing-overrides';
 import { buildProviderMapping, buildSportEvent, buildSportLeague } from '../../factories';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 import { sportEventRowOf } from '../../support/sport-event-reads';
+import { statusOf } from '../../support/api-error-definitions';
 
 // A root admin's box score stats for one player in one Game (#3284): on every event, a test event
 // included (#3870), each stat a correction over the feed, or a fill
@@ -150,7 +151,7 @@ describe('BoxScoreStatEntry.enter', () => {
     const test = entry({ isTest: true });
     const synced = entry();
 
-    await expect(test.service.enter(PLACE, [{ stat: SportStat.RUSHING_YARDS, value: 121 }], { userId: 'admin-1', note: null })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
+    await expect(test.service.enter(PLACE, [{ stat: SportStat.RUSHING_YARDS, value: 121 }], { userId: 'admin-1', note: null })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED' });
     await test.service.enter(PLACE, [{ stat: SportStat.RUSHING_YARDS, value: 121 }], ADMIN);
     await synced.service.enter(PLACE, [{ stat: SportStat.RUSHING_YARDS, value: 121 }], ADMIN);
 
@@ -168,7 +169,8 @@ describe('BoxScoreStatEntry.enter', () => {
   ] as const)('refuses %s, writing and opening nothing', async (_case, setup, stats, admin, code, statusCode) => {
     const { service, writeAdminStats, opened } = entry(setup);
 
-    await expect(service.enter(PLACE, stats, admin)).rejects.toMatchObject({ code, statusCode });
+    await expect(service.enter(PLACE, stats, admin)).rejects.toMatchObject({ code });
+    expect(statusOf(code)).toBe(statusCode);
 
     expect(writeAdminStats).not.toHaveBeenCalled();
     expect(opened).toEqual([]);
@@ -177,7 +179,7 @@ describe('BoxScoreStatEntry.enter', () => {
   it('refuses 422 BOX_SCORE_PLAYER_NOT_IN_GAME for a player the writer cannot place, opening no override', async () => {
     const { service, opened } = entry({ stored: [], placed: false });
 
-    await expect(service.enter(PLACE, [{ stat: SportStat.RUSHING_YARDS, value: 40 }], ADMIN)).rejects.toMatchObject({ code: 'BOX_SCORE_PLAYER_NOT_IN_GAME', statusCode: 422 });
+    await expect(service.enter(PLACE, [{ stat: SportStat.RUSHING_YARDS, value: 40 }], ADMIN)).rejects.toMatchObject({ code: 'BOX_SCORE_PLAYER_NOT_IN_GAME' });
 
     expect(opened).toEqual([]);
   });
@@ -186,7 +188,7 @@ describe('BoxScoreStatEntry.enter', () => {
     const correction = standingOverrideOn(GAME_ID, { id: 'held', subjectId: 'row-RUSHING_YARDS', kind: AdminOverrideKind.CORRECTION, heldFeedValue: 112, ...factAt(AdminOverrideFact.GAME_PLAYER_STAT) });
     const { service, writeAdminStats } = entry({ stored: [statRow(SportStat.RUSHING_YARDS, 121)], standing: [correction] });
 
-    await expect(service.enter(PLACE, [{ stat: SportStat.RUSHING_YARDS, value: 112 }], ADMIN)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_REMOVE_TO_RESTORE', statusCode: 409 });
+    await expect(service.enter(PLACE, [{ stat: SportStat.RUSHING_YARDS, value: 112 }], ADMIN)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_REMOVE_TO_RESTORE' });
 
     expect(writeAdminStats).not.toHaveBeenCalled();
   });

@@ -1,28 +1,9 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
-import type { ApiErrorCode } from '@poolmaster/contract';
 import type { ClientLogBatch } from '@poolmaster/shared/dto';
 import { SlidingWindowRateLimiter } from '../../core/sliding-window-rate-limiter';
+import { CodedError } from '@poolmaster/shared/domain';
 
-export class ClientLogBatchTooLargeError extends Error {
-  readonly code: ApiErrorCode = 'CLIENT_LOG_BATCH_TOO_LARGE';
-  readonly statusCode = 413;
-
-  constructor(message = 'Client log batch is too large') {
-    super(message);
-    this.name = 'ClientLogBatchTooLargeError';
-  }
-}
-
-export class ClientLogRateLimitError extends Error {
-  readonly code: ApiErrorCode = 'CLIENT_LOG_RATE_LIMITED';
-  readonly statusCode = 429;
-
-  constructor(message = 'Client log rate limit exceeded') {
-    super(message);
-    this.name = 'ClientLogRateLimitError';
-  }
-}
 
 type ClientLogEmitter = Pick<
   FastifyBaseLogger,
@@ -138,7 +119,7 @@ export class ClientLogService {
           maxBatchBytes: this.maxBatchBytes,
         },
       }, 'Rejected oversized client log batch');
-      throw new ClientLogBatchTooLargeError();
+      throw new CodedError('CLIENT_LOG_BATCH_TOO_LARGE', 'Client log batch is too large');
     }
   }
 
@@ -157,7 +138,7 @@ export class ClientLogService {
           rateLimitPerMinute: this.rateLimitPerMinute,
         },
       }, 'Rejected client log batch due to rate limiting');
-      throw new ClientLogRateLimitError();
+      throw new CodedError('CLIENT_LOG_RATE_LIMITED', 'Client log rate limit exceeded');
     }
   }
 }
