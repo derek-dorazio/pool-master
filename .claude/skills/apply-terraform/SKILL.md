@@ -53,7 +53,7 @@ export TF_VAR_jwt_secret="$(aws secretsmanager get-secret-value --region us-east
 export TF_VAR_db_password="$(aws secretsmanager get-secret-value --region us-east-2 \
   --secret-id poolmaster-qa-database-url --query SecretString --output text | sed -E 's#^postgresql://[^:]*:(.*)@[^@]*$#\1#')"
 
-# 3c. Only when the environment already has a BALLDONTLIE key: reuse it
+# 3c. Reuse the BALLDONTLIE key; the plan refuses without one
 export TF_VAR_balldontlie_api_key="$(aws secretsmanager get-secret-value --region us-east-2 \
   --secret-id poolmaster-qa-balldontlie-api-key --query SecretString --output text)"
 
