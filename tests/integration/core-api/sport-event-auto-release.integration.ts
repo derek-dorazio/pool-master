@@ -18,7 +18,6 @@ import { syncLeagueTo } from '../../support/league-sync';
 import { newTemplateRulesConfigurationId, testRules } from '../../support/rules-configuration';
 import { newTemplateScoringConfigurationId } from '../../support/scoring-configuration';
 import { sportPlay } from '../../support/sport-play';
-import { standardPricingIn } from '../../support/budget-pricing';
 import { sportRowKeys } from '../../support/sport-rows';
 import { linkTestSlot } from '../../support/test-slots';
 import {
@@ -32,6 +31,7 @@ import {
   teardownIntegrationTests,
   integrationJobUnitOfWork,
   integrationOwners,
+  withoutJsonBodyHeaders,
 } from '../helpers';
 import { expectJobQueuedAgainWritesNothing } from '../run-twice';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
@@ -127,7 +127,7 @@ async function setUp(league: League, event: { id: string; startDate: Date; seaso
     payload: { tiers: Array.from({ length: tierCount }, (_, index) => ({ tierKey: `T${String(index + 1)}`, tierNumber: index + 1 })) },
   });
   expect([tiers.statusCode, tiers.statusCode === 200 ? '' : tiers.body]).toEqual([200, '']);
-  const prices = await getApp().inject({ method: 'POST', url: slotRoute(event, 'prices/auto-assign'), headers: admin.headers, payload: await standardPricingIn(prisma) });
+  const prices = await getApp().inject({ method: 'POST', url: slotRoute(event, 'prices/auto-assign'), headers: withoutJsonBodyHeaders(admin.headers) });
   expect([prices.statusCode, prices.statusCode === 200 ? '' : prices.body]).toEqual([200, '']);
   return admin;
 }
@@ -167,7 +167,7 @@ describe('the automatic release of a synced draft (#1823)', () => {
     // Released, its tiers and prices are locked; the held draft's still change.
     const locked = await getApp().inject({ method: 'PUT', url: slotRoute(ready, 'tiers'), headers: admin.headers, payload: { tiers: [{ tierKey: 'T1', tierNumber: 1 }] } });
     expect([locked.statusCode, errorCode(locked)]).toEqual([409, 'SPORT_EVENT_TIERS_LOCKED']);
-    const lockedPrices = await getApp().inject({ method: 'POST', url: slotRoute(ready, 'prices/auto-assign'), headers: admin.headers, payload: await standardPricingIn(getPrisma()) });
+    const lockedPrices = await getApp().inject({ method: 'POST', url: slotRoute(ready, 'prices/auto-assign'), headers: withoutJsonBodyHeaders(admin.headers) });
     expect([lockedPrices.statusCode, errorCode(lockedPrices)]).toEqual([409, 'SPORT_EVENT_TIERS_LOCKED']);
     const held = await getApp().inject({ method: 'PUT', url: slotRoute(emptyTier, 'tiers'), headers: admin.headers, payload: { tiers: [{ tierKey: 'T1', tierNumber: 1 }] } });
     expect(held.statusCode).toBe(200);

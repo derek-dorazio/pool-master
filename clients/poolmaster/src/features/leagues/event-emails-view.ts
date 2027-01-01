@@ -1,16 +1,16 @@
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
-import { EventEmailDelivery, PlanFeature, type Sport } from '@poolmaster/contract';
+import { EventEmailDelivery, PlanFeature, type LeaguePlan, type Sport } from '@poolmaster/contract';
 import type { LeagueDto, SportLeagueDto } from '@/lib/api';
-import { hasPlanFeature } from '@/features/plans/plan-features';
+import { hasPlanFeature, planUnlocking } from '@/features/plans/plan-features';
 
 /** Whether the league's plan sends either upcoming-event email, so choosing sport leagues means something. */
-export function hasEventEmails(league: Pick<LeagueDto, 'planEntitlements'>): boolean {
-  return league.planEntitlements.favoriteSportEmailFeatures.some((feature) => hasPlanFeature(league, feature));
+function hasEventEmails(league: Pick<LeagueDto, 'planEntitlements'>): boolean {
+  return league.planEntitlements.favoriteSportEmailsUnlockedBy === null;
 }
 
-/** Whether the plan offers the weekly digest: it replaces "Coming up soon", so it starts on that email's plan. */
-export function hasWeeklyDigest(league: Pick<LeagueDto, 'planEntitlements'>): boolean {
-  return hasPlanFeature(league, PlanFeature.EMAIL_EVENT_COMING_UP);
+/** The plan that unlocks the weekly digest, or null when the league's plan offers it: it replaces "Coming up soon", so it starts on that email's plan. */
+export function weeklyDigestUnlockedBy(league: Pick<LeagueDto, 'planEntitlements'>): LeaguePlan | null {
+  return planUnlocking(league, PlanFeature.EMAIL_EVENT_COMING_UP);
 }
 
 /** The two ways commissioners can get the event emails, in the order the edit page offers them. */
@@ -52,13 +52,14 @@ function describeEventEmailsSection(league: Pick<LeagueDto, 'planEntitlements'>)
 
 /**
  * The Favorite sports page's line (#2709): what favorites do, and on a plan with event emails
- * which emails go for them, so it never promises one the league won't get.
+ * which emails go for them, so it never promises one the league won't get. `comingUpDays` is the
+ * API's lead time of the "Coming up soon" email, already formatted.
  */
-export function describeFavoriteSportsPage(league: Pick<LeagueDto, 'planEntitlements'>): string {
+export function describeFavoriteSportsPage(league: Pick<LeagueDto, 'planEntitlements'>, comingUpDays: string): string {
   if (!hasEventEmails(league)) return displayString('page.leagues.favoriteSportsPageNoEmails');
   const { comingUp, ready } = eventEmailsInPlan(league);
-  if (comingUp && ready) return displayString('page.leagues.eventEmailsPageBoth');
-  return comingUp ? displayString('page.leagues.eventEmailsPageComingUp') : displayString('page.leagues.eventEmailsPageReady');
+  if (comingUp && ready) return displayString('page.leagues.eventEmailsPageBoth', { days: comingUpDays });
+  return comingUp ? displayString('page.leagues.eventEmailsPageComingUp', { days: comingUpDays }) : displayString('page.leagues.eventEmailsPageReady');
 }
 
 /** League settings' line on the Favorite sports card: what favorites do, and the emails the plan sends for them. */

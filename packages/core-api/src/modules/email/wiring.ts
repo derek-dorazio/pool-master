@@ -7,7 +7,7 @@
 import { systemClock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { EmailConfig } from '@poolmaster/shared/dto';
-import type { EmailMessageRepository, EmailOptOutRepository, EmailSuppressionRepository, UserRepository } from '@poolmaster/shared/db';
+import type { EmailMessageRepository, EmailOptOutRepository, EmailSuppressionRepository, EmailTemplateDefinitionReader, UserRepository } from '@poolmaster/shared/db';
 import { readAppEnv, type Credential, type SmtpLogin } from '../../core/config';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { EmailDeliveryEvents } from './email-delivery-events';
@@ -37,6 +37,8 @@ export interface EmailOutbox {
 
 /** The ports the outbox reads and writes, named as the composition root names them (#3004). */
 export interface EmailPorts {
+  /** What each system email is (#4441). */
+  readonly emailTemplateDefinitions: EmailTemplateDefinitionReader;
   readonly emailMessages: Pick<EmailMessageRepository, 'claimDue' | 'clearContentCreatedBetween' | 'deleteBatchCreatedBefore' | 'findById' | 'findLatestSentWithContent' | 'findLatestStateByInvitations' | 'findLeaguesTold' | 'findTold' | 'markFailed' | 'markRetry' | 'markSent' | 'markSkipped' | 'markThrottled' | 'record' | 'recordDeliveryOutcome' | 'recordMany' | 'summarizeSentSince'>;
   readonly emailOptOuts: EmailOptOutRepository;
   readonly emailSuppressions: EmailSuppressionRepository;
@@ -73,9 +75,10 @@ export function createEmailOutbox(options: {
 }): EmailOutbox {
   const mailConfig = readMailDeliveryConfig(options.tuning.sender.sendLimitMs, options.env ?? process.env, options.smtpLogin);
   const transport = createMailDeliveryProvider(mailConfig, options.logger);
-  const { emailMessages: messages, emailSuppressions: suppressions, emailOptOuts: optOuts, users } = options.ports;
+  const { emailMessages: messages, emailSuppressions: suppressions, emailOptOuts: optOuts, emailTemplateDefinitions, users } = options.ports;
   const unsubscribeTokens = new UnsubscribeTokens(options.jwtSecret);
   const sender = new EmailSender({ now: systemClock,
+    emailTemplateDefinitions,
     messages,
     transport,
     readConfig: options.readConfig,
@@ -111,6 +114,7 @@ export function createEmailOutbox(options: {
   });
   const retention = new EmailMessageRetention(messages, options.tuning.retention.keptDays, options.tuning.retention.deleteBatchSize);
   const systemEmails = new SystemEmailAdminService({ now: systemClock,
+    emailTemplateDefinitions,
     messages,
     users,
     email,

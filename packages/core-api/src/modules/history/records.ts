@@ -6,7 +6,7 @@
  */
 
 import type { HistoryContest } from '@poolmaster/shared/db';
-import { RecordType, isHallOfLameRecord } from '@poolmaster/shared/domain';
+import { LAST_PLACE_MIN_SQUADS, podiumPlaceFor, RecordType, isHallOfLameRecord } from '@poolmaster/shared/domain';
 import { type PerpetualPlate, type PerpetualTrophy, plateWinnersOf } from './perpetual-trophies';
 import { inSettledOrder } from './settled-order';
 
@@ -42,9 +42,6 @@ export interface ChampionshipYearChampions {
   year: number;
   championSquadIds: string[];
 }
-
-/** A last place needs at least this many squads in the contest, so a two-squad contest's 2nd is not "last". */
-export const LAST_PLACE_MIN_SQUADS = 3;
 
 /**
  * Every record somebody holds, in `RecordType` order; the Hall of Lame's only when the league shows
@@ -161,7 +158,7 @@ function podiumRuns(counted: readonly ContestFinish[]): RecordCandidate[] {
     let run = 0;
     let best: RecordCandidate = { squadId, value: 0, year: null, contest: null };
     for (const finish of rows) {
-      run = finish.place <= 3 ? run + 1 : 0;
+      run = podiumPlaceFor(finish.place) !== null ? run + 1 : 0;
       if (run > 0 && run >= best.value) best = { squadId, value: run, year: finish.contest.season.championshipYear, contest: null };
     }
     return best;

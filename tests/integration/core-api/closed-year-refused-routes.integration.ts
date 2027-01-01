@@ -50,12 +50,10 @@ async function seedWorld() {
   await syncLeagueTo(prisma, golfLeagueId, 'pga');
   const linked = await linkedProviderEvent(prisma, { sportLeagueId: golfLeagueId, providerCode: ProviderCode.BALLDONTLIE, externalId: `closed-${randomUUID().slice(0, 8)}`, name: 'Closed Year Open', startDate: new Date(Date.now() - DAY) });
   const golfSeasonId = await withCurrentSeason(prisma, golfLeagueId);
-  const { platformPricingProfileId } = await prisma.sportLeague.findUniqueOrThrow({ where: { id: golfLeagueId }, select: { platformPricingProfileId: true } });
   const inFourDays = new Date(Date.now() + 4 * DAY);
   const { sportLeagueCompetitionSlotId } = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: await slotOf(golf.event.id) }, select: { sportLeagueCompetitionSlotId: true } });
   return {
     admin,
-    platformPricingProfileId,
     linked: { id: linked.id },
     race: await seedRace(),
     testSlot: { id: NO_ROW, seasonSlotId: await testSlotId(prisma, golfLeagueId, inFourDays), sportLeagueId: golfLeagueId },
@@ -88,7 +86,7 @@ const REQUESTS: Readonly<Partial<Record<string, (world: World) => RouteRequest>>
   replaceEventSlotTiers: () => ({ on: 'golf', body: { tiers: [{ tierKey: 'T1', tierNumber: 1 }] } }),
   autoAssignEventSlotTiers: () => ({ on: 'golf', body: {} }),
   replaceEventSlotTierAssignments: ({ golf }) => ({ on: 'golf', body: { assignments: [{ sportEventParticipantId: golf.sportEventParticipantId, tierKey: 'T2', tierOrderIndex: 1 }], note: NOTE } }),
-  autoAssignEventSlotPrices: ({ platformPricingProfileId }) => ({ on: 'golf', body: { platformPricingProfileId, salaryCap: 50_000, unit: 100, topSharePercent: 24, floorSharePercent: 12, steepness: 1 } }),
+  autoAssignEventSlotPrices: () => ({ on: 'golf' }),
   updateEventParticipantGolfRoundScore: () => ({ on: 'golf', ids: { roundNumber: 1 }, body: { strokes: 70, scoreToPar: -2, status: 'FINISHED', note: NOTE } }),
   enterEventRaceResult: () => ({ on: 'race', ids: { roundNumber: 1 }, body: { status: 'FINISHED', position: 1, note: NOTE } }),
   enterEventGamePlayerStats: () => ({ body: { stats: [{ stat: 'PASSING_TOUCHDOWNS', value: 2 }], note: NOTE } }),

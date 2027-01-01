@@ -9,6 +9,7 @@ import type {
 } from '@poolmaster/shared/db';
 import type {
   BackgroundJobRequest,
+  GuardedInvitation,
   InvitationState,
   LeagueMembership,
   Squad,
@@ -16,6 +17,7 @@ import type {
   User,
 } from '@poolmaster/shared/domain';
 import {
+  SquadActorRole,
   CodedError,
   isActiveSquadMembership,
   isActiveMembership,
@@ -31,6 +33,9 @@ import {
   SquadOwnerInvitationStatus as SharedSquadOwnerInvitationStatus,
   isLeagueReadOnly,
   squadChangeRefusal,
+  acceptRefusalOf,
+  inviteEmailRefusal,
+  normalizeInviteEmail,
 } from '@poolmaster/shared/domain';
 import type { TeamOwnerInvitationDto, TeamOwnerInvitationPreviewResponse } from '@poolmaster/shared/dto';
 import {
@@ -46,15 +51,9 @@ import {
 import { DomainEventType, type DomainEvents, type JobsForBatchWrite } from '../domain-events';
 import { answeringAsRepeat } from '../../core/pending-invitation-race';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
-import { SquadActorRole, type SquadActor } from './squad-actor';
+import type { SquadActor } from './squad-actor';
 import { seatOwner } from './owner-membership';
-import {
-  acceptRefusalOf,
-  type GuardedInvitation,
-  freshInviteTerms,
-  inviteEmailRefusal,
-  normalizeInviteEmail,
-} from '../invitations/invitation-lifecycle';
+import { freshInviteTerms } from '../invitations/invitation-lifecycle';
 
 /** A pending, unexpired co-owner invitation with its active team, as `requirePendingInvitation` checked it. */
 export interface PendingOwnerInvitation {

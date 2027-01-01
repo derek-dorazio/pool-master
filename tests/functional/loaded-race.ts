@@ -1,8 +1,7 @@
 import { getEvent, autoAssignEventSlotPrices, autoAssignEventSlotTiers, releaseEvent, updateEvent, type Client } from '@poolmaster/contract/sdk';
 import type { PrismaClient } from '@prisma/client';
 import { Sport } from '@poolmaster/shared/domain';
-import { standardPricingFor } from './standard-pricing';
-import { tierSetSlotPath } from './tier-set-slot';
+import { capTierSet, tierSetSlotPath } from './tier-set-slot';
 import { raceSeason, type DescribedRunner, type TestRaceSeason } from '../support/test-data-races';
 import { testDataLeague } from '../support/test-data-league';
 
@@ -36,15 +35,15 @@ export async function loadedRaces(
 
 /**
  * Releases a loaded race as a root admin sets one up through the API: its automatic lifecycle
- * held (the suite moves its status by hand), one driver a tier, and priced by the Standard
- * profile under `salaryCap` (its 50,000 unless given).
+ * held (the suite moves its status by hand), one driver a tier, and priced by its league's
+ * pricing profile, the slot's cap then set to `salaryCap` when given.
  */
 export async function releaseRace(client: Client, eventId: string, salaryCap?: number): Promise<void> {
   expect((await updateEvent({ throwOnError: false, client, path: { eventId }, body: { autoLifecycleEnabled: false } })).response?.status).toBe(200);
   const slotPath = await tierSetSlotPath(client, eventId);
   expect((await autoAssignEventSlotTiers({ throwOnError: false, client, path: slotPath, body: { tierSize: 1 } })).response?.status).toBe(200);
-  const pricing = await standardPricingFor(client);
-  expect((await autoAssignEventSlotPrices({ throwOnError: false, client, path: slotPath, body: { ...pricing, ...(salaryCap !== undefined && { salaryCap }) } })).response?.status).toBe(200);
+  expect((await autoAssignEventSlotPrices({ throwOnError: false, client, path: slotPath })).response?.status).toBe(200);
+  if (salaryCap !== undefined) await capTierSet(slotPath, salaryCap);
   await releaseEvent({ client, path: { eventId } });
   expect((await getEvent({ client, path: { eventId } })).data.event.status).toBe('SCHEDULED');
 }

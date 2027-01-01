@@ -1,6 +1,6 @@
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
-import { ContestBoard, ContestEntryMethod, ContestEntryStatus, ContestStatus, ContestType, EntryReminderBlock, LineupValue, ParticipantType, ScoringFamily, SeasonSlotStatus, SlotKind, SlotPicksRefusal, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestBoard, ContestEntryMethod, ContestEntryRefusal, ContestEntryStatus, ContestStatus, ContestType, EntryReminderBlock, LineupValue, ParticipantType, ScoringFamily, SeasonSlotStatus, SlotKind, SlotPicksRefusal, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import {
   toContestEntryDetailResponse,
   toContestEntryDetail,
@@ -198,9 +198,9 @@ describe('toContestResponse', () => {
     const availableAgainAt = new Date('2026-04-08T12:00:00.000Z');
     const contest = buildContest({ id: 'contest-1' });
 
-    expect(answerOf(detail(contest), { block: EntryReminderBlock.SENT_RECENTLY, availableAgainAt }).contest.entryReminder)
-      .toEqual({ block: 'SENT_RECENTLY', availableAgainAt: '2026-04-08T12:00:00.000Z' });
-    expect(answerOf(detail(contest), { block: null, availableAgainAt: null }).contest.entryReminder).toEqual({ block: null, availableAgainAt: null });
+    expect(answerOf(detail(contest), { block: EntryReminderBlock.SENT_RECENTLY, availableAgainAt, unlockedBy: null }).contest.entryReminder)
+      .toEqual({ block: 'SENT_RECENTLY', availableAgainAt: '2026-04-08T12:00:00.000Z', unlockedBy: null });
+    expect(answerOf(detail(contest), { block: null, availableAgainAt: null, unlockedBy: null }).contest.entryReminder).toEqual({ block: null, availableAgainAt: null, unlockedBy: null });
     expect(answerOf(detail(contest)).contest.entryReminder).toBeNull();
   });
 
@@ -307,8 +307,8 @@ describe('contest entry mappers', () => {
 
   it('answers the viewer\'s entries as the one list of rows the service gives, in its order, with when it was answered and when to read it again beside them', () => {
     const mine = [
-      { id: row.id, name: row.name, contestId: row.contestId, status: ContestEntryStatus.SUBMITTED, openPickSlot: { contestSeasonSlotId: 'contest-slot-2', weekNumber: 2, status: ContestEntryStatus.DRAFT }, canAddEntry: false },
-      { id: 'entry-2', name: 'Second', contestId: row.contestId, status: ContestEntryStatus.DRAFT, openPickSlot: null, canAddEntry: false },
+      { id: row.id, name: row.name, contestId: row.contestId, status: ContestEntryStatus.SUBMITTED, openPickSlot: { contestSeasonSlotId: 'contest-slot-2', weekNumber: 2, status: ContestEntryStatus.DRAFT }, addEntryRefusal: ContestEntryRefusal.ENTRIES_CLOSED },
+      { id: 'entry-2', name: 'Second', contestId: row.contestId, status: ContestEntryStatus.DRAFT, openPickSlot: null, addEntryRefusal: null },
     ];
 
     expect(toMyContestEntryListResponse({ entries: mine, times: LIST_TIMES })).toEqual({ entries: mine, answeredAt: '2026-04-01T12:00:00.000Z', checkAgainAt: '2026-04-09T12:35:00.000Z' });

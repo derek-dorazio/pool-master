@@ -66,23 +66,23 @@ const ago = (hours: number) => new Date(NOW.getTime() - hours * HOUR);
 describe('EntryReminderSends.offerOf', () => {
   it('allows a reminder on a plan with entry reminders when none was sent, and again once the wait after the last has passed to the minute', async () => {
     const never = await setup();
-    await expect(never.sends.offerOf(never.contest, true)).resolves.toEqual({ block: null, availableAgainAt: null });
+    await expect(never.sends.offerOf(never.contest, true)).resolves.toEqual({ block: null, availableAgainAt: null, unlockedBy: null });
 
     const waited = await setup({ lastSentAt: ago(WAIT_HOURS) });
-    await expect(waited.sends.offerOf(waited.contest, true)).resolves.toEqual({ block: null, availableAgainAt: null });
+    await expect(waited.sends.offerOf(waited.contest, true)).resolves.toEqual({ block: null, availableAgainAt: null, unlockedBy: null });
   });
 
   it('says a reminder was sent recently, and when the next may go, until the wait has passed', async () => {
     const { sends, contest } = await setup({ lastSentAt: ago(1) });
 
-    await expect(sends.offerOf(contest, true)).resolves.toEqual({ block: EntryReminderBlock.SENT_RECENTLY, availableAgainAt: new Date(NOW.getTime() + 23 * HOUR) });
+    await expect(sends.offerOf(contest, true)).resolves.toEqual({ block: EntryReminderBlock.SENT_RECENTLY, availableAgainAt: new Date(NOW.getTime() + 23 * HOUR), unlockedBy: null });
   });
 
   it('says the plan leaves reminders out on a Free league, even just after one was sent, and that entries are closed before either', async () => {
     const { sends, contest } = await setup({ plan: LeaguePlan.FREE, lastSentAt: ago(1) });
 
-    await expect(sends.offerOf(contest, true)).resolves.toEqual({ block: EntryReminderBlock.NOT_IN_PLAN, availableAgainAt: null });
-    await expect(sends.offerOf(contest, false)).resolves.toEqual({ block: EntryReminderBlock.ENTRIES_CLOSED, availableAgainAt: null });
+    await expect(sends.offerOf(contest, true)).resolves.toEqual({ block: EntryReminderBlock.NOT_IN_PLAN, availableAgainAt: null, unlockedBy: LeaguePlan.PRO });
+    await expect(sends.offerOf(contest, false)).resolves.toEqual({ block: EntryReminderBlock.ENTRIES_CLOSED, availableAgainAt: null, unlockedBy: null });
   });
 });
 

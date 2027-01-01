@@ -20,7 +20,7 @@ import { type ProviderCode,
   type ProviderSyncRun,
   type ProviderSyncRunWithDetails,
   type ProviderSettings,
-  providerHealthOfRuns, itemAt } from '@poolmaster/shared/domain';
+  providerHealthOfRuns, itemAt, type CodedError } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { ApiErrorCode } from '@poolmaster/contract';
@@ -38,7 +38,7 @@ import { ProviderSyncRunLedger } from './persistence/provider-sync-run-ledger';
 import type { JobRequests, JobWake } from '../background-jobs/background-job-queue';
 import { eventSyncJob, EventSyncOf } from './event-sync-job-requests';
 import type { ProviderWebhookSwitch } from './provider-webhook-switch';
-import { ChampionshipYearClosedError, type ChampionshipYearFrozenRead } from '../championship/year-open';
+import { yearClosedRefusal, type ChampionshipYearFrozenRead } from '../championship/year-open';
 import type { SportLeagueSyncReads } from '../sport-catalog/sport-league-sync-reader';
 
 /** The window the provider list counts rate-limited jobs over (#1881). */
@@ -128,7 +128,7 @@ export type SyncableEvent = Parameters<typeof eventSyncKindsOf>[0] & Parameters<
  */
 export type EventSyncCheck =
   | { readonly runs: true; readonly provider: SportDataProvider; readonly eventId: string }
-  | { readonly runs: false; readonly refusal: SportEventNotSyncedError | ChampionshipYearClosedError }
+  | { readonly runs: false; readonly refusal: SportEventNotSyncedError | CodedError<'CHAMPIONSHIP_YEAR_CLOSED'> }
   | { readonly runs: false; readonly refusal: 'PROVIDER_NOT_RUNNING'; readonly providerCode: ProviderCode };
 
 /**
@@ -308,7 +308,7 @@ export class IngestionService {
   async eventSyncCheckOf(event: SyncableEvent, kinds: readonly EventSyncKind[]): Promise<EventSyncCheck> {
     const feedRef = syncFeedRefOf(event, kinds, this.now());
     if (feedRef instanceof SportEventNotSyncedError) return { runs: false, refusal: feedRef };
-    if (await this.years.isFrozen({ sportEventId: event.id })) return { runs: false, refusal: new ChampionshipYearClosedError(`sport event ${event.id}`) };
+    if (await this.years.isFrozen({ sportEventId: event.id })) return { runs: false, refusal: yearClosedRefusal(`sport event ${event.id}`) };
     const feedScope = await this.sportEvents.findFeedScope(event.id, feedRef.providerCode, itemAt(kinds, 0, 'sync kind'));
     const provider = this.registry.forEvent(feedScope);
     if (provider === null) return { runs: false, refusal: 'PROVIDER_NOT_RUNNING', providerCode: feedRef.providerCode };

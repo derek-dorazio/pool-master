@@ -1,6 +1,6 @@
 /**
  * What names a platform profile, asked of its owner (#3999): how many sport leagues name each
- * profile of a kind (the sport catalog's) and how many event slots were tiered or priced with one
+ * profile of a kind (the sport catalog's) and how many event slots were tiered with one
  * (the events'). The leagues and profiles are the test's own, against Postgres.
  */
 import { expectDefined } from '../../support/expect-defined';
@@ -15,7 +15,7 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { sportPlay } from '../../support/sport-play';
 
-const made = { tier: new Set<string>(), pricing: new Set<string>(), leagues: new Set<string>() };
+const made = { tier: new Set<string>(), leagues: new Set<string>() };
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -23,7 +23,6 @@ afterAll(async () => {
   await cleanupTestData();
   await prisma.sportLeague.deleteMany({ where: { id: { in: [...made.leagues] } } });
   await prisma.platformTierProfile.deleteMany({ where: { id: { in: [...made.tier] } } });
-  await prisma.platformPricingProfile.deleteMany({ where: { id: { in: [...made.pricing] } } });
   await teardownIntegrationTests();
 });
 
@@ -43,17 +42,8 @@ async function tierProfile() {
   return profile;
 }
 
-async function pricingProfile() {
-  const code = `TEST_${suffix()}`;
-  const profile = written(await asWriteRoute(() => integrationOwners().profiles.platformPricingProfiles.create({
-    code, name: code, description: 'A profile for this test.', sources: [FieldOrderBasis.ODDS], salaryCap: 50_000, unit: 100, topSharePercent: 24, floorSharePercent: 12, steepness: 4,
-  })));
-  made.pricing.add(profile.id);
-  return profile;
-}
-
 /** A golf league of the test's own, naming what `profiles` names. */
-async function league(profiles: { platformTierProfileId?: string; platformPricingProfileId?: string; platformScoringProfileId?: string; platformRatingProfileId?: string; platformLockProfileId?: string }) {
+async function league(profiles: { platformTierProfileId?: string; platformScoringProfileId?: string; platformRatingProfileId?: string; platformLockProfileId?: string }) {
   const prisma = getPrisma();
   const golf = await prisma.sport.findUniqueOrThrow({ where: { sport: Sport.GOLF } });
   const row = await prisma.sportLeague.create({
@@ -64,21 +54,17 @@ async function league(profiles: { platformTierProfileId?: string; platformPricin
 }
 
 describe('PrismaSportLeagueRepository counts the leagues naming a profile', () => {
-  it('counts the leagues naming each tier and pricing profile asked about in one statement each, leaving out one no league names and one not asked about', async () => {
+  it('counts the leagues naming each tier profile asked about in one statement, leaving out one no league names and one not asked about', async () => {
     const [named, unnamed, unasked] = [await tierProfile(), await tierProfile(), await tierProfile()];
-    const [priced, unpriced] = [await pricingProfile(), await pricingProfile()];
-    await league({ platformTierProfileId: named.id, platformPricingProfileId: priced.id });
+    await league({ platformTierProfileId: named.id });
     await league({ platformTierProfileId: named.id });
     await league({ platformTierProfileId: unasked.id });
     const { sportLeagues } = integrationAdapters();
 
     const tiers = await recordStatements(() => sportLeagues.countNamingTierProfiles([named.id, unnamed.id]));
-    const pricing = await recordStatements(() => sportLeagues.countNamingPricingProfiles([priced.id, unpriced.id]));
 
     expect(tiers.result).toEqual(new Map([[named.id, 2]]));
-    expect(pricing.result).toEqual(new Map([[priced.id, 1]]));
     expectAtMostStatements(tiers.statements, 1);
-    expectAtMostStatements(pricing.statements, 1);
   });
 
   it('counts the leagues naming each scoring, rating and lock profile, as the leagues\' own rows do', async () => {
@@ -104,7 +90,7 @@ describe('PrismaSportLeagueRepository counts the leagues naming a profile', () =
     const { sportLeagues } = integrationAdapters();
 
     const { result, statements } = await recordStatements(() => Promise.all([
-      sportLeagues.countNamingTierProfiles([]), sportLeagues.countNamingPricingProfiles([]), sportLeagues.countNamingScoringProfiles([]),
+      sportLeagues.countNamingTierProfiles([]), sportLeagues.countNamingScoringProfiles([]),
       sportLeagues.countNamingRatingProfiles([]), sportLeagues.countNamingLockProfiles([]),
     ]));
 
@@ -153,15 +139,13 @@ describe('PrismaPlatformTierProfileRepository.findLayoutsByIds (#3993)', () => {
 describe('the event slots recording a profile', () => {
   it('counts the slots tiered with a tier profile and those priced with a pricing profile, and none for another profile', async () => {
     const prisma = getPrisma();
-    const [tier, otherTier, pricing, otherPricing] = [await tierProfile(), await tierProfile(), await pricingProfile(), await pricingProfile()];
+    const [tier, otherTier] = [await tierProfile(), await tierProfile()];
     const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), status: SportEventStatus.DRAFT, name: `Tiered ${suffix()}`, slots: [{ startsAt: new Date('2030-04-10T12:00:00.000Z') }] });
-    await prisma.sportEventSlot.updateMany({ where: { sportEventId: event.id }, data: { platformTierProfileId: tier.id, platformPricingProfileId: pricing.id, salaryCap: 50_000, pricingUnit: 100, topSharePercent: 24, floorSharePercent: 12, steepness: 4 } });
-    const { sportEventSlotTiers, sportEventSlotParticipantValuations } = integrationAdapters();
+    await prisma.sportEventSlot.updateMany({ where: { sportEventId: event.id }, data: { platformTierProfileId: tier.id } });
+    const { sportEventSlotTiers } = integrationAdapters();
 
     await expect(sportEventSlotTiers.countSlotsNamingTierProfile(tier.id)).resolves.toBe(1);
     await expect(sportEventSlotTiers.countSlotsNamingTierProfile(otherTier.id)).resolves.toBe(0);
-    await expect(sportEventSlotParticipantValuations.countSlotsNamingPricingProfile(pricing.id)).resolves.toBe(1);
-    await expect(sportEventSlotParticipantValuations.countSlotsNamingPricingProfile(otherPricing.id)).resolves.toBe(0);
     // The slot's foreign key keeps the profile, which no league names.
     await expect(asWriteRoute(() => integrationOwners().profiles.platformTierProfiles.deleteUnlessUsed(tier.id))).resolves.toBe('IN_USE');
   });

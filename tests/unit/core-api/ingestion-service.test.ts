@@ -19,6 +19,7 @@ import { feedScope } from '../../support/balldontlie-feed-scope';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { providerRowsReading } from '../../support/provider-rows-reading';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
+import { ofKind } from '../../support/slot-kind-definitions';
 
 type IngestionPorts = Pick<IngestionServiceDependencies, 'sportEvents' | 'syncRuns' | 'jobs' | 'sportLeagues' | 'providerSettings' | 'webhooks' | 'jobHistory'>;
 
@@ -61,7 +62,7 @@ describe('IngestionService manual sync submission', () => {
       providerMappings: [{ providerCode: 'BALLDONTLIE', providerName: 'BALLDONTLIE', externalId: 'golf-open-2026' }],
       // Every kind from the event's provider.
       kindSyncProviders: eventSyncedBy(ProviderCode.BALLDONTLIE),
-      slotDefinitions: [{ slotKind: SlotKind.TOURNAMENT, matchFormat: MatchFormat.FIELD }],
+      slotDefinitions: [{ ...ofKind(SlotKind.TOURNAMENT), matchFormat: MatchFormat.FIELD }],
       ...overrides,
     });
 
@@ -135,7 +136,7 @@ describe('IngestionService manual sync submission', () => {
     });
 
     it('accepts a Sync now of the scores of a draft week of games, whose pairings are the feed\'s own games (#3278)', async () => {
-      const draftWeek = event({ status: 'DRAFT', sport: Sport.BASKETBALL, slotDefinitions: [{ slotKind: SlotKind.WEEK, matchFormat: MatchFormat.HEAD_TO_HEAD }] });
+      const draftWeek = event({ status: 'DRAFT', sport: Sport.BASKETBALL, slotDefinitions: [{ ...ofKind(SlotKind.WEEK), matchFormat: MatchFormat.HEAD_TO_HEAD }] });
       const { service } = buildEventSyncService(jest.fn().mockResolvedValue(draftWeek));
 
       await expect(withTestJobStart({ trigger: JobTrigger.ADMIN, startedByUserId: 'admin-1' }, () => service.syncSportEvent(EVENT_ID, ['SCORES'], 'admin-1', 'admin@example.com')))
@@ -143,7 +144,7 @@ describe('IngestionService manual sync submission', () => {
     });
 
     it('refuses with 409 EVENT_SYNC_KIND_UNAVAILABLE a Sync now of the scores of a draft bracket, whose pairings can still change (#3278)', async () => {
-      const draftBracket = event({ status: 'DRAFT', sport: Sport.BASKETBALL, slotDefinitions: [{ slotKind: SlotKind.SEMIFINAL, matchFormat: MatchFormat.HEAD_TO_HEAD }] });
+      const draftBracket = event({ status: 'DRAFT', sport: Sport.BASKETBALL, slotDefinitions: [{ ...ofKind(SlotKind.SEMIFINAL), matchFormat: MatchFormat.HEAD_TO_HEAD }] });
       const { service, syncRuns } = buildEventSyncService(jest.fn().mockResolvedValue(draftBracket));
 
       await expect(service.syncSportEvent(EVENT_ID, ['SCORES'], 'admin-1', 'admin@example.com'))

@@ -12,7 +12,7 @@ import { expectSameStatementCount } from '../query-scaling';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { rowSideTeam } from '../../support/match-rows';
 import { tierSetSlot, valueByHand } from '../../support/event-tier-sets';
-import { priceTierSetIn, standardPricingIn } from '../../support/budget-pricing';
+import { priceTierSetIn } from '../../support/budget-pricing';
 
 // No mocks.
 
@@ -39,7 +39,7 @@ async function pricedGolfEvent(golfers: number) {
   await seedTiers(event.id, field, 2);
   const prisma = getPrisma();
   const tierSet = await tierSetSlot(prisma, event.id);
-  await priceTierSetIn(prisma, tierSet.id, await standardPricingIn(prisma));
+  await priceTierSetIn(prisma, tierSet.id);
   await valueByHand(prisma, tierSet, field.map((row, index) => ({ sportEventParticipantId: row.id, price: 12_000 - index * 100 })));
   return { event, field };
 }

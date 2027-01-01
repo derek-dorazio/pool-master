@@ -1,12 +1,14 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { FinishedContestListResponseSchema, GetSquadYearHistoryQuery, ListRecentlyFinalContestsQuery, ListSquadCountedContestsQuery, ListSquadEnteredContestsQuery, ListYearContestsQuery, SquadLatestContestsResponseSchema } from '@poolmaster/shared/dto';
 import type { z } from 'zod';
-import { sendError } from '../../core/error-handler';
 import { toContestFinishedYearsResponse, toContestResultSummaryDto, toFinishedContestDto, toHistorySummaryDto, toPerpetualTrophyDto, toRecordDto, toSquadAllTimeHistoryDto, toSquadYearHistoryDto } from '../../mappers/history.mapper';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
-import { HistorySquadNotFoundError, type HistoryService } from './service';
+import type { HistoryService } from './service';
 
-/** The history route handlers; each calls its service. */
+/**
+ * The history route handlers; each calls its service. A refusal the service throws (`CodedError`)
+ * is not caught here: the app's error handler answers it.
+ */
 export function createHistoryHandlers(
   service: HistoryService,
   planEntitlements: Pick<PlanEntitlementsService, 'forLeague'>,
@@ -29,34 +31,18 @@ export function createHistoryHandlers(
 
   async function getSquadAllTimeHistory(
     request: FastifyRequest<{ Params: { id: string; squadId: string } }>,
-    reply: FastifyReply,
   ) {
-    try {
-      const { features } = await planEntitlements.forLeague(request.params.id);
-      const view = await service.getSquadAllTimeHistory(request.params.id, request.params.squadId, features);
-      return { squadAllTimeHistory: toSquadAllTimeHistoryDto(view) };
-    } catch (error) {
-      if (error instanceof HistorySquadNotFoundError) {
-        return sendError(reply, 404, error.code, error.message);
-      }
-      throw error;
-    }
+    const { features } = await planEntitlements.forLeague(request.params.id);
+    const view = await service.getSquadAllTimeHistory(request.params.id, request.params.squadId, features);
+    return { squadAllTimeHistory: toSquadAllTimeHistoryDto(view) };
   }
 
   async function getSquadYearHistory(
     request: FastifyRequest<{ Params: { id: string; squadId: string }; Querystring: GetSquadYearHistoryQuery }>,
-    reply: FastifyReply,
   ) {
-    try {
-      const { features } = await planEntitlements.forLeague(request.params.id);
-      const view = await service.getSquadYearHistory(request.params.id, request.params.squadId, request.query.year, features);
-      return { squadYearHistory: toSquadYearHistoryDto(view) };
-    } catch (error) {
-      if (error instanceof HistorySquadNotFoundError) {
-        return sendError(reply, 404, error.code, error.message);
-      }
-      throw error;
-    }
+    const { features } = await planEntitlements.forLeague(request.params.id);
+    const view = await service.getSquadYearHistory(request.params.id, request.params.squadId, request.query.year, features);
+    return { squadYearHistory: toSquadYearHistoryDto(view) };
   }
 
   async function getHistorySummary(
@@ -68,33 +54,17 @@ export function createHistoryHandlers(
 
   async function getSquadLatestContests(
     request: FastifyRequest<{ Params: { id: string; squadId: string } }>,
-    reply: FastifyReply,
   ) {
-    try {
-      const latest = await service.listSquadLatestContests(request.params.id, request.params.squadId);
-      const body: z.infer<typeof SquadLatestContestsResponseSchema> = { contests: latest.contests.map(toContestResultSummaryDto), hasMore: latest.hasMore };
-      return body;
-    } catch (error) {
-      if (error instanceof HistorySquadNotFoundError) {
-        return sendError(reply, 404, error.code, error.message);
-      }
-      throw error;
-    }
+    const latest = await service.listSquadLatestContests(request.params.id, request.params.squadId);
+    const body: z.infer<typeof SquadLatestContestsResponseSchema> = { contests: latest.contests.map(toContestResultSummaryDto), hasMore: latest.hasMore };
+    return body;
   }
 
   async function listRecentlyFinalContests(
     request: FastifyRequest<{ Params: { id: string }; Querystring: ListRecentlyFinalContestsQuery }>,
-    reply: FastifyReply,
   ) {
-    try {
-      const contests = await service.listRecentlyFinal(request.params.id, request.query.finishOf ?? null);
-      return { contests: contests.map(toContestResultSummaryDto) };
-    } catch (error) {
-      if (error instanceof HistorySquadNotFoundError) {
-        return sendError(reply, 404, error.code, error.message);
-      }
-      throw error;
-    }
+    const contests = await service.listRecentlyFinal(request.params.id, request.query.finishOf ?? null);
+    return { contests: contests.map(toContestResultSummaryDto) };
   }
 
   async function listContestFinishedYears(
@@ -123,32 +93,16 @@ export function createHistoryHandlers(
 
   async function listSquadCountedContests(
     request: FastifyRequest<{ Params: { id: string; squadId: string }; Querystring: ListSquadCountedContestsQuery }>,
-    reply: FastifyReply,
   ) {
     const { year, place } = request.query;
-    try {
-      const contests = await service.listSquadCountedContests(request.params.id, request.params.squadId, year, place ?? null);
-      return { contests: contests.map(toContestResultSummaryDto) };
-    } catch (error) {
-      if (error instanceof HistorySquadNotFoundError) {
-        return sendError(reply, 404, error.code, error.message);
-      }
-      throw error;
-    }
+    const contests = await service.listSquadCountedContests(request.params.id, request.params.squadId, year, place ?? null);
+    return { contests: contests.map(toContestResultSummaryDto) };
   }
 
   async function listSquadEnteredContests(
     request: FastifyRequest<{ Params: { id: string; squadId: string }; Querystring: ListSquadEnteredContestsQuery }>,
-    reply: FastifyReply,
   ) {
-    try {
-      const contests = await service.listSquadEnteredContests(request.params.id, request.params.squadId, request.query.year);
-      return { contests: contests.map(toContestResultSummaryDto) };
-    } catch (error) {
-      if (error instanceof HistorySquadNotFoundError) {
-        return sendError(reply, 404, error.code, error.message);
-      }
-      throw error;
-    }
+    const contests = await service.listSquadEnteredContests(request.params.id, request.params.squadId, request.query.year);
+    return { contests: contests.map(toContestResultSummaryDto) };
   }
 }

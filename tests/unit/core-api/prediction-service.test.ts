@@ -46,6 +46,7 @@ import { CORRECT_PICK_SCORING, PICK_EM_ATS_SCORING, PICK_EM_SCORING } from '../.
 import { PickEmRulesMissingError } from '../../../packages/core-api/src/modules/contests/pick-em-standings';
 import { testEventResults } from '../../support/event-results';
 import { UNCONTENDED_EVENT_ROWS } from '../../support/in-memory-sport-events';
+import { ofKind } from '../../support/slot-kind-definitions';
 
 const HOUR = 60 * 60 * 1000;
 /** The test's clock starts two hours before the week's first kickoff. */
@@ -724,7 +725,7 @@ describe('PredictionService.voidUnplayedGamePicks — a game postponed or moved 
       ...stored,
       id: 'match-in-week-2',
       sportEventId: 'event-week-2',
-      slot: { ...stored.slot, seasonSlotId: 'season-slot-week-2', name: null, slotKind: SlotKind.WEEK, weekNumber: 15 },
+      slot: { ...stored.slot, seasonSlotId: 'season-slot-week-2', name: null, ...ofKind(SlotKind.WEEK), weekNumber: 15 },
       games: stored.games.map((each) => ({ ...each, id: 'game-in-week-2', sportEventId: 'event-week-2', sportEventRoundMatchId: 'match-in-week-2', movedToGameId: null })),
     };
     context.week.putMatches([{ ...stored, games: stored.games.map((each) => ({ ...each, movedToGameId: 'game-in-week-2' })) }, target]);

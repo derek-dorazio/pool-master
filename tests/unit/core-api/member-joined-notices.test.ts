@@ -19,6 +19,7 @@ import { inMemoryLeagueWorld, type InMemoryLeagueWorld } from '../../support/in-
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
+import { emailTemplateDefinitions } from '../../support/email-template-definitions';
 
 /** 9am US Eastern (daylight time) on Thursday 2026-10-22. */
 const THURSDAY_MORNING = new Date('2026-10-22T13:00:00.000Z');
@@ -45,7 +46,7 @@ describe('MemberJoinedNotices', () => {
   function notices(overrides: { commissionersReadFail?: boolean } = {}) {
     const logger = fakeLogger();
     const jobRows = inMemoryBackgroundJobs();
-    const service = new MemberJoinedNotices({
+    const service = new MemberJoinedNotices({ emailTemplateDefinitions,
       memberships: world.memberships,
       leagues: world.leagues,
       squadMemberships: world.squadMemberships,

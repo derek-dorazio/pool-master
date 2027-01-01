@@ -5,7 +5,7 @@ import {
   refreshToken,
   requestPasswordReset,
 } from '@poolmaster/contract/sdk';
-import { PASSWORD_RESET_LINK_MINUTES, PasswordResetRequestedResponseSchema, SuccessResponseSchema } from '@poolmaster/shared/dto';
+import { PasswordResetRequestedResponseSchema, SuccessResponseSchema } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import type { CapturedMail } from '../support/smtp-sink';
 import { buildRegisteredUser } from './builders';
@@ -20,6 +20,7 @@ import {
 } from './setup';
 import { FUNCTIONAL_APP_BASE_URL } from './state';
 import { expectDefined } from '../support/expect-defined';
+import { emailTemplateOf } from '../support/email-template-definitions';
 
 // #847 — "Forgot password?" end to end through the generated SDK: ask for a link, read it from
 // the email the server sent, set a new password with it, and prove the old session and the old
@@ -55,7 +56,7 @@ describe('SDK Functional: password recovery (#847)', () => {
     });
     expect(requested.response?.status).toBe(202);
     expect(PasswordResetRequestedResponseSchema.safeParse(requested.data).success).toBe(true);
-    expect(requested.data?.linkValidMinutes).toBe(PASSWORD_RESET_LINK_MINUTES);
+    expect(requested.data?.linkValidMinutes).toBe(emailTemplateOf('PASSWORD_RESET').linkMinutes);
 
     const mail = expectDefined((await awaitSentMailTo(user.email, 1, RESET_SUBJECT))[0]);
     const confirmed = await confirmPasswordReset({

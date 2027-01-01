@@ -24,7 +24,7 @@ type MyEntryFixture = Parameters<typeof myContestEntriesData>[0][number];
 
 /** One of the viewer's entries as the API's my-entries row gives it: submitted, with entries left, unless told otherwise. */
 function entry(contestId: string, id = `${contestId}-1`, overrides: Partial<MyContestEntrySummaryDto> = {}): MyEntryFixture {
-  return { id, name: id, contestId, status: ContestEntryStatus.SUBMITTED, canAddEntry: true, ...overrides };
+  return { id, name: id, contestId, status: ContestEntryStatus.SUBMITTED, addEntryRefusal: null, ...overrides };
 }
 
 const myEntryRows: MyEntryFixture[] = [
@@ -32,7 +32,7 @@ const myEntryRows: MyEntryFixture[] = [
   entry(enteredTwice.id, 'twice-1'),
   entry(enteredTwice.id, 'twice-2'),
   entry(draftEntry.id, 'draft-1', { status: ContestEntryStatus.DRAFT }),
-  entry(entriesUsed.id, 'used-1', { canAddEntry: false }),
+  entry(entriesUsed.id, 'used-1', { addEntryRefusal: 'TEAM_ENTRIES_USED' }),
   entry(live.id),
 ];
 

@@ -46,6 +46,7 @@ import { sportLeagueSyncProvidersOf, type WholeSportLeague } from '../support/sp
 import { sportRowKeys } from '../support/sport-rows';
 import {
   ParticipantType,
+  PricingProfile,
   ScoringFamily,
   LeaguePlan,
   ContestStatus,
@@ -144,7 +145,7 @@ export function buildSportLeague(overrides: Partial<WholeSportLeague> = {}): Who
     syncProviders: [],
     autoReleaseDaysBeforeStart: 7,
     platformTierProfileId: '00000000-0000-4000-8000-0000000000a1',
-    platformPricingProfileId: '00000000-0000-4000-8000-0000000000b1',
+    pricingProfile: PricingProfile.STANDARD,
     platformScoringProfileId: null,
     platformRatingProfileId: null,
     platformLockProfileId: 'lock-profile-standard',

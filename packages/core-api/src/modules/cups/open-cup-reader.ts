@@ -5,7 +5,9 @@
  */
 import type { ChampionshipEventReader, ChampionshipSeasonReader, ContestFinishRepository, CountableCupContest, CrownedCupContestRecord, CupCrowningRecord, CupRepository, CupSeason, CupSeasonSlot, LeagueRepository, OpenCupContest, PointsProfileRepository, SeasonIdentity, SlotEventName } from '@poolmaster/shared/db';
 import {
+  podiumPlaceFor,
   assertNever,
+  CodedError,
   ContestStatus,
   contestCountsInCup,
   type ContestSquadFinish,
@@ -34,7 +36,7 @@ import {
 import type { Clock } from '../../core/clock';
 import type { OpenYears } from '../championship/open-championship-reader';
 import type { CupContests } from './cup-contests';
-import { byName, type CupChampionsView, type CupContestView, type CupExpectedCrowning, type CupIdentityView, CupNotFoundError, type CupPlaceView, type CupProjectionView, type CupSquadContestView, type CupSquadPointsView, type CupView, type SquadCupView } from './cup-views';
+import { byName, type CupChampionsView, type CupContestView, type CupExpectedCrowning, type CupIdentityView, type CupPlaceView, type CupProjectionView, type CupSquadContestView, type CupSquadPointsView, type CupView, type SquadCupView } from './cup-views';
 
 /**
  * What crowning a due cup writes: its frozen standings, the points profile they were scored on,
@@ -109,7 +111,7 @@ export class OpenCupReader {
     if (listed.length === 0) return [];
     const league = await this.deps.leagues.findById(leagueId);
     if (league === null) {
-      throw new CupNotFoundError(`League ${leagueId} no longer exists.`);
+      throw new CodedError('CUP_NOT_FOUND', `League ${leagueId} no longer exists.`);
     }
     const seasonIds = seasonIdsOf(listed.map(({ cup }) => cup));
     const [identities, finishes, seasons, profiles] = await Promise.all([
@@ -313,7 +315,7 @@ export class OpenCupReader {
     const [definitions, contests] = await Promise.all([this.deps.cups.findDefinitions([cup.cupDefinitionId]), contestsRead]);
     const definition = definitions.at(0);
     if (definition === undefined) {
-      throw new CupNotFoundError(`Cup ${cup.id}'s definition no longer exists.`);
+      throw new CodedError('CUP_NOT_FOUND', `Cup ${cup.id}'s definition no longer exists.`);
     }
     return { cup, definition, contests: contests.filter((contest) => contestCountsInCup(contest, definition)) };
   }
@@ -344,7 +346,7 @@ export class OpenCupReader {
   private async loadSeason<Contest extends CountableCupContest>({ cup, contests }: ListedCup<Contest>): Promise<CupStandingsSeason<Contest>> {
     const league = await this.deps.leagues.findById(cup.leagueId);
     if (league === null) {
-      throw new CupNotFoundError(`Cup ${cup.id}'s league no longer exists.`);
+      throw new CodedError('CUP_NOT_FOUND', `Cup ${cup.id}'s league no longer exists.`);
     }
     const [finishes, profiles] = await Promise.all([
       this.deps.finishes.findOfContests(finalContestIds(contests)),
@@ -360,7 +362,7 @@ function seasonIdsOf(cups: readonly Cup[]): string[] {
 
 function requireSeason(cup: Cup, identities: ReadonlyMap<string, SeasonIdentity>): SeasonIdentity {
   const season = identities.get(cup.sportLeagueSeasonId);
-  if (season === undefined) throw new CupNotFoundError(`Cup ${cup.id}'s Season no longer exists.`);
+  if (season === undefined) throw new CodedError('CUP_NOT_FOUND', `Cup ${cup.id}'s Season no longer exists.`);
   return season;
 }
 
@@ -552,7 +554,7 @@ function tallyCup(profile: PointsProfile, squads: readonly Squad[], counted: rea
       squad,
       points: finishes.reduce((sum, row) => sum + row.points, 0),
       wins: finishes.filter((row) => row.finish.place === 1).length,
-      podiums: finishes.filter((row) => row.finish.place <= 3).length,
+      podiums: finishes.filter((row) => podiumPlaceFor(row.finish.place) !== null).length,
       contestsCounted: finishes.length,
     };
   });

@@ -23,7 +23,7 @@ import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { recordingDerivations } from '../../support/event-derivations';
 import { testEventResults } from '../../support/event-results';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
-import { slotKindDefinitions } from '../../support/slot-kind-definitions';
+import { ofKind, slotKindDefinitions } from '../../support/slot-kind-definitions';
 
 // A bracket's rules against an in-memory store: what loading refuses, what a match edit may
 // change before and after release, what release still needs, and the First Four's play-in places.
@@ -134,7 +134,7 @@ describe('SportEventBracketService.loadBracket', () => {
     const context = setup();
     // Both rounds in the event's one TOURNAMENT slot, as a Slam's seven are.
     const [slam] = context.store.addRoundSlots(context.event.id, [{ slotKind: SlotKind.TOURNAMENT }]);
-    for (const round of context.store.roundRows) round.slot = { ...round.slot, seasonSlotId: expectDefined(slam, 'the Slam slot'), slotKind: SlotKind.TOURNAMENT };
+    for (const round of context.store.roundRows) round.slot = { ...round.slot, seasonSlotId: expectDefined(slam, 'the Slam slot'), ...ofKind(SlotKind.TOURNAMENT) };
 
     await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(bracketOf(context))));
     expect(context.store.matchRows).toHaveLength(3);

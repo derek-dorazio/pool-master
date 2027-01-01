@@ -3,6 +3,7 @@ export * from './auth.mapper';
 export * from './leagues.mapper';
 export * from './contests.mapper';
 export * from './contest-type-definitions.mapper';
+export * from './pricing-profiles.mapper';
 export * from './contest-entry-picks.mapper';
 export * from './participants.mapper';
 export * from './leagues-extra.mapper';

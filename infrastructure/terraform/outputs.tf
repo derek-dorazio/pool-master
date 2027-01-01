@@ -75,12 +75,6 @@ output "ecs_cluster_name" {
   value       = aws_ecs_cluster.main.name
 }
 
-output "database_url" {
-  description = "Full PostgreSQL connection string (for running migrations)"
-  value       = "postgresql://${var.db_username}:${var.db_password}@${aws_db_instance.postgres.endpoint}/${var.db_name}"
-  sensitive   = true
-}
-
 output "vpc_id" {
   description = "VPC ID"
   value       = aws_vpc.main.id

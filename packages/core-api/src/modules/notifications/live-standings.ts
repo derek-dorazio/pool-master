@@ -54,13 +54,13 @@ import type {
   UserRepository,
   ContestTypeDefinitionReader,
   ScoringFamilyDefinitionReader,
+  EmailTemplateDefinitionReader,
 } from '@poolmaster/shared/db';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import {
   formatPersonName,
   isRosterContestType,
   ContestStatus,
-  PickOutcome,
   PARTICIPANT_SCORING_DEFINITIONS,
   ContestType,
   finalRoundsOfMatches,
@@ -80,7 +80,10 @@ import {
   ParticipantStandingStatus,
   eventOfCoveredSlot,
   EmailSubjectKind,
+  isChampionPickOut,
   isSlotStatusSettled,
+  MINUTE_MS,
+  type EmailTemplateDefinitionOf,
 } from '@poolmaster/shared/domain';
 import type { ContestLeaderboardEntryRow, ContestLeaderboardModel } from '../../mappers/contests.mapper';
 import type { ContestService } from '../contests/service';
@@ -112,13 +115,9 @@ import { lastFinishedRound } from '../scoring-families/stroke-play/finished-roun
 import { holesPerRound } from '../scoring-families/stroke-play/unplayed-rounds';
 import { errorMessage } from '../../core/error-message';
 
-/** How late a standings email may still go after its time, as for entry reminders. */
-const STANDINGS_GRACE_MS = 60 * 60_000;
-
-/** How many leaders a standings email lists, before anyone tied with the last of them. */
-const STANDINGS_LEADERS = 10;
-
 export interface LiveStandingsDeps {
+  /** How late a standings email may still go, and how many leaders it shows (#4441). */
+  emailTemplateDefinitions: Pick<EmailTemplateDefinitionReader, 'definitionOf'>;
   /** Every contest type's definition, for the types whose live contests on an event are told (#4419). */
   contestTypeDefinitions: Pick<ContestTypeDefinitionReader, 'allDefinitions'>;
   /** What an event's scoring family is: only one that keeps golf round scores has a round's standings to tell (#4420). */
@@ -203,7 +202,11 @@ function isLiveStandingsContest(contest: Pick<Contest, 'typeDefinition'>): boole
 }
 
 export class LiveStandings {
-  constructor(private readonly deps: LiveStandingsDeps) {}
+  private readonly template: EmailTemplateDefinitionOf<'CONTEST_STANDINGS'>;
+
+  constructor(private readonly deps: LiveStandingsDeps) {
+    this.template = deps.emailTemplateDefinitions.definitionOf('CONTEST_STANDINGS');
+  }
 
   /**
    * The SPORT_EVENT_LIVE_STANDINGS job (#2849): one CONTEST_LIVE_STANDINGS job per live contest on
@@ -278,9 +281,10 @@ export class LiveStandings {
     const contestEvents = await this.deps.sportEvents.findWithRoundCounts(contest.sportEventIds);
     const bufferMs = this.deps.readConfig().standingsBufferMinutes * 60_000;
     const lateBy = (at: Date): number => now.getTime() - (at.getTime() + bufferMs);
-    const isDue = (at: Date): boolean => lateBy(at) >= 0 && lateBy(at) <= STANDINGS_GRACE_MS;
+    const graceMs = this.template.graceMinutes * MINUTE_MS;
+    const isDue = (at: Date): boolean => lateBy(at) >= 0 && lateBy(at) <= graceMs;
     // Still to tell: due now, or not yet due, rather than past its hour.
-    const window: StandingsWindow = { isDue, isOpen: (at) => lateBy(at) <= STANDINGS_GRACE_MS };
+    const window: StandingsWindow = { isDue, isOpen: (at) => lateBy(at) <= graceMs };
     if (isRosterContestType(contest.typeDefinition)) {
       return [
         ...await this.dueRoundStandings(contest, contestEvents, isDue),
@@ -569,7 +573,7 @@ export class LiveStandings {
           return week?.position == null ? [] : [{ entry, week, position: week.position }];
         })
         .sort((left, right) => left.position - right.position);
-      return { name: shownWeek.name, winnerIds, weekRows, weekLeaders: weekRows.slice(0, leaderCount(weekRows)) };
+      return { name: shownWeek.name, winnerIds, weekRows, weekLeaders: weekRows.slice(0, leaderCount(weekRows, this.template)) };
     });
     return {
       momentFor: (ownsSquad, entryUrlOf) => ({
@@ -644,7 +648,7 @@ export class LiveStandings {
               entryName,
               entryUrl: entryUrlOf(entryId),
               team: champion.name,
-              alive: champion.outcome !== PickOutcome.BUSTED,
+              alive: !isChampionPickOut(champion),
               maxPossiblePoints,
             }]
             : [])),
@@ -724,7 +728,7 @@ export class LiveStandings {
     const event = buildEmailEventHeader(this.deps.appBaseUrl, sportEvent, sportEvent.sportLeagueName);
     const board = await due.board(await this.deps.positions.findByContest(contest.id), league);
     const { rows } = board;
-    const leaders = leaderCount(rows);
+    const leaders = leaderCount(rows, this.template);
     const recipients = await this.recipients(league, rows);
     const leaderboardUrl = buildContestUrl(this.deps.appBaseUrl, league.leagueCode, contest.id);
     const entryUrlOf = (entryId: string): string => buildEntryUrl(this.deps.appBaseUrl, league.leagueCode, contest.id, entryId);
@@ -782,13 +786,16 @@ export class LiveStandings {
   }
 }
 
-/** The first 10 entries, and any tied with the 10th: how many a standings or results email lists. */
-export function leaderCount(entries: ReadonlyArray<{ position: number | null }>): number {
-  const last = entries.at(STANDINGS_LEADERS - 1);
-  if (last?.position == null) return Math.min(STANDINGS_LEADERS, entries.length);
-  // The entries after the 10th that are tied with it, up to the first that is not.
-  const untied = entries.slice(STANDINGS_LEADERS).findIndex((entry) => entry.position !== last.position);
-  return untied === -1 ? entries.length : STANDINGS_LEADERS + untied;
+/** How many entries a standings or results email lists: its leaders shown, and any tied with the last of them. */
+export function leaderCount(
+  entries: ReadonlyArray<{ position: number | null }>,
+  { leadersShown }: EmailTemplateDefinitionOf<'CONTEST_STANDINGS' | 'CONTEST_RESULTS'>,
+): number {
+  const last = entries.at(leadersShown - 1);
+  if (last?.position == null) return Math.min(leadersShown, entries.length);
+  // The entries after the last one shown that are tied with it, up to the first that is not.
+  const untied = entries.slice(leadersShown).findIndex((entry) => entry.position !== last.position);
+  return untied === -1 ? entries.length : leadersShown + untied;
 }
 
 function toLine(

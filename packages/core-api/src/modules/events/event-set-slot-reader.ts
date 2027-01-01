@@ -114,7 +114,7 @@ export class EventSetSlotReader {
       const chosen = soleSetOf(ask) ?? (ask.setKind === TierSetKind.PLAYER
         ? contestPlayerSetSlot(slots, ask.coveredSlotDefinitionIds)
         : contestTierSetSlot(slots, ask.coveredSlotDefinitionIds));
-      return chosen === undefined ? undefined : { id: chosen.id, sportEventId: ask.sportEventId, seasonSlotId: chosen.seasonSlotId, pricing: chosen.pricing };
+      return chosen === undefined ? undefined : { id: chosen.id, sportEventId: ask.sportEventId, seasonSlotId: chosen.seasonSlotId, salaryCap: chosen.salaryCap };
     });
   }
 
@@ -147,11 +147,11 @@ export class EventSetSlotReader {
       // Every slot carries its one event's status; an event covering no slot has none to choose.
       const [status] = new Set(slots.map(({ row }) => row.eventStatus));
       if (status === undefined) return [sportEventId, []];
-      const facts = slots.map(({ row, seasonSlot }) => ({ row, seasonSlot, templates: listings.get(seasonSlot.slotDefinitionId) ?? [], storesSet: row.tierSettings !== null || row.pricing !== null }));
+      const facts = slots.map(({ row, seasonSlot }) => ({ row, seasonSlot, templates: listings.get(seasonSlot.slotDefinitionId) ?? [], storesSet: row.tierSettings !== null || row.salaryCap !== null }));
       return [sportEventId, eventSlotSets(facts, { status }).map(({ slot: { row, seasonSlot }, ...sets }) => ({
         row,
         seasonSlot,
-        pickSet: { id: row.id, sportEventId, seasonSlotId: row.seasonSlotId, slotDefinitionId: seasonSlot.slotDefinitionId, ...sets, pricing: row.pricing },
+        pickSet: { id: row.id, sportEventId, seasonSlotId: row.seasonSlotId, slotDefinitionId: seasonSlot.slotDefinitionId, ...sets, salaryCap: row.salaryCap },
       }))];
     }));
   }

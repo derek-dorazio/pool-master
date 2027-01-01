@@ -58,7 +58,8 @@ import {
   SyncSwitchNewProviderValue,
   AdminOverrideFact,
   FieldOrderBasis,
-  ReleaseCheckKey, ScoringFamily
+  ReleaseCheckKey, ScoringFamily,
+  PricingProfile,
 } from '@poolmaster/contract';
 import { ADMIN_SLOT_STATUS_TARGETS } from '../domain/slot-status';
 import { AUTO_RELEASE_DAYS_RANGE } from '../domain/release-checks';
@@ -127,7 +128,7 @@ export const SportLeagueDtoSchema = z.object({
     max: z.number().int().describe('The longest window, in days.'),
   }).describe('The automatic release windows autoReleaseDaysBeforeStart may take, inclusive (#2049): the settings form checks a value against it before it saves.'),
   platformTierProfileId: z.uuid().describe('The tier profile the sport league names (PlatformTierProfileDto): a new event of the league starts with its tiers, and its field is auto-tiered by it.'),
-  platformPricingProfileId: z.uuid().describe('The pricing profile the sport league names (PlatformPricingProfileDto): a synced field of the league never priced before is priced with its values.'),
+  pricingProfile: z.enum(PricingProfile).describe('The pricing profile the sport league names, by its code (listPricingProfiles says what each one is): a synced field of the league is priced by it until its event is released.'),
   platformScoringProfileId: z.uuid().nullable().describe('The scoring profile the sport league names (PlatformScoringProfileDto): each player\'s Game in its events is scored by it, and a contest of the league counts it. Null for a league whose events have no player stats.'),
   playerPlatformTierProfileId: z.uuid().nullable().describe('The tier profile the sport league\'s player sets are laid out by (PlatformTierProfileDto, #2030): the stars a Clutch Card picks from, ordered by rating first. Null for a league that offers no player-pick contest.'),
   platformRatingProfileId: z.uuid().nullable().describe('The rating profile the sport league names (PlatformRatingProfileDto): each roster player is rated by it from their team\'s latest completed Games, and player tiers and prices order by the rating. Null for a league whose players are never rated.'),
@@ -162,7 +163,7 @@ const SportLeagueSettingsDtoSchema = SportLeagueDtoSchema.pick({
   autoReleaseDaysBeforeStart: true,
   autoReleaseDaysRange: true,
   platformTierProfileId: true,
-  platformPricingProfileId: true,
+  pricingProfile: true,
   platformScoringProfileId: true,
   platformRatingProfileId: true,
 }).describe('A sport league\'s settings, as a root admin reads and edits them: whether it is on, its automatic release window and its tier, pricing, scoring and rating profiles; its lock and player tier profiles are on listSportLeagues.');
@@ -187,7 +188,7 @@ export const UpdateSportLeagueRequestSchema = z.object({
   platformScoringProfileId: z.uuid().nullable().optional().describe('Names another scoring profile, or none with null. 404 PLATFORM_SCORING_PROFILE_NOT_FOUND for one that does not exist. 409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING for none while a Clutch Card of the league is not yet finished and the league would no longer offer it. Games scored already keep their scores; the next box score write scores by the new profile.'),
   playerPlatformTierProfileId: z.uuid().nullable().optional().describe('Names another player tier profile, or none with null. 404 PLATFORM_TIER_PROFILE_NOT_FOUND for one that does not exist; 422 PLAYER_TIER_PROFILE_NOT_BY_RATING for one whose first source is not RATING. 409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING for none while a Clutch Card of the league is not yet finished and the league would no longer offer it. A player set built already is kept; the next one is laid out by the new profile.'),
   platformRatingProfileId: z.uuid().nullable().optional().describe('Names another rating profile, or none with null. 404 PLATFORM_RATING_PROFILE_NOT_FOUND for one that does not exist. 409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING for none while a Clutch Card of the league is not yet finished and the league would no longer offer it. Ratings stored already stay until the next rating run, which the next completed slot or a player field build starts.'),
-  platformPricingProfileId: z.uuid().optional().describe('Names another pricing profile. 404 PLATFORM_PRICING_PROFILE_NOT_FOUND for one that does not exist. A field already priced keeps its values; a field never priced is priced with the new profile.'),
+  pricingProfile: z.enum(PricingProfile).optional().describe('Names another pricing profile, by its code. An event not yet released is priced again by the new profile on its next field sync; a released event keeps its prices and its salary cap. 422 PROFILE_FIRST_SOURCES_DIFFER when the league\'s tier profile starts with another source.'),
   platformLockProfileId: z.uuid().optional().describe('Names another lock profile (#3080). 404 PLATFORM_LOCK_PROFILE_NOT_FOUND for one that does not exist. A lock already passed stays; the locks of each event of the league with a lock still ahead, or none yet, are worked out again by the new profile by job, by the one lock rule: a lock a root admin set stays unless the new profile makes its start\'s lock earlier, and then the earlier one wins and members are told. The answer\'s lockProfileChange says how many events and hand-set locks that reaches.'),
 }).describe('Changes to a sport league; omitted fields are left alone.');
 export type UpdateSportLeagueRequest = z.infer<typeof UpdateSportLeagueRequestSchema>;

@@ -60,11 +60,10 @@ export function EventFieldTab() {
         <>
           <TierAutoAssignActions disabled={entries.length === 0} eventId={event.id} field={entries} overview={overview} seasonSlotId={seasonSlotId} />
           <PriceAssignAction
-            current={tierSet.pricing}
             disabled={entries.length === 0}
             eventId={event.id}
             field={entries}
-            leaguePricingProfileId={sportLeague?.platformPricingProfileId}
+            isPriced={tierSet.salaryCap !== null}
             overview={overview}
             seasonSlotId={seasonSlotId}
           />

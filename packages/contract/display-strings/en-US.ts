@@ -274,6 +274,10 @@ export const enUS = {
       DISQUALIFIED: { name: 'Disqualified', short: 'DQ' },
       DID_NOT_START: { name: 'Did not start', short: 'DNS' },
     },
+    PricingProfile: {
+      STANDARD: 'Standard',
+      STANDARD_BY_SEED: 'Standard, by seed',
+    },
     ContestType: {
       TIERED: 'Tiered',
       BUDGET_PICK: 'Budget',
@@ -1161,6 +1165,10 @@ export const enUS = {
       CHAMPIONSHIPS: 'Championships',
       HISTORY: 'History',
     },
+    LeaguePlanPricing: {
+      FREE: '$0',
+      FREE_FOR_NOW: 'Free',
+    },
     LeaguePlanChangeReason: {
       CHOSEN: 'Chosen',
       PREVIEW_ENDED: 'Preview ended',
@@ -1208,6 +1216,10 @@ export const enUS = {
       ROOT_ADMINS: 'Root admins',
       PEOPLE_INVITED: 'People invited',
       ACCOUNT_HOLDERS: 'Account holders',
+    },
+    EmailTemplateScope: {
+      LEAGUE: 'From a league',
+      PLATFORM: 'From the app',
     },
     EmailMessageStatus: {
       QUEUED: 'Sending email',
@@ -1845,12 +1857,6 @@ export const enUS = {
     PREDICTION_SLATE_NOT_SET: 'This week’s games are set when the week’s poll comes out. Check back then to make your picks.',
     PREDICTION_WEEK_INCOMPLETE: 'Pick every game before you submit.',
     PRICE_MISSING: 'This pick has no price yet, so it can’t be chosen.',
-    PRICING_CONFIG_INVALID: 'These prices don’t fit together: the worst participant’s share can’t be above the best’s, and the rounding unit can’t be above the worst participant’s price.',
-    PLATFORM_PRICING_PROFILE_CODE_TAKEN: 'A pricing profile already uses that code.',
-    PLATFORM_PRICING_PROFILE_INVALID: 'The floor share can\'t be above the top share, and the rounding unit can\'t be larger than the cheapest price.',
-    PLATFORM_PRICING_PROFILE_IN_USE: 'This pricing profile is in use, so it cannot be deleted.',
-    PLATFORM_PRICING_PROFILE_NAME_TAKEN: 'A pricing profile already uses that name.',
-    PLATFORM_PRICING_PROFILE_NOT_FOUND: 'Pricing profile not found.',
     PLATFORM_SCORING_PROFILE_NOT_FOUND: 'Scoring profile not found.',
     PLATFORM_RATING_PROFILE_NOT_FOUND: 'Rating profile not found.',
     PLATFORM_LOCK_PROFILE_NOT_FOUND: 'Lock profile not found.',
@@ -2258,8 +2264,6 @@ export const enUS = {
     matchupVs: 'vs',
     /** A side of a game whose team is not known yet. */
     sideToBeDecided: 'To be decided',
-    // The price dialog, when no pricing profile is chosen for the values to start from (#2205).
-    choosePricingProfile: 'Choose the pricing profile the values start from.',
     // A contest's rules in sentences (#845, #1962): what the web app shows and the emails send.
     /** Two sentences of a rules summary, one after the other. */
     rulesSentences: '{{first}} {{second}}',
@@ -2581,20 +2585,6 @@ export const enUS = {
     TIERS_6_OF_8: {
       name: '6 tiers of 8',
       description: 'Teams or players are ranked by their odds, or their seed where there are no odds, then split into six tiers of eight; the last tier takes everyone left.',
-    },
-  },
-  pricingProfile: {
-    SMALL: {
-      name: 'Small',
-      description: 'A smaller budget for every entry. The favorites cost the most, and the longest shots cost the least.',
-    },
-    STANDARD: {
-      name: 'Standard',
-      description: 'Every entry spends from the same budget. The favorites cost the most, and the longest shots cost the least.',
-    },
-    STANDARD_BY_SEED: {
-      name: 'Standard, by seed',
-      description: 'Every entry spends from the same budget. The top seeds cost the most, and the lowest seeds cost the least.',
     },
   },
   scoringProfile: {
@@ -3002,7 +2992,6 @@ export const enUS = {
       leaguePlanWeCouldnT3: "We couldn't load what the league uses now.",
       leaguePlanYourLeagueNow: 'Your league now',
       leaguePlanTheyComeBack: 'They come back as they were when you move up again.',
-      planCardsFree: 'Free',
       planCardsForNow: 'for now',
       planCardsExpandingIsFree: 'Expanding is free for now.',
       planCardsIncluded: 'Included',
@@ -3591,8 +3580,8 @@ export const enUS = {
       eventEmailsSectionBoth: "Your favorites come first when you set up contests. Commissioners are emailed when one of their events is coming up and when it's ready for contests.",
       eventEmailsSectionComingUp: 'Your favorites come first when you set up contests. Commissioners are emailed when one of their events is coming up.',
       eventEmailsSectionReady: "Your favorites come first when you set up contests. Commissioners are emailed when one of their events is ready for contests.",
-      eventEmailsPageBoth: "Star the sport leagues your league plays most. They come first when you set up contests, and commissioners get an email about 10 days before each of their events and another once it's ready for contests. With no favorites, you hear about every sport league.",
-      eventEmailsPageComingUp: 'Star the sport leagues your league plays most. They come first when you set up contests, and commissioners get an email about 10 days before each of their events. With no favorites, you hear about every sport league.',
+      eventEmailsPageBoth: "Star the sport leagues your league plays most. They come first when you set up contests, and commissioners get an email about {{days}} days before each of their events and another once it's ready for contests. With no favorites, you hear about every sport league.",
+      eventEmailsPageComingUp: 'Star the sport leagues your league plays most. They come first when you set up contests, and commissioners get an email about {{days}} days before each of their events. With no favorites, you hear about every sport league.',
       eventEmailsPageReady: "Star the sport leagues your league plays most. They come first when you set up contests, and commissioners get an email once each of their events is ready for contests. With no favorites, you hear about every sport league.",
       invitationTitle: 'Invitation',
       invitationLeague: 'League',
@@ -3623,7 +3612,6 @@ export const enUS = {
       loadErrorNotFoundBody: 'Check the link, or open one of your leagues from the header selector or your welcome page.',
       loadErrorBody: 'Use the league selector in the header to switch to one of your active leagues, or return to your welcome page.',
       settingsIncludedWith: 'Included with {{plan}}.',
-      settingsNotIncluded: "Not included in your league's plan.",
       settingsNoPreview: 'No preview running',
       leaveLeagueLeft: 'You left {{name}}',
       leaveLeagueInactive: 'You cannot leave while the league is inactive.',

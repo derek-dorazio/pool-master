@@ -186,11 +186,6 @@ const BUILDERS: Readonly<Partial<Record<string, (context: CreateContext) => Prom
     const code = `TEST_RT_${fresh().toUpperCase()}`;
     return Promise.resolve({ caller: world.rootAdmin, url: '/api/v1/tier-profiles/', payload: { type: 'EQUAL_GROUPS', tierCount: 2, tierSize: 5, lastTier: 'ALL_REMAINING', lastTierMax: null, code, name: code, description: 'Route table double submit', sources: ['RANKING'] } });
   },
-  createPlatformPricingProfile: ({ world }) => {
-    // TEST_ marks it a test profile, which the seeded-profile checks leave out.
-    const code = `TEST_RT_${fresh().toUpperCase()}`;
-    return Promise.resolve({ caller: world.rootAdmin, url: '/api/v1/pricing-profiles/', payload: { salaryCap: 50000, unit: 100, topSharePercent: 20, floorSharePercent: 5, steepness: 1, code, name: code, description: 'Route table double submit', sources: ['RANKING'] } });
-  },
 };
 
 /** A new request for a create route that succeeds when sent once. */

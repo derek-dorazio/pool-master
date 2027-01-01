@@ -17,10 +17,9 @@ import type {
   SportLeagueParticipantRepository,
 } from '@poolmaster/shared/db';
 import type { EntryWithSquadReads } from '../contest-entries';
-import { MatchStatus, PickOutcome, atMostOne, contestRoundCoverage, countedForContest, ScoringDefinition, SportEventStatus, contestEntrySlotTiebreaker, entryOnlySlotOf, scoreRankOf, tiebreakerActual, type Contest, type ContestEntry, type ContestEntryRoundMatchPrediction, type SportEvent, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
+import { MatchStatus, PickOutcome, atMostOne, bracketFinal, contestRoundCoverage, countedForContest, ScoringDefinition, SportEventStatus, contestEntrySlotTiebreaker, entryOnlySlotOf, scoreRankOf, tiebreakerActual, type Contest, type ContestEntry, type ContestEntryRoundMatchPrediction, type SportEvent, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
 import type { EventBracketSeatsReads } from '../events/event-bracket-seats-reader';
 import {
-  bracketFinal,
   contestCoveredGames,
   bracketTiebreakerGame,
   rankPredictionStandings,

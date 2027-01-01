@@ -7,7 +7,6 @@ import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma 
 import { expectDefined } from '../support/expect-defined';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { withHomeAwayRead } from '../support/match-requests';
-import { standardPricingFor } from './standard-pricing';
 import { tierSetSlotPath } from './tier-set-slot';
 import { committedEventLeague, deleteTestDataLeagues, loadedEventId, sendCommittedSet } from '../support/test-data-league';
 
@@ -41,7 +40,7 @@ describe('SDK Functional: a soccer week with postponed games', () => {
     const eventId = await loadedEventId(a, league, 'premier-league-2025-26-matchweek-31');
     await updateEvent({ client: a, path: { eventId }, body: { autoLifecycleEnabled: false } });
     await autoAssignEventSlotTiers({ client: a, path: await tierSetSlotPath(a, eventId), body: {} });
-    await autoAssignEventSlotPrices({ client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) });
+    await autoAssignEventSlotPrices({ client: a, path: await tierSetSlotPath(a, eventId) });
     await releaseEvent({ client: a, path: { eventId } });
     await sendCommittedSet(a, set, 'AFTER_PLAY');
 

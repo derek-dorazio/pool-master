@@ -13,7 +13,7 @@ import {
   compareCoveredSlots,
   contestRoundCoverage,
   coveredRoundNumbers,
-  playsKnockoutRounds,
+  type CoverageSlot,
   coveredRoundPoints,
   coversMatchRound,
   coveredSlotDefinitionsFrom,
@@ -24,13 +24,13 @@ import {
   templateCoverageProblem,
   type ContestTemplateSlot,
 } from '@poolmaster/shared/domain';
+import { ofKind } from '../../support/slot-kind-definitions';
 
-function slot(overrides: Partial<ContestTemplateSlot> = {}): ContestTemplateSlot {
+function slot(overrides: Partial<ContestTemplateSlot> = {}): ContestTemplateSlot & CoverageSlot {
   return {
     id: 'definition',
     key: 'SEMIFINAL',
     name: null,
-    slotKind: SlotKind.SEMIFINAL,
     weekNumber: null,
     sportLeagueCompetitionId: 'postseason',
     competitionCode: 'POSTSEASON',
@@ -38,6 +38,7 @@ function slot(overrides: Partial<ContestTemplateSlot> = {}): ContestTemplateSlot
     phase: LeaguePhase.POSTSEASON,
     matchFormat: MatchFormat.HEAD_TO_HEAD,
     ...overrides,
+    ...ofKind(overrides.slotKind ?? SlotKind.SEMIFINAL),
   };
 }
 
@@ -140,7 +141,7 @@ describe('compareCoveredSlots', () => {
 
 describe('a contest\'s covered rounds (#2014)', () => {
   // A play-in is the event's round 1 (#2184); the template lists the slots of rounds 2 and 3.
-  const match = (roundNumber: number, slotDefinitionId: string, slotKind: SlotKind = SlotKind.ROUND_OF_64) => ({ roundNumber, slot: { slotDefinitionId, slotKind } });
+  const match = (roundNumber: number, slotDefinitionId: string, slotKind: SlotKind = SlotKind.ROUND_OF_64) => ({ roundNumber, slot: { slotDefinitionId, ...ofKind(slotKind) } });
   const EVENT = [match(1, 'def-play-in', SlotKind.PLAY_IN), match(2, 'def-round-of-64'), match(2, 'def-round-of-64'), match(3, 'def-final', SlotKind.FINAL)];
   const AFTER_PLAY_IN = { slotDefinitionIds: ['def-round-of-64', 'def-final'] };
 
@@ -158,10 +159,6 @@ describe('a contest\'s covered rounds (#2014)', () => {
 
     expect(coveredRoundNumbers(wholeTournament, tournament)).toEqual([4, 6]);
     expect(coveredRoundPoints({ pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 }, coveredRoundNumbers(wholeTournament, tournament), 6)).toBe(2);
-  });
-
-  it('plays knockout rounds in every slot kind but a week (a group matchday) and the third-place play-off, a tennis Slam\'s TOURNAMENT slot included (#2241)', () => {
-    expect(Object.values(SlotKind).filter((kind) => !playsKnockoutRounds(kind)).sort()).toEqual([SlotKind.THIRD_PLACE, SlotKind.WEEK]);
   });
 
   it('scores a covered round by its place among the covered rounds, multiplying the points each round after the first, and an uncovered round nothing', () => {

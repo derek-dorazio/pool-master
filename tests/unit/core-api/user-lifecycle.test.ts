@@ -18,11 +18,11 @@ function usersLocking(activeRootAdminIds: string[]) {
 const REFUSAL = 'Promote another root admin first.';
 
 describe('requireRootAdminLeft', () => {
-  it('refuses with 409 ACCOUNT_LAST_ROOT_ADMIN an active root admin who is the only active one', async () => {
+  it('refuses with ACCOUNT_LAST_ROOT_ADMIN an active root admin who is the only active one', async () => {
     const { users } = usersLocking(['admin-1']);
 
     await expect(requireRootAdminLeft(users, { id: 'admin-1', isRootAdmin: true }, REFUSAL))
-      .rejects.toMatchObject({ code: 'ACCOUNT_LAST_ROOT_ADMIN', statusCode: 409, message: REFUSAL });
+      .rejects.toMatchObject({ code: 'ACCOUNT_LAST_ROOT_ADMIN', message: REFUSAL });
   });
 
   it('lets an active root admin go while another active one remains', async () => {

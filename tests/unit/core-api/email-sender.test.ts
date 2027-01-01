@@ -11,6 +11,7 @@ import {
 } from '../../../packages/core-api/src/modules/email';
 import { fakeLogger } from '../../support/fake-logger';
 import { inMemoryEmailMessages, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
+import { emailTemplateDefinitions } from '../../support/email-template-definitions';
 import { TEST_EMAIL_TUNING } from '../../support/system-config';
 
 type QueuedRecord = Extract<EmailMessageRecord, { status: 'QUEUED' }>;
@@ -78,7 +79,7 @@ function sender(options: {
   config?: Partial<EmailConfig>;
   logger?: ReturnType<typeof fakeLogger>;
 }) {
-  return new EmailSender({
+  return new EmailSender({ emailTemplateDefinitions,
     messages: options.outbox,
     transport: options.transport,
     readConfig: () => ({ ...EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }), ...options.config }),
@@ -576,7 +577,7 @@ describe('email sender', () => {
       const time = clock();
       const outbox = inMemoryEmailMessages(time.now);
       const { transport, sent } = recordingTransport();
-      const worker = new EmailSender({
+      const worker = new EmailSender({ emailTemplateDefinitions,
         messages: outbox,
         transport,
         readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),

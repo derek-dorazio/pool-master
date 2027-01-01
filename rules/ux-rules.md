@@ -1007,7 +1007,9 @@ link preview and shell (item 5).
 ## 14. System Email
 
 The emails the app sends are typed renderers in `system-email-templates.ts`, built from shared
-pieces so every email draws the same thing the same way. How they are sent, previewed and
+pieces so every email draws the same thing the same way. What each one *is* (its category, plan
+feature, scope, and numbers of its own such as how many days ahead it goes) is its
+`EmailTemplateDefinition`; a new email adds a definition and a renderer, per the `add-email` skill. How they are sent, previewed and
 tested is `docs/EMAIL-DELIVERY.md`; this section is what an email looks like and may say.
 
 1. **The brand bar opens every email.** `PRODUCT_NAME` with `PRODUCT_TAGLINE` under it on the
@@ -1140,7 +1142,7 @@ sends codes and numbers, never these words.
    (`word.<key>`: "Week {{n}}", `round_one` / `round_other`), and the words that differ by
    sport, keyed by sport code and role (`sport.<SPORT>.<role>`: `sport.GOLF.participant_one` is
    golfer), and what commissioners and members read about a platform profile, keyed by the
-   profile's code (`tierProfile.<CODE>.name` and `.description`, the same for `pricingProfile`,
+   profile's code (`tierProfile.<CODE>.name` and `.description`,
    read through `profileWords`, which falls back to the row's name for a code with no entry; see
    `domain-model-conventions-rules.md` §10 *Naming Disambiguation*, the bullet *A profile or definition row describes itself*). Keys
    are codes, never names; nothing is keyed by a league.

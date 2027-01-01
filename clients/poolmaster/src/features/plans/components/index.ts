@@ -5,7 +5,7 @@
  */
 export { FeatureList } from './feature-list';
 export { PlanCards, type PlanCard, type PlanCardAction } from './plan-cards';
-export type { ComparedPlan } from './plan-comparison';
+export { planFeatureLines } from './plan-feature-lines';
 export { PlanComparisonTable } from './plan-comparison-table';
 export { PlanLockedNotice } from './plan-locked-notice';
 export { IncludedWithPlan, PlanNote } from './plan-note';

@@ -116,7 +116,7 @@ describe('MemberService', () => {
       leagueId: 'league-1',
       targetUserId: 'missing-user',
       newRole: LeagueRole.MEMBER,
-    })).rejects.toMatchObject({ code: 'LEAGUE_MEMBER_NOT_FOUND', statusCode: 404 });
+    })).rejects.toMatchObject({ code: 'LEAGUE_MEMBER_NOT_FOUND' });
   });
 
   it('rejects changing the role for an inactive member', async () => {
@@ -235,6 +235,6 @@ describe('MemberService', () => {
       squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
     });
 
-    await expect(service.removeMember('league-1', 'user-1')).rejects.toMatchObject({ code: 'LEAGUE_LAST_COMMISSIONER_REQUIRED', statusCode: 400 });
+    await expect(service.removeMember('league-1', 'user-1')).rejects.toMatchObject({ code: 'LEAGUE_LAST_COMMISSIONER_REQUIRED' });
   });
 });

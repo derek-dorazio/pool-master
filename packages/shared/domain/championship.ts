@@ -2,6 +2,7 @@
  * The league championship (#863): every counted contest of every sport, in its Season's
  * championship year (#2021). Pure, so the championship service and the pages read alike.
  */
+import { podiumPlaceFor } from './podium';
 import { assertNever, ChampionshipCounting, ChampionshipTile, ContestResultCount, ContestType, RecordType, type SquadStatus } from '@poolmaster/contract';
 import { pointsOf, rankTallies, type PointsProfile, type Ranked } from './cup-points';
 import type { ContestSquadFinish } from './types';
@@ -22,6 +23,14 @@ export interface ChampionshipProfile {
 export interface ChampionshipYearProfiles {
   points: PointsProfile;
   championship: ChampionshipProfile;
+}
+
+/** A last place needs at least this many squads in the contest, so a two-squad contest's 2nd is not "last" (the record book). */
+export const LAST_PLACE_MIN_SQUADS = 3;
+
+/** Whether the squad placed in the championship year: every active squad has a row, with nothing played until it places. */
+export function isPlacedInChampionship(standing: { played: number }): boolean {
+  return standing.played > 0;
 }
 
 /**
@@ -144,7 +153,7 @@ export function tallyChampionship(
     tally.played += 1;
     tally.places.push(finish.place);
     if (finish.place <= CHAMPIONSHIP_MATRIX_PLACES) tally.finishes[finish.place - 1] = itemAt(tally.finishes, finish.place - 1, 'place count') + 1;
-    if (finish.place <= 3) tally.podiums += 1;
+    if (podiumPlaceFor(finish.place) !== null) tally.podiums += 1;
   }
   return [...tallies.values()].map(({ places, ...tally }) => ({ ...tally, medals: medalsOf(places) }));
 }

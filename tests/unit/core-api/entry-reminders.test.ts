@@ -39,6 +39,7 @@ import { ContestEntryRemindersJobPayloadSchema } from '../../../packages/core-ap
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
+import { emailTemplateDefinitions, emailTemplateOf } from '../../support/email-template-definitions';
 
 const HOUR = 60 * 60_000;
 const CLOSES_AT = new Date('2026-04-09T11:40:00.000Z');
@@ -49,28 +50,30 @@ function before(closesAt: Date, hours: number, plusMinutes = 0): Date {
 }
 
 describe('dueReminderHours', () => {
+  const REMINDER = emailTemplateOf('CONTEST_ENTRY_REMINDER');
+
   it('is the 48-hour reminder once its time has come, and nothing before it', () => {
-    expect(dueReminderHours(CLOSES_AT, HOURS, before(CLOSES_AT, 48, -1))).toBeNull();
-    expect(dueReminderHours(CLOSES_AT, HOURS, before(CLOSES_AT, 48))).toBe(48);
-    expect(dueReminderHours(CLOSES_AT, HOURS, before(CLOSES_AT, 48, 5))).toBe(48);
+    expect(dueReminderHours(REMINDER, CLOSES_AT, HOURS, before(CLOSES_AT, 48, -1))).toBeNull();
+    expect(dueReminderHours(REMINDER, CLOSES_AT, HOURS, before(CLOSES_AT, 48))).toBe(48);
+    expect(dueReminderHours(REMINDER, CLOSES_AT, HOURS, before(CLOSES_AT, 48, 5))).toBe(48);
   });
 
   it('is only the latest reminder whose time has passed, so a late sweep never sends an older one', () => {
-    expect(dueReminderHours(CLOSES_AT, HOURS, before(CLOSES_AT, 24, 5))).toBe(24);
-    expect(dueReminderHours(CLOSES_AT, HOURS, before(CLOSES_AT, 3, 5))).toBe(3);
+    expect(dueReminderHours(REMINDER, CLOSES_AT, HOURS, before(CLOSES_AT, 24, 5))).toBe(24);
+    expect(dueReminderHours(REMINDER, CLOSES_AT, HOURS, before(CLOSES_AT, 3, 5))).toBe(3);
   });
 
   it('skips a reminder more than an hour late, such as one whose time passed before the contest opened', () => {
-    expect(dueReminderHours(CLOSES_AT, HOURS, before(CLOSES_AT, 48, 61))).toBeNull();
-    expect(dueReminderHours(CLOSES_AT, HOURS, before(CLOSES_AT, 30))).toBeNull();
+    expect(dueReminderHours(REMINDER, CLOSES_AT, HOURS, before(CLOSES_AT, 48, 61))).toBeNull();
+    expect(dueReminderHours(REMINDER, CLOSES_AT, HOURS, before(CLOSES_AT, 30))).toBeNull();
   });
 
   it('is nothing once the picks have closed', () => {
-    expect(dueReminderHours(CLOSES_AT, [48, 24, 3, 1], CLOSES_AT)).toBeNull();
+    expect(dueReminderHours(REMINDER, CLOSES_AT, [48, 24, 3, 1], CLOSES_AT)).toBeNull();
   });
 
   it('reads the offsets in any order', () => {
-    expect(dueReminderHours(CLOSES_AT, [3, 48, 24], before(CLOSES_AT, 24, 1))).toBe(24);
+    expect(dueReminderHours(REMINDER, CLOSES_AT, [3, 48, 24], before(CLOSES_AT, 24, 1))).toBe(24);
   });
 });
 
@@ -108,7 +111,7 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
 
   function reminders(config = EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' })): EntryReminders {
     sweepConfig = config;
-    const email = new EmailService({ now: () => new Date(),
+    const email = new EmailService({ emailTemplateDefinitions, now: () => new Date(),
       messages: outbox,
       providerName: 'smtp',
       readConfig: () => config,
@@ -119,7 +122,7 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
       unsubscribe: TEST_UNSUBSCRIBE,
       logger,
     });
-    return new EntryReminders({
+    return new EntryReminders({ emailTemplateDefinitions,
       contests: world.contestRepo(),
       sends: { findById: async (id) => sends.get(id) ?? null },
       sportEvents: {

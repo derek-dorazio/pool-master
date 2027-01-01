@@ -22,6 +22,7 @@ import {
 } from '../../support/in-memory-email-messages';
 import { createPlanEntitlements } from '../../../packages/core-api/src/modules/plans/wiring';
 import { PLAN_DEFINITION_PORTS } from '../../support/plan-entitlements';
+import { emailTemplateDefinitions } from '../../support/email-template-definitions';
 
 const LEAGUE: EmailLeague = { id: 'league-1', name: 'Office League', leagueCode: 'OFFICE24', plan: LeaguePlan.PLATINUM };
 const NOW = new Date('2026-10-22T12:00:00.000Z');
@@ -87,7 +88,7 @@ function service(options: {
   const planEntitlements = options.readPlanConfig
     ? createPlanEntitlements({ leagues: { findById: () => Promise.resolve(null) }, ...PLAN_DEFINITION_PORTS }, options.readPlanConfig)
     : TEST_PLAN_ENTITLEMENTS;
-  return new EmailService({
+  return new EmailService({ emailTemplateDefinitions,
     messages: options.outbox ?? inMemoryEmailMessages(),
     suppressions: options.suppressions ?? inMemoryEmailSuppressions(),
     optOuts: options.optOuts ?? inMemoryEmailOptOuts(),

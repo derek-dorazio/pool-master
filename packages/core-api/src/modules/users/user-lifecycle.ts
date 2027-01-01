@@ -5,7 +5,7 @@
  */
 import type { UserRepository } from '@poolmaster/shared/db';
 import type { User } from '@poolmaster/shared/domain';
-import { UserOperationError } from './user-errors';
+import { CodedError } from '@poolmaster/shared/domain';
 
 /**
  * The league-scoped rows that block a hard delete of a user. There is no count of leagues
@@ -49,5 +49,5 @@ export async function requireRootAdminLeft(
   if (activeRootAdminIds.some((id) => id !== user.id)) {
     return;
   }
-  throw new UserOperationError(refusal, 'ACCOUNT_LAST_ROOT_ADMIN', 409);
+  throw new CodedError('ACCOUNT_LAST_ROOT_ADMIN', refusal);
 }

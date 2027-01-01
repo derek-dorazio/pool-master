@@ -35,7 +35,7 @@ import { ContestStatus, ContestType, isSlotChangedAfterCompleted, SeasonSlotStat
 import type { JobRequests } from '../background-jobs/background-job-queue';
 import { QueuesJobs, RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import type { BackgroundJobContext } from '../background-jobs/background-job-runner';
-import { ChampionshipYearClosedError, type ChampionshipYearFrozenRead } from '../championship/year-open';
+import { yearClosedRefusal, type ChampionshipYearFrozenRead } from '../championship/year-open';
 import type { ContestSettlementService } from '../contests/contest-settlement-service';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
@@ -158,7 +158,7 @@ export class SlotResettleService {
       throw new SportEventError(`Season slot ${seasonSlotId} is ${slot.status}, not COMPLETED, and no squares contest on it has settled: it has nothing settled to correct.`, refusal, 409);
     }
     if (refusal === 'CHAMPIONSHIP_YEAR_CLOSED') {
-      throw new ChampionshipYearClosedError(`Season slot ${seasonSlotId}`);
+      throw yearClosedRefusal(`Season slot ${seasonSlotId}`);
     }
     this.deps.logger?.info({
       action: 'events.slotResettle.requested',

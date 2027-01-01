@@ -20,7 +20,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { ChampionshipYearRepository, ContestYearReader } from '@poolmaster/shared/db';
-import { championshipYearSettlesAt, type BackgroundJobRequest, ProviderSyncFindingKind, ProviderSyncFindingSeverity } from '@poolmaster/shared/domain';
+import { championshipYearSettlesAt, YearCheckOutcome, type BackgroundJobRequest, ProviderSyncFindingKind, ProviderSyncFindingSeverity } from '@poolmaster/shared/domain';
 import { DISCARD_BACKGROUND_JOB, QueuesJobs, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import type { JobRequests } from '../background-jobs/background-job-queue';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
@@ -38,15 +38,6 @@ export interface ChampionshipYearCheckDeps {
   logger?: FastifyBaseLogger;
   now: Clock;
 }
-
-/** What one year's check did. */
-const YearCheckOutcome = {
-  NOT_DUE: 'NOT_DUE',
-  WAITING_ON_CONTESTS: 'WAITING_ON_CONTESTS',
-  CLOSING_LEAGUES: 'CLOSING_LEAGUES',
-  SETTLED: 'SETTLED',
-} as const;
-type YearCheckOutcome = (typeof YearCheckOutcome)[keyof typeof YearCheckOutcome];
 
 /** What one year's check did, and how many rows it wrote; or the year end jobs it answers, one per league still to close. */
 type YearCheckResult =

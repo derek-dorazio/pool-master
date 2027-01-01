@@ -33,7 +33,7 @@ import {
   ContestEntryStatus,
   ContestStatus,
   ContestType,
-  contestEntrySlotStatus,
+  contestEntrySlotStatus, doesContestTakePicks, isContestVisibleToMembers, isEntrySubmittedOn,
   contestEntrySlotTiebreaker,
   hasEntered,
   entryOnlySlotOf,
@@ -96,7 +96,6 @@ import {
   openFieldOf,
   roomEventIdOf,
   selectionTiersOf,
-  takesPicks,
   withSlotStatus,
   showsPrice,
   lineupPickOf,
@@ -309,7 +308,7 @@ export class SelectionService {
     const context = await this.loadRoom(input.contestId, input.sportEventId);
 
     if (
-      context.contest.status === ContestStatus.DRAFT
+      !isContestVisibleToMembers(context.contest)
       && !(await this.canSeeDraftContest(context.contest.leagueId, input))
     ) {
       this.deps.logger?.warn(
@@ -356,14 +355,14 @@ export class SelectionService {
 
     const engine = getSelectionEngine(context.contestType);
 
-    if (rosterPicksRefusal(context.contest, context.pickWindow, { own: ownsEntry, submitted: contestEntrySlotStatus(entry, context.entrySlotId) === ContestEntryStatus.SUBMITTED }, this.now()) !== null) {
+    if (rosterPicksRefusal(context.contest, context.pickWindow, { own: ownsEntry, submitted: isEntrySubmittedOn(entry, context.entrySlotId) }, this.now()) !== null) {
       this.deps.logger?.warn(
         { action: 'selection.submitEntry.locked', data: { contestId, entryId, status: context.contest.status } },
         'Refused to submit an entry on a contest that no longer takes picks',
       );
       throw context.contest.drawnAt
         ? selectionErrors.dealtByDraw(contestId)
-        : takesPicks(context.contest.status)
+        : doesContestTakePicks(context.contest.status)
           ? selectionErrors.submitLockedByEventStart(contestId)
           : selectionErrors.submitLocked(contestId, context.contest.status);
     }

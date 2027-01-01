@@ -5,7 +5,7 @@
 
 import type { Prisma } from '@prisma/client';
 import type { ClosedYearChampions, ClosedYearChampionship, ClosedYearContest, ClosedYearReader, ClosedYearSquadContest, ClosedYearSquadRow, FinishedContest, HistoryContest, HistoryContestTrophy, LeagueChampionshipYearKey, SquadTrophyRun, TrophyRun } from '@poolmaster/shared/db';
-import { ClosedYearFinishOutcome, ContestResultCount, ContestType, type EventNameFields } from '@poolmaster/shared/domain';
+import { ClosedYearFinishOutcome, ContestResultCount, ContestType, isPlacedInChampionship, type EventNameFields } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
 
 const STANDING_SELECT = {
@@ -106,7 +106,7 @@ export class PrismaClosedYearReader implements ClosedYearReader {
     });
     return rows.map((row) => ({
       championshipYear: row.championshipYear,
-      wasPlayed: row.standings.some((standing) => standing.played > 0),
+      wasPlayed: row.standings.some((standing) => isPlacedInChampionship(standing)),
       championSquadIds: row.standings.filter((standing) => standing.points > 0).map((standing) => standing.squadId),
     }));
   }

@@ -1,9 +1,9 @@
 /**
  * Plan mappers (#945): a plan's entitlements → the DTO the app reads them from.
  */
-import type { LeaguePlanUsageResponse, PlanChangeDto, PlanEntitlementsDto, PlanFeatureGroupDto } from '@poolmaster/shared/dto';
+import type { ComparedPlanDto, LeaguePlanUsageResponse, PlanChangeDto, PlanEntitlementsDto, PlanFeatureGroupDto } from '@poolmaster/shared/dto';
 import { PlanFeature } from '@poolmaster/shared/domain';
-import type { PlanEntitlements, PlanFeatureGroupCounts } from '../modules/plans/plan-entitlements-service';
+import type { ComparedPlan, PlanEntitlements, PlanFeatureGroupCounts } from '../modules/plans/plan-entitlements-service';
 import { capUsage, fullestOpenContest, plansBelowUse, upgradeTo, type LeaguePlanUsage, type PlanChangePreview } from '../modules/plans/plan-change-preview';
 
 export function toPlanEntitlementsDto(entitlements: PlanEntitlements): PlanEntitlementsDto {
@@ -13,7 +13,24 @@ export function toPlanEntitlementsDto(entitlements: PlanEntitlements): PlanEntit
     features: Object.values(PlanFeature).filter((feature) => entitlements.features.has(feature)),
     switchedOff: Object.values(PlanFeature).filter((feature) => entitlements.switchedOff.has(feature)),
     commissionerSelectable: entitlements.commissionerSelectable,
-    favoriteSportEmailFeatures: [...entitlements.favoriteSportEmailFeatures],
+    lockedFeatures: entitlements.lockedFeatures.map(({ feature, unlockedBy }) => ({ feature, unlockedBy })),
+    favoriteSportEmailsUnlockedBy: entitlements.favoriteSportEmailsUnlockedBy,
+  };
+}
+
+/** One plan of the plan list (#4510): what it allows, its pricing kind and what it adds to the plan below. */
+export function toComparedPlanDto(plan: ComparedPlan): ComparedPlanDto {
+  return {
+    plan: plan.plan,
+    caps: { ...plan.caps },
+    features: Object.values(PlanFeature).filter((feature) => plan.features.has(feature)),
+    commissionerSelectable: plan.commissionerSelectable,
+    pricing: plan.pricing,
+    adds: {
+      comparedWith: plan.adds.comparedWith,
+      caps: plan.adds.caps.map(({ cap, limit }) => ({ cap, limit })),
+      features: [...plan.adds.features],
+    },
   };
 }
 

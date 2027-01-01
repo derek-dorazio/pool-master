@@ -13,6 +13,7 @@ import type {
   SportEventSyncDetail,
   SportEventWithRoundCount,
   EventPageNextSlot,
+  SlotKindDefinition,
   SportEventSlotDefinition,
   ContestStatus,
   PlatformLockProfile,
@@ -38,7 +39,6 @@ import type {
   ProviderCode,
   ProviderRowRef,
   MatchStatus,
-  PlatformPricingProfile,
   ProviderEventRef,
   ProviderEventScope,
   SportLeagueFeedMapping,
@@ -68,7 +68,6 @@ import type {
   SportEventSlotTier,
   PlayOrderSlot,
   SportEventTierSlot,
-  SlotPricing,
   SlotTierSettings,
   SportLeague,
   SportLeagueSyncProviders,
@@ -76,6 +75,7 @@ import type {
   LeaguePhase,
   TierProfileValues,
   PlatformTierProfile,
+  PricingProfile,
   TierProfileLayout,
   ValuationSource,
   SportLeagueSyncProvider,
@@ -136,7 +136,7 @@ export interface SportLeagueFilters {
 }
 
 /** A sport league's details. Whether it is on is not one of them: that is `setActive`'s alone. */
-export type SportLeagueEdit = Partial<Pick<SportLeague, 'name' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId' | 'platformRatingProfileId' | 'platformLockProfileId' | 'playerPlatformTierProfileId'>>;
+export type SportLeagueEdit = Partial<Pick<SportLeague, 'name' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'pricingProfile' | 'platformScoringProfileId' | 'platformRatingProfileId' | 'platformLockProfileId' | 'playerPlatformTierProfileId'>>;
 
 /**
  * Which provider league some of a sport league's sync kinds read (#3288): its mapping to it is
@@ -354,6 +354,13 @@ export interface SportLeagueRepository {
    */
   findRatingSettings(id: string): Promise<SportLeagueRatingSettings | null>;
   /**
+   * Which pricing profile the league names (#4427), by its code. Null for an unknown league. One
+   * read of the one column. Called by: `SportEventTierService`, which asks
+   * `PricingProfileDefinitionReader` what that profile is, to price an event's field.
+   * Don't use for: the league's settings page (`findSettings`).
+   */
+  findPricingProfile(id: string): Promise<PricingProfile | null>;
+  /**
    * The league's positions a field picks from (#3715), each by its id with the baseline a player
    * with a short history is rated at. One read. Called by: `RatingFactsReader`.
    * Don't use for: a feed's position codes (`ProviderDefinitionMappingRepository.findPositionCodes`).
@@ -367,15 +374,9 @@ export interface SportLeagueRepository {
   /**
    * How many sport leagues name each of these tier profiles for their team tiers.
    * Called by: `ProfileService` (the root admin's tier profile list and refused delete).
-   * Don't use for: pricing profiles (`countNamingPricingProfiles`).
+   * Don't use for: scoring profiles (`countNamingScoringProfiles`).
    */
   countNamingTierProfiles(platformTierProfileIds: readonly string[]): Promise<Map<string, number>>;
-  /**
-   * How many sport leagues name each of these pricing profiles.
-   * Called by: `ProfileService` (the root admin's pricing profile list and refused delete).
-   * Don't use for: tier profiles (`countNamingTierProfiles`).
-   */
-  countNamingPricingProfiles(platformPricingProfileIds: readonly string[]): Promise<Map<string, number>>;
   /**
    * How many sport leagues name each of these scoring profiles.
    * Called by: `PlatformScoringProfileService.list`.
@@ -678,7 +679,7 @@ export interface LiveScoreTargetRead {
   /** SEATS when any of its slots' competitions takes its field from its seats (10h.2d); an event never crosses competitions. */
   fieldSource: CompetitionFieldSource;
   /** Each slot it covers, by kind and match format: a draft takes scores when it plays only rounds of games (`eventTakesScores`, #3278). */
-  slotDefinitions: Array<Pick<SportEventSlotDefinition, 'slotKind' | 'matchFormat'>>;
+  slotDefinitions: Array<Pick<SportEventSlotDefinition, 'kindDefinition' | 'matchFormat'>>;
 }
 
 /** A DRAFT event the automatic release sweep may try (#1823). */
@@ -1969,8 +1970,8 @@ export interface SportEventSetSlot {
   eventStatus: SportEventStatus;
   /** What its set was last tiered with; null until it first is. */
   tierSettings: SlotTierSettings | null;
-  /** What its set was last priced with; null until it is priced. */
-  pricing: SlotPricing | null;
+  /** The budget its set's prices were last worked out from; null until it is priced. */
+  salaryCap: number | null;
 }
 
 export interface SportEventSlotTierRepository {
@@ -2092,11 +2093,6 @@ export interface SeasonPoolRows {
 
 export interface SportEventSlotParticipantValuationRepository {
   /**
-   * How many event slots record the pricing profile as the one their prices were made with (#2044).
-   * Called by: `ProfileService.delete`, for what a refused delete says.
-   */
-  countSlotsNamingPricingProfile(platformPricingProfileId: string): Promise<number>;
-  /**
    * Every valuation in the slot's set of `setKind` (#2030), with or without a tier.
    * Don't use for: where a tier's order ends (`findLastPlaces`).
    */
@@ -2167,13 +2163,13 @@ export interface SportEventSlotParticipantValuationRepository {
     write: CalculatedFactsWrite;
   }): Promise<void>;
   /**
-   * The pricing calculation's prices, and on the slot the values they were priced with, all or
+   * The pricing calculation's prices, and on the slot the budget they were worked out from, all or
    * none (#93, #2044), with what the calculation does to the overrides it met, as
    * `assignSlotTiers`. Tiers are untouched.
    */
   assignSlotPrices(input: {
     slot: ValuedSlot;
-    pricing: SlotPricing;
+    salaryCap: number;
     assignments: readonly PriceAssignment[];
     write: CalculatedFactsWrite;
   }): Promise<void>;
@@ -2504,7 +2500,6 @@ export interface SportEventPageFacts {
 
 /** A profile write: its code, name and values. */
 export type PlatformTierProfileWrite = Pick<PlatformTierProfile, 'code' | 'name' | 'description'> & TierProfileValues;
-export type PlatformPricingProfileWrite = Omit<PlatformPricingProfile, 'id' | 'createdAt' | 'updatedAt'>;
 
 /** Which of a profile's unique keys another profile of the kind already holds. */
 export type ProfileTaken = 'codeTaken' | 'nameTaken';
@@ -2523,7 +2518,7 @@ export interface ProfileRepository<TProfile, TWrite> {
    */
   findAll(): Promise<TProfile[]>;
   /**
-   * One profile of this kind by id: a tier or pricing profile a sport league names, for tier and price
+   * One profile of this kind by id: a tier profile a sport league names, for tier
    * set-up and the root admin's sport league edit. Don't use for: the profile a sport league names
    * when only the league is known (`findBySportLeague`).
    */
@@ -2541,7 +2536,7 @@ export interface ProfileRepository<TProfile, TWrite> {
   /**
    * Deletes the profile unless a sport league or an event slot's tier set names it (#2044); the
    * foreign keys decide, so one named meanwhile is refused too. How many name it is their owners'
-   * answer (`SportLeagueRepository.countNamingTierProfiles`, `countNamingPricingProfiles`).
+   * answer (`SportLeagueRepository.countNamingTierProfiles`).
    */
   deleteUnlessUsed(id: string): Promise<ProfileDeletion>;
 }
@@ -2561,14 +2556,6 @@ export interface PlatformTierProfileRepository extends ProfileRepository<Platfor
    * Don't use for: the profile's tiers or settings (`findById`).
    */
   findSources(id: string): Promise<FieldOrderBasis[] | null>;
-}
-export interface PlatformPricingProfileRepository extends ProfileRepository<PlatformPricingProfile, PlatformPricingProfileWrite> {
-  /**
-   * Whether a pricing profile with this id exists: the check on the profile a slot's prices say they started from.
-   * Called by: `SportEventTierService.autoAssignPrices`.
-   * Don't use for: a profile whose settings or sources are read (`findById`).
-   */
-  exists(id: string): Promise<boolean>;
 }
 
 /** A customer contest on one sport event, with its league named by id: what the league is called is the leagues'. */
@@ -2993,7 +2980,7 @@ export interface SportLeagueSeasonRepository {
    */
   findTimedStartSlotRows(sportLeagueSeasonId: string, sportLeagueProviderMappingId: string): Promise<TimedStartSlotRow[]>;
   /**
-   * The Season's slots of a kind that takes a weekly poll (`kindTakesPoll`, #2165), each with its
+   * The Season's slots of a kind that takes a weekly poll (`SlotKindDefinition.takesPoll`, #2165), each with its
    * status and start, the test slots last: a test slot only where the provider mapping's provider
    * names our own keys (#3290), as for `findTestSyncSlotRows`. One read.
    * Called by: `SyncSlotsReader.findWeekPollSlots`.
@@ -3431,8 +3418,10 @@ export interface TimedStartSlotRow extends Pick<SyncSeasonSlot, 'status' | 'star
 }
 
 /** A Season slot whose kind takes a weekly poll (`SportLeagueSeasonRepository.findWeekPollSlotRows`). */
-export interface WeekPollSlotRow extends Pick<SyncSeasonSlot, 'seasonSlotId' | 'slotKind' | 'status' | 'startsAt' | 'testSlot'> {
+export interface WeekPollSlotRow extends Pick<SyncSeasonSlot, 'seasonSlotId' | 'status' | 'startsAt' | 'testSlot'> {
   slotDefinitionId: string;
+  /** What the slot's kind is, attached by the adapter (#4515). */
+  kindDefinition: SlotKindDefinition;
 }
 
 /** What deleting a test slot checks of it first. */
@@ -3470,7 +3459,8 @@ export interface SetChoiceSeasonSlot {
 export interface SeasonSlotLockKind {
   /** The Season slot's lock (#3078); null while none is set. */
   lockTime: Date | null;
-  slotKind: SlotKind;
+  /** What the slot's kind is, attached by the adapter (#4515). */
+  kindDefinition: SlotKindDefinition;
   sportLeagueId: string;
 }
 

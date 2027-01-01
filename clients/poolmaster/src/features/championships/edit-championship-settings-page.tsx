@@ -13,7 +13,7 @@ import { leagueContextReads } from '@/features/leagues/league-cache';
 import { buildLeagueAdminPath, buildLeaguePath, isOpenedFromSetupGuide } from '@/features/leagues/league-routing';
 import { ActiveLeaguePage } from '@/features/leagues/active-league-page';
 import { setupGuideReads } from '@/features/leagues/components';
-import { isFeatureInPlan } from '@/features/plans/plan-features';
+import { planUnlocking } from '@/features/plans/plan-features';
 import { PlanNote } from '@/features/plans/components';
 import { championshipReads, useCurrentChampionshipYear, useChampionshipProfilesQuery } from './use-championship-query';
 import { cupReads } from './use-cups-query';
@@ -131,7 +131,8 @@ function OnOffSetting({ description, feature, isChecked, isPending, league, name
   onChange: (isChecked: boolean) => void;
   testId: string;
 }) {
-  const isLocked = !isFeatureInPlan(league, feature);
+  const unlockedBy = planUnlocking(league, feature);
+  const isLocked = unlockedBy !== null;
   return (
     <div className="space-y-1">
       <label className="flex items-start gap-3">
@@ -141,7 +142,7 @@ function OnOffSetting({ description, feature, isChecked, isPending, league, name
           {description ? <Text as="div" variant="meta">{description}</Text> : null}
         </div>
       </label>
-      {isLocked ? <PlanNote features={[feature]} leagueCode={league.leagueCode} testId={`${testId}-plan`} /> : null}
+      {unlockedBy === null ? null : <PlanNote leagueCode={league.leagueCode} plan={unlockedBy} testId={`${testId}-plan`} />}
     </div>
   );
 }
@@ -174,10 +175,11 @@ function ChampionshipSettingsForm({ currentYear, league, profiles }: { currentYe
   const isChampionshipOn = form.watch('isChampionshipOn');
   const areCupsOn = form.watch('areCupsOn');
   // The name, the points and the contests counted are one feature of the plan.
-  const isCupSettingsLocked = !isFeatureInPlan(league, PlanFeature.CUP_SETTINGS);
-  const cupSettingsNote = (testId: string) => (isCupSettingsLocked
-    ? <PlanNote features={[PlanFeature.CUP_SETTINGS]} leagueCode={league.leagueCode} testId={testId} />
-    : null);
+  const cupSettingsUnlockedBy = planUnlocking(league, PlanFeature.CUP_SETTINGS);
+  const isCupSettingsLocked = cupSettingsUnlockedBy !== null;
+  const cupSettingsNote = (testId: string) => (cupSettingsUnlockedBy === null
+    ? null
+    : <PlanNote leagueCode={league.leagueCode} plan={cupSettingsUnlockedBy} testId={testId} />);
   const chosenProfile = profileById(platformProfiles, pointsChoice);
   const typed = pointsChoice === CUSTOM_CHOICE ? parseCustomPoints(customPoints, profiles) : null;
   const previewPlaces = typed === null ? chosenProfile?.preview ?? null : typed.points === null ? null : customPlaces(typed.points);

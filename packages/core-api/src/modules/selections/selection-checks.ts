@@ -8,7 +8,6 @@
 import { tierLabel } from '@poolmaster/shared/display-strings';
 import {
   type SlotPicksRefusal,
-  ContestStatus,
   LineupValue,
   type LineupIssue,
   type RosterContestType,
@@ -103,11 +102,6 @@ export function lineupIssues(
       })),
     }),
   };
-}
-
-/** Whether the contest's status takes picks, so a refusal can only be its event's start (#713). */
-export function takesPicks(status: ContestStatus): boolean {
-  return status === ContestStatus.OPEN || status === ContestStatus.ACTIVE;
 }
 
 /**

@@ -50,12 +50,10 @@ export TF_VAR_jwt_secret="$(aws secretsmanager get-secret-value --region us-east
 
 # 3b. Only when envs/<env>.tfvars does not set db_password (staging, prod):
 #     reuse the password already in core-api's DATABASE_URL
-export TF_VAR_db_password="$(aws ecs describe-task-definition --region us-east-2 \
-  --task-definition poolmaster-qa-core-api \
-  --query "taskDefinition.containerDefinitions[?name=='core-api'] | [0].environment[?name=='DATABASE_URL'] | [0].value" \
-  --output text | sed -E 's#^postgresql://[^:]*:(.*)@[^@]*$#\1#')"
+export TF_VAR_db_password="$(aws secretsmanager get-secret-value --region us-east-2 \
+  --secret-id poolmaster-qa-database-url --query SecretString --output text | sed -E 's#^postgresql://[^:]*:(.*)@[^@]*$#\1#')"
 
-# 3c. Only when the environment already has a BALLDONTLIE key: reuse it
+# 3c. Reuse the BALLDONTLIE key; the plan refuses without one
 export TF_VAR_balldontlie_api_key="$(aws secretsmanager get-secret-value --region us-east-2 \
   --secret-id poolmaster-qa-balldontlie-api-key --query SecretString --output text)"
 
@@ -94,16 +92,14 @@ Every secret keeps the value the environment already has (`rules/workflow-rules.
 - **`db_password`** — the owner's local, git-ignored `envs/<env>.tfvars` holds it for QA. A
   value there beats `TF_VAR_db_password`, so do not also export one. Staging and prod follow
   their `*.tfvars.example` and keep it out of tfvars, so their hand-over includes step 3b,
-  which reads it from `DATABASE_URL` in the latest `poolmaster-<env>-core-api` task
-  definition.
+  which reads it from the connection string kept in Secrets Manager,
+  `poolmaster-<env>-database-url`.
 
-- **`balldontlie_api_key`** — optional. Empty leaves BALLDONTLIE unbound, and an apply
-  without it on an environment that has a key deletes the key's secret and unbinds the
-  provider. So once `poolmaster-<env>-balldontlie-api-key` exists, every hand-over includes
-  step 3c. The first apply that adds the key exports the new key from the vendor's
-  dashboard instead.
-- **`balldontlie_webhook_secret`** — optional, the same way: empty leaves the webhook route
-  refusing every delivery. Once `poolmaster-<env>-balldontlie-webhook-secret` exists, every
+- **`balldontlie_api_key`** — required: the plan refuses without it. Every hand-over includes
+  step 3c; the first apply of a new environment exports the key from the vendor's dashboard
+  instead.
+- **`balldontlie_webhook_secret`** — optional: empty leaves the webhook route refusing every
+  delivery, and an apply without it on an environment that has one deletes the secret. Once `poolmaster-<env>-balldontlie-webhook-secret` exists, every
   hand-over includes step 3d. The first apply that adds it exports the secret the vendor showed
   when the webhook endpoint was created, and its plan also adds the quiet-notification log
   metric filter and alarm.
@@ -145,7 +141,7 @@ plan's resource lines when:
   this checkout, or the state drifted (a console edit). Find which before going on;
 - anything is replaced (`-/+`) or destroyed that the change did not mean to;
 - `aws_db_instance` shows a password change, or `aws_secretsmanager_secret_version.jwt_secret`
-  changes, or a `balldontlie_api_key` or `balldontlie_webhook_secret` secret is destroyed: a secret was
+  changes, or `aws_secretsmanager_secret_version.database_url` changes, or a `balldontlie_api_key` or `balldontlie_webhook_secret` secret is destroyed: a secret was
   not reused (step 3);
 - an ECS service shows a task definition change: the services ignore task definition
   changes, so this means the configuration changed under them.

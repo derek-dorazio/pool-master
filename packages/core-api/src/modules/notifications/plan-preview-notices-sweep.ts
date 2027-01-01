@@ -7,18 +7,20 @@
  * its due reads and the job starter only (architecture-rules §4).
  */
 
-import type { LeagueRepository } from '@poolmaster/shared/db';
+import type { EmailTemplateDefinitionReader, LeagueRepository } from '@poolmaster/shared/db';
 import { EmailSubjectKind, type BackgroundJobRequest, itemAt } from '@poolmaster/shared/domain';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { EmailService } from '../email';
 import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
 import type { DueNotifications } from './due-notifications-scheduler';
 import { easternDayOf } from './overnight-day';
-import { LOOKAHEAD_MS, reminderOf } from './plan-preview-notices';
+import { reminderOf, remindersLookTo } from './plan-preview-notices';
 import { planPreviewEndingJob } from './plan-preview-ending-job';
 import { moveEndedPlansToFreeJob } from '../plans/move-ended-plans-job';
 
 export interface PlanPreviewNoticesSweepDeps {
+  /** How many days before the end each reminder goes (#4441). */
+  emailTemplateDefinitions: Pick<EmailTemplateDefinitionReader, 'definitionOf'>;
   leagues: Pick<LeagueRepository, 'findPlansEndingBetween' | 'hasEndedPlans'>;
   /** Every due league told, read once for the sweep (#1336). */
   email: Pick<EmailService, 'leaguesToldAbout'>;
@@ -49,9 +51,10 @@ export class PlanPreviewNoticesSweep implements DueNotifications {
   private async reminders(now: Date): Promise<BackgroundJobRequest[]> {
     const today = easternDayOf(now, this.deps.readConfig().weeklyDigestHour);
     if (today === null) return [];
-    const due = (await this.deps.leagues.findPlansEndingBetween(now, new Date(now.getTime() + LOOKAHEAD_MS)))
+    const template = this.deps.emailTemplateDefinitions.definitionOf('LEAGUE_PLAN_PREVIEW_ENDING');
+    const due = (await this.deps.leagues.findPlansEndingBetween(now, remindersLookTo(template, now)))
       .flatMap((league) => {
-        const reminder = reminderOf(league, today);
+        const reminder = reminderOf(template, league, today);
         return reminder === null ? [] : [{ league, ...reminder }];
       });
     if (due.length === 0) return [];

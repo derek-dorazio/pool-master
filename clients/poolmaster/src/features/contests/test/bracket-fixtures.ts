@@ -180,6 +180,7 @@ export function gamePicksFixture(overrides: Partial<GamePicksResponse> = {}): Ga
     againstTheSpread: false,
     slate: null,
     survivor: null,
+    bracket: { currentRoundNumber: 1, champion: null },
     voidedPicks: [],
     status: 'DRAFT',
     ownEntry: true,
@@ -239,9 +240,10 @@ export function bracketStandingFixture(overrides: Partial<ContestEntryStandingDe
     slotMissed: false,
     picks: {
       kind: 'BRACKET',
+      currentRoundNumber: 1,
       games: filledBracketGames().map(({ sportEventRoundMatchId, roundNumber, matchNumber, slot, isFinal, seedGroupId, seedGroupName, status, sides, pick }) => ({
         sportEventRoundMatchId, roundNumber, matchNumber, slot, isFinal, seedGroupId, seedGroupName, status,
-        sides: sides.map(({ sideNumber, team, predictedTeam, predictedFedSeat }) => ({ sideNumber, team, predictedTeam, predictedFedSeat })),
+        sides: sides.map(({ sideNumber, outcome, team, predictedTeam, predictedFedSeat }) => ({ sideNumber, outcome, team, predictedTeam, predictedFedSeat })),
         pick: pick && { sportEventParticipantId: pick.sportEventParticipantId, fedSeasonSeatId: pick.fedSeasonSeatId, outcome: pick.outcome ?? 'PENDING', points: pick.points },
       })),
       tiebreakerValue: 141,

@@ -20,7 +20,7 @@
  */
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
-import { AccountLimit, AuthProvider, ColorScheme, PasswordResetLinkOutcome, TimeFormat, UserStatus } from '@poolmaster/shared/domain';
+import { AccountLimit, AuthProvider, ColorScheme, PasswordResetLinkOutcome, TimeFormat, UserStatus, NAME_MAX_LENGTH, PASSWORD_MAX_LENGTH, LOCALE_MAX_LENGTH, TIME_ZONE_MAX_LENGTH } from '@poolmaster/shared/domain';
 import { EmailInputSchema, NewPasswordInputSchema, UsernameInputSchema } from './common.dto';
 
 export const UserStatusSchema = z.enum(UserStatus).describe(
@@ -90,13 +90,13 @@ const UserProfileUpdateRequestSchema = z.object({
     .string()
     .trim()
     .min(1)
-    .max(100)
+    .max(NAME_MAX_LENGTH)
     .describe('Updated first name.'),
   lastName: z
     .string()
     .trim()
     .min(1)
-    .max(100)
+    .max(NAME_MAX_LENGTH)
     .describe('Updated last name.'),
   username: UsernameInputSchema.optional().describe('Updated login username, unique across usernames AND emails because login accepts either (409 ACCOUNT_USERNAME_TAKEN). Left out, it is unchanged.'),
   isRootAdmin: z.boolean().optional().describe('Whether the user holds the platform root-admin role after the save. Root admin only (403 otherwise); the platform keeps at least one root admin (409 ACCOUNT_LAST_ROOT_ADMIN), and a demotion revokes the user\'s sessions. Left out, it is unchanged.'),
@@ -108,7 +108,7 @@ const UserPreferencesUpdateRequestSchema = z.object({
     .string()
     .trim()
     .min(1)
-    .max(100)
+    .max(TIME_ZONE_MAX_LENGTH)
     .nullable()
     .optional()
     .describe('Preferred IANA timezone. Omit to leave unchanged; null to clear it.'),
@@ -116,7 +116,7 @@ const UserPreferencesUpdateRequestSchema = z.object({
     .string()
     .trim()
     .min(1)
-    .max(20)
+    .max(LOCALE_MAX_LENGTH)
     .nullable()
     .optional()
     .describe('Preferred locale. Omit to leave unchanged; null to clear it.'),
@@ -137,7 +137,7 @@ const UserPasswordChangeRequestSchema = z.object({
   currentPassword: z
     .string()
     .min(1)
-    .max(128)
+    .max(PASSWORD_MAX_LENGTH)
     .describe('Existing password, which must match before the password can be changed.'),
   newPassword: NewPasswordInputSchema.describe('New password to persist for future sign-in attempts.'),
 }).describe('Password-change payload. Self only, because it requires the current password (A6).');

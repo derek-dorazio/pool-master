@@ -5,10 +5,10 @@
  * reaches the global error handler unchanged.
  */
 import { expect } from '@jest/globals';
-import { LeagueChangeRefusal, LeagueIconKey, LeagueMembershipStatus, LeagueRole, LeagueStatus, SquadMembershipStatus } from '@poolmaster/shared/domain';
+import { CodedError, LeagueChangeRefusal, LeagueIconKey, LeagueMembershipStatus, LeagueRole, LeagueStatus, SquadMembershipStatus } from '@poolmaster/shared/domain';
 import { LeaguePlanService } from '../../../packages/core-api/src/modules/plans/league-plan-service';
 import { createLeagueHandlers } from '../../../packages/core-api/src/modules/leagues/handler';
-import { LeagueNotFoundError, LeagueOperationError, LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
+import { leagueNotFoundError, LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
 import { buildLeague, buildMembership, buildUser } from '../../factories';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { platinumEntitlements } from '../../support/plan-entitlements';
@@ -281,18 +281,18 @@ describe('league write handlers', () => {
     expect(fake.deleteInactiveLeague).toHaveBeenCalledWith('league-1', 'OFFICE');
   });
 
-  it.each(writeNames)('%s answers a missing league with 404 LEAGUE_NOT_FOUND', async (handler) => {
+  it.each(writeNames)('%s leaves a missing league, LEAGUE_NOT_FOUND, to the global error handler', async (handler) => {
     const { method, request } = writes[handler];
-    const handlers = handlersOver(leagueService({ [method]: () => Promise.reject(new LeagueNotFoundError('league-1')) }));
+    const handlers = handlersOver(leagueService({ [method]: () => Promise.reject(leagueNotFoundError('league-1')) }));
 
-    await expect(callHandler(handlers[handler], request())).rejects.toMatchObject({ statusCode: 404, code: 'LEAGUE_NOT_FOUND' });
+    await expect(callHandler(handlers[handler], request())).rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND' });
   });
 
-  it.each(writeNames)('%s answers a refused change with the error\'s own status and code', async (handler) => {
+  it.each(writeNames)('%s leaves a refused change to the global error handler with its code', async (handler) => {
     const { method, request } = writes[handler];
-    const handlers = handlersOver(leagueService({ [method]: () => Promise.reject(new LeagueOperationError('Still active', 'LEAGUE_DELETE_REQUIRES_INACTIVE', 409)) }));
+    const handlers = handlersOver(leagueService({ [method]: () => Promise.reject(new CodedError('LEAGUE_DELETE_REQUIRES_INACTIVE', 'Still active')) }));
 
-    await expect(callHandler(handlers[handler], request())).rejects.toMatchObject({ statusCode: 409, code: 'LEAGUE_DELETE_REQUIRES_INACTIVE' });
+    await expect(callHandler(handlers[handler], request())).rejects.toMatchObject({ code: 'LEAGUE_DELETE_REQUIRES_INACTIVE' });
   });
 
   it.each(writeNames)('%s passes an unexpected failure on to the global error handler', async (handler) => {
@@ -321,12 +321,12 @@ describe('league plan handlers', () => {
   });
 
   it.each([
-    ['a missing league with 404 LEAGUE_NOT_FOUND', new LeagueNotFoundError('league-1'), 404, 'LEAGUE_NOT_FOUND'],
-    ['a refused change with its own status and code', new LeagueOperationError('Not yours', 'LEAGUE_PLAN_NOT_AVAILABLE', 403), 403, 'LEAGUE_PLAN_NOT_AVAILABLE'],
-  ])('answers a plan change for %s', async (_label, error, status, code) => {
-    const handlers = handlersOver(leagueService(), planService({ changePlan: () => Promise.reject(error) }));
+    ['a missing league', leagueNotFoundError('league-1')],
+    ['a refused change', new CodedError('LEAGUE_PLAN_NOT_AVAILABLE', 'Not yours')],
+  ])('leaves a plan change refused for %s to the global error handler', async (_label, refused) => {
+    const handlers = handlersOver(leagueService(), planService({ changePlan: () => Promise.reject(refused) }));
 
-    await expect(callHandler(handlers.updateLeaguePlan, planChange())).rejects.toMatchObject({ statusCode: status, code });
+    await expect(callHandler(handlers.updateLeaguePlan, planChange())).rejects.toBe(refused);
   });
 
   it('extends a league\'s plan renewal as the root admin, and every running renewal at once', async () => {
@@ -353,10 +353,10 @@ describe('league plan handlers', () => {
     expect(answer.body).toMatchObject({ league: { id: 'league-1' } });
   });
 
-  it('answers a renewal extension for a missing league with 404 LEAGUE_NOT_FOUND', async () => {
-    const handlers = handlersOver(leagueService(), planService({ extendRenewal: () => Promise.reject(new LeagueNotFoundError('league-1')) }));
+  it('leaves a renewal extension for a missing league, LEAGUE_NOT_FOUND, to the global error handler', async () => {
+    const handlers = handlersOver(leagueService(), planService({ extendRenewal: () => Promise.reject(leagueNotFoundError('league-1')) }));
 
-    await expect(callHandler(handlers.extendLeaguePlanRenewal, renewal())).rejects.toMatchObject({ statusCode: 404, code: 'LEAGUE_NOT_FOUND' });
+    await expect(callHandler(handlers.extendLeaguePlanRenewal, renewal())).rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND' });
   });
 
   it('passes an unexpected plan failure on to the global error handler', async () => {
