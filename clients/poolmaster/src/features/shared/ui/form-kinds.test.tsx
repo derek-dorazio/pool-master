@@ -132,6 +132,20 @@ describe("the form's field kinds", () => {
     expect(screen.queryByText("Passwords do not match.")).not.toBeInTheDocument();
   });
 
+  it("says an empty box is required, not too short, and keeps the length words for what was typed", async () => {
+    const send = lands();
+    show({ send });
+
+    type("account-email", "pat@example.com");
+    create();
+    expect(await screen.findByText("Password is required.")).toBeInTheDocument();
+    expect(screen.queryByText("Password must be at least 8 characters.")).not.toBeInTheDocument();
+
+    type("account-password", "ab");
+    expect(await screen.findByText("Password must be at least 8 characters.")).toBeInTheDocument();
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("sends a password as typed, keeping a space at its end", async () => {
     const send = lands();
     show({ send });
