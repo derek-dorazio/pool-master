@@ -61,6 +61,19 @@ const create = () => fireEvent.click(screen.getByTestId("set-up-save"));
 const preview = () => screen.getByTestId("set-up-check");
 const type = (key: string, value: string) => fireEvent.change(screen.getByTestId(`set-up-${key}`), { target: { value } });
 
+/** A form that stays on its page, over the fields a test gives it. */
+function showStaying(fields: Parameters<typeof FormPage<typeof zSetUpRequest, Body, Request>>[0]["fields"], answer: (body: Body) => Body = (body) => body) {
+  const start = { ...START, topPoints: 1 };
+  const write = apiWrite(() => ({ mutationFn: ({ body }: Request) => Promise.resolve(answer(body)) }), { invalidates: () => [], log });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <DataMemoryRouter>
+        <FormPage cancelTo="/" fields={fields} request={(body) => ({ path: { id: "league-1" }, body })} savedValues={(body) => ({ ...start, name: body.name, payouts: body.payouts })} schema={zSetUpRequest} testId="set-up" title="Set up" values={start} write={write} />
+      </DataMemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
 describe("a form page in titled parts", () => {
   it("draws each part with its title, its number and its how-it-works, and the fields inside it", () => {
     show();
@@ -79,6 +92,14 @@ describe("a form page in titled parts", () => {
 
     expect(await screen.findByText("Points")).toBeInTheDocument();
     expect(screen.getByLabelText(/^Top points/)).toBeInTheDocument();
+  });
+
+  it("keeps a line worked out from the values up to date while typing in a part", async () => {
+    showStaying((field) => [field.section({ title: "Name" }, [field.text("name", { label: "Contest name", helperText: (values) => `Members will see "${values.name}".` })])]);
+
+    type("name", "Sunday Pool");
+
+    expect(await screen.findByText('Members will see "Sunday Pool".')).toBeInTheDocument();
   });
 
   it("puts the keyboard in the first failed field of the whole form, in whichever part it stands", async () => {
@@ -177,6 +198,22 @@ describe("the form's numbers", () => {
 
     await waitFor(() => expect(send).toHaveBeenCalledOnce());
     expect(send.mock.calls[0]?.[0].body.entriesPerMember).toBe(4);
+  });
+
+  it("shows a locked number choice as its label, with why it cannot change", () => {
+    showStaying((field) => [field.choice("entriesPerMember", { label: "Entries for each member", min: 1, max: 4, labelOf: (count) => `${String(count)} each`, locked: "Entries are in." })]);
+
+    expect(screen.getByTestId("set-up-entriesPerMember")).toHaveTextContent("2 each");
+    expect(screen.getByText("Entries are in.")).toBeInTheDocument();
+  });
+
+  it("shows the list as the API answered it after a save that stays on the page", async () => {
+    showStaying((field) => [field.numbers("payouts", { label: "Payouts" })], (body) => ({ ...body, payouts: [...body.payouts].sort((a, b) => b - a) }));
+
+    type("payouts", "10,90");
+    create();
+
+    await waitFor(() => expect(screen.getByTestId("set-up-payouts")).toHaveValue("90, 10"));
   });
 
   it("sends a list of numbers in the order typed, whatever the spaces and with a comma at the end", async () => {

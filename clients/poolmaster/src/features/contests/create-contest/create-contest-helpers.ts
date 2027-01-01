@@ -47,7 +47,6 @@ export const createContestFormSchema = z.object({
   sportEventId: z.string().min(1, { error: () => displayString('page.contests.createChooseEvent') }),
   /** The game a squares contest is played on (#711); empty for every other format. */
   sportEventRoundMatchGameId: z.string(),
-  /** The Season slot the chosen offering starts at (#2020), when its setup can start at more than one; empty for the first. */
 });
 
 export type CreateContestFormValues = z.infer<typeof createContestFormSchema>;

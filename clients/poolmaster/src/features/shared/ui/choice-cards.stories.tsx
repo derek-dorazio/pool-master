@@ -14,7 +14,7 @@ import { ReadOnlyDetailModal } from "./modal-templates";
 import { Page } from "./page";
 import { refusalOf } from "./refusal";
 import { Text } from "./text";
-import { useAddressChoice } from "./use-address-choice";
+import { useChosenCard } from "./use-address-choice";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 // In an app the cards, what is refused and why, the counts and the ranges come from an API read.
@@ -97,9 +97,9 @@ function SetUpForm() {
 
 /** A page that reads the same choices as its cards and draws the rest from them. */
 function SetUpAContest() {
-  const [format] = useAddressChoice("format", FORMATS.map((option) => option.value), "nothing");
-  const [preset] = useAddressChoice("preset", PRESETS.map((option) => option.value));
-  const [start] = useAddressChoice("start", STARTS.map((option) => option.value));
+  const format = useChosenCard("format", FORMATS, "nothing");
+  const preset = useChosenCard("preset", PRESETS);
+  const start = useChosenCard("start", STARTS);
   return (
     <Page header={{ title: "The Masters" }} testId="gallery-set-up-page">
       <ChoiceCards label="Format" opensOn="nothing" options={FORMATS} param="format" testId="format" />

@@ -1,4 +1,5 @@
 import { useSearchParams } from "react-router";
+import type { StatedRefusal } from "./refusal";
 
 /** What is chosen while the address names nothing: the first option, or nothing until someone chooses. */
 export type OpensOn = "first" | "nothing";
@@ -30,4 +31,19 @@ export function useAddressChoice<TValue extends string>(param: string, values: r
   const fallback = opensOn === "first" ? values.at(0) ?? null : null;
   const choose = (value: string) => setSearchParams((current) => addressWith(current, param, value, fallback), { replace: true });
   return [values.find((value) => value === named) ?? fallback, choose];
+}
+
+/**
+ * The choice `ChoiceCards` shows, for the cards and for the page that draws the rest from it, so
+ * the two cannot differ: give both the same `param`, options and `opensOn`. An option the API
+ * refuses is never the choice, neither as the first one nor where the address names it.
+ */
+export function useChosenCard<TValue extends string>(param: string, options: readonly { value: TValue; refusal?: StatedRefusal | null }[], opensOn: OpensOn = "first"): TValue | null {
+  const [chosen] = useAddressChoice(param, choosableOf(options), opensOn);
+  return chosen;
+}
+
+/** The values that can be chosen: those the API does not refuse. */
+export function choosableOf<TValue extends string>(options: readonly { value: TValue; refusal?: StatedRefusal | null }[]): TValue[] {
+  return options.filter((option) => !option.refusal).map((option) => option.value);
 }

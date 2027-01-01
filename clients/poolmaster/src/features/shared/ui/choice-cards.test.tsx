@@ -7,7 +7,7 @@ import { apiWrite } from "@/lib/api-writes";
 import { ChoiceCards } from "./choice-cards";
 import { FormPage } from "./form-page";
 import { refusalOf } from "./refusal";
-import { useAddressChoice } from "./use-address-choice";
+import { useChosenCard } from "./use-address-choice";
 
 const readNames = vi.fn(() => Promise.resolve([{ name: "Rory" }, { name: "Scottie" }]));
 const FORMATS = [
@@ -17,11 +17,11 @@ const FORMATS = [
 ];
 const write = apiWrite(() => ({ mutationFn: (_request: { path: { id: string }; body: { name: string } }) => Promise.resolve({}) }), { invalidates: () => [], log: { feature: "choice-cards-test", action: "contest.create" } });
 
-function SetUp({ opensOn = "first" }: { opensOn?: "first" | "nothing" }) {
-  const [format] = useAddressChoice("format", FORMATS.map((option) => option.value), opensOn);
+function SetUp({ formats = FORMATS, opensOn = "first" }: { formats?: typeof FORMATS; opensOn?: "first" | "nothing" }) {
+  const format = useChosenCard("format", formats, opensOn);
   return (
     <>
-      <ChoiceCards label="Format" opensOn={opensOn} options={FORMATS} param="format" testId="format" />
+      <ChoiceCards label="Format" opensOn={opensOn} options={formats} param="format" testId="format" />
       <p data-testid="below">{format ?? "nothing chosen"}</p>
       {format === null ? null : (
         <FormPage
@@ -41,8 +41,8 @@ function SetUp({ opensOn = "first" }: { opensOn?: "first" | "nothing" }) {
   );
 }
 
-function open(address: string, opensOn?: "first" | "nothing") {
-  const router = createMemoryRouter([{ element: <SetUp opensOn={opensOn} />, path: "/set-up" }, { element: <p>Home</p>, path: "/" }], { initialEntries: ["/", address], initialIndex: 1 });
+function open(address: string, opensOn?: "first" | "nothing", formats?: typeof FORMATS) {
+  const router = createMemoryRouter([{ element: <SetUp formats={formats} opensOn={opensOn} />, path: "/set-up" }, { element: <p>Home</p>, path: "/" }], { initialEntries: ["/", address], initialIndex: 1 });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>);
   return router;
@@ -119,6 +119,26 @@ describe("ChoiceCards, a choice in the page's address that decides what the page
 
     fireEvent.click(card("BRACKET"));
     expect(router.state.location.search).toBe("");
+  });
+
+  it.each([
+    ["the address names none", "/set-up"],
+    ["the address names it", "/set-up?format=BRACKET"],
+  ])("never chooses a card the API rules out, even the first, when %s: the next one is the choice, for the page too", (_when, address) => {
+    open(address, "first", [...FORMATS].reverse());
+
+    expect(card("BRACKET")).not.toHaveAttribute("aria-current");
+    expect(card("BUDGET")).toHaveAttribute("aria-current", "true");
+    expect(screen.getByTestId("below")).toHaveTextContent("BUDGET");
+  });
+
+  it("leaves the parameter out of the address when the first card is chosen again", async () => {
+    const router = open("/set-up?event=masters&format=BUDGET");
+
+    fireEvent.click(card("TIERED"));
+
+    expect(await within(screen.getByTestId("below")).findByText("TIERED")).toBeInTheDocument();
+    expect(router.state.location.search).toBe("?event=masters");
   });
 
   it("puts a card's link and its count outside the card, and reads the names only when the count is opened", async () => {

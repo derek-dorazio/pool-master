@@ -15,7 +15,7 @@ import {
   scoringSettingsUiFor,
 } from '../contest-scoring-settings';
 import { membersWillSeeRules } from '../members-will-see';
-import { useAddressChoice } from '@/features/shared/ui';
+import { useChosenCard } from '@/features/shared/ui';
 import { useCreateContestSetUpQuery } from '../use-contest-offerings-query';
 import { useSquaresGameChoices } from '../use-squares-game-choices';
 import {
@@ -112,7 +112,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     () => setUpPresets.find((preset) => preset.templateId === selectedTemplateId)?.starts ?? [],
     [setUpPresets, selectedTemplateId],
   );
-  const [startingSlotId] = useAddressChoice(STARTING_SLOT_PARAM, templateStarts.map((start) => start.startingSlotId));
+  const startingSlotId = useChosenCard(STARTING_SLOT_PARAM, templateStarts.map((start) => ({ value: start.startingSlotId })));
   const selectedStart = templateStarts.find((start) => start.startingSlotId === startingSlotId) ?? null;
   // Whether the contest is made on one game, and why its picks cannot be previewed, are the API's answers on its type (#4378).
   const selectedType = selectedStart === null ? null : setUpTypes.find((type) => type.contestType === contestType) ?? null;
