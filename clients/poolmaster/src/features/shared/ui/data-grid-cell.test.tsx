@@ -180,13 +180,14 @@ describe("figure column", () => {
   });
 });
 
+const WINS: ColumnDef<Row> = {
+  id: "wins",
+  accessorFn: (row) => row.place ?? 0,
+  header: "1st",
+  meta: { type: { kind: "count", label: (row) => `Show the contests ${row.name} won`, to: (row) => `/season?team=${row.id}&place=1` } },
+};
+
 describe("count column", () => {
-  const WINS: ColumnDef<Row> = {
-    id: "wins",
-    accessorFn: (row) => row.place ?? 0,
-    header: "1st",
-    meta: { type: { kind: "count", label: (row) => `Show the contests ${row.name} won`, to: (row) => `/season?team=${row.id}&place=1` } },
-  };
   const PLAYED: ColumnDef<Row> = {
     id: "played",
     accessorFn: () => 12,
@@ -256,6 +257,16 @@ describe("count column", () => {
     expect(shownRows()).toEqual(["c", "b", "a"]);
     expect(count("Show the contests Birdie Machine played")).toHaveAttribute("aria-current", "true");
   });
+
+  it("leaves the grid's sort behind when a count opens another page", async () => {
+    renderCounts("/standings");
+
+    await userEvent.click(screen.getByRole("button", { name: /^1st/ }));
+    expect(screen.getByTestId("address")).toHaveTextContent(/^\/standings\?standings=/);
+
+    await userEvent.click(count("Show the contests Birdie Machine won"));
+    expect(screen.getByTestId("address")).toHaveTextContent(/^\/season\?team=a&place=1$/);
+  });
 });
 
 describe("team column", () => {
@@ -293,6 +304,12 @@ describe("a column list that asks for two things at once", () => {
 
   it("is refused when a kind the grid draws brings a cell of its own", () => {
     expect(() => renderGrid([{ ...PLACE, cell: () => "1st" }])).toThrow('The grid draws a "figure" column, so "place" gives no cell of its own.');
+    expect(() => renderGrid([{ ...WINS, cell: () => "1" }])).toThrow('The grid draws a "count" column, so "wins" gives no cell of its own.');
+  });
+
+  it("is refused when a count is the cell that carries the row's link, and not when a name is", () => {
+    expect(() => renderGrid([WINS, nameColumn()], () => "/b")).toThrow('The rows link from their first cell (getRowLink), so the count column "wins" is not the first.');
+    expect(() => renderGrid([nameColumn(), WINS], () => "/b")).not.toThrow();
   });
 
   it("is refused when the name links in a grid whose rows already link", () => {

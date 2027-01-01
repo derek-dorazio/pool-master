@@ -156,8 +156,12 @@ type DataGridFigureType<Row> = { kind: "figure"; text: (row: Row) => string | nu
  * grid works out itself; pressed then, it stays as it is. At 0 it opens nothing and draws a muted
  * dot, read as "None". The list it narrows says in words what it is narrowed to.
  *
+ * Only its own grid's sort and filters are set aside when the address is compared, so the page
+ * keeps no other grid's in its address: the list a count narrows is rows (`SectionRow`). A page that
+ * needs a second grid raises it.
+ *
  * Do not use it for: a count whose names answer "who?" (`CountPeek`); a count that opens nothing
- * (`number`).
+ * (`number`); the first column of a grid whose rows link (`getRowLink`), which carries the row's link.
  */
 type DataGridCountType<Row> = {
   kind: "count";
@@ -473,8 +477,8 @@ function columnIdOf<TData>(column: DataGridColumns<TData>[number]): string | und
 
 /**
  * Refuses, while developing, a column list that asks the grid for two things at once: a drawing of
- * its own on a kind the grid draws, a name that links in a grid whose rows already do, or more
- * folded under a name than it holds.
+ * its own on a kind the grid draws, a name that links in a grid whose rows already do, a count on
+ * the cell that carries the row's link, or more folded under a name than it holds.
  */
 export function refuseColumns<TData>(columns: DataGridColumns<TData>, { rowsHaveLinks }: { rowsHaveLinks: boolean }): void {
   if (!import.meta.env.DEV) return;
@@ -484,6 +488,10 @@ export function refuseColumns<TData>(columns: DataGridColumns<TData>, { rowsHave
   }
   if (folded.length === 1 && !columns.some((column) => column.meta?.type?.kind === "name")) {
     throw new Error(`"${folded[0]}" folds under the name on a phone, and the grid has no name column.`);
+  }
+  const first = columns.at(0);
+  if (rowsHaveLinks && first?.meta?.type?.kind === "count") {
+    throw new Error(`The rows link from their first cell (getRowLink), so the count column "${columnIdOf(first) ?? ""}" is not the first.`);
   }
   for (const column of columns) {
     const type = column.meta?.type;
