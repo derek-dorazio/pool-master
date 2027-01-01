@@ -33,7 +33,7 @@ import { ProviderSyncFindingService } from '../../../packages/core-api/src/modul
 import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
 import { providerLookupOf } from '../../../packages/core-api/src/modules/ingestion/provider-lookup';
 import { ProviderRemapService, type ProviderRemapResult } from '../../../packages/core-api/src/modules/ingestion/remap/provider-remap-service';
-import { inParts } from '../../support/fetch-then-write';
+import { inParts, inPartsStoppedAfter } from '../../support/fetch-then-write';
 import type { ProviderSeasonGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import type { SportDataProviderLookup } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
@@ -141,7 +141,11 @@ function identityMappings() {
 function remapService(now: () => Date = () => NOW) {
   const service = remapServiceBuilt(now);
   const jobUnit = new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK);
-  return { run: async (payload: Parameters<ProviderRemapService['parts']>[0]) => await inParts(service.parts(payload), jobUnit) as ProviderRemapResult };
+  return {
+    run: async (payload: Parameters<ProviderRemapService['parts']>[0]) => await inParts(service.parts(payload), jobUnit) as ProviderRemapResult,
+    /** A try that stops after `committed` of its parts committed, as a task that stops mid-job leaves it. */
+    stoppedAfter: (payload: Parameters<ProviderRemapService['parts']>[0], committed: number) => inPartsStoppedAfter(service.parts(payload), committed, jobUnit),
+  };
 }
 
 function remapServiceBuilt(now: () => Date = () => NOW) {
@@ -774,5 +778,33 @@ describe('REMAP_PROVIDER job', () => {
 
     const again = await expectSecondRunWritesNothing(() => remapService().run(payload), { ignoreColumns: FINDING_SEEN_AGAIN });
     expect(again.result).toEqual(expect.objectContaining({ slotGamesConfirmed: 0 }));
+  });
+
+  it('[stopped-halfway] a re-map stopped after any number of its parts committed leaves nothing a clean run cannot finish: the next run confirms what is left, and a run after that writes nothing new', async () => {
+    const prisma = getPrisma();
+    /** The run-twice league: a position the new provider league has no code for, and a slot game to confirm. */
+    const leagueToRemap = async () => {
+      const league = await footballLeague();
+      await positionMappedAt(league.id, 'QB', [league.currentMappingId]);
+      const bowl = await testSlotId(prisma, league.id, new Date('2026-12-31T20:00:00.000Z'));
+      await prisma.sportLeagueSeasonCompetitionSlotGameProviderMapping.create({ data: { sportLeagueId: league.id, sportLeagueSeasonCompetitionSlotId: bowl, sportLeagueProviderMappingId: league.currentMappingId, externalId: 'g-501' } });
+      return { league, bowl, payload: { sportLeagueId: league.id, sportLeagueProviderMappingId: league.nextMappingId, fromSportLeagueProviderMappingId: league.currentMappingId } };
+    };
+    const { partCount } = await remapService().stoppedAfter((await leagueToRemap()).payload, 0);
+    expect(partCount).toBeGreaterThan(1);
+
+    for (let committed = 1; committed <= partCount; committed += 1) {
+      const { league, bowl, payload } = await leagueToRemap();
+      // The task stops: these parts are saved, and the rest and the closing write never run.
+      await remapService().stoppedAfter(payload, committed);
+
+      await remapService().run(payload);
+
+      // The slot game is confirmed at the new provider league once, whichever try wrote it, and the finding is open once.
+      await expect(prisma.sportLeagueSeasonCompetitionSlotGameProviderMapping.count({ where: { sportLeagueSeasonCompetitionSlotId: bowl, sportLeagueProviderMappingId: league.nextMappingId } })).resolves.toBe(1);
+      expect({ committed, open: (await openFindings(league.id)).map((finding) => finding.severity) }).toEqual({ committed, open: [ProviderSyncFindingSeverity.ERROR] });
+      const again = await expectSecondRunWritesNothing(() => remapService().run(payload), { ignoreColumns: FINDING_SEEN_AGAIN });
+      expect(again.result).toEqual(expect.objectContaining({ slotGamesConfirmed: 0 }));
+    }
   });
 });

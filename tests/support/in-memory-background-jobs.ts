@@ -47,6 +47,7 @@ export function inMemoryBackgroundJobs(now: () => Date = () => new Date()): InMe
       status: BackgroundJobStatus.QUEUED,
       runAt: request.runAt ?? createdAt,
       attempts: 0,
+      itemErrorCount: 0,
       dedupeKey: request.dedupeKey,
       ...(request.subject !== undefined && { subject: request.subject }),
       trigger: request.start.trigger,
@@ -88,7 +89,19 @@ export function inMemoryBackgroundJobs(now: () => Date = () => new Date()): InMe
         lastError: undefined,
         changedCount,
         errorType: heldBack,
+        itemErrorCount: 0,
         ...(result !== undefined && { result }),
+      })),
+    markCompletedWithItemErrors: (claim, completedAt, { changedCount, heldBack, result, itemErrorCount }) =>
+      Promise.resolve(markClaimed(claim, {
+        status: BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS,
+        completedAt,
+        leaseUntil: undefined,
+        lastError: undefined,
+        changedCount,
+        errorType: heldBack,
+        itemErrorCount,
+        result,
       })),
     renewLease: (claim, leaseUntil) => Promise.resolve(markClaimed(claim, { leaseUntil })),
     markRetry: (claim, { runAt, error, errorType }) =>
@@ -97,8 +110,8 @@ export function inMemoryBackgroundJobs(now: () => Date = () => new Date()): InMe
       Promise.resolve(markClaimed(claim, { status: BackgroundJobStatus.QUEUED, runAt, attempts: claim.attempts - 1, lastError: error, errorType, leaseUntil: undefined })),
     markWaiting: (claim, { runAt }) =>
       Promise.resolve(markClaimed(claim, { status: BackgroundJobStatus.QUEUED, runAt, attempts: claim.attempts - 1, lastError: undefined, errorType: undefined, leaseUntil: undefined })),
-    markFailed: (claim, { error, errorType, completedAt }) =>
-      Promise.resolve(markClaimed(claim, { status: BackgroundJobStatus.FAILED, lastError: error, errorType, completedAt, leaseUntil: undefined })),
+    markFailed: (claim, { error, errorType, completedAt, result, itemErrorCount }) =>
+      Promise.resolve(markClaimed(claim, { status: BackgroundJobStatus.FAILED, lastError: error, errorType, completedAt, leaseUntil: undefined, itemErrorCount: itemErrorCount ?? 0, ...(result !== undefined && { result }) })),
     findLatestRemap: unexercised('BackgroundJobRepository.findLatestRemap'),
     requeueFailed: (jobId, now) => {
       const row = rows.find((candidate) => candidate.id === jobId);

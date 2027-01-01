@@ -37,6 +37,10 @@ import {
   ProviderSyncRunOutcomeCode,
   SyncWriteDisposition,
   SyncWriteSubject,
+  ItemsEnd,
+  type BackgroundJobItemError,
+  type BackgroundJobItemsAnswer,
+  type BackgroundJobOutcomeWithItems,
   type BackgroundJobRequest,
   type ProviderSyncRunOutcome,
   type SportLeagueSyncProviders,
@@ -54,6 +58,7 @@ import { enumLabel } from '@poolmaster/shared/display-strings';
 import { errorMessage } from '../../core/error-message';
 import type { JobRequests } from '../background-jobs/background-job-queue';
 import { PermanentBackgroundJobError, QueuesJobs, type BackgroundJobAnswer, type BackgroundJobContext, type FailedJobPart, type JobPart, type JobParts } from '../background-jobs/background-job-runner';
+import { itemErrorOf } from '../background-jobs/job-item-errors';
 import { ProviderSeasonScheduleError, type ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
 import { SportEventError } from './errors';
 import { SyncLeagueEventsOf, syncLeagueEventsJob, type SyncLeagueEventsJobPayload } from './league-events-sync-job';
@@ -114,7 +119,7 @@ export interface LeagueEventsSyncOptions {
    */
   runMarks: Pick<FetchingJobRunMarks, 'start'>;
   /** The run's progress, written with each part, and its outcome, written by the closing part. */
-  runLedger: Pick<ProviderSyncRunLedger, 'recordProgress' | 'completeRun' | 'failRun'>;
+  runLedger: Pick<ProviderSyncRunLedger, 'recordProgress' | 'completeRun' | 'endRunWithItemErrors'>;
   /** Each read Season's weekly polls (#2165): read with the Season, written in its events unit of work. */
   weekPolls: Pick<WeekPollSync, 'read' | 'write'>;
   /** Builds the jobs the run answers with its outcome, and a root admin's Sync now, which its route starts (#3152). */
@@ -221,11 +226,13 @@ export class LeagueEventsSync {
    *   read, then its events, teams, findings and schedule state written in one unit;
    * - a short rating window's week of a Season it reads no slate of (#2030).
    * A part that fails is undone alone and the parts after it still run: no Season depends on an
-   * earlier one. The closing write fails the run with what the parts that did run wrote, or
-   * resolves the league's findings a whole run settles and completes it, and answers the jobs the
-   * run queues.
+   * earlier one. With none failed, the closing write resolves the league's findings a whole run
+   * settles and completes the run. With any failed (#4476) it answers them as item errors: a Season
+   * is one item, done when both its parts committed, and each other part is an item of its own. The
+   * run and the job then end by the one rule: completed with item errors when a Season was done,
+   * FAILED when none was. Either way it answers the jobs the Seasons that were done queue.
    */
-  async parts(payload: SyncLeagueEventsJobPayload, context: BackgroundJobContext): Promise<JobParts> {
+  async parts(payload: SyncLeagueEventsJobPayload, context: BackgroundJobContext): Promise<JobParts<BackgroundJobOutcomeWithItems>> {
     const sportLeague = await this.options.sportLeagues.findSyncProvidersOf(payload.sportLeagueId);
     if (!sportLeague) throw new PermanentBackgroundJobError(`Sport league ${payload.sportLeagueId} no longer exists`);
     const selected = syncProviderOf(sportLeague, ProviderSyncKind.EVENTS);
@@ -263,8 +270,12 @@ export class LeagueEventsSync {
     // order (architecture-rules §5): its teams first (their participant rows), then its events (the
     // Season, then each event). The teams part reads the provider for both.
     const teamsWritten = new Map<string, { read: SeasonRead; seasonTeams: SyncWriteDiagnostics }>();
+    // The item each part belongs to, by the part's name: a Season's two parts are one item, the Season.
+    const itemOfPart = new Map<string, Pick<BackgroundJobItemError, 'name' | 'subjectId'>>();
     const seasonParts = seasons.flatMap((season): JobPart[] => {
       const seasonRatingWeek = ratingWeek?.sportLeagueSeasonId === season.id ? ratingWeek : undefined;
+      itemOfPart.set(`season-teams:${season.id}`, { name: SEASON_ITEM, subjectId: season.id });
+      itemOfPart.set(`season:${season.id}`, { name: SEASON_ITEM, subjectId: season.id });
       return [{
         name: `season-teams:${season.id}`,
         fetch: async () => {
@@ -295,46 +306,78 @@ export class LeagueEventsSync {
       },
       ...seasonParts,
       ...(ratingWeek !== undefined && ratingSeason !== undefined && ratingSeason.providerSeasonId !== null ? [((week: RatingWeekSlot, season: SyncableSportLeagueSeason & { providerSeasonId: string }): JobPart => ({
-        name: `rating-week:${week.seasonSlotId}`,
+        name: ratingWeekPart(week),
         fetch: async () => {
           const games = await this.permanentWhereFinal(this.options.seasonSchedule.listRegularSeasonGames(sportLeague.id, season.providerSeasonId, week.week));
-          return async () => { syncedByPart.set(`rating-week:${week.seasonSlotId}`, await this.syncRatingWeek(sportLeague.id, provider, season, week, games)); };
+          return async () => { syncedByPart.set(ratingWeekPart(week), await this.syncRatingWeek(sportLeague.id, provider, season, week, games)); };
         },
       }))(ratingWeek, { ...ratingSeason, providerSeasonId: ratingSeason.providerSeasonId })] : []),
     ];
+
+    if (ratingWeek !== undefined) itemOfPart.set(ratingWeekPart(ratingWeek), { name: 'rating-week', subjectId: ratingWeek.seasonSlotId });
 
     return {
       parts,
       close: async (failed) => {
         const failedNames = new Set(failed.map(({ name }) => name));
         const synced = [...syncedByPart].filter(([name]) => !failedNames.has(name)).map(([, done]) => done);
-        if (failed.length > 0) return this.failRun(sportLeague, selected, marked, synced, failed);
-        return this.completeRun(sportLeague, selected, payload, { run, startedAt }, seasons, synced, ratingWeeks, context.trigger);
+        if (failed.length === 0) return this.completeRun(sportLeague, selected, payload, { run, startedAt }, seasons, synced, ratingWeeks, context.trigger);
+        // One item per Season or other part that failed, of the first error it failed of.
+        const failedItems = new Map<string, BackgroundJobItemError>();
+        for (const part of failed) {
+          const item = itemOfPart.get(part.name) ?? { name: part.name };
+          const key = item.subjectId ?? item.name;
+          if (!failedItems.has(key)) failedItems.set(key, itemErrorOf(item, sourceErrorOf(part.error)));
+        }
+        const items = { done: seasons.filter((season) => !failedItems.has(season.id)).length, failed: [...failedItems.values()] };
+        return this.endRunWithItemErrors(sportLeague, selected, marked, synced, ratingWeeks, failed, items);
       },
     };
   }
 
   /**
-   * The closing write of a run a part of failed: the run FAILED with what the parts that did run
-   * wrote, and the first failure's code. A league whose provider league code the provider does not
-   * read raises its finding. The runner then fails the job with the first part's error.
+   * The closing write of a run a part of failed (#4476): the run ended by the one rule, through its
+   * ledger, with what the parts that did run wrote and each failed item. COMPLETED_WITH_ITEM_ERRORS
+   * when a Season was done; FAILED, of the first failure, only when none was. The findings a whole
+   * run settles are left as they are: a Season it did not read may still hold them. A league whose
+   * provider league code the provider does not read raises its finding. The job answers the same
+   * items, so the runner ends it as the run ended, and the jobs the Seasons that were done queue.
    */
-  private async failRun(sportLeague: SportLeagueSyncProviders, selected: SportLeagueProviderMapping & { providerCode: ProviderCode; providerRowId: string }, marked: StartedRun, synced: readonly SeasonSync[], failed: readonly FailedJobPart[]): Promise<BackgroundJobAnswer> {
+  private async endRunWithItemErrors(
+    sportLeague: SportLeagueSyncProviders,
+    selected: SportLeagueProviderMapping & { providerCode: ProviderCode; providerRowId: string },
+    marked: StartedRun,
+    synced: readonly SeasonSync[],
+    ratingWeeks: readonly RatingWeekSlot[],
+    failed: readonly FailedJobPart[],
+    items: BackgroundJobItemsAnswer,
+  ): Promise<BackgroundJobAnswer<BackgroundJobOutcomeWithItems>> {
     const errors = failed.map(({ error }) => sourceErrorOf(error));
     const [first] = errors;
-    await this.options.runLedger.failRun(marked.run, marked.startedAt, first, {
-      stats: { ...countsOf(synced), ...syncWriteStats(writtenOf(synced)) },
-      details: { seasons: synced.map(seasonDetails), failedParts: failed.map(({ name }) => name) },
+    const counts = countsOf(synced);
+    const writeDiagnostics = writtenOf(synced);
+    const end = await this.options.runLedger.endRunWithItemErrors(marked.run, marked.startedAt, {
+      stats: counts,
+      writeDiagnostics,
+      details: { seasons: synced.map(seasonDetails) },
+      items,
+      cause: first,
       ...(first instanceof ProviderSeasonScheduleError && { errorCode: first.code }),
     });
-    this.options.logger?.error({
-      action: 'events.leagueSync.failed',
-      data: { sportLeagueId: sportLeague.id, sportLeague: sportLeague.name, providerCode: selected.providerCode, syncRunId: marked.run.id, failedParts: failed.map(({ name }) => name), error: errorMessage(first) },
-    }, 'A sport league\'s events sync failed');
+    const logged = { sportLeagueId: sportLeague.id, sportLeague: sportLeague.name, providerCode: selected.providerCode, syncRunId: marked.run.id, itemsDone: items.done, itemErrorCount: items.failed.length, error: errorMessage(first) };
+    if (end === ItemsEnd.FAILED) this.options.logger?.error({ action: 'events.leagueSync.failed', data: logged }, 'A sport league\'s events sync failed: not one item was done');
+    else this.options.logger?.warn({ action: 'events.leagueSync.itemErrors', data: logged }, 'A sport league\'s events sync completed with item errors');
     if (errors.some((error) => error instanceof ProviderSeasonScheduleError && error.code === 'PROVIDER_LEAGUE_UNKNOWN')) {
       await this.raiseProviderLeagueUnknown(sportLeague, providerRowOf(selected), selected);
     }
-    return { changedCount: 0, result: { syncRunId: marked.run.id, failedParts: failed.map(({ name }) => name) } };
+    const outcome: BackgroundJobOutcomeWithItems = {
+      changedCount: syncChangedRows(writeDiagnostics),
+      result: { syncRunId: marked.run.id, ...counts, written: writeDiagnostics.summary },
+      itemErrors: items,
+    };
+    // Not one Season was done: the job is FAILED, and a failed job queues nothing.
+    if (end === ItemsEnd.FAILED) return outcome;
+    return new QueuesJobs(this.jobsOfSynced(selected, synced, ratingWeeks), () => outcome);
   }
 
   /** The closing write of a run every part of which wrote: the findings a whole run settles, and the run COMPLETED. */
@@ -381,13 +424,18 @@ export class LeagueEventsSync {
     // run reads them all at once and tells none itself. Only a provider the clock starts has the app
     // queue its week syncs: one that starts on load syncs a week's field and scores when their
     // documents are loaded (#3393).
-    const ratingWeekJobs = syncsOnSchedule(selected.providerSyncStart) ? this.ratingWeekJobs(ratingWeeks) : [];
-    const settledStartJobs = synced.flatMap((season) => season.settledStartEventIds)
-      .map((sportEventId) => tellSettledEventStartJob(this.options.jobs, sportEventId));
-    return new QueuesJobs([...ratingWeekJobs, ...settledStartJobs], () => ({
+    return new QueuesJobs(this.jobsOfSynced(selected, synced, ratingWeeks), () => ({
       changedCount: syncChangedRows(writeDiagnostics),
       result: { syncRunId: run.id, sportLeagueSeasonIds: seasons.map((season) => season.id), ...counts, written: writeDiagnostics.summary },
     }));
+  }
+
+  /** The jobs a run's done Seasons queue: each rating window week's next sync, and each event whose held-back start settled. */
+  private jobsOfSynced(selected: SportLeagueProviderMapping, synced: readonly SeasonSync[], ratingWeeks: readonly RatingWeekSlot[]): BackgroundJobRequest[] {
+    const ratingWeekJobs = syncsOnSchedule(selected.providerSyncStart) ? this.ratingWeekJobs(ratingWeeks) : [];
+    const settledStartJobs = synced.flatMap((season) => season.settledStartEventIds)
+      .map((sportEventId) => tellSettledEventStartJob(this.options.jobs, sportEventId));
+    return [...ratingWeekJobs, ...settledStartJobs];
   }
 
   /**
@@ -1196,6 +1244,14 @@ interface SeasonRead {
   timedStarts: readonly ProviderTimedStart[];
   /** The Season's weeks waiting for a poll and the provider's answers (#2165). */
   weekPolls: WeekPollRead;
+}
+
+/** The name of a Season's item in the job's item errors: its Season is the item's subject. */
+const SEASON_ITEM = 'season';
+
+/** The name of the part that syncs a short rating window's week. */
+function ratingWeekPart(week: RatingWeekSlot): string {
+  return `rating-week:${week.seasonSlotId}`;
 }
 
 /** The provider's own error behind a part's failure: the cause of one made permanent. */
