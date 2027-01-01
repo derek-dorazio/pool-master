@@ -1,13 +1,14 @@
 /**
- * What Create contest's Set up is told of each offering on an event (#4378): which one its contest
- * type starts from, what it waits for, whether it needs a game chosen, the tiers it picks from and
+ * What Create contest's Set up is told of each contest type on an event (#4378, #4569): the preset
+ * it starts from, what it waits for, whether it needs a game chosen, the tiers it picks from and
  * whether its picks can be previewed. On a golf tournament and a football week, and each checked
  * against what createContest and the pick preview themselves answer.
  */
 import { randomUUID } from 'node:crypto';
-import { ContestOpening, ContestOpeningReason, ContestType, PickPreviewRefusal, SportEventStatus, tieredRosterChoices, type ContestScoring } from '@poolmaster/shared/domain';
-import { ContestOfferingListResponseSchema } from '@poolmaster/shared/dto';
+import { ContestOpeningReason, ContestType, PickPreviewRefusal, SportEventStatus, tieredRosterChoices, type ContestScoring } from '@poolmaster/shared/domain';
+import { CreateContestSetUpResponseSchema } from '@poolmaster/shared/dto';
 import { expectDefined } from '../../support/expect-defined';
+import { setUpStartsOf } from '../../support/set-up-starts';
 import { cleanupTestData, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { DAY, get, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams, seedTiers } from '../list-route-seeds';
 import { makeSeasonCurrent } from '../../support/current-season';
@@ -71,23 +72,24 @@ async function offerSetups(event: { id: string; sportLeagueId: string; sportLeag
 
 type League = Awaited<ReturnType<typeof seedLeagueWithTeams>>;
 
-async function offeringsOn(eventId: string, { league, commissioner }: League, names: ReadonlyMap<string, string>) {
-  const { offerings } = okBody(await get(`/api/v1/leagues/${league.id}/contest-management/offerings?sportEventId=${eventId}`, commissioner), ContestOfferingListResponseSchema);
-  const ours = new Map(offerings.flatMap((offering) => {
-    const name = names.get(offering.templateId);
-    return name === undefined ? [] : [[name, offering] as const];
-  }));
-  return { named: (name: string) => expectDefined(ours.get(name)), all: [...ours.entries()] };
+/** What the league can set up on the event: each contest type's own facts, and our setups' starts by setup name. */
+async function setUpOn(eventId: string, { league, commissioner }: League, names: ReadonlyMap<string, string>) {
+  const answer = okBody(await get(`/api/v1/leagues/${league.id}/contest-management/set-up?sportEventId=${eventId}`, commissioner), CreateContestSetUpResponseSchema);
+  const starts = setUpStartsOf(answer).flatMap((start) => {
+    const name = names.get(start.templateId);
+    return name === undefined ? [] : [[name, start] as const];
+  });
+  return { typeOf: (contestType: ContestType) => expectDefined(answer.contestTypes.find((type) => type.contestType === contestType)), types: answer.contestTypes, starts };
 }
-type Offering = ReturnType<Awaited<ReturnType<typeof offeringsOn>>['named']>;
 
-/** Creates a contest of the offering as Create contest sends it, with no game. */
-function createOf({ league, commissioner }: League, offering: Offering) {
+/** Creates a contest of a setup on the event as Create contest sends it, with no game. */
+function createOf({ league, commissioner }: League, names: ReadonlyMap<string, string>, { name, contestType, eventId }: { name: string; contestType: ContestType; eventId: string }) {
+  const [templateId] = expectDefined([...names].find(([, setup]) => setup === name));
   return getApp().inject({
     method: 'POST',
     url: `/api/v1/leagues/${league.id}/contests/`,
     headers: commissioner.headers,
-    payload: { name: offering.suggestedName, contestType: offering.contestType, templateId: offering.templateId, sportEventIds: [offering.sportEventId], startingSlotId: offering.startingSlotId },
+    payload: { name, contestType, templateId, sportEventIds: [eventId] },
   });
 }
 
@@ -99,9 +101,7 @@ function previewOf({ league, commissioner }: League, eventId: string, contestTyp
   });
 }
 
-const refusalsOf = (offerings: Awaited<ReturnType<typeof offeringsOn>>) => Object.fromEntries(offerings.all.map(([name, offering]) => [name, offering.previewRefusal]));
-
-describe('what Set up is told of each offering on a golf tournament', () => {
+describe('what Set up is told of each contest type on a golf tournament', () => {
   const SETUPS: Setup[] = [
     { name: 'Other tiered', contestType: ContestType.TIERED },
     { name: 'Main tiered', contestType: ContestType.TIERED, isDefault: true },
@@ -116,9 +116,10 @@ describe('what Set up is told of each offering on a golf tournament', () => {
     const names = await offerSetups(event, SETUPS);
     const league = await seedLeagueWithTeams(0);
 
-    const unpriced = (await offeringsOn(event.id, league, names)).named('Budget');
-    expect([unpriced.opening, unpriced.openingReason, unpriced.isDefault, unpriced.previewRefusal]).toEqual([ContestOpening.NOT_YET, ContestOpeningReason.FIELD_NOT_PRICED, false, PickPreviewRefusal.FIELD_NOT_PRICED]);
-    const refused = await createOf(league, unpriced);
+    const budget = { name: 'Budget', contestType: ContestType.BUDGET_PICK, eventId: event.id };
+    const unpriced = (await setUpOn(event.id, league, names)).typeOf(ContestType.BUDGET_PICK);
+    expect(unpriced).toMatchObject({ setUpRefusal: ContestOpeningReason.FIELD_NOT_PRICED, previewRefusal: PickPreviewRefusal.FIELD_NOT_PRICED, presets: [] });
+    const refused = await createOf(league, names, budget);
     expect([refused.statusCode, refused.json<{ error: { code: string } }>().error.code]).toEqual([409, 'CONTEST_EVENT_NOT_PRICED']);
     expect((await previewOf(league, event.id, ContestType.BUDGET_PICK)).statusCode).toBe(409);
 
@@ -126,10 +127,10 @@ describe('what Set up is told of each offering on a golf tournament', () => {
     await priceTierSetIn(prisma, tierSet.id);
     await valueByHand(prisma, tierSet, field.map((row, index) => ({ sportEventParticipantId: row.id, price: 9_000 - index * 100 })));
 
-    const priced = (await offeringsOn(event.id, league, names)).named('Budget');
-    expect([priced.opening, priced.openingReason, priced.isDefault, priced.previewRefusal]).toEqual([ContestOpening.OPEN, null, true, null]);
+    const priced = (await setUpOn(event.id, league, names)).typeOf(ContestType.BUDGET_PICK);
+    expect([priced.setUpRefusal, priced.previewRefusal, priced.presets.map((preset) => [preset.name, preset.isDefault])]).toEqual([null, null, [['Budget', true]]]);
     expect((await previewOf(league, event.id, ContestType.BUDGET_PICK)).statusCode).toBe(200);
-    expect((await createOf(league, priced)).statusCode).toBe(201);
+    expect((await createOf(league, names, budget)).statusCode).toBe(201);
   });
 
   it('starts tiered from its default setup though another is listed first, a draw from its only one, gives the tiered setups the two tiers they pick from with the picks per tier allowed, and needs a game for none', async () => {
@@ -137,22 +138,24 @@ describe('what Set up is told of each offering on a golf tournament', () => {
     await seedTiers(event.id, field, 2);
     const names = await offerSetups(event, SETUPS);
 
-    const offerings = await offeringsOn(event.id, await seedLeagueWithTeams(0), names);
+    const setUp = await setUpOn(event.id, await seedLeagueWithTeams(0), names);
 
-    expect(offerings.all.filter(([, offering]) => offering.isDefault).map(([name]) => name).sort()).toEqual(['Draw', 'Main tiered']);
+    expect(setUp.starts.filter(([, start]) => start.isDefault).map(([name]) => name).sort()).toEqual(['Draw', 'Main tiered']);
+    // A preset is named and described by its template, the default first.
+    expect(setUp.typeOf(ContestType.TIERED).presets.map((preset) => [preset.name, preset.description])).toEqual([['Main tiered', 'An offering-facts fixture.'], ['Other tiered', 'An offering-facts fixture.']]);
     const tierSet = { tierCount: 2, tieredRosterChoices: tieredRosterChoices([3, 2]) };
     expect(tierSet.tieredRosterChoices.map((choice) => choice.picksPerTier)).toEqual([1, 2]);
-    expect(Object.fromEntries(offerings.all.map(([name, offering]) => [name, offering.tierSet]))).toEqual({ 'Other tiered': tierSet, 'Main tiered': tierSet, Budget: null, Draw: null });
-    expect(offerings.all.map(([, offering]) => offering.needsGame)).toEqual([false, false, false, false]);
+    expect(Object.fromEntries(setUp.starts.map(([name, start]) => [name, start.tierSet]))).toEqual({ 'Other tiered': tierSet, 'Main tiered': tierSet, Draw: null });
+    expect(setUp.types.map((type) => type.needsGame)).toEqual([false, false, false]);
   });
 
-  it('says why each setup\'s picks cannot be previewed as the tournament gets ready: not released, then no field, then no tiers or prices, and never for a draw', async () => {
+  it('says why each contest type\'s picks cannot be previewed as the tournament gets ready: not released, then no field, then no tiers or prices, and never for a draw', async () => {
     const prisma = getPrisma();
     const { event } = await seedEventWithField(0, { ownSportLeague: true, status: SportEventStatus.DRAFT });
     const names = await offerSetups(event, SETUPS);
     const league = await seedLeagueWithTeams(0);
-    const refusals = async () => refusalsOf(await offeringsOn(event.id, league, names));
-    const roster = (refusal: PickPreviewRefusal | null) => ({ 'Other tiered': refusal, 'Main tiered': refusal, Budget: refusal, Draw: PickPreviewRefusal.PICKS_DEALT });
+    const refusals = async () => Object.fromEntries((await setUpOn(event.id, league, names)).types.map((type) => [type.contestType, type.previewRefusal]));
+    const roster = (refusal: PickPreviewRefusal | null) => ({ [ContestType.TIERED]: refusal, [ContestType.BUDGET_PICK]: refusal, [ContestType.RANDOM_DRAW]: PickPreviewRefusal.PICKS_DEALT });
 
     expect(await refusals()).toEqual(roster(PickPreviewRefusal.EVENT_NOT_RELEASED));
     await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
@@ -160,16 +163,16 @@ describe('what Set up is told of each offering on a golf tournament', () => {
 
     const golfer = await prisma.sportLeagueParticipant.create({ data: { sportLeagueId: event.sportLeagueId, name: 'First Golfer', participantType: 'INDIVIDUAL', status: 'ACTIVE' } });
     const row = await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: golfer.id } });
-    expect(await refusals()).toEqual({ ...roster(PickPreviewRefusal.PICKS_NOT_TIERED), Budget: PickPreviewRefusal.FIELD_NOT_PRICED });
+    expect(await refusals()).toEqual({ ...roster(PickPreviewRefusal.PICKS_NOT_TIERED), [ContestType.BUDGET_PICK]: PickPreviewRefusal.FIELD_NOT_PRICED });
     await seedTiers(event.id, [row], 2);
-    expect(await refusals()).toEqual({ ...roster(PickPreviewRefusal.PICKS_NOT_TIERED), Budget: PickPreviewRefusal.FIELD_NOT_PRICED });
+    expect(await refusals()).toEqual({ ...roster(PickPreviewRefusal.PICKS_NOT_TIERED), [ContestType.BUDGET_PICK]: PickPreviewRefusal.FIELD_NOT_PRICED });
     await seedTiers(event.id, [row], 1);
-    expect(await refusals()).toEqual({ ...roster(null), Budget: PickPreviewRefusal.FIELD_NOT_PRICED });
+    expect(await refusals()).toEqual({ ...roster(null), [ContestType.BUDGET_PICK]: PickPreviewRefusal.FIELD_NOT_PRICED });
     expect((await previewOf(league, event.id, ContestType.TIERED)).statusCode).toBe(200);
   });
 });
 
-describe('what Set up is told of each offering on a football week', () => {
+describe('what Set up is told of each contest type on a football week', () => {
   it('needs a game chosen for squares alone, as createContest refuses squares without one, previews no boxes, previews the pick\'em, and gives the tiered setup the week\'s tiers of teams', async () => {
     const prisma = getPrisma();
     const { event } = await seedFootballWeek({ games: 2, startDate: new Date(Date.now() + 30 * DAY), status: SportEventStatus.SCHEDULED });
@@ -182,16 +185,19 @@ describe('what Set up is told of each offering on a football week', () => {
     ]);
     const league = await seedLeagueWithTeams(0);
 
-    const offerings = await offeringsOn(event.id, league, names);
+    const setUp = await setUpOn(event.id, league, names);
 
-    expect(Object.fromEntries(offerings.all.map(([name, offering]) => [name, [offering.needsGame, offering.previewRefusal, offering.isDefault, offering.tierSet?.tierCount ?? null]]))).toEqual({
-      Squares: [true, PickPreviewRefusal.BOXES_CLAIMED, true, null],
-      'Pick’em': [false, null, true, null],
-      'Tiered teams': [false, null, true, 2],
-      'Budget teams': [false, PickPreviewRefusal.FIELD_NOT_PRICED, false, null],
+    const ours = new Map(setUp.types.map((type) => [type.contestType, [type.needsGame, type.previewRefusal, type.setUpRefusal]]));
+    expect(ours.get(ContestType.SQUARES)).toEqual([true, PickPreviewRefusal.BOXES_CLAIMED, null]);
+    expect(ours.get(ContestType.PICK_EM)).toEqual([false, null, null]);
+    expect(ours.get(ContestType.TIERED)).toEqual([false, null, null]);
+    expect(ours.get(ContestType.BUDGET_PICK)).toEqual([false, PickPreviewRefusal.FIELD_NOT_PRICED, ContestOpeningReason.FIELD_NOT_PRICED]);
+    expect(Object.fromEntries(setUp.starts.map(([name, start]) => [name, [start.isDefault, start.tierSet?.tierCount ?? null]]))).toEqual({
+      Squares: [true, null],
+      'Pick’em': [true, null],
+      'Tiered teams': [true, 2],
     });
-    expect(offerings.named('Budget teams').openingReason).toBe(ContestOpeningReason.FIELD_NOT_PRICED);
-    const refused = await createOf(league, offerings.named('Squares'));
+    const refused = await createOf(league, names, { name: 'Squares', contestType: ContestType.SQUARES, eventId: event.id });
     expect([refused.statusCode, refused.json<{ error: { code: string } }>().error.code]).toEqual([422, 'CONTEST_SQUARES_GAME_REQUIRED']);
   });
 });

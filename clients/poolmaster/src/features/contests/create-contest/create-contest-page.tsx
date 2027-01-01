@@ -43,7 +43,7 @@ interface CreateContestSubmission {
  * Commissioner tools › Contests › Create contest › an event's Set up (#3960): the page event
  * emails, event pages and the event list open, at `contests/new/:sportEventId`. Three numbered
  * sections: the format first, with a preset to start from and what it covers; then the rules;
- * then a name suggested from the offering until the commissioner types their own, and under them
+ * then a name suggested from the start until the commissioner types their own, and under them
  * what members will see. The sections after Format, and Create and Preview, wait for a format.
  * Create lands on the new contest's page, where it can still change until it is opened. A plan
  * with no room for another sports league this year turns the refusal into an upgrade prompt. The
@@ -60,7 +60,7 @@ export function CreateContestPage() {
   const {
     eventQuery,
     form,
-    offeringsQuery,
+    setUpQuery,
     selectedEvent,
     templatesQuery,
     values,
@@ -68,15 +68,15 @@ export function CreateContestPage() {
   const { contestType } = values;
 
   useEffect(() => {
-    if (offeringsQuery.isError || eventQuery.isError) {
+    if (setUpQuery.isError || eventQuery.isError) {
       logger.warn(
-        { action: 'contestCreate.setup.failed', data: { leagueCode, sportEventId }, err: offeringsQuery.error ?? eventQuery.error },
-        'Contest set up page failed to load its event or offerings',
+        { action: 'contestCreate.setup.failed', data: { leagueCode, sportEventId }, err: setUpQuery.error ?? eventQuery.error },
+        'Contest set up page failed to load its event or what it offers',
       );
     }
-  }, [eventQuery.error, eventQuery.isError, leagueCode, logger, offeringsQuery.error, offeringsQuery.isError, sportEventId]);
+  }, [eventQuery.error, eventQuery.isError, leagueCode, logger, setUpQuery.error, setUpQuery.isError, sportEventId]);
 
-  // The request a submitted form makes, read from this render's league, event, setup and offering.
+  // The request a submitted form makes, read from this render's league, event, setup and start.
   // It is built by the submit of the render the commissioner pressed in and handed to the mutation:
   // the mutation's own options are refreshed only after that render's effects run, so a press that
   // lands first would read the render before it, with a setup not yet chosen (#3533).
@@ -93,8 +93,8 @@ export function CreateContestPage() {
       throw new Error(displayString('page.contests.createChooseSetup'));
     }
     const template = draft.templatesQuery.data?.find((candidate) => candidate.id === submitted.selectedTemplateId);
-    const offering = draft.selectedOffering;
-    if (template === undefined || offering === null) {
+    const start = draft.selectedStart;
+    if (template === undefined || start === null) {
       throw new Error(displayString('page.contests.createChooseSetup'));
     }
     const parsed = parseContestRules(
@@ -116,13 +116,13 @@ export function CreateContestPage() {
     // and, with a preset, replaces the preset's (#245).
     const body: CreateContestRequest = {
       name: formText().parse(submitted.contestName),
-      // The offering's event; the slots the contest covers are the offering's own (startingSlotId below).
+      // The slots the contest covers are its start's own (startingSlotId below).
       sportEventIds: [event.id],
       contestType: format,
-      ...(offering.needsGame ? { sportEventRoundMatchGameId: submitted.sportEventRoundMatchGameId } : {}),
+      ...(draft.needsGame ? { sportEventRoundMatchGameId: submitted.sportEventRoundMatchGameId } : {}),
       templateId: submitted.selectedTemplateId,
-      // The offering's own start (#2020): the slots the API offered are the ones it covers.
-      startingSlotId: offering.startingSlotId,
+      // The start the API offered (#2020): the slots it covers are the contest's.
+      startingSlotId: start.startingSlotId,
       // A definition that takes settings sends them; one that takes none leaves the template's
       // to apply.
       configuration: scoring.scoring ? { ...parsed.configuration, scoring: scoring.scoring } : parsed.configuration,
@@ -155,7 +155,7 @@ export function CreateContestPage() {
       ...(league ? [...leagueContestReads(league.id), ...contestOfferingReads(league.id), ...createContestMenuReads(league.id)] : []),
       ...contestReads(savedContestId),
       ...managedContestReads(savedContestId),
-      // Start asks the league's offerings whether it already has the contest (#2693): its offerings above.
+      // Start asks whether the league already has the contest (#2693): a save changes that answer.
     ],
     onError: (error) => {
       const payload = { action: 'contest.create.failed', data: { leagueCode, sportEventId }, err: error };
@@ -173,20 +173,20 @@ export function CreateContestPage() {
     return null;
   }
 
-  // A later read of the offerings that fails leaves the form being filled in as it is.
-  if (templatesQuery.isError || eventQuery.isError || offeringsQuery.isLoadingError) {
+  // A later read of what can be set up that fails leaves the form being filled in as it is.
+  if (templatesQuery.isError || eventQuery.isError || setUpQuery.isLoadingError) {
     return (
       <ErrorState
-        body={displayString(eventQuery.isError || offeringsQuery.isLoadingError ? 'page.contests.createSetupLoadFailed' : 'page.contests.createLoadFailed')}
-        onRetry={() => void Promise.all([eventQuery.refetch(), offeringsQuery.refetch(), templatesQuery.refetch()])}
+        body={displayString(eventQuery.isError || setUpQuery.isLoadingError ? 'page.contests.createSetupLoadFailed' : 'page.contests.createLoadFailed')}
+        onRetry={() => void Promise.all([eventQuery.refetch(), setUpQuery.refetch(), templatesQuery.refetch()])}
         testId="create-contest-page-error"
       />
     );
   }
-  // The header is the offerings answer's event; a format that can open needs the event's full read
+  // The header is the set up answer's event; a format that can open needs the event's full read
   // too (its presets, tiers and prices), so the page waits for it when one can.
   const event = draft.offeredEvent;
-  if (event === null || (draft.eventOfferings.length > 0 && selectedEvent === null)) {
+  if (event === null || (draft.offeredContestTypes.length > 0 && selectedEvent === null)) {
     return <LoadingState body={displayString('page.contests.createLoadingEvents')} rows={4} testId="create-contest-page-loading" />;
   }
 
@@ -224,7 +224,7 @@ export function CreateContestPage() {
           event={selectedEvent}
           leagueId={league.id}
           participant={sportVocabulary(draft.sport).participant}
-          previewRefusal={draft.selectedOffering?.previewRefusal ?? null}
+          previewRefusal={draft.previewRefusal}
           rulesError={draft.rulesError}
           scoring={draft.selectedTemplate?.configuration.scoring ?? null}
           tiebreaker={draft.selectedTemplate?.tiebreaker ?? null}
@@ -233,7 +233,7 @@ export function CreateContestPage() {
       isPending={createMutation.isPending}
       // The event's presets are still loading: a contest sent now would skip its default preset.
       isSubmitDisabled={contestType === null
-        || draft.selectedOffering === null
+        || draft.selectedStart === null
         || templatesQuery.isPending
         || draft.isSquaresGameMissing
         || draft.rulesError !== null
@@ -250,7 +250,7 @@ export function CreateContestPage() {
           {formatDateDisplay(event.startDate, displayPreferences)}
           {event.hasStarted
             ? <> · {underWayLabel(draft.nextSlotName)}</>
-            : <TimeUntil around={(time) => <> · {time}</>} asOf={asOfRead(offeringsQuery)} form="days" until={event.startDate} />}
+            : <TimeUntil around={(time) => <> · {time}</>} asOf={asOfRead(setUpQuery)} form="days" until={event.startDate} />}
           {' · '}
           {describeCountsToward(event.championshipYear)}
         </>
@@ -269,7 +269,7 @@ export function CreateContestPage() {
       title={eventNameLabel(event)}
     >
       <CreateContestFormatSection
-        extra={draft.selectedOffering?.needsGame && selectedEvent !== null ? (
+        extra={draft.needsGame && selectedEvent !== null ? (
           <SquaresGamePicker
             choices={draft.squaresGames}
             event={selectedEvent}
@@ -284,8 +284,9 @@ export function CreateContestPage() {
         onSelectFormat={draft.selectFormat}
         onSelectPreset={draft.selectPreset}
         onSelectStartingSlot={draft.selectStartingSlot}
-        selectedOffering={draft.selectedOffering}
-        templateOfferings={draft.templateOfferings}
+        selectedStart={draft.selectedStart}
+        sportEventId={event.sportEventId}
+        templateStarts={draft.templateStarts}
         presets={draft.presets}
         selectedTemplateId={values.selectedTemplateId}
         contestType={contestType}

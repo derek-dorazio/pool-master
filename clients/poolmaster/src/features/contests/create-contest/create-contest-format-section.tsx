@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { formatContestTypeName, formatParticipantCount, type ContestType, type Sport, type SportNoun, sportVocabulary } from '@poolmaster/contract';
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
-import type { ContestConfigTemplateDto, ContestOfferingDto } from '@/lib/api';
+import type { ContestConfigTemplateDto, CreateContestSetUpStartDto } from '@/lib/api';
 import { buildLeagueAdminContestPath } from '@/features/leagues/league-routing';
 import { ChoiceCard, ChoiceCardText, CountPeek, FormSection, Row, Stack, Text, TextLink, formatDateDisplay, useDisplayPreferences } from '@/features/shared/ui';
 import { offeringParticipantsQueryOptions } from '../contest-offering-participants-query';
@@ -9,17 +9,17 @@ import { contestTypeRow } from '../contest-type-table';
 import { formatChoicesFor, type CreatableContestType } from './create-contest-helpers';
 import type { WaitingFormat } from './use-create-contest-form';
 
-type CoveredOffering = Pick<ContestOfferingDto, 'endsAt' | 'label' | 'participantCount' | 'seasonSlotIds' | 'sportEventId' | 'startingSlotId' | 'startsAt'>;
+type CoveredStart = Pick<CreateContestSetUpStartDto, 'endsAt' | 'label' | 'participantCount' | 'seasonSlotIds' | 'startingSlotId' | 'startsAt'>;
 
-/** What an offering covers, as the API says it: its slots' name and their dates. How many it covers is `CoversCount`'s. */
-function OfferingCoverage({ offering }: { offering: CoveredOffering }) {
+/** What a contest from a start covers, as the API says it: its slots' name and their dates. How many it covers is `CoversCount`'s. */
+function StartCoverage({ start }: { start: CoveredStart }) {
   const displayPreferences = useDisplayPreferences();
-  const dates = offering.startsAt === null
+  const dates = start.startsAt === null
     ? null
-    : [offering.startsAt, offering.endsAt ?? offering.startsAt].map((date) => formatDateDisplay(date, displayPreferences));
+    : [start.startsAt, start.endsAt ?? start.startsAt].map((date) => formatDateDisplay(date, displayPreferences));
   return (
     <span className="block min-w-0 flex-1">
-      <Text size="inherit" tone="inherit" weight="semibold">{offering.label}</Text>
+      <Text size="inherit" tone="inherit" weight="semibold">{start.label}</Text>
       {dates === null ? null : (
         <Text as="p" variant="caption">{dates[0] === dates[1] ? dates[0] : displayString('word.dateRange', { first: dates[0], last: dates[1] })}</Text>
       )}
@@ -27,16 +27,16 @@ function OfferingCoverage({ offering }: { offering: CoveredOffering }) {
   );
 }
 
-/** How many a contest of an offering covers (#3453), as the API counts them, opening who they are. */
-function CoversCount({ leagueId, offering, participant }: { leagueId: string; offering: CoveredOffering; participant: SportNoun }) {
-  const count = offering.participantCount === null ? null : formatParticipantCount(offering.participantCount, participant);
+/** How many a contest from a start covers (#3453), as the API counts them, opening who they are. */
+function CoversCount({ leagueId, participant, sportEventId, start }: { leagueId: string; participant: SportNoun; sportEventId: string; start: CoveredStart }) {
+  const count = start.participantCount === null ? null : formatParticipantCount(start.participantCount, participant);
   return (
     <CountPeek
       count={count}
       nameOf={(covered) => covered.name}
-      names={offeringParticipantsQueryOptions(leagueId, offering)}
-      testId={`contest-covers-count-${offering.startingSlotId}`}
-      title={displayString('page.contests.createCoversPeek', { count: count ?? '', covers: offering.label })}
+      names={offeringParticipantsQueryOptions(leagueId, { seasonSlotIds: start.seasonSlotIds, sportEventId })}
+      testId={`contest-covers-count-${start.startingSlotId}`}
+      title={displayString('page.contests.createCoversPeek', { count: count ?? '', covers: start.label })}
     />
   );
 }
@@ -48,16 +48,18 @@ function CoversCount({ leagueId, offering, participant }: { leagueId: string; of
  */
 function CoversChoice({
   leagueId,
-  offerings,
   onSelect,
   participant,
   selected,
+  sportEventId,
+  starts,
 }: {
   leagueId: string;
-  offerings: readonly CoveredOffering[];
   onSelect: (startingSlotId: string) => void;
   participant: SportNoun;
-  selected: CoveredOffering | null;
+  selected: CoveredStart | null;
+  sportEventId: string;
+  starts: readonly CoveredStart[];
 }) {
   if (selected === null) {
     return null;
@@ -65,23 +67,23 @@ function CoversChoice({
   return (
     <div className="grid gap-2" data-testid="create-contest-covers">
       <Text variant="meta">{displayString('page.contests.createCovers')}</Text>
-      {offerings.length < 2 ? (
+      {starts.length < 2 ? (
         <Stack gap="tight">
-          <OfferingCoverage offering={selected} />
-          <CoversCount leagueId={leagueId} offering={selected} participant={participant} />
+          <StartCoverage start={selected} />
+          <CoversCount leagueId={leagueId} participant={participant} sportEventId={sportEventId} start={selected} />
         </Stack>
       ) : (
         <div aria-label={displayString('page.contests.createCovers')} className="grid gap-2 md:grid-cols-2" role="radiogroup">
-          {offerings.map((offering) => (
-            <Stack gap="tight" key={offering.startingSlotId}>
+          {starts.map((start) => (
+            <Stack gap="tight" key={start.startingSlotId}>
               <ChoiceCard
-                isSelected={offering.startingSlotId === selected.startingSlotId}
-                onSelect={() => onSelect(offering.startingSlotId)}
-                testId={`contest-covers-${offering.startingSlotId}`}
+                isSelected={start.startingSlotId === selected.startingSlotId}
+                onSelect={() => onSelect(start.startingSlotId)}
+                testId={`contest-covers-${start.startingSlotId}`}
               >
-                <OfferingCoverage offering={offering} />
+                <StartCoverage start={start} />
               </ChoiceCard>
-              <CoversCount leagueId={leagueId} offering={offering} participant={participant} />
+              <CoversCount leagueId={leagueId} participant={participant} sportEventId={sportEventId} start={start} />
             </Stack>
           ))}
         </div>
@@ -106,12 +108,13 @@ export function CreateContestFormatSection({
   onSelectPreset,
   onSelectStartingSlot,
   presets,
-  selectedOffering,
+  selectedStart,
   selectedTemplateId,
   contestType,
   offeredContestTypes,
   sport,
-  templateOfferings,
+  sportEventId,
+  templateStarts,
 }: {
   /** What the chosen format adds under its presets: a squares contest's game. */
   extra?: ReactNode;
@@ -125,16 +128,18 @@ export function CreateContestFormatSection({
   onSelectPreset: (templateId: string) => void;
   onSelectStartingSlot: (startingSlotId: string) => void;
   presets: readonly Pick<ContestConfigTemplateDto, 'description' | 'id' | 'name' | 'templateKey'>[];
-  /** The offering the contest is made from: the chosen preset on the chosen event, at its chosen start. */
-  selectedOffering: CoveredOffering | null;
+  /** The start the contest is made from: the chosen preset on the chosen event, at its chosen start. */
+  selectedStart: CoveredStart | null;
   selectedTemplateId: string;
   /** The chosen format; null until the commissioner or the link picks one. */
   contestType: ContestType | null;
-  /** The formats that can open on the chosen event, from the league's offerings (#2020). */
+  /** The formats that can open on the chosen event, as the API answers them (#2020). */
   offeredContestTypes: readonly ContestType[];
   sport: Sport | null;
-  /** The chosen preset's offerings on the event: one for each slot it can start at. */
-  templateOfferings: readonly CoveredOffering[];
+  /** The event the contest is set up on. */
+  sportEventId: string;
+  /** The chosen preset's starts on the event: one for each slot it can start at. */
+  templateStarts: readonly CoveredStart[];
 }) {
   const { participant } = sportVocabulary(sport);
   return (
@@ -177,9 +182,9 @@ export function CreateContestFormatSection({
           return (
             <ChoiceCard isDisabled isSelected={false} key={waiting.contestType} onSelect={() => undefined} testId={`contest-format-${waiting.contestType}`}>
               <ChoiceCardText
-                description={waiting.openingReason === null ? row.describe(participant) : displayString('page.contests.createSetupNotYet', { reason: enumLabel('ContestOpeningReason', waiting.openingReason) })}
+                description={displayString('page.contests.createSetupNotYet', { reason: enumLabel('ContestOpeningReason', waiting.setUpRefusal) })}
                 icon={row.icon}
-                  label={formatContestTypeName(waiting.contestType)}
+                label={formatContestTypeName(waiting.contestType)}
               />
             </ChoiceCard>
           );
@@ -209,7 +214,7 @@ export function CreateContestFormatSection({
         </div>
       </div>
       ) : null}
-      {contestType !== null ? <CoversChoice leagueId={leagueId} offerings={templateOfferings} onSelect={onSelectStartingSlot} participant={participant} selected={selectedOffering} /> : null}
+      {contestType !== null ? <CoversChoice leagueId={leagueId} onSelect={onSelectStartingSlot} participant={participant} selected={selectedStart} sportEventId={sportEventId} starts={templateStarts} /> : null}
       {contestType !== null ? extra : null}
     </FormSection>
   );

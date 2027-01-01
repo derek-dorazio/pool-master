@@ -7,7 +7,7 @@ import {
   getSettingsGroup,
   getContestOfferingAtSlot,
   getCreateContestMenu,
-  listContestOfferings,
+  getCreateContestSetUp,
   updateLeaguePlan,
   updateSettingsGroup,
 } from '@poolmaster/contract/sdk';
@@ -18,6 +18,7 @@ import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { buildLeagueWithCommissioner, buildRegisteredUser, contestTemplateFor, promoteToRootAdmin, seedContestFixture } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
+import { setUpStartsOf } from '../support/set-up-starts';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { deleteTestDataLeagues } from '../support/test-data-league';
 import { loadedRaces, releaseRace } from './loaded-race';
@@ -123,8 +124,8 @@ describe('SDK Functional: plan caps (#947)', () => {
       const usedYears = async () => CreateContestMenuResponseSchema.parse(expectDefined((await getCreateContestMenu({ client: commissioner.client, path: { id: league.id } })).data)).years;
       // Start asks whether one offer would put its year over the cap: the women's majors' tiered on a race.
       const overPlanCap = async (eventId: string, templateId: string) => {
-        const offering = expectDefined(expectDefined((await listContestOfferings({ client: commissioner.client, path: { id: league.id }, query: { sportEventId: eventId } })).data).offerings.find((each) => each.templateId === templateId));
-        const read = await getContestOfferingAtSlot({ client: commissioner.client, path: { id: league.id }, query: { templateId, seasonSlotId: offering.startingSlotId } });
+        const start = expectDefined(setUpStartsOf(expectDefined((await getCreateContestSetUp({ client: commissioner.client, path: { id: league.id }, query: { sportEventId: eventId } })).data)).find((each) => each.templateId === templateId));
+        const read = await getContestOfferingAtSlot({ client: commissioner.client, path: { id: league.id }, query: { templateId, seasonSlotId: start.startingSlotId } });
         return expectMatchesSchema(ContestOfferingAtSlotResponseSchema, read.data).overPlanCap;
       };
 

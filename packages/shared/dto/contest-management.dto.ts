@@ -16,7 +16,6 @@ import {
   BracketContestRulesSchema,
   BudgetContestRulesSchema,
   ContestEventGroup,
-  ContestOpening,
   ContestOpeningReason,
   ContestRulesEditRequestSchema,
   ContestRulesRequestSchema,
@@ -194,7 +193,7 @@ export const CONTEST_ALREADY_RUNNING = 'CONTEST_ALREADY_RUNNING';
 
 /**
  * Error code for a contest of the same contest type from another preset on the same slots that the
- * commissioner has not confirmed (#3468): the offering's sameFormatRunning names them, and the
+ * commissioner has not confirmed (#3468): the start's sameFormatRunning names them, and the
  * request's confirmedSameFormatContestIds confirms them.
  */
 export const CONTEST_SAME_FORMAT_RUNNING = 'CONTEST_SAME_FORMAT_RUNNING';
@@ -526,7 +525,7 @@ const ContestManagementDetailDtoSchema = z.object({
   byeCountsAsWin: z.boolean().describe('Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick.'),
   salaryCap: z.number().int().nullable().describe("A budget contest's salary cap in whole dollars: the pricing of the first slot it covers holding a set (#2050), read there and never copied into the rules. Null for any other contest type, and for a budget contest whose slot is not priced yet."),
   openBlockedBy: z.enum([ContestOpeningReason.EVENT_STARTED, ContestOpeningReason.EVENT_NOT_RELEASED, ContestOpeningReason.FIELD_NOT_LOADED, ContestOpeningReason.FIELD_NOT_DECIDED, ContestOpeningReason.PICKS_NOT_TIERED, ContestOpeningReason.RULES_DO_NOT_FIT_TIERS]).nullable().describe('Why "Open to league" would be refused now (#2015, #2672), by the rule the Open action applies, and the only reason a client shows: EVENT_STARTED when the contest\'s cutoff on one of its events has passed, EVENT_NOT_RELEASED when one of its events is still a draft, FIELD_NOT_LOADED when one has no field loaded yet, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide, PICKS_NOT_TIERED when it picks by tier and its first slot\'s set, of teams or of players, is not built yet or has a tier with nobody in it (#2030, #4337), RULES_DO_NOT_FIT_TIERS when its picks per tier or counted scores are more than those tiers allow, so its rules must be edited first (#4337). Null when Open would succeed, and for a contest that is no longer a draft.'),
-  previewRefusal: z.enum(PickPreviewRefusal).nullable().describe('For a contest in Set up, why its picks cannot be previewed now on its first event, by the rule `ContestOfferingDto.previewRefusal` answers by (#4376); null when they can. A client shows the reason beside its preview button and works out none of its own from the contest type, the tiers or the prices. Always null for a contest past Set up, whose entry pages are there to open.'),
+  previewRefusal: z.enum(PickPreviewRefusal).nullable().describe('For a contest in Set up, why its picks cannot be previewed now on its first event, by the rule `CreateContestSetUpTypeDto.previewRefusal` answers by (#4376); null when they can. A client shows the reason beside its preview button and works out none of its own from the contest type, the tiers or the prices. Always null for a contest past Set up, whose entry pages are there to open.'),
   squadsYetToEnter: z.array(ContestSquadYetToEnterDtoSchema).describe('For an Open contest, the league\'s active teams that have not entered (#3437), by name: the teams the commissioner may chase. Entered is the rule the entry list\'s `enteredTeamCount` counts by: an entry submitted for one of the contest\'s slots, a box held in a squares contest, or any entry in a random draw. A client shows these names and their number and works out neither. Empty for a contest in any other status, where nobody can enter.'),
   nobodyHasEntered: z.boolean().describe('Whether an Open contest has no entered entry from any team (#3455), by the same rule of entered as `squadsYetToEnter`: an entry started but not submitted does not count, one submitted by a team no longer active does. The commissioner is told so while entries are still open. A client never works it out from the teams yet to enter. False for a contest in any other status, where nobody can enter.'),
   canEditRules: z.boolean().describe('Whether the contest\'s rules and name may change now (#2873): true in Set up only, by the rule updateContestConfiguration applies; once the contest is open to the league its rules are locked for good. A client offers "Edit" on the rules only when this is true. An Open squares contest\'s box limit alone is `canChangeBoxLimit`.'),
@@ -554,14 +553,14 @@ const ContestOfferingParticipantDtoSchema = z.object({
 }).describe('A team, golfer or driver a contest of an offering covers (#3453).');
 
 export const ContestOfferingParticipantListResponseSchema = z.object({
-  participants: z.array(ContestOfferingParticipantDtoSchema).describe('Everyone a contest of the offering covers, each once, by name: as many as ContestOfferingDto.participantCount says. Empty while nobody is known. A client shows them in the order given.'),
+  participants: z.array(ContestOfferingParticipantDtoSchema).describe('Everyone a contest of the offering covers, each once, by name: as many as CreateContestSetUpStartDto.participantCount says. Empty while nobody is known. A client shows them in the order given.'),
 }).describe('The names behind an offering\'s participant count (#3453).');
 export type ContestOfferingParticipantListResponse = z.infer<typeof ContestOfferingParticipantListResponseSchema>;
 
 const ListContestOfferingParticipantsQuerySchema = z.object({
-  sportEventId: z.uuid().describe('The event the offering is made on (ContestOfferingDto.sportEventId).'),
-  seasonSlotIds: z.array(z.uuid()).min(1).describe('The Season slots the offering covers (ContestOfferingDto.seasonSlotIds). Repeat the parameter for several.'),
-}).describe('Names an offering by its event and the Season slots it covers, as listContestOfferings gave them.');
+  sportEventId: z.uuid().describe('The event the offering is made on (CreateContestSetUpResponse.event).'),
+  seasonSlotIds: z.array(z.uuid()).min(1).describe('The Season slots the offering covers (CreateContestSetUpStartDto.seasonSlotIds). Repeat the parameter for several.'),
+}).describe('Names an offering by its event and the Season slots it covers, as getCreateContestSetUp gave them.');
 export type ListContestOfferingParticipantsQuery = z.infer<typeof ListContestOfferingParticipantsQuerySchema>;
 
 const ContestOfferingEventDtoSchema = z.object({
@@ -584,46 +583,53 @@ const ContestOfferingTierSetDtoSchema = z.object({
   tieredRosterChoices: z.array(TieredRosterChoiceDtoSchema).describe('The picks per tier a contest of the offering may take: 1 up to its smallest tier\'s size, in order, each with its roster and default scores that count. Empty while there are no tiers or one is empty; the API then checks no picks-per-tier bound.'),
 }).describe('The tiers a contest of an offering picks from (#4378).');
 
-const ContestOfferingDtoSchema = z.object({
-  templateId: z.uuid().describe('The template (ContestConfigTemplateDto) a contest of the offering is made from.'),
-  contestType: z.enum(ContestType).describe('How an entry in a contest of the offering picks: the template\'s.'),
-  sportLeagueId: z.uuid().describe('The sport league whose template and Season it is.'),
-  sportLeagueSeasonId: z.uuid().describe('The Season whose slots it covers: its sport league\'s current Season.'),
-  sportEventId: z.uuid().describe('The event a contest of the offering is made on (createContest\'s sportEventIds): its first covered slot\'s.'),
+const CreateContestSetUpStartDtoSchema = z.object({
   startingSlotId: z.uuid().describe('The Season slot it starts at, which createContest takes as startingSlotId.'),
-  seasonSlotIds: z.array(z.uuid()).min(1).describe('The Season slots a contest of the offering covers, in play order: the ones createContest would cover now.'),
+  seasonSlotIds: z.array(z.uuid()).min(1).describe('The Season slots a contest from it covers, in play order: the ones createContest would cover now.'),
   label: z.string().describe('What it covers, built from the covered slots\' names: "Super Bowl", "Weeks 1–18", "Wild Card to Super Bowl". A test slot adds its label.'),
   suggestedName: z.string().describe('The contest name Create contest starts from: the label, then the contest type ("Super Bowl Bracket").'),
   startsAt: z.iso.datetime().nullable().describe('The covered slots\' earliest start; null until one has its games.'),
   endsAt: z.iso.datetime().nullable().describe('The covered slots\' latest end; null until one has its games.'),
-  opening: z.enum([ContestOpening.OPEN, ContestOpening.NOT_YET]).describe('OPEN: a contest of the offering can be created now. NOT_YET: its event is not released or its field is not loaded, or its games, spreads or prices are not in, or for a bracket its event\'s games do not yet fill in as one, so createContest would refuse it (a bracket 422 CONTEST_EVENT_NOT_A_BRACKET, #3836; a budget contest with no prices 409 CONTEST_EVENT_NOT_PRICED, #4378). An offering that can no longer open is left out, as is one createContest never takes on its event (knockout round points on an event that plays no knockout round).'),
-  openingReason: z.enum(ContestOpeningReason).nullable().describe('For a NOT_YET offering, what it waits for (#3960), which Set up shows beside it: the same reason an event page\'s Start gives, always a wait (an offering that can no longer open is left out, so never EVENT_STARTED or NO_GAME_LEFT). Null for an OPEN one, and for a NOT_YET one whose wait has no reason.'),
-  isDefault: z.boolean().describe('Whether Set up starts from this offering when its contest type is chosen (#4378): exactly one OPEN offering of each contest type that has one, its default template\'s if that can open, else its first template\'s that can, at its soonest start. Always false for a NOT_YET offering. Never read a default from the list\'s order.'),
-  needsGame: z.boolean().describe('Whether createContest needs a game for it (sportEventRoundMatchGameId), which the commissioner chooses from listEventSquaresGames\' answer (#4378): a squares contest\'s. createContest refuses a game for any other.'),
-  previewRefusal: z.enum(PickPreviewRefusal).nullable().describe('Why the picks of a contest of the offering cannot be previewed now, null when they can (#4378). Never, by its contest type: PICKS_DEALT (a draw deals them), BOXES_CLAIMED (its entries claim boxes), NO_PREVIEW_YET (no preview is built for it). Until the event is ready: EVENT_NOT_RELEASED, FIELD_NOT_LOADED, PICKS_NOT_TIERED (the event\'s tiers are not built, or one is empty), FIELD_NOT_PRICED. A preview (previewRosterPicks, previewGamePicks) shows the event\'s own tiers and prices, so an offering that waits to open can still be previewed, and one missing only games or spreads always can.'),
-  tierSet: ContestOfferingTierSetDtoSchema.nullable().describe('The tiers a contest of the offering picks from: those of the slots it covers, players\' for a Clutch Card (#4378). Null for a contest type that does not pick by tier.'),
-  participantCount: z.number().int().min(1).nullable().describe('How many teams, golfers or drivers a contest of the offering covers (#3453): on an event that plays matches, those playing in its covered Season slots or entering one on a bye, so a contest starting at a later round counts the teams still in, not the event\'s field; on any other event, its field. Null until everyone it covers is known (every team of its starting slot, and every bye into a later one of the same event), so it never grows: a client then shows no count. Their names are listContestOfferingParticipants\'. Don\'t use for: the field of the event itself (SportEventDto).'),
-  existingContestId: z.uuid().nullable().describe('The league\'s current contest (ContestSummaryDto.id) already running the offering (#3460, #3468): the same contest type and preset (template) covering exactly its Season slots, a squares contest on any Game of them. A league runs one contest per format and preset on the same slots, so createContest refuses a second (409 CONTEST_ALREADY_RUNNING, squares only on the same Game); Create contest marks the preset "Already running" and links here. Null when the league runs none.'),
-  sameFormatRunning: z.array(SameFormatRunningContestDtoSchema).describe('The league\'s current contests of the offering\'s contest type from other presets on exactly its Season slots (#3468), oldest first: Create contest warns of them before making a second preset ("You already have a Pick’em contest for Week 3, with straight up"), and createContest takes their ids as confirmedSameFormatContestIds (409 CONTEST_SAME_FORMAT_RUNNING without). Empty when there are none.'),
-}).describe('A template plus the Season slots a contest made from it would cover now (#2020). Computed on each read, never stored.');
-export type ContestOfferingDto = z.infer<typeof ContestOfferingDtoSchema>;
+  participantCount: z.number().int().min(1).nullable().describe('How many teams, golfers or drivers a contest from it covers (#3453): on an event that plays matches, those playing in its covered Season slots or entering one on a bye, so a contest starting at a later round counts the teams still in, not the event\'s field; on any other event, its field. Null until everyone it covers is known (every team of its starting slot, and every bye into a later one of the same event), so it never grows: a client then shows no count. Their names are listContestOfferingParticipants\'. Don\'t use for: the field of the event itself (SportEventDto).'),
+  tierSet: ContestOfferingTierSetDtoSchema.nullable().describe('The tiers a contest from it picks from: those of the slots it covers, players\' for a Clutch Card (#4378). Null for a contest type that does not pick by tier.'),
+  sameFormatRunning: z.array(SameFormatRunningContestDtoSchema).describe('The league\'s current contests of the contest type from other presets on exactly its Season slots (#3468), oldest first: Create contest warns of them before making a second preset ("You already have a Pick’em contest for Week 3, with straight up"), and createContest takes their ids as confirmedSameFormatContestIds (409 CONTEST_SAME_FORMAT_RUNNING without). Empty when there are none.'),
+}).describe('A start of a preset: what a contest of it made now would cover (#2020). Computed on each read, never stored.');
+export type CreateContestSetUpStartDto = z.infer<typeof CreateContestSetUpStartDtoSchema>;
 
-export const ContestOfferingListResponseSchema = z.object({
-  offerings: z.array(ContestOfferingDtoSchema).describe('Every offering on the event that can open now or later, soonest first, then in the template order: what Create contest\'s Set up page offers. Empty when none can.'),
+const CreateContestSetUpPresetDtoSchema = z.object({
+  templateId: z.uuid().describe('The preset (ContestConfigTemplateDto.id), which createContest takes as templateId. The values it starts the form with are listContestConfigTemplateChoices\' configuration.'),
+  templateKey: z.string().describe('Its stable key (ContestConfigTemplateDto.templateKey).'),
+  name: z.string().describe('Its name, as the card shows it.'),
+  description: z.string().describe('What it is, in a sentence, as the card shows it.'),
+  isDefault: z.boolean().describe('Whether Set up starts from this preset when its contest type is chosen (#4378): exactly one of a contest type\'s presets, its default template if that can open, else its first template that can. Never read a default from the list\'s order.'),
+  starts: z.array(CreateContestSetUpStartDtoSchema).min(1).describe('Where a contest of the preset can start on the event now, soonest first, then in play order. Set up starts from the first.'),
+}).describe('A preset a contest type can be set up from now.');
+
+const CreateContestSetUpTypeDtoSchema = z.object({
+  contestType: z.enum(ContestType).describe('The contest type.'),
+  setUpRefusal: z.enum(ContestOpeningReason).nullable().describe('Why no contest of this type can be set up on the event now, null when one can. Always a wait, what its soonest start waits for by the checks createContest makes: EVENT_NOT_RELEASED, FIELD_NOT_LOADED, BRACKET_NOT_SET, FIELD_NOT_PRICED, or its games or spreads not in yet. A type that can no longer open, or that createContest never takes on the event, is not listed, so never EVENT_STARTED or NO_GAME_LEFT.'),
+  existingContestId: z.uuid().nullable().describe('The league\'s current contest (ContestSummaryDto.id) already running this type on the event (#3460): one made from a preset of it covering exactly the Season slots one of its starts would, a waiting one\'s included. Set up links to it beside the type ("Already running"). Another can still be set up from another preset or start; createContest refuses a second of the same preset on the same slots (409 CONTEST_ALREADY_RUNNING). Null when the league runs none.'),
+  needsGame: z.boolean().describe('Whether createContest needs a game for a contest of this type (sportEventRoundMatchGameId), which the commissioner chooses from listEventSquaresGames\' answer (#4378): a squares contest\'s. createContest refuses a game for any other.'),
+  previewRefusal: z.enum(PickPreviewRefusal).nullable().describe('Why the picks of a contest of this type cannot be previewed now, null when they can (#4378). Never, by its contest type: PICKS_DEALT (a draw deals them), BOXES_CLAIMED (its entries claim boxes), NO_PREVIEW_YET (no preview is built for it). Until the event is ready: EVENT_NOT_RELEASED, FIELD_NOT_LOADED, PICKS_NOT_TIERED (the event\'s tiers are not built, or one is empty), FIELD_NOT_PRICED. A preview (previewRosterPicks, previewGamePicks) shows the event\'s own tiers and prices, so a type that waits to open can still be previewed, and one missing only games or spreads always can.'),
+  presets: z.array(CreateContestSetUpPresetDtoSchema).describe('The presets a contest of this type can be set up from now, in the presets\' own order, each with its starts. A preset that waits while another can open is left out. Empty exactly when `setUpRefusal` says why.'),
+}).describe('A contest type offered on an event, as Create contest\'s Set up page asks about it (#4569).');
+
+export const CreateContestSetUpResponseSchema = z.object({
+  contestTypes: z.array(CreateContestSetUpTypeDtoSchema).describe('The contest types the event\'s sport league offers on it, in the contest types\' own order (listContestTypeDefinitions\'): a client shows them as given. Empty when none can open now or later.'),
   event: ContestOfferingEventDtoSchema.describe('The event, with its next slot still to start.'),
   answeredAt: z.iso.datetime().describe('The server\'s time when it answered. A client waits `checkAgainAt` less this from when the answer arrived, so a wrong clock on its device changes nothing.'),
-  checkAgainAt: z.iso.datetime().nullable().describe('When to read this again, always after `answeredAt`: the soonest time ahead that an offering closes (its slots\' first lock), starts or ends, that the event starts, or that its next slot locks and nextSlotName moves on (#4401). Null when none is ahead: read no more on a timer.'),
-}).describe('What a commissioner can make a contest of on one event (#2020, #3960): Create contest\'s Set up page. Which events to choose from is listContestEvents\'.');
-export type ContestOfferingListResponse = z.infer<typeof ContestOfferingListResponseSchema>;
+  checkAgainAt: z.iso.datetime().nullable().describe('When to read this again, always after `answeredAt`: the soonest time ahead that a start closes (its slots\' first lock), a waiting type\'s included, starts or ends, that the event starts, or that its next slot locks and nextSlotName moves on (#4401). Null when none is ahead: read no more on a timer.'),
+}).describe('What a commissioner can set a contest up as on one event (#2020, #3960, #4569): Create contest\'s Set up page. Which events to choose from is listContestEvents\'.');
+export type CreateContestSetUpResponse = z.infer<typeof CreateContestSetUpResponseSchema>;
 
-const ListContestOfferingsQuerySchema = z.object({
-  sportEventId: z.uuid().describe('The event (SportEventDto.id) whose offerings are read (#3960): Create contest\'s Set up page\'s event. Required, so no request builds a whole sport\'s or league\'s offerings and their games.'),
-}).describe('Names the event a league\'s offerings are read for.');
-export type ListContestOfferingsQuery = z.infer<typeof ListContestOfferingsQuerySchema>;
+const GetCreateContestSetUpQuerySchema = z.object({
+  sportEventId: z.uuid().describe('The event (SportEventDto.id) the Set up page is for (#3960). Required, so no request builds a whole sport\'s or league\'s offerings and their games.'),
+}).describe('Names the event a contest is being set up on.');
+export type GetCreateContestSetUpQuery = z.infer<typeof GetCreateContestSetUpQuerySchema>;
 
 const ContestEventContestTypeDtoSchema = z.object({
   contestType: z.enum(ContestType).describe('A contest type the league\'s setups (contest templates) offer for the event by the event-level rule (released, field loaded, not locked): never an offering. A type can still be waiting on the event\'s games (a bracket not set, a week with no games, spreads not in); the Set up page gives the reason.'),
-  runningContestIds: z.array(z.uuid()).describe('The league\'s current contests (ContestSummaryDto.id) of this contest type already on the slots of one of its offerings on the event, any preset, by the rule ContestOfferingDto.existingContestId and sameFormatRunning give (#3460, #3468), each once. Only on a READY event; empty otherwise. One: the tile\'s icon links to it. More: to the league\'s contests.'),
+  runningContestIds: z.array(z.uuid()).describe('The league\'s current contests (ContestSummaryDto.id) of this contest type already on the slots of one of its offerings on the event, any preset, by the rule ContestOfferingAtSlotResponse.existingContestId and sameFormatRunning give (#3460, #3468), each once. Only on a READY event; empty otherwise. One: the tile\'s icon links to it. More: to the league\'s contests.'),
 }).describe('A contest type on an event of Create contest\'s event list (#3960).');
 
 const ContestEventDtoSchema = z.object({
@@ -655,8 +661,8 @@ const GetContestOfferingAtSlotQuerySchema = z.object({
 export type GetContestOfferingAtSlotQuery = z.infer<typeof GetContestOfferingAtSlotQuerySchema>;
 
 export const ContestOfferingAtSlotResponseSchema = z.object({
-  existingContestId: z.uuid().nullable().describe('The league\'s current contest (ContestSummaryDto.id) already running the offering, by the rule ContestOfferingDto.existingContestId gives (#3460, #3468): the same contest type and preset covering exactly its Season slots. Start shows it instead of Set up. A contest on other slots of the same event is not it. Null when the league has none, or the template has no offering on the slot now (the one starting there, else the one covering it).'),
-  sameFormatRunning: z.array(SameFormatRunningContestDtoSchema).describe('The league\'s current contests of the offering\'s contest type from other presets on its slots, as ContestOfferingDto.sameFormatRunning gives them (#3468): Start warns of them before Set up. Empty when there are none, or the template has no offering on the slot now.'),
+  existingContestId: z.uuid().nullable().describe('The league\'s current contest (ContestSummaryDto.id) already running the offering (#3460, #3468), which createContest refuses a second of (409 CONTEST_ALREADY_RUNNING): the same contest type and preset covering exactly its Season slots. Start shows it instead of Set up. A contest on other slots of the same event is not it. Null when the league has none, or the template has no offering on the slot now (the one starting there, else the one covering it).'),
+  sameFormatRunning: z.array(SameFormatRunningContestDtoSchema).describe('The league\'s current contests of the offering\'s contest type from other presets on exactly its slots, oldest first (#3468), which createContest takes as confirmedSameFormatContestIds (409 CONTEST_SAME_FORMAT_RUNNING without): Start warns of them before Set up. Empty when there are none, or the template has no offering on the slot now.'),
   overPlanCap: z.boolean().describe('Whether createContest would refuse a contest of the offering with PLAN_SPORTS_LEAGUE_LIMIT_REACHED now (#947): its event\'s championship year already uses the league plan\'s sports leagues a year, and none of them is the offering\'s sports league. The same rule and count createContest refuses by. Start shows the plan\'s limit instead of Set up. False when the plan has no such cap, or the template has no offering on the slot now.'),
 }).describe('What a league\'s Start shows for a template\'s offering on one Season slot (#2693): its contest already running it, other presets running there, and whether the plan has room for it.');
 
@@ -704,9 +710,11 @@ registerSchema('ContestOfferingParticipantListResponse', ContestOfferingParticip
 registerSchema('ListContestOfferingParticipantsQuery', ListContestOfferingParticipantsQuerySchema);
 registerSchema('SameFormatRunningContestDto', SameFormatRunningContestDtoSchema);
 registerSchema('ContestOfferingEventDto', ContestOfferingEventDtoSchema);
-registerSchema('ContestOfferingDto', ContestOfferingDtoSchema);
-registerSchema('ContestOfferingListResponse', ContestOfferingListResponseSchema);
-registerSchema('ListContestOfferingsQuery', ListContestOfferingsQuerySchema);
+registerSchema('CreateContestSetUpStartDto', CreateContestSetUpStartDtoSchema);
+registerSchema('CreateContestSetUpPresetDto', CreateContestSetUpPresetDtoSchema);
+registerSchema('CreateContestSetUpTypeDto', CreateContestSetUpTypeDtoSchema);
+registerSchema('CreateContestSetUpResponse', CreateContestSetUpResponseSchema);
+registerSchema('GetCreateContestSetUpQuery', GetCreateContestSetUpQuerySchema);
 registerSchema('ContestEventContestTypeDto', ContestEventContestTypeDtoSchema);
 registerSchema('ContestEventDto', ContestEventDtoSchema);
 registerSchema('ContestEventGroupDto', ContestEventGroupDtoSchema);

@@ -14,7 +14,7 @@ import { integrationAdapters,
 } from '../helpers';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
-import { ContestManagementResponseSchema, ContestOfferingListResponseSchema } from '@poolmaster/shared/dto';
+import { ContestManagementResponseSchema, CreateContestSetUpResponseSchema } from '@poolmaster/shared/dto';
 import type {
   ChampionshipCalendarResponse,
   ContestConfigTemplateListResponse,
@@ -32,6 +32,7 @@ import type {
 import { BackgroundJobStatus, BackgroundJobType, ContestStatus, ContestType, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
 import { eventLocksAt } from '../../support/lock-rows';
+import { setUpStartsOf } from '../../support/set-up-starts';
 import { expectDefined } from '../../support/expect-defined';
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -392,10 +393,10 @@ describe('Contest management integration', () => {
     expect(configuration.templateId).toBe(defaultTemplate.id);
 
     // A league runs one contest of a format on the same slots (#3460): the offering names it, and a second is refused.
-    const offeringsRes = await getApp().inject({ method: 'GET', url: `/api/v1/leagues/${leagueId}/contest-management/offerings?sportEventId=${sportEventId}`, headers: ownerHeaders });
-    expect(offeringsRes.statusCode).toBe(200);
-    const running = expectDefined(ContestOfferingListResponseSchema.parse(offeringsRes.json()).offerings
-      .find((offering) => offering.templateId === defaultTemplate.id && offering.sportEventId === sportEventId));
+    const setUpRes = await getApp().inject({ method: 'GET', url: `/api/v1/leagues/${leagueId}/contest-management/set-up?sportEventId=${sportEventId}`, headers: ownerHeaders });
+    expect(setUpRes.statusCode).toBe(200);
+    const offered = setUpStartsOf(CreateContestSetUpResponseSchema.parse(setUpRes.json()));
+    const running = expectDefined(offered.find((start) => start.templateId === defaultTemplate.id));
     expect(running.existingContestId).toBe(createdContest.id);
     const secondRes = await getApp().inject({
       method: 'POST',
@@ -407,12 +408,11 @@ describe('Contest management integration', () => {
     expect(secondRes.json<ErrorEnvelope>().error).toMatchObject({ code: 'CONTEST_ALREADY_RUNNING' });
     expect(await getPrisma().contest.count({ where: { leagueId, name: 'Masters Template Contest Again' } })).toBe(0);
 
-    // Another preset of the format on the same event (#3468): its offering warns of the first, a
+    // Another preset of the format on the same event (#3468): its start warns of the first, a
     // create is refused until it confirms it, then made.
     const otherPreset = expectDefined(templates.find((template) => template.contestType === ContestType.TIERED && template.id !== defaultTemplate.id));
-    const warning = expectDefined(ContestOfferingListResponseSchema.parse(offeringsRes.json()).offerings
-      .find((offering) => offering.templateId === otherPreset.id && offering.sportEventId === sportEventId));
-    expect([warning.existingContestId, warning.sameFormatRunning]).toEqual([null, [{ contestId: createdContest.id, templateId: defaultTemplate.id }]]);
+    const warning = expectDefined(offered.find((start) => start.templateId === otherPreset.id));
+    expect(warning.sameFormatRunning).toEqual([{ contestId: createdContest.id, templateId: defaultTemplate.id }]);
     const otherPayload = { name: 'Masters All Count', sportEventIds: [sportEventId], contestType: 'TIERED', templateId: otherPreset.id };
     const unconfirmedRes = await getApp().inject({ method: 'POST', url: API_ROUTES.leagues.contests(leagueId), headers: ownerHeaders, payload: otherPayload });
     expect(unconfirmedRes.statusCode).toBe(409);
