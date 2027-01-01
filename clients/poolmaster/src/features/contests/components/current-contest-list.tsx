@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ContestStatus } from '@poolmaster/contract';
+import { assertNever, ContestStatus } from '@poolmaster/contract';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import type { ContestSummaryDto } from '@/lib/api';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
@@ -12,10 +12,10 @@ import {
   formatNumber,
   useDisplayPreferences,
 } from '@/features/shared/ui';
-import { describeContestNextStep, type ContestNextStep } from './my-contest-entry';
+import { describeContestNextStep, type ContestNextStep } from '../my-contest-entry';
+import { myContestEntriesOf, type MyContestEntries } from '../use-contest-entries';
 import { firstEntryAction } from './start-entry-action';
 import { StartEntryButton } from './start-entry-button';
-import { myContestEntriesOf, type MyContestEntries } from './use-contest-entries';
 
 /**
  * League Home's More contests (#1763): current contests, entered or not, one row shape for every
@@ -61,7 +61,7 @@ export function CurrentContestList({
         return (
           <SectionRow
             actions={renderActions(step, contest, leagueCode, testId)}
-            facts={<ContestStatusLine contest={contest} myEntryCount={mine.length} step={step} testId={`${testId}-status`} />}
+            facts={<ContestStatusLine contest={contest} myEntryCount={mine.length} testId={`${testId}-status`} />}
             isHighlighted={contest.id === focusContestId}
             key={contest.id}
             name={contest.name}
@@ -98,6 +98,22 @@ function renderActions(step: ContestNextStep, contest: ContestSummaryDto, league
   }
 }
 
+/** The one date a contest's status line says beside its status; null where the status has none to say. */
+function dateAtStatus({ entriesOpen, locksAt, startsAt, status }: ContestSummaryDto): { at: string | null; label: string } | null {
+  switch (status) {
+    case ContestStatus.DRAFT:
+      return { at: startsAt, label: displayString('page.contests.currentStarts') };
+    case ContestStatus.OPEN:
+      // Whether entries are still taken is the API's answer: a contest closed and not yet live says no close.
+      return entriesOpen ? { at: locksAt, label: displayString('page.contests.currentCloses') } : null;
+    case ContestStatus.ACTIVE:
+    case ContestStatus.COMPLETED:
+      return null;
+    default:
+      return assertNever(status);
+  }
+}
+
 /**
  * The muted line under a contest's name: its status, then what matters at that status. Open:
  * when it closes. Set up: when it starts. "Your 2 entries" when they have more than one. How many
@@ -106,22 +122,17 @@ function renderActions(step: ContestNextStep, contest: ContestSummaryDto, league
 function ContestStatusLine({
   contest,
   myEntryCount,
-  step,
   testId,
 }: {
   contest: ContestSummaryDto;
   myEntryCount: number;
-  step: ContestNextStep;
   testId: string;
 }) {
   const { locale } = useDisplayPreferences();
   const parts: { key: string; node: ReactNode }[] = [{ key: 'status', node: enumLabel('ContestStatus', contest.status) }];
-  if (contest.status === ContestStatus.OPEN) {
-    if (contest.locksAt && step.kind !== 'none') {
-      parts.push({ key: 'closes', node: <>{displayString('page.contests.currentCloses')} <DateDisplay timeStyle={null} tone="inherit" value={contest.locksAt} /></> });
-    }
-  } else if (contest.status !== ContestStatus.ACTIVE && contest.startsAt) {
-    parts.push({ key: 'starts', node: <>{displayString('page.contests.currentStarts')} <DateDisplay timeStyle={null} tone="inherit" value={contest.startsAt} /></> });
+  const date = dateAtStatus(contest);
+  if (date?.at) {
+    parts.push({ key: 'date', node: <>{date.label} <DateDisplay timeStyle={null} tone="inherit" value={date.at} /></> });
   }
   if (myEntryCount > 1) {
     parts.push({ key: 'mine', node: displayString('page.contests.currentYourEntries', { n: formatNumber(myEntryCount, locale) }) });

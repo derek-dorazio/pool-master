@@ -1,4 +1,4 @@
-import { SeasonSlotStatus, ContestType, type SportEventStatus, TemplateCoverageMode, TierSetKind } from '@poolmaster/contract';
+import { SeasonSlotStatus, type ContestType, LineupValue, type SportEventStatus, TemplateCoverageMode, TierSetKind } from '@poolmaster/contract';
 import { isEventReleased, CURRENT_SPORT_EVENT_STATUSES } from './sport-event-status';
 import { isLocked } from './lock-time';
 import type { ContestTypeDefinition } from './contest-type-definition';
@@ -294,15 +294,14 @@ export interface SeasonPool {
 /**
  * Whether a whole-Season tiered or budget contest can pick from its set (#3075). Its pool is every
  * team of the Season, so the set it picks from (its first covered slot's) must value exactly those
- * teams: every Season team holds a tier (a tiered contest) or a price (a budget contest), and every
+ * teams: every Season team holds what the contest picks by (`picksBy`), a tier or a price, and every
  * row the set values is a Season team's, since a pick is kept as the Season team. A Season holding
  * no teams (a league of players) has an empty pool, not a valued one. Contest creation refuses
  * anything else and the offering leaves it out, both by this one rule. A withdrawn field row keeps
  * its value (#3708), so it counts as valued.
  */
-export function seasonPoolOf(set: SeasonPoolSet, contestType: ContestType): SeasonPool {
-  const picksByTier = contestType === ContestType.TIERED;
-  const holdsValue = (team: TeamSetValue) => (picksByTier ? team.tiered : team.priced);
+export function seasonPoolOf(set: SeasonPoolSet, { picksBy }: Pick<ContestTypeDefinition, 'picksBy'>): SeasonPool {
+  const holdsValue = (team: TeamSetValue) => (picksBy === LineupValue.TIER ? team.tiered : team.priced);
   const seasonTeamIds = new Set(set.seasonTeamIds);
   const valuedIds = new Set(set.rows.filter(holdsValue).map((row) => row.participantId));
   const unvaluedParticipantIds = set.seasonTeamIds.filter((participantId) => !valuedIds.has(participantId));
@@ -315,10 +314,10 @@ export function seasonPoolOf(set: SeasonPoolSet, contestType: ContestType): Seas
 }
 
 /**
- * Whether a contest picks a valued roster from every team of its Season (#3075): a tiered or
- * budget contest covering a whole Season. Its pool rule (`seasonPoolOf`) applies to
+ * Whether a contest picks a valued roster from every team of its Season (#3075): one covering a
+ * whole Season whose picks go by tier or price (`picksBy`). Its pool rule (`seasonPoolOf`) applies to
  * these alone; a random draw's pool is every Season team too, but a draw needs no value.
  */
-export function picksFromSeasonPool(coverageMode: TemplateCoverageMode, contestType: ContestType): boolean {
-  return coverageMode === TemplateCoverageMode.SEASON && (contestType === ContestType.TIERED || contestType === ContestType.BUDGET_PICK);
+export function picksFromSeasonPool(coverageMode: TemplateCoverageMode, { picksBy }: Pick<ContestTypeDefinition, 'picksBy'>): boolean {
+  return coverageMode === TemplateCoverageMode.SEASON && picksBy !== null;
 }

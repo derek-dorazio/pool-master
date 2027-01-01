@@ -34,6 +34,7 @@ import { fakeLeagueRepo, fakeSquadRepo } from '../../support/repo-fakes';
 import { buildLeague } from '../../factories';
 import { CUP_CONTESTS_PROFILE, STANDARD_PROFILE, scoringOn } from '../../support/points-profiles';
 import type { ChampionshipScoring } from '../../../packages/core-api/src/modules/championship/open-championship-reader';
+import { withTypeDefinition } from '../../support/contest-type-definitions';
 
 /** The history service's clock: only where League Home's recently final window opens. */
 const HISTORY_NOW = new Date('2026-04-10T12:00:00.000Z');
@@ -123,7 +124,7 @@ function build({ hallOfLameVisible = true, scoring = scoringOn() }: { hallOfLame
   const contest = (id: string, completedAt: string | null, overrides: Partial<InMemoryFinalContest> = {}) => {
     finishes.finalContests.push({
       leagueId: LEAGUE,
-      contest: {
+      contest: withTypeDefinition({
         id,
         name: id,
         contestType: ContestType.TIERED,
@@ -131,7 +132,7 @@ function build({ hallOfLameVisible = true, scoring = scoringOn() }: { hallOfLame
         completedAt: completedAt === null ? null : new Date(completedAt),
         championshipYear: completedAt === null ? 2026 : new Date(completedAt).getUTCFullYear(),
         ...overrides,
-      },
+      }),
     });
   };
   /** One squad's stored finish: [squadId, place, tiedCount]. */
@@ -407,6 +408,8 @@ describe('HistoryService (#837)', () => {
     expect(await entered('eagles')).toEqual([['open', 1], ['masters', 1]]);
     expect(await entered('birdies')).toEqual([['masters', null]]);
     expect(await entered('bogeys')).toEqual([]);
+    // A lineup contest lists with the six entries its finishes say were ranked, never a count of its entries.
+    expect((await service.listSquadEnteredContests(LEAGUE, 'eagles', 2026)).map((row) => row.rankedEntryCount)).toEqual([6, 6]);
   });
 
   it('names a year\'s finished contests newest first and level ones by name, squares by its whole field and the rest by the entries ranked, reading no squad, league or profile for winners it does not answer', async () => {

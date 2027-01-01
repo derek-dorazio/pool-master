@@ -34,7 +34,7 @@ import {
 } from '../../support/repo-fakes';
 import { stubInstance } from '../../support/stub-instance';
 import { sportEventReadsOf, sportEventRowOf } from '../../support/sport-event-reads';
-import { withTypeDefinition } from '../../support/contest-type-definitions';
+import { contestTypeDefinitions, withTypeDefinition } from '../../support/contest-type-definitions';
 
 // Selection use cases, played through SelectionService against a small stateful world.
 //
@@ -240,6 +240,7 @@ function buildWorld(options: WorldOptions = {}) {
       picks.filter((pick) => entryIds.includes(pick.entryId) && pick.sportEventId === sportEventId),
   });
   const deps = {
+    contestTypeDefinitions,
     sportEvents: sportEventReadsOf([sportEvent]),
     seasonTeams: { findSeasonTeamIds: async () => [] },
     now: () => NOW,

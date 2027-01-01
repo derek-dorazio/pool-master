@@ -5,14 +5,12 @@ import { enumLine, displayString } from '@poolmaster/contract/display-strings';
 import { useAuth } from '@/features/auth/auth-context';
 import { MyPaymentsSection } from '@/features/billing/components';
 import {
-  formatMonthYearDisplay,
   LoadingState,
   Notice,
   PageHeader,
   PendingPage,
   Stack,
   Text,
-  useDisplayPreferences,
 } from '@/features/shared/ui';
 import { getLogger } from '@/lib/logger';
 import { useOwnEmailPreferences } from '../email-preferences';
@@ -40,7 +38,6 @@ export function EmailSuppressionNotice({ reason }: { reason: EmailSuppressionRea
  */
 export function MyAccountPage() {
   const { user } = useAuth();
-  const displayPreferences = useDisplayPreferences();
   const emailPreferencesQuery = useOwnEmailPreferences(Boolean(user));
 
   useEffect(() => {
@@ -60,12 +57,10 @@ export function MyAccountPage() {
   return (
     <Stack as="section" gap="section" testId="my-account-page">
       <PageHeader
-        meta={(
-          <>
-            <span>{displayString('page.account.pageMemberSince', { date: formatMonthYearDisplay(user.createdAt, displayPreferences, displayString('page.account.pageUnknownDate')) })}</span>
-            <span>{enumLine('AuthProvider', user.authProvider ?? AuthProvider.EMAIL)}</span>
-          </>
-        )}
+        facts={[
+          ...(user.createdAt ? [{ kind: 'labelledDate' as const, label: displayString('page.account.pageMemberSince'), shows: 'month' as const, value: user.createdAt }] : []),
+          { kind: 'text', text: enumLine('AuthProvider', user.authProvider ?? AuthProvider.EMAIL) },
+        ]}
         status={isInactive ? { kind: 'status', enumName: 'UserStatus', value: user.status } : undefined}
         testId="my-account-header"
         title={displayString('page.account.pageMyAccount')}

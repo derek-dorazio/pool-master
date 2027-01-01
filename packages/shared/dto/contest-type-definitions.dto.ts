@@ -4,7 +4,7 @@
  * display strings keyed by the contest type.
  */
 import { z } from 'zod';
-import { ContestBoard, ContestEntryMethod, ContestFormat, ContestType, EnteredBy, PickPreviewRefusal, TierSetKind } from '@poolmaster/contract';
+import { ContestBoard, ContestEntryMethod, ContestFormat, ContestType, EnteredBy, LineupValue, PickPreviewRefusal, TiebreakerKind, TierSetKind } from '@poolmaster/contract';
 import { listResponse, oneShapeSchema } from './summary-detail';
 
 const ContestTypeDefinitionDtoSchema = oneShapeSchema('ContestTypeDefinitionDto', {
@@ -17,11 +17,16 @@ const ContestTypeDefinitionDtoSchema = oneShapeSchema('ContestTypeDefinitionDto'
   enteredBy: z.enum(EnteredBy).describe('What makes a team entered in a contest of the type while it takes entries: submitting an entry, holding a box, or joining.'),
   picksPlayers: z.boolean().describe('Whether the type\'s entries pick players rather than the event\'s own competitors: true for a Clutch Card.'),
   tierSetKind: z.enum(TierSetKind).nullable().describe('Which of a slot\'s sets of tiers and prices the type picks from: the field\'s or the players\'. Null for a type that reads neither tiers nor prices.'),
+  picksBy: z.enum(LineupValue).nullable().describe('What an entry of the type picks by: a set number from each tier, or prices under a salary cap. Null for a type whose picks read neither.'),
+  lineupValueShown: z.enum(LineupValue).nullable().describe('The tier or price each pick shows beside it on a lineup; null for a type whose picks show neither, as a Clutch Card\'s do though it picks by tier.'),
+  tiebreakerKind: z.enum(TiebreakerKind).nullable().describe('The tiebreaker the type\'s ranking reads, where the event\'s scoring family supplies it: the winning score to par, or a game\'s total points. Null for a type whose ranking reads none.'),
+  ranksEntries: z.boolean().describe('Whether a final contest of the type ranks its entries: false for squares, which has winning boxes and no finishing order, so it writes no finishes, counts in no championship and is no run of a perpetual trophy.'),
+  voidsPicksOfUnplayedGames: z.boolean().describe('Whether a game not played in its slot takes back the picks on it: true for pick\'em and survivor.'),
   onePickPerRound: z.boolean().describe('Whether an entry makes one pick a round (a survivor\'s week) rather than one per game, so a new pick replaces the round\'s other one.'),
   allowsSeasonCoverage: z.boolean().describe('Whether a setup of the type may cover a whole Season, every listed slot across its competitions.'),
   coversOneEvent: z.boolean().describe('Whether a contest of the type covers exactly one event, so its events never change.'),
   picksSlotBySlot: z.boolean().describe('Whether the type\'s entries pick and submit each covered slot on its own (a week at a time) rather than once for the whole contest.'),
-  needsGameChosen: z.boolean().describe('Whether a contest of the type is played on one game its commissioner chooses as they create it: true for squares.'),
+  playedOnOneGame: z.boolean().describe('Whether a contest of the type is played on one game of its event, as squares is: its commissioner chooses the game as they create it, it closes and goes live at that game\'s lock, and it settles on that game.'),
   fixedEntryLimit: z.number().int().nullable().describe('The entries-per-team limit the type fixes; null where the commissioner sets it.'),
   neverPreviewedReason: z.enum(PickPreviewRefusal).nullable().describe('Why a setup of the type never has a pick preview, whatever its event holds; null for a type whose picks can be previewed. Whether one can be previewed now is the setup\'s own `previewRefusal`.'),
   rosterSizeMin: z.number().int().nullable().describe('The rules limit: the fewest field members a roster may hold; null for a type with no such limit.'),
