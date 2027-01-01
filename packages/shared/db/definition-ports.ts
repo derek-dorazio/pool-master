@@ -20,7 +20,18 @@
  * definition, never this reader.
  */
 
-import type { BackgroundJobType, BackgroundJobTypeDefinition, ContestType, ContestTypeDefinition } from '../domain';
+import type {
+  BackgroundJobType,
+  BackgroundJobTypeDefinition,
+  ContestType,
+  ContestTypeDefinition,
+  ListedProviderSyncFindingActionDefinition,
+  ProviderSyncFindingAction,
+  ProviderSyncFindingKind,
+  ProviderSyncFindingKindDefinition,
+  ScoringFamily,
+  ScoringFamilyDefinition,
+} from '../domain';
 
 /**
  * The definition of one member, by its code. Where a set's definition is a union discriminated on
@@ -74,3 +85,31 @@ export type ContestTypeDefinitionReader = DefinitionReader<ContestType, ContestT
  * (`SystemConfig`), or a type's payload, scope or handler, which are code in their own registries.
  */
 export type BackgroundJobTypeDefinitionReader = DefinitionReader<BackgroundJobType, BackgroundJobTypeDefinition>;
+
+/**
+ * What each scoring family is (#4420): whether its feed states places, and which results it
+ * stores. An event holds its family's code, so a service that needs one of these facts about an
+ * event asks it here: the place, golf round and race result entries, and the live standings email.
+ * Don't use for: what a family does, which is the module that scores it (`scoringFamilyForEvent`)
+ * and the slot completion rule (`isSlotPlayComplete`); or a sport league's own settings.
+ */
+export type ScoringFamilyDefinitionReader = DefinitionReader<ScoringFamily, ScoringFamilyDefinition>;
+
+/**
+ * What each sync finding kind is (#4423): the actions it offers, the rows of ours it names, and
+ * the groups of kinds it is one of. The findings adapter asks it to attach `kindDefinition` to a
+ * finding; a service asks it for a raise, which holds only the kind, and for the kinds of a group.
+ * Don't use for: a finding in hand (`finding.kindDefinition`), the actions one finding offers now
+ * (`AdminOverrideOffers.findingOffersOf`), or what an action does
+ * (`ProviderSyncFindingActionDefinitionReader`).
+ */
+export type ProviderSyncFindingKindDefinitionReader = DefinitionReader<ProviderSyncFindingKind, ProviderSyncFindingKindDefinition>;
+
+/**
+ * What each action on a sync finding is (#4423): what it changes, whether a row's overrides take
+ * it together, and the finding status it sets. The override offers and actions ask it, and the
+ * findings service for the status an action moves a finding to.
+ * Don't use for: which actions a kind has (`ProviderSyncFindingKindDefinition.actions`), or which
+ * a finding or an override offers now (`AdminOverrideOffers`).
+ */
+export type ProviderSyncFindingActionDefinitionReader = DefinitionReader<ProviderSyncFindingAction, ListedProviderSyncFindingActionDefinition>;

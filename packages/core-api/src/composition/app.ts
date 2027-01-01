@@ -989,6 +989,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     documents: ports.providerDocuments,
     failedJobs: ports.backgroundJobs,
     findings: syncFindings,
+    kindDefinitions: owners.ingestion.syncFindingKindDefinitions,
   });
   // An event's field and scores syncs, whoever queued them: the tick, a webhook or Sync now.
   const eventSyncJobs = buildEventSyncJobs(ports, {
@@ -1038,6 +1039,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     games: ports.sportEventRoundMatchGames,
     participants: ports.participantProviderMappings,
     findings: syncFindings,
+    kindDefinitions: owners.ingestion.syncFindingKindDefinitions,
     logger: app.log,
   });
   // A provider switch's re-map (#2032), queued by a root admin before the switch.
@@ -1264,7 +1266,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     sportLeagueService: sportEventServices.sportLeagues,
     sportLeagueOverviewService: new SportLeagueOverviewService({ now: now, reader: ports.sportLeagueOverviews, findings }),
     sportLeaguePageService,
-    sportLeagueSetupChecksService: new SportLeagueSetupChecksService({ sportLeagues: ports.sportLeagueSyncs, seasons: ports.sportLeaguePages, findings: ports.providerSyncFindings, schedule: ingestionConfigService, now }),
+    sportLeagueSetupChecksService: new SportLeagueSetupChecksService({ sportLeagues: ports.sportLeagueSyncs, seasons: ports.sportLeaguePages, findings: ports.providerSyncFindings, kindDefinitions: owners.ingestion.syncFindingKindDefinitions, schedule: ingestionConfigService, now }),
     seasonAdminService: new SeasonAdminService({ now: now, providers: owners.ingestion.providerSettings, seasons: owners.sportCatalog.sportLeagueSeasons, domainEvents, logger: app.log }),
     seasonScheduleStateService: seasonScheduleStates,
     adminSlotStatusService: adminSlotStatuses,
@@ -1308,6 +1310,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
       facts: storedFactAccesses(createAdminOverrideFactAccesses({ eventGames: createEventGamesReader(ports), gameResults: createGameResultsReader(ports), slots: owners.sportCatalog.slotStatuses, contests: ports.contests, games: ports.sportEventRoundMatchGames, bracket: sportEventServices.bracket, results: sportEventServices.matchResults, gameStatusOwners: sportEventServices.roundCallOffOwners, domainEvents, derivations: eventDerivations, fieldRows: owners.events.sportEventParticipants, field: sportEventServices.field, fieldGames: owners.events.fieldGames, strokePlay: sportEventServices.strokePlayResults, raceResults: sportEventServices.raceResults, seasonSlotStarts: sportEventServices.seasonSlotStarts, weekPollFills: sportEventServices.weekPollFills, polls: owners.events.weekPolls, rankedContests: ports.contests, now, seasons: owners.sportCatalog.sportLeagueSeasons, seasonSchedule: seasonScheduleStates, participants: owners.participants.participants, participantFacts: participantFactEntries, sportLeagues: ports.sportLeagueSyncs, valuations: owners.events.sportEventSlotParticipantValuations, tiering: sportEventServices.tiers, events: owners.events.sportEvents, eventFacts: sportEventServices.eventFacts, leagueEventsSync, jobs: backgroundJobs, boxScoreStats: sportEventServices.boxScoreStatEntries, boxScores: ports.gamePlayerStats })),
       findings: syncFindings,
       offers: adminOverrideOffers,
+      actionDefinitions: owners.ingestion.syncFindingActionDefinitions,
       sync: ingestionService,
       events: owners.events.sportEvents,
       resettles: slotResettles,

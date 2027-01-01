@@ -15,6 +15,7 @@ import type { FindingsService } from '../../../packages/core-api/src/modules/ing
 import { stubInstance } from '../../support/stub-instance';
 import { buildTestFastify } from '../../support/test-fastify';
 import { TEST_JWT_CREDENTIAL, TEST_JWT_SECRET } from '../../support/system-config';
+import { withKindDefinition } from '../../support/sync-finding-definitions';
 
 // The sync findings routes (#1999) over a scripted finding service: what reaches the service,
 // and that a failure the routes do not own goes to the app's error handler. The real service and
@@ -23,7 +24,7 @@ import { TEST_JWT_CREDENTIAL, TEST_JWT_SECRET } from '../../support/system-confi
 const FINDING_ID = '00000000-0000-4000-8000-0000000000f1';
 const LEAGUE_ID = '00000000-0000-4000-8000-0000000000a1';
 
-const finding: ProviderSyncFinding = {
+const finding: ProviderSyncFinding = withKindDefinition({
   id: FINDING_ID,
   kind: ProviderSyncFindingKind.SEASON_MISSING,
   severity: ProviderSyncFindingSeverity.ERROR,
@@ -48,7 +49,7 @@ const finding: ProviderSyncFinding = {
   seenCount: 2,
   statusChangedAt: new Date('2026-11-03T00:00:00.000Z'),
   statusChangedBy: null,
-};
+});
 
 const get = jest.fn<ReturnType<ProviderSyncFindingService['get']>, Parameters<ProviderSyncFindingService['get']>>();
 const countNeedingAction = jest.fn<ReturnType<FindingsService['countNeedingAction']>, Parameters<FindingsService['countNeedingAction']>>();

@@ -1290,14 +1290,14 @@ switch-on refusal's own rule; `isSeasonMissing`; `slotNeedsDates` on a Season th
 match them, and switch-on offers CHOOSE_SYNC_PROVIDER until it would go. After switch-on each check
 is its home kinds' open findings that need action (ERROR or WARNING, as Issues counts them; read by
 `findOpenOfLeagueKinds` in two statements), so the checks, Findings and Issues agree. Every kind is
-the home of one check at most (`setupCheckFindingKinds`); per-event, per-game and per-participant
-kinds are no setup check's. Every failing check carries one action (`SportLeagueSetupAction`), its
-target (the league, a Season slot or the finding) and how many things it fails on. After switch-on
-the finding a check is, and its action, come from its earliest seen open finding across its kinds,
-and the action from that finding's kind (`SETUP_ACTION_OF_FINDING_KIND`, exhaustive over the homed
-kinds): ADD_SEASON for a missing Season or next Season, SET_SLOT_DATES for a slot needing dates,
-and OPEN_FINDING, where the finding's own actions are, for every other kind. A pushed league
-and a fed one are judged the same way.
+the home of one check at most (`setupCheck` on its `ProviderSyncFindingKindDefinition`); per-event,
+per-game and per-participant kinds are no setup check's. Every failing check carries one action
+(`SportLeagueSetupAction`), its target (the league, a Season slot or the finding) and how many
+things it fails on. After switch-on the finding a check is, and its action, come from its earliest
+seen open finding across its kinds, and the action from that finding's kind (the same `setupCheck`
+states it beside the check): ADD_SEASON for a missing Season or next Season, SET_SLOT_DATES for a
+slot needing dates, and OPEN_FINDING, where the finding's own actions are, for every other kind. A
+pushed league and a fed one are judged the same way.
 
 **How precise a start is (#3068).** Each fed Match and Game start carries `scheduledDatePrecision`:
 `DATE_TIME` when the adapter read a time of day, `DATE` when the feed sent the day alone (the NBA's
@@ -1674,18 +1674,19 @@ queues the event's field sync; removing a fill clears the value.
 leaderboard (`FIELD_ROW_PLACE`: the position and its display position, "T2") takes a correction
 only, keyed by the field row (`sportEventParticipantId`), with no column of its own: it is the
 standing's `position` and `displayPosition`. Only a place the feed states can be corrected. Whether
-an event's places are fed is one function, `eventPlaceIsFed` (`scoring-families/event-place-source.ts`):
-a stroke-play event's are, unless it is a test event; a race's and a head-to-head event's are worked
-out from their results and are never entered (422 `EVENT_PLACE_WORKED_OUT`; correct the result
-instead). The offer, the entry and the standings writer all read it. A root admin reads the place
-and whether it can be entered with `getEventParticipantPlace` and enters one with
+an event's places are fed is one fact of its scoring family,
+`ScoringFamilyDefinition.feedStatesPlace`: a stroke-play event's are; a race's and a head-to-head
+event's are worked out from their results and are never entered (422 `EVENT_PLACE_WORKED_OUT`;
+correct the result instead). The offer, the entry and the standings writer all read it. A root admin
+reads the place and whether it can be entered with `getEventParticipantPlace` and enters one with
 `enterEventParticipantPlace` (`PUT /events/:eventId/participants/:sportEventParticipantId/place`,
-with a note): a golfer with no standing yet is refused (409 `EVENT_PLACE_NO_STANDING`), and the place
-they hold already is 409 `ADMIN_OVERRIDE_SAME_AS_FEED`. Every write of the event's standings keeps a
-held place; only a place the score sync states for that golfer is decided against the correction
-with `decideAutoWrite`, so a feed that agrees closes it `FEED_AGREED`, one that differs keeps it and
-raises `FEED_DISAGREES_WITH_OVERRIDE`, and a place worked out from to-par never meets it. Removing
-the correction queues the scores sync, or past the sync window writes the place the feed stated.
+with a note): a golfer with no standing yet is refused (409 `EVENT_PLACE_NO_STANDING`), and the
+place they hold already is 409 `ADMIN_OVERRIDE_SAME_AS_FEED`. Every write of the event's standings
+keeps a held place; only a place the score sync states for that golfer is decided against the
+correction with `decideAutoWrite`, so a feed that agrees closes it `FEED_AGREED`, one that differs
+keeps it and raises `FEED_DISAGREES_WITH_OVERRIDE`, and a place worked out from to-par never meets
+it. Removing the correction queues the scores sync, or past the sync window writes the place the
+feed stated.
 
 **A Season's stated schedule (#2644).** Whether a Season's schedule is complete
 (`SportLeagueSeason.scheduleState`, `SEASON_SCHEDULE_STATE`) is a fact of the Season itself: its

@@ -125,7 +125,7 @@ import { PrismaContestEntryReminderSendRepository } from '../adapters/prisma-con
 import { PrismaContestEntryRepository, PrismaStandingsEmailPositionRepository, type ContestEntryRepositoryDeps } from '../adapters/prisma-contest-entry-repository';
 import { PrismaContestEntrySlotStandingRepository, PrismaContestEntryStandingRepository } from '../adapters/prisma-contest-entry-standing-repository';
 import { PrismaContestExpansionRepository } from '../adapters/prisma-contest-expansion-repository';
-import { backgroundJobTypeDefinitions, contestTypeDefinitions } from './definitions';
+import { backgroundJobTypeDefinitions, contestTypeDefinitions, scoringFamilyDefinitions, syncFindingActionDefinitions, syncFindingKindDefinitions } from './definitions';
 import { PrismaContestFinishRepository } from '../adapters/prisma-contest-finish-repository';
 import { PrismaContestResettleRepository } from '../adapters/prisma-contest-resettle-repository';
 import { PrismaContestYearReader } from '../adapters/prisma-contest-year-reader';
@@ -327,13 +327,13 @@ function buildJobQueueOwner(client: ClientFor<'jobQueue'>, claims: DueRowClaims,
  * a document or a mapping names of a league is asked of the sport catalog, the participants and
  * the events.
  */
-function buildIngestionOwner(client: ClientFor<'ingestion'>, deps: ProviderSyncFindingRepositoryDeps & { readonly locks: RowLocks }) {
+function buildIngestionOwner(client: ClientFor<'ingestion'>, deps: Omit<ProviderSyncFindingRepositoryDeps, 'kindDefinitions'> & { readonly locks: RowLocks }) {
   const providerSettings: ProviderSettingsRepository = new PrismaProviderSettingsRepository(client, deps.locks);
   const providerDocuments: ProviderDocumentRepository = new PrismaProviderDocumentRepository(client, deps.jobQueue);
   const providerDefinitionMappings: ProviderDefinitionMappingRepository = new PrismaProviderDefinitionMappingRepository(client);
   const providerSyncRuns: ProviderSyncRunRepository = new PrismaProviderSyncRunRepository(client, deps.jobQueue);
-  const providerSyncFindings: ProviderSyncFindingRepository = new PrismaProviderSyncFindingRepository(client, deps);
-  return { providerSettings, providerDocuments, providerDefinitionMappings, providerSyncRuns, providerSyncFindings };
+  const providerSyncFindings: ProviderSyncFindingRepository = new PrismaProviderSyncFindingRepository(client, { ...deps, kindDefinitions: syncFindingKindDefinitions });
+  return { providerSettings, providerDocuments, providerDefinitionMappings, providerSyncRuns, providerSyncFindings, syncFindingKindDefinitions, syncFindingActionDefinitions };
 }
 
 /**
@@ -578,7 +578,7 @@ function buildSportCatalogOwner(client: ClientFor<'sportCatalog'>, deps: SportCa
   const remapCatalog: RemapCatalogRepository = new PrismaRemapCatalogRepository(client);
   const sportLeagueStructure: SportLeagueStructureReader = new PrismaSportLeagueStructureReader(client);
   const eventSeasons: EventSeasonReader = new PrismaEventSeasonReader(client);
-  return { eventSeasons, sportLeagueStructure, championshipSeasons, sports, sportLeagues, sportLeagueSeasons, slotDefinitions, slotStatuses, seasonCompetitionStatuses, bracketSeats, clutchCardLeagues, syncDueCatalog, remapCatalog };
+  return { eventSeasons, scoringFamilyDefinitions, sportLeagueStructure, championshipSeasons, sports, sportLeagues, sportLeagueSeasons, slotDefinitions, slotStatuses, seasonCompetitionStatuses, bracketSeats, clutchCardLeagues, syncDueCatalog, remapCatalog };
 }
 
 /** What the caller hands every owner's builder. */

@@ -319,14 +319,14 @@ describe('LeagueEventsSync', () => {
         fromFeed: (incoming) => {
           call += 1;
           return call === 1
-            ? { from: SeasonScheduleState.COMPLETE, to: incoming, override: { id: 'replaced', outcome: { decision: 'CLOSE_ENTRY_AND_WRITE', effect: { overrideId: 'replaced', effect: 'CLOSE', reason: AdminOverrideCloseReason.FEED_STATED, closedValue: SeasonScheduleState.COMPLETE }, flag: 'FILL_REPLACED' } } }
+            ? { from: SeasonScheduleState.COMPLETE, to: incoming, override: { id: 'replaced', outcome: { decision: 'CLOSE_ENTRY_AND_WRITE', effect: { overrideId: 'replaced', effect: 'CLOSE', reason: AdminOverrideCloseReason.FEED_STATED, closedValue: SeasonScheduleState.COMPLETE }, flag: 'ADMIN_FILL_REPLACED' } } }
             : { from: SeasonScheduleState.INCOMPLETE, to: incoming, override: { id: 'agreed', outcome: { decision: 'CLOSE_ENTRY_AGREED', effect: { overrideId: 'agreed', effect: 'CLOSE', reason: AdminOverrideCloseReason.FEED_STATED, closedValue: null }, flag: null } } };
         },
       });
 
       await sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: league.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
 
-      expect(findings.raiseOverrideFlags.mock.calls).toEqual([[{ sportLeagueId: league.id, sportEventId: null, flags: [{ overrideId: 'replaced', flag: 'FILL_REPLACED' }] }]]);
+      expect(findings.raiseOverrideFlags.mock.calls).toEqual([[{ sportLeagueId: league.id, sportEventId: null, flags: [{ overrideId: 'replaced', flag: 'ADMIN_FILL_REPLACED' }] }]]);
       expect(findings.resolveOfClosedOverrides.mock.calls).toEqual([[['replaced']], [['agreed']]]);
       const details = syncRuns.move.mock.calls.at(-1)?.[1].details as { writeDiagnostics: { rows: Array<{ adminOverrideId?: string; entityType: string; disposition: string; internalId?: string; before?: unknown; after?: unknown }> } };
       expect(details.writeDiagnostics.rows.filter((row) => row.entityType === SyncWriteSubject.ADMIN_OVERRIDE).map(({ adminOverrideId, disposition, internalId, before, after }) => [adminOverrideId, disposition, internalId, before, after])).toEqual([

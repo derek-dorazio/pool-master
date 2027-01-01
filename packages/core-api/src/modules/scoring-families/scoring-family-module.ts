@@ -26,6 +26,7 @@ import type { ProviderSyncFindingService } from '../ingestion/findings/provider-
 import type {
   ContestRepository,
   FieldGameRepository,
+  ScoringFamilyDefinitionReader,
   SportLeagueParticipantProviderMappingRepository,
   SlotStatusRepository,
   SportEventParticipantRepository,
@@ -70,6 +71,8 @@ export interface WholeFieldFacts {
 
 /** The ports a family's live-score writer reads and writes, as the composition root names them (#3004). */
 export interface LiveScoreWritePorts {
+  /** What each scoring family is (#4420), which the family's result service checks an event by. */
+  readonly scoringFamilyDefinitions: ScoringFamilyDefinitionReader;
   readonly adminOverrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>;
   readonly contests: Pick<ContestRepository, 'findSquaresOnGames'>;
   readonly fieldGames: Pick<FieldGameRepository, 'applyResults' | 'findResults' | 'findRoundGame' | 'findRoundGameById' | 'findRoundGamesByIds' | 'findSideResults' | 'findStandings' | 'findStandingsOfRows' | 'hasFeedFinal' | 'hasUndecidedRounds'>;

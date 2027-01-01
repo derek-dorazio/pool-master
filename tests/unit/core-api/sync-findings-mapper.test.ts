@@ -21,6 +21,7 @@ import {
 import { ProviderSyncFindingDtoSchema, ProviderSyncFindingSlotChoiceListResponseSchema } from '@poolmaster/shared/dto';
 import { toFindingsRowDto, toProviderSyncFindingCountsDto, toProviderSyncFindingDto, toProviderSyncFindingSlotChoiceDto } from '../../../packages/core-api/src/mappers/sync-findings.mapper';
 import { zFindingsListResponse } from '@poolmaster/contract/sdk/schemas';
+import { withKindDefinition } from '../../support/sync-finding-definitions';
 
 /** A finding with its kind's actions, as the service hands a finding no override decides to the mapper. */
 const toDto = (each: ProviderSyncFinding) => toProviderSyncFindingDto({ finding: each, actions: providerSyncFindingActions(each), kickoffGame: null, slotStart: null, resettleQueuedAt: null });
@@ -31,7 +32,7 @@ const EVENT_ID = '1c7e7d3f-4a2b-4e9c-8d3f-6b8a2f3e4d5c';
 const OVERRIDE_ID = '2d8f8e4a-5b3c-4f0d-9e4a-7c9b3a4f5e6d';
 
 function finding(overrides: Partial<ProviderSyncFinding> = {}): ProviderSyncFinding {
-  return {
+  return withKindDefinition({
     id: '5f0c8a8e-5a0e-4c1e-9d43-2f6f8e3e4b10',
     kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT,
     severity: ProviderSyncFindingSeverity.WARNING,
@@ -57,7 +58,7 @@ function finding(overrides: Partial<ProviderSyncFinding> = {}): ProviderSyncFind
     statusChangedAt: AT,
     statusChangedBy: null,
     ...overrides,
-  };
+  });
 }
 
 describe('toProviderSyncFindingDto', () => {

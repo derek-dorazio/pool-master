@@ -58,6 +58,7 @@ import { endOfAnswer } from '../../support/job-answers';
 import type { WholeSportEvent } from '../../support/sport-event-reads';
 import { contestTypeDefinitions } from '../../support/contest-type-definitions';
 import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
+import { scoringFamilyDefinitions } from '../../support/scoring-family-definitions';
 import { TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
 
 /** The covered slot an event's standings are kept on in the contest (#2016): the event's first. */
@@ -293,6 +294,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     return calledVia(new LiveStandings({
       contests: world.contestRepo(),
       contestTypeDefinitions,
+      scoringFamilyDefinitions,
       sportEvents: world.sportEventRepo(),
       eventField: { roundProgress: async (sportEventId) => fields.get(sportEventId) ?? [] },
       slotStandings: world.slotStandingRepo(),
