@@ -5,7 +5,7 @@
  * for), and what differs between leagues lives in the fake vendor's world and the row table.
  */
 import { acceptInvitation, createContest, createLeague, createLeagueSquad, createSportLeagueSeason, enterContest, getContest, getGamePicks, getSelectionState, getSportLeagueStructure, listActivity, listContestConfigTemplates, listYearContests, listLeagueSquads, listProviderSyncFindings, listSportLeagues, listSportLeagueSeasons, openContest, registerUser, saveGamePicks, selectContestPick, sendLeagueInvitations, submitContestEntry, submitEventSync, submitGamePicks, setSeasonSlotStatus, setSportLeagueSeasonScheduleState, syncLeagueEvents, updateContestEntry, type Client, type GamePicksResponse, type ListSportLeagueSeasonsResponse, type SelectionStateResponse, type SportLeagueStructureResponse, selectSyncProviders } from '@poolmaster/contract/sdk';
-import { type ContestStatus, SquadStatus } from '@poolmaster/contract';
+import { ApiErrorKind, type ContestStatus, SquadStatus } from '@poolmaster/contract';
 import { awaitJobsIdle, awaitMail, moveSeasonToNow, must, sdkClient, signIn, sleep } from './harness';
 import type { SeasonRun } from './run';
 import { runCurrentSeasonRecompute } from './sweeps';
@@ -421,7 +421,8 @@ export async function pickSlot(member: Member, contestId: string, entryId: strin
     const withConfidence = state.confidenceValues.length === 0 ? next : next.map((pick, index) => ({ ...pick, confidence: state.confidenceValues[state.confidenceValues.length - 1 - index] }));
     const saved = await saveGamePicks({ throwOnError: false, client: member.client, path, body: { picks: withConfidence, ...(state.tiebreaker ? { tiebreakerValue: tiebreakerGuess ?? state.tiebreaker.min } : {}) } });
     if (saved.data === undefined) {
-      if (saved.response?.status === 409 && picks.length > 0) break;
+      // The screen takes no more: the slot takes one pick, or what is stored refuses this one.
+      if (picks.length > 0 && (saved.error.error.code === 'PREDICTION_ONE_PICK_REQUIRED' || saved.error.error.kind === ApiErrorKind.CONFLICT)) break;
       throw new Error(`${member.key}'s pick was refused (${String(saved.response?.status)}): ${JSON.stringify(saved.error)}`);
     }
     picks.push(next[next.length - 1]);

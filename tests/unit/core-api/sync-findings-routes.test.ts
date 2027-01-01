@@ -7,7 +7,6 @@ import {
   Sport,
   type ProviderSyncFinding,
 } from '@poolmaster/shared/domain';
-import { globalErrorHandler } from '../../../packages/core-api/src/core/error-handler';
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
 import { syncFindingsModule } from '../../../packages/core-api/src/modules/ingestion/findings/routes';
 import { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
@@ -64,7 +63,6 @@ beforeEach(async () => {
   changeStatus.mockReset();
   countNeedingAction.mockReset();
   app = buildTestFastify();
-  app.setErrorHandler(globalErrorHandler);
   await app.register(authGuard, { jwtSecret: TEST_JWT_CREDENTIAL });
   await app.register(syncFindingsModule, { syncFindings: stubInstance(ProviderSyncFindingService, { get, changeStatus }), findings: { countNeedingAction }, jobs: { enqueueAll: jest.fn() } });
   await app.ready();

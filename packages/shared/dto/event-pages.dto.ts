@@ -75,6 +75,8 @@ export type EventPageListQuery = z.infer<typeof EventPageListQuerySchema>;
 
 export const EventPageListResponseSchema = z.object({
   eventPages: z.array(EventPageDtoSchema).describe('The active pages with a slot coming, the one their primary offer shows (with `contestType`, their soonest offer of that type), soonest first (#1202). A page between seasons has no offers, so it is not listed.'),
+  answeredAt: DateTimeSchema.describe('The server\'s time when it answered. A client waits `checkAgainAt` less this from when the answer arrived, so a wrong clock on its device changes nothing.'),
+  checkAgainAt: DateTimeSchema.nullable().describe('When to read the list again, always after `answeredAt`: the soonest time an offer on it closes (`closesAt`) or its slot starts or ends that is still ahead. One time for the whole list. A visitor with no session may be handed a copy a shared cache kept, so theirs is at most 5 minutes after `answeredAt`: the copy itself never outlives the change. Null when no offer has a time ahead: read no more on a timer.'),
 }).describe('The active event pages with a slot coming.');
 export type EventPageListResponse = z.infer<typeof EventPageListResponseSchema>;
 

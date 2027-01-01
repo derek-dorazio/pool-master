@@ -20,7 +20,9 @@
  * definition, never this reader.
  */
 
+import type { ApiErrorCode } from '@poolmaster/contract';
 import type {
+  ApiErrorDefinition,
   ContestType,
   ContestTypeDefinition,
   LeaguePaymentKind,
@@ -103,3 +105,14 @@ export type LeaguePlanDefinitionReader = DefinitionReader<LeaguePlan, LeaguePlan
  * Don't use for: a league's or a person's payment lines (`LeaguePaymentRepository`).
  */
 export type LeaguePaymentKindDefinitionReader = DefinitionReader<LeaguePaymentKind, LeaguePaymentKindDefinition>;
+
+/**
+ * What each error code is (#4434): its meaning, its kind and whether the same thing can be tried
+ * again. The API's error handler asks it to turn a thrown code into the answer's kind, HTTP
+ * status and message; a sync job asks it whether a provider's refusal is tried again or fails
+ * the job for good (`retryable`).
+ * Don't use for: refusing (throw `CodedError` with the code; nothing is looked up to throw), the
+ * shape of a code's details (`ApiErrorDetailsByCode`), or a code's words on a screen (display
+ * strings).
+ */
+export type ApiErrorDefinitionReader = DefinitionReader<ApiErrorCode, ApiErrorDefinition>;

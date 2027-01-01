@@ -274,13 +274,11 @@ describe('loadProviderDocument (#3282)', () => {
     const errors = refusals.map((res) => zErrorEnvelope.parse(res.json()).error);
     expect(errors.slice(1, 5).map((error) => error.code)).toEqual(['PROVIDER_DOCUMENT_SHAPE_VERSION', 'PROVIDER_LEAGUE_NOT_FOUND', 'PROVIDER_TAKES_NO_DOCUMENTS', 'PROVIDER_DOCUMENT_SCOPE_UNKNOWN']);
     expect(JSON.stringify(errors[0])).toContain('events');
-    expect(errors[2].message).toContain(missingLeagueCode);
-    expect(errors[4].message).toContain('1999');
     expect(await getPrisma().providerDocument.count()).toBe(0);
     expect(await getPrisma().backgroundJob.count()).toBe(0);
   });
 
-  it('refuses a document for a provider league switched off on the Providers page (422 PROVIDER_LEAGUE_DISABLED), storing nothing and queuing nothing', async () => {
+  it('refuses a document for a provider league switched off on the Providers page (409 PROVIDER_LEAGUE_DISABLED), storing nothing and queuing nothing', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const providerLeague = await addedProviderLeague(admin.headers);
     await mappedLeague(providerLeague);
@@ -289,10 +287,24 @@ describe('loadProviderDocument (#3282)', () => {
 
     const res = await holdingBackgroundJobs(() => load(eventsDocumentWire({ providerLeagueCode: providerLeague.code, providerSeasonId: SEASON_ID }), admin.headers));
 
-    expect(res.statusCode).toBe(422);
-    expect(zErrorEnvelope.parse(res.json()).error).toMatchObject({ code: 'PROVIDER_LEAGUE_DISABLED', message: expect.stringContaining(providerLeague.name) as unknown });
+    expect(res.statusCode).toBe(409);
+    expect(zErrorEnvelope.parse(res.json()).error).toMatchObject({ code: 'PROVIDER_LEAGUE_DISABLED' });
     expect(await getPrisma().providerDocument.count()).toBe(0);
     expect(await getPrisma().backgroundJob.count()).toBe(0);
+  });
+
+  it('refuses choosing a provider league switched off on the Providers page for the syncs of a sport league with 409 PROVIDER_NOT_RUNNING, choosing nothing', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const providerLeague = await addedProviderLeague(admin.headers);
+    const league = await insertTestSportLeague(getPrisma(), { sport: Sport.GOLF, name: `Documents ${randomUUID()}` });
+    sportLeagueIds.push(league.id);
+    const off = await getApp().inject({ method: 'PATCH', url: `/api/v1/ingestion/provider-settings/${(await poolmaster()).id}/leagues/${providerLeague.id}`, headers: admin.headers, payload: JSON.stringify({ isEnabled: false }) });
+    expect(off.statusCode).toBe(200);
+
+    const res = await getApp().inject({ method: 'PUT', url: `/api/v1/sport-leagues/${league.id}/sync-providers`, headers: admin.headers, payload: JSON.stringify({ providerLeagueId: providerLeague.id }) });
+
+    expect([res.statusCode, zErrorEnvelope.parse(res.json()).error.code]).toEqual([409, 'PROVIDER_NOT_RUNNING']);
+    expect(await getPrisma().sportLeagueSyncProvider.count({ where: { sportLeagueId: league.id } })).toBe(0);
   });
 
   it('stores the document as checked, without a key its schema does not name', async () => {
@@ -315,11 +327,11 @@ describe('loadProviderDocument (#3282)', () => {
     const res = await load(fieldDocumentWire({ providerLeagueCode: providerLeague.code, eventReadId: 'open-9' }), admin.headers);
 
     expect(res.statusCode).toBe(422);
-    expect(zErrorEnvelope.parse(res.json()).error).toMatchObject({ code: 'PROVIDER_DOCUMENT_SCOPE_UNKNOWN', message: expect.stringContaining('open-9') });
+    expect(zErrorEnvelope.parse(res.json()).error).toMatchObject({ code: 'PROVIDER_DOCUMENT_SCOPE_UNKNOWN' });
     expect(await documentsOf(providerLeague.id)).toEqual([]);
   });
 
-  it('refuses game scores none of whose games is a Game of the events read by the id (422 PROVIDER_DOCUMENT_NOTHING_TO_SYNC), storing nothing (#3288)', async () => {
+  it('refuses game scores none of whose games is a Game of the events read by the id (409 PROVIDER_DOCUMENT_NOTHING_TO_SYNC), storing nothing (#3288)', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const providerLeague = await addedProviderLeague(admin.headers);
     const league = await mappedLeague(providerLeague);
@@ -328,8 +340,8 @@ describe('loadProviderDocument (#3282)', () => {
 
     const res = await load(scoresDocumentWire({ providerLeagueCode: providerLeague.code, eventReadId: 'week-1', scores: { category: 'GAME', games: [unheld] } }), admin.headers);
 
-    expect(res.statusCode).toBe(422);
-    expect(zErrorEnvelope.parse(res.json()).error).toMatchObject({ code: 'PROVIDER_DOCUMENT_NOTHING_TO_SYNC', message: expect.stringContaining('week-1') });
+    expect(res.statusCode).toBe(409);
+    expect(zErrorEnvelope.parse(res.json()).error).toMatchObject({ code: 'PROVIDER_DOCUMENT_NOTHING_TO_SYNC' });
     expect(await documentsOf(providerLeague.id)).toEqual([]);
   });
 
@@ -352,7 +364,7 @@ describe('loadProviderDocument (#3282)', () => {
     });
   });
 
-  it('refuses a body over 5 MB with 413 before reading it, storing nothing', async () => {
+  it('refuses a body over 5 MB as an invalid request (400) before reading it, storing nothing', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const providerLeague = await addedProviderLeague(admin.headers);
     await mappedLeague(providerLeague);
@@ -361,7 +373,7 @@ describe('loadProviderDocument (#3282)', () => {
 
     const res = await load({ ...document, events: [{ ...first, name: 'x'.repeat(5 * 1024 * 1024) }] }, admin.headers);
 
-    expect(res.statusCode).toBe(413);
+    expect(res.statusCode).toBe(400);
     expect(zErrorEnvelope.safeParse(res.json()).success).toBe(true);
     expect(await documentsOf(providerLeague.id)).toEqual([]);
   });
@@ -481,7 +493,7 @@ describe('writeSportLeagueProviderIdentityMappings (#3282)', () => {
     });
   });
 
-  it('refuses a league syncing from a provider that names its own values (422), a league that syncs from none (422), an unknown league (404) and a member (403), writing no row', async () => {
+  it('refuses a league syncing from a provider that names its own values (422), a league that syncs from none (409), an unknown league (404) and a member (403), writing no row', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const member = await createTestUser();
     const licensed = await insertTestSportLeague(getPrisma(), { sport: Sport.GOLF, name: `Documents ${randomUUID()}` });
@@ -493,7 +505,7 @@ describe('writeSportLeagueProviderIdentityMappings (#3282)', () => {
 
     const refusals = [await write(licensed.id, admin.accessToken), await write(unsynced.id, admin.accessToken), await write(randomUUID(), admin.accessToken), await write(licensed.id, member.accessToken)];
 
-    expect(refusals.map((res) => res.statusCode)).toEqual([422, 422, 404, 403]);
+    expect(refusals.map((res) => res.statusCode)).toEqual([422, 409, 404, 403]);
     expect(refusals.slice(0, 3).map((res) => zErrorEnvelope.parse(res.json()).error.code)).toEqual(['PROVIDER_NAMES_ITS_OWN_VALUES', 'SPORT_LEAGUE_NOT_SYNCED', 'SPORT_LEAGUE_NOT_FOUND']);
     expect(await positionCodes(licensed.id)).toEqual([]);
     expect(await positionCodes(unsynced.id)).toEqual([]);

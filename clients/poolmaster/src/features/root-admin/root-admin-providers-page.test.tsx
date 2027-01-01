@@ -205,7 +205,7 @@ describe('RootAdminProvidersPage', () => {
   it('shows a refused save, such as webhooks switched on without their secret, in the form, which stays open', async () => {
     seed({ providers: [provider({ webhooksEnabled: false, settings: providerSettingsFixture({ webhooksEnabled: false, webhookSecretSet: false }) })] });
     mocks.updateProviderSettings.mockResolvedValue({
-      error: { error: { code: 'PROVIDER_WEBHOOK_SECRET_MISSING', message: 'BALLDONTLIE\'s webhook signing secret is not set in this environment.' } },
+      error: { error: { code: 'PROVIDER_WEBHOOK_SECRET_MISSING', kind: 'CONFLICT', message: 'BALLDONTLIE\'s webhook signing secret is not set in this environment.' } },
       response: { status: 422 },
     });
     renderPage();
@@ -371,7 +371,7 @@ describe('RootAdminProvidersPage', () => {
 
   it('shows a Season lead the API refuses in the form, which stays open, and Cancel goes back to the view unsaved', async () => {
     seed();
-    mocks.updateIngestionSchedule.mockResolvedValue({ error: { error: { code: 'VALIDATION_ERROR', message: 'Too many days' } } });
+    mocks.updateIngestionSchedule.mockResolvedValue({ error: { error: { code: 'VALIDATION_ERROR', kind: 'INVALID_REQUEST', message: 'Too many days' } } });
     renderPage();
 
     await userEvent.click(await screen.findByTestId('root-admin-season-lead-open'));
@@ -533,7 +533,7 @@ describe('RootAdminProvidersPage', () => {
 
   it('shows a refused save in the form, which stays open', async () => {
     seed();
-    mocks.updateIngestionSchedule.mockResolvedValue({ error: { error: { code: 'VALIDATION_ERROR', message: 'Interval too long' } } });
+    mocks.updateIngestionSchedule.mockResolvedValue({ error: { error: { code: 'VALIDATION_ERROR', kind: 'INVALID_REQUEST', message: 'Interval too long' } } });
     renderPage();
 
     await userEvent.click(await screen.findByTestId('root-admin-sync-schedule-EVENTS'));
@@ -547,9 +547,9 @@ describe('RootAdminProvidersPage', () => {
   });
 
   it('says so when the providers cannot be checked or the schedule cannot be read', async () => {
-    mocks.listProviders.mockResolvedValue({ error: { error: { code: 'INTERNAL', message: 'down' } } });
-    mocks.getSettingsGroup.mockResolvedValue({ error: { error: { code: 'INTERNAL', message: 'down' } } });
-    mocks.getIngestionSchedule.mockResolvedValue({ error: { error: { code: 'INTERNAL', message: 'down' } } });
+    mocks.listProviders.mockResolvedValue({ error: { error: { code: 'INTERNAL', kind: 'INVALID_REQUEST', message: 'down' } } });
+    mocks.getSettingsGroup.mockResolvedValue({ error: { error: { code: 'INTERNAL', kind: 'INVALID_REQUEST', message: 'down' } } });
+    mocks.getIngestionSchedule.mockResolvedValue({ error: { error: { code: 'INTERNAL', kind: 'INVALID_REQUEST', message: 'down' } } });
     renderPage();
 
     expect(await screen.findByTestId('root-admin-providers-state-error')).toBeInTheDocument();

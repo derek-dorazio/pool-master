@@ -121,9 +121,9 @@ describe('ingestion provider and run handlers', () => {
     const refusals = [await send({}), await send({ loadExpectations: [gap, gap] })];
 
     expect(refusals.map((res) => res.statusCode)).toEqual([400, 400]);
-    expect(refusals.map((res) => res.body)).toEqual([
-      { error: { code: 'FST_ERR_VALIDATION', message: ': At least one league setting must be given.' } },
-      { error: { code: 'FST_ERR_VALIDATION', message: 'loadExpectations: A sync kind may have one expected gap.' } },
+    expect(refusals.map((res) => res.body)).toMatchObject([
+      { error: { code: 'FST_ERR_VALIDATION', details: [{ path: [], message: 'At least one league setting must be given.' }] } },
+      { error: { code: 'FST_ERR_VALIDATION', details: [{ path: ['loadExpectations'], message: 'A sync kind may have one expected gap.' }] } },
     ]);
     expect(settings.updateLeague).not.toHaveBeenCalled();
   });
@@ -188,7 +188,7 @@ describe('ingestion provider and run handlers', () => {
       .rejects.toMatchObject({ statusCode: 422, code: 'PROVIDER_DOCUMENT_SHAPE_VERSION' });
     const unfit = await callHandler(handlers.loadProviderDocument, stubRequest({ body: eventless, authUser: authUser() }));
 
-    expect(unfit).toMatchObject({ statusCode: 400, body: { error: { code: 'FST_ERR_VALIDATION', message: expect.stringContaining('events') } } });
+    expect(unfit).toMatchObject({ statusCode: 400, body: { error: { code: 'FST_ERR_VALIDATION', details: [{ path: ['events'] }] } } });
     expect(documents.load).not.toHaveBeenCalled();
   });
 
@@ -229,7 +229,7 @@ describe('manual event sync handler', () => {
     ['a sport with no provider with 404 SPORT_PROVIDER_NOT_FOUND', refusal('SPORT_PROVIDER_NOT_FOUND', 404), 404, 'SPORT_PROVIDER_NOT_FOUND'],
     ['a test event, which its provider has no id for, with 409 EVENT_NOT_LINKED', refusal('EVENT_NOT_LINKED', 409, 'Not synced'), 409, 'EVENT_NOT_LINKED'],
     ['an unknown event with 404 EVENT_NOT_FOUND', refusal('EVENT_NOT_FOUND', 404, 'Missing'), 404, 'EVENT_NOT_FOUND'],
-    ['a kind the event cannot run now with 422 EVENT_SYNC_KIND_UNAVAILABLE', refusal('EVENT_SYNC_KIND_UNAVAILABLE', 422, 'Not now'), 422, 'EVENT_SYNC_KIND_UNAVAILABLE'],
+    ['a kind the event cannot run now with 409 EVENT_SYNC_KIND_UNAVAILABLE', refusal('EVENT_SYNC_KIND_UNAVAILABLE', 409, 'Not now'), 409, 'EVENT_SYNC_KIND_UNAVAILABLE'],
   ])('refuses a sync for %s', async (_label, error, status, code) => {
     const handlers = handlersOver(service({ syncSportEvent: () => Promise.reject(error) }));
 

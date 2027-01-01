@@ -454,6 +454,10 @@ Rules:
   with several lists is a screen's answer, not a list route.
 - **A value beside the list is declared** in `listResponse`'s `members`, as worked out from the
   rows (`fromRows`) or loaded from elsewhere (`architecture-rules.md` §2, as above).
+- **When to read a list again is one time beside it** (`answeredAt`, `checkAgainAt`, declared in
+  `fromRows`): the soonest moment a row changes, from what the read has loaded, never a field per
+  row or an added statement. A publicly cached answer's check-again time comes from the public
+  cache's function (`publicCheckAgainAt`), not from the service's change moment alone.
 - **A `total` is an aggregate like any other**, declared and approved as that section says, or
   gone. The number of rows sent is never sent beside them: the page has the list
   (`architecture-rules.md` §5 *Every data call says what it is for*).
@@ -594,6 +598,43 @@ Rules:
 - Prefer clear typed/domain errors over ambiguous generic errors where practical.
 - Let global Fastify error handling deal with unhandled failures.
 
+### A refusal is thrown as a code
+
+One rule for every refusal and failure the API answers (#4434):
+
+- **A service or a domain function refuses by throwing a code**: `new CodedError('SQUAD_NOT_FOUND',
+  logMessage)` (`packages/shared/domain/api-error-definition.ts`), with the code's typed
+  details where it has them. It states no HTTP status and no kind. `logMessage` is for the
+  log and may name ids and values; it is never sent.
+- **What a code is lives on its definition**: `ApiErrorDefinition` holds the code, a fixed
+  `description`, its `kind` (`ApiErrorKind`, a closed enum in the contract) and `retryable`.
+  There is one definition per code, in
+  `packages/shared/domain/static-data/api-error-definition.ts`, read through
+  `ApiErrorDefinitionReader` (`domain-model-conventions-rules.md` §17 *A fixed set of facts is
+  a definition, read through a port*). One code has one kind on every route that answers it:
+  a second meaning is a second code.
+- **The kind decides the HTTP status, in one place**: `HTTP_STATUS_BY_KIND` in
+  `packages/core-api/src/core/error-handler.ts`, exhaustive over the enum. No code outside the
+  error handler names an HTTP error status: not a throw site, not an error class, not a
+  handler, not a status table. A request that does not fit its schema and a refused sign-in
+  go through the same table.
+- **The handler does not translate.** A route handler has no `catch` that turns a thrown
+  refusal into an answer: it lets the error reach the app's error handler, which answers it
+  from the definition and logs it. A hook that cannot throw calls `sendError` with the code.
+- **Code that must tell refusals apart reads `error.code`**, never a class and never a status.
+  Code that asks "can this be tried again" reads the definition's `retryable` (the two syncs
+  do); a client that asks "what kind of answer is this" reads the envelope's `kind`.
+- **Adding a code**: add it to `API_ERROR_CODES`, then the compiler refuses the definitions
+  list and the display strings until it has an entry in each. The description is fixed text
+  with no values in it. Pick the kind by what the caller can do about it, from the comments
+  on `ApiErrorKind`.
+
+Still in transition (`architecture-principles.md` §5 row N, removed module by module under
+#4437): the older per-module error classes with a `statusCode` field, handler `catch` blocks
+that call `sendError` to translate them, and the status and message arguments those calls
+pass. The error handler ignores all three, so they change nothing an answer says; new code
+adds none. `modules/squads` is the converted example.
+
 ### Error Response Shape Consistency
 
 All error responses must follow a consistent envelope so frontend clients can handle errors uniformly without per-endpoint parsing logic.
@@ -603,9 +644,10 @@ All error responses must follow a consistent envelope so frontend clients can ha
 ```typescript
 {
   error: {
-    code: string;         // machine-readable error code (e.g., "LEAGUE_NOT_FOUND", "VALIDATION_ERROR")
-    message: string;      // human-readable description
-    details?: unknown;    // optional structured details (validation field errors, etc.)
+    code: string;         // the error code (e.g. "LEAGUE_NOT_FOUND"): what a client branches on
+    kind: ApiErrorKind;   // what kind of answer the code is, from its definition (e.g. "NOT_FOUND")
+    message: string;      // the definition's fixed description: for developers and logs, never shown
+    details?: unknown;    // typed details for the codes that have them; a refused request's issues
   }
 }
 ```
@@ -620,7 +662,10 @@ All error responses must follow a consistent envelope so frontend clients can ha
   domain-specific codes rather than transport-only placeholders such as
   `BAD_REQUEST`, `FORBIDDEN`, or `NOT_FOUND`.
 - Error codes must be specific enough for clients and tests to distinguish materially different failures that share the same HTTP status.
-- Human-readable messages must explain the real failure clearly without exposing unsafe internals.
+- The envelope's `message` is the code's fixed `description`, the same on every answer of the
+  code. It names no id or value and is not for display: a screen shows the code's display
+  string. What happened in this request goes in the thrown error's log message, and what a
+  client needs beyond the code goes in typed `details`.
 - When useful, `details` should carry structured machine-readable context rather than ad hoc string blobs.
 - Typed details (#3557): a code whose envelope carries `details` (a 400's validation issues
   apart) is listed in `ApiErrorDetailsByCode` (`packages/contract/api-error-details.ts`) with
@@ -661,15 +706,13 @@ Rules:
   `rules/ux-rules.md` §16 *Display Strings*), never the API's message, and the display-string
   module is typed by `ApiErrorCode`, so words for a removed or misspelled code fail typecheck.
 - The global error handler sends only listed codes. A thrown error whose `code` is in
-  `API_ERROR_CODES`, or is one of Fastify's own `FST_ERR_*` codes, reaches the client as it is;
-  any other runtime code (a Prisma `P2002`, a Node `ECONNREFUSED`) becomes `INTERNAL_ERROR` on a
-  5xx and `BAD_REQUEST` on a 4xx, and only the log keeps the original. The same holds for the
-  message: a 5xx without a listed code sends a fixed generic message, never the thrown one.
-- Expected application failures must carry a stable error code, HTTP status,
-  safe user-facing message, and optional structured details at the point the
-  error is created.
-- Route handlers should translate typed errors consistently through shared
-  error handling rather than switch on message text.
+  `API_ERROR_CODES` is answered from that code's definition. An error with no listed code is
+  one Fastify or a plugin raised before our code ran, or a fault: it answers as `BAD_REQUEST`
+  (keeping Fastify's own `FST_ERR_*` code where it has one) with the kind its origin gave it,
+  or as `INTERNAL_ERROR`, and only the log keeps the original code (a Prisma `P2002`, a Node
+  `ECONNREFUSED`) and message.
+- An expected application failure is a `CodedError`: a stable code, a log message, and the
+  code's typed details where it has them (*A refusal is thrown as a code*, above).
 - Do not infer domain meaning from a generic `Error.message` string in route
   code.
 - If a new error condition is product-significant, add or reuse a typed error

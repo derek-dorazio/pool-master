@@ -138,7 +138,7 @@ describe('useGamePicks', () => {
   });
 
   it('reads the picks again after a refused pick save, keeps the refusal with the pick and does not say Saved', async () => {
-    saveGamePicksMock.mockResolvedValue({ error: { error: { code: 'PREDICTION_GAME_STARTED', message: 'Started.' } }, status: 409 });
+    saveGamePicksMock.mockResolvedValue({ error: { error: { code: 'PREDICTION_GAME_STARTED', kind: 'CONFLICT', message: 'Started.' } }, status: 409 });
     const { invalidated, picksKey, result } = renderGamePicks();
     await waitFor(() => expect(result.current.gamePicksQuery.data).toBeDefined());
 
@@ -166,7 +166,7 @@ describe('useGamePicks', () => {
   });
 
   it('keeps a refused submit\'s refusal and the typed tiebreaker for the card, with no toast', async () => {
-    submitGamePicksMock.mockResolvedValue({ error: { error: { code: 'PREDICTION_WEEK_INCOMPLETE', message: 'Pick every game.' } }, status: 409 });
+    submitGamePicksMock.mockResolvedValue({ error: { error: { code: 'PREDICTION_WEEK_INCOMPLETE', kind: 'CONFLICT', message: 'Pick every game.' } }, status: 409 });
     const { result } = renderGamePicks();
     await waitFor(() => expect(result.current.gamePicksQuery.data).toBeDefined());
 

@@ -130,7 +130,7 @@ describe('Team-owner invitations', () => {
       team: { id: squad.id, name: 'Invited Team', iconKey: 'CAPTAIN_SMILE_OCEAN' },
     }));
     await expect(ownerInvitationService().getInvitationPreview('no-such-code'))
-      .rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_NOT_FOUND', statusCode: 404 });
+      .rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_NOT_FOUND' });
   });
 });
 

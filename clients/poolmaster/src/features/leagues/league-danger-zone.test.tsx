@@ -43,7 +43,7 @@ async function pressEscape() {
   await userEvent.keyboard('{Escape}');
 }
 
-const REFUSED = { error: { error: { code: 'LEAGUE_NOT_FOUND', message: 'No such league.' } }, status: 404 };
+const REFUSED = { error: { error: { code: 'LEAGUE_NOT_FOUND', kind: 'NOT_FOUND', message: 'No such league.' } }, status: 404 };
 
 afterEach(() => {
   vi.clearAllMocks();

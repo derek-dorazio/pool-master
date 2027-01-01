@@ -273,14 +273,14 @@ export class SportEventParticipantService {
    * stay editable after release; a price does not (409
    * SPORT_EVENT_TIERS_LOCKED, #431), and neither does a seed on an event played as a bracket,
    * whose upset bonus reads the seeds as they stood at release (409 SPORT_EVENT_SEEDS_LOCKED,
-   * #698). A seated event's seeds come only from its Season seats (409 SPORT_EVENT_SEEDS_FROM_SEATS,
+   * #698). A seated event's seeds come only from its Season seats (422 SPORT_EVENT_SEEDS_FROM_SEATS,
    * 10h.2c.5). A value sent unchanged is not a change.
    *
    * On an event a feed syncs, a ranking, seed or odds entered is a fill (#3286): allowed only where
    * the feed states none (409 FIELD_ROW_VALUE_FROM_FEED otherwise), with the admin's note (422
    * ADMIN_OVERRIDE_NOTE_REQUIRED without one), and an `AdminOverride` on the row records it; the
    * feed's first value replaces it. An entered value is cleared by removing its override, not by
-   * saving an empty one (409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR).
+   * saving an empty one (422 ADMIN_OVERRIDE_REMOVE_TO_CLEAR).
    */
   async updateParticipants(sportEventId: string, updates: readonly FieldEntryUpdate[], admin: FieldRowAdmin): Promise<FieldRowWithHandValues[]> {
     // The event's lock first, before any row is read (#3501): the field sync's write waits for the save, or the save for it.
@@ -773,7 +773,7 @@ const FIELD_ROW_FEED_REFUSAL = 'FIELD_ROW_VALUE_FROM_FEED' satisfies AdminFactEn
 /**
  * Whether a field row's ranking, seed or odds may be cleared by an entry: never, on any event. The
  * value is the feed's or an entered one, and an entered one is cleared by removing its override
- * (409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR). What the save refuses by and the row's entry offer answers.
+ * (422 ADMIN_OVERRIDE_REMOVE_TO_CLEAR). What the save refuses by and the row's entry offer answers.
  */
 const FIELD_ROW_VALUE_CLEARABLE = false as const;
 

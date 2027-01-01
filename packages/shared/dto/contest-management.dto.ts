@@ -449,7 +449,7 @@ const UpdateContestConfigTemplateRequestSchema = z.object({
   isDefault: z.boolean().optional().describe('Whether this template should be the default choice for future create flows of its sport league and contest type. Setting it unsets the one that was the default.'),
   active: z.boolean().optional().describe('Whether commissioners can select this template in future create flows.'),
   configuration: ContestConfigurationRequestSchema.optional().describe('Updated persisted configuration payload copied into future contests when this template is selected.'),
-  coverageMode: z.enum(TemplateCoverageMode).optional().describe('How future contests from the template cover its slots (#2010). Refused when the listed slots do not fit it: ALL_LISTED needs one event\'s slots. SEASON is taken only by a contest type that allows it (422 CONTEST_CONFIG_TEMPLATE_SEASON_NOT_ALLOWED), and the mode cannot change once a contest was made from the template (422 CONTEST_CONFIG_TEMPLATE_COVERAGE_MODE_IN_USE).'),
+  coverageMode: z.enum(TemplateCoverageMode).optional().describe('How future contests from the template cover its slots (#2010). Refused when the listed slots do not fit it: ALL_LISTED needs one event\'s slots. SEASON is taken only by a contest type that allows it (422 CONTEST_CONFIG_TEMPLATE_SEASON_NOT_ALLOWED), and the mode cannot change once a contest was made from the template (409 CONTEST_CONFIG_TEMPLATE_COVERAGE_MODE_IN_USE).'),
   slotDefinitionIds: z.array(z.uuid()).min(1).optional().describe('The slot definitions the template covers from now on, each of its own sport league (#2010). Contests already made keep the slots they copied. A bracket lists only knockout slots.'),
 }).refine((value) => Object.keys(value).length > 0, {
   error: 'At least one contest template property must be provided.',
@@ -607,6 +607,8 @@ export type ContestOfferingDto = z.infer<typeof ContestOfferingDtoSchema>;
 export const ContestOfferingListResponseSchema = z.object({
   offerings: z.array(ContestOfferingDtoSchema).describe('Every offering on the event that can open now or later, soonest first, then in the template order: what Create contest\'s Set up page offers. Empty when none can.'),
   event: ContestOfferingEventDtoSchema.describe('The event, with its next slot still to start.'),
+  answeredAt: z.iso.datetime().describe('The server\'s time when it answered. A client waits `checkAgainAt` less this from when the answer arrived, so a wrong clock on its device changes nothing.'),
+  checkAgainAt: z.iso.datetime().nullable().describe('When to read this again, always after `answeredAt`: the soonest time ahead that an offering closes (its slots\' first lock), starts or ends, that the event starts, or that its next slot locks and nextSlotName moves on (#4401). Null when none is ahead: read no more on a timer.'),
 }).describe('What a commissioner can make a contest of on one event (#2020, #3960): Create contest\'s Set up page. Which events to choose from is listContestEvents\'.');
 export type ContestOfferingListResponse = z.infer<typeof ContestOfferingListResponseSchema>;
 
@@ -636,6 +638,8 @@ export const ContestEventListResponseSchema = z.object({
   groups: z.array(ContestEventGroupDtoSchema).describe('The groups that hold an event, READY first, then COMING_SOON. An event in neither (closed, further off, or offered no setup) is not listed. Empty when the sport league has none. A client shows the groups and their order as given and sorts or filters nothing.'),
   comingSoonWithinWeeks: z.number().int().min(1).describe('In weeks: how soon an event that cannot take a contest yet must start to be listed as COMING_SOON (one rule for every league): what an empty list\'s message names, "or start in the next 4 weeks".'),
   nextLaterStartDate: z.iso.datetime().nullable().describe('The start of the soonest event of the sport league\'s current Season left off only for being further off than comingSoonWithinWeeks (a setup will open on it, none does yet): what an empty list names as the next event. Null when there is none. Read with the list: no other read.'),
+  answeredAt: z.iso.datetime().describe('The server\'s time when it answered. A client waits `checkAgainAt` less this from when the answer arrived, so a wrong clock on its device changes nothing.'),
+  checkAgainAt: z.iso.datetime().nullable().describe('When to read this again, always after `answeredAt`: the soonest time ahead that what a setup offers on a listed event closes (its slots\' first lock), that it or the event starts, or that the next later event comes within comingSoonWithinWeeks and is listed (#4401). One time for the whole list. Null when none is ahead: read no more on a timer.'),
 }).describe('Create contest\'s event list for one sport league (#3960): the events a contest can be set up on now or soon, each with its contest types.');
 export type ContestEventListResponse = z.infer<typeof ContestEventListResponseSchema>;
 export type ContestEventDto = z.infer<typeof ContestEventDtoSchema>;

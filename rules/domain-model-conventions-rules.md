@@ -1581,11 +1581,13 @@ instead of a database table.
     *Every enum value has its words in the display-string module*). Words are not facts.
   - The contract's transport shape: which DTO or payload shape goes with an enum value. It
     says how an answer travels, never what is true.
-  - **Under review (owner, 2026-12-31):** error codes and the properties other layers attach
-    to them (an HTTP status, details, the request field a refusal names). The default is that
-    they move into the domain model as a definition; they stay outside only if that pass
-    finds a necessary reason, which is then written here. Until it reports, add no new list
-    keyed by an error code.
+  - Of an error code, only two things: the HTTP status of each *kind* of answer, which is how
+    an answer travels and is one table in the API's error handler, and the shape of a code's
+    `details`, which is the contract's transport shape above. What a code *is* (its meaning,
+    its kind, whether the same request can succeed if sent again) is in the model:
+    `ApiErrorDefinition`, one per code, read through `ApiErrorDefinitionReader` (#4434;
+    `service-rules.md` §7 *Error Handling*). No other list, `Record` or `switch` is keyed by
+    an error code, and nothing but the error handler names an HTTP error status.
   - A provider's own vocabulary inside its adapter (a wire code, a status word). The adapter
     turns it into the model's values at the edge, and nothing past the adapter sees it (*What
     stays in code*, below).

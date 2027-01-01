@@ -54,7 +54,7 @@ describe('EmailUnsubscribePage', () => {
 
   it('says the link doesn\'t work when the API refuses its token', async () => {
     unsubscribeFromEmailMock.mockResolvedValue({
-      error: { error: { code: 'EMAIL_UNSUBSCRIBE_LINK_INVALID', message: 'This unsubscribe link is not valid.' } },
+      error: { error: { code: 'EMAIL_UNSUBSCRIBE_LINK_INVALID', kind: 'INVALID_LINK', message: 'This unsubscribe link is not valid.' } },
     });
     renderPage();
 
@@ -72,7 +72,7 @@ describe('EmailUnsubscribePage', () => {
 
   it('keeps the button and shows the reason when unsubscribing fails for another cause', async () => {
     unsubscribeFromEmailMock.mockResolvedValue({
-      error: { error: { code: 'INTERNAL_ERROR', message: 'Email settings are unavailable right now.' } },
+      error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Email settings are unavailable right now.' } },
     });
     renderPage();
 

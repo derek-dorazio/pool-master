@@ -54,7 +54,7 @@ function savedRequest(call = 0) {
 /** The server's 400 for a cap that falls as the plan rises: a Zod issue on that cell. */
 function refuseFallingCap(cap: string, plan: string) {
   updateSettingsGroupMock.mockResolvedValueOnce({
-    error: { error: { code: 'SETTINGS_INVALID', message: 'The payload for settings group PLAN_CONFIG is invalid.', details: [{ code: 'custom', path: ['caps', cap, plan], message: 'falls' }] } },
+    error: { error: { code: 'SETTINGS_INVALID', kind: 'VALIDATION', message: 'The payload for settings group PLAN_CONFIG is invalid.', details: [{ code: 'custom', path: ['caps', cap, plan], message: 'falls' }] } },
   });
 }
 
@@ -167,7 +167,7 @@ describe('RootAdminPlansPage', () => {
   });
 
   it('says the features could not be loaded when the plan list cannot be read, still showing the caps', async () => {
-    listLeaguePlansMock.mockResolvedValue({ status: 500, error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } });
+    listLeaguePlansMock.mockResolvedValue({ status: 500, error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } } });
     renderPage();
 
     expect(await screen.findByTestId('root-admin-plans-features-state-error')).toBeInTheDocument();
@@ -175,7 +175,7 @@ describe('RootAdminPlansPage', () => {
   });
 
   it('shows an error, not an endless loading state, when the plans group cannot be read', async () => {
-    getSettingsGroupMock.mockResolvedValue({ status: 404, error: { error: { code: 'SETTINGS_GROUP_NOT_FOUND', message: 'Settings group PLAN_CONFIG was not found.' } } });
+    getSettingsGroupMock.mockResolvedValue({ status: 404, error: { error: { code: 'SETTINGS_GROUP_NOT_FOUND', kind: 'NOT_FOUND', message: 'Settings group PLAN_CONFIG was not found.' } } });
     renderPage();
 
     expect(await screen.findByTestId('root-admin-plans-error')).toHaveTextContent('Settings not found.');
@@ -290,7 +290,7 @@ describe('RootAdminPlansPage', () => {
       caps: { ...planGroupFixture().value.caps, ENTRIES_PER_CONTEST: { FREE: 30, PRO: 50, PREMIUM: 100, PLATINUM: 500 } },
     });
     updateSettingsGroupMock.mockResolvedValueOnce({
-      error: { error: { code: 'SETTINGS_CONFLICT', message: 'Settings group PLAN_CONFIG was changed by someone else; reload and try again.' } },
+      error: { error: { code: 'SETTINGS_CONFLICT', kind: 'CONFLICT', message: 'Settings group PLAN_CONFIG was changed by someone else; reload and try again.' } },
     });
     updateSettingsGroupMock.mockResolvedValueOnce({ data: theirs });
     renderPage();

@@ -12,7 +12,7 @@ vi.mock('@/lib/logger', async (importOriginal) => ({
   getLogger: () => ({ child: () => ({ warn }) }),
 }));
 
-const refusal = { error: { error: { code: 'PROVIDER_NOT_FOUND', message: 'No such provider.' } }, status: 404 };
+const refusal = { error: { error: { code: 'PROVIDER_NOT_FOUND', kind: 'NOT_FOUND', message: 'No such provider.' } }, status: 404 };
 
 bindApiMocks({
   updateProviderSettings: vi.fn().mockResolvedValue(refusal),

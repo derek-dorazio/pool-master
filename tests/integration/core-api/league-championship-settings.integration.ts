@@ -73,7 +73,7 @@ describe('League championship and cups switches (#2667)', () => {
     expect(cups.json()).toMatchObject({ error: { code: 'LEAGUE_FEATURE_SWITCHED_OFF' } });
   });
 
-  it('refuses a plain member with 403 and an inactive league with LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE, changing nothing', async () => {
+  it('refuses a plain member with 409 and an inactive league with LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE, changing nothing', async () => {
     const prisma = getPrisma();
     const { commissioner, league } = await seedLeagueWithTeams(0);
     const member = await createTestUser({ displayName: `Switch Member ${randomUUID().slice(0, 8)}` });
@@ -82,7 +82,7 @@ describe('League championship and cups switches (#2667)', () => {
     expect((await putSettings(league.id, member, { championshipSwitch: LeagueFeatureSwitch.OFF, cupsSwitch: LeagueFeatureSwitch.OFF })).statusCode).toBe(403);
     await asWriteRoute(() => integrationAdapters().leagues.inactivate(league.id));
     const inactive = await putSettings(league.id, commissioner, { championshipSwitch: LeagueFeatureSwitch.OFF, cupsSwitch: LeagueFeatureSwitch.OFF });
-    expect(inactive.statusCode).toBe(400);
+    expect(inactive.statusCode).toBe(409);
     expect(inactive.json()).toMatchObject({ error: { code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE' } });
     expect(await prisma.league.findUniqueOrThrow({ where: { id: league.id }, select: { championshipSwitch: true, cupsSwitch: true, setupGuideChampionshipsChosenAt: true } }))
       .toEqual({ championshipSwitch: 'ON', cupsSwitch: 'ON', setupGuideChampionshipsChosenAt: null });

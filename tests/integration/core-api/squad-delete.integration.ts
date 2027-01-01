@@ -189,12 +189,12 @@ describe('Permanently deleting an inactive team', () => {
       headers: withoutJsonBodyHeaders(admin.headers),
     });
 
-    expect(response.statusCode).toBe(400);
+    expect(response.statusCode).toBe(409);
     expect(response.json()).toMatchObject({ error: { code: 'SQUAD_DELETE_REQUIRES_INACTIVE' } });
     await expect(prisma.contestEntry.count({ where: { squadId: seeded.ownerSquad.id } })).resolves.toBe(1);
   });
 
-  it('refuses to delete an inactive team with a place in a finished contest with 400 SQUAD_DELETE_HAS_RESULTS, so no cup or past year loses a finisher', async () => {
+  it('refuses to delete an inactive team with a place in a finished contest with 409 SQUAD_DELETE_HAS_RESULTS, so no cup or past year loses a finisher', async () => {
     const prisma = getPrisma();
     const app = getApp();
     const seeded = await seedLeagueWithContestHistory();
@@ -208,7 +208,7 @@ describe('Permanently deleting an inactive team', () => {
       headers: withoutJsonBodyHeaders(admin.headers),
     });
 
-    expect(response.statusCode).toBe(400);
+    expect(response.statusCode).toBe(409);
     expect(response.json()).toMatchObject({ error: { code: 'SQUAD_DELETE_HAS_RESULTS' } });
     await expect(prisma.squad.findUnique({ where: { id: seeded.ownerSquad.id } })).resolves.not.toBeNull();
     await expect(prisma.contestEntryStanding.count({ where: { contestEntryId: seeded.ownerEntry.id } })).resolves.toBe(1);

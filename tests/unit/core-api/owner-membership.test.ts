@@ -15,10 +15,10 @@ function seating(squadStatus: SquadStatus, ifTeamInactive: 'ACTIVATE' | 'REFUSE'
 }
 
 describe('seating an owner (#3024)', () => {
-  it('refuses a seat on a team its lock read inactive with 400 SQUAD_INACTIVE, bringing nothing back, when told to refuse', async () => {
+  it('refuses a seat on a team its lock read inactive with SQUAD_INACTIVE, bringing nothing back, when told to refuse', async () => {
     const { seat, squadRepo } = seating(SquadStatus.INACTIVE, 'REFUSE');
 
-    await expect(seat).rejects.toMatchObject({ code: 'SQUAD_INACTIVE', statusCode: 400 });
+    await expect(seat).rejects.toMatchObject({ code: 'SQUAD_INACTIVE' });
     expect(squadRepo.activate).not.toHaveBeenCalled();
   });
 

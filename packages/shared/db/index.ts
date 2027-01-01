@@ -409,6 +409,7 @@ export type {
 } from './sport-catalog-ports';
 export type { ContestDeletes } from './contest-delete-ports';
 export type {
+  ApiErrorDefinitionReader,
   ContestTypeDefinitionReader,
   DefinitionOf,
   DefinitionReader,

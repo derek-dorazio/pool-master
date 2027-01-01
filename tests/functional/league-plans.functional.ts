@@ -54,7 +54,7 @@ describe('SDK Functional: choosing a league plan (#945)', () => {
 
     // --- Platinum is not offered to commissioners yet ------------------------------------------
     const notYet = await updateLeaguePlan({ throwOnError: false, client: commissioner.client, path: { id: league.id }, body: { plan: LeaguePlan.PLATINUM } });
-    expect(notYet.response?.status).toBe(400);
+    expect(notYet.response?.status).toBe(422);
     expect(notYet.error?.error.code).toBe('LEAGUE_PLAN_NOT_AVAILABLE');
 
     // --- A root admin outside the league moves it to Platinum -----------------------------------

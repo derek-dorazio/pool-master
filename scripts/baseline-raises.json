@@ -5237,6 +5237,18 @@
       "key": "CONTEST_RULES_LIMITS",
       "now": 2,
       "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "inferStatusCode",
+      "now": 0,
+      "reason": "retired by #4434"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PERMANENT_SOURCE_ERRORS",
+      "now": 0,
+      "reason": "retired by #4434"
     }
   ]
 }

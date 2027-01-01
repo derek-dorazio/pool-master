@@ -22,7 +22,7 @@ import { ContestOfferingsReader } from './offerings-reader';
 import type { OfferingParticipant, OfferingParticipantsReader } from './offering-participants-reader';
 import { batchedCoverageReads, tierSizesReadOnce, type CoverageCheckReads } from './coverage-check-reads';
 import { contestEventListOf, type ContestEventList, type ListedEvent } from './event-list';
-import type { ReadCache } from '../../core/read-cache';
+import { readCurrent, type KeptRead, type ReadCache } from '../../core/read-cache';
 import { ContestLifecycle } from '../contests/contest-lifecycle';
 import type { CupService } from '../cups/service';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
@@ -91,6 +91,7 @@ import type {
   RunningContestShape,
   League,
   SportEventRoundMatchStructure,
+  CheckTimes,
 } from '@poolmaster/shared/domain';
 import {
   contestRulesLimits,
@@ -141,6 +142,8 @@ import {
   formatContestTypeName,
   itemAt,
   RefusalOffer,
+  contestEventListChangeAt,
+  offeringsCheckTimesOf,
   isLeagueReadOnly,
   canOpenContest,
 } from '@poolmaster/shared/domain';
@@ -164,7 +167,7 @@ type LifecycleLogger = Pick<FastifyBaseLogger, 'debug' | 'info' | 'warn' | 'erro
  * offerings, so a commissioner sees an event not yet released (whose full read refuses them) with
  * what its formats wait for.
  */
-export interface OfferingsEvent extends OfferingEvent {
+export interface OfferingsEvent extends Omit<OfferingEvent, 'nextSlotLocksAt'> {
   name: string | null;
   weekName: EventWeekName | null;
   sport: Sport;
@@ -322,6 +325,8 @@ export interface LeagueContestEventList {
   nextLaterStartDate: Date | null;
   /** How soon an event must start to be listed as Coming soon (`COMING_SOON_WITHIN_WEEKS`). */
   comingSoonWithinWeeks: number;
+  /** When to read it again (`contestEventListChangeAt`). */
+  times: CheckTimes;
 }
 
 /** A start a contest in Set up can move to (#3960): an offering of its template, as Change event lists it. */
@@ -349,7 +354,7 @@ export interface ContestManagementServiceDeps {
   /** The Season slots a new contest's coverage is resolved from (#2014), and a league's offerings (#2020). */
   seasons: Pick<SeasonSlotEventsReads, 'findCoverableSlots' | 'findCurrentSeasonSlots'>;
   /** Create contest's event list per sport league (#3960), the same for every office league: kept for the public reads' lifetime. */
-  eventLists: ReadCache<ContestEventList>;
+  eventLists: ReadCache<KeptRead<ContestEventList>>;
   /** Makes the cup a new contest counts toward, when its league has none yet (#841). */
   cups: Pick<CupService, 'ensureCups'>;
   /** The league's plan caps (#947): how many sports leagues a year its contests may use. */
@@ -508,7 +513,7 @@ export class ContestManagementService {
   private readonly contestLifecycle: ContestLifecycle;
   /** The one read of a league's offerings (#2020), which the commissioner notices also make. */
   private readonly offeringsReader: ContestOfferingsReader;
-  private readonly eventLists: ReadCache<ContestEventList>;
+  private readonly eventLists: ReadCache<KeptRead<ContestEventList>>;
   private readonly offeringParticipants: ContestManagementServiceDeps['offeringParticipants'];
   private readonly now: Clock;
   /** The reads a coverage change's checks make, each made as asked (`coverageChangeChecked`). */
@@ -545,14 +550,14 @@ export class ContestManagementService {
    * it by the event-level rule (`eventLevelOfferingsOf`, the step Set up's offerings start from:
    * a type can still wait on the event's games, which Set up says). That part reads no game and is
    * the same for every office league, so it is kept per sport league for the public reads'
-   * lifetime (`ReadCache`), computed from the sport league id and the clock alone. Over it, per
+   * lifetime (`ReadCache`) and never past a time on it (`readCurrent`, #4401), computed from the sport league id and the clock alone. Over it, per
    * request and never kept: on each Ready event's contest type, the league's current contests of
    * that type on the slots of one of its offerings (`contestsRunningOnSlots`, #3460, #3468).
    */
   async listContestEvents(leagueId: string, sportLeagueId: string): Promise<LeagueContestEventList> {
     const now = this.now();
-    const [list, contests] = await Promise.all([
-      this.eventLists.get(sportLeagueId, now, () => this.eventListOf(sportLeagueId, now)),
+    const [{ value: list, changeAt }, contests] = await Promise.all([
+      readCurrent(this.eventLists, { key: sportLeagueId, changeAtOf: contestEventListChangeAt, compute: () => this.eventListOf(sportLeagueId, now) }, now),
       this.contestRepo.findRunningShapesByLeague(leagueId, now),
     ]);
     const listed = list.listings.map((listing) => ({
@@ -564,7 +569,7 @@ export class ContestManagementService {
       })),
     }));
     this.logger.debug({ leagueId, sportLeagueId, eventCount: listed.length, runningCount: listed.flatMap((listing) => listing.contestTypes).filter((type) => type.runningContestIds.length > 0).length }, 'contest management event list read');
-    return { listings: listed, nextLaterStartDate: list.nextLaterStartDate, comingSoonWithinWeeks: COMING_SOON_WITHIN_WEEKS };
+    return { listings: listed, nextLaterStartDate: list.nextLaterStartDate, comingSoonWithinWeeks: COMING_SOON_WITHIN_WEEKS, times: { answeredAt: now, checkAgainAt: changeAt } };
   }
 
   /** The cached part of the event list: the sport league's offerings by the event-level step, grouped by event, and the next later event's start. */
@@ -581,13 +586,14 @@ export class ContestManagementService {
    * the league already runs on its slots (`offeringRunning`, #3460, #3468). 404 for an event that
    * does not exist.
    */
-  async listOfferingsOn(leagueId: string, sportEventId: string): Promise<{ offerings: LeagueContestOffering[]; event: OfferingsEvent }> {
+  async listOfferingsOn(leagueId: string, sportEventId: string): Promise<{ offerings: LeagueContestOffering[]; event: OfferingsEvent; times: CheckTimes }> {
     const event = await this.offeredEvent(leagueId, sportEventId);
     const now = this.now();
     const [{ offerings, events, templates }, contests] = await Promise.all([
       this.offeringsReader.ofEvent(event, now),
       this.contestRepo.findRunningShapesByLeague(leagueId, now),
     ]);
+    const nextSlot = events.find((each) => each.sportEventId === sportEventId);
     const leagueOfferings = offerings.map((offering) => ({ ...offering, ...offeringRunning(contests, offering) }));
     this.logger.debug({ leagueId, sportEventId, templateCount: templates.length, offeringCount: offerings.length, runningCount: leagueOfferings.filter((offering) => offering.existingContestId !== null).length, sameFormatCount: leagueOfferings.filter((offering) => offering.sameFormatRunning.length > 0).length }, 'contest management offerings listed');
     return {
@@ -600,8 +606,9 @@ export class ContestManagementService {
         startDate: event.startDate,
         championshipYear: event.championshipYear,
         hasStarted: hasSportEventStarted(event, now),
-        nextSlotName: events.find((each) => each.sportEventId === sportEventId)?.nextSlotName ?? null,
+        nextSlotName: nextSlot?.nextSlotName ?? null,
       },
+      times: offeringsCheckTimesOf({ startDate: event.startDate, nextSlotLocksAt: nextSlot?.nextSlotLocksAt ?? null }, offerings, now),
     };
   }
 
