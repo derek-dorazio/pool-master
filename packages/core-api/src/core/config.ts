@@ -421,6 +421,14 @@ export class SystemConfigError extends Error {
   }
 }
 
+/** The mail server's sign-in on its own, for a script that sends mail and starts no app, so has none of the app's other credentials. */
+export function readMailSignIn(env: NodeJS.ProcessEnv): SmtpLogin | null {
+  const problems: string[] = [];
+  const login = readSmtpLogin(env, problems);
+  if (problems.length > 0) throw new SystemConfigError(problems);
+  return login;
+}
+
 /**
  * The tuning in force; adds to `problems` a value out of its range and a `SYSTEM_CONFIG_` variable
  * that names no value, as a typo would otherwise run the default in silence.

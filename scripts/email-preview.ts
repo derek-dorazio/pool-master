@@ -23,6 +23,7 @@ import {
   type MailDeliveryProvider,
   type SystemEmailTemplateKey,
 } from '../packages/core-api/src/modules/email';
+import { readMailSignIn } from '../packages/core-api/src/core/config';
 import { EMAIL_TEMPLATE_FIXTURES } from '../tests/support/email-template-fixtures';
 
 const OUTPUT_DIR = path.resolve('tmp/email-preview');
@@ -56,7 +57,7 @@ function parseTo(value: string | undefined): string | undefined {
 
 function previewTarget(options: { send: boolean; to: string | undefined }): PreviewTarget | undefined {
   if (options.to) {
-    const config = readMailDeliveryConfig();
+    const config = readMailDeliveryConfig(process.env, readMailSignIn(process.env));
     return {
       transport: createMailDeliveryProvider(config),
       fromAddress: config.fromEmail,
@@ -69,7 +70,7 @@ function previewTarget(options: { send: boolean; to: string | undefined }): Prev
     transport: new SmtpMailDeliveryProvider({
       provider: 'smtp',
       fromEmail: 'noreply@poolmaster.local',
-      smtp: { host: 'localhost', port: 1025, secure: false },
+      smtp: { host: 'localhost', port: 1025, secure: false, login: null },
     }),
     fromAddress: 'noreply@poolmaster.local',
     to: 'preview@poolmaster.local',
