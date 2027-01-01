@@ -158,16 +158,24 @@ describe('ManageContestsPage', () => {
     expect(screen.queryByText(/TIERED|STROKE_PLAY/)).not.toBeInTheDocument();
   });
 
-  it('puts each contest\'s event and date under its name on a phone and leaves the Event column for wider screens, so neither is cut mid-word', async () => {
+  it('gives each contest\'s event and date to the lines under its name as well, which a phone shows in place of the Event column', async () => {
     primeCommonMocks();
     primeContests([buildContest({ id: 'contest-1', name: 'Masters One-and-Done', status: 'DRAFT', ...onEvent(masters) })]);
 
     renderManageContestsPage();
 
-    const underName = await screen.findByTestId('manage-contests-table-event-contest-1-folded');
-    expect(underName).toHaveClass('sm:hidden');
-    expect(underName).toHaveTextContent(/^The MastersStarts /);
-    expect(screen.getByRole('columnheader', { name: 'Event' })).toHaveClass('max-sm:hidden');
+    expect(await screen.findByTestId('manage-contests-table-event-contest-1-folded')).toHaveTextContent(/^The MastersStarts /);
+  });
+
+  it('says when a live contest started, not when its entries closed', async () => {
+    primeCommonMocks();
+    primeContests([buildContest({ id: 'contest-live', status: 'ACTIVE', ...onEvent(players) })]);
+
+    renderManageContestsPage();
+
+    const row = within(await screen.findByTestId('manage-contests-row-contest-live'));
+    expect(row.getAllByText(/^Started/)).toHaveLength(2);
+    expect(row.queryByText(/^Entries close/)).not.toBeInTheDocument();
   });
 
   it('lists the contests in the order the API sends them, without re-sorting the rows', async () => {
@@ -409,7 +417,11 @@ describe('ManageContestsPage', () => {
     primeCommonMocks();
     getContestConfigurationMock.mockResolvedValue(apiSuccess({ contest: buildManagedContest() }));
     primeContests([buildContest({ id: 'contest-1', name: 'Masters One-and-Done', status: 'DRAFT', ...onEvent(masters) })]);
-    openContestMock.mockResolvedValue(apiSuccess({ contest: buildContest({ id: 'contest-1', status: 'OPEN' }) }));
+    openContestMock.mockImplementation(() => {
+      // From here the API lists it as open, which the list must read again to show.
+      primeContests([buildContest({ id: 'contest-1', name: 'Masters One-and-Done', status: 'OPEN', ...onEvent(masters) })]);
+      return Promise.resolve(apiSuccess({ contest: buildContest({ id: 'contest-1', status: 'OPEN' }) }));
+    });
 
     renderManageContestsPage();
     await userEvent.click(await screen.findByRole('button', { name: 'Actions for Masters One-and-Done' }));
@@ -421,6 +433,7 @@ describe('ManageContestsPage', () => {
 
     await waitFor(() => expect(openContestMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1', contestId: 'contest-1' } })));
     expect(await screen.findByTestId('app-toast')).toHaveTextContent('Masters One-and-Done is open to the league');
+    expect(await within(screen.getByTestId('manage-contests-row-contest-1')).findByText('Open')).toBeInTheDocument();
     expect(screen.queryByTestId('manage-contest-destination')).not.toBeInTheDocument();
   });
 
@@ -441,6 +454,7 @@ describe('ManageContestsPage', () => {
 
     await waitFor(() => expect(deleteContestMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1' } })));
     expect(await screen.findByTestId('app-toast')).toHaveTextContent('Masters One-and-Done deleted');
+    await waitFor(() => expect(screen.queryByTestId('manage-contests-row-contest-1')).not.toBeInTheDocument());
     expect(screen.queryByTestId('manage-contest-destination')).not.toBeInTheDocument();
   });
 
@@ -456,8 +470,8 @@ describe('ManageContestsPage', () => {
     expect(await screen.findByTestId('member-contest-destination')).toBeInTheDocument();
   });
 
-  it('offers the setup actions while the league is inactive and shows the API\'s refusal when a delete is refused', async () => {
-    primeCommonMocks({ leagueActive: false });
+  it('shows why a delete was refused inside its question, and keeps the contest listed', async () => {
+    primeCommonMocks();
     primeContests([buildContest({ id: 'contest-1', name: 'Masters One-and-Done', status: 'DRAFT', ...onEvent(masters) })]);
     deleteContestMock.mockResolvedValue({
       error: { error: { code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', kind: 'CONFLICT', message: 'Inactive leagues are read-only outside lifecycle actions' } },
@@ -470,6 +484,35 @@ describe('ManageContestsPage', () => {
 
     expect(await screen.findByText('This league is inactive, so it takes no changes until a commissioner activates it again.')).toBeInTheDocument();
     expect(screen.queryByTestId('app-toast')).not.toBeInTheDocument();
+    expect(screen.getByTestId('manage-contests-row-contest-1')).toBeInTheDocument();
+  });
+
+  it('offers a contest\'s setup actions as the API answers them, not by its status', async () => {
+    primeCommonMocks();
+    primeContests([buildContest({ id: 'contest-1', name: 'Masters One-and-Done', status: 'DRAFT', canDelete: false, ...onEvent(masters) })]);
+
+    renderManageContestsPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Actions for Masters One-and-Done' }));
+
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Open to league']);
+  });
+
+  it('holds Open to league and Delete in an inactive league, each with the API\'s reason, and asks nothing', async () => {
+    primeCommonMocks({ leagueActive: false });
+    primeContests([buildContest({ id: 'contest-1', name: 'Masters One-and-Done', status: 'DRAFT', ...onEvent(masters) })]);
+
+    renderManageContestsPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Actions for Masters One-and-Done' }));
+
+    const reason = 'This league is inactive, so it takes no changes until a commissioner activates it again.';
+    for (const action of ['open', 'delete']) {
+      const row = screen.getByTestId(`manage-contests-actions-contest-1-${action}`);
+      expect(row).toHaveTextContent(reason);
+      expect(row).toHaveAttribute('aria-disabled', 'true');
+    }
+    await userEvent.click(screen.getByTestId('manage-contests-actions-contest-1-delete'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(deleteContestMock).not.toHaveBeenCalled();
   });
 
   it('sends a member who opens Commissioner tools contests to League Home, without loading the contests', async () => {
@@ -529,15 +572,17 @@ describe('ManageContestsPage', () => {
     expect(await screen.findByTestId('manage-contests-row-contest-final')).toBeInTheDocument();
   });
 
-  it('marks an inactive league and offers no way to create a contest in it', async () => {
+  it('holds Create contest in an inactive league, with the API\'s reason, and still opens Contest types', async () => {
     primeCommonMocks({ leagueActive: false });
     primeContests([]);
 
     renderManageContestsPage();
 
     expect(await screen.findByRole('heading', { name: 'No contests yet' })).toBeInTheDocument();
-    expect(screen.getByText('League inactive')).toBeInTheDocument();
+    expect(screen.getByTestId('manage-contests-create')).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByText('This league is inactive, so it takes no changes until a commissioner activates it again.')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Create contest' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('manage-contests-contest-types-link')).toHaveAttribute('href', '/league/BIGDAWGS/admin/contest-types');
   });
 
   it('shows an error instead of an empty list when the contest list fails to load', async () => {
