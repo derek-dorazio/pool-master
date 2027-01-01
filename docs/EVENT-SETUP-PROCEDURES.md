@@ -125,8 +125,8 @@ field in the new tiers at once, as *Auto-assign tiers* would. Once one was, ever
 place and the dialog asks which tier a removed tier's participants move to.
 
 To move one golfer to another tier, open its Field row's ⤢, then *Edit*, choose the tier and
-*Save corrections*. It goes last in that tier, and its **Set by** reads *Manual*: a manual tier
-stops automatic tiering for the event. *Auto-assign prices*, beside *Auto-assign tiers*,
+*Save corrections*. It goes last in that tier, and its **Set by** reads *Manual*: automatic
+tiering keeps that golfer there and places the others. *Auto-assign prices*, beside *Auto-assign tiers*,
 prices the field the same way. Prices are worked out, never typed: each golfer has one for every
 number of picks a budget contest may ask for, and the pick page shows the contest's own. The ⚙
 dialog's *Salary cap* shows the budget the prices were worked out from.

@@ -141,6 +141,22 @@ describe('Synced field valuation (#1822)', () => {
     expect(tierOfRow(await valuationsOf(event.id))).toEqual(tierOfRow(made));
   });
 
+  it('moves the event\'s field version once when only its prices are made again, so a kept leaderboard shows the new ones, and not when they are unchanged (#4428)', async () => {
+    const { event, ref } = await syncedEvent(4);
+    const service = valuationService();
+    await service.value(ref.sportEventId);
+    const fieldVersion = async () => (await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { fieldVersion: true } })).fieldVersion;
+    const before = await fieldVersion();
+
+    expect(await service.value(ref.sportEventId)).toMatchObject({ prices: { result: 'UNCHANGED' } });
+    expect(await fieldVersion()).toBe(before);
+
+    // Prices stored as another release worked them out: the tiers still match, the prices do not.
+    await getPrisma().sportEventSlotParticipantPrice.updateMany({ where: { valuation: { sportEventId: event.id } }, data: { price: 1 } });
+    expect(await service.value(ref.sportEventId)).toMatchObject({ tiers: { result: 'UNCHANGED' }, prices: { result: 'MADE' } });
+    expect(await fieldVersion()).toBe(before + 1);
+  });
+
   it('shows the hand placement gone once a re-sync agrees with it and closes it (#3688)', async () => {
     const { event, ref } = await syncedEvent(4);
     const service = valuationService();

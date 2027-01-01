@@ -6294,7 +6294,7 @@ model SportEventSlotTier {
   @@map("sport_event_slot_tiers")
 }
 
-/// One field row's tier in one event slot's set (#2044), and the row its `prices` hang on, each set independently: a team
+/// One field row's tier in one event slot's set (#2044), and the row its `prices` hang on: a team
 /// row's in the slot's FIELD set, a player row's in its PLAYER set (#2030). The composite keys keep
 /// the field row in the slot's own event and the tier in the slot's own set of the same kind.
 /// Definitive for: a field row's tier in one event slot.

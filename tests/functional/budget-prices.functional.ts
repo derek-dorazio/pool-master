@@ -5,6 +5,7 @@ import {
   generateInviteLink,
   getContest,
   getContestConfiguration,
+  getContestEntryStanding,
   getSelectionState,
   openContest,
   releaseEvent,
@@ -15,12 +16,13 @@ import {
   autoAssignEventSlotPrices,
   type Client,
 } from '@poolmaster/contract/sdk';
-import { ContestStatus, ContestType, PicksSubmitRefusal, Sport } from '@poolmaster/shared/domain';
+import { ContestStatus, ContestType, LeaderboardKind, PicksSubmitRefusal, Sport } from '@poolmaster/shared/domain';
 import { SelectionStateResponseSchema } from '@poolmaster/shared/dto';
 import { entrySlotPath } from '../support/entry-slots';
 import { expectDefined } from '../support/expect-defined';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { AWAY_SIDE, HOME_SIDE } from '../support/match-sides';
+import { expectEntryStanding } from '../support/registered-schema';
 import { sportRowKeys } from '../support/sport-rows';
 import { committedEventLeague, deleteTestDataLeagues, loadedEventId, sendCommittedSet } from '../support/test-data-league';
 import { buildLeagueWithCommissioner, buildRegisteredUser, copyOfSeededTemplate, promoteToRootAdmin, setEventSlotsStatus } from './builders';
@@ -156,5 +158,14 @@ describe('SDK Functional: budget contests on prices worked out for their number 
     const standings = await getFunctionalPrisma().contestEntryStanding.findMany({ where: { contestEntryId: { in: [favoritesEntryId, cheapestEntryId] } }, select: { contestEntryId: true, totalScore: true, displayPosition: true } });
     expect(standings.map((row) => row.contestEntryId).sort()).toEqual([favoritesEntryId, cheapestEntryId].sort());
     expect(standings.every((row) => row.totalScore !== null && row.displayPosition !== null)).toBe(true);
+
+    // --- The favorite's entry opened on the leaderboard: each pick at the price it was picked at ---
+    const { contestSeasonSlotId, ...rowPath } = await entrySlotPath(member.client, contestId, favoritesEntryId, eventId);
+    const opened = expectEntryStanding((await getContestEntryStanding({ client: member.client, path: rowPath, query: { contestSeasonSlotId } })).data);
+    if (opened.picks.kind !== LeaderboardKind.ROSTER) throw new Error('expected a lineup');
+    const pickedPrices = [expectDefined(priced[0]), ...priced.slice(-(picks - 1))].map((row) => row.price);
+    const byPrice = (left: number, right: number) => right - left;
+    expect(opened.picks.picks.map((row) => expectDefined(row.price, row.participantName)).sort(byPrice)).toEqual(pickedPrices.sort(byPrice));
+    expect(opened.picks.spend).toMatchObject({ spent: pickedPrices.reduce((sum, price) => sum + price, 0) });
   }, 300_000);
 });

@@ -5689,6 +5689,7 @@
       "reason": "retired by #4441"
     },
     {
+      "file": "scripts/retired-names.json",
       "key": "topSharePercent",
       "now": 0,
       "reason": "retired by #4428"
