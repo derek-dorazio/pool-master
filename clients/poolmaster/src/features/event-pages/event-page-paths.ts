@@ -1,7 +1,8 @@
 import type { ContestType } from '@poolmaster/contract';
+import { pathTo } from '@/features/app-shell/navigation/pages';
 
 /** How to Play, every contest type explained. */
-export const HOW_TO_PLAY_PATH = '/how-to-play';
+export const HOW_TO_PLAY_PATH = pathTo('howToPlay');
 
 /** How to Play at one sport, named by its URL segment: where an event page's breadcrumb goes back to. */
 export function buildHowToPlaySportPath(sportUrlSegment: string): string {

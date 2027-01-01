@@ -2,9 +2,10 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import { useEffect, useMemo } from 'react';
 import { PlanFeatureGroup } from '@poolmaster/contract';
 import { useAuth } from '@/features/auth/auth-context';
+import { pathTo } from '@/features/app-shell/navigation/pages';
 import { buildLeagueAdminPlanPath } from '@/features/leagues/league-routing';
 import { useLeaguesQuery } from '@/features/leagues/use-leagues-query';
-import { LandingSection } from '@/features/event-pages/components/landing-section';
+import { LandingSection } from '@/features/event-pages/components';
 import { Chip, ErrorState, FaqList, LinkButton, LoadingState, PageHeader, SectionCard, useDisplayPreferences, Row } from '@/features/shared/ui';
 import { getLogger } from '@/lib/logger';
 import { PlanCards } from './plan-cards';
@@ -26,7 +27,7 @@ function planQuestions(): { question: string; answer: string }[] {
 function useChoosePlanPath(isAuthenticated: boolean): string {
   const { commissionedLeagues } = useLeaguesQuery({ enabled: isAuthenticated });
   const commissioned = commissionedLeagues ?? [];
-  return commissioned.length === 1 ? buildLeagueAdminPlanPath(commissioned[0].leagueCode) : '/my-leagues';
+  return commissioned.length === 1 ? buildLeagueAdminPlanPath(commissioned[0].leagueCode) : pathTo('welcome');
 }
 
 /**

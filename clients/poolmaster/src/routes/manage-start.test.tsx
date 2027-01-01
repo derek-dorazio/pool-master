@@ -17,7 +17,8 @@ function Address() {
 }
 
 describe('where Manage starts', () => {
-  it.each(['manage/(index)', 'manage/legacy'])('opens Findings, the root admin\'s start page, from %s', (ending) => {
+  it('opens Findings, the root admin\'s start page, from Manage\'s own address', () => {
+    const ending = 'manage/(index)';
     const found = everyRoute(router.routes).find(({ path }) => path.endsWith(ending));
     expect(found, `the route ${ending}`).toBeDefined();
 

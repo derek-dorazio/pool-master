@@ -106,7 +106,7 @@ function RosterBoard({ contest, leagueCode, mySquadId, read }: BoardProps<Roster
     <LeaderboardFrame
       contest={contest}
       isUnscored={board.standsLevel}
-      leagueCode={leagueCode}
+      rules={countingRule}
       notes={shownRound ? <Chip data-testid="contest-leaderboard-round-cue" tone="info">{shownRound}</Chip> : null}
       // The events come from the board, the page's one repeating read, so a live page sees the
       // next one revealed, won or cancelled (#4095).
@@ -116,7 +116,6 @@ function RosterBoard({ contest, leagueCode, mySquadId, read }: BoardProps<Roster
       // rather than let it read as a bug.
       settledNote={displayString('page.contests.boardSettledNote', { when: formatDateTimeDisplay(contest.endsAt, displayPreferences, displayString('page.contests.boardAtEventEnd')) })}
       standings={{ entries: board.entries, isMine, scoreOf: asWritten }}
-      summary={countingRule ? <span data-testid="contest-leaderboard-counting-rule">{countingRule}</span> : undefined}
     >
       <ContestEventSwitcher
         events={board.events.filter((event) => event.isRevealed)}
@@ -142,8 +141,8 @@ function RosterBoard({ contest, leagueCode, mySquadId, read }: BoardProps<Roster
 
 /** What a board shown by week says of its own. */
 interface WeeklyWords {
-  /** The contest's rules, under its name. */
-  summary: ReactNode;
+  /** The contest's rules in one line, under its name. */
+  rules: string;
   /** The lines above the rows, given whether a week has started. */
   notes: (isUnderWay: boolean) => ReactNode;
   /** What a row says under the entry's name. */
@@ -187,11 +186,10 @@ function WeeklyBoard<Board extends PickEmLeaderboardResponse | SurvivorLeaderboa
     <LeaderboardFrame
       contest={contest}
       isUnscored={board.standsLevel}
-      leagueCode={leagueCode}
       notes={words.notes(startedWeekIds.size > 0)}
       scheduledEvents={board.weeks.map(({ name, status }) => ({ name, status, weekName: null }))}
       standings={{ entries: board.entries, isMine, scoreOf: words.scoreOf }}
-      summary={words.summary}
+      rules={words.rules}
     >
       <ContestSlotSwitcher
         eventStartOf={(week) => eventOfSlot(contest, week)?.startDate ?? null}
@@ -233,7 +231,7 @@ function PickEmBoard(props: BoardProps<PickEmRead>) {
       action="pickEmLeaderboard.load.failed"
       testId="pick-em-leaderboard"
       wordsOf={(board) => ({
-        summary: <span data-testid="pick-em-leaderboard-mode">{formatPickEmRulesName(board)}</span>,
+        rules: formatPickEmRulesName(board),
         notes: (isUnderWay) => (isUnderWay ? null : <p data-testid="pick-em-leaderboard-not-started">{displayString('page.contests.lbPickEmNotStarted')}</p>),
         noteOf: picksNote,
         scoreOf: asWritten,
@@ -274,7 +272,7 @@ function SurvivorBoard(props: BoardProps<SurvivorRead>) {
       wordsOf={(board) => {
         const stillIn = board.entries.filter(({ standing }) => standing.kind === LeaderboardKind.SURVIVOR && standing.alive).length;
         return {
-          summary: <span data-testid="survivor-leaderboard-rules">{describeSurvivorRules(board.rules)}</span>,
+          rules: describeSurvivorRules(board.rules),
           notes: (isUnderWay) => (
             <>
               {board.entries.length ? (
@@ -321,7 +319,6 @@ function BracketBoard({ contest, leagueCode, mySquadId, read }: BoardProps<Brack
     <LeaderboardFrame
       contest={contest}
       isUnscored={board.standsLevel}
-      leagueCode={leagueCode}
       notes={board.finalTotalPoints === null ? null : (
         <p data-testid="bracket-leaderboard-final-total">
           {displayString('page.contests.boardFinalTotal', { points: board.finalTotalPoints, unit: contestScoreUnit(contest.sport) })}

@@ -139,6 +139,14 @@ const MOCK_CONTEST_FEED_IMPORTS = {
   message: 'The mock contest feed is test infrastructure; production source never imports it (#2039).',
 };
 
+/**
+ * #4374 — page folders whose files draw no raw element at all, such as
+ * 'clients/poolmaster/src/features/teams'. A folder is added by the last PR of its page group
+ * (epic #4368), with every finding fixed; no single file is ever listed. When the list is all of
+ * `features/**` except `shared/ui`, the list goes and the block names `features/**`.
+ */
+const CLOSED_PAGE_FOLDERS = [];
+
 export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.strictTypeChecked,
@@ -410,6 +418,14 @@ export default tseslint.config(
       'poolmaster/no-bare-ui-controls': 'error',
     },
   },
+  // #4374: a finished page folder names components only. Its product pieces draw their own
+  // elements, in `components/`, where the gallery build asks each for a story and an entry.
+  ...CLOSED_PAGE_FOLDERS.map((folder) => ({
+    files: [`${folder}/**/*.tsx`],
+    ignores: ['clients/poolmaster/src/features/*/components/**', '**/*.test.tsx', '**/*.spec.tsx', '**/*.stories.tsx'],
+    plugins: { poolmaster },
+    rules: { 'poolmaster/no-bare-ui-controls': ['error', { elements: 'all' }] },
+  })),
   {
     // #1962: a page shows its sentences through displayString (page.<feature>.* keys). Root admin
     // pages are not localized (Derek, 2026-12-04).

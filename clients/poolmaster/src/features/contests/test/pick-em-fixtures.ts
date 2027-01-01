@@ -172,6 +172,7 @@ export function pickEmContestFixture(overrides: Partial<ContestDetailDto> = {}):
     status: 'OPEN',
     contestFormat: 'PREDICTION',
     contestType: 'PICK_EM',
+    entryMethod: 'GAME_PICKS',
     myEntryIds: ['entry-1'],
     sportEvents: [
       { tierSetSeasonSlotId: null, sportEventId: 'week-1', name: 'Week 1', weekName: null, startDate: WEEK_1_START, endDate: null, status: 'SCHEDULED', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD' },

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { ContestEntryStatus, ContestStatus } from '@poolmaster/contract';
 import { MemoryRouter } from 'react-router';
@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import { CONTEST_POLL_INTERVAL_MS } from './contest-status';
 import { bracketContestFixture, gamePicksFixture } from './test/bracket-fixtures';
-import { saveGamePicksWrite, useGamePicks } from './use-game-picks';
+import { gamePicksQueryOptions, saveGamePicksWrite, useGamePicks } from './use-game-picks';
 import { useWrite } from '@/lib/api-writes';
 import { getShownToasts } from '@/lib/toast-store';
 import { listContestEntriesQueryKey, getBracketLeaderboardQueryKey, getGamePicksQueryKey } from '@/lib/api';
@@ -38,8 +38,11 @@ function renderGamePicks(contestStatus: ContestStatus = ContestStatus.OPEN) {
   // A pick is saved by its pick choice, never by the hook: `pick` is that save's write, run here as a choice runs it.
   const view = renderHook(() => {
     const pick = useWrite(saveGamePicksWrite);
+    // The read the page's frame runs, whose name the card starts from.
+    const gamePicksQuery = useQuery(gamePicksQueryOptions(contest, ENTRY_ID, ENTRY_SLOT_ID));
     return {
-      ...useGamePicks({ contest, entryId: ENTRY_ID, contestSeasonSlotId: ENTRY_SLOT_ID }),
+      ...useGamePicks({ contest, entryId: ENTRY_ID, contestSeasonSlotId: ENTRY_SLOT_ID, savedName: gamePicksQuery.data?.entryName ?? '' }),
+      gamePicksQuery,
       pick,
       savePick: (body: Parameters<typeof pick.run>[0]['body']) => void pick.run({ path, body }, { sport: contest.sport, screen: 'pickEm' }),
     };

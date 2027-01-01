@@ -101,7 +101,7 @@ function MapParticipantForm({ finding }: { finding: ProviderSyncFindingDto }) {
 }
 
 /**
- * /manage/providers/findings/:findingId/map-participant (#1999): an unmapped participant finding's
+ * /manage/findings/:findingId/map-participant (#1999): an unmapped participant finding's
  * fix, opened from its dialog. Mapping resolves the finding; a finding that no longer offers it
  * (mapped, waived or resolved) says so instead of the form.
  */

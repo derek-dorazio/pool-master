@@ -78,7 +78,7 @@ const BOARDS: Record<ContestBoard, ComponentType<{ contest: ContestDetailDto }>>
  */
 export function ContestLeaderboardPage() {
   const { contestId = '' } = useParams<{ contestId: string }>();
-  const contestQuery = useLiveContestQuery(contestId, () => leaderboardReads(contestId));
+  const { contestQuery } = useLiveContestQuery(contestId, () => leaderboardReads(contestId));
 
   if (contestQuery.isLoading) {
     return <PendingPage testId="contest-leaderboard-pending"><LoadingState body={displayString('page.contests.boardLoading')} /></PendingPage>;

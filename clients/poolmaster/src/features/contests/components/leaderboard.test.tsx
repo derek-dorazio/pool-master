@@ -138,13 +138,13 @@ describe('Leaderboard of a contest that picks a lineup', () => {
   ])('%s', (_, rule, words) => {
     renderBoard(contest, readOf({ countingRule: { type: 'BEST_N', ...rule } }));
 
-    expect(screen.queryByTestId('contest-leaderboard-counting-rule')?.textContent ?? null).toBe(words);
+    expect(screen.queryByTestId('contest-leaderboard-header-meta')?.textContent ?? null).toBe(words);
   });
 
   it('counts players in a contest that picks players, though the sport\'s competitors are teams', () => {
     renderBoard({ ...contest, sport: 'FOOTBALL', picksPlayers: true }, readOf());
 
-    expect(screen.getByTestId('contest-leaderboard-counting-rule')).toHaveTextContent('Best 4 of 6 players count');
+    expect(screen.getByTestId('contest-leaderboard-header-meta')).toHaveTextContent('Best 4 of 6 players count');
   });
 
   it('keeps loading, never saying "Round 2", until the names of the round it is on have loaded', async () => {
@@ -204,7 +204,7 @@ describe('Leaderboard of a pick\'em contest', () => {
     expect(screen.getByTestId('contest-leaderboard-total-entry-2')).toHaveTextContent('3');
     expect(noteOf('entry-2')).toHaveTextContent('3 right · 1 winning now');
     expect(noteOf('entry-1')).toHaveTextContent('1 right · 0 winning now');
-    expect(screen.getByTestId('pick-em-leaderboard-mode')).toHaveTextContent('Straight up');
+    expect(screen.getByTestId('contest-leaderboard-header-meta')).toHaveTextContent('Straight up');
     expect(screen.getByTestId('contest-leaderboard-entries-row-count')).toHaveTextContent(/^2 entries$/);
   });
 
@@ -353,7 +353,7 @@ describe('Leaderboard of a survivor contest', () => {
   ])('reads %s, from the rules the API sends with the board', (_, rules, words) => {
     renderBoard(contest, readOf(survivorLeaderboardFixture({ rules: { contestType: 'SURVIVOR', ...rules } })));
 
-    expect(screen.getByTestId('survivor-leaderboard-rules')).toHaveTextContent(words);
+    expect(screen.getByTestId('contest-leaderboard-header-meta')).toHaveTextContent(words);
   });
 });
 

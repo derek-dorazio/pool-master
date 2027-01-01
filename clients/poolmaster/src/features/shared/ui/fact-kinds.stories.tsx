@@ -10,6 +10,7 @@ import type { GalleryMeta } from "../../../../.storybook/inventory";
 const FACTS: readonly Fact[] = [
   { kind: "text", text: "Sam Rivera" },
   { kind: "text", detail: { kind: "labelledDate", label: "Entries close", value: "2027-04-08T12:35:00.000Z" }, text: "RBC Heritage" },
+  { kind: "text", help: { label: "How Tiered works", learnMore: { label: "How to Play", to: "/how-to-play" }, testId: "fact-help", text: "Pick from each tier of the field." }, text: "Tiered" },
   { kind: "labelledDate", label: "Entries close", value: "2027-04-08T12:35:00.000Z" },
   { kind: "boolean", value: true },
   { kind: "date", value: "2027-03-05" },

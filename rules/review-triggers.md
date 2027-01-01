@@ -455,6 +455,12 @@ Apply when the diff adds or changes web app UI. Skip it for a diff with no scree
   4. Does the page show at most one Save?
   5. Are a new or changed shared piece's story, tests and entry in the same PR as the piece,
      and did that PR merge before the page that uses it?
+- **A finished page group closes its folder** — the last PR of a page group adds its folder to
+  `CLOSED_PAGE_FOLDERS` in `eslint.config.js`, with no finding left. Is this the group's last
+  PR, and is the folder there? A component the diff adds in a `components/` folder is a real
+  product piece, one that knows a product concept, and not a page's markup moved out of the
+  page. See `react-ui-rules.md` §5 *A Page Is Made Of Shared Pieces; A Gap Is Raised, Never
+  Built In Place*.
 - **Compared with the gallery** — the PR's screenshots are checked against the component's
   gallery story, not only against the page's own before, so a page cannot drift by staying
   close to how it already looked. A changed shared component changes its story in the same

@@ -1,6 +1,6 @@
 import { PickOutcome } from "@poolmaster/contract";
 import { displayString, type SharedEnums } from "@poolmaster/contract/display-strings";
-import type { AnchorHTMLAttributes, ReactNode } from "react";
+import type { AnchorHTMLAttributes, ComponentProps, ReactNode } from "react";
 import { Link } from "react-router";
 import { cn, PHONE_REACH } from "./class-names";
 import { formatGridDate, type DateDisplayFormat } from "./date-time-format";
@@ -9,6 +9,7 @@ import { DetailsPeek, type DetailsPeekProps } from "./details-peek";
 import { useDisplayPreferences } from "./display-preferences";
 import { EnumBadge } from "./enum-badge";
 import type { TonedEnum } from "./enum-tones";
+import { HelpTip, type WordsHelp } from "./help-tip";
 import { MineMarker } from "./mine-marker";
 import { TeamLine, type TeamLineMark } from "./team-line";
 import { Text } from "./text";
@@ -21,6 +22,9 @@ export type DateRangeValue = { start: string | null; end: string | null };
  * so it is given the thing's id and never the data.
  */
 export type FactPeek = Pick<DetailsPeekProps, "children" | "label" | "onHoverStart" | "testId">;
+
+/** The (?) after words a reader may not know, such as a contest type: what `HelpTip` takes. */
+export type FactHelp = WordsHelp & Pick<ComponentProps<typeof HelpTip>, "learnMore">;
 
 /** How a date is written: its month as a word (the default) or a number, and the words for no date. */
 type DateWriting = { format?: DateDisplayFormat; blank?: string };
@@ -53,8 +57,9 @@ export type TeamFact = {
 
 /** One fact as data: its kind says how it is drawn, wherever it stands. */
 export type Fact =
-  /** Plain words, with one supporting fact in a muted line under them. */
-  | { kind: "text"; text: string; detail?: DetailFact | null }
+  /** Plain words, with one supporting fact in a muted line under them, or the (?) that explains them after them. */
+  | { kind: "text"; text: string; detail?: DetailFact | null; help?: never }
+  | { kind: "text"; text: string; detail?: never; help: FactHelp }
   /** Yes or No, and nothing while unknown. */
   | { kind: "boolean"; value: boolean | null }
   | ({ kind: "date" | "datetime"; value: Date | string | null } & DateWriting)
@@ -104,6 +109,10 @@ export function FactValue({ fact, isOneLine = false, linkProps, testId }: FactVa
   const preferences = useDisplayPreferences();
   switch (fact.kind) {
     case "text":
+      if (fact.help) {
+        const { text, ...help } = fact.help;
+        return <span className="inline-flex items-center" data-testid={testId}>{fact.text}<HelpTip {...help}>{text}</HelpTip></span>;
+      }
       return fact.detail ? (
         <span className="flex min-w-0 flex-col items-start">
           <span data-testid={testId}>{fact.text}</span>

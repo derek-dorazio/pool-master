@@ -19,17 +19,14 @@ function squaresRules(board: SquaresBoardResponse | undefined) {
  */
 export function SquaresLeaderboard({ contest }: { contest: ContestDetailDto }) {
   const boardQuery = useSquaresBoardQuery(contest);
-  const { leagueCode, viewer } = useContestLeague(contest.leagueId);
+  const { viewer } = useContestLeague(contest.leagueId);
   const linkedEntry = useLinkedEntry();
 
   return (
     <LeaderboardFrame
       contest={contest}
-      leagueCode={leagueCode}
       settledNote={displayString('page.contests.squaresSettledNote')}
-      summary={(
-        <span data-testid="squares-leaderboard-rules">{squaresRules(boardQuery.data)}</span>
-      )}
+      rules={squaresRules(boardQuery.data)}
     >
       <SquaresBoardView
         canManage={viewer.managesLeague}

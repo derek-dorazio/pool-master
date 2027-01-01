@@ -18,7 +18,6 @@ const meta = {
   args: {
     children: <Tile><Text as="p">The board</Text></Tile>,
     contest: rosterContestFixture(),
-    leagueCode: 'BIGDAWGS',
   },
   parameters: {
     inventory: [
@@ -42,7 +41,7 @@ type Story = StoryObj<typeof meta>;
 
 /** Live, with the rules under the name and a line of the board's own. */
 export const Live: Story = {
-  args: { summary: 'Best 4 of 6 golfers count', notes: <Text as="p" variant="meta">1 entry still in.</Text> },
+  args: { rules: 'Best 4 of 6 golfers count', notes: <Text as="p" variant="meta">1 entry still in.</Text> },
 };
 
 /** Live with nothing scored yet: a chip says when scoring starts. */

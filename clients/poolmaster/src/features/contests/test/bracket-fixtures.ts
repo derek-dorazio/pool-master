@@ -212,6 +212,7 @@ export function bracketContestFixture(overrides: Partial<ContestDetailDto> = {})
     status: 'OPEN',
     contestFormat: 'PREDICTION',
     contestType: 'BRACKET',
+    entryMethod: 'BRACKET',
     myEntryIds: ['entry-1'],
     // The contest's lock and first start, as the API gives them (#3079).
     locksAt: BRACKET_LOCK,

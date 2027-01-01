@@ -50,7 +50,7 @@ function renderLiveContest() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
   const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
   const dependentKey = vi.fn(() => [DEPENDENT_KEY]);
-  const view = renderHook(() => useLiveContestQuery('contest-1', dependentKey), { wrapper: wrapperOver(queryClient) });
+  const view = renderHook(() => useLiveContestQuery('contest-1', dependentKey).contestQuery, { wrapper: wrapperOver(queryClient) });
   return { ...view, dependentKey, invalidateSpy };
 }
 
@@ -135,6 +135,19 @@ describe('useLiveContestQuery', () => {
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: DEPENDENT_KEY });
   });
 
+  it('reads the page\'s dependent read again once when the check stops for a contest still in Set up, its lock past', async () => {
+    const draft = { ...CONTEST, status: ContestStatus.DRAFT };
+    getContestMock.mockResolvedValue({ data: { contest: draft } });
+    getContestStatusMock.mockResolvedValueOnce(statusOf(draft, SOON_MS)).mockResolvedValue(statusOf(draft, null));
+    const { invalidateSpy } = renderLiveContest();
+
+    await waitFor(() => expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: DEPENDENT_KEY }));
+    await pause(SOON_MS * 2);
+
+    expect(invalidateSpy).toHaveBeenCalledTimes(1);
+    expect(getContestMock).toHaveBeenCalledTimes(1);
+  });
+
   it('reads the contest again once when a check said it went live before a slower contest read arrived still open', async () => {
     const live = { ...CONTEST, status: ContestStatus.ACTIVE };
     let arrive: (answer: { data: { contest: typeof CONTEST } }) => void = () => undefined;
@@ -161,7 +174,7 @@ describe('useLiveContestQuery', () => {
     getBracketLeaderboardMock.mockResolvedValue({ data: bracketLeaderboardFixture({ contestStatus: ContestStatus.ACTIVE }) });
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const { result } = renderHook(() => {
-      const contest = useLiveContestQuery('contest-1', () => []);
+      const { contestQuery: contest } = useLiveContestQuery('contest-1', () => []);
       return { contest, board: useBracketLeaderboardQuery('contest-1', { enabled: contest.data !== undefined }) };
     }, { wrapper: wrapperOver(queryClient) });
     await waitFor(() => expect(result.current.board.data).toBeDefined());

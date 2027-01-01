@@ -13,12 +13,9 @@ import { formatPlanLimit } from '@/features/plans/plan-labels';
 import { getLogger } from '@/lib/logger';
 import {
   Button,
-  Countdown,
-  DateDisplay,
   EmptyState,
   ErrorState,
   ExpandableRow,
-  HelpTip,
   LinkButton,
   LoadingState,
   MineMarker,
@@ -26,10 +23,11 @@ import {
   SectionCard,
   Text,
   Tile,
+  TimeUntil,
   formatNumber,
   useDisplayPreferences,
-  useMinuteClock,
 } from '@/features/shared/ui';
+import type { AsOf } from '@/lib/timed-read';
 import { currentSlot, entrySlotStatus, eventOfCurrentSlot, type ContestCoveredSlot } from './contest-events';
 import { ContestPageFrame } from './contest-header';
 import { ContestEntryListSquaresPendingSection } from './contest-entry-list-squares-pending-section';
@@ -246,12 +244,15 @@ function EntryRow({
  * the draw deals the picks, #2698), so the first to arrive has a next step in the middle of the page.
  */
 function NoEntriesYet({
+  asOf,
   canCreateEntry,
   closesAt,
   contest,
   leagueCode,
   membersPick,
 }: {
+  /** When the contest was last checked, which the countdown counts from. */
+  asOf: AsOf | null;
   canCreateEntry: boolean;
   /** Whether the contest's members choose their picks, as the API says; false for a draw. */
   membersPick: boolean;
@@ -260,15 +261,11 @@ function NoEntriesYet({
   contest: Pick<ContestDetailDto, 'id' | 'leagueId'>;
   leagueCode: string;
 }) {
-  const now = useMinuteClock();
   return (
     <EmptyState
       action={closesAt ? (
         <div className="flex flex-col items-start gap-3">
-          <div className="space-y-1">
-            <Countdown label={displayString('page.contests.listEntriesCloseIn')} now={now} testId="contest-board-countdown" until={closesAt} />
-            <Text tone="muted" variant="caption">{displayString('page.contests.listUntilEntriesClose')}</Text>
-          </div>
+          <TimeUntil asOf={asOf} caption={displayString('page.contests.listUntilEntriesClose')} form="boxes" label={displayString('page.contests.listEntriesCloseIn')} testId="contest-board-countdown" until={closesAt} />
           {canCreateEntry ? (
             <StartEntryButton action={firstEntryAction(membersPick)} contest={contest} label={membersPick ? displayString('page.contests.listMakeYourPicks') : displayString('page.contests.listJoinTheDraw')} leagueCode={leagueCode} testId="contest-board-empty-make-picks" />
           ) : null}
@@ -294,7 +291,7 @@ export function ContestEntryListPage() {
   const { contestId = '' } = useParams<{ contestId: string }>();
   const { locale } = useDisplayPreferences();
 
-  const contestQuery = useLiveContestQuery(contestId, () => contestEntryReads(contestId));
+  const { contestQuery, asOf } = useLiveContestQuery(contestId, () => contestEntryReads(contestId));
   const contestEntriesQuery = useContestEntriesQuery(contestId);
   const { leagueCode, viewer } = useContestLeague(contestQuery.data?.leagueId || undefined);
   // Which entries are the viewer's is the contest answer's to say (`myEntryIds`): the list holds names alone.
@@ -350,52 +347,42 @@ export function ContestEntryListPage() {
     ? listedCount
     : displayString('page.contests.listCountOfCap', { entered: listedCount, cap: formatPlanLimit(entryCap, locale) });
 
+  const contestTypeName = formatContestTypeName(contest.contestType);
+
   return (
     <ContestPageFrame
-      actions={isSetUp && canManage ? (
-        <LinkButton data-action="manage" data-testid="contest-board-manage" size="sm" to={buildLeagueAdminContestPath(leagueCode, contest.id)}>
-          {displayString('page.contests.listManageContest')}
-        </LinkButton>
-      ) : canCreateEntry ? (
-        <StartEntryButton
-          action={hasMine ? 'add-entry' : firstEntryAction(contest.membersPick)}
-          contest={contest}
-          label={hasMine ? displayString('page.contests.listCreateAnotherEntry') : contest.membersPick ? displayString('page.contests.listMakeYourPicks') : displayString('page.contests.listJoinTheDraw')}
-          leagueCode={leagueCode}
-          testId="contest-board-create-entry"
-        />
-      ) : null}
       contest={contest}
-      headerTestId="contest-page-header"
-      leagueCode={leagueCode}
-      summary={(
-        <>
-          <span className="inline-flex items-center" data-testid="contest-page-summary">
-            {formatContestTypeName(contest.contestType)}
-            <HelpTip
-              label={displayString('page.contests.listHowFormatWorks', { format: formatContestTypeName(contest.contestType) })}
-              learnMore={{ label: displayString('page.contests.listHowToPlay'), to: buildHowToPlayFormatPath(contest.sportUrlSegment, contest.contestType) }}
-              testId="contest-how-to-play"
-            >
-              {displayString('page.contests.listHowFormatPlayed', { format: formatContestTypeName(contest.contestType) })}
-            </HelpTip>
-          </span>
-          {schedule ? (
-            <span data-testid="contest-page-schedule">
-              <span data-testid="contest-page-starts">
-                {displayString('page.contests.listStarts')} <DateDisplay tone="inherit" value={schedule.startsAt} />
-              </span>
-              {schedule.endsAt ? (
-                <span data-testid="contest-page-ends">
-                  {' · '}{displayString('page.contests.listEnds')} <DateDisplay tone="inherit" value={schedule.endsAt} />
-                </span>
-              ) : null}
-            </span>
-          ) : null}
-          {/* The list's own rows, counted once it is here. Nobody can enter a contest being set up, so it has no count to give. */}
-          {isSetUp || !entryList ? null : <span data-testid="contest-board-total-count">{displayString('page.contests.listEnteredCount', { entered: countFigure })}</span>}
-        </>
-      )}
+      header={{
+        actions: isSetUp && canManage ? (
+          <LinkButton data-action="manage" data-testid="contest-board-manage" size="sm" to={buildLeagueAdminContestPath(leagueCode, contest.id)}>
+            {displayString('page.contests.listManageContest')}
+          </LinkButton>
+        ) : canCreateEntry ? (
+          <StartEntryButton
+            action={hasMine ? 'add-entry' : firstEntryAction(contest.membersPick)}
+            contest={contest}
+            label={hasMine ? displayString('page.contests.listCreateAnotherEntry') : contest.membersPick ? displayString('page.contests.listMakeYourPicks') : displayString('page.contests.listJoinTheDraw')}
+            leagueCode={leagueCode}
+            testId="contest-board-create-entry"
+          />
+        ) : null,
+        facts: [
+          {
+            kind: 'text',
+            text: contestTypeName,
+            help: {
+              label: displayString('page.contests.listHowFormatWorks', { format: contestTypeName }),
+              learnMore: { label: displayString('page.contests.listHowToPlay'), to: buildHowToPlayFormatPath(contest.sportUrlSegment, contest.contestType) },
+              testId: 'contest-how-to-play',
+              text: displayString('page.contests.listHowFormatPlayed', { format: contestTypeName }),
+            },
+          },
+          ...(schedule ? [{ kind: 'labelledDate' as const, label: displayString('page.contests.listStarts'), value: schedule.startsAt }] : []),
+          ...(schedule?.endsAt ? [{ kind: 'labelledDate' as const, label: displayString('page.contests.listEnds'), value: schedule.endsAt }] : []),
+          // The list's own rows, counted once it is here. Nobody can enter a contest being set up, so it has no count to give.
+          ...(isSetUp || !entryList ? [] : [{ kind: 'text' as const, text: displayString('page.contests.listEnteredCount', { entered: countFigure }) }]),
+        ],
+      }}
       testId="contest-board"
     >
       {isSetUp ? (
@@ -478,6 +465,7 @@ export function ContestEntryListPage() {
             <ErrorState body={displayString('page.contests.listLoadEntriesFailed')} onRetry={() => void contestEntriesQuery.refetch()} />
           ) : entries.length === 0 ? (
             <NoEntriesYet
+              asOf={asOf}
               canCreateEntry={canCreateEntry}
               closesAt={entriesOpen ? contest.locksAt ?? null : null}
               contest={contest}

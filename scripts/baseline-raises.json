@@ -5018,6 +5018,60 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "HandWiredFormPage",
+      "now": 32,
+      "reason": "retired by #4236"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "FormPageRefusal",
+      "now": 7,
+      "reason": "retired by #4236"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PendingPage",
+      "now": 35,
+      "reason": "retired by #4236"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "FormModal",
+      "now": 38,
+      "reason": "retired by #4236"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "DetailEditModal",
+      "now": 103,
+      "reason": "retired by #4236"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PanelTabbedCard",
+      "now": 9,
+      "reason": "retired by #4236"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "TabbedCard",
+      "now": 13,
+      "reason": "retired by #4236"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "useInvalidatingMutation",
+      "now": 119,
+      "reason": "retired by #4236"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "useMutationActionWorkflow",
+      "now": 15,
+      "reason": "retired by #4236"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "finishSteps",
       "now": 0,
       "reason": "retired by #4313"
@@ -5033,6 +5087,48 @@
       "key": "contestBoardOf",
       "now": 3,
       "reason": "retired by #4377"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "formatTimeUntil",
+      "now": 0,
+      "reason": "retired by #4403"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "formatEventStartsIn",
+      "now": 5,
+      "reason": "retired by #4403"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "formatStartsIn",
+      "now": 4,
+      "reason": "retired by #4403"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "useMinuteClock",
+      "now": 4,
+      "reason": "retired by #4403"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CONTEST_POLL_INTERVAL_MS",
+      "now": 5,
+      "reason": "retired by #4403"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "shouldPollContestEntries",
+      "now": 5,
+      "reason": "retired by #4403"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "JOBS_KEPT_DAYS",
+      "now": 2,
+      "reason": "retired by #4403"
     },
     {
       "file": "scripts/retired-names.json",

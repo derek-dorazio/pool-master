@@ -22,6 +22,7 @@ export function squaresContestFixture(overrides: Partial<ContestDetailDto> = {})
     status: 'OPEN',
     contestFormat: 'SQUARES',
     contestType: 'SQUARES',
+    entryMethod: 'BOXES',
     myEntryIds: ['entry-1'],
     sportEvents: [{ tierSetSeasonSlotId: null, sportEventId: 'event-1', name: 'NFL Playoffs', weekName: null, startDate: '2099-01-10T18:00:00.000Z', endDate: null, status: 'IN_PROGRESS', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD' }],
     ...overrides,

@@ -29,6 +29,7 @@ import {
   buildSportEvent,
   buildTier,
 } from './test/contest-admin-fixtures';
+import { contestStatusFixture } from './test/contest-status-fixture';
 import { eventRoundsResponse, TOURNAMENT_ROUND_SLOTS } from './test/round-slots';
 
 /** The scoring each fixture contest's configuration carries, typed by its contest type (#3379). */
@@ -51,6 +52,7 @@ const runContestDrawMock = vi.fn();
 const setContestCoverageMock = vi.fn();
 const listContestStartsMock = vi.fn();
 const getContestMock = vi.fn();
+const getContestStatusMock = vi.fn();
 const listLeagueSquadsMock = vi.fn();
 const openContestMock = vi.fn();
 const refreshTokenMock = vi.fn();
@@ -71,6 +73,7 @@ bindApiMocks({
   setContestCoverage: setContestCoverageMock,
   listContestStarts: listContestStartsMock,
   getContest: getContestMock,
+  getContestStatus: getContestStatusMock,
   listLeagueSquads: listLeagueSquadsMock,
   openContest: openContestMock,
   previewRosterPicks: previewRosterPicksMock,
@@ -140,6 +143,7 @@ function primeMocks({
     { membership: buildLeagueMembership() },
   )));
   getContestMock.mockResolvedValue(apiSuccess({ contest }));
+  getContestStatusMock.mockResolvedValue(apiSuccess(contestStatusFixture(contest)));
   getContestConfigurationMock.mockResolvedValue(apiSuccess({ contest: managedContest }));
   getEventMock.mockResolvedValue(apiSuccess({ event }));
   getContestExpansionMock.mockResolvedValue(apiSuccess(expansion));
@@ -149,7 +153,7 @@ afterEach(() => {
   for (const mock of [
     deleteContestMock, expandContestMock, getContestExpansionMock, grantContestExpansionMock, getContestConfigurationMock, getCurrentUserMock, getEventMock, getLeagueByCodeMock,
     getSelectionStateMock, listEventRoundsMock, runContestDrawMock, setContestCoverageMock, listContestStartsMock,
-    getContestMock, listLeagueSquadsMock, openContestMock, previewRosterPicksMock, refreshTokenMock,
+    getContestMock, getContestStatusMock, listLeagueSquadsMock, openContestMock, previewRosterPicksMock, refreshTokenMock,
     updateContestConfigurationMock,
   ]) {
     mock.mockReset();
@@ -175,6 +179,30 @@ describe('Commissioner tools › Contests › one contest', () => {
     expect(screen.getByTestId('manage-contest-event-row')).toHaveTextContent('The Masters · Augusta National');
     expect(screen.getByTestId('manage-contest-edit')).toHaveAttribute('href', '/league/BIGDAWGS/admin/contests/contest-1/edit');
     expect(screen.getByTestId('contest-delete')).toHaveTextContent('Delete contest');
+  });
+
+  it('says when entries close in days on a contest ready to open, counted from when the API answered', async () => {
+    const contest = buildContest({ locksAt: '2026-04-09T12:00:00.000Z' });
+    primeMocks({ contest });
+    getContestStatusMock.mockResolvedValue(apiSuccess(contestStatusFixture(contest, { answeredAt: '2026-04-03T12:00:00.000Z' })));
+
+    renderAt('/league/BIGDAWGS/admin/contests/contest-1');
+
+    expect(await screen.findByTestId('contest-readiness-can-open')).toHaveTextContent('Entries close in 6 days');
+  });
+
+  it.each([
+    ['how long until entries close while the API says it takes entries', { locksAt: '2026-04-06T02:30:00.000Z', entriesOpen: true }, '2d 14h'],
+    ['Closed once the API says it takes none, whatever the time left', { locksAt: '2026-04-06T02:30:00.000Z', entriesOpen: false }, 'Closed'],
+    ['Not scheduled while it has no lock', { locksAt: null, entriesOpen: false }, 'Not scheduled'],
+  ])('shows an open contest %s', async (_what, times, shown) => {
+    const contest = buildContest({ status: 'OPEN', ...times });
+    primeMocks({ contest });
+    getContestStatusMock.mockResolvedValue(apiSuccess(contestStatusFixture(contest, { answeredAt: '2026-04-03T12:00:00.000Z' })));
+
+    renderAt('/league/BIGDAWGS/admin/contests/contest-1');
+
+    expect(await within(await screen.findByTestId('contest-stat-until-close')).findByText(shown)).toBeInTheDocument();
   });
 
   it('offers Edit on a contest\'s rules only when the API says they can still change, showing them as Locked otherwise', async () => {

@@ -19,7 +19,7 @@ function renderFrame(props: Partial<Parameters<typeof LeaderboardFrame>[0]> = {}
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
-        <LeaderboardFrame contest={contest} leagueCode="BIGDAWGS" notes={<p>Your best: T1</p>} {...props}>
+        <LeaderboardFrame contest={contest} notes={<p>Your best: T1</p>} {...props}>
           <p>The board</p>
         </LeaderboardFrame>
       </MemoryRouter>

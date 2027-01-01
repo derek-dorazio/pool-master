@@ -155,8 +155,9 @@ function WayBack({ className, wayBack }: { className: string; wayBack: Navigatio
  * lighter shade of the mode's colour, and a rare slim third row. A pointer under a chosen item
  * joins it to the row it opens, and a gold underline marks the chosen item of the last row.
  *
- * The app shell draws it from the navigation map and the current route, and nothing else does: a
- * page never renders it, and a new page gets an entry in its mode's map. It takes data only.
+ * The app shell draws it from the mode's menu and the page on screen, and nothing else does: a
+ * page never renders it; a new page gets a row in the page registry, and its mode's menu names it
+ * by key. It takes data only.
  */
 export function NavigationBar(props: NavigationBarProps) {
   const { beneath = false, current, items, label, mode, second, third } = props;

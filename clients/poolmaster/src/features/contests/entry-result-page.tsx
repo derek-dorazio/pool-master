@@ -8,7 +8,6 @@ import { ContestPageFrame } from './contest-header';
 import { contestRosterParticipantNoun } from './contest-sport';
 import { EntryLineupPicks } from './entry-lineup-picks';
 import { EntryResultStandingSection } from './entry-result-standing-section';
-import { useContestLeagueCode } from './use-contest-league';
 
 /**
  * An entry's page for a slot whose picks its viewer can no longer change (#4105), live and
@@ -32,16 +31,15 @@ export function EntryResultPage({ contest, editRefusal, entry, slot, switcher }:
   const standingSlot = slot !== null && entry.resultSlotIds.includes(slot.contestSeasonSlotId) ? slot : null;
   // Until then the viewer's own lineup is the picks their entry read holds in the slot's event.
   const savedPicks = isMine && standingSlot === null ? entry.participants.filter((pick) => pick.sportEventId === slot?.sportEventId) : [];
-  const leagueCode = useContestLeagueCode();
   return (
     <ContestPageFrame
       contest={contest}
-      headerTestId="entry-result-header"
-      leagueCode={leagueCode}
-      summary={<span data-testid="entry-result-team">{entry.squad.name}</span>}
+      header={{
+        facts: [{ kind: 'text', text: entry.squad.name }],
+        title: entry.name,
+        titleAside: isMine ? <MineMarker /> : undefined,
+      }}
       testId="entry-result-page"
-      title={entry.name}
-      titleAside={isMine ? <MineMarker /> : undefined}
     >
       {switcher}
       {standingSlot === null && savedPicks.length === 0 ? (
