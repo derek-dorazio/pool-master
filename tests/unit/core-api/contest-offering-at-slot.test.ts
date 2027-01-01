@@ -345,7 +345,7 @@ describe('ContestManagementService.offeringAtSlot', () => {
     expect(deps.contests.findRunningShapesByLeague).not.toHaveBeenCalled();
   });
 
-  it('answers that the league already has squares on a slot of several games when it has them on one of its games, since an offering names no game, though createContest would take another game', async () => {
+  it('for now answers that the league already has squares when it has them on any one game of the slot, though createContest would take another game', async () => {
     const squares = { ...template('squares-round', ContestType.SQUARES, TemplateCoverageMode.ONE_SLOT, [CHAMPIONSHIP]), rules: testRules(ContestType.SQUARES) };
     const onOneGame = { ...contest('contest-squares', ContestType.SQUARES, ['slot-championship'], squares.id), squaresGame: { sportEventRoundMatchGameId: 'game-1' } };
     const { service: management } = service([onOneGame], [squares]);
