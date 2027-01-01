@@ -2716,6 +2716,9 @@ export const enUS = {
       answerUnexpected: 'The server sent an answer we did not expect. Please try again.',
       cupPoints_one: '{{n}} point',
       cupPoints_other: '{{n}} points',
+      // What an entry or a pick has scored, in short.
+      scoredPoints_one: '{{count}} pt',
+      scoredPoints_other: '{{count}} pts',
       ordinalOne: '{{n}}st',
       ordinalTwo: '{{n}}nd',
       ordinalFew: '{{n}}rd',
@@ -4832,8 +4835,6 @@ export const enUS = {
       // A bracket's layout lines.
       layoutWinnerOf: '{{round}} winner',
       layoutToBeDecided: 'To be decided',
-      layoutPoints_one: '{{count}} pt',
-      layoutPoints_other: '{{count}} pts',
       layoutNoTiebreaker: 'No tiebreaker was saved.',
       layoutTiebreaker: 'Tiebreaker: {{value}} total {{unit}} in the final.',
       // A set-up contest's readiness checks.
