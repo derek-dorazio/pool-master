@@ -68,7 +68,7 @@ describe('describeContestNextStep', () => {
   });
 
   it('offers a team its entries by the API\'s two answers apart: its picks while the contest takes them though it can add none, and nothing once both are closed', () => {
-    const mine = [entry('entry-1', ContestEntryStatus.SUBMITTED, { addEntryRefusal: 'CONTEST_FULL' })];
+    const mine = [entry('entry-1', ContestEntryStatus.SUBMITTED, { addEntryRefusal: 'TEAM_ENTRIES_USED' })];
     const closed = [entry('entry-1', ContestEntryStatus.SUBMITTED, { addEntryRefusal: 'ENTRIES_CLOSED' })];
 
     expect(nextStep({ myEntries: mine })).toMatchObject({ kind: 'entered', offersAddEntry: false, edit: { label: 'Edit picks' } });

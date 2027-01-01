@@ -404,7 +404,7 @@ export function lineupSpent(prices: readonly (number | null | undefined)[]): num
 
 /**
  * Whether a team holding `entryCount` entries may start another under the contest's most entries
- * per team (null: no limit): the team's clause of `contestEntryRefusal`.
+ * per team (null: no limit): the team's clause of `teamEntryRefusal`.
  */
 function squadHasEntryRoom(entryCount: number, maxEntriesPerSquad: number | null): boolean {
   return maxEntriesPerSquad === null || entryCount < maxEntriesPerSquad;
@@ -419,8 +419,8 @@ export function contestHasEntryRoom(allEntryCount: number, entriesPerContest: nu
   return entriesPerContest === null || allEntryCount < entriesPerContest;
 }
 
-/** What decides whether a team can start another entry in a contest now. */
-export interface ContestEntryFacts {
+/** What decides whether a team may start another entry in a contest now, whoever else has entered it. */
+export interface TeamEntryFacts {
   /** Whether the contest takes entries now (`areContestEntriesOpen`): it is Open and undrawn, its league is active and no event has locked. */
   entriesOpen: boolean;
   /** Whether the viewer has an active team in the contest's league. */
@@ -429,6 +429,10 @@ export interface ContestEntryFacts {
   teamEntryCount: number;
   /** The most entries the contest gives one team; null for no limit. */
   maxEntriesPerSquad: number | null;
+}
+
+/** What decides whether a team can start another entry in a contest now. */
+export interface ContestEntryFacts extends TeamEntryFacts {
   /** Every entry the contest holds, drafts included. Counts for nothing without a cap. */
   allEntryCount: number;
   /** The contest's cap from its league's plan and its expansion; null for none. */
@@ -436,15 +440,26 @@ export interface ContestEntryFacts {
 }
 
 /**
+ * Why a team may not start another entry in a contest now, before asking whether the contest is
+ * full (#4445): the first three reasons of `contestEntryRefusal`, so never `CONTEST_FULL`. What a
+ * list of the team's own entries answers, which counts no contest's entries.
+ * Don't use for: whether the create takes an entry (`contestEntryRefusal`).
+ */
+export function teamEntryRefusal(facts: TeamEntryFacts): ContestEntryRefusal | null {
+  if (!facts.entriesOpen) return ContestEntryRefusal.ENTRIES_CLOSED;
+  if (!facts.hasTeam) return ContestEntryRefusal.NO_TEAM;
+  return squadHasEntryRoom(facts.teamEntryCount, facts.maxEntriesPerSquad) ? null : ContestEntryRefusal.TEAM_ENTRIES_USED;
+}
+
+/**
  * Why a team cannot start another entry in a contest now, or null when it can (#2633, #4445): the
  * first reason that holds, in `ContestEntryRefusalOrder`. The one rule the entry create refuses by,
- * judged again under the contest's lock, and the contest's detail and the viewer's own entry rows
- * answer. It reads nothing: each fact comes from its owner.
+ * judged again under the contest's lock, and the contest's detail answers. It reads nothing: each
+ * fact comes from its owner.
  * Don't use for: whether the contest is full whatever the team (`contestHasEntryRoom`).
  */
 export function contestEntryRefusal(facts: ContestEntryFacts): ContestEntryRefusal | null {
-  if (!facts.entriesOpen) return ContestEntryRefusal.ENTRIES_CLOSED;
-  if (!facts.hasTeam) return ContestEntryRefusal.NO_TEAM;
-  if (!squadHasEntryRoom(facts.teamEntryCount, facts.maxEntriesPerSquad)) return ContestEntryRefusal.TEAM_ENTRIES_USED;
+  const ofTeam = teamEntryRefusal(facts);
+  if (ofTeam !== null) return ofTeam;
   return contestHasEntryRoom(facts.allEntryCount, facts.entriesPerContest) ? null : ContestEntryRefusal.CONTEST_FULL;
 }

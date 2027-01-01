@@ -862,16 +862,15 @@ describe('ContestService.listMyLeagueEntries — what each of the viewer\'s entr
     expect(atLimit).toEqual({ rows: ['TEAM_ENTRIES_USED', 'TEAM_ENTRIES_USED'], create: 'CONTEST_ENTRY_LIMIT_REACHED' });
   });
 
-  it('says CONTEST_FULL once every team\'s entries together reach the contest\'s cap, though the team has entries left, and the create refuses it there', async () => {
+  it('gives no reason on a row of a full contest, which the list does not weigh, while the contest\'s own page says CONTEST_FULL and the create refuses it', async () => {
     const { world, league, owner, rival, contest, service } = setup();
     const defaults = world.planConfig;
     world.planConfig = { ...defaults, caps: { ...defaults.caps, [PlanCap.ENTRIES_PER_CONTEST]: { ...defaults.caps[PlanCap.ENTRIES_PER_CONTEST], [league.plan]: 2 } } };
     await service.createEntry(contest.id, owner.id);
-    const withRoom = (await service.listMyLeagueEntries(league.id, owner.id)).entries.map((entry) => entry.addEntryRefusal);
     await service.createEntry(contest.id, rival.id);
 
-    expect(withRoom).toEqual([null]);
-    expect(await rowsAndCreate(service, league.id, contest.id, owner.id)).toEqual({ rows: ['CONTEST_FULL'], create: 'CONTEST_FULL' });
+    expect(await rowsAndCreate(service, league.id, contest.id, owner.id)).toEqual({ rows: [null], create: 'CONTEST_FULL' });
+    expect((await service.getContestDetail(contest.id, { userId: owner.id, isRootAdmin: false }))?.entryRefusal).toBe('CONTEST_FULL');
   });
 
   it('says ENTRIES_CLOSED once the contest\'s event has started, though the contest still reads Open and the team has entries left, and the create refuses it', async () => {

@@ -21,7 +21,7 @@ export type EntryEditStep = { label: string; to: string };
  * The viewer's next step in one current contest (#1763), as League Home's row offers it:
  * - `start`: not entered and open, Make your picks starts an entry on its pick screen (#1739)
  * - `entered`: in it, Edit picks (or Finish your picks) while its entries are open, and Add entry while
- *   the API would take another (`addEntryRefusal`, #4445)
+ *   the API gives no reason against another (`addEntryRefusal`, #4445)
  * - `live`: under way; in a contest picked week by week, the pick screen of the week taking picks
  *   now (`openPickSlot`, #2641). Its places are on its own leaderboard (#4166)
  * - `none`: set up, or closed and not yet live, so nothing to do here
