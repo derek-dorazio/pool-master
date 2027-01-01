@@ -8,6 +8,7 @@ import { StartPrecision } from '@poolmaster/shared/domain';
 import { expect } from '@jest/globals';
 import { bracketFromSeats, PlayInLinkTargetKind, SlotKind, type PlayInLink } from '@poolmaster/shared/domain';
 import { integrationAdapters, cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { kindDefinitionOf } from '../../support/slot-kind-definitions';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -174,7 +175,7 @@ describe('every seeded postseason reads as a bracket (#2182)', () => {
     // (#3693 part 2), the Euro's third-placed seats taking their group each Season.
     expect(competitions).toHaveLength(22);
     for (const competition of competitions) {
-      const slots = competition.slots.map((each) => ({ slotId: each.id, slotKind: each.slotKind, pairing: each.pairing }));
+      const slots = competition.slots.map((each) => ({ slotId: each.id, kindDefinition: kindDefinitionOf(each.slotKind), pairing: each.pairing }));
       const seats = competition.slots.flatMap((each) => each.bracketSeats.map(({ id, ...seat }) => ({ ...seat, seatId: id, slotId: each.id, participantId: null, teamSetAt: null })));
       const links: PlayInLink[] = competition.slots.flatMap((each) => each.playInLinks.map((link) => ({
         slotId: each.id,
@@ -186,7 +187,7 @@ describe('every seeded postseason reads as a bracket (#2182)', () => {
       })));
       const { matches, problems } = bracketFromSeats(slots, seats, links);
       expect({ league: competition.sportLeagueId, problems }).toEqual({ league: competition.sportLeagueId, problems: [] });
-      expect({ league: competition.sportLeagueId, finals: matches.filter((match) => match.slotId === slots.find((each) => each.slotKind === SlotKind.FINAL)?.slotId).length }).toEqual({ league: competition.sportLeagueId, finals: 1 });
+      expect({ league: competition.sportLeagueId, finals: matches.filter((match) => match.slotId === slots.find((each) => each.kindDefinition.code === SlotKind.FINAL)?.slotId).length }).toEqual({ league: competition.sportLeagueId, finals: 1 });
     }
   });
 });

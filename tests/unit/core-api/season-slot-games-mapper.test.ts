@@ -3,9 +3,10 @@ import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindi
 import { SeasonSlotGamesResponseSchema } from '@poolmaster/shared/dto';
 import { toSeasonSlotGamesDto } from '../../../packages/core-api/src/mappers/season-slot-games.mapper';
 import { toProviderSyncFindingDto } from '../../../packages/core-api/src/mappers/sync-findings.mapper';
+import { withKindDefinition } from '../../support/sync-finding-definitions';
 
 const AT = new Date('2027-12-01T12:00:00.000Z');
-const UNPLACED: ProviderSyncFinding = {
+const UNPLACED: ProviderSyncFinding = withKindDefinition({
   id: '5f0c8a8e-5a0e-4c1e-9d43-2f6f8e3e4b10',
   kind: ProviderSyncFindingKind.GAMES_UNPLACED,
   severity: ProviderSyncFindingSeverity.INFO,
@@ -30,7 +31,7 @@ const UNPLACED: ProviderSyncFinding = {
   seenCount: 1,
   statusChangedAt: AT,
   statusChangedBy: null,
-};
+});
 
 describe('toSeasonSlotGamesDto', () => {
   it('writes the slot\'s window and each game\'s start as ISO strings, with its teams, the slot it is confirmed on and whether it is proposed', () => {

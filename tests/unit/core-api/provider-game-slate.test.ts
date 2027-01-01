@@ -315,7 +315,7 @@ describe('ProviderGameSlateService', () => {
       await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: [series(twoAt, fedAt)] });
       expect((await kickoffs(store, event.id))[1]).toEqual([3, fedAt.toISOString()]);
       expect(released).toEqual([['s3']]);
-      expect(flagged).toEqual([['s3', 'FILL_REPLACED']]);
+      expect(flagged).toEqual([['s3', 'ADMIN_FILL_REPLACED']]);
     });
 
     it('writes nothing again when every later Game already holds its game\'s start', async () => {

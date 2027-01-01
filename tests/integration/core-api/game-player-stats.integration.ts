@@ -1256,7 +1256,7 @@ describe('a player\'s box score stat a root admin enters on a real event (#3284)
     expect(await values()).toEqual(['PASSING_TOUCHDOWNS=4', 'PASSING_YARDS=305']);
     const [held] = await overrides();
     expect(held).toMatchObject({ kind: AdminOverrideKind.CORRECTION, status: AdminOverrideStatus.OPEN, playerStat: { stat: SportStat.PASSING_TOUCHDOWNS } });
-    expect(findings.raiseOverrideFlags).toHaveBeenLastCalledWith(expect.objectContaining({ flags: [{ overrideId: held.id, flag: 'FEED_DISAGREES' }] }));
+    expect(findings.raiseOverrideFlags).toHaveBeenLastCalledWith(expect.objectContaining({ flags: [{ overrideId: held.id, flag: 'FEED_DISAGREES_WITH_OVERRIDE' }] }));
 
     await read([{ stat: SportStat.PASSING_TOUCHDOWNS, value: 4 }, { stat: SportStat.PASSING_YARDS, value: 305 }]);
 

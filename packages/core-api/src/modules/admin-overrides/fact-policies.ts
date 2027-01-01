@@ -316,7 +316,7 @@ const storedFieldRowPlace = z.object({ position: z.coerce.number().int(), displa
 /**
  * A field row's place in its event (#3284): written by the score sync where the feed states it (a
  * stroke play feed's leaderboard, #2352), a correction when a root admin enters it. Only where the
- * event's place is fed (`eventPlaceIsFed`): a place worked out from results is never entered. Any
+ * event's place is fed (`ScoringFamilyDefinition.feedStatesPlace`): a place worked out from results is never entered. Any
  * stated place is a full one; the same position shown another way ("3" against "T3") is another value.
  */
 const fieldRowPlace: AdminOverrideFactPolicy<FieldRowPlace> = {

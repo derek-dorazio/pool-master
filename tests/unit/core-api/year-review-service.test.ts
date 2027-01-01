@@ -20,12 +20,13 @@ import type { CupIdentityView } from '../../../packages/core-api/src/modules/cup
 import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
 import type { SquadYearView } from '../../../packages/core-api/src/modules/history/history-views';
 import { YearReviewService } from '../../../packages/core-api/src/modules/history/year-review-service';
-import { PlanEntitlementsService } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
 import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
 import { fakeLogger } from '../../support/fake-logger';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
+import { createPlanEntitlements } from '../../../packages/core-api/src/modules/plans/wiring';
+import { PLAN_DEFINITION_PORTS } from '../../support/plan-entitlements';
 
 /** The row's own squad, which the email reads from the squad year, not the row. */
 const ROW_SQUAD = { id: 'row-squad', name: 'Row squad' } as Squad;
@@ -67,7 +68,7 @@ describe('YearReviewService', () => {
     return new YearReviewService({
       history: { getLeagueSquadYears: async () => squadYears },
       leagues: world.leagueRepo(),
-      planEntitlements: new PlanEntitlementsService({ leagues: world.leagueRepo(), readConfig: () => PLAN_SETTINGS.defaults({}) }),
+      planEntitlements: createPlanEntitlements({ leagues: world.leagueRepo(), ...PLAN_DEFINITION_PORTS }, () => PLAN_SETTINGS.defaults({})),
       squadMemberships: world.squadMembershipRepo(),
       users: world.userRepo(),
       email: email ?? new EmailService({ now: () => new Date(),

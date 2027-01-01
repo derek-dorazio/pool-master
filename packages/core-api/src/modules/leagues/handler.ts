@@ -14,7 +14,7 @@ import type {
   UpdateCustomerLeaguePlanRequest,
 } from '@poolmaster/shared/dto';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
-import { leagueGiftEndsAt, type LeaguePlanService } from '../plans/league-plan-service';
+import type { LeaguePlanService } from '../plans/league-plan-service';
 import { toLeagueContextResponse, toLeagueDto } from '../../mappers/leagues.mapper';
 import { mapLeagueMembershipToDto } from '../../mappers/leagues-extra.mapper';
 import { sendError } from '../../core/error-handler';
@@ -38,7 +38,7 @@ export function createLeagueHandlers(
 ) {
   /** A league as the API returns it, with what its plan allows under the current plan settings. */
   const leagueDto = (league: League) =>
-    toLeagueDto(league, planEntitlements.forLeagueRow(league), leagueGiftEndsAt(league, now()));
+    toLeagueDto(league, planEntitlements.forLeagueRow(league), planEntitlements.giftEndsAt(league, now()));
 
   return {
     listLeagues,

@@ -14,17 +14,20 @@ import type {
   BackgroundJobClose,
   BackgroundJobRepository,
   BackgroundJobRequeue,
+  BackgroundJobTypeDefinitionReader,
   ProviderSyncRunRepository,
   SportEventRepository,
   SportLeagueRepository,
 } from '@poolmaster/shared/db';
 import {
-  ACTIVITY_ATTENTION,
+  activityAttention,
   backgroundJobTypesNeedingAdmin,
   canCloseBackgroundJob,
   canRetryBackgroundJob,
   type BackgroundJob,
   type BackgroundJobActivityFilter,
+  type BackgroundJobKind,
+  type BackgroundJobType,
   type EventNameFields,
   onlyOne,
 } from '@poolmaster/shared/domain';
@@ -89,6 +92,8 @@ export interface ActivityScopeName {
  */
 export interface ActivityJob {
   job: BackgroundJob;
+  /** What the job is about, from its type's definition (#4422). */
+  kind: BackgroundJobKind;
   syncRunIds: string[];
   sportLeague: ActivityScopeName | null;
   /** The event, named as every read names one (#2314). */
@@ -103,6 +108,8 @@ export interface ActivityJob {
 export class ActivityService {
   constructor(private readonly deps: {
     jobs: Pick<BackgroundJobRepository, 'findActivity' | 'findAttentionActivity' | 'findOpenFailedOfTypes' | 'countOpenFailedOfTypesByScope' | 'closeFailed'>;
+    /** What each job type is (#4422): its kind, and what its failure for good means. */
+    backgroundJobTypeDefinitions: BackgroundJobTypeDefinitionReader;
     syncRuns: Pick<ProviderSyncRunRepository, 'findByBackgroundJobIds'>;
     sportEvents: Pick<SportEventRepository, 'findNames' | 'findRowsByIds' | 'findIdsOfSportLeague'>;
     sportLeagues: Pick<SportLeagueRepository, 'findNames'>;
@@ -117,20 +124,20 @@ export class ActivityService {
   }
 
   /**
-   * The jobs a root admin acts on (#3297), Activity's default view: those `ACTIVITY_ATTENTION`
+   * The jobs a root admin acts on (#3297), Activity's default view: those `activityAttention`
    * names (failed, syncs, started by a person) in the same window and scope.
    */
   async listAttention(filters: ActivityFilters): Promise<ActivityJob[]> {
-    return this.present(await this.deps.jobs.findAttentionActivity(await this.scope(filters), ACTIVITY_ATTENTION));
+    return this.present(await this.deps.jobs.findAttentionActivity(await this.scope(filters), activityAttention(this.deps.backgroundJobTypeDefinitions.allDefinitions())));
   }
 
   /**
    * The jobs that failed for good and need a root admin (#3309), most recently failed first: of a
-   * type whose final failure is NEEDS_ADMIN (`BACKGROUND_JOB_FINAL_FAILURE`), and still open, so
+   * type whose final failure is NEEDS_ADMIN (`BackgroundJobTypeDefinition.finalFailure`), and still open, so
    * not since run again, done by a newer job of their subject, or closed. Findings shows them.
    */
   async listOpenFailures(): Promise<ActivityJob[]> {
-    return this.present(await this.deps.jobs.findOpenFailedOfTypes(backgroundJobTypesNeedingAdmin()));
+    return this.present(await this.deps.jobs.findOpenFailedOfTypes(this.typesNeedingAdmin()));
   }
 
   /**
@@ -140,7 +147,7 @@ export class ActivityService {
    * event alone.
    */
   async countOpenFailuresByLeague(): Promise<Array<{ sportLeagueId: string | null; count: number }>> {
-    const scopes = await this.deps.jobs.countOpenFailedOfTypesByScope(backgroundJobTypesNeedingAdmin());
+    const scopes = await this.deps.jobs.countOpenFailedOfTypesByScope(this.typesNeedingAdmin());
     const eventIds = unique(scopes.filter((scope) => scope.sportLeagueId === null).map((scope) => scope.sportEventId ?? undefined));
     const events = eventIds.length === 0 ? [] : await this.deps.sportEvents.findRowsByIds(eventIds);
     const leagueOfEvent = new Map(events.map((event) => [event.id, event.sportLeagueId]));
@@ -150,6 +157,11 @@ export class ActivityService {
       byLeague.set(leagueId, (byLeague.get(leagueId) ?? 0) + scope.count);
     }
     return [...byLeague].map(([sportLeagueId, count]) => ({ sportLeagueId, count }));
+  }
+
+  /** The job types whose failure for good needs a root admin (#3309): the one rule the list and its count share. */
+  private typesNeedingAdmin(): BackgroundJobType[] {
+    return backgroundJobTypesNeedingAdmin(this.deps.backgroundJobTypeDefinitions.allDefinitions());
   }
 
   /**
@@ -219,6 +231,7 @@ export class ActivityService {
       const leagueName = leagueId === undefined ? undefined : leagueNames.get(leagueId);
       return {
         job,
+        kind: this.deps.backgroundJobTypeDefinitions.definitionOf(job.type).kind,
         syncRunIds: runIdsByJob.get(job.id) ?? [],
         sportLeague: leagueId === undefined || leagueName === undefined ? null : { id: leagueId, name: leagueName },
         sportEvent: event ? { id: event.id, name: event.name, weekName: event.weekName } : null,

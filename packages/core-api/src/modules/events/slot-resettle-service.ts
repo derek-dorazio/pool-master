@@ -3,7 +3,7 @@
  * is settled again. The feed's new value is always stored and settled results stay frozen until
  * then. A correction re-settles the slot by itself (#3060): its finding's raise queues the slot's
  * job half an hour out (`resettleCorrectedSlotHandler`), and the root admins are emailed how it
- * ended. A root admin may also re-settle the slot here from its findings (`RESETTLE_FINDING_KINDS`).
+ * ended. A root admin may also re-settle the slot here from its findings (`isResettleFindingKind`).
  *
  * Every contest covering the slot is settled again through the one settlement path
  * (`ContestSettlementService.resettleContest`), completed ones included. A slot in a championship

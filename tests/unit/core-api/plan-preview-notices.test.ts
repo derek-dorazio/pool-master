@@ -12,7 +12,6 @@ import { PlanPreviewNotices, PlanPreviewNoticesSweep } from '../../../packages/c
 import { planPreviewEndingJobHandler } from '../../../packages/core-api/src/modules/notifications/plan-preview-ending-job-handler';
 import { LeaguePlanService } from '../../../packages/core-api/src/modules/plans/league-plan-service';
 import { moveEndedPlansToFreeJobHandler } from '../../../packages/core-api/src/modules/plans/move-ended-plans-job';
-import { PlanEntitlementsService } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
 import { emailServiceInto } from '../../support/email-service';
 import { expectDefined } from '../../support/expect-defined';
@@ -21,7 +20,10 @@ import { inMemoryEmailMessages, type InMemoryEmailMessages } from '../../support
 import { failFirstOutboxWrite } from '../../support/outbox-failures';
 import { inMemoryLeagueWorld, type InMemoryLeagueWorld } from '../../support/in-memory-league-world';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
+import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
+import { createPlanEntitlements } from '../../../packages/core-api/src/modules/plans/wiring';
+import { PLAN_DEFINITION_PORTS } from '../../support/plan-entitlements';
 
 /** 2:30pm US Eastern (daylight time) on Saturday 2027-04-24: the preview period ends. */
 const ENDS_AT = new Date('2027-04-24T18:30:00.000Z');
@@ -45,7 +47,7 @@ describe('PlanPreviewNotices', () => {
 
   function notices(overrides: { findPlansEndingFails?: boolean; hasEndedFails?: boolean; commissionerReadFails?: boolean } = {}) {
     const logger = fakeLogger();
-    const planEntitlements = new PlanEntitlementsService({ leagues: world.leagues, readConfig: () => PLAN_SETTINGS.defaults({}) });
+    const planEntitlements = createPlanEntitlements({ leagues: world.leagues, ...PLAN_DEFINITION_PORTS }, () => PLAN_SETTINGS.defaults({}));
     const jobRows = inMemoryBackgroundJobs();
     const leagues = {
       ...world.leagues,
@@ -73,7 +75,7 @@ describe('PlanPreviewNotices', () => {
     const plans = new LeaguePlanService({ now: () => new Date(), leagues: world.leagues, planEntitlements });
     /** Runs every job queued, at `now`. */
     const runJobs = async (now: Date): Promise<void> => {
-      await new BackgroundJobRunner({ tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
+      await new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
         unitOfWork: passThroughUnitOfWork,
         jobs: jobRows,
         handlers: jobHandlers({

@@ -17,7 +17,7 @@ import type { FieldStanding } from '@poolmaster/shared/db';
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import type { FieldRowPlace } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
 import { FieldRowPlaceEntry } from '../../../packages/core-api/src/modules/events/field-row-place-entry';
-import { eventPlaceIsFed } from '../../../packages/core-api/src/modules/scoring-families/event-place-source';
+import { scoringFamilyDefinitions } from '../../support/scoring-family-definitions';
 import { factAt, standingOverrideOn } from '../../support/standing-overrides';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
@@ -63,6 +63,7 @@ function entry({ family = ScoringFamily.STROKE_PLAY, standing = fedStanding(), s
     sportEvents: { findScoringFamily: async (id) => (id === EVENT_ID ? event : null) },
     field: { findById: async (id) => (id === ROW_ID && onField ? { id: ROW_ID, sportEventId: EVENT_ID } as Awaited<ReturnType<ConstructorParameters<typeof FieldRowPlaceEntry>[0]['field']['findById']>> : null) },
     fieldGames: { findStandingsOfRows: async (ids) => { steps.push('read standing'); return standings.filter((each) => ids.includes(each.sportEventParticipantId)); } },
+    scoringFamilyDefinitions,
     places: { writePlace },
     overrides,
     entries: new AdminOverrideEntries({ years: OPEN_CHAMPIONSHIP_YEARS, overrides }),
@@ -70,18 +71,6 @@ function entry({ family = ScoringFamily.STROKE_PLAY, standing = fedStanding(), s
   });
   return { placeEntry, writePlace, opened, closed, steps, standings };
 }
-
-describe('eventPlaceIsFed', () => {
-  it('answers fed only for a stroke play event: a race\'s and a bracket\'s places are worked out from results, on a test event as on any', () => {
-    const answers = Object.values(ScoringFamily).map((scoringFamily) => [scoringFamily, eventPlaceIsFed({ scoringFamily })]);
-
-    expect(answers).toEqual([
-      [ScoringFamily.STROKE_PLAY, true],
-      [ScoringFamily.FINISH_POSITION, false],
-      [ScoringFamily.HEAD_TO_HEAD, false],
-    ]);
-  });
-});
 
 describe('FieldRowPlaceEntry', () => {
   it('saves a place over the feed\'s on a synced stroke play event as the admin\'s, shown "T2" when tied, and opens a CORRECTION override on the field row with the admin and the note', async () => {

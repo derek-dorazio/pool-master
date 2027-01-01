@@ -197,7 +197,7 @@ describe('SeasonScheduleStateService.fromFeed', () => {
 
     const fed = await service.fromFeed({ sportLeagueId: LEAGUE, sportLeagueSeasonId: SEASON }, SeasonScheduleState.INCOMPLETE, FEED);
 
-    expect(fed).toMatchObject({ from: SeasonScheduleState.COMPLETE, to: SeasonScheduleState.INCOMPLETE, override: { id: 'standing', outcome: { decision: 'CLOSE_ENTRY_AND_WRITE', flag: 'FILL_REPLACED' } } });
+    expect(fed).toMatchObject({ from: SeasonScheduleState.COMPLETE, to: SeasonScheduleState.INCOMPLETE, override: { id: 'standing', outcome: { decision: 'CLOSE_ENTRY_AND_WRITE', flag: 'ADMIN_FILL_REPLACED' } } });
     expect(writes(written)).toEqual([[SeasonScheduleState.INCOMPLETE, 'FEED', [{ overrideId: 'standing', effect: 'CLOSE', reason: AdminOverrideCloseReason.FEED_STATED, closedValue: SeasonScheduleState.COMPLETE }], []]]);
   });
 

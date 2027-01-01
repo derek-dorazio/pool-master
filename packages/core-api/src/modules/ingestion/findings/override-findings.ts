@@ -8,13 +8,7 @@
 import type { ProviderSyncFindingRepository } from '@poolmaster/shared/db';
 import { ProviderSyncFindingKind, ProviderSyncFindingSeverity } from '@poolmaster/shared/domain';
 import type { Clock } from '../../../core/clock';
-import { AutoWriteFlag, type AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
-
-/** The finding each flag of an automatic write on a root admin's override raises (#3281). */
-const OVERRIDE_FLAG_KINDS = {
-  [AutoWriteFlag.FEED_DISAGREES]: ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE,
-  [AutoWriteFlag.FILL_REPLACED]: ProviderSyncFindingKind.ADMIN_FILL_REPLACED,
-} as const satisfies { readonly [Flag in AutoWriteFlag]: ProviderSyncFindingKind };
+import type { AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
 
 export interface OverrideFindingsDeps {
   repository: Pick<ProviderSyncFindingRepository, 'raise' | 'resolveOpenOfOverrides'>;
@@ -35,7 +29,7 @@ export class OverrideFindings {
   async raiseOverrideFlags(input: { sportLeagueId: string; sportEventId: string | null; flags: readonly AdminOverrideFlagRaise[] }): Promise<void> {
     if (input.flags.length === 0) return;
     await this.deps.repository.raise(input.flags.map(({ overrideId, flag }) => ({
-      kind: OVERRIDE_FLAG_KINDS[flag],
+      kind: flag,
       severity: ProviderSyncFindingSeverity.WARNING,
       sportLeagueId: input.sportLeagueId,
       sportEventId: input.sportEventId,

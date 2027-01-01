@@ -20,8 +20,28 @@
  * definition, never this reader.
  */
 
+import type {
+  ApiErrorDefinition,
+  BackgroundJobType,
+  BackgroundJobTypeDefinition,
+  ContestType,
+  ContestTypeDefinition,
+  LeaguePaymentKind,
+  LeaguePaymentKindDefinition,
+  LeaguePlan,
+  LeaguePlanDefinition,
+  ListedProviderSyncFindingActionDefinition,
+  PlanFeature,
+  PlanFeatureDefinition,
+  ProviderSyncFindingAction,
+  ProviderSyncFindingKind,
+  ProviderSyncFindingKindDefinition,
+  ScoringFamily,
+  ScoringFamilyDefinition,
+  SlotKind,
+  SlotKindDefinition,
+} from '../domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
-import type { ApiErrorDefinition, ContestType, ContestTypeDefinition } from '../domain';
 
 /**
  * The definition of one member, by its code. Where a set's definition is a union discriminated on
@@ -64,6 +84,74 @@ export interface DefinitionReader<Code extends string, Definition extends { read
  * settings (`ContestConfigurationRepository`).
  */
 export type ContestTypeDefinitionReader = DefinitionReader<ContestType, ContestTypeDefinition>;
+
+/**
+ * What each background job type is (#4422): its Activity kind, whether its tries are provider sync
+ * runs, and what its failure for good means. Facts of the type, fixed between deployments; one that
+ * can change while the app runs, or belongs to one job, is a table column, not an entry here. The
+ * job runner, the job repository, Activity and the job retention ask it, as a job holds its type's
+ * code alone.
+ * Don't use for: a job's own state (`BackgroundJobRepository`), a retry wait or a lease
+ * (`SystemConfig`), or a type's payload, scope or handler, which are code in their own registries.
+ */
+export type BackgroundJobTypeDefinitionReader = DefinitionReader<BackgroundJobType, BackgroundJobTypeDefinition>;
+
+/**
+ * What each scoring family is (#4420): whether its feed states places, and which results it
+ * stores. An event holds its family's code, so a service that needs one of these facts about an
+ * event asks it here: the place, golf round and race result entries, and the live standings email.
+ * Don't use for: what a family does, which is the module that scores it (`scoringFamilyForEvent`)
+ * and the slot completion rule (`isSlotPlayComplete`); or a sport league's own settings.
+ */
+export type ScoringFamilyDefinitionReader = DefinitionReader<ScoringFamily, ScoringFamilyDefinition>;
+
+/**
+ * What each sync finding kind is (#4423): the actions it offers, the rows of ours it names, and
+ * the groups of kinds it is one of. The findings adapter asks it to attach `kindDefinition` to a
+ * finding; a service asks it for a raise, which holds only the kind, and for the kinds of a group.
+ * Don't use for: a finding in hand (`finding.kindDefinition`), the actions one finding offers now
+ * (`AdminOverrideOffers.findingOffersOf`), or what an action does
+ * (`ProviderSyncFindingActionDefinitionReader`).
+ */
+export type ProviderSyncFindingKindDefinitionReader = DefinitionReader<ProviderSyncFindingKind, ProviderSyncFindingKindDefinition>;
+
+/**
+ * What each action on a sync finding is (#4423): what it changes, whether a row's overrides take
+ * it together, and the finding status it sets. The override offers and actions ask it, and the
+ * findings service for the status an action moves a finding to.
+ * Don't use for: which actions a kind has (`ProviderSyncFindingKindDefinition.actions`), or which
+ * a finding or an override offers now (`AdminOverrideOffers`).
+ */
+export type ProviderSyncFindingActionDefinitionReader = DefinitionReader<ProviderSyncFindingAction, ListedProviderSyncFindingActionDefinition>;
+
+/**
+ * What each kind of competition slot is (#4424): whether a bracket chains it and who plays its
+ * match. The bracket seat adapter asks it to attach `kindDefinition` to a slot's seats; a service
+ * asks it when it holds only a slot's kind.
+ * Don't use for: a league's own slot (`SlotDefinitionReader`), or a Season slot's status.
+ */
+export type SlotKindDefinitionReader = DefinitionReader<SlotKind, SlotKindDefinition>;
+
+/**
+ * What each plan feature is (#4421): its group and the league switch that takes it away. The plan
+ * entitlements service asks it.
+ * Don't use for: the plan a feature starts at, which is a setting (PLAN_CONFIG).
+ */
+export type PlanFeatureDefinitionReader = DefinitionReader<PlanFeature, PlanFeatureDefinition>;
+
+/**
+ * What each league plan is (#4421): whether it is offered yet and the signup gift. The plan
+ * entitlements service asks it.
+ * Don't use for: a plan's caps, features or prices, which are settings.
+ */
+export type LeaguePlanDefinitionReader = DefinitionReader<LeaguePlan, LeaguePlanDefinition>;
+
+/**
+ * What each kind of league payment line is (#4421): whether its payer paid it. The payment history
+ * service asks it.
+ * Don't use for: a league's or a person's payment lines (`LeaguePaymentRepository`).
+ */
+export type LeaguePaymentKindDefinitionReader = DefinitionReader<LeaguePaymentKind, LeaguePaymentKindDefinition>;
 
 /**
  * What each error code is (#4434): its meaning, its kind and whether the same thing can be tried

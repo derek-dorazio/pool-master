@@ -7,6 +7,7 @@
 import { expect } from '@jest/globals';
 import { bracketFromSeats, SlotKind } from '@poolmaster/shared/domain';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { kindDefinitionOf } from '../../support/slot-kind-definitions';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -48,7 +49,7 @@ function seatsOf(slots: Slots, slotKind: SlotKind) {
 
 function bracketOf(slots: Slots) {
   return bracketFromSeats(
-    slots.map((slot) => ({ slotId: slot.id, slotKind: slot.slotKind, pairing: slot.pairing })),
+    slots.map((slot) => ({ slotId: slot.id, kindDefinition: kindDefinitionOf(slot.slotKind), pairing: slot.pairing })),
     slots.flatMap((slot) => slot.bracketSeats.map((seat) => ({ seatId: seat.id, slotId: slot.id, seedGroupId: seat.seedGroupId, seed: seat.seed, matchNumber: seat.matchNumber, startingSideNumber: seat.startingSideNumber, participantId: null, teamSetAt: null }))),
   );
 }

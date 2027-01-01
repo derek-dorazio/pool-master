@@ -1,6 +1,6 @@
 /**
  * FieldRowPlaceEntry — a root admin's place for one field row in its event (#3284, epic #3280): the
- * position and how it is shown ("T3"), where the event's place is fed (`eventPlaceIsFed`). The place
+ * position and how it is shown ("T3"), where the event's place is fed (`ScoringFamilyDefinition.feedStatesPlace`). The place
  * is a correctable fact (rules/domain-model-conventions-rules.md §17 *A fed value and an admin's
  * override*): one `AdminOverride` (FIELD_ROW_PLACE) on the field row, opened in the same request as
  * the write with the admin's note. The score sync then leaves the place as entered until the feed
@@ -10,12 +10,11 @@
  * never refused for where the place comes from.
  */
 import type { FastifyBaseLogger } from 'fastify';
-import type { AdminOverrideRepository, FieldGameRepository, FieldStanding, SportEventParticipantRepository, SportEventRepository } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, FieldGameRepository, FieldStanding, ScoringFamilyDefinitionReader, SportEventParticipantRepository, SportEventRepository } from '@poolmaster/shared/db';
 import { CodedError, AdminOverrideFact, scoreRankOf } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type FieldRowPlace } from '../admin-overrides/fact-policies';
-import { eventPlaceIsFed } from '../scoring-families/event-place-source';
 import { fieldRowPlaceOf, type StrokePlayResultService } from '../scoring-families/stroke-play/stroke-play-result-service';
 import type { ChampionshipYearFrozenRead } from '../championship/year-open';
 
@@ -25,6 +24,8 @@ export interface FieldRowPlaceEntryDeps {
   /** Whether the row's championship year takes no change any more (#4017): nothing is offered then. */
   years: ChampionshipYearFrozenRead;
   sportEvents: Pick<SportEventRepository, 'findScoringFamily'>;
+  /** What the event's scoring family is: whether its feed states places. */
+  scoringFamilyDefinitions: Pick<ScoringFamilyDefinitionReader, 'definitionOf'>;
   field: Pick<SportEventParticipantRepository, 'findById'>;
   /** The row's standing, which holds its place. */
   fieldGames: Pick<FieldGameRepository, 'findStandingsOfRows'>;
@@ -106,7 +107,7 @@ export class FieldRowPlaceEntry {
     return { place, adminOverrideId: override.id };
   }
 
-  /** Whether the event's place is fed, for a row on its field (`eventPlaceIsFed`): the one answer the offer and the entry share. */
+  /** Whether the event's place is fed, for a row on its field (`ScoringFamilyDefinition.feedStatesPlace`): the one answer the offer and the entry share. */
   private async placeIsFed(sportEventId: string, sportEventParticipantId: string): Promise<boolean> {
     const [row, event] = await Promise.all([
       this.deps.field.findById(sportEventParticipantId),
@@ -115,7 +116,7 @@ export class FieldRowPlaceEntry {
     if (row === null || row.sportEventId !== sportEventId || event === null) {
       throw new CodedError('EVENT_PARTICIPANT_NOT_FOUND', `Field row ${sportEventParticipantId} is not on sport event ${sportEventId}'s field.`);
     }
-    return eventPlaceIsFed(event);
+    return this.deps.scoringFamilyDefinitions.definitionOf(event.scoringFamily).feedStatesPlace;
   }
 
   /** The row's standing; null before its first result. */

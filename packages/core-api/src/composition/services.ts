@@ -321,10 +321,12 @@ export function buildSeasonCompetitionStatusService(adapters: ModulePorts, deps:
   });
 }
 
-export function buildProviderSyncFindingService(adapters: ModulePorts, deps: Omit<ProviderSyncFindingServiceDeps, 'repository' | 'slotDefinitions' | 'slotNamePatterns' | 'queuedJobs'>): ProviderSyncFindingService {
+export function buildProviderSyncFindingService(adapters: ModulePorts, deps: Omit<ProviderSyncFindingServiceDeps, 'repository' | 'kindDefinitions' | 'actionDefinitions' | 'slotDefinitions' | 'slotNamePatterns' | 'queuedJobs'>): ProviderSyncFindingService {
   return new ProviderSyncFindingService({
     ...deps,
     repository: adapters.providerSyncFindings,
+    kindDefinitions: adapters.syncFindingKindDefinitions,
+    actionDefinitions: adapters.syncFindingActionDefinitions,
     queuedJobs: adapters.backgroundJobs,
     slotDefinitions: adapters.slotDefinitions,
     slotNamePatterns: adapters.providerDefinitionMappings,
@@ -423,6 +425,7 @@ export function buildProviderDocumentScopes(adapters: ModulePorts): ProviderDocu
  */
 export function buildAdminOverrideOffers(adapters: ModulePorts, now: Clock): AdminOverrideOffers {
   return new AdminOverrideOffers({
+    actionDefinitions: adapters.syncFindingActionDefinitions,
     overrides: adapters.adminOverrides,
     facts: storedFactReads(createAdminOverrideFactReads({ eventGames: createEventGamesReader(adapters), gameResults: createGameResultsReader(adapters), slots: adapters.slotStatuses, contests: adapters.contests, fieldRows: adapters.sportEventParticipants, fieldGames: adapters.fieldGames, seasons: adapters.sportLeagueSeasons, participants: adapters.participants, valuations: adapters.sportEventSlotParticipantValuations, events: adapters.sportEvents, boxScores: adapters.gamePlayerStats, polls: adapters.weekPolls, rankedContests: adapters.contests, now })),
     years: adapters.frozenPlaces,
@@ -733,6 +736,7 @@ export function modulePorts(owners: Owners) {
     gamePicks: buildGamePicks(owners),
     rosterPicks: buildRosterPicks(owners),
     eventSetSlots: buildEventSetSlots(owners),
+    slotKindDefinitions: owners.sportCatalog.slotKindDefinitions,
     seasonSlotSeats: buildSeasonSlotSeats(owners),
     seasonSlotEvents: buildSeasonSlotEvents(owners),
     syncSlots: buildSyncSlots(owners),

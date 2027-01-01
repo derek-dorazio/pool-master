@@ -52,6 +52,7 @@ import { endOfAnswer, jobsOfAnswer } from '../../support/job-answers';
 import { syncedBy, eventsMappingOf } from '../../support/selected-mapping';
 import { NO_WEEK_POLLS } from '../../support/week-polls';
 import type { WholeSportLeague } from '../../support/sport-league-reads';
+import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
 
 /** A Season import that met no root admin's start fill (#3498). */
@@ -233,7 +234,7 @@ function build(options: {
   }), { parts: viaJobHandler });
   // The job's parts as the runner runs them, for a test about what the job does.
   const sync = Object.assign(job, { run: (...args: Parameters<LeagueEventsSync['parts']>) => viaJobHandler(() => inParts(job.parts(...args))) });
-  const runner = new BackgroundJobRunner({ tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, 
+  const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, 
     unitOfWork: passThroughUnitOfWork,
     jobs,
     handlers: jobHandlers({ SYNC_LEAGUE_EVENTS: { parts: (payload, context) => job.parts(payload, context) } }),
@@ -319,14 +320,14 @@ describe('LeagueEventsSync', () => {
         fromFeed: (incoming) => {
           call += 1;
           return call === 1
-            ? { from: SeasonScheduleState.COMPLETE, to: incoming, override: { id: 'replaced', outcome: { decision: 'CLOSE_ENTRY_AND_WRITE', effect: { overrideId: 'replaced', effect: 'CLOSE', reason: AdminOverrideCloseReason.FEED_STATED, closedValue: SeasonScheduleState.COMPLETE }, flag: 'FILL_REPLACED' } } }
+            ? { from: SeasonScheduleState.COMPLETE, to: incoming, override: { id: 'replaced', outcome: { decision: 'CLOSE_ENTRY_AND_WRITE', effect: { overrideId: 'replaced', effect: 'CLOSE', reason: AdminOverrideCloseReason.FEED_STATED, closedValue: SeasonScheduleState.COMPLETE }, flag: 'ADMIN_FILL_REPLACED' } } }
             : { from: SeasonScheduleState.INCOMPLETE, to: incoming, override: { id: 'agreed', outcome: { decision: 'CLOSE_ENTRY_AGREED', effect: { overrideId: 'agreed', effect: 'CLOSE', reason: AdminOverrideCloseReason.FEED_STATED, closedValue: null }, flag: null } } };
         },
       });
 
       await sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: league.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
 
-      expect(findings.raiseOverrideFlags.mock.calls).toEqual([[{ sportLeagueId: league.id, sportEventId: null, flags: [{ overrideId: 'replaced', flag: 'FILL_REPLACED' }] }]]);
+      expect(findings.raiseOverrideFlags.mock.calls).toEqual([[{ sportLeagueId: league.id, sportEventId: null, flags: [{ overrideId: 'replaced', flag: 'ADMIN_FILL_REPLACED' }] }]]);
       expect(findings.resolveOfClosedOverrides.mock.calls).toEqual([[['replaced']], [['agreed']]]);
       const details = syncRuns.move.mock.calls.at(-1)?.[1].details as { writeDiagnostics: { rows: Array<{ adminOverrideId?: string; entityType: string; disposition: string; internalId?: string; before?: unknown; after?: unknown }> } };
       expect(details.writeDiagnostics.rows.filter((row) => row.entityType === SyncWriteSubject.ADMIN_OVERRIDE).map(({ adminOverrideId, disposition, internalId, before, after }) => [adminOverrideId, disposition, internalId, before, after])).toEqual([

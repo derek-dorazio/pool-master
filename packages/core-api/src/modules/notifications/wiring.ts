@@ -54,6 +54,7 @@ import type {
   StandingsEmailPositionRepository,
   UserRepository,
   ContestTypeDefinitionReader,
+  ScoringFamilyDefinitionReader,
 } from '@poolmaster/shared/db';
 import type { EntryWithSquadReads } from '../contest-entries';
 import type { GamePickReads } from '../contest-entry-picks/game-picks';
@@ -62,6 +63,8 @@ import type { GamePickReads } from '../contest-entry-picks/game-picks';
 export interface NotificationPorts {
   /** What each contest type is (#4419). */
   readonly contestTypeDefinitions: ContestTypeDefinitionReader;
+  /** What each scoring family is (#4420). */
+  readonly scoringFamilyDefinitions: ScoringFamilyDefinitionReader;
   readonly eventSetSlots: EventSetSlotReads;
   readonly contestConfigurations: Pick<ContestConfigurationRepository, 'findRosterRulesByContest' | 'findRulesByContest' | 'findRulesByContests' | 'findScoringDefinitionByContest' | 'findSummarySettingsByContest'>;
   readonly contestEntries: Pick<ContestEntryRepository, 'findEntrants' | 'findEntrantsOfSlot' | 'findToRemind' | 'findWithTiebreakerGuessOnSlot'>;
@@ -243,7 +246,7 @@ export function createEntryReceipts(ports: Pick<NotificationPorts, 'leagues' | '
 }
 
 /** Live standings (#877), told by jobs a results write queues (#2849), not by a sweep. */
-export function createLiveStandings(ports: Pick<NotificationPorts, 'eventSetSlots' | 'contestTypeDefinitions' | 'sportEventParticipants' | 'contestEntrySlotStandings' | 'contests' | 'leagues' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEventRounds' | 'sportEvents' | 'squadMemberships' | 'standingsEmailPositions' | 'users'>, options: {
+export function createLiveStandings(ports: Pick<NotificationPorts, 'eventSetSlots' | 'contestTypeDefinitions' | 'scoringFamilyDefinitions' | 'sportEventParticipants' | 'contestEntrySlotStandings' | 'contests' | 'leagues' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEventRounds' | 'sportEvents' | 'squadMemberships' | 'standingsEmailPositions' | 'users'>, options: {
   email: EmailService;
   jobs: JobRequests;
   readConfig: () => EmailConfig;
@@ -255,6 +258,7 @@ export function createLiveStandings(ports: Pick<NotificationPorts, 'eventSetSlot
 }): LiveStandings {
   return new LiveStandings({
     contestTypeDefinitions: ports.contestTypeDefinitions,
+    scoringFamilyDefinitions: ports.scoringFamilyDefinitions,
     contests: ports.contests,
     sportEvents: ports.sportEvents,
     eventField: createEventFieldReader(ports),

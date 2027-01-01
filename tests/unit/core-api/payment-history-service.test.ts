@@ -4,6 +4,7 @@ import { PaymentHistoryService } from '../../../packages/core-api/src/modules/bi
 import { buildContest, buildLeague, buildUser } from '../../factories';
 import { fakeLogger } from '../../support/fake-logger';
 import { mockFn } from '../../support/mock-fn';
+import { leaguePaymentKindDefinitions } from '../../../packages/core-api/src/composition/definitions';
 
 // Payment history (#987): a league's payments for its commissioners, each joined to its contest and
 // its payer, with a root admin's grant shown without the staff member who gave it, and a user's own
@@ -25,6 +26,7 @@ function service({ league = [], payer = [] }: { league?: LeaguePaymentLine[]; pa
   const findUsers = jest.fn(async (ids: readonly string[]) => [casey, staff].filter((user) => ids.includes(user.id)));
   const findContests = jest.fn(async (ids: readonly string[]) => [contest].filter((row) => ids.includes(row.id)));
   const history = new PaymentHistoryService({
+    paymentKinds: leaguePaymentKindDefinitions,
     payments: { listForLeague: async () => league, listForPayer },
     contests: { findRowsByIds: findContests },
     users: { findByIds: findUsers },
