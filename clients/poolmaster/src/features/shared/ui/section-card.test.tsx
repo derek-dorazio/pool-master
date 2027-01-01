@@ -427,6 +427,19 @@ describe("SectionRow setting layout", () => {
 
     expect(within(screen.getByTestId("results")).getByRole("button", { name: "Turn off" })).toBeInTheDocument();
   });
+
+  it("ends a value and the line under it at the row's right edge, where any other row starts both at the left", () => {
+    const event = { kind: "text", text: "Masters Tournament", detail: { kind: "text", text: "Augusta National" } } as const;
+    render(
+      <SectionRows>
+        <SectionRow layout="setting" name="Event" testId="setting" value={event} />
+        <SectionRow name="Event" testId="plain" value={event} />
+      </SectionRows>,
+    );
+
+    expect(within(screen.getByTestId("setting")).getByText((_words, element) => element?.getAttribute("data-align") === "end")).toHaveTextContent("Masters TournamentAugusta National");
+    expect(within(screen.getByTestId("plain")).getByText((_words, element) => element?.getAttribute("data-align") === "start")).toHaveTextContent("Masters TournamentAugusta National");
+  });
 });
 
 describe("SectionRow stacked layout", () => {

@@ -289,6 +289,7 @@ export const RowValues: Story = {
       <SectionRows>
         <SectionRow layout="setting" name="Clock" value="24 hour" />
         <SectionRow layout="setting" name="Status" value={{ kind: "status", enumName: "UserStatus", value: UserStatus.ACTIVE }} />
+        <SectionRow layout="setting" name="Event" value={{ kind: "text", text: "Masters Tournament · Augusta National", detail: { kind: "labelledDate", label: "Starts", value: "2027-04-08T12:00:00.000Z" } }} />
         <SectionRow layout="setting" name="Description" valueNone="Not set" />
         <SectionRow layout="setting" name="Commissioners" valueState="loading" />
         <SectionRow layout="setting" name="Favorite sports" valueState="failed" />

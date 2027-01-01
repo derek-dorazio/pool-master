@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react"
 import { Link } from "react-router";
 import { Button } from "./button";
 import { cn, TOP_EDGE_WHEN_REFUSED } from "./class-names";
-import { FactValue } from "./fact-kinds";
+import { AlignedFactValue } from "./fact-kinds";
 import { FilterPicker, type FilterPickerProps } from "./filter-picker";
 import { HeadingFrame } from "./heading";
 import { HelpTip, type WordsHelp } from "./help-tip";
@@ -407,11 +407,11 @@ interface LinkableSectionRowProps {
 }
 
 /** The value as the row draws it, in every layout; null for a row with none. The row keeps its height whichever it is. */
-function drawnValue({ value, valueNone, valueState }: RowValue): ReactNode {
+function drawnValue({ value, valueNone, valueState }: RowValue, align: "start" | "end"): ReactNode {
   if (valueState === "loading") return <span className="inline-flex h-5 items-center align-top"><PlaceholderBar className="w-24" testId="section-row-value-loading" /></span>;
   const quietWords = valueState === "failed" ? displayString("page.shared.sectionRowValueFailed") : valueNone;
   if (quietWords !== undefined) return <span className="font-normal text-muted-foreground" data-value-state={valueState ?? "none"}>{quietWords}</span>;
-  return isFact(value) ? <FactValue fact={value} /> : value;
+  return isFact(value) ? <AlignedFactValue align={align} fact={value} /> : value;
 }
 
 /**
@@ -475,7 +475,7 @@ export function SectionRow({
   valueState,
   valueTestId,
 }: SectionRowProps) {
-  const value = drawnValue({ value: givenValue, valueNone, valueState } as RowValue);
+  const value = drawnValue({ value: givenValue, valueNone, valueState } as RowValue, layout === "setting" ? "end" : "start");
   const linkRef = useRef<HTMLAnchorElement>(null);
   const rowRef = useRef<HTMLElement>(null);
   const nameId = useId();
