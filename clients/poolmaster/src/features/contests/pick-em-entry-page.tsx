@@ -5,6 +5,7 @@ import type { ContestDetailDto, ContestEntryDetailDto, GamePicksResponse } from 
 import {
   Notice,
   formatDateTimeDisplay,
+  formatScoredPoints,
   PicksSavedLine,
   SectionCard,
   StatStrip,
@@ -12,7 +13,6 @@ import {
 } from '@/features/shared/ui';
 import { buildHowToPlayFormatPath } from '@/features/event-pages/event-page-paths';
 import { extractErrorMessage } from '@/lib/errors';
-import { formatEntryScore } from './bracket-layout';
 import type { ContestCoveredSlot } from './contest-events';
 import { ContestEntryFrame } from './contest-header';
 import { EntryFinishCard } from './entry-finish-card';
@@ -155,8 +155,8 @@ function WeekPicks({ closes, contest, entryId, gamePicks, slot, switcher }: {
           { label: displayString('page.contests.pickEmStatus'), value: displayString('page.contests.pickEmIn'), testId: 'survivor-status' },
         ] : [
           { label: displayString('page.contests.entryPicked'), value: displayString('page.contests.entryPickedOf', { picked: gamePicks.pickedCount, total: gamePicks.gameCount }), testId: 'pick-em-picked-count' },
-          { label: displayString('page.contests.entryPoints'), value: formatEntryScore(gamePicks.points), testId: 'pick-em-points' },
-          { label: displayString('page.contests.entryMax'), value: formatEntryScore(gamePicks.maxPossiblePoints), testId: 'pick-em-max-possible' },
+          { label: displayString('page.contests.entryPoints'), value: formatScoredPoints(gamePicks.points), testId: 'pick-em-points' },
+          { label: displayString('page.contests.entryMax'), value: formatScoredPoints(gamePicks.maxPossiblePoints), testId: 'pick-em-max-possible' },
         ]}
         testId="pick-em-progress"
       />

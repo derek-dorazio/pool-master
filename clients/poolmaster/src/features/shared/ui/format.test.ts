@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   formatCupPoints,
   formatCupPointsCount,
+  formatScoredPoints,
   formatEntryInitials,
   formatMoneyCents,
   formatNumber,
@@ -73,6 +74,12 @@ describe('formatCupPoints', () => {
 
   it('keeps the sign of a negative gap', () => {
     expect(formatCupPoints(-15, 'en-US')).toBe('-1.5');
+  });
+});
+
+describe('formatScoredPoints', () => {
+  it('writes points in short with their own singular, zero as a score, and a dash before there is one', () => {
+    expect([1, 12, 0, null].map(formatScoredPoints)).toEqual(['1 pt', '12 pts', '0 pts', '—']);
   });
 });
 
