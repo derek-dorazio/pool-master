@@ -3,7 +3,6 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
 import { fetchThenWrite } from '../../support/fetch-then-write';
 import { whileTableRefuses } from '../refused-writes';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
-import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
 import { expect } from '@jest/globals';
 import { automaticResettlesDueNow } from '../../support/automatic-resettle';
 import { testDomainEvents } from '../../support/domain-events';
@@ -56,6 +55,7 @@ import { enqueueOneReturning } from '../../support/enqueue-one';
 import { selectSyncProvider } from '../../support/league-sync';
 import { beginClosingYearOf } from '../../support/championship-years';
 import { feedWrite } from '../../support/feed-bracket-load';
+import { JOB_UNIT_OF_WORK, TEST_TUNING } from '../../support/system-config';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
 let PROVIDER_ROW_ID: string;
@@ -1784,7 +1784,7 @@ describe('period scores from the feed (#2476)', () => {
         kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId, sportEventId: null, providerId: PROVIDER_ROW_ID, providerValue: 'unknown-team', providerValueName: null,
       }], new Date());
       // The second provider: the push provider, read as the app reads it, with a basketball league the league is mapped to, its teams and Game 1 under its own ids.
-      for (const provider of buildProviderAdapters(integrationOwners().ingestion.providerDocuments, {})) if (provider.providerCode === ProviderCode.POOLMASTER) getProviderRegistry().register(provider);
+      for (const provider of buildProviderAdapters(integrationOwners().ingestion.providerDocuments, { env: {}, maxTasks: TEST_TUNING.jobs.maxTasks })) if (provider.providerCode === ProviderCode.POOLMASTER) getProviderRegistry().register(provider);
       const second = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.POOLMASTER }, select: { id: true } });
       const code = `switch-${randomUUID().slice(0, 12)}`;
       const added = await getApp().inject({ method: 'POST', url: `/api/v1/ingestion/provider-settings/${second.id}/leagues`, headers: admin.headers, payload: { code, name: `Switch ${code}`, sport: Sport.BASKETBALL, quietAfterMinutes: 240, typicalGameMinutes: 120, statCorrectionHours: 24 } });

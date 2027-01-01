@@ -26,8 +26,8 @@ if [ ! -f "$PROJECT_ROOT/.env" ]; then
   echo -e "${CYAN}[1/4]${RESET} Creating .env from .env.example..."
   cp "$PROJECT_ROOT/.env.example" "$PROJECT_ROOT/.env"
   # JWT_SECRET ships blank: .env.example is committed and a signing key must
-  # never be. Blank is not a usable default either — the auth guard calls
-  # readJwtSecret() at plugin registration, so core-api refuses to boot until
+  # never be. Blank is not a usable default either — core-api reads
+  # its credentials as it starts (readSystemConfig), and refuses to boot until
   # the copy carries a real value. Generate one here, which is the only point
   # where the file is created. .env is gitignored (see .gitignore "Environment"),
   # so the value stays on this machine.

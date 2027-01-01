@@ -13,26 +13,25 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { UnitOfWork } from '@poolmaster/shared/db';
 import { errorMessage } from './error-message';
 import { namingUnitsOfWork } from './unit-of-work';
-import type { JobLock } from './job-lock';
+import type { JobLock, JobLockKey } from './job-lock';
 import type { JobStarts } from './job-start';
 import { runWithReadMemo } from './request-read-memo';
-import { SCHEDULE_RECHECK_MS } from './schedule-policy-delay';
 
 export interface LockedSweepOptions {
   /** The job lock that keeps the sweep to one server task; it also names the sweep in the logs. */
-  lockKey: string;
+  lockKey: JobLockKey;
   jobLock: JobLock;
   /** Each run is one unit of work (#3005): what it writes commits together, or not at all. */
   unitOfWork: UnitOfWork;
   /**
    * How often the sweep runs once started: a fixed interval, or a read of it made after each run,
    * so a setting an admin changes takes effect from the next run without a restart (#1871). A read
-   * that fails waits `SCHEDULE_RECHECK_MS` and tries again.
+   * that fails waits the factory's `recheckMs` and tries again.
    */
   intervalMs: number | (() => Promise<number>);
   /**
    * How long after `start` the first run comes, after which it runs every `intervalMs`. Defaults
-   * to `intervalMs` when that is fixed, and to `SCHEDULE_RECHECK_MS` when it is read. Sweeps
+   * to `intervalMs` when that is fixed, and to `recheckMs` when it is read. Sweeps
    * started together use it to spread out, so they don't all hit the database on the same tick.
    */
   firstRunAfterMs?: number;
@@ -56,9 +55,12 @@ export interface Sweep {
  */
 export type SweepFactory = (options: LockedSweepOptions, work: () => Promise<void>) => Sweep;
 
-/** The app's sweeps, each a `LockedSweep` whose runs open the app's job start scope as SCHEDULE. */
-export function lockedSweeps(starts: Pick<JobStarts, 'runSweep'>): SweepFactory {
-  return (options, work) => new LockedSweep(options, work, starts);
+/**
+ * The app's sweeps, each a `LockedSweep` whose runs open the app's job start scope as SCHEDULE.
+ * `recheckMs` is how soon one that reads its interval first runs, and tries again when that read fails.
+ */
+export function lockedSweeps(starts: Pick<JobStarts, 'runSweep'>, { recheckMs }: { recheckMs: number }): SweepFactory {
+  return (options, work) => new LockedSweep(options, work, starts, recheckMs);
 }
 
 class LockedSweep implements Sweep {
@@ -71,6 +73,7 @@ class LockedSweep implements Sweep {
     private readonly options: LockedSweepOptions,
     private readonly work: () => Promise<void>,
     private readonly starts: Pick<JobStarts, 'runSweep'>,
+    private readonly recheckMs: number,
   ) {}
 
   start(): void {
@@ -78,7 +81,7 @@ class LockedSweep implements Sweep {
     const { intervalMs, firstRunAfterMs } = this.options;
     if (typeof intervalMs === 'function') {
       this.generation += 1;
-      this.scheduleRead(intervalMs, this.generation, firstRunAfterMs ?? SCHEDULE_RECHECK_MS);
+      this.scheduleRead(intervalMs, this.generation, firstRunAfterMs ?? this.recheckMs);
       return;
     }
     this.timer = setTimeout(() => {
@@ -148,7 +151,7 @@ class LockedSweep implements Sweep {
         action: 'lockedSweep.intervalReadFailed',
         data: { lockKey, error: errorMessage(error) },
       }, `Could not read the ${label}'s interval; trying again shortly`);
-      return SCHEDULE_RECHECK_MS;
+      return this.recheckMs;
     }
   }
 }

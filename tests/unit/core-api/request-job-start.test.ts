@@ -14,9 +14,7 @@ import { inMemoryBackgroundJobs } from '../../support/in-memory-background-jobs'
 import { buildTestFastify } from '../../support/test-fastify';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { enqueueOne } from '../../support/enqueue-one';
-
-const JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
-process.env.JWT_SECRET = JWT_SECRET;
+import { TEST_JWT_CREDENTIAL, TEST_JWT_SECRET } from '../../support/system-config';
 
 // What a job queued inside a request records (#1861, #3152): the role its route requires, as its
 // permission gates set it, with the signed-in person, read through the production queue from the
@@ -26,7 +24,7 @@ process.env.JWT_SECRET = JWT_SECRET;
 const LEAGUE_ID = '00000000-0000-4000-8000-000000000010';
 
 function bearer(userId: string, isRootAdmin: boolean): Record<string, string> {
-  const token = jwt.sign({ sub: userId, email: `${userId}@example.test`, isRootAdmin } satisfies jwt.JwtPayload, JWT_SECRET, { expiresIn: '15m' });
+  const token = jwt.sign({ sub: userId, email: `${userId}@example.test`, isRootAdmin } satisfies jwt.JwtPayload, TEST_JWT_SECRET, { expiresIn: '15m' });
   return { authorization: `Bearer ${token}` };
 }
 
@@ -48,7 +46,7 @@ async function buildApp(role: LeagueRole = LeagueRole.COMMISSIONER) {
   const errors: Error[] = [];
   app.addHook('onError', async (_request, _reply, error) => { errors.push(error); });
   await app.register(requestJobStart, { starts });
-  await app.register(authGuard);
+  await app.register(authGuard, { jwtSecret: TEST_JWT_CREDENTIAL });
   const league = leagueScope(memberships, leagueFromPath);
   app.post('/admin/things', { access: { roles: [AccessRole.ROOT_ADMIN] } }, queueOne);
   app.post('/leagues/:id/tools', { access: { roles: [AccessRole.COMMISSIONER], scope: league } }, queueOne);

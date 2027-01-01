@@ -34,7 +34,7 @@ import { strokePlayScoringFamily } from '../../../packages/core-api/src/modules/
 import { fakeLogger } from '../../support/fake-logger';
 import { asAppClient, asPrismaClient } from '../../support/prisma-double';
 import { withUnitOfWork } from '../../support/unit-of-work';
-import { JOB_UNIT_OF_WORK, unitOfWork, type AppDatabase } from '../../../packages/core-api/src/core/unit-of-work';
+import { unitOfWork, type AppDatabase } from '../../../packages/core-api/src/core/unit-of-work';
 import { eventSlotRowStub, playedSlotRowStub } from '../../support/round-slots';
 import { selectedMappingRow, syncProviderRowsOf } from '../../support/selected-mapping';
 import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
@@ -43,6 +43,7 @@ import { modulePorts } from '../../../packages/core-api/src/composition/services
 import { LeagueMembershipCache } from '../../../packages/core-api/src/core/league-membership-cache';
 import { recordingDerivations } from '../../support/event-derivations';
 import { FROZEN_CHAMPIONSHIP_YEARS, OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
+import { JOB_UNIT_OF_WORK, TEST_TUNING } from '../../support/system-config';
 
 /** The Provider row (`providers.id`) the sync read, as its findings are raised under it (#3406). */
 const PROVIDER_ROW_ID = '0b3c1f9e-6d1a-4c55-9a5e-2f1d8e7c6b40';
@@ -115,7 +116,7 @@ const publish = (...args: Parameters<typeof publishLiveScoreUpdate>) => {
 const clientDeps = (prisma: ReturnType<typeof asPrismaClient>) => {
   // The sport catalog's answer to how the event's league is synced (#3993): by nothing, unless the test says otherwise.
   const client = asAppClient(withUnitOfWork(Object.assign({ sportLeagueSyncProvider: { findMany: jest.fn().mockResolvedValue([]) } }, prisma)));
-  const ports = modulePorts(buildOwners(client, { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) }));
+  const ports = modulePorts(buildOwners(client, { tuning: TEST_TUNING, leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) }));
   clientOfPorts.set(ports, client);
   return { ports, derivations: recordingDerivations() };
 };

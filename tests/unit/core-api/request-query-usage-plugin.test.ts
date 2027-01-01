@@ -5,6 +5,7 @@ import { requestQueryUsage } from '../../../packages/core-api/src/plugins/reques
 import { bareTestFastify, buildTestFastify } from '../../support/test-fastify';
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
 import { z } from 'zod';
+import { TEST_JWT_CREDENTIAL } from '../../support/system-config';
 
 // The per-request query budget plugin (#1244) after the request logging context, which it depends
 // on: an over-budget request warns on the request's context logger, and an app without that
@@ -103,9 +104,13 @@ describe('the request query budget plugin', () => {
   });
 
   it('refuses to start, as does the auth guard, in an app that has not registered the request logging context first', async () => {
-    for (const plugin of [requestQueryUsage, authGuard]) {
+    const registrations = [
+      (bare: FastifyInstance) => { void bare.register(requestQueryUsage); },
+      (bare: FastifyInstance) => { void bare.register(authGuard, { jwtSecret: TEST_JWT_CREDENTIAL }); },
+    ];
+    for (const register of registrations) {
       const bare = bareTestFastify();
-      void bare.register(plugin);
+      register(bare);
 
       await expect(bare.ready()).rejects.toThrow(/request-logging-context/);
     }

@@ -3,8 +3,7 @@ import { AccessRole, type DeliveryVerifier } from '../../../packages/core-api/sr
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
 import { globalErrorHandler, sendError } from '../../../packages/core-api/src/core/error-handler';
 import { buildTestFastify } from '../../support/test-fastify';
-
-process.env.JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
+import { TEST_JWT_CREDENTIAL } from '../../support/system-config';
 
 // #3161 — a WEBHOOK_SIGNED route names the verifier that checks a delivery's signature, and the
 // auth guard runs it, after the body is parsed and before its schema, so no handler checks its
@@ -26,7 +25,7 @@ async function buildApp(): Promise<{ app: FastifyInstance; seen: unknown[]; hand
   const handled: unknown[] = [];
   const app = buildTestFastify();
   app.setErrorHandler(globalErrorHandler);
-  await app.register(authGuard);
+  await app.register(authGuard, { jwtSecret: TEST_JWT_CREDENTIAL });
   app.post('/deliveries', {
     access: { roles: [AccessRole.WEBHOOK_SIGNED], verify: headerVerifier(seen) },
     schema: { body: { type: 'object', required: ['event'], properties: { event: { type: 'string' } } } },

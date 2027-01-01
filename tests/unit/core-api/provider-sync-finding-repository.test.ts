@@ -4,6 +4,7 @@ import { LeagueMembershipCache } from '../../../packages/core-api/src/core/leagu
 import { asAppClient } from '../../support/prisma-double';
 import { inUnitOfWorkOver, withUnitOfWork } from '../../support/unit-of-work';
 import type { Prisma } from '@prisma/client';
+import { TEST_TUNING } from '../../support/system-config';
 
 // The finding repository's own-row subjects (#2347) as rows become findings and filters become
 // a where clause. The SQL itself, the keys and the subject index are pinned in sync-findings.integration.
@@ -44,7 +45,7 @@ function fakePrisma(rows: unknown[]) {
   return { prisma, updateMany };
 }
 
-const ownersOver = (prisma: ReturnType<typeof asAppClient>) => buildOwners(prisma, { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) });
+const ownersOver = (prisma: ReturnType<typeof asAppClient>) => buildOwners(prisma, { tuning: TEST_TUNING, leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) });
 
 describe('PrismaProviderSyncFindingRepository — own-row subjects', () => {
   it('names a slot finding\'s slot by its definition\'s name, or its kind and week, with a test slot\'s label beside it', async () => {

@@ -5,6 +5,7 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { unitOfWorkClient } from '../../packages/core-api/src/core/unit-of-work';
 import { rowLocksOver } from '../support/lock-code';
+import { ROUTE_UNIT_OF_WORK } from '../support/system-config';
 
 type Work = (tx: Prisma.TransactionClient) => Promise<unknown>;
 
@@ -19,7 +20,7 @@ export function holdMemberLock(prisma: PrismaClient, userId: string, work: Work 
   let releaseWith!: (last: Work) => void;
   const released = new Promise<Work>((resolve) => { releaseWith = resolve; });
   // The lock joins the unit of work that is open, so the holder's transaction is one.
-  const client = unitOfWorkClient(prisma);
+  const client = unitOfWorkClient(prisma, ROUTE_UNIT_OF_WORK);
   const committed = client.$transaction(async (tx) => {
     const [{ pid }] = await tx.$queryRaw<[{ pid: number }]>`SELECT pg_backend_pid() AS pid`;
     await rowLocksOver(client).member(userId);

@@ -21,6 +21,7 @@ import { inMemoryEmailMessages, type InMemoryEmailMessages } from '../../support
 import { failFirstOutboxWrite } from '../../support/outbox-failures';
 import { inMemoryLeagueWorld, type InMemoryLeagueWorld } from '../../support/in-memory-league-world';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
+import { TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
 
 /** 2:30pm US Eastern (daylight time) on Saturday 2027-04-24: the preview period ends. */
 const ENDS_AT = new Date('2027-04-24T18:30:00.000Z');
@@ -72,7 +73,7 @@ describe('PlanPreviewNotices', () => {
     const plans = new LeaguePlanService({ now: () => new Date(), leagues: world.leagues, planEntitlements });
     /** Runs every job queued, at `now`. */
     const runJobs = async (now: Date): Promise<void> => {
-      await new BackgroundJobRunner({ starts: testJobStarts, now: () => new Date(),
+      await new BackgroundJobRunner({ tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
         unitOfWork: passThroughUnitOfWork,
         jobs: jobRows,
         handlers: jobHandlers({

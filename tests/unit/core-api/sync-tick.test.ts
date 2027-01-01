@@ -19,6 +19,7 @@ import { heldElsewhere, heldHere } from '../../support/job-locks';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { runnableSweep } from '../../support/runnable-sweep';
+import { TEST_TUNING } from '../../support/system-config';
 
 const NOW = new Date('2026-11-27T18:00:00.000Z');
 const minutes = (count: number) => count * 60_000;
@@ -117,7 +118,7 @@ function tickOf(options: {
   };
   const sportLeagues = { findEventSynced: jest.fn(async () => options.leagues) };
   const logger = fakeLogger();
-  const tick = runnableSweep((sweeps) => calledVia(new SyncTick({ sweeps,
+  const tick = runnableSweep((sweeps) => calledVia(new SyncTick({ recheckMs: TEST_TUNING.checkEvery.fastMs, sweeps,
     unitOfWork: passThroughUnitOfWork,
     sportLeagues,
     dueWork,
