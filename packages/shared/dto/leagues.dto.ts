@@ -113,7 +113,7 @@ const UpdateLeagueChampionshipSettingsRequestSchema = z.object({
 }).describe('Commissioner request payload for the league\'s championship settings: whether the championship and the cups show, the championship\'s name, points profile, which finishes count and whether the Hall of Lame shows, replaced together. A setting the league\'s plan leaves out is sent as it stands. A new points or championship profile rescores the open championship year and every cup not yet crowned; a closed year and a crowned cup keep the profiles they were frozen on.');
 export type UpdateLeagueChampionshipSettingsRequest = z.infer<typeof UpdateLeagueChampionshipSettingsRequestSchema>;
 
-export const UpdateLeagueEventEmailSettingsRequestSchema = z.object({
+const UpdateLeagueEventEmailSettingsRequestSchema = z.object({
   favoriteSportLeagueIds: z
     .array(z.uuid())
     .max(FAVORITE_SPORT_LEAGUES_MAX)
