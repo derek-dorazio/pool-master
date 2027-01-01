@@ -31,6 +31,7 @@ import type {
   CupContestReader,
   CupRepository,
   EmailChangeUndoTokenRepository,
+  EmailMessageDelivery,
   EmailMessageRepository,
   EmailOptOutRepository,
   EmailSuppressionRepository,
@@ -314,12 +315,18 @@ function buildEventPagesOwner(client: ClientFor<'eventPages'>) {
   return { eventPages };
 }
 
-/** The email owner: what each system email is (#4441), each one sent with what it was about, and who is not emailed. */
+/**
+ * The email owner: what each system email is (#4441), each one sent with what it was about, and who
+ * is not emailed. `emailDelivery` is the sender's side of the outbox (#4594): only the email sender
+ * is handed it, so it is not among `modulePorts`.
+ */
 function buildEmailOwner(client: ClientFor<'email'>, claims: DueRowClaims) {
-  const emailMessages: EmailMessageRepository = new PrismaEmailMessageRepository(client, claims);
+  const outbox = new PrismaEmailMessageRepository(client, claims);
+  const emailMessages: EmailMessageRepository = outbox;
+  const emailDelivery: EmailMessageDelivery = outbox;
   const emailOptOuts: EmailOptOutRepository = new PrismaEmailOptOutRepository(client);
   const emailSuppressions: EmailSuppressionRepository = new PrismaEmailSuppressionRepository(client);
-  return { emailMessages, emailOptOuts, emailSuppressions, emailTemplateDefinitions };
+  return { emailMessages, emailDelivery, emailOptOuts, emailSuppressions, emailTemplateDefinitions };
 }
 
 /**

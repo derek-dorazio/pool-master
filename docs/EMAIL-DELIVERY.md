@@ -47,6 +47,10 @@ Every email is a row in `email_messages` (#844 slice 3), one per recipient:
   read per subject kind, on the template and the subject whole (`findTold`), or, for a
   league-scoped subject, which leagues were told of it (`findLeaguesTold`), for anyone and in any
   state. A league or contest already told is skipped before its email is built.
+- **Two ports** (#4594). The app records and reads emails through `EmailMessageRepository`, which
+  cannot claim an email or end a try. The sender does both through `EmailMessageDelivery`, which the
+  composition root hands to it and to nothing else. That port is the part a different queue would
+  replace; the rows stay as the record. One adapter implements both.
 - **The sender** (`EmailSender`) runs in every core-api task. It claims due rows with
   `FOR UPDATE SKIP LOCKED`, so two tasks never send the same email, and sends no faster than
   `EMAIL_CONFIG.sendRatePerSecond` per task. A queued email wakes it; a 15-second tick picks up
