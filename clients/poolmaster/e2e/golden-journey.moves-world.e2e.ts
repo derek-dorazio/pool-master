@@ -196,7 +196,7 @@ test.describe('the member journey, acts 1-3', () => {
       await expect(page.getByRole('alert')).toHaveCount(0);
       await page.getByTestId('root-admin-manage-menu-sports').click();
       await expect(page.getByTestId('root-admin-sports-table')).toBeVisible();
-      await expectListPageLoaded(page, '/manage/customers/leagues', 'root-admin-customer-leagues-page', 'root-admin-customer-leagues-table');
+      await expectListPageLoaded(page, '/manage/customers/leagues', 'root-admin-customer-leagues', 'root-admin-customer-leagues-table');
       await expectListPageLoaded(page, '/manage/customers/users', 'root-admin-customer-users-page', 'root-admin-customer-users-table');
       await expectListPageLoaded(page, '/manage/plans', 'root-admin-plans-page', 'root-admin-plans-caps');
     });
@@ -705,9 +705,9 @@ test('act 4: the feed reports round 1, which starts the tournament, and the root
 
   await test.step('the new league and both new users are visible to the root admin', async () => {
     // Both Customers grids load every row and filter in the browser (#1883).
-    await expectListPageLoaded(page, '/manage/customers/leagues', 'root-admin-customer-leagues-page', 'root-admin-customer-leagues-table');
+    await expectListPageLoaded(page, '/manage/customers/leagues', 'root-admin-customer-leagues', 'root-admin-customer-leagues-table');
     await filterGridText(page, 'root-admin-customer-leagues-filter-name', run.leagueName);
-    await expect(page.getByTestId(`root-admin-customer-league-${state.leagueId}`)).toBeVisible();
+    await expect(page.getByTestId(`root-admin-customer-leagues-row-${state.leagueId}`)).toBeVisible();
     await expectListPageLoaded(page, '/manage/customers/users', 'root-admin-customer-users-page', 'root-admin-customer-users-table');
     // Both new users' last names carry the run id.
     await filterGridText(page, 'root-admin-customer-users-filter-name', run.runId);
