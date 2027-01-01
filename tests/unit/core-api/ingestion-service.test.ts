@@ -1,4 +1,5 @@
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
+import { JobStartedAs } from '@poolmaster/shared/domain';
 import { expect } from '@jest/globals';
 import {
   IngestionService,
@@ -27,7 +28,7 @@ function ports(overrides: Partial<Omit<IngestionPorts, 'syncRuns'>> & { syncRuns
   const syncRuns = overrides.syncRuns ?? inMemorySyncRuns();
   return {
     sportEvents: fakeSportEventRepo(),
-    jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: syncRuns.jobs, currentStart: testCurrentJobStart }),
+    jobs: new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: syncRuns.jobs, currentStart: testCurrentJobStart }),
     sportLeagues: { countSyncedByProvider: () => Promise.resolve(new Map()), findEventsProviderCodes: () => Promise.resolve(new Map()) },
     providerSettings: providerRowsReading([]),
     webhooks: { isOn: () => false, isSecretSet: () => false },

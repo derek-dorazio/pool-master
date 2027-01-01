@@ -2,6 +2,7 @@ import type { RoundCallOffOwner } from '../../../packages/core-api/src/modules/s
 import { recordingDerivations } from '../../support/event-derivations';
 import { jest } from '@jest/globals';
 import {
+  JobStartedAs,
   AdminOverrideFact,
   AdminOverrideKind,
   AdminOverrideStatus,
@@ -154,7 +155,7 @@ function setup() {
   const ownEvent = { ...event, name: 'The 153rd Open', venue: 'Royal Troon', sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1' };
   const findEvents = jest.fn(async (ids: readonly string[]) => [ownEvent].filter((each) => ids.includes(each.id)));
   const writeEventFacts = jest.fn(async (..._input: unknown[]) => undefined);
-  const eventsJob: BackgroundJobRequest = { type: BackgroundJobType.SYNC_LEAGUE_EVENTS, payload: { of: 'SEASON', sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1' }, start: { trigger: JobTrigger.ADMIN, startedByUserId: 'admin-1' } };
+  const eventsJob: BackgroundJobRequest = { type: BackgroundJobType.SYNC_LEAGUE_EVENTS, payload: { of: 'SEASON', sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1' }, start: { trigger: JobTrigger.ADMIN, startedByUserId: 'admin-1' }, startedAs: JobStartedAs.FOLLOW_UP };
   // Season season-1's events sync can run; any other Season's has no provider id; league-unsynced has no events provider.
   const seasonSyncOf = jest.fn(async (sportLeagueId: string, sportLeagueSeasonId: string) => (sportLeagueId === 'league-unsynced' ? null : { providerCode: ProviderCode.BALLDONTLIE, job: sportLeagueSeasonId === 'season-1' ? eventsJob : null }));
   const enqueueAll = jest.fn(async (requests: readonly BackgroundJobRequest[]) => requests.length);

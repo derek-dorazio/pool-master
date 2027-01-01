@@ -7,7 +7,7 @@ import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { SyncedLeagueRef } from '@poolmaster/shared/db';
-import { BackgroundJobStatus, BackgroundJobType, ContestStatus, JobErrorType, ContestType, fieldWindowEventIds, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, scoresDueSince, MATCH_INITIAL_STATUS, SeasonScheduleState, SeasonSlotStatus, Sport, SportEventStatus, SyncSeasonState, syncSeasonStateOf, StartPrecision } from '@poolmaster/shared/domain';
+import { JobSchedule, JobStartedAs, BackgroundJobStatus, BackgroundJobType, ContestStatus, JobErrorType, ContestType, fieldWindowEventIds, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, scoresDueSince, MATCH_INITIAL_STATUS, SeasonScheduleState, SeasonSlotStatus, Sport, SportEventStatus, SyncSeasonState, syncSeasonStateOf, StartPrecision } from '@poolmaster/shared/domain';
 import { dayOnlyGamesDueInLeagues, dayOnlyGamesDueOnEvents } from '../../../packages/core-api/src/adapters/prisma-game-in-play';
 import { expectDefined } from '../../support/expect-defined';
 import { createGames, createMatches, moveMatchStatus } from '../../../packages/core-api/src/adapters/match-status';
@@ -52,6 +52,7 @@ import { timedPrecisionOf } from '../../support/timed-starts';
 import { providerRowsReading } from '../../support/provider-rows-reading';
 import { JOB_UNIT_OF_WORK, TEST_TUNING } from '../../support/system-config';
 import { syncFindingActionDefinitions, syncFindingKindDefinitions } from '../../support/sync-finding-definitions';
+import { scheduleDoorOf } from '../../support/job-schedule-doors';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -706,7 +707,7 @@ describe("each subject's latest job", () => {
   it("answers each event's latest run time due by now for one job type, leaving out a job due later, another type's jobs and an event with none", async () => {
     const prisma = getPrisma();
     const [first, second, none] = [randomUUID(), randomUUID(), randomUUID()];
-    const job = (type: BackgroundJobType, sportEventId: string, runAt: Date) => ({ type, sportEventId, runAt, trigger: JobTrigger.SCHEDULE, payload: { sportEventId } });
+    const job = (type: BackgroundJobType, sportEventId: string, runAt: Date) => ({ type, sportEventId, runAt, trigger: JobTrigger.SCHEDULE, startedAs: JobStartedAs.SCHEDULE_RUN, payload: { sportEventId } });
     await prisma.backgroundJob.createMany({
       data: [
         job(BackgroundJobType.SYNC_EVENT_SCORES, first, at(-10 * 60_000)),
@@ -803,7 +804,7 @@ describe('one sync tick', () => {
       sportLeagues: integrationAdapters(getAppPrisma()).sportLeagueSyncs,
       dueWork: integrationAdapters().syncDueWork,
       jobHistory: jobs,
-      jobs: new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart }),
+      jobs: scheduleDoorOf(new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs, currentStart: testCurrentJobStart }), JobSchedule.SYNC_TICK),
       registry: registryWith(fakeSportDataProvider()),
       schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) },
       notifiedProviderCadence: () => Promise.resolve(cadence ?? new Map()),
@@ -820,7 +821,7 @@ describe('one sync tick', () => {
       await gameOf(live, { status: MatchStatus.IN_PROGRESS, scheduledDate: at(-HOUR) });
       // Its last live-score sync ran six minutes ago: past the admin's five, inside the webhook pace's ten.
       const jobs = integrationOwners().jobQueue.backgroundJobs;
-      const queue = new BackgroundJobQueue({ now: () => at(-6 * MINUTE), jobs, currentStart: testCurrentJobStart });
+      const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => at(-6 * MINUTE), jobs, currentStart: testCurrentJobStart });
       // A run already finished, so it holds no dedupe key.
       const ran = await asJobUnit(() => queue.enqueueRequestReturning(asTestLaidJob(() => queue.request(BackgroundJobType.SYNC_EVENT_SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: live.id }, { runAt: at(-6 * MINUTE), dedupeKey: null }))));
       await getPrisma().backgroundJob.update({ where: { id: ran.id }, data: { status: 'SUCCEEDED', startedAt: at(-6 * MINUTE), completedAt: at(-6 * MINUTE) } });
@@ -1057,6 +1058,7 @@ describe('the Games that may be overdue (#2013)', () => {
       kindDefinitions: syncFindingKindDefinitions,
       actionDefinitions: syncFindingActionDefinitions,
       jobs: testJobQueue(),
+      ownRequestJobs: testJobQueue(),
       domainEvents: testDomainEvents(),
       repository: integrationOwners().ingestion.providerSyncFindings,
       offers: integrationOverrideOffers(getAppPrisma()),
@@ -1073,7 +1075,7 @@ describe('the Games that may be overdue (#2013)', () => {
       sportLeagues: integrationAdapters(getAppPrisma()).sportLeagueSyncs,
       dueWork: integrationAdapters().syncDueWork,
       jobHistory: jobs,
-      jobs: new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart }),
+      jobs: scheduleDoorOf(new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs, currentStart: testCurrentJobStart }), JobSchedule.SYNC_TICK),
       registry: registryWith(fakeSportDataProvider()),
       schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) },
       notifiedProviderCadence: () => Promise.resolve(new Map()),

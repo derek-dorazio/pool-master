@@ -123,6 +123,7 @@ function buildSync(named: RatingWeekSlot, games: ProviderRegularSeasonGame[], sl
     runLedger,
     weekPolls: NO_WEEK_POLLS,
     jobs: integrationBackgroundJobs(prisma).queue,
+    syncNowJobs: integrationBackgroundJobs(prisma).queue,
     now: () => NOW,
   });
   return { sync, asked, seasonsRead };

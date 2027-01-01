@@ -98,6 +98,8 @@ export interface ProviderSyncFindingServiceDeps {
   slotNamePatterns: Pick<ProviderDefinitionMappingRepository, 'findSlotNamePatterns' | 'addSlotNamePattern'>;
   /** Builds a Re-run's rating job (#2028), which its route starts (#3152). */
   jobs: JobRequests;
+  /** The door for work a person asked for by name (#4529): a failed one is theirs to press again. */
+  ownRequestJobs: JobRequests;
   /** A correction to a settled slot's follow-ups (#3060), written with its finding. */
   domainEvents: Pick<DomainEvents, 'collectAll'>;
   /** What each finding offers now: a finding about an override only what the override offers (#3349). */
@@ -882,7 +884,7 @@ export class ProviderSyncFindingService {
       { action: 'ingestion.syncFinding.ratingsRerun', findingId, sportLeagueId: finding.sportLeague.id, userId: input.userId },
       'A root admin re-ran a sport league\'s player ratings from a sync finding',
     );
-    return { finding: await this.viewOf(finding), job: rateLeaguePlayersRequest(this.deps.jobs, finding.sportLeague.id) };
+    return { finding: await this.viewOf(finding), job: rateLeaguePlayersRequest(this.deps.ownRequestJobs, finding.sportLeague.id) };
   }
 
   /**

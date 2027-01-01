@@ -7,6 +7,8 @@
 import { failFirstOutboxWrite } from '../../support/outbox-failures';
 import type { CurrentSeasonSlot } from '../../../packages/core-api/src/modules/events/season-slot-events-reader';
 import {
+  JobSchedule,
+  JobStartedAs,
   LeagueStatus,
   BackgroundJobStatus,
   BackgroundJobType,
@@ -48,6 +50,7 @@ import { backgroundJobTypeDefinitions } from '../../support/background-job-type-
 import { ofKind } from '../../support/slot-kind-definitions';
 import { emailTemplateDefinitions, emailTemplateOf } from '../../support/email-template-definitions';
 import { TEST_JOB_RUNNER_TUNING, TEST_TUNING } from '../../support/system-config';
+import { scheduleDoorOf } from '../../support/job-schedule-doors';
 
 /** How many leagues one run of the sweep takes. */
 const PAGE_SIZE = TEST_TUNING.size.workPage;
@@ -131,7 +134,7 @@ describe('CommissionerNotices', () => {
       logger,
     });
     const jobRows = inMemoryBackgroundJobs();
-    const jobs = new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart });
+    const jobs = scheduleDoorOf(new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }), JobSchedule.COMMISSIONER_NOTICES);
     const events = world.sportEventRepo();
     const deps: CommissionerNoticeDeps = {
       emailTemplateDefinitions,
@@ -417,7 +420,7 @@ describe('CommissionerNotices', () => {
 
       for (const answer of [await handler(page), await handler(page)]) {
         if (!(answer instanceof QueuesJobs)) throw new Error('A page with leagues due queues their jobs');
-        await new BackgroundJobQueue({ now: () => new Date(), jobs: run.jobRows, currentStart: testCurrentJobStart }).enqueueAll(answer.jobs);
+        await new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: run.jobRows, currentStart: testCurrentJobStart }).enqueueAll(answer.jobs);
       }
 
       expect(leagueJobs(run.jobRows.rows).sort()).toEqual(ids.slice(PAGE_SIZE, 2 * PAGE_SIZE));

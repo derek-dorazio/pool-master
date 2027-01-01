@@ -1,4 +1,4 @@
-import { BackgroundJobFinalFailure, BackgroundJobKind, BackgroundJobRerunBy, type BackgroundJobSubjectKind, BackgroundJobStatus, type BackgroundJobType, JobTrigger, ProviderSyncFindingSeverity, type JobErrorType } from '@poolmaster/contract';
+import { BackgroundJobFinalFailure, BackgroundJobKind, BackgroundJobRerunBy, type BackgroundJobSubjectKind, BackgroundJobStatus, type BackgroundJobType, JobStartedAs, JobTrigger, ProviderSyncFindingSeverity, type JobErrorType } from '@poolmaster/contract';
 import type { BackgroundJobItemsAnswer } from './background-job-items';
 import type { BackgroundJobTypeDefinition } from './background-job-type-definition';
 import type { AnyStatusMove, StatusMove, StatusMoves } from './status-moves';
@@ -34,6 +34,8 @@ export interface BackgroundJob {
   itemErrorCount: number;
   /** What started it (#1861). */
   trigger: JobTrigger;
+  /** Why it was queued (#4529): stated by the door that built its request. */
+  startedAs: JobStartedAs;
   /** The person whose request queued it: set only for ADMIN and COMMISSIONER, while their account exists. */
   startedBy?: BackgroundJobStarter;
   /** When its latest try started (#1861); unset until it is first claimed. */
@@ -122,6 +124,8 @@ export interface BackgroundJobRequest extends BackgroundJobScope {
   dedupeKey?: string;
   /** What started it (#1861). */
   start: JobStart;
+  /** Why it was queued (#4529): what the door that built the request states. */
+  startedAs: JobStartedAs;
   /** What its work is about (#3309), set by the queue from the payload; none for a type that names none. */
   subject?: BackgroundJobSubject;
 }
@@ -163,13 +167,19 @@ export function providerSyncJobTypes(definitions: readonly BackgroundJobTypeDefi
 }
 
 /**
- * Who runs this failed job again (#4476; architecture's answer 2 on #4468): its type's `rerunBy`,
- * except that a person's own start of work a schedule otherwise starts (a root admin's Sync now) is
- * theirs to press again. The job runner tries a failed job again only when this answers QUEUE.
+ * Who runs this failed job again (#4476, #4529; architecture's answer 2 on #4468): its type's
+ * `rerunBy`, and for work a schedule starts, why this one job was queued. A run of the schedule is
+ * the schedule's; a person's own request (a root admin's Sync now) is theirs to press again; a
+ * follow-up to a change, which the schedule may never read, is the queue's. The job runner tries a
+ * failed job again only when this answers QUEUE. It reads no trigger.
  */
-export function whoRerunsFailedJob(definition: Pick<BackgroundJobTypeDefinition, 'rerunBy'>, trigger: JobTrigger): BackgroundJobRerunBy {
-  const startedByPerson = trigger === JobTrigger.ADMIN || trigger === JobTrigger.COMMISSIONER;
-  return definition.rerunBy === BackgroundJobRerunBy.SCHEDULE && startedByPerson ? BackgroundJobRerunBy.STARTER : definition.rerunBy;
+export function whoRerunsFailedJob(definition: Pick<BackgroundJobTypeDefinition, 'rerunBy'>, startedAs: JobStartedAs): BackgroundJobRerunBy {
+  if (definition.rerunBy !== BackgroundJobRerunBy.SCHEDULE) return definition.rerunBy;
+  switch (startedAs) {
+    case JobStartedAs.SCHEDULE_RUN: return BackgroundJobRerunBy.SCHEDULE;
+    case JobStartedAs.OWN_REQUEST: return BackgroundJobRerunBy.STARTER;
+    case JobStartedAs.FOLLOW_UP: return BackgroundJobRerunBy.QUEUE;
+  }
 }
 
 /**

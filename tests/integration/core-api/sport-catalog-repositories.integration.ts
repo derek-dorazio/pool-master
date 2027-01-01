@@ -20,7 +20,7 @@ import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/backg
 import { asTestLaidJob, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { eventRows } from '../leaves-others';
 import { enterGolfRound } from '../golf-rounds';
-import { BackgroundJobType, GameSideStatus, type MatchFormat, type ParticipantType, ProviderCode, ProviderSyncKind, SeasonSlotStatus, Sport, SportEventStatus, StartPrecision, syncProviderOf } from '@poolmaster/shared/domain';
+import { JobStartedAs, BackgroundJobType, GameSideStatus, type MatchFormat, type ParticipantType, ProviderCode, ProviderSyncKind, SeasonSlotStatus, Sport, SportEventStatus, StartPrecision, syncProviderOf } from '@poolmaster/shared/domain';
 import { type DatedRoundSlot, createEventOnRoundSlots, freshEventEdition, fixtureSeasonId, keyedSlotDefinitionId, mapEventToProvider, seasonSlotOfDefinition } from '../../support/event-edition';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
@@ -1579,7 +1579,7 @@ describe('A sport league\'s lock profile: its unfinished events\' locks and the 
     madeProfileIds.push(profile.id);
     const sportEventId = randomUUID();
     const refreshes = () => getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.REFRESH_EVENT_LOCKS, payload: { path: ['sportEventId'], equals: sportEventId } } });
-    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: integrationAdapters(getAppPrisma()).backgroundJobs, currentStart: testCurrentJobStart });
+    const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: integrationAdapters(getAppPrisma()).backgroundJobs, currentStart: testCurrentJobStart });
     const job = asTestLaidJob(() => queue.request(BackgroundJobType.REFRESH_EVENT_LOCKS, { sportEventId }, { dedupeKey: `${BackgroundJobType.REFRESH_EVENT_LOCKS}:${sportEventId}` }));
     const sportLeagues = eachCallAsWriteRoute(integrationAdapters(getAppPrisma()).sportLeagues, ['edit']);
 

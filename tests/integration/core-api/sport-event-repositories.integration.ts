@@ -3,7 +3,7 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
 import { expect } from '@jest/globals';
 import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { randomUUID } from 'node:crypto';
-import { StartPrecision, sportEventEndsBy, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, BackgroundJobType, CompetitionFormat, ContestStatus, EventGrouping, GameSideStatus, MatchStatus, ParticipantStandingStatus, SportEventParticipantStatus, ProviderCode, SeasonSlotStatus, Sport, SportEventStatus, TierSetKind, TierSpread } from '@poolmaster/shared/domain';
+import { JobSchedule, JobStartedAs, StartPrecision, sportEventEndsBy, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, BackgroundJobType, CompetitionFormat, ContestStatus, EventGrouping, GameSideStatus, MatchStatus, ParticipantStandingStatus, SportEventParticipantStatus, ProviderCode, SeasonSlotStatus, Sport, SportEventStatus, TierSetKind, TierSpread } from '@poolmaster/shared/domain';
 import type { FieldSideWrite, FieldStandingWrite } from '@poolmaster/shared/db';
 import { createSportEventParticipantService } from '../../../packages/core-api/src/modules/events/wiring';
 import { testDomainEvents } from '../../support/domain-events';
@@ -54,6 +54,7 @@ import { newTemplateRulesConfigurationId, testRules } from '../../support/rules-
 import { runnableSweep } from '../../support/runnable-sweep';
 import { roundInAnotherEventsSlot } from '../../support/unreachable-states';
 import { TEST_TUNING } from '../../support/system-config';
+import { scheduleDoorOf } from '../../support/job-schedule-doors';
 
 // The event-core write ports and the FIELD Game port (#236, #2008) against real Postgres:
 // what each write leaves in the tables, that "all or none" is all or none, and that
@@ -1086,7 +1087,7 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
       scheduler: runnableSweep((sweeps) => new SportEventAutoReleaseScheduler({ intervalMs: TEST_TUNING.checkEvery.housekeepingMs, sweeps,
         unitOfWork: integrationJobUnitOfWork(),
         sportEvents: repos().events,
-        jobs: new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart }),
+        jobs: scheduleDoorOf(new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs, currentStart: testCurrentJobStart }), JobSchedule.SPORT_EVENT_AUTO_RELEASE),
         jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
         now: () => NOW,
       })),

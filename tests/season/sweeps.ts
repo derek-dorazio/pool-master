@@ -7,6 +7,7 @@
  * for the app's runner. Only the championship year check is given a time: the one clock it moves.
  */
 import { Credential } from '../../packages/core-api/src/core/config';
+import { JobSchedule, JobStartedAs } from '@poolmaster/shared/domain';
 import { PrismaClient } from '@prisma/client';
 import { endOfAnswer } from '../support/job-answers';
 import { PostgresJobLock } from '../../packages/core-api/src/core/job-lock';
@@ -28,6 +29,7 @@ import { testJobStarts } from '../support/in-memory-background-jobs';
 import { providerRowsReading } from '../support/provider-rows-reading';
 import { JOB_UNIT_OF_WORK } from '../support/system-config';
 import { TEST_TUNING } from '../support/system-config';
+import { scheduleDoorOf } from '../support/job-schedule-doors';
 
 /** Throws unless the sweep ran here and finished: LockedSweep logs a skip or a failure and returns. */
 function requireRan(logger: ReturnType<typeof fakeLogger>, label: string): void {
@@ -42,7 +44,7 @@ async function withSweepWiring<T>(work: (wiring: { prisma: PrismaClient; jobLock
   const jobLock = new PostgresJobLock(new Credential(SEASON_DATABASE_URL));
   try {
     const adapters = adaptersOver(prisma);
-    const jobs = buildBackgroundJobQueue(adapters, { now: () => new Date(), currentStart: () => testJobStarts.current() });
+    const jobs = buildBackgroundJobQueue(adapters, { startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), currentStart: () => testJobStarts.current() });
     return await work({ prisma, jobLock, jobs });
   } finally {
     await jobLock.close();
@@ -54,7 +56,7 @@ async function withSweepWiring<T>(work: (wiring: { prisma: PrismaClient; jobLock
 export async function runAutoReleaseSweep(): Promise<void> {
   await withSweepWiring(async ({ prisma, jobLock, jobs }) => {
     const logger = fakeLogger();
-    await runnableSweep((sweeps) => new SportEventAutoReleaseScheduler({ intervalMs: TEST_TUNING.checkEvery.housekeepingMs, sweeps, now: () => new Date(), unitOfWork: new PrismaUnitOfWork(appClientOver(prisma), JOB_UNIT_OF_WORK), sportEvents: adaptersOver(prisma).sportEvents, jobs, jobLock, logger })).runSweep();
+    await runnableSweep((sweeps) => new SportEventAutoReleaseScheduler({ intervalMs: TEST_TUNING.checkEvery.housekeepingMs, sweeps, now: () => new Date(), unitOfWork: new PrismaUnitOfWork(appClientOver(prisma), JOB_UNIT_OF_WORK), sportEvents: adaptersOver(prisma).sportEvents, jobs: scheduleDoorOf(jobs, JobSchedule.SPORT_EVENT_AUTO_RELEASE), jobLock, logger })).runSweep();
     requireRan(logger, 'automatic release sweep');
   });
 }
@@ -76,11 +78,12 @@ export async function runChampionshipYearCheck(at: Date): Promise<void> {
       providers: providerRowsReading(providerRows),
       participants: buildParticipantService(adapters, { domainEvents: testDomainEvents({ queue: jobs }), now: () => new Date() }),
       jobs,
+      ownRequestJobs: jobs.as(JobStartedAs.OWN_REQUEST),
       now: () => at,
     });
     const logger = fakeLogger();
     const { championshipYears: years, settleSeasons, contestYears } = adapters;
-    await runnableSweep((sweeps) => new ChampionshipYearSettleScheduler({ intervalMs: TEST_TUNING.checkEvery.housekeepingMs, sweeps, unitOfWork: new PrismaUnitOfWork(appClientOver(prisma), JOB_UNIT_OF_WORK), years, settleSeasons, jobs, jobLock, logger, now: () => at })).runSweep();
+    await runnableSweep((sweeps) => new ChampionshipYearSettleScheduler({ intervalMs: TEST_TUNING.checkEvery.housekeepingMs, sweeps, unitOfWork: new PrismaUnitOfWork(appClientOver(prisma), JOB_UNIT_OF_WORK), years, settleSeasons, jobs: scheduleDoorOf(jobs, JobSchedule.CHAMPIONSHIP_YEAR_CHECK), jobLock, logger, now: () => at })).runSweep();
     requireRan(logger, 'championship year check');
     const check = new ChampionshipYearCheck({ years, settleSeasons, contestYears, jobs, findings, logger, now: () => at });
     const queued = await prisma.backgroundJob.findMany({ where: { type: 'CHECK_CHAMPIONSHIP_YEAR', status: 'QUEUED' }, select: { payload: true } });

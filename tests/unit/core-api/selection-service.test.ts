@@ -1,7 +1,7 @@
 import { fakePickSheet, type FakePickSheet, type PickSheetFixtureTier } from '../../support/fake-pick-sheet';
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { sportEventSlots } from '../../support/sport-play';
-import { BackgroundJobType, LeagueStatus, PicksSubmitRefusal, ContestEntryStatus, ContestStatus, ContestType, LeagueMembershipStatus, LeagueRole, SeasonSlotStatus, Sport, SportEventStatus, SportEventParticipantStatus, TierSetKind, TemplateCoverageMode, TiebreakerKind } from '@poolmaster/shared/domain';
+import { JobStartedAs, BackgroundJobType, LeagueStatus, PicksSubmitRefusal, ContestEntryStatus, ContestStatus, ContestType, LeagueMembershipStatus, LeagueRole, SeasonSlotStatus, Sport, SportEventStatus, SportEventParticipantStatus, TierSetKind, TemplateCoverageMode, TiebreakerKind } from '@poolmaster/shared/domain';
 import type {
   Contest,
   ContestConfiguration,
@@ -297,7 +297,7 @@ function setup(options: SetupOptions = {}) {
   });
   // The follow-up jobs each write committed with it: a status write's only when the status moved.
   const writtenJobs: BackgroundJobRequest[] = [];
-  const jobQueue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
+  const jobQueue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
   const wakes = jest.spyOn(jobQueue, 'queued');
   const settled = (entryId: string, sportEventId: string, contestSeasonSlotId: string, next: ContestEntryStatus | null, at: Date, picksChanged: boolean, jobs: readonly BackgroundJobRequest[] = []) => {
     const { status } = lockedEvent(entryId, sportEventId, contestSeasonSlotId);

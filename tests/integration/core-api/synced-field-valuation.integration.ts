@@ -72,6 +72,7 @@ async function withFindings() {
     kindDefinitions: syncFindingKindDefinitions,
     actionDefinitions: syncFindingActionDefinitions,
     jobs: testJobQueue(),
+    ownRequestJobs: testJobQueue(),
     domainEvents: testDomainEvents(),
     repository: integrationOwners().ingestion.providerSyncFindings,
     offers: integrationOverrideOffers(getAppPrisma()),

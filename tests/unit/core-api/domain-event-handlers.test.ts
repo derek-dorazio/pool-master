@@ -1,4 +1,4 @@
-import { BackgroundJobSubjectKind, BackgroundJobType, ContestEntryStatus, ContestStatus, isDeclaredStatusMove, JobTrigger, ProviderCode, ProviderSyncStart, SeasonScheduleState, SeasonSlotStatus, SPORT_EVENT_STATUS_MOVES, SportEventStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { JobSchedule, JobStartedAs, BackgroundJobSubjectKind, BackgroundJobType, ContestEntryStatus, ContestStatus, isDeclaredStatusMove, JobTrigger, ProviderCode, ProviderSyncStart, SeasonScheduleState, SeasonSlotStatus, SPORT_EVENT_STATUS_MOVES, SportEventStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import {
   DOMAIN_EVENT_HANDLERS,
@@ -26,6 +26,7 @@ import {
 import { inMemoryBackgroundJobs, TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { eventContestsActivationJob } from '../../support/slot-tiebreaker-jobs';
 import { NOBODY_TOLD } from '../../support/domain-events';
+import { scheduleDoorOf } from '../../support/job-schedule-doors';
 import { CLEAR_EVENT_PAGES_ON } from '../../../packages/core-api/src/modules/event-pages/clear-event-pages-job';
 import { eventChangedJob, recordingSportEventChangedNotice } from '../../support/sport-event-changed-notice';
 import { expectDefined } from '../../support/expect-defined';
@@ -85,7 +86,7 @@ function contestChanged(from: readonly ContestStatus[], to: ContestStatus, overr
  * here: the start its jobs record is the queue's input, set by whichever entry point's write collects.
  */
 function watchedQueue() {
-  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: () => TEST_JOB_START });
+  const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: () => TEST_JOB_START });
   jest.spyOn(queue, 'queued');
   return queue;
 }
@@ -111,7 +112,7 @@ const REMINDERS_RECHECK = {
   payload: { sportEventId: 'sport-event-1' },
   sportEventId: 'sport-event-1',
   runAt: undefined,
-  start: TEST_JOB_START,
+  start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP,
   dedupeKey: 'RECHECK_EVENT_REMINDERS:sport-event-1',
   subject: { kind: BackgroundJobSubjectKind.SPORT_EVENT, id: 'sport-event-1' },
 };
@@ -120,7 +121,7 @@ const LIVE_STANDINGS = {
   payload: { sportEventId: 'sport-event-1' },
   sportEventId: 'sport-event-1',
   runAt: undefined,
-  start: TEST_JOB_START,
+  start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP,
   dedupeKey: 'SPORT_EVENT_LIVE_STANDINGS:sport-event-1',
 };
 /** The event pages' one waiting clear (#3884). */
@@ -275,6 +276,23 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
     });
   });
 
+  it('stores every job a handler of the map asks for as a follow-up to a change, whoever made the change', async () => {
+    const jobs = inMemoryBackgroundJobs();
+    const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs, currentStart: () => ({ trigger: JobTrigger.ADMIN, startedByUserId: '00000000-0000-4000-8000-0000000000a1' }) });
+    const created = { type: DomainEventType.SPORT_LEAGUE_SEASON_CREATED, sportLeagueId: '00000000-0000-4000-8000-000000000001', sportLeagueSeasonId: '00000000-0000-4000-8000-000000000002', syncStart: ProviderSyncStart.SCHEDULED } as const;
+
+    await queue.enqueueAll((await new DomainEvents({ queue, sportEventChanged: NOBODY_TOLD }).collect(created)).jobs);
+
+    expect(jobs.rows.map((row) => [row.type, row.trigger, row.startedAs])).toEqual([[BackgroundJobType.SYNC_LEAGUE_EVENTS, JobTrigger.ADMIN, JobStartedAs.FOLLOW_UP]]);
+  });
+
+  it.each([
+    ['a schedule', (queue: BackgroundJobQueue) => scheduleDoorOf(queue, JobSchedule.SYNC_TICK)],
+    ['a person asking for work now', (queue: BackgroundJobQueue) => queue.as(JobStartedAs.OWN_REQUEST)],
+  ] as const)('refuses to be built over the job queue door of %s, so no follow-up is stored as anything else', (_whose, doorOf) => {
+    expect(() => new DomainEvents({ queue: doorOf(watchedQueue()), sportEventChanged: NOBODY_TOLD })).toThrow('The domain event handler map queues follow-ups only');
+  });
+
   it('has an entry for every domain event type, and no entry for a type that does not exist', () => {
     expect(Object.keys(DOMAIN_EVENT_HANDLERS).sort()).toEqual(Object.values(DomainEventType).sort());
   });
@@ -345,7 +363,7 @@ describe('SPORT_EVENT_FIELD_SYNCED handlers', () => {
       payload: { sportEventId: 'sport-event-1', provider: PROVIDER_ROW },
       sportEventId: 'sport-event-1',
       runAt: undefined,
-      start: TEST_JOB_START,
+      start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP,
       dedupeKey: 'VALUE_SYNCED_FIELD:sport-event-1',
       subject: { kind: BackgroundJobSubjectKind.SPORT_EVENT, id: 'sport-event-1' },
     }]);
@@ -511,7 +529,7 @@ describe('The rating box score backfill handler (#2029)', () => {
   const written = (missingHistoryProviderCode: ProviderCode | null) => ({ type: DomainEventType.PLAYER_RATINGS_WRITTEN, sportLeagueId: 'league-1', unscoredGames: [], missingHistoryProviderCode, asOfSeasonSlotId: null, ratedAt: RATED_AT } as const);
 
   it('a rating run missing history in a provider-synced league queues one backfill of its league from that Provider, held to one waiting; one missing nothing queues none', async () => {
-    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: () => TEST_JOB_START });
+    const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: () => TEST_JOB_START });
 
     expect(backfillMissing.when?.(written(null))).toBe(false);
     expect(backfillMissing.when?.(written(ProviderCode.BALLDONTLIE))).toBe(true);
@@ -720,7 +738,7 @@ describe('MATCH_GAME_DECIDED handlers', () => {
       payload: { sportEventId: 'sport-event-1', sportEventRoundMatchGameId: 'game-1-g3', completedAt: DECIDED_AT.toISOString() },
       sportEventId: 'sport-event-1',
       runAt: undefined,
-      start: TEST_JOB_START,
+      start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP,
       dedupeKey: 'SETTLE_GAME_CONTESTS:game-1-g3',
       subject: { kind: BackgroundJobSubjectKind.GAME, id: 'game-1-g3' },
     }]);
@@ -795,7 +813,7 @@ describe('collecting one write\'s several events (#1969)', () => {
   it('keeps every job that has no dedupe key when one write collects several events, since the queue holds no key to merge them by', async () => {
     const queue = watchedQueue();
     const unkeyed: typeof queue.request = (type, payload, options) => ({ ...queue.request(type, payload, options), dedupeKey: undefined });
-    const { events } = domainEvents({ queue: { request: unkeyed, queued: () => queue.queued() } });
+    const { events } = domainEvents({ queue: { request: unkeyed, queued: () => queue.queued(), startedAs: queue.startedAs } });
     const started = contestChanged([ContestStatus.OPEN], ContestStatus.ACTIVE);
 
     const written = await events.collectAll([started, started]);
@@ -824,7 +842,7 @@ describe('CONTEST_STATUS_CHANGED handlers', () => {
       payload: { contestId: 'contest-1', sportEventId: 'sport-event-1' },
       sportEventId: 'sport-event-1',
       runAt: undefined,
-      start: TEST_JOB_START,
+      start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP,
       dedupeKey: 'CONTEST_STARTED_EMAILS:contest-1',
       subject: { kind: BackgroundJobSubjectKind.CONTEST, id: 'contest-1' },
     }]);
@@ -840,7 +858,7 @@ describe('CONTEST_STATUS_CHANGED handlers', () => {
       payload: { contestId: 'contest-1' },
       sportEventId: undefined,
       runAt: undefined,
-      start: TEST_JOB_START,
+      start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP,
       dedupeKey: 'CONTEST_SETTLED_EMAILS:contest-1',
       subject: { kind: BackgroundJobSubjectKind.CONTEST, id: 'contest-1' },
     }]);
@@ -1052,7 +1070,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
 });
 
 /** The box score read a waiting job answers, as `FinalBoxScoreWait` builds it. */
-const BOX_SCORE_READ: BackgroundJobRequest = { type: BackgroundJobType.SYNC_EVENT_BOX_SCORES, payload: {}, start: { trigger: JobTrigger.SYSTEM } };
+const BOX_SCORE_READ: BackgroundJobRequest = { type: BackgroundJobType.SYNC_EVENT_BOX_SCORES, payload: {}, start: { trigger: JobTrigger.SYSTEM }, startedAs: JobStartedAs.FOLLOW_UP };
 
 describe('settleContestJobHandler', () => {
   it.each([
@@ -1207,7 +1225,7 @@ describe('what follows a correction to a settled slot (#3060)', () => {
 
   it('queues one Re-settle for corrections while it waits, and a new one for a correction after it was claimed', async () => {
     const rows = inMemoryBackgroundJobs();
-    const { events } = domainEvents({ queue: new BackgroundJobQueue({ now: () => new Date(), jobs: rows, currentStart: () => TEST_JOB_START }) });
+    const { events } = domainEvents({ queue: new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: rows, currentStart: () => TEST_JOB_START }) });
     const write = async (correctedAt: Date) => {
       const followUps = await events.collectAll([corrected(correctedAt)]);
       await rows.enqueueAll(followUps.jobs);

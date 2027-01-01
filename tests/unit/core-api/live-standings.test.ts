@@ -11,6 +11,7 @@ import { legacyMatch } from '../../support/match-sides';
 import { sportPlay } from '../../support/sport-play';
 import type { StandingsEmailPosition } from '@poolmaster/shared/db';
 import {
+  JobStartedAs,
   ContestStatus,
   LeagueMembershipStatus,
   LeagueRole,
@@ -360,7 +361,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
       squadMemberships: world.squadMembershipRepo(),
       users: world.userRepo(),
       email,
-      jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
+      jobs: new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
       readConfig: () => config,
       appBaseUrl: 'https://app.example.test/',
       logger,
@@ -1517,7 +1518,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
       now: () => now,
     }).drain();
     // The round's last score write queued its event's job (`tellLiveStandingsOnResultsChangedHandler`).
-    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: () => TEST_JOB_START });
+    const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: jobRows, currentStart: () => TEST_JOB_START });
     await queue.enqueueAll([queue.request(BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, { sportEventId: masters.id }, { dedupeKey: null, runAt: now })]);
 
     await run();
@@ -1549,7 +1550,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
       logger: fakeLogger(),
       now: () => now,
     }).drain();
-    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: () => TEST_JOB_START });
+    const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: jobRows, currentStart: () => TEST_JOB_START });
     await queue.enqueueAll([queue.request(BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, { sportEventId: masters.id }, { dedupeKey: null, runAt: now })]);
     await run();
 

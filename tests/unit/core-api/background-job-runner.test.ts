@@ -1,4 +1,4 @@
-import { BackgroundJobRerunBy, BackgroundJobStatus, BackgroundJobType, JobErrorType, JobTrigger, ProviderCode } from '@poolmaster/shared/domain';
+import { JobSchedule, JobStartedAs, ProviderSyncStart, BackgroundJobRerunBy, BackgroundJobStatus, BackgroundJobType, JobErrorType, JobTrigger, ProviderCode } from '@poolmaster/shared/domain';
 import { keptItemErrorsIn } from '../../support/kept-item-errors';
 import {
   BackgroundJobQueue,
@@ -22,6 +22,10 @@ import type { BackgroundJobOutcomeWithItems } from '@poolmaster/shared/domain';
 import type { FailedJobPart, JobPart } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
+import { scheduleDoorOf } from '../../support/job-schedule-doors';
+import { testDomainEvents } from '../../support/domain-events';
+import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
+import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 
 const START = new Date('2026-11-07T12:00:00.000Z').getTime();
 const MINUTE = 60_000;
@@ -77,8 +81,8 @@ function setup(options: {
     sleep: () => Promise.resolve(),
   });
   // A handler's jobs record what its runner's scope says; the jobs a test lays down record TEST_JOB_START.
-  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
-  const seed = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: () => TEST_JOB_START });
+  const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs, currentStart: testCurrentJobStart });
+  const seed = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs, currentStart: () => TEST_JOB_START });
   return { time, jobs, logger, handler, failRunsOfJob, runner, queue, seed };
 }
 
@@ -110,7 +114,7 @@ describe('background job runner (#1440)', () => {
       return Promise.resolve(() => { steps.push('write'); return Promise.resolve({ changedCount: 3 }); });
     });
     const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, unitOfWork: passThroughUnitOfWork, jobs, handlers: jobHandlers({ RELEASE_SPORT_EVENT: { fetch } }), abandonedRuns: { failRunsOfJob: () => Promise.resolve(0) }, now: time.now, sleep: () => Promise.resolve() });
-    await enqueueOne(new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: () => TEST_JOB_START }), BackgroundJobType.RELEASE_SPORT_EVENT, syncPayload());
+    await enqueueOne(new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs, currentStart: () => TEST_JOB_START }), BackgroundJobType.RELEASE_SPORT_EVENT, syncPayload());
 
     await runner.drain();
 
@@ -122,7 +126,7 @@ describe('background job runner (#1440)', () => {
     const time = clock();
     const jobs = inMemoryBackgroundJobs(time.now);
     const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, unitOfWork: passThroughUnitOfWork, jobs, handlers: jobHandlers({ RELEASE_SPORT_EVENT: { fetch: () => Promise.reject(new Error('the provider is down')) } }), abandonedRuns: { failRunsOfJob: () => Promise.resolve(0) }, now: time.now, sleep: () => Promise.resolve() });
-    await enqueueOne(new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: () => TEST_JOB_START }), BackgroundJobType.RELEASE_SPORT_EVENT, syncPayload());
+    await enqueueOne(new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs, currentStart: () => TEST_JOB_START }), BackgroundJobType.RELEASE_SPORT_EVENT, syncPayload());
 
     await runner.drain();
 
@@ -142,7 +146,7 @@ describe('background job runner (#1440)', () => {
       close: () => { steps.push('close'); return Promise.resolve({ changedCount: 0 }); },
     });
     const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, unitOfWork: passThroughUnitOfWork, jobs, handlers: jobHandlers({ SYNC_LEAGUE_EVENTS: { parts } }), abandonedRuns: { failRunsOfJob: () => Promise.resolve(0) }, now: time.now, logger });
-    await enqueueOne(new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: () => TEST_JOB_START }), BackgroundJobType.SYNC_LEAGUE_EVENTS, leagueEventsPayload());
+    await enqueueOne(new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs, currentStart: () => TEST_JOB_START }), BackgroundJobType.SYNC_LEAGUE_EVENTS, leagueEventsPayload());
 
     await runner.drain();
 
@@ -287,6 +291,19 @@ describe('background job runner (#1440)', () => {
       expect(only(jobs)).toMatchObject({ status: BackgroundJobStatus.SUCCEEDED, changedCount: 0 });
     });
 
+    it('stores the follow-up a schedule\'s job raises as a follow-up, not as a run of the schedule: nothing is inherited from the job that raised it', async () => {
+      const created = { type: DomainEventType.SPORT_LEAGUE_SEASON_CREATED, sportLeagueId: eventIdOf(5), sportLeagueSeasonId: eventIdOf(6), syncStart: ProviderSyncStart.SCHEDULED } as const;
+      const { jobs, runner, queue } = setup({ handler: async () => new QueuesJobs((await testDomainEvents({ queue }).collect(created)).jobs, (queued) => ({ changedCount: queued })) });
+      await enqueueOne(scheduleDoorOf(queue, JobSchedule.SPORT_EVENT_AUTO_RELEASE), BackgroundJobType.RELEASE_SPORT_EVENT, syncPayload());
+
+      await runner.drain();
+
+      expect(jobs.rows.map((row) => [row.type, row.trigger, row.startedAs])).toEqual([
+        [BackgroundJobType.RELEASE_SPORT_EVENT, JobTrigger.SCHEDULE, JobStartedAs.SCHEDULE_RUN],
+        [BackgroundJobType.SYNC_LEAGUE_EVENTS, JobTrigger.SYSTEM, JobStartedAs.FOLLOW_UP],
+      ]);
+    });
+
     it('queues nothing when the handler throws after building its jobs', async () => {
       const { jobs, runner, seed, queue } = setup({ handler: async () => { answered(queue); throw new Error('the read failed'); } });
       await enqueueOne(seed, BackgroundJobType.RELEASE_SPORT_EVENT, syncPayload());
@@ -346,7 +363,7 @@ describe('background job runner (#1440)', () => {
       },
     });
     queueFollowUp = () => enqueueOne(queue, BackgroundJobType.RELEASE_SPORT_EVENT, syncPayload(2));
-    await jobs.enqueueAll([{ type: BackgroundJobType.RELEASE_SPORT_EVENT, payload: syncPayload(1), start: { trigger: JobTrigger.WEBHOOK } }]);
+    await jobs.enqueueAll([{ type: BackgroundJobType.RELEASE_SPORT_EVENT, payload: syncPayload(1), start: { trigger: JobTrigger.WEBHOOK }, startedAs: JobStartedAs.FOLLOW_UP }]);
 
     await runner.drain();
 
@@ -534,7 +551,7 @@ describe('background job runner (#1440)', () => {
 
   it('marks a job whose stored payload fails its schema FAILED at once, without running the handler or retrying it', async () => {
     const { jobs, handler, runner, logger } = setup();
-    await jobs.enqueueAll([{ type: BackgroundJobType.RELEASE_SPORT_EVENT, payload: { sportEventId: '' }, start: TEST_JOB_START }]);
+    await jobs.enqueueAll([{ type: BackgroundJobType.RELEASE_SPORT_EVENT, payload: { sportEventId: '' }, start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP }]);
 
     await runner.drain();
 
@@ -547,7 +564,7 @@ describe('background job runner (#1440)', () => {
 
   it('runs again a job left RUNNING by a stopped task once its lease ends, and not before', async () => {
     const { jobs, handler, runner, time } = setup();
-    await jobs.enqueueAll([{ type: BackgroundJobType.RELEASE_SPORT_EVENT, payload: syncPayload(), start: TEST_JOB_START }]);
+    await jobs.enqueueAll([{ type: BackgroundJobType.RELEASE_SPORT_EVENT, payload: syncPayload(), start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP }]);
     // Another task claimed it and stopped mid-run.
     await jobs.claimDue({ now: time.now(), limit: 1, leaseUntil: new Date(START + TEST_JOB_RUNNER_TUNING.leaseMs) });
 
@@ -583,7 +600,7 @@ describe('background job runner (#1440)', () => {
 
   it('gives up with an error log on a job whose leases lapsed on every try, without running it a fifth time', async () => {
     const { jobs, handler, runner, time, logger } = setup();
-    await jobs.enqueueAll([{ type: BackgroundJobType.RELEASE_SPORT_EVENT, payload: syncPayload(), start: TEST_JOB_START }]);
+    await jobs.enqueueAll([{ type: BackgroundJobType.RELEASE_SPORT_EVENT, payload: syncPayload(), start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP }]);
     for (let lapsed = 0; lapsed < 4; lapsed++) {
       await jobs.claimDue({ now: time.now(), limit: 1, leaseUntil: new Date(time.now().getTime() + TEST_JOB_RUNNER_TUNING.leaseMs) });
       time.advance(TEST_JOB_RUNNER_TUNING.leaseMs);
@@ -604,7 +621,7 @@ describe('background job runner (#1440)', () => {
   /** Queues a job of `type` and lets its lease lapse on every try, so the next drain gives up on it. */
   async function lapseEveryLease(context: ReturnType<typeof setup>, type: BackgroundJobType = BackgroundJobType.SYNC_EVENT_FIELD): Promise<string> {
     const { jobs, time } = context;
-    await jobs.enqueueAll([{ type, payload: syncPayload(), start: TEST_JOB_START }]);
+    await jobs.enqueueAll([{ type, payload: syncPayload(), start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP }]);
     for (let lapsed = 0; lapsed < 4; lapsed++) {
       await jobs.claimDue({ now: time.now(), limit: 1, leaseUntil: new Date(time.now().getTime() + TEST_JOB_RUNNER_TUNING.leaseMs) });
       time.advance(TEST_JOB_RUNNER_TUNING.leaseMs);
@@ -751,7 +768,7 @@ describe('background job runner (#1440)', () => {
     });
     queue.wakes(runner);
     queueAnother = async () => { await enqueueOne(seed, BackgroundJobType.RELEASE_SPORT_EVENT, syncPayload(2)); };
-    await jobs.enqueueAll([{ type: BackgroundJobType.RELEASE_SPORT_EVENT, payload: syncPayload(1), start: TEST_JOB_START }]);
+    await jobs.enqueueAll([{ type: BackgroundJobType.RELEASE_SPORT_EVENT, payload: syncPayload(1), start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP }]);
 
     await runner.drain();
 
@@ -833,7 +850,7 @@ describe('background job runner (#1440)', () => {
 
   it('records nothing, and warns, when another task claimed a lapsed job again before this one could give up on it', async () => {
     const { jobs, runner, time, logger } = setup();
-    await jobs.enqueueAll([{ type: BackgroundJobType.RELEASE_SPORT_EVENT, payload: syncPayload(), start: TEST_JOB_START }]);
+    await jobs.enqueueAll([{ type: BackgroundJobType.RELEASE_SPORT_EVENT, payload: syncPayload(), start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP }]);
     for (let lapsed = 0; lapsed < 4; lapsed++) {
       await jobs.claimDue({ now: time.now(), limit: 1, leaseUntil: new Date(time.now().getTime() + TEST_JOB_RUNNER_TUNING.leaseMs) });
       time.advance(TEST_JOB_RUNNER_TUNING.leaseMs);
@@ -849,7 +866,7 @@ describe('background job runner (#1440)', () => {
 
   it('records nothing, and warns, when another task claimed a job with a bad payload again before this one could fail it', async () => {
     const { jobs, handler, runner, logger } = setup();
-    await jobs.enqueueAll([{ type: BackgroundJobType.RELEASE_SPORT_EVENT, payload: { sportEventId: '' }, start: TEST_JOB_START }]);
+    await jobs.enqueueAll([{ type: BackgroundJobType.RELEASE_SPORT_EVENT, payload: { sportEventId: '' }, start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP }]);
     jest.spyOn(jobs, 'markFailed').mockResolvedValueOnce(false);
 
     await runner.drain();
@@ -911,7 +928,7 @@ describe('background job runner (#1440)', () => {
       const logger = fakeLogger();
       const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, unitOfWork: passThroughUnitOfWork, jobs, handlers: jobHandlers({ SYNC_LEAGUE_EVENTS: { parts: () => Promise.resolve({ parts, close }) } }), abandonedRuns: { failRunsOfJob: () => Promise.resolve(0) }, now: time.now, logger, sleep: () => Promise.resolve() });
       const run = async () => {
-        await enqueueOne(new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: () => TEST_JOB_START }), BackgroundJobType.SYNC_LEAGUE_EVENTS, leagueEventsPayload());
+        await enqueueOne(new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs, currentStart: () => TEST_JOB_START }), BackgroundJobType.SYNC_LEAGUE_EVENTS, leagueEventsPayload());
         await runner.drain();
       };
       /** Every try the queue gives a failing league events sync: the first, then one after each wait of its retries. */
@@ -924,14 +941,20 @@ describe('background job runner (#1440)', () => {
       };
       return { time, jobs, logger, run, runEveryTry };
     }
-    /** A roster sync, a type its schedule runs again (`rerunBy` SCHEDULE), whose handler throws. */
-    function scheduledSetup(start: typeof TEST_JOB_START | { trigger: typeof JobTrigger.ADMIN; startedByUserId: string } = TEST_JOB_START) {
+    const ADMIN_START = { trigger: JobTrigger.ADMIN, startedByUserId: eventIdOf(7) };
+    /**
+     * A field sync, a type its schedule runs again (`rerunBy` SCHEDULE), whose handler throws, queued
+     * through the door that states how it started: the sync tick's, a person's own request or a follow-up.
+     */
+    function scheduledSetup(startedAs: JobStartedAs, start: typeof TEST_JOB_START | typeof ADMIN_START = TEST_JOB_START) {
       const time = clock();
       const jobs = inMemoryBackgroundJobs(time.now);
       const logger = fakeLogger();
-      const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, unitOfWork: passThroughUnitOfWork, jobs, handlers: jobHandlers({ SYNC_LEAGUE_ROSTER: () => Promise.reject(new Error('the provider is down')) }), abandonedRuns: { failRunsOfJob: () => Promise.resolve(0) }, now: time.now, logger, sleep: () => Promise.resolve() });
+      const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, unitOfWork: passThroughUnitOfWork, jobs, handlers: jobHandlers({ SYNC_EVENT_FIELD: () => Promise.reject(new Error('the provider is down')) }), abandonedRuns: { failRunsOfJob: () => Promise.resolve(0) }, now: time.now, logger, sleep: () => Promise.resolve() });
+      const followUps = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs, currentStart: () => start });
+      const door = startedAs === JobStartedAs.SCHEDULE_RUN ? scheduleDoorOf(followUps, JobSchedule.SYNC_TICK) : followUps.as(startedAs);
       const run = async () => {
-        await enqueueOne(new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: () => start }), BackgroundJobType.SYNC_LEAGUE_ROSTER, { sportLeagueId: eventIdOf(3) });
+        await enqueueOne(door, BackgroundJobType.SYNC_EVENT_FIELD, { of: EventSyncOf.OWN_RUN, ...syncPayload() });
         await runner.drain();
       };
       return { jobs, logger, run };
@@ -956,7 +979,7 @@ describe('background job runner (#1440)', () => {
 
     it('writes the jobs the answer queues when the job completed with item errors', async () => {
       const { jobs, run } = partsSetup([ok('season:a'), failing('season:b')], async (failed) => new QueuesJobs(
-        [{ type: BackgroundJobType.RELEASE_SPORT_EVENT, payload: syncPayload(), start: TEST_JOB_START }],
+        [{ type: BackgroundJobType.RELEASE_SPORT_EVENT, payload: syncPayload(), start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP }],
         () => ({ changedCount: 1, itemErrors: { done: 1, failed: failed.map((part) => ({ name: part.name, errorType: JobErrorType.OTHER, error: 'failed' })) } }),
       ));
 
@@ -1054,10 +1077,10 @@ describe('background job runner (#1440)', () => {
         parts: [ok('check:a'), failing('check:b', new PermanentBackgroundJobError('check b could not be written')), failing('check:c')],
         close: async (failed) => {
           closed.push(failed.map((part) => part.name));
-          return new QueuesJobs([{ type: BackgroundJobType.RELEASE_SPORT_EVENT, payload: syncPayload(), start: TEST_JOB_START }], () => ({ changedCount: 1 }));
+          return new QueuesJobs([{ type: BackgroundJobType.RELEASE_SPORT_EVENT, payload: syncPayload(), start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP }], () => ({ changedCount: 1 }));
         },
       }) } }), abandonedRuns: { failRunsOfJob: () => Promise.resolve(0) }, now: time.now, logger: fakeLogger(), sleep: () => Promise.resolve() });
-      await enqueueOne(new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: () => TEST_JOB_START }), BackgroundJobType.CHECK_PROVIDER_FINDINGS, { providerCode: ProviderCode.BALLDONTLIE });
+      await enqueueOne(new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs, currentStart: () => TEST_JOB_START }), BackgroundJobType.CHECK_PROVIDER_FINDINGS, { providerCode: ProviderCode.BALLDONTLIE });
 
       await runner.drain();
 
@@ -1071,7 +1094,7 @@ describe('background job runner (#1440)', () => {
       const jobs = inMemoryBackgroundJobs(time.now);
       const logger = fakeLogger();
       const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, unitOfWork: passThroughUnitOfWork, jobs, handlers: jobHandlers({ CHECK_PROVIDER_FINDINGS: { parts: () => Promise.resolve({ parts: [failing('check:a')], close: () => Promise.resolve({ changedCount: 0 }) }) } }), abandonedRuns: { failRunsOfJob: () => Promise.resolve(0) }, now: time.now, logger, sleep: () => Promise.resolve() });
-      await enqueueOne(new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: () => TEST_JOB_START }), BackgroundJobType.CHECK_PROVIDER_FINDINGS, { providerCode: ProviderCode.BALLDONTLIE });
+      await enqueueOne(scheduleDoorOf(new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs, currentStart: () => TEST_JOB_START }), JobSchedule.SYNC_TICK), BackgroundJobType.CHECK_PROVIDER_FINDINGS, { providerCode: ProviderCode.BALLDONTLIE });
       jest.spyOn(jobs, 'markFailed').mockResolvedValueOnce(false);
 
       await runner.drain();
@@ -1080,23 +1103,35 @@ describe('background job runner (#1440)', () => {
       expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'backgroundJobs.claimLost' }), expect.any(String));
     });
 
-    it('fails a scheduled type at once when its handler throws, with no retry: its next scheduled run is the rerun', async () => {
-      const { jobs, logger, run } = scheduledSetup();
+    it('fails a field sync the sync tick queued at once when its handler throws, with no retry: the next tick is the rerun', async () => {
+      const { jobs, logger, run } = scheduledSetup(JobStartedAs.SCHEDULE_RUN);
 
       await run();
 
-      expect(only(jobs)).toMatchObject({ status: BackgroundJobStatus.FAILED, attempts: 1 });
+      expect(only(jobs)).toMatchObject({ status: BackgroundJobStatus.FAILED, attempts: 1, startedAs: JobStartedAs.SCHEDULE_RUN });
       expect(loggedEntries(logger.error).find((entry) => entry.action === 'backgroundJobs.failed')?.data).toMatchObject({ rerunBy: BackgroundJobRerunBy.SCHEDULE, itemErrorCount: 0 });
       expect(logger.warn).not.toHaveBeenCalled();
     });
 
-    it('fails a root admin\'s own run of a scheduled type at once, as theirs to run again', async () => {
-      const { jobs, logger, run } = scheduledSetup({ trigger: JobTrigger.ADMIN, startedByUserId: eventIdOf(7) });
+    it('fails a root admin Sync now of a field at once, as theirs to run again', async () => {
+      const { jobs, logger, run } = scheduledSetup(JobStartedAs.OWN_REQUEST, ADMIN_START);
 
       await run();
 
-      expect(only(jobs)).toMatchObject({ status: BackgroundJobStatus.FAILED, attempts: 1 });
+      expect(only(jobs)).toMatchObject({ status: BackgroundJobStatus.FAILED, attempts: 1, startedAs: JobStartedAs.OWN_REQUEST });
       expect(loggedEntries(logger.error).find((entry) => entry.action === 'backgroundJobs.failed')?.data).toMatchObject({ rerunBy: BackgroundJobRerunBy.STARTER });
+    });
+
+    it.each([
+      ['a job queued', TEST_JOB_START],
+      ['a root admin entering a result queued', ADMIN_START],
+    ] as const)('queues a failed field sync that %s as a follow-up for its retry, since no schedule is sure to read its event', async (_who, start) => {
+      const { jobs, logger, run } = scheduledSetup(JobStartedAs.FOLLOW_UP, start);
+
+      await run();
+
+      expect(only(jobs)).toMatchObject({ status: BackgroundJobStatus.QUEUED, attempts: 1, trigger: start.trigger, startedAs: JobStartedAs.FOLLOW_UP });
+      expect(loggedEntries(logger.warn).find((entry) => entry.action === 'backgroundJobs.retry')?.data).toMatchObject({ rerunBy: BackgroundJobRerunBy.QUEUE });
     });
 
     it('queues a failed job of a type the queue runs again for its retry, naming the queue on its log line', async () => {

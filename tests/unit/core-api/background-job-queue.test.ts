@@ -1,4 +1,4 @@
-import { BackgroundJobStatus, BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { JobSchedule, JobStartedAs, BackgroundJobStatus, BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import {
   BackgroundJobQueue,
   InvalidBackgroundJobPayloadError,
@@ -10,6 +10,7 @@ import { inMemoryBackgroundJobs, TEST_JOB_START } from '../../support/in-memory-
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { enqueueOne, enqueueOneReturning } from '../../support/enqueue-one';
+import { scheduleDoorOf } from '../../support/job-schedule-doors';
 
 type SyncPayload = BackgroundJobPayload<typeof BackgroundJobType.SYNC_EVENT_FIELD>;
 
@@ -22,7 +23,7 @@ const PAYLOAD: SyncPayload = {
 function setup() {
   const jobs = inMemoryBackgroundJobs();
   // The queue is the unit here: what started its jobs is an input it is given.
-  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: () => TEST_JOB_START });
+  const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs, currentStart: () => TEST_JOB_START });
   const runner = { wake: jest.fn() };
   queue.wakes(runner);
   return { jobs, queue, runner };
@@ -71,7 +72,7 @@ describe('background job queue (#1440)', () => {
 
     const request = queue.request(BackgroundJobType.SYNC_EVENT_FIELD, PAYLOAD, { runAt, dedupeKey: 'sync:event-1' });
 
-    expect(request).toEqual({ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: PAYLOAD, sportEventId: PAYLOAD.sportEventId, runAt, dedupeKey: 'sync:event-1', start: TEST_JOB_START });
+    expect(request).toEqual({ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: PAYLOAD, sportEventId: PAYLOAD.sportEventId, runAt, dedupeKey: 'sync:event-1', start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP });
     expect(jobs.rows).toEqual([]);
     expect(runner.wake).not.toHaveBeenCalled();
     queue.queued();
@@ -81,8 +82,8 @@ describe('background job queue (#1440)', () => {
 
 describe('jobs a write carries (#1466)', () => {
   it('combines several writes\' jobs in order, and wakes each one\'s runner once the write commits', () => {
-    const first = { jobs: [{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: 'a', start: TEST_JOB_START }], queued: jest.fn() };
-    const second = { jobs: [{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: 'b', start: TEST_JOB_START }], queued: jest.fn() };
+    const first = { jobs: [{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: 'a', start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP }], queued: jest.fn() };
+    const second = { jobs: [{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: 'b', start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP }], queued: jest.fn() };
 
     const combined = combineJobsForWrite(first, NO_JOBS_FOR_WRITE, second);
 
@@ -162,5 +163,49 @@ describe('a root admin\'s retry of a failed job (#2432)', () => {
     await expect(queue.requeueFailed(jobs.rows[0].id)).resolves.toEqual({ outcome: 'NOT_FAILED' });
     await expect(queue.requeueFailed('00000000-0000-4000-8000-00000000ffff')).resolves.toEqual({ outcome: 'NOT_FOUND' });
     expect(runner.wake).not.toHaveBeenCalled();
+  });
+});
+
+describe('what started a job is stated by the door that queued it (#4529)', () => {
+  const startsOf = (jobs: ReturnType<typeof inMemoryBackgroundJobs>) => jobs.rows.map((row) => [row.trigger, row.startedAs]);
+
+  it('stores a job queued through a schedule\'s door as a run of that schedule, through a person\'s door as their own request and through the rest as a follow-up, under one trigger', async () => {
+    const { jobs, queue } = setup();
+
+    await enqueueOne(scheduleDoorOf(queue, JobSchedule.SYNC_TICK), BackgroundJobType.SYNC_EVENT_FIELD, PAYLOAD, { dedupeKey: 'tick' });
+    await enqueueOne(queue.as(JobStartedAs.OWN_REQUEST), BackgroundJobType.SYNC_EVENT_FIELD, PAYLOAD, { dedupeKey: 'sync now' });
+    await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, PAYLOAD, { dedupeKey: 'change' });
+
+    expect(startsOf(jobs)).toEqual([
+      [TEST_JOB_START.trigger, JobStartedAs.SCHEDULE_RUN],
+      [TEST_JOB_START.trigger, JobStartedAs.OWN_REQUEST],
+      [TEST_JOB_START.trigger, JobStartedAs.FOLLOW_UP],
+    ]);
+  });
+
+  it('states what started a job when its request is made, so a request written through another door keeps its own answer', async () => {
+    const { jobs, queue } = setup();
+    const request = scheduleDoorOf(queue, JobSchedule.SYNC_TICK).request(BackgroundJobType.SYNC_EVENT_FIELD, PAYLOAD, { dedupeKey: null });
+
+    await queue.enqueueAll([request]);
+
+    expect(startsOf(jobs)).toEqual([[TEST_JOB_START.trigger, JobStartedAs.SCHEDULE_RUN]]);
+  });
+
+  it('refuses, through a schedule\'s door, a job type that schedule does not say it queues, writing nothing', () => {
+    const { jobs, queue } = setup();
+    const autoRelease = scheduleDoorOf(queue, JobSchedule.SPORT_EVENT_AUTO_RELEASE);
+
+    expect(() => autoRelease.request(BackgroundJobType.SYNC_EVENT_FIELD, PAYLOAD, { dedupeKey: null })).toThrow('The SPORT_EVENT_AUTO_RELEASE schedule does not queue SYNC_EVENT_FIELD jobs');
+    expect(jobs.rows).toEqual([]);
+  });
+
+  it('wakes the one runner whichever door a job came through', async () => {
+    const { queue, runner } = setup();
+
+    await enqueueOne(scheduleDoorOf(queue, JobSchedule.SYNC_TICK), BackgroundJobType.SYNC_EVENT_FIELD, PAYLOAD, { dedupeKey: 'tick' });
+    await enqueueOne(queue.as(JobStartedAs.OWN_REQUEST), BackgroundJobType.SYNC_EVENT_FIELD, PAYLOAD, { dedupeKey: 'sync now' });
+
+    expect(runner.wake).toHaveBeenCalledTimes(2);
   });
 });

@@ -4,7 +4,7 @@
  * The events, users and job table are in memory; the email service is the real one over an
  * in-memory outbox, so the tests assert on the emails recorded.
  */
-import { BackgroundJobStatus, BackgroundJobType, SeasonSlotStatus, Sport, SportEventStatus, type User } from '@poolmaster/shared/domain';
+import { JobSchedule, JobStartedAs, BackgroundJobStatus, BackgroundJobType, SeasonSlotStatus, Sport, SportEventStatus, type User } from '@poolmaster/shared/domain';
 import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
 import { DraftEventNotices, DraftEventNoticesSweep, type DraftEventNoticeDeps, type DraftEventNoticesSweepDeps } from '../../../packages/core-api/src/modules/notifications';
 import { sportEventStillDraftEmailsJobHandler } from '../../../packages/core-api/src/modules/notifications/draft-event-notices-job-handler';
@@ -21,6 +21,7 @@ import type { WholeSportEvent } from '../../support/sport-event-reads';
 import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
 import { emailTemplateDefinitions } from '../../support/email-template-definitions';
+import { scheduleDoorOf } from '../../support/job-schedule-doors';
 
 const NOW = new Date('2026-04-02T12:00:00.000Z');
 const HOUR = 60 * 60 * 1000;
@@ -79,7 +80,7 @@ describe('DraftEventNotices', () => {
         unsubscribe: TEST_UNSUBSCRIBE,
         logger,
       }),
-      jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
+      jobs: scheduleDoorOf(new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }), JobSchedule.DRAFT_EVENT_NOTICES),
       appBaseUrl: 'https://app.example.test/',
       logger,
     };

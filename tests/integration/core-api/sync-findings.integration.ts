@@ -16,6 +16,7 @@ import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 import {
+  JobStartedAs,
   BackgroundJobType,
   JobTrigger,
   LeaguePhase,
@@ -132,7 +133,7 @@ describe('the sync findings table', () => {
 
     await repository().raise([unmapped(league.id, provider.id, 'g-1')], NOW, [job('kept')]);
     // The finding is written first; its job, started by a user who is not there, fails after it.
-    await expect(repository().raise([unmapped(league.id, provider.id, 'g-2')], NOW, [{ ...job('rolled-back'), start: { trigger: JobTrigger.ADMIN, startedByUserId: randomUUID() } }])).rejects.toThrow();
+    await expect(repository().raise([unmapped(league.id, provider.id, 'g-2')], NOW, [{ ...job('rolled-back'), start: { trigger: JobTrigger.ADMIN, startedByUserId: randomUUID() }, startedAs: JobStartedAs.FOLLOW_UP }])).rejects.toThrow();
 
     await expect(jobsOf('kept')).resolves.toBe(1);
     await expect(jobsOf('rolled-back')).resolves.toBe(0);
@@ -646,6 +647,7 @@ describe('the startup webhook check', () => {
       kindDefinitions: syncFindingKindDefinitions,
       actionDefinitions: syncFindingActionDefinitions,
       jobs: testJobQueue(),
+      ownRequestJobs: testJobQueue(),
       domainEvents: testDomainEvents(),
       repository: integrationOwners().ingestion.providerSyncFindings,
       offers: integrationOverrideOffers(getAppPrisma()),
@@ -679,6 +681,7 @@ describe('the startup webhook check, a league dropped from the synced set', () =
       kindDefinitions: syncFindingKindDefinitions,
       actionDefinitions: syncFindingActionDefinitions,
       jobs: testJobQueue(),
+      ownRequestJobs: testJobQueue(),
       domainEvents: testDomainEvents(),
       repository: integrationOwners().ingestion.providerSyncFindings,
       offers: integrationOverrideOffers(getAppPrisma()),
@@ -720,6 +723,7 @@ describe('the rate-limit finding', () => {
         kindDefinitions: syncFindingKindDefinitions,
         actionDefinitions: syncFindingActionDefinitions,
         jobs: testJobQueue(),
+        ownRequestJobs: testJobQueue(),
         domainEvents: testDomainEvents(),
         repository: integrationOwners(app).ingestion.providerSyncFindings,
         offers: integrationOverrideOffers(app),
@@ -1030,6 +1034,7 @@ describe('the failed sync finding (#2092)', () => {
       kindDefinitions: syncFindingKindDefinitions,
       actionDefinitions: syncFindingActionDefinitions,
       jobs: testJobQueue(),
+      ownRequestJobs: testJobQueue(),
       domainEvents: testDomainEvents(),
       repository: integrationOwners().ingestion.providerSyncFindings,
       offers: integrationOverrideOffers(getAppPrisma()),
@@ -1088,6 +1093,7 @@ describe('the failed sync finding (#2092)', () => {
       kindDefinitions: syncFindingKindDefinitions,
       actionDefinitions: syncFindingActionDefinitions,
       jobs: testJobQueue(),
+      ownRequestJobs: testJobQueue(),
       domainEvents: testDomainEvents(),
       repository: integrationOwners().ingestion.providerSyncFindings,
       offers: integrationOverrideOffers(getAppPrisma()),
@@ -1100,7 +1106,7 @@ describe('the failed sync finding (#2092)', () => {
     }));
     // A field sync job every try of which stopped mid-run, its last try's run still IN_PROGRESS: the next claim gives up on it.
     const job = await prisma.backgroundJob.create({
-      data: { type: 'SYNC_EVENT_FIELD', trigger: JobTrigger.SCHEDULE, payload: { of: 'OWN_RUN', sportEventId: event.id }, attempts: TEST_TUNING.rerun.queuedWorkMs.length + 1, runAt: new Date(Date.now() - 60_000) },
+      data: { type: 'SYNC_EVENT_FIELD', trigger: JobTrigger.SCHEDULE, startedAs: 'FOLLOW_UP', payload: { of: 'OWN_RUN', sportEventId: event.id }, attempts: TEST_TUNING.rerun.queuedWorkMs.length + 1, runAt: new Date(Date.now() - 60_000) },
     });
     const run = (backgroundJobId: string | null, status: typeof ProviderSyncRunStatus.IN_PROGRESS | typeof ProviderSyncRunStatus.SUBMITTED, kind: 'FIELD' | 'SCORES' = 'FIELD') => asWriteRoute(() => syncRuns.create({
       providerCode: ProviderCode.BALLDONTLIE, kind, trigger: JobTrigger.SCHEDULE, sportLeagueId: league.id, sportEventId: event.id,
@@ -1110,7 +1116,7 @@ describe('the failed sync finding (#2092)', () => {
     // A Sync now's job of the same event, every lease on which lapsed before a try started its run: the run names no job yet, only the job's payload names it.
     const neverStarted = await run(null, ProviderSyncRunStatus.SUBMITTED, 'SCORES');
     const syncNowJob = await prisma.backgroundJob.create({
-      data: { type: 'SYNC_EVENT_SCORES', trigger: JobTrigger.SYSTEM, payload: { of: 'SUBMITTED_RUN', sportEventId: event.id, syncRunId: neverStarted.id }, attempts: TEST_TUNING.rerun.queuedWorkMs.length + 1, runAt: new Date(Date.now() - 60_000) },
+      data: { type: 'SYNC_EVENT_SCORES', trigger: JobTrigger.SYSTEM, startedAs: 'FOLLOW_UP', payload: { of: 'SUBMITTED_RUN', sportEventId: event.id, syncRunId: neverStarted.id }, attempts: TEST_TUNING.rerun.queuedWorkMs.length + 1, runAt: new Date(Date.now() - 60_000) },
     });
     const failedFindings = () => prisma.providerSyncFinding.findMany({
       where: { sportLeagueId: league.id, kind: ProviderSyncFindingKind.SYNC_FAILED },

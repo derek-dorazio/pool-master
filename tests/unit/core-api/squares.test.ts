@@ -11,6 +11,8 @@ import { gameReadersOver } from '../../support/in-memory-match-reads';
 import { NO_FINAL_BOX_SCORE_WAIT } from '../../support/final-box-score-wait';
 import { expect, jest } from '@jest/globals';
 import {
+  JobSchedule,
+  JobStartedAs,
   BackgroundJobStatus,
   BackgroundJobType,
   JobErrorType,
@@ -61,6 +63,7 @@ import { backgroundJobTypeDefinitions } from '../../support/background-job-type-
 import { TEST_JOB_RUNNER_TUNING, TEST_TUNING } from '../../support/system-config';
 import { firstRunAfterMsOf } from '../../../packages/core-api/src/core/first-run-offset';
 import { JobLockKey } from '../../../packages/core-api/src/core/job-lock';
+import { scheduleDoorOf } from '../../support/job-schedule-doors';
 
 const HOUR = 60 * 60 * 1000;
 const T0 = new Date('2027-01-20T00:00:00.000Z');
@@ -632,7 +635,7 @@ function autoDraws(context: ReturnType<typeof setup>, now: () => Date, service: 
   const scheduler = runnableSweep((sweeps) => new SquaresAutoDrawScheduler({ intervalMs: TEST_TUNING.checkEvery.fastMs, sweeps,
     unitOfWork: passThroughUnitOfWork,
     squares: context.repos.squares,
-    jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
+    jobs: scheduleDoorOf(new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }), JobSchedule.SQUARES_AUTO_DRAW),
     jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
     now,
   }));
@@ -945,7 +948,7 @@ describe('SquaresAutoDrawScheduler', () => {
       const scheduler = runnableSweep((sweeps) => new SquaresAutoDrawScheduler({ intervalMs: TEST_TUNING.checkEvery.fastMs, sweeps, now: () => new Date(),
         unitOfWork: passThroughUnitOfWork,
         squares: context.repos.squares,
-        jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
+        jobs: new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
         jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
       }));
 
@@ -971,7 +974,7 @@ describe('SquaresAutoDrawScheduler', () => {
     const scheduler = runnableSweep((sweeps) => new SquaresAutoDrawScheduler({ intervalMs: TEST_TUNING.checkEvery.fastMs, sweeps,
       unitOfWork: passThroughUnitOfWork,
       squares: context.repos.squares,
-      jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
+      jobs: new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
       jobLock: { runExclusive: async () => false },
       now: () => KICKOFF,
     }));
@@ -1202,7 +1205,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     const standings = context.world.standingRepo();
     const standingReads = jest.spyOn(standings, 'findByContest');
     const recordContestFinishes = jest.fn<ChampionshipService['recordContestFinishes']>(async () => 0);
-    const jobs = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
+    const jobs = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
     const queued = jest.spyOn(jobs, 'queued');
     const settlement = calledVia(new ContestSettlementService({ years: OPEN_CHAMPIONSHIP_YEARS, finalBoxScores: NO_FINAL_BOX_SCORE_WAIT,
       ...context.deps, predictions: context.games.predictionRepo(), gamePicks: context.games.gamePicks(),
@@ -1230,14 +1233,14 @@ describe('ContestSettlementService settling a squares contest with its game', ()
       type: BackgroundJobType.CONTEST_SETTLED_EMAILS,
       payload: { contestId: context.contest.id },
       runAt: undefined,
-      start: SYSTEM_START,
+      start: SYSTEM_START, startedAs: JobStartedAs.FOLLOW_UP,
       dedupeKey: `CONTEST_SETTLED_EMAILS:${context.contest.id}`,
       subject: { kind: BackgroundJobSubjectKind.CONTEST, id: context.contest.id },
     }, {
       type: BackgroundJobType.CROWN_DUE_CUPS,
       payload: { of: 'CONTEST', contestId: context.contest.id },
       runAt: undefined,
-      start: SYSTEM_START,
+      start: SYSTEM_START, startedAs: JobStartedAs.FOLLOW_UP,
       dedupeKey: `CROWN_DUE_CUPS:CONTEST:${context.contest.id}`,
       subject: { kind: BackgroundJobSubjectKind.CONTEST, id: context.contest.id },
     }]);

@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import type { SyncableSportLeagueSeason } from '@poolmaster/shared/db';
 import type { RatingWeekSlot } from '../../../packages/core-api/src/modules/player-ratings/rating-facts-reader';
 import {
+  JobStartedAs,
   AdminOverrideCloseReason,
   BackgroundJobStatus,
   BackgroundJobType,
@@ -156,7 +157,7 @@ function build(options: {
   const now = options.now ?? NOW;
   const jobs = inMemoryBackgroundJobs(() => now);
   const syncRuns = inMemorySyncRuns(jobs);
-  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
+  const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs, currentStart: testCurrentJobStart });
   const seasonSchedule = {
     listSeasonEvents: options.listSeasonEvents
       ?? jest.fn<ReturnType<ListSeasonEvents>, Parameters<ListSeasonEvents>>(async (sportLeagueId, providerSeasonId) => [providerEvent(`${sportLeagueId}-${providerSeasonId}`)]),
@@ -234,6 +235,7 @@ function build(options: {
     runLedger,
     weekPolls: NO_WEEK_POLLS,
     jobs: queue,
+    syncNowJobs: queue.as(JobStartedAs.OWN_REQUEST),
     logger,
     ...(options.ownClock ? {} : { now: () => now }),
   }), { parts: viaJobHandler });

@@ -74,6 +74,8 @@ export interface SlotResettleServiceDeps {
   domainEvents: Pick<DomainEvents, 'collect'>;
   /** Builds the Re-settle's job, which the root admin's route starts (#3152); the job's own fan-out is its answer. */
   jobs: JobRequests;
+  /** The door for work a person asked for by name (#4529): a failed one is theirs to press again. */
+  ownRequestJobs: JobRequests;
   now: Clock;
   /** How long its jobs wait between looks at a slot or its contests: they settle in minutes. */
   recheckMs: number;
@@ -166,7 +168,7 @@ export class SlotResettleService {
       data: { sportEventId, seasonSlotId, contests: consequence.resettles.contests },
     }, 'A root admin re-settled a Season slot');
     // The Re-settle is its job; the request writes nothing else (18.B).
-    return { consequence, job: resettleSlotContestsJob(this.deps.jobs, { of: ResettleOf.ROOT_ADMIN, seasonSlotId, sportEventId, requestedAt: this.now() }) };
+    return { consequence, job: resettleSlotContestsJob(this.deps.ownRequestJobs, { of: ResettleOf.ROOT_ADMIN, seasonSlotId, sportEventId, requestedAt: this.now() }) };
   }
 
   /**

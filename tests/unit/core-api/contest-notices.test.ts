@@ -8,6 +8,7 @@ import { legacyMatch, squaresGameOf } from '../../support/match-sides';
 import { slotLabel } from '@poolmaster/shared/display-strings';
 import { expectDefined } from '../../support/expect-defined';
 import {
+  JobStartedAs,
   ContestEntryStatus,
   ContestStatus,
   EmailCategory,
@@ -127,7 +128,7 @@ describe('ContestNotices', () => {
       squadMemberships: world.squadMembershipRepo(),
       users: world.userRepo(),
       email,
-      jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
+      jobs: new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
       appBaseUrl: 'https://app.example.test/',
       logger,
       now: () => NOW,

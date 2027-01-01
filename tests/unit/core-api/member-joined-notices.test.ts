@@ -5,7 +5,7 @@
  * the emails recorded.
  */
 import { failFirstOutboxWrite } from '../../support/outbox-failures';
-import { LeagueStatus, BackgroundJobStatus, BackgroundJobType, LeagueMembershipStatus, LeagueRole, type League, type User } from '@poolmaster/shared/domain';
+import { JobSchedule, JobStartedAs, LeagueStatus, BackgroundJobStatus, BackgroundJobType, LeagueMembershipStatus, LeagueRole, type League, type User } from '@poolmaster/shared/domain';
 import { EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { MemberJoinedNotices, MemberJoinedNoticesSweep } from '../../../packages/core-api/src/modules/notifications';
 import { memberJoinedAtOnceJobHandler, memberJoinedNextDayJobHandler } from '../../../packages/core-api/src/modules/notifications/member-joined-job-handler';
@@ -20,6 +20,7 @@ import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
 import { emailTemplateDefinitions } from '../../support/email-template-definitions';
+import { scheduleDoorOf } from '../../support/job-schedule-doors';
 
 /** 9am US Eastern (daylight time) on Thursday 2026-10-22. */
 const THURSDAY_MORNING = new Date('2026-10-22T13:00:00.000Z');
@@ -62,7 +63,7 @@ describe('MemberJoinedNotices', () => {
       memberships: world.memberships,
       email: emailServiceInto(outbox),
       readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
-      jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
+      jobs: scheduleDoorOf(new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }), JobSchedule.MEMBER_JOINED_NOTICES),
     }), viaSweep);
     /**
      * One sweep at `now` as the app runs it (#2851): the sweep queues each busy league's next day

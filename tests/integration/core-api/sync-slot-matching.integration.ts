@@ -158,6 +158,7 @@ function buildSync(slate: { events: SlateEvent[] } | Pick<ProviderSeasonSchedule
     runLedger,
     weekPolls,
     jobs: backgroundJobs.queue,
+    syncNowJobs: backgroundJobs.queue,
     now,
   });
 }

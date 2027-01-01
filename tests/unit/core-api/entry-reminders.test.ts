@@ -6,7 +6,9 @@
 import { gameReadersOver, inMemoryMatchReads } from '../../support/in-memory-match-reads';
 import { legacyMatch, MatchSide, squaresGameOf } from '../../support/match-sides';
 import type { ContestEntryReminderSendRow, ContestEntrySeasonPrediction } from '@poolmaster/shared/db';
-import { LeagueStatus,
+import {
+  JobSchedule,
+  JobStartedAs, LeagueStatus,
   BackgroundJobType,
   BackgroundJobStatus,
   ContestEntryStatus,
@@ -40,6 +42,7 @@ import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
 import { emailTemplateDefinitions, emailTemplateOf } from '../../support/email-template-definitions';
+import { scheduleDoorOf } from '../../support/job-schedule-doors';
 
 const HOUR = 60 * 60_000;
 const CLOSES_AT = new Date('2026-04-09T11:40:00.000Z');
@@ -192,7 +195,7 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
     await calledVia(new EntryRemindersSweep({
       contests: world.contestRepo(),
       readConfig: () => sweepConfig,
-      jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
+      jobs: scheduleDoorOf(new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }), JobSchedule.ENTRY_REMINDERS),
     }), viaSweep).queueDue(now);
     await new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,

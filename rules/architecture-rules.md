@@ -658,14 +658,25 @@ provider loops, the email sender), and prod runs more than one task. So that a j
   - **The failed items are audit data behind one typed codec** (`keptItemErrors`),
     on the job's `result` and the run's details, capped at 50 with the count carrying
     the rest. Nothing filters or counts inside them. What needs a person is a finding.
-  - **What runs a job again is a fact of its type.** `rerunBy` says who runs a FAILED job again:
-    the queue (follow-up work queued once: the runner tries it again after each wait of `rerun`), its
-    schedule, or the person who started it (for both, the runner does not try again). A type is its
-    schedule's only when the schedule's pass finds the work again whatever queued the failed job: it
-    picks what is due and not done, and no change queues the type for a subject the pass does not
-    read. Otherwise it is the queue's (the field, scores and events syncs, which a change also queues). The runner
-    reads it through `whoRerunsFailedJob`, in the one place it marks a failure; it has no `if` on a
-    job type. **A job that completed with item errors is not run again by itself**: a scheduled
+  - **What runs a job again is a fact of its type, and of why the one job was queued.** `rerunBy`
+    says who runs a FAILED job of the type again: the queue (the runner tries it again after each
+    wait of `rerun`), its schedule, or the person who started it (for both, the runner does not try
+    again). A type its schedule runs again names that schedule (`schedule`, a `JobSchedule`), and
+    the schedule's definition lists the types it queues: a definition that names a schedule which
+    does not list its type does not compile. The job says why it was queued (`startedAs`, a
+    `JobStartedAs`, beside its trigger and never worked out from it): a run of its schedule, a
+    person's own request for this work, or a follow-up to a change. For a type its schedule runs
+    again, a run of the schedule waits for the next run, a person's own request (Sync now) is
+    theirs to run again, and a follow-up is the queue's, since no schedule is sure to read its
+    subject. The runner reads both through `whoRerunsFailedJob`, in the one place it marks a
+    failure; it has no `if` on a job type or a trigger.
+  - **The door that queues a job states why.** The job queue is handed out as doors, each stating
+    one `startedAs` for every request it builds: the follow-up door (the domain event handler map,
+    which refuses any other when the app is built, and the services a write or a job queues
+    through), a schedule's own door (the sync tick and each timed sweep, with the jobs of its chain;
+    it refuses a job type its schedule does not list) and the own-request door (a route's service
+    whose request is "do this now"). There is no default and nothing is taken from the job that
+    queued it. Only the composition root hands out doors. **A job that completed with item errors is not run again by itself**: a scheduled
     job's next run takes the same items again, and the rest wait for a root admin's Retry.
   - **Every job type is safe to run again.** `safeToRerun` is required on every definition and its
     type is the literal `true`: a type that is not safe does not compile, and the runner has no path

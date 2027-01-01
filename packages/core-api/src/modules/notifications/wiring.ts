@@ -6,6 +6,7 @@
 
 import { systemClock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
+import { JobSchedule } from '@poolmaster/shared/domain';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { EmailService } from '../email';
 import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
@@ -323,8 +324,8 @@ export function createPlanPreviewNotices(ports: Pick<NotificationPorts, 'emailTe
 export function createDueNotificationSweeps(ports: Pick<NotificationPorts, 'emailTemplateDefinitions' | 'contestConfigurations' | 'contests' | 'leagueFavoriteSportLeagues' | 'leagueMemberships' | 'leagues' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents'>, options: {
   /** The told checks only: the sweeps send nothing. */
   email: Pick<EmailService, 'toldAbout' | 'leaguesToldAbout'>;
-  /** The sweeps' timers start each job (#3152). */
-  jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
+  /** Each sweep's own door onto the job queue (#3152, #4529): its timer starts each job, as a run of that schedule. */
+  scheduleJobs: (schedule: JobSchedule) => JobRequests & Pick<JobStarter, 'enqueueAll'>;
   readConfig: () => EmailConfig;
   /** The default setups' offerings the notices are about (#3955), built by the steps Create contest's are: the app's one notices offerings reader. */
   offerings: CommissionerNoticesDueDeps['offerings'];
@@ -332,9 +333,9 @@ export function createDueNotificationSweeps(ports: Pick<NotificationPorts, 'emai
   pageSize: number;
   logger?: FastifyBaseLogger;
 }): NamedDueNotifications[] {
-  const { email, jobs, readConfig, logger } = options;
+  const { email, scheduleJobs, readConfig, logger } = options;
   return [
-    { kind: DueNotificationKind.ENTRY_REMINDERS, notifications: new EntryRemindersSweep({ contests: ports.contests, readConfig, jobs, logger }) },
+    { kind: DueNotificationKind.ENTRY_REMINDERS, notifications: new EntryRemindersSweep({ contests: ports.contests, readConfig, jobs: scheduleJobs(JobSchedule.ENTRY_REMINDERS), logger }) },
     {
       kind: DueNotificationKind.COMMISSIONER_NOTICES,
       notifications: new CommissionerNoticesSweep({
@@ -349,11 +350,11 @@ export function createDueNotificationSweeps(ports: Pick<NotificationPorts, 'emai
         pageSize: options.pageSize,
         readConfig,
         email,
-        jobs,
+        jobs: scheduleJobs(JobSchedule.COMMISSIONER_NOTICES),
       }),
     },
-    { kind: DueNotificationKind.DRAFT_EVENT_NOTICES, notifications: new DraftEventNoticesSweep({ emailTemplateDefinitions: ports.emailTemplateDefinitions, sportEvents: ports.sportEvents, email, jobs, logger }) },
-    { kind: DueNotificationKind.MEMBER_JOINED_NOTICES, notifications: new MemberJoinedNoticesSweep({ memberships: ports.leagueMemberships, email, readConfig, jobs }) },
-    { kind: DueNotificationKind.PLAN_PREVIEW_NOTICES, notifications: new PlanPreviewNoticesSweep({ emailTemplateDefinitions: ports.emailTemplateDefinitions, leagues: ports.leagues, email, readConfig, jobs }) },
+    { kind: DueNotificationKind.DRAFT_EVENT_NOTICES, notifications: new DraftEventNoticesSweep({ emailTemplateDefinitions: ports.emailTemplateDefinitions, sportEvents: ports.sportEvents, email, jobs: scheduleJobs(JobSchedule.DRAFT_EVENT_NOTICES), logger }) },
+    { kind: DueNotificationKind.MEMBER_JOINED_NOTICES, notifications: new MemberJoinedNoticesSweep({ memberships: ports.leagueMemberships, email, readConfig, jobs: scheduleJobs(JobSchedule.MEMBER_JOINED_NOTICES) }) },
+    { kind: DueNotificationKind.PLAN_PREVIEW_NOTICES, notifications: new PlanPreviewNoticesSweep({ emailTemplateDefinitions: ports.emailTemplateDefinitions, leagues: ports.leagues, email, readConfig, jobs: scheduleJobs(JobSchedule.PLAN_PREVIEW_NOTICES) }) },
   ];
 }

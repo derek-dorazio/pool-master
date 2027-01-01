@@ -120,6 +120,7 @@ function findingsService() {
     kindDefinitions: syncFindingKindDefinitions,
     actionDefinitions: syncFindingActionDefinitions,
     jobs: testJobQueue(),
+    ownRequestJobs: testJobQueue(),
     domainEvents: testDomainEvents(),
     repository: integrationOwners(prisma).ingestion.providerSyncFindings,
     offers: integrationOverrideOffers(prisma),
