@@ -1,9 +1,11 @@
 import type { StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
 import { apiWrite } from "@/lib/api-writes";
 import { actionOf } from "./action-of";
 import { RowActionsMenu } from "./row-actions-menu";
 import { Button } from "./action-button";
 import { DropdownMenu } from "./dropdown-menu";
+import { ReadOnlyDetailModal } from "./modal-templates";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 type Request = { path: { invitationId: string } };
@@ -78,3 +80,29 @@ export const RowsThatSave: Story = {
     label: "Actions for sam@example.com",
   },
 };
+
+function RowThatOpensADialog() {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <>
+      <RowActionsMenu
+        actions={[actionOf.opens({ label: "Details", opens: () => setIsOpen(true), testId: "gallery-row-details" })]}
+        label="Actions for Masters Pool"
+        testId="gallery-row-actions"
+      />
+      <ReadOnlyDetailModal
+        details={[{ id: "closes", label: "Entries close", value: "Thursday at 7:00 AM ET" }]}
+        onCancel={() => setIsOpen(false)}
+        onOpenChange={setIsOpen}
+        open={isOpen}
+        title="Masters Pool"
+      />
+    </>
+  );
+}
+
+/**
+ * A row that opens a dialog of the page's (`actionOf.opens`, `actionOf.edit`). When the dialog
+ * closes, the keyboard's place is the row's "⋯": the menu row that opened it is gone by then.
+ */
+export const OpensADialog: Story = { render: () => <RowThatOpensADialog /> };

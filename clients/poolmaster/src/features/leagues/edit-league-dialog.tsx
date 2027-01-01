@@ -2,10 +2,8 @@ import { zUpdateLeagueDetailsRequest } from '@poolmaster/contract/sdk/schemas';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { updateLeagueDetailsMutation, type LeagueDto } from '@/lib/api';
 import { apiWrite } from '@/lib/api-writes';
-import { FormDialog } from '@/features/shared/ui';
+import { FormDialog, leagueIconOptions, LeagueIcon } from '@/features/shared/ui';
 import { leagueReads } from './league-cache';
-import { LEAGUE_ICON_OPTIONS } from './league-icon-catalog';
-import { LeagueIcon } from './league-icon';
 
 const editLeagueWrite = apiWrite(updateLeagueDetailsMutation, {
   // The answer is the league alone, which is neither read's whole answer, so each is read again.
@@ -28,7 +26,7 @@ export function EditLeagueDialog({ league, onClose, open }: { league: LeagueDto;
         field.longText('description', { label: displayString('page.leagues.createLeagueDescription') }),
         field.icon('iconKey', {
           label: displayString('page.leagues.editLeagueLeagueIcon'),
-          options: LEAGUE_ICON_OPTIONS,
+          options: leagueIconOptions,
           drawIcon: (iconKey) => <LeagueIcon iconKey={iconKey} size="md" />,
           iconTone: 'primary',
         }),

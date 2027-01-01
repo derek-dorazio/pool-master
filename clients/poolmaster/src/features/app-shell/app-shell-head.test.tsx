@@ -33,8 +33,6 @@ vi.mock('@/features/account/account-menu', () => ({
   ),
 }));
 
-vi.mock('@/features/app-shell/league-selector', () => ({ LeagueSelector: () => null }));
-
 function showAppAt(path: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
