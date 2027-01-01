@@ -418,6 +418,8 @@ describe('SMTP mail delivery provider', () => {
   });
 
   it('builds its own SES client with one attempt and connection and request limits inside the send limit, so a timed-out send is never retried inside one try', async () => {
+    // The AWS SDK finds its own sign-in, and looks for it before it reaches its request handler.
+    const environment = jest.replaceProperty(process, 'env', { ...process.env, AWS_ACCESS_KEY_ID: 'key', AWS_SECRET_ACCESS_KEY: 'secret' });
     const provider = new SesMailDeliveryProvider(readMailDeliveryConfig(SEND_LIMIT_MS, { EMAIL_PROVIDER: 'ses' }, null));
     const client = provider['client'];
     if (!(client instanceof SESv2Client)) throw new Error('expected the provider to build its own SES client');
@@ -425,6 +427,7 @@ describe('SMTP mail delivery provider', () => {
     expect(await client.config.maxAttempts()).toBe(1);
     // The request handler resolves its options on its first request: one cut off before it is sent.
     await expect(client.send(new SendEmailCommand({ Content: {} }), { abortSignal: AbortSignal.abort() })).rejects.toThrow();
+    environment.restore();
     const handler = client.config.requestHandler;
     if (!(handler instanceof NodeHttpHandler)) throw new Error('expected the SES client to use the Node request handler');
     const limits = handler.httpHandlerConfigs();

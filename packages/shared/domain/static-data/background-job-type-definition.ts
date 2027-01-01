@@ -485,7 +485,7 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     kind: BackgroundJobKind.STATUS,
     recordsSyncRuns: false,
     // A clear that fails for good leaves the pages' copies until they age out, within the hour
-    // `PUBLIC_CACHE_CONTROL` gives them, or the next change's clear goes first (#3884).
+    // `cache.public.sharedMs` gives them, or the next change's clear goes first (#3884).
     finalFailure: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
   },
   [BackgroundJobType.RAISE_PARTICIPANT_EVENT_VERSIONS]: {
