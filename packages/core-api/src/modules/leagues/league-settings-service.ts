@@ -1,4 +1,5 @@
 import type { LeagueFavoriteSportLeagueRepository, LeagueMembershipRepository, NamedPerson } from '@poolmaster/shared/db';
+import { COMING_UP_EMAIL_LEAD_DAYS } from '@poolmaster/shared/domain';
 
 /** What the League settings pages show a commissioner beyond the league itself. */
 export interface LeagueSettings {
@@ -6,6 +7,8 @@ export interface LeagueSettings {
   commissioners: NamedPerson[];
   /** In the platform's sport league order. */
   favoriteSportLeagueIds: string[];
+  /** How many days before an event its "Coming up soon" email goes, the same for every league (#4382). */
+  comingUpEmailLeadDays: number;
 }
 
 export interface LeagueSettingsServiceDeps {
@@ -28,6 +31,6 @@ export class LeagueSettingsService {
       this.deps.memberships.findCommissionerNames(leagueId),
       this.deps.favorites.findByLeague(leagueId),
     ]);
-    return { commissioners, favoriteSportLeagueIds };
+    return { commissioners, favoriteSportLeagueIds, comingUpEmailLeadDays: COMING_UP_EMAIL_LEAD_DAYS };
   }
 }

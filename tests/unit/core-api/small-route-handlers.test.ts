@@ -130,7 +130,7 @@ describe('championship handlers', () => {
 
 describe('league event email settings handler', () => {
   const league = buildLeague({ id: 'league-1' });
-  const handlersWith = (update: LeagueEventEmailSettingsService['update'], settingsOf: LeagueSettingsService['settingsOf'] = () => Promise.resolve({ commissioners: [], favoriteSportLeagueIds: [] })) => createLeagueEventEmailSettingsHandlers(
+  const handlersWith = (update: LeagueEventEmailSettingsService['update'], settingsOf: LeagueSettingsService['settingsOf'] = () => Promise.resolve({ commissioners: [], favoriteSportLeagueIds: [], comingUpEmailLeadDays: 12 })) => createLeagueEventEmailSettingsHandlers(
     stubInstance(LeagueSettingsService, { settingsOf }),
     stubInstance(LeagueEventEmailSettingsService, { update }),
     platinumEntitlements(),
@@ -167,12 +167,14 @@ describe('league event email settings handler', () => {
         { id: 'user-1', firstName: '', lastName: '', username: 'casey', email: 'casey@example.test' },
       ],
       favoriteSportLeagueIds: ['sl-nfl', 'sl-pga'],
+      comingUpEmailLeadDays: 12,
     }));
     const read = handlersWith(() => Promise.resolve(saved), settingsOf).getLeagueSettings;
 
     expect((await callHandler(read, stubRequest({ params: { id: 'league-1' } }))).body).toEqual({
       commissioners: [{ id: 'user-2', name: 'Avery First' }, { id: 'user-1', name: 'casey' }],
       favoriteSportLeagueIds: ['sl-nfl', 'sl-pga'],
+      comingUpEmailLeadDays: 12,
     });
     expect(settingsOf).toHaveBeenCalledWith('league-1');
   });

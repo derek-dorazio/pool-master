@@ -1,6 +1,6 @@
 /**
  * The clock-driven emails that help a commissioner set up contests (#845): "Coming up soon" (C1)
- * about 10 days before an event starts, "Ready for contests" (C2) once it is released and starts
+ * `COMING_UP_EMAIL_LEAD_DAYS` before an event starts, "Ready for contests" (C2) once it is released and starts
  * within 7 days, and "Your contest isn't open yet" (C4) when a contest is still a draft 48 hours
  * before its picks close.
  *

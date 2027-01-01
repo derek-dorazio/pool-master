@@ -87,23 +87,23 @@ async function listedInvite(commissioner: TestUser, leagueId: string) {
 }
 
 describe('SES delivery events route', () => {
-  it('marks an invite\'s email delivered when SNS posts a signed delivery event, and the commissioner sees it', async () => {
+  it('marks an invite\'s email delivered when SNS posts a signed delivery event, and the commissioner sees it with no email problem', async () => {
     const { commissioner, leagueId, providerMessageId } = await sentInvite();
 
     const response = await postSns(notification(sesEvent('Delivery', providerMessageId)));
 
     expect(response.statusCode).toBe(200);
-    expect(await listedInvite(commissioner, leagueId)).toMatchObject({ emailStatus: 'DELIVERED', emailSkipReason: null });
+    expect(await listedInvite(commissioner, leagueId)).toMatchObject({ emailStatus: 'DELIVERED', emailSkipReason: null, hasEmailProblem: false });
   });
 
-  it('on a permanent bounce, marks the invite\'s email bounced, and a resend to that address is skipped as suppressed', async () => {
+  it('on a permanent bounce, marks the invite\'s email bounced, and a resend to that address is skipped as suppressed, each an email problem on the commissioner\'s list', async () => {
     const { commissioner, leagueId, inviteeEmail, providerMessageId } = await sentInvite();
 
     const response = await postSns(notification(permanentBounce(providerMessageId, inviteeEmail.toUpperCase())));
 
     expect(response.statusCode).toBe(200);
     const invite = await listedInvite(commissioner, leagueId);
-    expect(invite.emailStatus).toBe('BOUNCED');
+    expect(invite).toMatchObject({ emailStatus: 'BOUNCED', hasEmailProblem: true });
     expect(await getPrisma().emailSuppression.findUnique({ where: { email: inviteeEmail } }))
       .toMatchObject({ suppressionReason: 'BOUNCE' });
     const resent = await getApp().inject({
@@ -113,7 +113,7 @@ describe('SES delivery events route', () => {
     });
     expect(resent.json<ResendLeagueInvitationResponse>().invitation)
       .toMatchObject({ emailStatus: 'SKIPPED', emailSkipReason: 'SUPPRESSED' });
-    expect(await listedInvite(commissioner, leagueId)).toMatchObject({ emailStatus: 'SKIPPED', emailSkipReason: 'SUPPRESSED' });
+    expect(await listedInvite(commissioner, leagueId)).toMatchObject({ emailStatus: 'SKIPPED', emailSkipReason: 'SUPPRESSED', hasEmailProblem: true });
   });
 
   it('on a complaint, marks the email complained and suppresses the address', async () => {
