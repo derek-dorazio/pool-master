@@ -7,7 +7,6 @@
  * admin's copy is never a send here: not counted, not the last send, not previewed.
  */
 import type { Clock } from '../../core/clock';
-import type { ApiErrorCode } from '@poolmaster/contract';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { EmailMessageRepository, EmailTemplateDefinitionReader, SentEmailContent, UserRepository } from '@poolmaster/shared/db';
 import {
@@ -18,15 +17,14 @@ import {
   type LeaguePlan,
   type PlanFeature,
   DAY_MS,
+  SENT_WINDOW_DAYS,
+  CodedError,
 } from '@poolmaster/shared/domain';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { hasSettingsSwitch } from './email-settings';
 import { emailRecipientOf, type EmailService } from './email-service';
 import { withoutMemberLinks } from './member-link-redaction';
 import type { SystemEmailTemplateKey } from './system-email-templates';
-
-/** How far back the sent counts and the latest send look: as long as the outbox keeps a row. */
-export const SENT_WINDOW_DAYS = 30;
 
 /** One system email as the Notifications page lists it. */
 export interface SystemEmailSummary {
@@ -41,28 +39,6 @@ export interface SystemEmailSummary {
   lastSentAt?: Date;
   /** When the send a preview shows went: the newest whose content is still kept. */
   previewSentAt?: Date;
-}
-
-/** No send of the email in the window still keeps its content: never sent, cleared, or a secret. */
-export class SystemEmailNotSentError extends Error {
-  readonly statusCode = 404;
-  readonly code: ApiErrorCode = 'SYSTEM_EMAIL_NOT_SENT';
-
-  constructor(templateKey: SystemEmailTemplateKey) {
-    super(`No sent ${templateKey} email still keeps its content.`);
-    this.name = 'SystemEmailNotSentError';
-  }
-}
-
-/** The calling root admin's account is gone. */
-export class SystemEmailRequesterNotFoundError extends Error {
-  readonly statusCode = 404;
-  readonly code: ApiErrorCode = 'USER_NOT_FOUND';
-
-  constructor(userId: string) {
-    super(`User not found: ${userId}`);
-    this.name = 'SystemEmailRequesterNotFoundError';
-  }
 }
 
 export interface SystemEmailAdminServiceOptions {
@@ -111,7 +87,7 @@ export class SystemEmailAdminService {
    */
   async latestSend(templateKey: SystemEmailTemplateKey): Promise<SentEmailContent> {
     const latest = await this.options.messages.findLatestSentWithContent(templateKey, this.windowStart());
-    if (!latest) throw new SystemEmailNotSentError(templateKey);
+    if (!latest) throw new CodedError('SYSTEM_EMAIL_NOT_SENT', `No sent ${templateKey} email still keeps its content.`);
     return withoutMemberLinks(latest);
   }
 
@@ -124,7 +100,7 @@ export class SystemEmailAdminService {
       this.latestSend(templateKey),
       this.options.users.findById(adminUserId),
     ]);
-    if (!admin) throw new SystemEmailRequesterNotFoundError(adminUserId);
+    if (!admin) throw new CodedError('USER_NOT_FOUND', `User not found: ${adminUserId}`);
     return this.options.email.sendCopy(latest, emailRecipientOf(admin));
   }
 
