@@ -11,6 +11,11 @@ export const DEFAULT_DISPLAY_TIME_ZONE = 'America/New_York';
 /** The locale a member with no saved locale sees dates and times written in: US English. */
 export const DEFAULT_DISPLAY_LOCALE = englishLocaleFor(null);
 
+/** The most characters an account's time zone has: what `users.timezone` holds, on every way of saving one. */
+export const TIME_ZONE_MAX_LENGTH = 50;
+/** The most characters an account's locale has: what `users.locale` holds, on every way of saving one. */
+export const LOCALE_MAX_LENGTH = 10;
+
 /** Whether the runtime knows `timeZone` as an IANA zone, e.g. "America/Chicago". */
 export function isKnownTimeZone(timeZone: string): boolean {
   try {
