@@ -1,16 +1,18 @@
-import { ManageShellNavigation } from '@/test/manage-shell';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, useLocation } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CustomerUserDto, UserDto } from '@/lib/api';
 import { AuthProvider } from '@/features/auth/auth-provider';
+import { Toaster } from '@/features/shared/ui';
+import { applyEnumFilter, applyTextFilter } from '@/test/data-grid-filters';
 import { bindApiMocks } from '@/test/msw-api';
-import { applyEnumFilter } from '@/test/data-grid-filters';
+import { buildManageUserPath } from './manage-navigation';
 import { RootAdminCustomerUsersPage } from './root-admin-customer-users-page';
 
-// /manage/customers/users: every user in one grid, each opening its dialog with Details, the
-// account actions behind their confirms, and Edit for the name and the role.
+// /manage/customers/users: every user in one list, each row opening the form that changes their
+// name, with what can be done to the account in the row's menu, every one asked first.
 
 const mocks = vi.hoisted(() => ({
   listCustomerUsers: vi.fn(),
@@ -24,7 +26,7 @@ const mocks = vi.hoisted(() => ({
 
 bindApiMocks(mocks);
 
-const DIALOG = 'root-admin-customer-user-dialog';
+const USERS_PATH = '/manage/customers/users';
 
 function customer(overrides: Partial<CustomerUserDto> = {}): CustomerUserDto {
   return {
@@ -68,435 +70,311 @@ const SIGNED_IN_ADMIN: UserDto = {
   createdAt: '2026-01-01T00:00:00.000Z',
 };
 
-function seed(users: CustomerUserDto[] = [customer()]) {
-  mocks.refreshToken.mockResolvedValue({ data: null });
-  mocks.getUser.mockResolvedValue({ data: { user: SIGNED_IN_ADMIN } });
+const GONE = customer({ id: 'user-3', email: 'gone@example.com', firstName: 'Gone', lastName: 'Away', name: 'Gone Away', status: 'INACTIVE', isRootAdmin: true, leagues: [], lastSignInAt: null });
+
+function answersUsers(...users: CustomerUserDto[]) {
   mocks.listCustomerUsers.mockResolvedValue({ data: { users } });
 }
+
+const refusal = (code: string, kind: string) => ({ error: { error: { code, kind, message: 'Refused.' } } });
 
 function LocationProbe() {
   const location = useLocation();
   return <div data-testid="location">{`${location.pathname}${location.search}`}</div>;
 }
 
-function renderPage(entry = '/manage/customers/users') {
+function renderPage(entry = USERS_PATH) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  return render(
+  render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <MemoryRouter initialEntries={[entry]}>
-          <ManageShellNavigation />
-        <Routes>
-            <Route element={<><RootAdminCustomerUsersPage /><LocationProbe /></>} path="/manage/customers/users" />
-          </Routes>
+          <RootAdminCustomerUsersPage />
+          <LocationProbe />
+          <Toaster />
         </MemoryRouter>
       </AuthProvider>
     </QueryClientProvider>,
   );
 }
 
-async function openUser(id = 'user-2') {
-  fireEvent.click(within(await screen.findByTestId(`root-admin-customer-user-${id}`)).getByRole('button', { name: 'Open details' }));
-  return screen.findByTestId(DIALOG);
+const rowOf = (id: string) => screen.findByTestId(`root-admin-customer-users-row-${id}`);
+
+async function openUser(id: string) {
+  fireEvent.click(within(await rowOf(id)).getByRole('button', { name: 'Open details' }));
+  return within(await screen.findByRole('dialog'));
 }
 
+async function openMenu(name: string) {
+  await userEvent.click(await screen.findByRole('button', { name: `Actions for ${name}` }));
+  return screen.findByRole('menu');
+}
+
+/** Picks an action from a user's menu, and answers with the question it asks. */
+async function choose(action: string, name = 'Target User') {
+  await openMenu(name);
+  await userEvent.click(screen.getByRole('menuitem', { name: action }));
+  return screen.findByRole('dialog');
+}
+
+const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
 describe('RootAdminCustomerUsersPage', () => {
+  beforeEach(() => {
+    mocks.refreshToken.mockResolvedValue({ data: null });
+    mocks.getUser.mockResolvedValue({ data: { user: SIGNED_IN_ADMIN } });
+    answersUsers(customer(), GONE);
+  });
+
   afterEach(() => {
     vi.clearAllMocks();
   });
 
-  it('lists every user with name, email, role, status, league count and joined date, under the Customers tabs with Users lit', async () => {
-    seed([customer(), customer({ id: 'user-3', email: 'gone@example.com', firstName: 'Gone', lastName: 'Away', name: 'Gone Away', status: 'INACTIVE', isRootAdmin: true, leagues: [] })]);
-    renderPage();
+  describe('the list', () => {
+    it('shows every user with their email, status, whether they are a root admin, their leagues and when they last signed in', async () => {
+      renderPage();
 
-    const target = within(await screen.findByTestId('root-admin-customer-user-user-2'));
-    expect(target.getByText('Target User')).toBeInTheDocument();
-    expect(target.getByText('target@example.com')).toBeInTheDocument();
-    expect(target.getByText('Member')).toBeInTheDocument();
-    expect(target.getByText('Active')).toBeInTheDocument();
-    expect(target.getByText('2')).toBeInTheDocument();
-    const gone = within(screen.getByTestId('root-admin-customer-user-user-3'));
-    expect(gone.getByText('Root admin')).toBeInTheDocument();
-    expect(gone.getByText('Inactive')).toBeInTheDocument();
-    expect(screen.getByTestId('root-admin-customers-tab-users')).toHaveAttribute('aria-current', 'page');
+      const target = within(await rowOf('user-2'));
+      for (const shown of ['Target User', 'target@example.com', 'Active', 'No', 'Aardvark League, Office Pool']) {
+        expect(target.getByText(shown)).toBeInTheDocument();
+      }
+      expect(target.getByText(/^Nov 18, 2026/)).toBeInTheDocument();
+      const gone = within(await rowOf('user-3'));
+      for (const shown of ['Inactive', 'Yes', 'None']) {
+        expect(gone.getByText(shown)).toBeInTheDocument();
+      }
+    });
+
+    it('finds users by status or by any league they are in, without asking the API again', async () => {
+      renderPage();
+      await rowOf('user-2');
+
+      applyTextFilter('root-admin-customer-users-filter-leagues', 'office');
+      expect(screen.getByText('Target User')).toBeInTheDocument();
+      expect(screen.queryByText('Gone Away')).not.toBeInTheDocument();
+
+      applyTextFilter('root-admin-customer-users-filter-leagues', '');
+      applyEnumFilter('root-admin-customer-users-filter-status', ['INACTIVE']);
+      expect(screen.queryByText('Target User')).not.toBeInTheDocument();
+      expect(screen.getByText('Gone Away')).toBeInTheDocument();
+      expect(mocks.listCustomerUsers).toHaveBeenCalledTimes(1);
+    });
+
+    it('says the users could not load when no reason comes back', async () => {
+      mocks.listCustomerUsers.mockRejectedValue(new TypeError('Failed to fetch'));
+      renderPage();
+
+      expect(await screen.findByText(/We could not load the users right now\./)).toBeInTheDocument();
+    });
   });
 
-  it('filters the loaded users by status in the grid, without asking the server again', async () => {
-    seed([customer(), customer({ id: 'user-3', email: 'gone@example.com', status: 'INACTIVE' })]);
-    renderPage();
-    await screen.findByTestId('root-admin-customer-user-user-2');
+  describe("a user's name", () => {
+    it('opens from a link that names the user, and Cancel takes them out of the address', async () => {
+      renderPage(buildManageUserPath('user-2'));
 
-    applyEnumFilter('root-admin-customer-users-filter-status', ['Inactive']);
+      const dialog = within(await screen.findByRole('dialog', { name: 'Target User' }));
+      expect(dialog.getByLabelText('First name')).toHaveValue('Target');
+      fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
 
-    expect(screen.queryByTestId('root-admin-customer-user-user-2')).not.toBeInTheDocument();
-    expect(screen.getByTestId('root-admin-customer-user-user-3')).toBeInTheDocument();
-    expect(mocks.listCustomerUsers).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(screen.getByTestId('location')).toHaveTextContent(/^\/manage\/customers\/users$/);
+    });
+
+    it('opens nothing for a link to a user who is gone', async () => {
+      renderPage(buildManageUserPath('deleted'));
+
+      await rowOf('user-2');
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it("saves the new name with the account's own email and no role, closes, and reads the users again", async () => {
+      mocks.updateUserProfile.mockResolvedValue({ data: { user: SIGNED_IN_ADMIN } });
+      renderPage();
+
+      const dialog = await openUser('user-2');
+      fireEvent.change(dialog.getByLabelText('First name'), { target: { value: '  Tess ' } });
+      // The form takes its user from the list, and opening it reads nothing more.
+      expect(mocks.listCustomerUsers).toHaveBeenCalledTimes(1);
+      save();
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(mocks.updateUserProfile).toHaveBeenCalledWith(expect.objectContaining({
+        path: { userId: 'user-2' },
+        body: { email: 'target@example.com', firstName: 'Tess', lastName: 'User' },
+      }));
+      expect(screen.getByText('Saved')).toBeInTheDocument();
+      await waitFor(() => expect(mocks.listCustomerUsers).toHaveBeenCalledTimes(2));
+    });
+
+    it('sends nothing while a name is empty, and says which', async () => {
+      renderPage();
+
+      const dialog = await openUser('user-2');
+      fireEvent.change(dialog.getByLabelText('Last name'), { target: { value: '' } });
+      save();
+
+      await waitFor(() => expect(dialog.getByLabelText('Last name')).toBeInvalid());
+      expect(mocks.updateUserProfile).not.toHaveBeenCalled();
+    });
+
+    it('stays open with what was typed when the save fails with no reason', async () => {
+      mocks.updateUserProfile.mockRejectedValue(new TypeError('Failed to fetch'));
+      renderPage();
+
+      const dialog = await openUser('user-2');
+      fireEvent.change(dialog.getByLabelText('First name'), { target: { value: 'Tess' } });
+      save();
+
+      expect(await dialog.findByText(/We could not save this user\./)).toBeInTheDocument();
+      expect(dialog.getByLabelText('First name')).toHaveValue('Tess');
+    });
   });
 
-  it('opens a user in view mode with Details, the three account actions, and Close and Edit, naming the user in the address', async () => {
-    seed();
-    renderPage();
-
-    const dialog = within(await openUser());
-    const details = within(screen.getByTestId(`${DIALOG}-details`));
-    expect(details.getByTestId(`${DIALOG}-name`)).toHaveTextContent('Target User');
-    expect(details.getByTestId(`${DIALOG}-email`)).toHaveTextContent('target@example.com');
-    expect(details.getByTestId(`${DIALOG}-role`)).toHaveTextContent('Member');
-    expect(details.getByTestId(`${DIALOG}-status`)).toHaveTextContent('Active');
-    expect(details.getByTestId(`${DIALOG}-leagues`)).toHaveTextContent('Aardvark League, Office Pool');
-    expect(details.getByTestId(`${DIALOG}-joined`)).not.toBeEmptyDOMElement();
-    expect(details.getByTestId(`${DIALOG}-last-sign-in`)).not.toHaveTextContent('Not recorded yet');
-    const actions = within(screen.getByTestId(`${DIALOG}-actions`));
-    expect(actions.getByTestId(`${DIALOG}-open-reset-password`)).toBeEnabled();
-    expect(actions.getByTestId(`${DIALOG}-status-select`)).toHaveValue('ACTIVE');
-    expect(dialog.getByRole('button', { name: 'Close' })).toBeInTheDocument();
-    expect(dialog.getByTestId(`${DIALOG}-edit`)).toBeInTheDocument();
-    expect(screen.getByTestId('location')).toHaveTextContent('/manage/customers/users?user=user-2');
-  });
-
-  it('opens the user named in the address, so a link from elsewhere lands on their dialog, and Close drops it from the address', async () => {
-    seed();
-    renderPage('/manage/customers/users?user=user-2');
-
-    const dialog = within(await screen.findByTestId(DIALOG));
-    expect(screen.getByTestId(`${DIALOG}-name`)).toHaveTextContent('Target User');
-
-    fireEvent.click(dialog.getByRole('button', { name: 'Close' }));
-    await waitFor(() => expect(screen.queryByTestId(DIALOG)).not.toBeInTheDocument());
-    expect(screen.getByTestId('location')).toHaveTextContent(/^\/manage\/customers\/users$/);
-  });
-
-  it('says a user\'s last sign-in is not recorded yet, and lists no leagues, when they have neither', async () => {
-    seed([customer({ lastSignInAt: null, leagues: [] })]);
-    renderPage();
-
-    await openUser();
-    expect(screen.getByTestId(`${DIALOG}-last-sign-in`)).toHaveTextContent('Not recorded yet');
-    expect(screen.getByTestId(`${DIALOG}-leagues`)).toHaveTextContent('None');
-  });
-
-  it('keeps Delete disabled on an active account, saying to set it Inactive or Suspended first', async () => {
-    seed();
-    renderPage();
-
-    await openUser();
-    expect(screen.getByTestId(`${DIALOG}-open-delete`)).toBeDisabled();
-    expect(screen.getByTestId(`${DIALOG}-action-delete`)).toHaveTextContent('Set the account Inactive or Suspended first');
-  });
-
-  it('sends a reset link only after its confirm, then closes the confirm without showing any password', async () => {
-    seed();
-    mocks.resetUserPassword.mockResolvedValue({ data: { outcome: 'SENT' } });
-    renderPage();
-
-    await openUser();
-    fireEvent.click(screen.getByTestId(`${DIALOG}-open-reset-password`));
-    expect(await screen.findByTestId(`${DIALOG}-reset-password`)).toHaveTextContent('To lock them out now, set the account Inactive or Suspended');
-    expect(mocks.resetUserPassword).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByTestId(`${DIALOG}-submit-reset-password`));
-
-    await waitFor(() => expect(screen.queryByTestId(`${DIALOG}-reset-password`)).not.toBeInTheDocument());
-    expect(mocks.resetUserPassword).toHaveBeenCalledWith(expect.objectContaining({ path: { userId: 'user-2' } }));
-    expect(screen.queryByTestId(`${DIALOG}-temp-password`)).not.toBeInTheDocument();
-  });
-
-  it('keeps the reset confirm open and says why when no link was sent', async () => {
-    seed();
-    mocks.resetUserPassword.mockResolvedValue({ data: { outcome: 'ACCOUNT_RATE_LIMITED' } });
-    renderPage();
-
-    await openUser();
-    fireEvent.click(screen.getByTestId(`${DIALOG}-open-reset-password`));
-    fireEvent.click(await screen.findByTestId(`${DIALOG}-submit-reset-password`));
-
-    expect(await screen.findByText('No link was sent: Too many links this hour.')).toBeInTheDocument();
-    expect(screen.getByTestId(`${DIALOG}-reset-password`)).toBeInTheDocument();
-  });
-
-  it('keeps the reset confirm open with the reason when the reset is refused', async () => {
-    seed();
-    mocks.resetUserPassword.mockResolvedValue({ error: { error: { code: 'USER_NOT_FOUND', kind: 'NOT_FOUND', message: 'User was not found.' } } });
-    renderPage();
-
-    await openUser();
-    fireEvent.click(screen.getByTestId(`${DIALOG}-open-reset-password`));
-    fireEvent.click(await screen.findByTestId(`${DIALOG}-submit-reset-password`));
-
-    expect(await screen.findByText('USER_NOT_FOUND: User not found.')).toBeInTheDocument();
-    expect(screen.getByTestId(`${DIALOG}-reset-password`)).toBeInTheDocument();
-  });
-
-  it('offers Active, Inactive and Suspended as the status choices, with an explainer of how Inactive and Suspended differ', async () => {
-    seed();
-    renderPage();
-
-    await openUser();
-    const select = screen.getByTestId(`${DIALOG}-status-select`);
-    expect(within(select).getAllByRole('option').map((option) => option.textContent)).toEqual(['Active', 'Inactive', 'Suspended']);
-    expect(screen.getByTestId(`${DIALOG}-status-help`)).toBeInTheDocument();
-  });
-
-  it('cancels a status change without calling the server, leaving the status as it was', async () => {
-    seed();
-    renderPage();
-
-    await openUser();
-    fireEvent.change(screen.getByTestId(`${DIALOG}-status-select`), { target: { value: 'SUSPENDED' } });
-    const confirm = within(await screen.findByTestId(`${DIALOG}-status-confirm`));
-    fireEvent.click(confirm.getByRole('button', { name: 'Cancel' }));
-
-    await waitFor(() => expect(screen.queryByTestId(`${DIALOG}-status-confirm`)).not.toBeInTheDocument());
-    expect(mocks.setUserStatus).not.toHaveBeenCalled();
-    expect(screen.getByTestId(`${DIALOG}-status-select`)).toHaveValue('ACTIVE');
-  });
-
-  it('suspends an account after its confirm, saying the person is locked out, and reloads the users', async () => {
-    seed();
-    mocks.setUserStatus.mockResolvedValue({ data: { user: { ...SIGNED_IN_ADMIN, id: 'user-2', status: 'SUSPENDED' } } });
-    renderPage();
-
-    await openUser();
-    fireEvent.change(screen.getByTestId(`${DIALOG}-status-select`), { target: { value: 'SUSPENDED' } });
-    expect(await screen.findByText('Set Target User to Suspended?')).toBeInTheDocument();
-    expect(screen.getByTestId(`${DIALOG}-status-confirm`)).toHaveTextContent('locks them out');
-    fireEvent.click(screen.getByTestId(`${DIALOG}-submit-status`));
-
-    await waitFor(() => expect(mocks.setUserStatus).toHaveBeenCalledWith(expect.objectContaining({
-      path: { userId: 'user-2' },
-      body: { status: 'SUSPENDED' },
-    })));
-    await waitFor(() => expect(mocks.listCustomerUsers).toHaveBeenCalledTimes(2));
-  });
-
-  it('keeps the status confirm open with the reason when the change is refused, as for the last root admin', async () => {
-    seed();
-    mocks.setUserStatus.mockResolvedValue({ error: { error: { code: 'ACCOUNT_LAST_ROOT_ADMIN', kind: 'CONFLICT', message: 'The last root admin cannot be deactivated.' } } });
-    renderPage();
-
-    await openUser();
-    fireEvent.change(screen.getByTestId(`${DIALOG}-status-select`), { target: { value: 'INACTIVE' } });
-    fireEvent.click(await screen.findByTestId(`${DIALOG}-submit-status`));
-
-    expect(await screen.findByText('ACCOUNT_LAST_ROOT_ADMIN: Cannot remove the last remaining root admin.')).toBeInTheDocument();
-    expect(screen.getByTestId(`${DIALOG}-status-confirm`)).toBeInTheDocument();
-  });
-
-  it('says setting Inactive signs the person out but lets them come back, and Escape closes that confirm unsent', async () => {
-    seed();
-    renderPage();
-
-    await openUser();
-    fireEvent.change(screen.getByTestId(`${DIALOG}-status-select`), { target: { value: 'INACTIVE' } });
-    const confirm = await screen.findByTestId(`${DIALOG}-status-confirm`);
-    expect(confirm).toHaveTextContent('They can sign in and come back on their own.');
-    fireEvent.keyDown(confirm, { key: 'Escape' });
-
-    await waitFor(() => expect(screen.queryByTestId(`${DIALOG}-status-confirm`)).not.toBeInTheDocument());
-    expect(mocks.setUserStatus).not.toHaveBeenCalled();
-  });
-
-  it('closes the reset-password and delete confirms on Escape without calling the server', async () => {
-    seed([customer({ status: 'INACTIVE' })]);
-    renderPage();
-
-    await openUser();
-    fireEvent.click(screen.getByTestId(`${DIALOG}-open-reset-password`));
-    fireEvent.keyDown(await screen.findByTestId(`${DIALOG}-reset-password`), { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByTestId(`${DIALOG}-reset-password`)).not.toBeInTheDocument());
-
-    fireEvent.click(screen.getByTestId(`${DIALOG}-open-delete`));
-    fireEvent.keyDown(await screen.findByTestId(`${DIALOG}-delete`), { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByTestId(`${DIALOG}-delete`)).not.toBeInTheDocument());
-
-    expect(mocks.resetUserPassword).not.toHaveBeenCalled();
-    expect(mocks.deleteUser).not.toHaveBeenCalled();
-  });
-
-  it('sets a suspended account back to Active after its confirm', async () => {
-    seed([customer({ status: 'SUSPENDED' })]);
-    mocks.setUserStatus.mockResolvedValue({ data: { user: { ...SIGNED_IN_ADMIN, id: 'user-2', status: 'ACTIVE' } } });
-    renderPage();
-
-    await openUser();
-    expect(screen.getByTestId(`${DIALOG}-status`)).toHaveTextContent('Suspended');
-    fireEvent.change(screen.getByTestId(`${DIALOG}-status-select`), { target: { value: 'ACTIVE' } });
-    fireEvent.click(await screen.findByTestId(`${DIALOG}-submit-status`));
-
-    await waitFor(() => expect(mocks.setUserStatus).toHaveBeenCalledWith(expect.objectContaining({
-      path: { userId: 'user-2' },
-      body: { status: 'ACTIVE' },
-    })));
-  });
-
-  it('deletes an inactive account only once its email is typed, ignoring case and spaces, then closes the dialog', async () => {
-    seed([customer({ status: 'INACTIVE' })]);
-    mocks.deleteUser.mockResolvedValue({ data: { success: true } });
-    renderPage();
-
-    await openUser();
-    expect(screen.getByTestId(`${DIALOG}-open-delete`)).toBeEnabled();
-    fireEvent.click(screen.getByTestId(`${DIALOG}-open-delete`));
-    const submit = await screen.findByTestId(`${DIALOG}-submit-delete`);
-    expect(submit).toBeDisabled();
-    fireEvent.change(screen.getByTestId(`${DIALOG}-delete-confirmation`), { target: { value: 'someone@example.com' } });
-    expect(submit).toBeDisabled();
-    fireEvent.change(screen.getByTestId(`${DIALOG}-delete-confirmation`), { target: { value: '  Target@Example.com ' } });
-    expect(submit).toBeEnabled();
-    fireEvent.click(submit);
-
-    await waitFor(() => expect(mocks.deleteUser).toHaveBeenCalledWith(expect.objectContaining({
-      path: { userId: 'user-2' },
-      body: { email: 'target@example.com' },
-    })));
-    await waitFor(() => expect(screen.queryByTestId(DIALOG)).not.toBeInTheDocument());
-  });
-
-  it('keeps the delete confirm open with the reason when the delete is refused', async () => {
-    seed([customer({ status: 'INACTIVE' })]);
-    mocks.deleteUser.mockResolvedValue({ error: { error: { code: 'ACCOUNT_DELETE_DEPENDENCIES_EXIST', kind: 'CONFLICT', message: 'This account still owns a league.' } } });
-    renderPage();
-
-    await openUser();
-    fireEvent.click(screen.getByTestId(`${DIALOG}-open-delete`));
-    fireEvent.change(await screen.findByTestId(`${DIALOG}-delete-confirmation`), { target: { value: 'target@example.com' } });
-    fireEvent.click(screen.getByTestId(`${DIALOG}-submit-delete`));
-
-    expect(await screen.findByText('ACCOUNT_DELETE_DEPENDENCIES_EXIST: This account still belongs to leagues. Remove it from them before deleting it.')).toBeInTheDocument();
-    expect(screen.getByTestId(DIALOG)).toBeInTheDocument();
-  });
-
-  it('saves a changed name with the account\'s own email and a changed role in one request, then returns to view mode', async () => {
-    seed();
-    mocks.updateUserProfile.mockResolvedValue({ data: { user: { ...SIGNED_IN_ADMIN, id: 'user-2' } } });
-    renderPage();
-
-    await openUser();
-    fireEvent.click(screen.getByTestId(`${DIALOG}-edit`));
-    fireEvent.change(screen.getByTestId(`${DIALOG}-first-name-input`), { target: { value: ' Tara ' } });
-    fireEvent.change(screen.getByTestId(`${DIALOG}-role-input`), { target: { value: 'ROOT_ADMIN' } });
-    await waitFor(() => expect(screen.getByTestId(`${DIALOG}-save`)).toBeEnabled());
-    fireEvent.click(screen.getByTestId(`${DIALOG}-save`));
-    // Granting root admin asks first; nothing is sent until it is confirmed.
-    expect(await screen.findByText('Make Target User a root admin?')).toBeInTheDocument();
-    expect(mocks.updateUserProfile).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByTestId(`${DIALOG}-submit-role`));
-
-    await waitFor(() => expect(mocks.updateUserProfile).toHaveBeenCalledWith(expect.objectContaining({
-      path: { userId: 'user-2' },
-      body: { email: 'target@example.com', firstName: 'Tara', lastName: 'User', isRootAdmin: true },
-    })));
-    expect(mocks.updateUserProfile).toHaveBeenCalledTimes(1);
-    expect(await screen.findByTestId(`${DIALOG}-edit`)).toBeInTheDocument();
-  });
-
-  it('sends the role with the unchanged name when only the role changed, and shows a refused save in the form', async () => {
-    seed([customer({ isRootAdmin: true })]);
-    mocks.updateUserProfile.mockResolvedValue({ error: { error: { code: 'ACCOUNT_LAST_ROOT_ADMIN', kind: 'CONFLICT', message: 'The last root admin cannot be removed.' } } });
-    renderPage();
-
-    await openUser();
-    fireEvent.click(screen.getByTestId(`${DIALOG}-edit`));
-    fireEvent.change(screen.getByTestId(`${DIALOG}-role-input`), { target: { value: 'MEMBER' } });
-    await waitFor(() => expect(screen.getByTestId(`${DIALOG}-save`)).toBeEnabled());
-    fireEvent.click(screen.getByTestId(`${DIALOG}-save`));
-    expect(await screen.findByText('Remove root admin from Target User?')).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId(`${DIALOG}-submit-role`));
-
-    expect(await screen.findByText(/Cannot remove the last remaining root admin\./)).toBeInTheDocument();
-    expect(mocks.updateUserProfile).toHaveBeenCalledWith(expect.objectContaining({
-      body: { email: 'target@example.com', firstName: 'Target', lastName: 'User', isRootAdmin: false },
-    }));
-    expect(screen.getByTestId(`${DIALOG}-save`)).toBeInTheDocument();
-  });
-
-  it('cancels a role change at its confirm, leaving the form unsaved and nothing sent', async () => {
-    seed();
-    renderPage();
-
-    await openUser();
-    fireEvent.click(screen.getByTestId(`${DIALOG}-edit`));
-    fireEvent.change(screen.getByTestId(`${DIALOG}-role-input`), { target: { value: 'ROOT_ADMIN' } });
-    await waitFor(() => expect(screen.getByTestId(`${DIALOG}-save`)).toBeEnabled());
-    fireEvent.click(screen.getByTestId(`${DIALOG}-save`));
-    fireEvent.click(within(await screen.findByTestId(`${DIALOG}-role-confirm`)).getByRole('button', { name: 'Cancel' }));
-
-    await waitFor(() => expect(screen.queryByTestId(`${DIALOG}-role-confirm`)).not.toBeInTheDocument());
-    expect(mocks.updateUserProfile).not.toHaveBeenCalled();
-    expect(screen.getByTestId(`${DIALOG}-save`)).toBeInTheDocument();
-  });
-
-  it('saves a name change without a role confirm, sending no role', async () => {
-    seed();
-    mocks.updateUserProfile.mockResolvedValue({ data: { user: { ...SIGNED_IN_ADMIN, id: 'user-2' } } });
-    renderPage();
-
-    await openUser();
-    fireEvent.click(screen.getByTestId(`${DIALOG}-edit`));
-    fireEvent.change(screen.getByTestId(`${DIALOG}-last-name-input`), { target: { value: 'Usher' } });
-    await waitFor(() => expect(screen.getByTestId(`${DIALOG}-save`)).toBeEnabled());
-    fireEvent.click(screen.getByTestId(`${DIALOG}-save`));
-
-    await waitFor(() => expect(mocks.updateUserProfile).toHaveBeenCalledTimes(1));
-    expect(screen.queryByTestId(`${DIALOG}-role-confirm`)).not.toBeInTheDocument();
-    expect(mocks.updateUserProfile).toHaveBeenCalledWith(expect.objectContaining({
-      body: { email: 'target@example.com', firstName: 'Target', lastName: 'Usher' },
-    }));
-  });
-
-  it('keeps the edit open with the refusal and nothing to report as half-saved when a name and role save is refused', async () => {
-    seed();
-    mocks.updateUserProfile.mockResolvedValue({ error: { error: { code: 'ROOT_ADMIN_ACCESS_REQUIRED', kind: 'NO_ACCESS', message: 'Root admin access required' } } });
-    renderPage();
-
-    await openUser();
-    fireEvent.click(screen.getByTestId(`${DIALOG}-edit`));
-    fireEvent.change(screen.getByTestId(`${DIALOG}-first-name-input`), { target: { value: 'Tara' } });
-    fireEvent.change(screen.getByTestId(`${DIALOG}-role-input`), { target: { value: 'ROOT_ADMIN' } });
-    await waitFor(() => expect(screen.getByTestId(`${DIALOG}-save`)).toBeEnabled());
-    fireEvent.click(screen.getByTestId(`${DIALOG}-save`));
-    fireEvent.click(await screen.findByTestId(`${DIALOG}-submit-role`));
-
-    expect(await screen.findByText(/Root admin access required|Root-admin access is required/)).toBeInTheDocument();
-    expect(screen.queryByText(/Saved the name/)).not.toBeInTheDocument();
-    expect(mocks.updateUserProfile).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId(`${DIALOG}-save`)).toBeInTheDocument();
-  });
-
-  it('refuses to save an empty first name', async () => {
-    seed();
-    renderPage();
-
-    await openUser();
-    fireEvent.click(screen.getByTestId(`${DIALOG}-edit`));
-    fireEvent.change(screen.getByTestId(`${DIALOG}-first-name-input`), { target: { value: '  ' } });
-
-    expect(await screen.findByText('Enter a first name.')).toBeInTheDocument();
-    expect(screen.getByTestId(`${DIALOG}-save`)).toBeDisabled();
-  });
-
-  it('cancels an edit back to the view, unsaved', async () => {
-    seed();
-    renderPage();
-
-    const dialog = within(await openUser());
-    fireEvent.click(screen.getByTestId(`${DIALOG}-edit`));
-    fireEvent.change(screen.getByTestId(`${DIALOG}-last-name-input`), { target: { value: 'Changed' } });
-    fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
-
-    expect(screen.getByTestId(`${DIALOG}-name`)).toHaveTextContent('Target User');
-    expect(mocks.updateUserProfile).not.toHaveBeenCalled();
-  });
-
-  it('gives a root admin\'s own row a link to My account instead of the account actions, and locks their own role', async () => {
-    seed([customer({ id: 'admin-1', email: 'admin@example.com', firstName: 'Root', lastName: 'Admin', name: 'Root Admin', isRootAdmin: true })]);
-    renderPage();
-
-    await openUser('admin-1');
-    // The signed-in account loads after the grid; wait for it to mark the row as theirs.
-    expect(await screen.findByTestId(`${DIALOG}-my-account`)).toHaveAttribute('href', '/my-account');
-    expect(screen.queryByTestId(`${DIALOG}-open-reset-password`)).not.toBeInTheDocument();
-    expect(screen.queryByTestId(`${DIALOG}-open-delete`)).not.toBeInTheDocument();
-    fireEvent.click(screen.getByTestId(`${DIALOG}-edit`));
-    expect(screen.getByTestId(`${DIALOG}-role-input`)).toBeDisabled();
+  describe("an account's actions", () => {
+    it.each([
+      ['Target User', ['Reset password', 'Set Inactive', 'Set Suspended', 'Make root admin', 'Delete']],
+      ['Gone Away', ['Reset password', 'Set Active', 'Set Suspended', 'Remove root admin', 'Delete']],
+    ])('offers %s the statuses they are not in and the role they do not hold', async (name, expected) => {
+      renderPage();
+
+      const menu = await openMenu(name);
+
+      expect(within(menu).getAllByRole('menuitem').map(({ textContent }) => textContent)).toEqual(expected);
+    });
+
+    it("sends a root admin's own row to My account and offers nothing else", async () => {
+      answersUsers(customer({ id: 'admin-1', name: 'Root Admin' }));
+      renderPage();
+      await screen.findByRole('button', { name: 'Actions for Root Admin' });
+      await waitFor(() => expect(mocks.getUser).toHaveBeenCalled());
+
+      const menu = await openMenu('Root Admin');
+      expect(within(menu).getAllByRole('menuitem')).toHaveLength(1);
+      await userEvent.click(within(menu).getByRole('menuitem', { name: 'My account' }));
+
+      await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/(my-)?account/));
+    });
+
+    it('sends nothing when the question is cancelled', async () => {
+      renderPage();
+
+      const question = within(await choose('Set Suspended'));
+      await userEvent.click(question.getByRole('button', { name: 'Cancel' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(mocks.setUserStatus).not.toHaveBeenCalled();
+    });
+
+    it('sends a reset link once asked, and says it was sent', async () => {
+      mocks.resetUserPassword.mockResolvedValue({ data: { outcome: 'SENT' } });
+      renderPage();
+
+      const question = within(await choose('Reset password'));
+      expect(question.getByText(/emails target@example\.com a link/)).toBeInTheDocument();
+      expect(mocks.resetUserPassword).not.toHaveBeenCalled();
+      await userEvent.click(question.getByRole('button', { name: 'Send reset link' }));
+
+      expect(await screen.findByText('Sent Target User a password reset link')).toBeInTheDocument();
+      expect(mocks.resetUserPassword).toHaveBeenCalledWith(expect.objectContaining({ path: { userId: 'user-2' } }));
+    });
+
+    it('says no link was sent, and why, when the API held it back', async () => {
+      mocks.resetUserPassword.mockResolvedValue({ data: { outcome: 'ACCOUNT_RATE_LIMITED' } });
+      renderPage();
+
+      const question = within(await choose('Reset password'));
+      await userEvent.click(question.getByRole('button', { name: 'Send reset link' }));
+
+      expect(await screen.findByText('No link was sent to Target User')).toBeInTheDocument();
+      expect(screen.getByText('Too many links this hour')).toBeInTheDocument();
+      expect(screen.queryByText('Sent Target User a password reset link')).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ['Target User', 'Set Inactive', 'INACTIVE', /They can sign in and come back on their own/, 'Target User is now Inactive'],
+      ['Target User', 'Set Suspended', 'SUSPENDED', /locks them out/, 'Target User is now Suspended'],
+      ['Gone Away', 'Set Active', 'ACTIVE', /Restores normal sign-in/, 'Gone Away is now Active'],
+    ])('on %s, %s says what it does, sends %s, and reads the users again', async (name, action, status, sentence, said) => {
+      mocks.setUserStatus.mockResolvedValue({ data: { user: SIGNED_IN_ADMIN } });
+      renderPage();
+
+      const question = within(await choose(action, name));
+      expect(question.getByText(sentence)).toBeInTheDocument();
+      await userEvent.click(question.getByRole('button', { name: 'Change status' }));
+
+      expect(await screen.findByText(said)).toBeInTheDocument();
+      expect(mocks.setUserStatus).toHaveBeenCalledWith(expect.objectContaining({ body: { status } }));
+      await waitFor(() => expect(mocks.listCustomerUsers).toHaveBeenCalledTimes(2));
+    });
+
+    it.each([
+      ['Target User', 'Make root admin', true, /Root admins can use every Manage page/, { email: 'target@example.com', firstName: 'Target', lastName: 'User' }],
+      ['Gone Away', 'Remove root admin', false, /signed out everywhere/, { email: 'gone@example.com', firstName: 'Gone', lastName: 'Away' }],
+    ])('on %s, %s asks first, then saves the role with the name and email unchanged', async (name, action, isRootAdmin, sentence, unchanged) => {
+      mocks.updateUserProfile.mockResolvedValue({ data: { user: SIGNED_IN_ADMIN } });
+      renderPage();
+
+      const question = within(await choose(action, name));
+      expect(question.getByText(sentence)).toBeInTheDocument();
+      expect(mocks.updateUserProfile).not.toHaveBeenCalled();
+      await userEvent.click(question.getByRole('button', { name: action }));
+
+      await waitFor(() => expect(mocks.updateUserProfile).toHaveBeenCalledWith(expect.objectContaining({ body: { ...unchanged, isRootAdmin } })));
+      await waitFor(() => expect(mocks.listCustomerUsers).toHaveBeenCalledTimes(2));
+    });
+
+    it('deletes an account only once its email is typed, then says so and reads the users again', async () => {
+      mocks.deleteUser.mockResolvedValue({ data: { success: true } });
+      renderPage();
+
+      const question = within(await choose('Delete', 'Gone Away'));
+      const confirm = question.getByRole('button', { name: 'Delete account' });
+      const typed = question.getByLabelText('Type gone@example.com to confirm');
+      await userEvent.type(typed, 'target@example.com');
+      expect(confirm).toBeDisabled();
+      await userEvent.clear(typed);
+      await userEvent.type(typed, 'Gone@Example.com');
+      await userEvent.click(confirm);
+
+      expect(await screen.findByText('Deleted Gone Away')).toBeInTheDocument();
+      expect(mocks.deleteUser).toHaveBeenCalledWith(expect.objectContaining({ path: { userId: 'user-3' }, body: { email: 'gone@example.com' } }));
+      await waitFor(() => expect(mocks.listCustomerUsers).toHaveBeenCalledTimes(2));
+    });
+
+    it('says an active account must be inactive first when the API refuses to delete it', async () => {
+      mocks.deleteUser.mockResolvedValue(refusal('ACCOUNT_DELETE_REQUIRES_INACTIVE', 'CONFLICT'));
+      renderPage();
+
+      const question = within(await choose('Delete'));
+      await userEvent.type(question.getByLabelText('Type target@example.com to confirm'), 'target@example.com');
+      await userEvent.click(question.getByRole('button', { name: 'Delete account' }));
+
+      expect(await screen.findByText('Account must be inactive before it can be permanently deleted.')).toBeInTheDocument();
+    });
+
+    it.each([
+      ['Reset password', 'Send reset link', mocks.resetUserPassword, /We could not send a reset link\./],
+      ['Set Suspended', 'Change status', mocks.setUserStatus, /We could not change this account\./],
+      ['Make root admin', 'Make root admin', mocks.updateUserProfile, /We could not change this role\./],
+    ])('says %s failed when no reason comes back', async (action, confirm, write, said) => {
+      write.mockRejectedValue(new TypeError('Failed to fetch'));
+      renderPage();
+
+      const question = within(await choose(action));
+      await userEvent.click(question.getByRole('button', { name: confirm }));
+
+      expect(await screen.findByText(said)).toBeInTheDocument();
+    });
+
+    it('says a delete failed when no reason comes back', async () => {
+      mocks.deleteUser.mockRejectedValue(new TypeError('Failed to fetch'));
+      renderPage();
+
+      const question = within(await choose('Delete', 'Gone Away'));
+      await userEvent.type(question.getByLabelText('Type gone@example.com to confirm'), 'gone@example.com');
+      await userEvent.click(question.getByRole('button', { name: 'Delete account' }));
+
+      expect(await screen.findByText(/We could not delete this account\./)).toBeInTheDocument();
+    });
   });
 });

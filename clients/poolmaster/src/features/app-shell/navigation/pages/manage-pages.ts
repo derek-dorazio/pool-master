@@ -49,6 +49,7 @@ export const MANAGE_PAGES = {
     guard: 'rootAdmin',
     title: 'page.pageNames.manageCustomerUsers',
     menuTitle: 'page.pageNames.manageCustomerUsersInMenu',
+    purpose: 'Every user on the platform, to find one, change their name, status or role, reset their password, or delete their account.',
   },
   managePlans: { path: `${MANAGE}/plans`, guard: 'rootAdmin', title: 'page.pageNames.managePlans' },
   manageActivity: { path: `${MANAGE}/activity`, guard: 'rootAdmin', title: 'page.pageNames.manageActivity' },
