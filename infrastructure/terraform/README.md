@@ -50,6 +50,23 @@ Set, it also creates the `provider-notifications-quiet` log metric filter and al
 `monitoring.tf`): core-api warns when an event in play has heard nothing from the webhook for longer
 than its league's normal gap between notifications, and the alarm sends that to the alerts topic.
 
+## The Database Connection String
+
+The `poolmaster-<env>-database-url` secret (#4468) holds the whole connection string, master password
+included, and core-api and the migrate task take `DATABASE_URL` from it.
+
+- **A deploy that does not come up** returns to the revision before it by itself (the service's
+  circuit breaker). By hand, it is `aws ecs update-service` with that revision.
+- **Do not revert the Terraform while the service runs a revision that names the secret.** The revert
+  destroys the secret, and the next task to start cannot read it. If a revert is ever needed, deploy
+  straight after it.
+- **Applying again after a revert stops with "already scheduled for deletion".** Secrets Manager keeps
+  a deleted name for 30 days. Run `aws secretsmanager restore-secret` on the name, then
+  `terraform import` it into `aws_secretsmanager_secret.database_url`, and plan again.
+- **Change the password only once a deploy that reads the secret is healthy**
+  (`docs/DATABASE-ACCESS.md`). Revisions from before it carry the old password in plain text, so after
+  a change the service cannot go back to them.
+
 ## The ALB Admits CloudFront Only
 
 The ALB security group accepts port 80 from CloudFront's origin-facing prefix list
@@ -69,7 +86,7 @@ The ECS services ignore task definition changes (`ignore_changes = [task_definit
 CI deploys every image. The deploy builds each new core-api revision from the family's **latest**
 revision and overrides only the image, `NODE_ENV`, `LOG_LEVEL` and `POOLMASTER_ENVIRONMENT`. So a
 `terraform apply` that changes core-api's env (for example the SES or `TRUSTED_PROXY_*`
-variables) registers a newer revision, and the next deploy (any merge to `main`) carries that env
+variables) registers a newer revision, and the next deploy (CI run by hand on `main`) carries that env
 to the running service. Nothing reaches the service until that deploy. A secret is different: the
 revision names where it is kept, and each task reads its value as it starts.
 

@@ -1600,8 +1600,8 @@ skill is the sequence.
   the change assumed. Stop and investigate; never apply past it.
 - **Secrets are reused, never regenerated.** `jwt_secret` and `db_password` take the values
   the environment already has. A new `jwt_secret` signs every member out; a new
-  `db_password` resets the RDS master password while `DATABASE_URL` still carries the old
-  one.
+  `db_password` resets the RDS master password while the tasks already running still hold the
+  old one.
 - **Apply a saved plan file and delete it after.** `terraform apply <plan file>` applies what
   was reviewed and nothing newer. The file holds every sensitive value in plain text, so it
   is git-ignored and never kept.
