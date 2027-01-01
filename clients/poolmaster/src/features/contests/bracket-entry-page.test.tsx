@@ -19,6 +19,7 @@ import {
   inRegion,
   secondChanceBracketGames,
 } from './test/bracket-fixtures';
+import { tournamentBracket } from './test/bracket-tournament-fixture';
 import { neutralSides } from './test/game-pick-sides';
 
 const {
@@ -454,6 +455,15 @@ describe('Bracket contest entry page', () => {
     expect(screen.getByTestId('bracket-max-possible')).toHaveTextContent('9 pts');
     expect(screen.queryByTestId('bracket-submit-panel')).not.toBeInTheDocument();
     expect(screen.getByTestId('bracket-view-tiebreaker')).toHaveTextContent('Tiebreaker: 141 total points in the final.');
+  });
+
+  it('opens on a phone at the round the answer says the bracket is on', async () => {
+    const { games, ...bracket } = tournamentBracket({ playedRounds: 1 });
+    primeMocks({ contest: bracketContestFixture({ status: 'ACTIVE' }), gamePicks: gamePicksFixture({ games, bracket, status: 'SUBMITTED' }) });
+    renderBracketEntry();
+
+    await screen.findByTestId('bracket-board');
+    expect(screen.getAllByTestId('bracket-round-nav-shown').map((round) => round.textContent)).toEqual(['Round of 32', 'Sweet 16']);
   });
 });
 

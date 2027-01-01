@@ -128,6 +128,15 @@ describe('BracketView on a phone', () => {
     expect(screen.getByTestId('bracket-game-2-1-open-home')).not.toHaveAttribute('role');
   });
 
+  it('makes no choice of a game the API says takes no pick, beside one that still does', () => {
+    const games = emptyBracketGames().map((game) => (game.roundNumber === 1 && game.matchNumber === 1 ? { ...game, canPick: false } : game));
+    renderView(beforeStart(games), trialMode(vi.fn()));
+
+    expect(within(screen.getByTestId('bracket-game-1-1')).queryByRole('radio')).not.toBeInTheDocument();
+    expect(screen.getByTestId('bracket-game-1-1')).toHaveTextContent('Duke');
+    expect(within(screen.getByTestId('bracket-game-1-2')).getAllByRole('radio')).toHaveLength(2);
+  });
+
   it('holds every pick while the page says a press cannot be taken', () => {
     const choose = vi.fn();
     renderView(beforeStart(emptyBracketGames()), trialMode(choose, true));

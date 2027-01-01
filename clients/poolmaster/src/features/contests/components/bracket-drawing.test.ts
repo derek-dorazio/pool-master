@@ -150,6 +150,14 @@ describe('splitMiddle', () => {
     expect(right.map((round) => round.games.map(({ lines }) => lines.map((line) => line.team?.name)))).toEqual([[['Florida', 'Kentucky']]]);
   });
 
+  it('puts a round of one game beside the centre unless the API marks its game as the final', () => {
+    const notFinal = emptyBracketGames().map((game) => ({ ...game, isFinal: false }));
+    const { finalRound, left } = splitMiddle(drawBracket(notFinal).middle?.rounds ?? []);
+
+    expect(finalRound).toBeNull();
+    expect(left.map((round) => round.roundNumber)).toEqual([3]);
+  });
+
   it('splits every round before the final in two for a bracket with no regions, and leaves a lone final with no sides', () => {
     const rounds = drawBracket(noRegions(emptyBracketGames())).middle?.rounds ?? [];
     const { left, right } = splitMiddle(rounds);
@@ -169,6 +177,10 @@ describe('firstRoundShown', () => {
 
   it('opens on the last pair once the bracket has moved past the region, or is over', () => {
     expect([firstRoundShown(rounds, 5), firstRoundShown(rounds, null)]).toEqual([2, 2]);
+  });
+
+  it('opens a region whose first round is still to come on that round', () => {
+    expect(firstRoundShown(rounds, 0)).toBe(0);
   });
 
   it('opens a region of one round on it', () => {

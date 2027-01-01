@@ -233,6 +233,15 @@ export function bracketContestFixture(overrides: Partial<ContestDetailDto> = {})
   });
 }
 
+/** A bracket's games as an opened leaderboard row answers them. */
+export function openedRowGames(games: readonly Game[]): Extract<ContestEntryStandingDetailDto['picks'], { kind: 'BRACKET' }>['games'] {
+  return games.map(({ sportEventRoundMatchId, roundNumber, matchNumber, slot, isFinal, seedGroupId, seedGroupName, status, sides, pick }) => ({
+    sportEventRoundMatchId, roundNumber, matchNumber, slot, isFinal, seedGroupId, seedGroupName, status,
+    sides: sides.map(({ sideNumber, outcome, team, predictedTeam, predictedFedSeat }) => ({ sideNumber, outcome, team, predictedTeam, predictedFedSeat })),
+    pick: pick && { sportEventParticipantId: pick.sportEventParticipantId, fedSeasonSeatId: pick.fedSeasonSeatId, outcome: pick.outcome ?? 'PENDING', points: pick.points },
+  }));
+}
+
 /** entry-2's opened leaderboard row (#4096): its place and its filled bracket, as `getContestEntryStanding` answers. */
 export function bracketStandingFixture(overrides: Partial<ContestEntryStandingDetailDto> = {}): ContestEntryStandingDetailDto {
   return {
@@ -251,11 +260,7 @@ export function bracketStandingFixture(overrides: Partial<ContestEntryStandingDe
     picks: {
       kind: 'BRACKET',
       currentRoundNumber: 1,
-      games: filledBracketGames().map(({ sportEventRoundMatchId, roundNumber, matchNumber, slot, isFinal, seedGroupId, seedGroupName, status, sides, pick }) => ({
-        sportEventRoundMatchId, roundNumber, matchNumber, slot, isFinal, seedGroupId, seedGroupName, status,
-        sides: sides.map(({ sideNumber, outcome, team, predictedTeam, predictedFedSeat }) => ({ sideNumber, outcome, team, predictedTeam, predictedFedSeat })),
-        pick: pick && { sportEventParticipantId: pick.sportEventParticipantId, fedSeasonSeatId: pick.fedSeasonSeatId, outcome: pick.outcome ?? 'PENDING', points: pick.points },
-      })),
+      games: openedRowGames(filledBracketGames()),
       tiebreakerValue: 141,
     },
     answeredAt: '2099-03-19T17:00:00.000Z',
