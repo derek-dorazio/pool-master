@@ -159,14 +159,6 @@ export function gameNotStartedAtKickoffHolds(game: GameNotStartedFacts, typicalG
   return gameOverdueExpectedEnd({ status: game.status, latestStart: game.kickoff.at, placedAt: game.placedAt }, typicalGameMinutes, now) === null;
 }
 
-/** The finding kinds that say a start is missing or late, which a row of Upcoming starts shows (#3064, #3068). */
-export const START_FINDING_KINDS: readonly ProviderSyncFindingKind[] = [
-  ProviderSyncFindingKind.START_TIME_MISSING,
-  ProviderSyncFindingKind.GAME_KICKOFF_MISSING,
-  ProviderSyncFindingKind.SLOT_GAMES_NOT_PLACED_AT_START,
-  ProviderSyncFindingKind.GAME_NOT_STARTED_AT_KICKOFF,
-];
-
 /** A slot's or Game's start as Upcoming starts judges it. */
 export interface StartWatchFacts {
   /** The posted start: a slot's `startsAt`, a Game's `gameKickoffOf`; null when there is none. */

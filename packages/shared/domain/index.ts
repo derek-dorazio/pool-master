@@ -17,6 +17,8 @@ export * from './feed-status-moves';
 export * from './unvalidated';
 export * from './contest-type-definition';
 export * from './scoring-family-definition';
+export * from './provider-sync-finding-kind-definition';
+export * from './provider-sync-finding-action-definition';
 export * from './contest-validity';
 export * from './tiered-roster';
 export * from './current-covered-slot';

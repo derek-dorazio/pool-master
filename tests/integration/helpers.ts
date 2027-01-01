@@ -255,6 +255,7 @@ export function integrationIdentityMappings(findings: ProviderSyncFindingService
     games: ports.sportEventRoundMatchGames,
     participants: ports.participantProviderMappings,
     findings,
+    kindDefinitions: ports.syncFindingKindDefinitions,
   });
 }
 

@@ -7,9 +7,11 @@
  *
  * Test builders read the same readers from here, so no test writes a definition by hand.
  */
-import { ContestTypeOrder, ScoringFamilyOrder } from '@poolmaster/contract';
-import type { ContestTypeDefinitionReader, ScoringFamilyDefinitionReader } from '@poolmaster/shared/db';
+import { ContestTypeOrder, ProviderSyncFindingActionOrder, ProviderSyncFindingKindOrder, ScoringFamilyOrder } from '@poolmaster/contract';
+import type { ContestTypeDefinitionReader, ProviderSyncFindingActionDefinitionReader, ProviderSyncFindingKindDefinitionReader, ScoringFamilyDefinitionReader } from '@poolmaster/shared/db';
 import { CONTEST_TYPE_DEFINITIONS } from '@poolmaster/shared/domain/static-data/contest-type-definition';
+import { PROVIDER_SYNC_FINDING_ACTION_DEFINITIONS } from '@poolmaster/shared/domain/static-data/provider-sync-finding-action-definition';
+import { PROVIDER_SYNC_FINDING_KIND_DEFINITIONS } from '@poolmaster/shared/domain/static-data/provider-sync-finding-kind-definition';
 import { SCORING_FAMILY_DEFINITIONS } from '@poolmaster/shared/domain/static-data/scoring-family-definition';
 import { staticDefinitionReader } from '../adapters/static-definition-reader';
 
@@ -18,3 +20,9 @@ export const contestTypeDefinitions: ContestTypeDefinitionReader = staticDefinit
 
 /** What each scoring family is (#4420). */
 export const scoringFamilyDefinitions: ScoringFamilyDefinitionReader = staticDefinitionReader(SCORING_FAMILY_DEFINITIONS, ScoringFamilyOrder);
+
+/** What each sync finding kind is (#4423). */
+export const syncFindingKindDefinitions: ProviderSyncFindingKindDefinitionReader = staticDefinitionReader(PROVIDER_SYNC_FINDING_KIND_DEFINITIONS, ProviderSyncFindingKindOrder);
+
+/** What each action on a sync finding is (#4423). */
+export const syncFindingActionDefinitions: ProviderSyncFindingActionDefinitionReader = staticDefinitionReader(PROVIDER_SYNC_FINDING_ACTION_DEFINITIONS, ProviderSyncFindingActionOrder);

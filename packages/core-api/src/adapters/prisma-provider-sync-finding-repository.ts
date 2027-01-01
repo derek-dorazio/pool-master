@@ -14,15 +14,16 @@ import type {
   ProviderSyncFindingLeagueValues,
   ProviderSyncFindingMovedSubject,
   ProviderSyncFindingOpenCount,
+  ProviderSyncFindingKindDefinitionReader,
   ProviderSyncFindingRepository,
   SportLeagueFailedSync,
 } from '@poolmaster/shared/db';
 import {
   ProviderSyncFindingStatus,
-  START_FINDING_KINDS,
   type ProviderSyncFinding,
   type SetupCheckOpenFindings,
   ProviderSyncFindingKind,
+  type ProviderSyncFindingKindDefinition,
   type ProviderSyncFindingOpened,
   type ProviderSyncFindingRaise,
   ProviderSyncFindingSeverity,
@@ -66,6 +67,8 @@ export interface ProviderSyncFindingRepositoryDeps {
   readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>;
   /** The events owner's names of the events findings are about. */
   readonly eventNames: EventNameReader;
+  /** What each finding kind is (#4423): attached to each finding read, and asked for the kinds of a group. */
+  readonly kindDefinitions: ProviderSyncFindingKindDefinitionReader;
 }
 
 export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingRepository {
@@ -129,7 +132,7 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
     const firstOf = new Map(firsts.map((first) => [first.kind, first]));
     return counts.flatMap((group) => {
       const first = firstOf.get(group.kind);
-      return first === undefined ? [] : [{ kind: group.kind, count: group._count._all, firstFindingId: first.id, firstSeasonSlotId: first.seasonSlotId, firstSeenAt: first.firstSeenAt }];
+      return first === undefined ? [] : [{ kind: group.kind, kindDefinition: this.deps.kindDefinitions.definitionOf(group.kind), count: group._count._all, firstFindingId: first.id, firstSeasonSlotId: first.seasonSlotId, firstSeenAt: first.firstSeenAt }];
     });
   }
 
@@ -168,7 +171,7 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
 
   async findOpenStartFindings(): Promise<OpenStartFinding[]> {
     return this.prisma.providerSyncFinding.findMany({
-      where: { status: ProviderSyncFindingStatus.OPEN, kind: { in: [...START_FINDING_KINDS] } },
+      where: { status: ProviderSyncFindingStatus.OPEN, kind: { in: this.kindsWith((definition) => definition.isStartFinding) } },
       select: { id: true, kind: true, status: true, sportLeagueId: true, sportEventId: true, seasonSlotId: true, providerValue: true },
       orderBy: { id: 'asc' },
     });
@@ -365,7 +368,7 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
   async resolveOpenOfSlotFinish(seasonSlotIds: readonly string[], resolvedAt: Date): Promise<number> {
     if (seasonSlotIds.length === 0) return 0;
     const { count } = await this.prisma.providerSyncFinding.updateMany({
-      where: { kind: { in: [...SLOT_FINISH_FINDING_KINDS] }, status: ProviderSyncFindingStatus.OPEN, seasonSlotId: { in: [...seasonSlotIds] } },
+      where: { kind: { in: this.kindsWith((definition) => definition.resolvesOnSlotFinish) }, status: ProviderSyncFindingStatus.OPEN, seasonSlotId: { in: [...seasonSlotIds] } },
       data: resolvedBySync(resolvedAt),
     });
     return count;
@@ -559,9 +562,14 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
   }
 
   /** Findings from their rows, each event among them named (#2314). */
+  /** The kinds whose definition has the fact (#4423). */
+  private kindsWith(fact: (definition: ProviderSyncFindingKindDefinition) => boolean): ProviderSyncFindingKind[] {
+    return this.deps.kindDefinitions.allDefinitions().filter(fact).map((definition) => definition.code);
+  }
+
   private async toFindings(rows: readonly FindingRow[]): Promise<ProviderSyncFinding[]> {
     const names = await this.deps.eventNames.namesOf(rows.flatMap((row) => (row.sportEvent === null ? [] : [row.sportEvent])));
-    return rows.map((row) => toFinding(row, names));
+    return rows.map((row) => toFinding(row, this.deps.kindDefinitions.definitionOf(row.kind), names));
   }
 
   async findAll(): Promise<ProviderSyncFinding[]> {
@@ -634,9 +642,6 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
     return count;
   }
 }
-
-/** The findings a slot's finish answers: one played and not settled (#3301), one no event plays (#2644). */
-const SLOT_FINISH_FINDING_KINDS = [ProviderSyncFindingKind.SLOT_NOT_SETTLED, ProviderSyncFindingKind.SLOT_NOT_PLAYED] as const;
 
 /**
  * "Any subject but these" for a finding's nullable subject column (#2997): a finding naming no
@@ -803,10 +808,11 @@ function isUniqueViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 }
 
-function toFinding(row: FindingRow, names: ReadonlyMap<string, EventName>): ProviderSyncFinding {
+function toFinding(row: FindingRow, kindDefinition: ProviderSyncFindingKindDefinition, names: ReadonlyMap<string, EventName>): ProviderSyncFinding {
   return {
     id: row.id,
     kind: row.kind,
+    kindDefinition,
     severity: row.severity,
     status: row.status,
     sportLeague: { id: row.sportLeague.id, name: row.sportLeague.name, sport: row.sportLeague.sport.sport, sportUrlSegment: row.sportLeague.sport.urlSegment },

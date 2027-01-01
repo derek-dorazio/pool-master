@@ -408,7 +408,7 @@ export type {
   LeagueSyncMapping,
 } from './sport-catalog-ports';
 export type { ContestDeletes } from './contest-delete-ports';
-export type { ContestTypeDefinitionReader, DefinitionOf, DefinitionReader, ScoringFamilyDefinitionReader } from './definition-ports';
+export type { ContestTypeDefinitionReader, DefinitionOf, DefinitionReader, ProviderSyncFindingActionDefinitionReader, ProviderSyncFindingKindDefinitionReader, ScoringFamilyDefinitionReader } from './definition-ports';
 export type {
   ContestEntrySquareClaim,
   ContestEntrySquareClaimResult,
