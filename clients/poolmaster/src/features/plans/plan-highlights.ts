@@ -1,7 +1,8 @@
 import { PlanCap, type LeaguePlan, type PlanFeature } from '@poolmaster/contract';
-import { enumLabel } from '@poolmaster/contract/display-strings';
-import type { PlanFeatureGroupDto } from '@/lib/api';
-import type { ComparedPlan } from './plan-comparison';
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
+import { describeExpansionPrices } from '@/features/billing/billing-format';
+import type { LeaguePlanListResponse, PlanFeatureGroupDto } from '@/lib/api';
+import type { ComparedPlan, PlanCard, PlanCardAction } from './components';
 import { everyContestTypeLabel, formatPlanCapHighlight, formatPlanFeatureGroupHighlight } from './plan-labels';
 
 /** A group with this many features to list on one card shows as one counted line instead. */
@@ -34,7 +35,7 @@ export function buildFeatureLines(features: readonly PlanFeature[], featureGroup
  * The lowest plan lists its caps, every contest type and its features; each plan above lists
  * the caps that differ from the plan below and the features it adds.
  */
-export function buildPlanHighlights(
+function buildPlanHighlights(
   plans: readonly ComparedPlan[],
   featureGroups: readonly PlanFeatureGroupDto[],
   locale: string,
@@ -53,5 +54,32 @@ export function buildPlanHighlights(
     }
     const added = plan.features.filter((feature) => !below.features.includes(feature));
     return { plan: plan.plan, adds: below.plan, lines: [...caps, ...buildFeatureLines(added, featureGroups, true)] };
+  });
+}
+
+/**
+ * The plan cards as a page hands them to `PlanCards` (#971): each plan's highlights, its price and
+ * the page's action. There are no plan prices yet: the lowest plan is $0 and every other plan is
+ * free for now. Yearly prices come with payments (#931). A contest expansion's prices are on the
+ * card when given (#973); a plan with none has no such line.
+ */
+export function buildPlanCards({ actionFor, expansion, featureGroups, locale, plans }: {
+  actionFor: (plan: LeaguePlan) => PlanCardAction | null;
+  expansion?: Pick<LeaguePlanListResponse, 'expansionPrices' | 'paymentsEnabled'>;
+  featureGroups: readonly PlanFeatureGroupDto[];
+  locale: string;
+  plans: readonly ComparedPlan[];
+}): PlanCard[] {
+  return buildPlanHighlights(plans, featureGroups, locale).map((highlights): PlanCard => {
+    const prices = expansion?.expansionPrices[highlights.plan] ?? [];
+    return {
+      ...highlights,
+      action: actionFor(highlights.plan),
+      price: highlights.adds === null ? { words: '$0' } : { words: displayString('page.plans.planCardsFree'), note: displayString('page.plans.planCardsForNow') },
+      biggerContests: prices.length === 0 ? undefined : {
+        words: displayString('page.plans.planCardsBiggerContests', { prices: describeExpansionPrices(prices, locale) }),
+        note: expansion?.paymentsEnabled ? undefined : displayString('page.plans.planCardsExpandingIsFree'),
+      },
+    };
   });
 }

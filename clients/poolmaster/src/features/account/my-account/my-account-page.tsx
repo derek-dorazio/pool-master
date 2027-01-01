@@ -3,7 +3,7 @@ import type { EmailSuppressionReason } from '@poolmaster/contract';
 import { AuthProvider, UserStatus } from '@poolmaster/contract';
 import { enumLine, displayString } from '@poolmaster/contract/display-strings';
 import { useAuth } from '@/features/auth/auth-context';
-import { MyPaymentsSection } from '@/features/billing/payment-history-sections';
+import { MyPaymentsSection } from '@/features/billing/components';
 import {
   formatMonthYearDisplay,
   LoadingState,

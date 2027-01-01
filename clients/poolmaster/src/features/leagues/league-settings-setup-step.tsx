@@ -3,7 +3,7 @@ import { LeagueSetupStep } from '@poolmaster/contract';
 import { extractErrorMessage } from '@/lib/errors';
 import { Button, InlineError, Notice } from '@/features/shared/ui';
 import { useWrite } from '@/lib/api-writes';
-import { confirmSetupSettingsWrite, useLeagueSetupGuideQuery } from './use-league-setup-guide';
+import { confirmSetupSettingsWrite, useLeagueSetupGuideQuery } from './components';
 
 /**
  * The setup guide's settings step on League settings (#2705): while the guide shows and the step

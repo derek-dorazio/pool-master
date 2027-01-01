@@ -7,3 +7,6 @@ export { EntryStandingBody } from './entry-standing-body';
 export { Leaderboard, type LeaderboardRead } from './leaderboard';
 export { LeaderboardFrame } from './leaderboard-frame';
 export { LineupTable } from './lineup-table';
+export { SquaresBoard, type SquaresBoardData } from './squares-board';
+export { SquaresScoreTable } from './squares-score-table';
+export { SquaresWinners } from './squares-winners';

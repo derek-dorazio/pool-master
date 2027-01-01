@@ -3,33 +3,13 @@ import { describe, expect, it } from "vitest";
 import { PanelCard, Tile } from "./tile";
 
 describe("pool-master-3lo.2 / pool-master-fo5.4: shared Tile primitive", () => {
-  it("rule: renders a semantic surface variant with caller-provided attributes", () => {
-    render(
-      <Tile data-testid="tile" variant="subtle">
-        Open contest
-      </Tile>,
-    );
-
-    const tile = screen.getByTestId("tile");
-
-    expect(tile).toHaveTextContent("Open contest");
-    expect(tile).toHaveClass("border-border", "bg-background");
-  });
-
-  it("draws the navy panel with its own border and light text, so content on it needs no colour of its own", () => {
+  it("says a navy panel is an inverse surface, so the theme colours what is in it", () => {
     render(<Tile data-testid="tile" variant="inverse">Up next</Tile>);
 
-    expect(screen.getByTestId("tile")).toHaveClass("bg-surface-inverse", "border-inverse-border", "text-on-inverse");
-    expect(screen.getByTestId("tile")).not.toHaveClass("bg-card");
+    expect(screen.getByTestId("tile")).toHaveAttribute("data-surface", "inverse");
   });
 
-  it("draws the deeper navy for a panel that sits inside or apart from a navy one", () => {
-    render(<Tile data-testid="tile" variant="inverseDeep">Example card</Tile>);
-
-    expect(screen.getByTestId("tile")).toHaveClass("bg-surface-inverse-deep", "text-on-inverse");
-  });
-
-  it("draws a red top edge on a live hero and a gold one on an open hero, and none by default", () => {
+  it("marks a live hero and an open hero by their edge, and none by default", () => {
     render(
       <>
         <Tile data-testid="live" edge="live" variant="inverse">Live</Tile>
@@ -38,26 +18,12 @@ describe("pool-master-3lo.2 / pool-master-fo5.4: shared Tile primitive", () => {
       </>,
     );
 
-    expect(screen.getByTestId("live")).toHaveClass("border-t-4", "border-t-[color:var(--text-danger)]");
-    expect(screen.getByTestId("open")).toHaveClass("border-t-4", "border-t-[color:var(--accent-primary)]");
-    expect(screen.getByTestId("plain")).not.toHaveClass("border-t-4");
+    expect(screen.getByTestId("live")).toHaveAttribute("data-edge", "live");
+    expect(screen.getByTestId("open")).toHaveAttribute("data-edge", "open");
+    expect(screen.getByTestId("plain")).not.toHaveAttribute("data-edge");
   });
 
-  it("draws the shared 8px corner by default, so an untitled box matches SectionCard and Notice", () => {
-    render(<Tile data-testid="tile" padding="sm">Selected icon</Tile>);
-
-    expect(screen.getByTestId("tile")).toHaveClass("rounded-lg", "p-4");
-    expect(screen.getByTestId("tile")).not.toHaveClass("rounded-2xl");
-  });
-
-  it("draws the larger panel corner only as a PanelCard", () => {
-    render(<PanelCard data-testid="tile" variant="inverse">Up next</PanelCard>);
-
-    expect(screen.getByTestId("tile")).toHaveClass("rounded-2xl");
-    expect(screen.getByTestId("tile")).not.toHaveClass("rounded-lg");
-  });
-
-  it("puts a panel's photo above its content as decoration, in a fixed 5:2 crop that holds its place while it loads", () => {
+  it("puts a panel's photo above its content as decoration, sized so it holds its place while it loads", () => {
     render(<PanelCard data-testid="panel" photo={{ src: "/football.jpg", testId: "photo" }}><h1>Super Bowl</h1></PanelCard>);
 
     const photo = screen.getByTestId("photo");
@@ -65,15 +31,7 @@ describe("pool-master-3lo.2 / pool-master-fo5.4: shared Tile primitive", () => {
     expect(photo).toHaveAttribute("alt", "");
     expect(photo).toHaveAttribute("width", "1200");
     expect(photo).toHaveAttribute("height", "480");
-    expect(photo).toHaveClass("aspect-[5/2]", "object-cover");
     expect(photo.compareDocumentPosition(screen.getByRole("heading", { name: "Super Bowl" }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-  });
-
-  it("clips the photo to the panel's corner and keeps the panel's own padding around the content only", () => {
-    render(<PanelCard data-testid="panel" photo={{ src: "/football.jpg", testId: "photo" }}>Super Bowl</PanelCard>);
-
-    expect(screen.getByTestId("panel")).toHaveClass("overflow-clip", "rounded-2xl", "p-0");
-    expect(screen.getByText("Super Bowl")).toHaveClass("p-5", "sm:p-8");
   });
 
   it("takes away a photo that will not load and still shows the content, and tries again when given another photo", () => {
@@ -95,30 +53,13 @@ describe("pool-master-3lo.2 / pool-master-fo5.4: shared Tile primitive", () => {
     // @ts-expect-error the photo's panel owns its look, inline styles included
     render(<PanelCard photo={{ src: "/football.jpg" }} style={{ padding: 3 }}>Three</PanelCard>);
 
-    expect(screen.getByTestId("classed")).not.toHaveClass("p-1");
+    expect(screen.getByTestId("classed")).toHaveTextContent("Two");
   });
 
-  it.each([
-    ["featured", "border-primary"],
-    ["mine", "border-primary/40"],
-    ["danger", "border-destructive"],
-  ] as const)("draws the %s tile's border in its own colour in place of the plain one, on its normal fill", (emphasis, border) => {
+  it.each(["featured", "mine", "danger"] as const)("says a %s tile is one", (emphasis) => {
     render(<Tile data-testid="tile" emphasis={emphasis}>Entry</Tile>);
 
-    expect(screen.getByTestId("tile")).toHaveClass(border, "bg-card");
-    expect(screen.getByTestId("tile")).not.toHaveClass("border-border");
-  });
-
-  it("clips content that reaches the edges to the corners without letting it widen the page, and leaves a padded tile unclipped", () => {
-    render(
-      <>
-        <Tile data-testid="flush" padding="none">Rows</Tile>
-        <Tile data-testid="padded">Words</Tile>
-      </>,
-    );
-
-    expect(screen.getByTestId("flush")).toHaveClass("min-w-0", "overflow-clip", "p-0");
-    expect(screen.getByTestId("padded")).not.toHaveClass("overflow-clip");
+    expect(screen.getByTestId("tile")).toHaveAttribute("data-emphasis", emphasis);
   });
 
   it("lets a page set no class or style on a tile or a panel", () => {

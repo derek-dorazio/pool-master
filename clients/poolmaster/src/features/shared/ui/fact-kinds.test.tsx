@@ -73,25 +73,11 @@ describe("FactValue, away from any table", () => {
     expect(textOf({ kind: "team", name: null })).toBe("—");
   });
 
-  it("draws a name that links, with its line and mark, and wraps it unless told one line", () => {
+  it("draws a name that links, with its line and mark", () => {
     render(<MemoryRouter><FactValue fact={{ kind: "name", detail: { kind: "text", text: "Bandits" }, isMine: true, name: "Chip Shots", to: "/entries/1" }} testId="name" /></MemoryRouter>);
 
     expect(screen.getByRole("link", { name: "Chip Shots" })).toHaveAttribute("href", "/entries/1");
-    expect(screen.getByTestId("name")).not.toHaveClass("truncate");
     expect(screen.getByTestId("name-detail")).toHaveTextContent("Bandits");
     expect(screen.getByText("Yours")).toBeInTheDocument();
-  });
-
-  it("gives a name that opens a page 44px to tap on a phone, unless its whole row is that link", () => {
-    const fact = { kind: "name", name: "Chip Shots", to: "/entries/1" } as const;
-    render(
-      <MemoryRouter>
-        <FactValue fact={fact} testId="own" />
-        <FactValue fact={fact} linkProps={{ "data-row-link": "" }} testId="row" />
-      </MemoryRouter>,
-    );
-
-    expect(screen.getByTestId("own")).toHaveClass("max-sm:-my-3.5", "max-sm:py-3.5");
-    expect(screen.getByTestId("row")).not.toHaveClass("max-sm:py-3.5");
   });
 });

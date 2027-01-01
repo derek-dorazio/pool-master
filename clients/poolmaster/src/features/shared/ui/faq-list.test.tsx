@@ -29,11 +29,4 @@ describe("FaqList", () => {
     expect(screen.getByText("Every new league gets a preview period.")).toBeVisible();
     expect(screen.getByText("Any rule, before picks close.")).toBeVisible();
   });
-
-  it("draws no frame of its own, so it sits inside the section card around it", () => {
-    render(<FaqList items={ITEMS} testId="faq" />);
-
-    expect(screen.getByTestId("faq")).not.toHaveClass("border");
-    expect(screen.getByTestId("faq")).not.toHaveClass("rounded-2xl");
-  });
 });

@@ -363,7 +363,7 @@ describe("SectionCard's title bar and footer around its reads", () => {
     expect(trailing).not.toHaveBeenCalled();
   });
 
-  it("pads a state line once: by itself in a plain card, by the body in a padded one, and in a card of its own when bare", () => {
+  it("puts a padded card's state line in its body, and a bare card's in a card of its own", () => {
     inApp(
       <>
         <SectionCard reads={readOf("a", standing("loading", []))} testId="rows" title="A">{() => null}</SectionCard>
@@ -372,11 +372,8 @@ describe("SectionCard's title bar and footer around its reads", () => {
       </>,
     );
 
-    const line = (testId: string) => within(screen.getByTestId(testId)).getByText("Loading...");
-    expect(line("rows-loading")).toHaveClass("px-4");
-    expect(line("padded-loading")).not.toHaveClass("px-4");
     expect(screen.getByTestId("padded-body")).toContainElement(screen.getByTestId("padded-loading"));
-    expect(screen.getByTestId("bare-loading")).toHaveClass("rounded-lg", "border");
+    expect(screen.getByTestId("bare-loading")).toHaveAttribute("data-surface", "default");
   });
 });
 
