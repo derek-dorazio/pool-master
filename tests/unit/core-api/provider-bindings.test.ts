@@ -1,4 +1,4 @@
-import { Credential } from '../../../packages/core-api/src/core/config';
+import { AppEnvironment, Credential } from '../../../packages/core-api/src/core/config';
 import { ProviderCode, type ProviderSettings } from '../../../packages/shared/domain';
 import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
 import {
@@ -12,9 +12,9 @@ import { fakeLogger } from '../../support/fake-logger';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
 import { TEST_PROVIDER_CALL_TUNING } from '../../support/system-config';
 
-/** A local run. `NODE_ENV` is what a bundler or Jest might set; it must not matter. */
-const LOCAL = { POOLMASTER_ENVIRONMENT: 'development' } as const;
-const DEPLOYED = { NODE_ENV: 'production', POOLMASTER_ENVIRONMENT: 'qa' } as const;
+/** A local run. */
+const LOCAL = AppEnvironment.DEVELOPMENT;
+const DEPLOYED = AppEnvironment.QA;
 const KEY = new Credential('a-key');
 /** No document is loaded: a provider whose reads return them is built but answers nothing. */
 const NO_DOCUMENTS = { findNewest: () => Promise.resolve(null) };
@@ -80,18 +80,18 @@ describe('provider adapters, built as the task starts (#3383)', () => {
 
   describe('no test data where it is not allowed (#3282)', () => {
     const testData = (overrides: Partial<ProviderSettings> = {}) => poolmasterTestProvider({ id: '00000000-0000-4000-8000-00000000dd01', code: ProviderCode.TEST_DATA, name: 'Test data', ...overrides });
-    const startIn = (environment: string, row: ProviderSettings | null) => () => requireNoTestDataProvider(row, { POOLMASTER_ENVIRONMENT: environment });
+    const startIn = (environment: AppEnvironment, row: ProviderSettings | null) => () => requireNoTestDataProvider(row, environment);
 
-    it.each(['staging', 'prod'])('refuses to start in %s while a test data provider row exists, switched on or off', (environment) => {
+    it.each([AppEnvironment.STAGING, AppEnvironment.PROD])('refuses to start in %s while a test data provider row exists, switched on or off', (environment) => {
       expect(startIn(environment, testData())).toThrow('A test data provider row exists in an environment that allows no test data.');
       expect(startIn(environment, testData({ isEnabled: false }))).toThrow('A test data provider row exists in an environment that allows no test data.');
     });
 
-    it.each(['staging', 'prod'])('starts in %s with no test data provider row', (environment) => {
+    it.each([AppEnvironment.STAGING, AppEnvironment.PROD])('starts in %s with no test data provider row', (environment) => {
       expect(startIn(environment, null)).not.toThrow();
     });
 
-    it.each(['development', 'test', 'ci', 'qa'])('starts in %s with a test data provider row', (environment) => {
+    it.each([AppEnvironment.DEVELOPMENT, AppEnvironment.TEST, AppEnvironment.CI, AppEnvironment.QA])('starts in %s with a test data provider row', (environment) => {
       expect(startIn(environment, testData())).not.toThrow();
     });
   });
@@ -128,7 +128,7 @@ describe('the start check on the enabled Provider rows (#3383)', () => {
   it('refuses a deployed start when no Provider row is switched on', () => {
     expect(() => { requireEnabledProvidersBuilt(registryBuiltFrom(KEY), [], DEPLOYED); })
       .toThrow('No sport data provider is configured for this runtime.');
-    expect(() => { requireEnabledProvidersBuilt(registryBuiltFrom(KEY), [], { NODE_ENV: 'production', POOLMASTER_ENVIRONMENT: 'prod' }); })
+    expect(() => { requireEnabledProvidersBuilt(registryBuiltFrom(KEY), [], AppEnvironment.PROD); })
       .toThrow('No sport data provider is configured for this runtime.');
   });
 

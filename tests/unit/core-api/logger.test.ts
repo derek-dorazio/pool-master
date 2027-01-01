@@ -14,13 +14,13 @@ import { leagueNotFoundError } from '../../../packages/core-api/src/modules/leag
 describe('core-api logging foundation', () => {
   describe('createFastifyLoggerOptions', () => {
     it('creates structured logger config with service metadata and redaction', () => {
-      const loggerOptions = createFastifyLoggerOptions('core-api');
+      const loggerOptions = createFastifyLoggerOptions('core-api', { environment: 'qa', logLevel: 'debug' });
 
-      expect(loggerOptions.level).toBeDefined();
+      expect(loggerOptions.level).toBe('debug');
       expect(loggerOptions.base).toEqual(
         expect.objectContaining({
           service: 'core-api',
-          env: expect.any(String),
+          env: 'qa',
         }),
       );
       expect(loggerOptions.redact).toEqual(
@@ -43,7 +43,7 @@ describe('core-api logging foundation', () => {
       const stream = new Writable({
         write(chunk: Buffer, _encoding, done) { lines.push(chunk.toString()); done(); },
       });
-      const app = buildTestFastify({ logger: { ...createFastifyLoggerOptions('core-api'), level: 'info', stream } });
+      const app = buildTestFastify({ logger: { ...createFastifyLoggerOptions('core-api', { environment: 'qa', logLevel: 'info' }), level: 'info', stream } });
       app.get('/api/v1/email/unsubscribe', () => ({ ok: true }));
 
       await app.inject({ method: 'GET', url: '/api/v1/email/unsubscribe?token=secret-token-value&keep=1' });

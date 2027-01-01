@@ -4,6 +4,7 @@
  * the reply never reaches the caller. Link issue, claim, expiry and cancel run against Postgres
  * in tests/integration/core-api/password-reset.integration.ts.
  */
+import { createSessionCookies } from '../../../packages/core-api/src/core/session-cookies';
 import { expect } from '@jest/globals';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { SlidingWindowRateLimiter } from '../../../packages/core-api/src/core/sliding-window-rate-limiter';
@@ -82,7 +83,7 @@ function buildService(overrides: {
       optOuts: inMemoryEmailOptOuts(),
       unsubscribe: TEST_UNSUBSCRIBE,
       providerName: 'smtp',
-      readConfig: () => overrides.emailConfig ?? EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
+      readConfig: () => overrides.emailConfig ?? EMAIL_SETTINGS.defaults('prod'),
       planEntitlements: TEST_PLAN_ENTITLEMENTS,
       senderAddress: 'noreply@poolmaster.test',
     }),
@@ -187,7 +188,7 @@ describe('PasswordResetService.requestReset', () => {
 
   it('logs the email as skipped, not sent, when email is switched off in settings', async () => {
     const { service, logger } = buildService({
-      emailConfig: { ...EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }), enabled: false },
+      emailConfig: { ...EMAIL_SETTINGS.defaults('prod'), enabled: false },
     });
 
     await service.requestReset('riley@example.com');
@@ -291,7 +292,7 @@ describe('password reset request handler', () => {
         return Promise.resolve();
       }),
     });
-    const handlers = createAuthHandlers(stubInstance(AuthService, {}), passwordResets, stubInstance(EmailChangeUndoService, {}), new SignInRateLimit({ now: () => new Date(), ...TEST_SIGN_IN_LIMITS }));
+    const handlers = createAuthHandlers(stubInstance(AuthService, {}), passwordResets, stubInstance(EmailChangeUndoService, {}), new SignInRateLimit({ now: () => new Date(), ...TEST_SIGN_IN_LIMITS }), createSessionCookies('test'));
     const reply = createReply(order);
 
     await handlers.requestPasswordReset(createRequest(), reply);
@@ -365,7 +366,7 @@ describe('PASSWORD_CHANGED email', () => {
 });
 
 describe('PasswordChangedNotifier', () => {
-  function notifierWith(config: EmailConfig = EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }), user: User | null = USER) {
+  function notifierWith(config: EmailConfig = EMAIL_SETTINGS.defaults('prod'), user: User | null = USER) {
     const logger = fakeLogger();
     const outbox = inMemoryEmailMessages();
     const notifier = new PasswordChangedNotifier(
@@ -387,7 +388,7 @@ describe('PasswordChangedNotifier', () => {
   }
 
   it('logs the password changed email as skipped, not queued, when email is switched off in settings', async () => {
-    const { notifier, logger } = notifierWith({ ...EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }), enabled: false });
+    const { notifier, logger } = notifierWith({ ...EMAIL_SETTINGS.defaults('prod'), enabled: false });
 
     await notifier.notify(USER.id, new Date('2026-10-22T12:00:00.000Z'));
 

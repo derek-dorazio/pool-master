@@ -31,10 +31,10 @@ const NOW = new Date('2026-06-01T12:00:00.000Z');
 function planPreviewNotices() {
   const prisma = getAppPrisma();
   const logger = fakeLogger();
-  const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
+  const readConfig = () => EMAIL_SETTINGS.defaults('prod');
   const planEntitlements = integrationPlanEntitlements(prisma);
   // The suite's own sender delivers what this queues, so deliverQueuedIntegrationEmail waits for it.
-  const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig, planEntitlements, env: process.env, logger, wakesSender: false });
+  const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig, planEntitlements, logger, wakesSender: false });
   const notices = createPlanPreviewNotices(integrationAdapters(prisma), { email, readConfig, appBaseUrl: 'https://app.example.test', logger, planEntitlements });
   // The sweep is built apart, from its due reads and the job starter only (#3415).
   const sweep = integrationDueSweeps(prisma, { jobs: integrationBackgroundJobs(prisma).queue, email, readConfig, logger }).PLAN_PREVIEW_NOTICES;

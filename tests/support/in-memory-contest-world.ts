@@ -184,7 +184,7 @@ export class InMemoryContestWorld {
   /** Each contest's expansion bands, in the order they were added (#980); the highest applies. */
   readonly contestExpansions = new Map<string, number[]>();
   /** The PLAN_CONFIG its leagues' plans read (#947): the shipped defaults until a test sets one. */
-  planConfig: PlanConfig = PLAN_SETTINGS.defaults({});
+  planConfig: PlanConfig = PLAN_SETTINGS.defaults('test');
 
   private sequence = 0;
 

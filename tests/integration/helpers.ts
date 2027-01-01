@@ -63,7 +63,7 @@ import { buildAdminOverrideOffers,
   buildSquaresService,
   modulePorts,
 } from '../../packages/core-api/src/composition/services';
-import { readTaskRole, taskRolePlan } from '../../packages/core-api/src/core/task-role';
+import { taskRolePlan } from '../../packages/core-api/src/core/task-role';
 import { PostgresJobLock } from '../../packages/core-api/src/core/job-lock';
 import { countingQueries } from '../../packages/core-api/src/core/request-query-usage';
 import { LeagueMembershipCache } from '../../packages/core-api/src/core/league-membership-cache';
@@ -78,7 +78,6 @@ import {
   createEmailOutbox,
   EMAIL_SETTINGS,
   SnsMessageVerifier,
-  readApplicationBaseUrl,
   type EmailSender,
   type EmailService,
 } from '../../packages/core-api/src/modules/email';
@@ -150,7 +149,7 @@ import { OWN_TEAM_SET } from '../../packages/core-api/src/modules/events/event-s
 import type { CompetitionFormat } from '@poolmaster/shared/domain';
 import type { SystemConfig } from '../../packages/core-api/src/core/config';
 import { backgroundJobTypeDefinitions } from '../support/background-job-type-definitions';
-import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, TEST_JOB_RUNNER_TUNING, TEST_TUNING, TEST_DATABASE_CREDENTIAL, TEST_JWT_CREDENTIAL, TEST_JWT_SECRET, testSystemConfig, TEST_SIGN_IN_LIMITS, TEST_BOX_SCORE_WAIT, TEST_EMAIL_TUNING, type SystemConfigOverrides } from '../support/system-config';
+import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, TEST_JOB_RUNNER_TUNING, TEST_TUNING, TEST_DATABASE_CREDENTIAL, TEST_JWT_CREDENTIAL, TEST_JWT_SECRET, testSystemConfig, TEST_SIGN_IN_LIMITS, TEST_BOX_SCORE_WAIT, TEST_EMAIL_TUNING, type SystemConfigOverrides, type TestMailServer } from '../support/system-config';
 import { unitOfWorkLimits } from '../../packages/core-api/src/composition/unit-of-work-limits';
 
 const JWT_SECRET = TEST_JWT_SECRET;
@@ -192,19 +191,6 @@ let appPrisma: AppDatabase;
 let systemConfig: SystemConfig = testSystemConfig();
 let integrationSmtpServer: SmtpSinkServer | undefined;
 let emailSender: EmailSender | undefined;
-let previousMailEnv: Partial<Record<MailEnvironmentKey, string | undefined>> | undefined;
-
-const MAIL_ENVIRONMENT_KEYS = [
-  'EMAIL_PROVIDER',
-  'SMTP_HOST',
-  'SMTP_PORT',
-  'SMTP_SECURE',
-  'SMTP_FROM',
-  'SMTP_USERNAME',
-  'SMTP_PASSWORD',
-] as const;
-type MailEnvironmentKey = (typeof MAIL_ENVIRONMENT_KEYS)[number];
-
 /** The providers the shared app's ingestion, participant and event routes read; empty until a test registers one. */
 const providerRegistry = new ProviderRegistry();
 /** The shared app's settings cache; `cleanupTestData` refreshes it so deleted rows are not served. */
@@ -378,7 +364,7 @@ export function integrationContestService(prisma: AppDatabase = getAppPrisma(), 
 }
 
 const integrationEntryReceipts = (prisma: AppDatabase, wiring: IntegrationSelectionWiring) => (wiring.email
-  ? createEntryReceipts(integrationAdapters(prisma), { email: wiring.email, appBaseUrl: wiring.appBaseUrl ?? readApplicationBaseUrl(process.env), ...(wiring.logger && { logger: wiring.logger }) })
+  ? createEntryReceipts(integrationAdapters(prisma), { email: wiring.email, appBaseUrl: wiring.appBaseUrl ?? systemConfig.deployment.appBaseUrl, ...(wiring.logger && { logger: wiring.logger }) })
   : undefined);
 
 /** The one pick write path as write routes and jobs call it: each call is one unit of work. */
@@ -486,7 +472,7 @@ export function integrationEventsModuleServices(
  */
 export function integrationAdminLockTimes(prisma: AppDatabase = getAppPrisma(), domainEvents: DomainEvents = testDomainEvents()): LockTimeService {
   const logger = fakeLogger();
-  const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig: integrationEmailConfig, planEntitlements: integrationPlanEntitlements(prisma), env: process.env, logger });
+  const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig: integrationEmailConfig, planEntitlements: integrationPlanEntitlements(prisma), logger });
   const notices = createContestNotices(integrationAdapters(prisma), { tiers: integrationTiers(prisma), email, jobs: integrationBackgroundJobs(prisma).queue, appBaseUrl: 'https://app.example.test', logger });
   return buildLockTimeService(integrationAdapters(prisma), { domainEvents, toldOfLockMove: notices, logger, now: () => new Date() });
 }
@@ -514,7 +500,7 @@ export function integrationParticipantService(prisma: AppDatabase, domainEvents:
 
 /** The email outbox's ports and unit of work, as index.ts gives them (#3004). */
 export function integrationEmailOutboxDeps(prisma: AppDatabase = getAppPrisma()) {
-  return { ports: integrationAdapters(prisma), unitOfWork: new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK), tuning: TEST_EMAIL_TUNING, jwtSecret: TEST_JWT_CREDENTIAL, smtpLogin: null };
+  return { ports: integrationAdapters(prisma), unitOfWork: new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK), tuning: TEST_EMAIL_TUNING, jwtSecret: TEST_JWT_CREDENTIAL, smtpLogin: null, deployment: systemConfig.deployment };
 }
 
 /** A league's championship standings (#863), as index.ts builds them. */
@@ -604,7 +590,7 @@ export function integrationSlotResettles(
     findings: integrationSyncFindings(prisma),
     domainEvents,
     jobs,
-    notices: createSlotResettleNotices(integrationAdapters(prisma), { email: wiring.email ?? emailServiceInto(), appBaseUrl: readApplicationBaseUrl(process.env) }),
+    notices: createSlotResettleNotices(integrationAdapters(prisma), { email: wiring.email ?? emailServiceInto(), appBaseUrl: systemConfig.deployment.appBaseUrl }),
   });
 }
 
@@ -729,7 +715,7 @@ export function integrationBoxScoreScoring(prisma: AppDatabase = getAppPrisma(),
 }
 
 /** EMAIL_CONFIG's defaults, for event services a test builds with no settings of its own (#1735). */
-export const integrationEmailConfig = (): EmailConfig => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
+export const integrationEmailConfig = (): EmailConfig => EMAIL_SETTINGS.defaults('prod');
 
 /** The event services over `integrationEventLifecycle`, for a test of the services themselves. */
 export function integrationSportEventServices(prisma: AppDatabase = getAppPrisma(), providers?: SportDataProviderLookup): SportEventServices {
@@ -860,7 +846,7 @@ export function integrationEventSyncJobs(
     syncRunLedger,
     runMarks: new FetchingJobRunMarks(syncRunLedger, integrationJobUnitOfWork(prisma)),
     registry,
-    schedule: options.schedule ?? { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults(process.env)) },
+    schedule: options.schedule ?? { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults('test')) },
   });
 }
 
@@ -961,10 +947,9 @@ async function buildTestApp(prisma: AppDatabase): Promise<FastifyInstance> {
   const parts = composeApp(testApp, integrationOwners(prisma), {
     prisma,
     now,
-    env: process.env,
     config: systemConfig,
     jobStarts: testJobStarts,
-    role: taskRolePlan(readTaskRole(process.env)),
+    role: taskRolePlan(systemConfig.deployment.role),
     providerRegistry,
     // Every suite signs in and signs up from one address; the limits' refusals have their own tests.
     signInRateLimit: new SignInRateLimit({ ...TEST_SIGN_IN_LIMITS, now, signInsPerAddressPerMinute: 1_000_000, signInsPerIdentifierPerMinute: 1_000_000, signUpsPerAddressPerMinute: 1_000_000 }),
@@ -1020,7 +1005,7 @@ async function buildTestApp(prisma: AppDatabase): Promise<FastifyInstance> {
  * config values the suite needs other than the defaults, by their environment names (#4468).
  */
 export async function setupIntegrationTests(overrides: SystemConfigOverrides = {}): Promise<void> {
-  systemConfig = testSystemConfig(overrides);
+  systemConfig = testSystemConfig(overrides, await startIntegrationMailSink());
   // pool-master-rop.76.1 — bootstrap throws if JWT_SECRET is unset at the
   // moment a plugin/service reads it. Set before buildTestApp() so plugin
   // registration sees a value. Tests sign their own tokens with the same
@@ -1052,7 +1037,6 @@ export async function setupIntegrationTests(overrides: SystemConfigOverrides = {
   appPrisma = unitOfWorkClient(appBase, unitOfWorkLimits(systemConfig.tuning).request);
   await Promise.all([prisma.$connect(), appBase.$connect()]);
   await cleanupTestData();
-  await startIntegrationMailSink();
   app = await buildTestApp(appPrisma);
 }
 
@@ -1153,42 +1137,16 @@ export async function teardownIntegrationTests(): Promise<void> {
   if (unindexed !== null) throw new Error(unindexed);
 }
 
-async function startIntegrationMailSink(): Promise<void> {
-  if (integrationSmtpServer) {
-    return;
-  }
-
-  previousMailEnv = Object.fromEntries(
-    MAIL_ENVIRONMENT_KEYS.map((key) => [key, process.env[key]]),
-  );
-
-  const sink = await startSmtpSinkServer();
-  integrationSmtpServer = sink;
-
-  process.env.EMAIL_PROVIDER = 'smtp';
-  process.env.SMTP_HOST = '127.0.0.1';
-  process.env.SMTP_PORT = String(sink.port);
-  process.env.SMTP_SECURE = 'false';
-  process.env.SMTP_FROM = 'noreply@integration.test';
-  delete process.env.SMTP_USERNAME;
-  delete process.env.SMTP_PASSWORD;
+/** Starts this worker's mail sink, and answers it as the mail server its app sends to. */
+async function startIntegrationMailSink(): Promise<TestMailServer> {
+  integrationSmtpServer ??= await startSmtpSinkServer();
+  return { SMTP_HOST: '127.0.0.1', SMTP_PORT: String(integrationSmtpServer.port), SMTP_FROM: 'noreply@integration.test' };
 }
 
 async function stopIntegrationMailSink(): Promise<void> {
-  if (integrationSmtpServer) {
-    const server = integrationSmtpServer;
-    integrationSmtpServer = undefined;
-    await server.close();
-  }
-
-  if (previousMailEnv) {
-    for (const key of MAIL_ENVIRONMENT_KEYS) {
-      const value = previousMailEnv[key];
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
-    }
-    previousMailEnv = undefined;
-  }
+  const server = integrationSmtpServer;
+  integrationSmtpServer = undefined;
+  await server?.close();
 }
 
 // ---------------------------------------------------------------------------

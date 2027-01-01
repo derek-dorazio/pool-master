@@ -3,6 +3,7 @@
  * the one error arm every operation shares, and which session cookies a change to your own
  * account sets or clears.
  */
+import { createSessionCookies } from '../../../packages/core-api/src/core/session-cookies';
 import { expect } from '@jest/globals';
 import { OptionalEmailCategory, CodedError } from '@poolmaster/shared/domain';
 import { AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
@@ -46,6 +47,7 @@ const handlersOver = (fake: ReturnType<typeof userService>) => createUserHandler
   stubInstance(AuthService, authService),
   stubInstance(EmailPreferencesService, emailPreferences),
   payments,
+  createSessionCookies('test'),
 );
 const actorOf = (user: ReturnType<typeof authUser>) => ({ userId: user.userId, isRootAdmin: user.isRootAdmin });
 

@@ -36,7 +36,7 @@ function setup(options: { status?: ContestStatus; entriesOpen?: boolean; config?
     entries: { countAllOfContest: async (id) => (id === contest.id ? 20 : 0) },
     planEntitlements: planEntitlementsOver({ findById: async (id) => (id === league.id ? league : null) }),
     entryWindow: { areEntriesOpen: async () => options.entriesOpen ?? true },
-    readConfig: () => options.config ?? BILLING_SETTINGS.defaults({}),
+    readConfig: () => options.config ?? BILLING_SETTINGS.defaults('test'),
     expanded: { tellExpanded: async (notice) => { told.push(notice); } },
     logger: fakeLogger(),
   });
@@ -60,14 +60,14 @@ describe('ContestExpansionService', () => {
   });
 
   it('refuses to expand while payments are on, because checkout is not built, and writes nothing', async () => {
-    const { service, league, contest, writes } = setup({ config: { ...BILLING_SETTINGS.defaults({}), paymentsEnabled: true } });
+    const { service, league, contest, writes } = setup({ config: { ...BILLING_SETTINGS.defaults('test'), paymentsEnabled: true } });
 
     await expect(service.expand(league.id, contest.id, 50, 'commissioner-1')).rejects.toMatchObject({ code: 'PAYMENTS_CHECKOUT_UNAVAILABLE' });
     expect(writes).toEqual([]);
   });
 
   it('shows the price of each band while payments are on, so a commissioner sees what it would cost', async () => {
-    const { service, league, contest } = setup({ config: { ...BILLING_SETTINGS.defaults({}), paymentsEnabled: true } });
+    const { service, league, contest } = setup({ config: { ...BILLING_SETTINGS.defaults('test'), paymentsEnabled: true } });
 
     const state = await service.getExpansion(league.id, contest.id);
 

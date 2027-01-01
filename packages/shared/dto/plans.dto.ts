@@ -6,6 +6,7 @@
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
 import { LeaguePlan, LeaguePlanPricing, PlanCap, PlanFeature, PlanFeatureGroup } from '@poolmaster/contract';
+import { GIFT_EXTENSION_MONTHS_MAX } from '@poolmaster/shared/domain';
 import { BillingConfigSchema } from './config.dto';
 
 const PlanLimitSchema = z.number().int().nullable().describe('The most the plan allows, or null for unlimited.');
@@ -86,7 +87,7 @@ export const LeaguePlanListResponseSchema = z.object({
 export type LeaguePlanListResponse = z.infer<typeof LeaguePlanListResponseSchema>;
 
 const ExtendPlanRenewalRequestSchema = z.object({
-  months: z.number().int().min(1).max(24).describe('How many months from now the gifted plan runs to.'),
+  months: z.number().int().min(1).max(GIFT_EXTENSION_MONTHS_MAX).describe('How many months from now the gifted plan runs to.'),
 }).describe('How far to extend a gifted plan: its renewal date moves to this many months from now, and never earlier than it is.');
 export type ExtendPlanRenewalRequest = z.infer<typeof ExtendPlanRenewalRequestSchema>;
 

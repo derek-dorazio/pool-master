@@ -82,7 +82,7 @@ function sender(options: {
   return new EmailSender({ emailTemplateDefinitions,
     messages: options.outbox,
     transport: options.transport,
-    readConfig: () => ({ ...EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }), ...options.config }),
+    readConfig: () => ({ ...EMAIL_SETTINGS.defaults('prod'), ...options.config }),
     logger: options.logger ?? fakeLogger(),
     now: options.time.now,
     sleep: options.time.sleep,
@@ -173,7 +173,7 @@ describe('email sender', () => {
     await outbox.record(queued(1));
     await outbox.record(queued(2, { templateKey: 'LEAGUE_MEMBER_INVITE' }));
     const { transport, sent } = recordingTransport();
-    const templates = { ...EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }).templates, LEAGUE_JOIN_SUCCESS: false };
+    const templates = { ...EMAIL_SETTINGS.defaults('prod').templates, LEAGUE_JOIN_SUCCESS: false };
 
     await sender({ outbox, transport, time, config: { templates } }).drain();
 
@@ -580,7 +580,7 @@ describe('email sender', () => {
       const worker = new EmailSender({ emailTemplateDefinitions,
         messages: outbox,
         transport,
-        readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
+        readConfig: () => EMAIL_SETTINGS.defaults('prod'),
         logger: fakeLogger(),
         now: time.now,
         sleep: time.sleep,

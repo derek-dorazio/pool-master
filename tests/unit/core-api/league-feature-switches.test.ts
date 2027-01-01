@@ -23,7 +23,7 @@ import { leagueNotFoundError } from '../../../packages/core-api/src/modules/leag
 import { createPlanEntitlements } from '../../../packages/core-api/src/modules/plans/wiring';
 import { PLAN_DEFINITION_PORTS, planFeatureDefinitions } from '../../support/plan-entitlements';
 
-const entitlements = createPlanEntitlements({ leagues: { findById: async () => null }, ...PLAN_DEFINITION_PORTS }, () => PLAN_SETTINGS.defaults({}));
+const entitlements = createPlanEntitlements({ leagues: { findById: async () => null }, ...PLAN_DEFINITION_PORTS }, () => PLAN_SETTINGS.defaults('test'));
 
 describe('plan entitlements with the league switches (#2667)', () => {
   it('takes the championship standings away while the championship is OFF, listing it as switched off, and keeps the cups', () => {
@@ -62,7 +62,7 @@ describe('plan entitlements with the league switches (#2667)', () => {
 
   it('reads the switches when asked by league id, as every route gate does', async () => {
     const league = buildLeague({ plan: LeaguePlan.PLATINUM, cupsSwitch: LeagueFeatureSwitch.OFF });
-    const byId = createPlanEntitlements({ leagues: { findById: async (id) => (id === league.id ? league : null) }, ...PLAN_DEFINITION_PORTS }, () => PLAN_SETTINGS.defaults({}));
+    const byId = createPlanEntitlements({ leagues: { findById: async (id) => (id === league.id ? league : null) }, ...PLAN_DEFINITION_PORTS }, () => PLAN_SETTINGS.defaults('test'));
 
     expect((await byId.forLeague(league.id)).features.has(PlanFeature.CUP_STANDINGS)).toBe(false);
   });
@@ -138,7 +138,7 @@ describe('LeagueFeatureSwitchService (#2667)', () => {
     const unchanged = { championshipSwitch: LeagueFeatureSwitch.ON, cupsSwitch: LeagueFeatureSwitch.ON };
 
     await expect(service.update('league-1', { ...unchanged, [part]: LeagueFeatureSwitch.OFF }, without))
-      .rejects.toMatchObject({ code: 'PLAN_FEATURE_NOT_INCLUDED', feature });
+      .rejects.toMatchObject({ code: 'PLAN_FEATURE_NOT_INCLUDED', details: { feature } });
     expect(saved).toEqual([]);
 
     await service.update('league-1', unchanged, without);
