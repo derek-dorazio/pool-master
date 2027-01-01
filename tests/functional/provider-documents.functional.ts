@@ -233,7 +233,7 @@ describe('SDK Functional: a league synced from loaded provider documents', () =>
     // Scores are taken once the event is released: before, a SCORES document has nothing to sync and is not stored.
     const round = (participantExternalId: string, strokes: number, scoreToPar: number) => ({ participantExternalId, round: 1, strokes, scoreToPar, thru: 18, status: 'FINISHED' as const });
     const scoresDocument: ProviderDocumentWire = { ...source, shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.SCORES, kind: 'SCORES', eventReadId: externalId, scores: { category: 'GOLF', externalEventId: externalId, rounds: [round('g-1', 70, -2), round('g-2', 72, 0)] } };
-    expectFunctionalError(await loadProviderDocument({ throwOnError: false, client: admin.client, body: scoresDocument }), { status: 422, code: 'PROVIDER_DOCUMENT_NOTHING_TO_SYNC' });
+    expectFunctionalError(await loadProviderDocument({ throwOnError: false, client: admin.client, body: scoresDocument }), { status: 409, code: 'PROVIDER_DOCUMENT_NOTHING_TO_SYNC' });
     await release(admin.client, event.id);
     const scores = () => sideScores(league.id);
 

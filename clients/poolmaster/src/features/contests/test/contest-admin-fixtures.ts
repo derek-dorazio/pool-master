@@ -16,6 +16,7 @@ import type {
   ContestOfferingEventDto,
   ContestSportEventDto,
   EffectiveTierDto,
+  ErrorEnvelope,
   SelectionStateResponse,
   SportEventDto,
 } from '@/lib/api';
@@ -455,11 +456,11 @@ export function offeringEventFixture(sportEventId: string, event: ServedEvent | 
  */
 export async function eventServedFrom(
   { eventSource, sports, asked }: { eventSource: MockRead; sports: readonly SportEventDto['sport'][]; asked: unknown },
-): Promise<{ data: { event: ServedEvent } } | { error: { error: { code: string; message: string } }; status: number }> {
+): Promise<{ data: { event: ServedEvent } } | { error: ErrorEnvelope; status: number }> {
   const sportEventId = (asked as { path: { eventId: string } }).path.eventId;
   const event = await servedEvent({ eventSource, sports, sportEventId });
   return event === undefined
-    ? { error: { error: { code: 'SPORT_EVENT_NOT_FOUND', message: 'Event not found.' } }, status: 404 }
+    ? { error: { error: { code: 'SPORT_EVENT_NOT_FOUND', kind: 'NOT_FOUND', message: 'Event not found.' } }, status: 404 }
     : { data: { event } };
 }
 

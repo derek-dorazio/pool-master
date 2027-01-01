@@ -428,7 +428,7 @@ export function createContestHandlers(contestService: ContestService, entryRemin
     const parsed = UpdateContestEntryRequestSchema.safeParse(request.body);
     if (!parsed.success) {
       logger.warn({ contestId: request.params.contestId, entryId: request.params.entryId, userId }, 'contest update entry route names no field');
-      return sendError(reply, 400, 'FST_ERR_VALIDATION', parsed.error.issues.at(0)?.message ?? 'Invalid contest entry update.');
+      return sendValidationIssues(reply, 'FST_ERR_VALIDATION', parsed.error);
     }
     const body = parsed.data;
     try {
@@ -521,7 +521,6 @@ export function createCreateContestHandler(
       return sendValidationIssues(
         reply,
         isPairingRule ? CONTEST_CONFIGURATION_REQUIRED : 'FST_ERR_VALIDATION',
-        issue?.message ?? 'Invalid contest create request.',
         parsed.error,
       );
     }

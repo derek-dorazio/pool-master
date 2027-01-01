@@ -5,7 +5,6 @@ import {
 } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { ingestionModule } from '../../../packages/core-api/src/modules/ingestion/routes';
-import { globalErrorHandler } from '../../../packages/core-api/src/core/error-handler';
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
 import { IngestionService } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
 import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
@@ -51,7 +50,6 @@ async function buildIngestionSyncApp() {
   const providerService = createIngestionServiceMock();
   const providerSettings = { updateProvider: jest.fn(), updateLeague: jest.fn() };
   // No `user.findUnique` stub: authorization reads the token claim and never the row (A10).
-  app.setErrorHandler(globalErrorHandler);
   // Registered as the app registers it: the guard decides the module's `ROOT_ADMIN` routes at
   // onRequest, and the auth guard's preHandler sets the user the handlers read.
   await app.register(authGuard, { jwtSecret: TEST_JWT_CREDENTIAL });

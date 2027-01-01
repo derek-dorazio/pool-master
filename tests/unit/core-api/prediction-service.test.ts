@@ -231,7 +231,7 @@ describe('PredictionService.saveGamePicks — what a save is refused for', () =>
     expect(context.storedPicks()).toEqual([]);
   });
 
-  it('refuses game picks on a roster contest with 409 CONTEST_FORMAT_MISMATCH', async () => {
+  it('refuses game picks on a roster contest with 422 CONTEST_FORMAT_MISMATCH', async () => {
     const context = setup({ contestType: ContestType.TIERED });
     await expectRefused(
       context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.sunday, 1)] }),
@@ -293,7 +293,7 @@ describe('PredictionService.saveGamePicks — what a save is refused for', () =>
     );
   });
 
-  it('refuses a team not playing in the game with 400 PREDICTION_TEAM_NOT_IN_GAME, before checking its confidence', async () => {
+  it('refuses a team not playing in the game with 422 PREDICTION_TEAM_NOT_IN_GAME, before checking its confidence', async () => {
     const context = setup();
     await expectRefused(
       context.service.saveGamePicks({
@@ -304,7 +304,7 @@ describe('PredictionService.saveGamePicks — what a save is refused for', () =>
     );
   });
 
-  it.each([0, 4])('refuses confidence %p in a three-game confidence week, a cancelled game not counted, with 409 PREDICTION_CONFIDENCE_INVALID', async (confidence) => {
+  it.each([0, 4])('refuses confidence %p in a three-game confidence week, a cancelled game not counted, with 422 PREDICTION_CONFIDENCE_INVALID', async (confidence) => {
     const context = setup();
     await expectRefused(
       context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.sunday, confidence)] }),
@@ -328,7 +328,7 @@ describe('PredictionService.saveGamePicks — what a save is refused for', () =>
     expect(view.confidenceValues).toEqual([]);
   });
 
-  it('refuses any confidence value in a straight-up pool with 409 PREDICTION_CONFIDENCE_INVALID', async () => {
+  it('refuses any confidence value in a straight-up pool with 422 PREDICTION_CONFIDENCE_INVALID', async () => {
     const context = setup({ mode: PickEmMode.STRAIGHT_UP });
     await expectRefused(
       context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.sunday, 1)] }),
@@ -490,7 +490,7 @@ describe('PredictionService.submitGamePicks — submitting the week', () => {
     expect(context.weekStatus()).toBe(ContestEntryStatus.DRAFT);
   });
 
-  it('refuses a week whose confidence values repeat with 409 PREDICTION_CONFIDENCE_INVALID', async () => {
+  it('refuses a week whose confidence values repeat with 422 PREDICTION_CONFIDENCE_INVALID', async () => {
     const context = setup();
     const view = await context.service.saveGamePicks({
       ...context.input,
@@ -502,7 +502,7 @@ describe('PredictionService.submitGamePicks — submitting the week', () => {
     expect(context.weekStatus()).toBe(ContestEntryStatus.DRAFT);
   });
 
-  it('refuses a confidence week with a pick still carrying no value with 409 PREDICTION_CONFIDENCE_INVALID', async () => {
+  it('refuses a confidence week with a pick still carrying no value with 422 PREDICTION_CONFIDENCE_INVALID', async () => {
     const context = setup();
     const view = await context.service.saveGamePicks({
       ...context.input,
@@ -987,7 +987,7 @@ describe('PredictionService — after the week\'s first kickoff', () => {
     expect(context.storedPicks()).toContainEqual(['game-2', homeAwayOf(context.games.sunday).awaySportEventParticipantId, 2]);
   });
 
-  it('refuses a confidence change that would leave the submitted week invalid with 409 PREDICTION_CONFIDENCE_INVALID', async () => {
+  it('refuses a confidence change that would leave the submitted week invalid with 422 PREDICTION_CONFIDENCE_INVALID', async () => {
     const context = await kickedOff();
     await expectRefused(
       context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.sunday, 1)] }),
@@ -1374,7 +1374,7 @@ describe('PredictionService — a ranked pick\'em\'s slate (#2165)', () => {
     expect(context.storedPicks()).toEqual([]);
   });
 
-  it('gives confidence values 1 to the slate\'s size, refusing 3 in a two-game slate with 409 PREDICTION_CONFIDENCE_INVALID', async () => {
+  it('gives confidence values 1 to the slate\'s size, refusing 3 in a two-game slate with 422 PREDICTION_CONFIDENCE_INVALID', async () => {
     const context = rankedWeek();
     await expectRefused(
       context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.thursday, 3)] }),
@@ -1393,7 +1393,7 @@ describe('PredictionService — a ranked pick\'em\'s slate (#2165)', () => {
     expect(view.tiebreakerMatchId).toBe(sunday.id);
   });
 
-  it('before the week\'s poll arrives, lists the week\'s games with none in the slate, refuses a pick with 422 PREDICTION_SLATE_NOT_SET and refuses a submit the same way', async () => {
+  it('before the week\'s poll arrives, lists the week\'s games with none in the slate, refuses a pick with 409 PREDICTION_SLATE_NOT_SET and refuses a submit the same way', async () => {
     const context = setup({ rankedTopN: 25 });
 
     const view = await context.service.getGamePicks(context.input);

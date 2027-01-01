@@ -329,7 +329,7 @@ describe('Commissioner tools › Contests › Create contest › the event list'
   });
 
   it('says the events could not load, with Try again, and lists them once Try again succeeds', async () => {
-    listContestEventsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } }, status: 500 });
+    listContestEventsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } }, status: 500 });
     renderListPage();
 
     const error = await screen.findByTestId('create-contest-events-error');

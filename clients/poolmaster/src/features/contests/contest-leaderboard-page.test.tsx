@@ -6,7 +6,7 @@ import { apiMockResult, bindApiMocks, type ApiMockResult } from '@/test/msw-api'
 import { eventRoundsResponse, TOURNAMENT_ROUND_SLOTS } from './test/round-slots';
 import { coverageOfEvents } from './test/covered-slots';
 import { Sport, SportEventStatus } from '@poolmaster/contract';
-import type { ContestEntryStandingSummaryDto } from '@/lib/api';
+import type { ContestEntryStandingSummaryDto, ErrorEnvelope } from '@/lib/api';
 import { rosterPicks, standingWith } from './test/entry-standing-fixtures';
 import { sportPlay } from '@/test/sport-play';
 import { AuthProvider } from '@/features/auth/auth-provider';
@@ -221,7 +221,7 @@ function expectOneRowRead(entryId: string, contestSeasonSlotId: string | undefin
 function primeMocks(opts?: {
   contestStatus?: ContestStatusFixture;
   leaderboard?: Record<string, unknown>;
-  leaderboardError?: { code: string; message: string };
+  leaderboardError?: ErrorEnvelope['error'];
   /** The viewer's team (Birdie Hunters, which holds entry-1, unless a test says otherwise), and its entries in this contest. */
   mySquadId?: string | null;
   myEntryIds?: string[];
@@ -336,7 +336,7 @@ describe('ContestLeaderboardPage', () => {
   it('says so in the row alone when its picks cannot be read, and reads them again from Try again', async () => {
     primeMocks();
     // The read and the three times it is asked again by itself.
-    for (let read = 0; read < 4; read += 1) getContestEntryStandingMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down.' } }, response: { status: 500 } });
+    for (let read = 0; read < 4; read += 1) getContestEntryStandingMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down.' } }, response: { status: 500 } });
 
     renderLeaderboard();
     fireEvent.click(await screen.findByTestId('contest-leaderboard-entry-toggle-entry-1'));
@@ -404,7 +404,7 @@ describe('ContestLeaderboardPage', () => {
 
   it('names the round by its number when its name cannot be read, rather than loading for ever', async () => {
     primeMocks({ leaderboard: { ...leaderboardResponse().data, currentRound: { roundNumber: 2, isComplete: false } } });
-    listEventRoundsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'rounds unavailable' } } });
+    listEventRoundsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'rounds unavailable' } } });
 
     renderLeaderboard();
 
@@ -470,7 +470,7 @@ describe('ContestLeaderboardPage', () => {
     primeMocks({
       leaderboardError: {
         code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN',
-        message: 'Picks are hidden.',
+        kind: 'CONFLICT', message: 'Picks are hidden.',
       },
     });
 
@@ -483,7 +483,7 @@ describe('ContestLeaderboardPage', () => {
     primeMocks({
       leaderboardError: {
         code: 'LEAGUE_MEMBERSHIP_REQUIRED',
-        message: 'Active league membership required.',
+        kind: 'NO_ACCESS', message: 'Active league membership required.',
       },
     });
 
@@ -618,7 +618,7 @@ describe('ContestLeaderboardPage', () => {
       getContestStatusMock.mockResolvedValueOnce(contestStatusResponse('OPEN', 30_000));
       getContestLeaderboardMock.mockResolvedValueOnce({
         error: {
-          error: { code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN', message: 'Picks are hidden.' },
+          error: { code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN', kind: 'CONFLICT', message: 'Picks are hidden.' },
         },
         response: { status: 400 },
       });
@@ -898,7 +898,7 @@ describe('ContestLeaderboardPage', () => {
   });
 
   it('puts the refusal code in the error\'s test id, so a refusal can be told apart from a failure', async () => {
-    primeMocks({ leaderboardError: { code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN', message: 'Picks are hidden.' } });
+    primeMocks({ leaderboardError: { code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN', kind: 'CONFLICT', message: 'Picks are hidden.' } });
 
     renderLeaderboard();
 
@@ -908,7 +908,7 @@ describe('ContestLeaderboardPage', () => {
   it('says the contest could not load when the contest read fails even though the leaderboard loaded', async () => {
     primeMocks();
     getContestMock.mockReset();
-    getContestMock.mockResolvedValue({ error: { error: { code: 'CONTEST_NOT_FOUND', message: 'Contest not found' } }, response: { status: 404 } });
+    getContestMock.mockResolvedValue({ error: { error: { code: 'CONTEST_NOT_FOUND', kind: 'NOT_FOUND', message: 'Contest not found' } }, response: { status: 404 } });
 
     renderLeaderboard();
 

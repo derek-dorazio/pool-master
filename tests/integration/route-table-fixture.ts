@@ -55,7 +55,7 @@ export type RouteTableId = LeagueScopedId | NeutralId;
 /**
  * The contest a route's path is for: a game-picks route a pick'em contest's, a squares route a
  * squares contest's, any other the roster contest's. A route given a contest of another format
- * refuses it for that (409 CONTEST_FORMAT_MISMATCH) before it reads the entry, so the entry's
+ * refuses it for that (422 CONTEST_FORMAT_MISMATCH) before it reads the entry, so the entry's
  * scope is checked on a contest of the route's own format.
  */
 export type ContestFormat = 'roster' | 'gamePicks' | 'squares';

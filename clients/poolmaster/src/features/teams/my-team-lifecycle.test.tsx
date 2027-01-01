@@ -122,7 +122,7 @@ describe('Team lifecycle dialogs', () => {
       error: {
         error: {
           code: 'LEAGUE_LAST_COMMISSIONER_REQUIRED',
-          message: 'Appoint another active commissioner before removing or demoting the last commissioner.',
+          kind: 'CONFLICT', message: 'Appoint another active commissioner before removing or demoting the last commissioner.',
         },
       },
     });
@@ -155,7 +155,7 @@ describe('Team lifecycle dialogs', () => {
 
   it('shows the server\'s refusal to delete and stays on the team page with the dialog open', async () => {
     deleteLeagueSquadMock.mockResolvedValue({
-      error: { error: { code: 'SQUAD_DELETE_REQUIRES_INACTIVE', message: 'Team must already be inactive before it can be permanently deleted.' } },
+      error: { error: { code: 'SQUAD_DELETE_REQUIRES_INACTIVE', kind: 'CONFLICT', message: 'Team must already be inactive before it can be permanently deleted.' } },
     });
     renderLifecycle({ team: buildTeam({ status: SquadStatus.INACTIVE }) });
 
@@ -169,7 +169,7 @@ describe('Team lifecycle dialogs', () => {
 
   it('closes the delete dialog on Escape and forgets an earlier refusal', async () => {
     deleteLeagueSquadMock.mockResolvedValue({
-      error: { error: { code: 'SQUAD_DELETE_REQUIRES_INACTIVE', message: 'Team must already be inactive before it can be permanently deleted.' } },
+      error: { error: { code: 'SQUAD_DELETE_REQUIRES_INACTIVE', kind: 'CONFLICT', message: 'Team must already be inactive before it can be permanently deleted.' } },
     });
     renderLifecycle({ team: buildTeam({ status: SquadStatus.INACTIVE }) });
 

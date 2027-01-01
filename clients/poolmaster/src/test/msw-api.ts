@@ -193,6 +193,7 @@ function createHandler(operationName: ApiOperationName, definition: OperationDef
         error: {
           error: {
             code: 'TEST_REQUEST_REJECTED',
+            kind: 'INVALID_REQUEST',
             message: error instanceof Error ? error.message : 'Request failed',
           },
         },

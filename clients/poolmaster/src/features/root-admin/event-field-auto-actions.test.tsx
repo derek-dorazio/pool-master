@@ -139,7 +139,7 @@ function seed(overrides: { tournament?: Parameters<typeof tournament>[0] } = {})
   // its refusal of a floor above the top, as the assignment would refuse it.
   previewEventSlotPricesMock.mockImplementation(({ query }: { query: { topSharePercent: number; floorSharePercent: number } }) => Promise.resolve(
     query.floorSharePercent > query.topSharePercent
-      ? { error: { error: { code: 'PRICING_CONFIG_INVALID', message: 'The worst seed\'s share can\'t be above the best seed\'s.' } } }
+      ? { error: { error: { code: 'PRICING_CONFIG_INVALID', kind: 'VALIDATION', message: 'The worst seed\'s share can\'t be above the best seed\'s.' } } }
       : { data: { activeParticipantCount: 3, bestPrice: 12000, worstPrice: 6000 } },
   ));
   listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
@@ -249,7 +249,7 @@ describe('the Field section\'s automatic tiers and prices', () => {
   it('auto-assigns tiers, and keeps the confirmation open with the reason when the server refuses', async () => {
     seed();
     autoAssignEventSlotTiersMock.mockResolvedValue({
-      error: { error: { code: 'SPORT_EVENT_TIERS_LOCKED', message: 'Tiers are locked for this tournament.' } },
+      error: { error: { code: 'SPORT_EVENT_TIERS_LOCKED', kind: 'CONFLICT', message: 'Tiers are locked for this tournament.' } },
       response: { status: 409 },
     });
     renderPage();

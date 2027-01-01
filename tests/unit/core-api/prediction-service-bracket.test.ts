@@ -224,7 +224,7 @@ describe('PredictionService on a bracket — filling it in', () => {
     expect(context.storedSides().find(([matchId]) => matchId === bracketPick(7, 'AFC-7').sportEventRoundMatchId)?.[1]).toBe(1);
   });
 
-  it('refuses a later pick naming a team the entry did not pick to get there with 400 PREDICTION_TEAM_NOT_IN_GAME, saving none of the request', async () => {
+  it('refuses a later pick naming a team the entry did not pick to get there with 422 PREDICTION_TEAM_NOT_IN_GAME, saving none of the request', async () => {
     const context = setup();
     await expectRefused(
       context.service.saveGamePicks({ ...context.input, picks: [{ ...bracketPick(1, 'T1'), confidence: null }, { ...bracketPick(5, 'T8'), confidence: null }] }),
@@ -233,7 +233,7 @@ describe('PredictionService on a bracket — filling it in', () => {
     expect(context.storedPicks()).toEqual([]);
   });
 
-  it('refuses a confidence value on a bracket pick with 409 PREDICTION_CONFIDENCE_INVALID', async () => {
+  it('refuses a confidence value on a bracket pick with 422 PREDICTION_CONFIDENCE_INVALID', async () => {
     const context = setup();
     await expectRefused(
       context.service.saveGamePicks({ ...context.input, picks: [{ ...bracketPick(1, 'T1'), confidence: 1 }] }),
@@ -483,7 +483,7 @@ describe('PredictionService on a bracket — a team withdrawn after the draw (#7
     expect(semifinal.sides.filter((side) => side.pickRefusal !== null)).toHaveLength(1);
   });
 
-  it('refuses a new pick of the withdrawn team with 400 PREDICTION_TEAM_NOT_IN_GAME, and takes its replacement while the entry is open', async () => {
+  it('refuses a new pick of the withdrawn team with 422 PREDICTION_TEAM_NOT_IN_GAME, and takes its replacement while the entry is open', async () => {
     const context = setup();
     withdrawT1(context);
 

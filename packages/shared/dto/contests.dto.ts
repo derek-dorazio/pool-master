@@ -60,7 +60,7 @@ export const ContestEntryNameSchema = z.string().trim().min(1).max(100);
 
 export const UpdateContestEntryRequestSchema = z.object({
   name: ContestEntryNameSchema.optional().describe('Unique entry name shown anywhere the team entry is listed.'),
-  tiebreakerValue: z.number().int().nullable().optional().describe('The entry\'s tiebreaker guess, saved on a roster contest\'s entry. It can be changed, never cleared, because an entry is submitted with one: null is refused with 400 CONTEST_TIEBREAKER_MISSING where the contest has a tiebreaker (#4323). Refused with 400 CONTEST_FORMAT_MISMATCH on a prediction contest, whose tiebreaker is saved with its game picks (#721).'),
+  tiebreakerValue: z.number().int().nullable().optional().describe('The entry\'s tiebreaker guess, saved on a roster contest\'s entry. It can be changed, never cleared, because an entry is submitted with one: null is refused with 409 CONTEST_TIEBREAKER_MISSING where the contest has a tiebreaker (#4323). Refused with 422 CONTEST_FORMAT_MISMATCH on a prediction contest, whose tiebreaker is saved with its game picks (#721).'),
 }).refine((value) => value.name !== undefined || value.tiebreakerValue !== undefined, {
   error: 'At least one contest entry field must be provided.',
 }).describe('Request payload for updating a contest entry while the contest is still joinable.');

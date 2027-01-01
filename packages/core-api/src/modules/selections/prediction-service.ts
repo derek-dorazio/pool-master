@@ -1281,7 +1281,7 @@ export class PredictionService {
 
   /**
    * Why a game the entry may not pick was refused: a ranked week awaiting its poll picks nothing
-   * (422 PREDICTION_SLATE_NOT_SET), a week game outside the slate is not in play (422
+   * (409 PREDICTION_SLATE_NOT_SET), a week game outside the slate is not in play (422
    * PREDICTION_GAME_NOT_IN_SLATE, #2165), and any other is not the week's (404).
    */
   private gameNotPickedError(context: Pick<WeekRules, 'slate' | 'weekGames' | 'sportEvent'>, sportEventRoundMatchId: string): SelectionError {

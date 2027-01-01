@@ -94,7 +94,7 @@ describe("QueryState", () => {
     { status: 404, words: "We can't find this." },
     { status: 403, words: "You don't have access to this." },
   ])("says so with no Try again when the API answers $status, since reading again cannot help", ({ status, words }) => {
-    const error = new ApiError({ error: { code: "NOT_FOUND", message: "x" } }, status);
+    const error = new ApiError({ error: { code: "NOT_FOUND", kind: 'INVALID_REQUEST', message: "x" } }, status);
     render(<QueryState query={{ data: undefined, isError: true, error, refetch }} testId="standings">{renderRows}</QueryState>);
 
     expect(screen.getByTestId("standings-error")).toHaveTextContent(words);
@@ -102,7 +102,7 @@ describe("QueryState", () => {
   });
 
   it("gives the reason after the screen's own sentence when the API answers 403, so it does not read as a passing fault", () => {
-    const error = new ApiError({ error: { code: "LEAGUE_MEMBERSHIP_REQUIRED", message: "x" } }, 403);
+    const error = new ApiError({ error: { code: "LEAGUE_MEMBERSHIP_REQUIRED", kind: 'NO_ACCESS', message: "x" } }, 403);
     render(<QueryState error="We couldn't load this team." query={{ data: undefined, isError: true, error, refetch }} testId="team">{renderRows}</QueryState>);
 
     expect(screen.getByTestId("team-error")).toHaveTextContent("We couldn't load this team. You don't have access to this.");
@@ -110,14 +110,14 @@ describe("QueryState", () => {
 
   it("does not add a reason to a sentence that is already the refusal's own words", () => {
     const words = displayString("error.LEAGUE_NOT_FOUND");
-    const error = new ApiError({ error: { code: "LEAGUE_NOT_FOUND", message: "x" } }, 404);
+    const error = new ApiError({ error: { code: "LEAGUE_NOT_FOUND", kind: 'NOT_FOUND', message: "x" } }, 404);
     render(<QueryState error={words} query={{ data: undefined, isError: true, error, refetch }} testId="league">{renderRows}</QueryState>);
 
     expect(screen.getByText(words)).toBeInTheDocument();
   });
 
   it("keeps the line's words while Try again is running, so they do not change under the person", () => {
-    const error = new ApiError({ error: { code: "RATE_LIMITED", message: "x" } }, 429);
+    const error = new ApiError({ error: { code: "RATE_LIMITED", kind: 'RATE_LIMIT', message: "x" } }, 429);
     const line = (query: { isError: boolean; isFetching: boolean; error: unknown }) => (
       <QueryState error="We couldn't load this team." query={{ data: undefined, errorUpdatedAt: 5, refetch, ...query }} testId="team">{renderRows}</QueryState>
     );
@@ -129,7 +129,7 @@ describe("QueryState", () => {
   });
 
   it.each([408, 429])("keeps Try again when the API answers %s, with the code's own words, since the next try may work", (status) => {
-    const error = new ApiError({ error: { code: "RATE_LIMITED", message: "x" } }, status);
+    const error = new ApiError({ error: { code: "RATE_LIMITED", kind: 'RATE_LIMIT', message: "x" } }, status);
     render(<QueryState error="We couldn't load this team." query={{ data: undefined, isError: true, error, refetch }} testId="team">{renderRows}</QueryState>);
 
     expect(screen.getByTestId("team-error")).toHaveTextContent("Too many requests. Wait a minute and try again.");
@@ -137,7 +137,7 @@ describe("QueryState", () => {
   });
 
   it("gives a refusal's own words and no Try again, in place of the screen's sentence, since they say why", () => {
-    const error = new ApiError({ error: { code: "PLAN_FEATURE_NOT_INCLUDED", message: "x" } }, 409);
+    const error = new ApiError({ error: { code: "PLAN_FEATURE_NOT_INCLUDED", kind: 'PLAN_LIMIT', message: "x" } }, 409);
     render(<QueryState error="We couldn't load this contest." query={{ data: undefined, isError: true, error, refetch }} testId="contest">{renderRows}</QueryState>);
 
     expect(screen.getByTestId("contest-error")).toHaveTextContent(displayString("error.PLAN_FEATURE_NOT_INCLUDED"));
@@ -153,7 +153,7 @@ describe("QueryState", () => {
   });
 
   it("offers Try again when the API answers with a fault of its own, since the next try may work", () => {
-    const error = new ApiError({ error: { code: "INTERNAL_ERROR", message: "x" } }, 503);
+    const error = new ApiError({ error: { code: "INTERNAL_ERROR", kind: 'INTERNAL', message: "x" } }, 503);
     render(<QueryState error="We couldn't load this contest." query={{ data: undefined, isError: true, error, refetch }} testId="contest">{renderRows}</QueryState>);
 
     expect(screen.getByTestId("contest-error")).toHaveTextContent("We couldn't load this contest.");

@@ -70,8 +70,8 @@ describe('sending the same invitation request twice at once', () => {
 
     const answers = await twiceAtOnce(commissioner, url, { email });
 
-    expect(answers.map((answer) => answer.statusCode).sort((a, b) => a - b)).toEqual([201, 400]);
-    const refused = answers.find((answer) => answer.statusCode === 400);
+    expect(answers.map((answer) => answer.statusCode).sort((a, b) => a - b)).toEqual([201, 409]);
+    const refused = answers.find((answer) => answer.statusCode === 409);
     expect(refused?.json<ErrorEnvelope>().error.code).toBe('SQUAD_OWNER_INVITATION_DUPLICATE');
     await expect(pendingOwnerInvitations(leagueId, email)).resolves.toBe(1);
     await expect(queuedEmails(leagueId, email)).resolves.toBe(1);

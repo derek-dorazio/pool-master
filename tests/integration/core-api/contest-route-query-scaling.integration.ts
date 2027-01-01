@@ -1881,7 +1881,7 @@ describe("One entry's opened leaderboard row (#4096)", () => {
     };
     const [poolSlot] = await slotsOf(pool.contest.id);
 
-    expect(await refused(squares.contest.id, await entryOf(squares.contest.id), (await slotsOf(squares.contest.id))[0], squares.commissioner)).toEqual([400, 'CONTEST_FORMAT_MISMATCH']);
+    expect(await refused(squares.contest.id, await entryOf(squares.contest.id), (await slotsOf(squares.contest.id))[0], squares.commissioner)).toEqual([422, 'CONTEST_FORMAT_MISMATCH']);
     expect(await refused(pool.contest.id, await entryOf(pool.contest.id), (await slotsOf(other.contest.id))[0], pool.commissioner)).toEqual([404, 'CONTEST_SLOT_NOT_IN_CONTEST']);
     expect(await refused(pool.contest.id, await entryOf(other.contest.id), poolSlot, pool.commissioner)).toEqual([404, 'CONTEST_ENTRY_NOT_FOUND']);
   });

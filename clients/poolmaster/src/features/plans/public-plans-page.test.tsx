@@ -210,7 +210,7 @@ describe('PublicPlansPage', () => {
   });
 
   it('says the plans could not load, and shows no plan, when the plan list fails', async () => {
-    listLeaguePlansMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'boom' } } });
+    listLeaguePlansMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'boom' } } });
 
     renderPage();
 

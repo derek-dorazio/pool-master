@@ -407,7 +407,7 @@ describe('League Home', () => {
   it('says it could not check the entry, rather than offering picks, when the entries cannot be loaded', async () => {
     primeMocks({ contests: [contest('open-1', 'RBC Heritage Tiers', 'OPEN')] });
     listMyContestEntriesMock.mockResolvedValue({
-      error: { error: { code: 'INTERNAL_ERROR', message: 'Entries unavailable' } },
+      error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Entries unavailable' } },
     });
 
     renderLeagueHome();
@@ -671,7 +671,7 @@ describe('League Home', () => {
 
   it('shows an error instead of an empty page when the contests cannot be loaded', async () => {
     primeMocks();
-    listCurrentContestsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Boom' } } });
+    listCurrentContestsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Boom' } } });
 
     renderLeagueHome();
 
@@ -690,7 +690,7 @@ describe('League Home', () => {
   it('shows the load-error copy with a way back to welcome when the league cannot be loaded', async () => {
     primeMocks();
     getLeagueByCodeMock.mockResolvedValue({
-      error: { error: { code: 'LEAGUE_NOT_FOUND', message: 'Not found' } },
+      error: { error: { code: 'LEAGUE_NOT_FOUND', kind: 'NOT_FOUND', message: 'Not found' } },
       response: { status: 404 },
     });
 
@@ -808,7 +808,7 @@ describe('League Home setup guide done facts and failures (issue 2705)', () => {
 
   it('shows no guide when its read fails, keeping the empty contests line', async () => {
     primeMocks({ role: 'COMMISSIONER', setupGuide: NEW_LEAGUE_GUIDE });
-    getLeagueSetupGuideMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Guide is down' } } });
+    getLeagueSetupGuideMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Guide is down' } } });
 
     renderLeagueHome();
 
@@ -818,7 +818,7 @@ describe('League Home setup guide done facts and failures (issue 2705)', () => {
 
   it('keeps the Hide guide dialog open with the reason when hiding fails', async () => {
     primeMocks({ role: 'COMMISSIONER', setupGuide: NEW_LEAGUE_GUIDE });
-    dismissLeagueSetupGuideMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Could not hide' } } });
+    dismissLeagueSetupGuideMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Could not hide' } } });
 
     renderLeagueHome();
     fireEvent.click(await screen.findByTestId('league-setup-guide-hide'));

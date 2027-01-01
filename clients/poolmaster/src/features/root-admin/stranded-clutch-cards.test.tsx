@@ -8,7 +8,7 @@ import { StrandedClutchCardsRefusal } from './stranded-clutch-cards';
 const MASTERS = { contestId: '00000000-0000-4000-8000-0000000000c1', name: 'Masters Clutch Card', sportLeagueId: '00000000-0000-4000-8000-0000000000a1', sportLeagueName: 'PGA Tour' };
 
 function refusal(code: string, details?: unknown) {
-  return new ApiError({ error: { code, message: 'Refused.', ...(details !== undefined && { details }) } });
+  return new ApiError({ error: { code, kind: 'CONFLICT', message: 'Refused.', ...(details !== undefined && { details }) } });
 }
 
 describe('StrandedClutchCardsRefusal', () => {

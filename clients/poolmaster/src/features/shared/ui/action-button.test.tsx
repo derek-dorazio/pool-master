@@ -182,7 +182,7 @@ describe("Button given an action runs the write itself", () => {
   });
 
   it("shows the words of the API's refusal code over the definition's sentence", async () => {
-    refusedWith(new ApiError({ error: { code: "LEAGUE_NOT_FOUND", message: "internal words" } }, 404), { fallback: "We could not start your entry." });
+    refusedWith(new ApiError({ error: { code: "LEAGUE_NOT_FOUND", kind: 'NOT_FOUND', message: "internal words" } }, 404), { fallback: "We could not start your entry." });
 
     const toast = await screen.findByTestId("app-toast");
     expect(toast).not.toHaveTextContent("We could not start your entry.");

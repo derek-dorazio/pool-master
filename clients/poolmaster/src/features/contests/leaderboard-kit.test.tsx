@@ -306,7 +306,7 @@ describe('useLeaderboardFallback', () => {
   });
 
   it('names a refusal by its code and explains it, with no Try again, since reading again cannot lift it', () => {
-    fallbackFor({ ...settled, error: new ApiError({ error: { code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN', message: 'Picks are hidden.' } }), isError: true });
+    fallbackFor({ ...settled, error: new ApiError({ error: { code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN', kind: 'CONFLICT', message: 'Picks are hidden.' } }), isError: true });
 
     const error = screen.getByTestId('contest-leaderboard-error-CONTEST_LEADERBOARD_PICKS_HIDDEN');
     expect(error).toHaveTextContent("We couldn't load this leaderboard. Scores appear once picks are revealed.");
@@ -314,7 +314,7 @@ describe('useLeaderboardFallback', () => {
   });
 
   it('offers Try again for a coded failure that is not a refusal, such as a server error', () => {
-    fallbackFor({ ...settled, error: new ApiError({ error: { code: 'INTERNAL_ERROR', message: 'Down.' } }), isError: true });
+    fallbackFor({ ...settled, error: new ApiError({ error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down.' } }), isError: true });
 
     expect(screen.getByTestId('contest-leaderboard-error-INTERNAL_ERROR')).toHaveTextContent("We couldn't load this leaderboard.");
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();

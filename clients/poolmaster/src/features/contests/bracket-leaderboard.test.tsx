@@ -264,7 +264,7 @@ describe('Bracket contest leaderboard', () => {
     primeMocks();
     getContestMock.mockResolvedValue({ data: { contest: bracketContestFixture({ status: 'OPEN' }) } });
     getBracketLeaderboardMock.mockResolvedValue({
-      error: { error: { code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN', message: 'Picks are hidden.' } },
+      error: { error: { code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN', kind: 'CONFLICT', message: 'Picks are hidden.' } },
       status: 400,
     });
     renderLeaderboard();

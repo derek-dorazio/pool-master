@@ -261,12 +261,12 @@ describe.each([
     expect(reply.body).toBeUndefined();
   });
 
-  it('answers a missing contest with 404 CONTEST_NOT_FOUND, a refused read with 400 and its code, and passes anything else on', async () => {
+  it('answers a missing contest with 404 CONTEST_NOT_FOUND, a refused read with 409 and its code, and passes anything else on', async () => {
     const request = () => stubRequest({ params: contestParams, query: {}, authUser: me });
     const over = (error: Error) => handlersOver(contestService({ [method]: () => Promise.reject(error) }))[handler];
 
     expect(await callHandler(over(new ContestNotFoundError('contest-1')), request())).toMatchObject({ statusCode: 404, body: { error: { code: 'CONTEST_NOT_FOUND' } } });
-    expect(await callHandler(over(new ContestOperationError('Not yet', 'CONTEST_LEADERBOARD_PICKS_HIDDEN')), request())).toMatchObject({ statusCode: 400, body: { error: { code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN' } } });
+    expect(await callHandler(over(new ContestOperationError('Not yet', 'CONTEST_LEADERBOARD_PICKS_HIDDEN')), request())).toMatchObject({ statusCode: 409, body: { error: { code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN' } } });
     await expect(callHandler(over(boom), request())).rejects.toBe(boom);
   });
 });
@@ -282,11 +282,11 @@ describe('contest leaderboard event filter', () => {
     expect(fake.getLeaderboard).toHaveBeenNthCalledWith(2, 'contest-1', 'user-1', undefined, { mine: true, search: 'kings' });
   });
 
-  it('answers a refused entry read on the leaderboard with 400 and its code', async () => {
+  it('answers a refused entry read on the leaderboard with 409 and its code', async () => {
     const handlers = handlersOver(contestService({ getLeaderboard: () => Promise.reject(new ContestEntryOperationError('Hidden', 'CONTEST_ENTRY_LOCKED')) }));
 
     expect(await callHandler(handlers.getLeaderboard, stubRequest({ params: contestParams, query: {}, authUser: me })))
-      .toMatchObject({ statusCode: 400, body: { error: { code: 'CONTEST_ENTRY_LOCKED' } } });
+      .toMatchObject({ statusCode: 409, body: { error: { code: 'CONTEST_ENTRY_LOCKED' } } });
   });
 });
 
@@ -321,25 +321,25 @@ describe('contest entry handlers', () => {
 
   it.each([
     ['listEntries', notFound, 404, 'CONTEST_NOT_FOUND'],
-    ['listEntries', refused, 400, 'CONTEST_ENTRY_LOCKED'],
+    ['listEntries', refused, 409, 'CONTEST_ENTRY_LOCKED'],
     ['getEntry', notFound, 404, 'CONTEST_ENTRY_NOT_FOUND'],
     ['getEntry', entryNotFound, 404, 'CONTEST_ENTRY_NOT_FOUND'],
-    ['getEntry', refused, 400, 'CONTEST_ENTRY_LOCKED'],
+    ['getEntry', refused, 409, 'CONTEST_ENTRY_LOCKED'],
     ['createMyEntry', notFound, 404, 'CONTEST_NOT_FOUND'],
     ['createMyEntry', entryNotFound, 404, 'CONTEST_NOT_FOUND'],
     ['createMyEntry', denied, 403, 'SQUAD_OWNER_REQUIRED'],
-    ['createMyEntry', refused, 400, 'CONTEST_ENTRY_LOCKED'],
+    ['createMyEntry', refused, 409, 'CONTEST_ENTRY_LOCKED'],
     ['createMyEntry', new ContestEntryOperationError('No more', 'CONTEST_ENTRY_LIMIT_REACHED'), 409, 'CONTEST_ENTRY_LIMIT_REACHED'],
     ['createMyEntry', new ContestEntryOperationError('Full', 'CONTEST_FULL'), 409, 'CONTEST_FULL'],
     ['createMyEntry', new ContestEntryOperationError('Gone', 'SQUAD_NOT_FOUND'), 404, 'SQUAD_NOT_FOUND'],
     ['withdrawEntry', notFound, 404, 'CONTEST_ENTRY_NOT_FOUND'],
     ['withdrawEntry', entryNotFound, 404, 'CONTEST_ENTRY_NOT_FOUND'],
     ['withdrawEntry', denied, 403, 'SQUAD_OWNER_REQUIRED'],
-    ['withdrawEntry', refused, 400, 'CONTEST_ENTRY_LOCKED'],
+    ['withdrawEntry', refused, 409, 'CONTEST_ENTRY_LOCKED'],
     ['updateEntry', notFound, 404, 'CONTEST_ENTRY_NOT_FOUND'],
     ['updateEntry', entryNotFound, 404, 'CONTEST_ENTRY_NOT_FOUND'],
     ['updateEntry', denied, 403, 'SQUAD_OWNER_REQUIRED'],
-    ['updateEntry', refused, 400, 'CONTEST_ENTRY_LOCKED'],
+    ['updateEntry', refused, 409, 'CONTEST_ENTRY_LOCKED'],
   ] as Array<[EntryHandler, Error, number, string]>)('%s answers %p with %i and code %s', async (handler, error, status, code) => {
     const { method, request } = entryHandlers[handler];
     const handlers = handlersOver(contestService({ [method]: () => Promise.reject(error) }));
@@ -371,13 +371,13 @@ describe('contest delete handler', () => {
     expect(reply.body).toBeUndefined();
   });
 
-  it('answers a missing contest with 404, a refused delete with 400 and its code, and passes anything else on', async () => {
+  it('answers a missing contest with 404, a refused delete with 409 and its code, and passes anything else on', async () => {
     const request = () => stubRequest({ params: contestParams });
     const over = (error: Error) => handlersOver(contestService({ deleteContest: () => Promise.reject(error) })).deleteContest;
 
     expect(await callHandler(over(notFound), request())).toMatchObject({ statusCode: 404, body: { error: { code: 'CONTEST_NOT_FOUND' } } });
     expect(await callHandler(over(new ContestOperationError('Started', 'CONTEST_DELETE_STATUS_INVALID')), request()))
-      .toMatchObject({ statusCode: 400, body: { error: { code: 'CONTEST_DELETE_STATUS_INVALID' } } });
+      .toMatchObject({ statusCode: 409, body: { error: { code: 'CONTEST_DELETE_STATUS_INVALID' } } });
     await expect(callHandler(over(boom), request())).rejects.toBe(boom);
   });
 });
@@ -429,7 +429,7 @@ describe('contest create handler', () => {
 
     expect(reply).toMatchObject({
       statusCode: 400,
-      body: { error: { code: 'FST_ERR_VALIDATION', message: 'A better finishing place cannot score fewer points than a worse one.', details: [{ path: ['configuration', 'scoring', 'settings', 'places'] }] } },
+      body: { error: { code: 'FST_ERR_VALIDATION', details: [{ path: ['configuration', 'scoring', 'settings', 'places'], message: 'A better finishing place cannot score fewer points than a worse one.' }] } },
     });
     expect(management.createContest).not.toHaveBeenCalled();
   });

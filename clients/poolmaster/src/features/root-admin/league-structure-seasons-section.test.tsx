@@ -263,7 +263,7 @@ describe('LeagueStructureSeasonSlotsSection, a slot\'s seeds', () => {
 
   it('shows the provider\'s refusal of a seed load in the seats dialog', async () => {
     getSeatsMock.mockImplementation(() => ({ data: { slot: { ...seats, providerSeeds: 'SENT' } } }));
-    loadSeedsMock.mockImplementation(() => ({ error: { error: { code: 'PROVIDER_LEAGUE_REFUSED', message: 'The provider refused this league.' } }, response: { status: 422 } }));
+    loadSeedsMock.mockImplementation(() => ({ error: { error: { code: 'PROVIDER_LEAGUE_REFUSED', kind: 'VALIDATION', message: 'The provider refused this league.' } }, response: { status: 422 } }));
     renderIn(<LeagueStructureSeasonSlotsSection seasons={[seeded]} sportLeagueId="league-1" timeZone="America/New_York" />);
 
     await userEvent.click(screen.getByTestId('root-admin-league-structure-season-slot-round-1-seeds'));
@@ -342,7 +342,7 @@ describe('LeagueStructureSeasonSlotsSection, a slot\'s seeds', () => {
   });
 
   it('shows the read\'s failure in place of the seats dialog', async () => {
-    getSeatsMock.mockImplementation(() => ({ error: { error: { code: 'SEASON_SLOT_NOT_FOUND', message: 'Season slot round-1 was not found.' } }, response: { status: 404 } }));
+    getSeatsMock.mockImplementation(() => ({ error: { error: { code: 'SEASON_SLOT_NOT_FOUND', kind: 'NOT_FOUND', message: 'Season slot round-1 was not found.' } }, response: { status: 404 } }));
     renderIn(<LeagueStructureSeasonSlotsSection seasons={[seeded]} sportLeagueId="league-1" timeZone="America/New_York" />);
 
     await userEvent.click(screen.getByTestId('root-admin-league-structure-season-slot-round-1-seeds'));

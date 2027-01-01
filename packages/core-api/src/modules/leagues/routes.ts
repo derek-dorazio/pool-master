@@ -100,14 +100,15 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
       body: schemaRef('CreateLeagueRequest'),
       response: {
         201: schemaRef('LeagueContextResponse'),
-        400: {
-          ...schemaRef('ErrorEnvelope'),
-          description: 'LEAGUE_CODE_RESERVED: the code is an email role address (#844), its `details` a `LeagueCodeRefusalDetails` naming the field `leagueCode`; otherwise a request that does not match the schema.',
-        },
+        400: schemaRef('ErrorEnvelope'),
         401: schemaRef('ErrorEnvelope'),
         409: {
           ...schemaRef('ErrorEnvelope'),
           description: 'LEAGUE_CODE_CONFLICT: another league has the code, its `details` a `LeagueCodeRefusalDetails` naming the field `leagueCode`.',
+        },
+        422: {
+          ...schemaRef('ErrorEnvelope'),
+          description: 'LEAGUE_CODE_RESERVED: the code is an email role address (#844), its `details` a `LeagueCodeRefusalDetails` naming the field `leagueCode`.',
         },
       },
     },
@@ -175,7 +176,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
       tags: ['Leagues'],
       summary: 'Update the league\'s championship settings',
       description:
-        `Saves everything the Championship settings page holds for an active league, in one write (#4123): whether the league championship and the league's cups show (#2667), the championship's name, points profile and which contests count (#841, #2035), and whether the record book shows its Hall of Lame. Every setting is sent every time, and a refused one changes nothing. A switch set OFF hides its part: its features leave \`planEntitlements.features\` for \`planEntitlements.switchedOff\`, its routes answer 403 LEAGUE_FEATURE_SWITCHED_OFF, and the work behind it keeps running (cups are still crowned, the year still closes), so turning it on again loses nothing. Send platformPointsProfileId to pick a platform profile or the league's own, or customPoints (1st place first) for the league's own custom points, never both. Open cups and the open championship year score on read, so they follow the new profiles at once; crowned cups and closed years keep the profiles they froze. The first save also completes the setup guide's CHOOSE_CHAMPIONSHIPS step. Send a setting the league's plan leaves out as it stands: changing it is refused with 403 PLAN_FEATURE_NOT_INCLUDED, its \`details\` a \`PlanFeatureRefusalDetails\` naming the feature (root admins too): CHAMPIONSHIP and CUP_STANDINGS for the switches, CUP_SETTINGS for the name, points and contests counted, RECORD_BOOK for hallOfLameVisible. 400 CUP_CUSTOM_POINTS_INVALID when neither or both kinds of points are sent, or the custom points are out of range or rise; 422 POINTS_PROFILE_NOT_ALLOWED for a profile the league cannot pick; 422 CHAMPIONSHIP_PROFILE_NOT_FOUND for an unknown championship profile; LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.`,
+        `Saves everything the Championship settings page holds for an active league, in one write (#4123): whether the league championship and the league's cups show (#2667), the championship's name, points profile and which contests count (#841, #2035), and whether the record book shows its Hall of Lame. Every setting is sent every time, and a refused one changes nothing. A switch set OFF hides its part: its features leave \`planEntitlements.features\` for \`planEntitlements.switchedOff\`, its routes answer 403 LEAGUE_FEATURE_SWITCHED_OFF, and the work behind it keeps running (cups are still crowned, the year still closes), so turning it on again loses nothing. Send platformPointsProfileId to pick a platform profile or the league's own, or customPoints (1st place first) for the league's own custom points, never both. Open cups and the open championship year score on read, so they follow the new profiles at once; crowned cups and closed years keep the profiles they froze. The first save also completes the setup guide's CHOOSE_CHAMPIONSHIPS step. Send a setting the league's plan leaves out as it stands: changing it is refused with 403 PLAN_FEATURE_NOT_INCLUDED, its \`details\` a \`PlanFeatureRefusalDetails\` naming the feature (root admins too): CHAMPIONSHIP and CUP_STANDINGS for the switches, CUP_SETTINGS for the name, points and contests counted, RECORD_BOOK for hallOfLameVisible. 422 CUP_CUSTOM_POINTS_INVALID when neither or both kinds of points are sent, or the custom points are out of range or rise; 422 POINTS_PROFILE_NOT_ALLOWED for a profile the league cannot pick; 422 CHAMPIONSHIP_PROFILE_NOT_FOUND for an unknown championship profile; LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.`,
       operationId: 'updateLeagueChampionshipSettings',
       body: schemaRef('UpdateLeagueChampionshipSettingsRequest'),
       response: {
@@ -184,6 +185,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
         401: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
+        409: schemaRef('ErrorEnvelope'),
         422: schemaRef('ErrorEnvelope'),
       },
     },
@@ -196,7 +198,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
       tags: ['Leagues'],
       summary: 'Change the league\'s plan',
       description:
-        'Moves an active league to another plan (#945): any commissioner of the league, or a root admin, may pick a plan at any time, free, and it applies at once. A plan whose `commissionerSelectable` is false only a root admin may pick. Every change is logged with who made it; picking the plan the league is already on changes and logs nothing. A lower plan only stops new things: nothing the league already has is removed. Returns the league with its new `planEntitlements`. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league; 400 LEAGUE_PLAN_NOT_AVAILABLE when a commissioner picks a plan not offered yet; 409 LEAGUE_PLAN_CHANGED when someone else changed the plan during this change, which then changes and logs nothing.',
+        'Moves an active league to another plan (#945): any commissioner of the league, or a root admin, may pick a plan at any time, free, and it applies at once. A plan whose `commissionerSelectable` is false only a root admin may pick. Every change is logged with who made it; picking the plan the league is already on changes and logs nothing. A lower plan only stops new things: nothing the league already has is removed. Returns the league with its new `planEntitlements`. 409 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league; 422 LEAGUE_PLAN_NOT_AVAILABLE when a commissioner picks a plan not offered yet; 409 LEAGUE_PLAN_CHANGED when someone else changed the plan during this change, which then changes and logs nothing.',
       operationId: 'updateLeaguePlan',
       body: schemaRef('UpdateLeaguePlanRequest'),
       response: {
@@ -206,6 +208,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
         403: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
         409: schemaRef('ErrorEnvelope'),
+        422: schemaRef('ErrorEnvelope'),
       },
     },
     access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
@@ -257,7 +260,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
       tags: ['Leagues'],
       summary: 'Save a league\'s plan and gifted plan end as root admin',
       description:
-        'Root admin only: the one save of a league on Customers › Leagues (#3132). Moves the league to `plan` as updateLeaguePlan does (any plan, `commissionerSelectable` or not), then extends its gifted plan to `extendRenewalMonths` from now as extendLeaguePlanRenewal does, each only when sent, in one transaction: a refused part leaves the league as it was. Returns the league as the save leaves it. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE when a plan is sent for an inactive league; 404 LEAGUE_NOT_FOUND; 409 LEAGUE_PLAN_CHANGED when someone else changed the plan during this save.',
+        'Root admin only: the one save of a league on Customers › Leagues (#3132). Moves the league to `plan` as updateLeaguePlan does (any plan, `commissionerSelectable` or not), then extends its gifted plan to `extendRenewalMonths` from now as extendLeaguePlanRenewal does, each only when sent, in one transaction: a refused part leaves the league as it was. Returns the league as the save leaves it. 409 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE when a plan is sent for an inactive league; 404 LEAGUE_NOT_FOUND; 409 LEAGUE_PLAN_CHANGED when someone else changed the plan during this save.',
       operationId: 'updateCustomerLeaguePlan',
       body: schemaRef('UpdateCustomerLeaguePlanRequest'),
       response: {
@@ -295,7 +298,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
       tags: ['Leagues'],
       summary: 'Choose the league\'s favorite sports and how its commissioners hear about upcoming events',
       description:
-        'Allows a commissioner to set an active league\'s favorite sport leagues (#2709) and how its commissioners hear about upcoming events (#851): "Coming up soon" about 10 days before an event and "Ready for contests" once it is released, or a weekly digest. Emails go for favorites only while the league has any; [] (no favorites, the default) hears about every sport league. Favorites never restrict what the league can do. The list is replaced whole. Turning the weekly digest on needs the "Coming up soon" email in the league\'s plan: 403 PLAN_FEATURE_NOT_INCLUDED otherwise. One email per event, or a digest the league already has, saves on every plan. 400 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league; LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.',
+        'Allows a commissioner to set an active league\'s favorite sport leagues (#2709) and how its commissioners hear about upcoming events (#851): "Coming up soon" about 10 days before an event and "Ready for contests" once it is released, or a weekly digest. Emails go for favorites only while the league has any; [] (no favorites, the default) hears about every sport league. Favorites never restrict what the league can do. The list is replaced whole. Turning the weekly digest on needs the "Coming up soon" email in the league\'s plan: 403 PLAN_FEATURE_NOT_INCLUDED otherwise. One email per event, or a digest the league already has, saves on every plan. 404 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league; LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.',
       operationId: 'updateLeagueEventEmailSettings',
       body: schemaRef('UpdateLeagueEventEmailSettingsRequest'),
       response: {
@@ -304,6 +307,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
         401: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
+        409: schemaRef('ErrorEnvelope'),
       },
     },
     access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
@@ -343,6 +347,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
         401: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
+        409: schemaRef('ErrorEnvelope'),
       },
     },
     access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
@@ -362,6 +367,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
         401: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
+        409: schemaRef('ErrorEnvelope'),
       },
     },
     access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
@@ -433,13 +439,14 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
       tags: ['Leagues'],
       summary: 'Send email invitations to join a league',
       description:
-        'Creates direct email invitations for the target league and queues each one\'s email; each sent invitation carries its email status. Existing members and pending duplicate invitees are reported separately in the response. An inactive league refuses with 400 `LEAGUE_INACTIVE`.',
+        'Creates direct email invitations for the target league and queues each one\'s email; each sent invitation carries its email status. Existing members and pending duplicate invitees are reported separately in the response. An inactive league refuses with 409 `LEAGUE_INACTIVE`.',
       operationId: 'sendLeagueInvitations',
       body: schemaRef('SendLeagueInvitationsRequest'),
       response: {
         201: schemaRef('SendLeagueInvitationsResponse'),
         400: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),
+        409: schemaRef('ErrorEnvelope'),
       },
     },
     access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
@@ -485,13 +492,14 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
       tags: ['Leagues'],
       summary: 'Generate a shareable invite link',
       description:
-        'Creates a reusable invitation link for the target league. The resulting invite code is later previewed through the public invitation endpoints. An inactive league refuses with 400 `LEAGUE_INACTIVE`.',
+        'Creates a reusable invitation link for the target league. The resulting invite code is later previewed through the public invitation endpoints. An inactive league refuses with 409 `LEAGUE_INACTIVE`.',
       operationId: 'generateInviteLink',
       body: schemaRef('GenerateInviteLinkRequest'),
       response: {
         201: schemaRef('GenerateInviteLinkResponse'),
         400: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),
+        409: schemaRef('ErrorEnvelope'),
       },
     },
     access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
@@ -540,7 +548,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
       tags: ['Leagues'],
       summary: 'Change a member role and permissions',
       description:
-        'Allows a commissioner to promote or demote a member within the league. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.',
+        'Allows a commissioner to promote or demote a member within the league. 409 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.',
       operationId: 'changeMemberRole',
       body: schemaRef('ChangeLeagueMemberRoleRequest'),
       response: {
@@ -548,6 +556,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
         400: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
+        409: schemaRef('ErrorEnvelope'),
       },
     },
     access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
@@ -560,7 +569,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
       tags: ['Leagues'],
       summary: 'Leave a league as the current member',
       description:
-        'Allows the authenticated user to leave a league through their own membership rather than through a commissioner-managed removal flow. Active members only: 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE for anyone else. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league: leaving ends the member\'s team there, which an inactive league keeps as it is.',
+        'Allows the authenticated user to leave a league through their own membership rather than through a commissioner-managed removal flow. Active members only: 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE for anyone else. 409 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league: leaving ends the member\'s team there, which an inactive league keeps as it is.',
       operationId: 'leaveLeague',
       response: {
         200: schemaRef('SuccessResponse'),
@@ -568,6 +577,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
         401: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
+        409: schemaRef('ErrorEnvelope'),
       },
     },
     access: { roles: [AccessRole.LEAGUE_MEMBER], scope: leagueScope(membershipRepo, leagueFromPath) },

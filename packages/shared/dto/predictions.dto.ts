@@ -73,7 +73,7 @@ const GamePickSideDtoSchema = WeekGameSideDtoSchema.extend({
 
 export const GamePicksSlateDtoSchema = z.object({
   rankedTopN: z.number().int().min(1).describe('The poll rank a game needs a team at or better than to be in the slate.'),
-  setAt: z.iso.datetime().nullable().describe('When the week\'s poll arrived and set the slate, which never moves after. Null while the poll is awaited: no game can be picked yet (422 PREDICTION_SLATE_NOT_SET).'),
+  setAt: z.iso.datetime().nullable().describe('When the week\'s poll arrived and set the slate, which never moves after. Null while the poll is awaited: no game can be picked yet (409 PREDICTION_SLATE_NOT_SET).'),
 }).describe('A ranked pick\'em\'s week (#2165): only the games with a team ranked its top N or better in the week\'s poll are picked, scored and given confidence values.');
 export type GamePicksSlateDto = z.infer<typeof GamePicksSlateDtoSchema>;
 

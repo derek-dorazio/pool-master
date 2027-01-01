@@ -17,7 +17,7 @@ bindApiMocks({
   listUserPayments: listUserPaymentsMock,
 });
 
-const SERVER_FAILURE = { error: { error: { code: 'INTERNAL_ERROR', message: 'Payments are down.' } }, status: 500 };
+const SERVER_FAILURE = { error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Payments are down.' } }, status: 500 };
 
 function renderWithClient(children: ReactNode) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });

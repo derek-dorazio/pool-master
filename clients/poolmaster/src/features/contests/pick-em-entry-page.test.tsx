@@ -463,7 +463,7 @@ describe('Pick\'em contest entry page', () => {
       3: { pick: weekPick(NFL_TEAMS.eagles) },
     });
     primeMocks({ week: pickEmWeekFixture({ games: picked, tiebreakerValue: 44, submitRefusal: null }) });
-    submitGamePicksMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Boom' } }, status: 500 });
+    submitGamePicksMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Boom' } }, status: 500 });
     renderPickEmEntry();
 
     fireEvent.click(await screen.findByTestId('pick-em-submit'));
@@ -511,7 +511,7 @@ describe('Pick\'em contest entry page', () => {
     const ranked = week1Games({ 2: { pick: weekPick(NFL_TEAMS.chiefs, { confidence: 2 }) } });
     const week = pickEmWeekFixture({ mode: 'CONFIDENCE', games: ranked });
     primeMocks({ week });
-    saveGamePicksMock.mockResolvedValueOnce({ error: { error: { code: 'PREDICTION_GAME_STARTED', message: 'Game started.' } } });
+    saveGamePicksMock.mockResolvedValueOnce({ error: { error: { code: 'PREDICTION_GAME_STARTED', kind: 'CONFLICT', message: 'Game started.' } } });
     saveGamePicksMock.mockResolvedValue({ data: { ...week, returnedToDraft: false } });
     renderPickEmEntry();
     fireEvent.change(await screen.findByTestId('pick-em-game-1-2-confidence'), { target: { value: '3' } });
@@ -529,7 +529,7 @@ describe('Pick\'em contest entry page', () => {
     const ranked = week1Games({ 2: { pick: weekPick(NFL_TEAMS.chiefs, { confidence: 2 }) } });
     const week = pickEmWeekFixture({ mode: 'CONFIDENCE', games: ranked });
     primeMocks({ week });
-    saveGamePicksMock.mockResolvedValueOnce({ error: { error: { code: 'PREDICTION_GAME_STARTED', message: 'Game started.' } } });
+    saveGamePicksMock.mockResolvedValueOnce({ error: { error: { code: 'PREDICTION_GAME_STARTED', kind: 'CONFLICT', message: 'Game started.' } } });
     saveGamePicksMock.mockResolvedValue({ data: { ...week, returnedToDraft: false } });
     renderPickEmEntry();
     fireEvent.click(await screen.findByTestId(`pick-em-game-1-1-team-${NFL_TEAMS.packers.sportEventParticipantId}`));
@@ -683,7 +683,7 @@ describe('Pick\'em contest entry page', () => {
 
   it('names the pick pressed and gives the server\'s refusal in the week\'s own words in the app-level message, and reads the week again', async () => {
     primeMocks();
-    saveGamePicksMock.mockResolvedValue({ error: { error: { code: 'PREDICTION_GAME_STARTED', message: 'Game started.' } } });
+    saveGamePicksMock.mockResolvedValue({ error: { error: { code: 'PREDICTION_GAME_STARTED', kind: 'CONFLICT', message: 'Game started.' } } });
     renderPickEmEntry();
 
     fireEvent.click(await screen.findByTestId(`pick-em-game-1-2-team-${NFL_TEAMS.bills.sportEventParticipantId}`));
@@ -761,7 +761,7 @@ describe('Survivor contest entry page', () => {
 
   it('names the team pressed and says in product copy that it was used, when the server refuses a used team', async () => {
     primeSurvivor(survivorWeekFixture({ survivor: { eliminatedInSlotId: null, slotWeeks: [{ contestSeasonSlotId: 'contest-slot-week-1', weekNumber: 1, name: 'Week 1', roundOfEvent: false }] } }));
-    saveGamePicksMock.mockResolvedValue({ error: { error: { code: 'PREDICTION_TEAM_ALREADY_USED', message: 'Team already used.' } } });
+    saveGamePicksMock.mockResolvedValue({ error: { error: { code: 'PREDICTION_TEAM_ALREADY_USED', kind: 'CONFLICT', message: 'Team already used.' } } });
     renderPickEmEntry();
 
     fireEvent.click(await screen.findByTestId(`pick-em-game-1-2-team-${NFL_TEAMS.chiefs.sportEventParticipantId}`));

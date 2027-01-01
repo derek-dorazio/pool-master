@@ -181,7 +181,7 @@ describe('SeasonAdminService.create', () => {
     expect(domainEvents.collect).not.toHaveBeenCalled();
   });
 
-  it('refuses a league with no feed with 422 SPORT_LEAGUE_NOT_SYNCED, since a Season is read only through its provider', async () => {
+  it('refuses a league with no feed with 409 SPORT_LEAGUE_NOT_SYNCED, since a Season is read only through its provider', async () => {
     const { service, repo } = build({ synced: false });
 
     expect(await refusal(service.create(LEAGUE_ID, NEXT, 'admin-1'))).toEqual({ code: 'SPORT_LEAGUE_NOT_SYNCED', statusCode: 422 });

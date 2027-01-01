@@ -581,7 +581,7 @@ describe('How to Play', () => {
   });
 
   it('says the contest types could not be loaded when the catalog fails', async () => {
-    listContestConfigTemplatesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'boom' } }, response: { status: 500 } });
+    listContestConfigTemplatesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'boom' } }, response: { status: 500 } });
     renderPage();
 
     expect(await screen.findByText("We couldn't load the contest types.")).toBeInTheDocument();

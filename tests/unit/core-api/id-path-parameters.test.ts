@@ -1,6 +1,5 @@
 import type { RouteOptions } from 'fastify';
 import { idPathParametersPlugin } from '../../../packages/core-api/src/plugins/id-path-parameters';
-import { globalErrorHandler } from '../../../packages/core-api/src/core/error-handler';
 import { buildTestFastify } from '../../support/test-fastify';
 
 // Every id in a route path is a UUID, checked before the route runs: the route hook types each
@@ -52,7 +51,6 @@ describe('idPathParametersPlugin: the params schema', () => {
 describe('idPathParametersPlugin: requests', () => {
   test('a malformed id on a route that declares no params answers 400 FST_ERR_VALIDATION before the handler runs, and a UUID reaches it', async () => {
     const app = buildTestFastify();
-    app.setErrorHandler(globalErrorHandler);
     await app.register(idPathParametersPlugin);
     const reached: string[] = [];
     app.get<{ Params: { thingId: string } }>('/things/:thingId', async (request) => { reached.push(request.params.thingId); return { ok: true }; });

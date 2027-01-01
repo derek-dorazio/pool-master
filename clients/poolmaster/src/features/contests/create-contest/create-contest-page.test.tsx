@@ -517,7 +517,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
   it('says the event could not load, in red with Try again, and shows it once Try again succeeds', async () => {
     primeCommonMocks();
     const loadEvent = getEventMock.getMockImplementation();
-    getEventMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } }, status: 500 });
+    getEventMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } }, status: 500 });
 
     renderCreateContestPage();
 
@@ -735,7 +735,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
   it('shows the refusal\'s display string when contest creation is refused', async () => {
     primeCommonMocks();
     createContestMock.mockResolvedValue({
-      error: { error: { code: 'CONTEST_CONFIGURATION_INVALID', message: 'Contest name is already in use.' } },
+      error: { error: { code: 'CONTEST_CONFIGURATION_INVALID', kind: 'VALIDATION', message: 'Contest name is already in use.' } },
     });
 
     renderCreateContestPage();
@@ -984,7 +984,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
       error: {
         error: {
           code: 'CONTEST_FIRST_GAME_STARTED',
-          message: 'The event has already started, so a contest can no longer be made on it.',
+          kind: 'CONFLICT', message: 'The event has already started, so a contest can no longer be made on it.',
         },
       },
       status: 422,
@@ -1036,7 +1036,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
   it('says a bracket needs games that fill in as one when the server refuses the event with CONTEST_EVENT_NOT_A_BRACKET', async () => {
     primeBasketballMocks();
     createContestMock.mockResolvedValue({
-      error: { error: { code: 'CONTEST_EVENT_NOT_A_BRACKET', message: 'Not a bracket.' } },
+      error: { error: { code: 'CONTEST_EVENT_NOT_A_BRACKET', kind: 'VALIDATION', message: 'Not a bracket.' } },
       status: 422,
     });
     renderCreateContestPage(setUpPath('bb-1'));
@@ -1069,7 +1069,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
 
   it('shows the formats an event not released yet waits for, with their reason, from the offerings alone when the event read answers not found', async () => {
     primeCommonMocks();
-    getEventMock.mockResolvedValue({ error: { error: { code: 'SPORT_EVENT_NOT_FOUND', message: 'Event not found.' } }, status: 404 });
+    getEventMock.mockResolvedValue({ error: { error: { code: 'SPORT_EVENT_NOT_FOUND', kind: 'NOT_FOUND', message: 'Event not found.' } }, status: 404 });
     const draft = { id: 'draft-1', name: 'The Open Championship', weekName: null, startDate: '2099-07-16T06:00:00.000Z' };
     listContestOfferingsMock.mockResolvedValue({ data: {
       offerings: [{ ...offeringFixture(draft, { id: '44444444-4444-4444-8444-444444444444', contestType: 'TIERED', sportLeagueId: 'GOLF-league' }), opening: 'NOT_YET', openingReason: 'EVENT_NOT_RELEASED' }],
@@ -1288,7 +1288,7 @@ describe('Commissioner tools › Contests › Create contest › Budget format (
   it('says in plain words when even the cheapest picks for every place cost more than the cap', async () => {
     await primeBudgetMocks(PRICING);
     createContestMock.mockResolvedValue({
-      error: { error: { code: 'CONTEST_BUDGET_UNFILLABLE', message: 'Budget rules cannot be filled.' } },
+      error: { error: { code: 'CONTEST_BUDGET_UNFILLABLE', kind: 'CONFLICT', message: 'Budget rules cannot be filled.' } },
     });
 
     renderCreateContestPage();
@@ -1543,7 +1543,7 @@ describe('Commissioner tools › Contests › Create contest for a horse race', 
   it('sends place points that rise and shows the API\'s refusal on the scoring settings, while a list that is not numbers stays the form\'s own refusal', async () => {
     primeRacingMocks();
     createContestMock.mockResolvedValue({
-      error: { error: { code: 'FST_ERR_VALIDATION', message: 'A better finishing place cannot score fewer points than a worse one.', details: [{ path: ['configuration', 'scoring', 'settings', 'places'], message: 'A better finishing place cannot score fewer points than a worse one.' }] } },
+      error: { error: { code: 'FST_ERR_VALIDATION', kind: 'INVALID_REQUEST', message: 'A better finishing place cannot score fewer points than a worse one.', details: [{ path: ['configuration', 'scoring', 'settings', 'places'], message: 'A better finishing place cannot score fewer points than a worse one.' }] } },
     });
 
     renderCreateContestPage(setUpPath('race-1'));
@@ -1781,7 +1781,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
 
   it('names the squares games\' rounds "Round N" when the event\'s rounds cannot be read, rather than loading for ever', async () => {
     primeFootballMocks();
-    listEventRoundsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'rounds unavailable' } } });
+    listEventRoundsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'rounds unavailable' } } });
     renderCreateContestPage(setUpPath('nfl-playoffs'));
 
     await chooseFormat(ContestType.SQUARES);
@@ -1896,7 +1896,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
   it('says the games could not load, in red with Try again, and offers them once Try again succeeds', async () => {
     primeFootballMocks();
     const choices: unknown = await listEventSquaresGamesMock();
-    listEventSquaresGamesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } }, status: 500 });
+    listEventSquaresGamesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } }, status: 500 });
     renderCreateContestPage(setUpPath('nfl-playoffs'));
 
     await chooseFormat(ContestType.SQUARES);
@@ -2066,7 +2066,7 @@ describe('Commissioner tools › Contests › Create contest › the plan\'s spo
   // The plan the API names to upgrade to; the plan changes list nothing, so the page has nothing to pick from.
   function primeRefusal(upgradeTo: string | null, offers: RefusalOffer | null = 'SEE_PLANS') {
     primeCommonMocks({ plan: 'PRO', sportLeaguesPerYear: 2 });
-    createContestMock.mockResolvedValue({ error: { error: { code: 'PLAN_SPORTS_LEAGUE_LIMIT_REACHED', message: 'Plan limit reached.', details: { offers } } }, status: 409 });
+    createContestMock.mockResolvedValue({ error: { error: { code: 'PLAN_SPORTS_LEAGUE_LIMIT_REACHED', kind: 'PLAN_LIMIT', message: 'Plan limit reached.', details: { offers } } }, status: 403 });
     getLeaguePlanUsageMock.mockResolvedValue({ data: {
       years: [], openContests: [], fullestOpenContest: null,
       capUsage: { ENTRIES_PER_CONTEST: 0, SPORTS_LEAGUES_PER_YEAR: 2 },
@@ -2175,7 +2175,7 @@ describe('Commissioner tools › Contests › Create contest › the plan\'s spo
 
   it('says the plan is full and still links to the Plan page when the plan usage read fails', async () => {
     primeRefusal('PREMIUM');
-    getLeaguePlanUsageMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } }, status: 500 });
+    getLeaguePlanUsageMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } }, status: 500 });
 
     renderCreateContestPage();
 

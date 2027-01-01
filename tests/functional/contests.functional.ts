@@ -199,7 +199,7 @@ describe('SDK Functional: Contests and Entries', () => {
         contestId,
       },
     });
-    expectFunctionalError(draftEntryResponse, { status: 400, code: 'CONTEST_ENTRY_LOCKED' });
+    expectFunctionalError(draftEntryResponse, { status: 409, code: 'CONTEST_ENTRY_LOCKED' });
 
     const openResponse = await openContest({
       client: commissioner.client,
@@ -325,7 +325,7 @@ describe('SDK Functional: Contests and Entries', () => {
     });
 
     expectFunctionalError(outsiderSelectionResponse, {
-      status: 400,
+      status: 422,
       code: 'PARTICIPANT_NOT_IN_EVENT',
     });
   });
@@ -721,7 +721,7 @@ describe('SDK Functional: Contests and Entries', () => {
     });
 
     expectFunctionalError(duplicateRenameResponse, {
-      status: 400,
+      status: 409,
       code: 'CONTEST_ENTRY_NAME_DUPLICATE',
     });
   });
@@ -977,7 +977,7 @@ describe('SDK Functional: Contests and Entries', () => {
     });
 
     expectFunctionalError(lockedEntryResponse, {
-      status: 400,
+      status: 409,
       code: 'CONTEST_ENTRY_LOCKED',
     });
 

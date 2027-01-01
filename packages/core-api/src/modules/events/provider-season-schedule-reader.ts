@@ -61,8 +61,8 @@ export class ProviderSeasonScheduleReader {
    * mappings name (#2442). The provider is asked for that league
    * alone, and a refusal of it by the provider's plan is a `PROVIDER_LEAGUE_REFUSED` error (#1797);
    * a code the provider does not read is a `PROVIDER_LEAGUE_UNKNOWN` error, with nothing read (#2005).
-   * The provider is the one that mapping names (#2073): 422 SPORT_LEAGUE_NOT_SYNCED when the league
-   * has no selected mapping, 404 PROVIDER_NOT_FOUND when its provider is switched off or has no adapter here.
+   * The provider is the one that mapping names (#2073): 409 SPORT_LEAGUE_NOT_SYNCED when the league
+   * has no selected mapping, 409 PROVIDER_NOT_RUNNING when its provider is switched off or has no adapter here.
    */
   async listSeasonEvents(
     sportLeagueId: string,

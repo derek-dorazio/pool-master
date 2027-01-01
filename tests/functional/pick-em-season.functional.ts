@@ -238,7 +238,7 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
     expect((await setEventSlotsStatus(a, week1.eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
     expect(await contestStatus()).toBe(ContestStatus.ACTIVE);
     // A pick'em pool has its own leaderboard: the roster one refuses it.
-    expectFunctionalError(await getContestLeaderboard({ throwOnError: false, client: bob.client, path: { contestId } }), { status: 400, code: 'CONTEST_FORMAT_MISMATCH' });
+    expectFunctionalError(await getContestLeaderboard({ throwOnError: false, client: bob.client, path: { contestId } }), { status: 422, code: 'CONTEST_FORMAT_MISMATCH' });
     // The tiebreaker can still change until the tiebreaker game kicks off: Bob moves his to 120.
     const bobRetuned = await saveGamePicks({ throwOnError: false, client: bob.client, path: path(week1, entries.bob), body: { picks: [], tiebreakerValue: 120 } });
     expect([bobRetuned.error, bobRetuned.data?.tiebreakerValue]).toEqual([undefined, 120]);

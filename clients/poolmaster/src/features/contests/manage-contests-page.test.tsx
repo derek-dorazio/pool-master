@@ -305,7 +305,7 @@ describe('ManageContestsPage', () => {
   it('says a year\'s finished contests could not be loaded rather than showing none, keeping the views and search above it', async () => {
     primeCommonMocks();
     primeContests([buildContest({ id: 'contest-open', status: 'OPEN', ...onEvent(heritage) })], { 2099: [] });
-    listYearFinishedContestsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } }, status: 500 });
+    listYearFinishedContestsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } }, status: 500 });
 
     renderManageContestsPage();
 
@@ -334,7 +334,7 @@ describe('ManageContestsPage', () => {
   it('still lists the current contests when the finished years cannot be read, and says so under History', async () => {
     primeCommonMocks();
     primeContests([buildContest({ id: 'contest-open', status: 'OPEN', ...onEvent(heritage) })]);
-    listContestFinishedYearsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } }, status: 500 });
+    listContestFinishedYearsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } }, status: 500 });
 
     renderManageContestsPage();
     expect(await screen.findByTestId('manage-contests-row-contest-open')).toBeInTheDocument();
@@ -460,7 +460,7 @@ describe('ManageContestsPage', () => {
     primeCommonMocks({ leagueActive: false });
     primeContests([buildContest({ id: 'contest-1', name: 'Masters One-and-Done', status: 'DRAFT', ...onEvent(masters) })]);
     deleteContestMock.mockResolvedValue({
-      error: { error: { code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', message: 'Inactive leagues are read-only outside lifecycle actions' } },
+      error: { error: { code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', kind: 'CONFLICT', message: 'Inactive leagues are read-only outside lifecycle actions' } },
     });
 
     renderManageContestsPage();
@@ -543,7 +543,7 @@ describe('ManageContestsPage', () => {
   it('shows an error instead of an empty list when the contest list fails to load', async () => {
     primeCommonMocks();
     listCurrentContestsMock.mockResolvedValue({
-      error: { error: { code: 'INTERNAL_ERROR', message: 'Boom' } },
+      error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Boom' } },
       status: 500,
     });
 
@@ -556,7 +556,7 @@ describe('ManageContestsPage', () => {
   it('shows the league load error with a way back when the league cannot be read', async () => {
     primeCommonMocks();
     getLeagueByCodeMock.mockResolvedValue({
-      error: { error: { code: 'LEAGUE_NOT_FOUND', message: 'No league' } },
+      error: { error: { code: 'LEAGUE_NOT_FOUND', kind: 'NOT_FOUND', message: 'No league' } },
       status: 404,
     });
 

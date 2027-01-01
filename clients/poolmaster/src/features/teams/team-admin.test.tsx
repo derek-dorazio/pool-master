@@ -206,7 +206,7 @@ describe('Commissioner tools › Teams', () => {
 
   it('says the members could not be loaded and reads them again on Try again', async () => {
     primeMocks();
-    listLeagueSquadsMock.mockReset().mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', message: 'down' } }, status: 500 });
+    listLeagueSquadsMock.mockReset().mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'down' } }, status: 500 });
 
     renderAdmin('/league/BIGDAWGS/admin/teams');
     expect(await screen.findByText('Members unavailable')).toBeInTheDocument();

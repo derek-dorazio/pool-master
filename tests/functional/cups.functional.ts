@@ -532,7 +532,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
 
     expect((await update(member.client, league.id, { platformPointsProfileId: TOP_TEN_PROFILE.id })).response?.status).toBe(403);
     const empty = await update(commissioner.client, league.id, { customPoints: [] });
-    expect(empty.response?.status).toBe(400);
+    expect(empty.response?.status).toBe(422);
     expect(empty.error?.error.code).toBe('CUP_CUSTOM_POINTS_INVALID');
     const tooLong = await update(commissioner.client, league.id, { customPoints: Array.from({ length: 51 }, () => 1) });
     expect(tooLong.response?.status).toBe(400);

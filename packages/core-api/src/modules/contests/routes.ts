@@ -110,14 +110,21 @@ export function contestsModule(fastify: FastifyInstance, opts: ContestsModuleOpt
           description: 'CONTEST_CONFIGURATION_REQUIRED when no `templateId` is supplied; otherwise a request that does not match the schema.',
         },
         401: schemaRef('ErrorEnvelope'),
-        403: schemaRef('ErrorEnvelope'),
+        403: {
+          ...schemaRef('ErrorEnvelope'),
+          description: 'No access to the league, or PLAN_SPORTS_LEAGUE_LIMIT_REACHED — the league\'s contests of the new contest\'s season already use its plan\'s sports leagues a year, and this event is in another sports league (#947); its `details`, a `PlanLimitRefusalDetails`, offer SEE_PLANS.',
+        },
+        404: {
+          ...schemaRef('ErrorEnvelope'),
+          description: 'The league or the template does not exist, or SPORT_EVENT_NOT_FOUND for an event that does not.',
+        },
         409: {
           ...schemaRef('ErrorEnvelope'),
-          description: 'PLAN_SPORTS_LEAGUE_LIMIT_REACHED — the league\'s contests of the new contest\'s season already use its plan\'s sports leagues a year, and this event is in another sports league (#947); its `details`, a `PlanLimitRefusalDetails`, offer SEE_PLANS. CONTEST_ALREADY_RUNNING — the league already runs a contest of the same contest type and preset (template) on exactly the slots this one would cover (a squares contest, on the same Game), checked under the league\'s row lock (#3460, #3468): a league runs one contest per format and preset on them, and a second is run in another league. The league\'s offering names it (ContestOfferingDto.existingContestId). CONTEST_SAME_FORMAT_RUNNING — the league runs a contest of the same contest type from another preset on those slots that confirmedSameFormatContestIds does not name (#3468): the offering\'s sameFormatRunning lists them for the warning. Budget rules the event cannot run. CONTEST_EVENT_NOT_PRICED — the event\'s golfers have no prices, so there is no salary cap. CONTEST_BUDGET_UNFILLABLE — the cheapest golfers for every roster place cost more than the cap. CONTEST_SEASON_TEAMS_NOT_VALUED — a whole-Season tiered or budget contest whose first covered slot\'s set does not give every Season team a tier or a price, or gives one to a team that is not one of the Season\'s (#3075); the league\'s offerings leave such a contest out.',
+          description: 'The event cannot take this contest now. SPORT_EVENT_NOT_RELEASED, SPORT_EVENT_FIELD_NOT_LOADED. The cutoff, one code per kind: CONTEST_FIRST_GAME_STARTED (the event has started) or CONTEST_SQUARES_GAME_STARTED (the squares game has kicked off). The games of the event a pick\'em or survivor contest starts on: CONTEST_EVENT_HAS_NO_GAMES (a later round\'s games and teams come from the feed and the results, so only the event it starts on is asked), or CONTEST_EVENT_SPREAD_MISSING (a pick\'em pool against the spread on a week with a game lacking its spread). CONTEST_ALREADY_RUNNING — the league already runs a contest of the same contest type and preset (template) on exactly the slots this one would cover (a squares contest, on the same Game), checked under the league\'s row lock (#3460, #3468): a league runs one contest per format and preset on them, and a second is run in another league. The league\'s offering names it (ContestOfferingDto.existingContestId). CONTEST_SAME_FORMAT_RUNNING — the league runs a contest of the same contest type from another preset on those slots that confirmedSameFormatContestIds does not name (#3468): the offering\'s sameFormatRunning lists them for the warning. Budget rules the event cannot run. CONTEST_EVENT_NOT_PRICED — the event\'s golfers have no prices, so there is no salary cap. CONTEST_BUDGET_UNFILLABLE — the cheapest golfers for every roster place cost more than the cap. CONTEST_SEASON_TEAMS_NOT_VALUED — a whole-Season tiered or budget contest whose first covered slot\'s set does not give every Season team a tier or a price, or gives one to a team that is not one of the Season\'s (#3075); the league\'s offerings leave such a contest out.',
         },
         422: {
           ...schemaRef('ErrorEnvelope'),
-          description: 'The event, format or template cannot make this contest. The event: SPORT_EVENT_NOT_FOUND, SPORT_EVENT_NOT_RELEASED, SPORT_EVENT_FIELD_NOT_LOADED. The cutoff, one code per kind: CONTEST_FIRST_GAME_STARTED (the event has started) or CONTEST_SQUARES_GAME_STARTED (the squares game has kicked off). The format, which follows from the contest type: CONTEST_FORMAT_NOT_ALLOWED (the event does not allow it). The games of the event a pick\'em or survivor contest starts on: CONTEST_EVENT_HAS_NO_GAMES (a later round\'s games and teams come from the feed and the results, so only the event it starts on is asked), or CONTEST_EVENT_SPREAD_MISSING (a pick\'em pool against the spread on a week with a game lacking its spread). CONTEST_SPREAD_NOT_OFFERED: a pick\'em pool against the spread from a template whose setup offers no spread (#792, #2016). The coverage: CONTEST_COVERAGE_NO_LISTED_SLOT (the events hold none of the slots the template lists), CONTEST_COVERAGE_SLOT_NOT_CHOSEN (a one-slot template lists several of them and no `startingSlotId` chooses one), CONTEST_COVERAGE_SLOT_NOT_COVERABLE (`startingSlotId` is not a listed slot of the events). The configuration: CONTEST_RULES_CONTEST_TYPE_MISMATCH (rules of another contest type than the contest\'s), CONTEST_TIER_FIELD_OUT_OF_RANGE, CONTEST_BUDGET_FIELD_OUT_OF_RANGE (counted scores above the roster size), CONTEST_CONFIGURATION_INVALID (template missing, inactive, or for another contest type), or CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH (the template is one sport league\'s own preset and the event belongs to another league; a template with no sport league is offered for every league of its sport).',
+          description: 'The format or template cannot make this contest. The format, which follows from the contest type: CONTEST_FORMAT_NOT_ALLOWED (the event does not allow it). CONTEST_SPREAD_NOT_OFFERED: a pick\'em pool against the spread from a template whose setup offers no spread (#792, #2016). The coverage: CONTEST_COVERAGE_NO_LISTED_SLOT (the events hold none of the slots the template lists), CONTEST_COVERAGE_SLOT_NOT_CHOSEN (a one-slot template lists several of them and no `startingSlotId` chooses one), CONTEST_COVERAGE_SLOT_NOT_COVERABLE (`startingSlotId` is not a listed slot of the events). The configuration: CONTEST_RULES_CONTEST_TYPE_MISMATCH (rules of another contest type than the contest\'s), CONTEST_TIER_FIELD_OUT_OF_RANGE, CONTEST_BUDGET_FIELD_OUT_OF_RANGE (counted scores above the roster size), CONTEST_CONFIGURATION_INVALID (template missing, inactive, or for another contest type), or CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH (the template is one sport league\'s own preset and the event belongs to another league; a template with no sport league is offered for every league of its sport).',
         },
       },
     },
@@ -261,11 +268,19 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
         401: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),
         200: schemaRef('ContestLeaderboardResponse'),
-        400: {
+        400: schemaRef('ErrorEnvelope'),
+        404: {
           ...schemaRef('ErrorEnvelope'),
-          description: 'CONTEST_FORMAT_MISMATCH (a prediction contest: a bracket, a pick\'em pool and a survivor pool have their own leaderboards, getBracketLeaderboard, getPickEmLeaderboard and getSurvivorLeaderboard), CONTEST_EVENT_NOT_IN_CONTEST (the asked-for event is not one the contest covers), CONTEST_LEADERBOARD_PICKS_HIDDEN (no event\'s picks are revealed yet, or not the asked-for one\'s) or CONTEST_LEADERBOARD_SCORING_MISMATCH (its scoring definition scores no participant).',
+          description: 'CONTEST_NOT_FOUND, or CONTEST_EVENT_NOT_IN_CONTEST (the asked-for event is not one the contest covers).',
         },
-        404: schemaRef('ErrorEnvelope'),
+        409: {
+          ...schemaRef('ErrorEnvelope'),
+          description: 'CONTEST_LEADERBOARD_PICKS_HIDDEN (no event\'s picks are revealed yet, or not the asked-for one\'s).',
+        },
+        422: {
+          ...schemaRef('ErrorEnvelope'),
+          description: 'CONTEST_FORMAT_MISMATCH (a prediction contest: a bracket, a pick\'em pool and a survivor pool have their own leaderboards, getBracketLeaderboard, getPickEmLeaderboard and getSurvivorLeaderboard) or CONTEST_LEADERBOARD_SCORING_MISMATCH (its scoring definition scores no participant).',
+        },
       },
     },
     access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
@@ -282,15 +297,20 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
       querystring: schemaRef('ContestEntryStandingQuery'),
       response: {
         200: schemaRef('ContestEntryStandingDetailDto'),
-        400: {
-          ...schemaRef('ErrorEnvelope'),
-          description: 'CONTEST_FORMAT_MISMATCH (a squares contest: its grid is its leaderboard), CONTEST_LEADERBOARD_PICKS_HIDDEN (the slot\'s picks are not revealed yet, or no event plays it) or CONTEST_LEADERBOARD_SCORING_MISMATCH (the contest\'s scoring definition scores no participant).',
-        },
+        400: schemaRef('ErrorEnvelope'),
         401: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),
         404: {
           ...schemaRef('ErrorEnvelope'),
           description: 'CONTEST_NOT_FOUND, CONTEST_ENTRY_NOT_FOUND (no such entry in the contest, or it has no row because it never submitted) or CONTEST_SLOT_NOT_IN_CONTEST (the slot is not one the contest covers).',
+        },
+        409: {
+          ...schemaRef('ErrorEnvelope'),
+          description: 'CONTEST_LEADERBOARD_PICKS_HIDDEN (the slot\'s picks are not revealed yet, or no event plays it).',
+        },
+        422: {
+          ...schemaRef('ErrorEnvelope'),
+          description: 'CONTEST_FORMAT_MISMATCH (a squares contest: its grid is its leaderboard) or CONTEST_LEADERBOARD_SCORING_MISMATCH (the contest\'s scoring definition scores no participant).',
         },
       },
     },
@@ -310,11 +330,16 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
         401: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),
         200: schemaRef('BracketLeaderboardResponse'),
-        400: {
-          ...schemaRef('ErrorEnvelope'),
-          description: 'CONTEST_FORMAT_MISMATCH (not a bracket contest), CONTEST_LEADERBOARD_PICKS_HIDDEN (the event has not started) or CONTEST_LEADERBOARD_SCORING_MISMATCH (its scoring is not knockout round points).',
-        },
+        400: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
+        409: {
+          ...schemaRef('ErrorEnvelope'),
+          description: 'CONTEST_LEADERBOARD_PICKS_HIDDEN (the event has not started).',
+        },
+        422: {
+          ...schemaRef('ErrorEnvelope'),
+          description: 'CONTEST_FORMAT_MISMATCH (not a bracket contest) or CONTEST_LEADERBOARD_SCORING_MISMATCH (its scoring is not knockout round points).',
+        },
       },
     },
     access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
@@ -333,11 +358,13 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
         401: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),
         200: schemaRef('PickEmLeaderboardResponse'),
-        400: {
+        400: schemaRef('ErrorEnvelope'),
+        404: schemaRef('ErrorEnvelope'),
+        409: schemaRef('ErrorEnvelope'),
+        422: {
           ...schemaRef('ErrorEnvelope'),
           description: 'CONTEST_FORMAT_MISMATCH (not a pick\'em contest).',
         },
-        404: schemaRef('ErrorEnvelope'),
       },
     },
     access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
@@ -356,11 +383,13 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
         401: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),
         200: schemaRef('SurvivorLeaderboardResponse'),
-        400: {
+        400: schemaRef('ErrorEnvelope'),
+        404: schemaRef('ErrorEnvelope'),
+        409: schemaRef('ErrorEnvelope'),
+        422: {
           ...schemaRef('ErrorEnvelope'),
           description: 'CONTEST_FORMAT_MISMATCH (not a survivor contest).',
         },
-        404: schemaRef('ErrorEnvelope'),
       },
     },
     access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
@@ -372,7 +401,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
       tags: ['Contests'],
       summary: 'Create the current user contest entry',
       description:
-        'Creates a new contest entry for the authenticated user. This route never returns an existing entry; clients should use the GET entry endpoints to inspect current entry state before or after creation. Entries change only while the contest is OPEN and before its event\'s scheduled start: 400 CONTEST_ENTRY_LOCKED otherwise. Acting for the caller\'s squad needs an ACTIVE league membership, which always comes with an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 409 CONTEST_ENTRY_LIMIT_REACHED when the squad holds the contest\'s most entries per squad, and 409 CONTEST_FULL when the contest holds its league plan\'s entries per contest (#947), drafts included; entries already in stay and stay editable. 404 SQUAD_NOT_FOUND when a root admin deleted the caller\'s team while the entry was on its way in (#3532). 400 CONTEST_ENTRY_DEFAULT_NAME_TAKEN when another of the team\'s entries was renamed to the name the new one would take.',
+        'Creates a new contest entry for the authenticated user. This route never returns an existing entry; clients should use the GET entry endpoints to inspect current entry state before or after creation. Entries change only while the contest is OPEN and before its event\'s scheduled start: 409 CONTEST_ENTRY_LOCKED otherwise. Acting for the caller\'s squad needs an ACTIVE league membership, which always comes with an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 409 CONTEST_ENTRY_LIMIT_REACHED when the squad holds the contest\'s most entries per squad, and 409 CONTEST_FULL when the contest holds its league plan\'s entries per contest (#947), drafts included; entries already in stay and stay editable. 404 SQUAD_NOT_FOUND when a root admin deleted the caller\'s team while the entry was on its way in (#3532). 409 CONTEST_ENTRY_DEFAULT_NAME_TAKEN when another of the team\'s entries was renamed to the name the new one would take.',
       operationId: 'enterContest',
       response: {
         201: schemaRef('ContestEntryResponse'),
@@ -393,7 +422,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
       tags: ['Contests'],
       summary: 'Withdraw one of the current user\'s team\'s contest entries',
       description:
-        'Withdraws the named entry of the authenticated user\'s team, with its picks, boxes and predictions, until the contest\'s entry cutoff, for every contest type (#2673): the contest is OPEN, undrawn, and its first covered game has not started; 400 CONTEST_ENTRY_LOCKED after that. A team holding several entries withdraws only the one named. 404 CONTEST_ENTRY_NOT_FOUND for an entry that is not one of the team\'s. `canWithdraw` on the contest read gives the same answer. Acting for the caller\'s squad needs an ACTIVE league membership, which always comes with an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.',
+        'Withdraws the named entry of the authenticated user\'s team, with its picks, boxes and predictions, until the contest\'s entry cutoff, for every contest type (#2673): the contest is OPEN, undrawn, and its first covered game has not started; 409 CONTEST_ENTRY_LOCKED after that. A team holding several entries withdraws only the one named. 404 CONTEST_ENTRY_NOT_FOUND for an entry that is not one of the team\'s. `canWithdraw` on the contest read gives the same answer. Acting for the caller\'s squad needs an ACTIVE league membership, which always comes with an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.',
       operationId: 'withdrawContestEntry',
       response: {
         200: schemaRef('ContestEntryDeletionResponse'),
@@ -401,6 +430,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
         401: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
+        409: schemaRef('ErrorEnvelope'),
       },
     },
     access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
@@ -413,7 +443,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
       tags: ['Contests'],
       summary: 'Update a contest entry',
       description:
-        'Updates mutable contest-entry fields such as name and tiebreaker prediction while the contest is OPEN and its event has not reached its scheduled start (400 CONTEST_ENTRY_LOCKED otherwise). Acting for the caller\'s squad needs an ACTIVE league membership, which always comes with an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. A tiebreaker guess is refused with 400 CONTEST_TIEBREAKER_NOT_TAKEN on a contest with no tiebreaker, 400 CONTEST_TIEBREAKER_MISSING for a null, since a guess is changed and never cleared (#4323), and 422 CONTEST_TIEBREAKER_OUT_OF_RANGE outside the contest\'s tiebreaker range (`tiebreaker` on the contest read). 400 CONTEST_ENTRY_NAME_DUPLICATE for a name another of the team\'s entries has. Those refusals name the refused property in their `details`: EntryNameRefusalDetails (`name`) and EntryTiebreakerRefusalDetails (`tiebreakerValue`). Active members of the contest\'s league only (root admins bypass): 401 AUTH_SESSION_REQUIRED with no session, 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise, before an inactive league\'s 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE.',
+        'Updates mutable contest-entry fields such as name and tiebreaker prediction while the contest is OPEN and its event has not reached its scheduled start (409 CONTEST_ENTRY_LOCKED otherwise). Acting for the caller\'s squad needs an ACTIVE league membership, which always comes with an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. A tiebreaker guess is refused with 409 CONTEST_TIEBREAKER_NOT_TAKEN on a contest with no tiebreaker, 409 CONTEST_TIEBREAKER_MISSING for a null, since a guess is changed and never cleared (#4323), and 422 CONTEST_TIEBREAKER_OUT_OF_RANGE outside the contest\'s tiebreaker range (`tiebreaker` on the contest read). 409 CONTEST_ENTRY_NAME_DUPLICATE for a name another of the team\'s entries has. Those refusals name the refused property in their `details`: EntryNameRefusalDetails (`name`) and EntryTiebreakerRefusalDetails (`tiebreakerValue`). Active members of the contest\'s league only (root admins bypass): 401 AUTH_SESSION_REQUIRED with no session, 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise, before an inactive league\'s 409 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE.',
       operationId: 'updateContestEntry',
       body: schemaRef('UpdateContestEntryRequest'),
       response: {
@@ -422,6 +452,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
         401: schemaRef('ErrorEnvelope'),
         403: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
+        409: schemaRef('ErrorEnvelope'),
         422: schemaRef('ErrorEnvelope'),
       },
     },

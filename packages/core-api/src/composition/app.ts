@@ -19,7 +19,8 @@ import { unitOfWorkRoutes } from '../plugins/unit-of-work';
 import { logUnitOfWorkFailuresTo, type AppDatabase } from '../core/unit-of-work';
 import { requestJobStart } from '../plugins/request-job-start';
 import { requestQueryUsage } from '../plugins/request-query-usage';
-import { globalErrorHandler } from '../core/error-handler';
+import { answerErrorsWith } from '../core/error-handler';
+import { apiErrorDefinitions } from './definitions';
 import { allowsTestData, readAppEnv, type SystemConfig } from '../core/config';
 import { lockedSweeps } from '../core/locked-sweep';
 import { NightlyCleanupScheduler } from '../core/nightly-cleanup';
@@ -782,7 +783,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   const versionService = new VersionService(readVersionInfo(), readAppEnv(), process.version);
   app.register(versionModule, { prefix: '/version', operationId: 'getRootVersion', versionService });
   app.register(etagPlugin, { now: now });
-  app.setErrorHandler(globalErrorHandler);
+  answerErrorsWith(app, apiErrorDefinitions);
 
   // =========================================================================
   // Auth (public routes — no JWT required)
@@ -889,6 +890,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   });
   // A sport league's events sync (#1819): the schedule and an admin's Sync now queue the same job.
   const leagueEventsSync = new LeagueEventsSync({
+    errorDefinitions: apiErrorDefinitions,
     years: ports.championshipYears,
     now: now,
     sportLeagues: ports.sportLeagueSyncs,
@@ -923,6 +925,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   // The started and failed marks of a run whose job fetches, then writes (#3005).
   const fetchingJobRunMarks = new FetchingJobRunMarks(providerSyncRunLedger, jobUnitOfWork);
   const leagueRosterSync = new LeagueRosterSync({
+    errorDefinitions: apiErrorDefinitions,
     years: ports.championshipYears,
     now: now,
     sportLeagues: ports.sportLeagueSyncs,

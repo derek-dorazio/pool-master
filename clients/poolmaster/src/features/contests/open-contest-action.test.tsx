@@ -82,7 +82,7 @@ describe('OpenContestAction', () => {
 
   it('keeps the dialog open with the release copy when the event has already started, and clears it on cancel', async () => {
     openContestMock.mockResolvedValue({
-      error: { error: { code: 'CONTEST_EVENT_ALREADY_STARTED', message: 'Event started.' } },
+      error: { error: { code: 'CONTEST_EVENT_ALREADY_STARTED', kind: 'CONFLICT', message: 'Event started.' } },
       status: 409,
     });
 

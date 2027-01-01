@@ -33,7 +33,7 @@ describe('useContestOfferingsQuery', () => {
   });
 
   it('fails with the API\'s error when the response carries no offerings', async () => {
-    listContestOfferingsMock.mockResolvedValue({ error: { code: 'NOT_FOUND', message: 'League not found.' } });
+    listContestOfferingsMock.mockResolvedValue({ error: { code: 'NOT_FOUND', kind: 'INVALID_REQUEST', message: 'League not found.' } });
 
     const { result } = renderOfferings('league-1', 'event-1');
 

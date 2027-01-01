@@ -13,6 +13,7 @@ import type {
 } from '@poolmaster/shared/db';
 import type { Squad, SquadMembershipStatus } from '@poolmaster/shared/domain';
 import {
+  CodedError,
   isActiveSquadMembership,
   isActiveMembership,
   isActiveSquad,
@@ -22,8 +23,7 @@ import {
 import type { SquadDto, SquadMembershipDto, SquadSummaryDto } from '@poolmaster/shared/dto';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
 import { toSquadDetailsDto, toSquadSummary, toSquadMembershipDto } from '../../mappers/squads.mapper';
-import { activeSquadConflictError, SquadNotFoundError, SquadNameTakenError, SquadOperationError } from './errors';
-import { chosenSquadName, createUnderDefaultSquadName, editSquadDetails } from './squad-name';
+import { chosenSquadName, createUnderDefaultSquadName, editSquadDetails, squadNameTakenError } from './squad-name';
 import {
   inactivateLeagueMemberUnit,
   requireCommissionerLeft,
@@ -188,8 +188,8 @@ export class SquadService {
       // The name is taken, by an earlier team or one sent at the same moment, or the member's one
       // team per league is (#2869, #3151).
       const taken = takenKeyOf(error);
-      if (taken === UniqueKey.SQUAD_NAME && requestedName) throw new SquadNameTakenError(requestedName, 'name');
-      if (taken === UniqueKey.SQUAD_MEMBERSHIP) throw activeSquadConflictError();
+      if (taken === UniqueKey.SQUAD_NAME && requestedName) throw squadNameTakenError(requestedName, 'name');
+      if (taken === UniqueKey.SQUAD_MEMBERSHIP) throw new CodedError('SQUAD_MEMBERSHIP_CONFLICT', 'User already belongs to a squad in this league');
       throw error;
     });
 
@@ -228,7 +228,7 @@ export class SquadService {
         action: 'squad.update.refused',
         data: { leagueId, squadId, userId, refusal },
       }, 'Rejected squad update because the team takes no changes');
-      throw new SquadOperationError(`${team.name} is inactive, so its name and icon cannot change.`, refusal);
+      throw new CodedError(refusal, `${team.name} is inactive, so its name and icon cannot change.`);
     }
     await editSquadDetails(this.squadRepo, squadId, { name: chosenSquadName(input.name), iconKey: input.iconKey }, 'name');
     const squad = await this.getSquadDetails(leagueId, squadId);
@@ -336,7 +336,7 @@ export class SquadService {
         action: 'squad.removeOwner.notFound',
         data: { leagueId, squadId, actorUserId, targetUserId },
       }, 'Cannot remove missing active squad owner');
-      throw new SquadNotFoundError(`Active squad membership not found for user ${targetUserId}`);
+      throw new CodedError('SQUAD_NOT_FOUND', `Active squad membership not found for user ${targetUserId}`);
     }
 
     const activeMemberships = await this.squadMembershipRepo.findBySquad(squadId);
@@ -345,10 +345,7 @@ export class SquadService {
         action: 'squad.removeOwner.requiresMultipleOwners',
         data: { leagueId, squadId, actorUserId, targetUserId },
       }, 'Rejected remove owner because the team only has one active owner');
-      throw new SquadOperationError(
-        'The only active owner cannot be removed. Inactivate instead.',
-        'SQUAD_OWNER_REMOVE_REQUIRES_MULTIPLE_OWNERS',
-      );
+      throw new CodedError('SQUAD_OWNER_REMOVE_REQUIRES_MULTIPLE_OWNERS', 'The only active owner cannot be removed. Inactivate instead.');
     }
 
     /*
@@ -383,9 +380,7 @@ export class SquadService {
 
     const updated = await this.squadMembershipRepo.findBySquadAndUser(squadId, targetUserId);
     if (!updated) {
-      throw new SquadNotFoundError(
-        `Squad membership vanished while removing user ${targetUserId}`,
-      );
+      throw new CodedError('SQUAD_NOT_FOUND', `Squad membership vanished while removing user ${targetUserId}`);
     }
 
     const membershipDto = await this.loadSquadMembershipDto(updated);
@@ -417,10 +412,7 @@ export class SquadService {
         action: 'squad.delete.requiresInactive',
         data: { leagueId, squadId, userId },
       }, 'Rejected squad delete because team is still active');
-      throw new SquadOperationError(
-        `${squad.name} must already be inactive before it can be permanently deleted.`,
-        'SQUAD_DELETE_REQUIRES_INACTIVE',
-      );
+      throw new CodedError('SQUAD_DELETE_REQUIRES_INACTIVE', `${squad.name} must already be inactive before it can be permanently deleted.`);
     }
 
     // Behind the team's row lock, held until the delete commits: an owner seated since the check
@@ -430,10 +422,7 @@ export class SquadService {
         action: 'squad.delete.activatedMeanwhile',
         data: { leagueId, squadId, userId },
       }, 'Rejected squad delete because an owner was seated on the team meanwhile');
-      throw new SquadOperationError(
-        `${squad.name} must already be inactive before it can be permanently deleted.`,
-        'SQUAD_DELETE_REQUIRES_INACTIVE',
-      );
+      throw new CodedError('SQUAD_DELETE_REQUIRES_INACTIVE', `${squad.name} must already be inactive before it can be permanently deleted.`);
     }
     // Then its contests' row locks, before any entry is touched, the order a random draw takes them
     // in, so a delete racing a draw waits for it instead of deadlocking (#646).
@@ -448,10 +437,7 @@ export class SquadService {
         action: 'squad.delete.hasResults',
         data: { leagueId, squadId, userId, finishedPlaces, savedHistory },
       }, 'Rejected squad delete because the team has results or saved history');
-      throw new SquadOperationError(
-        `${squad.name} has finished contests behind it, so it stays in the league's results. It can stay inactive instead.`,
-        'SQUAD_DELETE_HAS_RESULTS',
-      );
+      throw new CodedError('SQUAD_DELETE_HAS_RESULTS', `${squad.name} has finished contests behind it, so it stays in the league's results. It can stay inactive instead.`);
     }
     await this.contestDeletes.deleteEntriesOfSquad(squadId);
     await this.squadRepo.deleteHeld(squadId);
@@ -470,7 +456,7 @@ export class SquadService {
         action: 'squad.details.notFound',
         data: { leagueId, squadId },
       }, 'Requested squad was not found in league scope');
-      throw new SquadNotFoundError(`Squad not found: ${squadId}`);
+      throw new CodedError('SQUAD_NOT_FOUND', `Squad not found: ${squadId}`);
     }
     const [details] = await squadDetailsOf(leagueId, [squad], this.detailsReads);
     if (details === undefined) throw new Error(`Squad ${squadId} was read and answered no details.`);
@@ -498,7 +484,7 @@ export class SquadService {
         action: 'squad.requireScoped.notFound',
         data: { leagueId, squadId },
       }, 'Requested squad was not found in league scope');
-      throw new SquadNotFoundError(`Squad not found: ${squadId}`);
+      throw new CodedError('SQUAD_NOT_FOUND', `Squad not found: ${squadId}`);
     }
     return squad;
   }
@@ -514,10 +500,7 @@ export class SquadService {
           reason: membership ? `status:${membership.status}` : 'membership_missing',
         },
       }, 'Rejected squad action for non-active league member');
-      throw new SquadOperationError(
-        'You must be an active league member to do this',
-        'LEAGUE_MEMBERSHIP_REQUIRED',
-      );
+      throw new CodedError('LEAGUE_MEMBERSHIP_REQUIRED', 'You must be an active league member to do this');
     }
     return membership;
   }
@@ -534,7 +517,7 @@ export class SquadService {
         action: 'squad.ensureJoinable.activeConflict',
         data: { leagueId, userId, squadId: existing.squadId },
       }, 'Rejected squad creation because user already belongs to an active squad');
-      throw activeSquadConflictError();
+      throw new CodedError('SQUAD_MEMBERSHIP_CONFLICT', 'User already belongs to a squad in this league');
     }
     if (existing) {
       throw new Error(`Active league member ${userId} holds an ended squad membership in league ${leagueId}.`);
@@ -548,7 +531,7 @@ export class SquadService {
         action: 'squad.requireUser.notFound',
         data: { userId },
       }, 'Cannot resolve squad owner user');
-      throw new SquadOperationError(`User not found: ${userId}`, 'USER_NOT_FOUND');
+      throw new CodedError('USER_NOT_FOUND', `User not found: ${userId}`);
     }
     return user;
   }

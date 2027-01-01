@@ -255,7 +255,7 @@ describe('SDK Functional: a survivor season (#719)', () => {
     // --- Week 1: one pick each ---------------------------------------------------------------------
     expectFunctionalError(
       await saveGamePicks({ throwOnError: false, client: alice.client, path: path(week1, entries.alice), body: { picks: [week1.pick(1, 'home'), week1.pick(2, 'home')] } }),
-      { status: 409, code: 'PREDICTION_ONE_PICK_REQUIRED' },
+      { status: 422, code: 'PREDICTION_ONE_PICK_REQUIRED' },
     );
     // Alice picks Houston, then Duke in its place.
     await saveGamePicks({ client: alice.client, path: path(week1, entries.alice), body: { picks: [week1.pick(2, 'home')] } });
@@ -276,7 +276,7 @@ describe('SDK Functional: a survivor season (#719)', () => {
       expect((await submitGamePicks({ body: {}, client, path: path(week1, entryId) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
     }
     // A survivor pool has its own leaderboard: the pick'em one refuses it.
-    expectFunctionalError(await getPickEmLeaderboard({ throwOnError: false, client: bob.client, path: { contestId } }), { status: 400, code: 'CONTEST_FORMAT_MISMATCH' });
+    expectFunctionalError(await getPickEmLeaderboard({ throwOnError: false, client: bob.client, path: { contestId } }), { status: 422, code: 'CONTEST_FORMAT_MISMATCH' });
 
     // --- Week 1 plays: Duke and Houston win, so Bob's Vermont is out ------------------------------
     // The go-live job an earlier write asked for (opening the contest asks for one) can still be

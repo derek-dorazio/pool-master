@@ -109,7 +109,7 @@ describe('useMyTeamOwners', () => {
 
   it('reports why a revoke was refused, leaving the forms untouched', async () => {
     revokeSquadOwnerInvitationMock.mockResolvedValue({
-      error: { error: { code: 'SQUAD_OWNER_INVITATION_ACCEPTED', message: 'Invitation is accepted' } },
+      error: { error: { code: 'SQUAD_OWNER_INVITATION_ACCEPTED', kind: 'INVALID_REQUEST', message: 'Invitation is accepted' } },
     });
     const { result } = renderOwners();
 

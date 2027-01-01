@@ -65,7 +65,7 @@ describe('SDK Functional: a Season slot\'s date window', () => {
     const row = await getFunctionalPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: windowed }, select: { windowStartsAt: true, windowEndsAt: true, windowStatus: true } });
     expect(row).toEqual({ windowStartsAt: new Date(body.startsAt), windowEndsAt: new Date(body.endsAt), windowStatus: 'CONFIRMED' });
 
-    expectFunctionalError(await setSeasonSlotWindow({ throwOnError: false, client: admin.client, path: { seasonSlotId: bowls }, body }), { status: 409, code: 'SEASON_SLOT_TAKES_NO_WINDOW' });
+    expectFunctionalError(await setSeasonSlotWindow({ throwOnError: false, client: admin.client, path: { seasonSlotId: bowls }, body }), { status: 422, code: 'SEASON_SLOT_TAKES_NO_WINDOW' });
     expectFunctionalError(await setSeasonSlotWindow({ throwOnError: false, client: admin.client, path: { seasonSlotId: windowed }, body: { ...body, endsAt: body.startsAt } }), { status: 422, code: 'SEASON_SLOT_WINDOW_INVALID' });
     expectFunctionalError(await setSeasonSlotWindow({ throwOnError: false, client: admin.client, path: { seasonSlotId: randomUUID() }, body }), { status: 404, code: 'SEASON_SLOT_NOT_FOUND' });
     expectFunctionalError(await setSeasonSlotWindow({ throwOnError: false, client: member.client, path: { seasonSlotId: windowed }, body }), { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });

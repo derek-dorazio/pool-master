@@ -157,7 +157,7 @@ export class ProviderRemapService {
    * 422 PROVIDER_REMAP_KINDS_DIFFER for syncs that read different provider leagues now; 422
    * PROVIDER_REMAP_NOT_A_SWITCH when one of them syncs from none, or they all sync from that one;
    * then as choosing that provider league for a sync is refused: 404 PROVIDER_LEAGUE_NOT_FOUND,
-   * 422 PROVIDER_SPORT_MISMATCH, 422 PROVIDER_NOT_FOUND. A refusal maps nothing.
+   * 422 PROVIDER_SPORT_MISMATCH, 409 PROVIDER_NOT_RUNNING. A refusal maps nothing.
    */
   async remapJob(input: { sportLeagueId: string; syncProviderLeagueId: string; syncKinds?: readonly ProviderSyncKind[] }): Promise<BackgroundJobRequest> {
     const league = await this.deps.sportLeagues.findSyncProvidersOf(input.sportLeagueId);

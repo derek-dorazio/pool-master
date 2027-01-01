@@ -133,7 +133,7 @@ export function createContestManagementHandlers(
     const parsed = UpdateContestConfigurationRequestSchema.safeParse(request.body);
     if (!parsed.success) {
       logger.warn({ contestId: request.params.contestId }, 'contest management update route refused a rule the published schema cannot carry');
-      return sendValidationIssues(reply, 'FST_ERR_VALIDATION', 'The contest rules break a rule of the request; details name each field.', parsed.error);
+      return sendValidationIssues(reply, 'FST_ERR_VALIDATION', parsed.error);
     }
     try {
       const contest = await contestManagementService.updateContestConfiguration(

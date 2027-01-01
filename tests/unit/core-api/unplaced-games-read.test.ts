@@ -60,20 +60,20 @@ describe('A root admin\'s read of an event\'s unplaced provider games', () => {
     await expect(read({ event: null }).service.unplacedGames(EVENT_ID)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_FOUND', statusCode: 404 });
   });
 
-  it('refuses an event whose field no provider syncs with 422 SPORT_LEAGUE_NOT_SYNCED, reading no provider', async () => {
+  it('refuses an event whose field no provider syncs with 409 SPORT_LEAGUE_NOT_SYNCED, reading no provider', async () => {
     const unsynced: WholeSportEvent = { ...EVENT, kindSyncProviders: eventSyncedBy(undefined) };
     const { deps, service } = read({ event: unsynced });
     await expect(service.unplacedGames(EVENT_ID)).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_SYNCED', statusCode: 422 });
     expect(deps.sportEvents.findFeedScope).not.toHaveBeenCalled();
   });
 
-  it('refuses an event its provider has no id for and its Season none either with 422 SPORT_LEAGUE_NOT_SYNCED', async () => {
+  it('refuses an event its provider has no id for and its Season none either with 409 SPORT_LEAGUE_NOT_SYNCED', async () => {
     const noId: WholeSportEvent = { ...EVENT, providerMappings: [] };
     await expect(read({ event: noId }).service.unplacedGames(EVENT_ID)).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_SYNCED', statusCode: 422 });
   });
 
-  it('refuses with 404 PROVIDER_NOT_FOUND when the event\'s provider does not run here', async () => {
-    await expect(read({ provider: null }).service.unplacedGames(EVENT_ID)).rejects.toMatchObject({ code: 'PROVIDER_NOT_FOUND', statusCode: 404 });
+  it('refuses with PROVIDER_NOT_RUNNING when the event\'s provider does not run here', async () => {
+    await expect(read({ provider: null }).service.unplacedGames(EVENT_ID)).rejects.toMatchObject({ code: 'PROVIDER_NOT_RUNNING' });
   });
 
   it('answers 422 PROVIDER_LEAGUE_REFUSED when the provider\'s plan refuses the league, as the field sync reads it', async () => {

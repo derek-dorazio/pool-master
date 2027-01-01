@@ -38,7 +38,7 @@ import { participantNamesChangedOf } from '../../participants/participant-names-
 import { randomUUID } from 'node:crypto';
 import type { Clock } from '../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { AdminOverrideRepository, BracketSeatRepository, ProviderDefinitionMappingRepository, ProviderSyncRunOfJob, SportLeagueParticipantRepository, RosterRowWrite, SportLeagueRosterRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, ApiErrorDefinitionReader, BracketSeatRepository, ProviderDefinitionMappingRepository, ProviderSyncRunOfJob, SportLeagueParticipantRepository, RosterRowWrite, SportLeagueRosterRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import { ParticipantOverrides, participantFactsToWrite } from '../../participants/participant-fact-overrides';
 import {
   syncProviderOf,
@@ -64,10 +64,9 @@ import { emptySyncWriteDiagnostics, summarizeSyncWriteRows, syncChangedRows, typ
 import type { SyncLeagueRosterJobPayload } from './league-roster-sync-job';
 import type { SportLeagueSyncReads } from '../../sport-catalog/sport-league-sync-reader';
 
-/** The provider's refusals a retry cannot fix, as the events sync has them. */
-const PERMANENT_SOURCE_ERRORS = new Set(['PROVIDER_NOT_FOUND', 'SPORT_LEAGUE_NOT_FOUND', 'SPORT_LEAGUE_NOT_SYNCED', 'PROVIDER_LEAGUE_REFUSED', 'PROVIDER_LEAGUE_UNKNOWN']);
-
 export interface LeagueRosterSyncOptions {
+  /** Whether the roster read's refusal is tried again: its code's `retryable` (#4434). */
+  errorDefinitions: Pick<ApiErrorDefinitionReader, 'definitionOf'>;
   sportLeagues: Pick<SportLeagueSyncReads, 'findSyncProvidersOf' | 'findOurKeysProviderIds'>;
   seasons: Pick<SportLeagueSeasonRepository, 'findSeasonForSync'>;
   rosterSource: Pick<ProviderSeasonScheduleReader, 'listSeasonRoster'>;
@@ -163,7 +162,7 @@ export class LeagueRosterSync {
       roster = await this.options.rosterSource.listSeasonRoster(sportLeague.id, current.providerSeasonId);
     } catch (error) {
       await failed(error);
-      if (error instanceof ProviderSeasonScheduleError && PERMANENT_SOURCE_ERRORS.has(error.code)) {
+      if (error instanceof ProviderSeasonScheduleError && !this.options.errorDefinitions.definitionOf(error.code).retryable) {
         throw new PermanentBackgroundJobError(`${error.code}: ${error.message}`, { cause: error });
       }
       throw error;
