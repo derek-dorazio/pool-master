@@ -126,8 +126,9 @@ export type UpdateLeagueEventEmailSettingsRequest = z.infer<typeof UpdateLeagueE
 export const LeagueSettingsResponseSchema = z.object({
   commissioners: z.array(MemberUserDtoSchema).describe('The league\'s active commissioners, each by id and name, in the order they joined, first first; a client shows them in this order (#4390).'),
   favoriteSportLeagueIds: z.array(z.uuid()).describe('The league\'s favorite sport leagues (#2709), in the platform\'s sport league order (its sport\'s place, then name). Empty: no favorites, and the commissioners hear about every sport league.'),
+  comingUpEmailLeadDays: z.number().int().min(1).describe('How many days before an event starts its "Coming up soon" email goes to the commissioners (#4382), the same for every league: the number the Favorite sports page says. Whether the league gets that email is its plan\'s EMAIL_EVENT_COMING_UP feature.'),
   deleteRefusal: z.enum(LeagueDeleteRefusal).nullable().describe('Why the league cannot be permanently deleted now, by the rule `deleteLeague` refuses by (409 LEAGUE_DELETE_REQUIRES_INACTIVE); null when it can. LEAGUE_ACTIVE: it is inactivated first. A client shows Delete league held with this reason. The write also asks for the league code typed back.'),
-}).describe('What the League settings pages show a commissioner beyond the league itself: who the commissioners are, the league\'s favorite sport leagues (#2709), which never restrict anything, and whether the league can be deleted now.');
+}).describe('What the League settings pages show a commissioner beyond the league itself: who the commissioners are, the league\'s favorite sport leagues (#2709), which never restrict anything, how far ahead their "Coming up soon" email goes, and whether the league can be deleted now.');
 export type LeagueSettingsResponse = z.infer<typeof LeagueSettingsResponseSchema>;
 export type LeagueEventEmailSettingsResponse = z.infer<typeof LeagueEventEmailSettingsResponseSchema>;
 
@@ -275,6 +276,7 @@ export const LeagueInvitationDtoSchema = z.object({
   emailSkipReason: EmailSkipReasonSchema.nullable().describe(
     'Why the latest email of an email invite was not sent; null unless emailStatus is SKIPPED.',
   ),
+  hasEmailProblem: z.boolean().describe('Whether the latest email of an email invite has a problem the commissioner should act on (#4391): it failed, bounced or was marked as spam, or was not sent because the address is on the suppression list. False for a join link, and for an email still going out, delivered, or held back by a setting, a plan or the recipient. A client shows this and never works it out from `emailStatus` and `emailSkipReason`, which it only words.'),
   createdAt: DateTimeSchema.describe('Invitation creation timestamp.'),
   updatedAt: DateTimeSchema.describe('Last invitation update timestamp.'),
 }).describe('Invitation record returned from commissioner invite-management APIs.');

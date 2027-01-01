@@ -94,6 +94,7 @@ import type {
   CheckTimes,
 } from '@poolmaster/shared/domain';
 import {
+  isContestInSetUp,
   contestRulesLimits,
   rankedTopNUnavailable,
   contestRoundCoverage,
@@ -2123,7 +2124,7 @@ type CoverageChangeRefusal = (typeof CoverageChangeRefusal)[keyof typeof Coverag
  * squares' box limit alone is `canChangeBoxLimitOnly`.
  */
 function canChangeRules(contest: { status: ContestStatus }): boolean {
-  return contest.status === ContestStatus.DRAFT;
+  return isContestInSetUp(contest);
 }
 
 /**
@@ -2142,7 +2143,7 @@ function canChangeBoxLimitOnly(contest: { status: ContestStatus; contestType: Co
  * `setContestCoverage` applies and the managed-contest read reports as `canChangeCoverage` (#2634).
  */
 function coverageChangeRefusal(contest: { status: ContestStatus; contestType: ContestType }): CoverageChangeRefusal | null {
-  if (contest.status !== ContestStatus.DRAFT) return CoverageChangeRefusal.NOT_SET_UP;
+  if (!isContestInSetUp(contest)) return CoverageChangeRefusal.NOT_SET_UP;
   if (contest.contestType === ContestType.SQUARES) return CoverageChangeRefusal.SQUARES;
   return null;
 }

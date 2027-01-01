@@ -197,6 +197,7 @@ describe('EntryReceipts', () => {
       slate: null,
       tiebreaker: { kind: TiebreakerKind.GAME_TOTAL_POINTS, min: 0, max: 999 },
       survivor: null,
+      bracket: null,
       status: ContestEntryStatus.SUBMITTED,
       submittedAt: SUBMITTED_AT,
       picksCloseAt: KICKOFF,

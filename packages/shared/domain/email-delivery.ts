@@ -1,4 +1,4 @@
-import { EmailMessageStatus, OptionalEmailCategory, type EmailCategory } from '@poolmaster/contract';
+import { EmailMessageStatus, EmailSkipReason, OptionalEmailCategory, type EmailCategory } from '@poolmaster/contract';
 import type { AnyStatusMove, FromsInto, StatusMove, StatusMoves } from './status-moves';
 
 /**
@@ -45,6 +45,30 @@ export const DELIVERY_OUTCOME_FROM = {
 } as const satisfies { readonly [To in DeliveryOutcomeStatus]: readonly FromsInto<typeof EMAIL_MESSAGE_STATUS_MOVES, To>[] };
 
 
+/**
+ * Whether an email in each status did not reach the person for a reason its sender should act on:
+ * it failed, bounced or was marked as spam. A skipped email is decided by why it was skipped.
+ */
+const STATUS_IS_PROBLEM = {
+  [EmailMessageStatus.QUEUED]: false,
+  [EmailMessageStatus.SENDING]: false,
+  [EmailMessageStatus.SENT]: false,
+  [EmailMessageStatus.DELIVERED]: false,
+  [EmailMessageStatus.FAILED]: true,
+  [EmailMessageStatus.SKIPPED]: false,
+  [EmailMessageStatus.BOUNCED]: true,
+  [EmailMessageStatus.COMPLAINED]: true,
+} as const satisfies Record<EmailMessageStatus, boolean>;
+
+/**
+ * Whether an email has a problem its sender should act on (#4391), such as by trying another
+ * address: it failed, bounced or was marked as spam, or was not sent because the address is on the
+ * suppression list. An email a setting, a plan or the recipient's own choice held back has none, and
+ * neither has a thing no email was sent for (null), such as a join link.
+ */
+export function emailHasProblem(email: { status: EmailMessageStatus; skipReason?: EmailSkipReason } | null): boolean {
+  return email !== null && (STATUS_IS_PROBLEM[email.status] || email.skipReason === EmailSkipReason.SUPPRESSED);
+}
 
 /** Whether a member can turn this email category off. */
 export function isOptionalEmailCategory(category: EmailCategory): category is OptionalEmailCategory {

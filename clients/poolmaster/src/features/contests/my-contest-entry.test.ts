@@ -14,7 +14,7 @@ type MyEntryFixture = Parameters<typeof myContestEntriesData>[0][number];
 
 /** One of the team's entries in the contest, as the API's my-entries row gives it: with entries left unless told otherwise. */
 function entry(id: string, status: ContestEntryStatus, overrides: Partial<MyContestEntrySummaryDto> = {}): MyEntryFixture {
-  return { id, name: id, contestId: 'contest-1', status, canAddEntry: true, ...overrides };
+  return { id, name: id, contestId: 'contest-1', status, addEntryRefusal: null, ...overrides };
 }
 
 type StepInput = Parameters<typeof describeContestNextStep>[0];
@@ -39,7 +39,7 @@ describe('describeContestNextStep', () => {
   it('opens a submitted entry\'s pick screen as Edit picks, with Add entry while there is room', () => {
     expect(nextStep({ myEntries: [entry('entry-1', ContestEntryStatus.SUBMITTED)] })).toEqual({
       kind: 'entered',
-      canAddEntry: true,
+      offersAddEntry: true,
       edit: { label: 'Edit picks', to: '/league/BIGDAWGS/contests/contest-1/entries/entry-1' },
     });
   });
@@ -64,7 +64,15 @@ describe('describeContestNextStep', () => {
   });
 
   it('offers no Add entry once the API answers none of the team\'s entries may add another', () => {
-    expect(nextStep({ myEntries: [entry('entry-1', ContestEntryStatus.SUBMITTED, { canAddEntry: false })] })).toMatchObject({ kind: 'entered', canAddEntry: false });
+    expect(nextStep({ myEntries: [entry('entry-1', ContestEntryStatus.SUBMITTED, { addEntryRefusal: 'TEAM_ENTRIES_USED' })] })).toMatchObject({ kind: 'entered', offersAddEntry: false });
+  });
+
+  it('offers a team its entries by the API\'s two answers apart: its picks while the contest takes them though it can add none, and nothing once both are closed', () => {
+    const mine = [entry('entry-1', ContestEntryStatus.SUBMITTED, { addEntryRefusal: 'TEAM_ENTRIES_USED' })];
+    const closed = [entry('entry-1', ContestEntryStatus.SUBMITTED, { addEntryRefusal: 'ENTRIES_CLOSED' })];
+
+    expect(nextStep({ myEntries: mine })).toMatchObject({ kind: 'entered', offersAddEntry: false, edit: { label: 'Edit picks' } });
+    expect(nextStep({ contest: { ...open, entriesOpen: false }, myEntries: closed })).toEqual({ kind: 'none' });
   });
 
   it('offers nothing but its page on a live contest with no week to pick, whether or not the team is in it', () => {

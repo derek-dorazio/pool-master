@@ -7,6 +7,7 @@ import { ContestStatus, SeasonSlotStatus } from '@poolmaster/contract';
 import { comingSoonFrom } from './contest-event-group';
 import { startingSlotOf } from './contest-events';
 import type { ContestCoveredSlot } from './types';
+import { hasContestBegun, isContestInSetUp } from './contest-status';
 
 /** When an answer was given and when to read it again, worked out for one request and never kept with it. */
 export interface CheckTimes {
@@ -31,8 +32,8 @@ export function soonestAfter(now: Date, times: readonly (Date | null)[]): Date |
  * Set up past its lock, which takes no draft live.
  */
 export function contestCheckAgainAt({ status, locksAt }: { status: ContestStatus; locksAt: Date | null }, now: Date): Date | null {
-  if (locksAt === null || status === ContestStatus.ACTIVE || status === ContestStatus.COMPLETED) return null;
-  if (status === ContestStatus.DRAFT && locksAt <= now) return null;
+  if (locksAt === null || hasContestBegun({ status })) return null;
+  if (isContestInSetUp({ status }) && locksAt <= now) return null;
   const watchedFrom = new Date(locksAt.getTime() - WATCH_BEFORE_LOCK_MS);
   return now < watchedFrom ? watchedFrom : nextWatch(now);
 }

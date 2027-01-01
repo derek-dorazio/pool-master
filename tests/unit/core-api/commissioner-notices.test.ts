@@ -6,7 +6,8 @@
  */
 import { failFirstOutboxWrite } from '../../support/outbox-failures';
 import type { CurrentSeasonSlot } from '../../../packages/core-api/src/modules/events/season-slot-events-reader';
-import { LeagueStatus,
+import {
+  COMING_UP_EMAIL_LEAD_DAYS, LeagueStatus,
   BackgroundJobStatus,
   BackgroundJobType,
   ContestOpening,
@@ -442,6 +443,19 @@ describe('CommissionerNotices', () => {
   });
 
   describe('Coming up soon (C1)', () => {
+    it("starts exactly the lead days the League settings read answers before an event, so the page's number is the one the email goes by", async () => {
+      const office = world.addLeague({ name: 'Office League' });
+      const casey = person(office.id, 'Casey');
+      event({ name: 'The Masters', status: SportEventStatus.DRAFT, startDate: inDays(COMING_UP_EMAIL_LEAD_DAYS) });
+      templates = [template({ id: 'pick-6', name: 'Tiered: Pick 6' })];
+
+      await notices().queueDue(new Date(NOW.getTime() - 60_000));
+      expect(sent('EVENT_COMING_UP')).toEqual([]);
+
+      await notices().queueDue(NOW);
+      expect(sent('EVENT_COMING_UP').map(({ userId }) => userId)).toEqual([casey.id]);
+    });
+
     it("tells every active commissioner of every active league once, each league its own, 10 days before an event that is still a draft, with the ways to play it linking to the league's contest types page", async () => {
       const office = world.addLeague({ name: 'Office League', leagueCode: 'OFFICE24' });
       const family = world.addLeague({ name: 'Family League' });

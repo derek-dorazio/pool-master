@@ -239,10 +239,11 @@ async function seedOpenContestAwaitingTeams(teams: number) {
 
 /**
  * What one read of each list costs, as it did before the list said when to read it again (#4401):
- * that time comes from the rows the read has loaded, so it adds none.
+ * that time comes from the rows the read has loaded, so it adds none. My entries was 16 until its rows
+ * said whether entries are open beside the team's limit (#4445), which reads the open contests' events.
  */
 const CURRENT_CONTESTS_STATEMENTS = 17;
-const MY_ENTRIES_STATEMENTS = 16;
+const MY_ENTRIES_STATEMENTS = 17;
 
 /** A league whose commissioner has a team with one draft entry in each of `contests` OPEN contests, each over `events` upcoming majors of its own. */
 async function seedMyEntries({ contests, events, contestType = ContestType.TIERED, notEntered = 0 }: { contests: number; events: number; contestType?: ContestType; notEntered?: number }) {
@@ -1017,6 +1018,26 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     expect(among.limitReads).toBe(1);
     expect([...among.limitsAsked].sort()).toEqual([...among.entered].sort());
     expect([...among.rowContests].sort()).toEqual([...among.entered].sort());
+  });
+
+  it("GET my entries in a league's current contests: works out whether my team may add an entry to 1 open contest in the same statements as to 20, counting no contest's entries, and the first request stays inside the request's query budget (#4445)", async () => {
+    const read = async (contests: number) => {
+      const { league, viewer } = await seedMyEntries({ contests, events: 1 });
+      const url = `/api/v1/leagues/${league.id}/contests/my-entries`;
+      const { result: first, queries } = await requestQueryCount(() => get(url, viewer));
+      const { result, statements } = await recordStatements(() => get(url, viewer));
+      const counted = statementsOn(statements, StatementVerb.SELECT, 'contest_entries').filter(({ sql }) => /COUNT\(/i.test(sql));
+      const refusals = [first, result].map((response) => okBody(response, MyContestEntryListResponseSchema).entries.map((entry) => entry.addEntryRefusal));
+      return { cold: queries, counts: statementCounts(statements), entryCounts: counted.length, refusals };
+    };
+
+    const [one, many] = [await read(1), await read(20)];
+
+    expect(many.refusals).toEqual([1, 2].map(() => Array.from({ length: 20 }, () => null)));
+    expect(many.counts).toEqual(one.counts);
+    expect([one.entryCounts, many.entryCounts]).toEqual([0, 0]);
+    expect(many.cold).toBe(one.cold);
+    expect(many.cold).toBeLessThanOrEqual(REQUEST_QUERY_BUDGET);
   });
 
   it("GET my entries in a league's current contests: reads no entry limit for a team in no open contest (#3980)", async () => {

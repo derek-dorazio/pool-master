@@ -2,8 +2,8 @@
  * Whether an entry missed a covered slot of its contest, and whether it went out before one: facts
  * of the entry and its slots, whichever answer states them. They read nothing.
  */
-import { ContestEntryStatus, SeasonSlotStatus, SportEventStatus } from '@poolmaster/contract';
-import { contestEntrySlotStatus, picksSlotBySlot, type EntrySlotStatuses } from './contest-events';
+import { SeasonSlotStatus, SportEventStatus } from '@poolmaster/contract';
+import { isEntrySubmittedOn, picksSlotBySlot, type EntrySlotStatuses } from './contest-events';
 import { hasSportEventStarted } from './sport-event-status';
 import type { Contest, ContestCoveredSlot } from './types';
 
@@ -49,7 +49,7 @@ export function hasMissedCoveredSlot(
   if (!picksSlotBySlot(contest)) return false;
   const window = { status: SportEventStatus.SCHEDULED, startDate: coveredSlotLock(slot) };
   return isSlotMissed(window, {
-    submitted: contestEntrySlotStatus(entry, slot.contestSeasonSlotId) === ContestEntryStatus.SUBMITTED,
+    submitted: isEntrySubmittedOn(entry, slot.contestSeasonSlotId),
     out: isOutBeforeSlot(contest, eliminatedInSlotId, slot.contestSeasonSlotId),
   }, now);
 }

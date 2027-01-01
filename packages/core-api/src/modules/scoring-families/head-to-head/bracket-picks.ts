@@ -55,7 +55,6 @@ import {
   tiebreakerDistance,
   openingRoundNumber,
   itemAt,
-  soleItem,
 } from '@poolmaster/shared/domain';
 import type { EventBracketSeats } from '../../events/event-bracket-seats-reader';
 import { proposeRoundMatchups, reseededRounds, type ReseedBye } from '../../events/bracket-reseed';
@@ -494,14 +493,6 @@ export function scoreBracketPicks(
     decidedPickCount: [...scored.values()].filter((pick) => pick.outcome !== PickOutcome.PENDING).length,
     picks: scored,
   };
-}
-
-/** The bracket's final, its one game of the final's round (#2006); null while that round has not one game. */
-export function bracketFinal(bracket: readonly SportEventRoundMatchStructure[]): SportEventRoundMatchStructure | null {
-  // A bracket contest's: its final is where its links end (#3722).
-  const finalRounds = finalRoundsOfMatches(bracket, null);
-  const finals = bracket.filter((match) => finalRounds.has(match.roundNumber));
-  return soleItem(finals) ?? null;
 }
 
 /**

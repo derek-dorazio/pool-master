@@ -157,7 +157,7 @@ function primeMocks({
   favorites?: { favoriteSportLeagueIds?: string[] };
   profiles?: ReturnType<typeof buildChampionshipProfiles>;
 } = {}) {
-  getLeagueSettingsMock.mockResolvedValue(apiSuccess({ commissioners: [buildMemberUser()], favoriteSportLeagueIds: [], deleteRefusal: isActive ? LeagueDeleteRefusal.LEAGUE_ACTIVE : null, ...favorites }));
+  getLeagueSettingsMock.mockResolvedValue(apiSuccess({ commissioners: [buildMemberUser()], comingUpEmailLeadDays: 12, favoriteSportLeagueIds: [], deleteRefusal: isActive ? LeagueDeleteRefusal.LEAGUE_ACTIVE : null, ...favorites }));
   getCurrentChampionshipYearMock.mockResolvedValue(apiSuccess({ currentYear: 2026 }));
   listChampionshipProfilesMock.mockResolvedValue(apiSuccess(profiles));
   getCurrentUserMock.mockResolvedValue(apiSuccess({ user: buildCurrentUser({ isRootAdmin }) }));
@@ -1666,7 +1666,7 @@ describe('Favorite sports and event emails', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Favorite NBA' }));
     fireEvent.click(screen.getByRole('button', { name: 'Favorite WNBA' }));
     expect(screen.getByRole('button', { name: 'Favorite NBA' })).toHaveAttribute('aria-pressed', 'false');
-    getLeagueSettingsMock.mockResolvedValue(apiSuccess({ commissioners: [], favoriteSportLeagueIds: [WNBA.id, CHAMPIONS.id, PGA.id] }));
+    getLeagueSettingsMock.mockResolvedValue(apiSuccess({ commissioners: [], comingUpEmailLeadDays: 12, favoriteSportLeagueIds: [WNBA.id, CHAMPIONS.id, PGA.id] }));
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
 
     expect(await screen.findByText('3 sport leagues')).toBeInTheDocument();
@@ -1805,7 +1805,7 @@ describe('Favorite sports and event emails', () => {
     fireEvent.click(await screen.findByTestId('edit-event-emails-page-help'));
     const help = screen.getByTestId('edit-event-emails-page-help-callout');
     expect(help).toHaveTextContent('commissioners get an email once each of their events is ready for contests');
-    expect(help).not.toHaveTextContent('10 days');
+    expect(help).not.toHaveTextContent('days before');
     view.unmount();
 
     renderCommissionerTools();
@@ -1819,7 +1819,7 @@ describe('Favorite sports and event emails', () => {
     const view = renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
 
     fireEvent.click(await screen.findByTestId('edit-event-emails-page-help'));
-    expect(screen.getByTestId('edit-event-emails-page-help-callout')).toHaveTextContent('commissioners get an email about 10 days before each of their events. With no favorites');
+    expect(screen.getByTestId('edit-event-emails-page-help-callout')).toHaveTextContent('commissioners get an email about 12 days before each of their events. With no favorites');
     view.unmount();
 
     renderCommissionerTools();
@@ -1833,7 +1833,7 @@ describe('Favorite sports and event emails', () => {
     renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
 
     fireEvent.click(await screen.findByTestId('edit-event-emails-page-help'));
-    expect(screen.getByTestId('edit-event-emails-page-help-callout')).toHaveTextContent('commissioners get an email about 10 days before each of their events and another once it\'s ready for contests');
+    expect(screen.getByTestId('edit-event-emails-page-help-callout')).toHaveTextContent('commissioners get an email about 12 days before each of their events and another once it\'s ready for contests');
   });
 
   it('sends a commissioner who opens Favorite sports on an inactive league back to the read-only settings', async () => {

@@ -73,6 +73,7 @@ export function toGamePicksResponse(view: GamePicksView): GamePicksResponse {
     againstTheSpread: view.againstTheSpread,
     slate: slateDto(view.slate),
     survivor: view.survivor,
+    bracket: view.bracket,
     status: view.status,
     ownEntry: view.ownEntry,
     submitRefusal: view.submitRefusal,
@@ -157,6 +158,7 @@ export function toGamePickPreviewResponse(preview: GamesPreview): GamePickPrevie
     confidenceCount: preview.confidenceCount,
     confidenceValues: preview.confidenceValues,
     tiebreakerMatchId: preview.tiebreakerMatchId,
+    bracket: preview.bracket,
     games: preview.games.map((game) => toGamePickPreviewGameDto(game, finalRounds)),
   };
 }

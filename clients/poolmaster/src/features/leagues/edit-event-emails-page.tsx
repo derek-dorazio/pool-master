@@ -90,14 +90,14 @@ export function EditEventEmailsPage() {
           query={settingsQuery}
           testId="edit-event-emails-favorites"
         >
-          {(settings) => <FavoriteSportsForm favoriteSportLeagueIds={settings.favoriteSportLeagueIds} key={league.id} league={league} sports={sports} />}
+          {(settings) => <FavoriteSportsForm comingUpEmailLeadDays={settings.comingUpEmailLeadDays} favoriteSportLeagueIds={settings.favoriteSportLeagueIds} key={league.id} league={league} sports={sports} />}
         </QueryState>
       )}
     </QueryState>
   );
 }
 
-function FavoriteSportsForm({ favoriteSportLeagueIds, league, sports }: { favoriteSportLeagueIds: readonly string[]; league: LeagueDto; sports: EventEmailSport[] }) {
+function FavoriteSportsForm({ comingUpEmailLeadDays, favoriteSportLeagueIds, league, sports }: { comingUpEmailLeadDays: number; favoriteSportLeagueIds: readonly string[]; league: LeagueDto; sports: EventEmailSport[] }) {
   const navigate = useNavigate();
   const { locale } = useDisplayPreferences();
   const settingsPath = buildLeagueAdminPath(league.leagueCode);
@@ -132,7 +132,7 @@ function FavoriteSportsForm({ favoriteSportLeagueIds, league, sports }: { favori
   return (
     <HandWiredFormPage
       cancelTo={settingsPath}
-      help={describeFavoriteSportsPage(league)}
+      help={describeFavoriteSportsPage(league, formatNumber(comingUpEmailLeadDays, locale))}
       errorMessage={save.error !== null
         ? extractErrorMessage(save.error, { fallback: displayString('page.leagues.favoriteSportsSaveFailed') })
         : null}

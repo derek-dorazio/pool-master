@@ -52,12 +52,11 @@ import {
 } from '@poolmaster/shared/db';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import {
+  doesContestTakePicks,
   formatPersonName,
-  ContestEntryStatus,
-  ContestStatus,
   SQUARES_GRID_SIZE,
   ContestType,
-  contestEntrySlotStatus,
+  isEntrySubmittedOn,
   getTieredRosterSize,
   picksSlotBySlot,
   type ContestWithCoverage,
@@ -436,7 +435,7 @@ export class EntryReminders {
     const contestUrl = buildContestUrl(this.deps.appBaseUrl, league.leagueCode, contest.id);
     const event = buildEmailEventHeader(this.deps.appBaseUrl, sportEvent, sportEvent.sportLeagueName);
     const format = buildEmailContestFormat(this.deps.appBaseUrl, contest.contestType);
-    const entryCount = entries.filter((entry) => contestEntrySlotStatus(entry, due.entrySlotId) === ContestEntryStatus.SUBMITTED).length;
+    const entryCount = entries.filter((entry) => isEntrySubmittedOn(entry, due.entrySlotId)).length;
     for (const { user, standing } of recipients) {
       await this.deps.email.send('CONTEST_ENTRY_REMINDER', {
         to: emailRecipientOf(user),
@@ -532,7 +531,7 @@ export class EntryReminders {
     const submitted = new Set<string>();
     const drafts = new Map<string, EntryToRemind[]>();
     for (const entry of entries.filter((candidate) => !out.has(candidate.id))) {
-      const isSubmitted = contestEntrySlotStatus(entry, due.entrySlotId) === ContestEntryStatus.SUBMITTED;
+      const isSubmitted = isEntrySubmittedOn(entry, due.entrySlotId);
       for (const userId of ownersOf(entry)) {
         if (isSubmitted) submitted.add(userId);
         else drafts.set(userId, [...(drafts.get(userId) ?? []), entry]);
@@ -616,7 +615,7 @@ export class EntryReminders {
  * to pick, and the end of the email's quiet hours for one that has only just opened.
  */
 function checkAgainAt(template: EntryReminderTemplate, contest: ContestWithDraw, now: Date): Date | null | undefined {
-  if (contest.status !== ContestStatus.OPEN && contest.status !== ContestStatus.ACTIVE) return null;
+  if (!doesContestTakePicks(contest.status)) return null;
   if (contest.drawnAt !== undefined) return null;
   if (contest.openedAt === undefined) return undefined;
   const quietUntil = contest.openedAt.getTime() + template.quietHoursAfterOpened * HOUR_MS;
