@@ -66,23 +66,6 @@ export interface LeaderboardPickRow extends LeaderboardPickDetail {
   isDropped: boolean;
 }
 
-/**
- * The prediction an entry makes to break a tie (#606): what it asks for, the values on offer and
- * how one reads. A family with no prediction to make has none, and its entries submit without one.
- */
-export interface EntryTiebreakerUi {
-  /** The question, as the field's label: "Winning Score Relative to Par". */
-  label: string;
-  /** The empty choice: "Select score". */
-  placeholder: string;
-  /** The values an entry may choose, in the order offered. */
-  options: readonly number[];
-  /** How one value reads: "-12", "E". */
-  format: (value: number) => string;
-  /** A saved prediction in a sentence: "Winning score relative to par: -12". */
-  describe: (value: number) => string;
-}
-
 /** How a lineup reads its rounds and kick-offs, for a family that describes a team's games (#1748). */
 export interface LeaderboardContext {
   /** A round as the event's bracket screens name it: "Sweet 16". */

@@ -58,7 +58,7 @@ function SeasonCups() {
         <SectionRows>
           {cups.map((cup) => (
             <SectionRow
-              facts={describeCupStanding(cup, { squadId: viewer.mySquadId, isViewer: true })}
+              facts={describeCupStanding(cup, { squadId: viewer.mySquadId, isViewer: true }, displayPreferences.locale)}
               key={cup.id}
               name={cup.name}
               note={describeCupCrowning(cup, displayPreferences) ?? undefined}

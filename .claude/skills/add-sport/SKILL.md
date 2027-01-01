@@ -189,7 +189,7 @@ In order:
    `sportLeague`, `round`, `withdrawn`, `eventStart` and `eliminated` (each the generic word
    where the sport keeps none). A new family adds its block to
    `ContestEntryStandingPickDto`, its case to the API's `pickDetailOf`, and its columns and cells
-   to `SCORE_BLOCKS` (`features/contests/scoring-family-ui/entry-lineup.ts`); a new scoring
+   to `SCORE_BLOCKS` (`features/contests/components/scoring-families/entry-lineup.ts`); a new scoring
    definition adds its contest-setup inputs to `SCORING_SETTINGS_UI`. Both are exhaustive
    records. Use the `add-frontend-feature` skill.
    The public How to Play page and each league's Contest types page (the commissioner's menu

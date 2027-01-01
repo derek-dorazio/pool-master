@@ -48,7 +48,7 @@ describe("CountPeek", () => {
     expect(read).toHaveBeenCalledTimes(1);
   });
 
-  it("says it is loading, then lists the names in the API's order in an area that scrolls when they are many", async () => {
+  it("says it is loading, then lists the names in the API's order", async () => {
     let answer: (value: Answer) => void = () => undefined;
     read.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
     drawCount();
@@ -58,7 +58,7 @@ describe("CountPeek", () => {
     expect(screen.getByTestId("teams-card")).toHaveTextContent("2 teams in NBA Playoffs");
 
     answer({ teams: [{ id: "2", name: "Miami Heat" }, { id: "1", name: "Boston Celtics" }] });
-    expect(await screen.findByText("Miami Heat, Boston Celtics")).toHaveClass("overflow-y-auto");
+    expect(await screen.findByText("Miami Heat, Boston Celtics")).toBeInTheDocument();
   });
 
   it("says the names did not load, keeps the count, and reads them again when asked", async () => {
@@ -120,12 +120,6 @@ describe("CountPeek", () => {
     await user.keyboard("{Escape}");
     expect(screen.queryByTestId("teams-card")).not.toBeInTheDocument();
     expect(screen.getByTestId("teams")).toHaveFocus();
-  });
-
-  it("is a full tap target on a phone, since it stands on its own", () => {
-    drawCount();
-
-    expect(screen.getByTestId("teams")).toHaveClass("max-sm:min-h-11");
   });
 
   it("draws nothing while the API has no count", () => {

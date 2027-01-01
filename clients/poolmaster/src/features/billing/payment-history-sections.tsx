@@ -36,7 +36,7 @@ function PaymentLine({
       name={what}
       testId={testId}
       to={to}
-      value={formatMoneyCents(amountCents, locale)}
+      value={{ kind: 'figure', text: formatMoneyCents(amountCents, locale) }}
     />
   );
 }

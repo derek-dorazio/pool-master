@@ -14,11 +14,9 @@ import {
 } from '@/features/contests/use-contest-leaderboard';
 import {
   Countdown,
-  Eyebrow,
   HeroTile,
   LinkButton,
   QueryState,
-  EnumBadge,
   Text,
   Tile,
   formatDateTimeDisplay,
@@ -155,7 +153,7 @@ function LiveHero({
         </>
       )}
       edge="live"
-      eyebrow={<EnumBadge enum="ContestStatus" value={contest.status} />}
+      eyebrow={{ kind: 'status', enumName: 'ContestStatus', value: contest.status }}
       isHighlighted={isHighlighted}
       testId={testId}
       title={contest.name}
@@ -262,7 +260,7 @@ function OpenHero({
         </>
       )}
       edge="open"
-      eyebrow={<Eyebrow tone="inverse">{displayString('page.leagues.homeHeroesOpenForEntries', { contestType: formatContestTypeName(contest.contestType) })}</Eyebrow>}
+      eyebrow={displayString('page.leagues.homeHeroesOpenForEntries', { contestType: formatContestTypeName(contest.contestType) })}
       isHighlighted={isHighlighted}
       testId={testId}
       title={contest.name}

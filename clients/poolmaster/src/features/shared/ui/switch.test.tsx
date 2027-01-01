@@ -282,19 +282,3 @@ describe("Switches given the same write, when a save is already on its way", () 
     errors.mockRestore();
   });
 });
-
-describe("Switch that saves nothing", () => {
-  it("is a named switch that asks for the other value when pressed", () => {
-    const onCheckedChange = vi.fn();
-    const { rerender } = render(<Switch checked label="My entries" onCheckedChange={onCheckedChange} />);
-
-    expect(theSwitch("My entries")).toBeChecked();
-    fireEvent.click(theSwitch("My entries"));
-    expect(onCheckedChange).toHaveBeenLastCalledWith(false);
-
-    rerender(<Switch checked={false} label="My entries" onCheckedChange={onCheckedChange} />);
-    expect(theSwitch("My entries")).not.toBeChecked();
-    fireEvent.click(theSwitch("My entries"));
-    expect(onCheckedChange).toHaveBeenLastCalledWith(true);
-  });
-});

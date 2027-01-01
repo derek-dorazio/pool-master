@@ -31,7 +31,7 @@ export function ContestRow({
   isHighlighted?: boolean;
   name: string;
   /** A line about the contest for this list: who won it, why it doesn't count, the viewer's entry. */
-  note?: ReactNode;
+  note?: string;
   /** When it starts, or null when it has no event yet. */
   startsAt: string | null;
   /** The contest's status badge. */

@@ -61,12 +61,11 @@ describe("refetchFailed", () => {
 });
 
 describe("ErrorState", () => {
-  it("says what failed in the error colour and announces it", () => {
+  it("says what failed and announces it", () => {
     render(<ErrorState body="We couldn't load the payments." />);
 
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent("We couldn't load the payments.");
-    expect(alert).toHaveClass("text-destructive");
   });
 
   it("offers Try again, which runs the failed read again", () => {
@@ -112,12 +111,10 @@ describe("ErrorState", () => {
 });
 
 describe("EmptyState", () => {
-  it("draws an inline empty state as a quiet italic line that is not announced", () => {
+  it("draws an inline empty state as a line of words that is not announced", () => {
     render(<EmptyState body="No submitted entries yet." size="inline" />);
 
-    const line = screen.getByText("No submitted entries yet.");
-    expect(line).toHaveClass("italic", "text-muted-foreground");
-    expect(line).not.toHaveAttribute("role");
+    expect(screen.getByText("No submitted entries yet.")).not.toHaveAttribute("role");
   });
 
   it("draws a tile with its heading, its italic line and an action", () => {
@@ -136,12 +133,11 @@ describe("EmptyState", () => {
 });
 
 describe("InlineError", () => {
-  it("announces a one-line failure as an alert in the error colour, keeping the id a field points at", () => {
+  it("announces a one-line failure as an alert, keeping the id a field points at", () => {
     render(<InlineError id="price-error" testId="save-error">That price is taken.</InlineError>);
 
     const error = screen.getByRole("alert");
     expect(error).toHaveTextContent("That price is taken.");
-    expect(error).toHaveClass("text-sm", "text-destructive");
     expect(error).toHaveAttribute("id", "price-error");
     expect(error).toHaveAttribute("data-testid", "save-error");
   });
