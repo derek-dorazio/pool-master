@@ -50,7 +50,6 @@ export {
   formatDayDisplay,
   formatDateTimeDisplay,
   formatDateWords,
-  formatMonthYearDisplay,
   localeDisplayName,
   timeZoneGenericName,
   startToDateTimeLocalValue,
