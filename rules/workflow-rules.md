@@ -273,11 +273,18 @@ sections, each a list of lines the PR can tick:
   the DTO field or route it reads it from. Web-only is for layout, copy, display strings and
   behaviour that decides no fact (interaction, accessibility, the user's own `DataGrid` sort
   and filter); a fact with no API source makes the ticket full stack, and it goes to `main`.
-- **Pieces**, on a ticket that adds or changes a screen — a table mapping every element of
-  the screen to the shared piece that draws it. An element with no piece is listed as a raised
-  gap (an enhancement, a new component or an exception) with the link to its approval, not as a
-  build step, and a ticket with an unapproved gap is not ready to build (`react-ui-rules.md` §5
-  *A Page Is Made Of Shared Pieces; A Gap Is Raised, Never Built In Place*).
+- **Pieces**, on a ticket that adds or changes a screen — a table that defines each page in four
+  fixed parts, in this order (`react-ui-rules.md` §5 *A Page Is Made Of Shared Pieces; A Gap Is
+  Raised, Never Built In Place*):
+  1. **Template** — the one page template the page stands on, from the list in that section.
+  2. **Pieces** — each section and every other element of the screen, and the piece that draws it.
+  3. **Reads and writes** — the generated operation behind each.
+  4. **Built first** — every enhancement, new component or exception the page needs, each with the
+     link to its approval. An enhancement or a new component also names its own ticket and that
+     ticket's merged PR. "None" when there is none.
+
+  A ticket with no template named, an unapproved gap, or a *Built first* entry not yet merged is
+  not ready to build.
 - **Tests** — for each Scope line, the layer or layers that prove it (unit, data
   integration, contract verification, functional API, web unit or MSW integration, browser
   journey: `testing-rules.md` §2 *Test Layers*), plus a pinned query-count case for each list
@@ -1015,8 +1022,7 @@ implementation is underway, GitHub Issues is canonical for status.
 ### Webapp Direction
 
 The web frontend is a single role-based application: `clients/poolmaster`. The rebuild it
-replaced is finished — `clients/admin` is gone and the old web app is reference material
-under `clients/_archived/`, not a delivery target. Do not split functionality across
+replaced is finished, and the old web apps are gone. Do not split functionality across
 multiple React apps. The full statement is `architecture-rules.md` §1 *One web application*.
 
 ### Task Skills
