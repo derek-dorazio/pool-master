@@ -15,7 +15,8 @@
 import { EventGrouping, ProviderSeasonType, SeasonSlotStatus, SlotProviderMatchType, type MatchFormat, StartPrecision, type SlotKind } from '@poolmaster/contract';
 import type { CalendarWeek } from './calendar-weeks';
 import type { SlotWindow } from './sport-league-seasons';
-import { DAY_MS, dayOnlyDay } from './lock-time';
+import { DAY_MS } from './durations';
+import { dayOnlyDay } from './lock-time';
 import { seasonSlotDueAt } from './sport-event-status';
 
 /**

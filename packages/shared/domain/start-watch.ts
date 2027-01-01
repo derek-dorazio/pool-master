@@ -13,12 +13,10 @@
  *   A kickoff sent as a day only is missing its time (GAME_KICKOFF_MISSING), and never late.
  */
 import { explicitOrderValues, MatchStatus, ProviderSyncFindingKind, SeasonSlotStatus, SportEventStatus, StartPrecision, StartWatchAction, StartWatchActionOrder, StartWatchHorizon, StartWatchState } from '@poolmaster/contract';
+import { DAY_MS, HOUR_MS, MINUTE_MS } from './durations';
 import { gameOverdueExpectedEnd, OVERDUE_AFTER_MS } from './game-overdue';
 import { isMatchDecided } from './match-status';
 import { earliestStart, type StartWithPrecision } from './slot-matching';
-
-const MINUTE_MS = 60 * 1000;
-const HOUR_MS = 60 * MINUTE_MS;
 
 /** How long after a posted start a start still not under way is flagged: 30 minutes (#3063). */
 export const START_GRACE_MS = 30 * MINUTE_MS;
@@ -28,10 +26,10 @@ export const START_GRACE_MS = 30 * MINUTE_MS;
  * posted start: 24 hours, since a feed posts the next round's schedule hours after the last game
  * ends (#3063 pre-review S1).
  */
-const NEXT_START_GRACE_MS = 24 * HOUR_MS;
+const NEXT_START_GRACE_MS = DAY_MS;
 
 /** How far ahead the start watch looks: 48 hours (#3063). */
-const START_WATCH_HORIZON_MS = 48 * HOUR_MS;
+const START_WATCH_HORIZON_MS = 2 * DAY_MS;
 
 /**
  * How far ahead each Starting soon horizon reads (#3308): the next 2 days is the watch's own
@@ -39,7 +37,7 @@ const START_WATCH_HORIZON_MS = 48 * HOUR_MS;
  */
 const START_WATCH_HORIZONS_MS: Readonly<Record<StartWatchHorizon, number>> = {
   [StartWatchHorizon.NEXT_2_DAYS]: START_WATCH_HORIZON_MS,
-  [StartWatchHorizon.NEXT_7_DAYS]: 7 * 24 * HOUR_MS,
+  [StartWatchHorizon.NEXT_7_DAYS]: 7 * DAY_MS,
 };
 
 /**
