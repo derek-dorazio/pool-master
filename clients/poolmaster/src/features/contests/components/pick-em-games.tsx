@@ -3,9 +3,8 @@ import { PickEmMode, PickOutcome } from '@poolmaster/contract';
 import type { WriteRequest } from '@/lib/api-writes';
 import { Notice, PickChoiceSet, Text } from '@/features/shared/ui';
 import { GameCard, type GameCardOutcome, type GameSide, type GameSidePress } from './game-card';
-import { pickGameName, teamPollRank, teamSpread, type PickEmGame, type PickEmSide, type PickEmTeam, type PickEmWeek } from './pick-em-week';
+import { pickGameName, teamPollRank, teamSpread, type PickEmGame, type PickEmSide, type PickEmTeam, type PickEmWeek } from '../pick-em-week';
 import { gameNameLine, sideTeamLabel } from '@/lib/game-names';
-import { billedPickSides } from '@/lib/match-sides';
 
 /**
  * How a pick stands, as the API sends it once its game has locked. A survivor pick reads its week
@@ -21,9 +20,9 @@ function pickOutcome(pick: PickEmGame['pick']): GameCardOutcome | null {
 type PressOf<TAnswer, TRequest, TShown> = (game: PickEmGame, team: PickEmTeam) => GameSidePress<TAnswer, TRequest, TShown>;
 
 /** A game's side as the card draws it; null while its team is not known. */
-function gameSide<TAnswer, TRequest, TShown>(gamePicks: PickEmWeek, game: PickEmGame, side: PickEmSide | undefined, pressOf: PressOf<TAnswer, TRequest, TShown>): GameSide<TAnswer, TRequest, TShown> | null {
-  const team = side?.predictedTeam ?? null;
-  if (side === undefined || team === null) return null;
+function gameSide<TAnswer, TRequest, TShown>(gamePicks: PickEmWeek, game: PickEmGame, side: PickEmSide, pressOf: PressOf<TAnswer, TRequest, TShown>): GameSide<TAnswer, TRequest, TShown> | null {
+  const team = side.predictedTeam;
+  if (team === null) return null;
   return {
     id: team.sportEventParticipantId,
     name: team.name,
@@ -56,7 +55,7 @@ export function PickEmGames<TAnswer = never, TRequest extends WriteRequest = nev
   /** What a press on a team does: the pick it saves, or a setup preview's trial. */
   pressOf: PressOf<TAnswer, TRequest, TShown>;
 }) {
-  // The API sends the week's games in the order the screen lists them (#3140).
+  // The API sends the week's games in the order the screen lists them (#3140), and each game's sides in the order a schedule names them (#4406).
   const { games, slate } = gamePicks;
   if (games.length === 0) {
     return <Text as="p" data-testid="pick-em-no-games" variant="meta">{displayString('page.contests.gamesNoGames')}</Text>;
@@ -64,7 +63,6 @@ export function PickEmGames<TAnswer = never, TRequest extends WriteRequest = nev
   const list = (
     <ul className="grid gap-3 lg:grid-cols-2" data-testid="pick-em-games">
       {games.map((game) => {
-        const { first, second } = billedPickSides(game);
         const isTiebreakerGame = game.sportEventRoundMatchId === gamePicks.tiebreakerMatchId;
         return (
           <GameCard
@@ -76,7 +74,7 @@ export function PickEmGames<TAnswer = never, TRequest extends WriteRequest = nev
             notInSlate={!game.inSlate && slate !== null && slate.setAt !== null ? { topN: slate.rankedTopN } : null}
             outcome={pickOutcome(game.pick)}
             pickName={game.canPick && !isOneSet ? pickGameName(game) : undefined}
-            sides={[first, second].map((side) => gameSide(gamePicks, game, side, pressOf))}
+            sides={game.sides.map((side) => gameSide(gamePicks, game, side, pressOf))}
             startsAt={game.kickoff}
             status={game.status}
             testId={`pick-em-game-${game.roundNumber}-${game.matchNumber}`}
