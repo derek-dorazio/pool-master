@@ -38,7 +38,7 @@ import { contestRosterParticipantNoun } from './contest-sport';
 import { EntryDetailsToggle } from './entry-details-toggle';
 import { useOpenEntryRows } from './use-open-entry-rows';
 import { useLandOnEntry, useLinkedEntry } from './use-linked-entry';
-import { CONTEST_TYPE_ICONS } from './contest-type-icons';
+import { contestTypeRow } from './contest-type-table';
 import { SquaresBoardView } from './squares-board-view';
 import { SendReminderAction } from './send-reminder-action';
 import { firstEntryAction } from './start-entry-action';
@@ -50,8 +50,6 @@ import { useContestLeague } from './use-contest-league';
 import { useLiveContestQuery } from './use-contest-query';
 import { PickEmEntryPicks } from './pick-em-entry-picks';
 import { useSurvivorEntryPick } from './survivor-entry-pick';
-
-const BracketIcon = CONTEST_TYPE_ICONS[ContestType.BRACKET];
 
 /**
  * Whether an entry row of this contest opens to its picks on the entry list. A lineup's does, and
@@ -131,6 +129,8 @@ function EntryRow({
   // A bracket's own entries open their bracket from the icon before the name (#1753); the other
   // formats keep ✎ at the row's end.
   const editsFromIcon = isMine && canWithdraw && contest.contestType === ContestType.BRACKET;
+  // The icon is the contest's own type's, from the contest type table.
+  const EditIcon = contestTypeRow(contest.contestType).icon;
   const summary = (
     <div className="flex items-center justify-between gap-3">
       <span className="block min-w-0">
@@ -147,7 +147,7 @@ function EntryRow({
                 variant="icon"
               >
                 <Link title={displayString('page.contests.listEditBracket')} to={entryPath}>
-                  <BracketIcon aria-hidden size={16} />
+                  <EditIcon aria-hidden size={16} />
                 </Link>
               </Button>
             ) : null}

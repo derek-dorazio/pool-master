@@ -174,6 +174,8 @@ function contestFixture(overrides: Record<string, unknown> = {}) {
     leagueId: 'league-1',
     sport,
     name: 'Bohler Masters Tiered',
+    // A tiered contest's, as the API answers for its contest type.
+    membersPick: true,
     status: 'OPEN',
     contestType: 'TIERED',
     entryMethod: 'LINEUP',
@@ -1646,7 +1648,7 @@ describe('ContestEntryPage — a random-draw entry', () => {
     primeCommonMocks();
     getContestMock.mockResolvedValue({
       data: {
-        contest: contestFixture({ name: 'Masters Sweepstake', contestType: 'RANDOM_DRAW', entriesOpen: true }),
+        contest: contestFixture({ name: 'Masters Sweepstake', contestType: 'RANDOM_DRAW', membersPick: false, entriesOpen: true }),
       },
     });
     getSelectionStateMock.mockResolvedValue({ data: undrawnState() });
