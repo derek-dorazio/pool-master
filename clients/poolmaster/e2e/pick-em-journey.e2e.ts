@@ -252,11 +252,10 @@ test('act 3: a new member joins, picks every game of week 1, submits the week wi
   });
 
   await test.step(`type a tiebreaker of ${TIEBREAKER} total points and submit the week with the tiebreaker, in one request`, async () => {
-    await expect(page.getByTestId('pick-em-submit')).toBeDisabled();
-    await page.getByTestId('pick-em-tiebreaker-input').fill(String(TIEBREAKER));
-    await expect(page.getByTestId('pick-em-submit')).toBeEnabled();
+    await page.getByTestId('pick-em-finish-tiebreakerValue').fill(String(TIEBREAKER));
+    await expect(page.getByTestId('pick-em-finish-save')).toBeEnabled();
     const picksPath = await gamePicksPath();
-    const submitted = await submitAndRead<{ status: string; tiebreakerValue: number | null }>(page, 'pick-em-submit', 'POST', `${picksPath}/submit`);
+    const submitted = await submitAndRead<{ status: string; tiebreakerValue: number | null }>(page, 'pick-em-finish-save', 'POST', `${picksPath}/submit`);
     expect(submitted).toMatchObject({ status: 'SUBMITTED', tiebreakerValue: TIEBREAKER });
   });
 

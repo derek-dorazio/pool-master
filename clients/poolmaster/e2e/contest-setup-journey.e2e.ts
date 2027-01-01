@@ -334,7 +334,7 @@ async function completeEntry(page: Page, contestId: string, entryId: string): Pr
   // Each screen is known by a control only its loaded content shows, never a frame that renders
   // before its data: a lineup by its submit, a squares board by its first box.
   const lineup = page.getByTestId('contest-entry-submit');
-  const gamePicks = page.getByTestId('pick-em-submit').or(page.getByTestId('bracket-submit'));
+  const gamePicks = page.getByTestId('pick-em-finish-save').or(page.getByTestId('bracket-finish-save'));
   const draw = page.getByTestId('contest-entry-draw-pending');
   const squares = page.getByTestId('squares-box-0-0');
   // A screen can blank for a moment while it re-reads after the entry's write, so the screen is
@@ -372,7 +372,7 @@ async function completeEntry(page: Page, contestId: string, entryId: string): Pr
     // Until the entry can be submitted, the next game to pick is the first one with a team offered
     // and none picked yet: a bracket that reseeds after a round offers a later game's teams only
     // once that round is picked, and a survivor slot takes one pick, so its entry is ready sooner.
-    const submit = page.getByTestId('pick-em-submit').or(page.getByTestId('bracket-submit'));
+    const submit = page.getByTestId('pick-em-finish-save').or(page.getByTestId('bracket-finish-save'));
     const nextTeam = async (): Promise<Locator | undefined> => {
       for (const gameTestId of await gameTestIds()) {
         const teams = page.locator(`[data-testid^="${gameTestId}-team-"]`);
@@ -384,7 +384,7 @@ async function completeEntry(page: Page, contestId: string, entryId: string): Pr
       await clickAndWrite(page, team, 'PUT', selections);
       await expect(team.and(page.locator(PICKED))).toBeVisible();
     }
-    const tiebreaker = page.getByTestId('pick-em-tiebreaker-input').or(page.getByTestId('bracket-tiebreaker-input'));
+    const tiebreaker = page.getByTestId('pick-em-finish-tiebreakerValue').or(page.getByTestId('bracket-finish-tiebreakerValue'));
     if ((await tiebreaker.count()) > 0) await tiebreaker.fill('40');
     await expect(submit).toBeEnabled();
     expect(await clickAndWrite(page, submit, 'POST', `${selections}/entries/${entryId}/`)).toMatch(/\/submit$/);

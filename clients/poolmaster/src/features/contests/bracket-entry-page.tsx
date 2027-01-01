@@ -1,4 +1,3 @@
-import { ContestEntryStatus, PicksSubmitRefusal } from '@poolmaster/contract';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import type { ContestDetailDto, ContestEntryDetailDto, GamePicksResponse } from '@/lib/api';
 import {
@@ -10,15 +9,12 @@ import {
   StatStrip,
 } from '@/features/shared/ui';
 import { buildHowToPlayFormatPath } from '@/features/event-pages/event-page-paths';
-import { extractErrorMessage } from '@/lib/errors';
 import { BracketView } from './components';
 import { ContestEntryFrame } from './contest-header';
-import { EntryFinishCard } from './entry-finish-card';
-import { entryFinishStatus, entryStatusLine } from './entry-status-line';
-import { contestMatchNoun, contestParticipantNoun, contestScoreUnit, gamePickErrorValues } from './contest-sport';
-import { gameEntryFinish } from './game-entry-finish';
-import { bracketLinePick, gamePicksQueryOptions, saveGamePicksWrite, useGamePicks } from './use-game-picks';
-import { TiebreakerNumberField } from './tiebreaker-number-field';
+import { entryStatusLine } from './entry-status-line';
+import { contestMatchNoun, contestParticipantNoun, contestScoreUnit } from './contest-sport';
+import { GamePicksFinishSection } from './game-picks-finish-section';
+import { bracketLinePick, gamePicksQueryOptions, saveGamePicksWrite } from './use-game-picks';
 
 /**
  * A bracket contest's pick screen (#721): the viewer's own bracket to fill in and submit before
@@ -61,7 +57,7 @@ function canPickAny(gamePicks: GamePicksResponse): boolean {
   return gamePicks.games.some((game) => game.canPick);
 }
 
-/** The bracket to fill in, how far it is, and the Name and submit card. */
+/** The bracket to fill in, how far it is, and the Name and submit section. */
 function BracketPicks({ closesAt, contest, contestSeasonSlotId, entryId, gamePicks }: {
   /** When the bracket closes, as the page words it. */
   closesAt: string;
@@ -70,33 +66,10 @@ function BracketPicks({ closesAt, contest, contestSeasonSlotId, entryId, gamePic
   entryId: string;
   gamePicks: GamePicksResponse;
 }) {
-  const { card, name, tiebreaker } = useGamePicks({ contest, entryId, contestSeasonSlotId, savedName: gamePicks.entryName });
   const match = contestMatchNoun(contest.sport);
   const participant = contestParticipantNoun(contest.sport);
   const canPick = canPickAny(gamePicks);
-
-  const errorMessage = (error: Error | null, fallback: string) => (error
-    ? extractErrorMessage(error, { context: ['bracketEntry', 'gamePicks'], values: gamePickErrorValues(contest.sport), fallback })
-    : null);
-  const isSubmitted = gamePicks.status === ContestEntryStatus.SUBMITTED;
   const scoreUnit = contestScoreUnit(contest.sport);
-  const submits = canPick && !isSubmitted;
-  const {
-    cardError, hint, isChanged, press, tiebreakerInvalid, tiebreakerText,
-  } = gameEntryFinish({
-    card,
-    errorMessage,
-    gamePicks,
-    name,
-    refusalHint: (refusal) => (refusal === PicksSubmitRefusal.PICKS_INCOMPLETE
-      ? displayString('page.contests.bracketPickEvery', { match: match.one, n: gamePicks.gameCount - gamePicks.pickedCount })
-      : enumLabel('PicksSubmitRefusal', refusal)),
-    submitFallback: displayString('page.contests.bracketSubmitFailed'),
-    submits,
-    tiebreakerDraft: canPick ? tiebreaker.draft : null,
-    tiebreakerOpen: canPick,
-  });
-  const nameEditable = contest.entriesOpen;
 
   return (
     <>
@@ -129,40 +102,15 @@ function BracketPicks({ closesAt, contest, contestSeasonSlotId, entryId, gamePic
         />
       </SectionCard>
 
-      {canPick || nameEditable ? (
-        <EntryFinishCard
-          action={submits ? {
-            disabled: hint !== null || tiebreakerInvalid || !name.isValid || card.isBusy,
-            isBusy: card.isBusy,
-            label: displayString('page.contests.bracketSubmit'),
-            onClick: press,
-            testId: 'bracket-submit',
-          } : isChanged ? {
-            disabled: tiebreakerInvalid || !name.isValid || card.isBusy,
-            isBusy: card.isBusy,
-            label: displayString('page.contests.entrySave'),
-            onClick: press,
-            testId: 'bracket-save',
-          } : null}
-          error={cardError}
-          errorTestId="bracket-submit-error"
-          name={nameEditable ? { disabled: card.isBusy, onChange: name.onChange, testId: 'contest-entry-name-input', value: name.value } : null}
-          status={canPick ? entryFinishStatus({ closes: closesAt, hint, isSubmitted }) : enumLabel('ContestEntryStatus', gamePicks.status)}
-          statusTestId="bracket-finish-status"
-          testId="bracket-finish"
-        >
-          {canPick && gamePicks.tiebreaker ? (
-            <TiebreakerNumberField
-              disabled={card.isBusy}
-              label={displayString('page.contests.bracketTiebreaker', { unit: scoreUnit })}
-              range={gamePicks.tiebreaker}
-              onChange={tiebreaker.setDraft}
-              testId="bracket-tiebreaker-input"
-              text={tiebreakerText}
-            />
-          ) : null}
-        </EntryFinishCard>
-      ) : null}
+      <GamePicksFinishSection
+        contest={contest}
+        contestSeasonSlotId={contestSeasonSlotId}
+        entryId={entryId}
+        gamePicks={gamePicks}
+        submitLabel={displayString('page.contests.bracketSubmit')}
+        testId="bracket-finish"
+        tiebreakerLabel={displayString('page.contests.bracketTiebreaker', { unit: scoreUnit })}
+      />
     </>
   );
 }

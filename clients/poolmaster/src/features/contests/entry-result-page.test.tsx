@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ApiErrorKind } from '@poolmaster/contract';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { Route, Routes, useLocation } from 'react-router';
+import { DataMemoryRouter } from '@/test/data-memory-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ContestDetailDto, ContestEntryDetailDto, ContestEntryStandingDetailDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
@@ -55,12 +56,12 @@ function renderEntry({ contest, entry = entryDetail(), standing }: { contest: Co
   if (standing) mocks.getContestEntryStanding.mockResolvedValue({ data: standing });
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } })}>
-      <MemoryRouter initialEntries={[`/league/BIGDAWGS/contests/contest-1/entries/${entry.id}`]}>
+      <DataMemoryRouter initialEntries={[`/league/BIGDAWGS/contests/contest-1/entries/${entry.id}`]}>
         <Routes>
           <Route element={<ContestEntryPage />} path="/league/:leagueCode/contests/:contestId/entries/:entryId" />
           <Route element={<ContestDestination />} path="/league/:leagueCode/contests/:contestId" />
         </Routes>
-      </MemoryRouter>
+      </DataMemoryRouter>
     </QueryClientProvider>,
   );
 }

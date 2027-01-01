@@ -310,11 +310,10 @@ test('act 3: a new member joins, fills in the bracket, sees a changed pick clear
   });
 
   await test.step(`type a tiebreaker of ${TIEBREAKER} total points and submit the bracket with the tiebreaker, in one request`, async () => {
-    await expect(page.getByTestId('bracket-submit')).toBeDisabled();
-    await page.getByTestId('bracket-tiebreaker-input').fill(String(TIEBREAKER));
-    await expect(page.getByTestId('bracket-submit')).toBeEnabled();
+    await page.getByTestId('bracket-finish-tiebreakerValue').fill(String(TIEBREAKER));
+    await expect(page.getByTestId('bracket-finish-save')).toBeEnabled();
     const picksPath = await gamePicksPath();
-    const submitted = await submitAndRead<{ status: string; tiebreakerValue: number | null }>(page, 'bracket-submit', 'POST', `${picksPath}/submit`);
+    const submitted = await submitAndRead<{ status: string; tiebreakerValue: number | null }>(page, 'bracket-finish-save', 'POST', `${picksPath}/submit`);
     expect(submitted).toMatchObject({ status: 'SUBMITTED', tiebreakerValue: TIEBREAKER });
     // Submitting returns to the contest's page, which lists the entry as the member's, submitted.
     await expect(page.getByTestId(`contest-board-entry-${state.entryId}`)).toHaveAttribute('data-mine', 'true');
