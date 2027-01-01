@@ -15,7 +15,6 @@ import type {
   SquadRepository,
 } from '@poolmaster/shared/db';
 import {
-  CodedError,
   InvitationStatus,
   InviteType,
   LeagueMembershipStatus,
@@ -932,6 +931,8 @@ describe('InvitationService', () => {
         leagueId: 'league-1',
         inviteCode: 'valid-code',
         status: InvitationStatus.PENDING,
+        // Still open, so the refusal is the membership's and not the invitation's.
+        expiresAt: undefined,
       });
       const membershipRepo = createMockMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue(buildMembership({
@@ -954,7 +955,7 @@ describe('InvitationService', () => {
         domainEvents: testDomainEvents(),
       })), viaMemberRequest);
 
-      await expect(service.acceptInvitation('valid-code', 'existing-user')).rejects.toBeInstanceOf(CodedError);
+      await expect(service.acceptInvitation('valid-code', 'existing-user')).rejects.toMatchObject({ code: 'LEAGUE_ALREADY_MEMBER' });
       await deliverQueuedEmail();
       expect(mailDelivery.send).not.toHaveBeenCalled();
     });

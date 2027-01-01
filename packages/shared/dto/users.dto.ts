@@ -20,7 +20,7 @@
  */
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
-import { AccountLimit, AuthProvider, ColorScheme, PasswordResetLinkOutcome, TimeFormat, UserStatus, NAME_MAX_LENGTH, PASSWORD_MAX_LENGTH } from '@poolmaster/shared/domain';
+import { AccountLimit, AuthProvider, ColorScheme, PasswordResetLinkOutcome, TimeFormat, UserStatus, NAME_MAX_LENGTH, PASSWORD_MAX_LENGTH, LOCALE_MAX_LENGTH, TIME_ZONE_MAX_LENGTH } from '@poolmaster/shared/domain';
 import { EmailInputSchema, NewPasswordInputSchema, UsernameInputSchema } from './common.dto';
 
 export const UserStatusSchema = z.enum(UserStatus).describe(
@@ -108,7 +108,7 @@ const UserPreferencesUpdateRequestSchema = z.object({
     .string()
     .trim()
     .min(1)
-    .max(100)
+    .max(TIME_ZONE_MAX_LENGTH)
     .nullable()
     .optional()
     .describe('Preferred IANA timezone. Omit to leave unchanged; null to clear it.'),
@@ -116,7 +116,7 @@ const UserPreferencesUpdateRequestSchema = z.object({
     .string()
     .trim()
     .min(1)
-    .max(20)
+    .max(LOCALE_MAX_LENGTH)
     .nullable()
     .optional()
     .describe('Preferred locale. Omit to leave unchanged; null to clear it.'),

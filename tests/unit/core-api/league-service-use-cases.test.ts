@@ -85,7 +85,6 @@ describe('LeagueService — creating a league', () => {
 
     const attempt = serviceFor(world).createLeague({ createdBy: creator.id, name: 'Dup', leagueCode: 'TAKEN' });
 
-    await expect(attempt).rejects.toMatchObject({ code: 'LEAGUE_CODE_CONFLICT' });
     await expect(attempt).rejects.toMatchObject({ code: 'LEAGUE_CODE_CONFLICT', details: { field: 'leagueCode' } });
     expect(world.tables.leagues.where(() => true)).toHaveLength(1);
     expect(world.tables.memberships.where(() => true)).toHaveLength(0);
