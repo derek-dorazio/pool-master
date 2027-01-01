@@ -312,8 +312,9 @@ function buildEmailOwner(client: ClientFor<'email'>, claims: DueRowClaims) {
 }
 
 /**
- * The job queue owner: the queued jobs the runner claims, and what each job type is (#4422). Another owner's writer is handed
- * `enqueueAll` alone, which queues a job in the unit of work of the change that caused it.
+ * The job queue owner: the queued jobs the runner claims, and what each job type is (#4422).
+ * Another owner's writer is handed `enqueueAll` alone, which queues a job in the unit of work of
+ * the change that caused it.
  */
 function buildJobQueueOwner(client: ClientFor<'jobQueue'>, claims: DueRowClaims, tuning: SystemTuning) {
   const backgroundJobs: BackgroundJobRepository = new PrismaBackgroundJobRepository(client, claims, { errorMaxChars: tuning.jobs.errorMaxChars }, backgroundJobTypeDefinitions);
