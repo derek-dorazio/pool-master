@@ -16,7 +16,7 @@ describe("pool-master-3lo.15: shared Toast primitives", () => {
   });
 
   it.each(["default", "success", "danger"] as const)(
-    "draws a %s toast on an opaque card, so the page under it never shows through",
+    "says it is a %s toast",
     (tone) => {
       render(
         <ToastProvider>
@@ -25,7 +25,7 @@ describe("pool-master-3lo.15: shared Toast primitives", () => {
         </ToastProvider>,
       );
 
-      expect(screen.getByTestId("toast")).toHaveClass("bg-card");
+      expect(screen.getByTestId("toast")).toHaveAttribute("data-tone", tone);
     },
   );
 });

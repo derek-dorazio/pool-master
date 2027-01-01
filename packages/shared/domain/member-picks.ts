@@ -102,8 +102,6 @@ export type PredictionIssueKind = (typeof PredictionIssueKind)[keyof typeof Pred
 export const SelectionRejectCode = {
   /** Any selection in a random-draw contest, whose picks only the draw deals (#601). */
   DEALT_BY_DRAW: 'DEALT_BY_DRAW',
-  /** A budget selection of a participant with no price to spend against the cap (#93). */
-  PRICE_MISSING: 'PRICE_MISSING',
   /** The roster is full and the selection displaces nothing. */
   ENTRY_COMPLETE: 'ENTRY_COMPLETE',
   /** A tiered selection of a participant with no tier. */

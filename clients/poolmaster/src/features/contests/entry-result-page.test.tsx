@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { ApiErrorKind } from '@poolmaster/contract';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -63,12 +64,12 @@ function renderEntry({ contest, entry = entryDetail(), standing }: { contest: Co
   );
 }
 
-const refusal = (code: string, status: number) => ({ error: { error: { code, kind: 'CONFLICT', message: 'Refused.' } }, status });
+const refusal = (code: string, kind: ApiErrorKind) => ({ error: { error: { code, kind, message: 'Refused.' } } });
 
 beforeEach(() => {
   mocks.getLeague.mockResolvedValue({ data: bracketLeagueContextFixture() });
   // Nothing about the contest changes while a test watches it.
-  mocks.getContestStatus.mockResolvedValue(refusal('INTERNAL', 500));
+  mocks.getContestStatus.mockResolvedValue(refusal('INTERNAL_ERROR', 'INTERNAL'));
 });
 
 afterEach(() => {
@@ -199,7 +200,7 @@ describe('An entry\'s page once its picks have closed', () => {
   });
 
   it('says an entry never submitted has no results, with nothing to try again', async () => {
-    mocks.getContestEntryStanding.mockResolvedValue(refusal('CONTEST_ENTRY_NOT_FOUND', 404));
+    mocks.getContestEntryStanding.mockResolvedValue(refusal('CONTEST_ENTRY_NOT_FOUND', 'NOT_FOUND'));
     renderEntry({ contest: liveBracket() });
 
     expect(await screen.findByTestId('entry-result-not-submitted')).toHaveTextContent('This entry was not submitted, so it has no results.');
@@ -207,7 +208,7 @@ describe('An entry\'s page once its picks have closed', () => {
   });
 
   it('says picks are not revealed yet, with the way back and no retry, when the standing is refused before then', async () => {
-    mocks.getContestEntryStanding.mockResolvedValue(refusal('CONTEST_LEADERBOARD_PICKS_HIDDEN', 400));
+    mocks.getContestEntryStanding.mockResolvedValue(refusal('CONTEST_LEADERBOARD_PICKS_HIDDEN', 'CONFLICT'));
     renderEntry({ contest: liveBracket() });
 
     const hidden = await screen.findByTestId('entry-result-error');
@@ -218,7 +219,7 @@ describe('An entry\'s page once its picks have closed', () => {
 
   it('reads the standing again from Try again once its read has kept failing', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    mocks.getContestEntryStanding.mockResolvedValue(refusal('INTERNAL', 500));
+    mocks.getContestEntryStanding.mockResolvedValue(refusal('INTERNAL_ERROR', 'INTERNAL'));
     renderEntry({ contest: liveBracket() });
     await screen.findByTestId('entry-result-loading');
     await act(() => vi.advanceTimersByTimeAsync(60_000));
@@ -232,7 +233,7 @@ describe('An entry\'s page once its picks have closed', () => {
 
   it('offers the way back and no retry for an entry the contest does not have', async () => {
     renderEntry({ contest: liveBracket() });
-    mocks.getContestEntry.mockResolvedValue(refusal('CONTEST_ENTRY_NOT_FOUND', 404));
+    mocks.getContestEntry.mockResolvedValue(refusal('CONTEST_ENTRY_NOT_FOUND', 'NOT_FOUND'));
 
     const missing = await screen.findByTestId('contest-entry-not-found');
     expect(within(missing).getByRole('link', { name: 'Back to Big Dawgs Bracket' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-1');
@@ -241,7 +242,7 @@ describe('An entry\'s page once its picks have closed', () => {
 
   it('says the contest cannot be found, with the way back to the league, when its read says so', async () => {
     renderEntry({ contest: liveBracket() });
-    mocks.getContest.mockResolvedValue(refusal('CONTEST_NOT_FOUND', 404));
+    mocks.getContest.mockResolvedValue(refusal('CONTEST_NOT_FOUND', 'NOT_FOUND'));
 
     const notFound = await screen.findByTestId('contest-entry-not-found');
     expect(within(notFound).getByRole('link', { name: 'Back to the league' })).toHaveAttribute('href', '/league/BIGDAWGS');
@@ -383,7 +384,7 @@ describe('A weekly entry\'s page', () => {
     renderEntry({
       contest: pickEmContestFixture(weeks),
       entry: weeklyEntry({ shownSlotId: 'contest-slot-week-1', slots: [{ contestSeasonSlotId: 'contest-slot-week-1', status: 'DRAFT', editRefusal: 'NOT_SUBMITTED_IN_TIME' }] }),
-      standing: standingWith(pickEmPicks({ picks: [] })),
+      standing: standingWith(pickEmPicks({ picks: [] }), { slotMissed: true }),
     });
 
     expect(await screen.findByTestId('entry-result-missed-week')).toHaveTextContent('Not submitted before entries closed · scores nothing');
@@ -398,7 +399,8 @@ describe('A weekly entry\'s page', () => {
     renderEntry({
       contest: pickEmContestFixture({ ...weeks, contestType: 'SURVIVOR' }),
       entry: weeklyEntry({ shownSlotId: 'contest-slot-week-1' }),
-      standing: standingWith(picks, { totalText: '0', standing: { kind: 'SURVIVOR', alive, eliminatedInSlotId: null, livesLeft: null, currentWeekPick: null } }),
+      // A missed week is the API's answer for a survivor too; its body says how the week cost it.
+      standing: standingWith(picks, { slotMissed: picks.pick === null, totalText: '0', standing: { kind: 'SURVIVOR', alive, eliminatedInSlotId: null, livesLeft: null, currentWeekPick: null } }),
     });
 
     expect(await screen.findByTestId('entry-standing-survivor')).toHaveTextContent(`${game}${result}`);
@@ -473,7 +475,7 @@ describe('How often an entry\'s page reads', () => {
 
   it('reads a live entry\'s standing again by itself when the first read fails, so it never waits on Try again', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    mocks.getContestEntryStanding.mockResolvedValueOnce(refusal('INTERNAL', 500));
+    mocks.getContestEntryStanding.mockResolvedValueOnce(refusal('INTERNAL_ERROR', 'INTERNAL'));
     renderEntry({ contest: contest('ACTIVE') });
     await screen.findByTestId('entry-result-loading');
     mocks.getContestEntryStanding.mockResolvedValue({ data: bracketStandingFixture() });
@@ -484,11 +486,11 @@ describe('How often an entry\'s page reads', () => {
   });
 
   it.each([
-    ['an entry never submitted', 'CONTEST_ENTRY_NOT_FOUND', 404, 'entry-result-not-submitted'],
-    ['picks not revealed yet', 'CONTEST_LEADERBOARD_PICKS_HIDDEN', 409, 'entry-result-error'],
-  ])('reads the standing once when the answer is %s, since another read says the same', async (_case, code, status, testId) => {
+    ['an entry never submitted', 'CONTEST_ENTRY_NOT_FOUND', 'NOT_FOUND', 'entry-result-not-submitted'],
+    ['picks not revealed yet', 'CONTEST_LEADERBOARD_PICKS_HIDDEN', 'CONFLICT', 'entry-result-error'],
+  ] as const)('reads the standing once when the answer is %s, since another read says the same', async (_case, code, kind, testId) => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    mocks.getContestEntryStanding.mockResolvedValue(refusal(code, status));
+    mocks.getContestEntryStanding.mockResolvedValue(refusal(code, kind));
     renderEntry({ contest: contest('ACTIVE') });
     await screen.findByTestId(testId);
 

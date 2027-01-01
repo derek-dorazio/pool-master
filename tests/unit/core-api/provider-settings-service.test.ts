@@ -1,3 +1,4 @@
+import { Credential } from '../../../packages/core-api/src/core/config';
 import { ProviderCode, ProviderSyncKind, ProviderSyncStart, ProviderWebhookEventSet, Sport, type ProviderLeagueSettings, type ProviderSettings, type SportConfig } from '@poolmaster/shared/domain';
 import type { ProviderSettingsRepository } from '@poolmaster/shared/db';
 import type { StatsReadingLeague } from '../../../packages/core-api/src/modules/sport-catalog/clutch-card-offering-reader';
@@ -83,7 +84,7 @@ async function setup({ secret, rows = [balldontlieTestProvider({ webhooksEnabled
     findLeague: (id: string) => repository.rowsNow().flatMap((provider) => provider.leagues.filter((league) => league.id === id).map((league) => ({ provider, league }))).at(0),
   };
   const logger = fakeLogger();
-  const webhooks = new ProviderWebhookSwitch(repository, secret === undefined ? {} : { [ProviderCode.BALLDONTLIE]: secret });
+  const webhooks = new ProviderWebhookSwitch(repository, secret === undefined ? {} : { [ProviderCode.BALLDONTLIE]: new Credential(secret) });
   const clutchCards = {
     holdLeaguesReadingStatsFrom: jest.fn().mockResolvedValue(readingStats.map(({ contests, ...league }) => ({ ...league, unfinishedCount: contests.length }))),
     findUnfinishedPlayerPickContests: jest.fn((ids: readonly string[]) => {

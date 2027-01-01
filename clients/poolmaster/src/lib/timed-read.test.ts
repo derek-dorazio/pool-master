@@ -1,6 +1,7 @@
 import { queryOptions } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
 import { getBracketLeaderboardOptions, getContestOptions, getContestStatusOptions } from '@/lib/api';
+import { refusedByTheApi } from '@/test/refused-by-the-api';
 import { asOfRead, timedRead, type CheckTimes } from './timed-read';
 
 const REQUEST = { path: { contestId: 'contest-1' } };
@@ -29,6 +30,12 @@ describe('timedRead', () => {
 
   it('asks again whenever the tab is looked at again', () => {
     expect(board.refetchOnWindowFocus).toBe('always');
+  });
+
+  it('asks again at once for a read that failed, three times over, and never for one the API refused', () => {
+    expect([0, 1, 2, 3].map((failures) => board.retry(failures, refusedByTheApi('INTERNAL')))).toEqual([true, true, true, false]);
+    expect(board.retry(0, new TypeError('Failed to fetch'))).toBe(true);
+    expect(board.retry(0, refusedByTheApi('NO_ACCESS'))).toBe(false);
   });
 
   it('reads the times under the key an answer keeps them in', () => {

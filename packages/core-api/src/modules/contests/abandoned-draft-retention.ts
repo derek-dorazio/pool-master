@@ -18,6 +18,7 @@ export class AbandonedDraftRetention implements NightlyCleanupStep {
 
   constructor(
     private readonly contests: Pick<ContestRepository, 'deleteAbandonedDraftsBatch'>,
+    private readonly batchSize: number,
     private readonly logger?: FastifyBaseLogger,
   ) {}
 
@@ -32,7 +33,7 @@ export class AbandonedDraftRetention implements NightlyCleanupStep {
       const batch = await this.contests.deleteAbandonedDraftsBatch(cutoff, limit);
       for (const draft of batch) leagueIds.add(draft.leagueId);
       return batch.length;
-    });
+    }, this.batchSize);
     if (deleted > 0) {
       this.logger?.info({
         action: 'nightlyCleanup.abandonedDraftContests.deleted',

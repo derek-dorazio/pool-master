@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useSearchParams } from 'react-router';
-import { ContestFormat, ContestOpening, ContestType, sportVocabulary } from '@poolmaster/contract';
+import { ContestFormat, ContestOpening, sportVocabulary, type ContestType } from '@poolmaster/contract';
 import { getEventOptions, listContestConfigTemplateChoicesOptions, type ContestConfigTemplateChoiceDto, type ContestConfigTemplateChoiceListResponse, type ContestOfferingDto, type LeagueDto, type SportEventResponse } from '@/lib/api';
 import { tieredRosterSizeFor } from '../contest-rules/by-tier-rules';
 import { EMPTY_CONTEST_RULES, type ContestRulesBounds } from '../contest-rules/rules-module';
@@ -45,7 +45,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     defaultValues: {
       contestName: '',
       selectedTemplateId: '',
-      contestType: ContestType.TIERED,
+      contestType: null,
       sportEventId,
       sportEventRoundMatchGameId: '',
       startingSlotId: '',
@@ -56,8 +56,6 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   const values = form.watch();
   const { selectedTemplateId, contestType, sportEventRoundMatchGameId, startingSlotId } = values;
   const [isNameEdited, setIsNameEdited] = useState(false);
-  // Whether a format is chosen: the sections after Format, and Create, wait for one (#3960).
-  const [isFormatChosen, setIsFormatChosen] = useState(false);
   // The format whose default preset was applied last: applied when its presets arrive and again on
   // switching back to it; while it stays, Custom stays Custom.
   const defaultPresetAppliedFor = useRef<string | null>(null);
@@ -128,9 +126,10 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     [eventOfferings, selectedTemplateId],
   );
   const selectedOffering = templateOfferings.find((offering) => offering.startingSlotId === startingSlotId) ?? templateOfferings.at(0) ?? null;
-  // A squares contest's games: read once a squares contest's event is chosen.
-  const squaresGames = useSquaresGameChoices(contestType === ContestType.SQUARES ? selectedEvent : null);
-  const isSquaresGameMissing = contestType === ContestType.SQUARES
+  // Whether the contest is made on one game is the API's answer, on its offering (#4378): its games are read once it is.
+  const needsGame = selectedOffering?.needsGame ?? false;
+  const squaresGames = useSquaresGameChoices(needsGame ? selectedEvent : null);
+  const isSquaresGameMissing = needsGame
     && !squaresGames.games.some((choice) => choice.sportEventRoundMatchGameId === sportEventRoundMatchGameId);
   // The chosen event's sport league: only its own presets are offered, so the presets wait for an
   // event.
@@ -156,11 +155,10 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     return hasSlots ? templatesQuery.data : [];
   }, [hasLeague, hasSlots, selectedEvent, templatesQuery.data]);
   // The tiers the contest picks from: a Clutch Card's are its starting slot's player set (#2054).
-  const pickSet = selectedEvent === null ? null : pickSetOf(selectedEvent, contestType, selectedOffering?.startingSlotId ?? null);
+  const pickSet = selectedEvent === null || contestType === null ? null : pickSetOf(selectedEvent, contestType, selectedOffering?.startingSlotId ?? null);
   const tierCount = pickSet?.tierCount ?? 0;
   // The event's salary cap, which every budget contest on it plays under; null until it is priced.
   const salaryCap = selectedEvent?.pricing?.salaryCap ?? null;
-  const isBudgetUnavailable = selectedEvent !== null && salaryCap === null;
   // Each format's presets: the templates whose rules are that format's, with an offering on the
   // event that can open now.
   const presetsFor = useCallback(
@@ -172,7 +170,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     }),
     [offeredTemplateIds, offeredTemplates],
   );
-  const presets = useMemo(() => presetsFor(contestType), [presetsFor, contestType]);
+  const presets = useMemo(() => (contestType === null ? [] : presetsFor(contestType)), [presetsFor, contestType]);
   // Whether the contest type scores an entry's picks: the API's format on its templates (#2192).
   // A type with no presets for the event reads as not scoring picks; every offered type has templates today.
   const scoresPicks = presets.some((preset) => preset.contestFormat === ContestFormat.PREDICTION);
@@ -183,8 +181,9 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     () => ({ limits: selectedTemplate?.rulesLimits ?? null, fixedEntryLimit: selectedTemplate?.fixedEntryLimit ?? null, tieredRosterChoices: tieredRosterChoices ?? [] }),
     [selectedTemplate, tieredRosterChoices],
   );
-  const parsedRules = parseContestRules(values, contestType, rulesBounds, participant);
-  const rulesError = parsedRules.error;
+  // Nothing to read until a format is chosen.
+  const parsedRules = contestType === null ? null : parseContestRules(values, contestType, rulesBounds, participant);
+  const rulesError = parsedRules?.error ?? null;
   // The chosen setup's scoring settings (#2018): its definition is the contest's, and a pick'em's
   // pick basis is its template's (#2378).
   // A setup is the contest's only while it is of the contest type the form holds: changing the
@@ -236,12 +235,6 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     });
   }, [presetValues, presetsFor, setFormValues]);
 
-  // The commissioner's choice of format: the sections after Format show from then on.
-  const chooseFormat = useCallback((format: CreatableContestType) => {
-    setIsFormatChosen(true);
-    selectFormat(format);
-  }, [selectFormat]);
-
   // The slot a contest of the chosen setup starts at, when it can start at more than one.
   const selectStartingSlot = useCallback((next: string) => {
     setFormValues({ startingSlotId: next });
@@ -258,7 +251,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   // A chosen format starts on its default preset once its presets arrive; while it stays, Custom
   // stays Custom. A preset the commissioner or the link chose stands.
   useEffect(() => {
-    if (!isFormatChosen || offeredTemplates === undefined || !presets.length) {
+    if (contestType === null || offeredTemplates === undefined || !presets.length) {
       return;
     }
     const appliedFor = `${presetsKey}/${contestType}`;
@@ -273,7 +266,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     if (defaultPreset) {
       selectPreset(defaultPreset.id);
     }
-  }, [contestType, form, isFormatChosen, offeredTemplates, presets, presetsKey, selectPreset]);
+  }, [contestType, form, offeredTemplates, presets, presetsKey, selectPreset]);
 
   // What the link starts on is settled once, when the offerings and the event's templates arrive:
   // a template's format and preset, at its slot, else a format the event offers. A template or
@@ -288,7 +281,6 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     if (format === undefined) {
       return;
     }
-    setIsFormatChosen(true);
     const preset = templateOffering === undefined ? undefined : presetsFor(format).find((template) => template.id === templateOffering.templateId);
     if (preset === undefined) {
       selectFormat(format);
@@ -307,8 +299,12 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   // among the presets it does (#802): every contest starts from one (#2014).
   useEffect(() => {
     const templateId = form.getValues('selectedTemplateId');
-    const offered = presetsFor(form.getValues('contestType'));
-    if (offeredTemplates === undefined || offered.some((template) => template.id === templateId)) {
+    const format = form.getValues('contestType');
+    if (format === null || offeredTemplates === undefined) {
+      return;
+    }
+    const offered = presetsFor(format);
+    if (offered.some((template) => template.id === templateId)) {
       return;
     }
     const preset = defaultPresetOf(offered);
@@ -322,8 +318,12 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   // count" starts at the default for the chosen event's tiers) is set when the event's bounds or
   // the preset's rules arrive, as the contest type's rules module says.
   useEffect(() => {
+    const format = form.getValues('contestType');
+    if (format === null) {
+      return;
+    }
     const preset = presets.find((template) => template.id === form.getValues('selectedTemplateId'));
-    const next = contestRulesOf(form.getValues('contestType')).followEvent?.(form.getValues(), preset?.configuration ?? null, rulesBounds) ?? null;
+    const next = contestRulesOf(format).followEvent?.(form.getValues(), preset?.configuration ?? null, rulesBounds) ?? null;
     if (next !== null) {
       setFormValues(next);
     }
@@ -339,7 +339,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   }, [form, isNameEdited, suggestedName]);
 
   // The sentence members read about the contest: its rules, how picks score, and its entries.
-  const memberRules = parsedRules.configuration && setup !== null && parsedScoring?.draft
+  const memberRules = parsedRules?.configuration && setup !== null && parsedScoring?.draft
     ? membersWillSeeRules(parsedRules.configuration, parsedScoring, {
       participant,
       salaryCap,
@@ -353,8 +353,6 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     eventOfferings,
     eventQuery,
     form,
-    isBudgetUnavailable,
-    isFormatChosen,
     isSquaresGameMissing,
     memberRules,
     nextSlotName,
@@ -369,11 +367,11 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     rulesBounds,
     rulesError,
     /** The rules as they stand, or null while they don't read: what the picks preview draws. */
-    rulesConfiguration: rulesError === null ? parsedRules.configuration : null,
+    rulesConfiguration: parsedRules?.configuration ?? null,
     salaryCap,
     scoringSettingsUi,
     scoresPicks,
-    selectFormat: chooseFormat,
+    selectFormat,
     selectPreset,
     selectStartingSlot,
     selectedEvent,

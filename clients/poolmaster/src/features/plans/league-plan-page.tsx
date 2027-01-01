@@ -8,11 +8,9 @@ import { apiWrite, useWrite } from '@/lib/api-writes';
 import { useSportLeaguesQuery } from '@/features/contest-types/use-sport-leagues-query';
 import { leagueReads } from '@/features/leagues/league-cache';
 import { ActiveLeaguePage } from '@/features/leagues/active-league-page';
-import { Notice, Button, Chip, ErrorState, FactList, formatDateDisplay, formatNumber, HelpTip, LoadingState, PageHeader, SectionBody, SectionCard, SectionNote, SectionRow, SectionRows, useDisplayPreferences, Row } from '@/features/shared/ui';
-import { FeatureList } from './feature-list';
-import { PlanCards } from './plan-cards';
-import { PlanComparisonTable } from './plan-comparison-table';
-import { buildFeatureLines } from './plan-highlights';
+import { Notice, Button, ErrorState, FactList, formatDateDisplay, formatNumber, LoadingState, PageHeader, SectionBody, SectionCard, SectionNote, SectionRow, SectionRows, useDisplayPreferences } from '@/features/shared/ui';
+import { FeatureList, PlanCards, PlanComparisonTable, type PlanCardAction } from './components';
+import { buildFeatureLines, buildPlanCards } from './plan-highlights';
 import { leaguePlanUsageReads, useLeaguePlanUsageQuery } from './use-league-plan-usage-query';
 import { useLeaguePlansQuery } from './use-league-plans-query';
 import { customerLeagueReads } from '@/features/root-admin/use-customers-query';
@@ -135,33 +133,33 @@ function LeaguePlanView({ league }: { league: LeagueDto }) {
           ) : null}
 
           <PlanCards
-            featureGroups={featureGroups}
-            plans={plans}
-            renderAction={(plan) => {
-              if (plan === current.plan) {
-                return <Row><Chip data-testid={`league-plan-card-${plan}-current`} tone="active">{displayString('page.plans.leaguePlanYourPlan')}</Chip></Row>;
-              }
-              const change = planChanges.find((each) => each.plan === plan);
-              // Until the league's usage loads, no move is offered: what it would do is not known yet.
-              if (!change) {
-                return null;
-              }
-              // A plan not offered yet (Platinum) only a root admin may set; the API says which.
-              if (!change.selectable) {
-                return <Row><Chip data-testid={`league-plan-card-${plan}-coming-soon`}>{displayString('page.plans.leaguePlanComingSoon')}</Chip></Row>;
-              }
-              const isHigher = change.isUpgrade;
-              return (
-                <Button
-                  data-testid={`league-plan-card-${plan}-move`}
-                  disabled={save.isPending}
-                  onClick={() => choose(plan)}
-                  variant={isHigher ? 'primary' : 'secondary'}
-                >
-                  {isHigher ? displayString('page.plans.leaguePlanMoveUpTo', { plan: enumLabel('LeaguePlan', plan) }) : displayString('page.plans.leaguePlanMoveTo', { plan: enumLabel('LeaguePlan', plan) })}
-                </Button>
-              );
-            }}
+            cards={buildPlanCards({
+              actionFor: (plan): PlanCardAction | null => {
+                if (plan === current.plan) {
+                  return { kind: 'mark', words: displayString('page.plans.leaguePlanYourPlan'), isCurrent: true, testId: `league-plan-card-${plan}-current` };
+                }
+                const change = planChanges.find((each) => each.plan === plan);
+                // Until the league's usage loads, no move is offered: what it would do is not known yet.
+                if (!change) {
+                  return null;
+                }
+                // A plan not offered yet (Platinum) only a root admin may set; the API says which.
+                if (!change.selectable) {
+                  return { kind: 'mark', words: displayString('page.plans.leaguePlanComingSoon'), testId: `league-plan-card-${plan}-coming-soon` };
+                }
+                return {
+                  kind: 'opens',
+                  label: change.isUpgrade ? displayString('page.plans.leaguePlanMoveUpTo', { plan: enumLabel('LeaguePlan', plan) }) : displayString('page.plans.leaguePlanMoveTo', { plan: enumLabel('LeaguePlan', plan) }),
+                  opens: () => choose(plan),
+                  isMain: change.isUpgrade,
+                  isHeld: save.isPending,
+                  testId: `league-plan-card-${plan}-move`,
+                };
+              },
+              featureGroups,
+              locale: displayPreferences.locale,
+              plans,
+            })}
           />
 
           <SectionCard bare help={displayString('page.plans.leaguePlanYourPlanIs')} testId="league-plan-compare" title={displayString('page.plans.leaguePlanComparePlans')}>
@@ -308,11 +306,7 @@ function PlanChangeWarnings({
         <FeatureList
           features={buildFeatureLines(effects.hiddenFeatures, featureGroups, false)}
           label={displayString('page.plans.leaguePlanLockedOn', { plan: label })}
-          labelAside={(
-            <HelpTip label={displayString('page.plans.leaguePlanAboutLockedOn', { plan: label })} testId="league-plan-confirm-locked-help">
-              {displayString('page.plans.leaguePlanTheyComeBack')}
-            </HelpTip>
-          )}
+          labelHelp={{ about: displayString('page.plans.leaguePlanAboutLockedOn', { plan: label }), text: displayString('page.plans.leaguePlanTheyComeBack') }}
           removed
           testId="league-plan-confirm-locked"
         />

@@ -21,7 +21,21 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import { isActiveSquadMembership, ContestEntryStatus, ContestType, contestEntrySlotStatus, contestRoundCoverage, contestSetChoice, entryOnlySlotOf, isInField, isRosterContestType, rosterSubmitRefusal, SelectionRejectCode } from '@poolmaster/shared/domain';
+import {
+  isActiveSquadMembership,
+  ContestEntryStatus,
+  ContestType,
+  contestEntrySlotStatus,
+  contestRoundCoverage,
+  contestSetChoice,
+  entryOnlySlotOf,
+  isInField,
+  isRosterContestType,
+  rosterSubmitRefusal,
+  SelectionRejectCode,
+  ParticipantPickRefusal,
+  participantPickRefusal,
+} from '@poolmaster/shared/domain';
 import {
   type SportEventRow,
   rosterPickPoolOf,
@@ -166,9 +180,8 @@ export class EntryPickChangeService {
         if (picks.some((pick) => pick.sportEventParticipantId === sportEventParticipantId)) return null;
         const selectionParticipant = values.selectionParticipants.find((row) => row.sportEventParticipantId === sportEventParticipantId)
           ?? change.selectionParticipant;
-        if (!selectionParticipant.isAvailable) {
-          throw selectionErrors.participantUnavailable(sportEventParticipantId, selectionParticipant.status);
-        }
+        const refusal = participantPickRefusal(selectionParticipant, { needsPrice: showsPrice(change.contestType) });
+        if (refusal !== null) throw participantRefusedError(refusal, sportEventParticipantId);
         const outcome = engine.evaluate({
           participant: selectionParticipant,
           existingPicks: picks.map(toEntryPick),
@@ -485,13 +498,18 @@ function rejectionError(
       return selectionErrors.dealtByDraw(request.contestId);
     case SelectionRejectCode.ENTRY_COMPLETE:
       return selectionErrors.entryComplete(request.entryId, request.rosterSize);
-    case SelectionRejectCode.PRICE_MISSING:
-      return selectionErrors.priceMissing(request.participantId);
     case SelectionRejectCode.TIER_MISSING:
       return selectionErrors.tierMissing(request.participantId);
     case SelectionRejectCode.TIER_NOT_FOUND:
       return selectionErrors.tierNotInSet(rejection.tierNumber, request.contestId);
   }
+}
+
+/** The error a pick of a participant who cannot be picked answers with. */
+function participantRefusedError(refusal: ParticipantPickRefusal, sportEventParticipantId: string): CodedError {
+  return refusal === ParticipantPickRefusal.NO_PRICE
+    ? selectionErrors.priceMissing(sportEventParticipantId)
+    : selectionErrors.participantUnavailable(sportEventParticipantId, refusal);
 }
 
 /**

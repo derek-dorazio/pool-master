@@ -38,7 +38,7 @@ import { useMyTeamOwners } from './use-my-team-owners';
 export function MyTeamPage() {
   const { leagueCode = '' } = useParams<{ leagueCode: string }>();
   const logger = getLogger().child({ feature: 'my-team-page' });
-  const { query: leagueQuery, league, viewer } = useLeagueContext(leagueCode);
+  const { query: leagueQuery, changeRefusal, league, viewer } = useLeagueContext(leagueCode);
   const leagueId = league?.id ?? '';
   const myTeamQuery = useLeagueSquadQuery(leagueId, viewer.mySquadId);
   const myTeam = myTeamQuery.data ?? null;
@@ -84,7 +84,7 @@ export function MyTeamPage() {
     return (
       <section className="space-y-6" data-testid="my-team-page">
         {viewer.isMember ? (
-          <CreateTeamForm isInactiveLeague={isInactiveLeague} leagueCode={leagueCode} leagueId={leagueId} />
+          <CreateTeamForm changeRefusal={changeRefusal} leagueCode={leagueCode} leagueId={leagueId} />
         ) : (
           <EmptyState
             action={<LinkButton to={buildLeagueTeamsPath(leagueCode)} variant="secondary">{displayString('page.teams.myTeamSeeEveryMember')}</LinkButton>}

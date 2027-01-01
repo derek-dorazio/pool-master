@@ -17,6 +17,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { inMemoryRuntimeConfigs } from '../../support/in-memory-runtime-configs';
 import { fakeUserRepo } from '../../support/repo-fakes';
 import { testDomainEvents } from '../../support/domain-events';
+import { TEST_TUNING } from '../../support/system-config';
 
 const ADMIN: User = {
   id: '6f7c1c55-58a4-4bd4-8a2a-0b8e3f1f4a01',
@@ -32,7 +33,7 @@ const ADMIN: User = {
 async function buildService() {
   const runtimeConfigs = inMemoryRuntimeConfigs();
   const logger = fakeLogger();
-  const settings = new AppSettingsService({
+  const settings = new AppSettingsService({ refreshIntervalMs: TEST_TUNING.checkEvery.fastMs,
     repository: runtimeConfigs,
     groups: SETTINGS_GROUPS,
     env: { POOLMASTER_ENVIRONMENT: 'prod' },
@@ -74,7 +75,7 @@ describe('PlatformSettingsService', () => {
   it('answers a group another server task saved a moment ago with that save\'s version, read from the database, so a save made from it is not refused as a conflict', async () => {
     const { runtimeConfigs, service } = await buildService();
     // Another task, on the same database, saves first; this task's cache has not refreshed yet.
-    const other = new AppSettingsService({ repository: runtimeConfigs, groups: SETTINGS_GROUPS, env: { POOLMASTER_ENVIRONMENT: 'prod' }, logger: fakeLogger() });
+    const other = new AppSettingsService({ refreshIntervalMs: TEST_TUNING.checkEvery.fastMs, repository: runtimeConfigs, groups: SETTINGS_GROUPS, env: { POOLMASTER_ENVIRONMENT: 'prod' }, logger: fakeLogger() });
     await other.load();
     const otherService = calledVia(new PlatformSettingsService({ settings: other, runtimeConfigs, users: fakeUserRepo(), logger: fakeLogger(), domainEvents: testDomainEvents() }), viaAdmin());
     const first = await otherService.get('EMAIL_CONFIG');

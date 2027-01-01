@@ -1,0 +1,46 @@
+import { emailFormatImagePath } from '@poolmaster/contract';
+import { CONTEST_TYPES } from '@/features/contests/contest-type-table';
+import { renderToStaticMarkup } from 'react-dom/server';
+import themeCss from '@/styles/globals.css?raw';
+import { FormatIllustration } from './illustrations';
+
+/**
+ * The How to Play pictures as system email shows them (`rules/ux-rules.md` §14 *System Email*): email can't
+ * show SVG, so `scripts/render-email-images.mjs` draws each one to the file email links to, and a
+ * test fails when a picture changed and its file was not drawn again. Not part of the app's
+ * bundle: only that script and its test load it. A sport's header is its photo, committed under
+ * `public/email/sports/<the sport's URL segment>.jpg` with a source note (#2042): never drawn.
+ */
+export interface EmailIllustration {
+  /** Where it is served, from `emailFormatImagePath`. */
+  path: string;
+  width: number;
+  height: number;
+  /** What the file is drawn from, as HTML: the light theme's illustration colours, then the svg. */
+  source: string;
+}
+
+/** The light theme's `--illustration-*` colours, the first value of each in the theme layer. */
+function illustrationColours(): string {
+  const colours = new Map<string, string>();
+  for (const [, name, value] of themeCss.matchAll(/(--illustration-[a-z-]+):\s*([^;]+);/g)) {
+    if (!colours.has(name)) colours.set(name, value.trim());
+  }
+  return `:root{${[...colours].map(([name, value]) => `${name}:${value}`).join(';')}}`;
+}
+
+/**
+ * Every drawn picture email can link to: each way to play's sheet at twice its size.
+ */
+export function emailIllustrations(): EmailIllustration[] {
+  const colours = illustrationColours();
+  const draw = (path: string, width: number, height: number, svg: string): EmailIllustration => ({
+    path,
+    width,
+    height,
+    source: `<style>${colours}</style>${svg}`,
+  });
+  return [
+    ...CONTEST_TYPES.map((contestType) => draw(emailFormatImagePath(contestType), 320, 200, renderToStaticMarkup(<FormatIllustration contestType={contestType} />))),
+  ];
+}

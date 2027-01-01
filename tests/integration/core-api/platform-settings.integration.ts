@@ -30,6 +30,7 @@ import {
   teardownIntegrationTests,
   integrationOwners,
 } from '../helpers';
+import { TEST_TUNING } from '../../support/system-config';
 
 /** Resolves once some backend in the test database is waiting on a lock another one holds. */
 async function waitForBlockedBackend(): Promise<void> {
@@ -43,7 +44,7 @@ async function waitForBlockedBackend(): Promise<void> {
 }
 
 function coreApiTask(): AppSettingsService {
-  return new AppSettingsService({
+  return new AppSettingsService({ refreshIntervalMs: TEST_TUNING.checkEvery.fastMs,
     repository: integrationOwners().platform.platformRuntimeConfig,
     groups: SETTINGS_GROUPS,
     env: process.env,

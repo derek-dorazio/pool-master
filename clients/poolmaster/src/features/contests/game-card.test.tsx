@@ -1,11 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '@/lib/errors';
 import type { WriteRequest } from '@/lib/api-writes';
 import { dismissAllToasts, getShownToasts } from '@/lib/toast-store';
 import { gallerySaveOnPress } from '@/test/gallery-sends';
 import { GameCard, type GameCardProps, type GameSide } from './game-card';
+import { refusedByTheApi } from '@/test/refused-by-the-api';
 
 const BILLS = { id: 'bills', name: 'Buffalo Bills', isChosen: false } satisfies GameSide;
 const CHIEFS = { id: 'chiefs', name: 'Kansas City Chiefs', isChosen: false } satisfies GameSide;
@@ -131,7 +131,7 @@ describe('GameCard', () => {
 
   it('saves a side\'s pick through its press, and names the side when the save is refused', async () => {
     type Request = { path: { entryId: string }; body: { team: string } };
-    const send = vi.fn((_request: Request): Promise<string> => Promise.reject(new ApiError({}, 409)));
+    const send = vi.fn((_request: Request): Promise<string> => Promise.reject(refusedByTheApi()));
     const write = gallerySaveOnPress(send, { action: 'test.pick', refused: 'That game has started.' });
     const request = { path: { entryId: 'entry-1' }, body: { team: 'bills' } };
     const card = drawCard<string, Request>({ sides: [{ ...BILLS, press: { pick: { write, request, label: 'Buffalo Bills' } } }, CHIEFS] });

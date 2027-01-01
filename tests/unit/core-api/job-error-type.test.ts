@@ -22,10 +22,10 @@ describe('job error type', () => {
   });
 
   it('classifies a BALLDONTLIE request error by its status, and one with no answer as TIMEOUT only when the request timed out', () => {
-    expect(jobErrorTypeOf(new BalldontlieRequestError('/a', 429, 'slow down'))).toBe(JobErrorType.RATE_LIMITED);
-    expect(jobErrorTypeOf(new BalldontlieRequestError('/a', 502, 'bad gateway'))).toBe(JobErrorType.PROVIDER_ERROR);
-    expect(jobErrorTypeOf(new BalldontlieRequestError('/a', null, 'timed out', { cause: named('TimeoutError') }))).toBe(JobErrorType.TIMEOUT);
-    expect(jobErrorTypeOf(new BalldontlieRequestError('/a', null, 'reset', { cause: new Error('ECONNRESET') }))).toBe(JobErrorType.PROVIDER_ERROR);
+    expect(jobErrorTypeOf(new BalldontlieRequestError('/a', 429, 'slow down', { tryNumber: 1 }))).toBe(JobErrorType.RATE_LIMITED);
+    expect(jobErrorTypeOf(new BalldontlieRequestError('/a', 502, 'bad gateway', { tryNumber: 4 }))).toBe(JobErrorType.PROVIDER_ERROR);
+    expect(jobErrorTypeOf(new BalldontlieRequestError('/a', null, 'timed out', { tryNumber: 1, cause: named('TimeoutError') }))).toBe(JobErrorType.TIMEOUT);
+    expect(jobErrorTypeOf(new BalldontlieRequestError('/a', null, 'reset', { tryNumber: 4, cause: new Error('ECONNRESET') }))).toBe(JobErrorType.PROVIDER_ERROR);
   });
 
   it('classifies a response that broke the provider\'s contract as BAD_DATA, and a refused league as PROVIDER_ERROR', () => {

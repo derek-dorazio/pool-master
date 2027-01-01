@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -11,6 +11,8 @@ import { FormDialog } from "./form-dialog";
 import { FormPage } from "./form-page";
 import { PickChoice, PickChoiceSet } from "./pick-choice";
 import { Toaster } from "./toaster";
+import { refusalOf, type StatedRefusal } from "./refusal";
+import { refusedByTheApi } from "@/test/refused-by-the-api";
 
 /** Stands in for the generated request schema of a submit that carries the entry's name and tiebreaker. */
 const zSubmitRequest = z.object({ entryName: z.string().min(1).max(20), tiebreakerValue: z.number().int().min(0).max(99).optional() });
@@ -33,10 +35,10 @@ function heldPick() {
  * the submit on a draft and the save of the name and tiebreaker on a submitted entry. The three
  * writes wait for each other, as a pick screen's do.
  */
-function NameAndSubmit({ isSubmitted = false, sendPick = () => Promise.resolve({ team: "Chiefs" }), sendSave, sendSubmit, unavailable }: {
+function NameAndSubmit({ isSubmitted = false, sendPick = () => Promise.resolve({ team: "Chiefs" }), sendSave, sendSubmit, refusal }: {
   isSubmitted?: boolean;
   /** Why the API says the entry cannot be submitted yet, in words. */
-  unavailable?: string;
+  refusal?: StatedRefusal | null;
   sendPick?: (request: PickRequest) => Promise<Picks>;
   sendSave?: (request: SubmitRequest) => Promise<Entry>;
   sendSubmit?: (request: SubmitRequest) => Promise<Entry>;
@@ -61,7 +63,7 @@ function NameAndSubmit({ isSubmitted = false, sendPick = () => Promise.resolve({
         submits={isSubmitted ? undefined : "Submit"}
         testId="finish"
         title="Name and submit"
-        unavailable={unavailable}
+        refusal={refusal}
         values={{ entryName: "Big Dawgs", tiebreakerValue: 41 }}
         write={isSubmitted ? writes.save : writes.submit}
       />
@@ -115,6 +117,8 @@ describe("a form that submits", () => {
     expect(button()).not.toHaveAttribute("aria-busy");
     fireEvent.click(button());
     fireEvent.submit(screen.getByTestId("finish-form"));
+    // A send leaves a moment after the press, so give one the time to.
+    await act(() => new Promise((resolve) => { setTimeout(resolve, 20); }));
     expect(sendSubmit).not.toHaveBeenCalled();
 
     land();
@@ -124,7 +128,7 @@ describe("a form that submits", () => {
   });
 
   it("says a refused submit once, at the top of the form, and in no toast", async () => {
-    show({ sendSubmit: () => Promise.reject(new ApiError({}, 409)) });
+    show({ sendSubmit: () => Promise.reject(refusedByTheApi()) });
 
     fireEvent.click(button());
 
@@ -142,7 +146,7 @@ describe("a form that submits", () => {
   });
 
   it("takes a refused submit's message away once the next pick of its group is made", async () => {
-    show({ sendSubmit: () => Promise.reject(new ApiError({}, 409)) });
+    show({ sendSubmit: () => Promise.reject(refusedByTheApi()) });
     fireEvent.click(button());
     await waitFor(() => expect(screen.getByTestId("finish-message")).toHaveTextContent("We could not submit your picks."));
     await waitFor(() => expect(pick()).not.toHaveAttribute("aria-disabled"));
@@ -154,8 +158,8 @@ describe("a form that submits", () => {
 
   it("keeps its fields live while it cannot be submitted yet: the button is off with the reason, and a name typed meanwhile goes with the submit once the reason has gone", async () => {
     const sendSubmit = vi.fn((_request: SubmitRequest) => Promise.resolve<Entry>({ entryId: "entry-1" }));
-    const { rerender } = show({ sendSubmit, unavailable: "Pick every game before you submit." });
-    expect(button()).toBeDisabled();
+    const { rerender } = show({ sendSubmit, refusal: refusalOf("PicksSubmitRefusal", "PICKS_INCOMPLETE") });
+    expect(button()).toHaveAttribute("aria-disabled", "true");
     expect(button()).toHaveAccessibleDescription("Pick every game before you submit.");
     expect(screen.getByLabelText(/^Entry name/)).toBeEnabled();
     fireEvent.change(screen.getByLabelText(/^Entry name/), { target: { value: "Mad Dawgs" } });
@@ -164,7 +168,7 @@ describe("a form that submits", () => {
 
     rerender({ sendSubmit });
 
-    await waitFor(() => expect(button()).toBeEnabled());
+    await waitFor(() => expect(button()).not.toHaveAttribute("aria-disabled"));
     fireEvent.click(button());
     await waitFor(() => expect(sendSubmit).toHaveBeenCalledTimes(1));
     expect(sendSubmit.mock.calls[0]?.[0].body.entryName).toBe("Mad Dawgs");

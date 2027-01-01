@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { ContestType } from '@poolmaster/contract';
+import { CLUTCH_CARD_PAGE_TYPE } from '@/features/contests/contest-type-table';
 import { getLogger } from '@/lib/logger';
-import { FormatIllustration } from '@/features/contest-types/illustrations';
+import { FormatIllustration } from '@/features/contest-types/components';
 import { FORMAT_GUIDES } from '@/features/contest-types/format-guides';
 import { LandingDisclaimer, LandingSection, StartButton } from '@/features/event-pages/components';
 import { useUpcomingEventPagesQuery } from '@/features/event-pages/use-event-pages-query';
@@ -21,13 +21,14 @@ import { ClutchCardWhySection } from './clutch-card-why-section';
  */
 export function ClutchCardPage() {
   const logger = useMemo(() => getLogger().child({ feature: 'clutch-card-page' }), []);
-  const pagesQuery = useUpcomingEventPagesQuery(null, ContestType.CLUTCH_CARD);
-  const entries = calendarEntries(pagesQuery.data ?? []);
-  const cardTypes = clutchCardTypes(pagesQuery.data ?? []);
+  const pagesQuery = useUpcomingEventPagesQuery(null, CLUTCH_CARD_PAGE_TYPE);
+  const pages = pagesQuery.data?.eventPages ?? [];
+  const entries = calendarEntries(pages);
+  const cardTypes = clutchCardTypes(pages);
   const hero = useRef<HTMLDivElement>(null);
   // The calendar is soonest first, so its first entry is the next card to start.
   const next = entries.at(0);
-  const guide = FORMAT_GUIDES[ContestType.CLUTCH_CARD];
+  const guide = FORMAT_GUIDES[CLUTCH_CARD_PAGE_TYPE];
 
   useEffect(() => {
     if (pagesQuery.isError) {
@@ -57,7 +58,7 @@ export function ClutchCardPage() {
           </div>
           <Text as="p" variant="meta">{COPY.heroNote}</Text>
         </div>
-        <FormatIllustration className="hidden w-56 md:block" contestType={ContestType.CLUTCH_CARD} />
+        <FormatIllustration contestType={CLUTCH_CARD_PAGE_TYPE} size="besideIntro" />
       </div>
 
       <ClutchCardTypesSection cardTypes={cardTypes} />

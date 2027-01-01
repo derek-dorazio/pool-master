@@ -6,7 +6,7 @@
  * shuffles its roster, and only submitting is refused while it is over. So re-selecting a
  * golfer the entry holds **toggles it off**, the one way to make room, and a full roster is
  * complete: nothing is displaced. A golfer with no price cannot be picked, since a pick must be
- * spent against the cap. Money is summed in whole cents, never as floats.
+ * spent against the cap: `participantPickRefusal` says so, before the engine is asked. Money is summed in whole cents, never as floats.
  */
 
 import { ContestType, LineupIssueKind, lineupSpentCents, toCents, type LineupIssue, SelectionRejectCode } from '@poolmaster/shared/domain';
@@ -19,7 +19,7 @@ function salaryCapOf(configuration: EngineRules, salaryCap: number | null): numb
 }
 
 /**
- * What the picks cost, in cents (`lineupSpentCents`). The engine refuses to pick an unpriced golfer and
+ * What the picks cost, in cents (`lineupSpentCents`). An unpriced golfer cannot be picked (`participantPickRefusal`) and
  * prices are frozen at release, so a held pick always has one.
  */
 function spentCents(picks: readonly LineupPick[]): number {
@@ -49,10 +49,7 @@ export const budgetPickSelectionEngine: SelectionEngine = {
   rosterSize: ({ configuration }) =>
     configuration?.rules.contestType === ContestType.BUDGET_PICK ? configuration.rules.rosterSize : 0,
 
-  evaluate: ({ participant, existingPicks, rosterSize }) => {
-    if (participant.price === undefined) {
-      return { kind: SelectionOutcomeKind.REJECT, code: SelectionRejectCode.PRICE_MISSING };
-    }
+  evaluate: ({ existingPicks, rosterSize }) => {
     if (existingPicks.length >= rosterSize) {
       return { kind: SelectionOutcomeKind.REJECT, code: SelectionRejectCode.ENTRY_COMPLETE };
     }

@@ -5,6 +5,7 @@ import { BusySpinner } from "./button";
 import { buttonVariants } from "./button-variants";
 import { cn } from "./class-names";
 import { PickNumberSelect, SavingPickNumber, type PickNumber, type TrialPickNumber } from "./pick-number";
+import type { StatedRefusal } from "./refusal";
 import { SavedLine } from "./saved-line";
 import { Text } from "./text";
 import { usePickSave, type PickAction } from "./use-pick-save";
@@ -77,10 +78,10 @@ type PickChoiceLook = {
   /** Whether it is the entry's choice, as the API last said. The choice itself shows where a press is going while it saves. */
   isChosen: boolean;
   /**
-   * Why it cannot be pressed, in the words shown at its end ("Used · Week 11", "Tier full"): a
-   * fact on the choice from the API, never one worked out from what else is chosen.
+   * Why the API says it cannot be picked now, in the words shown at its end ("Used · Week 11"):
+   * null for a choice that can be, and for one the entry holds and may give back.
    */
-  unavailable?: string;
+  refusal?: StatedRefusal | null;
   /**
    * How the surface is drawn. `button`, the default: a small bordered button with a tick at its
    * end (a game's side). `row`: one line of a list the person picks from, with a check box at its
@@ -95,7 +96,7 @@ type PickChoiceLook = {
 /**
  * A choice that is one small cell of a board (a squares box): it fills the cell, which draws its
  * own look around it, and its spinner takes the place of its content while it saves. It has no
- * room for words, so it is spoken by `name`, and it takes no `unavailable`: a cell that cannot be
+ * room for words, so it is spoken by `name`, and it takes no `refusal`: a cell that cannot be
  * pressed is not a choice.
  */
 type PickChoiceCell = {
@@ -141,10 +142,10 @@ export type PickChoiceProps<TAnswer = never, TRequest = never, TShown = undefine
  *   dismissed or until the next run of any write in the group (another press, the Submit). The
  *   presses waiting behind it go back with it, since they were made on a state that did not
  *   happen, and the one message says how many were not saved either.
- * - `unavailable`: it cannot be pressed, and says why at its end.
+ * - `refusal`: the API says it cannot be picked now, and the choice says why at its end.
  * - `number`: a value saved with the pick stands beside the choice while it shows as chosen, so it
  *   moves with the pick. Changing it is a run of the same write, with the same refusal message,
- *   and it is held, never queued, while anything of the group is on its way. On an `unavailable`
+ *   and it is held, never queued, while anything of the group is on its way. On a refused
  *   choice it shows and takes no change, since saving it would send the refused pick again.
  *
  * Use it for: a choice that is the person's answer in a contest and saves on the press.
@@ -160,20 +161,20 @@ export type PickChoiceProps<TAnswer = never, TRequest = never, TShown = undefine
  * - The group: choices given the same write wait for each other. Writes that must also wait (a
  *   pick and its unpick, the Submit, the card's save) are named once, at module level, with
  *   `writesThatWait` in `lib/api-writes.ts`.
- * - Props that matter: `isChosen` and `unavailable` (why it cannot be pressed, shown at its end),
+ * - Props that matter: `isChosen` and `refusal` (why it cannot be picked, shown at its end),
  *   both facts from the API's answer; `pick`. `trial` is for the setup preview alone, which saves
  *   nothing.
  * - Don't: call `useWrite` beside it, hold "which one is saving" or the chosen value on the page,
- *   draw its refusal, work out `unavailable` from what else is chosen, or give a drawing a press
+ *   draw its refusal, work out a reason from what else is chosen, or give a drawing a press
  *   of its own. A new drawing is a review question.
  */
 export function PickChoice<TAnswer = never, TRequest extends WriteRequest = never, TShown = undefined>(props: PickChoiceProps<TAnswer, TRequest, TShown>) {
-  const { children, isChosen, look, testId, unavailable } = props;
-  if (props.trial === undefined) return <SavingPickChoice isChosen={isChosen} look={look} number={props.number} pick={props.pick} testId={testId} unavailable={unavailable}>{children}</SavingPickChoice>;
+  const { children, isChosen, look, refusal, testId } = props;
+  if (props.trial === undefined) return <SavingPickChoice isChosen={isChosen} look={look} number={props.number} pick={props.pick} refusal={refusal} testId={testId}>{children}</SavingPickChoice>;
   const { number, trial } = props;
   return (
-    <WithNumber number={number && isChosen ? <PickNumberSelect isHeld={trial.isHeld || unavailable !== undefined} number={number} onChange={number.choose} /> : null} takesNumber={number !== undefined}>
-      <PickChoiceSurface isChosen={isChosen} isHeld={trial.isHeld} look={look} onPress={trial.choose} testId={testId} unavailable={unavailable}>{children}</PickChoiceSurface>
+    <WithNumber number={number && isChosen ? <PickNumberSelect isHeld={trial.isHeld || Boolean(refusal)} number={number} onChange={number.choose} /> : null} takesNumber={number !== undefined}>
+      <PickChoiceSurface isChosen={isChosen} isHeld={trial.isHeld} look={look} onPress={trial.choose} refusal={refusal} testId={testId}>{children}</PickChoiceSurface>
     </WithNumber>
   );
 }
@@ -194,7 +195,7 @@ export function CellPickChoice<TAnswer, TRequest extends WriteRequest, TShown = 
   return <SavingPickChoice cell={cell} isChosen={isChosen} pick={pick} testId={testId}>{children}</SavingPickChoice>;
 }
 
-function SavingPickChoice<TAnswer, TRequest extends WriteRequest, TShown>({ cell, children, isChosen, look, number, pick, testId, unavailable }: PickChoiceLook & { cell?: PickChoiceCell; number?: PickNumber<TRequest>; pick: PickAction<TAnswer, TRequest, TShown> }) {
+function SavingPickChoice<TAnswer, TRequest extends WriteRequest, TShown>({ cell, children, isChosen, look, number, pick, refusal, testId }: PickChoiceLook & { cell?: PickChoiceCell; number?: PickNumber<TRequest>; pick: PickAction<TAnswer, TRequest, TShown> }) {
   const set = useSet();
   const save = usePickSave(pick);
   const { piece, queued } = save;
@@ -211,7 +212,7 @@ function SavingPickChoice<TAnswer, TRequest extends WriteRequest, TShown>({ cell
   const isHeld = save.isGroupBusy && queued.length === 0;
 
   return (
-    <WithNumber number={number && shownChosen ? <SavingPickNumber isHeld={unavailable !== undefined} number={number} pick={pick} /> : null} takesNumber={number !== undefined}>
+    <WithNumber number={number && shownChosen ? <SavingPickNumber isHeld={Boolean(refusal)} number={number} pick={pick} /> : null} takesNumber={number !== undefined}>
       <PickChoiceSurface
         cell={cell}
         isBusy={own !== undefined && !givesWay}
@@ -220,8 +221,8 @@ function SavingPickChoice<TAnswer, TRequest extends WriteRequest, TShown>({ cell
         look={look}
         // In a set that takes one a press only ever chooses; in one that takes several it goes to the other state.
         onPress={() => save.press(pick.request, { set, toChosen: set.selects === "one" ? true : !shownChosen })}
+        refusal={refusal}
         testId={testId}
-        unavailable={unavailable}
       >
         {children}
       </PickChoiceSurface>
@@ -234,19 +235,19 @@ function CellMarks({ children, isBusy }: { children: ReactNode; isBusy: boolean 
   return isBusy ? <BusySpinner testId="pick-choice-busy-spinner" /> : children;
 }
 
-/** The surface as drawn. Busy, held or unavailable, it ignores a press by `aria-disabled`, never the native `disabled`, so the keyboard keeps its place on it. */
-function PickChoiceSurface({ cell, children, isBusy = false, isChosen, isHeld = false, look = "button", onPress, testId, unavailable }: PickChoiceLook & { cell?: PickChoiceCell; isBusy?: boolean; isHeld?: boolean; onPress: () => void }) {
+/** The surface as drawn. Busy, held or refused, it ignores a press by `aria-disabled`, never the native `disabled`, so the keyboard keeps its place on it. */
+function PickChoiceSurface({ cell, children, isBusy = false, isChosen, isHeld = false, look = "button", onPress, refusal, testId }: PickChoiceLook & { cell?: PickChoiceCell; isBusy?: boolean; isHeld?: boolean; onPress: () => void }) {
   const { selects } = useSet();
   const reasonId = useId();
-  const isUnavailable = unavailable !== undefined;
-  const ignoresPress = isBusy || isHeld || isUnavailable || (selects === "one" && isChosen);
+  const isRefused = Boolean(refusal);
+  const ignoresPress = isBusy || isHeld || isRefused || (selects === "one" && isChosen);
   return (
     <button
       aria-busy={isBusy || undefined}
       aria-checked={selects === "one" ? isChosen : undefined}
-      aria-describedby={isUnavailable ? reasonId : undefined}
+      aria-describedby={isRefused ? reasonId : undefined}
       // A chosen radio is not dimmed: pressing it again simply does nothing, as on any radio.
-      aria-disabled={isBusy || isHeld || isUnavailable || undefined}
+      aria-disabled={isBusy || isHeld || isRefused || undefined}
       aria-pressed={selects === "several" ? isChosen : undefined}
       aria-label={cell?.name}
       className={cell !== undefined
@@ -269,7 +270,7 @@ function PickChoiceSurface({ cell, children, isBusy = false, isChosen, isHeld = 
       data-now={cell?.isNow || undefined}
       data-pick-choice=""
       data-testid={testId}
-      data-unavailable={isUnavailable || undefined}
+      data-refused={isRefused || undefined}
       data-winner={cell?.isWon || undefined}
       onClick={ignoresPress ? undefined : onPress}
       role={selects === "one" ? "radio" : undefined}
@@ -291,7 +292,7 @@ function PickChoiceSurface({ cell, children, isBusy = false, isChosen, isHeld = 
         </>
       )}
       {/* A row has no room at its end, which its facts take: the drawing shows the reason in its own line, and here it is only spoken. */}
-      {isUnavailable ? look !== "button" ? <span className="sr-only" id={reasonId}>{unavailable}</span> : <Text id={reasonId} tone="muted" variant="caption">{unavailable}</Text> : null}
+      {refusal ? look !== "button" ? <span className="sr-only" id={reasonId}>{refusal.words}</span> : <Text id={reasonId} tone="muted" variant="caption">{refusal.words}</Text> : null}
     </button>
   );
 }

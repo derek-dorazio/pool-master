@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { apiSaveOnPress } from '@/lib/api-writes';
 import { LockedPickRow, PickList, PickRow, type PickRowFact } from './pick-row';
+import { refusalOf } from '@/features/shared/ui';
 
 type Request = { path: { entryId: string }; body: { golfer: string } };
 
@@ -85,13 +86,13 @@ describe('PickRow: one compact line for a participant a member picks from', () =
     expect(screen.getByTestId('matsuyama-fact-0')).toHaveClass('max-sm:hidden');
   });
 
-  it('a press on a row reaches its press, and an unavailable row takes none and says why', () => {
+  it('a press on a row reaches its press, and a refused row takes none and says why', () => {
     const choose = vi.fn();
-    const chooseUnavailable = vi.fn();
+    const chooseRefused = vi.fn();
     within1(
       <PickList testId="tier" title="Tier 1">
         <PickRow isPicked={false} name="Ludvig Åberg" press={trial(choose)} testId="aberg" />
-        <PickRow isPicked={false} name="Hideki Matsuyama" press={trial(chooseUnavailable)} testId="matsuyama" unavailable="Withdrawn" />
+        <PickRow isPicked={false} name="Hideki Matsuyama" press={trial(chooseRefused)} testId="matsuyama" refusal={refusalOf('ParticipantPickRefusal', 'WITHDRAWN', { sport: 'GOLF' })} />
       </PickList>,
     );
 
@@ -99,7 +100,7 @@ describe('PickRow: one compact line for a participant a member picks from', () =
     fireEvent.click(screen.getByTestId('matsuyama'));
 
     expect(choose).toHaveBeenCalledTimes(1);
-    expect(chooseUnavailable).not.toHaveBeenCalled();
+    expect(chooseRefused).not.toHaveBeenCalled();
     expect(screen.getByTestId('matsuyama')).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByTestId('matsuyama')).toHaveAccessibleDescription('Withdrawn');
     // With no status badge to say it, the reason is drawn after the name, and not read a second time.

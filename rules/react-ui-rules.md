@@ -590,6 +590,27 @@ alike (owner 2026-12-30, #4236 and 2026-12-31, #4368; decisions log #3260).
   and none takes a look, a size or a handler that writes. The piece decides the size, the
   order and what folds into the "⋯"; a folded action asks, runs and reports as its button
   would. `opens` only opens something the page holds: a write is `runs`, a page is `goes`.
+- **A control that cannot be used now is held with the API's reason** (#4404). Two different
+  things stop an action, and each has one look:
+  - *A state rules it out* (an inactive league, closed entries, a used team, a plan that leaves
+    it out): the API answers a refusal, and the control is drawn held with the refusal's words in
+    view, never hidden. The page hands it over as `refusal={refusalOf('LeagueChangeRefusal',
+    context.changeRefusal)}`. `refusalOf` takes an enum the contract marks as a refusal
+    (`RefusalEnumName` in `packages/contract/refusals.ts`) and the field an API read answers, never
+    a member the page picked by a check of its own; a sentence, a status or a comparison does not
+    compile. Null is a live control.
+  - *This viewer may never do it*: a `can<Action>` the API answers false means the control is not
+    drawn. `can<Action>` is about permission only, never about a state.
+
+  One rule is one refusal, stated once on the answer for the thing it is about and shared by every
+  control under it. Where no answer carries the reason, that is a gap to raise on the API, not a
+  sentence to write on the page. `disabled` and `isDisabled` take no new caller. Four cases are no
+  refusal and stay inside the pieces: a form that is unchanged or not valid yet, a field that
+  needs another typed first, a move button at the first or last row, and a control held while its
+  own save runs.
+- **What a failed read or write means is its error's `kind`**, sorted in one place
+  (`lib/errors.ts`): refused, not now, or a fault worth trying again. No screen or piece keeps a
+  list of error codes for that, or reads a status number.
 - **A screen links to the place that owns a piece of information and does not show it a second
   time.**
 - **A shared piece's behaviour is tested once, in the piece** (§7 *Required Frontend Test
@@ -646,6 +667,7 @@ Everything else has one home, and it is never a second copy:
 |---|---|
 | A generic piece, one that knows nothing about the product | `features/shared/ui`, imported from the index and never from a file inside it (`no-restricted-imports`). What the index leaves out is for the other shared pieces only |
 | A product piece, one that knows a product concept (a team's name, a contest row) | the `components/` folder of the feature that owns the concept. Every feature imports it from that folder's `index.ts`; what it lands with is *A Page Is Made Of Shared Pieces*, above |
+| What the web alone knows of one contest type: its icon, its words, its rules' inputs and their reading | its row in `features/contests/contest-type-table.ts` and its module in `features/contests/contest-rules/`. Nothing else names a contest type: a screen reads the contest answer's own facts (`board`, `entryMethod`, `membersPick`) or asks the row (`no-restricted-imports`; a type-only import is fine) |
 | A read | the generated options, given to the page, section or grid (§4 *Generated Query Options*) |
 | A write | its one definition in the feature (§4 *Writes*) |
 | A form's fields, limits and checks | the shared form, from the generated request schema (*Form State Discipline*, below) |
@@ -680,7 +702,7 @@ Everything else has one home, and it is never a second copy:
   `managesLeague`, `isRootAdmin`, `mySquadId`) at the page that renders the
   action. `managesLeague` is the API's answer (root admin or active
   commissioner), as are `seesSetupGuide`, `changeRefusal` (why the league takes
-  no changes now), `canLeave`, `canActivate`, `canDelete` and the leagues list's
+  no changes now), `canLeave`, `canActivate` and the leagues list's
   `commissionerLeagueIds`, `offeredLeagueIds` (what the selector lists),
   `runningLeagueIds` and `runsOnlyInactiveLeagues` (#3169); never rebuild them
   from the membership role or the league's status. Do not scatter ad hoc role checks across subcomponents; pass the

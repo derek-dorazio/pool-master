@@ -16,7 +16,7 @@ import {
 } from '@/features/shared/ui';
 import { errorDetailsOf } from '@poolmaster/contract/error-details';
 import { displayString, profileWords } from '@poolmaster/contract/display-strings';
-import { extractErrorMessage, hasErrorCode, refusalOf } from '@/lib/errors';
+import { extractErrorMessage, hasErrorCode, errorAnswerOf } from '@/lib/errors';
 import { ratingProfileWords } from './rating-profile-format';
 import { scoringProfileWords } from './scoring-profile-format';
 import { usePlatformPricingProfilesQuery, usePlatformRatingProfilesQuery, usePlatformScoringProfilesQuery, usePlatformTierProfilesQuery } from './use-profiles';
@@ -162,7 +162,7 @@ function LoadedSettingsDialog({ onClose, sportLeague }: { onClose: () => void; s
   // pricing profile, the second of the pair, rather than above the form.
   const profilesDisagree = hasErrorCode(updateMutation.error, 'PROFILE_FIRST_SOURCES_DIFFER');
   // A tier profile that leaves a playoff tier short (#4367) is refused under the tier profile, by the tier the API names.
-  const smallTier = errorDetailsOf('PLATFORM_TIER_PROFILE_TIER_TOO_SMALL', refusalOf(updateMutation.error));
+  const smallTier = errorDetailsOf('PLATFORM_TIER_PROFILE_TIER_TOO_SMALL', errorAnswerOf(updateMutation.error));
 
   const cancelEdit = () => {
     form.reset(current);

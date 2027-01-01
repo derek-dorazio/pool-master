@@ -22,7 +22,7 @@ import {
 } from '@/features/shared/ui';
 import { getLogger } from '@/lib/logger';
 import { hasPlanFeature } from '@/features/plans/plan-features';
-import { PlanLockedNotice } from '@/features/plans/plan-locked-notice';
+import { PlanLockedNotice } from '@/features/plans/components';
 import { ChampionshipsHeader } from './championships-header';
 import { RecordBook } from './record-book';
 import {
@@ -64,14 +64,14 @@ export function AllYearsPage() {
   const years = summaryQuery.data ? historyYearsOnShow(summaryQuery.data.years) : [];
   const recordBook = hasPlanFeature(league, PlanFeature.RECORD_BOOK)
     ? <RecordBook leagueId={league?.id ?? ''} />
-    : <PlanLockedNotice feature={PlanFeature.RECORD_BOOK} managesLeague={viewer.managesLeague} leagueCode={leagueCode} />;
+    : <PlanLockedNotice league={league} feature={PlanFeature.RECORD_BOOK} managesLeague={viewer.managesLeague} leagueCode={leagueCode} />;
 
   return (
     <section className="space-y-6" data-testid="all-years-page">
       <ChampionshipsHeader title={displayString('page.championships.allYearsAllYears')} />
       {!hasSummary ? (
         <>
-          <PlanLockedNotice feature={PlanFeature.ALL_TIME_SUMMARY} managesLeague={viewer.managesLeague} leagueCode={leagueCode} />
+          <PlanLockedNotice league={league} feature={PlanFeature.ALL_TIME_SUMMARY} managesLeague={viewer.managesLeague} leagueCode={leagueCode} />
           {recordBook}
         </>
       ) : summaryQuery.isError ? (

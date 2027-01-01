@@ -11,6 +11,7 @@ import { createSportEventRow } from '../../support/sport-event-rows';
 import { freshEventEdition } from '../../support/event-edition';
 import { fakeLogger } from '../../support/fake-logger';
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
+import { TEST_TUNING } from '../../support/system-config';
 
 // Two server tasks (prod runs two) can each try the same status change at once (#1159). Only
 // one write may win, and only the winner may run the side effects, settlement above all.
@@ -47,6 +48,7 @@ function lifecycleCountingSettlements() {
     testDomainEvents({ queue }),
     { ...NO_SETTLE_JOBS, contestSettlement: settlement },
     () => new Date(),
+    TEST_TUNING.checkEvery.fastMs,
     fakeLogger(),
   );
   // The winning status change moves the event's results version, which the boards read (#3113,

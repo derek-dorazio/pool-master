@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { formatContestTypeName, formatParticipantCount, ContestType, type Sport, type SportNoun, sportVocabulary } from '@poolmaster/contract';
+import { formatContestTypeName, formatParticipantCount, type ContestType, type Sport, type SportNoun, sportVocabulary } from '@poolmaster/contract';
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import type { ContestConfigTemplateDto, ContestOfferingDto } from '@/lib/api';
 import { buildLeagueAdminContestPath } from '@/features/leagues/league-routing';
@@ -98,8 +98,6 @@ function CoversChoice({
  */
 export function CreateContestFormatSection({
   extra,
-  isBudgetUnavailable,
-  isFormatChosen,
   leagueCode,
   leagueId,
   runningContestIds,
@@ -117,10 +115,6 @@ export function CreateContestFormatSection({
 }: {
   /** What the chosen format adds under its presets: a squares contest's game. */
   extra?: ReactNode;
-  /** The chosen event has no prices yet, so a budget contest cannot run on it. */
-  isBudgetUnavailable: boolean;
-  /** Whether a format is chosen yet: nothing is, until the commissioner or the link picks one. */
-  isFormatChosen: boolean;
   leagueCode: string;
   leagueId: string;
   /** The league's contest already running each format on the event, as the API names it. */
@@ -134,7 +128,8 @@ export function CreateContestFormatSection({
   /** The offering the contest is made from: the chosen preset on the chosen event, at its chosen start. */
   selectedOffering: CoveredOffering | null;
   selectedTemplateId: string;
-  contestType: ContestType;
+  /** The chosen format; null until the commissioner or the link picks one. */
+  contestType: ContestType | null;
   /** The formats that can open on the chosen event, from the league's offerings (#2020). */
   offeredContestTypes: readonly ContestType[];
   sport: Sport | null;
@@ -151,21 +146,18 @@ export function CreateContestFormatSection({
     >
       <div aria-label={displayString('page.contests.createFormat')} className="grid gap-2 md:grid-cols-2" role="radiogroup">
         {formatChoicesFor(offeredContestTypes).map((choice) => {
-          const isSelected = isFormatChosen && choice.contestType === contestType;
+          const isSelected = choice.contestType === contestType;
           const runningContestId = runningContestIds.get(choice.contestType);
-          // A budget contest needs a priced field; the card says so rather than vanishing.
-          const isUnavailable = choice.contestType === ContestType.BUDGET_PICK && isBudgetUnavailable;
           // The link to a contest already running sits beside the card, never inside its button.
           return (
             <div className="grid gap-1" key={choice.contestType}>
               <ChoiceCard
-                isDisabled={isUnavailable && !isSelected}
                 isSelected={isSelected}
                 onSelect={() => onSelectFormat(choice.contestType)}
                 testId={`contest-format-${choice.contestType}`}
               >
                 <ChoiceCardText
-                  description={isUnavailable ? displayString('page.contests.createNoPrices', { participants: participant.many }) : choice.describe(participant)}
+                  description={choice.describe(participant)}
                   icon={choice.icon}
                   label={formatContestTypeName(choice.contestType)}
                 />
@@ -196,10 +188,10 @@ export function CreateContestFormatSection({
       {offeredContestTypes.length === 0 && waitingFormats.length === 0 ? (
         <Text as="p" data-testid="create-contest-no-formats" variant="meta">{displayString('page.contests.createSetupNoFormats')}</Text>
       ) : null}
-      {!isFormatChosen && offeredContestTypes.length > 0 ? (
+      {contestType === null && offeredContestTypes.length > 0 ? (
         <Text as="p" data-testid="create-contest-choose-format" variant="meta">{displayString('page.contests.createSetupChooseFormat')}</Text>
       ) : null}
-      {isFormatChosen ? (
+      {contestType !== null ? (
       <div className="grid gap-2">
         <Text variant="meta">{displayString('page.contests.createStartFrom')}</Text>
         {/* Each template by its own name and description (#802); every contest starts from one (#2014). */}
@@ -217,8 +209,8 @@ export function CreateContestFormatSection({
         </div>
       </div>
       ) : null}
-      {isFormatChosen ? <CoversChoice leagueId={leagueId} offerings={templateOfferings} onSelect={onSelectStartingSlot} participant={participant} selected={selectedOffering} /> : null}
-      {isFormatChosen ? extra : null}
+      {contestType !== null ? <CoversChoice leagueId={leagueId} offerings={templateOfferings} onSelect={onSelectStartingSlot} participant={participant} selected={selectedOffering} /> : null}
+      {contestType !== null ? extra : null}
     </FormSection>
   );
 }

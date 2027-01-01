@@ -18,12 +18,13 @@ import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { ownerActor, rootAdminActor } from '../../support/squad-actors';
 import type { SquadActor } from '../../../packages/core-api/src/modules/squads/squad-actor';
 import { stubInstance } from '../../support/stub-instance';
+import { TEST_SIGN_IN_LIMITS } from '../../support/system-config';
 
 const boom = new Error('database down');
 const invitation = buildTeamOwnerInvitationDto({ id: 'invitation-1' });
 const preview = { inviteCode: 'OWNER123', status: InvitationState.PENDING, canAccept: true, league: { id: 'league-1', leagueCode: 'OFFICE', name: 'Office Pool' }, team: invitation.team, roleAfterAccept: LeagueRole.MEMBER };
 const invitedUser = buildUser({ id: 'user-new', email: 'invited@example.com', username: 'newbie' });
-const tokens = { accessToken: 'access', refreshToken: 'refresh', csrfToken: 'csrf', expiresIn: 900, sessionId: 'session-1' };
+const tokens = { accessToken: 'access', refreshToken: 'refresh', csrfToken: 'csrf', accessTokenSeconds: 900, refreshTokenSeconds: 604_800, sessionId: 'session-1' };
 const actor = authUser('actor-1');
 const admin = authUser('admin', { isRootAdmin: true });
 // What the team gates hand the handlers (#2410) on the routes they guard.
@@ -54,7 +55,7 @@ function authOver(register: AuthService['register'] = () => Promise.resolve({ us
 const handlersOver = (fake = invitationService()) =>
   createSquadOwnerInvitationHandlers(stubInstance(SquadOwnerInvitationService, fake));
 const registerOver = (fake: ReturnType<typeof invitationService>, auth: AuthService) =>
-  createRegisterAndAcceptOwnerInvitationHandler(stubInstance(SquadOwnerInvitationService, fake), { authService: auth, signInRateLimit: new SignInRateLimit({ now: () => new Date() }) });
+  createRegisterAndAcceptOwnerInvitationHandler(stubInstance(SquadOwnerInvitationService, fake), { authService: auth, signInRateLimit: new SignInRateLimit({ now: () => new Date(), ...TEST_SIGN_IN_LIMITS }) });
 
 const operations = {
   listOwnerInvitations: { method: 'listInvitationsForViewer', request: (user: AuthUser | null = actor) => stubRequest({ params: { id: 'league-1' }, authUser: user ?? undefined , squadActor: actorOf(user) }) },

@@ -57,7 +57,9 @@ import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modu
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 import { withTypeDefinition } from '../../support/contest-type-definitions';
 import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
-import { TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
+import { TEST_JOB_RUNNER_TUNING, TEST_TUNING } from '../../support/system-config';
+import { firstRunAfterMsOf } from '../../../packages/core-api/src/core/first-run-offset';
+import { JobLockKey } from '../../../packages/core-api/src/core/job-lock';
 
 const HOUR = 60 * 60 * 1000;
 const T0 = new Date('2027-01-20T00:00:00.000Z');
@@ -626,7 +628,7 @@ describe('SquaresService drawing the numbers', () => {
  */
 function autoDraws(context: ReturnType<typeof setup>, now: () => Date, service: Pick<SquaresService, 'drawWhenDue'> = context.service) {
   const jobRows = inMemoryBackgroundJobs();
-  const scheduler = runnableSweep((sweeps) => new SquaresAutoDrawScheduler({ sweeps,
+  const scheduler = runnableSweep((sweeps) => new SquaresAutoDrawScheduler({ intervalMs: TEST_TUNING.checkEvery.fastMs, sweeps,
     unitOfWork: passThroughUnitOfWork,
     squares: context.repos.squares,
     jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
@@ -939,7 +941,7 @@ describe('SquaresAutoDrawScheduler', () => {
       context.setNow(KICKOFF);
       const reads = jest.spyOn(context.repos.squares, 'findDueForAutoDraw');
       const jobRows = inMemoryBackgroundJobs();
-      const scheduler = runnableSweep((sweeps) => new SquaresAutoDrawScheduler({ sweeps, now: () => new Date(),
+      const scheduler = runnableSweep((sweeps) => new SquaresAutoDrawScheduler({ intervalMs: TEST_TUNING.checkEvery.fastMs, sweeps, now: () => new Date(),
         unitOfWork: passThroughUnitOfWork,
         squares: context.repos.squares,
         jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
@@ -948,7 +950,7 @@ describe('SquaresAutoDrawScheduler', () => {
 
       scheduler.start();
       await jest.advanceTimersByTimeAsync(60 * 1000);
-      const swept = new Date(KICKOFF.getTime() + 37 * 1000);
+      const swept = new Date(KICKOFF.getTime() + firstRunAfterMsOf(JobLockKey.SQUARES_AUTO_DRAW, TEST_TUNING.checkEvery.fastMs));
       expect(reads).toHaveBeenCalledWith(swept);
       expect(jobRows.rows.map((row) => row.payload)).toEqual([{ contestId: context.contest.id }]);
 
@@ -965,7 +967,7 @@ describe('SquaresAutoDrawScheduler', () => {
     const context = setup();
     context.setNow(KICKOFF);
     const jobRows = inMemoryBackgroundJobs();
-    const scheduler = runnableSweep((sweeps) => new SquaresAutoDrawScheduler({ sweeps,
+    const scheduler = runnableSweep((sweeps) => new SquaresAutoDrawScheduler({ intervalMs: TEST_TUNING.checkEvery.fastMs, sweeps,
       unitOfWork: passThroughUnitOfWork,
       squares: context.repos.squares,
       jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),

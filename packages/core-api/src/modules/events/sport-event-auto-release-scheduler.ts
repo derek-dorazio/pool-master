@@ -21,11 +21,6 @@ import type { Sweep, SweepFactory } from '../../core/locked-sweep';
 import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
 import { releaseSportEventJob } from './release-sport-event-job';
 
-/** Hourly: a window is days long, and each try of a held event is logged. */
-const SWEEP_INTERVAL_MS = 60 * 60 * 1000;
-/** Off the minute the other sweeps start on, so they don't all reach the database together. */
-const FIRST_SWEEP_AFTER_MS = 53 * 1000;
-
 export interface SportEventAutoReleaseSchedulerOptions {
   sportEvents: Pick<SportEventRepository, 'findAutoReleaseCandidates'>;
   jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
@@ -37,6 +32,8 @@ export interface SportEventAutoReleaseSchedulerOptions {
   unitOfWork: UnitOfWork;
   logger?: FastifyBaseLogger;
   now: Clock;
+  /** How often the sweep runs. */
+  intervalMs: number;
 }
 
 export class SportEventAutoReleaseScheduler {
@@ -49,8 +46,7 @@ export class SportEventAutoReleaseScheduler {
       lockKey: JobLockKey.SPORT_EVENT_AUTO_RELEASE,
       jobLock: options.jobLock,
       unitOfWork: options.unitOfWork,
-      intervalMs: SWEEP_INTERVAL_MS,
-      firstRunAfterMs: FIRST_SWEEP_AFTER_MS,
+      intervalMs: options.intervalMs,
       label: 'sport event automatic release sweep',
       logger: options.logger,
     }, () => this.sweep());

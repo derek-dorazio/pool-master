@@ -18,18 +18,18 @@
 
 import type { BoxScoreWaitSettings, FinalBoxScoreAwaitedGame, GamePlayerStatRepository, ProviderSettingsRepository, SportLeagueRepository } from '@poolmaster/shared/db';
 import type { Clock } from '../../../core/clock';
-import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, syncsOnSchedule, type BackgroundJobRequest, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
+import { MINUTE_MS, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, syncsOnSchedule, type BackgroundJobRequest, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
 import type { JobRequests } from '../../background-jobs/background-job-queue';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
 import { syncEventBoxScoresJob } from './event-box-score-sync-job';
 
-const MINUTE_MS = 60 * 1000;
-
-/** How soon a waiting contest looks again while its Games' wait has not run out: the read it asked for is usually done by then. */
-const FINAL_BOX_SCORE_CHECK_EVERY_MS = 2 * MINUTE_MS;
-
-/** How soon it looks again once a Game's wait has run out and a root admin has been told. */
-const FINAL_BOX_SCORE_OVERDUE_CHECK_EVERY_MS = 30 * MINUTE_MS;
+/** The wait's part of the system config, which the composition root hands it. */
+export interface FinalBoxScoreWaitTuning {
+  /** How soon a waiting contest looks again while its Games' wait has not run out: the read it asked for is usually done by then. */
+  readonly checkMs: number;
+  /** How soon it looks again once a Game's wait has run out and a root admin has been told. */
+  readonly overdueCheckMs: number;
+}
 
 export interface FinalBoxScoreWaitDeps {
   stats: Pick<GamePlayerStatRepository, 'findFinalBoxScoreAwaitedGames'>;
@@ -39,6 +39,7 @@ export interface FinalBoxScoreWaitDeps {
   providers: Pick<ProviderSettingsRepository, 'findBoxScoreWaits'>;
   jobs: JobRequests;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfSeasonSlots'>;
+  tuning: FinalBoxScoreWaitTuning;
   now: Clock;
 }
 
@@ -81,7 +82,7 @@ export class FinalBoxScoreWait {
     const now = this.deps.now();
     const overdue = games.filter((game) => isOverdue(game, now));
     await this.deps.findings.raise(overdue.map(missingFinding));
-    const every = overdue.length > 0 ? FINAL_BOX_SCORE_OVERDUE_CHECK_EVERY_MS : FINAL_BOX_SCORE_CHECK_EVERY_MS;
+    const every = overdue.length > 0 ? this.deps.tuning.overdueCheckMs : this.deps.tuning.checkMs;
     return { games: games.length, recheckAt: new Date(now.getTime() + every), readJobs: this.readJobs(games) };
   }
 

@@ -3,7 +3,7 @@
  * which sport leagues it favors, and one email per event or a weekly digest, against the
  * in-memory league world and a stand-in favorites store.
  */
-import { LeagueMembershipStatus, LeagueRole, LeagueStatus, EventEmailDelivery, LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
+import { LeagueDeleteRefusal, LeagueMembershipStatus, LeagueRole, LeagueStatus, EventEmailDelivery, LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
 import type { LeagueFavoriteSportLeagueRepository } from '@poolmaster/shared/db';
 import { buildSportLeague } from '../../factories';
 import { LeagueEventEmailSettingsService } from '../../../packages/core-api/src/modules/leagues/event-email-settings-service';
@@ -36,7 +36,7 @@ describe('LeagueEventEmailSettingsService', () => {
       sportLeagues: sportLeagueReadsOf([pgaTour, nascar]),
       planEntitlements: createPlanEntitlements({ leagues: world.leagues, ...PLAN_DEFINITION_PORTS }, () => PLAN_SETTINGS.defaults({})),
     });
-    const leagueSettings = new LeagueSettingsService({ memberships: world.memberships, favorites });
+    const leagueSettings = new LeagueSettingsService({ leagues: world.leagues, memberships: world.memberships, favorites });
     return { world, saved, settings, leagueSettings };
   }
 
@@ -58,6 +58,19 @@ describe('LeagueEventEmailSettingsService', () => {
 
     expect(settings.commissioners.map(({ id, firstName }) => [id, firstName])).toEqual([[first, 'First'], [later, 'Later']]);
     expect(settings.favoriteSportLeagueIds).toEqual([nascar.id, pgaTour.id]);
+  });
+
+  it('answers why the league cannot be deleted while it is active, and nothing once it is inactive', async () => {
+    const { world, leagueSettings } = setup();
+    const league = world.addLeague();
+
+    expect((await leagueSettings.settingsOf(league.id)).deleteRefusal).toBe(LeagueDeleteRefusal.LEAGUE_ACTIVE);
+    world.tables.leagues.patch(league.id, { status: LeagueStatus.INACTIVE });
+    expect((await leagueSettings.settingsOf(league.id)).deleteRefusal).toBeNull();
+  });
+
+  it('refuses with LEAGUE_NOT_FOUND for a league that does not exist', async () => {
+    await expect(setup().leagueSettings.settingsOf('no-such-league')).rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND' });
   });
 
   it('starts a league with no favorites, one email per event, and replaces its favorites whole, each sport league once, and its delivery', async () => {

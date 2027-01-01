@@ -313,7 +313,8 @@ const BACKGROUND_JOB_SUBJECTS: {
   // One press of the button: no later job sends it.
   [BackgroundJobType.SEND_CONTEST_ENTRY_REMINDER]: nothing,
   [BackgroundJobType.CHECK_PROVIDER_FINDINGS]: null,
-  [BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS]: null,
+  // One draw, made once: no later job sends its receipts.
+  [BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS]: nothing,
   // One contest's weeks on one event: two things, so no one subject.
   [BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS]: nothing,
   [BackgroundJobType.TELL_SETTLED_EVENT_START]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ sportEventId }) => ofEvent(sportEventId) },

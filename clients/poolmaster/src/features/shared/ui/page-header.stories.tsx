@@ -10,6 +10,7 @@ import { YearPicker } from "./year-picker";
 import { FormPage } from "./form-page";
 import { Page } from "./page";
 import { SectionCard } from "./section-card";
+import { refusalOf } from "./refusal";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const meta = {
@@ -77,9 +78,9 @@ export const BreadcrumbsOnly: StoryObj = {
   ),
 };
 
-/** An unavailable Create says why under itself; the button beside it stays on the same top edge. */
-export const WithAnUnavailableAction: Story = {
+/** A refused Create says why under itself; the button beside it stays on the same top edge. */
+export const WithARefusedAction: Story = {
   args: {
-    actions: [actionOf.create({ label: "Create contest", to: "/new", unavailable: "Your plan has no contests left this year." }), actionOf.goes({ label: "See plans", to: "/plans" })],
+    actions: [actionOf.create({ label: "Create contest", to: "/new", refusal: refusalOf("LeagueChangeRefusal", "LEAGUE_INACTIVE") }), actionOf.goes({ label: "See plans", to: "/plans" })],
   },
 };

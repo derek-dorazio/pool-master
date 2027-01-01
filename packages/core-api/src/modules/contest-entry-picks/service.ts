@@ -105,8 +105,7 @@ export class ContestEntryPickService {
 
   /**
    * Records a random draw (#601) in the caller's unit of work: the draw row, every dealt pick, and
-   * every entry submitted. All or nothing, so a contest is never half dealt. The draw row is marked
-   * as owing its entries their receipts, which the next receipts sweep sends (#1171).
+   * every entry submitted. All or nothing, so a contest is never half dealt.
    *
    * The draw row's unique contest key is the guard against two draws racing: the second
    * insert loses, and nothing of it is written. The entries are re-read under the contest's lock,
@@ -140,7 +139,6 @@ export class ContestEntryPickService {
         fieldOrder: input.fieldOrder,
         entryOrder: input.entryOrder,
         drawnByUserId: input.drawnByUserId,
-        receiptsPendingContestSeasonSlotId: input.receiptsContestSeasonSlotId,
         pool: input.pool,
         picks: input.entries.flatMap((entry, entryIndex) =>
           entry.dealtIds.map((dealtId, round) => ({
@@ -153,7 +151,7 @@ export class ContestEntryPickService {
       if (draw === 'alreadyDrawn') throw new CodedError('CONTEST_DRAW_ALREADY_RUN', `Contest ${contestId} has already been drawn.`);
 
       // A random draw keeps one row per entry (#2016), so that row is the one submitted. Every
-      // entry is submitted, so the follow-ups of those moves are written with the draw (#1969).
+      // entry is submitted, so the draw's follow-ups and those moves' are written with it (#1969).
       await this.writer.moveDealtEntries([...dealtEntryIds], contestEntryStatusMoveTo(ContestEntryStatus.SUBMITTED), draw.drawnAt, input.jobs ?? []);
       return draw.drawnAt;
     });

@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useParams, useSearchParams } from 'react-router';
 import type { SquadYearHistoryDto } from '@/lib/api';
-import { PlanLockedNotice } from '@/features/plans/plan-locked-notice';
+import { PlanLockedNotice } from '@/features/plans/components';
 import { ErrorState, LoadingState } from '@/features/shared/ui';
 import { TeamHistorySection } from './team-history-section';
 import { TeamYearChampionshipSection } from './team-year-championship-section';
@@ -35,7 +35,7 @@ export function TeamYearPage() {
 }
 
 function TeamYear({ history }: { history: SquadYearHistoryDto }) {
-  const { leagueCode, viewer } = useChampionshipsRoute();
+  const { league, leagueCode, viewer } = useChampionshipsRoute();
   const [searchParams, setSearchParams] = useSearchParams();
   const { cups, squadId } = history;
   const championship = history.championship.place;
@@ -48,13 +48,13 @@ function TeamYear({ history }: { history: SquadYearHistoryDto }) {
   return (
     <div className="space-y-4" data-testid="team-year">
       {history.championship.lockedBy !== null ? (
-        <PlanLockedNotice feature={history.championship.lockedBy} leagueCode={leagueCode} managesLeague={viewer.managesLeague} />
+        <PlanLockedNotice league={league} feature={history.championship.lockedBy} leagueCode={leagueCode} managesLeague={viewer.managesLeague} />
       ) : (
         <TeamYearChampionshipSection championship={championship} onPlace={setPlace} place={place} squadId={squadId} />
       )}
 
       {cups.lockedBy !== null ? (
-        <PlanLockedNotice feature={cups.lockedBy} leagueCode={leagueCode} managesLeague={viewer.managesLeague} />
+        <PlanLockedNotice league={league} feature={cups.lockedBy} leagueCode={leagueCode} managesLeague={viewer.managesLeague} />
       ) : (
         <TeamYearCupsSection cups={cups.places} squadId={squadId} />
       )}

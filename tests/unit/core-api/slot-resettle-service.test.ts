@@ -10,7 +10,7 @@ import { BackgroundJobStatus, BackgroundJobType, ContestStatus, ContestType, Mat
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { SlotResettleService } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
-import { RESETTLE_CHECK_EVERY_MS, RESETTLE_GIVE_UP_AFTER_MS, ResettleOf, resettleSlotContestsJob } from '../../../packages/core-api/src/modules/events/slot-resettle-job-requests';
+import { RESETTLE_GIVE_UP_AFTER_MS, ResettleOf, resettleSlotContestsJob } from '../../../packages/core-api/src/modules/events/slot-resettle-job-requests';
 import type { SlotResettleNotices } from '../../../packages/core-api/src/modules/notifications/slot-resettle-notices';
 import { buildSportEvent } from '../../factories';
 import { expectDefined } from '../../support/expect-defined';
@@ -21,6 +21,7 @@ import { inMemoryBackgroundJobs, testCurrentJobStart, calledVia, viaJobHandler, 
 import { endOfAnswer } from '../../support/job-answers';
 import type { ChampionshipYearFrozenRead } from '../../../packages/core-api/src/modules/championship/year-open';
 import { FROZEN_CHAMPIONSHIP_YEARS, OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
+import { TEST_TUNING } from '../../support/system-config';
 
 const EVENT = 'event-1';
 const SLOT = 'slot-1';
@@ -60,7 +61,7 @@ function setup({ status = SeasonSlotStatus.COMPLETED, candidates = [candidate('c
   const findings = { resolveResettledSlot: jest.fn<(seasonSlotId: string, lastSeenBefore: Date) => Promise<number>>(async () => 3) };
   const logger = fakeLogger();
   const notices = { tellRootAdmins: mockFn<SlotResettleNotices['tellRootAdmins']>(async () => 1) };
-  const service = calledVia(new SlotResettleService({
+  const service = calledVia(new SlotResettleService({ recheckMs: TEST_TUNING.checkEvery.regularMs,
     years,
     slots: { findSlots: async (asked) => [slot].filter((each) => asked.some((key) => key.sportEventId === each.sportEventId && key.seasonSlotId === each.seasonSlotId)) },
     slotPlays: { findOfSlot: async (key) => (key.sportEventId === slot.sportEventId && key.seasonSlotId === slot.seasonSlotId ? { matchStatuses, feedFinal: true } : null) },
@@ -239,7 +240,7 @@ describe('the Re-settle\'s slot job', () => {
       [BackgroundJobType.RESETTLE_CONTEST, { contestId: 'contest-b', seasonSlotId: SLOT, requestedAt: slotPayload.requestedAt }],
       [BackgroundJobType.CLOSE_RESETTLED_SLOT_FINDINGS, closePayload],
     ]);
-    expect(jobs[2]?.runAt).toEqual(new Date(REQUESTED.getTime() + RESETTLE_CHECK_EVERY_MS));
+    expect(jobs[2]?.runAt).toEqual(new Date(REQUESTED.getTime() + TEST_TUNING.checkEvery.regularMs));
   });
 
   it('queues each contest job and the close job once when it runs twice for one request, so a retry never runs twin contest jobs that both email', async () => {
@@ -327,7 +328,7 @@ describe('the Re-settle\'s close job', () => {
     const answer = await service.closeResettledSlotFindings(closePayload);
 
     expect(answer).toBeInstanceOf(RunAgainLater);
-    expect((answer as RunAgainLater).at).toEqual(new Date(LATER.getTime() + RESETTLE_CHECK_EVERY_MS));
+    expect((answer as RunAgainLater).at).toEqual(new Date(LATER.getTime() + TEST_TUNING.checkEvery.regularMs));
     expect(findings.resolveResettledSlot).not.toHaveBeenCalled();
   });
 
@@ -356,7 +357,7 @@ describe('a correction\'s automatic Re-settle of a slot', () => {
 
   it('waits by queueing its own next look ten minutes out under the slot\'s key, asked for as of then and still counting from when it was first due, while the slot\'s games no longer complete it', async () => {
     const { service, enqueueAll, notices } = setup({ now: LATER, matchStatuses: [MatchStatus.COMPLETED, MatchStatus.IN_PROGRESS] });
-    const nextLook = new Date(LATER.getTime() + RESETTLE_CHECK_EVERY_MS);
+    const nextLook = new Date(LATER.getTime() + TEST_TUNING.checkEvery.regularMs);
 
     await expect(service.resettleSlotContests(correctionPayload)).resolves.toEqual({ changedCount: 0, result: { waitingForSlotUntil: nextLook.toISOString() } });
 
@@ -385,7 +386,7 @@ describe('a correction\'s automatic Re-settle of a slot', () => {
     const giveUp = new Date(REQUESTED.getTime() + RESETTLE_GIVE_UP_AFTER_MS);
     const { service, enqueueAll, notices } = setup({ now: giveUp, matchStatuses: [MatchStatus.IN_PROGRESS] });
 
-    await expect(service.resettleSlotContests({ ...correctionPayload, requestedAt: new Date(giveUp.getTime() - RESETTLE_CHECK_EVERY_MS).toISOString() })).resolves.toEqual({ changedCount: 0 });
+    await expect(service.resettleSlotContests({ ...correctionPayload, requestedAt: new Date(giveUp.getTime() - TEST_TUNING.checkEvery.regularMs).toISOString() })).resolves.toEqual({ changedCount: 0 });
 
     expect(enqueueAll).not.toHaveBeenCalled();
     expect(notices.tellRootAdmins).toHaveBeenCalledWith(expect.objectContaining({ outcome: 'SLOT_NOT_COMPLETE', requestedAt: REQUESTED }));

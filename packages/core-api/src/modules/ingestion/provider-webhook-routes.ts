@@ -37,15 +37,10 @@ export interface ProviderWebhooksModuleOptions {
    */
   providers: Pick<ProviderSettingsRepository, 'findByCode'>;
   now: Clock;
+  /** The largest delivery body accepted. */
+  bodyLimitBytes: number;
 }
 
-/** A delivery is a small JSON object; anything larger is not one. */
-const WEBHOOK_BODY_LIMIT_BYTES = 64 * 1024;
-
-/** The secret a webhook is signed with, from BALLDONTLIE_WEBHOOK_SECRET; undefined when unset or blank. */
-export function readBalldontlieWebhookSecret(env: NodeJS.ProcessEnv): string | undefined {
-  return env['BALLDONTLIE_WEBHOOK_SECRET']?.trim() || undefined;
-}
 
 export function providerWebhooksModule(fastify: FastifyInstance, opts: ProviderWebhooksModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
@@ -74,13 +69,13 @@ export function providerWebhooksModule(fastify: FastifyInstance, opts: ProviderW
       const provider = await opts.providers.findByCode(ProviderCode.BALLDONTLIE);
       if (provider !== null) providerRows.set(request, provider);
       const secret = opts.webhooks.activeSecret(provider);
-      const check = secret === undefined
+      const check = secret === null
         ? 'NOT_CONFIGURED'
         : checkBalldontlieSignature({
             timestamp: singleHeader(request.headers['x-bdl-webhook-timestamp']),
             signature: singleHeader(request.headers['x-bdl-webhook-signature']),
             rawBody: rawBodies.get(request) ?? Buffer.alloc(0),
-          }, secret, now());
+          }, secret.reveal(), now());
       if (check === 'VALID') return;
       logger.warn({
         action: 'ingestion.balldontlieWebhook.unverified',
@@ -94,7 +89,7 @@ export function providerWebhooksModule(fastify: FastifyInstance, opts: ProviderW
     // #1498 — the delivery's HMAC signature under this environment's endpoint secret is its whole authority.
     // The auth guard runs the verifier before the body's schema, so an unsigned caller learns nothing about its shape.
     access: { roles: [AccessRole.WEBHOOK_SIGNED], verify: signedWithEndpointSecret },
-    bodyLimit: WEBHOOK_BODY_LIMIT_BYTES,
+    bodyLimit: opts.bodyLimitBytes,
     schema: {
       tags: ['Ingestion'],
       summary: 'Receive a BALLDONTLIE webhook notification',

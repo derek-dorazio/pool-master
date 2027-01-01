@@ -1,6 +1,6 @@
+import type { ApiErrorKind } from "@poolmaster/contract";
 import type { StoryObj } from "@storybook/react-vite";
 import { queryOptions } from "@tanstack/react-query";
-import { ApiError } from "@/lib/errors";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 import { FormPage } from "./form-page";
 import { Page, PageByRead } from "./page";
@@ -8,6 +8,7 @@ import { PageHeader } from "./page-header";
 import { PublicInviteJoinPage } from "./page-templates";
 import { SectionCard, SectionRow, SectionRows } from "./section-card";
 import { StatusPage } from "./status-page";
+import { refusedByTheApi } from "@/test/refused-by-the-api";
 
 const meta = {
   title: "Page templates/Page",
@@ -47,7 +48,7 @@ type Team = { name: string; owners: string[] };
 
 /** Stands in for a generated read and its named options. */
 const teamRead = (name: string, send: () => Promise<Team>) => queryOptions({ queryKey: ["story", "page", name], queryFn: send, retry: false });
-const refused = (status: number) => () => Promise.reject(new ApiError({ error: { code: "INTERNAL_ERROR", kind: 'INTERNAL', message: "" } }, status));
+const refused = (kind: ApiErrorKind) => () => Promise.reject(refusedByTheApi(kind));
 
 function teamPage(read: ReturnType<typeof teamRead>) {
   return (
@@ -72,7 +73,7 @@ function teamPage(read: ReturnType<typeof teamRead>) {
 /** A header and its sections. A page that reads nothing for its header gives both as they are. */
 export const Loaded: StoryObj = { render: () => teamPage(teamRead("loaded", () => Promise.resolve({ name: "Casey Crushers", owners: ["Casey Lee", "Riley Park"] }))) };
 export const Loading: StoryObj = { render: () => teamPage(teamRead("loading", () => new Promise<Team>(() => undefined))) };
-export const Failed: StoryObj = { render: () => teamPage(teamRead("failed", refused(500))) };
+export const Failed: StoryObj = { render: () => teamPage(teamRead("failed", refused("INTERNAL"))) };
 /** The data chose the page: `PageByRead` draws that page and nothing of its own. Waiting, failed and refused, it looks as `Page` does. */
 export const ChosenByItsData: StoryObj = {
   render: () => (
@@ -82,6 +83,6 @@ export const ChosenByItsData: StoryObj = {
   ),
 };
 /** The API answered that there is no such thing: one way on, and no Try again. */
-export const NotFound: StoryObj = { render: () => teamPage(teamRead("not-found", refused(404))) };
+export const NotFound: StoryObj = { render: () => teamPage(teamRead("not-found", refused("NOT_FOUND"))) };
 /** It is there, but not this viewer's to see. */
-export const NoAccess: StoryObj = { render: () => teamPage(teamRead("no-access", refused(403))) };
+export const NoAccess: StoryObj = { render: () => teamPage(teamRead("no-access", refused("NO_ACCESS"))) };

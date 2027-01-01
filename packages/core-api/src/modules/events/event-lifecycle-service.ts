@@ -142,8 +142,6 @@ export interface EventLifecycleContestDeps {
 /** The contests read at a cutoff (`CONTEST_STATUSES_AT_CUTOFF`): the lifecycle sweep finds events by the same list. */
 const AT_CUTOFF: readonly ContestStatus[] = CONTEST_STATUSES_AT_CUTOFF;
 
-/** How soon a settle job that found a contest not live, and no go-live job for it, looks again (#2927). */
-const GO_LIVE_RECHECK_MS = 60 * 1000;
 
 /**
  * The one writer of `SportEvent.status`; every caller passes its actor, never its own copy of a
@@ -160,6 +158,8 @@ export class EventLifecycleService {
     private readonly domainEvents: Pick<DomainEvents, 'collect' | 'collectEach'>,
     private readonly settlement: EventSettlementDeps,
     private readonly now: Clock,
+    /** How soon a settle job that found a contest not live, and no go-live job for it, looks again (#2927). */
+    private readonly goLiveRecheckMs: number,
     private readonly logger?: FastifyBaseLogger,
   ) {
     this.contestLifecycle = new ContestLifecycle(contestDeps.contests, domainEvents);
@@ -380,7 +380,7 @@ export class EventLifecycleService {
    * and could not take them live, or it was lost. Settling never takes a contest live, so the job
    * runs again for them: at once while the event's go-live job runs or is due (jobs run in order
    * of their run time, so it runs after that job); otherwise it raises CONTEST_NOT_LIVE_AT_SETTLE,
-   * asks for a go-live job and looks again in `GO_LIVE_RECHECK_MS`, so a go-live job that cannot move the contest is not run again
+   * asks for a go-live job and looks again in `goLiveRecheckMs`, so a go-live job that cannot move the contest is not run again
    * and again. Past `GO_LIVE_WAIT_MS` from the finish it gives up and logs an error, since the
    * contests never went live. Answers undefined when nothing waits, else when the settle job runs
    * again and the go-live job it answers with that.
@@ -404,7 +404,7 @@ export class EventLifecycleService {
       await this.raiseContestNotLiveAtSettle(sportEventId);
     }
     return {
-      again: new RunAgainLater(new Date(now.getTime() + (goLivePending ? 0 : GO_LIVE_RECHECK_MS)), `${notLive.size} contest(s) not live yet`),
+      again: new RunAgainLater(new Date(now.getTime() + (goLivePending ? 0 : this.goLiveRecheckMs)), `${notLive.size} contest(s) not live yet`),
       jobs: goLivePending ? [] : [activateEventContestsJob(this.settlement.jobs, sportEventId)],
     };
   }

@@ -33,7 +33,6 @@ export type SelectionOutcomeKind = (typeof SelectionOutcomeKind)[keyof typeof Se
 export type SelectionRejection =
   | { kind: typeof SelectionOutcomeKind.REJECT; code: typeof SelectionRejectCode.DEALT_BY_DRAW }
   | { kind: typeof SelectionOutcomeKind.REJECT; code: typeof SelectionRejectCode.ENTRY_COMPLETE }
-  | { kind: typeof SelectionOutcomeKind.REJECT; code: typeof SelectionRejectCode.PRICE_MISSING }
   | { kind: typeof SelectionOutcomeKind.REJECT; code: typeof SelectionRejectCode.TIER_MISSING }
   | {
     kind: typeof SelectionOutcomeKind.REJECT;

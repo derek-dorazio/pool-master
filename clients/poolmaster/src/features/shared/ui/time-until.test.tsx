@@ -70,6 +70,14 @@ describe("TimeUntil", () => {
     expect(screen.getByText("in 6 days")).toHaveAttribute("datetime", "2026-04-09T12:00:00.000Z");
   });
 
+  it("draws days, hours and minutes as two-digit figures, each in its own box", () => {
+    render(<TimeUntil asOf={asOfNow()} form="boxes" label="Entries close in" testId="time" until={atMs(51 * HOUR_MS + 4 * 60_000)} />);
+
+    expect(screen.getByTestId("time-days")).toHaveTextContent("02Days");
+    expect(screen.getByTestId("time-hours")).toHaveTextContent("03Hours");
+    expect(screen.getByTestId("time-min")).toHaveTextContent("04Min");
+  });
+
   it("draws the boxes as one timer with its label first, and its caption under them", () => {
     render(<TimeUntil asOf={asOfNow()} caption="until entries close" form="boxes" label="Entries close in" until={atMs(26 * HOUR_MS + 60_000)} />);
 

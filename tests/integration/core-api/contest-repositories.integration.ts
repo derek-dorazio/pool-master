@@ -72,6 +72,7 @@ import { createMatchRow, rowSideId, rowSideTeam } from '../../support/match-rows
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { enqueueOne } from '../../support/enqueue-one';
 import { standingsEmailPositionHeldOpen } from '../../support/unreachable-states';
+import { TEST_TUNING } from '../../support/system-config';
 
 // The contest-cluster ports (#247) against real Postgres: what each read returns and in what
 // order, what each write leaves behind, and that deleting a contest takes everything under it.
@@ -3353,7 +3354,7 @@ describe('EventLifecycleService — starting an event\'s contests on the ports (
     await submitEntryEvent(alphaEntry.id, event.id, new Date());
     const send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' }));
     const jobs = integrationBackgroundJobs();
-    const lifecycle = createEventLifecycleService(integrationAdapters(), { now: () => new Date(), domainEvents: testDomainEvents({ queue: jobs.queue }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(), goLiveJobs: jobs.queue });
+    const lifecycle = createEventLifecycleService(integrationAdapters(), { goLiveRecheckMs: TEST_TUNING.checkEvery.fastMs, now: () => new Date(), domainEvents: testDomainEvents({ queue: jobs.queue }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(), goLiveJobs: jobs.queue });
     const emailJobs = createContestEmailJobs(integrationAdapters(), { readEmailConfig: () => ({ rescheduleNoticeGapHours: 24 }),
       notices: createContestNotices(integrationAdapters(), { tiers: integrationTiers(),
         email: emailServiceOver({ providerName: 'smtp', send }),
@@ -3449,7 +3450,7 @@ describe('EventLifecycleService — an event cancelled under a contest (#845 C7)
       logger: fakeLogger(),
     });
     const emailJobs = createContestEmailJobs(integrationAdapters(), { readEmailConfig: () => ({ rescheduleNoticeGapHours: 24 }), notices, logger: fakeLogger() });
-    const lifecycle = createEventLifecycleService(integrationAdapters(), { now: () => new Date(),
+    const lifecycle = createEventLifecycleService(integrationAdapters(), { goLiveRecheckMs: TEST_TUNING.checkEvery.fastMs, now: () => new Date(),
       domainEvents: testDomainEvents({ queue: jobs.queue, sportEventChanged: notices }),
       contestSettlement: calledVia(createContestSettlementService(integrationAdapters(), fakeLogger(), { domainEvents: testDomainEvents({ queue: jobs.queue, sportEventChanged: notices }), ...integrationSettlementWiring() }), viaJobHandler),
       jobs: jobs.queue,
@@ -3750,7 +3751,7 @@ describe('Commissioner notices, a job per league (#2850)', () => {
 
   /** The notices, with an in-memory outbox over `send`, or `email` when a test watches the email tables. */
   function commissionerNotices(send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' })), email = emailServiceOver({ providerName: 'smtp', send })) {
-    return calledVia(createCommissionerNotices(integrationAdapters(), { offerings: integrationNoticeOfferings(),
+    return calledVia(createCommissionerNotices(integrationAdapters(), { pageSize: TEST_TUNING.size.workPage, offerings: integrationNoticeOfferings(),
       jobs: integrationBackgroundJobs().queue,
       email,
       readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),

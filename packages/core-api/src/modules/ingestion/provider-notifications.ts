@@ -54,12 +54,6 @@ export type ProviderNotification = {
   | { subject: 'EVENT'; eventId: string }
 );
 
-/** How long a notified event's sync waits for the rest of a burst, by default. */
-export const PROVIDER_NOTIFICATION_COALESCE_MS = 60_000;
-
-/** How long after play ends the reconciling sync runs, by default. */
-export const PROVIDER_NOTIFICATION_RECONCILE_DELAY_MS = 10 * 60_000;
-
 export interface ProviderNotificationOutcome {
   /** The linked events the notification is about. */
   events: number;
@@ -78,22 +72,16 @@ export interface ProviderNotificationServiceDependencies {
   findings: Pick<ProviderSyncFindingService, 'raiseOfProvider'>;
   /** Builds the syncs a notification asks for; the webhook route starts them (#3152). */
   jobs: JobRequests;
-  /** How long a sync waits for the rest of a burst; PROVIDER_NOTIFICATION_COALESCE_MS by default. */
-  coalesceMs?: number;
-  /** PROVIDER_NOTIFICATION_RECONCILE_DELAY_MS by default. */
-  reconcileDelayMs?: number;
+  /** How long a notified event's sync waits for the rest of a burst. */
+  coalesceMs: number;
+  /** How long after play ends the reconciling sync runs. */
+  reconcileDelayMs: number;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
 
 export class ProviderNotificationService {
-  private readonly coalesceMs: number;
-  private readonly reconcileDelayMs: number;
-
-  constructor(private readonly deps: ProviderNotificationServiceDependencies) {
-    this.coalesceMs = deps.coalesceMs ?? PROVIDER_NOTIFICATION_COALESCE_MS;
-    this.reconcileDelayMs = deps.reconcileDelayMs ?? PROVIDER_NOTIFICATION_RECONCILE_DELAY_MS;
-  }
+  constructor(private readonly deps: ProviderNotificationServiceDependencies) {}
 
   /**
    * One sync for each linked, in-progress event the notification is about: an event's own
@@ -110,8 +98,8 @@ export class ProviderNotificationService {
       { of: EventSyncOf.OWN_RUN, sportEventId: event.sportEventId },
       { runAt, wait },
     );
-    const syncs = events.map((event) => scoresJob(event, after(this.coalesceMs), EventSyncWait.SYNC));
-    const reconciles = notification.phase !== 'END' ? [] : events.map((event) => scoresJob(event, after(this.reconcileDelayMs), EventSyncWait.RECONCILE));
+    const syncs = events.map((event) => scoresJob(event, after(this.deps.coalesceMs), EventSyncWait.SYNC));
+    const reconciles = notification.phase !== 'END' ? [] : events.map((event) => scoresJob(event, after(this.deps.reconcileDelayMs), EventSyncWait.RECONCILE));
     this.deps.logger?.debug({
       action: 'ingestion.providerNotification.received',
       data: {

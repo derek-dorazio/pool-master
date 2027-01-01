@@ -1,8 +1,7 @@
 /**
  * The callers' league memberships this task read lately (#1438), so the access check that
  * nearly every league request makes is not one database read per request. Per task: each API
- * task keeps its own, kept for a TTL (30 seconds unless `LEAGUE_MEMBERSHIP_CACHE_TTL_MS` sets
- * another).
+ * task keeps its own, kept for a TTL (`cache.liveMs` in the system config).
  *
  * Only an ACTIVE membership is kept. "Not a member" (no row, or a row that is not active) is
  * never kept, so a user turned away who then joins is let in on their very next request, on
@@ -19,13 +18,7 @@
 import type { LeagueMembership } from '@poolmaster/shared/domain';
 import { isActiveMembership } from '@poolmaster/shared/domain';
 import type { Clock } from './clock';
-import { readCacheTtlMs } from './read-cache';
 import { afterCommit, afterUnitOfWork } from './unit-of-work';
-
-/** The TTL from `LEAGUE_MEMBERSHIP_CACHE_TTL_MS`, in milliseconds, else 30 seconds; see `readCacheTtlMs`. */
-export function readLeagueMembershipCacheTtlMs(env: NodeJS.ProcessEnv): number {
-  return readCacheTtlMs(env, 'LEAGUE_MEMBERSHIP_CACHE_TTL_MS');
-}
 
 interface KeptMembership {
   expiresAt: number;

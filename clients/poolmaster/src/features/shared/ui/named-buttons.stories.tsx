@@ -7,6 +7,7 @@ import { FormPage } from "./form-page";
 import { PageHeader } from "./page-header";
 import { RowActionsMenu } from "./row-actions-menu";
 import { Switch } from "./switch";
+import { refusalOf } from "./refusal";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 // The gallery has no API: this stands in for a feature's delete, and answers by a timer.
@@ -131,16 +132,16 @@ export const OpensOnThePage: Story = {
   render: () => <CreateButton label="Create league" onClick={() => undefined} />,
 };
 
-/** `unavailable` turns it off and says why in a line under it; it then goes nowhere, link or not. */
-export const Unavailable: Story = {
+/** The API's `refusal` holds it and says why in a line under it; it then goes nowhere, link or not. */
+export const Refused: Story = {
   args: { to: "." },
-  render: () => <EditButton to="." unavailable="This league is inactive, so it takes no changes." />,
+  render: () => <EditButton to="." refusal={refusalOf("LeagueChangeRefusal", "LEAGUE_INACTIVE")} />,
 };
 
 /**
  * `DeleteButton` destroys the thing a page is about. It takes a write, and only one whose
  * definition asks first: press it to see the question, which the button owns. With
- * `unavailable` it says why it cannot be pressed and opens nothing.
+ * a `refusal` it says why it cannot be pressed and opens nothing.
  */
 export const Delete: Story = {
   args: { to: "." },
@@ -154,7 +155,7 @@ export const Delete: Story = {
       <DeleteButton
         action={{ write: deletesContest, request: { path: { contestId: "contest-1" } }, shown: { contestName: "Masters Pool" } }}
         label="Delete contest"
-        unavailable="The league is inactive, so this contest can't be deleted."
+        refusal={refusalOf("LeagueChangeRefusal", "LEAGUE_INACTIVE")}
       />
     </div>
   ),

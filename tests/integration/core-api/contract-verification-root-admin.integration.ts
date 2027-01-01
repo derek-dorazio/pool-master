@@ -347,7 +347,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
   // As the app registers it: a job a root admin route queues records ADMIN and the admin (#3152).
   await app.register(requestJobStart, { starts: testJobStarts });
   await app.register(authGuard, { jwtSecret: TEST_JWT_CREDENTIAL });
-  await app.register(requestLimitPlugin);
+  await app.register(requestLimitPlugin, { requestLimits: TEST_TUNING.requestLimits });
   const activity = new ActivityService({ now: () => new Date(),
     finishedJobsKeptDays: TEST_TUNING.kept.operatorRowsDays,
     jobs: integrationOwners().jobQueue.backgroundJobs,
@@ -364,6 +364,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
   });
   await app.register(ingestionModule, {
     prefix: '/api/v1/ingestion',
+    documentBodyLimitBytes: TEST_TUNING.bodyBytes.document,
     ingestionService,
     providerRegistry: registry,
     providerDocuments: providerRows.documentService,

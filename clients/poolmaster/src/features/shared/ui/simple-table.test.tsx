@@ -42,67 +42,11 @@ function renderTable(props: {
 }
 
 describe("SimpleTable", () => {
-  it("gives the header the shared table-header fill and small uppercase column names by default", () => {
+  it("marks only the highlighted row, so the viewer finds their own entry", () => {
     renderTable({});
 
-    const head = screen.getByTestId("head");
-    expect(head).toHaveClass("bg-[var(--table-header-surface)]", "uppercase", "text-muted-foreground");
-  });
-
-  it("draws a scoreboard header navy with gold column names, as the leaderboard does", () => {
-    renderTable({ tone: "scoreboard" });
-
-    expect(screen.getByTestId("head")).toHaveClass("bg-surface-inverse", "text-primary");
-  });
-
-  it("drops the header fill and uses the navy panel's muted text when the table sits on a navy panel", () => {
-    renderTable({ surface: "inverse" });
-
-    const head = screen.getByTestId("head");
-    expect(head).toHaveClass("text-on-inverse-muted");
-    expect(head).not.toHaveClass("bg-[var(--table-header-surface)]");
-    expect(screen.getByTestId("row-other")).toHaveClass("border-inverse-border");
-  });
-
-  it("leaves a plain header unstyled so its cells can carry content such as plan names", () => {
-    renderTable({ tone: "plain" });
-
-    expect(screen.getByTestId("head")).toHaveClass("", { exact: true });
-  });
-
-  it("shades only the highlighted row, so the viewer finds their own entry", () => {
-    renderTable({});
-
-    expect(screen.getByTestId("row-mine")).toHaveClass("bg-primary/10");
-    expect(screen.getByTestId("row-other")).not.toHaveClass("bg-primary/10");
-  });
-
-  it("sets numeric columns right-aligned in even-width digits and other columns left", () => {
-    renderTable({});
-
-    const mine = screen.getByTestId("row-mine");
-    expect(within(mine).getByRole("cell", { name: "12" })).toHaveClass("text-right", "tabular-nums");
-    expect(within(mine).getByRole("cell", { name: "Mine" })).toHaveClass("text-left");
-    expect(screen.getByRole("columnheader", { name: "Points" })).toHaveClass("text-right");
-  });
-
-  it("tightens every cell in a compact table, and gives a default one more room above a phone's width", () => {
-    const { unmount } = renderTable({ density: "compact" });
-    expect(screen.getByRole("cell", { name: "Mine" })).toHaveClass("px-1", "py-1.5");
-    unmount();
-
-    renderTable({});
-    expect(screen.getByRole("cell", { name: "Mine" })).toHaveClass("px-1", "py-2", "sm:px-2");
-  });
-
-  it("keeps a row at least 44px tall on a phone, so presses in two rows never overlap, and in a compact table only a row with something to press", () => {
-    const { unmount } = renderTable({});
-    expect(screen.getAllByRole("rowgroup")[1]).toHaveClass("max-sm:[&>tr]:h-11");
-    unmount();
-
-    renderTable({ density: "compact" });
-    expect(screen.getAllByRole("rowgroup")[1]).toHaveClass("max-sm:[&>tr:has(:is(a,button))]:h-11");
-    expect(screen.getAllByRole("rowgroup")[1]).not.toHaveClass("max-sm:[&>tr]:h-11");
+    expect(screen.getByTestId("row-mine")).toHaveAttribute("data-highlighted", "true");
+    expect(screen.getByTestId("row-other")).not.toHaveAttribute("data-highlighted");
   });
 
   it("heads a group with its label spanning the columns, as a row group heading with no toggle", () => {
@@ -139,10 +83,10 @@ describe("SimpleTable", () => {
     expect(onToggle).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps the first column in place only when asked, and draws its edge only once the table has scrolled under it", () => {
+  it("keeps the first column in place only when asked, and says it has scrolled only once it has", () => {
     const { unmount } = renderTable({});
     expect(screen.getByRole("table")).toHaveAttribute("data-first-column", "scrolls");
-    expect(screen.getByRole("table")).not.toHaveClass("[&_tr>*:first-child]:sticky");
+    expect(screen.getByRole("table")).not.toHaveAttribute("data-first-column", "stays");
     unmount();
 
     render(
@@ -152,14 +96,12 @@ describe("SimpleTable", () => {
     );
     const table = screen.getByRole("table");
     expect(table).toHaveAttribute("data-first-column", "stays");
-    expect(table).toHaveClass("[&_tr>*:first-child]:sticky", "[&_tr>*:first-child]:left-0");
-    const edge = "[&_tr>*:first-child:not([colspan])]:shadow-[inset_-1px_0_0_var(--border)]";
-    expect(table).not.toHaveClass(edge);
+    expect(table).not.toHaveAttribute("data-scrolled");
 
     fireEvent.scroll(screen.getByTestId("plans-scroll"), { target: { scrollLeft: 40 } });
-    expect(table).toHaveClass(edge);
+    expect(table).toHaveAttribute("data-scrolled", "true");
     fireEvent.scroll(screen.getByTestId("plans-scroll"), { target: { scrollLeft: 0 } });
-    expect(table).not.toHaveClass(edge);
+    expect(table).not.toHaveAttribute("data-scrolled");
   });
 
   describe("a table's scroll box", () => {
@@ -208,24 +150,7 @@ describe("SimpleTable", () => {
     });
   });
 
-  it("gives a staying first cell each row's own fill, so nothing shows through it", () => {
-    render(
-      <SimpleTable firstColumn="stays">
-        <TableHead data-testid="head" tone="scoreboard"><tr><TableHeaderCell>Plan</TableHeaderCell></tr></TableHead>
-        <TableBody>
-          <TableGroupRow colSpan={1} label="Limits" testId="group" />
-          <TableRow data-testid="mine" isHighlighted><TableCell>Mine</TableCell></TableRow>
-        </TableBody>
-      </SimpleTable>,
-    );
-
-    expect(screen.getByRole("table")).toHaveClass("[--first-cell:var(--card)]");
-    expect(screen.getByTestId("head")).toHaveClass("[--first-cell:var(--surface-inverse)]");
-    expect(screen.getByTestId("group")).toHaveClass("[--first-cell:var(--muted)]");
-    expect(screen.getByTestId("mine")).toHaveClass("[--first-cell:color-mix(in_srgb,var(--primary)_10%,var(--card))]");
-  });
-
-  it("tints the cells of the highlighted column and no other", () => {
+  it("marks the cells of the highlighted column and no other", () => {
     render(
       <SimpleTable>
         <TableHead><tr><TableHeaderCell>Free</TableHeaderCell><TableHeaderCell isHighlighted>Pro</TableHeaderCell></tr></TableHead>
@@ -236,14 +161,13 @@ describe("SimpleTable", () => {
     for (const name of ["Pro", "50"]) {
       const cell = screen.getByText(name);
       expect(cell).toHaveAttribute("data-highlighted", "true");
-      expect(cell).toHaveClass("bg-primary/10");
     }
     for (const name of ["Free", "20"]) {
       expect(screen.getByText(name)).not.toHaveAttribute("data-highlighted");
     }
   });
 
-  it("shades the live column and says it is being played to a screen reader, once, on its heading", () => {
+  it("marks the live column and says it is being played to a screen reader, once, on its heading", () => {
     render(
       <SimpleTable>
         <TableHead>
@@ -262,24 +186,10 @@ describe("SimpleTable", () => {
     );
 
     const live = screen.getByRole("columnheader", { name: "2 being played" });
-    expect(live).toHaveClass("bg-done/10");
     expect(live).toHaveAttribute("data-live", "true");
-    expect(screen.getByRole("cell", { name: "3" })).toHaveClass("bg-done/10");
+    expect(screen.getByRole("cell", { name: "3" })).toHaveAttribute("data-live", "true");
     expect(screen.getByRole("columnheader", { name: "1" })).not.toHaveAttribute("data-live");
-    expect(screen.getByRole("cell", { name: "7" })).not.toHaveClass("bg-done/10");
-  });
-
-  it("gives a label column a wider fixed share and lets a long name wrap, never cutting it short", () => {
-    render(
-      <SimpleTable columns="labelThenEven" data-testid="score">
-        <TableBody>
-          <TableRow><TableHeaderCell scope="row">Kansas City Chiefs</TableHeaderCell><TableCell numeric>7</TableCell></TableRow>
-        </TableBody>
-      </SimpleTable>,
-    );
-
-    expect(screen.getByTestId("score")).toHaveClass("sm:table-fixed", "[&_tr>*:first-child]:w-2/5", "[&_tr>*:first-child]:wrap-anywhere");
-    expect(screen.getByTestId("score")).not.toHaveClass("[&_tr>*:first-child]:truncate");
+    expect(screen.getByRole("cell", { name: "7" })).not.toHaveAttribute("data-live");
   });
 
   it("lets a page set no class or style on a table or any part of it", () => {
@@ -324,8 +234,8 @@ describe("SimpleTable", () => {
       </SimpleTable>,
     );
 
-    expect(screen.getByTestId("over")).toHaveClass("block", "text-destructive");
-    expect(screen.getByTestId("aside")).toHaveClass("block", "text-muted-foreground");
+    expect(screen.getByTestId("over")).toHaveAttribute("data-tone", "danger");
+    expect(screen.getByTestId("aside")).toHaveAttribute("data-tone", "muted");
     expect(screen.getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["20You use 34", "50Drafts included", "100"]);
   });
 });

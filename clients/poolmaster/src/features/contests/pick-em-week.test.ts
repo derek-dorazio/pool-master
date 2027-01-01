@@ -5,7 +5,6 @@ import {
   pickGameName,
   isPlayoffSurvivor,
   teamPick,
-  shownSeasonWeek,
   survivorPickTeam,
   tiebreakerGame,
   teamSpread,
@@ -102,10 +101,10 @@ describe('playoff survivor helpers', () => {
     expect(isPlayoffSurvivor(survivorWeekFixture())).toBe(false);
   });
 
-  it('reads the week on screen by the covered slot the picks were read on', () => {
-    expect(shownSeasonWeek(playoffSurvivorFixture())?.name).toBe('Super Bowl');
-    expect(shownSeasonWeek(playoffSurvivorFixture({}, 1))?.name).toBe('Conference Championship');
-    expect(shownSeasonWeek(pickEmWeekFixture())).toBeNull();
+  it('reads the week on screen by the covered slot the picks were read on, and no playoff round outside a survivor pool', () => {
+    const playoff = playoffSurvivorFixture();
+    expect(isPlayoffSurvivor({ ...playoff, contestSeasonSlotId: 'a-slot-the-season-does-not-list' })).toBe(false);
+    expect(isPlayoffSurvivor(pickEmWeekFixture())).toBe(false);
   });
 
   it('reads a round as a week of its own: only its games', () => {

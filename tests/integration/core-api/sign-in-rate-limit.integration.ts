@@ -8,9 +8,10 @@ import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import type { ErrorEnvelope } from '@poolmaster/shared/dto';
 import { cleanupTestData, setupIntegrationTests, teardownIntegrationTests, setIntegrationFirstRootAdminSignIn } from '../helpers';
 
-const SIGN_INS_PER_ADDRESS = 5;
-const SIGN_INS_PER_IDENTIFIER = 3;
-const SIGN_UPS_PER_ADDRESS = 2;
+const SIGN_INS_PER_ADDRESS = 7;
+const SIGN_INS_PER_IDENTIFIER = 5;
+// A sign-up counts against the same profile as a sign-in's username.
+const SIGN_UPS_PER_ADDRESS = SIGN_INS_PER_IDENTIFIER;
 
 const savedEnv = { ...process.env };
 let app: FastifyInstance;
@@ -30,9 +31,9 @@ beforeEach(async () => {
     POOLMASTER_ENVIRONMENT: 'test',
     APP_BASE_URL: 'http://localhost:5173',
     AUTO_START_SCHEDULER: 'false',
-    SIGN_IN_PER_ADDRESS_PER_MIN: String(SIGN_INS_PER_ADDRESS),
-    SIGN_IN_PER_IDENTIFIER_PER_MIN: String(SIGN_INS_PER_IDENTIFIER),
-    SIGN_UP_PER_ADDRESS_PER_MIN: String(SIGN_UPS_PER_ADDRESS),
+    // The entry point reads the system config from the process, so this suite sets it there.
+    SYSTEM_CONFIG_REQUEST_LIMITS_PER_ADDRESS_PER_MINUTE: String(SIGN_INS_PER_ADDRESS),
+    SYSTEM_CONFIG_REQUEST_LIMITS_SENSITIVE_PER_MINUTE: String(SIGN_INS_PER_IDENTIFIER),
     // Importing the entry point would otherwise start a listening server.
     POOLMASTER_DISABLE_AUTO_START: 'true',
   });

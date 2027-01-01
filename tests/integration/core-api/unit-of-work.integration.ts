@@ -526,7 +526,7 @@ describe('calls that leave the process (#3005)', () => {
       leavingTheProcess('test.call', () => { called = true; });
     }, JOB_UNIT_OF_WORK).then(() => undefined, (error: unknown) => error);
 
-    expect({ called, refused }).toEqual({ called: false, refused: expect.objectContaining({ code: 'OUTBOUND_CALL_IN_UNIT_OF_WORK', what: 'test.call' }) as unknown });
+    expect({ called, refused }).toEqual({ called: false, refused: expect.objectContaining({ code: 'OUTBOUND_CALL_IN_UNIT_OF_WORK', message: expect.stringContaining('(test.call)') as unknown }) as unknown });
     expect(await suppressed(email)).toBe(false);
   });
 

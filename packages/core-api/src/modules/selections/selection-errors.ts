@@ -4,7 +4,7 @@
  * answer.
  */
 
-import type { ContestStatus, ContestType, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import type { ContestStatus, ContestType, ParticipantPickRefusal } from '@poolmaster/shared/domain';
 import type { LineupShortfall } from './types';
 import { LEAGUE_READ_ONLY } from '../leagues/league-read-only';
 import { CodedError } from '@poolmaster/shared/domain';
@@ -90,7 +90,7 @@ export const selectionErrors = {
     new CodedError('PARTICIPANT_NOT_SELECTABLE', `SportEventParticipant ${participantId} is not selectable for contest ${contestId}`),
 
   /** Names the field row's status in the message: every field row has one. */
-  participantUnavailable: (participantId: string, status: SportEventParticipantStatus) =>
+  participantUnavailable: (participantId: string, status: Exclude<ParticipantPickRefusal, typeof ParticipantPickRefusal.NO_PRICE>) =>
     new CodedError('PARTICIPANT_UNAVAILABLE', `SportEventParticipant ${participantId} is unavailable with status ${status}`),
 
   tierMissing: (participantId: string) =>

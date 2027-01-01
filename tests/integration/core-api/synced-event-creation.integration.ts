@@ -40,7 +40,7 @@ import { viaJobHandler } from '../../support/in-memory-background-jobs';
 import { RecordingCdnInvalidator } from '../../support/recording-cdn-invalidator';
 import { clearEventPagesJobHandler } from '../../../packages/core-api/src/modules/event-pages/clear-event-pages-job';
 import { PublicReadPath } from '../../../packages/core-api/src/core/public-cache';
-import { JOB_UNIT_OF_WORK, TEST_TUNING } from '../../support/system-config';
+import { JOB_UNIT_OF_WORK, TEST_TUNING, TEST_CDN_TUNING } from '../../support/system-config';
 
 // A synced sport league's events created by the sync tick (domain-model-concepts §1 *The sync owns events*, #1725, #2009) against real
 // Postgres: the tick queues one events sync job per synced league (#1819), the job runner runs
@@ -110,7 +110,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string
   // A moved start's members' notice is recorded, as the app's contest notices would queue it.
   const { sportEvents } = createSportEventServices(
     integrationAdapters(prisma), undefined, integrationTiers(prisma),
-    createEventLifecycleService(integrationAdapters(prisma), { now: () => new Date(), domainEvents: testDomainEvents({ queue: backgroundJobs.queue, sportEventChanged: notice }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(prisma), goLiveJobs: backgroundJobs.queue }),
+    createEventLifecycleService(integrationAdapters(prisma), { goLiveRecheckMs: TEST_TUNING.checkEvery.fastMs, now: () => new Date(), domainEvents: testDomainEvents({ queue: backgroundJobs.queue, sportEventChanged: notice }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(prisma), goLiveJobs: backgroundJobs.queue }),
     testDomainEvents({ queue: backgroundJobs.queue }), integrationSyncFindings(prisma), () => emailConfig,
     undefined, integrationSeasonSchedule(prisma), integrationPlayerFieldRows(testDomainEvents({ queue: backgroundJobs.queue }), prisma), integrationEventDerivations(prisma), true, integrationBoxScoreScoring(prisma), integrationSlotResettles(prisma),
     new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK), integrationLockTimes(prisma),
@@ -147,7 +147,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string
     // And it checks the provider's findings, which are not this test's either (#2921).
     CHECK_PROVIDER_FINDINGS: () => Promise.resolve(DISCARD_BACKGROUND_JOB),
     // A change an event page shows clears the pages, as the app's handler runs it (#3884).
-    CLEAR_EVENT_PAGES: clearEventPagesJobHandler(cdn, backgroundJobs.queue, clock),
+    CLEAR_EVENT_PAGES: clearEventPagesJobHandler(cdn, backgroundJobs.queue, clock, TEST_CDN_TUNING.settleMs),
   });
   const tick = runnableSweep((sweeps) => new SyncTick({ recheckMs: TEST_TUNING.checkEvery.fastMs, sweeps,
     unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
@@ -171,7 +171,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string
       await runner.drain();
     },
   };
-  return { scheduler, listSeasonEvents, leagueEventsSync, runner, notice, sportEvents, cdn, clearPages: clearEventPagesJobHandler(cdn, backgroundJobs.queue, clock) };
+  return { scheduler, listSeasonEvents, leagueEventsSync, runner, notice, sportEvents, cdn, clearPages: clearEventPagesJobHandler(cdn, backgroundJobs.queue, clock, TEST_CDN_TUNING.settleMs) };
 }
 
 describe('Synced event creation', () => {
@@ -474,7 +474,7 @@ describe('Synced event creation', () => {
     const notices = createContestNotices(integrationAdapters(appPrisma), { tiers: integrationTiers(), email, jobs: queue, appBaseUrl: 'https://app.example.test', logger: fakeLogger() });
     const { sportEvents } = createSportEventServices(
       integrationAdapters(appPrisma), undefined, integrationTiers(appPrisma),
-      createEventLifecycleService(integrationAdapters(appPrisma), { now: () => new Date(), domainEvents: testDomainEvents({ queue, sportEventChanged: notices }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(appPrisma), goLiveJobs: queue }),
+      createEventLifecycleService(integrationAdapters(appPrisma), { goLiveRecheckMs: TEST_TUNING.checkEvery.fastMs, now: () => new Date(), domainEvents: testDomainEvents({ queue, sportEventChanged: notices }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(appPrisma), goLiveJobs: queue }),
       testDomainEvents({ queue }), integrationSyncFindings(appPrisma), () => ({ rescheduleNoticeGapHours: 24 }),
       undefined, integrationSeasonSchedule(appPrisma), integrationPlayerFieldRows(testDomainEvents({ queue }), appPrisma), integrationEventDerivations(appPrisma), true, integrationBoxScoreScoring(appPrisma), integrationSlotResettles(appPrisma), new PrismaUnitOfWork(appPrisma, JOB_UNIT_OF_WORK), integrationLockTimes(appPrisma));
     const prisma = getPrisma();

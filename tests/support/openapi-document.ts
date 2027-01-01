@@ -1,3 +1,4 @@
+import { RequestLimitProfile } from '../../packages/core-api/src/plugins/route-access';
 import { readFileSync } from 'fs';
 import { AccessRole } from '../../packages/core-api/src/plugins/route-access';
 import { join } from 'path';
@@ -69,7 +70,7 @@ const OperationSchema = z.object({
   // #3161 — every role that may call the operation, as the auth guard documents it.
   'x-roles': z.array(z.enum(AccessRole)),
   // #3227 — the request limit the operation's route was given, as the request-limit plugin documents it.
-  'x-rate-limit': z.object({ perMinute: z.number().int().positive(), per: z.enum(['user', 'address']) }),
+  'x-rate-limit': z.object({ profile: z.enum(RequestLimitProfile), per: z.enum(['user', 'address']) }),
   // #3274 — set on a POST its route declares changes nothing: the route table counts it as a read.
   'x-changes-nothing': z.literal(true).optional(),
 });

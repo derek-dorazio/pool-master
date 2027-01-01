@@ -27,7 +27,7 @@ interface SetUpSetAsk extends ContestSetAsk {
 /** The answer to an ask of Set up's (`SportEventTierService.contestSets`). */
 export type SetUpSet = ContestSet & { ask: SetUpSetAsk };
 
-/** What stands for a set nobody asked for, since no offering reads it. */
+/** What stands for a set nobody asked for, since nothing asked picks from it. */
 const NO_SET: ContestSet = { tierSizes: [], isPriced: false };
 
 /**

@@ -3,7 +3,7 @@ import { Trophy } from 'lucide-react';
 import type { SquadAllTimeHistoryDto } from '@/lib/api';
 import { buildLeagueChampionshipsPath, buildLeaguePointsRacePath } from '@/features/leagues/league-routing';
 import { MetricGrid, MetricTile, SectionBody, SectionCard, SectionEmpty, SectionNote, SectionRow, SectionRows } from '@/features/shared/ui';
-import { SquadPerpetualPlates } from './perpetual-trophies';
+import { SquadPerpetualPlates } from './components';
 import { isChampionshipTrophy } from './squad-year-view';
 
 /** A team's trophy case on its All time page (#4122): its contest medals, every trophy and perpetual plate, each opening where it was won. */

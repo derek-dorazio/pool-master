@@ -24,6 +24,7 @@ import { heldElsewhere, heldHere } from '../../support/job-locks';
 import type { JobLock } from '../../../packages/core-api/src/core/job-lock';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
+import { TEST_TUNING } from '../../support/system-config';
 
 /** An in-memory store holding the given events, each one the cutoff read answers unless `uncovered`, in the order given. */
 function sweepOver(events: Array<Partial<SportEvent> & { uncovered?: boolean }>, options: { now: Date; jobLock?: JobLock } = { now: new Date('2026-06-02T13:00:00.000Z') }) {
@@ -34,7 +35,7 @@ function sweepOver(events: Array<Partial<SportEvent> & { uncovered?: boolean }>,
   }
   const jobRows = inMemoryBackgroundJobs();
   const logger = fakeLogger();
-  const scheduler = runnableSweep((sweeps) => new EventLifecycleScheduler({ sweeps,
+  const scheduler = runnableSweep((sweeps) => new EventLifecycleScheduler({ intervalMs: TEST_TUNING.checkEvery.regularMs, sweeps,
     unitOfWork: passThroughUnitOfWork,
     sportEvents: store.sportEventRepo(),
     jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
@@ -82,7 +83,7 @@ describe('EventLifecycleScheduler.runSweep queues one go-live job per event with
   it('asks the port with the sweep\'s clock and the contest statuses the job reads at a cutoff, open and draft', async () => {
     const findIdsWithContestsAtCutoff = jest.fn().mockResolvedValue([]);
     const sweptAt = new Date('2026-06-02T13:00:00.000Z');
-    const scheduler = runnableSweep((sweeps) => new EventLifecycleScheduler({ sweeps,
+    const scheduler = runnableSweep((sweeps) => new EventLifecycleScheduler({ intervalMs: TEST_TUNING.checkEvery.regularMs, sweeps,
       unitOfWork: passThroughUnitOfWork,
       sportEvents: { findIdsWithContestsAtCutoff },
       jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }),
@@ -123,7 +124,7 @@ describe('EventLifecycleScheduler.runSweep queues one go-live job per event with
     store.addEvent({ id: 'evt-live', status: 'IN_PROGRESS', startDate: new Date('2026-06-01T00:00:00.000Z') });
     store.coveredAtCutoff.add('evt-live');
     const jobRows = inMemoryBackgroundJobs();
-    const scheduler = runnableSweep((sweeps) => new EventLifecycleScheduler({ sweeps, now: () => new Date(),
+    const scheduler = runnableSweep((sweeps) => new EventLifecycleScheduler({ intervalMs: TEST_TUNING.checkEvery.regularMs, sweeps, now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
       sportEvents: store.sportEventRepo(),
       jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
@@ -170,7 +171,7 @@ describe('EventLifecycleScheduler.runSweep across server tasks (#1159)', () => {
 
   it('logs a sweep whose read fails rather than leaving the timer an unhandled rejection', async () => {
     const logger = fakeLogger();
-    const scheduler = runnableSweep((sweeps) => new EventLifecycleScheduler({ sweeps,
+    const scheduler = runnableSweep((sweeps) => new EventLifecycleScheduler({ intervalMs: TEST_TUNING.checkEvery.regularMs, sweeps,
       unitOfWork: passThroughUnitOfWork,
       sportEvents: { findIdsWithContestsAtCutoff: jest.fn().mockRejectedValue(new Error('db down')) },
       jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart }),

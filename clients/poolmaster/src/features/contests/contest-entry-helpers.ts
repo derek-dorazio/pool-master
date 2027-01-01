@@ -31,12 +31,10 @@ export function getNextIncompleteGroupId(selectionGroups: Array<GroupProgress & 
  * are open the next tier to fill.
  */
 export function rosterProgressItems({
-  isBudget,
   isEditable,
   lineupSummary,
   selectionGroups,
 }: {
-  isBudget: boolean;
   isEditable: boolean;
   lineupSummary: SelectionStateResponse['lineupSummary'] | null;
   selectionGroups: Array<GroupProgress & Pick<SelectionGroup, 'groupId' | 'groupName'>>;
@@ -45,10 +43,8 @@ export function rosterProgressItems({
   const neededCount = selectionGroups.reduce((sum, group) => sum + group.picksFromGroup, 0);
   const nextGroupId = getNextIncompleteGroupId(selectionGroups);
   const picked: StatStripItem = { label: displayString('page.contests.helperPicked'), value: displayString('page.contests.helperOf', { n: pickedCount, total: neededCount }), testId: 'contest-entry-picked-count' };
-  if (isBudget) {
-    return lineupSummary
-      ? [picked, { label: displayString('page.contests.helperSpent'), value: displayString('page.contests.helperOf', { n: formatDollars(lineupSummary.spent), total: formatDollars(lineupSummary.salaryCap) }), testId: 'contest-entry-spent' }]
-      : [picked];
+  if (lineupSummary) {
+    return [picked, { label: displayString('page.contests.helperSpent'), value: displayString('page.contests.helperOf', { n: formatDollars(lineupSummary.spent), total: formatDollars(lineupSummary.salaryCap) }), testId: 'contest-entry-spent' }];
   }
   if (!isEditable) {
     return [picked];

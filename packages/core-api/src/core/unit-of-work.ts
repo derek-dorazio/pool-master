@@ -129,7 +129,7 @@ const scope = new AsyncLocalStorage<UnitOfWorkScope>();
 
 /**
  * Where a unit of work reports what it does not throw: a failed after-commit hook or rollback
- * record, and a unit that held its transaction too long (`SLOW_UNIT_OF_WORK_MS`).
+ * record, and a unit that held its transaction too long (its limits' `slowMs`).
  */
 export interface UnitOfWorkFailureLog {
   error(bindings: { action: string; err: unknown }, message: string): void;
@@ -229,16 +229,14 @@ export interface UnitOfWorkLimits {
   readonly timeoutMs: number;
   readonly maxWaitMs: number;
   readonly lockTimeoutMs: number;
+  /**
+   * How long a unit may hold its transaction before it is reported (#3739, `unitOfWork.slow`):
+   * below a write route's lock limit, since a unit that holds a row longer turns a person's write
+   * behind it into a 503 `BUSY_TRY_AGAIN`. A unit past it still commits; the warning says which
+   * one to split or speed up before that happens.
+   */
+  readonly slowMs: number;
 }
-
-/**
- * How long a unit of work may hold its transaction before it is reported (#3739): one number for
- * every route, job and sweep, set below the 5 s a write route waits for a lock
- * (the system config's `timeout.requestTransaction.lockTimeoutMs`), since a unit that holds a row longer than that turns a
- * person's write behind it into a 503 `BUSY_TRY_AGAIN`. A unit past it still commits; the warning
- * (`unitOfWork.slow`) says which one to split or speed up before that happens.
- */
-const SLOW_UNIT_OF_WORK_MS = 3_000;
 
 /**
  * A unit of work that could not get its lock or its connection in time (#3071): 503, code
@@ -444,11 +442,11 @@ async function unitOfWorkOn<T>(base: PrismaClient, work: () => Promise<T>, limit
   const reportIfSlow = (): void => {
     if (!started) return;
     const durationMs = Math.round(performance.now() - beganAt);
-    if (durationMs < SLOW_UNIT_OF_WORK_MS) return;
+    if (durationMs < limits.slowMs) return;
     const name = names.getStore();
     failureLog.warn({
       action: 'unitOfWork.slow',
-      data: { entry: name?.entry ?? 'unnamed', name: name?.name ?? 'unnamed', ...(name?.part !== undefined && { part: name.part }), ...name?.ids, durationMs, slowAfterMs: SLOW_UNIT_OF_WORK_MS },
+      data: { entry: name?.entry ?? 'unnamed', name: name?.name ?? 'unnamed', ...(name?.part !== undefined && { part: name.part }), ...name?.ids, durationMs, slowAfterMs: limits.slowMs },
     }, 'A unit of work held its transaction long enough to make a write behind it wait');
   };
   try {
@@ -556,6 +554,7 @@ export function unitOfWorkClient(base: PrismaClient, routeLimits: UnitOfWorkLimi
               timeoutMs: options?.timeout ?? routeLimits.timeoutMs,
               maxWaitMs: options?.maxWait ?? routeLimits.maxWaitMs,
               lockTimeoutMs: routeLimits.lockTimeoutMs,
+              slowMs: routeLimits.slowMs,
             });
           }
           const operations = work as readonly PromiseLike<unknown>[];
