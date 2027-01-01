@@ -1,8 +1,9 @@
 /** `SquadsYetToEnterReader`: the league's active teams less those that entered, named with who started. */
 import { ContestType } from '@poolmaster/shared/domain';
 import { SquadsYetToEnterReader } from '../../../packages/core-api/src/modules/contest-management/squads-yet-to-enter';
+import { typeDefinitionOf } from '../../support/contest-type-definitions';
 
-const contest = { id: 'contest-1', leagueId: 'league-1', contestType: ContestType.PICK_EM };
+const contest = { id: 'contest-1', leagueId: 'league-1', typeDefinition: typeDefinitionOf(ContestType.PICK_EM) };
 
 function readerOver(names: ReadonlyArray<{ id: string; name: string }>, holding: ReadonlyMap<string, { hasEntered: boolean }>) {
   const findActiveNames = jest.fn(async (_leagueId: string) => [...names]);

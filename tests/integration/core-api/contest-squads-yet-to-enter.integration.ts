@@ -10,6 +10,7 @@ import { seedContest, seedEvent, seedLeague } from '../contracts/postgres-rows';
 import { seedSquaresContest } from '../squares-fixture';
 import { SquadsYetToEnterReader } from '../../../packages/core-api/src/modules/contest-management/squads-yet-to-enter';
 import { expectDefined } from '../../support/expect-defined';
+import { typeDefinitionOf } from '../../support/contest-type-definitions';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -45,7 +46,7 @@ async function enter(contest: ContestWithDraw, squadId: string, options: { submi
   }
 }
 
-const turnout = (contest: Pick<ContestWithDraw, 'id' | 'leagueId' | 'contestType'>) => new SquadsYetToEnterReader(integrationAdapters()).ofContest(contest);
+const turnout = (contest: Pick<ContestWithDraw, 'id' | 'leagueId' | 'typeDefinition'>) => new SquadsYetToEnterReader(integrationAdapters()).ofContest(contest);
 const yetToEnter = async (contest: Parameters<typeof turnout>[0]) => (await turnout(contest)).squadsYetToEnter;
 
 describe('ContestRepository.findSquadsHoldingEntries with SquadRepository.findActiveNames', () => {
@@ -76,7 +77,7 @@ describe('ContestRepository.findSquadsHoldingEntries with SquadRepository.findAc
       await enter(contest, await squad(leagueId, 'Only Team'), { submitted: true });
 
       await expect(yetToEnter(contest)).resolves.toEqual([]);
-      await expect(yetToEnter({ id: randomUUID(), leagueId, contestType: ContestType.PICK_EM })).resolves.toMatchObject([{ name: 'Only Team', hasUnsubmittedEntry: false }]);
+      await expect(yetToEnter({ id: randomUUID(), leagueId, typeDefinition: typeDefinitionOf(ContestType.PICK_EM) })).resolves.toMatchObject([{ name: 'Only Team', hasUnsubmittedEntry: false }]);
     });
 
     it('leaves out a squares team holding a box, which submits nothing until the draw, and names one with an entry and no box as started', async () => {
@@ -84,7 +85,7 @@ describe('ContestRepository.findSquadsHoldingEntries with SquadRepository.findAc
       const [holding, empty] = await Promise.all(fixture.entryIds.map((id) => getPrisma().contestEntry.findUniqueOrThrow({ where: { id }, select: { squad: true } })));
       await getPrisma().contestEntrySquare.create({ data: { contestId: fixture.contestId, contestEntryId: fixture.entryIds[0], rowIndex: 4, columnIndex: 4, claimedByUserId: fixture.userId } });
 
-      const waiting = await yetToEnter({ id: fixture.contestId, leagueId: empty.squad.leagueId, contestType: ContestType.SQUARES });
+      const waiting = await yetToEnter({ id: fixture.contestId, leagueId: empty.squad.leagueId, typeDefinition: typeDefinitionOf(ContestType.SQUARES) });
 
       expect(waiting).toContainEqual({ squadId: empty.squad.id, name: empty.squad.name, hasUnsubmittedEntry: true });
       expect(waiting.map((team) => team.squadId)).not.toContain(holding.squad.id);

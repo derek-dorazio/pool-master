@@ -3,12 +3,11 @@
  * rows of the entry list and their own entry: a survivor entry's team of the week. The picks and who
  * they stand for are their owner's join (`GamePicks`), as the pick screen and the boards read them.
  */
-import { currentCoveredSlot, isPredictionContestType, standingPicks, type ContestWithDraw } from '@poolmaster/shared/domain';
+import { currentCoveredSlot, standingPicks, type ContestWithDraw } from '@poolmaster/shared/domain';
 import type { SportLeagueParticipantRepository } from '@poolmaster/shared/db';
 import type { ContestEntrySummaryDto } from '@poolmaster/shared/dto';
 import type { GamePicks } from '../contest-entry-picks/game-picks';
 import { weeklySeasonTeamPicks } from '../scoring-families/head-to-head/game-picks';
-import { getPredictionEngine } from '../selections/prediction-engines/registry';
 
 export interface EntryCurrentPickDeps {
   gamePicks: Pick<GamePicks, 'findInSeasonSlots'>;
@@ -21,7 +20,7 @@ export type EntryCurrentPick = NonNullable<ContestEntrySummaryDto['currentPick']
  * Each entry's one pick on the slot the contest's pages open on (`currentCoveredSlot`), by entry id,
  * submitted or still a draft; no key for an entry with none there. A pick voided because its game was
  * postponed or moved is none. Empty, with nothing read, in a contest whose entries do not have one
- * pick a slot (`onePickPerRound`).
+ * pick a slot (`ContestTypeDefinition.onePickPerRound`).
  *
  * It hides nothing: ask it only for the viewer's own entries.
  *
@@ -36,8 +35,7 @@ export async function currentPicksOf(
   ownEntryIds: readonly string[],
   now: Date,
 ): Promise<ReadonlyMap<string, EntryCurrentPick>> {
-  if (ownEntryIds.length === 0 || !isPredictionContestType(contest.typeDefinition)) return new Map();
-  if (!getPredictionEngine(contest.typeDefinition.code).onePickPerRound) return new Map();
+  if (ownEntryIds.length === 0 || !contest.typeDefinition.onePickPerRound) return new Map();
   const slot = currentCoveredSlot(contest.coveredSlots, now);
   if (slot === undefined) return new Map();
   const stored = await deps.gamePicks.findInSeasonSlots(ownEntryIds, [slot.seasonSlotId]);

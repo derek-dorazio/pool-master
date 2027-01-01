@@ -169,14 +169,9 @@ describe('listContestTypeDefinitions', () => {
 
     expect(ContestTypeDefinitionListResponseSchema.safeParse(body).success).toBe(true);
     expect(body.contestTypeDefinitions.map((definition) => definition.code)).toEqual(IN_DECLARED_ORDER);
-    const bracket = contestTypeDefinitions.definitionOf(ContestType.BRACKET);
-    expect(body.contestTypeDefinitions.find((definition) => definition.code === ContestType.BRACKET)).toEqual({
-      code: ContestType.BRACKET,
-      description: bracket.description,
-      contestFormat: ContestFormat.PREDICTION,
-      board: ContestBoard.BRACKET,
-      entryMethod: ContestEntryMethod.BRACKET,
-    });
+    const { rulesLimits, ...facts } = contestTypeDefinitions.definitionOf(ContestType.SURVIVOR);
+    // The rules' limits are fields of the row itself, each null where the type has no such rule.
+    expect(body.contestTypeDefinitions.find((definition) => definition.code === ContestType.SURVIVOR)).toEqual({ ...facts, ...rulesLimits });
   });
 
   it('returns only the facts the contract names, leaving out anything else a definition object holds', () => {

@@ -99,8 +99,6 @@ export interface PredictionEngine {
   readonly contestType: PredictionContestType;
   /** When a pick closes and is revealed to the league: at its game's kickoff, or at the event's start. */
   readonly pickWindow: PickWindow;
-  /** One pick per round of the event (survivor: a week, or a playoff round) rather than one per game: a new pick replaces the entry's other one in its round. */
-  readonly onePickPerRound: boolean;
   /** Whether the week's rules read the entry's earlier weeks of the contest (survivor's used teams and elimination). */
   readonly readsEarlierWeeks: boolean;
   /**

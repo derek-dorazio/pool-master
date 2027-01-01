@@ -1,5 +1,5 @@
 import { eventNameLabel, displayString } from '@poolmaster/contract/display-strings';
-import { PickEmMode, type PickPreviewRefusal, type Sport, type SportNoun } from '@poolmaster/contract';
+import { ContestEntryMethod, PickEmMode, type PickPreviewRefusal, type Sport, type SportNoun } from '@poolmaster/contract';
 import type { ContestScoringDto,
   ContestTiebreakerDto,
   GamePickPreviewRequest,
@@ -13,7 +13,7 @@ import { TiebreakerNumberField } from './tiebreaker-number-field';
 import { parseTiebreakerGuess } from './contest-tiebreaker';
 import { BracketView } from './components';
 import { getNextIncompleteGroupId, rosterProgressItems } from './contest-entry-helpers';
-import type { ContestRulesDraft, GamePreviewScreen } from './contest-rules/rules-module';
+import type { ContestRulesDraft } from './contest-rules/rules-module';
 import { contestScoreUnit } from './contest-sport';
 import { PickEmGames } from './pick-em-games';
 import {
@@ -106,21 +106,20 @@ function RosterPickPreview({
 /**
  * A pick'em, bracket or survivor setup's pick screen: the entry pages' games or bracket board,
  * with the commissioner's trial picks on it. Each tap asks the server again, so a bracket's later
- * games follow its earlier picks and a confidence value swaps as an entry's does.
+ * games follow its earlier picks and a confidence value swaps as an entry's does. Which of them it
+ * is, and whether the games take one pick among them all, the preview's answer says.
  */
 function GamePickPreview({
   event,
   leagueId,
   pickBasis,
   rules,
-  screen,
   tiebreaker: setupTiebreaker,
 }: {
   event: PickPreviewEvent;
   leagueId: string;
   pickBasis: GamePickPreviewRequest['pickBasis'];
   rules: GamePickPreviewRequest['rules'];
-  screen: GamePreviewScreen;
   tiebreaker: ContestTiebreakerDto | null;
 }) {
   const [trial, setTrial] = useState<GamePickTrial>({ picks: [] });
@@ -138,7 +137,7 @@ function GamePickPreview({
   const error = previewQuery.isError
     ? <Notice tone="danger">{extractErrorMessage(previewQuery.error, { fallback: previewError() })}</Notice>
     : null;
-  if (screen === 'bracket') {
+  if (preview.entryMethod === ContestEntryMethod.BRACKET) {
     return (
       <div className="space-y-4">
         {error}
@@ -157,7 +156,7 @@ function GamePickPreview({
       {error}
       <PickEmGames
         gamePicks={week}
-        isOneSet={screen === 'onePick'}
+        isOneSet={preview.onePickPerRound}
         pressOf={(game, team) => ({
           trial: { choose: () => setTrial(trialAfter(week, teamPick(game, team))), isHeld: isBusy },
           number: week.mode === PickEmMode.CONFIDENCE ? {
@@ -256,7 +255,7 @@ export function PickPreviewAction({
                   sportEventId={event.id}
                 />
               ) : (
-                <GamePickPreview event={event} leagueId={leagueId} pickBasis={previewRules.pickBasis} rules={previewRules.rules} screen={previewRules.screen} tiebreaker={tiebreaker} />
+                <GamePickPreview event={event} leagueId={leagueId} pickBasis={previewRules.pickBasis} rules={previewRules.rules} tiebreaker={tiebreaker} />
               )}
             </div>
           )}

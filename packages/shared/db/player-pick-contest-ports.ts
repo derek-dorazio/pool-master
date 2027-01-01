@@ -12,7 +12,7 @@ export interface UnfinishedPlayerPickContestRows {
 }
 
 /**
- * The contests owner's contests that pick players (`PLAYER_PICK_CONTEST_TYPES`): the unfinished
+ * The contests owner's contests that pick players (`playerPickContestTypes`): the unfinished
  * ones (`UNFINISHED_CONTEST_STATUSES`) a change taking a sport league's Clutch Card away would
  * strand (#3520), which slots a settled one covers (#2026), and the composites they score by (#2030).
  */

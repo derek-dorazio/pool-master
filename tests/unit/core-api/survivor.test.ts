@@ -69,7 +69,7 @@ import { entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { testEventResults } from '../../support/event-results';
 import { UNCONTENDED_EVENT_ROWS } from '../../support/in-memory-sport-events';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
-import { withTypeDefinition } from '../../support/contest-type-definitions';
+import { contestTypeDefinitions, withTypeDefinition } from '../../support/contest-type-definitions';
 
 const HOUR = 60 * 60 * 1000;
 const T0 = new Date('2026-09-01T00:00:00.000Z');
@@ -182,6 +182,7 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
   const seasonReads = { sportEvents: world.sportEventRepo(), matches: games.matchRepo() };
   const seasonReaders = gameReadersOver(seasonReads.matches);
   const predictions = calledVia(new PredictionService({ entryDetails: new ContestService(deps), eventResults: testEventResults(), ...UNCONTENDED_EVENT_ROWS,
+    contestTypeDefinitions,
     seats: NO_BRACKET_SEATS,
     polls: NO_POLLS,
     domainEvents: testDomainEvents(),

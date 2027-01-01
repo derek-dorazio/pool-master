@@ -95,7 +95,6 @@
   "own:packages/core-api/src/plugins/serializer-cache.ts": 1,
   "own:packages/core-api/src/plugins/string-transforms.ts": 1,
   "own:packages/shared/domain/budget-pricing.ts": 1,
-  "own:packages/shared/domain/contest-events.ts": 1,
   "own:packages/shared/domain/contest-scoring.ts": 2,
   "own:packages/shared/domain/field-ordering.ts": 1,
   "own:packages/shared/domain/sports/registry.ts": 1,

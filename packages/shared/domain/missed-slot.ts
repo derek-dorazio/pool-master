@@ -3,7 +3,7 @@
  * of the entry and its slots, whichever answer states them. They read nothing.
  */
 import { SeasonSlotStatus, SportEventStatus } from '@poolmaster/contract';
-import { isEntrySubmittedOn, picksSlotBySlot, type EntrySlotStatuses } from './contest-events';
+import { isEntrySubmittedOn, type ContestPickedBySlot, type EntrySlotStatuses } from './contest-events';
 import { hasSportEventStarted } from './sport-event-status';
 import type { Contest, ContestCoveredSlot } from './types';
 
@@ -40,13 +40,13 @@ export function isOutBeforeSlot(contest: { coveredSlots: readonly Pick<ContestCo
  * is in and where nothing puts an entry out.
  */
 export function hasMissedCoveredSlot(
-  contest: Pick<Contest, 'contestType' | 'coveredSlots'>,
+  contest: ContestPickedBySlot & Pick<Contest, 'coveredSlots'>,
   entry: EntrySlotStatuses,
   slot: Pick<ContestCoveredSlot, 'contestSeasonSlotId' | 'status' | 'locksAt'>,
   eliminatedInSlotId: string | null,
   now: Date,
 ): boolean {
-  if (!picksSlotBySlot(contest)) return false;
+  if (!contest.typeDefinition.picksSlotBySlot) return false;
   const window = { status: SportEventStatus.SCHEDULED, startDate: coveredSlotLock(slot) };
   return isSlotMissed(window, {
     submitted: isEntrySubmittedOn(entry, slot.contestSeasonSlotId),
