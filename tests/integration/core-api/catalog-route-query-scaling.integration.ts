@@ -170,6 +170,23 @@ async function seedReseededRound(matchups: number) {
   return { event, rootAdmin: await createTestUser({ isRootAdmin: true }) };
 }
 
+/** A draft head-to-head week of `games` games, its teams seeded and its slot holding two tiers with no one placed. */
+async function seedTierableWeek(games: number) {
+  const { event } = await seedFootballWeek({ games, startDate: new Date(Date.now() + 7 * DAY), status: SportEventStatus.DRAFT });
+  const field = await getPrisma().sportEventParticipant.findMany({ where: { sportEventId: event.id }, orderBy: { id: 'asc' } });
+  await getPrisma().$transaction(field.map((row, index) => getPrisma().sportEventParticipant.update({ where: { id: row.id }, data: { seedNumber: index + 1 } })));
+  await defineTiersByHand(getPrisma(), await tierSetSlot(getPrisma(), event.id), [{ tierKey: 'T1', tierNumber: 1 }, { tierKey: 'T2', tierNumber: 2 }]);
+  const { sportLeagueSeasonCompetitionSlotId: seasonSlotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+  return { event, seasonSlotId, rootAdmin: await createTestUser({ isRootAdmin: true }) };
+}
+
+/** That week with its field priced, as the two tier saves that rewrite priced rows find it (#4428). */
+async function seedPricedWeek(games: number) {
+  const week = await seedTierableWeek(games);
+  const priced = await getApp().inject({ method: 'POST', url: `/api/v1/events/${week.event.id}/slots/${week.seasonSlotId}/prices/auto-assign`, headers: week.rootAdmin.headers, payload: {} });
+  return { ...week, rowIds: okBody(priced, SportEventParticipantListResponseSchema).participants.map((row) => row.id) };
+}
+
 describe('sport catalog reads cost the same statements for 2 rows as for 20', () => {
   it('GET the sport leagues: the same statements for 2 sport leagues of their own as for 20', async () => {
     await expectConstantQueries({
@@ -267,24 +284,41 @@ describe('sport catalog reads cost the same statements for 2 rows as for 20', ()
   });
 
   it("POST a slot's tier auto-assign: the same statements for a head-to-head field of 4 teams as for 40, answering the field without reading a game's result (#3985)", async () => {
-    const seed = async (games: number) => {
-      const { event } = await seedFootballWeek({ games, startDate: new Date(Date.now() + 7 * DAY), status: SportEventStatus.DRAFT });
-      const field = await getPrisma().sportEventParticipant.findMany({ where: { sportEventId: event.id }, orderBy: { id: 'asc' } });
-      await getPrisma().$transaction(field.map((row, index) => getPrisma().sportEventParticipant.update({ where: { id: row.id }, data: { seedNumber: index + 1 } })));
-      await defineTiersByHand(getPrisma(), await tierSetSlot(getPrisma(), event.id), [{ tierKey: 'T1', tierNumber: 1 }, { tierKey: 'T2', tierNumber: 2 }]);
-      const { sportLeagueSeasonCompetitionSlotId: seasonSlotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
-      return { event, seasonSlotId, rootAdmin: await createTestUser({ isRootAdmin: true }) };
-    };
-    const autoAssign = async ({ event, seasonSlotId, rootAdmin }: Awaited<ReturnType<typeof seed>>) => getApp().inject({
+    const autoAssign = async ({ event, seasonSlotId, rootAdmin }: Awaited<ReturnType<typeof seedTierableWeek>>) => getApp().inject({
       method: 'POST', url: `/api/v1/events/${event.id}/slots/${seasonSlotId}/tiers/auto-assign`, headers: rootAdmin.headers, payload: {},
     });
 
-    await expectSameStatementCount({ seed, call: autoAssign, rowsShown: (response) => okBody(response, SportEventParticipantListResponseSchema).participants.filter((row) => row.valuation?.sportEventTierId).length });
-    const event = await seed(2);
+    await expectSameStatementCount({ seed: seedTierableWeek, call: autoAssign, rowsShown: (response) => okBody(response, SportEventParticipantListResponseSchema).participants.filter((row) => row.valuation?.sportEventTierId).length });
+    const event = await seedTierableWeek(2);
     const { result: response, statements } = await recordStatements(() => autoAssign(event));
 
     expect(response.statusCode).toBe(200);
     expect(statementCounts(statements).filter(([statement]) => statement.includes('sport_event_round_match_game'))).toEqual([]);
+  });
+
+  it("PUT a slot's tier assignments: the same statements for a priced field of 4 teams placed by hand as for 40 (#4428)", async () => {
+    await expectSameStatementCount({
+      route: 'PUT /api/v1/events/{eventId}/slots/{seasonSlotId}/tiers/assignments',
+      seed: seedPricedWeek,
+      call: async ({ event, seasonSlotId, rootAdmin, rowIds }) => getApp().inject({
+        method: 'PUT', url: `/api/v1/events/${event.id}/slots/${seasonSlotId}/tiers/assignments`, headers: rootAdmin.headers,
+        payload: { note: 'Placed by hand', assignments: rowIds.map((sportEventParticipantId, index) => ({ sportEventParticipantId, tierKey: 'T1', tierOrderIndex: index + 1 })) },
+      }),
+      rowsShown: (response) => okBody(response, SportEventParticipantListResponseSchema).participants.filter((row) => row.valuation?.sportEventTierId).length,
+    });
+  });
+
+  it("PUT a slot's tiers: the same statements for a priced field of 4 teams placed in 2 new tiers as for 40 in 20 (#4428)", async () => {
+    await expectSameStatementCount({
+      route: 'PUT /api/v1/events/{eventId}/slots/{seasonSlotId}/tiers',
+      seed: seedPricedWeek,
+      call: async ({ event, seasonSlotId, rootAdmin, rowIds }) => getApp().inject({
+        method: 'PUT', url: `/api/v1/events/${event.id}/slots/${seasonSlotId}/tiers`, headers: rootAdmin.headers,
+        // A tier of two teams each.
+        payload: { tiers: Array.from({ length: rowIds.length / 2 }, (_, index) => ({ tierKey: `N${index + 1}`, tierNumber: index + 1 })) },
+      }),
+      rowsShown: (response) => okBody(response, SportEventTierListResponseSchema).tiers.length,
+    });
   });
 
   it("GET a slot's tier list preview: the same statements for 2 hand placements in a dropped tier as for 20 (#3287)", async () => {

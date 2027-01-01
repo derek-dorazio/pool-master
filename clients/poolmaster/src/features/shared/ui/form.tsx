@@ -11,6 +11,7 @@ import { LinkButton } from "./button";
 import { Checkbox, FormField, Input, InputFrame, PasswordInput, Select, Textarea } from "./form-field";
 import { addressesIn } from "./email-addresses";
 import { FormChecks, FormChoice, FormEmails, LockedValue, type CheckOption, type ChoiceOption } from "./form-field-kinds";
+import { issueWords } from "./form-issue-words";
 import { IconPalette, type IconPaletteOption } from "./icon-palette";
 import { ExpandableRow } from "./expandable-row";
 import { ConfirmDialog } from "./modal-templates";
@@ -378,46 +379,6 @@ function showsItsOwnCheck(fields: readonly FormFieldEntry[], key: string): boole
   return fields.some((field) => field.key === key && field.kind !== "icon" && field.hidden !== true && field.locked === undefined);
 }
 
-/**
- * A failed check in words, from the kind of failure and the field's label. A kind with no words
- * here is a gap in this table, to be added with its first field: it throws while developing and
- * never shows the checking library's own English.
- */
-function issueWords(issue: z.core.$ZodIssue, label: string, isMissing: boolean): string {
-  if (isMissing || (issue.code === "too_small" && issue.origin === "string" && issue.minimum === 1)) {
-    return displayString('page.shared.formRequired', { label });
-  }
-  if (issue.code === "too_big" && issue.origin === "string") {
-    return displayString('page.shared.formTooLong', { label, max: Number(issue.maximum) });
-  }
-  if (issue.code === "too_small" && issue.origin === "string") {
-    return displayString('page.shared.formTooShort', { label, min: Number(issue.minimum) });
-  }
-  if (issue.code === "too_small" && issue.origin === "number") {
-    return displayString('page.shared.formTooSmall', { label, min: Number(issue.minimum) });
-  }
-  if (issue.code === "too_big" && issue.origin === "number") {
-    return displayString('page.shared.formTooBig', { label, max: Number(issue.maximum) });
-  }
-  if (issue.code === "too_small" && (issue.origin === "array" || issue.origin === "set")) {
-    return issue.minimum === 1 ? displayString('page.shared.formRequired', { label }) : displayString('page.shared.formTooFew', { label, min: Number(issue.minimum) });
-  }
-  if (issue.code === "too_big" && (issue.origin === "array" || issue.origin === "set")) {
-    return displayString('page.shared.formTooMany', { label, max: Number(issue.maximum) });
-  }
-  if (issue.code === "invalid_format" && issue.format === "email") {
-    return displayString('page.shared.formNotEmail');
-  }
-  if (issue.code === "invalid_type" && issue.expected === "number") {
-    return displayString('page.shared.formNotNumber', { label });
-  }
-  if (issue.code === "invalid_type" && issue.expected === "int") {
-    return displayString('page.shared.formNotWhole', { label });
-  }
-  if (import.meta.env.DEV) throw new Error(`The form has no words for a "${issue.code}" check on "${label}". Add them to issueWords.`);
-  return displayString('page.shared.formCheckField', { label });
-}
-
 /** The form's own checks, which no request schema can hold: a bound an API read gave, and a password typed twice. */
 function ownChecks(sent: Record<string, unknown>, fields: readonly FormFieldEntry[], typedAgain: Readonly<Record<string, string>>): Record<string, FieldError> {
   const errors: Record<string, FieldError> = {};
@@ -545,11 +506,11 @@ export type FormEngine<Schema extends FormSchema> = {
  * Runs a form for a frame. `onSaved` and `onLeft` are the frame's own: what a dialog, a page or a
  * card does when the save has landed, and when the person leaves without saving. `onStayed` is for
  * a frame that asked on the person's way out by another road (a link, Back) and must let go of it
- * when they choose to keep editing.
+ * when they choose to keep editing. `savedValues` is for a frame whose form stays open after a save.
  */
 export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>(
   { creates, fields: fieldsOf, offerTo, request, schema, submits, testId, then, values, write }: FormOf<Schema, TAnswer, TRequest>,
-  { onLeft, onSaved, onStayed }: { onLeft: FormEnd; onSaved: FormEnd; onStayed?: FormEnd },
+  { onLeft, onSaved, onStayed, savedValues }: { onLeft: FormEnd; onSaved: FormEnd; onStayed?: FormEnd; savedValues?: (answer: TAnswer) => FormStart<Schema> },
 ): FormEngine<Schema> {
   const fieldsFor = (held: FormValues<Schema>) => fieldsOf(fieldBuilderOf(held));
   const form = useForm<FormValues<Schema>, unknown, z.output<Schema>>({
@@ -672,9 +633,11 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
       return;
     }
     // What was saved is what the form now starts from, so a form that stays on its page waits for
-    // the next change and asks about it. The frame next, so it stops asking before the screen moves on.
+    // the next change and asks about it. That is the API's answer, which may have tidied what was
+    // typed (an email's capitals). Nothing was typed since the press: every field is held until now.
+    // The frame next, so it stops asking before the screen moves on.
     // A password is never kept: its boxes are empty again, so it is typed afresh for the next save.
-    const kept: Record<string, unknown> = { ...form.getValues() };
+    const kept: Record<string, unknown> = { ...(savedValues === undefined ? form.getValues() : savedValues(outcome.answer)) };
     for (const field of fieldsNow.current) if (field.kind === "password") kept[field.key] = "";
     typedAgain.current = {};
     setSaves((count) => count + 1);

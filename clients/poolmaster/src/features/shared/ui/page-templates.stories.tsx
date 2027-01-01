@@ -80,6 +80,7 @@ export const WithAForm: StoryObj = {
         request: (values) => ({ path: { id: "team-1" }, body: values }),
         schema: zNewTeam,
         testId: "gallery-join",
+        then: () => undefined,
         title: "Your team",
         values: { name: "", iconKey: "STAR" },
         write: saves,

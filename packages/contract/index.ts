@@ -23,4 +23,5 @@ export * from './league-nouns';
 export * from './contest-rules-text';
 export * from './score-text';
 export * from './date-locale';
+export * from './text-patterns';
 export { assertNever, type AssertTrue } from './assert-never';

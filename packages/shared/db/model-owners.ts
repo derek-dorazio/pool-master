@@ -144,6 +144,7 @@ export interface ModelOwners {
   SportEventRoundMatchGameSideResultPeriodScore: 'events';
   SportEventSlotTier: 'events';
   SportEventSlotParticipantValuation: 'events';
+  SportEventSlotParticipantPrice: 'events';
   SportLeagueSeasonCompetitionSlotPollRank: 'events';
 
   // A player's composite score in a Game.

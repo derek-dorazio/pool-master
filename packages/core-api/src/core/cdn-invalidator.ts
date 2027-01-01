@@ -152,12 +152,11 @@ export class NoCdnInvalidator implements CdnInvalidator {
 }
 
 /**
- * CloudFront's invalidator when `CLOUDFRONT_DISTRIBUTION_ID` names the distribution in front of
- * this API (Terraform sets it on core-api's task), else none.
+ * CloudFront's invalidator for the distribution in front of this API (Terraform names it on
+ * core-api's task), else none.
  */
-export function createCdnInvalidator(env: NodeJS.ProcessEnv, logger: InvalidatorLogger, now: Clock, tuning: CdnInvalidatorTuning): CdnInvalidator {
-  const distributionId = env['CLOUDFRONT_DISTRIBUTION_ID']?.trim();
-  if (!distributionId) {
+export function createCdnInvalidator(distributionId: string | null, logger: InvalidatorLogger, now: Clock, tuning: CdnInvalidatorTuning): CdnInvalidator {
+  if (distributionId === null) {
     logger.info({ action: 'cdn.invalidate.off' }, 'CLOUDFRONT_DISTRIBUTION_ID is unset; admin saves invalidate no CDN');
     return new NoCdnInvalidator();
   }

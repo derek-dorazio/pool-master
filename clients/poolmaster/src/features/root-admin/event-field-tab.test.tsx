@@ -110,7 +110,7 @@ function fieldEntry({
   name = 'Rory McIlroy',
   ranking = 2,
   affiliatedWithSportLeague = true,
-  valuation = valuationFixture({ sportEventTierId: 'tier-1', tierAssignedSource: 'AUTO_ODDS', price: 9500, priceAssignedSource: 'AUTO_ODDS' }),
+  valuation = valuationFixture({ sportEventTierId: 'tier-1', tierAssignedSource: 'AUTO_ODDS', priceAssignedSource: 'AUTO_ODDS' }),
 }: {
   id?: string;
   participantId?: string;
@@ -220,11 +220,11 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
     expect(screen.queryByTestId('root-admin-tier-auto-prices')).not.toBeInTheDocument();
   });
 
-  it('shows each row\'s tier, price and who set them, and the feed\'s last sighting only on a synced event', async () => {
+  it('shows each row\'s tier and who set it, no price, and the feed\'s last sighting only on a synced event', async () => {
     seed({
       entries: [
         fieldEntry(),
-        fieldEntry({ id: 'sep-guest', participantId: 'p-guest', name: 'Sponsor Exemption', valuation: valuationFixture({ sportEventTierId: 'tier-2', tierAssignedSource: 'AUTO_ODDS', tierOverrideId: 'override-1', price: 500, priceAssignedSource: 'AUTO_ODDS' }) }),
+        fieldEntry({ id: 'sep-guest', participantId: 'p-guest', name: 'Sponsor Exemption', valuation: valuationFixture({ sportEventTierId: 'tier-2', tierAssignedSource: 'AUTO_ODDS', tierOverrideId: 'override-1', priceAssignedSource: 'AUTO_ODDS' }) }),
         fieldEntry({ id: 'sep-new', participantId: 'p-new', name: 'Late Entry', valuation: null }),
       ],
     });
@@ -236,9 +236,10 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
     expect(screen.getByTestId('root-admin-event-field-row-sep-guest')).toHaveTextContent('Manual');
     expect(screen.getByTestId('root-admin-event-field-row-sep-new')).not.toHaveTextContent(/Auto|Manual/);
     expect(screen.queryByRole('columnheader', { name: /Last in feed/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: /Price/ })).not.toBeInTheDocument();
   });
 
-  it('opens a participant\'s details and its tier and price from the row\'s ⤢', async () => {
+  it('opens a participant\'s details and its tier from the row\'s ⤢', async () => {
     seed();
     renderPage();
 
@@ -248,7 +249,6 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
     const dialog = await screen.findByTestId('root-admin-event-participant-dialog');
     expect(within(dialog).getByTestId('root-admin-event-participant-dialog-rank')).toHaveTextContent('2');
     expect(within(dialog).getByTestId('root-admin-event-participant-dialog-tier')).toHaveTextContent('Tier 1');
-    expect(within(dialog).getByTestId('root-admin-event-participant-dialog-price')).toHaveTextContent('9500');
     expect(within(dialog).getByTestId('root-admin-event-participant-dialog-set-by')).toHaveTextContent('Auto');
   });
 
@@ -381,7 +381,7 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
     })));
   });
 
-  it('moves a participant to another tier, and its corrected price, in one field patch so the save stands or falls whole', async () => {
+  it('moves a participant to another tier in one field patch with the admin\'s note', async () => {
     seed({
       entries: [
         fieldEntry(),
@@ -396,15 +396,12 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
     await userEvent.click(within(row).getByRole('button', { name: /Open details/ }));
     await userEvent.click(await screen.findByTestId('root-admin-event-participant-dialog-edit'));
     await userEvent.selectOptions(screen.getByTestId('root-admin-event-participant-dialog-edit-tier'), 'TIER_2');
-    const price = screen.getByTestId('root-admin-event-participant-dialog-edit-price');
-    await userEvent.clear(price);
-    await userEvent.type(price, '8000');
     await userEvent.type(screen.getByTestId('root-admin-event-participant-dialog-edit-note'), 'Moved up after the draw.');
     await userEvent.click(screen.getByTestId('root-admin-event-participant-dialog-save'));
 
     await waitFor(() => expect(updateEventParticipantsMock).toHaveBeenCalledWith(expect.objectContaining({
       path: { eventId: 'evt-1' },
-      body: { participants: [{ sportEventParticipantId: 'sep-rory', price: 8000, tierKey: 'TIER_2' }], note: 'Moved up after the draw.' },
+      body: { participants: [{ sportEventParticipantId: 'sep-rory', tierKey: 'TIER_2' }], note: 'Moved up after the draw.' },
     })));
     expect(updateEventParticipantsMock).toHaveBeenCalledTimes(1);
     expect(replaceEventSlotTierAssignmentsMock).not.toHaveBeenCalled();
@@ -465,7 +462,7 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
     expect(screen.queryByTestId('root-admin-event-participant-dialog-edit-odds')).not.toBeInTheDocument();
   });
 
-  it('corrects only tier and price on a synced event, whose feed sets rank, odds and seed', async () => {
+  it('corrects only the tier on a synced event, whose feed sets rank, odds and seed', async () => {
     seed({ tournament: { status: 'DRAFT', tiersLocked: false } });
     renderPage({ isSynced: true });
 
@@ -488,7 +485,7 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
     expect(screen.queryByTestId('root-admin-event-participant-dialog-edit')).not.toBeInTheDocument();
   });
 
-  it('names a guest as such and shows an untiered, unpriced, unseeded and unranked participant\'s values as not set', async () => {
+  it('names a guest as such and shows an untiered, unseeded and unranked participant\'s values as not set', async () => {
     const guest = fieldEntryFixture({
       id: 'sep-guest',
       participantId: 'p-guest',
@@ -511,7 +508,6 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
     expect(within(dialog).getByTestId('root-admin-event-participant-dialog-seed')).toHaveTextContent('Not set');
     expect(within(dialog).getByTestId('root-admin-event-participant-dialog-rank')).toHaveTextContent('Not set');
     expect(within(dialog).getByTestId('root-admin-event-participant-dialog-tier')).toHaveTextContent('Untiered');
-    expect(within(dialog).getByTestId('root-admin-event-participant-dialog-price')).toHaveTextContent('Not set');
     expect(within(dialog).getByTestId('root-admin-event-participant-dialog-set-by')).toHaveTextContent('Not set');
 
     await userEvent.click(within(dialog).getByTestId('root-admin-event-participant-dialog-edit'));

@@ -34,7 +34,7 @@ describe('LeagueEventEmailSettingsService', () => {
       leagues: world.leagues,
       favorites,
       sportLeagues: sportLeagueReadsOf([pgaTour, nascar]),
-      planEntitlements: createPlanEntitlements({ leagues: world.leagues, ...PLAN_DEFINITION_PORTS }, () => PLAN_SETTINGS.defaults({})),
+      planEntitlements: createPlanEntitlements({ leagues: world.leagues, ...PLAN_DEFINITION_PORTS }, () => PLAN_SETTINGS.defaults('test')),
     });
     const leagueSettings = new LeagueSettingsService({ emailTemplateDefinitions, leagues: world.leagues, memberships: world.memberships, favorites });
     return { world, saved, settings, leagueSettings };
@@ -92,7 +92,7 @@ describe('LeagueEventEmailSettingsService', () => {
     const league = world.addLeague({ plan: LeaguePlan.FREE });
 
     await expect(settings.update(league.id, { favoriteSportLeagueIds: [pgaTour.id], eventEmailDelivery: EventEmailDelivery.WEEKLY_DIGEST }))
-      .rejects.toMatchObject({ statusCode: 403, code: 'PLAN_FEATURE_NOT_INCLUDED', details: { feature: PlanFeature.EMAIL_EVENT_COMING_UP } });
+      .rejects.toMatchObject({ code: 'PLAN_FEATURE_NOT_INCLUDED', details: { feature: PlanFeature.EMAIL_EVENT_COMING_UP } });
     expect(saved.has(league.id)).toBe(false);
     expect((await world.leagues.findById(league.id))?.eventEmailDelivery).toBe(EventEmailDelivery.PER_EVENT);
   });

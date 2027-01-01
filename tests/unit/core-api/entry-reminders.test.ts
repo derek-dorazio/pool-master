@@ -108,11 +108,11 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
   });
 
   /** The settings the latest `reminders` was built with, which the sweep reads too. */
-  let sweepConfig = EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
+  let sweepConfig = EMAIL_SETTINGS.defaults('prod');
 
   const games = () => gameReadersOver(inMemoryMatchReads(async () => matches)).eventGames;
 
-  function reminders(config = EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' })): EntryReminders {
+  function reminders(config = EMAIL_SETTINGS.defaults('prod')): EntryReminders {
     sweepConfig = config;
     const email = new EmailService({ emailTemplateDefinitions, now: () => new Date(),
       messages: outbox,
@@ -271,7 +271,7 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
     member(league.id, 'Nora');
     const at = before(CLOSES_AT, 48, 3);
 
-    await sweep(reminders({ ...EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }), entryReminderHours: [] }), at);
+    await sweep(reminders({ ...EMAIL_SETTINGS.defaults('prod'), entryReminderHours: [] }), at);
     expect(jobRows.rows).toEqual([]);
     expect(outbox.rows).toEqual([]);
 
@@ -836,7 +836,7 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
     const event = world.addSportEvent({ startDate: CLOSES_AT });
     contestWithRules(league.id, { sportEventIds: [event.id] });
     member(league.id, 'Nora');
-    const config = { ...EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }), entryReminderHours: [72] };
+    const config = { ...EMAIL_SETTINGS.defaults('prod'), entryReminderHours: [72] };
 
     await sweep(reminders(config), before(CLOSES_AT, 72, 1));
     expect(abouts()).toEqual([expect.objectContaining({ hoursBefore: 72 })]);

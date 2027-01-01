@@ -38,7 +38,6 @@ import {
   type SportEventRound,
   type SportEventRoundMatchResults,
   type SportEventRoundMatchStructure,
-  type SportEventSlotParticipantValuation,
   RefusalOffer,
   canOpenContest,
   ContestCutoffKind,
@@ -69,7 +68,7 @@ import {
   CONTEST_SQUARES_SINGLE_EVENT,
   type CreateContestRequest,
 } from '@poolmaster/shared/dto';
-import type {
+import type { RosterSizePrice, SlotPrice, SlotPriceAsk,
   ContestSetupRepository,
   ContestConfigurationRepository,
   ContestRepository,
@@ -438,8 +437,6 @@ function createSportEventTierServiceStub(
             sportEventParticipantId: `sep-${index + 1}`,
             participantId: `golfer-${index + 1}`,
             tierOrderIndex: index + 1,
-            // Priced, as an event a budget contest also picks from is (#3450): the detail must not echo it.
-            price: 1000,
           },
         ]
       : [],
@@ -4280,7 +4277,7 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
 
   it('asks the repository for no sports league check when the league\'s plan has no yearly limit', async () => {
     const contests = createContestRepo();
-    const defaults = PLAN_SETTINGS.defaults({});
+    const defaults = PLAN_SETTINGS.defaults('test');
     const service = calledVia(new ContestManagementService({
       contestTypeDefinitions,
       offeringParticipants: NO_OFFERING_PARTICIPANTS,
@@ -4338,13 +4335,8 @@ describe('createContestSportEventReader.findByIds (#1355, #2008)', () => {
 
 describe('createContestSportEventReader field, game and price reads', () => {
   const EVENT = 'event-1';
-  /** A price on the event's one slot, set by hand, with no tier. */
-  const valuation = ({ sportEventParticipantId, price }: Pick<SportEventSlotParticipantValuation, 'sportEventParticipantId' | 'price'>): SportEventSlotParticipantValuation => ({
-    id: `valuation-${sportEventParticipantId}`, sportEventSlotId: 'event-slot-1', sportEventParticipantId, sportEventSlotTierId: null, tierOrderIndex: null, tierAssignedSource: null,
-    price, priceAssignedSource: null, createdAt: new Date('2026-01-01T00:00:00.000Z'), updatedAt: new Date('2026-01-01T00:00:00.000Z'),
-  });
 
-  function readerOver(ports: { entries?: Array<Pick<SportEventParticipant, 'id' | 'status'>>; valuations?: Array<Pick<SportEventSlotParticipantValuation, 'sportEventParticipantId' | 'price'>>; games?: SportEventRoundMatchResults[]; builtPlayerSetSlotIds?: readonly string[]; salaryCap?: number; findBySlots?: () => Promise<SportEventSlotParticipantValuation[]> }) {
+  function readerOver(ports: { entries?: Array<Pick<SportEventParticipant, 'id' | 'status'>>; prices?: RosterSizePrice[]; games?: SportEventRoundMatchResults[]; builtPlayerSetSlotIds?: readonly string[]; salaryCap?: number; findSlotPrices?: (asks: readonly SlotPriceAsk[]) => Promise<SlotPrice[]> }) {
     const store = new InMemorySportEvents();
     const entries = (ports.entries ?? []).map((entry) => buildSportEventParticipant({ sportEventId: EVENT, ...entry }));
     return createContestSportEventReader({
@@ -4357,7 +4349,12 @@ describe('createContestSportEventReader field, game and price reads', () => {
       tiers: {
         findSlotId: async (sportEventId, seasonSlotId) => (sportEventId === EVENT && seasonSlotId === 'season-slot-1' ? 'event-slot-1' : null),
       },
-      valuations: { findBySlots: ports.findBySlots ?? (async () => (ports.valuations ?? []).map(valuation)) },
+      valuations: {
+        // The event's one slot, priced for each number of picks asked.
+        findSlotPrices: ports.findSlotPrices ?? (async (asks) => (ports.prices ?? [])
+          .filter((price) => asks.some((ask) => ask.sportEventSlotId === 'event-slot-1' && ask.rosterSize === price.rosterSize))
+          .map((price) => ({ sportEventSlotId: 'event-slot-1', ...price }))),
+      },
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids.filter((id) => ports.builtPlayerSetSlotIds?.includes(id) ?? true)) },
       eventGames: gameReadersOver({
         ...inMemoryMatchReads(async () => (ports.games ?? []).map((game) => ({ ...game, sportEventId: EVENT, games: game.games.map((played) => ({ ...played, sportEventId: EVENT })) }))),
@@ -4385,28 +4382,35 @@ describe('createContestSportEventReader field, game and price reads', () => {
     await expect(readerOver({ salaryCap: 50_000 }).areSetsPriced([])).resolves.toEqual([]);
   });
 
-  const priceAsk = (sportEventId: string) => ({ sportEventId, coveredSlotDefinitionIds: ['week-1'], setKind: TierSetKind.FIELD });
+  const priceAsk = (sportEventId: string, rosterSize = 3) => ({ sportEventId, coveredSlotDefinitionIds: ['week-1'], setKind: TierSetKind.FIELD, rosterSize });
 
   it('lists the prices of the active field only, leaving out a withdrawn golfer and an unpriced one', async () => {
     const reader = readerOver({
       entries: [{ id: 'in', status: 'ACTIVE' }, { id: 'out', status: 'WITHDRAWN' }, { id: 'unpriced', status: 'ACTIVE' }],
-      valuations: [
-        { sportEventParticipantId: 'in', price: 9000 },
-        { sportEventParticipantId: 'out', price: 8000 },
-        { sportEventParticipantId: 'unpriced', price: null },
+      prices: [
+        { sportEventParticipantId: 'in', rosterSize: 3, price: 9000 },
+        { sportEventParticipantId: 'out', rosterSize: 3, price: 8000 },
       ],
     });
 
     await expect(reader.findActiveFieldPrices([priceAsk(EVENT)])).resolves.toEqual([[9000]]);
   });
 
-  it('gives each event its own active prices, an empty list to an event with no tier slot, and reads no prices when no event has one (#3738)', async () => {
-    const reader = readerOver({ entries: [{ id: 'in', status: 'ACTIVE' }], valuations: [{ sportEventParticipantId: 'in', price: 9000 }] });
+  it('gives two contests on one event the prices of their own number of picks, from one read of the event\'s prices (#4428)', async () => {
+    const findSlotPrices = jest.fn(async (asks: readonly SlotPriceAsk[]): Promise<SlotPrice[]> => asks.map((ask) => ({ ...ask, sportEventParticipantId: 'in', price: 30_000 - ask.rosterSize * 1000 })));
+    const reader = readerOver({ entries: [{ id: 'in', status: 'ACTIVE' }], findSlotPrices });
+
+    await expect(reader.findActiveFieldPrices([priceAsk(EVENT, 3), priceAsk(EVENT, 4)])).resolves.toEqual([[27_000], [26_000]]);
+    expect(findSlotPrices).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives each event its own active prices, an empty list to an event with no tier slot, and asks for no slot\'s prices when no event has one (#3738)', async () => {
+    const reader = readerOver({ entries: [{ id: 'in', status: 'ACTIVE' }], prices: [{ sportEventParticipantId: 'in', rosterSize: 3, price: 9000 }] });
 
     await expect(reader.findActiveFieldPrices([priceAsk('event-untiered'), priceAsk(EVENT)])).resolves.toEqual([[], [9000]]);
-    const findBySlots = jest.fn(async (): Promise<SportEventSlotParticipantValuation[]> => []);
-    await expect(readerOver({ findBySlots }).findActiveFieldPrices([priceAsk('event-untiered')])).resolves.toEqual([[]]);
-    expect(findBySlots).not.toHaveBeenCalled();
+    const findSlotPrices = jest.fn(async (_asks: readonly SlotPriceAsk[]): Promise<SlotPrice[]> => []);
+    await expect(readerOver({ findSlotPrices }).findActiveFieldPrices([priceAsk('event-untiered')])).resolves.toEqual([[]]);
+    expect(findSlotPrices.mock.calls).toEqual([[[]]]);
   });
 
   it('counts nothing and reads no games for no events, and gives an event with no games all zeros (#3738)', async () => {
@@ -4475,7 +4479,7 @@ describe('createContestSportEventReader knockout reads over a tournament with gr
       field: fakeSportEventParticipantRepo(),
       tiers: { findSlotId: async () => null },
       setSlots: { findContestSetSlots: async () => new Map(), findSetSlotOfEach: async (asks) => asks.map(() => undefined) },
-      valuations: { findBySlots: async () => [] },
+      valuations: { findSlotPrices: async () => [] },
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
       eventGames: new EventGamesReader({ matches: { ...store.matchRepo(), findShapesBySportEvents: async () => shapesOf(games), countWeekGamesBySportEvents: async (ids) => countWeekGames(games, ids) }, games: store.gameRepo() }),
       rounds: { findBySportEvents: findRounds },
@@ -4543,7 +4547,7 @@ describe('createContestSportEventReader bracket check after a play-in', () => {
       field: fakeSportEventParticipantRepo({ findBySportEvent: async () => FIELD, findBySportEvents: async () => FIELD }),
       tiers: { findSlotId: async () => null },
       setSlots: { findContestSetSlots: async () => new Map(), findSetSlotOfEach: async (asks) => asks.map(() => undefined) },
-      valuations: { findBySlots: async () => [] },
+      valuations: { findSlotPrices: async () => [] },
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
       eventGames: new EventGamesReader({ matches: { ...store.matchRepo(), findShapesBySportEvents: async () => shapesOf([PLAY_IN_GAME, ...OPENING]) }, games: store.gameRepo() }),
       rounds: { findBySportEvents: async () => [] },
@@ -4572,7 +4576,7 @@ describe('createContestSportEventReader bracket check after a play-in', () => {
       field: fakeSportEventParticipantRepo({ findBySportEvents: async () => FIELD }),
       tiers: { findSlotId: async () => null },
       setSlots: { findContestSetSlots: async () => new Map(), findSetSlotOfEach: async (asks) => asks.map(() => undefined) },
-      valuations: { findBySlots: async () => [] },
+      valuations: { findSlotPrices: async () => [] },
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
       eventGames: new EventGamesReader({ matches: { ...store.matchRepo(), findShapesBySportEvents: async () => shapesOf(plain) }, games: store.gameRepo() }),
       rounds: { findBySportEvents: async () => [] },

@@ -17,11 +17,7 @@ import type {
 import { toUserDto } from '../../mappers/users.mapper';
 import { toUserPaymentListResponse } from '../../mappers/billing.mapper';
 import { sendError } from '../../core/error-handler';
-import {
-  createClearedSessionCookieHeaders,
-  createSessionCookieHeaders,
-  readRefreshCookie,
-} from '../../core/session-cookies';
+import { readRefreshCookie, type SessionCookies } from '../../core/session-cookies';
 import type { AuthService } from '../auth/auth-service';
 import type { EmailPreferencesService } from '../email/email-preferences-service';
 import type { PaymentHistoryService } from '../billing/payment-history-service';
@@ -34,6 +30,7 @@ export function createUserHandlers(
   authService: AuthService,
   emailPreferences: EmailPreferencesService,
   payments: Pick<PaymentHistoryService, 'listForPayer'>,
+  sessionCookies: SessionCookies,
 ) {
   return {
     readUser,
@@ -200,7 +197,7 @@ export function createUserHandlers(
       // Coming back rotates a fresh session, so the account is immediately usable again. Only
       // your own account comes back this way (#2415).
       const tokens = await authService.issueSessionForUser(user.id);
-      reply.header('Set-Cookie', createSessionCookieHeaders(tokens));
+      reply.header('Set-Cookie', sessionCookies.issue(tokens));
       return reply.send({ user: toUserDto(user) });
     });
   }
@@ -226,7 +223,7 @@ export function createUserHandlers(
       const subjectId = subjectOf(actor, request.params.userId);
       await userService.deleteUser(actor, subjectId, request.body.email);
       if (subjectId === actor.userId) {
-        reply.header('Set-Cookie', createClearedSessionCookieHeaders());
+        reply.header('Set-Cookie', sessionCookies.clear());
       }
       return reply.send({ success: true });
     });

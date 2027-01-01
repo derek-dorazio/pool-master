@@ -115,7 +115,7 @@ export interface AdminOverrideFactAccess<Value, Fact extends AdminOverrideFact> 
  * §17 *A fed value and an admin's override* item 4): read by the offer of Remove and by `remove()`.
  * - CLEARS: only a fill overrides the fact, and a fill's removal clears its value
  * - FEED: the feed writes the fact back (#3502), by the event's sync or the value the correction held out
- * - RECALCULATES: a calculation writes the fact (a tier, a price, #3287), and runs again for the row in the removal
+ * - RECALCULATES: a calculation writes the fact (a tier, #3287), and runs again for the row in the removal
  */
 export type AdminOverrideAfterRemoval<Feed, Fact extends AdminOverrideFact> =
   | {
@@ -290,7 +290,6 @@ export function storedFactReads(reads: AdminOverrideFactReadsByFact): StoredFact
     [AdminOverrideFact.PARTICIPANT_NATIONALITY]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.PARTICIPANT_NATIONALITY], reads[AdminOverrideFact.PARTICIPANT_NATIONALITY]),
     [AdminOverrideFact.PARTICIPANT_STATUS]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.PARTICIPANT_STATUS], reads[AdminOverrideFact.PARTICIPANT_STATUS]),
     [AdminOverrideFact.SLOT_VALUATION_TIER]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.SLOT_VALUATION_TIER], reads[AdminOverrideFact.SLOT_VALUATION_TIER]),
-    [AdminOverrideFact.SLOT_VALUATION_PRICE]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.SLOT_VALUATION_PRICE], reads[AdminOverrideFact.SLOT_VALUATION_PRICE]),
     [AdminOverrideFact.EVENT_NAME]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.EVENT_NAME], reads[AdminOverrideFact.EVENT_NAME]),
     [AdminOverrideFact.EVENT_VENUE]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.EVENT_VENUE], reads[AdminOverrideFact.EVENT_VENUE]),
     [AdminOverrideFact.EVENT_LOCATION]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.EVENT_LOCATION], reads[AdminOverrideFact.EVENT_LOCATION]),
@@ -319,7 +318,6 @@ export function storedFactAccesses(accesses: AdminOverrideFactAccesses): StoredF
     [AdminOverrideFact.PARTICIPANT_NATIONALITY]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.PARTICIPANT_NATIONALITY], accesses[AdminOverrideFact.PARTICIPANT_NATIONALITY]),
     [AdminOverrideFact.PARTICIPANT_STATUS]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.PARTICIPANT_STATUS], accesses[AdminOverrideFact.PARTICIPANT_STATUS]),
     [AdminOverrideFact.SLOT_VALUATION_TIER]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.SLOT_VALUATION_TIER], accesses[AdminOverrideFact.SLOT_VALUATION_TIER]),
-    [AdminOverrideFact.SLOT_VALUATION_PRICE]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.SLOT_VALUATION_PRICE], accesses[AdminOverrideFact.SLOT_VALUATION_PRICE]),
     [AdminOverrideFact.EVENT_NAME]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.EVENT_NAME], accesses[AdminOverrideFact.EVENT_NAME]),
     [AdminOverrideFact.EVENT_VENUE]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.EVENT_VENUE], accesses[AdminOverrideFact.EVENT_VENUE]),
     [AdminOverrideFact.EVENT_LOCATION]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.EVENT_LOCATION], accesses[AdminOverrideFact.EVENT_LOCATION]),
@@ -686,7 +684,7 @@ export class AdminOverrideActions {
   /**
    * How removing the override brings the feed's value back (#3502; rules/domain-model-conventions-rules.md
    * §17 *A fed value and an admin's override* item 4): the one answer the read offers Remove with
-   * and `remove()` takes. A value a calculation writes (a tier, a price, #3287) is calculated again
+   * and `remove()` takes. A value a calculation writes (a tier, #3287) is calculated again
    * for the row, whatever the override's kind. A fill's value is cleared. A correction's comes back by the event's sync
    * while a Sync now of every sync that writes the fact would run (`IngestionService.eventSyncCheckOf`,
    * the one answer Sync now refuses by: the window, the provider running here, the event's id

@@ -21,6 +21,7 @@ import '@poolmaster/shared/dto/email-preferences.dto';
 import '@poolmaster/shared/dto/billing.dto';
 // Registers ErrorEnvelope and SuccessResponse, which this module's routes $ref (#192).
 import '@poolmaster/shared/dto';
+import type { SessionCookies } from '../../core/session-cookies';
 import { createUserHandlers } from './handler';
 import type { UserService } from './user-service';
 import type { PaymentHistoryService } from '../billing/payment-history-service';
@@ -35,6 +36,8 @@ export interface UsersModuleOptions {
   authService: AuthService;
   paymentHistoryService: PaymentHistoryService;
   emailPreferences: EmailPreferencesService;
+  /** The session cookies of this environment. */
+  sessionCookies: SessionCookies;
 }
 
 /**
@@ -65,7 +68,7 @@ function withUserErrorResponses(
 export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
-  const handlers = createUserHandlers(opts.userService, opts.authService, opts.emailPreferences, opts.paymentHistoryService);
+  const handlers = createUserHandlers(opts.userService, opts.authService, opts.emailPreferences, opts.paymentHistoryService, opts.sessionCookies);
 
   fastify.get('/:userId', {
     access: { roles: [AccessRole.ACCOUNT_OWNER, AccessRole.ROOT_ADMIN], scope: accountInPath },
@@ -87,7 +90,7 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
       tags: ['Users'],
       summary: 'Update a user profile',
       description:
-        'Updates every field of one profile save together (#3132): email, first name and last name, and optionally the login username and the root-admin role, written in one transaction so a refused part leaves nothing written. One operation for either caller — the subject themselves or a root admin (A6). The email and username must each be unique across account emails and usernames, because login accepts either (409 ACCOUNT_EMAIL_TAKEN, ACCOUNT_USERNAME_TAKEN). `isRootAdmin` is root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED); self-demotion is permitted, the platform keeps an administrator (409 ACCOUNT_LAST_ROOT_ADMIN), and a demotion revokes the user\'s sessions so the removed authority cannot be used until re-login.',
+        'Updates every field of one profile save together (#3132): email, first name and last name, and optionally the login username and the root-admin role, written in one transaction so a refused part leaves nothing written. One operation for either caller — the subject themselves or a root admin (A6). The email and username must each be unique across account emails and usernames, because login accepts either (409 ACCOUNT_EMAIL_TAKEN, its `details` an `AccountEmailRefusalDetails` naming the field `email`; 409 ACCOUNT_USERNAME_TAKEN, its `details` an `AccountUsernameRefusalDetails` naming the field `username`). `isRootAdmin` is root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED); self-demotion is permitted, the platform keeps an administrator (409 ACCOUNT_LAST_ROOT_ADMIN), and a demotion revokes the user\'s sessions so the removed authority cannot be used until re-login.',
       operationId: 'updateUserProfile',
       params: USER_ID_PARAMS,
       body: schemaRef('UserProfileUpdateRequest'),

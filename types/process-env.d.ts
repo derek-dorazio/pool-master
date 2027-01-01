@@ -11,7 +11,7 @@
 declare global {
   namespace NodeJS {
     interface ProcessEnv {
-      // Which environment this is (#184): read only through readAppEnv().
+      // Which environment this is (#184): read only by core-api's system config, which hands on deployment.environment.
       POOLMASTER_ENVIRONMENT?: string;
       // Node's and third-party libraries' variable. Our code never reads it
       // (poolmaster/no-node-env-reads); tests set it to prove that.

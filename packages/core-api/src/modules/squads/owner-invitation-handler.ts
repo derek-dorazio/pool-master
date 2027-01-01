@@ -3,7 +3,7 @@ import type { SquadOwnerInvitationService } from './owner-invitation-service';
 import type { AuthService } from '../auth/auth-service';
 import type { SignInRateLimit } from '../auth/sign-in-rate-limit';
 import { toAuthResponse } from '../../mappers/auth.mapper';
-import { createSessionCookieHeaders } from '../../core/session-cookies';
+import type { SessionCookies } from '../../core/session-cookies';
 import { requireAuthUser } from '../../plugins/auth-guard';
 import { requireSquadActor } from '../leagues/permissions';
 
@@ -94,7 +94,7 @@ export function createSquadOwnerInvitationHandlers(service: SquadOwnerInvitation
  */
 export function createRegisterAndAcceptOwnerInvitationHandler(
   service: SquadOwnerInvitationService,
-  registration: { authService: AuthService; signInRateLimit: SignInRateLimit },
+  registration: { authService: AuthService; signInRateLimit: SignInRateLimit; sessionCookies: SessionCookies },
 ) {
   return registerAndAcceptInvitation;
 
@@ -148,7 +148,7 @@ export function createRegisterAndAcceptOwnerInvitationHandler(
       action: 'squadOwnerInvitationRoute.registerAndAccept.success',
       data: { userId: registered.user.id },
     }, 'Registered an invited co-owner and joined them to the league and squad');
-    reply.header('Set-Cookie', createSessionCookieHeaders(registered.tokens));
+    reply.header('Set-Cookie', registration.sessionCookies.issue(registered.tokens));
     return reply.status(201).send(toAuthResponse(registered.user, registered.tokens));
   }
 }

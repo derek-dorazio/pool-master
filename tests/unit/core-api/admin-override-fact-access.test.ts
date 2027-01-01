@@ -36,7 +36,7 @@ import {
 } from '@poolmaster/shared/domain';
 import type { SportEventBracketService } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { AdminOverrideFeedReturn, type AdminOverrideFactAccess, type AdminOverrideFeedReturnOf } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-actions';
-import type { FieldRoundGameInSlot, FieldSideResult, FieldStanding, EventSlotState, SportEventRoundMatchGameSync, ValuationTierKeyAndPrice } from '@poolmaster/shared/db';
+import type { FieldRoundGameInSlot, FieldSideResult, FieldStanding, EventSlotState, SportEventRoundMatchGameSync, ValuationTierKey } from '@poolmaster/shared/db';
 import type { FieldRowPlace, StrokePlayRound } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
 import { createAdminOverrideFactAccesses } from '../../../packages/core-api/src/modules/events/admin-override-fact-access';
 import { eightTeamBracket } from '../../support/bracket-fixtures';
@@ -159,9 +159,9 @@ function setup() {
   // Season season-1's events sync can run; any other Season's has no provider id; league-unsynced has no events provider.
   const seasonSyncOf = jest.fn(async (sportLeagueId: string, sportLeagueSeasonId: string) => (sportLeagueId === 'league-unsynced' ? null : { providerCode: ProviderCode.BALLDONTLIE, job: sportLeagueSeasonId === 'season-1' ? eventsJob : null }));
   const enqueueAll = jest.fn(async (requests: readonly BackgroundJobRequest[]) => requests.length);
-  const findTierKeysAndPrices = jest.fn(async (ids: readonly string[]): Promise<ValuationTierKeyAndPrice[]> => ids.map((id) => ({ id, tierKey: 'TIER_2', price: 750 })));
-  const writeValuationByHand = jest.fn(async () => undefined);
-  const recalculateValuation = jest.fn(async () => undefined);
+  const findTierKeys = jest.fn(async (ids: readonly string[]): Promise<ValuationTierKey[]> => ids.map((id) => ({ id, tierKey: 'TIER_2' })));
+  const writeTierByHand = jest.fn(async () => undefined);
+  const recalculateTier = jest.fn(async () => undefined);
   const findWeekPolls = jest.fn(async (ids: readonly string[]) => new Map(ids.filter((id) => id === 'slot-1').map((id) => [id, [{ participantId: 'team-a', rank: 1 }, { participantId: 'team-b', rank: 2 }]] as const)));
   const writeWeekPoll = jest.fn(async () => undefined);
   const accesses = createAdminOverrideFactAccesses({
@@ -198,8 +198,8 @@ function setup() {
     boxScoreStats: { writeStat, boxScoreProviderOf },
     // league-1 reads BALLDONTLIE for its roster sync and nothing for its field or events syncs; any other league reads nothing.
     sportLeagues: { findSyncProvidersOf: jest.fn(async (id: string) => buildSportLeague({ id, syncProviders: id === 'league-1' ? [{ syncKind: ProviderSyncKind.ROSTER, mapping: buildProviderMapping({ providerCode: ProviderCode.BALLDONTLIE }) }] : [] })) },
-    valuations: { findTierKeysAndPrices },
-    tiering: { writeValuationByHand, recalculateValuation },
+    valuations: { findTierKeys },
+    tiering: { writeTierByHand, recalculateTier },
   });
   const base: Omit<AdminOverrideRecord, 'where'> = {
     id: 'override-1',
@@ -274,12 +274,12 @@ function setup() {
     ...base, kind: AdminOverrideKind.CORRECTION, subjectId: 'stat-row-1', ...overrides, fact: AdminOverrideFact.GAME_PLAYER_STAT,
     where: { subject: AdminOverrideSubject.GAME_PLAYER_STAT, sportEventId: EVENT_ID, gameId: gameOneId, participantId: 'player-1', stat },
   });
-  /** An override of the Event Field row's tier or price in slot slot-1's set. */
-  const atValuation = <Fact extends typeof AdminOverrideFact.SLOT_VALUATION_TIER | typeof AdminOverrideFact.SLOT_VALUATION_PRICE>(fact: Fact): AdminOverrideRecord<Fact> => ({
-    ...base, subjectId: 'valuation-1', fact,
+  /** An override of the Event Field row's tier in slot slot-1's set. */
+  const atTier = (): AdminOverrideRecord<typeof AdminOverrideFact.SLOT_VALUATION_TIER> => ({
+    ...base, subjectId: 'valuation-1', fact: AdminOverrideFact.SLOT_VALUATION_TIER,
     where: { subject: AdminOverrideSubject.SLOT_VALUATION, sportEventId: EVENT_ID, sportEventParticipantId: FIELD_ROW.id, seasonSlotId: 'slot-1', valuationId: 'valuation-1' },
   });
-  return { accesses, atPoll, findWeekPolls, writeWeekPoll, atStat, findStats, writeStat, boxScoreProviderOf, atGameStatus, writeGameStatus, atSlot, findSlotStarts, writeSlotStart, atEvent, ownEvent, findEvents, writeEventFacts, seasonSyncOf, enqueueAll, eventsJob, atParticipant, writeFacts, findParticipants, findStandingsOfRows, findRoundGamesInSlots, writePlace, atSeason, findScheduleStates, writeByAdmin, atGame, atSide, atSideFinal, atFieldRow, atRound, findSideResults, correctRound, correctResult, match, updateMatch, applySync, saveSidePeriodScores, saveSideFinal, findScheduledGames, findResultsByGameIds, slotsOf, squaresOn, findByIds, writeNumberValue, writeStatus, requireEvent, event, atValuation, findTierKeysAndPrices, writeValuationByHand, recalculateValuation };
+  return { accesses, atPoll, findWeekPolls, writeWeekPoll, atStat, findStats, writeStat, boxScoreProviderOf, atGameStatus, writeGameStatus, atSlot, findSlotStarts, writeSlotStart, atEvent, ownEvent, findEvents, writeEventFacts, seasonSyncOf, enqueueAll, eventsJob, atParticipant, writeFacts, findParticipants, findStandingsOfRows, findRoundGamesInSlots, writePlace, atSeason, findScheduleStates, writeByAdmin, atGame, atSide, atSideFinal, atFieldRow, atRound, findSideResults, correctRound, correctResult, match, updateMatch, applySync, saveSidePeriodScores, saveSideFinal, findScheduledGames, findResultsByGameIds, slotsOf, squaresOn, findByIds, writeNumberValue, writeStatus, requireEvent, event, atTier, findTierKeys, writeTierByHand, recalculateTier };
 }
 
 describe('a Game\'s kickoff, for the override actions', () => {
@@ -588,38 +588,33 @@ describe('a side\'s final score, for the override actions (#3284)', () => {
     expect([finals.syncKinds, finals.sportEventIdOf(atSideFinal(1))]).toEqual([[ProviderSyncKind.SCORES], EVENT_ID]);
   });
 
-  it('reads a hand-set tier and price from the valuation row by its key, writes them through the tier set\'s owner, refuses to clear one, and calculates the row again on removal (#3287)', async () => {
-    const { accesses, atValuation, findTierKeysAndPrices, writeValuationByHand, recalculateValuation } = setup();
+  it('reads a hand-set tier from the valuation row by its key, writes it through the tier set\'s owner, refuses to clear it, and calculates the row again on removal (#3287)', async () => {
+    const { accesses, atTier, findTierKeys, writeTierByHand, recalculateTier } = setup();
     const tier = accesses[AdminOverrideFact.SLOT_VALUATION_TIER];
-    const price = accesses[AdminOverrideFact.SLOT_VALUATION_PRICE];
-    const onTier = atValuation(AdminOverrideFact.SLOT_VALUATION_TIER);
-    const onPrice = atValuation(AdminOverrideFact.SLOT_VALUATION_PRICE);
+    const onTier = atTier();
 
     expect((await tier.read(onTier)).value).toBe('TIER_2');
-    expect((await price.read(onPrice)).value).toBe(750);
-    expect(findTierKeysAndPrices.mock.calls).toEqual([[['valuation-1']], [['valuation-1']]]);
+    expect(findTierKeys.mock.calls).toEqual([[['valuation-1']]]);
     await tier.write(onTier, 'TIER_1', ADMIN, AT);
-    await price.write(onPrice, 500, ADMIN, AT);
-    await expect(price.write(onPrice, null, ADMIN, AT)).rejects.toThrow(/override-1 of a calculated SLOT_VALUATION_PRICE was asked to clear it/);
-    expect(writeValuationByHand.mock.calls).toEqual([[onTier.where, AdminOverrideFact.SLOT_VALUATION_TIER, 'TIER_1'], [onPrice.where, AdminOverrideFact.SLOT_VALUATION_PRICE, 500]]);
+    await expect(tier.write(onTier, null, ADMIN, AT)).rejects.toThrow(/override-1 of a calculated tier was asked to clear it/);
+    expect(writeTierByHand.mock.calls).toEqual([[onTier.where, 'TIER_1']]);
 
     if (tier.afterRemoval.kind !== 'RECALCULATES') throw new Error('a tier is calculated again on removal');
     await tier.afterRemoval.recalculate(onTier, AT);
 
-    expect(recalculateValuation.mock.calls).toEqual([[onTier.where, AdminOverrideFact.SLOT_VALUATION_TIER, AT]]);
-    expect(price.afterRemoval.kind).toBe('RECALCULATES');
+    expect(recalculateTier.mock.calls).toEqual([[onTier.where, AT]]);
   });
 
-  it('reads many hand values in one read of their valuations, null for a value the row does not hold, and fails naming an override whose valuation is gone (#3287)', async () => {
-    const { accesses, atValuation, findTierKeysAndPrices } = setup();
-    const price = accesses[AdminOverrideFact.SLOT_VALUATION_PRICE];
-    const onPrice = atValuation(AdminOverrideFact.SLOT_VALUATION_PRICE);
-    findTierKeysAndPrices.mockResolvedValueOnce([{ id: 'valuation-1', tierKey: 'TIER_2', price: null }]);
+  it('reads many hand-set tiers in one read of their valuations, null for a row in no tier, and fails naming an override whose valuation is gone (#3287)', async () => {
+    const { accesses, atTier, findTierKeys } = setup();
+    const tier = accesses[AdminOverrideFact.SLOT_VALUATION_TIER];
+    const onTier = atTier();
+    findTierKeys.mockResolvedValueOnce([{ id: 'valuation-1', tierKey: null }]);
 
-    await expect(price.readValues([onPrice])).resolves.toEqual(new Map([[onPrice.id, null]]));
-    findTierKeysAndPrices.mockResolvedValueOnce([]);
-    await expect(price.readValues([onPrice])).rejects.toThrow(`Override ${onPrice.id} names valuation valuation-1, which does not exist.`);
-    await expect(price.settledSlotsOf([onPrice])).resolves.toEqual(new Map([[onPrice.id, null]]));
+    await expect(tier.readValues([onTier])).resolves.toEqual(new Map([[onTier.id, null]]));
+    findTierKeys.mockResolvedValueOnce([]);
+    await expect(tier.readValues([onTier])).rejects.toThrow(`Override ${onTier.id} names valuation valuation-1, which does not exist.`);
+    await expect(tier.settledSlotsOf([onTier])).resolves.toEqual(new Map([[onTier.id, null]]));
   });
 });
 

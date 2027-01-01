@@ -38,9 +38,9 @@ const asJob = <T>(work: () => Promise<T>) => unitOfWork(getAppPrisma(), work, JO
 function memberJoinedNotices() {
   const prisma = getAppPrisma();
   const logger = fakeLogger();
-  const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
+  const readConfig = () => EMAIL_SETTINGS.defaults('prod');
   // The suite's own sender delivers what this queues, so deliverQueuedIntegrationEmail waits for it.
-  const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig, planEntitlements: integrationPlanEntitlements(prisma), env: process.env, logger, wakesSender: false });
+  const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig, planEntitlements: integrationPlanEntitlements(prisma), logger, wakesSender: false });
   const notices = createMemberJoinedNotices(integrationAdapters(prisma), { email, appBaseUrl: 'https://app.example.test', logger });
   // The sweep is built apart, from its due reads and the job starter only (#3415).
   const sweep = integrationDueSweeps(prisma, { jobs: integrationBackgroundJobs(prisma).queue, email, readConfig, logger }).MEMBER_JOINED_NOTICES;

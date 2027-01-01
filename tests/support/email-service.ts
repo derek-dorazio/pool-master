@@ -34,7 +34,7 @@ export const TEST_UNSUBSCRIBE: EmailServiceOptions['unsubscribe'] = {
  */
 export const TEST_PLAN_ENTITLEMENTS: EmailServiceOptions['planEntitlements'] = createPlanEntitlements(
   { leagues: { findById: () => Promise.resolve(null) }, ...PLAN_DEFINITION_PORTS },
-  () => PLAN_SETTINGS.defaults({}),
+  () => PLAN_SETTINGS.defaults('test'),
 );
 
 /**
@@ -47,7 +47,7 @@ export function emailServiceOver(
   transport: MailDeliveryProvider,
   messages: InMemoryEmailMessages = inMemoryEmailMessages(),
 ): EmailService {
-  const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
+  const readConfig = () => EMAIL_SETTINGS.defaults('prod');
   const sender = new EmailSender({ emailTemplateDefinitions, now: () => new Date(), messages, transport, readConfig, tuning: TEST_EMAIL_TUNING.sender });
   return createEmailService({ emailTemplateDefinitions, emailMessages: messages, emailSuppressions: inMemoryEmailSuppressions(), emailOptOuts: inMemoryEmailOptOuts() }, { now: () => new Date(),
     unsubscribe: TEST_UNSUBSCRIBE,
@@ -71,7 +71,7 @@ export async function deliverQueuedEmail(): Promise<void> {
  * at its everywhere-but-QA defaults. For a test that asserts on what was queued.
  */
 export function emailServiceInto(messages: InMemoryEmailMessages = inMemoryEmailMessages()): EmailService {
-  const config = EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
+  const config = EMAIL_SETTINGS.defaults('prod');
   return createEmailService({ emailTemplateDefinitions, emailMessages: messages, emailSuppressions: inMemoryEmailSuppressions(), emailOptOuts: inMemoryEmailOptOuts() }, { now: () => new Date(),
     unsubscribe: TEST_UNSUBSCRIBE,
     providerName: 'smtp',

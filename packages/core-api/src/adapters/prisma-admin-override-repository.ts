@@ -229,7 +229,7 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
 
   /**
    * Cases: a standing tier override of a valuation in a tier of the slot's set, with its row and the
-   * tier's key; leaves-others: one of a valuation in no tier, a price override, a closed one, and one
+   * tier's key; leaves-others: one of a valuation in no tier, a closed one, and one
    * of another slot's set are left out.
    */
   async standingTierPlacementsIn(sportEventId: string, sportEventSlotId: string): Promise<StandingTierPlacement[]> {
@@ -689,7 +689,6 @@ function factAtOf(row: StandingRow): { subjectId: string } & AdminOverrideFactAt
     case AdminOverrideFact.PARTICIPANT_NATIONALITY: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
     case AdminOverrideFact.PARTICIPANT_STATUS: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
     case AdminOverrideFact.SLOT_VALUATION_TIER: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
-    case AdminOverrideFact.SLOT_VALUATION_PRICE: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
     case AdminOverrideFact.EVENT_NAME: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
     case AdminOverrideFact.EVENT_VENUE: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
     case AdminOverrideFact.EVENT_LOCATION: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);

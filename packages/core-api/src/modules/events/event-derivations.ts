@@ -257,10 +257,10 @@ export class EventResults {
  * tiebreaker, status or result, so no other step follows it. Held by the tier service, the
  * valuations' one writer, which is built before the derivations' status steps (they read tiers),
  * as settlement holds `EventResults`, and by the field rows' service for a grid save that writes a
- * price or tier by hand. It is the only caller of `markFieldChanged`, and every write that changes a
+ * tier by hand. It is the only caller of `markFieldChanged`, and every write that changes a
  * valuation or a hand value reaches it: the valuation overrides' actions write and recalculate
- * through the tier service (`writeValuationByHand`, `recalculateValuation`), never the counter
- * themselves, and `recalculateValuation` records whether or not the calculation places the row,
+ * through the tier service (`writeTierByHand`, `recalculateTier`), never the counter
+ * themselves, and `recalculateTier` records whether or not the calculation places the row,
  * since the removal closed a hand value either way; a feed sync's close of an override it agrees
  * with rides on the valuation write that carries the close, which records. A route records once:
  * the tier list save records for its replace and placing together. A field row joining or leaving the field is a results change and moves

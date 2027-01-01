@@ -36,9 +36,7 @@ export function mapSportEventParticipantToDto(view: FieldRowWithHandValues): Spo
           tierOrderIndex: valuation.tierOrderIndex,
           tierAssignedSource: valuation.tierAssignedSource,
           tierOverrideId: view.handValues.tierOverrideId,
-          price: valuation.price,
           priceAssignedSource: valuation.priceAssignedSource,
-          priceOverrideId: view.handValues.priceOverrideId,
         }
       : null,
     standing: standing

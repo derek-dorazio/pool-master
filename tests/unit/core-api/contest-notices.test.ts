@@ -78,7 +78,7 @@ describe('ContestNotices', () => {
   });
 
   function notices(overrides: Partial<ContestNoticeDeps> = {}): ContestNotices {
-    const config = EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
+    const config = EMAIL_SETTINGS.defaults('prod');
     const email = new EmailService({ emailTemplateDefinitions, now: () => new Date(),
       messages: outbox,
       providerName: 'smtp',

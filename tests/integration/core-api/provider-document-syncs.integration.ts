@@ -877,16 +877,16 @@ describe('a race whose sessions come from a provider that names our keys (#3290)
     expect([tiers.statusCode, tiered.statusCode, priced.statusCode]).toEqual([200, 200, 200]);
     const valued = await prisma.sportEventSlotParticipantValuation.findMany({
       where: { sportEventSlotId: slot.id },
-      select: { tierAssignedSource: true, priceAssignedSource: true, price: true, tier: { select: { tierKey: true } }, sportEventParticipant: { select: { participant: { select: { name: true } } } } },
+      select: { tierAssignedSource: true, priceAssignedSource: true, prices: { where: { rosterSize: 3 }, select: { price: true } }, tier: { select: { tierKey: true } }, sportEventParticipant: { select: { participant: { select: { name: true } } } } },
     });
-    const byName = valued.map((row) => [row.sportEventParticipant.participant.name, row.tier?.tierKey ?? null, row.tierAssignedSource, row.priceAssignedSource, row.price?.toNumber() ?? null] as const)
+    const byName = valued.map((row) => [row.sportEventParticipant.participant.name, row.tier?.tierKey ?? null, row.tierAssignedSource, row.priceAssignedSource, row.prices[0]?.price ?? null] as const)
       .sort((left, right) => left[0].localeCompare(right[0]));
     expect(byName.map(([name, tierKey, tierSource, priceSource]) => [name, tierKey, tierSource, priceSource])).toEqual([
       ['Ana Ruiz', 'A', ValuationSource.AUTO_RANKING, ValuationSource.AUTO_RANKING],
       ['Ben Cole', 'A', ValuationSource.AUTO_RANKING, ValuationSource.AUTO_RANKING],
       ['Cal Moss', 'B', ValuationSource.AUTO_RANKING, ValuationSource.AUTO_RANKING],
     ]);
-    const [ana, ben, cal] = byName.map((row) => row[4] ?? 0);
+    const [ana, ben, cal] = byName.map((row) => row[4]);
     expect(ana >= ben && ben >= cal && ana > cal).toBe(true);
   });
 

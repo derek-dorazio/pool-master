@@ -32,6 +32,23 @@ describe('GET /api/v1/contest-type-definitions', () => {
     expect(parsed.data?.contestTypeDefinitions.map((definition) => definition.code)).toEqual(Object.values(ContestType).sort(compareByEnumOrder(ContestTypeOrder)));
   });
 
+  it('answers each contest type\'s own rules limits, a budget roster\'s 3 to 12 picks among them, and null for a rule the type does not have', async () => {
+    const user = await createTestUser();
+    const NONE = { rosterSizeMin: null, rosterSizeMax: null, picksPerEntryMax: null, maxSquaresPerEntryMax: null, livesMax: null };
+
+    const response = await getApp().inject({ method: 'GET', url: URL, headers: user.headers });
+
+    const { contestTypeDefinitions } = ContestTypeDefinitionListResponseSchema.parse(response.json());
+    const limitsOf = new Map(contestTypeDefinitions.map(({ code, rosterSizeMin, rosterSizeMax, picksPerEntryMax, maxSquaresPerEntryMax, livesMax }) => [code, { rosterSizeMin, rosterSizeMax, picksPerEntryMax, maxSquaresPerEntryMax, livesMax }]));
+    expect(Object.fromEntries(limitsOf)).toEqual({
+      ...Object.fromEntries(Object.values(ContestType).map((code) => [code, NONE])),
+      [ContestType.BUDGET_PICK]: { ...NONE, rosterSizeMin: 3, rosterSizeMax: 12 },
+      [ContestType.RANDOM_DRAW]: { ...NONE, picksPerEntryMax: 12 },
+      [ContestType.SQUARES]: { ...NONE, maxSquaresPerEntryMax: 100 },
+      [ContestType.SURVIVOR]: { ...NONE, livesMax: 2 },
+    });
+  });
+
   it('refuses a request with no sign-in with 401', async () => {
     const response = await getApp().inject({ method: 'GET', url: URL });
 

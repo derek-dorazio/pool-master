@@ -1471,6 +1471,16 @@ describe('SelectionService budget rooms (#93): the cap blocks submitting, never 
   const OVER = [pick('pick-a', 'p-a', 'sep-a', { lineupSlot: 1 }), pick('pick-b', 'p-b', 'sep-b', { lineupSlot: 2 })];
   const submitEntryInput = { contestId: CONTEST_ID, entryId: ENTRY_ID, contestSeasonSlotId: ENTRY_SLOT_ID, actorUserId: OWNER_USER_ID };
 
+  it('reads the room and the pick sheet at the prices of the contest\'s own number of picks (#4428)', async () => {
+    const { service, pickChanges, pickChangeDeps, deps } = setup({ ...BUDGET, configuration: { rules: { contestType: ContestType.BUDGET_PICK, rosterSize: 4, countedScores: 4 } } });
+
+    await service.getSelectionState({ contestId: CONTEST_ID, actorUserId: OWNER_USER_ID });
+    await pickChanges.selectPick(pickChange({ sportEventParticipantId: 'sep-a' }));
+
+    expect(deps.tiers.roomPickSet).toHaveBeenCalledWith(EVENT_ID, FIELD, expect.anything(), 4);
+    expect(pickChangeDeps.tiers.getPickSheet).toHaveBeenCalledWith(EVENT_ID, expect.anything(), 4);
+  });
+
   it('submits a full lineup that costs no more than the cap', async () => {
     const { service, writeStatus } = setup({ ...BUDGET, picks: UNDER });
 
@@ -1656,7 +1666,7 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
 
     const view = await service.runDraw(runDraw);
 
-    expect(deps.tiers.roomPickSet).toHaveBeenCalledWith(EVENT_ID, FIELD, null);
+    expect(deps.tiers.roomPickSet).toHaveBeenCalledWith(EVENT_ID, FIELD, null, null);
     const rows = expectDefined(view.selectionGroups[0]).participants;
     const names = rows.map((row) => row.participantName);
     expect(names).toEqual([...names].sort((left, right) => left.localeCompare(right)));
@@ -2055,7 +2065,7 @@ describe('SelectionService Clutch Card rooms (#2030): one player per tier of the
     const view = await service.getSelectionState({ contestId: CONTEST_ID, actorUserId: OWNER_USER_ID });
 
     expect(deps.field.findBySportEvent).not.toHaveBeenCalled();
-    expect(deps.tiers.roomPickSet).toHaveBeenCalledWith(EVENT_ID, FIELD, { coveredSlotDefinitionIds: ['def-tournament'], setKind: TierSetKind.PLAYER });
+    expect(deps.tiers.roomPickSet).toHaveBeenCalledWith(EVENT_ID, FIELD, { coveredSlotDefinitionIds: ['def-tournament'], setKind: TierSetKind.PLAYER }, null);
     expect(view.rosterSize).toBe(2);
     expect(view.selectionGroups.map((group) => group.picksFromGroup)).toEqual([1, 1]);
   });
@@ -2076,7 +2086,7 @@ describe('EntryPickChangeService — what one pick reads (#1196, #3973)', () => 
     await pickChanges.selectPick(pickChange({ sportEventParticipantId: 'sep-a' }));
 
     expect(pickChangeDeps.tiers.getPickSheet).toHaveBeenCalledTimes(1);
-    expect(pickChangeDeps.tiers.getPickSheet).toHaveBeenCalledWith(EVENT_ID, { coveredSlotDefinitionIds: ['def-tournament'], setKind: TierSetKind.FIELD });
+    expect(pickChangeDeps.tiers.getPickSheet).toHaveBeenCalledWith(EVENT_ID, { coveredSlotDefinitionIds: ['def-tournament'], setKind: TierSetKind.FIELD }, null);
     // The picked row by id before the lock, then the picked row and the entry's held rows under it: never the whole sheet.
     expect(pickChangeDeps.tiers.getPickSheetRows).toHaveBeenCalledTimes(2);
     expect(pickChangeDeps.tiers.getPickSheetRows).toHaveBeenNthCalledWith(1, expect.anything(), ['sep-a']);

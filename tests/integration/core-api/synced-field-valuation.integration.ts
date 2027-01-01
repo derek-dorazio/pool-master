@@ -1,6 +1,6 @@
 import { expect } from '@jest/globals';
 import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
-import { JobStartedAs, AdminOverrideFact, AdminOverrideKind, ProviderCode, providerRowOf, ProviderSyncFindingKind, ProviderSyncFindingStatus, SportEventStatus } from '@poolmaster/shared/domain';
+import { JobStartedAs, AdminOverrideFact, AdminOverrideKind, ProviderCode, providerRowOf, ProviderSyncFindingKind, ProviderSyncFindingStatus, SportEventStatus, budgetRosterSizes } from '@poolmaster/shared/domain';
 import { calledVia } from '../../support/in-memory-background-jobs';
 import { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { testDomainEvents, testJobQueue } from '../../support/domain-events';
@@ -104,6 +104,10 @@ describe('Synced field valuation (#1822)', () => {
     expect(made).toHaveLength(4);
     expect(made.every((row) => row.sportEventSlotTierId !== null && row.tierAssignedSource === 'AUTO_ODDS' && row.priceAssignedSource === 'AUTO_ODDS')).toBe(true);
     expect(await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { salaryCap: true } })).toEqual({ salaryCap: STANDARD_PRICING.budget });
+    // Priced for every number of picks a budget contest may ask for (#4428).
+    const prices = await getPrisma().sportEventSlotParticipantPrice.findMany({ where: { valuation: { sportEventId: event.id } } });
+    expect(new Set(prices.map((price) => price.rosterSize))).toEqual(new Set(budgetRosterSizes()));
+    expect(prices).toHaveLength(4 * budgetRosterSizes().length);
   });
 
   it('keeps no tier when the prices, the valuation\'s second write, are refused, so a failed valuation never leaves a field tiered and unpriced (#3005)', async () => {
@@ -131,11 +135,27 @@ describe('Synced field valuation (#1822)', () => {
     // A tier held by hand where the calculation places it anyway: the calculation agrees, so the
     // hand placement has done its work and closes, as a correction the feed agrees with does (#3287).
     const held = await getPrisma().adminOverride.create({ data: { ...HAND_ENTRY, fact: AdminOverrideFact.SLOT_VALUATION_TIER, sportEventSlotParticipantValuationId: expectDefined(made[0]).id }, select: { id: true } });
-    expect(await service.value(ref.sportEventId)).toMatchObject({ tiers: { heldByHand: 0 }, prices: { result: 'UNCHANGED', heldByHand: 0 } });
+    expect(await service.value(ref.sportEventId)).toMatchObject({ tiers: { heldByHand: 0 }, prices: { result: 'UNCHANGED' } });
     await expect(getPrisma().adminOverride.findUniqueOrThrow({ where: { id: held.id }, select: { status: true, closeReason: true } }))
       .resolves.toEqual({ status: 'CLOSED', closeReason: 'FEED_AGREED' });
     const tierOfRow = (rows: readonly { sportEventParticipantId: string; sportEventSlotTierId: string | null }[]) => new Map(rows.map((row) => [row.sportEventParticipantId, row.sportEventSlotTierId]));
     expect(tierOfRow(await valuationsOf(event.id))).toEqual(tierOfRow(made));
+  });
+
+  it('moves the event\'s field version once when only its prices are made again, so a kept leaderboard shows the new ones, and not when they are unchanged (#4428)', async () => {
+    const { event, ref } = await syncedEvent(4);
+    const service = valuationService();
+    await service.value(ref.sportEventId);
+    const fieldVersion = async () => (await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { fieldVersion: true } })).fieldVersion;
+    const before = await fieldVersion();
+
+    expect(await service.value(ref.sportEventId)).toMatchObject({ prices: { result: 'UNCHANGED' } });
+    expect(await fieldVersion()).toBe(before);
+
+    // Prices stored as another release worked them out: the tiers still match, the prices do not.
+    await getPrisma().sportEventSlotParticipantPrice.updateMany({ where: { valuation: { sportEventId: event.id } }, data: { price: 1 } });
+    expect(await service.value(ref.sportEventId)).toMatchObject({ tiers: { result: 'UNCHANGED' }, prices: { result: 'MADE' } });
+    expect(await fieldVersion()).toBe(before + 1);
   });
 
   it('shows the hand placement gone once a re-sync agrees with it and closes it (#3688)', async () => {
@@ -167,6 +187,23 @@ describe('Synced field valuation (#1822)', () => {
 
     expect(await valuationService().value(ref.sportEventId)).toEqual({ outcome: 'SKIPPED', reason: 'LOCKED' });
     expect(await valuationsOf(event.id)).toEqual([]);
+  });
+
+  it('keeps a released event\'s prices and salary cap when the feed then orders its field the other way round (#4428)', async () => {
+    const { event, field, ref } = await syncedEvent(4);
+    await valuationService().value(ref.sportEventId);
+    const stored = async () => ({
+      slot: await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { salaryCap: true } }),
+      prices: await getPrisma().sportEventSlotParticipantPrice.findMany({ where: { valuation: { sportEventId: event.id } }, orderBy: [{ sportEventParticipantId: 'asc' }, { rosterSize: 'asc' }] }),
+    });
+    const released = await stored();
+    await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
+    for (const [index, row] of field.entries()) await getPrisma().sportEventParticipant.update({ where: { id: row.id }, data: { oddsToWin: 50 - index } });
+
+    expect(await valuationService().value(ref.sportEventId)).toEqual({ outcome: 'SKIPPED', reason: 'LOCKED' });
+
+    expect(released.prices).toHaveLength(4 * budgetRosterSizes().length);
+    await expect(stored()).resolves.toEqual(released);
   });
 
   it('tiers and prices a field of 20 in the same statements as a field of 2', async () => {
@@ -294,15 +331,12 @@ describe('a synced field valuation and another writer of the event at once (#350
     await expect(saved).resolves.toBeUndefined();
   });
 
-  it.each([
-    ['tier place', AdminOverrideFact.SLOT_VALUATION_TIER, { tierOrderIndex: 99 }],
-    ['price', AdminOverrideFact.SLOT_VALUATION_PRICE, { price: 12_345 }],
-  ] as const)('keeps a %s an admin set by hand while the valuation job was under way, held by its override (#3287)', async (_what, fact, handWrite) => {
+  it('keeps a tier place an admin set by hand while the valuation job was under way, held by its override (#3287)', async () => {
     const { event, ref, row } = await valuedThenReordered();
     // The admin's save has written its row and opened its override, not yet committed, holding the event as its unit of work does.
     const save = holdEvent(event.id, async (tx) => {
-      await tx.sportEventSlotParticipantValuation.update({ where: { id: row.id }, data: handWrite });
-      await tx.adminOverride.create({ data: { ...HAND_ENTRY, fact, sportEventSlotParticipantValuationId: row.id } });
+      await tx.sportEventSlotParticipantValuation.update({ where: { id: row.id }, data: { tierOrderIndex: 99 } });
+      await tx.adminOverride.create({ data: { ...HAND_ENTRY, fact: AdminOverrideFact.SLOT_VALUATION_TIER, sportEventSlotParticipantValuationId: row.id } });
     });
     const pid = await save.ready;
 
@@ -313,8 +347,7 @@ describe('a synced field valuation and another writer of the event at once (#350
     await valued;
 
     const after = await getPrisma().sportEventSlotParticipantValuation.findUniqueOrThrow({ where: { id: row.id } });
-    // A price is stored as a decimal; compared as the number the admin typed.
-    expect({ ...after, price: after.price === null ? null : Number(after.price) }).toMatchObject(handWrite);
+    expect(after.tierOrderIndex).toBe(99);
   });
 
   it('leaves the tiers and prices of an event released while the valuation job was under way, answering LOCKED', async () => {

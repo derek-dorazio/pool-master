@@ -74,26 +74,25 @@ type JourneyState = {
   budgetEntryId?: string;
 };
 
+/** How many golfers the budget contest picks: its prices are this size's own (#4428). */
+const BUDGET_ROSTER_SIZE = 4;
+
 /**
- * #93 — a budget roster over the cap and a swap that brings it under, read from the field's prices:
- * the dearest golfer and as few of the cheapest as it takes to pass the cap, then the dearest
- * swapped for the next cheapest. Throws when the field's prices allow no such pair.
+ * #93 — a budget roster over the cap and a swap that brings it under, read from the contest's own
+ * prices: the two dearest golfers and the cheapest to fill the roster, then the dearest swapped for
+ * the next cheapest. Throws when the prices do not allow it.
  */
-type BudgetPlan = { rosterSize: number; over: string[]; swapOut: string; swapIn: string };
+type BudgetPlan = { over: string[]; swapOut: string; swapIn: string };
 
 function budgetPlanOf(field: ReadonlyArray<{ id: string; price: number }>, salaryCap: number): BudgetPlan {
-  const byPrice = [...field].sort((left, right) => right.price - left.price);
-  const [dearest, ...rest] = byPrice;
-  const cheapest = [...rest].reverse();
-  for (let size = 2; size < cheapest.length; size += 1) {
-    const over = [dearest, ...cheapest.slice(0, size - 1)];
-    const swapIn = cheapest[size - 1];
-    const total = over.reduce((sum, golfer) => sum + golfer.price, 0);
-    if (total > salaryCap && total - dearest.price + swapIn.price <= salaryCap) {
-      return { rosterSize: size, over: over.map((golfer) => golfer.id), swapOut: dearest.id, swapIn: swapIn.id };
-    }
+  const [dearest, second, ...rest] = [...field].sort((left, right) => right.price - left.price);
+  const [swapIn, ...cheapest] = rest.slice(-(BUDGET_ROSTER_SIZE - 1));
+  const over = [dearest, second, ...cheapest];
+  const total = over.reduce((sum, golfer) => sum + golfer.price, 0);
+  if (total <= salaryCap || total - dearest.price + swapIn.price > salaryCap) {
+    throw new Error(`the two dearest golfers and the cheapest cost ${dollars(total)}, which one swap does not bring under the ${dollars(salaryCap)} cap`);
   }
-  throw new Error(`no budget roster of this field goes over the ${dollars(salaryCap)} cap with one swap under it`);
+  return { over: over.map((golfer) => golfer.id), swapOut: dearest.id, swapIn: swapIn.id };
 }
 
 // Serial: one worker runs the acts in order and shares this module's state between them. A retry
@@ -216,17 +215,17 @@ test.describe('the member journey, acts 1-3', () => {
     journey.eventName = tournament.name;
     const eventId = tournament.id;
 
-    const read = await test.step('read the field: one golfer from each tier, best ranked first, and the prices a budget roster is built from', async () => {
+    const read = await test.step('read the field: one golfer from each tier, best ranked first, and the salary cap it is priced under', async () => {
       const { event } = (await (await expectOk(page.request.get(`/api/v1/events/${eventId}`), 'read the tournament')).json()) as {
         event: { championshipYear: number; salaryCap: number | null };
       };
       if (event.salaryCap === null) throw new Error('the loaded tournament is not priced');
       const { participants } = (await (await expectOk(page.request.get(`/api/v1/events/${eventId}/participants`), 'read the field')).json()) as {
-        participants: Array<{ id: string; status: string; valuation: { sportEventTierId: string | null; tierOrderIndex: number | null; price: number | null } | null }>;
+        participants: Array<{ id: string; status: string; valuation: { sportEventTierId: string | null; tierOrderIndex: number | null } | null }>;
       };
       const valued = participants.flatMap((row) => (
-        row.status === 'ACTIVE' && row.valuation?.sportEventTierId && row.valuation.tierOrderIndex !== null && row.valuation.price !== null
-          ? [{ id: row.id, tierId: row.valuation.sportEventTierId, order: row.valuation.tierOrderIndex, price: row.valuation.price }]
+        row.status === 'ACTIVE' && row.valuation?.sportEventTierId && row.valuation.tierOrderIndex !== null
+          ? [{ id: row.id, tierId: row.valuation.sportEventTierId, order: row.valuation.tierOrderIndex }]
           : []
       )).sort((left, right) => left.order - right.order);
       // Tiers in the field's order, each by its best-ranked golfer: the builder opens them in this order.
@@ -235,7 +234,6 @@ test.describe('the member journey, acts 1-3', () => {
         championshipYear: event.championshipYear,
         salaryCap: event.salaryCap,
         fieldEntryIds: tierHeads.map((row) => row.id),
-        budgetPlan: budgetPlanOf(valued, event.salaryCap),
       };
     });
     Object.assign(journey, read);
@@ -382,8 +380,8 @@ test.describe('the member journey, acts 1-3', () => {
       await page.getByTestId('contest-format-BUDGET_PICK').click();
       await expect(page.getByTestId('contest-budget-salary-cap')).toContainText(`${dollars(state.salaryCap)} salary cap`);
       await page.getByTestId('contest-name').fill(e2eName('Budget', run.runId));
-      await page.getByTestId('contest-budget-roster-size').fill(String(state.budgetPlan.rosterSize));
-      await page.getByTestId('contest-budget-counted-scores').fill(String(state.budgetPlan.rosterSize));
+      await page.getByTestId('contest-budget-roster-size').fill(String(BUDGET_ROSTER_SIZE));
+      await page.getByTestId('contest-budget-counted-scores').fill(String(BUDGET_ROSTER_SIZE));
       const created = await submitAndRead<{ contest: { id: string; contestType: string } }>(
         page,
         'create-contest-submit',
@@ -403,6 +401,13 @@ test.describe('the member journey, acts 1-3', () => {
         `/api/v1/leagues/${state.leagueId}/contest-management/contests/${state.budgetContestId}/open`,
       );
       expect(opened.contest.status).toBe('OPEN');
+
+      // The prices this number of picks has, as the pick room shows them.
+      const room = (await (await expectOk(page.request.get(`/api/v1/selections/${state.budgetContestId}`), 'read the budget contest\'s prices')).json()) as {
+        selectionGroups: Array<{ participants: Array<{ sportEventParticipantId: string; price: number | null }> }>;
+      };
+      const priced = room.selectionGroups.flatMap((group) => group.participants.flatMap(({ sportEventParticipantId: id, price }) => (price === null ? [] : [{ id, price }])));
+      state.budgetPlan = budgetPlanOf(priced, state.salaryCap);
     });
 
     await test.step('edit the league description', async () => {

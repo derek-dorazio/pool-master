@@ -1,4 +1,4 @@
-import { AppEnvironment, readAppEnv } from './config';
+import { AppEnvironment } from './config';
 
 const ACCESS_COOKIE = 'poolmaster_access';
 const REFRESH_COOKIE = 'poolmaster_refresh';
@@ -6,7 +6,7 @@ const CSRF_COOKIE = 'poolmaster_csrf';
 
 type CookieOptions = {
   httpOnly?: boolean;
-  secure?: boolean;
+  secure: boolean;
   sameSite?: 'Lax' | 'Strict' | 'None';
   path?: string;
   maxAge?: number;
@@ -26,11 +26,7 @@ const INSECURE_COOKIE_ENVIRONMENTS: ReadonlySet<AppEnvironment> = new Set([
   AppEnvironment.TEST,
 ]);
 
-function isSecureCookieEnvironment(): boolean {
-  return !INSECURE_COOKIE_ENVIRONMENTS.has(readAppEnv());
-}
-
-function serializeCookie(name: string, value: string, options: CookieOptions = {}): string {
+function serializeCookie(name: string, value: string, options: CookieOptions): string {
   const parts = [`${name}=${encodeURIComponent(value)}`];
   parts.push(`Path=${options.path ?? '/'}`);
   if (options.maxAge !== undefined) {
@@ -39,7 +35,7 @@ function serializeCookie(name: string, value: string, options: CookieOptions = {
   if (options.httpOnly ?? false) {
     parts.push('HttpOnly');
   }
-  if (options.secure ?? isSecureCookieEnvironment()) {
+  if (options.secure) {
     parts.push('Secure');
   }
   parts.push(`SameSite=${options.sameSite ?? 'Lax'}`);
@@ -86,36 +82,34 @@ export function readCsrfCookie(cookieHeader?: string): string | undefined {
   return parseCookies(cookieHeader)[CSRF_COOKIE];
 }
 
-export function createSessionCookieHeaders(tokens: {
-  accessToken: string;
-  refreshToken: string;
-  csrfToken: string;
-  /** The tokens' own lifetimes, which their issuer states, so a cookie never outlives its token. */
-  accessTokenSeconds: number;
-  refreshTokenSeconds: number;
-}): string[] {
-  return [
-    serializeCookie(ACCESS_COOKIE, tokens.accessToken, {
-      httpOnly: true,
-      maxAge: tokens.accessTokenSeconds,
-    }),
-    serializeCookie(REFRESH_COOKIE, tokens.refreshToken, {
-      httpOnly: true,
-      maxAge: tokens.refreshTokenSeconds,
-    }),
-    serializeCookie(CSRF_COOKIE, tokens.csrfToken, {
-      httpOnly: false,
-      maxAge: tokens.refreshTokenSeconds,
-    }),
-  ];
+/** The `Set-Cookie` headers a session is started, renewed and ended with. */
+export interface SessionCookies {
+  issue(tokens: {
+    accessToken: string;
+    refreshToken: string;
+    csrfToken: string;
+    /** The tokens' own lifetimes, which their issuer states, so a cookie never outlives its token. */
+    accessTokenSeconds: number;
+    refreshTokenSeconds: number;
+  }): string[];
+  clear(): string[];
 }
 
-export function createClearedSessionCookieHeaders(): string[] {
-  return [
-    serializeCookie(ACCESS_COOKIE, '', { httpOnly: true, maxAge: 0 }),
-    serializeCookie(REFRESH_COOKIE, '', { httpOnly: true, maxAge: 0 }),
-    serializeCookie(CSRF_COOKIE, '', { httpOnly: false, maxAge: 0 }),
-  ];
+/** The session cookies of one environment, which decides whether they carry `Secure`. */
+export function createSessionCookies(environment: AppEnvironment): SessionCookies {
+  const secure = !INSECURE_COOKIE_ENVIRONMENTS.has(environment);
+  return {
+    issue: (tokens) => [
+      serializeCookie(ACCESS_COOKIE, tokens.accessToken, { secure, httpOnly: true, maxAge: tokens.accessTokenSeconds }),
+      serializeCookie(REFRESH_COOKIE, tokens.refreshToken, { secure, httpOnly: true, maxAge: tokens.refreshTokenSeconds }),
+      serializeCookie(CSRF_COOKIE, tokens.csrfToken, { secure, httpOnly: false, maxAge: tokens.refreshTokenSeconds }),
+    ],
+    clear: () => [
+      serializeCookie(ACCESS_COOKIE, '', { secure, httpOnly: true, maxAge: 0 }),
+      serializeCookie(REFRESH_COOKIE, '', { secure, httpOnly: true, maxAge: 0 }),
+      serializeCookie(CSRF_COOKIE, '', { secure, httpOnly: false, maxAge: 0 }),
+    ],
+  };
 }
 
 export function isStateChangingMethod(method: string): boolean {

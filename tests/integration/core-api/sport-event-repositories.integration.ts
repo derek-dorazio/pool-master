@@ -1,4 +1,4 @@
-import { CALCULATED_TIERS, CALCULATED_PRICES } from '../../support/calculated-writes';
+import { CALCULATED_TIERS } from '../../support/calculated-writes';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { expect } from '@jest/globals';
 import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
@@ -33,7 +33,7 @@ import { createMatchRow } from '../../support/match-rows';
 import { expectSameStatementCount } from '../query-scaling';
 import { createRoundRows, createSportEventRow, createTierRows, newEventIds } from '../../support/sport-event-rows';
 import { freshEventEdition, linkedProviderEvent, mapEventToProvider, fixtureSeasonId } from '../../support/event-edition';
-import { STANDARD_PRICING } from '../../support/budget-pricing';
+import { samePriceForEverySize, STANDARD_PRICING } from '../../support/budget-pricing';
 import { tierSetSlot } from '../../support/event-tier-sets';
 import { refreshEventLocks } from '../event-locks';
 import { expectDefined } from '../../support/expect-defined';
@@ -554,15 +554,17 @@ describe('SportEventParticipantRepository — the field', () => {
     expect(await field.findBySportEvents([])).toEqual([]);
   });
 
-  it('patches rows and hand prices all or none; undefined leaves a column, null clears it', async () => {
-    const { field, valuations } = repos();
+  it('patches rows and hand tiers all or none; undefined leaves a column, null clears it', async () => {
+    const { tiers, field, valuations } = repos();
     const event = await createEvent();
     const [ana] = await createParticipants(['Ana']);
     await createFieldRows(field, event.id, [{ participantId: ana.id, ranking: 5, seedNumber: 1 }]);
     const [entry] = await field.findBySportEvent(event.id);
 
     const slot = await slotOf(event);
-    await field.updateMany({ enterableFacts: ADMIN_FIELD_FACTS, entries: [{ id: entry.id, updates: { ranking: null, oddsToWin: 12.5 }, valuation: { slot, price: 9.5 } }] });
+    await createTierRows(tiers, slot.id, TIERS);
+    const [tier1] = await tiers.findBySlot(slot.id, TierSetKind.FIELD);
+    await field.updateMany({ enterableFacts: ADMIN_FIELD_FACTS, entries: [{ id: entry.id, updates: { ranking: null, oddsToWin: 12.5 }, valuation: { slot, tier: { sportEventSlotTierId: tier1.id, tierOrderIndex: 2 } } }] });
     await expect(field.updateMany({ enterableFacts: ADMIN_FIELD_FACTS, entries: [
       { id: entry.id, updates: { seedNumber: 7 } },
       { id: randomUUID(), updates: { seedNumber: 8 } },
@@ -571,8 +573,8 @@ describe('SportEventParticipantRepository — the field', () => {
     const [after] = await field.findBySportEvent(event.id);
     expect(after).toMatchObject({ ranking: undefined, oddsToWin: 12.5, seedNumber: 1 });
     const [valuation] = await valuations.findBySlot((await slotOf(event)).id, TierSetKind.FIELD);
-    // A hand price writes no source (#3287).
-    expect(valuation).toMatchObject({ price: 9.5, priceAssignedSource: null, sportEventSlotTierId: null });
+    // A hand tier writes no source (#3287).
+    expect(valuation).toMatchObject({ sportEventSlotTierId: tier1.id, tierOrderIndex: 2, tierAssignedSource: null, priceAssignedSource: null });
   });
 
   it('removes a field row with its valuation, standing and scored rounds, and counts picks', async () => {
@@ -734,15 +736,17 @@ describe('SportEventSlotTierRepository and valuations', () => {
     const [tier1] = await tiers.findBySlot((await slotOf(event)).id, TierSetKind.FIELD);
 
     await valuations.assignTiers(await slotOf(event), [{ sportEventParticipantId: entry.id, sportEventSlotTierId: tier1.id, tierOrderIndex: 1 }]);
-    await valuations.assignSlotPrices({ write: CALCULATED_PRICES,
+    await valuations.replaceSlotPrices({
       slot: await slotOf(event),
       salaryCap: STANDARD_PRICING.budget,
-      assignments: [{ sportEventParticipantId: entry.id, price: 15, source: 'AUTO_ODDS' }],
+      source: 'AUTO_ODDS',
+      prices: samePriceForEverySize([{ sportEventParticipantId: entry.id, price: 15 }]),
     });
 
     await expect(valuations.findBySlot((await slotOf(event)).id, TierSetKind.FIELD)).resolves.toEqual([expect.objectContaining({
-      sportEventSlotTierId: tier1.id, tierAssignedSource: null, price: 15, priceAssignedSource: 'AUTO_ODDS',
+      sportEventSlotTierId: tier1.id, tierAssignedSource: null, priceAssignedSource: 'AUTO_ODDS',
     })]);
+    await expect(valuations.findSlotPrices([{ sportEventSlotId: (await slotOf(event)).id, rosterSize: 3 }])).resolves.toEqual([expect.objectContaining({ sportEventParticipantId: entry.id, price: 15 })]);
   });
 
   it('tiers a field and records the tier profile, size and spread on its slot in one write, read back typed (#1844, #1867)', async () => {
@@ -805,18 +809,19 @@ describe('Budget pricing on the event slot (#93, #2044)', () => {
     await field.createMany(event.id, [{ participantId: ana.id }, { participantId: ben.id }]);
     const [first, second] = await field.findBySportEvent(event.id);
 
-    await valuations.assignSlotPrices({ write: CALCULATED_PRICES,
+    await valuations.replaceSlotPrices({
       slot: await slotOf(event),
       salaryCap: STANDARD_PRICING.budget,
-      assignments: [
-        { sportEventParticipantId: first.id, price: 12000, source: 'AUTO_RANKING' },
-        { sportEventParticipantId: second.id, price: 6000, source: 'AUTO_RANKING' },
-      ],
+      source: 'AUTO_RANKING',
+      prices: samePriceForEverySize([
+        { sportEventParticipantId: first.id, price: 12000 },
+        { sportEventParticipantId: second.id, price: 6000 },
+      ]),
     });
 
     const [read] = expectDefined((await integrationAdapters().eventSetSlots.findTierSlots([event.id])).get(event.id), 'the event\'s slots');
     expect(read.salaryCap).toBe(STANDARD_PRICING.budget);
-    expect((await valuations.findBySlot((await slotOf(event)).id, TierSetKind.FIELD)).map((row) => row.price)).toEqual(expect.arrayContaining([12000, 6000]));
+    expect((await valuations.findSlotPrices([{ sportEventSlotId: (await slotOf(event)).id, rosterSize: 6 }])).map((row) => row.price).sort((left, right) => right - left)).toEqual([12000, 6000]);
   });
 
   it('writes neither the prices nor the slot\'s salary cap when one price fails', async () => {
@@ -826,13 +831,14 @@ describe('Budget pricing on the event slot (#93, #2044)', () => {
     await field.createMany(event.id, [{ participantId: ana.id }]);
     const [entry] = await field.findBySportEvent(event.id);
 
-    await expect(valuations.assignSlotPrices({ write: CALCULATED_PRICES,
+    await expect(valuations.replaceSlotPrices({
       slot: await slotOf(event),
       salaryCap: STANDARD_PRICING.budget,
-      assignments: [
-        { sportEventParticipantId: entry.id, price: 12000, source: 'AUTO_RANKING' },
-        { sportEventParticipantId: randomUUID(), price: 6000, source: 'AUTO_RANKING' },
-      ],
+      source: 'AUTO_RANKING',
+      prices: samePriceForEverySize([
+        { sportEventParticipantId: entry.id, price: 12000 },
+        { sportEventParticipantId: randomUUID(), price: 6000 },
+      ]),
     })).rejects.toBeDefined();
 
     const [read] = expectDefined((await integrationAdapters().eventSetSlots.findTierSlots([event.id])).get(event.id), 'the event\'s slots');
@@ -840,7 +846,7 @@ describe('Budget pricing on the event slot (#93, #2044)', () => {
     await expect(valuations.findBySlot((await slotOf(event)).id, TierSetKind.FIELD)).resolves.toEqual([]);
   });
 
-  it('counts the active golfers with no price, skipping withdrawn ones and ones priced manually', async () => {
+  it('counts the active golfers with no price, skipping withdrawn ones', async () => {
     const { events, valuations, field } = repos();
     const event = await createEvent();
     const [ana, ben, cal, dee] = await createParticipants(['Ana', 'Ben', 'Cal', 'Dee']);
@@ -852,10 +858,11 @@ describe('Budget pricing on the event slot (#93, #2044)', () => {
     ]);
     const rows = await field.findBySportEvent(event.id);
     const priced = expectDefined(rows.find((row) => row.participantId === ana.id));
-    await valuations.assignSlotPrices({ write: CALCULATED_PRICES,
+    await valuations.replaceSlotPrices({
       slot: await slotOf(event),
       salaryCap: STANDARD_PRICING.budget,
-      assignments: [{ sportEventParticipantId: priced.id, price: 9000, source: 'AUTO_ODDS' }],
+      source: 'AUTO_ODDS',
+      prices: samePriceForEverySize([{ sportEventParticipantId: priced.id, price: 9000 }]),
     });
 
     await expect(events.countUnpricedActiveParticipants(await slotOf(event))).resolves.toBe(2);

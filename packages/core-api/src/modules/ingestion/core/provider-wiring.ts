@@ -13,7 +13,7 @@ import type { ProviderDocumentRepository } from '@poolmaster/shared/db';
 import type { SportDataProvider } from './provider-interface';
 import type { ProviderRegistry } from './provider-registry';
 import { BalldontlieAdapter, StoredDocumentProvider } from '../adapters';
-import { allowsTestData, isDeployedEnvironment, readAppEnv, type Credential } from '../../../core/config';
+import { allowsTestData, isDeployedEnvironment, type AppEnvironment, type Credential } from '../../../core/config';
 import type { ProviderCallTuning, ProviderRateLimitObserver } from './provider-call-policy';
 
 /** What this task's adapters are built from besides their code: its secrets, and how their calls are paced and retried. */
@@ -106,9 +106,8 @@ export function registerProviderAdapters(
  * refused (403 `TEST_DATA_NOT_ALLOWED`). It reads the provider row alone: test slots, events and
  * participants are not looked at.
  */
-export function requireNoTestDataProvider(testDataProvider: ProviderRow | null, env: NodeJS.ProcessEnv = process.env, logger?: FastifyBaseLogger): void {
+export function requireNoTestDataProvider(testDataProvider: ProviderRow | null, environment: AppEnvironment, logger?: FastifyBaseLogger): void {
   if (testDataProvider === null) return;
-  const environment = readAppEnv(env);
   if (allowsTestData(environment)) return;
   const message = 'A test data provider row exists in an environment that allows no test data.';
   logger?.error({ action: 'ingestion.providers.testDataNotAllowed', environment }, message);
@@ -125,15 +124,15 @@ export function requireNoTestDataProvider(testDataProvider: ProviderRow | null, 
 export function requireEnabledProvidersBuilt(
   registry: Pick<ProviderRegistry, 'builtCodes'>,
   enabled: readonly ProviderSettings[],
-  env: NodeJS.ProcessEnv = process.env,
+  environment: AppEnvironment,
   logger?: FastifyBaseLogger,
 ): void {
   const built = registry.builtCodes();
   const notBuilt = enabled.filter((row) => isConnectedProvider(row) && !built.has(row.code)).map((row) => row.code);
   if (notBuilt.length === 0 && enabled.some((row) => built.has(row.code))) return;
   const message = 'No sport data provider is configured for this runtime.';
-  if (isDeployedEnvironment(readAppEnv(env))) {
-    logger?.error({ action: 'ingestion.providers.unconfigured', environment: readAppEnv(env), providerCodes: notBuilt }, message);
+  if (isDeployedEnvironment(environment)) {
+    logger?.error({ action: 'ingestion.providers.unconfigured', environment, providerCodes: notBuilt }, message);
     throw new Error(message);
   }
   logger?.error(

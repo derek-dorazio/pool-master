@@ -267,7 +267,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
    * `now`, then each CONTEST_STANDINGS_MOMENT job it queues, as the jobs a results write queued
    * would run then (#2849, #3069). A job that throws fails alone, as it would; the others run.
    */
-  function standings(config = EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' })) {
+  function standings(config = EMAIL_SETTINGS.defaults('prod')) {
     const service = liveStandings(config);
     return {
       service,
@@ -485,7 +485,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     const { league, contest } = liveMasters();
     const ana = member(league.id, 'Ana');
     boards.set(contest.id, [row('e1', ana.squad, 1, -6)]);
-    const config = { ...EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }), standingsBufferMinutes: 60 };
+    const config = { ...EMAIL_SETTINGS.defaults('prod'), standingsBufferMinutes: 60 };
 
     await standings(config).queueDue(after(ROUND_1_DONE, 45));
     expect(outbox.rows).toHaveLength(0);

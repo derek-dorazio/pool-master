@@ -1,9 +1,10 @@
 import type { StoryObj } from "@storybook/react-vite";
+import { NO_SPACES_PATTERN } from "@poolmaster/contract";
 import { useState } from "react";
 import { z } from "zod";
 import { apiWrite, writesThatWait } from "@/lib/api-writes";
 import { answerAfter, gallerySaveOnPress } from "@/test/gallery-sends";
-import { GALLERY_GLYPHS as GLYPHS, GALLERY_ICONS as ICONS, galleryIsRefused as isRefused, gallerySaves as saves } from "@/test/form-gallery-sample";
+import { GALLERY_GLYPHS as GLYPHS, GALLERY_ICONS as ICONS, galleryAnswersWhatItSaved } from "@/test/form-gallery-sample";
 import { Button } from "./action-button";
 import { FormDialog } from "./form-dialog";
 import { FormPage } from "./form-page";
@@ -24,6 +25,10 @@ const zTeamRequest = z.object({
   iconKey: z.enum(["STAR", "FLAG", "BOLT"]),
 });
 const zEditTeamRequest = zTeamRequest.required({ name: true });
+type TeamBody = z.output<typeof zTeamRequest>;
+const teamStart = (team: TeamBody) => ({ name: team.name ?? "", motto: team.motto ?? "", iconKey: team.iconKey });
+const saves = galleryAnswersWhatItSaved<TeamBody>(true);
+const isRefused = galleryAnswersWhatItSaved<TeamBody>(false);
 
 function TeamPage({ creates = false, refusal, write }: { creates?: boolean; refusal?: StatedRefusal | null; write: typeof saves }) {
   return (
@@ -41,17 +46,23 @@ function TeamPage({ creates = false, refusal, write }: { creates?: boolean; refu
       testId="gallery-team"
       title={creates ? "Create your team" : "Edit name and icon"}
       refusal={refusal}
-      values={{ name: creates ? "" : "Big Dawgs", motto: "", iconKey: "STAR" }}
+      savedValues={teamStart}
+      values={teamStart({ name: creates ? "" : "Big Dawgs", iconKey: "STAR" })}
       write={write}
     />
   );
 }
+
+const zUsernameRequest = z.object({ username: z.string().min(3).max(30).regex(NO_SPACES_PATTERN) });
+const savesUsername = galleryAnswersWhatItSaved<z.output<typeof zUsernameRequest>>(true);
 
 const zEntryRequest = z.object({
   entryName: z.string().min(1).max(20),
   scoring: z.enum(["STANDARD", "CONFIDENCE"]),
   topPoints: z.number().int().min(1).max(16).optional(),
 });
+const entryStart = (entry: z.output<typeof zEntryRequest>) => ({ ...entry, topPoints: entry.topPoints ?? ("" as const) });
+const savesEntry = galleryAnswersWhatItSaved<z.output<typeof zEntryRequest>>(true);
 const SCORINGS = [{ value: "STANDARD", label: "Standard" }, { value: "CONFIDENCE", label: "Confidence points" }] as const;
 
 /** The form as one section of a page that has its own header, with a help line and a field that follow what is typed. */
@@ -69,8 +80,9 @@ function EntrySection() {
         schema={zEntryRequest}
         testId="gallery-entry"
         title="Your entry"
-        values={{ entryName: "Big Dawgs", scoring: "STANDARD", topPoints: "" }}
-        write={saves}
+        savedValues={entryStart}
+        values={entryStart({ entryName: "Big Dawgs", scoring: "STANDARD" })}
+        write={savesEntry}
       />
     </Page>
   );
@@ -80,7 +92,9 @@ const zSubmitEntryRequest = z.object({
   entryName: z.string().min(1).max(20),
   tiebreakerValue: z.number().int().min(0).max(120).optional(),
 });
-type SubmitEntryRequest = { path: { entryId: string }; body: z.output<typeof zSubmitEntryRequest> };
+type EntryNamed = z.output<typeof zSubmitEntryRequest>;
+type SubmitEntryRequest = { path: { entryId: string }; body: EntryNamed };
+const finishStart = (entry: EntryNamed) => ({ entryName: entry.entryName, tiebreakerValue: entry.tiebreakerValue ?? ("" as const) });
 type PickRequest = { path: { entryId: string }; body: { team: string } };
 const GAME = ["Buffalo Bills", "Kansas City Chiefs"] as const;
 
@@ -99,8 +113,8 @@ function NameAndSubmitCard({ isSubmitted = false, refusal }: { isSubmitted?: boo
       return body;
     }), { action: "gallery.finishPick", refused: "That game has started, so its pick is locked." });
     const log = { feature: "gallery", action: "gallery.submitEntry" };
-    const submit = apiWrite<{ entryId: string }, SubmitEntryRequest>(() => ({ mutationFn: answerAfter(1500, () => ({ entryId: "entry-1" })) }), { invalidates: () => [], saved: () => ({ title: "Picks submitted", tone: "success" }), log });
-    const save = apiWrite<{ entryId: string }, SubmitEntryRequest>(() => ({ mutationFn: answerAfter(1500, () => ({ entryId: "entry-1" })) }), { invalidates: () => [], log: { ...log, action: "gallery.saveEntryDetails" } });
+    const submit = apiWrite<EntryNamed, SubmitEntryRequest>(() => ({ mutationFn: answerAfter(1500, ({ body }) => body) }), { invalidates: () => [], saved: () => ({ title: "Picks submitted", tone: "success" }), log });
+    const save = apiWrite<EntryNamed, SubmitEntryRequest>(() => ({ mutationFn: answerAfter(1500, ({ body }) => body) }), { invalidates: () => [], log: { ...log, action: "gallery.saveEntryDetails" } });
     writesThatWait(pick, submit, save);
     return { pick, submit, save };
   });
@@ -128,7 +142,8 @@ function NameAndSubmitCard({ isSubmitted = false, refusal }: { isSubmitted?: boo
         testId="gallery-finish"
         title="Name and submit"
         refusal={refusal}
-        values={{ entryName: "Big Dawgs", tiebreakerValue: isSubmitted ? 41 : "" }}
+        savedValues={finishStart}
+        values={finishStart({ entryName: "Big Dawgs", tiebreakerValue: isSubmitted ? 41 : undefined })}
         write={isSubmitted ? writes.save : writes.submit}
       />
     </div>
@@ -148,7 +163,7 @@ const meta = {
       {
         piece: { FormPage },
         kind: "composite",
-        job: "The one form, as a page. It checks from the API's request schema, saves, says a refusal at its top, places one Cancel and one Save, Create or Submit, keeps that button in reach on a phone, and asks before changes are discarded by Cancel, a link or Back. Submit is this form's button too (`submits`): on from the start, it sends the fields beside it in the one request, and it is held while a write that waits with the form's write is on its way, so a Submit never passes a pick still saving. A form that cannot be submitted yet takes the API's `refusal`: its button is held with the reason shown and its fields stay live.",
+        job: "The one form, as a page. It checks from the API's request schema, saves, says a refusal at its top, places one Cancel and one Save, Create or Submit, keeps that button in reach on a phone, and asks before changes are discarded by Cancel, a link or Back. Submit is this form's button too (`submits`): on from the start, it sends the fields beside it in the one request, and it is held while a write that waits with the form's write is on its way, so a Submit never passes a pick still saving. Once saved, a form that leads somewhere gives `then`, and one that stays on its page gives `savedValues`, its starting values from the write's answer, and starts again from them. A form that cannot be submitted yet takes the API's `refusal`: its button is held with the reason shown and its fields stay live.",
         useWhen: "A form the person came to the page to fill in: creating a thing on its own page, an edit that needs room, one tab of settings, or the Name and submit card at the end of a pick screen (`inSection`, with `submits` on a draft and the save of its fields once submitted). One per page.",
         notWhen: [
           { when: "it is a quick edit or create started from a list or a button", use: { FormDialog } },
@@ -165,7 +180,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A form that edits: Save is off until something changes. Change the name and Save: the button spins and every field is held. */
+/** A form that edits: Save is off until something changes. Change the name and Save: the button spins and every field is held, then the form starts again from what the API answers. */
 export const Edits: Story = { args: { write: saves } };
 /** A form that creates: its button is on from the start and carries the create word. */
 export const Creates: Story = { args: { creates: true, write: saves } };
@@ -173,6 +188,23 @@ export const Creates: Story = { args: { creates: true, write: saves } };
 export const Refused: Story = { args: { write: isRefused } };
 /** Empty the name and Save: a text the form's schema requires says so under the field. */
 export const CannotBeEmptied: Story = { args: { write: saves } };
+/** Type a space in the username and Save: a text the form's schema allows no spaces in says so under the field. */
+export const TakesNoSpaces: Story = {
+  render: () => (
+    <FormPage
+      cancelTo="/"
+      fields={(field) => [field.text("username", { label: "Username" })]}
+      request={(body) => ({ path: { id: "team-1" }, body })}
+      savedValues={(answer) => answer}
+      schema={zUsernameRequest}
+      testId="gallery-username"
+      title="Username"
+      values={{ username: "bigdawgs" }}
+      write={savesUsername}
+    />
+  ),
+  args: { write: saves },
+};
 /** The API rules the form out now: the button and every field are held, and the frame says why above the fields. */
 export const RuledOut: Story = { args: { creates: true, refusal: refusalOf("LeagueChangeRefusal", "LEAGUE_INACTIVE"), write: saves } };
 

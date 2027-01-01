@@ -3388,7 +3388,7 @@ export const TierSetKindOrder = explicitOrder<TierSetKind>({
 });
 
 /**
- * Who last set a field row's tier or price, as the root admin's Field grid shows it: automatic
+ * Who last set a field row's tier, or whether it is only priced, as the root admin's Field grid shows it: automatic
  * tiering and pricing, or a root admin's correction (read from the row's ValuationSource).
  */
 export const FieldValueSetBy = {
@@ -5110,8 +5110,6 @@ export const AdminOverrideFact = {
   PARTICIPANT_STATUS: 'PARTICIPANT_STATUS',
   /** A field row's tier in one slot's tier set, as its tier key (#3287). The subject is the row's valuation in that set. */
   SLOT_VALUATION_TIER: 'SLOT_VALUATION_TIER',
-  /** A field row's price in one slot's tier set (#3287). The subject is the row's valuation in that set. */
-  SLOT_VALUATION_PRICE: 'SLOT_VALUATION_PRICE',
   /** A sport event's own name (#3285): the name the events sync writes, the model's or the feed's. The subject is the event. */
   EVENT_NAME: 'EVENT_NAME',
   /** A sport event's venue (#3285), as its feed names it. The subject is the event. */
@@ -5147,7 +5145,6 @@ export const AdminOverrideFactOrder = explicitOrder<AdminOverrideFact>({
   [AdminOverrideFact.PARTICIPANT_NATIONALITY]: 10,
   [AdminOverrideFact.PARTICIPANT_STATUS]: 11,
   [AdminOverrideFact.SLOT_VALUATION_TIER]: 12,
-  [AdminOverrideFact.SLOT_VALUATION_PRICE]: 13,
   [AdminOverrideFact.EVENT_NAME]: 14,
   [AdminOverrideFact.EVENT_VENUE]: 15,
   [AdminOverrideFact.GAME_STATUS]: 17,
@@ -5286,14 +5283,11 @@ export const AdminOverrideRemovalOrder = explicitOrder<AdminOverrideRemoval>({
 export const FactCalculation = {
   /** Placing an event's field in its tier set's tiers, in the field's one order. */
   FIELD_TIERING: 'FIELD_TIERING',
-  /** Pricing an event's field on its pricing curve, in the field's one order. */
-  FIELD_PRICING: 'FIELD_PRICING',
 } as const;
 export type FactCalculation = (typeof FactCalculation)[keyof typeof FactCalculation];
 /** The order the values are declared in. */
 export const FactCalculationOrder = explicitOrder<FactCalculation>({
   [FactCalculation.FIELD_TIERING]: 0,
-  [FactCalculation.FIELD_PRICING]: 1,
 });
 
 /**

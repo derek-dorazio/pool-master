@@ -92,7 +92,6 @@ function tournament(overrides: Parameters<typeof sportEventFixture>[0] = {}) {
 function fieldEntry(
   sep: string,
   name: string,
-  price: number | null = 9000,
   tierId: string | null = null,
   tierOrderIndex: number | null = null,
 ) {
@@ -103,7 +102,7 @@ function fieldEntry(
     ranking: 3,
     oddsToWin: 8,
     seedNumber: 3,
-    valuation: valuationFixture({ sportEventTierId: tierId, tierOrderIndex, price }),
+    valuation: valuationFixture({ sportEventTierId: tierId, tierOrderIndex }),
   });
 }
 
@@ -118,9 +117,9 @@ function seed(overrides: { tournament?: Parameters<typeof tournament>[0] } = {})
   listEventSlotParticipantsMock.mockResolvedValue({
     data: {
       participants: [
-        fieldEntry('sep-1', 'Rory', 9000, 'tier-id-1', 0),
-        fieldEntry('sep-2', 'Scottie', 9800, 'tier-id-1', 1),
-        fieldEntry('sep-3', 'Jon', 8500),
+        fieldEntry('sep-1', 'Rory', 'tier-id-1', 0),
+        fieldEntry('sep-2', 'Scottie', 'tier-id-1', 1),
+        fieldEntry('sep-3', 'Jon'),
       ],
     },
   });

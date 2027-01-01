@@ -182,7 +182,7 @@ async function seedSportLeagueProviderMappings(mappings: number) {
  */
 async function seedSettingsChanges(changes: number) {
   const prisma = getPrisma();
-  const value = PLAN_SETTINGS.defaults(process.env);
+  const value = PLAN_SETTINGS.defaults('test');
   for (let index = 0; index < changes; index += 1) {
     const admin = await createTestUser({ isRootAdmin: true });
     await prisma.platformRuntimeConfigHistory.create({
@@ -963,7 +963,7 @@ async function saveSettings<T>(group: SettingsGroup<T>) {
     method: 'PUT',
     url: `/api/v1/platform/settings/${group.key}`,
     headers: admin.headers,
-    payload: { key: group.key, value: group.defaults(process.env), expectedUpdatedAt: null },
+    payload: { key: group.key, value: group.defaults('test'), expectedUpdatedAt: null },
   });
   expect(response.statusCode).toBe(200);
 }

@@ -1614,6 +1614,12 @@ What this process is told by its environment lives in two places and no third (o
   the schema where it is required: a required one that is missing refuses to start, and an optional
   one is `Credential | null`, never an empty secret. Settings that only work together (the mail
   server's sign-in, the first root admin) are one group, and a part set group refuses to start.
+- **A deployment setting is a field of the same config**: where the process runs and what it is wired
+  to (`deployment`: the environment's name, the task's role, the web app's address, how mail goes
+  out, the log level, the CDN and the trusted proxies). It is neither tuning nor secret, keeps the
+  variable name Terraform sets, and is handed to the module that needs it as an option, as tuning
+  is. Only `index.ts` reads the environment besides the config, for what starting the process alone
+  needs: the port, and the switches that keep it from listening or from starting its syncs.
 - **The AWS keys are the one exception.** The AWS SDK finds its own credentials, which deployed are
   the task's role. No module reads an `AWS_*` key.
 - **What is neither.** A fixed identifier (a job lock key, a provider's error name) is code beside

@@ -296,11 +296,11 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     schema: {
       tags: TAGS,
       summary: 'Update a sport event\'s field',
-      description: 'Patches field rows, their manual prices and their moves into another tier, all or none. Root admin only. A row\'s status is not set here: setEventParticipantStatus moves it, one row at a time, and answers what the move does (#3300); a save that sends it is refused with 400. 409 SPORT_EVENT_TIERS_LOCKED when a released event\'s price or tier would change: its tiers and prices are locked. '
+      description: 'Patches field rows and their moves into another tier, all or none. Root admin only. A row\'s status is not set here: setEventParticipantStatus moves it, one row at a time, and answers what the move does (#3300); a save that sends it is refused with 400. 409 SPORT_EVENT_TIERS_LOCKED when a released event\'s tier would change: its tiers and prices are locked. '
         + '409 SPORT_EVENT_SEEDS_LOCKED when a released bracket event\'s seed would change: the upset bonus reads the seeds as they stood at release. '
         + 'On every event, test events included (#3870), a ranking, seed or odds entered is a root admin\'s fill (#3286): an AdminOverride on the row records it, and the feed\'s first value replaces it. It needs a note (422 ADMIN_OVERRIDE_NOTE_REQUIRED without one); 409 FIELD_ROW_VALUE_FROM_FEED when the feed states the value; 422 ADMIN_OVERRIDE_REMOVE_TO_CLEAR for an empty value (remove the override instead). '
         + '422 SPORT_EVENT_SEEDS_FROM_SEATS when a seated event\'s seed would change: its seeds come only from its Season bracket seats (10h.2c.5). '
-        + '409 FIELD_ROW_NOT_IN_FIELD when the save sets a price or moves a tier for a row out of the field (inField false): it keeps the tier and price it held when it left, which picks on it were bought at, and there is nothing to place (#3708). '
+        + '409 FIELD_ROW_NOT_IN_FIELD when the save moves a tier for a row out of the field (inField false): it keeps the tier and price it held when it left, which picks on it were bought at, and there is nothing to place (#3708). '
         + '422 UNKNOWN_TIER_KEY for a tierKey the event has no tier for.' + ' ' + YEAR_CLOSED_REFUSAL,
       operationId: 'updateEventParticipants',
       params: EVENT_PARAMS,
@@ -459,6 +459,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
 
   fastify.put('/:eventId/slots/:seasonSlotId/tiers', {
     ...write,
+    queryCeiling: { statements: 27, why: 'The field placed in the new tiers is rewritten in a fixed number of statements, and its prices for each number of picks, which a rewritten row takes with it, are put back with them (#4428).' },
     schema: {
       tags: TAGS,
       summary: 'Replace a sport event slot\'s tiers',
@@ -502,6 +503,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
   fastify.put('/:eventId/slots/:seasonSlotId/tiers/assignments', {
     ...write,
     noScreen: { decision: '#3081', why: 'It is the only writer of a hand-placed tier.', until: '#3109' },
+    queryCeiling: { statements: 27, why: 'The moved rows are rewritten in a fixed number of statements, and their prices for each number of picks, which a rewritten row takes with it, are put back with them (#4428).' },
     schema: {
       tags: TAGS,
       summary: 'Replace a sport event slot\'s tier assignments',
@@ -519,7 +521,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     schema: {
       tags: TAGS,
       summary: 'Price a sport event slot\'s seeded field',
-      description: `Prices the slot's active field by the sport league's pricing profile (#4427), in the order of the profile's sources, and keeps the profile's budget as the slot's salaryCap. Repeatable until the set locks: pressed again, it prices the field as it now stands. Takes no body. Returns the field with the slot's valuations. 409 FIELD_HAS_NO_ORDER when no active participant has a value for any source the profile lists: a field is never ordered by name. ${SLOT_LOCK} Root admin only.` + ' ' + YEAR_CLOSED_REFUSAL,
+      description: `Prices the slot's active field by the sport league's pricing profile (#4427), in the order of the profile's sources, for every number of picks a budget contest may have (#4428), and keeps the profile's budget as the slot's salaryCap. Repeatable until the set locks: pressed again, it prices the field as it now stands. Takes no body. Returns the field with the slot's valuations. 409 FIELD_HAS_NO_ORDER when no active participant has a value for any source the profile lists: a field is never ordered by name. ${SLOT_LOCK} Root admin only.` + ' ' + YEAR_CLOSED_REFUSAL,
       operationId: 'autoAssignEventSlotPrices',
       params: SLOT_PARAMS,
       response: { 200: schemaRef('SportEventParticipantListResponse'), ...errors(401, 403, 404, 409) },

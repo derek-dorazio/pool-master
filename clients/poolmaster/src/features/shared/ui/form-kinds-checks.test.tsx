@@ -32,6 +32,7 @@ const lands = () => vi.fn((_request: Request) => Promise.resolve<Answer>({ id: "
 type Start = { covers?: "WEEK" | ""; entries?: number; entriesLocked?: string; accepts?: boolean };
 
 function Contest({ send, start = {} }: { send: (request: Request) => Promise<Answer>; start?: Start }) {
+  const values = { covers: start.covers ?? "WEEK", reminders: [], invites: [], entryName: "Big Dawgs", password: "", tiebreaker: 0, entries: start.entries ?? 1, acceptsTerms: start.accepts ?? true };
   const [write] = useState(() => apiWrite(() => ({ mutationFn: send }), { invalidates: () => [], refused: { fallback: "We could not save that." }, log }));
   return (
     <FormPage
@@ -50,7 +51,9 @@ function Contest({ send, start = {} }: { send: (request: Request) => Promise<Ans
       schema={zRequest}
       testId="contest"
       title="Contest"
-      values={{ covers: start.covers ?? "WEEK", reminders: [], invites: [], entryName: "Big Dawgs", password: "", tiebreaker: 0, entries: start.entries ?? 1, acceptsTerms: start.accepts ?? true }}
+      // A password in the answer, so the boxes are empty only if the form itself empties them.
+      savedValues={() => ({ ...values, password: "from-the-answer" })}
+      values={values}
       write={write}
     />
   );

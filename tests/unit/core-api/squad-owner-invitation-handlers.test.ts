@@ -4,6 +4,7 @@
  * which decides whether a bad invite code can leave an orphaned account behind. The invitation
  * rules themselves are the service's and are covered by its own use-case tests.
  */
+import { createSessionCookies } from '../../../packages/core-api/src/core/session-cookies';
 import { expect } from '@jest/globals';
 import { AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
 import { SignInRateLimit } from '../../../packages/core-api/src/modules/auth/sign-in-rate-limit';
@@ -55,7 +56,7 @@ function authOver(register: AuthService['register'] = () => Promise.resolve({ us
 const handlersOver = (fake = invitationService()) =>
   createSquadOwnerInvitationHandlers(stubInstance(SquadOwnerInvitationService, fake));
 const registerOver = (fake: ReturnType<typeof invitationService>, auth: AuthService) =>
-  createRegisterAndAcceptOwnerInvitationHandler(stubInstance(SquadOwnerInvitationService, fake), { authService: auth, signInRateLimit: new SignInRateLimit({ now: () => new Date(), ...TEST_SIGN_IN_LIMITS }) });
+  createRegisterAndAcceptOwnerInvitationHandler(stubInstance(SquadOwnerInvitationService, fake), { authService: auth, signInRateLimit: new SignInRateLimit({ now: () => new Date(), ...TEST_SIGN_IN_LIMITS }), sessionCookies: createSessionCookies('test') });
 
 const operations = {
   listOwnerInvitations: { method: 'listInvitationsForViewer', request: (user: AuthUser | null = actor) => stubRequest({ params: { id: 'league-1' }, authUser: user ?? undefined , squadActor: actorOf(user) }) },
@@ -170,7 +171,7 @@ describe('team-owner invitation handlers: register and accept', () => {
 
   it('passes a registration refusal on to the error handler, and accepts nothing', async () => {
     const fake = invitationService();
-    const taken = new CodedError('ACCOUNT_USERNAME_TAKEN', 'Username already taken');
+    const taken = new CodedError('ACCOUNT_USERNAME_TAKEN', 'Username already taken', { field: 'username' });
     const auth = authOver(() => Promise.reject(taken));
 
     await expect(callHandler(registerOver(fake, auth.service), stubRequest({ body: registerBody })))

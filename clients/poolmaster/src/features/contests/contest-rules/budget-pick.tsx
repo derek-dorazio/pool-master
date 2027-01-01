@@ -19,7 +19,7 @@ export const budgetPickRules: ContestRulesModule<typeof ContestType.BUDGET_PICK>
           <Input
             data-testid="contest-budget-roster-size"
             max={bounds.limits?.rosterSizeMax}
-            min={RANGES.rosterSize.min}
+            min={bounds.limits?.rosterSizeMin}
             onChange={(event) => onChange({ rosterSize: event.target.value })}
             type="number"
             value={values.rosterSize}
@@ -51,7 +51,7 @@ export const budgetPickRules: ContestRulesModule<typeof ContestType.BUDGET_PICK>
     </div>
   ),
   parse: (values, { bounds, participant }) => {
-    const rosterSizeRange = upTo(RANGES.rosterSize, bounds.limits?.rosterSizeMax);
+    const rosterSizeRange = { ...upTo(RANGES.rosterSize, bounds.limits?.rosterSizeMax), min: bounds.limits?.rosterSizeMin ?? RANGES.rosterSize.min };
     const rosterSize = parseWholeNumber(values.rosterSize, rosterSizeRange);
     if (rosterSize === null) {
       return { configuration: null, error: outOfRange(perEntryLabel(participant), rosterSizeRange) };

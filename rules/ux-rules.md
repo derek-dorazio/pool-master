@@ -248,7 +248,8 @@ filter picker (`FilterPicker`).
 1. **The app bar is on every screen and does not change**: the mark, the league picker and
    the account menu. The league picker is a chooser, not a menu; it is hidden only for a root
    admin in Manage. The account menu is the app's one small menu and shows a down arrow.
-2. **Level 1 is one bar in one place, in three modes.** The league (white, navy words),
+2. **Level 1 is one bar in one place, in three modes.** Light, for the league and a
+   member's own account (white, navy words),
    Commissioner tools (deep navy, a wrench and the area's name, the way back to the league at
    its start) and Manage (black, a shield and the area's name). The modes look alike in shape
    and lettering and differ in colour, so a person always knows which area they are in. A root

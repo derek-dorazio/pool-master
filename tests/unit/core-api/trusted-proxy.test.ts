@@ -5,7 +5,7 @@
  * (infrastructure/terraform/main.tf).
  */
 import { expect } from '@jest/globals';
-import { readTrustProxy } from '../../../packages/core-api/src/core/config';
+import { readSystemConfig } from '../../../packages/core-api/src/core/config';
 import { buildTestFastify } from '../../support/test-fastify';
 
 const DEPLOYED = { TRUSTED_PROXY_HOPS: '2', TRUSTED_PROXY_NETWORK: '10.0.0.0/16' };
@@ -14,12 +14,16 @@ const CLOUDFRONT_EDGE = '130.176.0.1';
 const CALLER = '198.51.100.7';
 const FORGED = '203.0.113.99';
 
+type ProxySettings = { TRUSTED_PROXY_HOPS?: string; TRUSTED_PROXY_NETWORK?: string };
+const trustProxyOf = (env: ProxySettings) =>
+  readSystemConfig({ POOLMASTER_ENVIRONMENT: 'test', JWT_SECRET: 'a-secret', DATABASE_URL: 'postgresql://no-database.test/none', ...env }).deployment.trustProxy;
+
 async function ipSeen(
-  env: { TRUSTED_PROXY_HOPS?: string; TRUSTED_PROXY_NETWORK?: string },
+  env: ProxySettings,
   remoteAddress: string,
   forwardedFor: string,
 ): Promise<string> {
-  const app = buildTestFastify({ trustProxy: readTrustProxy(env) });
+  const app = buildTestFastify({ trustProxy: trustProxyOf(env) });
   app.get('/ip', (request) => ({ ip: request.ip }));
   try {
     const response = await app.inject({
@@ -34,25 +38,25 @@ async function ipSeen(
   }
 }
 
-describe('readTrustProxy', () => {
+describe('the trusted proxy settings', () => {
   it('trusts no proxy when neither setting is present', () => {
-    expect(readTrustProxy({})).toBe(false);
+    expect(trustProxyOf({})).toBe(false);
   });
 
   it('refuses to start with only one of the two settings', () => {
-    expect(() => readTrustProxy({ TRUSTED_PROXY_HOPS: '2' })).toThrow('must be set together');
-    expect(() => readTrustProxy({ TRUSTED_PROXY_NETWORK: '10.0.0.0/16' })).toThrow('must be set together');
+    expect(() => trustProxyOf({ TRUSTED_PROXY_HOPS: '2' })).toThrow('must be set together');
+    expect(() => trustProxyOf({ TRUSTED_PROXY_NETWORK: '10.0.0.0/16' })).toThrow('must be set together');
   });
 
   it('refuses to start on a hop count that is not a whole number from 1 to 5', () => {
     for (const hops of ['two', '1.5', '0', '6']) {
-      expect(() => readTrustProxy({ ...DEPLOYED, TRUSTED_PROXY_HOPS: hops })).toThrow('TRUSTED_PROXY_HOPS');
+      expect(() => trustProxyOf({ ...DEPLOYED, TRUSTED_PROXY_HOPS: hops })).toThrow('TRUSTED_PROXY_HOPS');
     }
   });
 
   it('refuses to start on a network that is not an IPv4 CIDR', () => {
     for (const network of ['10.0.0.0', '10.0.0.0/33', 'vpc/16', '::1/128']) {
-      expect(() => readTrustProxy({ ...DEPLOYED, TRUSTED_PROXY_NETWORK: network })).toThrow('TRUSTED_PROXY_NETWORK');
+      expect(() => trustProxyOf({ ...DEPLOYED, TRUSTED_PROXY_NETWORK: network })).toThrow('TRUSTED_PROXY_NETWORK');
     }
   });
 });

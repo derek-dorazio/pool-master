@@ -42,7 +42,7 @@ function testService(
   overrides: { sender?: (messages: ReturnType<typeof inMemoryEmailMessages>) => { wake: () => void }; sleep?: () => Promise<void> } = {},
 ) {
   const messages = inMemoryEmailMessages(now);
-  const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
+  const readConfig = () => EMAIL_SETTINGS.defaults('prod');
   const transport: MailDeliveryProvider = { providerName: 'ses', send };
   const sender = new EmailSender({ emailTemplateDefinitions, messages, transport, readConfig, logger: fakeLogger(), now, tuning: TEST_EMAIL_TUNING.sender });
   const email = new EmailService({ emailTemplateDefinitions,
